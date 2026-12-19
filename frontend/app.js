@@ -839,14 +839,15 @@ async function loadOrderIntakeRecord(route,scope,{background=false}={}){
   const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
   const row=await client.detail(route.recordId,{includeArchived:route.section==='archived'});
   if(route.section==='archived'&&row.archived!==true)throw new Error('This order is no longer archived. Open All Orders.');
-  const [activity,expenseResult]=await Promise.all([
+  const [activity,expenseResult,documents]=await Promise.all([
    client.operationalActivity(row).catch(error=>({error:errorMessage(error)})),
    client.linkedExpenses(row).then(linkedExpenses=>({linkedExpenses})).catch(error=>
-    error?.code==='PGRST202'||Number(error?.status)===404?{}:{linkedExpensesError:true})
+    error?.code==='PGRST202'||Number(error?.status)===404?{}:{linkedExpensesError:true}),
+   client.documentTrace(row).catch(()=>({error:true}))
   ]);
   if(row.id!==route.recordId||row.workspace_id!==state.context?.workspace_id)throw new Error('Order record unavailable.');
   if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope)){
-   orderIntakeRecord={row,activity,...expenseResult};
+   orderIntakeRecord={row,activity,documents,...expenseResult};
    if(expenseResult.linkedExpenses||expenseResult.linkedExpensesError){
     const current=()=>run===orderIntakeRecordRun&&orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===row.id;
     orderIntakeExpenseRefresh=createLinkedExpenseRefresh({
