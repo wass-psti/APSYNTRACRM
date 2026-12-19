@@ -52,6 +52,19 @@
     }));
 
     const view = document.querySelector(".frt-wizard-backdrop");
+    const renderer = new URLSearchParams(location.search).get("renderer");
+    if (renderer === "react") {
+      const { mountFundTrackerReactRequestWizard } = await import("/frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js");
+      const form = document.querySelector("#modal-form");
+      const footer = form.querySelector(".modal-actions");
+      for (const child of [...form.children]) if (child !== footer) child.remove();
+      const host = document.createElement("div");
+      host.dataset.frtWizardHost = "";
+      form.prepend(host);
+      const mounted = mountFundTrackerReactRequestWizard(host, { companies: [...companies].sort((a,b)=>a.code==="WASS"?-1:b.code==="WASS"?1:a.code.localeCompare(b.code)==0?0:a.code==="WAO"?-1:1), requestDate:"2026-12-03", editing:false, filingStatus:"NOT_FILED" });
+      host.frtWizardController = mounted.controller;
+      window.__reactWizard = mounted;
+    }
     window.__setWizardStep = enhanceFRTRequestWizard(view).setStep;
     document.querySelector("#modal-form").addEventListener("submit", (event) => {
       event.preventDefault();

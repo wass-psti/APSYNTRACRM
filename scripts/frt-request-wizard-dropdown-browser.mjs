@@ -16,7 +16,7 @@ try {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(baseUrl + "/scripts/fixtures/frt-request-wizard.html", {
+  await page.goto(baseUrl + "/scripts/fixtures/frt-request-wizard.html" + (process.env.FRT_WIZARD_RENDERER === "react" ? "?renderer=react" : ""), {
     waitUntil: "networkidle",
   });
   await page.waitForFunction(() => window.__wizardReady === true);
@@ -310,6 +310,23 @@ try {
     }
   }
 
+  if (process.env.FRT_WIZARD_RENDERER === "react") {
+    const lifecycle = await page.evaluate(() => {
+      const { controller, dispose } = window.__reactWizard;
+      controller.restoreExpenses([{ category: "Fuel", amount: "10.00" }, { category: "Freight In", amount: "20.50" }]);
+      const first = document.querySelector('[data-expense-index="1"]');
+      controller.removeExpense(1);
+      const protectedFirst = first === document.querySelector('[data-expense-index="1"]');
+      controller.appendExpense();
+      const stableFirst = first === document.querySelector('[data-expense-index="1"]');
+      const values = [...document.querySelectorAll('[name="expenseAmount"]')].map(input => input.value);
+      controller.setStep(2);
+      const synchronous = controller.getStep() === 2 && !document.querySelector('[data-frt-step="2"]').hidden;
+      dispose();
+      return { protectedFirst, stableFirst, values, synchronous, disposed: !document.querySelector('[data-frt-wizard-host]').children.length };
+    });
+    assert.deepEqual(lifecycle, { protectedFirst:true, stableFirst:true, values:["10.00","20.50",""], synchronous:true, disposed:true });
+  }
   assert.deepEqual(errors, []);
 
   process.stdout.write(
