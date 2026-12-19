@@ -5713,6 +5713,44 @@ async function loadMaterialSourcingRoute(){
  }
 }
 
+// FuelTrans owns its entry lifecycle. Keep the existing signed board context
+// for its ticket client, without entering the generic Board loader.
+async function loadFuelTransRoute(){
+ const boardId=FUELTRANS_BOARD_ID,tab='fueltrans';
+ if(canRetainVisibleBoard(state,{boardId,tab,userId:auth.userId,signed:auth.isSignedIn}))
+  return refreshVisibleBoard(boardId,tab);
+ pendingBoardContent=null;
+ const actor=auth.userId,workspace=state.context?.workspace_id,hash=location.hash;
+ boardCacheChannel.start({userId:actor,workspaceId:workspace});
+ const serial=resetBoardBackedRouteState(boardId,tab);
+ state.edit=false;
+ showBoardBackedRouteLoading(boardId,tab);
+ const current=()=>serial===routeSerial&&location.hash===hash&&auth.isSignedIn&&auth.userId===actor&&
+  state.context?.user_id===actor&&state.context?.workspace_id===workspace&&
+  !state.workspaceTransitionPending&&state.boardId===boardId&&state.tab===tab;
+ try{
+  if(!await db.allowed(boardId,'view'))throw new ApiError('Board view access changed.',403);
+  if(!current())return;
+  const [detail,edit,manage,boardUi]=await Promise.all([
+   readVisibleBoardSnapshot(boardId,tab),
+   db.allowed(boardId,'edit').catch(()=>false),
+   db.allowed(boardId,'manage').catch(()=>false),
+   boardStructureClient.read(boardId),
+   boardPreferences.hydrate(state.context,boardId).catch(()=>false)
+  ]);
+  if(!current())return;
+  if(detail?.board?.id!==boardId||detail.board.workspace_id!==workspace||
+     moduleByBoardName(detail.board.name)?.key!=='fueltrans')
+   throw new ApiError('Signed FuelTrans board scope changed.',403);
+  state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
+ }catch(error){
+  if(!current())return;
+  state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;state.error=errorMessage(error);
+ }finally{
+  if(current()){state.loading=false;render();}
+ }
+}
+
 async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){
  if(boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing')return loadMaterialSourcingRoute();
  const enteringTimeTracker=state.boardId!==boardId||state.tab!=='attendance';
@@ -9269,7 +9307,7 @@ async function onRoute(){
   if(!fuelTransRoute){state.view='board';state.error='Invalid FuelTrans application route.';render();return;}
   if(fuelTransRoute.canonicalHash!==routePath)
    history.replaceState(null,'',location.pathname+location.search+fuelTransRoute.canonicalHash);
-  await loadBoard(FUELTRANS_BOARD_ID,'fueltrans');
+  await loadFuelTransRoute();
   await openPendingGlobalSearchItem(FUELTRANS_BOARD_ID);
   await openPendingNativeSearchRecord(FUELTRANS_BOARD_ID);
   return;
