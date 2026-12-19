@@ -21,7 +21,7 @@ import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseI
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
-import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView} from './employee-evaluation-route.js';
+import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView,employeeEvaluationRecordHref,parseEmployeeEvaluationRecordHash} from './employee-evaluation-route.js';
 import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP,toolTraceabilityRecordHref,parseToolTraceabilityRecordHash} from './tool-traceability-route.js';
 import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a';
@@ -4230,7 +4230,13 @@ function render(){
  }
  else if(state.view===EMPLOYEE_EVALUATION_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncEmployeeEvaluation();shell(sharedApplicationLoading());}
-  else{
+  else if(parseEmployeeEvaluationRecordHash(location.hash)){
+   syncEmployeeEvaluation();
+   if(state.loading)shell(sharedApplicationLoading());
+   else shell('<section class="panel"><h1>Employee Evaluation</h1>'+
+    (state.error?'<p role="alert">'+e(state.error)+'</p>':'<p>Saved record details</p>')+
+    '<a class="secondary" href="'+EMPLOYEE_EVALUATION_ROUTE+'">Back to Employee Evaluation</a></section>');
+  }else{
    shell(EMPLOYEE_EVALUATION_HOST_MARKUP);
    void syncEmployeeEvaluation({container:root.querySelector('#employee-evaluation-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference,
     readView:()=>parseEmployeeEvaluationView(location.hash),onNavigation:receiveEvaluationNavigation});
@@ -8791,7 +8797,14 @@ function navigateGlobalSearchResult(item){
   else location.hash=target;
   return;
  }
- if(item.native===true&&['toolbox','materials','evaluation','charter','aims'].includes(item.applicationId)&&
+ if(item.native===true&&item.applicationId==='evaluation'&&item.recordId){
+  const target=employeeEvaluationRecordHref(item.recordId);
+  if(!target)return;
+  if(location.hash===target)void onRoute().catch(notice);
+  else location.hash=target;
+  return;
+ }
+ if(item.native===true&&['toolbox','materials','charter','aims'].includes(item.applicationId)&&
    item.recordId){
   const module=BOARD_MODULES.find(entry=>entry.key===item.applicationId);
   const board=module&&state.boards.find(entry=>entry.name===module.name&&entry.status!=='trashed');
@@ -8890,7 +8903,7 @@ async function openPendingNativeSearchRecord(boardId){
  }
 }
 
-function showNativeSearchRecord(record,applicationName,{toolTraceability=false}={}){
+function showNativeSearchRecord(record,applicationName,{toolTraceability=false,employeeEvaluation=false}={}){
   if(!record||typeof record!=='object'||Array.isArray(record))throw new Error('The native record is unavailable.');
   const title=record.ticket?.ticket_number||record.ticket?.subject||record.displayName||record.title||
    record.name||record.reference||record.po_number||record.payload?.name||record.payload?.assetTag||
@@ -8900,6 +8913,7 @@ function showNativeSearchRecord(record,applicationName,{toolTraceability=false}=
    record.personName||record.leadNo||record.sku||'';
   hideModal();modal=document.createElement('div');
   if(toolTraceability)modal.dataset.toolTraceabilityRecord='';
+  if(employeeEvaluation)modal.dataset.employeeEvaluationRecord='';
   modal.className='modal-backdrop native-search-detail-backdrop';
   modal.innerHTML='<aside class="native-search-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="native-search-detail-title">'+
    '<header class="native-search-detail-header"><div><span class="label-top">'+e(applicationName||'Application')+' / Native record</span>'+
@@ -8912,27 +8926,30 @@ function showNativeSearchRecord(record,applicationName,{toolTraceability=false}=
   modal.querySelector('[data-dismiss]')?.focus();
 }
 
-async function openToolTraceabilitySavedRecord(selection){
+async function openSavedApplicationRecord(selection,applicationId){
+ const evaluation=applicationId==='evaluation';
+ const section=evaluation?EMPLOYEE_EVALUATION_SECTION:TOOL_TRACEABILITY_SECTION;
+ const applicationName=evaluation?'Employee Evaluation':'Tool Traceability';
  const {href,scope,recordId}=selection;
  const {user_id:userId,workspace_id:workspaceId}=state.context;
  const serial=routeSerial;
  const current=()=>serial===routeSerial&&location.hash===href&&auth.isSignedIn&&
   auth.userId===userId&&state.context?.user_id===userId&&state.context?.workspace_id===workspaceId&&
-  !state.workspaceTransitionPending&&state.view===TOOL_TRACEABILITY_SECTION;
+  !state.workspaceTransitionPending&&state.view===section;
  // Keep the old signed Board view requirement without loading Board data.
- const board=state.boards.find(item=>item.id===WORK_MANAGEMENT_BOARD_IDS.tools&&
-  item.name==='Tool Traceability'&&item.status!=='trashed');
+ const board=state.boards.find(item=>item.id===WORK_MANAGEMENT_BOARD_IDS[applicationId]&&
+  item.name===applicationName&&item.status!=='trashed');
  try{
   if(!current())return;
   if(!board||!await db.allowed(board.id,'view'))throw new ApiError('Board view access changed.',403);
   if(!current())return;
   const record=await readNativeSearchRecordDetail({
-   applicationId:'tools',recordId,navigationScope:scope,auth,api:db,workspaceId
+   applicationId,recordId,navigationScope:scope,auth,api:db,workspaceId
   });
   if(!current())return;
   state.loading=false;
   render();
-  showNativeSearchRecord(record,'Tool Traceability',{toolTraceability:true});
+  showNativeSearchRecord(record,applicationName,{toolTraceability:!evaluation,employeeEvaluation:evaluation});
  }catch(error){
   if(!current())return;
   state.loading=false;
@@ -8994,7 +9011,7 @@ async function selectTimeTrackerView(next,{hydrateCurrent=false}={}){
 }
 
 async function onRoute(){
- if(modal?.hasAttribute('data-tool-traceability-record'))hideModal();
+ if(modal?.matches('[data-tool-traceability-record],[data-employee-evaluation-record]'))hideModal();
  applicationRouteRead=null;state.nativeInitialRead=null;state.ttReadLoading=false;
  closeTradeLinkSavedDocumentOutput();
  fuelTransSidebarSnapshot=null;
@@ -9166,12 +9183,18 @@ async function onRoute(){
   render();await openPendingNativeSearchRecord(null);return;
  }
  if(parts[0]===EMPLOYEE_EVALUATION_SECTION){
-  const evaluationHref=employeeEvaluationHref(parseEmployeeEvaluationView(hash));
-  if(hash!==evaluationHref)history.replaceState(null,'',location.pathname+location.search+evaluationHref);
-  if(state.view!==EMPLOYEE_EVALUATION_SECTION){routeSerial++;stopTimeTrackerClock();}
-  state.view=EMPLOYEE_EVALUATION_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
+  const selection=parseEmployeeEvaluationRecordHash(hash);
+  const target=selection?.href||employeeEvaluationHref(parseEmployeeEvaluationView(hash));
+  if(hash!==target)history.replaceState(null,'',location.pathname+location.search+target);
+  if(state.view!==EMPLOYEE_EVALUATION_SECTION)stopTimeTrackerClock();
+  routeSerial++;
+  if(selection)evaluationSidebarSnapshot=null;
+  approvedRouteHash=target;
+  state.view=EMPLOYEE_EVALUATION_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=!!selection;
   state.boardManage=false;state.edit=false;state.error='';
-  render();return;
+  render();
+  if(selection)await openSavedApplicationRecord(selection,'evaluation');
+  return;
  }
  if(parts[0]===TOOL_TRACEABILITY_SECTION){
   const selection=parseToolTraceabilityRecordHash(hash);
@@ -9183,7 +9206,7 @@ async function onRoute(){
   state.view=TOOL_TRACEABILITY_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=!!selection;
   state.boardManage=false;state.edit=false;state.error='';
   render();
-  if(selection)await openToolTraceabilitySavedRecord(selection);
+  if(selection)await openSavedApplicationRecord(selection,'tools');
   return;
  }
  if(parts[0]===DDA_ROUTE_SECTION){
@@ -9457,6 +9480,11 @@ async function onRoute(){
   if(parts[1]===MATERIAL_SOURCING_BOARD_ID&&(!parts[2]||parts[2]==='sourcing')){
    const target='#/material-sourcing'+(hash.includes('?')?'?'+hash.split('?').slice(1).join('?'):'');
    history.replaceState(null,'',location.pathname+location.search+target);
+   return onRoute();
+  }
+  if(parts[1]===WORK_MANAGEMENT_BOARD_IDS.evaluation&&parts[2]==='native'&&parts[3]==='evaluation'){
+   const selection=parseEmployeeEvaluationRecordHash(hash,WORK_MANAGEMENT_BOARD_IDS.evaluation);
+   history.replaceState(null,'',location.pathname+location.search+(selection?.href||EMPLOYEE_EVALUATION_ROUTE));
    return onRoute();
   }
   if(parts[1]===WORK_MANAGEMENT_BOARD_IDS.evaluation&&!parts[2]&&state.boards.some(board=>board.id===parts[1])){
@@ -20174,7 +20202,7 @@ window.addEventListener('hashchange',()=>{
   }
  }
  const evaluationView=parseEmployeeEvaluationView(nextHash);
- if(evaluationView&&evaluationSidebarScope()&&workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
+ if(evaluationView&&!parseEmployeeEvaluationRecordHash(approvedRouteHash)&&evaluationSidebarScope()&&workspaceApplicationRouteAccess(nextHash,state.context?.workspace_id).allowed){
   const previous=approvedRouteHash;
   const selected=syncEmployeeEvaluation.select({userId:auth.userId,workspaceId:state.context.workspace_id,view:evaluationView});
   if(selected===true){
