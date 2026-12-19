@@ -143,22 +143,39 @@ export function projectFuelTrackApprovals(snapshot){
   decisionsToday:Number(summary.decisionsToday),pendingCount:Number(summary.pendingCount),pending};
 }
 export function projectFuelTrackLightFuels(snapshot){
- if(!snapshot||snapshot.role!=='Admin')return null;
+ if(!snapshot||!['Admin','User'].includes(snapshot.role)||
+    !Array.isArray(snapshot.rows)||!snapshot.summary)return null;
+ const admin=snapshot.role==='Admin';
  const summary=snapshot.summary;
- if(!['activeQueue','completed','completedToday','overdueCount'].every(k=>validCount(summary[k])))return null;
- const queue=snapshot.rows.filter(r=>!r.summary_only&&['approved','refueling_done'].includes(r.state)).map(r=>({
-   id:r.id,requestor:r.requestor_name.slice(0,120),type:r.kind,revision:Number(r.revision),
-   status:r.state==='approved'?'Awaiting Refueling':'Refueling Done',
-   reference:reference(r).slice(0,120),createdAt:r.created_at,
-   ...(typeof r.details?.purpose==='string'&&r.details.purpose.trim()?{purpose:r.details.purpose.slice(0,500)}:{})
- }));
- const recent=snapshot.rows.filter(r=>!r.summary_only&&r.state==='completed').slice(0,100).map(r=>({
-  id:r.id,requestor:r.requestor_name.slice(0,120),
-  reference:reference(r).slice(0,120),completedAt:r.completed_at
- }));
+ const required=admin?
+  ['activeQueue','completed','completedToday','overdueCount']:
+  ['total','approved','refuelingDone','completed'];
+ if(!required.every(k=>validCount(summary[k])))return null;
+ const queue=snapshot.rows.filter(r=>['approved','refueling_done'].includes(r.state)&&
+   (admin?!r.summary_only:true)).map(r=>{
+    const summaryOnly=r.summary_only===true;
+    return {
+     id:r.id,requestor:String(r.requestor_name||'Member').slice(0,120),type:r.kind,
+     ...(admin&&!summaryOnly?{revision:Number(r.revision)}:{}),
+     status:r.state==='approved'?'Awaiting Refueling':'Refueling Done',
+     reference:(summaryOnly?'FT-'+String(r.id).replace(/-/g,'').slice(0,12).toUpperCase():
+      reference(r)).slice(0,120),
+     createdAt:r.created_at,
+     ...(!summaryOnly&&typeof r.details?.purpose==='string'&&r.details.purpose.trim()?
+      {purpose:r.details.purpose.slice(0,500)}:{})
+    };
+   });
+ const recent=admin?snapshot.rows.filter(r=>!r.summary_only&&r.state==='completed')
+  .slice(0,100).map(r=>({
+   id:r.id,requestor:r.requestor_name.slice(0,120),
+   reference:reference(r).slice(0,120),completedAt:r.completed_at
+  })):[];
  return {status:'VERIFIED_READ',boardId:snapshot.boardId,workspaceId:snapshot.workspaceId,
-  activeCount:Number(summary.activeQueue),processedCount:Number(summary.completed),
-  completedToday:Number(summary.completedToday),overdueCount:Number(summary.overdueCount),
+  activeCount:admin?Number(summary.activeQueue):
+   Number(summary.approved)+Number(summary.refuelingDone),
+  processedCount:Number(summary.completed),
+  completedToday:admin?Number(summary.completedToday):null,
+  overdueCount:admin?Number(summary.overdueCount):0,
   queue,recent};
 }
 
