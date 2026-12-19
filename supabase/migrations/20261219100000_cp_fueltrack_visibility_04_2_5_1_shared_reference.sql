@@ -113,9 +113,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.fueltrack_v3_shared_summary_read(uuid, integer)
-  from public, anon, authenticated;
-grant execute on function public.fueltrack_v3_shared_summary_read(uuid, integer)
-  to authenticated;
 comment on function public.fueltrack_v3_shared_summary_read(uuid, integer) is
   'CP-FUELTRACK-VISIBILITY-04.2.5.1: signed field-limited shared FuelTrack summary with safe display references and completion timestamps; no private request details or mutation authority.';
