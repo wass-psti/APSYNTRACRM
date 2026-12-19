@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      MRH_TEST_TOOLS: ${{ runner.temp }}/mrh-signed-tools
-      TMPDIR: ${{ runner.temp }}
+      MRH_TEST_TOOLS: /tmp/mrh-signed-tools
+      TMPDIR: /tmp
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          stacks=("${RUNNER_TEMP}"/cp-tt-crm-02a8-*)
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
           test "${#stacks[@]}" = 1
           umask 077
           npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/mrh-stack-status.json"
@@ -52,7 +52,7 @@ jobs:
         if: always()
         run: |
           shopt -s nullglob
-          for stack in "${RUNNER_TEMP}"/cp-tt-crm-02a8-*; do
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
             npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
           done
           rm -f "$RUNNER_TEMP/mrh-stack-status.json"
