@@ -192,7 +192,13 @@ export function FundTrackerRequestWizard(props: Props) {
           <textarea id="frt-wizard-description" name="description" rows={4} required maxLength={2500} placeholder="Describe the purpose, project details, or requirements..." />
           <small>Provide context and justification for this expense</small>
         </div>
-        <Field label="Order/Project No." optional name="orderIntakeNo" placeholder="e.g., OI-2026-001" hint="Reference for tracking" />
+        <div className="frt-wizard-grid">
+          <Field label="Order/Project No." optional name="orderIntakeNo" placeholder="e.g., OI-2026-001" hint="Reference for tracking" />
+          <div className="frt-wizard-field">
+            <label>Check Number <small>Optional</small></label>
+            <div className="frt-wizard-optional-note">Set in Basic Info</div>
+          </div>
+        </div>
         <div className="frt-wizard-field"><label htmlFor="frt-wizard-onBehalfOf">On Behalf Of <small>Optional</small></label><input id="frt-wizard-onBehalfOf" name="onBehalfOf" type="text" minLength={2} maxLength={120} autoComplete="off" placeholder="Name of the person this is for" /><small>You remain the requestor of this request.</small></div>
         {props.editing ? <><p className="frt-wizard-source-note">Saving updates this request and keeps its voucher number.</p></> : null}
       </section>
