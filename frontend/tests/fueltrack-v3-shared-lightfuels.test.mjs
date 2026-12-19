@@ -7,48 +7,63 @@ import {fuelTrackLightFuelsModel,renderFuelTrackLightFuels} from '../fueltrack-v
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
 const workspace='11111111-1111-4111-8111-111111111111';
 const mine='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-const shared='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const shared='bbbbbbbb-bbbb-4bbb-8bbb-cccccccccccc';
+const mineDone='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const done='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const stamp='2026-12-19T02:00:00Z';
-const sharedRow=(id,state,reference)=>({
+const activeAt='2026-12-19T02:00:00Z';
+const sharedAt='2026-12-18T02:00:00Z';
+const mineDoneAt='2026-12-17T02:00:00Z';
+const doneAt='2026-12-16T02:00:00Z';
+const ownCompletedAt='2026-12-17T02:30:00Z';
+const sharedRow=(id,state,reference,createdAt,updatedAt=createdAt)=>({
  id,kind:'vehicle',state,revision:1,requestor_name:'Shared Employee',
- reference,created_at:stamp,updated_at:stamp,completed_at:state==='completed'?stamp:null,is_mine:id===mine
+ reference,created_at:createdAt,updated_at:updatedAt,
+ completed_at:state==='completed'?createdAt===mineDoneAt?ownCompletedAt:doneAt:null,
+ is_mine:id===mine||id===mineDone
 });
 const personal={
  status:'VERIFIED_READ',boardId:board,workspaceId:workspace,role:'User',
- rows:[{id:mine,kind:'vehicle',state:'approved',revision:1,
-  requestor_name:'Dionny',details:{plate:'YKE 394'},created_at:stamp,is_mine:true}],
- summary:{total:1,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:0,
-  }
+ rows:[
+  {id:mine,kind:'vehicle',state:'approved',revision:1,requestor_name:'Dionny',
+   details:{plate:''},created_at:activeAt,updated_at:activeAt,is_mine:true},
+  {id:mineDone,kind:'vehicle',state:'completed',revision:1,requestor_name:'Dionny',
+   details:{plate:''},created_at:mineDoneAt,updated_at:'2026-12-19T03:00:00Z',is_mine:true}
+ ],
+ summary:{total:2,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:1}
 };
 const sharedSummary={
  status:'VERIFIED_SHARED_SUMMARY_READ',boardId:board,workspaceId:workspace,role:'User',
- rows:[sharedRow(mine,'approved','YKE 394'),sharedRow(shared,'refueling_done','GAN 8289'),
-  sharedRow(done,'completed','NBD 4744')],
- myRows:[sharedRow(mine,'approved','YKE 394')],
- summary:{total:3,submitted:0,approved:1,rejected:0,refuelingDone:1,completed:1},
- mySummary:{total:1,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:0},
+ rows:[
+  sharedRow(mine,'approved','YKE 394',activeAt),
+  sharedRow(shared,'refueling_done','GAN 8289',sharedAt),
+  sharedRow(mineDone,'completed','DIONNY-REF',mineDoneAt,'2026-12-19T03:00:00Z'),
+  sharedRow(done,'completed','NBD 4744',doneAt)
+ ],
+ myRows:[
+  sharedRow(mine,'approved','YKE 394',activeAt),
+  sharedRow(mineDone,'completed','DIONNY-REF',mineDoneAt,'2026-12-19T03:00:00Z')
+ ],
+ summary:{total:4,submitted:0,approved:1,rejected:0,refuelingDone:1,completed:2},
+ mySummary:{total:2,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:1},
  hasMore:false,hasMoreMine:false,limit:200
 };
 
-test('employee shared LightFuels projection includes active and completed summaries with matching references',()=>{
+test('employee LightFuels uses shared references and completion timestamps for owned and shared rows',()=>{
  const merged=mergeFuelTrackSharedSummary(personal,sharedSummary);
  assert.ok(merged);
  const light=projectFuelTrackLightFuels(merged);
  assert.equal(light.activeCount,2);
- assert.equal(light.processedCount,1);
+ assert.equal(light.processedCount,2);
  assert.equal(light.completedToday,null);
  assert.deepEqual(light.queue.map(r=>r.reference),['YKE 394','GAN 8289']);
- assert.equal(light.recent.length,1);
- assert.equal(light.recent[0].reference,'NBD 4744');
- assert.equal(light.recent[0].completedAt,stamp);
+ assert.deepEqual(light.recent.map(r=>r.reference),['DIONNY-REF','NBD 4744']);
+ assert.equal(light.recent[0].completedAt,ownCompletedAt);
+ assert.equal(light.recent[1].completedAt,doneAt);
  assert.equal(light.queue[1].purpose,undefined);
  const model=fuelTrackLightFuelsModel({snapshot:light,boardId:board,workspaceId:workspace});
  assert.ok(model);
  const html=renderFuelTrackLightFuels({snapshot:light,boardId:board,workspaceId:workspace,actionEnabled:false});
- assert.match(html,/YKE 394/);
- assert.match(html,/GAN 8289/);
- assert.match(html,/NBD 4744/);
+ for(const reference of ['YKE 394','GAN 8289','DIONNY-REF','NBD 4744'])assert.ok(html.includes(reference));
  assert.doesNotMatch(html,/data-action="(?:ft3-mark-refueled|ft3-open-receipt|ft3-attach-receipt|ft3-view-receipt|ft3-verify-receipt)"/);
 });
 
