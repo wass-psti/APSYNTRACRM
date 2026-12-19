@@ -144,7 +144,8 @@ try{
    assert.equal(await page.locator('[data-ft3-receipt="'+ids[2]+'"]').count(),1);
    checks+=2;
    await mount("new-request",false,false,"User");
-   assert.equal(await page.locator(".ft3-receipt-action").count(),1,"request owner receives LightFuels receipt link");
+   assert.equal(await page.locator(".ft3-receipt-action").count(),2,"vehicle and container request forms each retain the LightFuels receipt link");
+   assert.equal(await page.locator(".ft3-receipt-action:visible").count(),1,"request owner sees one receipt link in the active request form");
    checks++;
    await mount("lightfuels",false,false,"User");
    await responsive("lightfuels-user");

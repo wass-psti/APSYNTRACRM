@@ -27,7 +27,7 @@ apply "$primary" sql/tests/fueltrack-v3-backend-core-fixture.sql
 apply "$primary" supabase/migrations/20261110021141_fueltrack_v3_backend_core.sql
 apply "$primary" supabase/migrations/20261110021200_fueltrack_v3_board_receipts.sql
 apply "$primary" supabase/migrations/20261110163848_fueltrack_v3_module_scoped_workflows.sql
-apply "$primary" supabase/migrations/20261217150000_cp_fueltrack_user_owned_refueling_receipts_01a.sql
+apply "$primary" supabase/migrations/20261219114817_cp_fueltrack_user_owned_refueling_receipts_01a.sql
 apply "$primary" sql/tests/fueltrack-v3-backend-core-acceptance.sql
 apply "$primary" sql/tests/fueltrack-v3-board-receipt-acceptance.sql
 # Require the dedicated M3 suite's success marker, not just an unused SQL file.
@@ -53,7 +53,7 @@ echo 'FT3_USER_OWN_REFUELING_ACCEPTANCE_PASS'
 # Reapply after records exist; all links are nonnull and migrations are repeat-safe.
 apply "$primary" supabase/migrations/20261110021200_fueltrack_v3_board_receipts.sql
 apply "$primary" supabase/migrations/20261110163848_fueltrack_v3_module_scoped_workflows.sql
-apply "$primary" supabase/migrations/20261217150000_cp_fueltrack_user_owned_refueling_receipts_01a.sql
+apply "$primary" supabase/migrations/20261219114817_cp_fueltrack_user_owned_refueling_receipts_01a.sql
 apply "$primary" supabase/migration-candidates/cp-crm-unified-visibility-vis01-fueltrack-shared-summary.sql
 echo 'PASS: module-scoped workflows, Board links, private receipts, denials and migration reapplication'
 echo '== FUELTRACK: legacy unlinked-row preflight must fail before schema write =='
