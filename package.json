@@ -71,7 +71,12 @@
     "build:overview-three": "node scripts/build-overview-three-host.mjs",
     "test:global-search:browser": "node scripts/cp-crm-global-search-02a-browser.mjs",
     "build:fund-tracker-solid": "node scripts/build-fund-tracker-solid-host.mjs",
-    "typecheck:fund-tracker-solid": "tsc --noEmit -p tsconfig.fundtracker-solid.json"
+    "typecheck:fund-tracker-solid": "tsc --noEmit -p tsconfig.fundtracker-solid.json",
+    "build:fund-tracker-react-dashboard": "node scripts/build-fund-tracker-react-dashboard.mjs",
+    "test:fund-tracker-react-dashboard": "node scripts/test-fund-tracker-react-dashboard.mjs",
+    "test:fund-tracker-react-registry": "node scripts/test-fund-tracker-react-registry.mjs",
+    "test:fund-tracker-react-detail": "node scripts/test-fund-tracker-react-detail.mjs",
+    "test:fund-tracker-react-manual-opex": "node scripts/test-fund-tracker-react-manual-opex.mjs"
   },
   "type": "module",
   "name": "apsyntra-crm",

@@ -63,7 +63,8 @@ export function fundTrackerAssets(manifest) {
     "frontend/fund-tracker-application.css",
     "frontend/apsyntra-styles.bundle.css",
     "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js",
-    "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css"
+    "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css",
+    "frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js"
 ].map(path => prefix + path);
   return paths.map(path => {
     const file = manifest.files.find(entry => entry.path === path);
