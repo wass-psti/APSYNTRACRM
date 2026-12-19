@@ -25,15 +25,6 @@
         description: "Pump repair and service",
         status: "active",
       };
-      const modules = [
-        {
-          key: "pump-maintenance",
-          name: "Pump Maintenance",
-          description: "Pump repair and service",
-          recordType: "Work order",
-        },
-      ];
-
       window.__globalSearchErrorCount = 0;
       window.__globalSearchNavigated = null;
       window.__globalSearchController = startGlobalSearch({
@@ -74,6 +65,12 @@
         },
         getNavigation: () => [
           {
+            title: "Pump Maintenance",
+            subtitle: "Pump repair and service",
+            href: "#/pump-maintenance",
+            isApplication: true,
+          },
+          {
             title: "Pump Control",
             subtitle: "Navigation",
             href: "#/pump",
@@ -86,7 +83,6 @@
             href: item.href,
           };
         },
-        modules,
         onError: () => {
           window.__globalSearchErrorCount += 1;
         },

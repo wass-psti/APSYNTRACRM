@@ -201,6 +201,46 @@ export function installForegroundDetailsMenus(root, {
   return cleanup;
 }
 
+// TradeLink's table can clip ordinary floating panels. If the anchored
+// popover cannot open, the same actions stay in a native dialog, not a copy.
+function openTradeLinkActionDialog(menu, trigger, onDismiss) {
+  if (!menu.matches?.('dialog[data-tradelink-action-menu]') ||
+      typeof menu.showModal !== 'function') return null;
+
+  const popover = menu.getAttribute('popover');
+  const release = registerOpenDropdown(trigger, menu, onDismiss);
+  if (!release) return null;
+  const onCancel = event => {
+    event.preventDefault();
+    onDismiss();
+    trigger.focus({preventScroll: true});
+  };
+  let closed = false;
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    menu.removeEventListener('cancel', onCancel);
+    if (menu.open) menu.close();
+    menu.removeAttribute('data-tl-actions-fallback');
+    const closeButton = menu.querySelector('[data-tl-actions-close]');
+    if (closeButton) closeButton.hidden = true;
+    if (popover !== null) menu.setAttribute('popover', popover);
+    release();
+  };
+  const closeButton = menu.querySelector('[data-tl-actions-close]');
+  if (closeButton) closeButton.hidden = false;
+  menu.removeAttribute('popover');
+  menu.setAttribute('data-tl-actions-fallback', '');
+  menu.addEventListener('cancel', onCancel);
+  try {
+    menu.showModal();
+  } catch {
+    cleanup();
+    return null;
+  }
+  return cleanup;
+}
+
 function installPopoverTarget(root, trigger) {
   const doc = root.ownerDocument || globalThis.document;
   const id = trigger.getAttribute('data-aps-popover-target');
@@ -231,6 +271,13 @@ function installPopoverTarget(root, trigger) {
       close();
       return;
     }
+    let placed = false;
+    const fallback = () => {
+      stop = allowAnchorFallback && !disposed && trigger.isConnected && menu.isConnected
+        ? openTradeLinkActionDialog(menu, trigger, close)
+        : null;
+      trigger.setAttribute('aria-expanded', String(!!stop));
+    };
     stop = showForegroundPopover(menu, trigger, {
       kind: 'menu',
       placement: 'bottom-end',
@@ -240,15 +287,25 @@ function installPopoverTarget(root, trigger) {
         stop = null;
         trigger.setAttribute('aria-expanded', 'false');
       },
+      onPlaced: () => { placed = true; },
       onPlacementFailure: () => {
-        stop = null;
-        trigger.setAttribute('aria-expanded', 'false');
+        if (!placed) fallback();
+        else {
+          stop = null;
+          trigger.setAttribute('aria-expanded', 'false');
+        }
       }
     });
-    trigger.setAttribute('aria-expanded', String(!!stop));
+    if (!stop) fallback();
+    else trigger.setAttribute('aria-expanded', 'true');
   }
 
   function onMenuClick(event) {
+    if (event.target.closest?.('[data-tl-actions-close]')) {
+      close();
+      trigger.focus({preventScroll: true});
+      return;
+    }
     if (!event.target.closest?.('button[data-action],a[href]')) return;
     queueMicrotask(() => {
       if (!disposed) close();
@@ -301,16 +358,29 @@ export function startForegroundDropdownExperience(root = globalThis.document?.bo
 
   const observer = new Observer(records => {
     if (!running) return;
-    for (const record of records) {
-      if (record.type === 'childList') record.addedNodes.forEach(scan);
-    }
     for (const [trigger, controller] of controllers) {
       if (!trigger.isConnected || !controller.menu.isConnected) {
         controller.destroy();
         controllers.delete(trigger);
       }
     }
+    for (const record of records) {
+      if (record.type === 'childList') record.addedNodes.forEach(scan);
+    }
   });
+  // A React update can keep the button while replacing only its menu. Resolve
+  // a missing or stale pair during click capture, before the trigger listener.
+  function ensureClickTarget(event) {
+    const trigger = event.target.closest?.('[data-aps-popover-target]');
+    if (!trigger) return;
+    const controller = controllers.get(trigger);
+    if (controller && !controller.menu.isConnected) {
+      controller.destroy();
+      controllers.delete(trigger);
+    }
+    attach(trigger);
+  }
+  root.addEventListener('click', ensureClickTarget, true);
   observer.observe(root, {subtree: true, childList: true});
   scan(root);
 
@@ -318,6 +388,7 @@ export function startForegroundDropdownExperience(root = globalThis.document?.bo
     if (!running) return;
     running = false;
     observer.disconnect();
+    root.removeEventListener('click', ensureClickTarget, true);
     cleanDetails();
     for (const controller of controllers.values()) controller.destroy();
     controllers.clear();

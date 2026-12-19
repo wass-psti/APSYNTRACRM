@@ -1,11 +1,12 @@
 import {lucideMarkup} from './lucide-icons.js?v=cp-chatroom-01a-20261207';
-import { filterNotificationItems } from "./notification-inbox.js?v=cp-crm-notifications-01a6-20261211";
+import { filterNotificationItems } from "./notification-inbox.js?v=cp-crm-notifications-01a6-20261211-ft-bell39";
 
 export const SOURCE_LABELS = Object.freeze({
   timetracker: "TimeTracker",
   "order-intake": "Order Intake",
   intracom: "IntraCom",
   chatroom: "Chatroom",
+  fueltrans: "FuelTrans Support",
   fm1: "FM1 Ticketing",
   tradelink: 'TradeLink',
 });
@@ -60,6 +61,7 @@ const sourceIcons = {
   "order-intake": "clipboard-list",
   intracom: "messages-square",
   chatroom: "message-circle",
+  fueltrans: "ticket",
   fm1: "ticket",
   tradelink: "link",
 };

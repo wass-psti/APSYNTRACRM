@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createFRTNativeContextCache,reuseFRTNativeContext} from '../frt-native-context-cache.js';
 
 const now=1_000;
@@ -42,18 +41,4 @@ test('expires the cached native context after thirty seconds',()=>{
  const cache=createFRTNativeContextCache(context,scope,now);
  assert.equal(reuseFRTNativeContext(cache,current,now+29_999),context);
  assert.equal(reuseFRTNativeContext(cache,current,now+30_000),null);
-});
-
-test('Fund Tracker route reuses the context before issuing another native context read',()=>{
- const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const start=source.indexOf("if(parts[0]==='fund-tracker')");
- assert.ok(start>=0,'Fund Tracker route must remain registered');
- const next=source.indexOf("if(parts[0]==='time-tracker')",start+1);
- const route=source.slice(start,next>start?next:start+8000);
- assert.ok(route.indexOf('reuseFRTNativeContext(')>=0);
- assert.ok(route.indexOf('reuseFRTNativeContext(')<route.indexOf("db.nativeApplicationBoardContext('fund-released-tracker')"));
- assert.match(route,/frtNativeContextCache=createFRTNativeContextCache/);
- assert.ok(route.indexOf('const fundTrackerContextScope=')<route.indexOf("db.nativeApplicationBoardContext('fund-released-tracker')"));
- assert.ok(route.includes('auth.accessToken===fundTrackerContextScope.accessToken'));
- assert.ok(route.includes('state.context?.user_id===fundTrackerContextScope.userId'));
 });

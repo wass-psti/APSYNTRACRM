@@ -1,3 +1,4 @@
+import {rejectRequestControls} from './support-frt-request-controls.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {frtReferenceActions,projectFundTrackerRegistry} from '../apps/FundTracker/registry-model.js';
@@ -20,10 +21,10 @@ function fixture(options={}){
  const flag=Object.hasOwn(options,'flag')?options.flag:true;
  let count=0;
  const auth={userId:actorId,async getVerifiedUser(){return {id:++count>1&&changed?second:actorId}}};
- const api={async context(){return {user_id:actorId,workspace_id:ws,profile:{status:'active'}}},async rpc(name,args){
+ const api={async context(){return {user_id:actorId,workspace_id:ws,profile:{status:'active'}}},async rpc(name,args){rejectRequestControls(name);
   if(name==='frt_bootstrap')return {membership:{user_id:actorId,workspace_id:ws,enabled:true,status:'active',role},companies:[{code:'WASS',name:'WASS'},{code:'WAO',name:'WAO'}]};
   if(name==='frt_board_dashboard_safe')return {total_requests:2,pending:2,in_progress:0,completed:0,pending_liquidation_count:0};
-  if(name==='frt_board_list_safe')return args.p_company==='WASS'?[mockRow(own,'WASS',flag),mockRow(other,'WASS',undefined)]:[mockRow(foreign,invalidCompany?'PSTI':'WAO',false)];
+  if(name==='frt_board_list_page_safe'){const rows=args.p_company==='WASS'?[mockRow(own,'WASS',flag),mockRow(other,'WASS',undefined)]:[mockRow(foreign,invalidCompany?'PSTI':'WAO',false)];return {rows,totalCount:rows.length,hasMore:false,nextCursor:null};}
   if(name==='frt_liquidation_aging_company')return null;
   throw Error('Unexpected RPC '+name);
  }};

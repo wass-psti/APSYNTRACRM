@@ -52,8 +52,8 @@ begin
  if not denied then raise exception 'USER_APPROVE_ALLOWED';end if;
  denied:=false;
  begin perform public.fueltrack_v3_mark_refueled(b,rid,1);
- exception when insufficient_privilege then denied:=true;end;
- if not denied then raise exception 'USER_REFUEL_ALLOWED';end if;
+ exception when insufficient_privilege OR serialization_failure then denied:=true;end;
+ if not denied then raise exception 'USER_PREMATURE_REFUEL_ALLOWED';end if;
  denied:=false;
  begin perform public.fueltrack_v3_audit_read(b);
  exception when insufficient_privilege then denied:=true;end;

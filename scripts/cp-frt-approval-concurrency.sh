@@ -6,7 +6,7 @@ finance='00000000-0000-4000-8000-000000000003'
 gm='00000000-0000-4000-8000-000000000004'
 psql_in -q <<SQL
 INSERT INTO public.frt_memberships(workspace_id,user_id,role,enabled,status)
-VALUES('$ws','$finance','FINANCE_APPROVER',true,'active'),('$ws','$gm','GENERAL_MANAGER',true,'active')
+VALUES('$ws','$finance','FINANCE_MANAGER',true,'active'),('$ws','$gm','GENERAL_MANAGER',true,'active')
 ON CONFLICT(workspace_id,user_id) DO UPDATE SET role=excluded.role,enabled=true,status='active';
 SQL
 scalar(){ psql_in -Atq -c "$1"; }

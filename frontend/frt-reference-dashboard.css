@@ -172,6 +172,20 @@
  .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-steps>div>span{width:18px;height:18px}
  .frt-wizard-backdrop .frt-wizard-modal .modal-actions{padding-block:7px;gap:6px}
 }
+/* Short desktop/tablet viewports need the same dedicated form scroll area as mobile. */
+@media(max-height:600px){
+ .frt-wizard-backdrop .frt-wizard-modal .modal-head{padding-top:8px;padding-bottom:0}
+ .frt-wizard-backdrop .frt-wizard-modal .modal-head h2{font-size:18px}
+ .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-intro{padding-bottom:4px}
+ .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-steps{padding-block:4px;gap:5px}
+ .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-steps>div{padding-block:5px}
+ .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-steps>div>span{width:22px;height:22px}
+ .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-summary{padding-block:4px 6px}
+ .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-scroll{padding-block:8px}
+ .frt-wizard-backdrop .frt-wizard-modal [data-frt-draft-status]{padding-block:4px;line-height:1.3}
+ .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-counter{padding-bottom:2px}
+ .frt-wizard-backdrop .frt-wizard-modal .modal-actions{padding-block:6px;gap:6px}
+}
 @media(prefers-reduced-motion:reduce){.frt-wizard-field input,.frt-wizard-field select,.frt-wizard-field textarea{transition:none}}
 
 .frt-wizard-recipient-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}

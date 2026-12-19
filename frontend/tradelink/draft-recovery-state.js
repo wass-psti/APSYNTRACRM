@@ -1,11 +1,11 @@
 // Local input snapshots are not authoritative documents or permission grants.
-import {TRADELINK_MAX_ITEMS} from './limits.js';
+import {TRADELINK_MAX_ITEMS,TRADELINK_MAX_DESCRIPTION_CHARS} from './limits.js';
 export const RECOVERY_SCHEMA=1;
 export const RECOVERY_MAX_BYTES=4*1024*1024;
 export const RECOVERY_TYPES=Object.freeze(['esi','quotation','packing','delivery','payment','po']);
 export const RECOVERY_FIELDS=Object.freeze([
  'documentType','documentNumber','documentStatus','date','dueDate','vendorId','quoteStatus',
- 'customerName','customerContact','customerAddress','referenceNumber','customerTin','customerEmail','customerPhone','currency',
+ 'customerName','customerContact','customerAddress','referenceNumber','customerTin','customerEmail','customerPhone','drIncludePricing','currency',
  'vatType','discountType','discountValue','exchangeRate','checkedBy','deliveredBy','receivedBy',
  'verifiedBy','approvedBy','verifiedByEmail','approvedByEmail','paymentParticulars','cashAmount',
  'chequeAmount','bankName','chequeNumber','validity','deliveryCommitment','paymentTerms',
@@ -37,7 +37,7 @@ function validRecoveryLine(line){
  return line!==null&&typeof line==='object'&&!Array.isArray(line)&&
  Object.entries(line).every(([key,text])=>{
   if(!RECOVERY_LINE_FIELDS.includes(key)||typeof text!=='string')return false;
-  const max=key==='id'?120:key==='kind'?4:key==='description'?2000:RECOVERY_MAX_BYTES;
+  const max=key==='id'?120:key==='kind'?4:key==='description'?TRADELINK_MAX_DESCRIPTION_CHARS:RECOVERY_MAX_BYTES;
   return text.length<=max;
  });
 }

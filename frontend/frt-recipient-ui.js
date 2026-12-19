@@ -40,6 +40,7 @@ export async function mountFRTRecipientUI(view,{client,scope}={}){
  };
  const fill=r=>{
   for(const [name,field] of Object.entries(fields))field.value=r?.[name]||'';
+  view.dispatchEvent?.(new Event('frt-wizard-sync'));
   activeId=r?.id||null;qrInput.value='';enable();
  };
  const load=async()=>{

@@ -1,3 +1,4 @@
+import {rejectRequestControls} from './support-frt-request-controls.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadFRTArchive,restoreFRTRequest} from '../frt-archive.js';
@@ -15,7 +16,7 @@ function fixture(role='GENERAL_MANAGER'){
  const auth={userId:user,async getVerifiedUser(){return {id:user}}};
  const api={
   async context(){return {user_id:user,workspace_id:workspace,profile:{status:'active'}}},
-  async rpc(name,args){
+  async rpc(name,args){rejectRequestControls(name);
    if(name==='frt_bootstrap')return {membership:{user_id:user,workspace_id:workspace,
     status:'active',enabled:true,role},companies};
    if(name==='frt_archive_list')return archived?[{
@@ -64,11 +65,11 @@ test('General Manager restores an archived request and verifies it disappears fr
  assert.equal(result.status,'RESTORED');assert.equal(f.archived,false);
  assert.equal((await loadFRTArchive({...f,...scope})).requests.length,0);
 });
-test('non-General Manager cannot restore an archived request',async()=>{
- const f=fixture('FINANCE_MANAGER');
+test('a requestor cannot restore an archived request',async()=>{
+ const f=fixture('REQUESTOR');
  await assert.rejects(()=>restoreFRTRequest({...f,workspaceId:workspace,
-  companyCode:'WASS',expectedRole:'FINANCE_MANAGER',requestId:request}),
-  /existing General Manager/);
+  companyCode:'WASS',expectedRole:'REQUESTOR',requestId:request}),
+  /Only Finance or an administrator/);
  assert.equal(f.archived,true);
 });
 test('signed role or company changes reject archive reads',async()=>{
@@ -102,7 +103,7 @@ test('archive action is reachable through the existing signed request detail wor
 });
 
 
-test('archive modal delegates only its enabled restore button to the existing action',()=>{
+test('archive modal delegates only its enabled recover and remove buttons',()=>{
  const view=new EventTarget(),calls=[];
  view.querySelector=selector=>selector==='.frt-archive-panel'?{}:null;
  const button={dataset:{requestId:request},disabled:false};
@@ -112,7 +113,7 @@ test('archive modal delegates only its enabled restore button to the existing ac
  const click=element=>{
   const event=new Event('click',{cancelable:true});
   Object.defineProperty(event,'target',{value:{closest:selector=>
-   selector==='.frt-archive-panel [data-action="frt-archive-restore"]'?element:null}});
+   selector==='.frt-archive-panel :is([data-action="frt-archive-restore"],[data-action="frt-request-delete"])'?element:null}});
   view.dispatchEvent(event);
   return event.defaultPrevented;
  };

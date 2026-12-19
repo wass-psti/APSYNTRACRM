@@ -1,15 +1,18 @@
 /** CP-FRT-SEC12 / EXEC-02: signed FRT board projection. READ ONLY.
  * Uses existing Supabase RPCs and the existing FRT domain session/role guard.
- * Financial data crosses only as company-scoped aggregates; individual request
- * amounts, requester identities, banking data and raw row payloads stay excluded.
+ * Register rows carry the request amount and requestor name, which every Fund Tracker
+ * member may see (product decision 2026-12-17). Banking data and raw rows stay excluded.
  */
 import {projectFRTICSnapshot} from './frt-intercompany-client.js';
+import {projectFRTControls,readFRTOpex,readFRTRegisterRows} from './frt-request-controls.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const roles=new Set(['GENERAL_MANAGER','FINANCE_MANAGER','FINANCE_APPROVER','REQUESTOR']);
 const companyPattern=/^[A-Za-z0-9_-]{1,32}$/;
 const maxName=120;
 const approvalStages=new Set(['pending_finance_approval','pending_gm_approval','approved_for_release','released','closed','blocked','rejected','unknown']);
 const approvalProjection=item=>item.approval_stage===undefined?{}:{approvalStage:approvalStages.has(item.approval_stage)?item.approval_stage:'unknown'};
+const liquidationStates=new Set(['NOT_SUBMITTED','SUBMITTED','UNDER_REVIEW','APPROVED','RETURNED']);
+const liquidationProjection=item=>liquidationStates.has(item.liquidation_status)?{liquidationStatus:item.liquidation_status}:{};
 const validCount=n=>Number.isSafeInteger(n)&&n>=0;
 export function projectFRTAging(raw,companyCode){
  const keys=['pending_total','awaiting_bank_execution','on_track','due_soon','overdue','completed'];
@@ -56,6 +59,64 @@ function projectFinancialAnalytics(raw,companyCode){
 /** Read-only cross-company FRT search through the existing restricted safe-list RPC.
  * Uses only the restricted safe-list projection; never returns amounts, banking or requester data.
  */
+export async function loadFRTCompanyRequests({api,workspaceId,companyCode,search='',pageSize=100}={}){
+ if(!api||!uuid.test(workspaceId||'')||!companyPattern.test(companyCode||'')||
+    !Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100)
+  throw new TypeError('Invalid FRT company page request');
+ const query=typeof search==='string'?search.trim().slice(0,120):'';
+ const rows=[],seen=new Set();let cursor=null,totalCount=null,pageCount=0,complete=true;
+ while(true){
+  pageCount++;
+  let response;
+  try{
+   response=await api.rpc('frt_board_list_page_safe',{
+    p_workspace_id:workspaceId,p_company:companyCode,p_search:query,
+    p_after_created_at:cursor?.createdAt??null,p_after_id:cursor?.id??null,p_limit:pageSize
+   });
+  }catch(error){
+   if(error?.code!=='PGRST202'&&error?.message!=='Unexpected RPC frt_board_list_page_safe')throw error;
+   const legacy=await api.rpc('frt_board_list_safe',{
+    p_workspace_id:workspaceId,p_company:companyCode,p_search:query
+   });
+   if(!Array.isArray(legacy)||legacy.length>100)throw new Error('FRT legacy safe-list response invalid');
+   const legacyIds=new Set();
+   for(const row of legacy){const id=String(row?.id||'').toLowerCase();if(!uuid.test(id)||legacyIds.has(id))throw new Error('FRT legacy safe-list contains an invalid or repeated request');legacyIds.add(id);}
+   return {rows:legacy,totalCount:null,complete:false,pageCount:1,hasMore:legacy.length===100};
+  }
+  if(!response||!Array.isArray(response.rows)||response.rows.length>pageSize||
+     !Number.isSafeInteger(response.totalCount)||response.totalCount<0||
+     typeof response.hasMore!=='boolean')
+   throw new Error('FRT cursor page response invalid');
+  if(totalCount===null)totalCount=response.totalCount;
+  else if(response.totalCount!==totalCount)throw new Error('FRT register changed while pages were loading; refresh to retry');
+  if(response.hasMore&&response.rows.length!==pageSize)throw new Error('FRT cursor page is incomplete before its continuation');
+  for(const row of response.rows){
+   const id=String(row?.id||'').toLowerCase();
+   if(!uuid.test(id)||seen.has(id))throw new Error('FRT cursor page contains an invalid or repeated request');
+   seen.add(id);rows.push(row);
+  }
+  if(response.hasMore){
+   const next=response.nextCursor;
+   const lastRow=response.rows.at(-1);
+   if(!next||!uuid.test(next.id||'')||typeof next.createdAt!=='string'||
+      !Number.isFinite(Date.parse(next.createdAt))||!lastRow||
+      String(lastRow.id).toLowerCase()!==next.id.toLowerCase()||
+      !lastRow.created_at||new Date(lastRow.created_at).toISOString()!==new Date(next.createdAt).toISOString())
+    throw new Error('FRT cursor continuation is invalid');
+   if(cursor&&cursor.createdAt===next.createdAt&&cursor.id.toLowerCase()===next.id.toLowerCase())
+    throw new Error('FRT cursor did not advance');
+   cursor={createdAt:next.createdAt,id:next.id};
+  }else{
+   if(response.nextCursor!==null&&response.nextCursor!==undefined)
+    throw new Error('FRT final page unexpectedly returned a cursor');
+   break;
+  }
+ }
+ if(rows.length!==totalCount)throw new Error('FRT paginated rows do not reconcile to the authoritative count');
+ return {rows,totalCount,complete,pageCount,hasMore:false};
+}
+
+
 export async function searchFRTRequestsReadOnly({auth,api,query,limit=20}={}){
  const q=typeof query==='string'?query.trim().slice(0,120):'';
  if(q.length<2)return [];
@@ -78,13 +139,12 @@ export async function searchFRTRequestsReadOnly({auth,api,query,limit=20}={}){
    throw new Error('FRT company contract invalid');
   seen.add(company.code);companies.push(company.code);
  }
- const pages=await Promise.all(companies.map(companyCode=>api.rpc('frt_board_list_safe',{
-  p_workspace_id:context.workspace_id,p_company:companyCode,p_search:q
- })));
+ const pages=await Promise.all(companies.map(companyCode=>
+  loadFRTCompanyRequests({api,workspaceId:context.workspace_id,companyCode,search:q})));
+ if(pages.some(page=>!page.complete))throw new Error('FRT native search cannot certify a legacy-limited result');
  const rows=[];
  for(let i=0;i<pages.length;i++){
-  if(!Array.isArray(pages[i])||pages[i].length>100)throw new Error('FRT safe-list response invalid');
-  for(const row of pages[i]){
+  for(const row of pages[i].rows){
    if(!uuid.test(row?.id||'')||row?.workspace_id!==context.workspace_id||
       row?.company_code!==companies[i]||!short(row?.title,250)||
       !short(row?.status,70)||!validDate(row?.date_needed)||
@@ -102,7 +162,7 @@ export async function searchFRTRequestsReadOnly({auth,api,query,limit=20}={}){
  return rows.slice(0,limit);
 }
 
-export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeIntercompany=false,searchQuery='',includeAllCompanies=false}={}){
+export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeIntercompany=false,searchQuery='',includeAllCompanies=false,registerLimit=100,opexRange=null,includeOpex=false}={}){
  const result=denied('UNVERIFIED_SIGNED_CONTEXT');
  const search=typeof searchQuery==='string'?searchQuery.trim().slice(0,120):'';
  if(!auth||!api)return denied('SIGNED_AUTH_AND_API_REQUIRED');
@@ -137,26 +197,30 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
   if(!companyPattern.test(selected||'')||!seen.has(selected))
    return denied('UNAUTHORIZED_COMPANY_SELECTION');
 
-  const [dashboard,items,icRead,agingRead]=await Promise.all([
+  const readRows=code=>readFRTRegisterRows({api,workspaceId:context.workspace_id,companyCode:code,search,limit:registerLimit,loadCompany:loadFRTCompanyRequests});
+  const [dashboard,ownPage,icRead,agingRead,opexRead]=await Promise.all([
    api.rpc('frt_board_dashboard_safe',
     {p_workspace_id:context.workspace_id,p_company:selected}),
-   api.rpc('frt_board_list_safe',
-    {p_workspace_id:context.workspace_id,p_company:selected,p_search:search}),
+   readRows(selected),
    includeIntercompany?
     api.rpc('frt_ic_snapshot',{p_workspace_id:context.workspace_id})
      .then(raw=>({raw,available:true,skipped:false})).catch(()=>({raw:null,available:false,skipped:false})):
     Promise.resolve({raw:null,available:false,skipped:true}),
    api.rpc('frt_liquidation_aging_company',{
     p_workspace_id:context.workspace_id,p_company:selected
-   }).then(raw=>({raw,available:true})).catch(()=>({raw:null,available:false}))
+   }).then(raw=>({raw,available:true})).catch(()=>({raw:null,available:false})),
+   includeOpex?readFRTOpex({api,workspaceId:context.workspace_id,companyCode:selected,role:membership.role,range:opexRange})
+    .then(value=>({value,failed:false})).catch(()=>({value:null,failed:true})):Promise.resolve({value:null,failed:false})
   ]);
+  const items=ownPage.rows;
   const keys=['total_requests','pending','in_progress','completed','pending_liquidation_count'];
   if(!dashboard||keys.some(k=>!validCount(dashboard[k]))||
-     !Array.isArray(items)||items.length>500)
+     !Array.isArray(items)||items.length>ownPage.limit)
    return denied('FRT_FINANCE_READ_CONTRACT_INVALID');
   // Aggregate fields are additive to the existing safe dashboard RPC.
   // Older deployed projections remain usable while aggregate fields are absent.
-  const analytics=projectFinancialAnalytics(dashboard,selected);
+  // A failed range read must not leave all-time figures under a custom range.
+  const analytics=opexRead.failed?null:opexRead.value?.analytics||projectFinancialAnalytics(dashboard,selected);
   const aging=agingRead.available?projectFRTAging(agingRead.raw,selected):null;
   const agingStatus=aging?'PASS':agingRead.available?'INVALID_CONTRACT':'UNAVAILABLE';
   const icSnapshot=icRead.available?
@@ -174,8 +238,8 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
       !validDate(item?.date_needed)||!['NOT_FILED','FILED'].includes(item?.filing_status)||
       item?.company_code!==selected)
     return denied('FRT_REQUEST_ROW_CONTRACT_INVALID');
-   if(requests.length<100)requests.push({
-    requestId:item.id,voucher:item.voucher_no||'—',title:item.title,status:item.status,...approvalProjection(item),
+   requests.push({
+    requestId:item.id,voucher:item.voucher_no||'—',title:item.title,status:item.status,...approvalProjection(item),...liquidationProjection(item),...projectFRTControls(item),
     dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
     ...(membership.role==='REQUESTOR'&&item.can_edit_own===true?{canEditOwn:true}:{})
    });
@@ -185,15 +249,14 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
   let register=null;
   if(includeAllCompanies){
    try{
-    const pages=await Promise.all(companies.map(c=>c.code===selected?items:
-     api.rpc('frt_board_list_safe',{
-      p_workspace_id:context.workspace_id,p_company:c.code,p_search:search
-     })));
+    const pages=await Promise.all(companies.map(c=>c.code===selected?ownPage:readRows(c.code)));
     const globalRequests=[],requestIds=new Set(),limitedCompanies=[];
+    let matching=0;
     for(let i=0;i<companies.length;i++){
-     const company=companies[i],page=pages[i];
-     if(!Array.isArray(page)||page.length>100)throw new Error('Invalid register page');
-     if(page.length===100)limitedCompanies.push(company.code);
+     const company=companies[i],{rows:page,limit}=pages[i];
+     if(!Array.isArray(page)||page.length>limit)throw new Error('Invalid register page');
+     matching=pages[i].matching===null||matching===null?null:matching+pages[i].matching;
+     if(pages[i].matching===null||pages[i].matching>page.length)limitedCompanies.push(company.code);
      for(const item of page){
       if(!uuid.test(item?.id||'')||item.workspace_id!==context.workspace_id||
          item.company_code!==company.code||requestIds.has(item.id.toLowerCase())||
@@ -204,13 +267,16 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
       requestIds.add(item.id.toLowerCase());
       globalRequests.push({requestId:item.id,companyCode:company.code,
        companyName:company.name,voucher:item.voucher_no||'—',title:item.title,
-       status:item.status,...approvalProjection(item),dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
+       status:item.status,...approvalProjection(item),...liquidationProjection(item),...projectFRTControls(item),dateNeeded:item.date_needed||'—',filingStatus:item.filing_status,
        ...(membership.role==='REQUESTOR'&&item.can_edit_own===true?{canEditOwn:true}:{})});
      }
     }
-    register={status:'PASS',requests:globalRequests,limitedCompanies,visibleLimitPerCompany:100};
+    register={status:limitedCompanies.length?'PARTIAL':'PASS',requests:globalRequests,limitedCompanies,matching,
+     totalCount:matching,companyCounts:Object.fromEntries(companies.map(({code},i)=>[code,{
+      totalCount:pages[i].matching,complete:pages[i].matching===pages[i].rows.length}])),
+     canLoadMore:matching!==null&&limitedCompanies.length>0&&ownPage.limit<2000,visibleLimitPerCompany:ownPage.limit};
    }catch{
-    register={status:'UNAVAILABLE',requests:[],limitedCompanies:[],visibleLimitPerCompany:100};
+    register={status:'UNAVAILABLE',requests:[],limitedCompanies:[],totalCount:null,companyCounts:{}};
    }
   }
   const second=await auth.getVerifiedUser();
@@ -221,7 +287,9 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
   return {status:'PASS',reason:null,role:membership.role,companies,companyCode:selected,
    summary:Object.fromEntries(keys.map(k=>[k,dashboard[k]])),requests,
    analytics,analyticsStatus,aging,agingStatus,icSnapshot,icStatus,
-   totalVisible:items.length,visibleLimit:100,writesAttempted:0,
+   totals:ownPage.totals,opex:opexRead.value?{from:opexRead.value.from,to:opexRead.value.to,requestCount:opexRead.value.requestCount,departments:opexRead.value.departments}:null,
+   selectedTotalCount:ownPage.matching,paginationStatus:ownPage.matching===items.length?'COMPLETE':ownPage.matching===null?'LEGACY_LIMITED':'PARTIAL',
+   totalVisible:items.length,visibleLimit:ownPage.limit,writesAttempted:0,
    ...(includeAllCompanies?{register}:{})};
  }catch(err){
   return denied(err?.status===401?'SIGNED_SESSION_EXPIRED':

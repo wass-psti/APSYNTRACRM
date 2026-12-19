@@ -8,7 +8,7 @@ const companyCodePattern = /^[A-Za-z0-9_-]{1,32}$/;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const FUND_TRACKER_NAV = Object.freeze([
-  ["tracker", "Fund Tracker", "clipboard-list"],
+  ["tracker", "Fund Tracker", "file-text"],
   ["executive", "Executive Dashboard", "layout-dashboard"],
   ["opex", "OPEX Analytics", "chart-no-axes-column"],
   ["manual", "User Manual", "book-open"],
@@ -17,7 +17,12 @@ const views = new Set(FUND_TRACKER_NAV.map(([id]) => id));
 const actions = new Set(["new", "archive", "activity", "notifications", "refresh"]);
 const sections = new Set(["intercompany"]);
 const filingStatuses = new Set(["all", "FILED", "NOT_FILED"]);
-const statusGroups = new Set(["all", "pending", "in_progress", "completed"]);
+// Approval stages are register filters too; dropping them here reset the filter to "all".
+const statusGroups = new Set([
+  "all", "pending", "in_progress", "completed",
+  "pending_finance_approval", "pending_gm_approval", "approved_for_release",
+  "released", "closed", "blocked", "rejected", "unknown",
+]);
 
 function validDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
@@ -96,6 +101,9 @@ export function parseFundTrackerApplicationRoute(hash = FUND_TRACKER_APPLICATION
   const requestedPage = Number(params.get("page") || 0);
   const requestedAction = params.get("action") || "";
   const requestedSection = params.get("section") || "";
+  // CP-FRT-REGISTER-43: register-only filters, separate from the requesting company.
+  const requestedList = params.get("list") || "";
+  const requestedIn = params.get("in") || "";
   const dateFrom = params.get("from") || "";
   const dateTo = params.get("to") || "";
 
@@ -111,6 +119,8 @@ export function parseFundTrackerApplicationRoute(hash = FUND_TRACKER_APPLICATION
     page: Number.isSafeInteger(requestedPage) && requestedPage >= 0
       ? Math.min(requestedPage, 1000)
       : 0,
+    archived: requestedList === "archived",
+    registerCompany: companyCodePattern.test(requestedIn) ? requestedIn : "",
     action: actions.has(requestedAction) ? requestedAction : "",
     section: sections.has(requestedSection) ? requestedSection : "",
     query: String(params.get("q") || "").trim().slice(0, 120),
@@ -153,6 +163,8 @@ export function fundTrackerApplicationHref({
   query = "",
   action = "",
   section = "",
+  archived = false,
+  registerCompany = "",
 } = {}) {
   const route = recordId && companyCode
     ? fundTrackerRecordHref(recordCompanyCode || companyCode, recordId)
@@ -170,6 +182,9 @@ export function fundTrackerApplicationHref({
   if (search) params.set("search", search);
   if (validDate(dateFrom)) params.set("from", dateFrom);
   if (validDate(dateTo)) params.set("to", dateTo);
+  if (typeof registerCompany === "string" && companyCodePattern.test(registerCompany))
+    params.set("in", registerCompany);
+  if (archived === true) params.set("list", "archived");
   if (Number.isSafeInteger(page) && page > 0)
     params.set("page", String(Math.min(page, 1000)));
   const legacyQuery = String(query || "").trim().slice(0, 120);

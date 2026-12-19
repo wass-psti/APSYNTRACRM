@@ -3556,6 +3556,104 @@
       "file": "20261216180000_cp_tt_change_shift.sql",
       "bytes": 6418,
       "sha256": "770521dfacde88ae394e88058ff372a3d6e20d15069e73c1497c7eb95ee44e73"
+    },
+    {
+      "version": "20261216180001",
+      "name": "cp_frt_approval_workflow_01a6_finance_manager_parity",
+      "file": "20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
+      "bytes": 16352,
+      "sha256": "f60d0d9f0456aab7e2fef09f6b1b7e2bcb566a381f985c6a2535b6d42b23f151"
+    },
+    {
+      "version": "20261216180002",
+      "name": "cp_frt_approval_workflow_02a",
+      "file": "20261216180002_cp_frt_approval_workflow_02a.sql",
+      "bytes": 27815,
+      "sha256": "832c9bf80a3f90dd7315c3f64ce665351778ccd38eaee1cca4dbf4f7b81151a5"
+    },
+    {
+      "version": "20261216190000",
+      "name": "cp_ft_global_ticket_notifications",
+      "file": "20261216190000_cp_ft_global_ticket_notifications.sql",
+      "bytes": 4579,
+      "sha256": "3e0ecf3107046cdf38ab3330ca4dbf860b9d8e56a3b31b2b3658444bed9de0ef"
+    },
+    {
+      "version": "20261216234255",
+      "name": "cp_native_fund_tracker_context_01b",
+      "file": "20261216234255_cp_native_fund_tracker_context_01b.sql",
+      "bytes": 2171,
+      "sha256": "424ebb7015184b3f955e0f989becd13707f0b8e637935ecb83cdb29ba9b8665e"
+    },
+    {
+      "version": "20261217064138",
+      "name": "cp_frt_transfer_confirmation_plain_text_01a",
+      "file": "20261217064138_cp_frt_transfer_confirmation_plain_text_01a.sql",
+      "bytes": 4588,
+      "sha256": "c0a66f99833c023f4163471c97a20dc81c21ecf30baa3692b7002ef4bb53e249"
+    },
+    {
+      "version": "20261217120000",
+      "name": "cp_ft_shift_attendance",
+      "file": "20261217120000_cp_ft_shift_attendance.sql",
+      "bytes": 6052,
+      "sha256": "52ef1b1feb8fda20b51dcc387f24e3fb265471d403aa8321a6241455de8a408f"
+    },
+    {
+      "version": "20261217150000",
+      "name": "cp_ft_delete_01a",
+      "file": "20261217150000_cp_ft_delete_01a.sql",
+      "bytes": 8879,
+      "sha256": "3b026f0f2cd68177727276cefa56c173988f9115571f4917857705d07c04b96d"
+    },
+    {
+      "version": "20261217170000",
+      "name": "cp_frt_vis_02_stable_cursor_pagination",
+      "file": "20261217170000_cp_frt_vis_02_stable_cursor_pagination.sql",
+      "bytes": 10866,
+      "sha256": "41abe58ccb1172806974ca28a51112c6622ac1d81d622eaee64f71b5285be44c"
+    },
+    {
+      "version": "20261217174500",
+      "name": "cp_tl_description_capacity_01a",
+      "file": "20261217174500_cp_tl_description_capacity_01a.sql",
+      "bytes": 10949,
+      "sha256": "9a3231612885fb18aa83b79f354910a2c948b16acf416b5395f9f1f910a95c76"
+    },
+    {
+      "version": "20261217200000",
+      "name": "cp_frt_request_controls_02a",
+      "file": "20261217200000_cp_frt_request_controls_02a.sql",
+      "bytes": 27960,
+      "sha256": "0417a7d400bf1ccf181271a8e48eebf3ee3da43e044e428d4a3dc54836e56c3f"
+    },
+    {
+      "version": "20261217210000",
+      "name": "cp_tt_clockout_confirm_01",
+      "file": "20261217210000_cp_tt_clockout_confirm_01.sql",
+      "bytes": 16901,
+      "sha256": "0d46c79f07ab097b3f267dc2b3ea162118e4ddcf383e9edf72cb89c9438096a8"
+    },
+    {
+      "version": "20261219100000",
+      "name": "cp_fueltrack_visibility_04_2_5_1_shared_reference",
+      "file": "20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql",
+      "bytes": 5372,
+      "sha256": "7388057ee98524e69b9967ee9d8f842239edea7beb53b9b90fae132856604fdd"
+    },
+    {
+      "version": "20261219125321",
+      "name": "cp_fueltrack_user_owned_refueling_receipts_01a",
+      "file": "20261219125321_cp_fueltrack_user_owned_refueling_receipts_01a.sql",
+      "bytes": 16405,
+      "sha256": "43dea8b7d040a6c5410b8aedb67d2b76c4d101f377e8b47af78a70951a6bf101"
+    },
+    {
+      "version": "20261219154335",
+      "name": "cp_oi_native_monetary_precision_01a",
+      "file": "20261219154335_cp_oi_native_monetary_precision_01a.sql",
+      "bytes": 6094,
+      "sha256": "c2fa0e48c8f0b7003adc9f0491546471efb52608cd8bf00bd501be693adf8289"
     }
   ],
   "applied_only": [

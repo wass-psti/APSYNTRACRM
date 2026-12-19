@@ -64,9 +64,18 @@ const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',rows:[{
  workflowState:'for-approval',archived:false
 }],documentPreview:{documentId,record:history.selected,latestRecord:latest,
  revisions:history.revisions,events:null,attachments:[]}};
-const repository=renderTradeLinkDocumentRepository({
- detail,workspaceId:workspace,view,canManage:true
+const approvedView={...view,sharedVisibility:true,documentPreview:null,rows:[{
+ ...view.rows[0],workflowState:'approved'
+}]};
+const approvedRepository=renderTradeLinkDocumentRepository({
+ detail,workspaceId:workspace,view:approvedView,canManage:false,
+ canReview:false,canCreate:false
 });
+const repository=renderTradeLinkDocumentRepository({
+ detail,workspaceId:workspace,view:{...view,sharedVisibility:true},
+ canManage:false,canReview:false,canCreate:false
+});
+assert.match(approvedRepository,/data-action="tradelink-document-print"/);
 assert.match(repository,/data-action="tradelink-document-revision-print"[^>]*data-revision="1"/);
 assert.doesNotMatch(repository,/data-action="tradelink-document-revision-print"[^>]*data-revision="2"/);
 
@@ -81,6 +90,22 @@ let browser;
 try{
  browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
  const page=await browser.newPage({viewport:{width:1200,height:900}});
+ await page.setContent('<!doctype html><html><head><meta charset="utf-8"><style>'+
+  css+'</style></head><body>'+approvedRepository+'</body></html>');
+ const approvedPrint=page.locator('button[data-action="tradelink-document-print"]');
+ assert.equal(await approvedPrint.count(),1);
+ assert.equal(await approvedPrint.isDisabled(),false,
+  'an ordinary shared reader can print the current Approved document');
+ await page.setContent('<!doctype html><html><head><meta charset="utf-8"><style>'+
+  css+'</style></head><body>'+repository+'</body></html>');
+ const pendingPrint=page.locator('button[data-action="tradelink-document-print"]');
+ assert.equal(await pendingPrint.count(),1);
+ assert.equal(await pendingPrint.isDisabled(),true,
+  'the current pending revision remains unprintable');
+ const historicalPrint=page.locator('button[data-action="tradelink-document-revision-print"][data-revision="1"]');
+ assert.equal(await historicalPrint.count(),1);
+ assert.equal(await historicalPrint.isDisabled(),false,
+  'an ordinary shared reader can print the prior immutable Approved revision');
  await page.setContent('<!doctype html><html><head><meta charset="utf-8"><style>'+
   css+'</style></head><body><section id="tradelink-saved-print">'+html+
   '</section></body></html>');

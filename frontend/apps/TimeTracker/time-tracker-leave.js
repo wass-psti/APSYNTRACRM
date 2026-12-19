@@ -32,6 +32,7 @@ const day=value=>value?new Date(value+'T00:00:00Z').toLocaleDateString('en-US',{
 const span=r=>day(r.start_date)+(r.start_date===r.end_date?'':' – '+day(r.end_date));
 const approved=r=>['Approved','Approved Without Pay'].includes(r.status);
 const num=v=>Number(v)||0;
+const fmtNum=v=>{const n=num(v);return Number.isInteger(n)?String(n):String(Math.round(n*100)/100);};
 const days=n=>n+' '+(n===1?'day':'days');
 const sum=(items,fn)=>items.reduce((n,r)=>n+num(fn(r)),0);
 const color=id=>({vacation:'#5036c9',sick:'#3688d8',emergency:'#e4755e',birthday:'#a36ac4',bereavement:'#64748b',official:'#16856c',paternity_maternity:'#d89b31',vl_eo_002_sec24:'#8494bb'}[id]||'#64748b');
@@ -97,6 +98,8 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
  const awayIds=new Set(current.map(r=>r.employee_id));
  const weekStart=dateAt(data.today,-new Date(data.today+'T00:00:00Z').getUTCDay()),weekEnd=dateAt(weekStart,6);
  const away=requests.filter(r=>(approved(r)||r.status==='Pending')&&overlapDays(r,weekStart,weekEnd)>0).sort((a,b)=>a.start_date.localeCompare(b.start_date));
+ // CP-TT-LRM-PROFILE-45: the dashboard lists who is away today (approved leave only).
+ const awayToday=current.slice().sort((a,b)=>String(a.employee_name).localeCompare(String(b.employee_name)));
  const thisMonth=monthRange(data.today,0),lastMonth=monthRange(data.today,-1);
  const monthly=m=>sum(accepted,r=>overlapDays(r,m.start,m.end));
  const monthDays=monthly(thisMonth),delta=monthDays-monthly(lastMonth);
@@ -134,7 +137,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
   const breakdown=types.map(t=>({id:t.id,name:t.name,n:sum(accepted.filter(r=>r.type_id===t.id),r=>overlapDays(r,thisMonth.start,thisMonth.end))})).filter(t=>t.n>0);
   const donut='<div class="tt-lrm-donut"><svg viewBox="0 0 120 120" role="img" aria-label="'+esc(days(monthDays))+'"><circle cx="60" cy="60" r="45" fill="none" stroke="#e5e7ef" stroke-width="15"/>'+breakdown.map(t=>{const length=monthDays?100*t.n/monthDays:0;const s='<circle cx="60" cy="60" r="45" fill="none" stroke="'+color(t.id)+'" stroke-width="15" pathLength="100" stroke-dasharray="'+length+' '+(100-length)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 60 60)"/>';offset+=length;return s;}).join('')+'<text x="60" y="59" text-anchor="middle" class="tt-lrm-donut-number">'+monthDays+'</text><text x="60" y="73" text-anchor="middle" class="tt-lrm-donut-caption">days</text></svg><div>'+ (breakdown.map(t=>'<div class="tt-lrm-legend">'+typeMark(t.id)+'<strong>'+t.n+'</strong></div>').join('')||'<p>No approved leave this month.</p>')+'</div></div>';
   body='<div class="tt-lrm-metrics">'+metric('On leave today',awayIds.size,[...new Set(current.map(r=>r.employee_name))].join(', ')||'No approved leave today')+metric('Awaiting approval',pending.length,days(sum(pending,r=>r.working_days))+' requested',pending.length>0)+metric('Approved this month',days(monthDays),(delta>0?'+':'')+delta+' days vs '+lastMonth.label)+metric('Team availability',availability,roster?(roster-employees.filter(e=>awayIds.has(e.id)).length)+' of '+roster+' available today':'Team roster unavailable')+'</div>'+
-   '<div class="tt-lrm-grid">'+panel('Leave days per month · Last 6 months',chart)+panel('Leave by type · '+thisMonth.label+' '+data.today.slice(0,4),donut)+'</div><div class="tt-lrm-grid">'+panel(eligible?'Needs your approval':'Pending requests',btn('all','View all requests →')+table(['Employee','Type','Dates','Duration','Actions'],(eligible?reviewable:pending).slice(0,5).map(r=>requestRow(r,true))))+panel('Away this week · '+day(weekStart)+' – '+day(weekEnd),away.length?'<div class="tt-lrm-away">'+away.map(r=>'<div>'+avatar(r.employee_name)+'<span>'+esc(span(r))+'<br>'+esc(typeName(r.type_id))+(r.status==='Pending'?' · pending':'')+'</span></div>').join('')+'</div>':'<p>No leave scheduled this week.</p>')+'</div>';
+   '<div class="tt-lrm-grid">'+panel('Leave days per month · Last 6 months',chart)+panel('Leave by type · '+thisMonth.label+' '+data.today.slice(0,4),donut)+'</div><div class="tt-lrm-grid">'+panel(eligible?'Needs your approval':'Pending requests',btn('all','View all requests →')+table(['Employee','Type','Dates','Duration','Actions'],(eligible?reviewable:pending).slice(0,5).map(r=>requestRow(r,true))))+panel('Away today · '+day(data.today),awayToday.length?'<div class="tt-lrm-away">'+awayToday.map(r=>'<div>'+avatar(r.employee_name,'<small>'+esc(typeName(r.type_id)+(r.status==='Approved Without Pay'?' · without pay':''))+'</small>')+'<span>'+esc(span(r))+'<br>'+esc(r.end_date>data.today?'Back after '+day(r.end_date):'Back tomorrow')+'</span></div>').join('')+'</div>':'<p>Everyone is in today.</p>')+'</div>';
  }
  if(tab==='requests'){
   const filtered=sorted(filterLeaveRequests(data,{filter,status,typeFilter,range,from,to})),visible=filtered.slice(page*25,page*25+25);
@@ -148,6 +151,20 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
    (filtersActive?btn('reset','Reset filters'):'')+'</div>'+
    table(['Employee','Type','Reason','Dates '+(sortDesc?'↓':'↑'),'Duration','Status','Decided by','Actions'],visible.map(r=>requestRow(r)))+
    pagination(filtered.length,visible.length).replace('<div class="tt-lrm-table-footer">','<div class="tt-lrm-table-footer">'+btn('sort','Sort dates '+(sortDesc?'oldest first':'newest first')))+approvalRules+'</section>';
+ }
+ if(tab==='balances'&&!canViewAllBalances)tab='profile';
+ if(tab==='profile'){
+  // Own requests and own balances only; the server sends other employees' balances only to HR and System Admin.
+  const mine=sorted(requests.filter(r=>r.employee_id===data.actor_id));
+  const myPending=mine.filter(r=>r.status==='Pending'),myApproved=mine.filter(approved);
+  const used=sum(myApproved,r=>r.working_days);
+  const cards=balanceTypes.map(t=>{const b=balances.find(x=>x.employee_id===data.actor_id&&x.type_id===t.id);const left=b?num(b.remaining):0,total=b?num(b.allocated):0;
+   return '<div class="tt-lrm-balance-card"><div><strong>'+esc(t.name)+'</strong><small>'+esc(fmtNum(total-left))+' used / '+esc(fmtNum(total))+' total</small></div><b class="'+(left<=0?'is-empty':left<=2?'is-low':'')+'">'+esc(fmtNum(left))+'</b>'+bar(left,total,left<=2?'low':t.id)+'</div>';}).join('');
+  body='<section class="tt-lrm-profile"><div class="tt-lrm-profile-card">'+avatar(data.profile?.name||'You','<small>'+esc(data.profile?.email||data.profile?.department||'Your account')+'</small>')+
+    '<dl><div><dt>Pending</dt><dd>'+myPending.length+'</dd></div><div><dt>Approved</dt><dd>'+myApproved.length+'</dd></div><div><dt>Days used</dt><dd>'+esc(fmtNum(used))+'</dd></div></dl></div>'+
+   '<h3>Leave balances</h3>'+(cards?'<div class="tt-lrm-balance-grid">'+cards+'</div>':'<p class="tt-lrm-muted">No leave credits have been set up for you yet. HR adds them.</p>')+
+   '<h3>My leave requests <small>'+mine.length+'</small></h3>'+table(['Type','Reason','Dates','Duration','Status','Decided by','Actions'],mine.map(r=>row([typeMark(r.type_id),reasonCell(r),'<span class="tt-lrm-nowrap">'+esc(span(r))+'</span>','<strong>'+esc(days(r.working_days))+'</strong>',badge(r.status),decidedBy(r),'<div class="tt-lrm-actions">'+requestActions(r)+'</div>'])))+
+  '</section>';
  }
  if(tab==='balances'){
   const people=canViewAllBalances?employees:[{id:data.actor_id,name:data.profile?.name}];
@@ -206,8 +223,8 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
   '<footer>'+btn('close','Cancel')+btn('decide','Reject request','data-id="'+esc(selected.id)+'" data-status="Rejected"',true)+'</footer>');
  if(modal?.kind==='adjust'&&eligible&&employees.some(e=>e.id===modal.id))popup=dialog('Adjust leave balance',employeeName(modal.id),'<form data-lrm-form="adjust"><div class="tt-lrm-fields"><input type="hidden" name="employee" value="'+esc(modal.id)+'"><label>Leave type<select name="type" required>'+balanceTypes.map(t=>option(t.id,t.name)).join('')+'</select></label><label>Credit change (+ allocation / − correction)<input type="number" name="delta" step="0.01" required></label><label>Adjustment reason<textarea name="note" maxlength="2000" required></textarea></label>'+table(['Type','Transaction','Allocated change','Used change','Date','Note'],ledger.filter(l=>l.employee_id===modal.id).map(l=>row([typeName(l.type_id),l.kind,l.allocated_delta,l.used_delta,dateTime(l.created_at),l.note].map(esc))))+'</div>'+footer('Save credit change')+'</form>');
  if(modal?.kind==='notifications')popup=dialog('Notifications','Leave updates','<div class="tt-lrm-fields">'+((data.notifications||[]).map(n=>'<p>'+esc(n.message)+' · '+esc(dateTime(n.created_at))+' '+(n.read_at?'Read':btn('read','Mark as read','data-id="'+esc(n.id)+'"'))+'</p>').join('')||'<p>No notifications.</p>')+'</div>');
- const descriptions={dashboard:eligible?'Team leave at a glance.':'Your leave at a glance.',requests:'Review, decide and track leave requests.',balances:canViewAllBalances?'See how many leave days each employee has left.':'See your remaining leave days.'};
- return '<div class="tt-lrm"><header class="tt-lrm-header"><div><h2>Leave Manager</h2><p>'+esc(descriptions[tab]||descriptions.dashboard)+'</p></div><div class="tt-lrm-actions">'+(tab==='requests'?btn('export','↓ Export'):'')+((data.notifications||[]).some(n=>!n.read_at)?btn('notifications','Notifications'):'')+btn('file','+ File Leave','',true)+'</div></header><nav class="tt-lrm-tabs" aria-label="Leave Manager sections">'+[['dashboard','Dashboard'],['requests','Requests'+(pending.length?' '+pending.length:'')],['balances','Balances']].map(([id,label])=>btn('tab',label,'data-tab="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</nav><p data-lrm-feedback role="status" aria-live="polite"></p>'+body+popup+'</div>';
+ const descriptions={dashboard:eligible?'Team leave at a glance.':'Your leave at a glance.',profile:'Your leave requests and remaining balances.',requests:'Every leave request in the workspace.',balances:canViewAllBalances?'See how many leave days each employee has left.':'See your remaining leave days.'};
+ return '<div class="tt-lrm"><header class="tt-lrm-header"><div><h2>Leave Manager</h2><p>'+esc(descriptions[tab]||descriptions.dashboard)+'</p></div><div class="tt-lrm-actions">'+(tab==='requests'?btn('export','↓ Export'):'')+((data.notifications||[]).some(n=>!n.read_at)?btn('notifications','Notifications'):'')+btn('file','+ File Leave','',true)+'</div></header><nav class="tt-lrm-tabs" aria-label="Leave Manager sections">'+[['dashboard','Dashboard'],['profile','My Profile'],['requests','All Requests'+(pending.length?' '+pending.length:'')],...(canViewAllBalances?[['balances','Balances']]:[])].map(([id,label])=>btn('tab',label,'data-tab="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</nav><p data-lrm-feedback role="status" aria-live="polite"></p>'+body+popup+'</div>';
 }
 export const canFileForOthers=data=>data?.role==='HR'&&data?.can_review===true;
 const mounts=new WeakMap();

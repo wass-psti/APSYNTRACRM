@@ -1,3 +1,4 @@
+import { fuelTransApplicationHref } from "./fueltrans-application-route.js";
 import { OrderIntakeOperationalClient } from "./order-intake-operational-client.js";
 import { orderIntakeHref } from "./order-intake-route.js";
 import { createIntracomRepository } from "./apps/Intracom/native-repository.js?v=cp-crm-notifications-01a6-20261211";
@@ -384,6 +385,35 @@ export function createNotificationSources({
     return mapFm1(inbox);
   }
 
+  async function loadFuelTrans() {
+    current();
+    let inbox;
+    try {
+      inbox = await api.rpc("fueltrans_notification_inbox_v1", {p_workspace_id: workspaceId});
+    } catch (error) {
+      if (error?.code === "PGRST202") return null;
+      throw error;
+    }
+    current();
+    if (inbox === null) return null;
+    if (inbox?.workspaceId !== workspaceId || inbox.userId !== userId ||
+        !Array.isArray(inbox.items) || inbox.items.length > 50) {
+      throw new Error("FuelTrans inbox scope is invalid.");
+    }
+    const items = inbox.items.map(row => {
+      if (!isWorkspaceId(row?.id) || !validDate(row.created_at) || typeof row.message !== "string" ||
+          !(row.read_at === null || validDate(row.read_at))) throw new Error("Invalid FuelTrans alert.");
+      const ticketId = row.ticket_id;
+      return notification("fueltrans", row.id, {
+        kind: "ticket.created", title: "New FuelTrans ticket", message: row.message,
+        createdAt: row.created_at, isUnread: row.read_at === null,
+        href: fuelTransApplicationHref(ticketId ? "ticket/" + encodeURIComponent(ticketId) : "tickets"),
+        metadata: {ticketId, createdBy: row.created_by},
+      });
+    });
+    return {items, unreadCount: requireCount(inbox.unread, "FuelTrans unread count"), pendingCount: 0};
+  }
+
   async function loadTradeLink(){
     current();
     if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)return null;
@@ -403,12 +433,13 @@ export function createNotificationSources({
       ["chatroom", loadChatroom],
       ["fm1", loadFm1],
       ['tradelink',loadTradeLink],
+      ['fueltrans',loadFuelTrans],
     ];
 
     const results = (await Promise.all(definitions.map(async ([source, load]) => {
       try {
         const value = await load();
-        if(source==='tradelink'&&value===null)return null;
+        if((source==='tradelink'||source==='fueltrans')&&value===null)return null;
         const status = value.status === "skipped" ? "skipped" : "success";
         return {
           source,
@@ -488,6 +519,9 @@ export function createNotificationSources({
         throw new Error("Invalid Chatroom receipt.");
       }
       receipt = read;
+    } else if (item.source === "fueltrans") {
+      receipt = await api.rpc("fueltrans_notification_read_v1", {p_workspace_id: workspaceId, p_id: item.sourceId});
+      if (receipt !== item.sourceId) throw new Error("FuelTrans receipt mismatch.");
     } else if (item.source === "fm1") {
       receipt = await fm1.markNotificationRead(workspaceId, item.sourceId);
     } else if (item.source === 'tradelink') {
@@ -504,6 +538,7 @@ export function createNotificationSources({
 
   return Object.freeze({
     loadAll,
+    loadFuelTrans,
     markRead,
   });
 }

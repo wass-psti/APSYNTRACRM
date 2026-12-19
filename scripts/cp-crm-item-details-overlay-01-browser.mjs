@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync, mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { boardItemSummary } from "../frontend/board/presentation/activity-ui.js";
+import { renderBoardCollaboration } from "../frontend/board/collaboration/collaboration.js";
 
 const css = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8");
 const output = "docs/visual/cp-crm-item-details-overlay-01";
@@ -191,6 +193,135 @@ try {
     }
     await page.close();
     console.log(`PASS ${viewport.name}: ${JSON.stringify(styles)}`);
+  }
+  for (const width of [1440, 950, 390, 320]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    await page.setContent(
+      html
+        .replace(
+          "main aps-board-shell",
+          "main aps-board-shell aps-board-reference-design",
+        )
+        .replace('class="board-tool-menu" open', 'class="board-tool-menu"')
+        .replace(
+          "<h2>PO-011226 - Xiamen leapdeng Import and Export Co., Ltd.</h2>",
+          '<div class="mrh-detail-identity"><h2 id="board-detail-title">A long board item title with a reference DOCUMENTREFERENCE20261217111111111111111</h2></div>',
+        )
+        .replace(
+          "<p>Read-only item details from the signed board response.</p>",
+          '<p class="muted">Read-only item details from the signed board response.</p>' +
+            boardItemSummary(
+              { status: "In progress", notes: "Existing signed notes" },
+              { groupTitle: "Test Group" },
+            ) +
+            renderBoardCollaboration({ status: "LOCKED" }),
+        ),
+    );
+    await page.addStyleTag({ content: css });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.apsMondayTheme = value;
+      }, theme);
+      const drawer = page.locator("#detail-drawer");
+      const close = page.getByRole("button", { name: "Close item details" });
+      await close.focus();
+      const before = await close.boundingBox();
+      const layout = await drawer.evaluate((el) => {
+        const heading = el.querySelector("h2");
+        const groupValue = el.querySelector(
+          ".board-item-summary div:nth-child(2) dd",
+        );
+        const status = el.querySelector(".board-collaboration [role=status]");
+        const card = groupValue.parentElement;
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const luminance = (rgb) =>
+          rgb
+            .match(/\d+/g)
+            .slice(0, 3)
+            .reduce((sum, n, index) => {
+              const c = Number(n) / 255;
+              return (
+                sum +
+                [0.2126, 0.7152, 0.0722][index] *
+                  (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+              );
+            }, 0);
+        const contrast = (text, canvas) => {
+          const values = [luminance(text) + 0.05, luminance(canvas) + 0.05];
+          return Math.max(...values) / Math.min(...values);
+        };
+        return {
+          width: box.width,
+          right: box.right,
+          viewport: innerWidth,
+          noOverflow:
+            document.documentElement.scrollWidth === innerWidth &&
+            el.scrollWidth <= el.clientWidth + 1 &&
+            heading.scrollWidth <= heading.clientWidth + 1,
+          square: style.borderTopLeftRadius === "0px",
+          groupsPreserved: groupValue.textContent === "Test Group",
+          lockedPreserved:
+            status.textContent.includes("await signed") &&
+            !el.querySelector("textarea,[type=file],form"),
+          titleContrast: contrast(
+            getComputedStyle(heading).color,
+            getComputedStyle(heading.parentElement).backgroundColor,
+          ),
+          cardContrast: contrast(
+            getComputedStyle(groupValue).color,
+            getComputedStyle(card).backgroundColor,
+          ),
+        };
+      });
+      const exactWidth =
+        width <= 760 ? width : Math.min(700, Math.max(540, 0.52 * width));
+      const label = `${theme} ${width} ordinary detail`;
+      check(
+        Math.abs(layout.width - exactWidth) < 1 && layout.right === width,
+        `${label}: drawer fits right edge`,
+      );
+      check(
+        layout.noOverflow && layout.square,
+        `${label}: long title and square frame fit`,
+      );
+      check(
+        layout.groupsPreserved && layout.lockedPreserved,
+        `${label}: signed content and disabled collaboration unchanged`,
+      );
+      check(
+        layout.titleContrast >= 4.5 && layout.cardContrast >= 4.5,
+        `${label}: title and field contrast`,
+      );
+      check(
+        before.height >= 44 && before.width >= 44,
+        `${label}: close target is 44px`,
+      );
+      const scrolled = await drawer.evaluate((el) => {
+        el.scrollTop = 400;
+        return el.scrollTop;
+      });
+      const after = await close.boundingBox();
+      check(
+        scrolled > 0 && Math.abs(after.y - before.y) < 2,
+        `${label}: close stays visible on scroll`,
+      );
+      await drawer.evaluate((el) => {
+        el.scrollTop = 0;
+      });
+    }
+    await page.evaluate(() =>
+      document
+        .querySelector(".aps-board-shell")
+        .classList.remove("aps-board-reference-design"),
+    );
+    if (width === 1440) {
+      check(
+        (await page.locator("#detail-drawer").boundingBox()).width < 700,
+        "managed or prior drawer does not receive the ordinary Boards width",
+      );
+    }
+    await page.close();
   }
   console.log(`PASS: ${checks} item-detail overlay browser checks`);
 } finally {

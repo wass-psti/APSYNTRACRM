@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,verifyFuelTrackReceiptSignature}
+import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,verifyFuelTrackReceiptSignature,cleanupFuelTrackReceiptPaths}
  from '../fueltrack-v3-receipt-storage.js';
 import {FuelTrackV3DomainClient} from '../fueltrack-v3-domain-client.js';
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
@@ -26,6 +26,37 @@ const api={rpc:async(name,args)=>{
  if(name==='fueltrack_v3_receipt_read')return {status:'NO_RECEIPT',requestId:req};
  throw new Error('Unexpected RPC '+name);
 }};
+test('queued receipt cleanup processes more than 500 paths in bounded batches',async()=>{
+ const paths=Array.from({length:1001},(_,index)=>
+  board+'/'+item+'/'+index.toString(16).padStart(8,'0')+'-0000-4000-8000-000000000000.jpg');
+ const removed=[],finalized=[];
+ const result=await cleanupFuelTrackReceiptPaths(paths,{
+  removePaths:async batch=>removed.push(batch.length),
+  finalizePaths:async batch=>finalized.push(batch.length)
+ });
+ assert.deepEqual(removed,[500,500,1]);
+ assert.deepEqual(finalized,[500,500,1]);
+ assert.equal(result.removedCount,1001);
+ assert.deepEqual(result.pendingPaths,[]);
+});
+
+test('queued receipt cleanup retains the failed batch and all later paths for retry',async()=>{
+ const paths=Array.from({length:1001},(_,index)=>
+  board+'/'+item+'/'+index.toString(16).padStart(8,'0')+'-0000-4000-8000-000000000000.jpg');
+ const removed=[],finalized=[];
+ const failure=new Error('Storage unavailable');
+ const result=await cleanupFuelTrackReceiptPaths(paths,{
+  removePaths:async batch=>{removed.push(batch.length);if(removed.length===2)throw failure;},
+  finalizePaths:async batch=>finalized.push(batch.length)
+ });
+ assert.deepEqual(removed,[500,500]);
+ assert.deepEqual(finalized,[500]);
+ assert.equal(result.removedCount,500);
+ assert.equal(result.error,failure);
+ assert.equal(result.pendingPaths.length,501);
+ assert.deepEqual(result.pendingPaths,paths.slice(500));
+});
+
 test('receipt image validation rejects oversized, empty, unsupported, and malformed files',()=>{
  assert.deepEqual(validFuelTrackReceiptFile(file),{mimeType:'image/jpeg',extension:'jpg',sizeBytes:4});
  assert.throws(()=>validFuelTrackReceiptFile(new Blob([],{type:'image/png'})),/Receipt must/);

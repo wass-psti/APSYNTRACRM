@@ -20,6 +20,7 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
   const api = {
     async rpc(name, args) {
       calls.push({ name, args });
+      if(name==='fueltrans_notification_inbox_v1')return null;
       if (name === "chatroom_list_conversations_v1") {
         return {
           workspaceId,
@@ -364,4 +365,29 @@ test('invalid TradeLink count is a source error rather than a false empty result
  f.api.rpc=async(name,args)=>name==='tl03_quotation_pending_approvals'?{enabled:true,pendingCount:-1,items:[]}:original(name,args);
  const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}});
  assert.ok(result.failedSources.includes('tradelink'));assert.ok(result.items.some(row=>row.source==='fm1'));
+});
+
+test("FuelTrans bell uses recipient scope, creator, ticket route and signed receipt",async()=>{
+ const f=fixture(), ws=WORK_MANAGEMENT_WORKSPACE_ID, rpc=f.api.rpc;
+ const inbox={workspaceId:ws,userId:USER,unread:51,items:[{
+  id:ORDER_NOTIFICATION_ID,ticket_id:TICKET_ID,message:'Created by Robin · UNI-001',
+  created_by:USER,created_at:AT,read_at:null
+ }]};
+ f.api.rpc=async(name,args)=>{
+  if(name==='fueltrans_notification_inbox_v1'){assert.deepEqual(args,{p_workspace_id:ws});return inbox;}
+  if(name==='fueltrans_notification_read_v1'){
+   assert.deepEqual(args,{p_workspace_id:ws,p_id:ORDER_NOTIFICATION_ID});
+   return args.p_id;
+  }
+  return rpc(name,args);
+ };
+ const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}});
+ const item=result.items.find(i=>i.source==='fueltrans');
+ assert.equal(item.href,'#/fueltrans/ticket/'+TICKET_ID);
+ assert.equal(item.message,inbox.items[0].message);
+ assert.equal(item.isUnread,true);
+ assert.equal(result.sources.find(i=>i.source==='fueltrans').unreadCount,51);
+ assert.equal(await f.sources.markRead(item),ORDER_NOTIFICATION_ID);
+ inbox.userId=OTHER_WORKSPACE;
+ await assert.rejects(f.sources.loadFuelTrans(),/scope/);
 });

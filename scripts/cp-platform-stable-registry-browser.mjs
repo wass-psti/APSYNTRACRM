@@ -7,7 +7,7 @@ const chromium=process.env.CHROMIUM_PATH||'chromium';
 const dir=mkdtempSync(join(tmpdir(),'aps-registry-browser-'));
 try{
  const source=readFileSync(new URL('../frontend/navigation/stable-registry-presentation.js',import.meta.url),'utf8').replace('export function','function');
- const cases=[['Fund Tracker','data-frt-react-host','data-frt-react-root'],['Order Intake','data-oi-react-host','data-oi-react-root'],['Material Sourcing','class="ms-native-sourcing"','data-ms-react-root']];
+ const cases=[['Fund Tracker','data-frt-solid-host','data-frt-solid-root'],['Order Intake','data-oi-react-host','data-oi-react-root'],['Material Sourcing','class="ms-native-sourcing"','data-ms-react-root']];
  const viewports=[[1440,900],[768,1024],[390,844]];
  for(const [width,height] of viewports){
   const html='<!doctype html><meta charset="utf-8"><body><main></main><pre id="result">pending</pre><script>'+source+'\n('+function(cases){

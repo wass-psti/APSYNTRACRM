@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fuelTrackLightFuelsModel,renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog} from '../fueltrack-v3-lightfuels.js';
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
 const workspace='11111111-1111-4111-8111-111111111111';
-const baseline={status:'VERIFIED_READ',boardId:board,workspaceId:workspace,
+const baseline={status:'VERIFIED_READ',boardId:board,workspaceId:workspace,role:'Admin',
  activeCount:0,processedCount:0,completedToday:0,overdueCount:0,queue:[],recent:[]};
 const args=snapshot=>({snapshot,boardId:board,workspaceId:workspace});
 test('missing signed LightFuels response cannot display zero counts or invented requests',()=>{
@@ -36,8 +36,30 @@ test('verified queue displays safe requestor labels without granting refueling a
  assert.match(html,/&lt;svg onload=alert\(1\)&gt;/);
  assert.doesNotMatch(html,/<svg onload/);
  assert.match(html,/1 overdue requests require attention/);
- assert.match(html,/Signed Admin access and a current request revision are required/);
+ assert.match(html,/Only the request owner or Admin can process this request/);
  assert.doesNotMatch(html,/data-action="ft3-refuel/);
+});
+test('regular Users see and process only their own LightFuels requests',()=>{
+ const ownerQueue={id:'55555555-5555-4555-8555-555555555551',requestor:'My request',
+  reference:'G42 80H',type:'vehicle',status:'Awaiting Refueling',
+  createdAt:'2026-11-10T16:50:14Z',revision:3};
+ const ownerCompleted={id:'55555555-5555-4555-8555-555555555552',
+  requestor:'My request',reference:'G42 80H',completedAt:'2026-11-10T17:37:12Z'};
+ const snap={...baseline,role:'User',activeCount:1,processedCount:1,
+  queue:[ownerQueue],recent:[ownerCompleted]};
+ const model=fuelTrackLightFuelsModel(args(snap));
+ assert.equal(model.role,'User');
+ const html=renderFuelTrackLightFuels({...args(snap),actionEnabled:true});
+ assert.match(html,/My Active Requests/);
+ assert.match(html,/My refueling requests/);
+ assert.match(html,/Your refueling reminder/);
+ assert.match(html,/data-action="ft3-mark-refueled"/);
+ assert.match(html,/My Completed Transactions/);
+ assert.match(html,/data-action="ft3-attach-receipt"/);
+ assert.match(html,/data-action="ft3-view-receipt"/);
+ assert.match(html,/data-action="ft3-verify-receipt"/);
+ const dialog=renderFuelTrackRefuelingDialog({...args(snap),dialog:{id:ownerQueue.id,stage:'confirm'}});
+ assert.match(dialog,/data-action="ft3-refuel-confirm"/);
 });
 test('duplicate request ids across queue and history fail closed',()=>{
  const req={id:'r1',requestor:'A',reference:'plate',type:'vehicle',
@@ -64,7 +86,7 @@ test('verified Admin request without revision remains nonactionable',()=>{
   reference:'G42 80H',type:'vehicle',status:'Awaiting Refueling',
   createdAt:'2026-11-10T16:50:14.76496+00:00'};
  const html=renderFuelTrackLightFuels({...args({...baseline,activeCount:1,queue:[request]}),actionEnabled:true});
- assert.match(html,/Signed Admin access and a current request revision are required/);
+ assert.match(html,/Only the request owner or Admin can process this request/);
  assert.doesNotMatch(html,/data-action="ft3-mark-refueled"/);
 });
 test('verified refueling-done record keeps signed completion form',()=>{
@@ -88,6 +110,18 @@ test('enabled signed refueling actions are never globally styled as disabled',as
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/case 'ft3-mark-refueled':/);
  assert.match(app,/mutateFuelTrackBackend\('mark',dialog.id\)/);
+});
+
+test('shared peer rows remain visible but cannot open the refueling dialog',()=>{
+ const own={id:'55555555-5555-4555-8555-555555555551',requestor:'Own request',reference:'NBD 4744',
+  type:'vehicle',status:'Awaiting Refueling',createdAt:'2026-11-10T16:50:14Z',revision:3,actionable:true};
+ const peer={id:'55555555-5555-4555-8555-555555555552',requestor:'Peer request',reference:'GAD 3982',
+  type:'vehicle',status:'Awaiting Refueling',createdAt:'2026-11-10T16:49:14Z',revision:3,actionable:false};
+ const snap={...baseline,role:'User',activeCount:2,queue:[own,peer],recent:[],completedToday:null,overdueCount:null};
+ const peerDialog=renderFuelTrackRefuelingDialog({snapshot:snap,boardId:board,workspaceId:workspace,dialog:{id:peer.id,stage:'confirm'}});
+ assert.equal(peerDialog,'');
+ const ownDialog=renderFuelTrackRefuelingDialog({snapshot:snap,boardId:board,workspaceId:workspace,dialog:{id:own.id,stage:'confirm'}});
+ assert.match(ownDialog,/Mark as Refueling Done/);
 });
 
 test('two-stage modal requires signed request stage and scopes actions',()=>{
@@ -150,7 +184,7 @@ test('completed history presents readable dates, responsive semantics and signed
  assert.match(active,/data-action="ft3-verify-receipt"/);
  assert.doesNotMatch(active,/Open receipt/);
  const blocked=renderFuelTrackLightFuels({...args(snap),actionEnabled:false});
- assert.match(blocked,/Admin access required/);
+ assert.match(blocked,/Only the request owner or Admin can access this receipt/);
  assert.doesNotMatch(blocked,/data-action="ft3-attach-receipt"|data-action="ft3-view-receipt"|data-action="ft3-verify-receipt"/);
  const link=renderFuelTrackLightFuels({...args(snap),actionEnabled:true,receiptLink:{
   requestId:id,expiresAt:Date.now()+60000,href:'https://example.com/private-signed-receipt'
@@ -161,11 +195,12 @@ test('completed history presents readable dates, responsive semantics and signed
  assert.match(link,/data-action="ft3-verify-receipt"/);
 });
 
-test('completed receipt attachment reuses existing signed Admin RPCs and never overwrites a registered receipt',async()=>{
+test('completed receipt attachment reuses signed owner-scoped RPCs and never overwrites a registered receipt',async()=>{
  const {readFileSync}=await import('node:fs');
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/case 'ft3-attach-receipt':/);
- assert.match(app,/snapshot\?\.role!=='Admin'/);
+ assert.match(app,/function canManageFuelTrackRequest/);
+ assert.match(app,/record\.requested_by===userId/);
  assert.match(app,/row\.state==='completed'/);
  assert.match(app,/existing\.status==='VERIFIED_RECEIPT'/);
  assert.match(app,/existing\.status!=='NO_RECEIPT'/);

@@ -33,7 +33,7 @@ test('host renders only the native screen and preserves the realtime boundary an
  assert.match(direct,/renderMaterialSourcingTracker\(state.board,state.mrhTrackerFilters/);
  assert.doesNotMatch(direct,/board-draggable-tabs|board-actions-menu|mrh-new-part/);
  const entry=app.slice(app.indexOf("if(parts[0]==='material-sourcing')"),app.indexOf("const legacyTalkBox",app.indexOf("if(parts[0]==='material-sourcing')")));
- assert.match(entry,/await loadBoard\(MATERIAL_SOURCING_BOARD_ID,'sourcing'\)/);
+ assert.match(entry,/await loadMaterialSourcingRoute\(\)/);
  assert.match(entry,/openPendingGlobalSearchItem/);
  assert.match(entry,/openPendingNativeSearchRecord/);
  assert.match(entry,/history.replaceState/);

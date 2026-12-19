@@ -41,6 +41,22 @@ test('verified Fund Tracker and Material Sourcing STABLE reads do not invalidate
  assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
 });
 
+test('signed Fund Tracker startup and inbox reads may overlap a workspace read',async()=>{
+ const {api,reads}=fixture();
+ const generation=api.contextReadGeneration;
+ const context=api.context({expectedWorkspaceId:workspace});
+ const pending=['native_fund_tracker_context','intracom_list_v1','tl03_quotation_pending_approvals']
+  .map(name=>api.rpc(name,{}));
+ assert.equal(api.contextReadGeneration,generation);
+ for(const call of reads){
+  assert.equal(call.options.requestKind,'read',call.name);
+  call.resolve(call.name==='wm_auth_access_context'?ctx():{});
+ }
+ await Promise.all(pending);
+ assert.deepEqual(await context,ctx());
+ assert.equal(reads.filter(call=>call.name==='wm_auth_access_context').length,1);
+});
+
 test('FRT and Material Sourcing board writes invalidate board snapshots only after success',async()=>{
  const {api,reads}=fixture();const hints=[];api.onBoardMutation=hint=>hints.push(hint);
  const operations=[['frt_create_request',{p_workspace_id:workspace,p_payload:{}}],

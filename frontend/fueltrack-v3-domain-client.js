@@ -1,4 +1,4 @@
-import {verifyFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213';
+import {verifyFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219';
 
 /** FuelTrack+ v3 authoritative backend boundary.
  * Uses the existing signed DomainApi RPC transport; no duplicate authentication,
@@ -89,7 +89,7 @@ export class FuelTrackV3DomainClient {
   this.assertSigned();
   if(!Number.isSafeInteger(limit)||limit<1||limit>200)
    throw new TypeError('Invalid shared summary page size');
-  const result=await this.call('fueltrack_v3_shared_summary_read',
+  const result=await this.call('fueltrack_v3_shared_summary_read_v2',
    {p_board_id:this.boardId,p_limit:limit});
   const verified=verifyFuelTrackSharedSummary(result,this.boardId,this.workspaceId);
   if(!verified||verified.limit!==limit)
@@ -187,6 +187,46 @@ export class FuelTrackV3DomainClient {
    !isUuid(result.fileId)||result.storagePath!==path||
    !path.startsWith(this.boardId+'/'+result.boardItemId+'/'))
    throw new Error('Invalid signed receipt registration');
+  return result;
+ }
+ async deleteRequests({requestIds}={}){
+  this.assertSigned();
+  if(!Array.isArray(requestIds)||requestIds.length<1||requestIds.length>100||
+   !requestIds.every(isUuid)||new Set(requestIds).size!==requestIds.length)
+   throw new TypeError('Select between 1 and 100 unique fuel requests');
+  const result=await this.call('fueltrack_v3_delete_requests',{
+   p_board_id:this.boardId,p_request_ids:requestIds
+  });
+  if(!result||result.status!=='VERIFIED_DELETED'||result.boardId!==this.boardId||
+   result.workspaceId!==this.workspaceId||result.deletedCount!==requestIds.length||
+   !Array.isArray(result.deletedIds)||result.deletedIds.length!==requestIds.length||
+   requestIds.some(id=>!result.deletedIds.includes(id))||
+   !Array.isArray(result.storagePaths)||
+   !result.storagePaths.every(path=>typeof path==='string'&&
+    path.startsWith(this.boardId+'/')&&path.length<=512))
+   throw new Error('Invalid signed FuelTrack deletion response');
+  return result;
+ }
+ async pendingDeleteCleanup(){
+  this.assertSigned();
+  const result=await this.call('fueltrack_v3_pending_delete_cleanup',{p_board_id:this.boardId});
+  if(!result||result.status!=='VERIFIED_CLEANUP_PENDING'||
+   result.boardId!==this.boardId||result.workspaceId!==this.workspaceId||
+   !Array.isArray(result.storagePaths)||
+   !result.storagePaths.every(path=>typeof path==='string'&&path.startsWith(this.boardId+'/')))
+   throw new Error('Invalid signed FuelTrack cleanup queue response');
+  return result;
+ }
+ async finalizeDelete({storagePaths}={}){
+  this.assertSigned();
+  if(!Array.isArray(storagePaths)||storagePaths.length>500||
+   !storagePaths.every(path=>typeof path==='string'&&path.startsWith(this.boardId+'/')))
+   throw new TypeError('Invalid FuelTrack receipt cleanup paths');
+  if(storagePaths.length===0)return {status:'VERIFIED_CLEANUP_FINALIZED',removedCount:0};
+  const result=await this.call('fueltrack_v3_finalize_delete',{p_storage_paths:storagePaths});
+  if(!result||result.status!=='VERIFIED_CLEANUP_FINALIZED'||
+   !Number.isSafeInteger(result.removedCount)||result.removedCount!==storagePaths.length)
+   throw new Error('FuelTrack receipt cleanup could not be finalized');
   return result;
  }
  async complete({requestId,expectedRevision,actualAmount,fuelLiters,receiptNumber=null}={}){

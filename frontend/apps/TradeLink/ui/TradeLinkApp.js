@@ -92,6 +92,13 @@ function nodeKey(element, path) {
     if (lineId) return "line-" + lineId;
   }
 
+  // Keep each All Documents action trigger and its popover together when
+  // pagination, filtering, or sorting changes the rows in the same screen.
+  if (element.hasAttribute("data-tradelink-domain-record")) {
+    const documentId = element.getAttribute("data-document-id");
+    if (documentId) return "document-row-" + documentId;
+  }
+
   const recordId = element.getAttribute("data-id") ||
     element.getAttribute("data-document-id");
   if (recordId && element.hasAttribute("data-tradelink-record")) {

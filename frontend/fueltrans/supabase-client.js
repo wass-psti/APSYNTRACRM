@@ -55,6 +55,22 @@ const seconds=()=>Math.floor(Date.now()/1000);
 const headers=(token,extra={})=>({apikey:CONFIG.publishableKey,...(token?{Authorization:`Bearer ${token}`}:{}),Accept:'application/json',...extra});
 export function clearSession(){}
 export function restoreSession(){return null;}
+// Race authorization only. A late permission result must never dispatch a write.
+async function stationAccess01(context,write){
+ if(!context?.isCurrent()||context!==host)throw Error('FuelTrans access changed.');
+ let timer;
+ try{
+  const [session,allowed]=await Promise.race([
+   Promise.all([currentSession('view',context),write?fuelTransPermission(context,'edit'):true]),
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(write
+    ?'Access check timed out. No station was sent. Re-enter any password before retrying.'
+    :'Station list access timed out. Refresh the registry.')),10000);})
+  ]);
+  if(!allowed)throw Error('Board editing permission is required.');
+  if(!session||context!==host||!context.isCurrent()||session.workspaceId!==context.workspaceId)throw Error('FuelTrans access changed.');
+  return session.access_token;
+ }finally{clearTimeout(timer);}
+}
 async function request(url,{method='GET',token=null,body,extra={},timeout=15000,context=host}={}){
  const parsed=new URL(url),mountedContext=context===host;
  const isCurrent=()=>Boolean(context&&context.isCurrent()&&(!mountedContext||host===context));
@@ -62,7 +78,9 @@ async function request(url,{method='GET',token=null,body,extra={},timeout=15000,
  if(parsed.pathname.startsWith('/rest/')){
   const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(/^\/rest\/v1\/rpc\/fueltrans_(station_|technician_analytics_|downtime_rates_|role_roster_v1$)/.test(parsed.pathname)?parsed.searchParams.get('p_workspace_id'):undefined);
   if(workspace!==context.workspaceId)throw Error('FuelTrans workspace does not match the active board.');
-  if(method!=='GET'&&!await fuelTransPermission(context,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
+  if(parsed.pathname==='/rest/v1/rpc/fueltrans_station_save_v1'&&method==='POST'){
+   token=await stationAccess01(context,true);
+  }else if(method!=='GET'&&!await fuelTransPermission(context,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
   if(!isCurrent())throw Error('FuelTrans access changed.');
  }
 const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),timeout);try{const r=await fetch(url,{method,signal:ctrl.signal,headers:{...headers(token,{'Content-Type':'application/json',...extra})},...(body!==undefined?{body:JSON.stringify(body)}:{})});let data=null;const ct=r.headers.get('content-type')||'';if(r.status!==204){const raw=await r.text();if(raw){try{data=JSON.parse(raw);}catch{data=raw;}}}
@@ -337,10 +355,23 @@ export async function callStationRpc(name,payload){
  const allow=STATION_RPC01[name];
  if(!allow||!payload||Object.keys(payload).length!==allow.size||Object.keys(payload).some(key=>!allow.has(key)))throw Error('Unexpected station request.');
  if(!/^[a-f0-9-]{36}$/i.test(String(payload.p_workspace_id)))throw Error('Invalid workspace.');
- const s=await currentSession();if(!s)throw Error('Authentication required.');
  const read=STATION_READS01.has(name);
  const url=`${CONFIG.url}/rest/v1/rpc/${name}`+(read?'?'+new URLSearchParams(payload):'');
- const {data}=await request(url,read?{token:s.access_token}:{method:'POST',token:s.access_token,body:payload});
+ let data;
+ if(name==='fueltrans_station_save_v1'){
+  try{
+   ({data}=await request(url,{method:'POST',body:payload}));
+  }catch(error){
+   if(error?.message==='Supabase request timed out.'||error instanceof TypeError||error?.status>=500)
+    throw Error('Save could not be confirmed. Refresh Station Manager and check the station ID before retrying.');
+   throw error;
+  }
+ }else{
+  const context=host;
+  const token=name==='fueltrans_station_list_v1'?await stationAccess01(context,false):(await currentSession()).access_token;
+  if(context!==host)throw Error('FuelTrans access changed.');
+  ({data}=await request(url,read?{token}:{method:'POST',token,body:payload}));
+ }
  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('The station registry did not acknowledge the request. Refresh before retrying.');
  return data;
 }
@@ -370,6 +401,7 @@ export async function readRecentTicketEvents(workspaceId,{limit=200}={}){
 // CP-FT-ROLES-01: FuelTrans role configuration (roster read + admin assignment).
 const ROLE_RPC01=Object.freeze({
  fueltrans_role_roster_v1:{params:['p_workspace_id'],read:true},
+ fueltrans_shift_attendance_v1:{params:['p_workspace_id'],read:true},
  fueltrans_role_assign_v1:{params:['p_workspace_id','p_target_user_id','p_role','p_expected_updated_at'],read:false}
 });
 export async function callRoleRpc(name,payload){

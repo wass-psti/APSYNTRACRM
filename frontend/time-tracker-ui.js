@@ -8,13 +8,14 @@ import {formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 import {
  TT_LOCATIONS,creditedAttendanceMs,filterMyAttendancePeriod,
  TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_POLICY,timeTrackerAdminRecordedToday
-} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a';
+} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
 import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js';
+import {clockOutConfirmPrompt} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
 import {renderTimeTrackerOverview,projectTimeTrackerOverview,mergeTimeTrackerOjtOverview} from './time-tracker-overview.js';
 import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot} from './time-tracker-log.js';
 import {renderTimeTrackerReports} from './time-tracker-reports.js';
-import {renderTimeTrackerCalendar} from './time-tracker-calendar.js';
+import {renderTimeTrackerCalendar} from './time-tracker-calendar.js?v=cp-tt-holidays-2027-44-20261217';
 import {ojtClosureLabel,timeTrackerOjtArrival} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOvertime,timeTrackerOtDurationLabel} from './time-tracker-overtime.js';
 import {renderTimeTrackerMyHours} from './time-tracker-my-hours.js';
@@ -22,7 +23,7 @@ import {renderTimeTrackerTeam} from './time-tracker-team.js';
 import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {renderTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {renderTimeTrackerGps} from './time-tracker-gps.js';
-import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js';
+import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js?v=cp-tt-holidays-2027-44-20261217';
 
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -328,6 +329,8 @@ function creditStart(result,row){
  const expected=result.access?.shiftChanges?.get(result.access.userId+'|'+timeTrackerManilaDay(row.clockIn));
  return expected&&Date.parse(expected)>Date.parse(row.clockIn)?expected:row.clockIn;
 }
+/** Shown during a session while the clock-out policy is on. */
+export const TT_SELF_CLOCK_OUT_NOTE='Clock out yourself when you finish. If you forget, your shift still closes on time, but you must clock out before your next session.';
 export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPendingAction='clock-out',locationPreference='',{
  success='',clockCorrectionNotice='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',workPlanDraft='',displayName='',referenceShell=false,gpsDiagnosticsAvailable=false,ojtMode=false
 }={}){
@@ -338,12 +341,15 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
  const todayRows=records.filter(r=>timeTrackerManilaDay(r.clockIn)===today);
  const credited=todayRows.reduce((sum,r)=>sum+(r.creditedMs===null?
   (timeTrackerOjtLiveCredit(ojtMode?r.shiftPolicy:null,now)??creditedAttendanceMs(creditStart(result,r),now)):r.creditedMs||0),0);
- const status=active?'Active':'Not clocked in';
+ // CP-TT-CLOCKOUT-CONFIRM-01: closed automatically, employee's own clock-out still due.
+ const clockOutDue=!active&&!ojtMode&&!clockPending?clockOutConfirmPrompt(result.clockOutConfirm?.pending,now):null;
+ const status=active?'Active':clockOutDue?'Clock-out needed':'Not clocked in';
  // HR or a System Admin already logged today on this employee's behalf.
  const adminLogged=!active&&!ojtMode?timeTrackerAdminRecordedToday(records,now):null;
  const locationEnabled=geoPermission==='granted';
  const geoWarning=geoPermission==='denied'||geoPermission==='unavailable';
  const automaticGps=clockStage==='auto-location'||clockStage==='auto-saving';
+ const selfClockOut=result.clockOutConfirm?.enabled===true&&!ojtMode;
  const geoTitle=clockStage==='auto-location'?'Getting GPS for automatic clock-out…':
   clockStage==='auto-saving'?'Completing automatic clock-out…':
   clockStage==='location'?'Getting GPS for this attendance action…':
@@ -352,7 +358,7 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
   geoPermission==='unavailable'?'GPS unavailable':'Location could not be verified';
  const geoDescription=automaticGps?geoMessage||'The scheduled clock-out is pending until a fresh foreground GPS fix is captured.':
   clockStage==='location'?
-  'Location is requested because you pressed Start Session or End Session.':
+  (clockOutDue?'Location is requested because you pressed Clock out.':'Location is requested because you pressed Start Session or End Session.'):
   geoMessage||(locationEnabled?
   'A fresh GPS fix was captured for this attendance attempt.':
   geoPermission==='denied'?
@@ -387,13 +393,13 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
   autoClockout.status==='PENDING_GPS'?'Automatic clock-out pending · fresh foreground GPS required':
   autoClockout.status==='DUE'?'Automatic clock-out due · scheduled cutoff ':
   'Automatic clock-out monitoring unavailable';
- return {access,records,active,writeReady,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel};
+ return {access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel};
 }
 
 function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-out',locationPreference='',{
  success='',clockCorrectionNotice='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',workPlanDraft='',displayName='',referenceShell=false,gpsDiagnosticsAvailable=false,ojtMode=false
 }={}){
- const {access,records,active,writeReady,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel}=timeTrackerClockModel(result,busy,now,clockPending,clockPendingAction,locationPreference,{
+ const {access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel}=timeTrackerClockModel(result,busy,now,clockPending,clockPendingAction,locationPreference,{
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell,gpsDiagnosticsAvailable,ojtMode
  });
  const expected=access?.shiftChanges?.get(access.userId+'|'+(active?timeTrackerManilaDay(active.clockIn):today));
@@ -470,12 +476,12 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
      '</strong><p>'+esc(success)+'</p></div></div>':'')+
     (clockCorrectionNotice?'<p class="tt-clock-sync-status" role="status" aria-live="polite">'+esc(clockCorrectionNotice)+'</p>':'')+
     '<div class="tt-console-kicker"><span class="tt-console-kicker-mark" aria-hidden="true"></span> ATTENDANCE CONTROL</div>'+
-    (active?'':'<div class="tt-clock-card-head"><h4>Ready to start</h4></div>')+
-    '<p class="tt-console-description">'+(active?
-     'End the current signed attendance session using a fresh GPS fix.':
+    (active?'':'<div class="tt-clock-card-head"><h4>'+(clockOutDue?esc(clockOutDue.title):'Ready to start')+'</h4></div>')+
+    '<p class="tt-console-description"'+(clockOutDue?' role="status"':'')+'>'+(clockOutDue?esc(clockOutDue.description):active?
+     (selfClockOut?TT_SELF_CLOCK_OUT_NOTE:'End the current signed attendance session using a fresh GPS fix.'):
      'GPS is requested only when you start or end a session.')+'</p>'+
     '<form id="tt-clock-form">'+
-     (active?
+     (clockOutDue?'':active?
       '<div class="tt-active-session-context" aria-label="Active attendance details">'+
        '<div><span><span aria-hidden="true">⌖</span> Location</span><strong>'+esc(active.location==='Offsite (Home)'?'Offsite · Home':active.location)+'</strong></div>'+
        '<div><span><span aria-hidden="true">▦</span> Department</span><strong>'+esc(active.department)+'</strong></div>'+
@@ -492,8 +498,8 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
        (employeeDepartment?'':'<small>Ask your TimeTracker administrator to assign your department before clocking in.</small>')+
       '</div>')+
      '<label for="tt-note" class="tt-note-field" id="tt-note-wrap"'+
-      ((active?showActiveHomeNote:showHomeNote)?'':' hidden')+'>'+
-      'Work Plan'+(!active?'<span id="tt-note-requirement">'+(requireHomeNote?' (required)':' (optional)')+'</span>':'')+'<textarea id="tt-note"'+((!active&&requireHomeNote)?' required':'')+
+      ((active?showActiveHomeNote:showHomeNote&&!clockOutDue)?'':' hidden')+'>'+
+      'Work Plan'+(!active?'<span id="tt-note-requirement">'+(requireHomeNote?' (required)':' (optional)')+'</span>':'')+'<textarea id="tt-note"'+((!active&&requireHomeNote&&!clockOutDue)?' required':'')+
       (active?' readonly':'')+(active?' data-tt-synced-work-note="'+esc(active.workNote||'')+'"':'')+
       ' maxlength="500" rows="3" aria-describedby="tt-work-plan-validation" placeholder="Describe your offsite work plan">'+
       (active?esc(active.workNote||''):esc(workPlanDraft))+'</textarea><span id="tt-work-plan-validation" class="tt-work-plan-validation" role="alert" hidden>Work Plan is required for Offsite (Home).</span></label>'+
@@ -507,20 +513,21 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
       ' status needs verification. A second attendance write is blocked until a fresh signed read confirms the result.</p>'+
       '<button class="tt-start-button" type="button" data-action="'+(ojtMode?'tt-refresh':'tt-clock-verify')+'"'+
        (busy?' disabled':'')+'>Verify session status</button>':
-      '<button class="tt-start-button" '+(ojtMode?'type="button" data-action="tt-ojt-clock"':'type="submit" name="tt-action"')+' value="'+
-       (active?'clock-out':'clock-in')+'"'+
-       (busy||!writeReady||(!active&&!employeeDepartment)||adminLogged?' disabled':'')+'>'+
+      '<button class="tt-start-button" '+(clockOutDue?'type="button" data-action="tt-clockout-confirm"':ojtMode?'type="button" data-action="tt-ojt-clock"':'type="submit" name="tt-action"')+' value="'+
+       (active||clockOutDue?'clock-out':'clock-in')+'"'+
+       (busy||(!clockOutDue&&(!writeReady||(!active&&!employeeDepartment)||adminLogged))?' disabled':'')+'>'+
        (busy&&clockStage==='auto-location'?'Getting GPS for automatic clock-out…':
         busy&&clockStage==='auto-saving'?'Completing automatic clock-out…':
         busy&&clockStage==='location'?'Getting GPS…':
         busy&&clockStage==='saving'?'Saving securely…':
         busy&&clockStage==='verifying'?'Verifying record…':
-        active?'End session':'Start session')+'</button>')+
+        clockOutDue?'Clock out':active?'End session':'Start session')+'</button>')+
+     (clockOutDue?'<p class="tt-clock-hint">'+esc(clockOutDue.hint)+'</p>':'')+
      (!ojtMode&&expected?'<p class="tt-clock-hint" role="status">Expected clock-in · '+esc(formatTimeTrackerAutoClockoutTime(expected))+' PHT</p>':'')+
-     (!ojtMode&&access?.moduleRole!=='OJT'&&!active&&!todayRows.length&&!clockPending&&writeReady?
+     (!clockOutDue&&!ojtMode&&access?.moduleRole!=='OJT'&&!active&&!todayRows.length&&!clockPending&&writeReady?
       '<button class="tt-secondary-button" type="button" data-action="tt-change-shift"'+(busy?' disabled':'')+'>Change Shift</button>'+
       '<small class="tt-clock-hint">Uses your current location. Credit starts at the later of your planned or actual clock-in.</small>':'')+
-     (adminLogged?
+     (adminLogged&&!clockOutDue?
       '<p class="tt-write-restriction" role="status" data-tt-admin-logged>HR or a System Admin already recorded your attendance for today ('+
        esc(formatTimeTrackerAutoClockoutTime(adminLogged.clockIn))+(adminLogged.clockOut?' – '+esc(formatTimeTrackerAutoClockoutTime(adminLogged.clockOut)):'')+
        '). Ask them to correct that log if it needs changes.</p>':'')+
@@ -841,7 +848,7 @@ export function renderTimeTrackerNative({
  logGpsEligible=false,logGpsData=null,logGpsBusy=false,logGpsError='',logGpsErrorRecordId='',logExpandedRecordIds=[],mapEnabled=false,mapTheme='map',gpsEligible=false,gpsData=null,gpsView='map',gpsFilters={},gpsBusy=false,gpsError='',geofence=null,geofenceDraft={},geofenceAssignDraft={},geofenceBusy=false,geofenceError='',geofenceSuccess='',
  adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminSelectedIds=[],adminEditor=null,adminDeleteConfirm=null,adminBusy=false,adminError='',adminSuccess='',
  ojtSelected=null,ojtAttendance=null,ojtBusy=false,ojtPending=false,ojtError='',ojtSuccess='',
- ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false
+ ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false,reportLeave=null
 }={}){
  const sharedOjt=result?.status==='VERIFIED_READ'&&['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(result.ojtRoster?.mode);
  const ojtMode=sharedOjt&&result.ojtRoster.mode==='SHARED_LOGIN';
@@ -933,7 +940,7 @@ export function renderTimeTrackerNative({
   selectedIds:adminSelectedIds,adminEditor,adminDeleteConfirm,adminBusy,adminError,adminSuccess
  });
  if(selected==='reports'){
-  html+=referencePage?renderReferenceReports(result,now,period,reportFilters,busy):renderTimeTrackerReports({
+  html+=referencePage?renderReferenceReports(result,now,period,reportFilters,busy,reportLeave):renderTimeTrackerReports({
   rows:timeTrackerLogRowsForSnapshot(result),
   scope:result.sharedRead?.log?.scope||result.log?.scope||'OWN_ATTENDANCE_ONLY',
   period,filters:reportFilters,now,busy,

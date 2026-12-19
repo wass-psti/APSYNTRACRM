@@ -1,4 +1,4 @@
-/** Package the committed public runtime and its self-contained React host bundle. */
+/** Package the committed public runtime and its self-contained application host bundles. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -27,8 +27,10 @@ const generatedPaths = [
   "frontend/apps/Chatroom/ui/generated/chatroom-legacy-office-content.js",
   "frontend/apps/Chatroom/ui/generated/chatroom-legacy-office-notices.txt",
   "frontend/apps/MaterialSourcing/ui/generated/material-registry-react-host.js",
-  "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
-  "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.css",
+  "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js",
+  "frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.css",
+  "frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js",
+  "frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.css",
   "frontend/apps/OrderIntake/ui/generated/order-intake-react-host.js",
   "frontend/apps/ProjectLeads/generated/project-leads-react-host.js",
   "frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.js",
@@ -37,6 +39,8 @@ const generatedPaths = [
   "frontend/apps/TradeLink/ui/generated/tradelink-react-host.css",
   "frontend/apps/CrmShell/ui/generated/global-search-react-host.js",
   "frontend/apps/CrmShell/ui/generated/global-search-react-host.css",
+  "frontend/apps/CrmShell/ui/overview-scene/generated/overview-three-host.js",
+  "frontend/apps/CrmShell/ui/overview-scene/generated/three-license.txt",
 ];
 const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;
@@ -72,12 +76,14 @@ execFileSync(
 );
 
 execFileSync(process.execPath,[join(root,'scripts/build-material-registry-react-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-host.mjs')],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-solid-host.mjs')],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-wizard.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-order-intake-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-project-leads-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-fueltrack-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-tradelink-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-global-search-react-host.mjs')],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[join(root,'scripts/build-overview-three-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-tradelink-use-time-now.mjs'),'--check'],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-inventory-host.mjs')],{cwd:root,stdio:'inherit'});
 // Include only the PDF assets produced by the pinned Chatroom build.

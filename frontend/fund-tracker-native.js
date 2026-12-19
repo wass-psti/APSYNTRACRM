@@ -9,8 +9,8 @@ import {
   loadFRTFinanceReadOnly,
   projectFRTAging,
   searchFRTRequestsReadOnly,
-} from "./frt-finance-readonly.js";
-import { createSignedFRTRequest, updateSignedFRTFiling } from "./frt-filing-workflow.js?v=cp-frt-request-optional-payee-20261209";
+} from "./frt-finance-readonly.js?v=cp-frt-wizard-navigation-03a-20261217";
+import { createSignedFRTRequest, updateSignedFRTFiling } from "./frt-filing-workflow.js?v=cp-frt-wizard-navigation-03a-20261217";
 import { updateFRTRequestDate } from "./frt-board-date-edit.js";
 import { loadFRTPayeeCorrection, saveFRTPayeeCorrection } from "./frt-payee-correction.js";
 import { loadFRTPersonAssignment, saveFRTPersonAssignment } from "./frt-board-person-assignment.js";
@@ -27,7 +27,8 @@ import {
   loadFRTDeadlineSnapshots,
   loadFRTAgingSummary,
 } from "./frt-collaboration.js";
-import { loadFRTArchive, restoreFRTRequest } from "./frt-archive.js";
+import { loadFRTArchive, restoreFRTRequest } from "./frt-archive.js?v=cp-frt-wizard-navigation-03a-20261217";
+import { archiveFRTRequest, deleteFRTRequest, importFRTRequests } from "./frt-request-controls.js";
 import { loadFRTVoucher, runFRTVoucherRead } from "./frt-voucher.js";
 import { loadFRTRequestDetailReadOnly } from "./frt-finance-workflow.js";
 import { createFRTICObligation, recordFRTICSettlement } from "./frt-intercompany-client.js";
@@ -62,7 +63,7 @@ export class FundTrackerNativeClient {
     this.recipients = new FRTRecipientClient({ auth, api });
   }
 
-  snapshot({ companyCode = null, includeIntercompany = false, searchQuery = "", includeAllCompanies = false } = {}) {
+  snapshot({ companyCode = null, includeIntercompany = false, searchQuery = "", includeAllCompanies = false, registerLimit = 100, includeOpex = false, opexRange = null } = {}) {
     return loadFRTFinanceReadOnly({
       auth: this.auth,
       api: this.api,
@@ -70,6 +71,9 @@ export class FundTrackerNativeClient {
       includeIntercompany,
       searchQuery,
       includeAllCompanies,
+      registerLimit,
+      includeOpex,
+      opexRange,
     });
   }
 
@@ -181,6 +185,18 @@ export class FundTrackerNativeClient {
 
   restoreRequest(args = {}) {
     return restoreFRTRequest({ ...args, auth: this.auth, api: this.api });
+  }
+
+  deleteRequest(args = {}) {
+    return deleteFRTRequest({ ...args, api: this.api, transport: this.recipients });
+  }
+
+  archiveRequest(args = {}) {
+    return archiveFRTRequest({ ...args, api: this.api });
+  }
+
+  importRequests(args = {}) {
+    return importFRTRequests({ ...args, api: this.api });
   }
 
   loadVoucher(args = {}) {

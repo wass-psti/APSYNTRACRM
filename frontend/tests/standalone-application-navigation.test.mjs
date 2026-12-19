@@ -10,7 +10,7 @@ test('standalone application boards are hidden from ordinary board navigation wi
  assert.ok(app.includes("new Set(['timetracker','frt','tradelink','fueltrack','fueltrans','tools'])"));
  assert.match(app,/const cards=\(\)=>state\.showTrash\?state\.trashed:state\.showArchived\?state\.archived:\s*state\.boards\.filter\(board=>!isStandaloneApplicationBoard\(board\)\)/);
  assert.match(app,/const recent=state\.boards\.filter\(board=>!isStandaloneApplicationBoard\(board\)\);/);
- assert.match(app,/getBoards:async\(\)=>\{[\s\S]*?return \[\.\.\.state\.boards,\.\.\.archived\]\.filter\(board=>!isStandaloneApplicationBoard\(board\)\)/);
+ assert.match(app,/getBoards:async\(\)=>\{[\s\S]*?return \[\.\.\.state\.boards,\.\.\.archived\]\.filter\(board=>!nativeIds\.has\(board\.id\)\)/);
  assert.match(app,/workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards\)/);
  const navigation=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]);
  for(const [id,href] of [['timetracker','#/time-tracker'],['frt','#/fund-tracker'],

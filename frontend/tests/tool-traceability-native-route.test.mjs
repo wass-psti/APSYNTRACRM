@@ -4,6 +4,7 @@ import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from '../workspace-application-ownership.js';
 import {sidebarActiveRoute} from '../sidebar-active-route.js';
+import {parseToolTraceabilityRecordHash,toolTraceabilityRecordHref} from "../tool-traceability-route.js";
 import {createToolTraceabilityRepository} from '../apps/ToolTraceability/repository.js';
 import {createToolTraceabilityHostSync} from '../tool-traceability-host.js';
 
@@ -55,4 +56,23 @@ test('host disposes on session change and discards delayed imports',async()=>{
  auth.userId='different';
  assert.equal(await sync(context),false);
  assert.equal(disposals,1);
+});
+
+test('Tools and Requests normalize legacy bookmarks to independent native URLs',()=>{
+ const board=WORK_MANAGEMENT_BOARD_IDS.tools;
+ for(const scope of ['tools','requests']){
+  const recordId='abc /def?#';
+  const href=toolTraceabilityRecordHref(scope,recordId);
+  assert.equal(href,'#/tool-traceability/record/'+scope+'/abc%20%2Fdef%3F%23');
+  assert.deepEqual(parseToolTraceabilityRecordHash(href),{scope,recordId,href});
+  assert.deepEqual(parseToolTraceabilityRecordHash(
+   '#/boards/'+board+'/native/tools/'+encodeURIComponent(recordId)+'/'+scope,board),{scope,recordId,href});
+ }
+ const noScope='#/boards/'+board+'/native/tools/tool-01';
+ assert.equal(parseToolTraceabilityRecordHash(noScope,board).scope,'tools');
+ assert.equal(parseToolTraceabilityRecordHash(noScope,'another-board'),null);
+ assert.equal(parseToolTraceabilityRecordHash('#/tool-traceability/record/other/tool-01'),null);
+ assert.equal(parseToolTraceabilityRecordHash('#/tool-traceability/record/tools/%zz'),null);
+ assert.equal(parseToolTraceabilityRecordHash('#/tool-traceability/record/tools/'),null);
+ assert.equal(toolTraceabilityRecordHref('tools','x'.repeat(181)),null);
 });

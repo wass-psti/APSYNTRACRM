@@ -3,7 +3,7 @@
  * It is NEVER proof of effective authorization, and this module never invokes
  * frt_request_action or creates a mutation button.
  */
-const financeApprover=new Set(['FINANCE_APPROVER','GENERAL_MANAGER']);
+const financeApprover=new Set(['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']);
 const financeClose=new Set(['FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER']);
 const generalManager=new Set(['GENERAL_MANAGER']);
 const terminal=new Set(['CLOSED','REJECTED']);
@@ -16,7 +16,7 @@ const entries=Object.freeze([
  {code:'reject',label:'Reject request',roles:financeApprover,
   eligible:r=>r.status==='PENDING_APPROVAL'},
  {code:'transfer',label:'General Manager verification',roles:generalManager,
-  eligible:r=>r.financeApproved&&!r.transferConfirmed&&!terminal.has(r.status)},
+  eligible:r=>r.gmApprovalRequired!==false&&r.financeApproved&&!r.transferConfirmed&&!terminal.has(r.status)},
  {code:'transfer/revoke',label:'Revoke GM verification',roles:generalManager,
   eligible:r=>r.transferConfirmed&&!terminal.has(r.status)},
  {code:'close',label:'Close request',roles:financeClose,
@@ -47,6 +47,7 @@ export function projectFRTRequestDetail(raw,{requestId,companyCode,workspaceId,r
     !date.test(raw.date_needed||'')||
     !statusSet.has(raw.status)||!liquidationSet.has(raw.liquidation_status)||
     !timeOrNull(raw.finance_approved_at)||!timeOrNull(raw.transfer_confirmed_at)||
+    (raw.gm_approval_required!==undefined&&typeof raw.gm_approval_required!=='boolean')||
     !timeOrNull(raw.closed_at)||!timeOrNull(raw.archived_at)||typeof raw.liquidation_settled!=='boolean')
   return fail('FRT_REQUEST_DETAIL_CONTRACT_INVALID');
  // No raw request amount, banking, recipient, requestor, attachment, item,
@@ -79,6 +80,7 @@ export function projectFRTRequestDetail(raw,{requestId,companyCode,workspaceId,r
   status:raw.status,
   liquidationStatus:raw.liquidation_status,
   liquidationSettled:raw.liquidation_settled,
+  gmApprovalRequired:raw.gm_approval_required!==false,
   financeApproved:isTime(raw.finance_approved_at),
   transferConfirmed:isTime(raw.transfer_confirmed_at),
   archived:isTime(raw.archived_at)
@@ -103,6 +105,7 @@ export function projectFRTRequestDetail(raw,{requestId,companyCode,workspaceId,r
   detail:{voucher:raw.voucher_no,title:raw.title,dateNeeded:raw.date_needed,
    status:state.status,liquidationStatus:state.liquidationStatus,
    liquidationSettled:state.liquidationSettled,liquidationBalance,
+   ...(raw.gm_approval_required===undefined?{}:{gmApprovalRequired:state.gmApprovalRequired}),
    financeApproved:state.financeApproved,financeApprovedAt,
    transferConfirmed:state.transferConfirmed,transferConfirmedAt,
    closed:isTime(raw.closed_at),workflow}};

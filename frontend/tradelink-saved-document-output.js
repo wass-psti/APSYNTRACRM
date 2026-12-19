@@ -8,7 +8,7 @@ import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEME
  * approval, payment, shipment, or persistence action is performed here.
  */
 import {ApiError} from './session.js';
-import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
+import {TRADELINK_MAX_ITEMS,TRADELINK_MAX_DESCRIPTION_CHARS} from './tradelink/limits.js';
 import {normalizeTradeLinkDomainRow,normalizeTradeLinkDocumentRenderSnapshot} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES} from './tradelink-finance.js';
 import {resolveTradeLinkOfficialTemplate,TRADELINK_DEFAULT_TERMS,
@@ -34,7 +34,7 @@ const pair=(label,value)=>'<div><dt>'+safe(label)+'</dt><dd>'+display(value)+'</
 const validLines=items=>Array.isArray(items)&&items.length<=TRADELINK_MAX_ITEMS&&
  items.every(row=>row&&typeof row==='object'&&!Array.isArray(row)&&
   ['item','note'].includes(row.kind)&&
-  (row.description===undefined||typeof row.description==='string'&&row.description.length<=2000)&&
+  (row.description===undefined||typeof row.description==='string'&&row.description.length<=TRADELINK_MAX_DESCRIPTION_CHARS)&&
   (row.kind!=='item'||(typeof row.quantity==='number'&&Number.isFinite(row.quantity)&&
    typeof row.unitPrice==='number'&&Number.isFinite(row.unitPrice))));
 const dateLabel=value=>{
@@ -63,9 +63,7 @@ const moduleFields=Object.freeze({
   ['approvedBy','Assigned final approver']],
  packing:[['referenceNumber','Shipment / order reference'],
   ['verifiedBy','Assigned verifier'],['approvedBy','Assigned approver']],
- delivery:[['referenceNumber','Shipment / order reference'],
-  ['checkedBy','Recorded QC responsible'],['deliveredBy','Recorded logistics responsible'],
-  ['receivedBy','Recipient acknowledgement']],
+ delivery:[['customerEmail','Client email'],['customerPhone','Contact number'],['customerTin','Customer TIN'],['dueDate','Due date'],['paymentTerms','Payment terms'],['referenceNumber','Shipment / order reference'],['checkedBy','Recorded QC responsible'],['deliveredBy','Recorded logistics responsible'],['receivedBy','Recipient acknowledgement']],
  payment:[['paymentParticulars','Payment particulars'],['bankName','Bank'],
   ['chequeNumber','Cheque reference'],['receivedBy','Recorded received by'],
   ['verifiedBy','Assigned verifier']]
@@ -97,24 +95,30 @@ function renderCommercial(data,type,currency){
   if(data.deliveryCommitment)rows.push(['Delivery',data.deliveryCommitment]);
  }
  if(type==='po'&&data.targetDeliveryDate)rows.push(['Target delivery',dateLabel(data.targetDeliveryDate)]);
- if(type==='esi'&&data.dueDate)rows.push(['Due date',dateLabel(data.dueDate)]);
+ if((type==='esi'||type==='delivery')&&data.dueDate)rows.push(['Due date',dateLabel(data.dueDate)]);
  if(currency&&currency!=='—')rows.push(['Currency',currency]);
  return rows.length?'<section class="tl-official-commercial"><h3>Commercial details</h3><dl>'+
   rows.map(([label,value])=>pair(label,value)).join('')+'</dl></section>':'';
 }
+function tradeLinkExactCents(quantity,unitPrice){
+ const parse=value=>{const match=String(value??'').match(/^(\d+)(?:\.(\d+))?$/);if(!match)return null;const fraction=match[2]||'';return {digits:BigInt(match[1]+fraction),scale:fraction.length};};
+ const q=parse(quantity),p=parse(unitPrice);if(!q||!p)return null;
+ const numerator=q.digits*p.digits*100n,denominator=10n**BigInt(q.scale+p.scale);return (numerator+denominator/2n)/denominator;
+}
+function moneyFromCents(cents,currency){if(cents===null)return '—';return (cents/100n).toLocaleString('en-PH')+'.'+String(cents%100n).padStart(2,'0')+' '+safe(currency);}
 function renderItems(data,type,currency){
  const items=Array.isArray(data.items)?data.items:[];
  if(type==='payment'||!items.length)return '';
- const priced=PRICED.has(type),serial=type==='delivery';
+ const priced=PRICED.has(type)||(type==='delivery'&&data.drIncludePricing===true),serial=type==='delivery';
  const columns=3+(priced?2:0)+(serial?1:0);
  const rows=items.map((item,index)=>{
-  if(item.kind==='note')return '<tr class="tl-official-note-row"><td>'+String(index+1)+
+  if(item.kind==='note')return '<tr'+(typeof item.description==='string'&&item.description.length>2000?' class="tl-official-note-row tl-official-long-description"':' class="tl-official-note-row"')+'><td>'+String(index+1)+
    '</td><td colspan="'+(columns-1)+'">'+display(item.description)+'</td></tr>';
-  return '<tr><td class="tl-official-number">'+String(index+1)+'</td>'+
+  return '<tr'+(typeof item.description==='string'&&item.description.length>2000?' class="tl-official-long-description"':'')+'><td class="tl-official-number">'+String(index+1)+'</td>'+
    '<td>'+display(item.description)+'</td><td class="tl-official-number">'+display(item.quantity)+'</td>'+
    (serial?'<td>'+display(item.serialNumber)+'</td>':'')+
    (priced?'<td class="tl-official-money">'+money(item.unitPrice,currency)+'</td>'+
-    '<td class="tl-official-money">'+money(item.quantity*item.unitPrice,currency)+'</td>':'')+'</tr>';
+    '<td class="tl-official-money">'+(type==='delivery'?moneyFromCents(tradeLinkExactCents(item.quantity,item.unitPrice),currency):money(item.quantity*item.unitPrice,currency))+'</td>':'')+'</tr>';
  }).join('');
  return '<section class="tl-official-items"><h3>Item description</h3><table><thead><tr>'+
   '<th>#</th><th>MATERIAL DESCRIPTION</th><th>QTY</th>'+
@@ -123,6 +127,10 @@ function renderItems(data,type,currency){
   '</tr></thead><tbody>'+rows+'</tbody></table></section>';
 }
 function renderFinancial(data,type,currency){
+ if(type==='delivery'&&data.drIncludePricing===true){
+  const total=(data.items||[]).filter(item=>item?.kind==='item').reduce((sum,item)=>sum+(tradeLinkExactCents(item.quantity,item.unitPrice)||0n),0n);
+  return '<section class="tl-official-totals"><dl><div><dt>Subtotal</dt><dd>'+moneyFromCents(total,currency)+'</dd></div><div class="tl-official-grand"><dt>TOTAL</dt><dd>'+moneyFromCents(total,currency)+'</dd></div></dl></section>';
+ }
  if(PRICED.has(type)){
   const totals=calculateTradeLinkAmounts(data);
   const discountLabel=data.discountType==='percentage'&&Number(data.discountValue)>0?

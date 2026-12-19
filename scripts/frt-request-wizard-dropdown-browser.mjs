@@ -16,7 +16,7 @@ try {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(baseUrl + "/scripts/fixtures/frt-request-wizard.html", {
+  await page.goto(baseUrl + "/scripts/fixtures/frt-request-wizard.html" + (process.env.FRT_WIZARD_RENDERER === "react" ? "?renderer=react" : ""), {
     waitUntil: "networkidle",
   });
   await page.waitForFunction(() => window.__wizardReady === true);
@@ -63,8 +63,16 @@ try {
   );
   assert.equal(await page.locator('[name="fundSource"] optgroup').count(), 7);
 
-  await page.locator(".frt-wizard-next").click();
-  assert.equal(await step(), "1", "required fields prevent an empty first step");
+  const submit = page.locator('button[type="submit"]');
+  const missing = page.locator("[data-frt-wizard-missing]");
+  await page.locator('[data-frt-step-indicator="3"] button:visible').click();
+  assert.equal(await step(), "3", "any step opens before the others are finished");
+  assert.equal(await submit.isDisabled(), true, "an unfinished request cannot be filed");
+  assert.match(await missing.textContent(), /Basic Info \(Company Account, Date Needed, Fund Source Account and 2 more\); Recipient \(Account Number/);
+  await missing.getByRole("button", { name: "Recipient" }).click();
+  assert.equal(await step(), "2");
+  await page.locator('[data-frt-step-indicator="1"] button:visible').click();
+  assert.equal(await step(), "1");
 
   await page.locator('[name="dateNeeded"]').fill("2026-12-15");
   await page.locator('[name="companyCode"]').selectOption("WASS");
@@ -131,6 +139,33 @@ try {
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "2");
 
+  // Exercise the existing signed recipient service against both wizard renderers.
+  await page.evaluate(() => window.__mountRecipientFixture());
+  const savedAccount = page.locator("[data-frt-saved-recipient]");
+  assert.equal(await savedAccount.locator("option").count(), 3);
+  const ids = await page.evaluate(() => window.__recipientIds);
+  await savedAccount.selectOption(ids.preconfiguredRecipientId);
+  assert.equal(await page.locator('[name="recipientAccount"]').inputValue(), "0000111122");
+  assert.equal(await page.locator("[data-frt-qr-file]").isDisabled(), true, "Preconfigured accounts cannot receive private QR uploads");
+  await savedAccount.selectOption(ids.personalRecipientId);
+  assert.equal(await page.locator('[name="recipientAccount"]').inputValue(), "0000000042");
+  assert.equal(await page.locator("[data-frt-qr-file]").isEnabled(), true);
+  await page.locator("[data-frt-qr-file]").setInputFiles({
+    name: "disposable-qr.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==", "base64"),
+  });
+  assert.equal(await page.locator("[data-frt-upload-qr]").isEnabled(), true);
+  await page.locator("[data-frt-upload-qr]").click();
+  await page.waitForFunction(() => window.__qrUploads.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.__qrUploads), [
+    { recipientId: ids.personalRecipientId, name: "disposable-qr.png" },
+  ]);
+  assert.equal(await page.locator("[data-frt-preview-qr]").isEnabled(), true);
+  await savedAccount.selectOption("");
+  assert.equal(await page.locator('[name="recipientAccount"]').inputValue(), "");
+  assert.equal(await page.locator("[data-frt-qr-file]").isDisabled(), true);
+
   await page.locator('[name="recipientAccount"]').fill("1234567");
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "3");
@@ -142,7 +177,19 @@ try {
     .locator('[name="description"]')
     .fill("Two verified expense categories");
   await page.locator('[name="orderIntakeNo"]').fill("OI-2026-01");
-  await page.locator('button[type="submit"]').click();
+  assert.equal(await submit.isEnabled(), true, "a finished request can be filed");
+  assert.equal(await missing.isVisible(), false);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('button[type="submit"]')).backgroundColor === "rgb(22, 163, 74)", null, { timeout: 3000 });
+  const account = page.locator('[name="recipientAccount"]');
+  await account.evaluate(element => { element.value = ""; element.dispatchEvent(new Event("input", { bubbles: true })); });
+  assert.equal(await submit.isDisabled(), true, "clearing an entry in another step locks filing again");
+  await account.evaluate(element => { element.value = "1234567"; element.dispatchEvent(new Event("input", { bubbles: true })); });
+  const centred = await page.locator(".frt-wizard-modal").evaluate(dialog => {
+    const box = dialog.getBoundingClientRect(), steps = [...dialog.querySelectorAll("[data-frt-step-indicator]")].map(step => step.getBoundingClientRect()).filter(rect => rect.width);
+    return Math.abs((steps[0].left + steps.at(-1).right) / 2 - (box.left + box.right) / 2);
+  });
+  assert.ok(centred <= 1, "steps are centred, off by " + centred);
+  await submit.click();
 
   const submitted = await page.evaluate(() => window.__submitted);
   assert.ok(submitted, "valid form reaches the existing submit handler");
@@ -170,8 +217,9 @@ try {
       ).overflowY,
     };
   });
-  assert.equal(bounds.width, 928);
-  assert.equal(bounds.height, 764);
+  // CP-FRT-REFERENCE-UI-01: 720px reference dialog with a 24px gap above and below.
+  assert.equal(bounds.width, 720);
+  assert.equal(bounds.height, 752);
   assert.equal(bounds.overflow, "auto");
 
   const restored = await page.evaluate(() =>
@@ -228,9 +276,9 @@ try {
   assert.ok(mobile.width <= 390 && mobile.width >= 300);
   assert.equal(mobile.columns, 1);
   const layoutCases = [
-    [1440, 900, 928, 2],
-    [1280, 800, 928, 2],
-    [834, 720, 798, 2],
+    [1440, 900, 720, 2],
+    [1280, 800, 720, 2],
+    [834, 720, 720, 2],
     [621, 540, 585, 2],
     [620, 680, 602, 1],
     [390, 780, 372, 1],
@@ -252,13 +300,23 @@ try {
           const footer = dialog.querySelector(".modal-actions").getBoundingClientRect();
           const grid = dialog.querySelector("[data-frt-step]:not([hidden]) .frt-wizard-grid");
           const inBox = (box, outer) => box.left >= outer.left - 1 && box.right <= outer.right + 1;
-          const buttonsFit = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
-            .every((button) => {
+          const buttonChecks = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
+            .map((button) => {
               const box = button.getBoundingClientRect();
               const range = document.createRange();
               range.selectNodeContents(button);
-              return inBox(box, footer) && inBox(range.getBoundingClientRect(), box);
+              const content = range.getBoundingClientRect();
+              return {
+                label: button.textContent.trim(),
+                buttonLeft: Math.round(box.left),
+                buttonRight: Math.round(box.right),
+                textLeft: Math.round(content.left),
+                textRight: Math.round(content.right),
+                withinFooter: inBox(box, footer),
+                withinButton: inBox(content, box),
+              };
             });
+          const buttonsFit = buttonChecks.every((check) => check.withinFooter && check.withinButton);
           // Different button heights can share a centered flex row.
           const boxes = [...dialog.querySelectorAll(".modal-actions button:not([hidden])")]
             .map((button) => button.getBoundingClientRect());
@@ -277,6 +335,7 @@ try {
             sameRow,
             poFits: stage!==1||[...dialog.querySelectorAll('[data-frt-po-expense] input:not([type=hidden]),[data-frt-po-options]')].every(control=>inBox(control.getBoundingClientRect(),body)),
             debug: [header.bottom, body.top, body.bottom, body.height, footer.top, footer.bottom, rect.bottom, scroller.scrollWidth, scroller.clientWidth, document.documentElement.scrollWidth],
+            buttonChecks,
           };
         }, stage);
         const label = theme + " " + width + "x" + height + " step " + stage;
@@ -289,6 +348,23 @@ try {
     }
   }
 
+  if (process.env.FRT_WIZARD_RENDERER === "react") {
+    const lifecycle = await page.evaluate(() => {
+      const { controller, dispose } = window.__reactWizard;
+      controller.restoreExpenses([{ category: "Fuel", amount: "10.00" }, { category: "Freight In", amount: "20.50" }]);
+      const first = document.querySelector('[data-expense-index="1"]');
+      controller.removeExpense(1);
+      const protectedFirst = first === document.querySelector('[data-expense-index="1"]');
+      controller.appendExpense();
+      const stableFirst = first === document.querySelector('[data-expense-index="1"]');
+      const values = [...document.querySelectorAll('[name="expenseAmount"]')].map(input => input.value);
+      controller.setStep(2);
+      const synchronous = controller.getStep() === 2 && !document.querySelector('[data-frt-step="2"]').hidden;
+      dispose();
+      return { protectedFirst, stableFirst, values, synchronous, disposed: !document.querySelector('[data-frt-wizard-host]').children.length };
+    });
+    assert.deepEqual(lifecycle, { protectedFirst:true, stableFirst:true, values:["10.00","20.50",""], synchronous:true, disposed:true });
+  }
   assert.deepEqual(errors, []);
 
   process.stdout.write(

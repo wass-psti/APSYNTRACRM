@@ -174,7 +174,7 @@ BEGIN
    IF pg_catalog.jsonb_typeof(it)<>'object' OR it->>'kind' IS NULL
     OR it->>'kind' NOT IN ('item','note')
     OR pg_catalog.char_length(coalesce(it->>'id','')) NOT BETWEEN 1 AND 120
-    OR pg_catalog.char_length(coalesce(it->>'description',''))>2000
+    OR pg_catalog.char_length(coalesce(it->>'description',''))>20000
     OR pg_catalog.jsonb_typeof(it->'id') IS DISTINCT FROM 'string'
     OR (it ? 'description' AND pg_catalog.jsonb_typeof(it->'description')<>'string')
     OR (it ? 'unit' AND pg_catalog.jsonb_typeof(it->'unit')<>'string')

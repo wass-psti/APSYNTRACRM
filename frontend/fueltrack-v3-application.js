@@ -2,16 +2,16 @@
  * Read-only until a dedicated fuel operations contract is activated.
  * Never substitute the Monday.com reference screenshot's 271 transactions.
  */
-import {renderFuelTrackNewRequest} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
+import {renderFuelTrackNewRequest} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126-cp-ft-user-own-refueling-01a3-20261219';
 import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js';
 import {FUELTRACK_TABS,fuelTrackHref,normalizeFuelTrackSection} from './fueltrack-v3-application-route.js';
 export {FUELTRACK_TABS,FUELTRACK_V3_APPLICATION_ROUTE,fuelTrackHref,normalizeFuelTrackSection} from './fueltrack-v3-application-route.js';
 import {renderFuelTrackApprovals,fuelTrackApprovalModel} from './fueltrack-v3-approvals.js?v=cp-ft-ops-01a-m3-01-20261210';
-import {renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog,fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js';
-import {renderFuelTrackActivity,fuelTrackActivityModel} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
-import {renderFuelTrackSignedDashboardRich,renderFuelTrackSignedRequestsRich,renderFuelTrackSignedAnalyticsRich,fuelTrackSignedAnalyticsModel,modelFuelTrackSignedRequests} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213';
+import {renderFuelTrackLightFuels,renderFuelTrackRefuelingDialog,fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219';
+import {renderFuelTrackActivity,fuelTrackActivityModel} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219';
+import {renderFuelTrackSignedDashboardRich,renderFuelTrackSignedRequestsRich,renderFuelTrackSignedAnalyticsRich,fuelTrackSignedAnalyticsModel,modelFuelTrackSignedRequests} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219';
 import {fuelTrackAnalyticsModel} from './fueltrack-v3-analytics.js';
-import {verifyFuelTrackBackendSnapshot,projectFuelTrackApprovals,projectFuelTrackLightFuels,renderFuelTrackSignedDashboard,renderFuelTrackSignedRequests,renderFuelTrackSignedAnalytics} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213';
+import {verifyFuelTrackBackendSnapshot,projectFuelTrackApprovals,projectFuelTrackLightFuels,renderFuelTrackSignedDashboard,renderFuelTrackSignedRequests,renderFuelTrackSignedAnalytics} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219';
 export const FUELTRACK_V3_ID=WORK_MANAGEMENT_BOARD_IDS.fueltrack;
 const MARKER='[APSYNTRA:MODULE:fueltrack:v1]';
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
@@ -205,7 +205,8 @@ function renderFuelTrackV3ApplicationMarkup(screen){
 export function fuelTrackV3ApplicationView({
  detail,section='dashboard',actorName='Member',analyticsRenderer=null,
  analyticsView='fuel-price',analyticsRange='all',analyticsMetric='both',
- requestsRenderer=null,requestsFilters=null,activity=null,backend=null
+ requestsRenderer=null,requestsFilters=null,activity=null,backend=null,
+ onDeleteSelectionChange=null
 }={}){
  const model=fuelTrackDashboardModel(detail);
  const view=normalizeFuelTrackSection(section);
@@ -228,8 +229,8 @@ export function fuelTrackV3ApplicationView({
   backend?.busy?'Checking signed FuelTrack access…':
   backend?.error?'Signed FuelTrack service unavailable':
   'Board-only fallback · FuelTrack transaction access unverified';
- const pageHtml=(view==='dashboard'&&signed?renderFuelTrackSignedDashboardRich(signed):view==='dashboard'?dashboard(model):view==='analytics'&&signed?renderFuelTrackSignedAnalyticsRich(signed,backend?.analytics,{view:analyticsView,range:analyticsRange,metric:analyticsMetric}):view==='analytics'&&typeof analyticsRenderer==='function'?analyticsRenderer({detail,view:analyticsView,range:analyticsRange,metric:analyticsMetric}):view==='requests'&&signed?renderFuelTrackSignedRequestsRich(signed,requestsFilters):view==='requests'&&typeof requestsRenderer==='function'?requestsRenderer({detail,filters:requestsFilters}):view==='new-request'?renderFuelTrackNewRequest({enabled:!!signed,busy:backend?.busy===true,message:backend?.message||'',receiptHref:signed?.role==='Admin'?fuelTrackHref('lightfuels'):null}):view==='approvals'?renderFuelTrackApprovals({snapshot:approvals,boardId:detail.board.id,workspaceId:detail.board.workspace_id,actionEnabled:!!approvals&&signed?.role==='Admin'&&!backend?.busy,busy:backend?.busy===true}):view==='lightfuels'?renderFuelTrackLightFuels({snapshot:light,boardId:detail.board.id,workspaceId:detail.board.workspace_id,actionEnabled:!!light&&signed?.role==='Admin'&&!backend?.busy,receiptLink:backend?.receiptLink||null}):view==='activity'?renderFuelTrackActivity(activity||{}):placeholder(view))+
-  (view==='lightfuels'&&signed?.role==='Admin'?renderFuelTrackRefuelingDialog({snapshot:light,boardId:detail.board.id,workspaceId:detail.board.workspace_id,dialog:backend?.refuelingDialog,busy:backend?.busy===true}):'');
+ const pageHtml=(view==='dashboard'&&signed?renderFuelTrackSignedDashboardRich(signed):view==='dashboard'?dashboard(model):view==='analytics'&&signed?renderFuelTrackSignedAnalyticsRich(signed,backend?.analytics,{view:analyticsView,range:analyticsRange,metric:analyticsMetric}):view==='analytics'&&typeof analyticsRenderer==='function'?analyticsRenderer({detail,view:analyticsView,range:analyticsRange,metric:analyticsMetric}):view==='requests'&&signed?renderFuelTrackSignedRequestsRich(signed,requestsFilters):view==='requests'&&typeof requestsRenderer==='function'?requestsRenderer({detail,filters:requestsFilters}):view==='new-request'?renderFuelTrackNewRequest({enabled:!!signed,busy:backend?.busy===true,message:backend?.message||'',receiptHref:signed&&['Admin','User'].includes(signed.role)?fuelTrackHref('lightfuels'):null}):view==='approvals'?renderFuelTrackApprovals({snapshot:approvals,boardId:detail.board.id,workspaceId:detail.board.workspace_id,actionEnabled:!!approvals&&signed?.role==='Admin'&&!backend?.busy,busy:backend?.busy===true}):view==='lightfuels'?renderFuelTrackLightFuels({snapshot:light,boardId:detail.board.id,workspaceId:detail.board.workspace_id,actionEnabled:!!light&&signed&&['Admin','User'].includes(signed.role)&&!backend?.busy,receiptLink:backend?.receiptLink||null}):view==='activity'?renderFuelTrackActivity(activity||{}):placeholder(view))+
+  (view==='lightfuels'&&signed&&['Admin','User'].includes(signed.role)?renderFuelTrackRefuelingDialog({snapshot:light,boardId:detail.board.id,workspaceId:detail.board.workspace_id,dialog:backend?.refuelingDialog,busy:backend?.busy===true}):'');
  const contentHtml=(backend?.error?'<p class="ft3-new-boundary" role="alert">'+h(backend.error)+'</p>':'')+pageHtml;
  const tabs=FUELTRACK_TABS.map(tab=>({
   ...tab,href:fuelTrackHref(tab.key),active:view===tab.key
@@ -244,13 +245,14 @@ export function fuelTrackV3ApplicationView({
   modelFuelTrackSignedRequests(signed,requestsFilters):null;
  const newRequestModel=view==='new-request'?{
   enabled:!!signed,busy:backend?.busy===true,message:backend?.message||'',
-  receiptHref:signed?.role==='Admin'?fuelTrackHref('lightfuels'):null
+  receiptHref:signed&&['Admin','User'].includes(signed.role)?fuelTrackHref('lightfuels'):null
  }:null;
- const approvalsModel=view==='approvals'?fuelTrackApprovalModel({snapshot:approvals,boardId:detail.board.id,workspaceId:detail.board.workspace_id}):null;
+ const approvalsModel=view==='approvals'||view==='lightfuels'?fuelTrackApprovalModel({snapshot:approvals,boardId:detail.board.id,workspaceId:detail.board.workspace_id}):null;
  const lightFuelsModel=view==='lightfuels'?fuelTrackLightFuelsModel({snapshot:light,boardId:detail.board.id,workspaceId:detail.board.workspace_id}):null;
  const activityModel=view==='activity'?fuelTrackActivityModel({snapshot:activity?.snapshot,boardId:activity?.boardId,workspaceId:activity?.workspaceId,filters:activity?.filters}):null;
  const approvalActionsEnabled=!!approvalsModel&&signed?.role==='Admin'&&!backend?.busy;
- const lightFuelsActionsEnabled=!!lightFuelsModel&&signed?.role==='Admin'&&!backend?.busy;
+ const lightFuelsActionsEnabled=!!lightFuelsModel&&signed&&['Admin','User'].includes(signed.role)&&!backend?.busy;
+ const lightFuelsDeleteEnabled=!!lightFuelsModel&&signed?.role==='Admin'&&!backend?.busy;
  const screen={
   available:true,section:view,actorName:String(actorName||'Member'),modeLabel,
   backendBusy:backend?.busy===true,
@@ -258,8 +260,12 @@ export function fuelTrackV3ApplicationView({
   tabs,contentHtml,
   dashboardModel:model,signedSnapshot:signed,boardAnalyticsModel,signedAnalyticsModel,
   signedRequestsModel,newRequestModel,
-  approvalsModel,approvalActionsEnabled,lightFuelsModel,lightFuelsActionsEnabled,
+  approvalsModel,approvalActionsEnabled,lightFuelsModel,lightFuelsActionsEnabled,lightFuelsDeleteEnabled,
   receiptLink:backend?.receiptLink||null,refuelingDialog:backend?.refuelingDialog||null,
+  deleteSelectedIds:signed?.role==='Admin'&&Array.isArray(backend?.deleteSelectedIds)?backend.deleteSelectedIds:[],
+  deleteConfirm:signed?.role==='Admin'?backend?.deleteConfirm||null:null,
+  deleteCleanupPaths:signed?.role==='Admin'&&Array.isArray(backend?.deleteCleanupPaths)?backend.deleteCleanupPaths:[],
+  onDeleteSelectionChange:typeof onDeleteSelectionChange==='function'?onDeleteSelectionChange:null,
   activityModel,activityBusy:activity?.busy===true,
   activityError:typeof activity?.error==='string'?activity.error:'',
   analyticsView,analyticsRange,analyticsMetric,

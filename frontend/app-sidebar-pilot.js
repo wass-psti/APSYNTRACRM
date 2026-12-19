@@ -11,21 +11,9 @@ import {timeTrackerNavigationSections,timeTrackerSectionHref} from './apps/TimeT
 import {FUND_TRACKER_NAV,fundTrackerApplicationHref} from './fund-tracker-application.js';
 import {FUELTRACK_TABS,fuelTrackHref,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {TRADELINK_NAV,tradeLinkApplicationHref} from './tradelink-application-route.js';
-import {fuelTransApplicationHref} from './fueltrans-application-route.js';
 import {EMPLOYEE_EVALUATION_NAV,employeeEvaluationHref} from './employee-evaluation-route.js';
 import {MATERIAL_SOURCING_NAV,materialSourcingHref} from './material-sourcing-route.js';
 import {WORKTRACER_VIEWS,workTracerHref} from './worktracer-route.js';
-
-function fuelTransSidebarGroup({selected,links,count}){
- return {
-  selected,
-  items:links.map(({id,label})=>({
-   id,label,href:fuelTransApplicationHref(id==='dashboard'?'':id),
-   ...(id==='tickets'&&Number.isSafeInteger(count)&&count>=0?
-    {badge:count>99?'99+':String(count),badgeLabel:count+' active tickets in queue'}:{})
-  }))
- };
-}
 
 function tradeLinkSidebarGroup({selected,canCreate}){
  return {
@@ -76,7 +64,8 @@ export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null
   ...(fundTracker?{'fund-tracker':fundTrackerSidebarGroup(fundTracker)}:{}),
   ...(fuelTrack?{fueltrack:fuelTrackSidebarGroup(fuelTrack)}:{}),
   ...(tradeLink?{tradelink:tradeLinkSidebarGroup(tradeLink)}:{}),
-  ...(fuelTrans?.links?.length?{fueltrans:fuelTransSidebarGroup(fuelTrans)}:{}),
+  // CP-FT-LAYOUT-39: FuelTrans keeps its own sidebar on screen, so the CRM
+  // sidebar no longer expands a FuelTrans submenu (nor hides that sidebar).
   ...(projectLeads?.items?.length?{'project-leads':{
    selected:projectLeads.selected,
    items:projectLeads.items.map(({id,label,group,disabled})=>({id,label,group,disabled,href:projectLeadsHref(id)}))
@@ -115,7 +104,7 @@ export function sidebarPilotGroups({orderRoute,timeTracker=null,fundTracker=null
 }
 
 const SECTION_APPLICATIONS=new Set([
- 'order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans',
+ 'order-intake','time-tracker','fund-tracker','fueltrack','tradelink',
  'employee-evaluation','material-sourcing','daily-department-activity','intracom','inventory','project-leads'
 ]);
 

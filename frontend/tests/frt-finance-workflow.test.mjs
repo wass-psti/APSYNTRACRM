@@ -157,6 +157,23 @@ test('workflow candidates mirror server role/state constraints but never authori
  assert.ok(r.detail.workflow.find(x=>x.code==='archive').candidate);
  assert.ok(r.detail.workflow.every(x=>x.authority==='NOT_VERIFIED_FOR_EXECUTION'));
 });
+test('Finance Manager receives Finance-stage candidates while GM verification remains exclusive',()=>{
+ const manager={requestId:id,companyCode,workspaceId:ws,role:'FINANCE_MANAGER'};
+ let r=projectFRTRequestDetail({...base,workflow:serverWorkflow(['approve','reject'])},manager);
+ assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['approve','reject']);
+ r=projectFRTRequestDetail({...base,status:'IN_PROGRESS',finance_approved_at:'2026-11-01T00:00:00Z',workflow:serverWorkflow(['approve/revoke'])},manager);
+ assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['approve/revoke']);
+ r=projectFRTRequestDetail({...base,status:'DONE',finance_approved_at:'2026-11-01T00:00:00Z',liquidation_status:'SUBMITTED',liquidation_settled:false,liquidation_balance:{requested_amount:'100.00',cumulative_spent_amount:'50.00',remaining_amount:'50.00',submission_count:1,settled:false},workflow:serverWorkflow(['liquidation/approve'])},manager);
+ assert.deepEqual(r.detail.workflow.filter(x=>x.candidate).map(x=>x.code),['liquidation/approve']);
+ r=projectFRTRequestDetail({...base,status:'IN_PROGRESS',finance_approved_at:'2026-11-01T00:00:00Z',workflow:serverWorkflow([])},manager);
+ assert.equal(r.detail.workflow.find(x=>x.code==='transfer').candidate,false);
+ assert.equal(r.detail.workflow.find(x=>x.code==='transfer/revoke').candidate,false);
+ const gm={...manager,role:'GENERAL_MANAGER'};
+ r=projectFRTRequestDetail({...base,status:'IN_PROGRESS',finance_approved_at:'2026-11-01T00:00:00Z',workflow:serverWorkflow(['transfer'])},gm);
+ assert.equal(r.detail.workflow.find(x=>x.code==='transfer').candidate,true);
+ assert.ok(r.detail.workflow.every(x=>x.authority==='NOT_VERIFIED_FOR_EXECUTION'));
+});
+
 test('FRT detail UI renders escaped fields and explicit server-confirmed workflow controls',()=>{
  const report=projectFRTRequestDetail({...base,title:'<img onerror=alert(1)>',
   voucher_no:'<script>Bad</script>'},{

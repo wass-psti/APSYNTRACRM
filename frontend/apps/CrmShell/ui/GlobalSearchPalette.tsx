@@ -29,8 +29,8 @@ type GlobalSearchPaletteProps = {
   onReady?: () => void;
 };
 
-function resultIcon(type: string): AppIconName {
-  if (type === "module") return "layout-dashboard";
+function resultIcon({ type, kind }: SearchResult): AppIconName {
+  if (kind === "Application") return "layout-dashboard";
   if (type === "board") return "folder-open";
   if (type === "record" || type === "native-record") return "file-text";
   return "arrow-up-right";
@@ -84,7 +84,7 @@ const SearchOption = memo(function SearchOption({
       onClick={() => onSelect(index)}
     >
       <span className="aps-global-search-option-icon" aria-hidden="true">
-        <AppIcon name={resultIcon(item.type)} size={17} />
+        <AppIcon name={resultIcon(item)} size={17} />
       </span>
       <span className="aps-global-search-option-copy">
         <strong className="aps-global-search-option-title">{item.title}</strong>

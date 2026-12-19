@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRemainingNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from '../global-search-native-apps.js';
+import {employeeEvaluationRecordHref,parseEmployeeEvaluationRecordHash} from '../employee-evaluation-route.js';
 import {createNativeSearchRegistry} from '../global-search-adapters.js';
 
 const user='11111111-1111-4111-8111-111111111111';
@@ -70,6 +71,9 @@ test('all remaining native application adapters search existing records and emit
  for(const row of result.results){
   if(row.applicationId==='fm1')assert.match(row.href,/^#\/fm1\/ticket\//);
   else if(row.applicationId==='orders')assert.match(row.href,/^#\/order-intake\/all-orders\/record\//);
+  else if(row.applicationId==='tools')assert.equal(row.href,
+   '#/tool-traceability/record/'+row.navigationScope+'/'+encodeURIComponent(row.recordId));
+  else if(row.applicationId==='evaluation')assert.equal(row.href,employeeEvaluationRecordHref(row.recordId));
   else assert.match(row.href,new RegExp('^#/boards/'+row.href.split('/')[2]+'/native/'));
   assert.ok(row.href.includes(encodeURIComponent(row.recordId)));
  }
@@ -135,4 +139,42 @@ test('native detail rendering escapes all values and keeps bounded field output'
  assert.doesNotMatch(html,/<script>|<img/);
  assert.match(html,/&lt;script&gt;/);
  assert.ok(html.length<4000);
+});
+
+test('Order Intake reads native records without the legacy board under the verified workspace',async()=>{
+ const {auth,api,calls}=makeClients();
+ const adapter=createRemainingNativeSearchAdapters({auth,api,getBoards:()=>[]}).find(item=>item.id==='order-intake');
+ const registry=createNativeSearchRegistry([adapter]);
+ const found=await registry.search('pump',{userId:user,workspaceId:workspace});
+ assert.deepEqual(found.results.map(row=>row.href),['#/order-intake/all-orders/record/'+ids.order]);
+ const denied=await registry.search('pump',{userId:user,workspaceId:'other-workspace'});
+ assert.deepEqual(denied.results,[]);
+ assert.equal(calls.filter(call=>call[0]==='authorized').length,1);
+});
+
+test('saved Tool Traceability detail refreshes only the expected signed workspace',async()=>{
+ const {auth,api,calls}=makeClients();
+ const scopes=[];
+ api.context=async options=>{
+  scopes.push(options);
+  return {user_id:user,workspace_id:workspace};
+ };
+ const detail=await readNativeSearchRecordDetail({applicationId:'tools',recordId:ids.tool,
+  navigationScope:'tools',auth,api,workspaceId:workspace});
+ assert.equal(detail.id,ids.tool);
+ assert.deepEqual(scopes,[{expectedWorkspaceId:workspace,source:'native-app'}]);
+ api.context=async()=>({user_id:user,workspace_id:user});
+ await assert.rejects(readNativeSearchRecordDetail({applicationId:'tools',recordId:ids.tool,
+  navigationScope:'tools',auth,api,workspaceId:workspace}),/context changed/);
+ assert.equal(calls.filter(call=>call[1]==='tool_traceability_get_item').length,1);
+});
+
+test('Employee Evaluation native links and legacy bookmarks resolve the same record',()=>{
+ const id='eva / #1',href=employeeEvaluationRecordHref(id),board=byKey('evaluation').id;
+ assert.equal(href,'#/employee-evaluation/record/eva%20%2F%20%231');
+ assert.deepEqual(parseEmployeeEvaluationRecordHash(href),{recordId:id,href});
+ assert.deepEqual(parseEmployeeEvaluationRecordHash('#/boards/'+board+'/native/evaluation/'+encodeURIComponent(id),board),{recordId:id,href});
+ assert.equal(parseEmployeeEvaluationRecordHash('#/boards/another-board/native/evaluation/1',board),null);
+ assert.equal(parseEmployeeEvaluationRecordHash('#/employee-evaluation/record/%zz'),null);
+ assert.equal(parseEmployeeEvaluationRecordHash('#/employee-evaluation/supervisor'),null);
 });

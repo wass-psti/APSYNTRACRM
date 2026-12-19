@@ -1,4 +1,4 @@
-const REACT_HOST_VERSION = "cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213";
+const REACT_HOST_VERSION = "cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219";
 const REACT_HOST_URL = new URL(
   "./apps/FuelTrack/ui/generated/fueltrack-react-host.js?v=" + REACT_HOST_VERSION,
   import.meta.url,

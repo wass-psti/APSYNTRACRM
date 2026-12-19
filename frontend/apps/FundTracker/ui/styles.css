@@ -2,7 +2,6 @@
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
-@source "../../../react/ui";
 @source "./components";
 @theme inline {
  --color-primary: var(--ref-accent, #2563eb);
@@ -14,7 +13,7 @@
  --color-ring: var(--ref-accent, #2563eb);
  --color-destructive: #dc2626;
 }
-#app#app .frt-native .frt-ref [data-frt-react-root] {
+#app#app .frt-native .frt-ref [data-frt-solid-root] {
  --frt-ui-complete: var(--ref-good, #16845b);
  --frt-ui-progress: #3976ce;
  --frt-ui-pending: var(--ref-warn, #b45309);
@@ -24,7 +23,7 @@
  width:100%;
  container-type:inline-size;
 }
-#app#app .frt-native .frt-ref [data-frt-react-root] > * {
+#app#app .frt-native .frt-ref [data-frt-solid-root] > * {
  min-width:0;
  margin:0;
 }
@@ -191,3 +190,28 @@ html[data-aps-monday-theme="dark"] .frt-wizard-modal .frt-wizard-steps>div.is-co
  .frt-wizard-modal .frt-wizard-page .frt-wizard-grid {grid-template-columns:minmax(0,1fr)}
  .frt-wizard-modal .modal-actions button {min-width:0;padding:8px 12px}
 }
+
+
+/* CP-FRT-SOLIDJS-01A.3 — register filters, archive and deadline-first alerts. */
+#app#app .frt-native .frt-ref-table th{text-align:center}
+#app#app .frt-native .frt-ref-table td{text-align:center}
+#app#app .frt-native .frt-ref-table :is(th,td):first-child{text-align:left}
+#app#app .frt-native .frt-ref-row-actions{justify-content:center}
+#app#app .frt-native .frt-ref-more>summary{border:0!important;background:transparent!important;box-shadow:none!important;outline-offset:2px;color:var(--ref-muted,#64748b)}
+#app#app .frt-native .frt-ref-more>summary:hover,#app#app .frt-native .frt-ref-more[open]>summary{color:var(--ref-ink,#0f172a);background:transparent!important}
+#app#app .frt-native .frt-alert-banner{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;margin:0 0 16px;padding:12px 16px;border:1px solid;border-radius:12px;font-size:13px}
+#app#app .frt-native .frt-alert-banner strong{display:block;font-size:14px}
+#app#app .frt-native .frt-alert-banner small{display:block;margin-top:2px;opacity:.85}
+#app#app .frt-native .frt-alert-banner .frt-alert-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:rgb(255 255 255 / 70%)}
+#app#app .frt-native .frt-alert-banner .frt-alert-count{padding:4px 10px;border-radius:999px;font-size:12px;white-space:nowrap;background:rgb(255 255 255 / 75%)}
+#app#app .frt-native .frt-alert-banner.is-overdue{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+#app#app .frt-native .frt-alert-banner.is-due-soon{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+#app#app .frt-native .frt-alert-banner.is-pending{background:#fffbeb;border-color:#fde68a;color:#92400e}
+html[data-aps-monday-theme="dark"] #app#app .frt-native .frt-alert-banner{background:#2a1d22;border-color:#5b2a33;color:#fecaca}
+html[data-aps-monday-theme="dark"] #app#app .frt-native .frt-alert-banner :is(.frt-alert-icon,.frt-alert-count){background:rgb(255 255 255 / 8%)}
+#app#app .frt-native .frt-register-archive .frt-archive-panel{border:0;box-shadow:none;padding:0;margin:0}
+#app#app .frt-native .frt-register-archive .frt-archive-header,#app#app .frt-native .frt-register-archive .frt-archive-note{display:none}
+@media(max-width:640px){#app#app .frt-native .frt-alert-banner{grid-template-columns:auto minmax(0,1fr)}#app#app .frt-native .frt-alert-banner .frt-alert-count{grid-column:1/-1;justify-self:start}}
+
+/* Keep wizard sections as direct flex layout participants of the existing form. */
+[data-frt-wizard-host] { display: contents; }

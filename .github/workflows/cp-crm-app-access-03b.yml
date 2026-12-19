@@ -1,11 +1,13 @@
 name: CP-CRM-APP-ACCESS-03B Unified Application Entry Access
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 on:
   pull_request:
     paths:
       - '.github/workflows/cp-crm-app-access-03b.yml'
       - 'supabase/migrations/20261211130000_cp_crm_app_access_03b_unified_entry_access.sql'
-      - 'supabase/migration-source-manifest.json'
       - 'sql/tests/cp-crm-app-access-03b-setup.sql'
       - 'sql/tests/cp-crm-app-access-03b-acceptance.sql'
       - 'frontend/app.js'
@@ -37,7 +39,6 @@ on:
     paths:
       - '.github/workflows/cp-crm-app-access-03b.yml'
       - 'supabase/migrations/20261211130000_cp_crm_app_access_03b_unified_entry_access.sql'
-      - 'supabase/migration-source-manifest.json'
       - 'sql/tests/cp-crm-app-access-03b-setup.sql'
       - 'sql/tests/cp-crm-app-access-03b-acceptance.sql'
       - 'frontend/**'

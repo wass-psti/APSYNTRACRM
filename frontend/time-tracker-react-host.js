@@ -1,4 +1,5 @@
-const REACT_HOST_VERSION = "cp-tt-edit-attendance-ui-01a-20261212";
+const REACT_HOST_VERSION =
+  "cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217";
 const REACT_HOST_URL = new URL(
   "./apps/TimeTracker/ui/generated/timetracker-react-host.js?v=" +
     REACT_HOST_VERSION,

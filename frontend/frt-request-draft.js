@@ -1,6 +1,6 @@
 import {FORM_DISMISS_EVENT} from './form-dismissal.js';
 /** Local-only FRT request draft recovery and duplicate-warning support. */
-import {restoreFRTWizardDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209';
+import {restoreFRTWizardDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-frt-wizard-navigation-03a-20261217';
 
 export const FRT_REQUEST_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 export const FRT_REQUEST_DRAFT_SAVE_DELAY_MS = 10 * 1000;
@@ -17,6 +17,7 @@ const safeFields = Object.freeze({
   department: 180,
   description: 2500,
   orderIntakeNo: 180,
+  onBehalfOf: 120,
   recipientName: 180,
   recipientBank: 180
 });
@@ -218,6 +219,7 @@ function formDraft(form, step) {
     department: String(data.get('department') || ''),
     description: String(data.get('description') || ''),
     orderIntakeNo: String(data.get('orderIntakeNo') || ''),
+    onBehalfOf: String(data.get('onBehalfOf') || ''),
     ...Object.fromEntries(['poExpenseNumber','poExpenseOrderId','poExpenseRecordKind'].filter(key=>data.has(key)||form.elements?.namedItem(key)?.value).map(key=>[key,String(data.get(key)??form.elements?.namedItem(key)?.value??'')])),
     recipientName: String(data.get('recipientName') || ''),
     recipientBank: String(data.get('recipientBank') || ''),

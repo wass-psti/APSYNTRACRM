@@ -249,7 +249,9 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,89); // Includes the scoped Requestor create and three verified Material Sourcing board writes.
+ assert.equal(writes.length,95); // Includes the verified group recovery mutation.
+ assert.ok(reads.has('wm_r143_group_history_v2'),'Group history must stay read-only.');
+ assert.ok(writes.includes('wm_r143_group_lifecycle_v2'),'Group recovery must invalidate the board after commit.');
  assert.ok(writes.includes('mrh_requestor_register_create_v1'),'Requestor material creation must invalidate board readback after commit.');
  assert.ok(writes.includes('apsyntra_auxiliary_access_set_v1'),'Application-entry changes must invalidate signed access and management snapshots.');
  for(const name of ['toolbox_issues_create_issue','toolbox_issues_update_issue','toolbox_issues_add_update','toolbox_issues_create_subitem','toolbox_issues_update_subitem',
@@ -441,4 +443,25 @@ test('repeated cross-tab cache hints do not cancel a pending signed TradeLink co
  }finally{
   sender.stop();receiver.stop();
  }
+});
+
+
+test('group recovery invalidates only after a successful mutation and never after history reads',async()=>{
+ const auth={userId:user,accessToken:'fixture-signed',authorized:async path=>{
+  if(path.endsWith('/wm_r143_group_history_v2'))return [];
+  return {boardId,action:'restore',itemCount:2};
+ }};
+ const api=new DomainApi(auth), hints=[];
+ api.onBoardMutation=hint=>hints.push(hint);
+ const generation=api.boardReadGeneration;
+ await api.rpc('wm_r143_group_history_v2',{p_workspace_id:workspace,p_tab:'trash'},{freshRead:true});
+ assert.equal(api.boardReadGeneration,generation);
+ assert.deepEqual(hints,[]);
+ await api.rpc('wm_r143_group_lifecycle_v2',{p_board_id:boardId,p_action:'restore'});
+ assert.equal(api.boardReadGeneration,generation+1);
+ assert.deepEqual(hints,[{boardId,revision:null}]);
+ auth.authorized=async()=>{throw new Error('Denied');};
+ await assert.rejects(api.rpc('wm_r143_group_lifecycle_v2',{p_board_id:boardId,p_action:'restore'}),/Denied/);
+ assert.equal(api.boardReadGeneration,generation+1);
+ assert.equal(hints.length,1);
 });

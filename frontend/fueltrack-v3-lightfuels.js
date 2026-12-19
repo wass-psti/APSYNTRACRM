@@ -7,10 +7,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uint=v=>Number.isSafeInteger(v)&&v>=0;
 const validDate=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 export function fuelTrackLightFuelsModel({snapshot=null,boardId=null,workspaceId=null}={}){
- if(!snapshot||snapshot.status!=='VERIFIED_READ'||snapshot.boardId!==boardId||
+ if(!snapshot||snapshot.status!=='VERIFIED_READ'||!['Admin','User'].includes(snapshot.role)||snapshot.boardId!==boardId||
     snapshot.workspaceId!==workspaceId||!Array.isArray(snapshot.queue)||
     !Array.isArray(snapshot.recent)||snapshot.queue.length>500||snapshot.recent.length>100||
-    !['activeCount','processedCount','completedToday','overdueCount'].every(k=>uint(snapshot[k]))||
+    !(uint(snapshot.activeCount)&&uint(snapshot.processedCount)&&
+     (snapshot.completedToday===null||uint(snapshot.completedToday))&&
+     (snapshot.overdueCount===null||uint(snapshot.overdueCount)))||
     snapshot.activeCount<snapshot.queue.length||
     snapshot.overdueCount>snapshot.activeCount)return null;
  const validQueue=r=>r&&typeof r.id==='string'&&r.id.length>0&&r.id.length<=128&&
@@ -25,15 +27,15 @@ export function fuelTrackLightFuelsModel({snapshot=null,boardId=null,workspaceId
  const ids=[...snapshot.queue,...snapshot.recent].map(r=>r.id);
  if(new Set(ids).size!==ids.length)return null;
  const queue=snapshot.queue.map(r=>Object.freeze({
-   id:r.id,requestor:r.requestor,type:r.type,status:r.status,revision:r.revision,
+   id:r.id,requestor:r.requestor,type:r.type,status:r.status,revision:r.revision,actionable:r.actionable!==false,
    reference:r.reference,createdAt:r.createdAt,
    ...(typeof r.purpose==='string'&&r.purpose.trim()?{purpose:r.purpose.slice(0,500)}:{})
  }));
  const recent=snapshot.recent.map(r=>Object.freeze({
-   id:r.id,requestor:r.requestor,reference:r.reference,completedAt:r.completedAt
+   id:r.id,requestor:r.requestor,reference:r.reference,completedAt:r.completedAt,actionable:r.actionable!==false
  }));
  return Object.freeze({
-  activeCount:snapshot.activeCount,processedCount:snapshot.processedCount,
+  role:snapshot.role,activeCount:snapshot.activeCount,processedCount:snapshot.processedCount,
   completedToday:snapshot.completedToday,overdueCount:snapshot.overdueCount,
   queue:Object.freeze(queue),recent:Object.freeze(recent)
  });
@@ -45,7 +47,7 @@ const displayDate=value=>new Intl.DateTimeFormat('en-PH',{
  hour:'numeric',minute:'2-digit',hour12:true
 }).format(new Date(value));
 const card=(r,actionEnabled=false)=>{
- const canAct=actionEnabled&&Number.isSafeInteger(r.revision)&&r.revision>0;
+ const canAct=actionEnabled&&r.actionable!==false&&Number.isSafeInteger(r.revision)&&r.revision>0;
  const awaiting=r.status==='Awaiting Refueling';
  return '<article class="ft3-light-card" aria-label="Refueling request">'+
  '<div class="ft3-light-card-top"><div class="ft3-light-card-person">'+
@@ -62,7 +64,7 @@ const card=(r,actionEnabled=false)=>{
   '<span aria-hidden="true">✓</span> Mark as Refueling Done</button>':
   '<button class="ft3-light-mark" type="button" data-action="ft3-open-receipt" data-id="'+esc(r.id)+'">'+
   'Enter Refueling & Receipt Details</button>'):
-  '<p class="ft3-light-action-note" role="status">Signed Admin access and a current request revision are required to process this request.</p>')+
+  '<p class="ft3-light-action-note" role="status">Only the request owner or Admin can process this request.</p>')+
  '</article>';
 };
 const completedRow=(r,actionEnabled,receiptLink)=>{
@@ -74,51 +76,52 @@ const completedRow=(r,actionEnabled,receiptLink)=>{
  '<td data-label="Vehicle / Container"><span class="ft3-light-history-reference">'+esc(r.reference)+'</span></td>'+
  '<td data-label="Completed"><time datetime="'+esc(r.completedAt)+'">'+esc(displayDate(r.completedAt))+'</time></td>'+
  '<td data-label="Receipt"><div class="ft3-light-history-actions">'+
- (actionEnabled?'<button type="button" class="ft3-light-history-action" data-action="ft3-attach-receipt" data-id="'+esc(r.id)+'">Attach receipt if missing</button>'+
+ (actionEnabled&&r.actionable!==false?'<button type="button" class="ft3-light-history-action" data-action="ft3-attach-receipt" data-id="'+esc(r.id)+'">Attach receipt if missing</button>'+
   (ready?
    '<a class="ft3-light-history-action is-primary" href="'+esc(receiptLink.href)+'" target="_blank" rel="noopener noreferrer" aria-label="Open private receipt for '+esc(r.requestor)+'">Open receipt</a>':
    '<button type="button" class="ft3-light-history-action is-primary" data-action="ft3-view-receipt" data-id="'+esc(r.id)+'">Get receipt link</button>')+
   '<button type="button" class="ft3-light-history-action" data-action="ft3-verify-receipt" data-id="'+esc(r.id)+'">Verify file</button>':
-  '<span class="ft3-light-history-unavailable">Admin access required</span>')+
+  '<span class="ft3-light-history-unavailable">Only the request owner or Admin can access this receipt</span>')+
  '</div></td></tr>';
 };
-function workflowGuide(){
+function workflowGuide(isOwner=false){
  return '<details class="ft3-light-guide"><summary>Refueling workflow requirements</summary>'+
  '<div class="ft3-light-guide-steps">'+
  '<section><h3>1. Mark as Refueling Done</h3>'+
- '<p>Confirm physical refueling is complete. This transition requires an authorized, audited server operation.</p>'+
+ '<p>'+(isOwner?'After approval, mark only your own request as Refueling Done. The signed operation records the request-owner action.':'Confirm physical refueling is complete. This transition requires an authorized, audited server operation.')+'</p>'+
  '</section>'+
  '<section><h3>2. Enter Refueling & Receipt Details</h3>'+
- '<p>Actual amount, optional invoice or receipt number, fuel quantity and optional receipt photo are required by the reference workflow.</p>'+
- '<p>Complete the signed form inside the Refueling Done request card. Private receipt uploads are attached to the verified Board request.</p>'+
+ '<p>Record the actual amount and fuel quantity. The invoice or receipt number and receipt photo remain optional.</p>'+
+ '<p>'+(isOwner?'Attach the receipt to your own request in LightFuels.':'Complete the signed form inside the Refueling Done request card. Private receipt uploads are attached to the verified Board request.')+'</p>'+
  '</section></div></details>';
 }
 export function renderFuelTrackLightFuels({snapshot=null,boardId=null,workspaceId=null,actionEnabled=false,receiptLink=null}={}){
  const model=fuelTrackLightFuelsModel({snapshot,boardId,workspaceId});
+ const isOwner=model?.role==='User';
  return '<section class="ft3-light" aria-labelledby="ft3-light-heading">'+
  '<header class="ft3-light-head"><div><h2 id="ft3-light-heading">LightFuels</h2>'+
  '<p>'+(model?esc(model.activeCount)+' in queue · '+esc(model.processedCount)+
  ' processed':'Queue and processing data unavailable')+'</p></div>'+
  '<button type="button" data-action="refresh-board">↻ Refresh</button></header>'+
- '<aside class="ft3-light-reminder"><strong>Fuel attendant reminder</strong>'+
- '<p>Mark a request as Refueling Done only after physical refueling. Then record required receipt and refueling details.</p></aside>'+
+ '<aside class="ft3-light-reminder"><strong>'+(isOwner?'Your refueling reminder':'Fuel attendant reminder')+'</strong>'+
+ '<p>'+(isOwner?'After approval, mark your own request Refueling Done, record the actual amount and fuel quantity, and attach your receipt.':'Mark a request as Refueling Done only after physical refueling. Then record required receipt and refueling details.')+'</p></aside>'+
  (model&&model.overdueCount>0?'<p class="ft3-light-warning">'+
  esc(model.overdueCount)+' overdue requests require attention</p>':'')+
  '<div class="ft3-light-metrics">'+
- metric('Active Queue',model?model.activeCount:'—')+
- metric('Session Done',model?model.completedToday:'—')+
- metric('Total Processed',model?model.processedCount:'—')+'</div>'+
+ metric(isOwner?'My Active Requests':'Active Queue',model?model.activeCount:'—')+
+ metric('Completed Today',model?(model.completedToday??'—'):'—')+
+ metric(isOwner?'My Completed Requests':'Total Processed',model?model.processedCount:'—')+'</div>'+
 
  (model?(model.activeCount===0?
   '<div class="ft3-light-empty"><h3>Queue clear</h3><p>No requests awaiting refueling.</p></div>':
-  '<div class="ft3-light-queue-head"><div><span>ACTIVE REQUESTS</span><h3>Refueling queue</h3></div><strong>'+esc(model.activeCount)+' awaiting processing</strong></div><div class="ft3-light-queue">'+model.queue.map(r=>card(r,actionEnabled)).join('')+
+  '<div class="ft3-light-queue-head"><div><span>'+(isOwner?'MY REQUESTS':'ACTIVE REQUESTS')+'</span><h3>'+(isOwner?'My refueling requests':'Refueling queue')+'</h3></div><strong>'+esc(model.activeCount)+(isOwner?' of your requests':' awaiting processing')+'</strong></div><div class="ft3-light-queue">'+model.queue.map(r=>card(r,actionEnabled)).join('')+
   (model.activeCount>model.queue.length?'<p>More queue records require a signed paginated response.</p>':'')+'</div>'):
   '<p class="ft3-light-unavailable" role="status">The signed LightFuels queue and refueling workflow are not connected. No request or completion totals are inferred from Board items, and no refueling operation was attempted.</p>')+
  '<section class="ft3-light-completed" aria-labelledby="ft3-light-history-title">'+
  '<header class="ft3-light-history-head"><div><span class="ft3-light-history-eyebrow">TRANSACTION HISTORY</span>'+
- '<h3 id="ft3-light-history-title">Recently Completed</h3>'+
- '<p>Latest verified fuel transactions</p></div>'+
- (model?'<span class="ft3-light-history-count">'+esc(model.processedCount)+' processed</span>':'')+
+ '<h3 id="ft3-light-history-title">'+(isOwner?'My Completed Transactions':'Recently Completed')+'</h3>'+
+ '<p>'+(isOwner?'Your latest verified fuel transactions':'Latest verified fuel transactions')+'</p></div>'+
+ (model?'<span class="ft3-light-history-count">'+esc(model.processedCount)+(isOwner?' completed':' processed')+'</span>':'')+
  '</header>'+
  (model&&model.recent.length?'<div class="ft3-light-table-scroll"><table class="ft3-light-history-table">'+
  '<thead><tr><th scope="col">Requestor</th><th scope="col">Vehicle / Container</th>'+
@@ -128,7 +131,7 @@ export function renderFuelTrackLightFuels({snapshot=null,boardId=null,workspaceI
  '<div class="ft3-light-completed-empty"><span aria-hidden="true">✓</span><p>'+
  (model?'No completed transactions in the verified response.':
  'Completed records unavailable without a signed service.')+'</p></div>')+'</section>'+
- workflowGuide()+'</section>';
+ workflowGuide(isOwner)+'</section>';
 }
 
 
@@ -140,7 +143,7 @@ export function renderFuelTrackRefuelingDialog({snapshot=null,boardId=null,works
  if(!model||!dialog||!['confirm','details'].includes(dialog.stage))return '';
  const r=model.queue.find(item=>item.id===dialog.id);
  const step=dialog.stage==='confirm'?1:2;
- if(!r||!Number.isSafeInteger(r.revision)||r.revision<1||
+ if(!r||r.actionable===false||!Number.isSafeInteger(r.revision)||r.revision<1||
   (step===1&&r.status!=='Awaiting Refueling')||
   (step===2&&r.status!=='Refueling Done'))return '';
  const receipt=step===2;

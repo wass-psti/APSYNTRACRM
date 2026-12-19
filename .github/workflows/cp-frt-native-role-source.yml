@@ -1,9 +1,11 @@
 name: CP-FRT-NATIVE-ROLE-01 Fund Tracker Role Source Parity
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 on:
   pull_request:
     paths:
       - 'supabase/migrations/*cp_frt_native_role_source_parity.sql'
-      - 'supabase/migration-source-manifest.json'
       - 'sql/tests/cp-frt-native-role-source-*.sql'
       - 'frontend/tests/cp-frt-native-role-source.test.mjs'
       - '.github/workflows/cp-frt-native-role-source.yml'

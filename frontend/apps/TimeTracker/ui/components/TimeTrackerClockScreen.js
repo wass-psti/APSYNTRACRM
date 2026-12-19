@@ -3,7 +3,7 @@ import { TT_LOCATIONS } from "../../../../time-tracker-policy.js";
 import { isTimeTrackerHomeNoteRequired } from "../../../../time-tracker-offsite-note.js";
 import { formatTimeTrackerDurationMs } from "../../../../time-tracker-duration-format.js";
 import { formatTimeTrackerAutoClockoutTime } from "../../../../time-tracker-auto-clockout.js";
-import { timeTrackerClockModel, timeTrackerGoalRemaining } from "../../../../time-tracker-ui.js";
+import { timeTrackerClockModel, timeTrackerGoalRemaining, TT_SELF_CLOCK_OUT_NOTE } from "../../../../time-tracker-ui.js";
 import { TimeTrackerHeader, TimeTrackerNavigation, TimeTrackerPageHeading, TimeTrackerNotices, TimeTrackerFooter } from "./TimeTrackerOverview.js";
 
 const div = (className, ...children) => h("div", { className }, ...children);
@@ -94,14 +94,14 @@ function ClockDashboard({ model, now }) {
 }
 
 function ClockForm({ model, screen }) {
-  const { active, employeeDepartment, showActiveHomeNote, adminLogged, writeReady } = model;
+  const { active, clockOutDue, employeeDepartment, showActiveHomeNote, adminLogged, writeReady } = model;
   const [location, setLocation] = useState(model.location);
   const [draft, setDraft] = useState(screen.workPlanDraft || "");
   const [signedNote, setSignedNote] = useState(active?.workNote || "");
   const [invalid, setInvalid] = useState(false);
   const noteRef = useRef(null);
   const formRef = useRef(null);
-  const requireHomeNote = !active && (screen.ojtMode
+  const requireHomeNote = !active && !clockOutDue && (screen.ojtMode
     ? location === "Offsite (Home)"
     : isTimeTrackerHomeNoteRequired(location, model.access?.email, model.access?.userId));
   const noteValue = active ? signedNote : draft;
@@ -124,9 +124,9 @@ function ClockForm({ model, screen }) {
   const label = busy && ({
     "auto-location": "Getting GPS for automatic clock-out…", "auto-saving": "Completing automatic clock-out…",
     location: "Getting GPS…", saving: "Saving securely…", verifying: "Verifying record…",
-  })[clockStage] || (active ? "End session" : "Start session");
+  })[clockStage] || (clockOutDue ? "Clock out" : active ? "End session" : "Start session");
   return h("form", { id: "tt-clock-form", ref: formRef },
-    active ? h("div", { className: "tt-active-session-context", "aria-label": "Active attendance details" },
+    clockOutDue ? null : active ? h("div", { className: "tt-active-session-context", "aria-label": "Active attendance details" },
       h("div", null, h("span", null, "⌖ Location"), h("strong", null, active.location === "Offsite (Home)" ? "Offsite · Home" : active.location)),
       h("div", null, h("span", null, "▦ Department"), h("strong", null, active.department)))
       : h(Fragment, null,
@@ -156,24 +156,27 @@ function ClockForm({ model, screen }) {
     clockPending ? h(Fragment, null,
       status("tt-clock-hint", (clockPendingAction === "clock-in" ? "Clock-in" : "Clock-out") + " status needs verification. A second attendance write is blocked until a fresh signed read confirms the result."),
       button("Verify session status", ojtMode ? "tt-refresh" : "tt-clock-verify", { className: "tt-start-button", disabled: busy }))
+      : clockOutDue ? h(Fragment, null,
+        button(label, "tt-clockout-confirm", { className: "tt-start-button", value: "clock-out", disabled: Boolean(busy) }),
+        h("p", { className: "tt-clock-hint" }, clockOutDue.hint))
       : h("button", { className: "tt-start-button", ...(ojtMode ? { type: "button", "data-action": "tt-ojt-clock" } : { type: "submit", name: "tt-action" }),
         value: active ? "clock-out" : "clock-in", disabled: Boolean(busy || !writeReady || (!active && !employeeDepartment) || adminLogged) }, label),
-    adminLogged && h("p", { className: "tt-write-restriction", role: "status", "data-tt-admin-logged": "" },
+    adminLogged && !clockOutDue && h("p", { className: "tt-write-restriction", role: "status", "data-tt-admin-logged": "" },
       "HR or a System Admin already recorded your attendance for today (", formatTimeTrackerAutoClockoutTime(adminLogged.clockIn),
       adminLogged.clockOut ? " – " + formatTimeTrackerAutoClockoutTime(adminLogged.clockOut) : "", "). Ask them to correct that log if it needs changes."),
     !writeReady && status("tt-write-restriction", "Live writes remain disabled until server-side offsite work-note, dedicated-board authorization and audit logging are accepted."));
 }
 
 function ClockConsole({ model, screen }) {
-  const { active } = model;
+  const { active, clockOutDue, selfClockOut } = model;
   return h("section", { className: "tt-clock-card tt-attendance-console" + (active ? " tt-compact-active" : ""), "aria-label": "Attendance clock form" },
     screen.success && h("div", { className: "tt-clock-confirmed", role: "status", "aria-live": "polite" },
       h("span", { className: "tt-clock-confirmed-icon", "aria-hidden": true }, "✓"),
       h("div", null, h("strong", null, /^clock out/i.test(screen.success) || screen.success.startsWith("Attendance closed on the server.") ? "Successfully clocked out" : "Successfully clocked in"), h("p", null, screen.success))),
     screen.clockCorrectionNotice && status("tt-clock-sync-status", screen.clockCorrectionNotice),
     div("tt-console-kicker", h("span", { className: "tt-console-kicker-mark", "aria-hidden": true }), " ATTENDANCE CONTROL"),
-    !active && div("tt-clock-card-head", h("h4", null, "Ready to start")),
-    h("p", { className: "tt-console-description" }, active ? "End the current signed attendance session using a fresh GPS fix." : "GPS is requested only when you start or end a session."),
+    !active && div("tt-clock-card-head", h("h4", null, clockOutDue ? clockOutDue.title : "Ready to start")),
+    h("p", { className: "tt-console-description", role: clockOutDue ? "status" : undefined }, clockOutDue ? clockOutDue.description : active ? (selfClockOut ? TT_SELF_CLOCK_OUT_NOTE : "End the current signed attendance session using a fresh GPS fix.") : "GPS is requested only when you start or end a session."),
     h(ClockForm, { key: (screen.identityKey || "") + ":" + (active?.id || "idle"), model, screen }));
 }
 

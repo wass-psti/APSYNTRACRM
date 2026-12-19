@@ -115,6 +115,6 @@ test('existing Finance UI wires New Request and clickable Filed, never privilege
  assert.match(app,/case 'frt-filing-toggle':/);
  assert.match(app,/fundTracker\.createRequest\(/);
  assert.match(app,/fundTracker\.updateFiling\(/);
- assert.match(app,/submitLabel:'Submit Fund Request'/);
+ assert.match(app,/submitLabel:'Submit Request'/);
  assert.doesNotMatch(ui+app,/SUPABASE_SERVICE_ROLE_KEY|supabaseAdminClient/);
 });

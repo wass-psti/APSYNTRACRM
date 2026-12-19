@@ -53,7 +53,7 @@ test('production entry connects native screen and keeps existing route and handl
  assert.match(app,/case 'mrh-native-commercial':[\s\S]*?loadNativeCommercialRow\(button,\{api:db,auth,/);
  assert.match(app,/case 'mrh-native-sort'/);
  assert.match(app,/parts\[0\]==='material-sourcing'/);
- assert.match(app,/await loadBoard\(MATERIAL_SOURCING_BOARD_ID,'sourcing'\)/);
+ assert.match(app,/await loadMaterialSourcingRoute\(\)/);
  assert.match(app,/createMaterialSourcingAtomic\(/);assert.match(app,/readMaterialBoardItemTasks\(/);
  assert.equal((index.match(/<link rel="stylesheet"/g)||[]).length,1);
  assert.match(app,/ensureNativeMaterialSourcingStyles\(document\)/);

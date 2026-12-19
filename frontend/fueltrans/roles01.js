@@ -3,6 +3,7 @@
 // pictures are the members' APSYNTRA CRM avatars (profiles.avatar_path),
 // hydrated by the host with short-lived signed URLs. Initials are the fallback.
 import {registeredRoleName} from '../registered-role-name.js';
+import {lucideMarkup} from '../lucide-icons.js?v=cp-ft-shift-attendance-47-20261217';
 
 export const ROLE_OPTIONS01=Object.freeze([
  ['global_l1_support','L1 Support Engineer'],
@@ -66,33 +67,89 @@ export function shiftState01(now=new Date()){
  return {onShift,date,countdown,remainingSeconds:remaining};
 }
 
+const icon47=name=>`<svg class="ft-icon47" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${lucideMarkup(name)}</svg>`;
+const ISO47=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/;
+const time47=v=>v?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(v)):'';
+const day47=v=>v?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila'}).format(new Date(v)):'';
+export const SHIFT_GROUPS47=Object.freeze([
+ ['global_l1_support','L1 Support','l1','headset'],
+ ['local_l2_support','L2 Escalation','l2','shield-check'],
+ ['call_center_specialist','Call Center','cc','phone'],
+ ['admin','System Admins','admin','users']
+]);
+
+/**
+ * CP-FT-SHIFT-ATTENDANCE-47: validate public.fueltrans_shift_attendance_v1.
+ * Status comes from TimeTracker: active (clocked in, not out), clocked_out, not_clocked_in.
+ */
+export function normalizeShiftAttendance47(data,workspaceId){
+ if(!data||data.contract!=='fueltrans-shift-attendance-v1'||data.workspaceId!==workspaceId||!Array.isArray(data.members))
+  throw Error('Shift attendance returned an unexpected result.');
+ const at=v=>typeof v==='string'&&ISO47.test(v)&&Number.isFinite(Date.parse(v))?v:null;
+ const members=data.members.map(m=>{
+  if(!m||!UUID.test(String(m.userId||''))||!SHIFT_GROUPS47.some(g=>g[0]===m.role))throw Error('Shift attendance returned an invalid member.');
+  const status=['active','clocked_out','not_clocked_in'].includes(m.status)?m.status:'not_clocked_in';
+  const avatarPath=typeof m.avatarPath==='string'&&AVATAR.test(m.avatarPath)&&m.avatarPath.split('/')[0].toLowerCase()===m.userId.toLowerCase()?m.avatarPath:null;
+  return {userId:m.userId,name:(n=>n==='Registered name unavailable'?'Workspace member':n)(registeredRoleName(String(m.name||''))),avatarPath,role:m.role,status,
+   clockInAt:at(m.clockInAt),clockOutAt:at(m.clockOutAt),shiftStartAt:at(m.shiftStartAt),regularEndAt:at(m.regularEndAt),
+   overtimeMinutes:Number.isSafeInteger(m.overtimeMinutes)&&m.overtimeMinutes>0?m.overtimeMinutes:0,overtimeEndAt:at(m.overtimeEndAt)};
+ });
+ return {day:typeof data.day==='string'?data.day:'',members};
+}
+
+function attendanceRow47(m,today){
+ const active=m.status==='active',out=m.status==='clocked_out';
+ const label=active?'On shift':out?'Clocked out':'Not clocked in';
+ const carried=active&&m.clockInAt&&today&&day47(m.clockInAt)!==today;
+ const lines=[];
+ if(m.clockInAt)lines.push(`In ${time47(m.clockInAt)}${carried?' (since '+day47(m.clockInAt)+')':''}${out&&m.clockOutAt?' · Out '+time47(m.clockOutAt):''}`);
+ if(m.shiftStartAt&&m.regularEndAt)lines.push(`9-hour shift ${time47(m.shiftStartAt)} – ${time47(m.regularEndAt)}`);
+ if(m.overtimeMinutes&&m.overtimeEndAt)lines.push(`Approved OT until ${time47(m.overtimeEndAt)} (${Math.floor(m.overtimeMinutes/60)}h${m.overtimeMinutes%60?' '+(m.overtimeMinutes%60)+'m':''})`);
+ return `<li class="ft-shift-person is-${m.status.replace('_','-')}"><span class="ft-shift-avatar">${avatar01(m)}<span class="ft-presence${active?' is-on':''}" aria-hidden="true"></span></span>
+  <span class="ft-shift-person-text"><strong>${esc(m.name)}</strong><small class="ft-mono">${lines.length?lines.map(esc).join('<br>'):'No TimeTracker log today'}</small></span>
+  <span class="ft-shift-state${active?' is-available':out?' is-out':' is-absent'}">${label}</span></li>`;
+}
+function attendanceGroup47([role,title,kind,iconName],members,today){
+ const list=members.filter(m=>m.role===role).sort((a,b)=>(a.status==='active'?0:1)-(b.status==='active'?0:1)||a.name.localeCompare(b.name));
+ const on=list.filter(m=>m.status==='active').length;
+ return `<div class="ft-shift-group ft-shift-group-${kind}"><h3><span class="ft-shift-group-icon">${icon47(iconName)}</span>${esc(title)} <span class="ft-shift-count">(${on}/${list.length} on shift)</span></h3>
+  ${list.length?`<ul class="ft-shift-list">${list.map(m=>attendanceRow47(m,today)).join('')}</ul>`:`<p class="muted ft-shift-empty">No ${esc(title)} members assigned.</p>`}</div>`;
+}
+
 function engineerRow01(member,onShift){
  return `<li class="ft-shift-person"><span class="ft-shift-avatar">${avatar01(member)}<span class="ft-presence${onShift?' is-on':''}" aria-hidden="true"></span></span>
   <span class="ft-shift-person-text"><strong>${esc(member.name)}</strong><small class="ft-mono">06:00 – 18:00</small></span>
   <span class="ft-shift-state${onShift?' is-available':''}">${onShift?'Available':'Off shift'}</span></li>`;
 }
 function rosterGroup01(title,kind,list,onShift){
- return `<div class="ft-shift-group ft-shift-group-${kind}"><h3><span class="ft-shift-group-icon" aria-hidden="true">${kind==='l1'?'🎧':'🛡'}</span>${esc(title)} <span class="ft-shift-count">(${list.length})</span></h3>
+ return `<div class="ft-shift-group ft-shift-group-${kind}"><h3><span class="ft-shift-group-icon">${icon47(kind==='l1'?'headset':'shield-check')}</span>${esc(title)} <span class="ft-shift-count">(${list.length})</span></h3>
   ${list.length?`<ul class="ft-shift-list">${list.map(m=>engineerRow01(m,onShift)).join('')}</ul>`:`<p class="muted ft-shift-empty">No ${esc(title.toLowerCase())} engineers assigned yet. A System Admin can assign them in Users &amp; Roles.</p>`}</div>`;
 }
-function directory01(title,list){
- return `<h3>${esc(title)}</h3>${list.length?`<ul class="ft-shift-directory">${list.map(m=>`<li>${avatar01(m,'sm')}<span>${esc(m.name)}</span><span class="ft-presence is-on" aria-label="Active"></span></li>`).join('')}</ul>`:'<p class="muted">None assigned.</p>'}`;
+function directory01(title,list,live=false){
+ return `<h3>${esc(title)}</h3>${list.length?`<ul class="ft-shift-directory">${list.map(m=>{const on=live?m.status==='active':true;return `<li>${avatar01(m,'sm')}<span>${esc(m.name)}</span><span class="ft-presence${on?' is-on':''}" aria-label="${on?'On shift':'Not on shift'}"></span></li>`;}).join('')}</ul>`:'<p class="muted">None assigned.</p>'}`;
 }
 
 /** Shift Handover layout (reference design): shift bar, coverage notice, on-shift roster, directory, flagged tickets. */
-export function renderShiftHandover01({roster,shift,flaggedCount,flaggedHtml,queueHref}){
+export function renderShiftHandover01({roster,attendance=null,attendanceError='',shift,flaggedCount,flaggedHtml,queueHref}){
  const {l1,l2}=engineers01(roster.members);
- const onShiftCount=shift.onShift?l1.length+l2.length:0;
+ const live=!!attendance;
+ const members=live?attendance.members:[];
+ const onShiftCount=live?members.filter(m=>m.status==='active').length:shift.onShift?l1.length+l2.length:0;
+ const onShift=live?SHIFT_GROUPS47.map(g=>attendanceGroup47(g,members,attendance.day)).join(''):
+  rosterGroup01('L1 Support','l1',l1,shift.onShift)+rosterGroup01('L2 Escalation','l2',l2,shift.onShift);
+ const directory=live?SHIFT_GROUPS47.map(([role,title])=>directory01(title,members.filter(m=>m.role===role).sort((a,b)=>a.name.localeCompare(b.name)),true)).join(''):
+  directory01('L1 Engineers',l1)+directory01('L2 Engineers',l2);
  return `<section class="ft-handover01" aria-label="Shift Handover">
-  <div class="ft-handover01-bar"><span class="ft-shift-pill">☀ SHIFT A</span><span>${esc(shift.date)}</span><span class="ft-mono">06:00 – 18:00</span>
-   <span class="ft-handover01-countdown"><span aria-hidden="true">◷</span> ${shift.onShift?'Handover in':'Shift starts in'} <strong class="ft-mono" data-handover-countdown>${esc(shift.countdown)}</strong></span></div>
+  <div class="ft-handover01-bar"><span class="ft-shift-pill">SHIFT A</span><span>${esc(shift.date)}</span><span class="ft-mono">06:00 – 18:00</span>
+   <span class="ft-handover01-countdown">${icon47('clock')} ${shift.onShift?'Handover in':'Shift starts in'} <strong class="ft-mono" data-handover-countdown>${esc(shift.countdown)}</strong></span></div>
   <p class="ft-handover01-notice"><strong>No night shift coverage.</strong> Tickets resume next Shift A (06:00 – 18:00).</p>
+  ${live?'<p class="ft-handover01-source">Live from TimeTracker: on shift means clocked in and not yet clocked out. Shift times follow each person\'s 9-hour shift and approved overtime.</p>':
+   `<p class="ft-handover01-source is-fallback">${esc(attendanceError||'TimeTracker attendance is unavailable.')} Showing the scheduled shift instead.</p>`}
   <div class="ft-handover01-grid">
-   <section class="panel ft-handover01-onshift"><header><h2>On Shift Now</h2><span class="ft-shift-active">${onShiftCount} active</span></header>
-    ${rosterGroup01('L1 Support','l1',l1,shift.onShift)}${rosterGroup01('L2 Escalation','l2',l2,shift.onShift)}</section>
-   <aside class="panel ft-handover01-directory"><h2>All Engineers</h2>${directory01('L1 Engineers',l1)}${directory01('L2 Engineers',l2)}</aside>
+   <section class="panel ft-handover01-onshift"><header><h2>On Shift Now</h2><span class="ft-shift-active">${onShiftCount} active</span></header>${onShift}</section>
+   <aside class="panel ft-handover01-directory"><h2>${live?'Team':'All Engineers'}</h2>${directory}</aside>
   </div>
-  <section class="ft-handover01-flagged"><h2><span aria-hidden="true">⚑</span> Flagged for Handover <span class="ft-shift-count-badge">${Number(flaggedCount)||0}</span></h2>
+  <section class="ft-handover01-flagged"><h2>Flagged for Handover <span class="ft-shift-count-badge">${Number(flaggedCount)||0}</span></h2>
    ${flaggedCount?flaggedHtml:`<div class="panel ft-handover01-clear"><p class="muted">No tickets flagged for handover. All clear.</p><a href="${esc(queueHref)}">Open ticket queue →</a></div>`}</section>
  </section>`;
 }

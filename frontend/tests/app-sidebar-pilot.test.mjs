@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sidebarPilotGroups,renderSidebarPilotGroup } from '../app-sidebar-pilot.js';
+import { sidebarPilotGroups,renderSidebarPilotGroup,sidebarGroupForApplication } from '../app-sidebar-pilot.js';
 import { ORDER_INTAKE_SECTIONS,parseOrderIntakeRoute } from '../order-intake-route.js';
 import { TIME_TRACKER_NAV,parseTimeTrackerSectionRoute,timeTrackerNavigationSections,timeTrackerSectionHref } from '../apps/TimeTracker/time-tracker-section-navigation.js';
 
@@ -60,7 +60,7 @@ test('The shell pilot reuses the old signed transition and leaves in-content mob
  assert.match(app,/workspaceApplicationRouteAccess\(nextHash,state\.context\?\.workspace_id\)\.allowed/);
  assert.match(app,/selectTimeTrackerView\(sidebarView,\{hydrateCurrent:true\}\)/);
  assert.match(app,/state\.ttAttendance\?\.status==='VERIFIED_READ'/);
- assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links,[\s\S]*?::part\(fueltrans-sidebar\),[\s\S]*?\[data-ee-tabs\],[\s\S]*?\.mrh-tracker-viewtabs[\s\S]*?\{/);
+ assert.match(css,/@media \(min-width: 811px\)[\s\S]*?\.oi-tabs,[\s\S]*?\.tt-navigation,[\s\S]*?\.frt-ref-nav,[\s\S]*?\.ft3-app-tabs,[\s\S]*?\.tl-reference-portal-links,[\s\S]*?\[data-ee-tabs\],[\s\S]*?\.mrh-tracker-viewtabs[\s\S]*?\{/);
  assert.match(css,/\.shell:not\(\.sidebar-user-collapsed\):has/);
 });
 
@@ -181,16 +181,11 @@ test('TradeLink sidebar href uses the real hash handler and cancel preserves the
 });
 
 
-test('FuelTrans only mirrors allowed navigation and the verified ticket queue count',()=>{
+test('FuelTrans keeps its own sidebar: no CRM submenu or chevron',()=>{
  assert.equal(sidebarPilotGroups().fueltrans,undefined);
- const {fueltrans}=sidebarPilotGroups({fuelTrans:{selected:'tickets',count:120,
-  links:[{id:'dashboard',label:'Dashboard'},{id:'tickets',label:'Ticket Queue'}]}});
- assert.deepEqual(fueltrans.items.map(x=>x.href),['#/fueltrans','#/fueltrans/tickets']);
- const markup=renderSidebarPilotGroup({key:'fueltrans',label:'FuelTrans',group:fueltrans,
-  active:true,parent:'<a aria-current="page">FuelTrans</a>',escape:String,chevron:sidebarIcon('chevron')});
- assert.match(markup,/aria-current="page" aria-label="Ticket Queue, 120 active tickets in queue"/);
- assert.match(markup,/>99\+<\/span>/);
- assert.doesNotMatch(markup,/Users & Roles|Create Ticket|\/ticket\//);
+ assert.equal(sidebarPilotGroups({fuelTrans:{selected:'tickets',count:120,
+  links:[{id:'dashboard',label:'Dashboard'},{id:'tickets',label:'Ticket Queue'}]}}).fueltrans,undefined);
+ assert.equal(sidebarGroupForApplication('fueltrans',undefined),null);
 });
 
 

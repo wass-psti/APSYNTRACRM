@@ -12,6 +12,7 @@ import {beginTimeTrackerGpsCapture,observeTimeTrackerGpsPermission,
  from './time-tracker-gps-diagnostics.js';
 import {projectOjtRoster,projectOjtAdmin,projectOjtAdminAttendance,projectOjtShiftPolicy,projectOjtAttendanceMetadata,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
 import {expectedShift,projectShiftChanges,projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy,timeTrackerArrival} from './apps/TimeTracker/time-tracker-late-policy.js';
+import {projectClockOutConfirmSnapshot,projectOwnClockOutConfirm,withClockOutConfirm} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
 /**
  * TimeTracker native APSYNTRA adapter. Source reference: TimeTracker v2.0.14.
  * No standalone app, storage shim, local JWT, synthetic rows, or privileged key.
@@ -83,6 +84,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
   row?.workNote??null,row?.creditedMs??null,row?.workDurationMs??null,
   row?.automatic??null,row?.adminRecorded??null,row?.lateMinutes??null,
   row?.manualEntry??null,row?.overtimeMinutes??null,
+  row?.clockOutConfirm??null,
   historySummary(row?.noteHistory),historySummary(row?.timeHistory)
  ]):null;
  const people=values=>Array.isArray(values)?values.map(row=>[
@@ -128,7 +130,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
    departmentOtApprover:access.departmentOtApprover,otSelfApprover:access.otSelfApprover,
    otApprovalDepartments:access.otApprovalDepartments,ojtInterns:access.ojtInterns
   },
-  otRequests:rows(snapshot.otRequests),autoClockout,autoClockoutUnavailable:snapshot.autoClockoutUnavailable,
+  otRequests:rows(snapshot.otRequests),autoClockout,clockOutConfirm:snapshot.clockOutConfirm??null,autoClockoutUnavailable:snapshot.autoClockoutUnavailable,
   sharedRead:shared?{
    internId:shared.internId,ojtParity:shared.ojtParity,directory:people(shared.directory),
    internAttendance:rows(shared.internAttendance),overtime:rows(shared.overtime)
@@ -429,6 +431,11 @@ export class TimeTrackerNativeClient{
   const autoClockoutRead=this.api.rpc('timetracker_auto_clockout_snapshot',{p_board_id:boardId})
    .then(response=>({response}),error=>({error}));
   const clockRead=this.attendanceCapability(boardId,access);
+  // CP-TT-CLOCKOUT-CONFIRM-01: optional. Absent before its migration, or after a failed read.
+  const clockOutConfirmRead=clockOnly?Promise.resolve(null):
+   this.api.rpc('timetracker_clockout_confirm_snapshot',{p_board_id:boardId})
+    .then(response=>projectClockOutConfirmSnapshot(response,access),()=>null);
+  let clockOutConfirm=projectOwnClockOutConfirm(null);
   // Department is a signed, workspace-scoped employee record, not a browser field.
   // A missing deployment leaves Clock In unavailable rather than guessing.
   const catalogRead=!clockOnly&&canManageOjt?
@@ -468,6 +475,7 @@ export class TimeTrackerNativeClient{
     const response=await this.api.rpc('timetracker_clock_snapshot',{p_board_id:boardId});
     row=normalizeClockSnapshot(response,access,boardId);
     shiftChanges=projectShiftChanges(response.shiftChanges);
+    clockOutConfirm=projectOwnClockOutConfirm(response.clockOutConfirm);
    }catch(error){
     // Keep the current Clock functional during a staged backend rollout. Only
     // a genuinely missing RPC falls back; permission, scope and data errors do not.
@@ -486,16 +494,19 @@ export class TimeTrackerNativeClient{
   const latePolicy=await latePolicyRead;
   if(latePolicy)shiftChanges=latePolicy.shiftChanges;
   const records=projectOwnAttendance(row?row.value:{version:1,records:[]},access.userId,shiftChanges);
+  const clockOutConfirmLog=await clockOutConfirmRead;
+  if(clockOutConfirmLog)clockOutConfirm=clockOutConfirmLog.own;
   const overview=clockOnly?null:projectTimeTrackerOverview({
    value:row?row.value:{version:1,records:[]},
    directory:access.overviewDirectory,userId:access.userId,
    moduleRole:access.moduleRole
   });
-  const log=clockOnly?null:projectTimeTrackerLog({
+  const withConfirm=log=>log?Object.freeze({...log,rows:withClockOutConfirm(log.rows,clockOutConfirmLog)}):log;
+  const log=clockOnly?null:withConfirm(projectTimeTrackerLog({
    value:row?row.value:{version:1,records:[]},
    directory:access.overviewDirectory,userId:access.userId,
    moduleRole:access.moduleRole
-  });
+  }));
   const otRow=clockOnly?null:raw.find(x=>x?.state_key==='timetracker.ot.v1'&&x.scope==='shared');
   let otRequests=clockOnly?[]:projectOwnOvertime(otRow?.value||{version:1,requests:[]},access.userId)
    .map(row=>Object.freeze({...row,ownerId:'cloud:'+access.userId,name:access.name}));
@@ -664,6 +675,7 @@ export class TimeTrackerNativeClient{
    if(sharedReply.error)throw sharedReply.error;
    sharedRead=sharedReply.response;
    if(sharedRead){
+    sharedRead=Object.freeze({...sharedRead,log:withConfirm(sharedRead.log)});
     // Preserve existing signed own-row capabilities; peer rows are read-only.
     const byId=new Map(sharedRead.overtime.map(r=>[r.id,r]));
     for(const request of otRequests)byId.set(request.id,request);
@@ -683,7 +695,7 @@ export class TimeTrackerNativeClient{
     attendanceWritesAccepted:designatedSharedOjt?false:attendanceWritesAccepted,
     employeeDepartment,employees,departmentCatalog,latePolicy,shiftChanges},
    ojtRoster,ojtAdmin,ojtAdminAttendance,
-   records,otRequests,autoClockout,autoClockoutUnavailable,
+   records,otRequests,autoClockout,autoClockoutUnavailable,clockOutConfirm,
    // Public Overview: everyone's attendance today, read-only, for non-admin roles.
    overview:mergeTimeTrackerOjtOverview(sharedRead?.overview||overview,
     ojtAdminAttendance?.records||sharedRead?.internAttendance||ojtSharedAttendance||[]),log,
@@ -1434,12 +1446,37 @@ export class TimeTrackerNativeClient{
    gpsCapturedAt:result.gpsCapturedAt,revision:Number(result.revision),
    committedAt:result.committedAt});
  }
+ /** CP-TT-CLOCKOUT-CONFIRM-01: the employee's own clock-out after an automatic closure.
+  * Records when and where only; the recorded clock-out and credited hours never change. */
+ async confirmClockOut(boardId,{recordId,geo}={}){
+  const access=await this.access(boardId,{includeDirectory:false});
+  if(access.userId===TIMETRACKER_SHARED_OJT_USER_ID||typeof recordId!=='string'||!recordId||recordId.length>150)
+   deny('An individual attendance session is required');
+  if(!isRecord(geo)||geo.status!=='captured'||geo.source!=='browser-geolocation'||
+     !Number.isFinite(geo.latitude)||!Number.isFinite(geo.longitude)||!Number.isFinite(geo.accuracy))
+   deny('A captured browser GPS fix is required');
+  await checkIdentity(this.auth,this.api,access,boardId);
+  const signal=globalThis.AbortSignal?.timeout?.(25000);
+  // Safe to press again after a lost response: the server keeps the first one.
+  const result=await this.api.rpc('timetracker_clockout_confirm',{
+   p_board_id:boardId,p_record_id:recordId,p_geo:geo
+  },{retryUnauthorized:false,...(signal?{signal}:{})});
+  if(!isRecord(result)||result.contract!=='tt-clockout-confirm-1'||
+     !['COMMITTED','ALREADY_CONFIRMED'].includes(result.mode)||
+     result.actorId!==access.userId||result.workspaceId!==access.workspaceId||
+     result.boardId!==boardId||result.recordId!==recordId||
+     !safeTime(result.confirmedAt)||!safeTime(result.clockOutAt))
+   deny('Clock-out receipt is unverified; refresh attendance');
+  return Object.freeze({mode:result.mode,recordId,confirmedAt:result.confirmedAt,clockOutAt:result.clockOutAt});
+ }
  async commit(boardId,{action,location,department,workNote='',geo,expectedRecordId=null}={}){
   if(!['clock-in','clock-out'].includes(action))deny('Unsupported attendance action');
   const before=await this.snapshot(boardId,{clockOnly:true});
   if(before.access.attendanceWritesAccepted!==true)
    deny('Server-verified TimeTracker Clock activation required');
   if(action==='clock-in'&&before.active)deny('Already clocked in');
+  if(action==='clock-in'&&before.clockOutConfirm?.pending)
+   deny('Clock out of your last session first');
   if(action==='clock-in'&&timeTrackerAdminRecordedToday(before.records))
    deny('HR or a System Admin already recorded your attendance for today. Ask them to correct that log instead of clocking in again.');
   if(action==='clock-out'&&!before.active)deny('No active clock-in session');

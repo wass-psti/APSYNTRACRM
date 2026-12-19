@@ -231,7 +231,7 @@ test("app shell checks workspace ownership and signed application-entry access b
   const app = readFileSync("frontend/app.js", "utf8");
   assert.match(
     app,
-    /workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards\)/,
+    /workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards,\{/,
   );
   assert.match(
     app,
@@ -413,4 +413,12 @@ test("activated Project Leads is listed exactly once only after signed access in
  assert.equal(workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,allCanonicalBoards).some(a=>a.id==="project-leads"),false);
  assert.deepEqual(workspaceApplicationsForNavigation(otherWorkspaceId,allCanonicalBoards,options),[]);
  assert.equal(workspaceApplicationRouteAccess("#/project-leads",otherWorkspaceId).allowed,false);
+});
+
+test("Order Intake application visibility uses existing signed module access without needing a board",()=>{
+ const w=WORK_MANAGEMENT_WORKSPACE_ID;
+ const orders=apps=>apps.find(app=>app.id==="orders");
+ assert.equal(orders(workspaceApplicationsForNavigation(w,[],{orderIntakeAccess:true}))?.href,"#/order-intake");
+ assert.equal(orders(workspaceApplicationsForNavigation(w,allCanonicalBoards,{orderIntakeAccess:false})),undefined);
+ assert.equal(orders(workspaceApplicationsForNavigation(otherWorkspaceId,[],{orderIntakeAccess:true})),undefined);
 });

@@ -3,12 +3,34 @@
  * No public bucket, service-role key, local persistence or speculative deletes.
  */
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
-import {FuelTrackV3DomainClient} from './fueltrack-v3-domain-client.js?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213';
+import {FuelTrackV3DomainClient} from './fueltrack-v3-domain-client.js?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BY_TYPE=Object.freeze({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'});
 const MAX_BYTES=5*1024*1024;
 const bucket='work-board-files';
+
+/** Remove queued private receipt objects in bounded Storage API batches.
+ * Keep the current batch queued if Storage removal or queue finalization fails.
+ */
+export async function cleanupFuelTrackReceiptPaths(paths,{removePaths,finalizePaths}={}){
+ if(!Array.isArray(paths)||!paths.every(path=>typeof path==='string')||
+  typeof removePaths!=='function'||typeof finalizePaths!=='function')
+  throw new TypeError('Invalid FuelTrack receipt cleanup operation.');
+ let removedCount=0;
+ for(let offset=0;offset<paths.length;offset+=500){
+  const batch=paths.slice(offset,offset+500);
+  try{
+   await removePaths(batch);
+   await finalizePaths(batch);
+   removedCount+=batch.length;
+  }catch(error){
+   return {removedCount,pendingPaths:paths.slice(offset),error};
+  }
+ }
+ return {removedCount,pendingPaths:[],error:null};
+}
+
 const encode=path=>path.split('/').map(encodeURIComponent).join('/');
 /** Stable, Board-scoped object identity makes a retry address the same object
  * even after a page refresh or a new client instance. It is not an auth token.
@@ -161,6 +183,46 @@ export class FuelTrackV3ReceiptStorageClient {
    if(error?.status!==401)throw error;
    return read(await this.auth.refresh());
   }
+ }
+ async removePaths(paths){
+  const extensions=['jpg','jpeg','png','webp'];
+  const validPath=path=>{
+   if(typeof path!=='string')return false;
+   const parts=path.split('/');
+   if(parts.length!==3||parts[0]!==this.boardId||
+    !UUID.test(parts[1]))return false;
+   const dot=parts[2].lastIndexOf('.');
+   if(dot<1||!UUID.test(parts[2].slice(0,dot)))return false;
+   return extensions.includes(parts[2].slice(dot+1).toLowerCase());
+  };
+  if(!Array.isArray(paths)||paths.length>500||!paths.every(validPath))
+   throw new TypeError('Invalid FuelTrack receipt cleanup paths.');
+  if(paths.length===0)return {removedCount:0};
+  const actor=this.auth.userId;
+  const remove=async token=>{
+   const response=await this.boundedFetch(this.baseUrl+'/storage/v1/object/'+bucket,{
+    method:'DELETE',mode:'cors',redirect:'error',cache:'no-store',credentials:'omit',
+    headers:{apikey:this.apiKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({prefixes:paths})
+   });
+   if(!this.auth.isSignedIn||this.auth.userId!==actor)
+    throw new Error('Signed identity changed during FuelTrack receipt deletion.');
+   if(!response.ok&&response.status!==404){
+    let detail=null;try{detail=await response.json();}catch{}
+    const error=new Error(typeof detail?.message==='string'?detail.message:
+     'FuelTrack receipt Storage deletion failed ('+response.status+').');
+    error.status=response.status;throw error;
+   }
+   return response;
+  };
+  let token=await this.auth.token();
+  try{await remove(token);}
+  catch(error){
+   if(error?.status!==401)throw error;
+   token=await this.auth.refresh();
+   await remove(token);
+  }
+  return {removedCount:paths.length};
  }
  async uploadRequest(path,file,mimeType){
   const actor=this.auth.userId;
