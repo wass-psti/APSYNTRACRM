@@ -45,7 +45,7 @@ if ! grep -qx 'FT3_DELETE_ACCEPTANCE_PASS' <<< "$delete_result"; then
 fi
 echo 'FT3_DELETE_ACCEPTANCE_PASS'
 apply "$primary" supabase/migrations/20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql
-apply "$primary" supabase/migrations/20261219114817_cp_fueltrack_user_owned_refueling_receipts_01a.sql
+apply "$primary" supabase/migrations/20261219125321_cp_fueltrack_user_owned_refueling_receipts_01a.sql
 shared_result="$(docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check < sql/tests/fueltrack-v3-shared-summary-acceptance.sql)"
 if ! grep -qx 'FT3_SHARED_SUMMARY_ACCEPTANCE_PASS' <<< "$shared_result"; then
  echo 'FAILED: VIS-01 shared summary acceptance marker missing' >&2
@@ -71,7 +71,7 @@ apply "$primary" supabase/migrations/20261110163848_fueltrack_v3_module_scoped_w
 apply "$primary" supabase/migrations/20261217150000_cp_ft_delete_01a.sql
 apply "$primary" supabase/migration-candidates/cp-crm-unified-visibility-vis01-fueltrack-shared-summary.sql
 apply "$primary" supabase/migrations/20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql
-apply "$primary" supabase/migrations/20261219114817_cp_fueltrack_user_owned_refueling_receipts_01a.sql
+apply "$primary" supabase/migrations/20261219125321_cp_fueltrack_user_owned_refueling_receipts_01a.sql
 echo 'PASS: module-scoped workflows, Board links, private receipts, denials and migration reapplication'
 echo '== FUELTRACK: legacy unlinked-row preflight must fail before schema write =='
 start "$legacy"
