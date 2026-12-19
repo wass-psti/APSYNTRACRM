@@ -237,7 +237,7 @@ test('signed domain client calls the new RPC with the exact board and bounded pa
   const result = await client.sharedSummary({ limit: 100 });
   assert.equal(result.status, 'VERIFIED_SHARED_SUMMARY_READ');
   assert.deepEqual(calls, [{
-    name: 'fueltrack_v3_shared_summary_read',
+    name: 'fueltrack_v3_shared_summary_read_v2',
     args: { p_board_id: BOARD_ID, p_limit: 100 },
   }]);
   await assert.rejects(() => client.sharedSummary({ limit: 0 }), /Invalid shared summary page size/);
@@ -446,7 +446,7 @@ test('FuelTrack UI and global search consume the same shared projection without 
   assert.match(dashboard, /sharedSummaryAvailable/);
   assert.match(dashboard, /row\.id\.replace\(\/-\/g, ""\)\.slice\(0, 12\)/);
   assert.match(filters, /scope:'all'/);
-  assert.match(api, /'fueltrack_v3_shared_summary_read'/);
+  assert.match(api, /'fueltrack_v3_shared_summary_read_v2'/);
   assert.match(preflight, /client\.sharedSummary/);
   assert.match(preflight, /WRONG_BOARD_SHARED_SUMMARY_DENIED/);
 });
