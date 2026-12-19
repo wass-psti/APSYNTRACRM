@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, type JSX } from "react";
+import { useState, useRef, useLayoutEffect, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { FundTrackerIcon } from "./WizardIcon";
 import { WizardProgress as FundTrackerWizardProgress } from "./WizardProgress";
@@ -49,7 +49,7 @@ function Field(props: { label: string; name: string; type?: string; required?: b
     {props.hint ? <><small>{props.hint}</small></> : null}
   </div>;
 }
-function RequiredLabel(props: { for: string; children: JSX.Element }) {
+function RequiredLabel(props: { for: string; children: ReactNode }) {
   return <label htmlFor={props.for}>{props.children} <b aria-hidden="true">*</b></label>;
 }
 function ExpenseRow(props: { row: Row }) {
