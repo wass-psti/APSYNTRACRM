@@ -1327,10 +1327,10 @@ function stopAuthVisuals(){
  authVisualController=null;
 }
 function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''}={}){
- syncOverviewScene(null);
  teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
+ syncOverviewScene(null);
  // Clear detached protected item values on every signed-out transition.
  hideModal();
  if(mode==='login'&&!emailValue)emailValue=mobileAccountEmail;
