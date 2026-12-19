@@ -25,7 +25,7 @@ jobs:
           path: proof
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: c72d494fe6648aff077b08a28940e1035936640e
+          ref: 458db4bee3a0d659b4f357d451fbccd950c68da9
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -36,7 +36,7 @@ jobs:
       - name: Prepare exact candidate, verify identity, and install Chromium
         working-directory: candidate
         run: |
-          test "$(git rev-parse HEAD)" = c72d494fe6648aff077b08a28940e1035936640e
+          test "$(git rev-parse HEAD)" = 458db4bee3a0d659b4f357d451fbccd950c68da9
           cp ../proof/qa/per-app-settings-signed.mjs scripts/per-app-settings-signed.mjs
           npm ci --no-audit --no-fund
           node scripts/package-cloudflare-assets.mjs
