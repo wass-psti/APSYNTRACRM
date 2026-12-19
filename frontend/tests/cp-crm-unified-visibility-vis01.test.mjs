@@ -68,10 +68,9 @@ function fullRow({
   is_mine,
   details = {},
 }) {
-  return {
-    ...sharedRow({ id, kind, state, requestor_name, created_at, is_mine }),
-    details,
-  };
+  const row = sharedRow({ id, kind, state, requestor_name, created_at, is_mine });
+  delete row.reference;
+  return { ...row, details };
 }
 
 function sharedSnapshot(role = 'User') {
