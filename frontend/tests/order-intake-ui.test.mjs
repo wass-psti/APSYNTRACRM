@@ -212,3 +212,18 @@ test('linked expenses occupy the reported financial field and preserve source cu
  const zero=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref('all-orders',{},row.id)),snapshot:{rows:[source],hasMore:false},record:{row:source,linkedExpenses:{currency:'PHP',requestCount:0,total:'0.00'}}});
  assert.match(zero,/data-oi-linked-expense-value>₱ 0.00/);
 });
+
+test('Dashboard drill-through keeps the same filters for Workflow and All Orders', () => {
+ const filters={year:'2026',q:'Pump & Co',from:'2026-11-20',to:'2026-11-20',company:'Example',status:'Working on it'};
+ const dashboard=parseOrderIntakeRoute(orderIntakeHref('dashboard',filters));
+ const snapshot={rows:[row,another],hasMore:false};
+ const html=renderOrderIntake({route:dashboard,snapshot});
+ assert.match(html,/1 matching of 2 loaded orders/);
+ for(const [label,section] of [['View all orders','all-orders'],['Open workflow board','workflow']]){
+  const href=html.match(new RegExp('<a href="([^"]+)">'+label))?.[1];
+  const destination=parseOrderIntakeRoute(href?.replaceAll('&amp;','&'));
+  assert.equal(destination?.section,section);
+  assert.deepEqual(destination.filters,dashboard.filters);
+  assert.match(renderOrderIntake({route:destination,snapshot}),/1 matching of 2 loaded orders/);
+ }
+});

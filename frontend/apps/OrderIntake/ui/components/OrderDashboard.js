@@ -1,4 +1,5 @@
 import {createElement as h} from 'react';
+import {orderIntakeHref} from '../../../../order-intake-route.js';
 import {financeSummary} from '../../../../order-intake-analytics.js';
 import {projectOrderIntakePipeline} from '../../registry-model.js';
 import {Icon} from './Icon.js';
@@ -11,12 +12,12 @@ function Metric({label,amount,detail,icon}){
   h('div',null,h('span',null,label),h('span',{className:'oi-metric-icon','aria-hidden':'true'},h(Icon,{name:icon,size:20}))),
   content,detail?h('small',null,detail):null);
 }
-function Pipeline({rows,statuses}){
+function Pipeline({rows,statuses,filters}){
  const {phases,total}=projectOrderIntakePipeline(rows,statuses);
  return h('section',{className:'oi-panel oi-pipeline'},
   h('header',{className:'oi-section-heading'},
    h('div',null,h('h2',null,h(Icon,{name:'activity'}),'Pipeline'),h('p',null,total+' orders by workflow phase')),
-   h('a',{href:'#/order-intake/workflow'},'Open workflow board',h(Icon,{name:'arrow-right',size:16}))),
+   h('a',{href:orderIntakeHref('workflow',filters)},'Open workflow board',h(Icon,{name:'arrow-right',size:16}))),
   h('div',{className:'oi-pipeline-track',role:'img','aria-label':phases.map(p=>p.label+' '+p.count).join(', ')},
    phases.map(p=>h('div',{key:p.label,className:'oi-pipeline-segment oi-phase-'+p.className},
     h('meter',{min:0,max:Math.max(1,total),value:p.count,'aria-label':p.label+' '+p.count},p.count)))),
@@ -84,9 +85,9 @@ export function OrderDashboard({route,model}){
   h('section',{className:'oi-panel oi-recent-orders'},
    h('header',{className:'oi-section-heading'},
     h('div',null,h('h2',null,h(Icon,{name:'file-text'}),'Recent Orders'),h('p',null,'Latest received orders in the current filter')),
-    h('a',{href:'#/order-intake/all-orders'},'View all orders',h(Icon,{name:'arrow-right',size:16}))),
+    h('a',{href:orderIntakeHref('all-orders',route.filters)},'View all orders',h(Icon,{name:'arrow-right',size:16}))),
    h(OrderTable,{rows:model.visibleRows,route})),
-  h(Pipeline,{rows,statuses:p.statuses}),
+  h(Pipeline,{rows,statuses:p.statuses,filters:route.filters}),
   h('div',{className:'oi-overview-grid'},
    h(FinanceTable,{groups:p.finance,basis:'native'}),
    h('section',{className:'oi-panel oi-breakdown'},

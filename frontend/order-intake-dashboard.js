@@ -1,3 +1,4 @@
+import {orderIntakeHref} from './order-intake-route.js';
 import {oiIcon} from './order-intake-icons.js';
 import {projectSalesIntelligence,financeSummary} from './order-intake-analytics.js';
 import {projectOrderIntakePipeline} from './apps/OrderIntake/registry-model.js';
@@ -7,10 +8,10 @@ function metric(label,value,detail,icon){
  const amountMarkup=Array.isArray(value)?value.map(item=>'<small>'+esc(item)+'</small>').join(''):'<strong>'+esc(value)+'</strong>';
  return '<article class="oi-metric-card"><div><span>'+esc(label)+'</span><span class="oi-metric-icon" aria-hidden="true">'+oiIcon(icon,20)+'</span></div>'+amountMarkup+(detail?'<small>'+esc(detail)+'</small>':'')+'</article>';
 }
-function pipeline(rows,statuses){
+function pipeline(rows,statuses,filters){
  const {phases,total}=projectOrderIntakePipeline(rows,statuses);
  const track=phases.map(phase=>'<div class="oi-pipeline-segment oi-phase-'+phase.className+'"><meter min="0" max="'+Math.max(1,total)+'" value="'+phase.count+'" aria-label="'+esc(phase.label+' '+phase.count)+'">'+phase.count+'</meter></div>').join('');
- return '<section class="oi-panel oi-pipeline"><header class="oi-section-heading"><div><h2>'+oiIcon('activity')+'Pipeline</h2><p>'+total+' orders by workflow phase</p></div><a href="#/order-intake/workflow">Open workflow board'+oiIcon('arrow-right',16)+'</a></header>'+
+ return '<section class="oi-panel oi-pipeline"><header class="oi-section-heading"><div><h2>'+oiIcon('activity')+'Pipeline</h2><p>'+total+' orders by workflow phase</p></div><a href="'+esc(orderIntakeHref('workflow',filters))+'">Open workflow board'+oiIcon('arrow-right',16)+'</a></header>'+
   '<div class="oi-pipeline-track" role="img" aria-label="'+esc(phases.map(phase=>phase.label+' '+phase.count).join(', '))+'">'+track+'</div>'+
   '<div class="oi-pipeline-grid">'+phases.map(phase=>'<article class="oi-pipeline-phase"><span class="oi-phase-dot oi-phase-'+phase.className+'"></span><span>'+esc(phase.label)+'</span><strong>'+phase.count+'</strong><small>'+esc(phase.detail||'No orders in this phase')+'</small></article>').join('')+'</div></section>';
 }
@@ -44,7 +45,7 @@ function accountDistribution(items){
 function recentActivity(rows){
  return '<section class="oi-panel oi-recent-activity"><h2>'+oiIcon('clipboard-list')+'Recent Orders Activity</h2><ul>'+rows.filter(row=>row.archived!==true).slice(0,10).map(row=>'<li><div><strong>'+esc(row.po_number)+'</strong><small>'+esc(row.date_received)+'</small></div><span>'+esc(row.status)+'</span></li>').join('')+'</ul></section>';
 }
-export function renderSalesDashboard(rows,{recentOrders='',complete=false,projection=null}={}){
+export function renderSalesDashboard(rows,{recentOrders='',complete=false,projection=null,filters={}}={}){
  const p=projection??projectSalesIntelligence(rows);
  return '<section class="oi-sales-dashboard" aria-label="Order Intake overview">'+
  (!complete?'<p class="oi-dashboard-coverage" role="status">Overview figures are provisional until every page is retrieved. Current totals cover the loaded records only.</p>':'<p class="oi-dashboard-coverage">All available registry pages retrieved. Refresh to check for newer records.</p>')+
@@ -53,8 +54,8 @@ export function renderSalesDashboard(rows,{recentOrders='',complete=false,projec
  metric('Expenses',financeSummary(p.finance,'expenses',p.unknownCurrency),'Separate native and reported historical expenses','receipt')+
  metric('Active pipeline',p.open,'In progress','activity')+'</div>'+
  '<div class="oi-reference-dashboard-grid">'+accountDistribution(p.managers)+recentActivity(rows)+'</div>'+
- '<section class="oi-panel oi-recent-orders"><header class="oi-section-heading"><div><h2>'+oiIcon('file-text')+'Recent Orders</h2><p>Latest received orders in the current filter</p></div><a href="#/order-intake/all-orders">View all orders'+oiIcon('arrow-right',16)+'</a></header>'+recentOrders+'</section>'+
- pipeline(rows,p.statuses)+
+ '<section class="oi-panel oi-recent-orders"><header class="oi-section-heading"><div><h2>'+oiIcon('file-text')+'Recent Orders</h2><p>Latest received orders in the current filter</p></div><a href="'+esc(orderIntakeHref('all-orders',filters))+'">View all orders'+oiIcon('arrow-right',16)+'</a></header>'+recentOrders+'</section>'+
+ pipeline(rows,p.statuses,filters)+
  '<div class="oi-overview-grid">'+financeTable(p.finance,'native')+
  '<section class="oi-panel oi-breakdown"><header><div><h2>'+oiIcon('layout-dashboard')+'Breakdown</h2><p>Orders by current record attributes</p></div></header>'+
  distribution('Account distribution by manager',p.managers)+distribution('Company',p.companies)+distribution('Industry',p.industries)+distribution('Monthly orders',p.months)+'</section></div>'+
