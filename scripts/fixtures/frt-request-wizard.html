@@ -31,6 +31,7 @@
     } from "/frontend/frt-request-wizard.js";
 
     import {mountFRTPoExpensePicker} from "/frontend/frt-po-expenses.js";
+    import {mountFRTRecipientUI} from "/frontend/frt-recipient-ui.js";
     const workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     const nativeId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',legacyId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
     const options=[{id:nativeId,record_kind:'native',po_number:'PO-001',client_name:'Synthetic native',currency:'PHP'},
@@ -54,6 +55,14 @@
     const view = document.querySelector(".frt-wizard-backdrop");
     const renderer = new URLSearchParams(location.search).get("renderer");
     if (renderer === "react") {
+      const stylesheet = document.createElement("link");
+      stylesheet.rel = "stylesheet";
+      stylesheet.href = "/frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.css";
+      document.head.append(stylesheet);
+      await new Promise((resolve, reject) => {
+        stylesheet.onload = resolve;
+        stylesheet.onerror = () => reject(new Error("React wizard stylesheet unavailable"));
+      });
       const { mountFundTrackerReactRequestWizard } = await import("/frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js");
       const form = document.querySelector("#modal-form");
       const footer = form.querySelector(".modal-actions");
@@ -73,6 +82,27 @@
     window.__restoreDraft = (draft) =>
       restoreFRTWizardDraft(view, draft, { companies });
     await mountFRTPoExpensePicker(view,{api,workspaceId});
+    // Disposable recipient and QR service fixtures: never write to operational data.
+    const preconfiguredRecipientId="11111111-1111-4111-8111-111111111111";
+    const personalRecipientId="22222222-2222-4222-8222-222222222222";
+    const recipients=[
+      {id:preconfiguredRecipientId,recipientName:"Synthetic Preset",accountName:"Preset Holder",bankName:"BPI",accountNumber:"0000111122",isPreconfigured:true,qrPath:null},
+      {id:personalRecipientId,recipientName:"Synthetic Supplier",accountName:"Test Holder",bankName:"UBP",accountNumber:"0000000042",isPreconfigured:false,qrPath:null}
+    ];
+    window.__qrUploads=[];
+    window.__recipientIds={preconfiguredRecipientId,personalRecipientId};
+    window.__mountRecipientFixture=()=>mountFRTRecipientUI(view,{
+      client:{
+        async list(){return recipients.map(recipient=>({...recipient}));},
+        async uploadQR({recipientId,file,expectedPath}){
+          if(recipientId!==personalRecipientId||file.type!=="image/png"||file.size>3*1024*1024||expectedPath!==null)
+            throw Error("Unexpected disposable QR upload");
+          window.__qrUploads.push({recipientId,name:file.name});
+          recipients[1].qrPath="private/disposable-qr.png";
+        }
+      },
+      scope:()=>({workspaceId,companyCode:document.querySelector('[name="companyCode"]').value})
+    });
     window.__wizardReady = true;
   </script>
 </body>

@@ -139,6 +139,33 @@ try {
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "2");
 
+  // Exercise the existing signed recipient service against both wizard renderers.
+  await page.evaluate(() => window.__mountRecipientFixture());
+  const savedAccount = page.locator("[data-frt-saved-recipient]");
+  assert.equal(await savedAccount.locator("option").count(), 3);
+  const ids = await page.evaluate(() => window.__recipientIds);
+  await savedAccount.selectOption(ids.preconfiguredRecipientId);
+  assert.equal(await page.locator('[name="recipientAccount"]').inputValue(), "0000111122");
+  assert.equal(await page.locator("[data-frt-qr-file]").isDisabled(), true, "Preconfigured accounts cannot receive private QR uploads");
+  await savedAccount.selectOption(ids.personalRecipientId);
+  assert.equal(await page.locator('[name="recipientAccount"]').inputValue(), "0000000042");
+  assert.equal(await page.locator("[data-frt-qr-file]").isEnabled(), true);
+  await page.locator("[data-frt-qr-file]").setInputFiles({
+    name: "disposable-qr.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==", "base64"),
+  });
+  assert.equal(await page.locator("[data-frt-upload-qr]").isEnabled(), true);
+  await page.locator("[data-frt-upload-qr]").click();
+  await page.waitForFunction(() => window.__qrUploads.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.__qrUploads), [
+    { recipientId: ids.personalRecipientId, name: "disposable-qr.png" },
+  ]);
+  assert.equal(await page.locator("[data-frt-preview-qr]").isEnabled(), true);
+  await savedAccount.selectOption("");
+  assert.equal(await page.locator('[name="recipientAccount"]').inputValue(), "");
+  assert.equal(await page.locator("[data-frt-qr-file]").isDisabled(), true);
+
   await page.locator('[name="recipientAccount"]').fill("1234567");
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "3");
