@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createUnifiedOrderIntakeReader,projectUnifiedOrders} from '../order-intake-unified-read.js';
 import {filterOrderIntakeRows} from '../order-intake-read-state.js';
 import {renderOrderIntake} from '../order-intake-ui.js';
+import {lifecycleFields,saveLifecycle} from '../order-intake-lifecycle.js';
 import {parseOrderIntakeRoute,orderIntakeHref} from '../order-intake-route.js';
 
 const native={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'w',po_number:'PO-1',date_received:'2026-01-02',currency:'PHP',po_amount:'100.00',procurement_expenses:'5.00',gross_profit:'84.29',status:'Processed',archived:false};
@@ -37,3 +38,21 @@ test('unknown currency filter and detail provenance render without inventing val
  const detail=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref('all-orders',{},historical.id)),snapshot,record:{row:historical}});
  assert.match(detail,/Historical record/);assert.match(detail,/12.345/);assert.match(detail,/Please select/);
 });
+
+test('historical status can filter Workflow and All Orders without becoming a write target',async()=>{
+ const snapshot={rows:[native,historical],hasMore:false};
+ for(const section of ['workflow','all-orders','archived']){
+  const unfiltered=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref(section)),snapshot});
+  assert.match(unfiltered,/<option value="Please select">Please select<\/option>/);
+  const route=parseOrderIntakeRoute(orderIntakeHref(section,{status:'Please select'}));
+  const filtered=renderOrderIntake({route,snapshot});
+  assert.match(filtered,/<option value="Please select" selected>/);
+  assert.equal(route.filters.status,'Please select');
+  assert.deepEqual(filterOrderIntakeRows([native,historical],route.filters),[historical]);
+ }
+ const search=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref('search',{status:'Please select'})),snapshot});
+ assert.match(search,/name="status" value="Please select" checked/);
+ assert.doesNotMatch(lifecycleFields({...historical,revision:1},'status'),/option value="Please select"/);
+ await assert.rejects(saveLifecycle({client:{changeLegacy(){assert.fail('read filter was treated as a write target')}},row:{...historical,revision:1},action:'status',target:'Please select'}),/different valid status/);
+});
+
