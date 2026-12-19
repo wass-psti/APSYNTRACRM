@@ -12,6 +12,9 @@ DECLARE
  rid_two uuid;
  denied boolean;
 BEGIN
+ RAISE NOTICE 'USER_ROLE_DIAGNOSTIC user=% role=% access=%',auth.uid(),
+  public.module_role_for('fueltrack-plus',auth.uid()),public.has_module_access('fueltrack-plus',auth.uid());
+ PERFORM public.fueltrack_v3_guard(b,false,true);
  IF NOT public.work_board_access(b,'view')
   OR public.work_board_access(b,'edit') THEN
   RAISE EXCEPTION 'USER_BOARD_VIEW_ONLY_FIXTURE_INVALID';
