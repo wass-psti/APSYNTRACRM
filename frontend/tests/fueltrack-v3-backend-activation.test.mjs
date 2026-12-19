@@ -28,13 +28,15 @@ test('request submit is disabled without verified backend, but available to sign
  assert.match(enabled,/type="submit" class="ft3-new-submit" aria-describedby/);
  assert.match(enabled,/id="ft3-new-request-form"/);
 });
-test('new request directs signed Admin to real post-refueling receipt workflow without false capture',()=>{
+test('new request directs request owners and Admins to the post-refueling receipt workflow',()=>{
  const admin=renderFuelTrackNewRequest({enabled:true,receiptHref:'#/boards/board/fueltrack/lightfuels'});
  assert.match(admin,/Capture Receipt \/ Photo in LightFuels/);
- assert.match(admin,/approved and marked Refueling Done/);
+ assert.match(admin,/Once approved/);
+ assert.match(admin,/mark your own request Refueling Done/);
  assert.doesNotMatch(admin,/Capture Receipt \/ Photo — unavailable/);
- const user=renderFuelTrackNewRequest({enabled:true});
- assert.doesNotMatch(user,/ft3-receipt-action/);
+ const user=renderFuelTrackNewRequest({enabled:true,receiptHref:'#/boards/board/fueltrack/lightfuels'});
+ assert.match(user,/Capture Receipt \/ Photo in LightFuels/);
+ assert.match(user,/request owner|your own request/i);
  const blocked=renderFuelTrackNewRequest();
  assert.doesNotMatch(blocked,/Go to LightFuels receipt upload/);
  assert.match(blocked,/Requests cannot be saved until the connection succeeds/);
@@ -93,7 +95,7 @@ test('refueling transitions permit mark first and receipt details second',()=>{
  assert.doesNotMatch(html,/data-action="ft3-mark-refueled"/);
 });
 
-test('existing completed records offer explicit nonmutating signed receipt byte verification only to Admin editor',()=>{
+test('completed requests expose signed receipt verification to their owner or Admin',()=>{
  const completed={...snapshot,rows:[{...row,state:'completed',completed_at:'2026-11-10T04:00:00Z'}],
   summary:{...summary,submitted:0,completed:1,pendingCount:0,activeQueue:0}};
  const data=projectFuelTrackLightFuels(verifyFuelTrackBackendSnapshot(completed,board,workspace));

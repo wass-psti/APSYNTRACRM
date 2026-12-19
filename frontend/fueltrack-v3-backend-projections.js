@@ -157,23 +157,24 @@ export function projectFuelTrackApprovals(snapshot){
 export function projectFuelTrackLightFuels(snapshot){
  if(!snapshot||!['Admin','User'].includes(snapshot.role)||!Array.isArray(snapshot.rows))return null;
  if(snapshot.role==='User'&&snapshot.sharedSummaryStatus!=='VERIFIED_SHARED_SUMMARY_READ')return null;
- const summary=snapshot.summary;
- if(!validCount(summary.approved)||!validCount(summary.refuelingDone)||!validCount(summary.completed))return null;
  const isAdmin=snapshot.role==='Admin';
+ const summary=snapshot.summary;
+ if(!summary||!validCount(summary.approved)||!validCount(summary.refuelingDone)||!validCount(summary.completed))return null;
  if(isAdmin&&!['activeQueue','completedToday','overdueCount'].every(k=>validCount(summary[k])))return null;
  const visibleRows=isAdmin?snapshot.rows.filter(r=>!r.summary_only):snapshot.rows;
  const queue=visibleRows.filter(r=>['approved','refueling_done'].includes(r.state)).map(r=>({
    id:r.id,requestor:r.requestor_name.slice(0,120),type:r.kind,revision:Number(r.revision),
+   actionable:isAdmin||(!r.summary_only&&r.is_mine===true),
    status:r.state==='approved'?'Awaiting Refueling':'Refueling Done',
    reference:reference(r).slice(0,120),createdAt:r.created_at,
    ...(typeof r.details?.purpose==='string'&&r.details.purpose.trim()?{purpose:r.details.purpose.slice(0,500)}:{})
  }));
  const recent=visibleRows.filter(r=>r.state==='completed').slice(0,100).map(r=>({
-   id:r.id,requestor:r.requestor_name.slice(0,120),
+   id:r.id,requestor:r.requestor_name.slice(0,120),actionable:isAdmin||(!r.summary_only&&r.is_mine===true),
    reference:reference(r).slice(0,120),completedAt:r.completed_at||r.updated_at
  }));
  return {status:'VERIFIED_READ',boardId:snapshot.boardId,workspaceId:snapshot.workspaceId,
-  activeCount:isAdmin?Number(summary.activeQueue):Number(summary.approved)+Number(summary.refuelingDone),
+  role:snapshot.role,activeCount:isAdmin?Number(summary.activeQueue):Number(summary.approved)+Number(summary.refuelingDone),
   processedCount:Number(summary.completed),
   completedToday:isAdmin?Number(summary.completedToday):null,
   overdueCount:isAdmin?Number(summary.overdueCount):null,

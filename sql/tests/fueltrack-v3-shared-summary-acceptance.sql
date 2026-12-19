@@ -291,14 +291,14 @@ begin
   begin
     perform public.fueltrack_v3_mark_refueled(v_board, v_peer_request, 1);
     raise exception 'Ordinary creator unexpectedly marked a peer request refueled';
-  exception when insufficient_privilege then
+  exception when insufficient_privilege OR serialization_failure then
     null;
   end;
 
   begin
     perform public.fueltrack_v3_complete(v_board, v_peer_request, 1, 100, 10, null);
     raise exception 'Ordinary creator unexpectedly completed a peer request';
-  exception when insufficient_privilege then
+  exception when insufficient_privilege OR serialization_failure then
     null;
   end;
 

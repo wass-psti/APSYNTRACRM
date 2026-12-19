@@ -112,6 +112,7 @@ function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
   if (screen.section === "lightfuels") {
     return <FuelTrackLightFuels model={screen.lightFuelsModel ?? null}
       actionEnabled={screen.lightFuelsActionsEnabled === true}
+      deleteEnabled={screen.lightFuelsDeleteEnabled === true}
       receiptLink={screen.receiptLink ?? null} dialog={screen.refuelingDialog ?? null}
       busy={screen.backendBusy} approvals={screen.approvalsModel ?? null}
       approvalActionEnabled={screen.approvalActionsEnabled === true}
