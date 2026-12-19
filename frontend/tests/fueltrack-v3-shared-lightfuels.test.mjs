@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {mergeFuelTrackSharedSummary,projectFuelTrackLightFuels} from '../fueltrack-v3-backend-projections.js';
+
+const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
+const workspace='11111111-1111-4111-8111-111111111111';
+const mine='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const shared='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const done='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const stamp='2026-12-19T02:00:00Z';
+const sharedRow=(id,state,reference)=>({
+ id,kind:'vehicle',state,revision:1,requestor_name:'Shared Employee',
+ reference,created_at:stamp,updated_at:stamp,completed_at:state==='completed'?stamp:null,is_mine:id===mine
+});
+const personal={
+ status:'VERIFIED_READ',boardId:board,workspaceId:workspace,role:'User',
+ rows:[{id:mine,kind:'vehicle',state:'approved',revision:1,
+  requestor_name:'Dionny',details:{plate:'YKE 394'},created_at:stamp,is_mine:true}],
+ summary:{total:1,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:0}
+};
+const sharedSummary={
+ status:'VERIFIED_SHARED_SUMMARY_READ',boardId:board,workspaceId:workspace,role:'User',
+ rows:[sharedRow(mine,'approved','YKE 394'),sharedRow(shared,'refueling_done','GAN 8289'),
+  sharedRow(done,'completed','NBD 4744')],
+ myRows:[sharedRow(mine,'approved','YKE 394')],
+ summary:{total:3,submitted:0,approved:1,rejected:0,refuelingDone:1,completed:1},
+ mySummary:{total:1,submitted:0,approved:1,rejected:0,refuelingDone:0,completed:0},
+ hasMore:false,hasMoreMine:false,limit:200
+};
+
+test('employee shared LightFuels projection includes active and completed summaries with matching references',()=>{
+ const merged=mergeFuelTrackSharedSummary(personal,sharedSummary);
+ assert.ok(merged);
+ const light=projectFuelTrackLightFuels(merged);
+ assert.equal(light.activeCount,2);
+ assert.equal(light.processedCount,1);
+ assert.equal(light.completedToday,null);
+ assert.deepEqual(light.queue.map(r=>r.reference),['YKE 394','GAN 8289']);
+ assert.equal(light.recent.length,1);
+ assert.equal(light.recent[0].reference,'NBD 4744');
+ assert.equal(light.recent[0].completedAt,stamp);
+ assert.equal(light.queue[1].purpose,undefined);
+});
+
+test('employee LightFuels projection does not invent Admin-only daily and overdue metrics',()=>{
+ const light=projectFuelTrackLightFuels(mergeFuelTrackSharedSummary(personal,sharedSummary));
+ assert.equal(light.overdueCount,null);
+ assert.equal(light.completedToday,null);
+});
+
+test('LightFuels loader invokes both signed reads for dashboard, requests and LightFuels',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/if\(\['dashboard','requests','lightfuels'\]\.includes\(state\.fuelTrackSection\)\)/);
+ assert.match(app,/readFuelTrackBackendSnapshot\(client,\{limit:200\}\)/);
+ assert.match(app,/client\.sharedSummary\(\{limit\}\)/);
+});
