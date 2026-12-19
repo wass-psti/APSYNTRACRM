@@ -69,5 +69,5 @@ test('shared summary migration exposes only reference and completion timestamp w
  assert.match(sql,/r\.details->>'plate'/);
  assert.match(sql,/r\.details->>'containerCount'/);
  assert.match(sql,/r\.completed_at/);
- assert.doesNotMatch(sql,/\\b(insert into|update public\\.fueltrack_v3_requests|delete from public\\.fueltrack_v3_requests)\\b/i);
+ assert.doesNotMatch(sql,/\b(insert into|update public\.fueltrack_v3_requests|delete from public\.fueltrack_v3_requests)\b/i);
 });
