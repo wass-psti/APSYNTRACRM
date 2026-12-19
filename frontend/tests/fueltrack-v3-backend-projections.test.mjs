@@ -35,10 +35,25 @@ test('Admin signed reads project correctly into existing Approvals model',()=>{
  assert.equal(model.pending[0].odometer,12000);
  assert.equal(model.pending[0].distance,18.5);
 });
-test('User cannot infer an Admin approval or refueling queue from a personal-only read',()=>{
- const visible=verifyFuelTrackBackendSnapshot({...snap,role:'User'},board,workspace);
+test('regular User projects only their personal LightFuels rows from the shared visibility page',()=>{
+ const userId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const owner={...row,state:'approved',revision:2,requested_by:userId,is_mine:true};
+ const peer={...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',state:'approved',
+  revision:3,requested_by:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',summary_only:true,is_mine:false,details:{}};
+ const personalSummary={...summary,submitted:0,approved:1,pendingCount:0,activeQueue:1};
+ const userSnapshot={...snap,role:'User',rows:[owner,peer],myRows:[owner],summary:{...summary,total:2,submitted:0,approved:2,activeQueue:2},
+  personalSummary,sharedSummaryStatus:'VERIFIED_SHARED_SUMMARY_READ'};
+ const visible=verifyFuelTrackBackendSnapshot(userSnapshot,board,workspace);
+ assert.ok(visible);
  assert.equal(projectFuelTrackApprovals(visible),null);
- assert.equal(projectFuelTrackLightFuels(visible),null);
+ const projected=projectFuelTrackLightFuels(visible);
+ assert.equal(projected.role,'User');
+ assert.equal(projected.activeCount,1);
+ assert.deepEqual(projected.queue.map(item=>item.id),[id]);
+ const model=fuelTrackLightFuelsModel({snapshot:projected,boardId:board,workspaceId:workspace});
+ assert.equal(model.role,'User');
+ assert.equal(model.queue[0].id,id);
+ assert.equal(projectFuelTrackLightFuels({...visible,sharedSummaryStatus:undefined}),null);
 });
 test('Approved requests flow to the existing LightFuels model without Board inference',()=>{
  const visible=verifyFuelTrackBackendSnapshot({...snap,rows:[{...row,state:'approved'}],

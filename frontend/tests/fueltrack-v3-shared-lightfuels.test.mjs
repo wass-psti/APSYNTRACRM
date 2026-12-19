@@ -48,23 +48,31 @@ const sharedSummary={
  hasMore:false,hasMoreMine:false,limit:200
 };
 
-test('employee LightFuels uses shared references and completion timestamps for owned and shared rows',()=>{
+test('employee LightFuels uses personal counts and only owner rows from the shared page',()=>{
  const merged=mergeFuelTrackSharedSummary(personal,sharedSummary);
  assert.ok(merged);
  const light=projectFuelTrackLightFuels(merged);
- assert.equal(light.activeCount,2);
- assert.equal(light.processedCount,2);
+ assert.equal(light.role,'User');
+ assert.equal(light.activeCount,1);
+ assert.equal(light.processedCount,1);
  assert.equal(light.completedToday,null);
- assert.deepEqual(light.queue.map(r=>r.reference),['YKE 394','GAN 8289']);
- assert.deepEqual(light.recent.map(r=>r.reference),['DIONNY-REF','NBD 4744']);
+ assert.deepEqual(light.queue.map(r=>r.reference),['YKE 394']);
+ assert.deepEqual(light.recent.map(r=>r.reference),['DIONNY-REF']);
  assert.equal(light.recent[0].completedAt,ownCompletedAt);
- assert.equal(light.recent[1].completedAt,doneAt);
- assert.equal(light.queue[1].purpose,undefined);
+ assert.equal(light.queue.length,1);
+ assert.equal(light.recent.length,1);
  const model=fuelTrackLightFuelsModel({snapshot:light,boardId:board,workspaceId:workspace});
  assert.ok(model);
  const html=renderFuelTrackLightFuels({snapshot:light,boardId:board,workspaceId:workspace,actionEnabled:false});
- for(const reference of ['YKE 394','GAN 8289','DIONNY-REF','NBD 4744'])assert.ok(html.includes(reference));
+ for(const reference of ['YKE 394','DIONNY-REF'])assert.ok(html.includes(reference));
+ for(const reference of ['GAN 8289','NBD 4744'])assert.equal(html.includes(reference),false);
  assert.doesNotMatch(html,/data-action="(?:ft3-mark-refueled|ft3-open-receipt|ft3-attach-receipt|ft3-view-receipt|ft3-verify-receipt)"/);
+ const ownerHtml=renderFuelTrackLightFuels({snapshot:light,boardId:board,workspaceId:workspace,actionEnabled:true});
+ assert.match(ownerHtml,/My refueling requests/);
+ assert.match(ownerHtml,/My Completed Transactions/);
+ assert.equal((ownerHtml.match(/data-action="ft3-mark-refueled"/g)||[]).length,1);
+ assert.match(ownerHtml,/data-action="ft3-attach-receipt"/);
+ assert.doesNotMatch(ownerHtml,/data-action="ft3-approve"|data-action="ft3-delete-one"/);
 });
 
 test('employee LightFuels projection does not invent Admin-only daily and overdue metrics',()=>{

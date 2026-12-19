@@ -355,6 +355,36 @@ test('shared detail rendering never exposes a non-owner plate, purpose, or recei
   assert.match(html, /FT-BBBBBBBBBBBB/);
 });
 
+test('regular User LightFuels uses personal counts and only owner rows from the shared page', () => {
+  const personal = personalSnapshot('User');
+  personal.rows[0].state = 'approved';
+  personal.rows[0].revision = 2;
+  personal.summary = {
+    ...personal.summary,
+    submitted: 0,
+    approved: 1,
+    pendingCount: 0,
+    activeQueue: 1,
+  };
+
+  const shared = sharedSnapshot('User');
+  shared.rows[1].state = 'approved';
+  shared.rows[1].revision = 2;
+  shared.myRows = [shared.rows[1]];
+  shared.summary = summary(2, 0, 2);
+  shared.mySummary = summary(1, 0, 1);
+
+  const merged = mergeFuelTrackSharedSummary(personal, shared);
+  assert.ok(merged);
+  const lightFuels = projectFuelTrackLightFuels(merged);
+  assert.ok(lightFuels);
+  assert.equal(lightFuels.role, 'User');
+  assert.equal(lightFuels.activeCount, 1);
+  assert.deepEqual(lightFuels.queue.map((row) => row.id), [OWNER_ROW_ID]);
+  assert.equal(lightFuels.queue.some((row) => row.id === PEER_ROW_ID), false);
+  assert.equal(lightFuels.processedCount, 0);
+});
+
 test('admin detail projections never promote a summary-only row into approval or refueling actions', () => {
   const adminPersonal = personalSnapshot('Admin');
   adminPersonal.rows[0].requestor_name = 'Admin Member';
@@ -418,6 +448,8 @@ test('FuelTrack UI and global search consume the same shared projection without 
   const searchAdapter = app.slice(searchStart, searchEnd);
 
   assert.ok(app.includes('mergeFuelTrackSharedSummary'));
+  assert.match(app, /function canManageFuelTrackRequest/);
+  assert.match(app, /record\.requested_by===userId/);
   assert.match(app, /async function readFuelTrackBackendSnapshot/);
   assert.match(app, /client\.sharedSummary\(\{limit\}\)/);
   assert.ok(app.includes("sharedSummaryStatus:'UNAVAILABLE'"));
