@@ -107,7 +107,7 @@ export function renderFuelTrackLightFuels({snapshot=null,boardId=null,workspaceI
  esc(model.overdueCount)+' overdue requests require attention</p>':'')+
  '<div class="ft3-light-metrics">'+
  metric('Active Queue',model?model.activeCount:'—')+
- metric('Session Done',model?model.completedToday:'—')+
+ metric('Session Done',model?(model.completedToday??'—'):'—')+
  metric('Total Processed',model?model.processedCount:'—')+'</div>'+
 
  (model?(model.activeCount===0?
