@@ -239,7 +239,7 @@ try {
               };
             return result;
           };
-          function render(result, filters = {}, solid = true) {
+          async function render(result, filters = {}, solid = true) {
             adapter.disposeFundTrackerRegistrySolid();
             let bridge;
             const start = performance.now();
@@ -265,7 +265,29 @@ try {
               workspaceId,
             };
             if (solid && !adapter.mountFundTrackerRegistrySolid(props))
-              throw Error("SolidJS mount failed");
+              throw Error("Fund Tracker host mount failed");
+            if (solid) {
+              await new Promise((resolve, reject) => {
+                const finish = () => {
+                  if (
+                    !host.querySelector("[data-frt-solid-registry]") ||
+                    !host.querySelector("[data-frt-react-overview]") ||
+                    (filters.detailResult &&
+                      !host.querySelector('[data-action="frt-date-edit"]'))
+                  ) return;
+                  clearTimeout(timeout);
+                  observer.disconnect();
+                  resolve();
+                };
+                const observer = new MutationObserver(finish);
+                const timeout = setTimeout(() => {
+                  observer.disconnect();
+                  reject(Error("React registry did not mount within 2 seconds"));
+                }, 2000);
+                observer.observe(host, { childList: true, subtree: true });
+                finish();
+              });
+            }
             if (solid)
               lastStablePresentation = {
                 host,
@@ -303,8 +325,12 @@ try {
               const panel = host.querySelector("#frt-filter-panel");
               if (!toggle || !panel || panel.hidden === (toggle.getAttribute("aria-expanded") === "true"))
                 throw Error("Filter panel state is not announced");
-              if (panel.hidden) toggle.click();
-              if (panel.hidden) throw Error("Filters did not open");
+              if (panel.hidden) {
+                toggle.click();
+                for (let attempt = 0; attempt < 20 && panel.hidden; attempt++)
+                  await new Promise((resolve) => setTimeout(resolve, 10));
+              }
+              if (panel.hidden) throw Error("React filters did not open");
               if (
                 [...host.querySelectorAll(".frt-ref-private")].some(
                   (c) => c.textContent !== "—",
@@ -415,7 +441,12 @@ try {
               throw Error("Fund Tracker stable refresh controls missing");
             const menu = host.querySelector("details");
             if (menu) menu.open = true;
-            search.value = "UNSAVED-FRT-SEARCH";
+            const setSearchValue = Object.getOwnPropertyDescriptor(
+              HTMLInputElement.prototype,
+              "value",
+            )?.set;
+            setSearchValue?.call(search, "UNSAVED-FRT-SEARCH");
+            search.dispatchEvent(new Event("input", { bubbles: true }));
             search.focus();
             scroll.scrollLeft = Math.min(
               100,
@@ -529,7 +560,7 @@ try {
           }
           const presentation = [];
           for (const mode of ["unified", "local"]) {
-            const rendered = render(report("WASS", "GENERAL_MANAGER", mode));
+            const rendered = await render(report("WASS", "GENERAL_MANAGER", mode));
             if (rendered.overflow > 2)
               throw Error("Document overflow " + rendered.overflow);
             const tableScroll = rendered.host.querySelector(
@@ -553,7 +584,7 @@ try {
             "REQUESTOR",
           ]) {
             for (const company of companies) {
-              const rendered = render(report(company.code, role));
+              const rendered = await render(report(company.code, role));
               for (const row of rendered.host.querySelectorAll(
                 "tr[data-frt-solid-request]",
               )) {
@@ -610,10 +641,10 @@ try {
             { page: 99 },
             { searchQuery: "DV-WASS" },
           ];
-          for (const filter of cases) render(full, filter);
-          render(report("WASS", "GENERAL_MANAGER", "unavailable"));
-          render({ ...full, aging: null, agingStatus: "UNAVAILABLE" });
-          const { host } = render(full);
+          for (const filter of cases) await render(full, filter);
+          await render(report("WASS", "GENERAL_MANAGER", "unavailable"));
+          await render({ ...full, aging: null, agingStatus: "UNAVAILABLE" });
+          const { host } = await render(full);
           const events = [];
           const click = (e) => {
             const action = e.target.closest("[data-action]");
@@ -679,7 +710,7 @@ try {
               audit: { events: [], requests: [], hasMore: false },
             },
           };
-          render(full, {
+          await render(full, {
             detailResult: details,
             selectedRequestId: requests[0].requestId,
           });
@@ -877,7 +908,7 @@ try {
           await new Promise((resolve) => setTimeout(resolve, 0));
           const samples = [];
           for (let i = 0; i < 6; i++) {
-            const r = render(full);
+            const r = await render(full);
             samples.push(r.mountMs);
           }
           samples.sort((a, b) => a - b);
@@ -891,13 +922,20 @@ try {
             throw Error("SolidJS root not disposed");
           const direct =
             await import("./frontend/apps/FundTracker/ui/generated/fund-tracker-solid-host.js");
-          const native = render(full, {}, false);
+          const native = await render(full, {}, false);
           const mounted = direct.mountFundTrackerHost(native.host, {
             ...native.bridge,
             auth,
             api,
             userId,
             workspaceId,
+            loadReactDashboard: () =>
+              import(
+                new URL(
+                  "./frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js?v=cp-frt-react-dashboard-01a-20261219",
+                  location.href,
+                ).href,
+              ),
           });
           try {
             const ready = await Promise.race([
@@ -1348,7 +1386,7 @@ try {
             review.remove();
           }
           if (theme === "light") {
-            render(full, {
+            await render(full, {
               detailResult: details,
               selectedRequestId: requests[0].requestId,
             });
