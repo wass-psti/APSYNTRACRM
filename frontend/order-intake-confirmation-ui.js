@@ -25,7 +25,7 @@ export function confirmationFields(row){
  input('Delivery date','deliveryDate',row.delivery_date||'','date',Boolean(row.delivery_date))+
  '<h3 class="oi-confirmation-heading">'+oiIcon('wallet')+'Currency &amp; VAT</h3>'+select('Currency','currency',CONFIRMATION_CURRENCIES.map(c=>[c,c+' - '+({PHP:'Philippine Peso',USD:'US Dollar',EUR:'Euro',GBP:'British Pound',JPY:'Japanese Yen',SGD:'Singapore Dollar',AUD:'Australian Dollar',CAD:'Canadian Dollar'}[c]||c)]),row.currency||'')+
  input('VAT rate (%)','vatRate',rate,'text',row.vat_rate!=null)+
- select('VAT classification','vatClassification',CONFIRMATION_VAT_CLASSIFICATIONS.map(value=>[value,value]),row.vat_classification??(Number(rate)>0?'VATable':''))+
+ select('VAT classification','vatClassification',CONFIRMATION_VAT_CLASSIFICATIONS.map(value=>[value,value]),row.vat_classification??(Number(rate)>0?'VATable':''),row.vat_classification!=null)+
  '<label class="oi-confirmation-currency-check" data-oi-currency-check hidden><input type="checkbox" name="confirmCurrency" disabled> I verified the selected currency and unchanged numeric PO total against the original purchase order. No currency conversion is applied.</label>'+
  (row.record_kind==='legacy'?'<label><input name="confirmHistorical" type="checkbox"> I verified any missing historical details against the original purchase order.</label>':'')+
  '<h3 class="oi-confirmation-heading">'+oiIcon('list-checks')+'Items &amp; Services</h3><div data-oi-confirmation-items>'+itemRow(1)+'</div><div class="oi-confirmation-subtotal"><span>Subtotal</span><output data-oi-subtotal>—</output></div><button type="button" class="secondary" data-oi-add-item>'+oiIcon('plus')+'Add item</button><h3 class="oi-confirmation-heading">'+oiIcon('file-text')+'Terms &amp; References</h3><label>Quotation reference<input name="quotation"></label>'+
@@ -62,7 +62,7 @@ export function bindConfirmationForm(form,row){
    (differs?'Recorded currency: '+row.currency+'. Document currency correction only; no FX conversion. ' :'')+
    (preview.vatAmount!==null?'Calculated document VAT: '+displayAmount(preview.vatAmount,preview.currency):'');
   const vatClass=form.elements.vatClassification;
-  if(preview.vatRate!==lastRate){
+  if(!vatClass.disabled&&preview.vatRate!==lastRate){
    lastRate=preview.vatRate;
    const classification=Number(preview.vatRate)>0?'VATable':vatClass.value==='VATable'?'':vatClass.value;
    if(vatClass.value!==classification){

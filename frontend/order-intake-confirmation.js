@@ -90,7 +90,7 @@ export function buildConfirmation(row,input){
  const sourceAmount=row.po_amount;
  if(sourceAmount!=null&&compareOrderDecimals(sourceAmount,total)!==0)throw Error('Item total must equal the recorded VAT-inclusive PO amount exactly.');
  if(legacy&&(!row.client_name||!row.po_date||!row.delivery_date||!row.currency||row.vat_rate==null||sourceAmount==null)&&!input.confirmHistorical)throw Error('Verify missing historical document details against the original PO.');
- const vatClass=String(input.vatClassification??row.vat_classification??(Number(rate)>0?'VATable':'')).trim();
+ const vatClass=String(row.vat_classification??input.vatClassification??(Number(rate)>0?'VATable':'')).trim();
  if(!CONFIRMATION_VAT_CLASSIFICATIONS.includes(vatClass))throw Error('Select the VAT classification; a zero rate does not establish zero-rated or exempt status.');
  if((vatClass==='VATable')!==(Number(rate)>0))throw Error('VAT classification must match the recorded or verified VAT rate.');
  const datedItems=items.map((item,index)=>{

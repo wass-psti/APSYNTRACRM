@@ -79,6 +79,17 @@ const integrationFixture=fixture+
   root.innerHTML=renderOrderIntake({route,snapshot:{rows:[native],hasMore:false},
    record:{row:native,linkedExpenses:{currency:'PHP',requestCount:2,total:'1234.56'}}});
  };
+ window.showConfirmationVatFixture=classification=>{
+  hideModal();
+  const source={...row,vat_rate:'0',vat_classification:classification};
+  const view=document.createElement('div');view.id='confirmation-vat-fixture';view.className='modal-backdrop';
+  view.innerHTML='<section class="modal oi-editor-modal" role="dialog"><form>'+confirmationFields(source)+'</form></section>';
+  document.body.append(view);const form=view.querySelector('form');
+  bindConfirmationForm(form,source);
+  const vat=form.elements.vatClassification;
+  const report={value:vat.value,disabled:vat.disabled,submitted:new FormData(form).has('vatClassification')};
+  view.remove();return report;
+ };
  window.showClassifiedEditorFixture=()=>{
   hideModal();
   const view=document.createElement('div');view.className='modal-backdrop';view.id='classified-vat-fixture';
@@ -453,6 +464,12 @@ async function run(){
    await page.evaluate("window.showLinkedFinancialFixture()");
    const financial=await page.evaluate("(()=>({value:document.querySelector('[data-oi-linked-expense-value]').textContent,source:document.querySelector('[data-oi-linked-expense-status]').textContent,contained:document.documentElement.scrollWidth<=innerWidth+1}))()");
    assert.equal(financial.value,'₱ 1,234.56');assert.match(financial.source,/2 active linked request/);assert.ok(financial.contained);
+   const exempt=await page.evaluate("showConfirmationVatFixture('VAT-exempt')");
+   assert.deepEqual(exempt,{value:'VAT-exempt',disabled:true,submitted:false});
+   const zeroRated=await page.evaluate("showConfirmationVatFixture('Zero-rated')");
+   assert.deepEqual(zeroRated,{value:'Zero-rated',disabled:true,submitted:false});
+   const unclassified=await page.evaluate("showConfirmationVatFixture(null)");
+   assert.deepEqual(unclassified,{value:'',disabled:false,submitted:true});
    await page.evaluate("window.showClassifiedEditorFixture()");
    const result=await page.evaluate("(()=>{const form=document.querySelector('#classified-vat-fixture form'),v=form.elements.namedItem('vatClassification'),r=form.elements.namedItem('vatRate');if(!v||!r)throw Error('Classified VAT controls missing from dedicated fixture');v.value='Zero-rated';v.dispatchEvent(new Event('change',{bubbles:true}));const zero=r.value==='0'&&r.readOnly;v.value='VAT-exempt';v.dispatchEvent(new Event('change',{bubbles:true}));const exempt=r.value==='0'&&r.readOnly;v.value='VATable';v.dispatchEvent(new Event('change',{bubbles:true}));return {zero,exempt,standard:r.value==='12'&&!r.readOnly,contained:document.documentElement.scrollWidth<=innerWidth+1};})()");
    assert.deepEqual(result,{zero:true,exempt:true,standard:true,contained:true});
