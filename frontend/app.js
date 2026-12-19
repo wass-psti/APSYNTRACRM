@@ -4238,7 +4238,15 @@ function render(){
  }
  else if(state.view===TOOL_TRACEABILITY_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncToolTraceability();shell(sharedApplicationLoading());}
-  else{
+  else if(parseToolTraceabilityRecordHash(location.hash)){
+   // The home bootstrap can provision membership. A saved record only reads
+   // its existing signed scope and must not start that dashboard lifecycle.
+   syncToolTraceability();
+   if(state.loading)shell(sharedApplicationLoading());
+   else shell('<section class="panel"><h1>Tool Traceability</h1>'+
+    (state.error?'<p role="alert">'+e(state.error)+'</p>':'<p>Saved record details</p>')+
+    '<a class="secondary" href="'+TOOL_TRACEABILITY_ROUTE+'">Back to Tool Traceability</a></section>');
+  }else{
    shell(TOOL_TRACEABILITY_HOST_MARKUP);
    void syncToolTraceability({container:root.querySelector('#tool-traceability-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});
   }
@@ -8921,8 +8929,16 @@ async function openToolTraceabilitySavedRecord(selection){
   const record=await readNativeSearchRecordDetail({
    applicationId:'tools',recordId,navigationScope:scope,auth,api:db,workspaceId
   });
-  if(current())showNativeSearchRecord(record,'Tool Traceability',{toolTraceability:true});
- }catch(error){if(current())notice(error);}
+  if(!current())return;
+  state.loading=false;
+  render();
+  showNativeSearchRecord(record,'Tool Traceability',{toolTraceability:true});
+ }catch(error){
+  if(!current())return;
+  state.loading=false;
+  state.error=errorMessage(error);
+  render();
+ }
 }
 
 // One controller for legacy in-content controls and the sidebar route pilot.
@@ -9164,7 +9180,7 @@ async function onRoute(){
   approvedRouteHash=target;
   if(state.view!==TOOL_TRACEABILITY_SECTION)stopTimeTrackerClock();
   routeSerial++;
-  state.view=TOOL_TRACEABILITY_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
+  state.view=TOOL_TRACEABILITY_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=!!selection;
   state.boardManage=false;state.edit=false;state.error='';
   render();
   if(selection)await openToolTraceabilitySavedRecord(selection);

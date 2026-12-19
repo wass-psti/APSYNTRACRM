@@ -28,29 +28,6 @@ const db=new Client({connectionString:dbUrl});
 const root=process.cwd();
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
 const loader='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
-function instrumentRoutes(source) {
-  let result=source.replace(loader,loader+'\n globalThis.toolLegacyEntryCalls.push({boardId,tab});');
-  const start=result.indexOf('async function openToolTraceabilitySavedRecord(selection){');
-  const end=result.indexOf('// One controller',start);
-  assert.ok(start>=0&&end>start,'Missing native record entry for diagnostics');
-  let route=result.slice(start,end);
-  const replace=(from,to)=>{
-    assert.equal(route.split(from).length,2,'Unexpected diagnostic anchor: '+from);
-    route=route.replace(from,to);
-  };
-  replace("  if(!board||!await db.allowed(board.id,'view'))throw new ApiError('Board view access changed.',403);",
-    "  const signedBoardView=!!board&&await db.allowed(board.id,'view');\n"+
-    "  globalThis.toolRouteTrace.push({stage:'board-access',inCatalog:!!board,allowed:signedBoardView,current:current(),sameSerial:routeSerial===serial,sameHref:location.hash===href,sameUser:auth.userId===userId,sameWorkspace:state.context?.workspace_id===workspaceId,transition:!!state.workspaceTransitionPending});\n"+
-    "  if(!signedBoardView)throw new ApiError('Board view access changed.',403);");
-  replace("  const record=await readNativeSearchRecordDetail({",
-    "  globalThis.toolRouteTrace.push({stage:'before-detail',scope});\n  const record=await readNativeSearchRecordDetail({");
-  replace("  if(current())showNativeSearchRecord(record,'Tool Traceability',{toolTraceability:true});",
-    "  globalThis.toolRouteTrace.push({stage:'after-detail',current:current(),hasRecord:!!record});\n"+
-    "  if(current())showNativeSearchRecord(record,'Tool Traceability',{toolTraceability:true});");
-  replace(" }catch(error){if(current())notice(error);}",
-    " }catch(error){globalThis.toolRouteTrace.push({stage:'error',current:current(),code:error?.code||null,status:error?.status||null,name:error?.name||null});if(current())notice(error);}");
-  return result.slice(0,start)+route+result.slice(end);
-}
 let origin,browser;
 const server=createServer(async(req,res)=>{
   try{
@@ -70,7 +47,7 @@ const server=createServer(async(req,res)=>{
       const source=await readFile(file,'utf8');
       assert.equal(source.split(loader).length,2);
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
-        instrumentRoutes(source));
+        source.replace(loader,loader+'\n globalThis.toolLegacyEntryCalls.push({boardId,tab});'));
     }
     res.writeHead(200,{'content-type':mime[extname(file)]||'application/octet-stream'});
     createReadStream(file).pipe(res);
@@ -95,7 +72,7 @@ async function actor(label, role) {
 
 async function signIn(user) {
   const context=await browser.newContext({serviceWorkers:'block'});
-  await context.addInitScript(()=>{globalThis.toolLegacyEntryCalls=[];globalThis.toolRouteTrace=[];});
+  await context.addInitScript(()=>{globalThis.toolLegacyEntryCalls=[];});
   await context.route('**/*',route=>[origin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
   const page=await context.newPage();
   page.setDefaultTimeout(25000);
@@ -155,7 +132,7 @@ async function expectRecord(page,hash,title,label) {
   const replies=[];
   const collect=response=>{
     const path=new URL(response.url()).pathname;
-    if(/^\/rest\/v1\/rpc\/(wm_auth_access_context|wm_list_boards|work_board_access|tool_traceability_get_item)$/.test(path))
+    if(/^\/rest\/v1\/rpc\/(wm_auth_access_context|wm_list_boards|work_board_access|tool_traceability_get_item|tool_traceability_bootstrap)$/.test(path))
       replies.push({rpc:path.split('/').at(-1),status:response.status()});
   };
   page.on('response',collect);
@@ -163,10 +140,10 @@ async function expectRecord(page,hash,title,label) {
     await coldOpen(page,hash);
     await nativeTitle(page,title).waitFor();
     await noLegacy(page);
+    assert.ok(!replies.some(row=>row.rpc==='tool_traceability_bootstrap'),'Saved records must not provision application membership');
   }catch(error){
     const view=await page.evaluate(()=>({
       hash:location.hash,
-      trace:globalThis.toolRouteTrace,
       loaderCalls:globalThis.toolLegacyEntryCalls?.length,
       nativeHost:!!document.querySelector('#tool-traceability-native-host'),
       drawer:!!document.querySelector('[data-tool-traceability-record]'),
@@ -239,6 +216,7 @@ try{
   }
 
   await expectRecord(regular.page,record('tools',toolId),toolName,'USER native cold Tools');
+  await expectRecord(regular.page,record('requests',requestId),requestName,'USER native cold Requests');
   const readOnly=await signIn(viewer);
   assert.equal(await access(readOnly,boardId),true);
   for(const [scope,id,title] of [['tools',toolId,toolName],['requests',requestId,requestName]]){
@@ -252,16 +230,17 @@ try{
   for(const [scope,id] of [['tools',toolId],['requests',requestId]]){
     await lookup(noMembership,scope,id,403);
     await coldOpen(noMembership.page,legacy(scope,id));
-    await noMembership.page.getByText('Access denied by your workspace permissions.',{exact:true}).waitFor();
+    await noMembership.page.getByRole('alert').filter({hasText:'Access denied by your workspace permissions.'}).waitFor();
     assert.equal(await drawer(noMembership.page).count(),0);
     await noLegacy(noMembership.page);
+    await lookup(noMembership,scope,id,403);
   }
 
   const noAccess=await signIn(neither);
   assert.equal(await access(noAccess,boardId),false);
   for(const [scope,id] of [['tools',toolId],['requests',requestId]]){
     await coldOpen(noAccess.page,record(scope,id));
-    await noAccess.page.getByText('Access denied by your workspace permissions.',{exact:true}).waitFor();
+    await noAccess.page.getByRole('alert').filter({hasText:'Access denied by your workspace permissions.'}).waitFor();
     assert.equal(await drawer(noAccess.page).count(),0);
     await noLegacy(noAccess.page);
   }

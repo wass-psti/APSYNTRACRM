@@ -149,3 +149,20 @@ test('Order Intake reads native records without the legacy board under the verif
  assert.deepEqual(denied.results,[]);
  assert.equal(calls.filter(call=>call[0]==='authorized').length,1);
 });
+
+test('saved Tool Traceability detail refreshes only the expected signed workspace',async()=>{
+ const {auth,api,calls}=makeClients();
+ const scopes=[];
+ api.context=async options=>{
+  scopes.push(options);
+  return {user_id:user,workspace_id:workspace};
+ };
+ const detail=await readNativeSearchRecordDetail({applicationId:'tools',recordId:ids.tool,
+  navigationScope:'tools',auth,api,workspaceId:workspace});
+ assert.equal(detail.id,ids.tool);
+ assert.deepEqual(scopes,[{expectedWorkspaceId:workspace,source:'native-app'}]);
+ api.context=async()=>({user_id:user,workspace_id:user});
+ await assert.rejects(readNativeSearchRecordDetail({applicationId:'tools',recordId:ids.tool,
+  navigationScope:'tools',auth,api,workspaceId:workspace}),/context changed/);
+ assert.equal(calls.filter(call=>call[1]==='tool_traceability_get_item').length,1);
+});

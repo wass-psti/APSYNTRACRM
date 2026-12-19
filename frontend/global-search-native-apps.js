@@ -351,7 +351,10 @@ export async function readNativeSearchRecordDetail({applicationId,recordId,navig
  }
  if(!auth||!api||typeof recordId!=='string'||!recordId||recordId.length>180)
   throw new TypeError('Invalid native record detail request.');
- const context=await api.context(),user=await auth.getVerifiedUser();
+ const context=applicationId==='tools'
+  ? await api.context({expectedWorkspaceId:workspaceId,source:'native-app'})
+  : await api.context();
+ const user=await auth.getVerifiedUser();
  if(!user?.id||auth.userId!==user.id||context?.user_id!==user.id||
     context?.workspace_id!==workspaceId)
   throw new Error('Signed native record context changed.');
