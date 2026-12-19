@@ -355,17 +355,11 @@ test('shared detail rendering never exposes a non-owner plate, purpose, or recei
   assert.match(html, /FT-BBBBBBBBBBBB/);
 });
 
-test('regular User LightFuels uses personal counts and only owner rows from the shared page', () => {
+test('regular User retains shared LightFuels rows while only owner rows are actionable', () => {
   const personal = personalSnapshot('User');
   personal.rows[0].state = 'approved';
   personal.rows[0].revision = 2;
-  personal.summary = {
-    ...personal.summary,
-    submitted: 0,
-    approved: 1,
-    pendingCount: 0,
-    activeQueue: 1,
-  };
+  personal.summary = { ...personal.summary, submitted: 0, approved: 1, pendingCount: 0, activeQueue: 1 };
 
   const shared = sharedSnapshot('User');
   shared.rows[1].state = 'approved';
@@ -379,9 +373,9 @@ test('regular User LightFuels uses personal counts and only owner rows from the 
   const lightFuels = projectFuelTrackLightFuels(merged);
   assert.ok(lightFuels);
   assert.equal(lightFuels.role, 'User');
-  assert.equal(lightFuels.activeCount, 1);
-  assert.deepEqual(lightFuels.queue.map((row) => row.id), [OWNER_ROW_ID]);
-  assert.equal(lightFuels.queue.some((row) => row.id === PEER_ROW_ID), false);
+  assert.equal(lightFuels.activeCount, 2);
+  assert.deepEqual(lightFuels.queue.map((row) => row.id), [PEER_ROW_ID, OWNER_ROW_ID]);
+  assert.deepEqual(lightFuels.queue.map((row) => row.actionable), [false, true]);
   assert.equal(lightFuels.processedCount, 0);
 });
 

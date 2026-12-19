@@ -16,13 +16,13 @@ The result was an inconsistent workflow: a User could see their requests in the 
 
 A regular User can:
 
-1. View only their own full request records in the LightFuels queue and completed history.
+1. Retain the shared LightFuels queue and completed-history references while seeing full private details only for their own requests.
 2. Mark an owned request as Refueling Done only when its state is Approved and the supplied revision is current.
 3. Record actual amount, fuel quantity and the optional receipt number when completing their own Refueling Done request.
 4. Upload and attach a private receipt to their own request while it is Refueling Done or Completed.
 5. View and verify the private receipt attached to their own request.
 
-The React and legacy LightFuels presentations identify the queue and history as personal. The New Fuel Request screen links the owner to LightFuels for the later refueling and receipt steps.
+The React and legacy LightFuels presentations preserve shared queue and history visibility. Per-row refueling and receipt actions are enabled only for the authenticated request owner. The New Fuel Request screen links the owner to LightFuels for the later refueling and receipt steps.
 
 ### Admin
 
@@ -43,7 +43,7 @@ Admins retain the existing workspace-wide approval, refueling, completion, recei
 - The signed mark-refueled and complete RPCs accept Admin workspace operations or the authenticated request owner.
 - Receipt preparation, Storage upload eligibility, receipt attachment and the internal Board-file registration helper enforce the same owner-or-Admin boundary.
 - Owner checks use the authoritative requested_by = auth.uid() relationship. State and revision compare-and-set conditions remain mandatory.
-- The LightFuels projection uses the verified personal summary and personal row set for Users. Shared summary-only rows are not promoted into actionable queue or history records.
+- The LightFuels projection preserves the verified shared summary and shared reference rows. The verified personal row set supplies owner-only private details; shared summary-only peer rows remain visible but are explicitly non-actionable. Receipt actions require an owned full row.
 - The application enables LightFuels actions for Admin and User roles while keeping approval controls Admin-only.
 
 ## Validation
@@ -60,10 +60,10 @@ The disposable PostgreSQL acceptance suite covers:
 - Admin workspace-wide refueling and receipt behavior remains functional.
 - The User's Board membership remains view-only.
 
-Frontend unit and browser acceptance cover personal queue projection, owner-only action visibility, Admin-only approval controls, the receipt route, and the React LightFuels layout.
+Frontend unit and browser acceptance cover shared queue/history visibility, owner-only per-row actions, Admin-only approval and deletion controls, the receipt route, and the React LightFuels layout.
 
 ## Production acceptance
 
-After deployment, sign in as a regular FuelTrack+ User and open LightFuels. Verify that only the user's own approved, Refueling Done and Completed requests are shown, and that the applicable owner actions are enabled.
+After deployment, sign in as a regular FuelTrack+ User and open LightFuels. Verify that shared queue/history references remain visible, only owned rows expose refueling and receipt actions, peer rows remain read-only, and the applicable owner actions are enabled.
 
 Use a designated controlled request to perform the actual production write acceptance. Do not test against a live operational request unless its owner and business state have been explicitly selected for that purpose.

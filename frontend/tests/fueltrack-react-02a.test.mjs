@@ -15,8 +15,13 @@ const rows=[
 ];
 const snapshot={status:"VERIFIED_READ",boardId:FUELTRACK_V3_ID,workspaceId,role:"Admin",rows,summary:{total:4,submitted:1,approved:1,rejected:0,refuelingDone:1,completed:1,totalAmount:1200,totalLiters:25,approvedToday:2,rejectedToday:0,decisionsToday:2,pendingCount:1,activeQueue:2,completedToday:1,overdueCount:0}};
 const userOwnRows=rows.slice(1).map(row=>({...row,summary_only:false,is_mine:true}));
-const userSnapshot={...snapshot,role:"User",rows:[{...rows[0],summary_only:true,is_mine:false,details:{}},...userOwnRows],myRows:userOwnRows,
- personalSummary:{...snapshot.summary,total:3,submitted:0,approved:1,refuelingDone:1,completed:1,pendingCount:0,activeQueue:2,completedToday:1,overdueCount:0},sharedSummaryStatus:"VERIFIED_SHARED_SUMMARY_READ"};
+const peerCompleted={...rows[0],id:"77777777-7777-4777-8777-777777777777",state:"completed",revision:5,
+ requested_by:peerId,is_mine:false,summary_only:true,completed_at:"2026-12-10T11:00:00Z",details:{}};
+const peerActive={...rows[0],state:"approved",summary_only:true,is_mine:false,details:{}};
+const userSnapshot={...snapshot,role:"User",rows:[peerActive,...userOwnRows,peerCompleted],myRows:userOwnRows,
+ summary:{...snapshot.summary,total:5,submitted:0,approved:2,refuelingDone:1,completed:2,pendingCount:0,activeQueue:3,completedToday:2,overdueCount:0},
+ personalSummary:{...snapshot.summary,total:3,submitted:0,approved:1,refuelingDone:1,completed:1,pendingCount:0,activeQueue:2,completedToday:1,overdueCount:0},
+ sharedSummaryStatus:"VERIFIED_SHARED_SUMMARY_READ"};
 const activity={snapshot:{status:"VERIFIED_READ",boardId:FUELTRACK_V3_ID,workspaceId,events:[{event_id:"event-02a-1",event_type:"request_approved",occurred_at:"2026-12-10T10:00:00Z",actor_name:"Fuel Manager",title:"Request approved",message:"Vehicle G42 80H",request_id:ids[1]}]},boardId:FUELTRACK_V3_ID,workspaceId,filters:{query:"",type:"all",expandedId:null},busy:false,error:""};
 function screen(section,role="Admin"){return fuelTrackV3ApplicationView({detail,section,actorName:"React acceptance",backend:{snapshot:role==="User"?userSnapshot:snapshot,busy:false},activity});}
 test("Approvals and LightFuels models preserve verified projections and existing action contracts",()=>{
@@ -74,8 +79,10 @@ test("Activity model preserves signed events, Manila summaries and filter state"
 test("regular Users receive owner-scoped LightFuels actions without Admin approvals",()=>{
  const a=screen("approvals","User");assert.equal(a.approvalsModel,null);assert.equal(a.approvalActionsEnabled,false);
  const l=screen("lightfuels","User");assert.equal(l.lightFuelsModel?.role,"User");
- assert.deepEqual(l.lightFuelsModel?.queue.map(row=>row.id),[ids[1],ids[2]]);
- assert.deepEqual(l.lightFuelsModel?.recent.map(row=>row.id),[ids[3]]);
+ assert.deepEqual(l.lightFuelsModel?.queue.map(row=>row.id),[ids[0],ids[1],ids[2]]);
+ assert.deepEqual(l.lightFuelsModel?.queue.map(row=>row.actionable),[false,true,true]);
+ assert.deepEqual(l.lightFuelsModel?.recent.map(row=>row.id),[ids[3],peerCompleted.id]);
+ assert.deepEqual(l.lightFuelsModel?.recent.map(row=>row.actionable),[true,false]);
  assert.equal(l.lightFuelsActionsEnabled,true);assert.equal(l.lightFuelsDeleteEnabled,false);
  const adminLight=screen("lightfuels");assert.equal(adminLight.lightFuelsDeleteEnabled,true);
  const n=screen("new-request","User");assert.ok(n.newRequestModel?.receiptHref?.includes("lightfuels"));
@@ -108,7 +115,8 @@ test("LightFuels exposes permanent-delete selection, confirmation and cleanup re
  assert.match(component,/This action cannot be undone/);
  assert.match(component,/data-action="ft3-delete-cancel"/);
  assert.match(component,/data-action="ft3-delete-confirm"/);
- assert.match(component,/actionEnabled\?/);
+ assert.match(component,/deleteEnabled\?/);
+ assert.match(component,/canAct\?/);
  assert.match(component,/deleteConfirm\?/);
 });
 test("React styles cover responsive layouts, dark theme and reduced motion",()=>{

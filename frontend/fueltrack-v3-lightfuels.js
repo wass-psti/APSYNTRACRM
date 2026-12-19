@@ -27,12 +27,12 @@ export function fuelTrackLightFuelsModel({snapshot=null,boardId=null,workspaceId
  const ids=[...snapshot.queue,...snapshot.recent].map(r=>r.id);
  if(new Set(ids).size!==ids.length)return null;
  const queue=snapshot.queue.map(r=>Object.freeze({
-   id:r.id,requestor:r.requestor,type:r.type,status:r.status,revision:r.revision,
+   id:r.id,requestor:r.requestor,type:r.type,status:r.status,revision:r.revision,actionable:r.actionable!==false,
    reference:r.reference,createdAt:r.createdAt,
    ...(typeof r.purpose==='string'&&r.purpose.trim()?{purpose:r.purpose.slice(0,500)}:{})
  }));
  const recent=snapshot.recent.map(r=>Object.freeze({
-   id:r.id,requestor:r.requestor,reference:r.reference,completedAt:r.completedAt
+   id:r.id,requestor:r.requestor,reference:r.reference,completedAt:r.completedAt,actionable:r.actionable!==false
  }));
  return Object.freeze({
   role:snapshot.role,activeCount:snapshot.activeCount,processedCount:snapshot.processedCount,
@@ -47,7 +47,7 @@ const displayDate=value=>new Intl.DateTimeFormat('en-PH',{
  hour:'numeric',minute:'2-digit',hour12:true
 }).format(new Date(value));
 const card=(r,actionEnabled=false)=>{
- const canAct=actionEnabled&&Number.isSafeInteger(r.revision)&&r.revision>0;
+ const canAct=actionEnabled&&r.actionable!==false&&Number.isSafeInteger(r.revision)&&r.revision>0;
  const awaiting=r.status==='Awaiting Refueling';
  return '<article class="ft3-light-card" aria-label="Refueling request">'+
  '<div class="ft3-light-card-top"><div class="ft3-light-card-person">'+
@@ -64,7 +64,7 @@ const card=(r,actionEnabled=false)=>{
   '<span aria-hidden="true">✓</span> Mark as Refueling Done</button>':
   '<button class="ft3-light-mark" type="button" data-action="ft3-open-receipt" data-id="'+esc(r.id)+'">'+
   'Enter Refueling & Receipt Details</button>'):
-  '<p class="ft3-light-action-note" role="status">A verified request-owner or Admin session and a current request revision are required to process this request.</p>')+
+  '<p class="ft3-light-action-note" role="status">Only the request owner or Admin can process this request.</p>')+
  '</article>';
 };
 const completedRow=(r,actionEnabled,receiptLink)=>{
@@ -76,12 +76,12 @@ const completedRow=(r,actionEnabled,receiptLink)=>{
  '<td data-label="Vehicle / Container"><span class="ft3-light-history-reference">'+esc(r.reference)+'</span></td>'+
  '<td data-label="Completed"><time datetime="'+esc(r.completedAt)+'">'+esc(displayDate(r.completedAt))+'</time></td>'+
  '<td data-label="Receipt"><div class="ft3-light-history-actions">'+
- (actionEnabled?'<button type="button" class="ft3-light-history-action" data-action="ft3-attach-receipt" data-id="'+esc(r.id)+'">Attach receipt if missing</button>'+
+ (actionEnabled&&r.actionable!==false?'<button type="button" class="ft3-light-history-action" data-action="ft3-attach-receipt" data-id="'+esc(r.id)+'">Attach receipt if missing</button>'+
   (ready?
    '<a class="ft3-light-history-action is-primary" href="'+esc(receiptLink.href)+'" target="_blank" rel="noopener noreferrer" aria-label="Open private receipt for '+esc(r.requestor)+'">Open receipt</a>':
    '<button type="button" class="ft3-light-history-action is-primary" data-action="ft3-view-receipt" data-id="'+esc(r.id)+'">Get receipt link</button>')+
   '<button type="button" class="ft3-light-history-action" data-action="ft3-verify-receipt" data-id="'+esc(r.id)+'">Verify file</button>':
-  '<span class="ft3-light-history-unavailable">Request-owner or Admin access required</span>')+
+  '<span class="ft3-light-history-unavailable">Only the request owner or Admin can access this receipt</span>')+
  '</div></td></tr>';
 };
 function workflowGuide(isOwner=false){
@@ -143,7 +143,7 @@ export function renderFuelTrackRefuelingDialog({snapshot=null,boardId=null,works
  if(!model||!dialog||!['confirm','details'].includes(dialog.stage))return '';
  const r=model.queue.find(item=>item.id===dialog.id);
  const step=dialog.stage==='confirm'?1:2;
- if(!r||!Number.isSafeInteger(r.revision)||r.revision<1||
+ if(!r||r.actionable===false||!Number.isSafeInteger(r.revision)||r.revision<1||
   (step===1&&r.status!=='Awaiting Refueling')||
   (step===2&&r.status!=='Refueling Done'))return '';
  const receipt=step===2;
