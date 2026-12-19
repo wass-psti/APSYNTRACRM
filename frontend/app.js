@@ -2117,7 +2117,7 @@ function syncOverviewScene(host){
     if(host.isConnected&&overviewSceneHost===host)disposeOverviewScene=mountOverviewScene(host);
    }).catch(()=>{/* Keep the existing dashboard artwork if Three.js is unavailable. */});
  };
- if(typeof requestIdleCallback==='function')requestIdleCallback(mount);
+ if(typeof requestIdleCallback==='function')requestIdleCallback(mount,{timeout:1800});
  else setTimeout(mount,50);
 }
 function shell(body){

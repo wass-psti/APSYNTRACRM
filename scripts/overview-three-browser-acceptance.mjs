@@ -40,7 +40,7 @@ const server = createServer((req, res) => {
 const browser = await chromium.launch({
   headless: true,
   ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}),
-  args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 try {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -49,7 +49,8 @@ try {
   async function open(options) {
     const page = await browser.newPage(options);
     page.on("pageerror", error => errors.push(error.message));
-    const requests = [];
+    const requests = [], browserErrors = [];
+    page.on("console", entry => { if (entry.type() === "error") browserErrors.push(entry.text()); });
     page.on("request", request => {
       if ([bundle, css].includes(new URL(request.url()).pathname)) requests.push(request.url());
     });
@@ -57,12 +58,27 @@ try {
     await page.getByRole("heading",{name:"Welcome to APSYNTRA CRM!"}).waitFor();
     await page.waitForFunction(() => typeof window.startScene === "function");
     assert.equal(requests.length, 0, "3D must not load during initial dashboard presentation");
-    return {page, requests};
+    return {page, requests, browserErrors};
   }
   const desktop = await open({ viewport: { width: 1440, height: 900 } });
   await desktop.page.evaluate(() => window.startScene());
   const canvas = desktop.page.locator("canvas[data-scene-ready=true]");
-  await canvas.waitFor({ timeout: 10000 });
+  try {
+    await canvas.waitFor({ timeout: 10000 });
+  } catch (error) {
+    console.log("Overview 3D diagnostic:", {
+      requests: desktop.requests, browserErrors: desktop.browserErrors,
+      state: await desktop.page.evaluate(() => {
+        const canvas = document.querySelector(".overview-scene-canvas");
+        const styles = [...document.querySelectorAll("link")].map(link => ({ url: link.href, ready: !!link.sheet }));
+        const context = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+        const box = canvas?.getBoundingClientRect();
+        return { webglAvailable: !!context, canvasReady: canvas?.dataset.sceneReady,
+          canvasBox: box ? [box.width, box.height] : null, styles };
+      }),
+    });
+    throw error;
+  }
   assert.equal(desktop.requests.length, 2);
   assert.ok(await canvas.evaluate(element => element.width > 0 && element.height > 0));
   await desktop.page.getByRole("button",{name:"Refresh",exact:true}).click();
