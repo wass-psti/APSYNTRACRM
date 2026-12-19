@@ -570,3 +570,62 @@ svg.oi-icon {
 
 /* React island wrapper does not alter the existing Order Intake layout. */
 .oi-app [data-oi-react-host] { display: contents; }
+
+/* CP-OI-DETAIL-REDESIGN-01A: scoped purchase order detail presentation. */
+#app#app .aps-app-reference .oi-drawer.oi-detail-redesign {
+ --oi-detail-surface: #ffffff; --oi-detail-page: #f3f6fa;
+ --oi-detail-ink: #14243b; --oi-detail-muted: #475569;
+ --oi-detail-line: #d9e2ec; --oi-detail-accent: #174ea6;
+ --oi-detail-linked: #ecfdf5; --oi-detail-linked-ink: #065f46;
+ width:min(720px,100vw); max-width:100vw; box-sizing:border-box;
+ background:var(--oi-detail-page); color:var(--oi-detail-ink);
+}
+html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .oi-drawer.oi-detail-redesign {
+ --oi-detail-surface:#202936; --oi-detail-page:#141c28;
+ --oi-detail-ink:#f1f5f9; --oi-detail-muted:#b8c6d8;
+ --oi-detail-line:#465568; --oi-detail-accent:#a8caff;
+ --oi-detail-linked:#153c32; --oi-detail-linked-ink:#a7f3d0;
+}
+#app#app .oi-detail-redesign .oi-drawer-header {
+ background:var(--oi-detail-surface); color:var(--oi-detail-ink);
+ padding:22px 24px; border-color:var(--oi-detail-line);
+}
+#app#app .oi-detail-redesign .oi-drawer-header .oi-eyebrow {
+ display:block; color:var(--oi-detail-muted); font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+}
+#app#app .oi-detail-redesign .oi-drawer-title h2 {font-size:28px; overflow-wrap:anywhere; color:var(--oi-detail-ink);}
+#app#app .oi-detail-redesign .oi-drawer-header p {font-size:14px; color:var(--oi-detail-muted);}
+#app#app .oi-detail-redesign .oi-drawer-actions {padding:14px 24px; background:var(--oi-detail-surface); border-color:var(--oi-detail-line); gap:8px;}
+#app#app .oi-detail-redesign .oi-drawer-actions button {min-height:40px; font-size:12px; white-space:normal;}
+#app#app .oi-detail-redesign .oi-drawer-section {
+ margin:10px 16px; padding:18px; border:1px solid var(--oi-detail-line);
+ border-radius:14px; background:var(--oi-detail-surface); min-width:0;
+}
+#app#app .oi-detail-redesign .oi-drawer-section h3 {font-size:16px; color:var(--oi-detail-ink);}
+#app#app .oi-detail-redesign .oi-drawer-section>header span {font-size:12px; color:var(--oi-detail-muted);}
+#app#app .oi-detail-redesign .oi-progress li small {font-size:11px; color:var(--oi-detail-muted); overflow-wrap:anywhere;}
+#app#app .oi-detail-redesign .oi-detail-financials {gap:10px;}
+#app#app .oi-detail-redesign .oi-detail-financials article {
+ padding:14px; border:1px solid var(--oi-detail-line); border-radius:12px;
+ background:var(--oi-detail-surface); color:var(--oi-detail-ink); text-align:left;
+}
+#app#app .oi-detail-redesign .oi-detail-financials article.primary {
+ background:var(--oi-detail-page); border-color:var(--oi-detail-line);
+}
+#app#app .oi-detail-redesign .oi-detail-financials article.oi-linked-financial {
+ background:var(--oi-detail-linked); border-color:var(--oi-detail-linked-ink);
+}
+#app#app .oi-detail-redesign .oi-detail-financials article small {color:var(--oi-detail-muted); font-size:12px; line-height:1.5;}
+#app#app .oi-detail-redesign .oi-detail-financials article strong {color:var(--oi-detail-ink); font-size:16px;}
+#app#app .oi-detail-redesign .oi-detail-financials article.primary strong {font-size:clamp(24px,4vw,30px); color:var(--oi-detail-accent);}
+#app#app .oi-detail-redesign .oi-detail-financials article.oi-linked-financial :is(strong,small) {color:var(--oi-detail-linked-ink);}
+#app#app .oi-detail-redesign .oi-detail-grid {gap:16px;}
+#app#app .oi-detail-redesign .oi-detail-grid dt {font-size:12px; color:var(--oi-detail-muted);}
+#app#app .oi-detail-redesign .oi-detail-grid dd {font-size:14px; color:var(--oi-detail-ink);}
+@media(max-width:480px) {
+ #app#app .oi-detail-redesign .oi-drawer-header,#app#app .oi-detail-redesign .oi-drawer-actions {padding:14px;}
+ #app#app .oi-detail-redesign .oi-drawer-section {margin:8px; padding:12px;}
+ #app#app .oi-detail-redesign .oi-drawer-actions button {flex:1 1 42%;}
+ #app#app .oi-detail-redesign .oi-detail-financials article {padding:10px;}
+ #app#app .oi-detail-redesign .oi-progress li small {font-size:10px;}
+}
