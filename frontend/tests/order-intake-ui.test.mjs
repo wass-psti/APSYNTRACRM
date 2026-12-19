@@ -203,9 +203,12 @@ test('mobile launcher reuses the same canonical Lucide geometry as Order Intake 
 test('linked expenses occupy the reported financial field and preserve source currency',()=>{
  const source={...row,currency:'USD',procurement_expenses:'5.00'};
  const html=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref('all-orders',{},row.id)),snapshot:{rows:[source],hasMore:false},record:{row:source,linkedExpenses:{currency:'PHP',requestCount:2,total:'1234.56'}}});
- assert.match(html,/Reported Procurement Expenses<\/small><strong data-oi-linked-expense-value>₱ 1,234.56/);
+ assert.match(html,/Linked Fund Tracker expenses<\/small><strong data-oi-linked-expense-value>₱ 1,234.56/);
  assert.match(html,/Original \/ recorded procurement expenses<\/small><strong>\$ 5.00/);
  assert.match(html,/No currency conversion applied/);
+ assert.match(html,/oi-drawer oi-detail-redesign/);
+ assert.match(html,/primary oi-linked-financial/);
+ assert.match(html,/data-oi-linked-expense-status/);
  const zero=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref('all-orders',{},row.id)),snapshot:{rows:[source],hasMore:false},record:{row:source,linkedExpenses:{currency:'PHP',requestCount:0,total:'0.00'}}});
  assert.match(zero,/data-oi-linked-expense-value>₱ 0.00/);
 });
