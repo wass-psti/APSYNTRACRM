@@ -79,6 +79,16 @@ const integrationFixture=fixture+
   root.innerHTML=renderOrderIntake({route,snapshot:{rows:[native],hasMore:false},
    record:{row:native,linkedExpenses:{currency:'PHP',requestCount:2,total:'1234.56'}}});
  };
+ window.showDocumentTraceFixture=()=>{
+  hideModal();disposeOrderIntakeRegistryReact();
+  const historical={...rows[2],po_file_reference:'https://example.test/unverified',confirmation_reference:'legacy-ref'};
+  const route=parseOrderIntakeRoute(orderIntakeHref('all-orders',{},historical.id));
+  const documents={hasMore:false,rows:[
+   {category:'generated_confirmation',order_revision:1,stored:false,byte_count:null},
+   {category:'client_po',order_revision:1,stored:true,byte_count:100,filename:'Fixture client PO.pdf'}
+  ]};
+  root.innerHTML=renderOrderIntake({route,snapshot:{rows:[historical],hasMore:false},record:{row:historical,documents}});
+ };
  window.showConfirmationVatFixture=classification=>{
   hideModal();
   const source={...row,vat_rate:'0',vat_classification:classification};
@@ -464,6 +474,18 @@ async function run(){
    await page.evaluate("window.showLinkedFinancialFixture()");
    const financial=await page.evaluate("(()=>({value:document.querySelector('[data-oi-linked-expense-value]').textContent,source:document.querySelector('[data-oi-linked-expense-status]').textContent,contained:document.documentElement.scrollWidth<=innerWidth+1}))()");
    assert.equal(financial.value,'₱ 1,234.56');assert.match(financial.source,/2 active linked request/);assert.ok(financial.contained);
+   await page.evaluate('showDocumentTraceFixture()');
+   const trace=await page.evaluate(`(()=>{
+    const panel=[...document.querySelectorAll('.oi-drawer-section')].find(node=>node.querySelector('h3')?.textContent.includes('Document traceability'));
+    const bounds=panel?.getBoundingClientRect();
+    return {text:panel?.textContent,contained:bounds?.right<=innerWidth+1,links:panel?.querySelectorAll('a,button').length};
+   })()`);
+   assert.match(trace.text,/Historical client PO reference/);
+   assert.match(trace.text,/Audit only · file not stored/);
+   assert.match(trace.text,/Fixture client PO.pdf · Stored file · 100 bytes/);
+   assert.doesNotMatch(trace.text,/example.test|legacy-ref/);
+   assert.equal(trace.contained,true);
+   assert.equal(trace.links,0);
    const exempt=await page.evaluate("showConfirmationVatFixture('VAT-exempt')");
    assert.deepEqual(exempt,{value:'VAT-exempt',disabled:true,submitted:false});
    const zeroRated=await page.evaluate("showConfirmationVatFixture('Zero-rated')");

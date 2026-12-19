@@ -1,3 +1,4 @@
+import {readOrderIntakeDocumentTrace} from './order-intake-document-trace.js';
 import {validatePoExpenseSummary} from './frt-po-expenses.js';
 import {OrderIntakeRegistryClient} from './order-intake-registry-client.js';
 
@@ -42,6 +43,7 @@ export class OrderIntakeOperationalClient extends OrderIntakeRegistryClient {
   if(result.id!==row.id||result.record_kind!=='legacy')throw Error('Unexpected lifecycle receipt');
   return result;
  }
+ documentTrace(row){return readOrderIntakeDocumentTrace(this,row);}
  async operationalActivity(row){
   const params=new URLSearchParams({workspace_id:'eq.'+this.workspaceId,order_id:'eq.'+row.id,record_kind:'eq.'+row.record_kind,
    select:'id,workspace_id,order_id,type,message,created_at,delivery_state',order:'created_at.desc,id.desc',limit:'51'});

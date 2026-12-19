@@ -1,4 +1,5 @@
 import {formatLinkedExpenseValue,formatLinkedExpenseStatus} from './frt-po-expenses.js';
+import {renderOrderIntakeDocumentTrace} from './order-intake-document-trace.js';
 import {oiIcon} from './order-intake-icons.js';
 import {orderPageSize} from './order-intake-search.js';
 import {projectOrderIntakeRegistry} from './apps/OrderIntake/registry-model.js';
@@ -197,6 +198,7 @@ function detail(record,route){
    (row.notes?'<div class="oi-detail-notes"><small>Notes</small><p>'+show(row.notes)+'</p></div>':'')+
   '</section>'+
   (Number.isSafeInteger(row.revision)?'<section class="oi-drawer-section"><header><h3>'+oiIcon('bell')+'Notifications</h3></header><button type="button" class="secondary" data-oi-action="recipient" data-oi-id="'+esc(row.id)+'">'+oiIcon('users')+'Notification recipient</button></section>':'')+
+  renderOrderIntakeDocumentTrace(row,record.documents)+
   renderOrderActivity(record.activity)+'</aside>';
 }
 const navItems=ORDER_INTAKE_NAV;
