@@ -89,7 +89,7 @@ export class FuelTrackV3DomainClient {
   this.assertSigned();
   if(!Number.isSafeInteger(limit)||limit<1||limit>200)
    throw new TypeError('Invalid shared summary page size');
-  const result=await this.call('fueltrack_v3_shared_summary_read',
+  const result=await this.call('fueltrack_v3_shared_summary_read_v2',
    {p_board_id:this.boardId,p_limit:limit});
   const verified=verifyFuelTrackSharedSummary(result,this.boardId,this.workspaceId);
   if(!verified||verified.limit!==limit)
