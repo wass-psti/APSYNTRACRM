@@ -4,10 +4,10 @@
 
 do $$
 begin
-  if has_function_privilege('anon', 'public.fueltrack_v3_shared_summary_read_v2(uuid,integer)', 'EXECUTE') then
-    raise exception 'Anonymous callers unexpectedly have shared summary execute permission';
+  if has_function_privilege('anon', 'public.fueltrack_v3_shared_summary_read(uuid,integer)', 'EXECUTE') then
+    raise exception 'Anonymous callers unexpectedly have legacy shared summary execute permission';
   end if;
-  if not has_function_privilege('authenticated', 'public.fueltrack_v3_shared_summary_read_v2(uuid,integer)', 'EXECUTE') then
+  if not has_function_privilege('authenticated', 'public.fueltrack_v3_shared_summary_read(uuid,integer)', 'EXECUTE') then
     raise exception 'Authenticated callers do not have legacy shared summary execute permission';
   end if;
   if has_function_privilege('anon', 'public.fueltrack_v3_shared_summary_read_v2(uuid,integer)', 'EXECUTE') then
