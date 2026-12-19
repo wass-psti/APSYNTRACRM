@@ -11,7 +11,7 @@ import {promisify} from 'node:util';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {summarizeSamples,benchmarkInventory} from './lib/crm-performance-baseline.mjs';
-import {rpcSummary,cpuInterval,workloadMode,assertForegroundInteractionPage} from './lib/crm-signed-performance.mjs';
+import {rpcSummary,cpuInterval,workloadMode,selectWorkloadActors,assertForegroundInteractionPage} from './lib/crm-signed-performance.mjs';
 
 const run=promisify(execFile),root=resolve(import.meta.dirname,'..');
 const fixture='/frontend/tests/fixtures/crm-signed-performance.html';
@@ -49,7 +49,7 @@ async function renderer(session){
 function loopback(url){
  return /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(url);
 }
-export async function runSignedPerformanceBaseline({authUrl,restUrl,db,worker,hr,board,workspace,integrityRead}){
+export async function runSignedPerformanceBaseline({authUrl,restUrl,db,worker,worker2,hr,board,workspace,integrityRead}){
  assert.ok(loopback(authUrl)&&loopback(restUrl),'Disposable loopback endpoints required');
  assert.match(db,/^cpttot02-\d+-pg$/);
  const mode=process.env.CP_CRM_PERF_01A_MODE,plan=workloadMode(mode);
@@ -134,9 +134,11 @@ export async function runSignedPerformanceBaseline({authUrl,restUrl,db,worker,hr
   const context=await browser.newContext({viewport:{width:1440,height:900}});
   try{
    const pages=[],sessions=[];
+   const workloadActors=selectWorkloadActors(mode,worker,worker2,plan.windows);
+   report.workloadActors=workloadActors.map((actor,index)=>({window:index+1,identity:actor.id,sessionId:actor.sessionId}));
    for(let i=0;i<plan.windows;i++){
     const page=await context.newPage();track(page);
-    const initialized=await init(page,args(worker,'Employee'));
+    const initialized=await init(page,args(workloadActors[i],'Employee'));
     report.fixtureRows=initialized.rows;
     await page.evaluate(()=>window.crmSignedPerf.drain());
     const cdp=await context.newCDPSession(page);await cdp.send('Performance.enable');
@@ -178,9 +180,15 @@ export async function runSignedPerformanceBaseline({authUrl,restUrl,db,worker,hr
     const interactions=deltas.flatMap(item=>item.interactions);
     assert.equal(requests.errors,0);assert.equal(deltas.reduce((n,item)=>n+item.syncFailures,0),0);
     assert.ok(requests.requests>=plan.windows,'Polling did not execute in every workload window');
-    if(phase==='interaction')assert.ok(interactions.length>=plan.windows*30,'Insufficient interaction samples');
-    const result={phase,elapsedMs,requests,perWindow:deltas.map(item=>({requests:rpcSummary(item.reads),
-     renders:item.renderCount,rows:item.rows})),interactions:interactions.length?summarizeSamples(interactions):null,
+    if(phase==='interaction'){
+     assert.ok(interactions.length>=plan.windows*30,'Insufficient aggregate interaction samples');
+     for(const [index,item] of deltas.entries())
+      assert.ok(item.interactions.length>=30,`Insufficient interaction samples for workload window ${index+1}`);
+    }
+    const result={phase,elapsedMs,requests,perWindow:deltas.map((item,index)=>({
+     identity:workloadActors[index].id,sessionId:workloadActors[index].sessionId,
+     requests:rpcSummary(item.reads),renders:item.renderCount,rows:item.rows,
+     interactionSamples:item.interactions.length})),interactions:interactions.length?summarizeSamples(interactions):null,
      interactionVisibility:phase==='interaction'?{checks:interactionVisibility.length,
       nonVisible:interactionVisibility.filter(value=>value!=='visible').length}:null,
      hostCpuPercent:cpuInterval(hostStart,hostCpu()),containerSamples,renderer:{initial,final}};
