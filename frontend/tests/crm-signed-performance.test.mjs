@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assertForegroundInteractionPage,cpuInterval,rpcSummary,workloadMode} from '../../scripts/lib/crm-signed-performance.mjs';
+import {assertForegroundInteractionPage,cpuInterval,rpcSummary,selectWorkloadActors,workloadMode} from '../../scripts/lib/crm-signed-performance.mjs';
 
 test('signed performance report accounts for bytes, latency and failed requests',()=>{
  const result=rpcSummary([{status:200,ms:3,bytes:120},{status:503,ms:9,bytes:20}]);
@@ -29,4 +29,26 @@ test('interaction samples require a foreground browser page',()=>{
  assert.equal(assertForegroundInteractionPage('visible'),true);
  for(const state of ['hidden','prerender','unloaded',undefined,null])
   assert.throws(()=>assertForegroundInteractionPage(state),/foreground browser page/);
+});
+
+
+test('dual workload assigns two different signed users and sessions',()=>{
+ const worker={id:'user-one',sessionId:'session-one',token:'token-one'};
+ const worker2={id:'user-two',sessionId:'session-two',token:'token-two'};
+ const actors=selectWorkloadActors('dual',worker,worker2,2);
+ assert.deepEqual(actors,[worker,worker2]);
+ assert.equal(new Set(actors.map(actor=>actor.id)).size,2);
+ assert.equal(new Set(actors.map(actor=>actor.sessionId)).size,2);
+});
+
+test('dual workload rejects a missing or duplicated signed actor',()=>{
+ const worker={id:'user-one',sessionId:'session-one',token:'token-one'};
+ assert.throws(()=>selectWorkloadActors('dual',worker,null,2),/signed identity/);
+ assert.throws(()=>selectWorkloadActors('dual',worker,{...worker,token:'other-token'},2),/distinct signed users and sessions/);
+ assert.throws(()=>selectWorkloadActors('dual',worker,{id:'user-two',sessionId:'session-one',token:'token-two'},2),/distinct signed users and sessions/);
+});
+
+test('single workload uses only the primary signed actor',()=>{
+ const worker={id:'user-one',sessionId:'session-one',token:'token-one'};
+ assert.deepEqual(selectWorkloadActors('single',worker,null,1),[worker]);
 });
