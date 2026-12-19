@@ -62,7 +62,7 @@ test('creation success requires a reloaded Main group row before opening synchro
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const start=app.indexOf("if(event.target.id==='mrh-add-material-form')");
  const section=app.slice(start,app.indexOf("if(event.target.matches('[data-ft3-receipt]'))",start));
- assert.match(section,/await loadBoard\(snapshot\.boardId,'sourcing'\)/);
+ assert.match(section,/await loadMaterialSourcingRoute\(\)/);
  assert.match(section,/item\.id===created\.itemId/);
  assert.match(section,/item\.group_id===MATERIAL_SOURCING_GROUP\.id/);
  assert.match(section,/item\.title===created\.partNumber/);

@@ -76,7 +76,7 @@ test('initial load, background refresh, explicit Refresh and route reuse use the
  assert.match(source,/nativeModuleId==='tradelink'\?readTradeLinkManagementAccess\(\)\.catch\(error=>/);
  const refresh=source.slice(source.indexOf("case 'tradelink-documents-refresh':"),source.indexOf("case 'tradelink-documents-export-selection':"));
  assert.match(refresh,/recheckManage:true/);
- const reuse=source.slice(source.indexOf('if(reuseTradeLinkBoard){'),source.indexOf("state.nativeInitialRead=['attendance'"));
+ const reuse=source.slice(source.indexOf('if(reuseTradeLinkBoard){'),source.indexOf('showBoardBackedRouteLoading(boardId,tab,preserveFRTNavigation);',source.indexOf('async function loadBoard(')));
  assert.match(reuse,/loadTradeLinkDrafts\(seq,\{recheckManage:true\}\)/);
  const mutation=source.slice(source.indexOf('async function applyTradeLinkDocumentBulkAction('),source.indexOf('async function changeTradeLinkDraftState('));
  assert.match(mutation,/!state\.boardManage/);
@@ -84,7 +84,7 @@ test('initial load, background refresh, explicit Refresh and route reuse use the
 
 
 test('initial All Documents load rechecks a missing management decision for a signed General Manager',()=>{
- const initial=source.slice(source.indexOf("state.nativeInitialRead=['attendance'"),source.indexOf("if(tab==='attendance'&&moduleByBoardName(state.board.board?.name)?.key==='timetracker')"));
+ const initial=source.slice(source.indexOf('showBoardBackedRouteLoading(boardId,tab,preserveFRTNavigation);',source.indexOf('async function loadBoard(')),source.indexOf("if(tab==='attendance'&&moduleByBoardName(state.board.board?.name)?.key==='timetracker')"));
  assert.match(initial,/state\.tradeLinkSection==='documents'&&!state\.boardManage&&\s*state\.tradeLinkModuleRole==='General Manager'\)\s*await loadTradeLinkDrafts\(seq,\{recheckManage:true\}\)/);
 });
 
