@@ -3,6 +3,7 @@
  * All calls reuse the current signed Supabase client and each application's
  * established RPC/RLS contract. This module contains no write operations.
  */
+import {toolTraceabilityRecordHref} from './tool-traceability-route.js';
 import {createNativeSearchAdapter} from './global-search-adapters.js';
 import {createWorkAndProjectSearchAdapters,readWorkProjectSearchRecordDetail} from './global-search-auxiliary-work.js';
 import {createOperationalSearchAdapters,readOperationalSearchRecordDetail} from './global-search-auxiliary-operations.js';
@@ -133,7 +134,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
   getExcerpt:row=>row.itemType||'Tool inventory',
   getSearchFields:row=>[row.name,row.category,row.itemType,row.availability],
   getNavigationScope:()=> 'tools',
-  getHref:row=>nativeHref(getBoards(),'tools',row.id,'tools')
+  getHref:row=>toolTraceabilityRecordHref('tools',row.id)
  });
  const requests=createNativeSearchAdapter({
   id:'tool-traceability-requests',applicationId:'tools',name:'Tool Traceability',recordType:'Tool request',
@@ -150,7 +151,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
   getExcerpt:row=>row.extensionState||'',
   getSearchFields:row=>[row.reference,row.name,row.requestStatus,row.extensionState],
   getNavigationScope:()=> 'requests',
-  getHref:row=>nativeHref(getBoards(),'tools',row.id,'requests')
+  getHref:row=>toolTraceabilityRecordHref('requests',row.id)
  });
  const toolbox=createNativeSearchAdapter({
   id:'toolbox-issues',applicationId:'toolbox',name:'Toolbox Issues',recordType:'Issue',

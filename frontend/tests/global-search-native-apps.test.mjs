@@ -70,6 +70,8 @@ test('all remaining native application adapters search existing records and emit
  for(const row of result.results){
   if(row.applicationId==='fm1')assert.match(row.href,/^#\/fm1\/ticket\//);
   else if(row.applicationId==='orders')assert.match(row.href,/^#\/order-intake\/all-orders\/record\//);
+  else if(row.applicationId==='tools')assert.equal(row.href,
+   '#/tool-traceability/record/'+row.navigationScope+'/'+encodeURIComponent(row.recordId));
   else assert.match(row.href,new RegExp('^#/boards/'+row.href.split('/')[2]+'/native/'));
   assert.ok(row.href.includes(encodeURIComponent(row.recordId)));
  }
