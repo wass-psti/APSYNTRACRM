@@ -155,6 +155,7 @@ export function projectFuelTrackApprovals(snapshot){
 }
 export function projectFuelTrackLightFuels(snapshot){
  if(!snapshot||!['Admin','User'].includes(snapshot.role)||!Array.isArray(snapshot.rows))return null;
+ if(snapshot.role==='User'&&snapshot.sharedSummaryStatus!=='VERIFIED_SHARED_SUMMARY_READ')return null;
  const summary=snapshot.summary;
  if(!validCount(summary.approved)||!validCount(summary.refuelingDone)||!validCount(summary.completed))return null;
  const isAdmin=snapshot.role==='Admin';
