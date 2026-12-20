@@ -48,7 +48,7 @@ import {renderOrderIntake} from './order-intake-ui.js';
 import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
 import {applySearchVisibility} from './interaction-search.js';
-import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205-cp-tl-row-actions-02-cp-tl-monday-form-parity-01';
+import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205-cp-tl-row-actions-02';
 import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
 import {AuthClient,ApiError} from './session.js';
@@ -140,7 +140,7 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01';
 import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01';
 import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
@@ -156,7 +156,7 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,updateTradeLinkPaymentInstrumentFields,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01';
 import {withoutQuotationManualApprovers,quotationDecisionAvailable} from './tradelink/quotation-approval-projection.js';
 import {reviewStageOriginalAt,reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
