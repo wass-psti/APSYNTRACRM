@@ -1,7 +1,8 @@
 -- CP-TT-CHANGE-SHIFT-02: Change Shift for one day, a ten-hour shift, and a choice at clock-in.
 --
--- Replaces 20261216180000_cp_tt_change_shift.sql (PR #1618), which was never applied to
--- production and has been removed from the repository. Do not apply both.
+-- Upgrades 20261216180000_cp_tt_change_shift.sql, already applied in production.
+-- The prior migration is retained verbatim. This version leaves the historical
+-- ledger and attendance rows untouched and refuses to reinterpret legacy changes.
 --
 -- Policy (decided with the product owner 2026-12-20)
 --   * Before their first clock-in of a Philippine day, any employee may set an expected
@@ -41,41 +42,37 @@ BEGIN
   OR pg_catalog.to_regprocedure('public.timetracker_late_policy_snapshot(uuid)') IS NULL THEN
   RAISE EXCEPTION 'Change Shift prerequisites missing: apply 20261210080000 first' USING ERRCODE='55000';
  END IF;
- IF pg_catalog.to_regclass('private.tt_shift_changes') IS NOT NULL THEN
-  RAISE EXCEPTION 'private.tt_shift_changes already exists (was 20261216180000 applied?). Review before applying.'
-   USING ERRCODE='55000';
- END IF;
-END;
-$preflight$;
+ IF pg_catalog.to_regclass('private.tt_shift_changes') IS NULL
+  OR pg_catalog.to_regprocedure('private.tt_expected_shift(uuid,uuid,timestamptz)') IS NULL
+  OR pg_catalog.to_regprocedure('public.timetracker_change_shift(uuid,uuid,timestamptz,timestamptz,double precision,double precision,double precision)') IS NULL
+  OR pg_catalog.to_regprocedure('public.timetracker_use_regular_shift(uuid,uuid)') IS NOT NULL
+ THEN RAISE EXCEPTION 'Unexpected Change Shift upgrade baseline' USING ERRCODE='55000'; END IF;
+END $preflight$;
 
--- ---------------------------------------------------------------------------
--- 1. Evidence. Append-only; the newest row of an employee's day is the one that counts.
---    kind 'change'  = an expected clock-in time (with the GPS fix taken when it was set)
---    kind 'regular' = the employee chose the regular shift at clock-in
--- ---------------------------------------------------------------------------
-CREATE TABLE private.tt_shift_changes (
- id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
- workspace_id uuid NOT NULL,
- employee_id uuid NOT NULL,
- work_day date NOT NULL,
- kind text NOT NULL CHECK (kind IN ('change','regular')),
- expected_at timestamptz,
- captured_at timestamptz,
- saved_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
- latitude double precision CHECK (latitude BETWEEN -90 AND 90),
- longitude double precision CHECK (longitude BETWEEN -180 AND 180),
- accuracy_m double precision CHECK (accuracy_m BETWEEN 0 AND 20000000),
- CHECK ((kind='change' AND expected_at IS NOT NULL AND captured_at IS NOT NULL AND latitude IS NOT NULL
-         AND longitude IS NOT NULL AND accuracy_m IS NOT NULL
-         AND (expected_at AT TIME ZONE 'Asia/Manila')::date=work_day)
-     OR (kind='regular' AND expected_at IS NULL))
-);
-CREATE INDEX tt_shift_change_day ON private.tt_shift_changes(workspace_id,employee_id,work_day,id DESC);
-ALTER TABLE private.tt_shift_changes ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON private.tt_shift_changes FROM PUBLIC,anon,authenticated,service_role;
+LOCK TABLE private.tt_shift_changes IN ACCESS EXCLUSIVE MODE;
+DO $legacy$
+BEGIN
+ IF EXISTS (SELECT FROM private.tt_shift_changes) THEN
+  RAISE EXCEPTION 'Legacy Change Shift rows require payroll reconciliation before upgrade' USING ERRCODE='55000';
+ END IF;
+END $legacy$;
+
+ALTER TABLE private.tt_shift_changes
+ ADD COLUMN kind text NOT NULL CHECK (kind IN ('change','regular')),
+ ALTER COLUMN expected_at DROP NOT NULL,
+ ALTER COLUMN captured_at DROP NOT NULL,
+ ALTER COLUMN latitude DROP NOT NULL,
+ ALTER COLUMN longitude DROP NOT NULL,
+ ALTER COLUMN accuracy_m DROP NOT NULL,
+ ADD CONSTRAINT tt_shift_changes_kind_shape CHECK (
+  (kind='change' AND expected_at IS NOT NULL AND captured_at IS NOT NULL AND latitude IS NOT NULL
+   AND longitude IS NOT NULL AND accuracy_m IS NOT NULL
+   AND (expected_at AT TIME ZONE 'Asia/Manila')::date=work_day)
+  OR (kind='regular' AND expected_at IS NULL)
+ );
 
 -- The changed shift that applies to a clock-in, or NULL (none, or regular chosen).
-CREATE FUNCTION private.tt_expected_shift(ws uuid,employee uuid,actual timestamptz)
+CREATE OR REPLACE FUNCTION private.tt_expected_shift(ws uuid,employee uuid,actual timestamptz)
 RETURNS timestamptz LANGUAGE sql STABLE STRICT SET search_path='' AS $$
  SELECT CASE WHEN s.kind='change' THEN s.expected_at END FROM private.tt_shift_changes s
  WHERE s.workspace_id=ws AND s.employee_id=employee AND s.work_day=(actual AT TIME ZONE 'Asia/Manila')::date
@@ -124,7 +121,7 @@ REVOKE ALL ON FUNCTION private.tt_shift_change_guard(uuid,uuid) FROM PUBLIC,anon
 -- ---------------------------------------------------------------------------
 -- 2. RPCs
 -- ---------------------------------------------------------------------------
-CREATE FUNCTION public.timetracker_change_shift(p_board_id uuid,p_actor_id uuid,p_expected_at timestamptz,
+CREATE OR REPLACE FUNCTION public.timetracker_change_shift(p_board_id uuid,p_actor_id uuid,p_expected_at timestamptz,
  p_captured_at timestamptz,p_latitude double precision,p_longitude double precision,p_accuracy double precision)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE ws uuid; ts timestamptz; today date; v_saved timestamptz;
@@ -254,21 +251,32 @@ REVOKE ALL ON FUNCTION private.tt_apply_shift_credit(uuid,uuid,jsonb) FROM PUBLI
 --    A day whose newest row is 'regular' is left out.
 -- ---------------------------------------------------------------------------
 DO $migration$
-DECLARE d text; anchor text;
+DECLARE d text; old_projection text;
 BEGIN
  d:=replace(pg_get_functiondef('private.timetracker_clock_snapshot(uuid)'::regprocedure),E'\r\n',E'\n');
- anchor:=$a$'contract','tt-clock-snapshot-1',$a$;
- IF cardinality(string_to_array(d,anchor))<>2 THEN RAISE EXCEPTION 'Clock snapshot anchor drift' USING ERRCODE='55000'; END IF;
- EXECUTE replace(d,anchor,anchor||$a$
+ old_projection:=$old$
+  'shiftChanges',coalesce((SELECT jsonb_agg(jsonb_build_object('userId',v_actor,'expectedAt',s.expected_at))
+   FROM (SELECT DISTINCT ON (work_day) expected_at FROM private.tt_shift_changes
+    WHERE workspace_id=v_workspace AND employee_id=v_actor
+    ORDER BY work_day,id DESC) s),'[]'::jsonb),$old$;
+ IF cardinality(string_to_array(d,old_projection))<>2 THEN RAISE EXCEPTION 'Clock snapshot legacy projection drift' USING ERRCODE='55000'; END IF;
+ EXECUTE replace(d,old_projection,$a$
   'shiftChanges',coalesce((SELECT jsonb_agg(jsonb_build_object('userId',v_actor,'expectedAt',s.expected_at,'setAt',s.saved_at))
    FROM (SELECT DISTINCT ON (work_day) kind,expected_at,saved_at FROM private.tt_shift_changes
     WHERE workspace_id=v_workspace AND employee_id=v_actor
     ORDER BY work_day,id DESC) s WHERE s.kind='change'),'[]'::jsonb),$a$);
 
  d:=replace(pg_get_functiondef('public.timetracker_late_policy_snapshot(uuid)'::regprocedure),E'\r\n',E'\n');
- anchor:=$a$'contract','tt-late-policy-1',$a$;
- IF cardinality(string_to_array(d,anchor))<>2 THEN RAISE EXCEPTION 'Late policy snapshot anchor drift' USING ERRCODE='55000'; END IF;
- EXECUTE replace(d,anchor,anchor||$a$
+ old_projection:=$old$
+  'shiftChanges',coalesce((SELECT jsonb_agg(jsonb_build_object('userId',s.employee_id,'expectedAt',s.expected_at))
+   FROM (SELECT DISTINCT ON (employee_id,work_day) employee_id,expected_at FROM private.tt_shift_changes
+    WHERE workspace_id=v_ws AND (v_all OR employee_id=v_actor OR EXISTS (
+      SELECT FROM private.tt_auto_clockout_sessions a WHERE a.workspace_id=v_ws
+      AND a.employee_id=tt_shift_changes.employee_id
+      AND (a.clock_in_at AT TIME ZONE 'Asia/Manila')::date=tt_shift_changes.work_day))
+    ORDER BY employee_id,work_day,id DESC) s),'[]'::jsonb),$old$;
+ IF cardinality(string_to_array(d,old_projection))<>2 THEN RAISE EXCEPTION 'Late policy snapshot legacy projection drift' USING ERRCODE='55000'; END IF;
+ EXECUTE replace(d,old_projection,$a$
   'shiftChanges',coalesce((SELECT jsonb_agg(jsonb_build_object('userId',s.employee_id,'expectedAt',s.expected_at,'setAt',s.saved_at))
    FROM (SELECT DISTINCT ON (c.employee_id,c.work_day) c.employee_id,c.work_day,c.kind,c.expected_at,c.saved_at
     FROM private.tt_shift_changes c

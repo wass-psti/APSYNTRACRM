@@ -257,7 +257,8 @@ function validateSource() {
       '20261216090000', // FuelTrans unified audit activity view (PR #1597); not in the frozen production ledger
       '20261216103324', // CP-FRT-LIQUIDATION-01C; applied after the frozen 2026-12-05 baseline, excluded from historical replay
       '20261216145215', // CP-FRT-APPROVAL-WORKFLOW-01A; registered after the frozen 2026-12-05 baseline, not yet production-applied
-      '20261220090000', // CP-TT-CHANGE-SHIFT-02 (replaces unapplied 20261216180000) postdates the frozen production ledger
+      '20261216180000', // Applied TimeTracker Change Shift baseline; after the frozen ledger.
+      '20261220090001', // TimeTracker in-place Change Shift upgrade; after the frozen ledger.
       '20261216180001', // CP-FRT-APPROVAL-WORKFLOW-01A.6 Finance Manager parity; postdates the frozen production ledger
       '20261216180002', // CP-FRT-APPROVAL-WORKFLOW-02A; registered forward candidate outside the frozen historical baseline
       '20261216190000', // FuelTrans ticket notifications (PR #1633) postdate the frozen production ledger
