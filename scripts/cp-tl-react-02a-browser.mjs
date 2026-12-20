@@ -1029,6 +1029,65 @@ try {
   }
   assert.equal(quotationMatrix.length, 12);
   console.log(JSON.stringify({quotationMatrix, status:"PASS"}));
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({width, height:900});
+    for (const [type, kind] of [["quotation","client"], ["po","supplier"]]) {
+      await page.evaluate(async ({type, kind, width}) => {
+        window.__partyQueryCount = 0;
+        window.__partyInputCount = 0;
+        const container = document.querySelector("#tradelink-react-host");
+        if(window.__partyInputListener)container.removeEventListener("input",window.__partyInputListener);
+        window.__partyInputListener = event => {
+          if (event.target?.name === "customerName") window.__partyInputCount++;
+        };
+        container.addEventListener("input",window.__partyInputListener);
+        const partyDirectory = {
+          async search(requested, term) {
+            if (requested !== kind) throw Error("wrong directory");
+            window.__partyQueryCount++;
+            if (term === "Denied") throw Error("Signed directory denied");
+            if (term === "Slow") {
+              await new Promise(resolve => setTimeout(resolve, 600));
+              return [{id:"old", name:"Outdated result"}];
+            }
+            return [{id:"one", name:"Fixture " + kind, secondary:"Example reference"}];
+          },
+          async read(requested, id) {
+            if (requested !== kind || id !== "one") throw Error("wrong selection");
+            return {id, name:"Fixture " + kind, address:"Fixture address",
+              contact:"Fixture Person", email:"fixture@example.test", phone:"123-456"};
+          }
+        };
+        return window.__tlSync({container, html:window.__tlBuildPartyPickerMarkup(type),
+          screen:"pickers:" + type + ":" + width, userId:"test-user", workspaceId:"test-workspace", partyDirectory});
+      }, {type, kind, width});
+      const input = page.getByRole("searchbox",{name:kind==="client"?"Select Client":"Select Supplier"});
+      await input.fill("X");
+      assert.equal(await page.evaluate(() => window.__partyQueryCount),0);
+      await input.fill("Slow");
+      await page.waitForFunction(() => window.__partyQueryCount===1);
+      await input.fill("Fixture");
+      const result = page.getByRole("button",{name:"Fixture "+kind+" · Example reference"});
+      await result.waitFor();
+      await page.waitForFunction(() => window.__partyQueryCount===2);
+      await page.waitForTimeout(400);
+      assert.equal(await page.getByRole("button",{name:"Outdated result"}).count(),0);
+      await result.click();
+      await page.getByText("Contact fields filled in this draft. Review before saving.",{exact:true}).waitFor();
+      assert.equal(await page.locator("[name=customerName]").inputValue(),"Fixture "+kind);
+      assert.equal(await page.locator("[name=customerAddress]").inputValue(),"Fixture address");
+      assert.equal(await page.locator("[name=customerContact]").inputValue(),"Fixture Person");
+      assert.equal(await page.locator("[name=customerEmail]").inputValue(),"fixture@example.test");
+      assert.equal(await page.evaluate(() => window.__partyInputCount),1);
+      await input.fill("Denied");
+      await page.getByText("Directory unavailable for this session. Enter details manually.",{exact:true}).waitFor();
+      assert.equal(await page.locator("[name=customerName]").inputValue(),"Fixture "+kind);
+      await page.locator("[name=customerName]").fill("Manual party");
+      assert.equal(await page.locator("[name=customerName]").inputValue(),"Manual party");
+      assert.ok(await input.evaluate(el => el.getBoundingClientRect().right <= window.innerWidth));
+    }
+  }
+  console.log("PASS TradeLink client and supplier picker: desktop/mobile, stale response, denied directory, manual entry.");
   assert.deepEqual(errors, [], "React browser acceptance must not emit runtime errors.");
   console.log(JSON.stringify({
     status: "PASS",

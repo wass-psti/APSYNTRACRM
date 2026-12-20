@@ -1,6 +1,7 @@
 import { createElement as h, useMemo } from "react";
 import "./styles.css";
 import { renderTradeLinkPresentation } from "./TradeLinkPresentation";
+import { TradeLinkPartyDirectoryContext, TradeLinkPartyPicker } from "./TradeLinkPartyPicker";
 
 function childArray(children) {
   if (children === null || children === undefined) return [];
@@ -254,6 +255,10 @@ function toReactNode(node, path) {
     }, h(tag, { ...props, key }, ...childArray(children)));
   }
 
+  const partyKind = node.getAttribute("data-tl-party-picker");
+  if (partyKind === "client" || partyKind === "supplier")
+    return h(TradeLinkPartyPicker, { key, kind: partyKind });
+
   const presentation = renderTradeLinkPresentation(node, tagName, { ...props, key }, children);
   if (presentation !== undefined) return presentation;
   return h(tag, { ...props, key }, ...childArray(children));
@@ -285,7 +290,8 @@ function TradeLinkPortalShell({ screen, children }) {
   }, ...childArray(children)));
 }
 
-export function TradeLinkApp({ html = "", screen = "drafts" }) {
+export function TradeLinkApp({ html = "", screen = "drafts", partyDirectory = null }) {
   const content = useMemo(() => parseTradeLinkMarkup(html), [html]);
-  return h(TradeLinkPortalShell, { screen }, ...content);
+  return h(TradeLinkPartyDirectoryContext.Provider, { value: partyDirectory },
+    h(TradeLinkPortalShell, { screen }, ...content));
 }

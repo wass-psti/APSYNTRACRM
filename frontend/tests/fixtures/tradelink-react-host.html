@@ -33,6 +33,11 @@
       }
     };
 
+    window.__tlBuildPartyPickerMarkup = documentType =>
+      '<div class="aps-tradelink-app tl-reference-portal">' +
+      renderTradeLinkDraftWorkspace({detail: totalsDetail, workspaceId: totalsWorkspaceId,
+        view: initialTradeLinkDraftView(documentType), canManage: true}) + '</div>';
+
     function totalsMarkup() {
       const view = {
         ...initialTradeLinkDraftView("quotation"),
