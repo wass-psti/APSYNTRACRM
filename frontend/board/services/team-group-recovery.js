@@ -16,7 +16,7 @@ export async function readBoardGroupRecovery(api,{tab,year,month},workspaceId,wo
   if(!validUuid(r?.id)||!validUuid(r?.board_id)||r.type!=='Groups'||r.workspace_id!==workspaceId||r.tab!==tab||
      typeof r.title!=='string'||typeof r.board_name!=='string'||typeof r.can_restore!=='boolean'||r.can_delete!==false||
      !Number.isSafeInteger(r.item_count)||r.item_count<0||
-     !Number.isFinite(time)||r.updated_at!==r.occurred_at||seen.has(r.id)||
+     !Number.isFinite(time)||compareRecoveryRevisions(r.updated_at,r.occurred_at)!==0||seen.has(r.id)||
      (tab==='archive'&&(time<Date.parse(bounds.p_from)||time>=Date.parse(bounds.p_to))))throw new ApiError('Invalid group history record.',409);
   seen.add(r.id);return {...r,workspace_name:workspaceName,date:new Date(time).toLocaleString()};
  });
@@ -29,6 +29,22 @@ export async function changeBoardGroupRecovery(api,{workspaceId,boardId,groupId,
  return result;
 }
 
+/** R143E4C: PostgreSQL revisions retain microseconds. Date.parse alone
+ * collapses distinct revisions within the same millisecond. Preserve raw CAS
+ * strings on writes, compare normalized instants only for reconciliation. */
+function recoveryRevisionMicros(value){
+ if(typeof value!=='string')return null;
+ const match=/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+ if(!match)return null;
+ const whole=Date.parse(match[1]+match[3]);
+ if(!Number.isFinite(whole))return null;
+ return BigInt(whole)*1000n+BigInt((match[2]||'').padEnd(6,'0'));
+}
+export function compareRecoveryRevisions(left,right){
+ const a=recoveryRevisionMicros(left),b=recoveryRevisionMicros(right);
+ if(a===null||b===null)return null;
+ return a<b?-1:a>b?1:0;
+}
 /** R143E4A: a receipt is necessary but not sufficient to show restoration success.
  * Compare the original group identity, revision and authoritative item count.
  * A later concurrent mutation is not silently treated as the same restoration. */
@@ -38,25 +54,114 @@ export function isRestoredGroupSnapshot(detail,row,receipt,workspaceId){
  const group=detail.groups.find(g=>g.id===row.id);
  const count=detail.pagination.group_counts.find(g=>g.group_id===row.id);
  // Count RPC omits empty groups; the board group adapter supplies verified zero.
- return group?.board_id===row.board_id&&group.updated_at===receipt.updatedAt&&
+ return group?.board_id===row.board_id&&receipt?.action==='restore'&&receipt.boardId===row.board_id&&receipt.groupId===row.id&&
+  compareRecoveryRevisions(group.updated_at,receipt.updatedAt)===0&&
   Number.isSafeInteger(group.total_item_count)&&group.total_item_count===receipt.itemCount&&
   (receipt.itemCount===0?(!count||count.total_count===0):count?.total_count===receipt.itemCount);
 }
-const recoverySyncError=()=>new ApiError('Restore accepted; board and recovery history have not reconciled. Recheck without restoring again.',409,'GROUP_RESTORE_SYNC_PENDING');
-/** Retain receipts in memory for the exact signed actor/workspace/group/revision.
- * A stale history row may be checked again, but never submitted twice.
- * No local history filtering, optimistic success, or write retry. */
-export function createGroupRestoreReconciler({wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),delays=[0,250,750]}={}){
- const attempts=new Map();
- const keyFor=({userId,workspaceId,row})=>JSON.stringify([userId,workspaceId,row.board_id,row.id,row.updated_at]);
+// Only rows from the same signed group identity and at or before the archive
+// CAS used by a confirmed restoration may be treated as superseded. Equal or
+// newer restore revisions, malformed records and foreign rows remain visible.
+function sameRecoveryIdentity(candidate,row,workspaceId){
+ return row?.workspace_id===workspaceId&&candidate?.type==='Groups'&&candidate.id===row.id&&candidate.board_id===row.board_id&&
+  candidate.workspace_id===workspaceId&&['archive','trash'].includes(candidate.tab)&&
+  compareRecoveryRevisions(candidate.updated_at,candidate.occurred_at)===0&&
+  Number.isSafeInteger(candidate.item_count)&&candidate.item_count>=0;
+}
+export function isSupersededRecoveryRow(candidate,row,receipt,workspaceId){
+ if(!sameRecoveryIdentity(candidate,row,workspaceId)||receipt?.action!=='restore'||receipt.groupId!==row.id||receipt.boardId!==row.board_id||
+    compareRecoveryRevisions(receipt.updatedAt,row.updated_at)!==1||receipt.itemCount!==row.item_count)return false;
+ const toArchive=compareRecoveryRevisions(candidate.updated_at,row.updated_at);
+ return (toArchive===-1||toArchive===0&&candidate.item_count===row.item_count&&candidate.tab===row.tab)&&
+    compareRecoveryRevisions(candidate.updated_at,receipt.updatedAt)===-1;
+}
+const recoverySyncError=({historySnapshot=null,reason='verification-pending',reads=0}={})=>{
+ const error=new ApiError('Restore accepted; board and recovery history have not reconciled. Recheck without restoring again.',409,'GROUP_RESTORE_SYNC_PENDING');
+ // Only a fully authorized history read can be published; null means no such read.
+ error.historySnapshot=historySnapshot;error.recoveryDiagnostic={reason,reads};
+ return error;
+};
+/** R143E4C: retain per-scope restore receipts and a monotonic lifecycle
+ * boundary. Do not retry writes or suppress a row based on a receipt alone.
+ * Only a fresh active board at the exact restore revision/count can reconcile
+ * a superseded recovery history row. A newer archive/trash always wins. */
+export function createGroupRestoreReconciler({wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),delays=[0,250,750,1500,2500]}={}){
+ const attempts=new Map(),latest=new Map();
+ const scopeKey=({userId,workspaceId,row})=>JSON.stringify([userId,workspaceId,row.board_id,row.id]);
+ const keyFor=scope=>JSON.stringify([scopeKey(scope),recoveryRevisionMicros(scope.row.updated_at)?.toString()??scope.row.updated_at]);
+ const denied=error=>[401,403,404].includes(Number(error?.status))||error?.code==='42501';
+ function remember(scope,receipt,original=null){
+  const key=scopeKey(scope),prior=latest.get(key);
+  if(recoveryRevisionMicros(receipt.updatedAt)===null)return;
+  if(prior&&compareRecoveryRevisions(receipt.updatedAt,prior.receipt.updatedAt)!==1)return;
+  if(!prior&&latest.size>=256)return; // bounded; CAS stays authoritative even if no boundary can be retained
+  latest.set(key,{receipt,original});
+ }
+ function noteLifecycle({userId,workspaceId,receipt,previousRevision}){
+  if(![userId,workspaceId,receipt?.boardId,receipt?.groupId].every(validUuid)||
+     !['archive','trash'].includes(receipt?.action)||!Number.isSafeInteger(receipt?.itemCount)||receipt.itemCount<0||
+     compareRecoveryRevisions(receipt.updatedAt,previousRevision)!==1)return false;
+  const scope={userId,workspaceId,row:{board_id:receipt.boardId,id:receipt.groupId}};
+  const prior=latest.get(scopeKey(scope));
+  if(prior&&compareRecoveryRevisions(receipt.updatedAt,prior.receipt.updatedAt)===-1)return false;
+  if(prior&&compareRecoveryRevisions(receipt.updatedAt,prior.receipt.updatedAt)===0&&receipt.action!==prior.receipt.action)return false;
+  remember(scope,receipt);
+  return true;
+ }
+ function observeNewer(scope,history){
+  const prior=latest.get(scopeKey(scope));
+  if(!prior||!sameRecoveryIdentity(history,scope.row,scope.workspaceId)||
+     compareRecoveryRevisions(history.updated_at,prior.receipt.updatedAt)!==1)return false;
+  remember(scope,{action:history.tab,boardId:history.board_id,groupId:history.id,updatedAt:history.updated_at,itemCount:history.item_count});
+  return true;
+ }
+ function currentReceipt(scope,receipt){
+  const prior=latest.get(scopeKey(scope));
+  // No boundary retained after bounded capacity: use the exact attempt only.
+  return !prior||(prior.receipt.action==='restore'&&compareRecoveryRevisions(prior.receipt.updatedAt,receipt.updatedAt)===0);
+ }
  const status=scope=>{
-  const attempt=scope?.row&&attempts.get(keyFor(scope));
-  return attempt?.busy?'busy':attempt?.receipt?'receipt':attempt?'uncertain':null;
+  const attempt=attempts.get(keyFor(scope)),prior=latest.get(scopeKey(scope));
+  if(attempt?.busy)return 'busy';
+  if(prior){
+   const order=compareRecoveryRevisions(scope.row.updated_at,prior.receipt.updatedAt);
+   if(order===-1||order===0&&prior.receipt.action==='restore'){
+    if(!attempt?.receipt||!currentReceipt(scope,attempt.receipt))return 'superseded';
+   }
+  }
+  return attempt?.receipt?'receipt':attempt?'uncertain':null;
  };
+ /** Reconcile a newly loaded dialog history, including reopening the dialog.
+  * Each affected board is freshly read after the history response. Retain
+  * uncertainty; never filter a new archive, foreign row or failed proof. */
+ async function reconcileHistory({userId,workspaceId,history,verify,readBoard}){
+  if(!validUuid(userId)||!validUuid(workspaceId)||!Array.isArray(history))throw new ApiError('Signed group recovery scope is invalid.',403);
+  await verify();
+  for(const row of history){
+   if(row?.type==='Groups'&&row.workspace_id===workspaceId&&validUuid(row.id)&&validUuid(row.board_id))
+    observeNewer({userId,workspaceId,row},row);
+  }
+  const candidates=[],boards=new Map();
+  for(const row of history){
+   if(row?.type!=='Groups'||row.workspace_id!==workspaceId||!validUuid(row.id)||!validUuid(row.board_id))continue;
+   const scope={userId,workspaceId,row},entry=latest.get(scopeKey(scope));
+   if(!entry?.original||!isSupersededRecoveryRow(row,entry.original,entry.receipt,workspaceId))continue;
+   if(!boards.has(row.board_id)){
+    await verify();
+    let detail=null;try{detail=await readBoard(row.board_id);}catch(error){if(denied(error))throw error;}
+    await verify();boards.set(row.board_id,detail);
+   }
+   if(isRestoredGroupSnapshot(boards.get(row.board_id),entry.original,entry.receipt,workspaceId))
+    candidates.push({row,scope,entry});
+  }
+  await verify();
+  const omit=new Set(candidates.filter(c=>latest.get(scopeKey(c.scope))===c.entry).map(c=>c.row));
+  return {rows:history.filter(row=>!omit.has(row)),supersededCount:omit.size};
+ }
  async function restore({api,userId,workspaceId,row,filter,verify,afterCommit=async()=>{},readBoard,loadHistory,isPublished=()=>true}){
   if(!validUuid(userId)||!validUuid(workspaceId)||!validUuid(row?.id)||!validUuid(row?.board_id)||row.workspace_id!==workspaceId||
      row.type!=='Groups'||row.can_restore!==true||!Number.isSafeInteger(row.item_count)||row.item_count<0||!['archive','trash'].includes(row.tab)||filter?.tab!==row.tab||
-     !Number.isFinite(Date.parse(row.updated_at))||row.updated_at!==row.occurred_at)
+     recoveryRevisionMicros(row.updated_at)===null||compareRecoveryRevisions(row.updated_at,row.occurred_at)!==0)
    throw new ApiError('Signed group recovery scope is invalid.',403);
   if(row.tab==='archive'){
    const bounds=recoveryMonthBounds(filter.year,filter.month);
@@ -64,42 +169,58 @@ export function createGroupRestoreReconciler({wait=ms=>new Promise(resolve=>setT
     throw new ApiError('Recovery period changed.',409);
   }
   await verify();
-  const key=keyFor({userId,workspaceId,row});
+  const scope={userId,workspaceId,row},key=keyFor(scope);
   let entry=attempts.get(key);
   if(entry?.busy)throw new ApiError('Group recovery is already being verified.',409,'GROUP_RESTORE_IN_PROGRESS');
+  if(status(scope)==='superseded')throw new ApiError('This recovery revision has been superseded. Reopen history to review the newest record.',409,'GROUP_RESTORE_SUPERSEDED');
   if(entry&&!entry.receipt)throw new ApiError('Previous restore outcome is uncertain. Refresh the board and review before retrying.',409,'GROUP_RESTORE_OUTCOME_UNCERTAIN');
   if(!entry){
-   // Fail closed rather than evict a receipt that may still be needed.
    if(attempts.size>=256)throw new ApiError('Recovery verification limit reached. Refresh and review before retrying.',409);
    entry={busy:true,receipt:null};attempts.set(key,entry);
   }else entry.busy=true;
   try{
    if(!entry.receipt)entry.receipt=await changeBoardGroupRecovery(api,{workspaceId,boardId:row.board_id,groupId:row.id,revision:row.updated_at,action:'restore'});
    const receipt=entry.receipt;
-   if(!Number.isSafeInteger(row.item_count)||row.item_count!==receipt.itemCount)throw recoverySyncError();
+   if(row.item_count!==receipt.itemCount||compareRecoveryRevisions(receipt.updatedAt,row.updated_at)!==1)throw recoverySyncError();
+   remember(scope,receipt,{...row});
    await verify();await afterCommit();await verify();
+   let historySnapshot=null,reason='verification-pending',reads=0;
    for(const delay of delays){
     if(delay)await wait(delay);
+    await verify();reads++;
+    let detail=null,history=null;
+    try{detail=await readBoard(receipt);}catch(error){if(denied(error))throw error;}
     await verify();
-    try{
-     const detail=await readBoard(receipt);
+    try{history=await loadHistory(filter);}catch(error){if(denied(error))throw error;}
+    await verify();
+    if(Array.isArray(history))historySnapshot=history;
+    const matching=Array.isArray(history)?history.filter(r=>r.type==='Groups'&&r.id===row.id):[];
+    const newer=matching.some(r=>observeNewer(scope,r));
+    if(newer||!currentReceipt(scope,receipt)){reason='history-newer-revision';break;}
+    const boardConfirmed=isRestoredGroupSnapshot(detail,row,receipt,workspaceId);
+    let superseded=0,verifiedHistory=history;
+    if(matching.length&&boardConfirmed&&matching.every(r=>isSupersededRecoveryRow(r,row,receipt,workspaceId))){
+     // A second fresh board read, after the contradictory history response,
+     // is required before excluding anything from the displayed history.
+     try{detail=await readBoard(receipt);}catch(error){if(denied(error))throw error;detail=null;}
      await verify();
-     const history=await loadHistory(filter);
-     await verify();
-     if(isRestoredGroupSnapshot(detail,row,receipt,workspaceId)&&Array.isArray(history)&&
-        !history.some(r=>r.type==='Groups'&&r.id===row.id)&&isPublished(receipt))
-      return {verifiedHistory:history,receipt};
-    }catch(error){
-     if([401,403,404].includes(Number(error?.status))||error?.code==='42501')throw error;
-     // Only read/verification retries; no mutation is retried in this loop.
+     if(isRestoredGroupSnapshot(detail,row,receipt,workspaceId)&&currentReceipt(scope,receipt)){
+      const set=new Set(matching);verifiedHistory=history.filter(r=>!set.has(r));superseded=matching.length;
+     }
     }
+    const historyClear=Array.isArray(verifiedHistory)&&!verifiedHistory.some(r=>r.type==='Groups'&&r.id===row.id);
+    const finalBoard=isRestoredGroupSnapshot(detail,row,receipt,workspaceId);
+    reason=!Array.isArray(history)?'history-read-unavailable':
+      !finalBoard?'board-snapshot-unverified':!historyClear?'history-still-contains-group':
+      !currentReceipt(scope,receipt)?'history-newer-revision':!isPublished(receipt)?'board-publication-pending':'verified';
+    if(reason==='verified'&&currentReceipt(scope,receipt))return {verifiedHistory,receipt,verifiedBoard:detail.board,supersededCount:superseded};
    }
-   throw recoverySyncError();
+   await verify();
+   throw recoverySyncError({historySnapshot,reason,reads});
   }catch(error){
-   // Keep a validated receipt even if any read, render or scope verification fails.
-   if(entry.receipt&&error?.code!=='GROUP_RESTORE_SYNC_PENDING')throw recoverySyncError();
+   if(entry.receipt&&!denied(error)&&error?.code!=='GROUP_RESTORE_SYNC_PENDING')throw recoverySyncError();
    throw error;
   }finally{entry.busy=false;}
  }
- return {restore,status};
+ return {restore,status,noteLifecycle,reconcileHistory};
 }
