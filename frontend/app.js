@@ -280,6 +280,7 @@ import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217';
+import {frtReminderSummary} from './frt-liquidation-followup.js';
 import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-context.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-react-dashboard-01a-20261219';
@@ -17569,6 +17570,32 @@ async function action(name,button){
     await loadFRTFinance(companyCode);
    },{submitLabel:'Save intercompany entry',
       successMessage:'Intercompany obligation saved and dashboard refreshed.'});
+   break;
+ }
+ case 'frt-liquidation-remind':{
+   if(state.tab!=='finance'||state.frtFinanceBusy||!auth.isSignedIn||
+      state.frtFinance?.status!=='PASS'||state.frtFinance?.followupStatus!=='PASS'||
+      !['GENERAL_MANAGER','FINANCE_MANAGER','FINANCE_APPROVER'].includes(state.frtFinance.role))return;
+   const rows=state.frtFinance.followup?.rows||[];
+   const allowedRequestIds=rows.map(row=>row.requestId);
+   const requestIds=String(button?.dataset?.requestIds||'').split(',').filter(Boolean);
+   const chosen=rows.filter(row=>requestIds.includes(row.requestId));
+   if(!chosen.length||chosen.length!==requestIds.length)return;
+   const workspaceId=state.context?.workspace_id,companyCode=state.frtFinance.companyCode,
+    role=state.frtFinance.role,boardId=state.boardId,actor=auth.userId,seq=routeSerial;
+   const body='<p>Send an in-app liquidation reminder to the requestor of '+chosen.length+
+    (chosen.length===1?' request':' requests')+'? Requests reminded in the last 12 hours are skipped.</p><ul>'+
+    chosen.slice(0,10).map(row=>'<li>'+e(row.voucher)+' · '+e(row.title)+'</li>').join('')+
+    (chosen.length>10?'<li>and '+(chosen.length-10)+' more</li>':'')+'</ul>';
+   openModal('Send liquidation reminders',body,async()=>{
+    if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
+       auth.userId!==actor||state.context?.workspace_id!==workspaceId||
+       state.frtFinance?.companyCode!==companyCode)
+     throw new ApiError('FRT session or company changed. Reopen reminders.',409);
+    const outcome=await fundTracker.sendLiquidationReminders({workspaceId,companyCode,role,requestIds,allowedRequestIds});
+    toast(frtReminderSummary(outcome));
+    await loadFRTFinance(companyCode);
+   },{submitLabel:'Send reminders',successMessage:''});
    break;
  }
  case 'frt-ic-settle':{

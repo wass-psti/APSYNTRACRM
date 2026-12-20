@@ -262,6 +262,15 @@ html[data-aps-monday-theme="dark"] {
     & .frt-exec-aging-label {color:var(--fr-muted);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none} & .frt-exec-aging-value {color:var(--fr-ink)}
     & .frt-exec-aging-disclosure {margin:0 24px 20px;padding:0;border:0;background:transparent;color:var(--fr-muted);font-size:12.5px;& strong {color:var(--fr-text)}}
   }
+  & .frt-liquidation-followup {margin:0;overflow:hidden;border:0;border-radius:16px;background:var(--fr-card);box-shadow:var(--fr-shadow);
+    & > header {display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 24px 14px;& h3 {color:var(--fr-ink);font-size:17px;font-weight:700}& p {color:var(--fr-muted);font-size:13px}}
+    & .frt-liquidation-followup-actions {display:flex;flex-wrap:wrap;gap:8px;& button {display:inline-flex;align-items:center;gap:6px}}
+    & .table-scroll {padding:0 24px 12px}
+    & .frt-liquidation-followup-table {width:100%;& td,& th {vertical-align:top;white-space:nowrap}& td:nth-child(2) {white-space:normal;min-width:180px}& .muted {color:var(--fr-muted);font-size:12px}& .frt-ref-status {display:inline-flex;align-items:center;gap:4px}}
+    & tr.is-overdue td {background:color-mix(in srgb,#c24b66 6%,transparent)}
+    & .frt-exec-aging-empty {margin:0 24px 18px}
+    & .frt-exec-aging-disclosure {margin:0 24px 20px;padding:0;border:0;background:transparent;color:var(--fr-muted);font-size:12.5px}
+  }
 
   /* OPEX analytics */
   & .frt-opex-dashboard {gap:24px}
