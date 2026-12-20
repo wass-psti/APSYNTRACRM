@@ -556,7 +556,7 @@ test('commercial Draft preview uses source discount and explicit FX with no assu
   JSON.stringify(bad));
 });
 
-test('discount and FX fields remain within existing contract, sanitized, and never affect payment modules',()=>{
+test('discount and FX fields remain within existing contract, sanitized, and payment has its own exchange rate',()=>{
  const base={documentType:'quotation',documentNumber:'Q-1',customerName:'Client',
   customerEmail:'c@example.com',validity:'30 days',deliveryCommitment:'2 weeks',
   paymentTerms:'Net 30',approvedBy:'Approver',lineDescription:'Service',
@@ -577,7 +577,9 @@ test('discount and FX fields remain within existing contract, sanitized, and nev
  for(const type of ['packing','delivery','payment']){
   const html=renderTradeLinkDraftWorkspace({detail,workspaceId:workspace,
    view:initialTradeLinkDraftView(type),canManage:true});
-  assert.doesNotMatch(html,/data-tradelink-draft-finance|name="discountValue"|name="exchangeRate"/);
+  assert.doesNotMatch(html,/data-tradelink-draft-finance|name="discountValue"/);
+  if(type==='payment')assert.match(html,/data-tl-payment-exchange hidden disabled/);
+  else assert.doesNotMatch(html,/name="exchangeRate"/);
  }
 });
 
