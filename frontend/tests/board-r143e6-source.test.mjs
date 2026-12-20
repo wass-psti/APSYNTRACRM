@@ -21,3 +21,22 @@ test('subitem response is bounded to exact signed parent and board',()=>{
   assert.throws(()=>validateSubitems(invalid,board,parent));
  }
 });
+
+test('production ledger archive and last candidate bodies match the read-only catalog receipt',()=>{
+ const folder=new URL('release/boards-r143e6/backend-source/verified-ledger/',root);
+ const evidence=JSON.parse(readFileSync(new URL('catalog-receipt.json',folder),'utf8'));
+ for(const entry of evidence.files){
+  const bytes=readFileSync(new URL(entry.file,folder));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),entry.sha256);
+  assert.equal(createHash('md5').update(bytes).digest('hex'),entry.md5);
+  assert.equal(Array.from(bytes.toString('utf8')).length,entry.characterCount);
+ }
+ const candidate=readFileSync(new URL('release/boards-r143e6/backend-source/release/r143d1/20261216010000_cp_wm_r143d1_group_recovery.candidate.sql',root),'utf8');
+ const bodies=new Map();
+ for(const match of candidate.matchAll(/CREATE(?: OR REPLACE)? FUNCTION\s+(public|private)\.(\w+)\s*\([^;]*?\)\s+RETURNS\s+.*?\bAS\s+(\$\w*\$)(.*?)\3/gis)){
+  bodies.set(match[1]+'.'+match[2],createHash('md5').update(match[4].replace(/\s+/g,'')).digest('hex'));
+ }
+ for(const routine of evidence.routines)assert.equal(bodies.get(routine.qualifiedName),routine.normalizedBodyMd5,routine.qualifiedName);
+ assert.equal(evidence.routines.length,13);
+ assert.deepEqual(evidence.missingPublicRoutines,['wm_board_item_id_read','wm_board_item_id_configure']);
+});

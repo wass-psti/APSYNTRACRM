@@ -244,6 +244,10 @@ import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,tea
 import {renderTeamBoardStatus} from './board/presentation/team-board-colors.js?v=team-boards-r143e5';
 import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e4a';
 import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler,compareRecoveryRevisions} from './board/services/team-group-recovery.js?v=team-boards-r143e4c';
+import {signedGroupDestinations,signedGroupOperation,signedGroupAppearance,assertGroupOperationReadback} from './board/services/team-group-operations.js';
+import {GROUP_COLORS,normalizeGroupAccent} from './board/presentation/group-color.js';
+import {boardExcelXlsx} from './board/presentation/board-excel.js';
+import {readColumnDescriptions,columnDescriptionRequest} from './board/presentation/column-description.js';
 import {openTeamGroupRecoveryDialog} from './board/presentation/team-group-recovery-dialog.js?v=team-boards-r143e4c';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
@@ -2675,8 +2679,9 @@ function boardReadableCell(value,definition,detail){
 }
 function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle='Record',detail=state.board,columnLabels={},primaryEditable=false,searchText=null){
  const minimal=isItemOnlyBoard(detail,state.boardUi);
+ const descriptions=currentTeamColumnDescriptions(detail);
  const columns=genericBoardColumns(detail,{primaryTitle,columnLabels,minimal,
-  hiddenVirtual:state.boardUi?.hiddenVirtual});
+  hiddenVirtual:state.boardUi?.hiddenVirtual}).map(col=>col.key.startsWith('col:')&&descriptions?.[col.key.slice(4)]?{...col,description:descriptions[col.key.slice(4)]}:col);
  const writable=canManuallyEditBoard(detail?.board,allowEdit);
  const teamDesign=usesTeamBoardDesign(detail?.board,state.tab);
  const rows=items.map(item=>{
@@ -2943,6 +2948,12 @@ function groupHeading(group,count){
   '<button type="button" data-action="team-group-archive" data-id="'+id+'">Archive group</button>'+
   '<button type="button" data-action="team-group-trash" data-id="'+id+'">Move group to Trash</button>':'';
 
+ const extraGroupActions=()=>showOrdinaryCounts&&state.edit?
+  '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Change group color</button>'+
+  '<button type="button" data-action="team-group-duplicate" data-id="'+id+'">Duplicate items</button>'+
+  '<button type="button" data-action="team-group-duplicate-updates" data-id="'+id+'">Duplicate items &amp; updates</button>'+
+  (state.boardManage?'<button type="button" data-action="team-group-move" data-id="'+id+'">Move to another board</button>':'')+
+  '<button type="button" data-action="team-group-excel" data-id="'+id+'">Export loaded group to Excel</button>':'';
  const groupCountLabel=showOrdinaryCounts?boardGroupCountLabel({count,persistedCount,
   partial:state.board?.pagination?.has_more===true,
   label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',archiveSuffix}):persistedCount===null?
@@ -2956,6 +2967,7 @@ function groupHeading(group,count){
   '<form class="board-group-inline-form" data-group-inline-form="'+id+'">'+
   '<label class="sr-only" for="group-title-'+id+'">Group name</label>'+
   '<input id="group-title-'+id+'" name="title" required maxlength="120" value="'+title+'"'+(state.groupEditBusy?' disabled':'')+' />'+
+  (showOrdinaryCounts?'<label>Group color <select name="accent" data-aps-select-native'+(state.groupEditBusy?' disabled':'')+'><option value="">Keep current color</option>'+GROUP_COLORS.map(([hex,label])=>'<option value="'+hex+'"'+(normalizeGroupAccent(group.accent_color)===hex?' selected':'')+'>'+e(label)+'</option>').join('')+'</select></label>':'')+
   '<button type="submit" class="primary"'+(state.groupEditBusy?' disabled':'')+'>Save</button>'+
   '<button type="button" class="secondary" data-action="group-inline-cancel"'+(state.groupEditBusy?' disabled':'')+'>Cancel</button>'+
   '</form></div>';
@@ -2974,7 +2986,8 @@ function groupHeading(group,count){
     '<div class="board-group-actions-list"><button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
     '<button type="button" data-action="board-group-toggle" data-id="'+id+'">Expand group</button>'+
     '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
-    (ordinaryDelete&&showOrdinaryCounts?recoveryActions():ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
+    extraGroupActions()+
+   (ordinaryDelete&&showOrdinaryCounts?recoveryActions():ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
      managedDelete?'<button type="button" data-action="managed-group-delete-empty" data-id="'+id+'">Delete empty group</button>':
      managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
     '</div></details>':'')+'</section>';
@@ -2988,6 +3001,7 @@ function groupHeading(group,count){
    '" title="Group actions">⋮</summary><div class="board-group-actions-list">'+
    '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
    '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
+   extraGroupActions()+
    (ordinaryDelete&&showOrdinaryCounts?recoveryActions():ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
     managedDelete?'<button type="button" data-action="managed-group-delete-empty" data-id="'+id+'">Delete empty group</button>':
     managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
@@ -4385,6 +4399,7 @@ function render(){
   mountBoardWindows(root,syncBoardSelectionUi);
   applyBoardItemFilter(state.boardItemSearch);
   syncBoardSelectionUi();
+  mountTeamColumnMetadata();
   mountBoardPaginationUi();
  }
  mountBoardHorizontalRail(root);
@@ -4656,26 +4671,32 @@ async function saveGroupInline(form){
  const id=state.groupEditId,group=state.board.groups?.find(g=>g.id===id);
  const title=String(new FormData(form).get('title')||'').trim();
  if(!group||title.length<1||title.length>120)throw new ApiError('Group name must contain 1–120 characters.');
- if(title===group.title){state.groupEditId=null;render();return;}
+ const accent=usesTeamBoardDesign(state.board?.board,state.tab)?normalizeGroupAccent(new FormData(form).get('accent')):null;
+ const colorChanged=accent!==null&&accent!==normalizeGroupAccent(group.accent_color);
+ if(title===group.title&&!colorChanged){state.groupEditId=null;render();return;}
  state.groupEditBusy=true;
  const boardId=state.boardId,identity=state.context?.user_id,workspace=state.context?.workspace_id;
  try{
-  const verified=await auth.getVerifiedUser(),fresh=await db.board(boardId);
+  const verified=await auth.getVerifiedUser(),fresh=await db.board(boardId,{freshRead:true});
   const original=fresh.groups?.find(g=>g.id===id);
   if(verified?.id!==identity||!fresh.board||fresh.board.workspace_id!==workspace||
     !original||original.updated_at!==group.updated_at||original.title!==group.title)
    throw new ApiError('Group changed since opening. Refresh before editing.',409);
   if(!await db.allowed(boardId,'edit'))throw new ApiError('Group editing is not permitted.',403);
+  if(state.boardId!==boardId||auth.userId!==identity||state.context?.user_id!==identity||state.context?.workspace_id!==workspace||state.workspaceTransitionPending)throw new ApiError('Board scope changed.',403);
   // Use the signed, revision-protected group writer for every board type.
   // The older updateGroup RPC is not a compare-and-swap operation.
-  await db.updateGroupCas(boardId,original,title);
+  if(colorChanged){
+   if(!usesTeamBoardDesign(fresh.board,'items')||state.workspaceTransitionPending)throw new ApiError('Board scope changed.',403);
+   await signedGroupAppearance(db,boardId,original,{title,accent});
+  }else await db.updateGroupCas(boardId,original,title);
   if(state.boardId!==boardId||state.context?.user_id!==identity||
     state.context?.workspace_id!==workspace)return;
-  const confirmed=await db.board(boardId);
+  const confirmed=await db.board(boardId,{freshRead:true});
   const saved=confirmed.groups?.find(g=>g.id===id);
-  if(saved?.title!==title)throw new ApiError(
+  if(saved?.title!==title||(colorChanged&&normalizeGroupAccent(saved.accent_color)!==accent))throw new ApiError(
    'The group rename could not be verified. Reload this board before trying again.',409);
-  state.groupEditId=null;await loadBoard(boardId,'items');toast('Group renamed.');
+  state.groupEditId=null;await loadBoard(boardId,'items');toast(colorChanged?'Group appearance saved.':'Group renamed.');
  }finally{state.groupEditBusy=false;flushVisibleBoardContent({afterLocalSave:true});}
 }
 
@@ -5586,6 +5607,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup);
  if(stablePresentation){
   if(state.tab==='sourcing')mountSourcingOperationalReads();
+  if(state.tab==='items')mountTeamColumnMetadata();
   shellBodyMarkup=nextBody;return true;
  }
  disposeMaterialRegistryReact();disposeFundTrackerRegistrySolid({disposeApproval:true});
@@ -5598,6 +5620,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     mountBoardWindows(root,syncBoardSelectionUi);
     applyBoardItemFilter(state.boardItemSearch);
     syncBoardSelectionUi();
+    mountTeamColumnMetadata();
     mountBoardPaginationUi();
     mountBoardHorizontalRail(root);
    }
@@ -10910,6 +10933,110 @@ function showTeamGroupRecovery(){
   }
  });
 }
+let teamColumnMetadata=null;
+function teamColumnMetadataKey(detail){
+ if(state.view!=='board'||detail?.board?.id!==state.boardId||!usesTeamBoardDesign(detail?.board,state.tab)||!auth.isSignedIn||auth.userId!==state.context?.user_id||detail.board.workspace_id!==state.context?.workspace_id||
+    !detail.board.updated_at||state.workspaceTransitionPending)return null;
+ return [auth.userId,state.context.workspace_id,detail.board.id,detail.board.updated_at].join('|');
+}
+function currentTeamColumnDescriptions(detail){
+ const key=teamColumnMetadataKey(detail);
+ return key&&teamColumnMetadata?.key===key?teamColumnMetadata.descriptions:null;
+}
+function mountTeamColumnMetadata(){
+ const detail=state.board,key=teamColumnMetadataKey(detail);
+ if(!key){teamColumnMetadata=null;return;}
+ if(teamColumnMetadata?.key===key)return;
+ const scope=teamGroupScope(),record={key,descriptions:null};teamColumnMetadata=record;
+ void readColumnDescriptions(db,detail).then(descriptions=>{
+  if(teamColumnMetadata!==record||!scope.current()||teamColumnMetadataKey(state.board)!==key)return;
+  record.descriptions=descriptions;
+  if(Object.keys(descriptions).length)deferVisibleBoardContent();
+ }).catch(()=>{/* optional metadata must not block board access; refresh on next revision */});
+}
+async function editTeamColumnDescription(key){
+ const scope=teamGroupScope(),columnId=key?.startsWith('col:')?key.slice(4):null;
+ if(!scope.current()||!state.boardManage||!columnId)return;
+ const origin=inlineColumnSnapshot();
+ await scope.verify();
+ const fresh=await verifyInlineColumnBoard(origin);scope.assertCurrent();
+ if(!usesTeamBoardDesign(fresh.board,'items')||!fresh.columns?.some(c=>c.id===columnId&&!c.system_key&&!c.required))throw new ApiError('Custom column required.',403);
+ const descriptions=await readColumnDescriptions(db,fresh);scope.assertCurrent();
+ const original=descriptions[columnId]||'';
+ openModal('Column description','<label>Description<textarea name="description" maxlength="500" rows="4">'+e(original)+'</textarea></label>',async fd=>{
+  await scope.verify();
+  const before=await verifyInlineColumnBoard(origin);scope.assertCurrent();
+  const description=String(fd.get('description')||'').trim();
+  let receipt;
+  try{
+   receipt=await columnDescriptionRequest(db,before,columnId,'save',description);
+   const after=await readTeamGroupBoard(scope);
+   const confirmed=await readColumnDescriptions(db,after);scope.assertCurrent();
+   if((confirmed[columnId]||'')!==receipt.description)throw new Error('Description readback mismatch.');
+   teamColumnMetadata={key:teamColumnMetadataKey(after),descriptions:confirmed};publishTeamGroupBoard(scope,after);
+  }catch(error){throw new ApiError('Column description could not be verified. Close and refresh before retrying.',409);}
+ },{submitLabel:'Save description',successMessage:'Column description saved and verified.',disableOnConflict:true});
+}
+let teamOperationBusy=null;
+async function openTeamGroupOperation(groupId,action){
+ const scope=teamGroupScope();
+ if(!scope.current()||!state.edit||teamOperationBusy?.current())return;
+ const displayed=state.board.groups.find(group=>group.id===groupId);
+ if(!displayed)return;
+ await scope.verify();
+ if(!await db.allowed(scope.boardId,action==='move'?'manage':'edit'))throw new ApiError('Group operation permission required.',403);
+ const before=await readTeamGroupBoard(scope),group=before.groups.find(row=>row.id===groupId);
+ if(!group||compareRecoveryRevisions(group.updated_at,displayed.updated_at)!==0||!Number.isSafeInteger(group.total_item_count)||group.total_item_count<0)throw new ApiError('Group revision or count could not be verified. Refresh and try again.',409);
+ let destinations=[];
+ if(action==='move'){
+  if(!state.boardManage)return;
+  const eligible=await signedGroupDestinations(db,scope.boardId,group);
+  scope.assertCurrent();
+  destinations=state.boards.filter(board=>eligible.ids.includes(board.id)&&board.workspace_id===scope.workspaceId&&board.status==='active'&&usesTeamBoardDesign(board,'items'));
+  if(!destinations.length)throw new ApiError(eligible.reason||'No compatible authorized destination boards.',409);
+ }
+ const fields=action==='move'?'<p>Move all included items and updates to a compatible board. They become visible to its authorized members.</p><label>Destination board<select required name="destination" data-aps-select-native><option value="">Choose board</option>'+destinations.map(board=>'<option value="'+e(board.id)+'">'+e(board.name)+'</option>').join('')+'</select></label>':
+  '<p>Duplicate <strong>'+e(group.title)+'</strong> with its '+(action==='updates'?'items and text updates':'items')+'.</p>';
+ openModal(action==='move'?'Move group':'Duplicate group',fields,async fd=>{
+  if(teamOperationBusy?.current())throw new ApiError('Group operation already in progress.',409);
+  teamOperationBusy=scope;
+  try{
+   await scope.verify();
+   if(!state.edit||!await db.allowed(scope.boardId,action==='move'?'manage':'edit'))throw new ApiError('Group operation permission changed.',403);
+   const target=action==='move'?String(fd.get('destination')||''):null;
+   if(action==='move'){
+    if(!state.boardManage||!destinations.some(board=>board.id===target))throw new ApiError('Invalid destination.',403);
+    const eligible=await signedGroupDestinations(db,scope.boardId,group);
+    if(!eligible.ids.includes(target))throw new ApiError('Destination is no longer eligible.',409);
+   }
+   scope.assertCurrent();
+   try{
+    const receipt=await signedGroupOperation(db,scope.boardId,group,action,target);
+    const after=await readTeamGroupBoard(scope);
+    let destination=after;
+    if(target){
+     if(!await db.allowed(target,'view'))throw new Error('Destination access changed.');
+     destination=await db.board(target,{complete:false,freshRead:true});
+     scope.assertCurrent();
+    }
+    assertGroupOperationReadback({source:after,destination,workspaceId:scope.workspaceId,boardId:scope.boardId,group,receipt,action,target});
+    publishTeamGroupBoard(scope,after);
+    if(target)db.invalidateBoardCache(target,{invalidateContext:false});
+   }catch(error){throw new ApiError('Group operation could not be verified. Close and inspect both boards before retrying.',409);}
+  }finally{if(teamOperationBusy===scope)teamOperationBusy=null;}
+ },{submitLabel:action==='move'?'Move group':'Duplicate group',successMessage:'Group operation verified.',disableOnConflict:true});
+}
+async function exportTeamGroup(groupId){
+ const scope=teamGroupScope();if(!scope.current())return;
+ await scope.verify();if(!await db.allowed(scope.boardId,'view'))return;
+ scope.assertCurrent();
+ const detail=state.board,group=detail.groups.find(row=>row.id===groupId);
+ if(!group)return;
+ const data=boardExcelXlsx({...detail,items:detail.items.filter(row=>row.group_id===groupId)},{primaryTitle:state.boardUi?.primaryLabel||'Item',columnLabels:state.boardUi?.columnLabels||{},minimal:isItemOnlyBoard(detail,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual||[]});
+ scope.assertCurrent();
+ const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+ const link=document.createElement('a');link.href=url;link.download='board-group-'+groupId+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 async function confirmTeamGroupRecoveryChange(groupId,action){
  const scope=teamGroupScope();
  if(!scope.current()||!state.boardManage)return;
@@ -12692,6 +12819,13 @@ async function action(name,button){
  case 'refresh':{try{await refreshWorkspace();render();toast(state.boardCatalogError?
   'Native application access refreshed; board catalog remains unavailable.':'Workspace refreshed.');}catch(err){notice(err);}break;}
  case 'board-activity':{await openBoardActivity();break;}
+ case 'team-group-duplicate':
+ case 'team-group-duplicate-updates':
+ case 'team-group-move':{
+  button.closest('details')?.removeAttribute('open');
+  await openTeamGroupOperation(button.dataset.id,button.dataset.action==='team-group-move'?'move':button.dataset.action==='team-group-duplicate-updates'?'updates':'items');break;
+ }
+ case 'team-group-excel':{button.closest('details')?.removeAttribute('open');await exportTeamGroup(button.dataset.id);break;}
  case 'team-group-recovery':{button.closest('details')?.removeAttribute('open');showTeamGroupRecovery();break;}
  case 'team-group-archive':
  case 'team-group-trash':{
@@ -14399,6 +14533,7 @@ async function action(name,button){
   }else contextualColumnEditor(key);
   break;
  }
+ case 'team-column-description':{const key=button.dataset.key;closeBoardColumnContext();await editTeamColumnDescription(key);break;}
  case 'board-column-delete-custom':{
   const key=button.dataset.key,layout=activeBoardLayout();
   closeBoardColumnContext();
@@ -18444,6 +18579,7 @@ function openBoardColumnContext(trigger){
   (!BOARD_REQUIRED_COLUMNS.includes(key)?make('board-column-hide','Hide from my board view'):'')+
   (manageable?make('board-column-manage',key==='record'?'Rename primary column inline…':
    'Configure column here…'):'')+
+  (editableCustom&&usesTeamBoardDesign(state.board?.board,state.tab)?make('team-column-description','Edit column description…'):'')+
   (editableCustom?make('board-column-delete-custom','Delete column here…'):'');
  root.append(node);
  boardColumnMenuNode=node;boardColumnMenuTrigger=trigger;

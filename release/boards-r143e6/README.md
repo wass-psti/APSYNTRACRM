@@ -21,6 +21,21 @@ than main for many native apps. No native-app files or production data were copi
   wired to production entry points. No fake data, unsupported control or
   preference change is enabled merely because the source module exists.
 
+## Continuation: group management and column descriptions
+- For signed ordinary boards, add group accent editing with compare-and-swap,
+  duplicate items or text updates, compatible-board move with signed destination
+  discovery and fresh readback of source/destination and item counts, and XLSX
+  export of loaded group rows. Unsupported records remain blocked by the RPC.
+- Add revision-bound, optional column-description reads, header indicators and
+  manager-only signed editing with readback. Ambiguous write outcomes disable
+  repeat submission; neither these features nor the earlier item updates/subitems
+  changes modify production data during qualification.
+- Reconcile the production catalog against the local SQL using read-only
+  observations. The 12 public RPCs and private helper checked match the final
+  R143D1 candidate's normalized routine bodies. The two ledger projections
+  and verified hashes are in backend-source/verified-ledger. Item ID RPCs
+  are still absent. The archives are not executable migrations.
+
 ## Source-only inventory
 source-manifest.json records archive source paths and SHA-256 hashes.
 source-review holds conflicting implementations, local acceptance source and
@@ -40,13 +55,13 @@ already installed versions.
 
 ## Merge blockers
 - Reconcile remaining board host wiring: multi-field search/sort/filter,
-  pinning and display, group appearance/rename/move/duplicate, full archive/trash,
-  column types/description/Item ID, menus, discussion, activity export, board
+  pinning and display, remaining local group menu and recovery parity,
+  column types/Item ID, menus, discussion, activity export, board
   options, collaboration and item drawer. Validate actual behavior, rather than
   treating transfer of modules as completion.
-- Inspect the hosted migration ledger and signed catalog read-only; compare
-  exact versions/bodies to the staged SQL. The earlier reconciliation note
-  identified Item ID RPCs as missing. Resolve only outstanding schema via
+- Hosted migration ledger and normalized routine comparison is recorded;
+  disposable replay reconciliation and the missing Item ID RPCs remain unresolved.
+  Resolve only outstanding schema via
   new forward migrations or governed staged activation; test in disposable
   PostgreSQL/Supabase with editor/viewer/unauthenticated denials, native-board
   restrictions, preservation of IDs, subitems, values, updates and attachments.

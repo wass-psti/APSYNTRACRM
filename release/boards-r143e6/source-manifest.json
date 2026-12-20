@@ -420,7 +420,8 @@
       "path": "frontend/board/presentation/column-description.js",
       "source": "frontend/board/presentation/column-description.js",
       "sha256": "b32da23911a1408869d6bad8a25b6a6de610e79f66b4e53b9b64fa810bc8f6b3",
-      "status": "imported candidate module"
+      "status": "adapted candidate: disable mutation replay",
+      "runtimeSha256": "5e3da784dfb69ed44b7b9897c9aa0e09f9b93fd4c463ce5302195b7c8717d572"
     },
     {
       "path": "frontend/board/presentation/column-header-menu.js",

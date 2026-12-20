@@ -7,7 +7,9 @@ on:
       - 'frontend/board/presentation/team-*.js'
       - 'frontend/board/presentation/monday-board.css'
       - 'frontend/board/presentation/presentation.js'
-      - 'frontend/board/services/team-group-recovery.js'
+      - 'frontend/board/services/team-group-*.js'
+      - 'frontend/tests/board-r143e6-*.test.mjs'
+      - 'release/boards-r143e6/**'
       - 'frontend/tests/board-team-*.test.mjs'
       - 'scripts/board-team-*-browser.mjs'
       - 'scripts/board-team-recovery-signed-disposable.mjs'
@@ -32,7 +34,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Verify Board scope, rendering, and recovery contracts
-        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs
+        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs frontend/tests/board-r143e6-*.test.mjs
       - name: Verify the team layout and scoped recovery UI with synthetic data
         shell: bash
         run: |

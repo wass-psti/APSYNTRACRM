@@ -1,3 +1,4 @@
+import {renderColumnDescriptionIndicator} from './column-description.js';
 import {registerBoardWindow} from './window.js';
 /**
  * APSYNTRA board presentation state. Never grants access or changes record schemas.
@@ -101,7 +102,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
     (i===0?' class="board-frozen-column"':'')+
     (i>1||(minimal&&i>0)?' tabindex="0" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" title="Drag column to reorder; Alt+Shift+Left/Right to move"':'')+'>'+
    '<span class="board-heading-label">'+(i===0&&selection?.enabled?'<input id="board-select-all-'+esc(groupId)+'" name="board-select-all-'+esc(groupId)+'" type="checkbox" class="board-select-all" data-board-select-all="'+esc(groupId)+'" aria-label="Select visible eligible items in this group" />':'')+
-   (c.key==='record'&&primaryEditable?'<button type="button" class="board-primary-label-button" data-action="board-primary-label-edit" aria-label="Rename primary column '+esc(c.title)+'" title="Click to rename primary column">'+esc(c.title)+'</button>':esc(c.title))+'</span>'+
+   (c.key==='record'&&primaryEditable?'<button type="button" class="board-primary-label-button" data-action="board-primary-label-edit" aria-label="Rename primary column '+esc(c.title)+'" title="Click to rename primary column">'+esc(c.title)+'</button>':esc(c.title))+(teamDesign?renderColumnDescriptionIndicator(c.description):'')+'</span>'+
    '<button type="button" class="board-column-more" data-action="board-column-context" '+
     'data-column-key="'+esc(c.key)+'" aria-label="Column options for '+esc(c.title)+'" '+
     'aria-haspopup="menu" aria-expanded="false" title="Column options">⋮</button>'+

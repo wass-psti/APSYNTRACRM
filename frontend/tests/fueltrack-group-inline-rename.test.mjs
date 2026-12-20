@@ -38,7 +38,7 @@ test('inline rename retains signed editing checks and authoritative server updat
  assert.doesNotMatch(openHandler,/await\s+db\.allowed/,
   'opening the editor must not await a second authorization RPC after menu dismissal');
  assert.match(source,/async function saveGroupInline\(form\)[\s\S]*?db\.allowed\(boardId,'edit'\)/);
- assert.match(source,/async function saveGroupInline\(form\)[\s\S]*?auth\.getVerifiedUser\(\),fresh=await db\.board\(boardId\)/);
+ assert.match(source,/async function saveGroupInline\(form\)[\s\S]*?auth\.getVerifiedUser\(\),fresh=await db\.board\(boardId,\{freshRead:true\}\)/);
  assert.match(source,/async function saveGroupInline\(form\)[\s\S]*?original\.updated_at!==group\.updated_at/);
  assert.match(source,/async function saveGroupInline\(form\)[\s\S]*?db\.updateGroupCas\(boardId,original,title\)/);
 });

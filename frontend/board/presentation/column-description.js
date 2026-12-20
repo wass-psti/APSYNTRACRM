@@ -10,7 +10,7 @@ export async function columnDescriptionRequest(api,detail,columnId,action='read'
  if(!board?.id||!board.updated_at||!columnId||!['read','save'].includes(action))throw Error('Invalid column description context.');
  const text=action==='save'?normalizeColumnDescription(description):null;
  let result;
- try{result=await api.rpc('wm_board_column_description',{p_board_id:board.id,p_column_id:columnId,p_expected_updated_at:board.updated_at,p_action:action,p_description:text});}
+ try{result=await api.rpc('wm_board_column_description',{p_board_id:board.id,p_column_id:columnId,p_expected_updated_at:board.updated_at,p_action:action,p_description:text},{retryUnauthorized:false});}
  catch(err){if(err?.code==='PGRST202'||err?.status===404)throw Error('Column description database support is not installed. Contact your administrator.');if(action==='save'&&(!Number.isInteger(Number(err?.status))||Number(err.status)>=500))throw Error('Save outcome is uncertain. Close and refresh before retrying.');throw err;}
  if(result?.board_id!==board.id||result?.column_id!==columnId||result?.action!==action||typeof result.description!=='string'||typeof result.updated_at!=='string'||(action==='save'&&result.description!==text))throw Error(action==='save'?'Save outcome is uncertain. Close and refresh before retrying.':'Unable to verify column description.');
  return result;
