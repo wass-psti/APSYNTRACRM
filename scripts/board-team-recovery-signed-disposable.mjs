@@ -55,7 +55,7 @@ psql([
  "INSERT INTO public.workspace_members(workspace_id,user_id) VALUES ("+uuid(workspaceId)+","+uuid(signs.owner.id)+"),("+uuid(workspaceId)+","+uuid(signs.viewer.id)+");",
  "INSERT INTO public.work_boards(id,workspace_id,name) VALUES ("+uuid(boardId)+","+uuid(workspaceId)+",'Disposable Board');",
  "INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(boardId)+","+uuid(signs.owner.id)+",'owner'),("+uuid(boardId)+","+uuid(signs.viewer.id)+",'viewer');",
- "INSERT INTO public.work_board_groups(id,board_id,title) VALUES ("+uuid(groupId)+","+uuid(boardId)+",'Fixture Group'),("+uuid(keepId)+","+uuid(boardId)+",'Keep Group');",
+ "INSERT INTO public.work_board_groups(id,board_id,title,accent_color) VALUES ("+uuid(groupId)+","+uuid(boardId)+",'Fixture Group','#5b7cfa'),("+uuid(keepId)+","+uuid(boardId)+",'Keep Group','#dc7a34');",
  "INSERT INTO public.work_board_items(id,board_id,group_id,title) VALUES ("+uuid(itemId)+","+uuid(boardId)+","+uuid(groupId)+",'Original Item');",
  "INSERT INTO public.work_board_item_files(id,board_id,item_id,storage_path) VALUES ("+uuid(fileId)+","+uuid(boardId)+","+uuid(itemId)+","+quote(path)+");",
  'COMMIT;'

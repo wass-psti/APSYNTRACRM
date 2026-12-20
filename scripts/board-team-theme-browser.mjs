@@ -1,14 +1,20 @@
 /** Browser acceptance for the team stylesheet with synthetic board records. */
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { chromium } from "playwright";
 import { renderTeamBoardHeader } from "../frontend/board/presentation/team-board-header.js";
-import {teamBoardNewItemLabel,teamBoardToolbarLabel,teamBoardRowDetailIcon} from "../frontend/board/presentation/team-board-controls.js";
+import {teamBoardNewItemControl,teamBoardToolbarLabel,teamBoardRowDetailIcon} from "../frontend/board/presentation/team-board-controls.js";
+import { renderTeamBoardStatus } from "../frontend/board/presentation/team-board-colors.js";
 import { boardTable } from "../frontend/board/presentation/presentation.js";
 const base = "http://localhost/APSYNTRACRM/";
 const columns = [["record", "Item"], ["status", "Status"], ["owner", "Owner"],
  ["due", "Date"], ...Array.from({ length: 6 }, (_, index) => ["col:" + index, "Column " + (index + 1)])
 ].map(([key, title]) => ({ key, title }));
+const statusConfig={labels:[
+ {id:"done",name:"Done",color:"#00c875"},
+ {id:"blocked",name:"Stuck",color:"#e2445c"},
+ {id:"in_progress",name:"Working on it",color:"#fdab3d"}]};
 const recordId = "00000000-0000-4000-8000-000000000001";
 function contents(teamDesign, isNative = false) {
   const table = boardTable({
@@ -16,11 +22,15 @@ function contents(teamDesign, isNative = false) {
       itemId: recordId,
       cells: {
         record: '<button class="board-item-open" type="button" data-action="board-item-detail" data-id="' + recordId + '" aria-label="Open Test request details">' + (teamDesign ? teamBoardRowDetailIcon() : '▥') + '</button> <span>Test request</span>',
-        status: '<span class="status">Planned</span>',
+        status: teamDesign?renderTeamBoardStatus('done',statusConfig):'<span class="status">Planned</span>',
         owner: 'Fixture owner',
         due: 'Dec 17',
       }
-    }],
+    }, ...["blocked","in_progress",null].map((value,index)=>({
+      itemId:recordId.slice(0,-1)+(index+2),cells:{record:"Fixture item "+(index+2),
+      status:teamDesign?renderTeamBoardStatus(value,statusConfig):"<span>Planned</span>"}
+    }))],
+    groupAccent:"#5b7cfa",
     groupId: "sample-group", virtualize: false, teamDesign,
     selection: { enabled: true, selected: new Set() },
     addColumn: true,
@@ -32,8 +42,8 @@ function contents(teamDesign, isNative = false) {
     (teamDesign ? renderTeamBoardHeader({ name:"Sample Test Board", description:"Fixture description" }) :
       '<h1>Sample Test Board</h1><p>Fixture description</p>') + '</div><div class="head-actions"><button type="button" class="secondary">Invite</button></div></div>' +
     '<div class="tabs board-draggable-tabs"><a href="#items" class="tab active">Items</a><a href="#activity" class="tab">Activity</a></div>' +
-    '<div data-board-live-content><div class="toolbar board-customize-toolbar"><button class="primary" data-action="new-item">' + (teamDesign ? teamBoardNewItemLabel() : 'New item') + '</button><div class="search-wrap board-toolbar-search"><input class="search-input" aria-label="Search board items" placeholder="Search"></div><details class="board-tool-menu"><summary>' + (teamDesign ? teamBoardToolbarLabel("filter") : "Filter") + '</summary><div class="board-tool-menu-panel"><label for="status">Status</label><select id="status"><option>All statuses</option></select></div></details></div>' +
-    '<div class="group-heading" data-group-id="sample-group"><button type="button" class="board-group-toggle" aria-label="Collapse sample group">⌄</button><h3>In progress</h3><small>1 item</small></div>' +
+    '<div data-board-live-content><div class="toolbar board-customize-toolbar">' + (teamDesign ? teamBoardNewItemControl() : '<button class="primary" data-action="new-item">New item</button>') + '<div class="search-wrap board-toolbar-search"><input class="search-input" aria-label="Search board items" placeholder="Search"></div><details class="board-tool-menu"><summary>' + (teamDesign ? teamBoardToolbarLabel("filter") : "Filter") + '</summary><div class="board-tool-menu-panel"><label for="status">Status</label><select id="status"><option>All statuses</option></select></div></details></div>' +
+    '<div class="group-heading" data-group-id="sample-group"><button type="button" class="board-group-toggle" aria-label="Collapse sample group">⌄</button><h3>In progress</h3><small>4 items</small></div>' +
     table + '</div></div></main></div>';
 }
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN, headless: true });
@@ -90,7 +100,14 @@ try {
     assert.ok(after.scroll > after.client);
     assert.ok(after.bodyWidth <= after.viewport + 1, JSON.stringify(after));
     assert.notEqual(after.overflow, "visible");
-    const filter = page.locator(".board-tool-menu summary");
+    assert.deepEqual(await page.locator(".board-configured-status[data-mb107-paint]").evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor)),["rgb(0, 200, 117)","rgb(226, 68, 92)","rgb(253, 171, 61)","rgb(196, 196, 196)"]);
+    assert.equal(await page.locator(".mb-board-grid").evaluate(n=>getComputedStyle(n).borderLeftColor),"rgb(91, 124, 250)");
+    const caret=page.getByLabel("New item options");
+    await caret.click();
+    await page.getByRole("button",{name:"New group of items"}).waitFor({state:"visible"});
+    await page.getByRole("button",{name:"Import items"}).waitFor({state:"visible"});
+    await caret.click();
+    const filter = page.locator(".board-tool-menu summary").filter({hasText:"Filter"});
     await filter.click();
     await page.getByLabel("Status", { exact:true }).waitFor({ state:"visible" });
     await filter.click();
@@ -114,6 +131,12 @@ try {
     });
     await page.keyboard.press("Enter");
     assert.deepEqual(await page.evaluate(() => window.boardUiEvents), [["board-item-detail", recordId]]);
+    if(process.env.BOARD_PARITY_SCREENSHOT_DIR){
+      await mkdir(process.env.BOARD_PARITY_SCREENSHOT_DIR,{recursive:true});
+      await page.mouse.move(0,0);
+      await page.locator("body").click({position:{x:1,y:1}}).catch(()=>{});
+      await page.screenshot({path:join(process.env.BOARD_PARITY_SCREENSHOT_DIR,"board-"+width+"-"+theme+".png"),fullPage:true});
+    }
     await mount(false, true);
     assert.equal(await page.locator("link[data-aps-board-team-theme]").count(), 0);
     assert.equal((await metrics()).color, "");

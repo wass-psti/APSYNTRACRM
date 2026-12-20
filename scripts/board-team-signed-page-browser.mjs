@@ -78,6 +78,19 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
  await row.waitFor();
  assert.equal(await row.count(),1);
+ const done=page.locator('.board-configured-status[data-mb107-paint="#00c875"]');
+ await done.waitFor({state:'visible'});
+ assert.equal(await done.innerText(),'Done');
+ assert.equal(await done.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(0, 200, 117)');
+ assert.equal(await page.locator('.mb-board-grid[data-mb125-color="#5b7cfa"]').evaluate(n=>getComputedStyle(n).borderLeftColor),'rgb(91, 124, 250)');
+ assert.equal(await page.getByLabel('New item options').count(),owner?1:0);
+ if(owner){
+  const caret=page.getByLabel('New item options');
+  await caret.click();
+  await page.getByRole('button',{name:'New group of items'}).waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Import items'}).waitFor({state:'visible'});
+  await caret.click();
+ }
  assert.equal(await page.locator('.group-heading small').filter({hasText:'1 item'}).count(),1);
  const search=page.locator('#search-board-items');
  await search.fill('not present fixture');

@@ -18,7 +18,7 @@ test('ordinary board theme is inserted once and removed on route exit', () => {
  syncTeamBoardTheme(true, doc);
  const first = link;
  assert.equal(first.rel, 'stylesheet');
- assert.match(first.href, /monday-board\.css\?v=team-boards-r143e4a-pointer$/);
+ assert.match(first.href, /monday-board\.css\?v=team-boards-r143e5$/);
  syncTeamBoardTheme(true, doc);
  assert.equal(link, first);
  syncTeamBoardTheme(false, doc);
@@ -72,4 +72,49 @@ test('team toolbar presents Lucide icons and keeps the existing board handlers',
  assert.match(teamBoardNewItemLabel(),/New item/);
  assert.match(teamBoardRowDetailIcon(),/<svg/);
  assert.equal(teamBoardToolbarLabel('toString'),'');
+});
+
+test('R143E5 status colors mirror the local palette without mutating IDs or exposing markup', async()=>{
+ const {renderTeamBoardStatus,statusPaint}=await import('../board/presentation/team-board-colors.js');
+ const config={labels:[
+  {id:'done',name:'Done',color:'#00c875'},
+  {id:'blocked',name:'Stuck',color:'#e2445c'},
+  {id:'in_progress',name:'Working on it',color:'#fdab3d'},
+  {id:'mb107_default',name:'Default label',color:'#c4c4c4'},
+  {id:'invalid',name:'<img src=x>',color:'" onmouseover="bad'}
+ ]};
+ const copy=JSON.stringify(config);
+ for(const [id,hex,name] of [['done','#00c875','Done'],['blocked','#e2445c','Stuck'],['in_progress','#fdab3d','Working on it']]){
+  const markup=renderTeamBoardStatus(id,config);
+  assert.ok(markup.includes('data-mb107-paint="'+hex+'"'));
+  assert.ok(markup.endsWith('>'+name+'</span>'));
+ }
+ for(const raw of [null,'','mb107_default']){
+  assert.match(renderTeamBoardStatus(raw,config),/data-mb107-paint="#c4c4c4" aria-label="Empty status"><\/span>$/);
+ }
+ assert.doesNotMatch(renderTeamBoardStatus('invalid',config),/<img|onmouseover/);
+ assert.equal(statusPaint('#22C55E'),'#00c875');
+ assert.equal(JSON.stringify(config),copy);
+});
+
+test('R143E5 group accents are stable and restricted to safe attributes',async()=>{
+ const {groupColorAttribute,teamGroupTone}=await import('../board/presentation/team-board-colors.js');
+ assert.equal(groupColorAttribute('#5B7CFA'),' data-mb125-color="#5b7cfa"');
+ assert.equal(groupColorAttribute('red" onclick="bad'),'');
+ const columns=[{key:'record',title:'Item'}];
+ assert.match(boardTable({columns,teamDesign:true,groupAccent:'#dc7a34',groupId:'fixture'}),/data-mb125-color="#dc7a34"/);
+ assert.doesNotMatch(boardTable({columns,teamDesign:false,groupAccent:'#dc7a34'}),/data-mb125-color/);
+ assert.equal(teamGroupTone('fixture'),teamGroupTone('fixture'));
+});
+
+test('R143E5 creation and header quick actions use existing signed entry points',async()=>{
+ const {teamBoardNewItemControl}=await import('../board/presentation/team-board-controls.js');
+ const {renderTeamBoardQuickActions}=await import('../board/presentation/team-board-header.js');
+ for(const action of ['new-item','new-group','board-import'])assert.ok(teamBoardNewItemControl().includes('data-action="'+action+'"'));
+ assert.doesNotMatch(teamBoardNewItemControl({disabled:true}),/new-group|board-import/);
+ assert.match(teamBoardNewItemControl({disabled:true}),/data-action="new-item" disabled/);
+ const header=renderTeamBoardQuickActions('<User>','CO');
+ assert.match(header,/data-action="board-activity"/);
+ assert.match(header,/disabled aria-label="Board discussion not connected"/);
+ assert.doesNotMatch(header,/<User>/);
 });
