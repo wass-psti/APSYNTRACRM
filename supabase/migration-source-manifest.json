@@ -3551,13 +3551,6 @@
       "sha256": "2cedbe37d50857e81cbc63ea299f86cfeec518ca00b8e2dd77f827f7964773ff"
     },
     {
-      "version": "20261216180000",
-      "name": "cp_tt_change_shift",
-      "file": "20261216180000_cp_tt_change_shift.sql",
-      "bytes": 6418,
-      "sha256": "770521dfacde88ae394e88058ff372a3d6e20d15069e73c1497c7eb95ee44e73"
-    },
-    {
       "version": "20261216180001",
       "name": "cp_frt_approval_workflow_01a6_finance_manager_parity",
       "file": "20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
@@ -3633,6 +3626,13 @@
       "file": "20261217210000_cp_tt_clockout_confirm_01.sql",
       "bytes": 16901,
       "sha256": "0d46c79f07ab097b3f267dc2b3ea162118e4ddcf383e9edf72cb89c9438096a8"
+    },
+    {
+      "version": "20261220090000",
+      "name": "cp_tt_change_shift",
+      "file": "20261220090000_cp_tt_change_shift.sql",
+      "bytes": 17895,
+      "sha256": "48ca27cb329957ad303be80a2cd897175fd67b4f6d312d598b4683c720b4ea7c"
     },
     {
       "version": "20261219100000",

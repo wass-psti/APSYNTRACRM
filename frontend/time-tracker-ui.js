@@ -11,6 +11,8 @@ import {
 } from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
 import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js';
+import {paidStartCreditedMs,TT_SHIFT_CHANGE_MARK} from './apps/TimeTracker/time-tracker-policy.js';
+import {timeTrackerArrivalCutoffMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {clockOutConfirmPrompt} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
 import {renderTimeTrackerOverview,projectTimeTrackerOverview,mergeTimeTrackerOjtOverview} from './time-tracker-overview.js';
 import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot} from './time-tracker-log.js';
@@ -129,7 +131,7 @@ export function timeTrackerSessionElapsed(clockIn,at=new Date(),targetWorkMs=TT_
  // Session duration is wall time. Credited work pauses at lunch, but a label
  // saying "Elapsed this session" must continue advancing through that break.
  const elapsed=Math.max(0,now-start);
- const credited=timeTrackerOjtLiveCredit(policy,at)??creditedAttendanceMs(paidStart,at);
+ const credited=timeTrackerOjtLiveCredit(policy,at)??paidStartCreditedMs(paidStart,at);
  return {
   label:formatTimeTrackerDurationMs(elapsed),
   progress:Math.min(1,credited/normalizedGoalMs(targetWorkMs,!!policy))
@@ -138,7 +140,7 @@ export function timeTrackerSessionElapsed(clockIn,at=new Date(),targetWorkMs=TT_
 
 export function timeTrackerGoalRemaining(clockIn,at,targetWorkMs=TT_POLICY.requiredWorkMs,policy=null){
  const goal=normalizedGoalMs(targetWorkMs,!!policy);
- const credited=timeTrackerOjtLiveCredit(policy,at)??creditedAttendanceMs(clockIn,at);
+ const credited=timeTrackerOjtLiveCredit(policy,at)??paidStartCreditedMs(clockIn,at);
  const minutes=Math.ceil(Math.max(0,goal-credited)/60000);
  return minutes?Math.floor(minutes/60)+'h '+minutes%60+'m to goal':timeTrackerGoalLabel(goal,!!policy)+' reached';
 }
@@ -183,7 +185,7 @@ export function syncTimeTrackerClock(root,at=new Date()){
  const total=root.querySelector('[data-tt-live-total]');
  if(total?.dataset?.ttLiveTotal){
   const value=total.querySelector('strong');
-  if(value)updateClockText(value,hrs(Number(total.dataset.creditedBase||0)+(timeTrackerOjtLiveCredit(clockPolicyFromData(total.dataset),at)??creditedAttendanceMs(total.dataset.ttLiveTotal,at))));
+  if(value)updateClockText(value,hrs(Number(total.dataset.creditedBase||0)+(timeTrackerOjtLiveCredit(clockPolicyFromData(total.dataset),at)??paidStartCreditedMs(total.dataset.ttLiveTotal,at))));
  }
  const goal=root.querySelector('[data-tt-goal-remaining]');
  if(goal?.dataset?.ttGoalRemaining){
@@ -325,9 +327,18 @@ function heading(title,desc){
  return '<div class="tt-subview-head"><div><h3>'+esc(title)+'</h3><p>'+
   esc(desc)+'</p></div></div>';
 }
+/** Text under "Start regular shift": the employee's usual late time. */
+function regularShiftHint(userId){
+ const cutoff=timeTrackerArrivalCutoffMinutes('cloud:'+String(userId||''));
+ if(cutoff===null)return 'Your usual flexible hours. Cancels today\u2019s change.';
+ const h=Math.floor(cutoff/60),m=cutoff%60;
+ return 'Late after '+(h%12||12)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM')+' as usual. Cancels today\u2019s change.';
+}
 function creditStart(result,row){
  const expected=result.access?.shiftChanges?.get(result.access.userId+'|'+timeTrackerManilaDay(row.clockIn));
- return expected&&Date.parse(expected)>Date.parse(row.clockIn)?expected:row.clockIn;
+ if(!expected)return row.clockIn;
+ // CP-TT-CHANGE-SHIFT-02: marked so live credit uses the changed-shift break hour.
+ return new Date(Math.max(Date.parse(expected),Date.parse(row.clockIn))).toISOString()+TT_SHIFT_CHANGE_MARK;
 }
 /** Shown during a session while the clock-out policy is on. */
 export const TT_SELF_CLOCK_OUT_NOTE='Clock out yourself when you finish. If you forget, your shift still closes on time, but you must clock out before your next session.';
@@ -340,7 +351,7 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
  const today=timeTrackerManilaDay(now);
  const todayRows=records.filter(r=>timeTrackerManilaDay(r.clockIn)===today);
  const credited=todayRows.reduce((sum,r)=>sum+(r.creditedMs===null?
-  (timeTrackerOjtLiveCredit(ojtMode?r.shiftPolicy:null,now)??creditedAttendanceMs(creditStart(result,r),now)):r.creditedMs||0),0);
+  (timeTrackerOjtLiveCredit(ojtMode?r.shiftPolicy:null,now)??paidStartCreditedMs(creditStart(result,r),now)):r.creditedMs||0),0);
  // CP-TT-CLOCKOUT-CONFIRM-01: closed automatically, employee's own clock-out still due.
  const clockOutDue=!active&&!ojtMode&&!clockPending?clockOutConfirmPrompt(result.clockOutConfirm?.pending,now):null;
  const status=active?'Active':clockOutDue?'Clock-out needed':'Not clocked in';
@@ -376,7 +387,7 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
  const autoClockout=active&&result.autoClockout?.recordId===active.id?result.autoClockout:null;
  const overtimeCutoff=autoClockout?.overtimeCutoffAt;
  const signedPolicy=ojtMode?active?.shiftPolicy:null;
- const cutoffWorkMs=signedPolicy?.scheduledTotalMs??(overtimeCutoff?creditedAttendanceMs(creditStart(result,active),overtimeCutoff):TT_POLICY.requiredWorkMs);
+ const cutoffWorkMs=signedPolicy?.scheduledTotalMs??(overtimeCutoff?paidStartCreditedMs(creditStart(result,active),overtimeCutoff):TT_POLICY.requiredWorkMs);
  const goalTargetMs=signedPolicy?normalizedGoalMs(cutoffWorkMs,true):Number.isFinite(cutoffWorkMs)&&cutoffWorkMs>TT_POLICY.requiredWorkMs?
   normalizedGoalMs(cutoffWorkMs):TT_POLICY.requiredWorkMs;
  const goalLabel=timeTrackerGoalLabel(goalTargetMs,!!signedPolicy);
@@ -403,6 +414,8 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell,gpsDiagnosticsAvailable,ojtMode
  });
  const expected=access?.shiftChanges?.get(access.userId+'|'+(active?timeTrackerManilaDay(active.clockIn):today));
+ // CP-TT-CHANGE-SHIFT-02: with a change set today, clock-in offers the changed or the regular shift.
+ const shiftChoice=!!expected&&!ojtMode&&!active&&!clockOutDue&&!todayRows.length;
  let html='<div class="tt-clock-stage tt-command-center">'+
   (referenceShell?'<header class="tt-page-banner tt-clock-banner" data-tt-banner="clock">'+bannerArt('clock'):'')+
   '<h2 class="tt-reference-welcome"><span data-tt-welcome-greeting>'+t.greeting+'</span> '+
@@ -513,7 +526,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
       ' status needs verification. A second attendance write is blocked until a fresh signed read confirms the result.</p>'+
       '<button class="tt-start-button" type="button" data-action="'+(ojtMode?'tt-refresh':'tt-clock-verify')+'"'+
        (busy?' disabled':'')+'>Verify session status</button>':
-      '<button class="tt-start-button" '+(clockOutDue?'type="button" data-action="tt-clockout-confirm"':ojtMode?'type="button" data-action="tt-ojt-clock"':'type="submit" name="tt-action"')+' value="'+
+      '<button class="tt-start-button" '+(clockOutDue?'type="button" data-action="tt-clockout-confirm"':ojtMode?'type="button" data-action="tt-ojt-clock"':(shiftChoice?'type="submit" name="tt-action" data-tt-shift="changed"':'type="submit" name="tt-action"'))+' value="'+
        (active||clockOutDue?'clock-out':'clock-in')+'"'+
        (busy||(!clockOutDue&&(!writeReady||(!active&&!employeeDepartment)||adminLogged))?' disabled':'')+'>'+
        (busy&&clockStage==='auto-location'?'Getting GPS for automatic clock-out…':
@@ -521,12 +534,15 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
         busy&&clockStage==='location'?'Getting GPS…':
         busy&&clockStage==='saving'?'Saving securely…':
         busy&&clockStage==='verifying'?'Verifying record…':
-        clockOutDue?'Clock out':active?'End session':'Start session')+'</button>')+
+        clockOutDue?'Clock out':active?'End session':shiftChoice?'Start my '+formatTimeTrackerAutoClockoutTime(expected)+' shift':'Start session')+'</button>')+
+     (shiftChoice?'<small class="tt-clock-hint">Late after '+esc(formatTimeTrackerAutoClockoutTime(expected))+'. Ends 10 hours after you start (1-hour break).</small>'+
+      '<button class="tt-secondary-button" type="submit" name="tt-action" value="clock-in" data-tt-shift="regular"'+(busy||!writeReady||!employeeDepartment||adminLogged?' disabled':'')+'>Start regular shift</button>'+
+      '<small class="tt-clock-hint">'+esc(regularShiftHint(access?.userId))+'</small>':'')+
      (clockOutDue?'<p class="tt-clock-hint">'+esc(clockOutDue.hint)+'</p>':'')+
-     (!ojtMode&&expected?'<p class="tt-clock-hint" role="status">Expected clock-in · '+esc(formatTimeTrackerAutoClockoutTime(expected))+' PHT</p>':'')+
+     (!ojtMode&&expected&&!shiftChoice?'<p class="tt-clock-hint" role="status">Changed shift · '+esc(formatTimeTrackerAutoClockoutTime(expected))+' PHT</p>':'')+
      (!clockOutDue&&!ojtMode&&access?.moduleRole!=='OJT'&&!active&&!todayRows.length&&!clockPending&&writeReady?
       '<button class="tt-secondary-button" type="button" data-action="tt-change-shift"'+(busy?' disabled':'')+'>Change Shift</button>'+
-      '<small class="tt-clock-hint">Uses your current location. Credit starts at the later of your planned or actual clock-in.</small>':'')+
+      '<small class="tt-clock-hint">For today only. Pick a later start time; your 9-hour shift moves with it.</small>':'')+
      (adminLogged&&!clockOutDue?
       '<p class="tt-write-restriction" role="status" data-tt-admin-logged>HR or a System Admin already recorded your attendance for today ('+
        esc(formatTimeTrackerAutoClockoutTime(adminLogged.clockIn))+(adminLogged.clockOut?' – '+esc(formatTimeTrackerAutoClockoutTime(adminLogged.clockOut)):'')+

@@ -15130,6 +15130,9 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manu
 #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-clockout-amber{background:#fdeed3;color:#7a4700}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-clockout-green{background:#173d2a;color:#9be3bb}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-clockout-amber{background:#4a3210;color:#ffd699}
+/* CP-TT-CHANGE-SHIFT-02: marks a session that used a changed shift, above its clock-in time. */
+#app .aps-board-shell .tt-native .tt-log-row-clock .tt-log-shift-badge{display:block;width:max-content;max-width:100%;margin-bottom:2px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:600;line-height:16px;background:#e8e6fb;color:#3f35a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-row-clock .tt-log-shift-badge{background:#2c2766;color:#cfcaff}
 
 /* frontend/time-tracker-reports-command.css */
 /* TimeTracker Reports command view. Decoration only; all report records, SVG
