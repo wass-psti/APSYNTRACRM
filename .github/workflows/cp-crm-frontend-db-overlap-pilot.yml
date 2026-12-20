@@ -440,6 +440,17 @@ jobs:
           sha256sum --check release-evidence/archive.sha256
           mkdir .cloudflare-build
           tar -xzf release-evidence/public-assets.tar.gz -C .cloudflare-build
+          # The deployed suite also compares these generated bundles with a
+          # build-runner checkout. Restore only those expected build outputs.
+          node scripts/inventory-release-evidence.mjs check .cloudflare-build release-evidence/assets.json
+          for file in \
+            frontend/apps/CrmShell/ui/overview-scene/generated/overview-three-host.js \
+            frontend/apps/Intracom/ui/generated/intracom-react-host.js \
+            frontend/apps/Intracom/ui/generated/intracom-react-host.css \
+            frontend/vendor/supabase-auth.js \
+            frontend/vendor/frt-pdf-engine.js; do
+            install -D ".cloudflare-build/APSYNTRACRM/$file" "$file"
+          done
       - *release_probe
 
   disposable-postgres:
