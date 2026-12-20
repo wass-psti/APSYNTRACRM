@@ -48,6 +48,9 @@ export function createTeamBoardQuery(board,fields){
  function searchText(item,field=''){
   const row=index.get(item.id);
   if(!row)return String(item.title||'');
+  if(Array.isArray(field)){
+   const keys=field.filter(key=>row.has(key));if(keys.length)return keys.map(key=>String(row.get(key)??'')).join(' ␟ ');
+  }
   if(field&&row.has(field))return String(row.get(field)??'');
   return [...row.values()].filter(value=>value!=null&&value!=='').join(' \u241f ');
  }
@@ -72,15 +75,32 @@ export function createTeamBoardQuery(board,fields){
     return a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'});
    }).map(([label,rows],index)=>({id:'team-field-group-'+index,title:label??'No value',rows}));
   },
-  sort(rows,key,direction){
-   if(!fields.some(field=>field.key===key)||!['asc','desc'].includes(direction))return rows;
-   const sign=direction==='asc'?1:-1;
+  rules(rows,rules,mode='all'){
+   const valid=(Array.isArray(rules)?rules:[]).filter(rule=>fields.some(field=>field.key===rule.field)&&
+    ['contains','equals','empty','not-empty'].includes(rule.operator)&&
+    (['empty','not-empty'].includes(rule.operator)||String(rule.value??'').trim())).slice(0,8);
+   if(!valid.length)return rows;
+   const match=(item,rule)=>{
+    const raw=index.get(item.id)?.get(rule.field),value=String(raw??'').toLocaleLowerCase();
+    const term=String(rule.value??'').trim().toLocaleLowerCase();
+    if(rule.operator==='empty')return value==='';
+    if(rule.operator==='not-empty')return value!=='';
+    return rule.operator==='equals'?value===term:value.includes(term);
+   };
+   return rows.filter(item=>mode==='any'?valid.some(rule=>match(item,rule)):valid.every(rule=>match(item,rule)));
+  },
+  sort(rows,key,direction,secondary='',secondDirection='asc'){
+   const sorts=[[key,direction],[secondary,secondDirection]].filter(([k,d],i)=>fields.some(field=>field.key===k)&&['asc','desc'].includes(d)&&(i===0||k!==key));
+   if(!sorts.length)return rows;
    return [...rows].sort((a,b)=>{
-    const x=index.get(a.id)?.get(key), y=index.get(b.id)?.get(key);
-    const xEmpty=x==null||x==='',yEmpty=y==null||y==='';
-    if(xEmpty||yEmpty)return Number(xEmpty)-Number(yEmpty);
-    return sign*(typeof x==='number'&&typeof y==='number'
-     ?x-y:String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'}));
+    for(const [field,dir] of sorts){
+     const x=index.get(a.id)?.get(field),y=index.get(b.id)?.get(field);
+     const xEmpty=x==null||x==='',yEmpty=y==null||y==='';
+     const cmp=xEmpty||yEmpty?Number(xEmpty)-Number(yEmpty):
+      (dir==='asc'?1:-1)*(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'}));
+     if(cmp)return cmp;
+    }
+    return 0;
    });
   }
  };

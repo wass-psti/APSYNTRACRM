@@ -249,7 +249,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,100); // Includes the signed item update and subitem mutations.
+ assert.equal(writes.length,101); // Includes the signed item update and subitem mutations.
  for(const name of ['wm_r142_item_updates_read_v1','wm_board_subitems_read_v1'])assert.ok(reads.has(name));
  for(const name of ['wm_r142_item_update_post_v1','wm_board_subitems_mutate_v1'])assert.ok(writes.includes(name));
  assert.ok(reads.has('wm_r143_group_history_v2'),'Group history must stay read-only.');

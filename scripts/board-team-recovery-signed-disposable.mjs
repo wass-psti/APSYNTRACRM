@@ -23,6 +23,7 @@ const groupId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const keepId='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const itemId='11111111-1111-4111-8111-111111111111';
 const fileId='22222222-2222-4222-8222-222222222222';
+const idColumn='55555555-5555-4555-8555-555555555555',subitemId='66666666-6666-4666-8666-666666666666',nativeBoard='77777777-7777-4777-8777-777777777777';
 const path=boardId+'/'+itemId+'/proof.txt';
 const file=Buffer.from('Synthetic Boards recovery fixture. Verify the original bytes.\n','utf8');
 const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -58,6 +59,12 @@ psql([
  "INSERT INTO public.work_board_groups(id,board_id,title,accent_color) VALUES ("+uuid(groupId)+","+uuid(boardId)+",'Fixture Group','#5b7cfa'),("+uuid(keepId)+","+uuid(boardId)+",'Keep Group','#dc7a34');",
  "INSERT INTO public.work_board_items(id,board_id,group_id,title) VALUES ("+uuid(itemId)+","+uuid(boardId)+","+uuid(groupId)+",'Original Item');",
  "INSERT INTO public.work_board_item_files(id,board_id,item_id,storage_path) VALUES ("+uuid(fileId)+","+uuid(boardId)+","+uuid(itemId)+","+quote(path)+");",
+ "INSERT INTO public.work_board_columns(id,board_id,name) VALUES ("+uuid(idColumn)+","+uuid(boardId)+",'Item ID');",
+ "INSERT INTO public.work_board_item_values(item_id,column_id,value) VALUES ("+uuid(itemId)+","+uuid(idColumn)+",'42'::jsonb);",
+ "INSERT INTO public.work_board_item_updates(item_id,board_id,body) VALUES ("+uuid(itemId)+","+uuid(boardId)+",'Original text update');",
+ "INSERT INTO private.fixture_subitems(id,parent_id,title) VALUES ("+uuid(subitemId)+","+uuid(itemId)+",'Original child');",
+ "INSERT INTO public.work_boards(id,workspace_id,name,description) VALUES ("+uuid(nativeBoard)+","+uuid(workspaceId)+",'TimeTracker Attendance','[APSYNTRA:MODULE:TIMETRACKER]');",
+ "INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(nativeBoard)+","+uuid(signs.owner.id)+",'owner');",
  'COMMIT;'
 ].join('\n'));
 function apiFor(user,onWrite=()=>{}){
@@ -75,6 +82,31 @@ async function download(){
   {token:signs.owner.token,raw:true});
 }
 assert.equal(digest(await download()),digest(file));
+
+const related=api=>api.rpc('team_recovery_fixture_related',{bid:boardId});
+const initial=await snapshot(owner);
+const cfg={p_board_id:boardId,p_expected_updated_at:initial.board.updated_at,p_action:'adopt',p_column_id:idColumn,p_name:null,p_settings:{mode:'custom',prefix:'TST',zeros:2,copy:'id'}};
+const configure=(api,args)=>api.rpc('wm_board_item_id_configure',args,{retryUnauthorized:false});
+const readIds=(api,id=boardId,items=[itemId])=>api.rpc('wm_board_item_id_read',{p_board_id:id,p_item_ids:items},{freshRead:true});
+await assert.rejects(configure(viewer,cfg),e=>e.code==='42501');
+await assert.rejects(readIds(owner,nativeBoard),e=>e.code==='42501');
+await assert.rejects(request('/rest/v1/rpc/wm_board_item_id_read',{data:{p_board_id:boardId,p_item_ids:[itemId]}}),e=>[401,403,404].includes(e.status));
+const receipt=await configure(owner,cfg);
+assert.equal(receipt.column_id,idColumn);
+assert.equal(receipt.action,'adopt');
+await assert.rejects(configure(owner,cfg),e=>e.code==='40001');
+assert.deepEqual(await readIds(owner),[{item_id:itemId,column_id:idColumn,ordinal:1}]);
+assert.deepEqual(await readIds(viewer),await readIds(owner));
+const originalRelated=await related(owner);
+assert.equal(originalRelated.values[0].value,42);
+assert.equal(originalRelated.updates[0].body,'Original text update');
+assert.equal(originalRelated.subitems[0].id,subitemId);
+psql(`DO $test$ BEGIN
+ BEGIN UPDATE public.work_board_item_values SET value='99'::jsonb WHERE item_id='${itemId}' AND column_id='${idColumn}'; RAISE EXCEPTION 'Write unexpectedly allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN DELETE FROM public.work_board_columns WHERE id='${idColumn}'; RAISE EXCEPTION 'Delete unexpectedly allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ END $test$;`);
+assert.deepEqual(await related(owner),originalRelated);
+console.log('PASS signed Item ID adoption: owner accepted, viewer/anonymous/native denied, stale write denied, existing 42 retained, direct overwrite and deletion denied.');
 const before=await snapshot(owner);
 assert.equal(before.items[0].id,itemId);
 assert.equal(before.files[0].id,fileId);
@@ -101,6 +133,8 @@ try{
   assert.equal(hidden.groups.some(row=>row.id===groupId),false);
   assert.equal(hidden.items.length,0);
   assert.equal(hidden.files.length,0);
+  assert.deepEqual(await related(client),{values:[],updates:[],subitems:[]});
+  assert.deepEqual(await readIds(client),[]);
   const now=new Date(),filter={tab:action,year:now.getFullYear(),month:now.getMonth()+1};
   const ownerHistory=await readBoardGroupRecovery(client,filter,workspaceId);
   const viewerHistory=await readBoardGroupRecovery(viewer,filter,workspaceId);
@@ -184,6 +218,8 @@ try{
   const after=await snapshot(client);
   assert.deepEqual(after.items,before.items);
   assert.deepEqual(after.files,before.files);
+  assert.deepEqual(await related(client),originalRelated);
+  assert.deepEqual(await readIds(client),[{item_id:itemId,column_id:idColumn,ordinal:1}]);
   assert.equal(after.groups.find(record=>record.id===groupId)?.id,groupId);
   assert.equal((await readBoardGroupRecovery(client,filter,workspaceId)).length,0);
   assert.deepEqual(await download(),file);
@@ -191,3 +227,14 @@ try{
   await page.close();
  }
 }finally{await browser.close();}
+
+const newItem=randomUUID();
+psql("INSERT INTO public.work_board_items(id,board_id,group_id,title,created_by) VALUES ("+uuid(newItem)+","+uuid(boardId)+","+uuid(keepId)+",'Second fixture item',"+uuid(signs.owner.id)+");");
+assert.deepEqual(await readIds(owner,boardId,[newItem]),[{item_id:newItem,column_id:idColumn,ordinal:2}]);
+const finalRelated=await related(owner);
+assert.equal(finalRelated.values.find(x=>x.item_id===newItem).value,43);
+assert.equal(finalRelated.values.find(x=>x.item_id===itemId).value,42);
+assert.deepEqual(finalRelated.updates,originalRelated.updates);
+assert.deepEqual(finalRelated.subitems,originalRelated.subitems);
+assert.deepEqual(await download(),file);
+console.log('PASS Item ID allocation after archive/trash restoration, preserved original values, subitem, update and attachment.');

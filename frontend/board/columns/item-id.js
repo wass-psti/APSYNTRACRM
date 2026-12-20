@@ -19,7 +19,7 @@ export function itemIdCell(detail,itemId,col){const row=(detail?.values||[]).fin
 export function itemIdHref(boardId,itemId,base){const url=new URL(base);url.hash=`/boards/${boardId}/items?item=${encodeURIComponent(itemId)}`;return url.href;}
 export async function saveItemId(api,detail,{action,columnId=null,name=null,settings=ITEM_ID_DEFAULT}={}){
  const cfg=normalizeItemIdSettings(settings);const board=detail.board;
- let result;try{result=await api.rpc('wm_board_item_id_configure',{p_board_id:board.id,p_expected_updated_at:board.updated_at,p_action:action,p_column_id:columnId,p_name:name,p_settings:cfg});}catch(err){if(err?.code==='PGRST202'||err?.status===404)throw Error('Item ID database migration is not active. Contact your administrator.');if(!Number.isInteger(Number(err?.status))||Number(err.status)>=500)throw Error('Item ID save outcome uncertain. Refresh and inspect the column before retrying.');throw err;}
+ let result;try{result=await api.rpc('wm_board_item_id_configure',{p_board_id:board.id,p_expected_updated_at:board.updated_at,p_action:action,p_column_id:columnId,p_name:name,p_settings:cfg},{retryUnauthorized:false});}catch(err){if(err?.code==='PGRST202'||err?.status===404)throw Error('Item ID database migration is not active. Contact your administrator.');if(!Number.isInteger(Number(err?.status))||Number(err.status)>=500)throw Error('Item ID save outcome uncertain. Refresh and inspect the column before retrying.');throw err;}
  if(result?.board_id!==board.id||result?.action!==action||typeof result?.column_id!=='string'||(columnId&&result.column_id!==columnId)||typeof result.updated_at!=='string')throw Error('Item ID save outcome uncertain. Refresh and inspect the column before retrying.');
  return result;
 }
@@ -41,4 +41,23 @@ export function openItemIdSettings(doc,trigger,{name,settings=ITEM_ID_DEFAULT,ad
  function showTip(t){tip?.remove();tip=null;if(!t)return;tip=doc.createElement('div');tip.className='mb114-id-tooltip';tip.textContent=t.dataset.idTip;tip.setAttribute('role','tooltip');p.append(tip);const r=t.getBoundingClientRect(),b=p.getBoundingClientRect();tip.style.left=Math.max(0,Math.min(r.left-b.left,win.innerWidth-b.left-tip.offsetWidth-8))+'px';tip.style.top=Math.max(-b.top+8,r.top-b.top-tip.offsetHeight-7)+'px';}
  p.addEventListener('pointerover',e=>{const t=e.target.closest('[data-id-tip]');if(t&&!t.contains(e.relatedTarget))showTip(t);},{signal});p.addEventListener('pointerout',e=>{const t=e.target.closest('[data-id-tip]');if(t&&!t.contains(e.relatedTarget))showTip(null);},{signal});p.addEventListener('focusin',e=>showTip(e.target.closest('[data-id-tip]')),{signal});p.addEventListener('focusout',()=>showTip(null),{signal});
  doc.addEventListener('pointerdown',e=>{if(!busy&&!p.contains(e.target))close();},{capture:true,signal});doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy){e.preventDefault();e.stopPropagation();close();}},{capture:true,signal});win.addEventListener('resize',place,{signal});win.addEventListener('hashchange',close,{signal});p.querySelector('[data-id-mode]').focus({preventScroll:true});return p;
+}
+
+/** Bounded, exact-board ordinal projection, never infer from row ordering. */
+export async function readItemIdOrdinals(api,boardId,items,columns){
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ const ids=[...new Set(items)],allowed=new Set(columns);
+ if(!uuid.test(boardId)||ids.some(id=>!uuid.test(id))||[...allowed].some(id=>!uuid.test(id)))throw Error('Invalid Item ID scope.');
+ const result=new Map();
+ for(let i=0;i<Math.max(1,ids.length);i+=200){
+  const batch=ids.slice(i,i+200),set=new Set(batch);
+  const rows=await api.rpc('wm_board_item_id_read',{p_board_id:boardId,p_item_ids:batch},{freshRead:true});
+  if(!Array.isArray(rows)||rows.length>batch.length*allowed.size)throw Error('Invalid Item ID response.');
+  for(const row of rows){
+   const key=row?.item_id+'|'+row?.column_id;
+   if(!set.has(row?.item_id)||!allowed.has(row?.column_id)||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||result.has(key))throw Error('Invalid Item ID ordinal.');
+   result.set(key,row.ordinal);
+  }
+ }
+ return result;
 }

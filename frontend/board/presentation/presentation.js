@@ -73,21 +73,26 @@ export function groupColorAttribute(color) {
 export function teamGroupTone(id) {
  return Array.from(String(id)).reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%6;
 }
-export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false,groupAccent=null}={}){
+export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false,groupAccent=null,viewOptions=null}={}){
  const available=columns.map(c=>c.key);
  const pref=normalizeLayout(layout||{},[],available);
  const visible=pref.columns.filter(k=>!pref.hidden.includes(k));
  const lookup=new Map(columns.map(c=>[c.key,c]));
  const cells=visible.map(k=>lookup.get(k));
+ const pinIndex=teamDesign?visible.indexOf(viewOptions?.pinThrough):-1;
+ const pinCount=pinIndex>0&&pinIndex<6&&visible[pinIndex]!=='actions'?pinIndex+1:0;
+ const pinAttr=i=>i>0&&i<pinCount?' data-mb81-pin="'+i+'"':'';
+ const headerHeight=teamDesign&&[1,2,3].includes(Number(viewOptions?.headerHeight))?Number(viewOptions.headerHeight):1;
+ const itemHeight=teamDesign&&[1,2,3].includes(Number(viewOptions?.itemHeight))?Number(viewOptions.itemHeight):1;
  const tableWidth=visible.reduce((total,k)=>total+pref.widths[k],0)+(addColumn?56:0);
  const renderRows=(batch,offset=0)=>batch.map((row,index)=>'<tr data-searchable="'+esc(row.search||'')+'"'+
    (selection?.enabled&&row.itemId&&selection.selected?.has(row.itemId)?' class="board-row-selected" aria-selected="true"':'')+
    (selection?.enabled&&row.itemId?' data-bulk-row="'+esc(row.itemId)+'"':'')+
    ' aria-rowindex="'+(offset+index+2)+'">'+
-   visible.map((k,i)=>'<td'+(i===0?' class="board-frozen-column"':row.statusKeys?.includes(k)?' class="board-status-click-cell"':'')+'>'+
+   visible.map((k,i)=>'<td'+(i===0?' class="board-frozen-column"':row.statusKeys?.includes(k)?' class="board-status-click-cell"':'')+pinAttr(i)+'>'+
     (i===0&&selection?.enabled&&row.itemId?'<input id="board-row-select-'+esc(row.itemId)+'" name="board-row-select-'+esc(row.itemId)+'" type="checkbox" class="board-row-select" data-board-select-item="'+esc(row.itemId)+'" aria-label="Select this record"'+(selection.selected?.has(row.itemId)?' checked':'')+' />':'')+
     String(row.cells?.[k]??'<span class="board-empty-cell" aria-label="Empty cell"></span>')+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>').join('');
- const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(addColumn?1:0)):null;
+ const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(addColumn?1:0),36*itemHeight):null;
  const teamTone=teamGroupTone(groupId);
  const panelClass='panel board-group-panel'+(teamDesign?' mb-board-grid':'');
  const toneMarkup=teamDesign?' data-mb-tone="'+teamTone+'"'+groupColorAttribute(groupAccent):'';
@@ -95,11 +100,12 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
   'role="region" tabindex="0" aria-label="Horizontally scrollable board group">'+
   '<table class="board-table board-table-custom" data-group-id="'+esc(groupId)+'"'+
   (teamDesign&&selection?.enabled?' data-mb-selection="true"':'')+
+  (pinCount?' data-mb81-pin-count="'+pinCount+'"':'')+(teamDesign?' data-mb82-header="'+headerHeight+'" data-mb82-item="'+itemHeight+'"':'')+
   (windowed!==null?' data-board-virtual="true" aria-rowcount="'+(rows.length+1)+'"':'')+
   ' width="'+tableWidth+'">'+
   '<colgroup>'+visible.map(k=>'<col data-column-key="'+esc(k)+'" width="'+pref.widths[k]+'">').join('')+(addColumn?'<col width="56">':'')+'</colgroup>'+
   '<thead><tr>'+cells.map((c,i)=>'<th scope="col" data-column-key="'+esc(c.key)+'" draggable="'+(i>1||(minimal&&i>0))+'"'+
-    (i===0?' class="board-frozen-column"':'')+
+    (i===0?' class="board-frozen-column"':'')+pinAttr(i)+
     (i>1||(minimal&&i>0)?' tabindex="0" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" title="Drag column to reorder; Alt+Shift+Left/Right to move"':'')+'>'+
    '<span class="board-heading-label">'+(i===0&&selection?.enabled?'<input id="board-select-all-'+esc(groupId)+'" name="board-select-all-'+esc(groupId)+'" type="checkbox" class="board-select-all" data-board-select-all="'+esc(groupId)+'" aria-label="Select visible eligible items in this group" />':'')+
    (c.key==='record'&&primaryEditable?'<button type="button" class="board-primary-label-button" data-action="board-primary-label-edit" aria-label="Rename primary column '+esc(c.title)+'" title="Click to rename primary column">'+esc(c.title)+'</button>':esc(c.title))+(teamDesign?renderColumnDescriptionIndicator(c.description):'')+'</span>'+
@@ -114,8 +120,8 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
   '</tbody>'+
   (footer||summaries?'<tfoot class="board-footer">'+
    (footer?'<tr class="board-add-item-row"><td colspan="'+(visible.length+(addColumn?1:0))+'">'+footer+'</td></tr>':'')+
-   (summaries?'<tr class="board-column-summaries">'+visible.map(k=>
-    '<td'+(k==='record'?' class="board-frozen-column"':'')+' aria-label="'+esc(lookup.get(k)?.title||k)+' summary">'+esc(summaries[k]??'—')+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>':'')+
+   (summaries?'<tr class="board-column-summaries">'+visible.map((k,i)=>
+    '<td'+(k==='record'?' class="board-frozen-column"':'')+pinAttr(i)+' aria-label="'+esc(lookup.get(k)?.title||k)+' summary">'+esc(summaries[k]??'—')+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>':'')+
   '</tfoot>':'')+
   '</table></div></div>';
 }

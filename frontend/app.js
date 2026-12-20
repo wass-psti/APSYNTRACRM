@@ -225,7 +225,7 @@ import {MANAGED_TT_GROUP_DELETE_ENABLED,isManagedTimeTrackerBoard,
  readHiddenEmptyGroups,hideEmptyTimeTrackerGroup,
  restoreHiddenTimeTrackerGroups,deleteEmptyManagedTimeTrackerGroup} from './managed-time-tracker-groups.js';
 import {isRow01Fixture,readRow01Pending,prepareRow01Acceptance,finalizeRow01Acceptance,sanitizeRow01Report} from './board/acceptance/row01-signed-acceptance.js';
-import {normalizeBoardActivity,renderBoardActivityResults,boardItemSummary} from './board/presentation/activity-ui.js';
+import {normalizeBoardActivity,filterBoardActivity,renderBoardActivityResults,boardItemSummary} from './board/presentation/activity-ui.js';
 import {BOARD_COL01_AUDIT_CURSOR_ENABLED,BOARD_COL01_AUDIT_MAX_PAGES,
  loadBoardInvitableDirectory,renderBoardInvitableDirectory,
  loadBoardAuditCursorPage,renderBoardAuditCursorPage} from './board/columns/col01-readers.js';
@@ -237,16 +237,19 @@ import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e5';
-import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e5';
+ normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7';
+import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7';
 import {renderTeamBoardHeader,renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5';
 import {renderTeamBoardStatus} from './board/presentation/team-board-colors.js?v=team-boards-r143e5';
-import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e4a';
+import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e7';
 import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler,compareRecoveryRevisions} from './board/services/team-group-recovery.js?v=team-boards-r143e4c';
 import {signedGroupDestinations,signedGroupOperation,signedGroupAppearance,assertGroupOperationReadback} from './board/services/team-group-operations.js';
 import {GROUP_COLORS,normalizeGroupAccent} from './board/presentation/group-color.js';
 import {boardExcelXlsx} from './board/presentation/board-excel.js';
+import {boardActivityXlsx} from './board/presentation/activity-export.js';
+import {observePinOffsets,pinChoices} from './board/presentation/toolbar-pin-columns.js';
+import {isItemId,itemIdCandidate,itemIdSettings,formatItemId,itemIdHref,saveItemId,readItemIdOrdinals,normalizeItemIdSettings} from './board/columns/item-id.js';
 import {readColumnDescriptions,columnDescriptionRequest} from './board/presentation/column-description.js';
 import {openTeamGroupRecoveryDialog} from './board/presentation/team-group-recovery-dialog.js?v=team-boards-r143e4c';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
@@ -2702,6 +2705,11 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   for(const column of columns.filter(c=>c.key.startsWith('col:'))){
    const def=cellColumn(detail,column.key);
    const value=expectedCellValue(detail,item,column.key);
+   if(teamDesign&&isItemId(def)){
+    const label=formatItemId(value,itemIdSettings(def),currentTeamItemOrdinals(detail)?.get(item.id+'|'+def.id));
+    cell[column.key]=label?'<button type="button" class="board-inline-cell" data-action="team-item-id-copy" data-id="'+e(item.id)+'" data-key="'+e(column.key)+'" title="Copy generated item ID">'+e(label)+'</button>':'<span class="muted">—</span>';
+    continue;
+   }
    const status=def?.data_type==='status'?configuredStatus(value,def.config):null;
    const formatted=status?(teamDesign?renderTeamBoardStatus(value,def.config):
     '<span class="board-configured-status '+statusColorClass(status.color)+'">'+
@@ -2724,7 +2732,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   summaries:detail?.pagination?.loaded!==true||detail?.pagination?.has_more===true?null:groupColumnSummaries({items,columns,detail}),
   addColumn:writable&&state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED,minimal,
   virtualize:true,primaryEditable,
-  teamDesign,groupAccent:teamDesign?detail?.groups?.find(g=>g.id===groupId)?.accent_color:null});
+  teamDesign,viewOptions:teamDesign?teamBoardQueryView:null,groupAccent:teamDesign?detail?.groups?.find(g=>g.id===groupId)?.accent_color:null});
 }
 
 function bulkReadyFor(board){
@@ -2802,7 +2810,7 @@ function canRequestBulk(board){
 }
 /** Non-destructive loaded-row filters, isolated to the current signed board. */
 const boardViewFilter={person:'',status:'',sort:'board'};
-const teamBoardQueryView={searchField:'',sortField:'',sortDirection:'asc',groupField:''};
+const teamBoardQueryView={searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:'',sortSecond:'',sortSecondDirection:'asc',filterField1:'',filterOperator1:'contains',filterValue1:'',filterField2:'',filterOperator2:'contains',filterValue2:'',filterMode:'all',pinThrough:'',headerHeight:'1',itemHeight:'1'};
 let boardViewFilterScope='';
 function applyBoardViewFilter(rows){
  const filtered=rows.filter(item=>
@@ -3714,7 +3722,7 @@ function boardPage(){
  if(boardViewFilterScope!==viewFilterScope){
   boardViewFilterScope=viewFilterScope;
   state.boardItemSearch='';
-  Object.assign(teamBoardQueryView,{searchField:'',sortField:'',sortDirection:'asc',groupField:''});
+  Object.assign(teamBoardQueryView,{searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:'',sortSecond:'',sortSecondDirection:'asc',filterField1:'',filterOperator1:'contains',filterValue1:'',filterField2:'',filterOperator2:'contains',filterValue2:'',filterMode:'all',pinThrough:'',headerHeight:'1',itemHeight:'1'});
   boardViewFilter.person='';boardViewFilter.status='';boardViewFilter.sort='board';
  }
  // TradeLink Draft archives retain signed Board/audit records, but are not
@@ -3779,20 +3787,32 @@ function boardPage(){
  if(!validQueryField(teamBoardQueryView.searchField))teamBoardQueryView.searchField='';
  if(!validQueryField(teamBoardQueryView.sortField))teamBoardQueryView.sortField='';
  if(!validQueryField(teamBoardQueryView.groupField))teamBoardQueryView.groupField='';
- const queryText=query?item=>query.searchText(item,teamBoardQueryView.searchField):null;
- if(query&&teamBoardQueryView.sortField){
-  const sortRows=rows=>query.sort(rows,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection);
+ for(const key of ['searchSecond','sortSecond','filterField1','filterField2'])
+  if(!validQueryField(teamBoardQueryView[key]))teamBoardQueryView[key]='';
+ const searchFields=teamBoardQueryView.searchField?[teamBoardQueryView.searchField,teamBoardQueryView.searchSecond].filter(Boolean):'';
+ const queryText=query?item=>query.searchText(item,searchFields):null;
+ const filteredRows=rows=>query.rules(rows,[1,2].map(n=>({field:teamBoardQueryView['filterField'+n],operator:teamBoardQueryView['filterOperator'+n],value:teamBoardQueryView['filterValue'+n]})),teamBoardQueryView.filterMode);
+ if(query){
+  for(const [id,rows] of groupedItems)groupedItems.set(id,filteredRows(rows));
+  ungroupedItems.splice(0,ungroupedItems.length,...filteredRows(ungroupedItems));
+ }
+ if(query&&(teamBoardQueryView.sortField||teamBoardQueryView.sortSecond)){
+  const sortRows=rows=>query.sort(rows,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection,teamBoardQueryView.sortSecond,teamBoardQueryView.sortSecondDirection);
   for(const [id,rows] of groupedItems)groupedItems.set(id,sortRows(rows));
   ungroupedItems.splice(0,ungroupedItems.length,...sortRows(ungroupedItems));
  }
  const projectionSource=query&&teamBoardQueryView.groupField?
   query.filter([...shownGroups.flatMap(group=>groupedItems.get(group.id)||[]),...ungroupedItems],
-   teamBoardQueryView.searchField,state.boardItemSearch):[];
- const projectedRows=query&&teamBoardQueryView.sortField?
-  query.sort(projectionSource,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection):projectionSource;
+   searchFields,state.boardItemSearch):[];
+ const projectedRows=query&&(teamBoardQueryView.sortField||teamBoardQueryView.sortSecond)?
+  query.sort(projectionSource,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection,teamBoardQueryView.sortSecond,teamBoardQueryView.sortSecondDirection):projectionSource;
  const projectedGroups=query?.group(projectedRows,teamBoardQueryView.groupField)??null;
  const fieldOptions=(selected)=>queryFields.map(field=>'<option value="'+e(field.key)+'"'+
   (field.key===selected?' selected':'')+'>'+e(field.title||field.key)+'</option>').join('');
+ const pinOptions=teamDesign?pinChoices(columns,layout).slice(1,6):[];
+ if(!pinOptions.some(col=>col.key===teamBoardQueryView.pinThrough))teamBoardQueryView.pinThrough='';
+ const queryOptions=(values,selected)=>values.map(([value,label])=>'<option value="'+e(value)+'"'+(selected===value?' selected':'')+'>'+e(label)+'</option>').join('');
+ const queryRule=n=>'<label for="team-board-filter-field-'+n+'">Rule '+n+'</label><select data-aps-select-native id="team-board-filter-field-'+n+'"><option value="">No rule</option>'+fieldOptions(teamBoardQueryView['filterField'+n])+'</select><select data-aps-select-native aria-label="Rule '+n+' condition" id="team-board-filter-operator-'+n+'">'+queryOptions([['contains','Contains'],['equals','Equals'],['empty','Is empty'],['not-empty','Is not empty']],teamBoardQueryView['filterOperator'+n])+'</select><input aria-label="Rule '+n+' value" id="team-board-filter-value-'+n+'" maxlength="160" value="'+e(teamBoardQueryView['filterValue'+n])+'" placeholder="Value">';
  const tabLookup=new Map(tabSpecs.map(t=>[t.key,t]));
  const tabOrder=applyBoardViewSettings(moduleKey==='timetracker'?tabSpecs:
   layout.tabs.map(k=>tabLookup.get(k)).filter(Boolean),state.boardUi);
@@ -3827,12 +3847,12 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
  ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?(teamDesign?teamBoardNewItemControl({disabled:projectedGroups!==null}):'<button class="primary" data-action="new-item">＋ New item</button>'):''}
  <div class="search-wrap board-toolbar-search"><svg class="board-toolbar-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="${e(state.boardItemSearch)}" /></div>
  <details class="board-tool-menu"><summary>${toolbarLabel('person','♙ Person')}</summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>${(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('')}</select></div></details>
- <details class="board-tool-menu"><summary>${toolbarLabel('filter','▽ Filter')}</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select>${teamDesign?'<label for="team-board-search-field">Search in loaded fields</label><select id="team-board-search-field" data-aps-select-native><option value="">All visible fields</option>'+fieldOptions(teamBoardQueryView.searchField)+'</select>':''}</div></details>
- <details class="board-tool-menu"><summary>${toolbarLabel('sort','⇅ Sort')}</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select>${teamDesign?'<label for="team-board-sort-field">Sort by visible field</label><select id="team-board-sort-field" data-aps-select-native><option value="">Use board sort</option>'+fieldOptions(teamBoardQueryView.sortField)+'</select><label for="team-board-sort-direction">Field sort order</label><select id="team-board-sort-direction" data-aps-select-native><option value="asc"'+(teamBoardQueryView.sortDirection==='asc'?' selected':'')+'>Ascending</option><option value="desc"'+(teamBoardQueryView.sortDirection==='desc'?' selected':'')+'>Descending</option></select>':''}</div></details>
+ <details class="board-tool-menu"><summary>${toolbarLabel('filter','▽ Filter')}</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select>${teamDesign?'<label for="team-board-search-field">Search in loaded fields</label><select id="team-board-search-field" data-aps-select-native><option value="">All visible fields</option>'+fieldOptions(teamBoardQueryView.searchField)+'</select><label for="team-board-search-second">Also search in</label><select data-aps-select-native id="team-board-search-second"><option value="">None</option>'+fieldOptions(teamBoardQueryView.searchSecond)+'</select><label for="team-board-filter-mode">Match rules</label><select data-aps-select-native id="team-board-filter-mode">'+queryOptions([['all','All rules'],['any','Any rule']],teamBoardQueryView.filterMode)+'</select>'+queryRule(1)+queryRule(2):''}</div></details>
+ <details class="board-tool-menu"><summary>${toolbarLabel('sort','⇅ Sort')}</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select>${teamDesign?'<label for="team-board-sort-field">Sort by visible field</label><select id="team-board-sort-field" data-aps-select-native><option value="">Use board sort</option>'+fieldOptions(teamBoardQueryView.sortField)+'</select><label for="team-board-sort-direction">Field sort order</label><select id="team-board-sort-direction" data-aps-select-native><option value="asc"'+(teamBoardQueryView.sortDirection==='asc'?' selected':'')+'>Ascending</option><option value="desc"'+(teamBoardQueryView.sortDirection==='desc'?' selected':'')+'>Descending</option></select><label for="team-board-sort-second">Then sort by</label><select data-aps-select-native id="team-board-sort-second"><option value="">None</option>'+fieldOptions(teamBoardQueryView.sortSecond)+'</select><label for="team-board-sort-second-direction">Second sort order</label><select data-aps-select-native id="team-board-sort-second-direction">'+queryOptions([['asc','Ascending'],['desc','Descending']],teamBoardQueryView.sortSecondDirection)+'</select>':''}</div></details>
  ${boardColumnMenu(columns,layout,teamDesign?{summaryMarkup:teamBoardToolbarLabel('hide')}:undefined)}
  <details class="board-tool-menu"><summary>${toolbarLabel('group','▣ Group by')}</summary><div class="board-tool-menu-panel">${teamDesign?'<label for="team-board-group-field">Group loaded items by</label><select id="team-board-group-field" data-aps-select-native><option value="">Saved board groups</option>'+fieldOptions(teamBoardQueryView.groupField)+'</select><p class="muted">This view does not move items between saved groups.</p>':'<strong>Saved board groups</strong><p>Items remain in their authorized group.</p>'}</div></details>
 
- ${teamDesign?'<details class="board-tool-menu r143e5-toolbar-more"><summary aria-label="More view options">'+teamBoardIcon('ellipsis-vertical')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button><button type="button" data-action="board-layout-reset">Reset board layout</button></div></details>':''}
+ ${teamDesign?'<details class="board-tool-menu r143e5-toolbar-more"><summary aria-label="More view options">'+teamBoardIcon('ellipsis-vertical')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button><label for="team-board-pin-through">Pin through column</label><select data-aps-select-native id="team-board-pin-through"><option value="">Item only</option>'+queryOptions(pinOptions.map(col=>[col.key,col.title]),teamBoardQueryView.pinThrough)+'</select><label for="team-board-header-height">Header height</label><select data-aps-select-native id="team-board-header-height">'+queryOptions([['1','Single'],['2','Double'],['3','Triple']],teamBoardQueryView.headerHeight)+'</select><label for="team-board-item-height">Item height</label><select data-aps-select-native id="team-board-item-height">'+queryOptions([['1','Single'],['2','Double'],['3','Triple']],teamBoardQueryView.itemHeight)+'</select><button type="button" data-action="board-layout-reset">Reset board layout</button></div></details>':''}
  ${moduleKey==='tradelink'&&state.boardManage&&!tradeLinkSetupStatus(state.board).ready?'<button type="button" class="secondary" data-action="tradelink-configure" '+(state.tradeLinkSetupBusy?'disabled':'')+'>'+(state.tradeLinkSetupBusy?'Configuring TradeLink…':'Configure TradeLink columns')+'</button>':''}
   ${moduleKey==='timetracker'&&TT_BOARD_GPS_PROJECTION_ENABLED&&(state.roleVerified===true||state.ttBoardGpsEligible===true)?'<button type="button" class="secondary" data-action="tt-board-gps">Restricted attendance GPS</button>':''}
   ${engineeringUi&&state.edit&&canBulkEditBoard(b)?'<button type="button" class="secondary" data-action="bulk02-verify" '+(state.bulk02Busy?'disabled':'')+'>'+(
@@ -4176,6 +4196,8 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
   if(ready&&current()&&!interacted&&!container.contains(document.activeElement))mountOrderIntakeRegistryReact(props);
  }).finally(()=>{for(const event of events)container.removeEventListener(event,retainNative,true);});
 }
+let disposeTeamPins=null;
+function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(root);}
 function render(){
  refreshNotificationScope();
  closeTeamSubitems();
@@ -4399,10 +4421,11 @@ function render(){
   mountBoardWindows(root,syncBoardSelectionUi);
   applyBoardItemFilter(state.boardItemSearch);
   syncBoardSelectionUi();
-  mountTeamColumnMetadata();
+  mountTeamColumnMetadata();mountTeamItemOrdinals();
   mountBoardPaginationUi();
  }
  mountBoardHorizontalRail(root);
+ mountTeamPins();
  mountSourcingOperationalReads();
  mountFundTrackerPresentation();
  loadFundTrackerSecondaryReads();
@@ -5607,7 +5630,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup);
  if(stablePresentation){
   if(state.tab==='sourcing')mountSourcingOperationalReads();
-  if(state.tab==='items')mountTeamColumnMetadata();
+  if(state.tab==='items'){mountTeamColumnMetadata();mountTeamItemOrdinals();}
   shellBodyMarkup=nextBody;return true;
  }
  disposeMaterialRegistryReact();disposeFundTrackerRegistrySolid({disposeApproval:true});
@@ -5620,9 +5643,10 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     mountBoardWindows(root,syncBoardSelectionUi);
     applyBoardItemFilter(state.boardItemSearch);
     syncBoardSelectionUi();
-    mountTeamColumnMetadata();
+    mountTeamColumnMetadata();mountTeamItemOrdinals();
     mountBoardPaginationUi();
     mountBoardHorizontalRail(root);
+    mountTeamPins();
    }
   }
  });
@@ -10933,6 +10957,53 @@ function showTeamGroupRecovery(){
   }
  });
 }
+let teamItemOrdinals=null;
+function teamItemOrdinalKey(detail){
+ const key=teamColumnMetadataKey(detail);
+ const ids=(detail?.columns||[]).filter(isItemId).map(col=>col.id);
+ return key&&ids.length?key+'|'+ids.join(',')+'|'+(detail.items||[]).map(item=>item.id).join(','):null;
+}
+function currentTeamItemOrdinals(detail){
+ const key=teamItemOrdinalKey(detail);
+ return key&&teamItemOrdinals?.key===key?teamItemOrdinals.rows:null;
+}
+function mountTeamItemOrdinals(){
+ const detail=state.board,key=teamItemOrdinalKey(detail);
+ if(!key){teamItemOrdinals=null;return;}
+ if(teamItemOrdinals?.key===key)return;
+ const scope=teamGroupScope(),record={key,rows:null};teamItemOrdinals=record;
+ void readItemIdOrdinals(db,scope.boardId,(detail.items||[]).map(item=>item.id),(detail.columns||[]).filter(isItemId).map(col=>col.id)).then(rows=>{
+  if(teamItemOrdinals!==record||!scope.current()||teamItemOrdinalKey(state.board)!==key)return;
+  record.rows=rows;deferVisibleBoardContent();
+ }).catch(()=>{/* Never generate custom keys without server ordinals. */});
+}
+async function openTeamItemIdEditor(key){
+ const scope=teamGroupScope(),origin=inlineColumnSnapshot();
+ if(!scope.current()||!state.boardManage||!origin)return;
+ await scope.verify();const fresh=await verifyInlineColumnBoard(origin);scope.assertCurrent();
+ const col=cellColumn(fresh,key);
+ if(!col||(!isItemId(col)&&!itemIdCandidate(col)))throw new ApiError('Select an eligible Item ID numeric column.',403);
+ // Missing deployed RPC must keep the configuration editor unavailable.
+ try{await readItemIdOrdinals(db,scope.boardId,[],[]);}
+ catch{throw new ApiError('Item ID backend is not available on this deployment.',409);}
+ scope.assertCurrent();
+ const settings=itemIdSettings(col),action=isItemId(col)?'settings':'adopt';
+ const form='<p>'+ (action==='adopt'?'Existing unique positive numeric IDs are retained. Missing IDs are allocated.':'Generated IDs remain unchanged.')+'</p>'+
+  '<label>Display<select name="mode"><option value="number"'+(settings.mode==='number'?' selected':'')+'>Numeric ID</option><option value="custom"'+(settings.mode==='custom'?' selected':'')+'>Custom key</option></select></label>'+
+  '<label>Prefix<input name="prefix" maxlength="8" value="'+e(settings.prefix)+'"></label>'+
+  '<label>Leading zeros<input name="zeros" type="number" min="0" max="12" value="'+settings.zeros+'"></label>'+
+  '<label>Copy on click<select name="copy"><option value="id"'+(settings.copy==='id'?' selected':'')+'>ID</option><option value="url"'+(settings.copy==='url'?' selected':'')+'>Item URL</option></select></label>';
+ openModal('Generated Item ID',form,async fd=>{
+  await scope.verify();const before=await verifyInlineColumnBoard(origin);scope.assertCurrent();
+  const requested=normalizeItemIdSettings({mode:fd.get('mode'),prefix:fd.get('prefix'),zeros:Number(fd.get('zeros')),copy:fd.get('copy')});
+  try{
+   const receipt=await saveItemId(db,before,{action,columnId:col.id,settings:requested});
+   const after=await readTeamGroupBoard(scope),confirmed=after.columns?.find(c=>c.id===col.id);
+   if(compareRecoveryRevisions(after.board.updated_at,receipt.updated_at)!==0||!isItemId(confirmed)||JSON.stringify(itemIdSettings(confirmed))!==JSON.stringify(requested))throw new Error('Readback mismatch');
+   publishTeamGroupBoard(scope,after);
+  }catch(error){throw new ApiError('Item ID save could not be verified. Close and refresh before trying again.',409);}
+ },{submitLabel:'Save Item ID',successMessage:'Item ID settings verified.',disableOnConflict:true});
+}
 let teamColumnMetadata=null;
 function teamColumnMetadataKey(detail){
  if(state.view!=='board'||detail?.board?.id!==state.boardId||!usesTeamBoardDesign(detail?.board,state.tab)||!auth.isSignedIn||auth.userId!==state.context?.user_id||detail.board.workspace_id!==state.context?.workspace_id||
@@ -11141,12 +11212,28 @@ async function openBoardActivity(){
   '<div class="modal-head"><h2 id="board-activity-title">Board activity history</h2>'+
   '<button type="button" data-dismiss class="modal-close" aria-label="Close activity history">×</button></div>'+
   '<p class="muted">'+(cursorMode?'Signed server-paginated board events. Older pages use a protected audit cursor.':'Read-only signed board events. Filters apply to records retrieved from the authoritative server.')+'</p>'+
+  (usesTeamBoardDesign(state.board?.board,state.tab)?'<button type="button" class="secondary" data-board-history-action="export-activity">Export loaded activity to Excel</button>':'')+
   '<div data-board-activity-results></div></section>';
  document.body.append(modal);
  modal.addEventListener('click',async event=>{
   if(event.target===modal||event.target.closest('[data-dismiss]')){hideModal();boardHistory=null;return;}
   const action=event.target.closest('[data-board-history-action]')?.dataset.boardHistoryAction;
   if(!action||!boardHistoryAuthorized(boardHistory)||boardHistory.busy)return;
+  if(action==='export-activity'){
+   const current=boardHistory;
+   current.busy=true;
+   try{
+    const scope=teamGroupScope();await scope.verify();
+    if(!boardHistoryAuthorized(current)||boardHistory!==current||!await db.allowed(current.boardId,'view'))throw new ApiError('Board access changed.',403);
+    scope.assertCurrent();
+    const rows=current.mode==='cursor'?(current.pages[current.index]?.rows||[]):filterBoardActivity(current.rows,current);
+    const data=boardActivityXlsx(rows.map(row=>({...row,subject:row.entityId||row.entityType||''})));
+    const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const link=document.createElement('a');link.href=url;link.download='board-activity-'+current.boardId+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   }catch(error){notice(error);}
+   finally{if(boardHistory===current){current.busy=false;redrawBoardHistory();}}
+   return;
+  }
   if(action==='restore-column'){
    if(!state.boardManage)return;
    const current=boardHistory;
@@ -14499,7 +14586,9 @@ async function action(name,button){
  }
  case 'board-layout-reset':{
   const current=activeBoardLayout();if(!current)return;
-  resetBoardLayout(state.context,state.boardId,boardPreferences);render();break;
+  resetBoardLayout(state.context,state.boardId,boardPreferences);
+  if(usesTeamBoardDesign(state.board?.board,state.tab))Object.assign(teamBoardQueryView,{pinThrough:'',headerHeight:'1',itemHeight:'1'});
+  render();break;
  }
  case 'board-primary-label-edit':{beginPrimaryHeaderEdit(button);break;}
  case 'board-column-context':{
@@ -14532,6 +14621,14 @@ async function action(name,button){
    beginPrimaryHeaderEdit(root.querySelector('th[data-column-key="record"] .board-primary-label-button'));
   }else contextualColumnEditor(key);
   break;
+ }
+ case 'team-item-id-settings':{const key=button.dataset.key;closeBoardColumnContext();await openTeamItemIdEditor(key);break;}
+ case 'team-item-id-copy':{
+  if(!usesTeamBoardDesign(state.board?.board,state.tab)||!teamGroupScope().current())break;
+  const item=state.board.items.find(row=>row.id===button.dataset.id),col=cellColumn(state.board,button.dataset.key);
+  if(!item||!isItemId(col))break;
+  const settings=itemIdSettings(col),label=formatItemId(expectedCellValue(state.board,item,button.dataset.key),settings,currentTeamItemOrdinals(state.board)?.get(item.id+'|'+col.id));
+  if(!label)break;await navigator.clipboard.writeText(settings.copy==='url'?itemIdHref(state.boardId,item.id,location.href):label);toast('Item ID copied.');break;
  }
  case 'team-column-description':{const key=button.dataset.key;closeBoardColumnContext();await editTeamColumnDescription(key);break;}
  case 'board-column-delete-custom':{
@@ -18568,7 +18665,9 @@ function openBoardColumnContext(trigger){
  const customId=key.startsWith('col:')?key.slice(4):null;
  const editableCustom=state.boardManage&&customId&&
   describeBoardColumns(state.board).some(c=>c.id===customId&&c.deletable);
- const manageable=state.boardManage&&(key==='record'||editableCustom);
+ const generated=cellColumn(state.board,key);
+ const idSettings=state.boardManage&&usesTeamBoardDesign(state.board?.board,state.tab)&&(isItemId(generated)||itemIdCandidate(generated));
+ const manageable=state.boardManage&&(key==='record'||editableCustom)&&!isItemId(generated);
  const make=(action,label)=>'<button type="button" role="menuitem" data-action="'+action+
   '" data-key="'+e(key)+'">'+e(label)+'</button>';
  const node=document.createElement('div');
@@ -18580,7 +18679,8 @@ function openBoardColumnContext(trigger){
   (manageable?make('board-column-manage',key==='record'?'Rename primary column inline…':
    'Configure column here…'):'')+
   (editableCustom&&usesTeamBoardDesign(state.board?.board,state.tab)?make('team-column-description','Edit column description…'):'')+
-  (editableCustom?make('board-column-delete-custom','Delete column here…'):'');
+  (idSettings?make('team-item-id-settings','Generated Item ID settings…'):'')+
+  (editableCustom&&!isItemId(generated)?make('board-column-delete-custom','Delete column here…'):'');
  root.append(node);
  boardColumnMenuNode=node;boardColumnMenuTrigger=trigger;
  trigger.setAttribute('aria-expanded','true');
@@ -19444,7 +19544,7 @@ root.addEventListener('change',event=>{
  }
  if(syncTradeLinkFinanceInput(event))return;
  const queryKey={'team-board-search-field':'searchField','team-board-sort-field':'sortField',
-  'team-board-sort-direction':'sortDirection','team-board-group-field':'groupField'}[event.target.id];
+  'team-board-sort-direction':'sortDirection','team-board-group-field':'groupField','team-board-search-second':'searchSecond','team-board-sort-second':'sortSecond','team-board-sort-second-direction':'sortSecondDirection','team-board-filter-mode':'filterMode','team-board-filter-field-1':'filterField1','team-board-filter-operator-1':'filterOperator1','team-board-filter-value-1':'filterValue1','team-board-filter-field-2':'filterField2','team-board-filter-operator-2':'filterOperator2','team-board-filter-value-2':'filterValue2','team-board-pin-through':'pinThrough','team-board-header-height':'headerHeight','team-board-item-height':'itemHeight'}[event.target.id];
  if(queryKey&&state.view==='board'&&usesTeamBoardDesign(state.board?.board,state.tab)&&activeBoardLayout()){
   teamBoardQueryView[queryKey]=event.target.value;
   render();

@@ -72,3 +72,29 @@ already installed versions.
   solely because static tests or inherited CI checks pass.
 
 No production deployment is authorized by this source-transfer draft.
+
+## R143E7 qualification continuation
+- Temporary two-field search, two filter rules (all/any), secondary sort,
+  column pin range and independent row/header heights on ordinary Boards.
+  Candidate Item ID display/configuration uses a signed availability probe,
+  revision-guarded mutation, fresh readback and authoritative ordinal batches.
+  Height-aware virtual windows preserve spacer geometry. Activity export uses
+  the signed loaded history window and rechecks view authority.
+- Reviewed Item ID candidate in backend-source/qualification: fixes the
+  INSERT/UPDATE/DELETE trigger branches, requires the ordinary-board signed
+  capability and excludes hidden groups from reads and activation backfill.
+  It is not registered for production replay.
+- The dedicated local Supabase CI fixture installs the candidate after a
+  loopback-only guard. Using actual GoTrue JWTs and PostgREST/Storage, it checks
+  owner adoption, viewer/anonymous/native denial, stale revisions, immutable
+  numeric values, preservation across Archive/Trash restore and continued
+  allocation. The fixture models the board schema and related rows; it does
+  not replace full production-schema replay or prove all collaboration APIs.
+- Discussion has no signed durable local contract; do not silently enable its
+  in-memory prototype. Additional column settings, complete collaboration
+  parity, conditional coloring and production visual acceptance remain gates.
+
+The live public login HTML observed on 2026-12-20 references team-boards-r143e5.
+R143E7 changes the entry and ordinary-board theme markers to team-boards-r143e7.
+A draft branch is not deployed; authenticated production Board comparison
+requires a reviewed deployment and signed access.

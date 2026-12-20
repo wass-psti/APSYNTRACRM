@@ -53,7 +53,7 @@ test('field sort is numeric, stable for ties, non-mutating and leaves blanks las
 
 test('ordinary-board query options are reset when signed board scope changes',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/boardViewFilterScope=viewFilterScope;\s*state\.boardItemSearch='';\s*Object.assign\(teamBoardQueryView,\{searchField:'',sortField:'',sortDirection:'asc',groupField:''\}\)/);
+ assert.match(app,/boardViewFilterScope=viewFilterScope;\s*state\.boardItemSearch='';\s*Object.assign\(teamBoardQueryView,\{searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:''[^}]*\}\)/);
  assert.match(app,/queryKey&&state\.view==='board'&&usesTeamBoardDesign/);
  assert.match(app,/teamDesign\?teamBoardQueryFields\(state.board,columns,layout\):\[\]/);
 });
@@ -88,4 +88,16 @@ test('team query dropdowns use native selects inside their toolbar disclosure',(
  for(const suffix of ['search-field','sort-field','sort-direction','group-field']){
   assert.ok(app.includes('<select id="team-board-'+suffix+'" data-aps-select-native>'));
  }
+});
+
+test('multi-field search, two-rule AND/OR and secondary stable sorting are limited to visible fields',()=>{
+ const query=createTeamBoardQuery(fixture,fields);
+ const ids=rows=>rows.map(row=>row.id);
+ assert.match(query.searchText(fixture.items[0],['record','status']),/Alpha.*Queued/);
+ assert.doesNotMatch(query.searchText(fixture.items[0],['record','col:hidden']),/hidden-value/);
+ const rules=[{field:'status',operator:'equals',value:'Done'},{field:'col:amount',operator:'empty',value:''}];
+ assert.deepEqual(ids(query.rules(fixture.items,rules)),['c']);
+ assert.deepEqual(ids(query.rules(fixture.items,rules,'any')),['b','c','d']);
+ assert.equal(query.rules(fixture.items,[{field:'col:hidden',operator:'equals',value:'hidden-value'}]),fixture.items);
+ assert.deepEqual(ids(query.sort(fixture.items,'col:amount','asc','record','desc')),['b','d','a','c']);
 });
