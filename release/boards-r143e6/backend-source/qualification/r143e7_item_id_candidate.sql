@@ -86,7 +86,7 @@ CREATE TRIGGER wm_item_id_guard_move BEFORE UPDATE OF board_id ON public.work_bo
 REVOKE ALL ON FUNCTION private.wm_item_id_allocate(uuid,uuid,uuid),private.wm_item_id_new_item(),private.wm_item_id_guard_value(),private.wm_item_id_guard_column(),private.wm_item_id_guard_move() FROM PUBLIC,anon,authenticated;
 CREATE FUNCTION public.wm_board_item_id_configure(p_board_id uuid,p_expected_updated_at timestamptz,p_action text,p_column_id uuid,p_name text,p_settings jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE b public.work_boards%ROWTYPE; c public.work_board_columns%ROWTYPE; col uuid; n bigint; s bigint:=0; i record; cfg jsonb; r jsonb; v_name text;
+DECLARE b public.work_boards%ROWTYPE; c public.work_board_columns%ROWTYPE; col uuid; n bigint; s bigint:=0; item_row record; cfg jsonb; r jsonb; v_name text;
 BEGIN
  IF private.wm_r142_ordinary_board_v1(p_board_id,'manage') IS DISTINCT FROM true THEN RAISE EXCEPTION 'Board management denied' USING ERRCODE='42501'; END IF;
  IF p_action IS NULL OR p_action NOT IN ('create','adopt','settings','rename') THEN RAISE EXCEPTION 'Invalid action'; END IF;
@@ -117,11 +117,11 @@ BEGIN
   IF EXISTS(SELECT 1 FROM public.work_board_item_values v LEFT JOIN public.work_board_items i ON i.id=v.item_id AND i.board_id=p_board_id WHERE v.column_id=col AND i.id IS NULL) THEN RAISE EXCEPTION 'Foreign cell detected'; END IF;
   SELECT coalesce(max((value#>>'{}')::numeric),0)::bigint INTO n FROM public.work_board_item_values WHERE column_id=col AND value IS NOT NULL AND value<>'null'::jsonb;
   INSERT INTO private.wm_item_id_counter VALUES(col,n,0);
-  FOR i IN SELECT x.id,v.value FROM public.work_board_items x LEFT JOIN public.work_board_item_values v ON v.item_id=x.id AND v.column_id=col WHERE x.board_id=p_board_id ORDER BY x.created_at,x.id LOOP
-   IF i.value IS NOT NULL AND i.value<>'null'::jsonb THEN
+  FOR item_row IN SELECT x.id,v.value FROM public.work_board_items x LEFT JOIN public.work_board_item_values v ON v.item_id=x.id AND v.column_id=col WHERE x.board_id=p_board_id ORDER BY x.created_at,x.id LOOP
+   IF item_row.value IS NOT NULL AND item_row.value<>'null'::jsonb THEN
     UPDATE private.wm_item_id_counter SET last_sequence=last_sequence+1 WHERE column_id=col RETURNING last_sequence INTO s;
-    INSERT INTO private.wm_item_id_registry VALUES(col,i.id,(i.value#>>'{}')::numeric::bigint,s);
-   ELSE PERFORM private.wm_item_id_allocate(col,i.id,auth.uid()); END IF;
+    INSERT INTO private.wm_item_id_registry VALUES(col,item_row.id,(item_row.value#>>'{}')::numeric::bigint,s);
+   ELSE PERFORM private.wm_item_id_allocate(col,item_row.id,auth.uid()); END IF;
   END LOOP;
  ELSE
   IF c.config->'item_id_v1' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'Item ID is not active'; END IF;
