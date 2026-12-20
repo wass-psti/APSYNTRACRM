@@ -242,8 +242,8 @@ import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=tea
 import {renderTeamBoardHeader} from './board/presentation/team-board-header.js?v=team-boards-r143e4a';
 import {teamBoardToolbarLabel,teamBoardNewItemLabel,teamBoardRowDetailIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e4a';
 import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e4a';
-import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler} from './board/services/team-group-recovery.js?v=team-boards-r143e4a';
-import {openTeamGroupRecoveryDialog} from './board/presentation/team-group-recovery-dialog.js?v=team-boards-r143e4a';
+import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler,compareRecoveryRevisions} from './board/services/team-group-recovery.js?v=team-boards-r143e4c';
+import {openTeamGroupRecoveryDialog} from './board/presentation/team-group-recovery-dialog.js?v=team-boards-r143e4c';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
 import {mountSecurityMotion,stopSecurityMotion} from './security-experience.js';
@@ -4650,7 +4650,7 @@ function updatePlatformSyncIndicator(status){
  */
 function platformSyncEditInProgress(){
  const focused=document.activeElement;
- return !!(modal?.isConnected||(state.view==='user-role-management'&&teamsController?.hasPendingEdit())||
+ return !!(teamRecoveryBusyScope?.current()||modal?.isConnected||(state.view==='user-role-management'&&teamsController?.hasPendingEdit())||
   state.avatarMutationBusy||state.ttBusy||state.ttClockPending||
   state.inlineCell||state.inlineCellBusy||state.inlineAddBusy||
   state.groupEditId||state.groupEditBusy||state.userRoleBusy||state.roleBusy||
@@ -10790,6 +10790,7 @@ function persistBoardLayout(transform){
  return saveBoardLayout(state.context,state.boardId,changed,boardPreferences);
 }
 let teamGroupRecoveryDialog=null;
+let teamRecoveryBusyScope=null;
 const teamGroupRestore=createGroupRestoreReconciler();
 function teamGroupScope(){
  const boardId=state.boardId,userId=auth.userId,workspaceId=state.context?.workspace_id,route=routeSerial;
@@ -10809,6 +10810,8 @@ function teamGroupScope(){
 }
 async function readTeamGroupBoard(scope){
  scope.assertCurrent();
+ if(!await db.allowed(scope.boardId,'view'))throw new ApiError('Board access changed during recovery.',403);
+ scope.assertCurrent();
  const snapshot=await db.board(scope.boardId,{complete:false,freshRead:true});
  scope.assertCurrent();
  if(snapshot?.board?.id!==scope.boardId||snapshot.board.workspace_id!==scope.workspaceId||
@@ -10819,19 +10822,23 @@ async function readTeamGroupBoard(scope){
 function publishTeamGroupBoard(scope,snapshot){
  scope.assertCurrent();
  ++visibleBoardRefreshSerial;
+ db.invalidateBoardCache(scope.boardId,{invalidateContext:false});
  state.board=snapshot;
+ state.boards=state.boards.map(board=>board.id===scope.boardId?{...board,...snapshot.board}:board);
  deferVisibleBoardContent();
 }
 function showTeamGroupRecovery(){
  const scope=teamGroupScope();
  if(!scope.current())return;
  teamGroupRecoveryDialog?.close();
- const load=async filter=>{
+ const loadRawHistory=async filter=>{
   await scope.verify();
   const rows=await readBoardGroupRecovery(db,filter,scope.workspaceId);
   scope.assertCurrent();
   return rows.filter(row=>row.board_id===scope.boardId);
  };
+ const load=async filter=>teamGroupRestore.reconcileHistory({...scope,history:await loadRawHistory(filter),
+  readBoard:()=>readTeamGroupBoard(scope)});
  teamGroupRecoveryDialog=openTeamGroupRecoveryDialog({doc:document,current:scope.current,load,
   status:row=>teamGroupRestore.status({...scope,row}),
   restore:async(row,filter)=>{
@@ -10839,11 +10846,18 @@ function showTeamGroupRecovery(){
    if(row.board_id!==scope.boardId||!state.boardManage||!await db.allowed(scope.boardId,'manage'))
     throw new ApiError('Board management is required to restore a group.',403);
    scope.assertCurrent();
-   let snapshot;
-   return teamGroupRestore.restore({...scope,api:db,row,filter,loadHistory:load,
-    readBoard:async()=>{snapshot=await readTeamGroupBoard(scope);return snapshot;},
-    isPublished:()=>{publishTeamGroupBoard(scope,snapshot);return true;}
-   });
+   if(teamRecoveryBusyScope?.current())throw new ApiError('Group recovery already in progress.',409);
+   teamRecoveryBusyScope=scope;
+   ++visibleBoardRefreshSerial;
+   try{
+    let snapshot;
+    return await teamGroupRestore.restore({...scope,api:db,row,filter,loadHistory:loadRawHistory,
+     readBoard:async()=>{snapshot=await readTeamGroupBoard(scope);return snapshot;},
+     isPublished:()=>{publishTeamGroupBoard(scope,snapshot);return state.board===snapshot;}
+    });
+   }finally{
+    if(teamRecoveryBusyScope===scope)teamRecoveryBusyScope=null;
+   }
   }
  });
 }
@@ -10855,7 +10869,7 @@ async function confirmTeamGroupRecoveryChange(groupId,action){
  if(!await db.allowed(scope.boardId,'manage'))throw new ApiError('Board management is required.',403);
  const before=await readTeamGroupBoard(scope);
  const group=before.groups.find(row=>row.id===groupId);
- if(!displayed||!group||group.updated_at!==displayed.updated_at)
+ if(!displayed||!group||compareRecoveryRevisions(group.updated_at,displayed.updated_at)!==0)
   throw new ApiError('The group changed. Refresh the board and review it.',409);
  if(before.groups.length<=1)throw new ApiError('Keep at least one active group.',400);
  if(before.pagination?.loaded!==true||!Number.isSafeInteger(before.pagination?.total_count)||
@@ -10867,8 +10881,9 @@ async function confirmTeamGroupRecoveryChange(groupId,action){
   await scope.verify();
   if(!state.boardManage||!await db.allowed(scope.boardId,'manage'))throw new ApiError('Board management is required.',403);
   scope.assertCurrent();
-  await changeBoardGroupRecovery(db,{workspaceId:scope.workspaceId,boardId:scope.boardId,
+  const receipt=await changeBoardGroupRecovery(db,{workspaceId:scope.workspaceId,boardId:scope.boardId,
    groupId,revision:group.updated_at,action,expectedItemCount:group.total_item_count});
+  teamGroupRestore.noteLifecycle({...scope,receipt,previousRevision:group.updated_at});
   try{
    const after=await readTeamGroupBoard(scope);
    if(after.groups.some(row=>row.id===groupId))throw new ApiError('Group is still shown.',409);
