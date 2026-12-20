@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, lstatSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ENTRY_PAGES, stampAssetVersions } from './cloudflare-asset-versions.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const output = resolve(root, '.cloudflare-build');
@@ -173,6 +174,17 @@ for(const [path,source] of inventoryAssets) {
   copyFileSync(source,destination);
   assert.equal(sha256(readFileSync(destination)),sha256(readFileSync(source)),'Inventory copy mismatch: '+path);
   total+=stat.size;largest=Math.max(largest,stat.size);
+}
+// CP-CRM-CF-ASSET-VERSION-01: version each stylesheet and script reference in the entry
+// pages by the packaged file's content, so a merged change reaches browsers on deploy.
+const packagedBytes = path => {
+  try { return readFileSync(join(output, prefix, path)); } catch { return null; }
+};
+for (const entry of ENTRY_PAGES) {
+  const destination = join(output, prefix, entry);
+  const stamped = stampAssetVersions(readFileSync(destination, 'utf8'), entry, packagedBytes, prefix);
+  writeFileSync(destination, stamped);
+  total += Buffer.byteLength(stamped) - lstatSync(join(root, entry)).size;
 }
 writeFileSync(join(output, '_redirects'), '/ /APSYNTRACRM/ 302\n');
 console.log(JSON.stringify({ files: paths.length + generatedPaths.length + inventoryAssets.size, inventory: inventoryAssets.size, generated: generatedPaths, bytes: total, largest, output: '.cloudflare-build' }));

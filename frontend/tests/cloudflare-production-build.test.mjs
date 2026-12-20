@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { ENTRY_PAGES, stampAssetVersions } from '../../scripts/cloudflare-asset-versions.mjs';
 
 const root = process.cwd();
 const packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
@@ -29,8 +31,24 @@ before(() => {
 function sourceAndPackagedBytes(relativePath) {
   const source = readFileSync(resolve(root, relativePath));
   const packaged = readFileSync(resolve(output, relativePath));
+  if (ENTRY_PAGES.includes(relativePath)) {
+    // Entry pages differ only by the content versions stamped on local CSS/JS references.
+    const expected = stampAssetVersions(source.toString('utf8'), relativePath,
+      path => existsSync(resolve(output, path)) ? readFileSync(resolve(output, path)) : null);
+    assert.equal(packaged.toString('utf8'), expected, relativePath + ' must only gain content versions');
+    return;
+  }
   assert.deepEqual(packaged, source, relativePath + ' must be copied without modification');
 }
+
+test('entry pages reference stylesheets and scripts by the packaged content version', packageTestOptions, () => {
+  const html = readFileSync(resolve(output, 'index.html'), 'utf8');
+  const css = readFileSync(resolve(output, 'frontend/apsyntra-styles.bundle.css'));
+  const cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12);
+  assert.ok(html.includes('./frontend/apsyntra-styles.bundle.css?v=' + cssHash + '"'), 'stylesheet carries its content version');
+  assert.ok(html.includes('./frontend/app.js?v='), 'app.js is versioned');
+  assert.doesNotMatch(html, /\?v=cp-/, 'hand-written version tags are replaced in the package');
+});
 
 test('production Worker identity and static asset configuration remain canonical', packageTestOptions, () => {
   assert.equal(wrangler.name, 'apsyntracrm');
