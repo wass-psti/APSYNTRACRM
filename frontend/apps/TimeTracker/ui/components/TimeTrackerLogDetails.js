@@ -1,3 +1,4 @@
+import { logShift } from "./TimeTrackerLogShift.js";
 import { createElement as h, Fragment } from "react";
 import { manilaDay } from "../../../../time-tracker-overview.js";
 import {
@@ -140,7 +141,7 @@ export function LogRecordDetails({ row, screen, modal = false }) {
       h(ManualEntryCard, { entry: row.manualEntry }),
       h(ActivityCard, { row, day: otDay }),
       h("section", { className: "tt-record-card tt-record-details" }, h("h4", null, "Details"),
-        div("tt-record-fields", field("Department", row.department || "Unassigned"), field("Location", location), field("Arrival", arrival, arrival === "Late" ? "tt-record-tone-amber" : arrival === "On time" ? "tt-record-tone-green" : ""), field("Status", status, status === "Completed" ? "tt-record-tone-green" : active ? "tt-record-tone-accent" : ""), field("Clock-out basis", row.clockOutBasis || "Not recorded")))),
+        div("tt-record-fields", field("Shift", logShift(row, screen)?.detail || "Regular"), field("Department", row.department || "Unassigned"), field("Location", location), field("Arrival", arrival, arrival === "Late" ? "tt-record-tone-amber" : arrival === "On time" ? "tt-record-tone-green" : ""), field("Status", status, status === "Completed" ? "tt-record-tone-green" : active ? "tt-record-tone-accent" : ""), field("Clock-out basis", row.clockOutBasis || "Not recorded")))),
     div("tt-record-column tt-record-column-side",
       h("section", { className: "tt-record-card tt-record-location" + (gpsEligible ? " tt-record-location-privileged" : "") }, h("h4", null, "Location"),
         gpsEligible && available ? div("tt-record-map", h(RecordMap, { row, screen, model })) :
@@ -163,7 +164,7 @@ export function LogRecordDetails({ row, screen, modal = false }) {
     h("section", { className: "tt-log-evidence-info" },
       h("strong", null, "RECORDED SESSION"),
       h("p", null, eventLabel + ". Historical event modifications and independent audit verification are not available in this read-only projection."),
-      div("tt-log-detail-fields", [["Employee", row.name || "Signed member"], ["Clock In", dateTime(row.clockIn)], ["Clock Out", dateTime(row.clockOut)], ["Clock-out Basis", row.clockOutBasis || "Not recorded"], ...(clockOutConfirmView(row) ? [["Actual Clock Out", clockOutConfirmView(row).value]] : []), ["Department", row.department || "Unassigned"], ["Location", location], ["Arrival", arrival]].map(([label, value]) => h("span", { key: label }, h("small", null, label), value))),
+      div("tt-log-detail-fields", [["Employee", row.name || "Signed member"], ["Shift", logShift(row, screen)?.detail || "Regular"], ["Clock In", dateTime(row.clockIn)], ["Clock Out", dateTime(row.clockOut)], ["Clock-out Basis", row.clockOutBasis || "Not recorded"], ...(clockOutConfirmView(row) ? [["Actual Clock Out", clockOutConfirmView(row).value]] : []), ["Department", row.department || "Unassigned"], ["Location", location], ["Arrival", arrival]].map(([label, value]) => h("span", { key: label }, h("small", null, label), value))),
       row.location === "Offsite (Home)" && row.workNote && h("p", { className: "tt-log-offsite-note" }, h("strong", null, "Offsite Work Note"), " " + row.workNote)),
     div("tt-log-evidence-title", h("strong", null, "DEVICE & LOCATION")),
     div("tt-log-location-evidence", div("", h("h6", null, "LOCATION EVIDENCE"), h("p", null, location), h(LocationEvidence, { row, screen, model })), div("tt-log-street-map", h(RecordMap, { row, screen, model }))),
