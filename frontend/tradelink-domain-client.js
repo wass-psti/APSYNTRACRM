@@ -124,7 +124,9 @@ export function normalizeTradeLinkDomainRow(row,workspaceId,documentId){
   (row.quotationApproval!=null&&(row.document_type!=='quotation'||!validQuotationApprovalProjection(row.quotationApproval,row.approval_policy??row.quotationApproval.policy,row.revision)))||
   (row.created_by!==undefined&&!validUuid(row.created_by))||
   (row.created_by_name!==undefined&&row.created_by_name!==null&&
-   typeof row.created_by_name!=='string'))
+   typeof row.created_by_name!=='string')||
+  (row.historicalStatus!=null&&
+   !['Approved','For Approval'].includes(row.historicalStatus)))
   deny('Invalid authorized TradeLink document response.',409);
  return row;
 }
@@ -625,6 +627,7 @@ export class TradeLinkDomainClient{
    (r?.secondaryAt==null||typeof r.secondaryAt==='string'&&Number.isFinite(Date.parse(r.secondaryAt)))&&
    validLatestValidation(r?.latestPrimary,r?.primaryAt)&&validLatestValidation(r?.latestSecondary,r?.secondaryAt)&&
    (r?.repeatValidation===undefined||typeof r.repeatValidation==='boolean')&&
+   (r?.historicalStatus==null||['Approved','For Approval'].includes(r.historicalStatus))&&
    Number.isSafeInteger(r?.revision)&&r.revision>=1&&
    typeof r?.createdAt==='string'&&Number.isFinite(Date.parse(r.createdAt))&&
    typeof r?.updatedAt==='string'&&Number.isFinite(Date.parse(r.updatedAt));

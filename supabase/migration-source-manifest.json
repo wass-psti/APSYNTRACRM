@@ -3654,6 +3654,13 @@
       "file": "20261219154335_cp_oi_native_monetary_precision_01a.sql",
       "bytes": 6094,
       "sha256": "c2fa0e48c8f0b7003adc9f0491546471efb52608cd8bf00bd501be693adf8289"
+    },
+    {
+      "version": "20261220090000",
+      "name": "cp_tl_historical_import_evidence",
+      "file": "20261220090000_cp_tl_historical_import_evidence.sql",
+      "bytes": 16057,
+      "sha256": "3a3e94ce6dad4960b3364607e02ece39aefda24ff4f84d4d9d58a5f0883f46f0"
     }
   ],
   "applied_only": [
