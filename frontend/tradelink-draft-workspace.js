@@ -1733,7 +1733,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const now=new Date();
  const localDateInput=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),
   String(now.getDate()).padStart(2,'0')].join('-');
- return '<section class="tl-draft-panel tl-reference-editor" aria-labelledby="tl-draft-editor-title">'+
+ return '<section class="tl-draft-panel tl-reference-editor" data-tl-editor-module="'+escape(type)+'" aria-labelledby="tl-draft-editor-title">'+
   referenceDocumentHeader(type,editing,live,workflowState,documentId,editing&&row.workflow_state==='approved')+
   moduleNavigation+
   (error&&!contactEmailError?'<p class="tl-draft-feedback" role="alert">'+escape(error)+'</p>':'')+
