@@ -2,7 +2,8 @@
 -- Production contracts remain unchanged.
 CREATE TABLE IF NOT EXISTS private.tradelink_quotation_review_plans(
  document_id uuid NOT NULL,
- revision bigint NOT NULL
+ revision bigint NOT NULL,
+ policy text
 );
 DO $fixture$
 BEGIN
