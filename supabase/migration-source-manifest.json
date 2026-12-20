@@ -3659,8 +3659,8 @@
       "version": "20261220090000",
       "name": "cp_tl_historical_import_evidence",
       "file": "20261220090000_cp_tl_historical_import_evidence.sql",
-      "bytes": 14229,
-      "sha256": "f8a2dbe1fba97366803e25a8b448c37878be20af699ba89bb4c5e27fe30cf711"
+      "bytes": 16057,
+      "sha256": "3a3e94ce6dad4960b3364607e02ece39aefda24ff4f84d4d9d58a5f0883f46f0"
     }
   ],
   "applied_only": [
