@@ -50,6 +50,7 @@ same_asset /APSYNTRACRM/frontend/fueltrans/storage-client.js frontend/fueltrans/
 same_asset /APSYNTRACRM/frontend/fueltrans-lazy.js frontend/fueltrans-lazy.js 200
 same_asset /APSYNTRACRM/frontend/startup-guard.js frontend/startup-guard.js 200
 same_asset /APSYNTRACRM/frontend/apsyntra-styles.bundle.css frontend/apsyntra-styles.bundle.css 200
+same_asset /APSYNTRACRM/frontend/tradelink-monday-ui.css?v=cp-tl-monday-ui-01 frontend/tradelink-monday-ui.css 200
 same_asset /APSYNTRACRM/frontend/apps/Intracom/ui/generated/intracom-react-host.js frontend/apps/Intracom/ui/generated/intracom-react-host.js 200
 same_asset /APSYNTRACRM/frontend/apps/Intracom/ui/generated/intracom-react-host.css frontend/apps/Intracom/ui/generated/intracom-react-host.css 200
 same_asset /APSYNTRACRM/frontend/intracom-host.js frontend/intracom-host.js 200
