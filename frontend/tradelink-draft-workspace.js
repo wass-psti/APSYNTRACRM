@@ -2536,10 +2536,14 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
      view.listPage.totalCount:rows.length)+'</span></h2>'+
    '<div class="tl-reference-repository-buttons">'+
    (canCreate&&TL03_DOMAIN_WRITES_ENABLED?'<a class="primary" href="'+tradeLinkApplicationHref('drafts/quotation')+'">Create New Document</a>':'')+
+   (canManage&&view.sixImportAvailable===true&&!view.error?
+    '<button type="button" class="secondary" data-action="tradelink-six-import"'+
+    (view.busy||view.sixImportBusy?' disabled':'')+'>Import six historical documents</button>':'')+
    '<button type="button" class="secondary" data-action="tradelink-documents-refresh"'+
    (!TL03_DOMAIN_READS_ENABLED||(!view.sharedVisibility&&!canManage&&!canReview&&!canCreate)||view.busy?' disabled':'')+'>Refresh</button>'+
    '</div></div>'+
   (view.error?'<p role="alert">'+escape(view.error)+'</p>':'')+
+  (canManage&&view.sixImportMessage?'<p role="status">'+escape(view.sixImportMessage)+'</p>':'')+
   (view.message?'<p role="status">'+escape(view.message)+'</p>':'')+
   '<div class="tl-document-list-pane">'+renderTradeLinkDraftList(rows,view,canManage,{readOnly:true,canReview,canCreate,actorEmail})+'</div>'+
   (selectedPreview?

@@ -3628,11 +3628,18 @@
       "sha256": "0d46c79f07ab097b3f267dc2b3ea162118e4ddcf383e9edf72cb89c9438096a8"
     },
     {
-      "version": "20261220090000",
+      "version": "20261216180000",
       "name": "cp_tt_change_shift",
-      "file": "20261220090000_cp_tt_change_shift.sql",
-      "bytes": 17895,
-      "sha256": "48ca27cb329957ad303be80a2cd897175fd67b4f6d312d598b4683c720b4ea7c"
+      "file": "20261216180000_cp_tt_change_shift.sql",
+      "bytes": 6418,
+      "sha256": "770521dfacde88ae394e88058ff372a3d6e20d15069e73c1497c7eb95ee44e73"
+    },
+    {
+      "version": "20261220120000",
+      "name": "cp_tt_change_shift_upgrade_1719",
+      "file": "20261220120000_cp_tt_change_shift_upgrade_1719.sql",
+      "bytes": 19615,
+      "sha256": "10b4abd4904649c0205c1fc07cd60178cf48b602fca0f2a3d41707c965a506a0"
     },
     {
       "version": "20261219100000",

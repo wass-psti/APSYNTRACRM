@@ -6113,6 +6113,34 @@ async function readTradeLinkManagementAccess(){
 // missing-function response; never label a partial legacy page as global results.
 let pendingTradeLinkRepeat=null;
 let tradeLinkDocumentsQueryRpcUnavailable=false;
+function tradeLinkSixImportEligible(){
+ return tradeLinkAuthorizedListRoute()&&state.tradeLinkSection==='documents'&&
+  state.boardManage===true&&state.tradeLinkModuleRole==='General Manager';
+}
+async function runTradeLinkSixImport(){
+ if(!tradeLinkSixImportEligible()||state.tradeLinkDraft.sixImportAvailable!==true||state.tradeLinkDraft.sixImportBusy)return;
+ const seq=routeSerial,actor=auth.userId,workspace=state.context?.workspace_id;
+ const same=()=>seq===routeSerial&&auth.userId===actor&&state.context?.workspace_id===workspace&&
+  tradeLinkSixImportEligible();
+ state.tradeLinkDraft={...state.tradeLinkDraft,sixImportBusy:true,sixImportMessage:''};
+ render();
+ try{
+  const receipt=await db.rpc('tl03_six_import_action',{p_execute:true},{requestKind:'mutation'});
+  if(!same())return;
+  if(receipt?.available!==true||!Number.isInteger(receipt.inserted)||!Number.isInteger(receipt.replayed)||
+     receipt.inserted<0||receipt.replayed<0||receipt.inserted+receipt.replayed!==6)
+   throw new Error('The approved batch is unavailable or the receipt could not be verified.');
+  if(receipt.inserted>0)db.invalidateBoardCache(TRADELINK_BOARD_ID,{invalidateContext:false});
+  state.tradeLinkDraft.sixImportMessage=receipt.inserted+' imported; '+receipt.replayed+' already present.';
+  await loadTradeLinkDrafts(seq);
+ }catch(error){
+  if(!same())return;
+  state.tradeLinkDraft.sixImportMessage='The import could not be confirmed. Refresh, then retry the same batch.';
+ }finally{
+  if(same()){state.tradeLinkDraft.sixImportBusy=false;render();}
+ }
+}
+
 async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
  if(!tradeLinkAuthorizedListRoute()||!TL03_DOMAIN_READS_ENABLED||
   state.tradeLinkDraft.busy||(!tradeLinkCanCreate()&&state.tradeLinkSection!=='documents'&&!state.tradeLinkDraft.editRequestId))return;
@@ -6153,6 +6181,14 @@ async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
      pageIndex:pageRequest?.pageIndex??0};
    }
    result={...result,assignedOnly:false,sharedVisibility:true};
+   result.sixImportAvailable=false;
+   if(same()&&state.boardManage===true&&state.tradeLinkModuleRole==='General Manager'){
+    try{
+     const batch=await db.rpc('tl03_six_import_action',{p_execute:false},{requestKind:'read'});
+     result.sixImportAvailable=batch?.available===true;
+    }catch{/* The temporary action can be absent; register reads remain independent. */}
+   }
+
   }else{
    result=await tradeLinkDraftWorkspace.list();
    try{result.quotationConfiguration=await tradeLinkDraftWorkspace.quotationConfiguration(null);}catch{result.quotationConfiguration=null;}
@@ -13378,6 +13414,7 @@ async function action(name,button){
  case 'tradelink-operational-reopen':{
   await operateTradeLinkDocument(button.dataset.id,'reopen');break;
  }
+ case 'tradelink-six-import':{await runTradeLinkSixImport();break;}
  case 'tradelink-documents-refresh':{
   if(tradeLinkAuthorizedListRoute()&&state.tradeLinkSection==='documents'){
    const page=state.tradeLinkDraft.listPage;

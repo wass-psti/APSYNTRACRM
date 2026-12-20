@@ -63,3 +63,14 @@ test('detail prefers authoritative individual read over stale list projection',(
  assert.match(html,/Historical: For Approval/);
  assert.equal((html.match(/Historical: Approved/g)||[]).length,1);
 });
+
+test('temporary six-record action is visible only for an available management batch',()=>{
+ const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true};
+ const renderAction=(extra,canManage=true)=>renderTradeLinkDocumentRepository({
+  detail,workspaceId:workspace,view:{...view,...extra},canManage});
+ assert.doesNotMatch(renderAction({}),/tradelink-six-import/);
+ assert.doesNotMatch(renderAction({sixImportAvailable:true},false),/tradelink-six-import/);
+ assert.doesNotMatch(renderAction({sixImportAvailable:true,error:'Not verified'}),/tradelink-six-import/);
+ assert.match(renderAction({sixImportAvailable:true}),/data-action="tradelink-six-import">Import six historical documents/);
+ assert.match(renderAction({sixImportAvailable:true,sixImportBusy:true}),/data-action="tradelink-six-import" disabled>/);
+});
