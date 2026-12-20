@@ -1906,6 +1906,10 @@ const tradeLinkWorkflowLabel=value=>({
  completed:'Completed',cancelled:'Cancelled','under-negotiation':'Under Negotiation',
  expired:'Expired','on-hold':'On-hold',won:'Won',lost:'Lost',delivered:'Delivered',closed:'Closed'
 })[value]||String(value||'—');
+export function renderTradeLinkHistoricalStatus(status){
+ if(!['Approved','For Approval'].includes(status))return '';
+ return '<span class="tl-draft-badge" data-tradelink-historical-status>Historical: '+escape(status)+'</span>';
+}
 function renderTradeLinkWorkflowBadge(value,archived){
  const status=String(value||'draft');
  return '<span class="tl-doc-status tl-doc-status--'+escape(status)+'">'+
@@ -2250,7 +2254,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
       '<td class="tl-ref-module">'+escape(tradeLinkDocumentLabel(row.documentType))+'</td>'+
       '<td class="tl-ref-created-at">'+renderTradeLinkTimestamp(row.createdAt)+'</td>'+
       '<td class="tl-ref-updated-at">'+renderTradeLinkTimestamp(row.updatedAt)+'</td>'+
-      '<td class="tl-ref-workflow-status">'+renderTradeLinkWorkflowBadge(row.workflowState,row.archived)+'</td>'+
+      '<td class="tl-ref-workflow-status">'+renderTradeLinkWorkflowBadge(row.workflowState,row.archived)+renderTradeLinkHistoricalStatus(row.historicalStatus)+'</td>'+
       (canManage?'<td class="tl-ref-visibility-column">'+renderTradeLinkVisibilityBadge(row.hidden)+'</td>':'')+
       '<td class="tl-ref-revision-column"><span class="tl-ref-revision">'+escape(tradeLinkDisplayRevision(row.revision,row.createdAt))+'</span></td>'+
       (readOnly?'<td class="tl-ref-actions-cell">'+(
@@ -2522,7 +2526,7 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
  const linked=pageRow&&matchesSelection(pageRow)?pageRow:verifiedRow;
  let selectedPreview='';
  if(linked&&selectedRecord){
-  try{selectedPreview=renderTradeLinkSavedDocumentPreview(selectedRecord,workspaceId,selection.documentId);}
+  try{selectedPreview=renderTradeLinkSavedDocumentPreview(selectedRecord,workspaceId,selection.documentId)+renderTradeLinkHistoricalStatus(linked.historicalStatus);}
   catch{selectedPreview='';}
  }
  return '<section class="tl-content-panel tl-document-repository" data-tl-screen="documents" aria-labelledby="tl-domain-repository-title">'+
