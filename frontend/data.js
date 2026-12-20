@@ -262,6 +262,7 @@ const DOMAIN_MUTATION_RPC=new Set([
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([
+ 'tl03_six_import_action',
  // Volatile receipt lookup takes a transaction advisory lock; do not coalesce
  // or retry it, but it must not invalidate an unrelated signed workspace read.
  'mrh_material_create_receipt',
