@@ -1,0 +1,139 @@
+/* CP-TT-CHANGE-SHIFT-03: Change Shift dialog in the TimeTracker Clock palette.
+ * The dialog is appended to <body>, outside #app, so it carries its own tokens. */
+dialog.tt-shift-dialog {
+  --shift-surface: #fff;
+  --shift-panel: #e6f1fb;
+  --shift-ink: #24205f;
+  --shift-text: #17171c;
+  --shift-muted: #59595d;
+  --shift-line: #dedee2;
+  --shift-accent: #4f43b1;
+  --shift-accent-hover: #40359a;
+  --shift-accent-soft: #eeebfc;
+  --shift-ok: #1f7a4d;
+  --shift-ok-soft: #e7f6ee;
+  --shift-warn: #a33a1f;
+  --shift-warn-soft: #fdeee9;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--shift-line);
+  border-radius: 20px;
+  background: var(--shift-surface);
+  color: var(--shift-text);
+  box-shadow: 0 24px 60px rgb(20 18 58 / 22%), 0 2px 8px rgb(20 18 58 / 8%);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color-scheme: light;
+}
+dialog.tt-shift-dialog::backdrop { background: rgb(20 18 58 / 38%); backdrop-filter: blur(2px); }
+dialog.tt-shift-dialog[open] { animation: tt-shift-in .16s ease-out; }
+@keyframes tt-shift-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+.tt-shift-dialog .tt-shift-form { display: grid; gap: 16px; padding: 22px; margin: 0; }
+.tt-shift-dialog .tt-shift-icon { width: 18px; height: 18px; flex: none; }
+.tt-shift-dialog .tt-shift-icon.is-up { transform: rotate(180deg); }
+
+.tt-shift-dialog .tt-shift-head { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; }
+.tt-shift-dialog .tt-shift-badge {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+  background: var(--shift-accent-soft); color: var(--shift-accent);
+}
+.tt-shift-dialog .tt-shift-badge .tt-shift-icon { width: 20px; height: 20px; }
+.tt-shift-dialog h2 {
+  margin: 0; color: var(--shift-ink); font-family: Montserrat, Inter, system-ui, sans-serif;
+  font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: 0;
+}
+.tt-shift-dialog #tt-shift-intro { margin: 2px 0 0; color: var(--shift-muted); font-size: 13px; }
+.tt-shift-dialog .tt-shift-close {
+  display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -6px 0 0; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--shift-muted); cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-close:hover:not(:disabled) { background: var(--shift-accent-soft); color: var(--shift-accent); }
+
+.tt-shift-dialog .tt-shift-time {
+  display: grid; gap: 12px; margin: 0; padding: 16px; border: 0; border-radius: 14px; background: var(--shift-panel);
+}
+.tt-shift-dialog .tt-shift-time legend {
+  float: left; width: 100%; margin: 0; padding: 0; color: var(--shift-ink);
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+}
+.tt-shift-dialog .tt-shift-time legend span { margin-left: 6px; color: var(--shift-muted); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.tt-shift-dialog .tt-shift-picker { display: flex; align-items: center; justify-content: center; gap: 8px; clear: both; }
+.tt-shift-dialog .tt-shift-segment { display: grid; justify-items: center; gap: 2px; }
+.tt-shift-dialog .tt-shift-step {
+  display: grid; place-items: center; width: 64px; height: 26px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--shift-accent); cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-step:hover:not(:disabled) { background: rgb(79 67 177 / 10%); }
+.tt-shift-dialog .tt-shift-value {
+  width: 64px; height: 56px; padding: 0; border: 1px solid var(--shift-line); border-radius: 12px;
+  background: var(--shift-surface); color: var(--shift-ink); text-align: center;
+  font-family: inherit; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.tt-shift-dialog .tt-shift-value:focus { border-color: var(--shift-accent); outline: 2px solid rgb(79 67 177 / 25%); outline-offset: 1px; }
+.tt-shift-dialog .tt-shift-colon { color: var(--shift-ink); font-size: 28px; font-weight: 700; line-height: 1; }
+.tt-shift-dialog .tt-shift-period {
+  display: grid; gap: 4px; margin-left: 6px; padding: 4px; border-radius: 12px; background: var(--shift-surface);
+  border: 1px solid var(--shift-line);
+}
+.tt-shift-dialog .tt-shift-period button {
+  min-width: 52px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--shift-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-period button.is-selected { background: var(--shift-accent); color: #fff; }
+.tt-shift-dialog .tt-shift-period button:hover:not(.is-selected):not(:disabled) { background: var(--shift-accent-soft); color: var(--shift-accent); }
+
+.tt-shift-dialog .tt-shift-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tt-shift-dialog .tt-shift-quick button {
+  padding: 6px 12px; border: 1px solid rgb(79 67 177 / 30%); border-radius: 999px; background: var(--shift-surface);
+  color: var(--shift-accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-quick button:hover:not(:disabled) { background: var(--shift-accent-soft); }
+
+.tt-shift-dialog .tt-shift-summary { margin: 0; min-height: 1.45em; color: var(--shift-muted); font-size: 13px; text-align: center; }
+.tt-shift-dialog .tt-shift-summary strong { color: var(--shift-ink); font-weight: 600; }
+.tt-shift-dialog .tt-shift-error {
+  margin: -6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--shift-warn-soft);
+  color: var(--shift-warn); font-size: 13px; font-weight: 500;
+}
+.tt-shift-dialog .tt-shift-location {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px;
+  background: var(--shift-accent-soft); color: var(--shift-accent); font-size: 13px; font-weight: 500;
+}
+.tt-shift-dialog .tt-shift-location.is-pending .tt-shift-icon { animation: tt-shift-pulse 1.2s ease-in-out infinite; }
+.tt-shift-dialog .tt-shift-location.is-ready { background: var(--shift-ok-soft); color: var(--shift-ok); }
+.tt-shift-dialog .tt-shift-location.is-error { background: var(--shift-warn-soft); color: var(--shift-warn); }
+@keyframes tt-shift-pulse { 50% { opacity: .35; } }
+
+.tt-shift-dialog .tt-shift-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tt-shift-dialog .tt-shift-actions button {
+  min-height: 44px; padding: 10px 14px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-cancel { border: 1px solid var(--shift-accent); background: var(--shift-surface); color: var(--shift-accent); }
+.tt-shift-dialog .tt-shift-cancel:hover:not(:disabled) { background: var(--shift-accent-soft); }
+.tt-shift-dialog .tt-shift-save { border: 0; background: var(--shift-accent); color: #fff; }
+.tt-shift-dialog .tt-shift-save:hover:not(:disabled) { background: var(--shift-accent-hover); }
+.tt-shift-dialog button:disabled, .tt-shift-dialog input:disabled { opacity: .55; cursor: not-allowed; }
+.tt-shift-dialog button:focus-visible { outline: 2px solid var(--shift-accent); outline-offset: 2px; }
+
+html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog {
+  --shift-surface: #242832; --shift-panel: #293d59; --shift-ink: #e2dfff; --shift-text: #edf0f7;
+  --shift-muted: #bec8d9; --shift-line: #495365; --shift-accent: #8f82ff; --shift-accent-hover: #a59bff;
+  --shift-accent-soft: #373d64; --shift-ok: #8fe0b5; --shift-ok-soft: #1d3a2d; --shift-warn: #ffb4a1; --shift-warn-soft: #4a2a22;
+  color-scheme: dark;
+}
+html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog .tt-shift-save,
+html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog .tt-shift-period button.is-selected { background: #6555ce; }
+html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+
+@media (max-width: 420px) {
+  .tt-shift-dialog .tt-shift-form { padding: 18px; }
+  .tt-shift-dialog .tt-shift-value, .tt-shift-dialog .tt-shift-step { width: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.tt-shift-dialog[open], .tt-shift-dialog .tt-shift-location.is-pending .tt-shift-icon { animation: none; }
+}
