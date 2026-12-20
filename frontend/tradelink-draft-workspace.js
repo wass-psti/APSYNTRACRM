@@ -289,12 +289,20 @@ export function parseTradeLinkDraftForm(fields,{
   'verifiedBy','verifiedByEmail','approvedBy','approvedByEmail']){
   if((!automatic&&!approvalFree&&!singleApproval)||!['verifiedBy','verifiedByEmail','approvedBy','approvedByEmail'].includes(key))addText(key);
  }
- if(type==='quotation'||type==='delivery')addText('customerAddress');
- if(type==='delivery'){
-  for(const key of ['customerEmail','customerPhone','customerTin','paymentTerms'])addText(key);
-  if(draft.customerEmail&&(draft.customerEmail.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.customerEmail)))throw new ApiError('Invalid Delivery Receipt client email.',400);
-  const paymentChoices=['Due on Receipt','COD (Cash on Delivery)','15 Days PDC','30 Days PDC','50% DP-Balance upon completion','Advance payment prior to delivery','Installment plans','30 Days Net','45 Days Net','60 Days Net','90 Days Net'];
-  if(draft.paymentTerms&&!paymentChoices.includes(draft.paymentTerms))throw new ApiError('Invalid Delivery Receipt payment terms.',400);
+ for(const key of ['customerAddress','customerEmail','customerPhone','customerTin'])addText(key);
+ if(type!=='quotation'&&draft.customerEmail&&(draft.customerEmail.length>254||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.customerEmail)))
+  throw new ApiError(type==='delivery'?'Invalid Delivery Receipt client email.':'Invalid TradeLink contact email.',400);
+ const addCommercialValue=key=>{
+  const selected=value(key);
+  const text=selected===QUOTATION_CUSTOM_CHOICE?value(key+'Custom'):selected;
+  if(text.length>5000)throw new ApiError('Invalid TradeLink '+key+'.',400);
+  if(text)draft[key]=text;
+ };
+ addCommercialValue('paymentTerms');
+ if(type==='quotation'||type==='po'){
+  addCommercialValue('validity');
+  addCommercialValue('deliveryCommitment');
  }
  const validDocumentDate=value=>!value||/^\d{4}-\d{2}-\d{2}$/.test(value)&&
   Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
@@ -317,7 +325,6 @@ export function parseTradeLinkDraftForm(fields,{
  }
  if(priced){
   const method=value('discountType'),rawDiscount=value('discountValue');
-  const rawRate=value('exchangeRate');
   const amount=v=>/^\d+(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v))&&
    Number(v)>=0&&Number(v)<=1000000000000;
   if(method){
@@ -330,11 +337,13 @@ export function parseTradeLinkDraftForm(fields,{
     throw new ApiError('Invalid TradeLink discount value.',400);
    draft.discountValue=Number(rawDiscount);
   }
-  if(rawRate&&draft.currency!=='PHP'){
-   if(!amount(rawRate)||Number(rawRate)===0)
-    throw new ApiError('Invalid TradeLink PHP exchange rate.',400);
-   draft.exchangeRate=Number(rawRate);
-  }
+ }
+ const rawRate=value('exchangeRate');
+ if((priced||type==='payment')&&rawRate&&draft.currency&&draft.currency!=='PHP'){
+  if(!/^\d+(?:\.\d+)?$/.test(rawRate)||!Number.isFinite(Number(rawRate))||
+     Number(rawRate)<=0||Number(rawRate)>1000000000000)
+   throw new ApiError('Invalid TradeLink PHP exchange rate.',400);
+  draft.exchangeRate=Number(rawRate);
  }
  const lineValues=name=>{
   const raw=typeof fields.getAll==='function'?fields.getAll(name):[fields.get(name)];
@@ -394,10 +403,16 @@ export function parseTradeLinkDraftForm(fields,{
   }
  }
  if(type==='payment'){
-  for(const key of ['paymentParticulars','receivedBy','verifiedBy','bankName','chequeNumber'])
-   addText(key);
+  const paymentForm=value('paymentForm');
+  if(paymentForm&&!['cash','cheque','legacy-mixed'].includes(paymentForm))
+   throw new ApiError('Invalid TradeLink form of payment.',400);
+  if(paymentForm==='cash'||paymentForm==='cheque')draft.paymentForm=paymentForm;
+  for(const key of ['paymentParticulars','receivedBy','verifiedBy'])addText(key);
+  if(paymentForm!=='cash')for(const key of ['bankName','chequeNumber'])addText(key);
   let amount=0;
-  for(const key of ['cashAmount','chequeAmount']){
+  const paymentAmounts=paymentForm==='cash'?['cashAmount']:
+   paymentForm==='cheque'?['chequeAmount']:['cashAmount','chequeAmount'];
+  for(const key of paymentAmounts){
    const raw=value(key);
    if(!raw)continue;
    if(!/^\d+(?:\.\d+)?$/.test(raw))
@@ -430,12 +445,6 @@ export function parseTradeLinkDraftForm(fields,{
    for(const key of ['customerTin','verifiedBy','approvedBy'])
     addText(key,{required:true});
   }else if(type==='quotation'){
-   for(const key of ['customerEmail','customerPhone'])addText(key);
-   for(const key of ['validity','deliveryCommitment','paymentTerms']){
-    const text=value(key)===QUOTATION_CUSTOM_CHOICE?value(key+'Custom'):value(key);
-    if(text.length>5000)throw new ApiError('Invalid TradeLink '+key+'.',400);
-    if(text)draft[key]=text;
-   }
    if(!approvalFree&&!automatic)addText('approvedBy');
    if(!incompleteQuotationSave&&((!draft.customerEmail&&!draft.customerPhone)||
      !draft.validity||!draft.deliveryCommitment||
@@ -446,8 +455,7 @@ export function parseTradeLinkDraftForm(fields,{
    if(draft.customerPhone&&!quotationPhoneValid(draft.customerPhone))
     throw new ApiError('Invalid Quotation contact phone. Enter a phone number in Client phone.',400);
   }else if(type==='po'){
-   for(const key of ['poNumber','targetDeliveryDate','paymentTerms',
-    'verifiedBy','approvedBy']){
+   for(const key of ['poNumber','targetDeliveryDate','verifiedBy','approvedBy']){
     if(!approvalFree||!['verifiedBy','approvedBy'].includes(key))addText(key);
    }
    if(!draft.paymentTerms||(!approvalFree&&((!draft.verifiedBy&&!(executivePreview&&draft.approvedBy==='asenagan@watchdogautomation.com.ph'))||!draft.approvedBy))||
@@ -1403,29 +1411,66 @@ const quotationCommercialChoices={
   customLabel:'Others (Custom Date)',customInput:'Custom validity date',
   values:TRADELINK_COMMERCIAL_SUGGESTIONS.validity}
 };
-function quotationCommercialField(name,savedValue,customValue=''){
- const config=quotationCommercialChoices[name];
+function quotationCommercialField(name,savedValue,customValue='',{label,required=true}={}){
+ const original=quotationCommercialChoices[name];
+ const mondayPaymentTerms=name==='paymentTerms'&&label==='Payment Terms';
+ const config=mondayPaymentTerms?{...original,values:TRADELINK_COMMERCIAL_SUGGESTIONS.paymentTerms,
+  customLabel:'Others (Custom)',customInput:'Custom Payment Terms'}:original;
  const text=String(savedValue??'');
  const custom=text===QUOTATION_CUSTOM_CHOICE||text!==''&&!config.values.includes(text);
  const selected=custom?QUOTATION_CUSTOM_CHOICE:text;
  const customText=custom&&text!==QUOTATION_CUSTOM_CHOICE?text:customValue;
  const id='tl-quotation-'+name;
  return '<div class="tl-draft-field" data-tl-commercial-choice>'+
-  '<label for="'+id+'"><span>'+escape(config.label)+'</span></label>'+
-  '<select id="'+id+'" name="'+name+'" required aria-controls="'+id+'-custom">'+
+  '<label for="'+id+'"><span>'+escape(label||config.label)+'</span></label>'+
+  '<select id="'+id+'" name="'+name+'"'+(required?' required':'')+' aria-controls="'+id+'-custom">'+
    options([['',config.placeholder],...config.values.map(v=>[v,v]),[QUOTATION_CUSTOM_CHOICE,config.customLabel]],selected)+'</select>'+
   '<div id="'+id+'-custom" data-tl-commercial-custom'+(custom?'':' hidden')+'>'+
    '<label class="tl-draft-field"><span>'+escape(config.customInput)+'</span>'+
    '<input name="'+name+'Custom" value="'+escape(customText)+'" maxlength="5000"'+
    placeholderAttribute(name==='validity'?'Enter date or custom validity':name==='paymentTerms'?'Enter custom payment terms':'Enter custom delivery time')+(custom?' required':'')+'></label></div></div>';
 }
-function commercialSuggestionLists(type){
- if(type!=='po')return '';
- return '<div class="tl-reference-suggestion-lists">'+
-  Object.entries(TRADELINK_COMMERCIAL_SUGGESTIONS).map(([name,values])=>
-   '<datalist id="tl-suggest-'+name+'">'+
-   values.map(value=>'<option value="'+escape(value)+'"></option>').join('')+
-   '</datalist>').join('')+'</div>';
+function paymentInstrumentGroup(data,fieldValue,unit){
+ const savedMode=Number(data.cashAmount)>0&&Number(data.chequeAmount)>0?'legacy-mixed':
+  data.paymentForm||(Number(data.chequeAmount)>0?'cheque':'cash');
+ const recoveredMode=fieldValue('paymentForm',savedMode);
+ const mode=recoveredMode==='cash'||recoveredMode==='cheque'||
+  recoveredMode==='legacy-mixed'&&savedMode==='legacy-mixed'?recoveredMode:savedMode;
+ const hasLegacyOption=savedMode==='legacy-mixed';
+ const choice=[['cash','Cash'],['cheque','Cheque'],
+  ...(hasLegacyOption?[['legacy-mixed','Existing cash and cheque']]:[])];
+ const numeric='type="number" min="0" max="1000000000000" step="any"';
+ const disabled=kind=>mode!==kind&&mode!=='legacy-mixed';
+ return '<fieldset id="tl-section-items" class="tl-draft-lines tl-reference-payment"><legend>Form of Payment</legend>'+
+  '<label class="tl-draft-field"><span>Form of Payment</span><select name="paymentForm">'+
+  options(choice,mode)+'</select></label>'+
+  '<fieldset class="tl-draft-lines" aria-label="Cash details" data-tl-payment-instrument="cash"'+
+   (disabled('cash')?' hidden disabled':'')+'>'+
+   moneyField('Cash Amount','cashAmount',fieldValue('cashAmount',data.cashAmount??''),unit,numeric)+
+  '</fieldset>'+
+  '<fieldset class="tl-draft-lines" aria-label="Cheque details" data-tl-payment-instrument="cheque"'+
+   (disabled('cheque')?' hidden disabled':'')+'>'+
+   field('Bank Name','bankName',fieldValue('bankName',data.bankName||''),'maxlength="5000"')+
+   field('Cheque Number','chequeNumber',fieldValue('chequeNumber',data.chequeNumber||''),'maxlength="5000"')+
+   moneyField('Cheque Amount','chequeAmount',fieldValue('chequeAmount',data.chequeAmount??''),unit,numeric)+
+  '</fieldset>'+
+  '<label class="tl-draft-field"><span>Payment Particulars</span>'+
+   '<textarea name="paymentParticulars" rows="2" maxlength="5000" placeholder="Enter payment particulars" required>'+
+    escape(fieldValue('paymentParticulars',data.paymentParticulars||''))+'</textarea></label>'+
+  '</fieldset>';
+}
+/** Sync presentation without discarding unsaved values in the inactive branch. */
+export function updateTradeLinkPaymentInstrumentFields(form){
+ const mode=form?.querySelector?.('[name="paymentForm"]')?.value;
+ if(!mode)return;
+ for(const section of form.querySelectorAll('[data-tl-payment-instrument]')){
+  section.disabled=section.hidden=mode!=='legacy-mixed'&&mode!==section.dataset.tlPaymentInstrument;
+ }
+ const exchange=form.querySelector('[data-tl-payment-exchange]');
+ if(exchange){
+  const unit=currencyUnit(form.querySelector('[name="currency"]')?.value);
+  exchange.disabled=exchange.hidden=unit==='PHP'||unit==='—';
+ }
 }
 /** Contextual document guidance is presentation-only and never a server verdict. */
 export const TRADELINK_MODULE_GUIDANCE=Object.freeze({
@@ -1509,6 +1554,8 @@ export function updateTradeLinkLineRowTotals(form){
  for(const row of form.querySelectorAll('[data-tradelink-line-item]')){
   const priceField=row.querySelector('.tl-ref-item-price'),target=row.querySelector('[data-tradelink-line-total]');
   if(priceField&&pricingControl){priceField.hidden=!enabled;const input=priceField.querySelector('[name="lineUnitPrice"]');if(input)input.required=enabled;}
+  const serialField=row.querySelector('[data-tl-delivery-serial]');
+  if(serialField&&pricingControl)serialField.hidden=enabled;
   if(target&&pricingControl)target.hidden=!enabled;
   if(!target)continue;
   if(!pricingControl){
@@ -1561,8 +1608,8 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
      '<input name="lineUnit" value="'+escape(item.unit??'')+'" maxlength="120" placeholder="Enter unit"></label>':
     '<input type="hidden" name="lineUnit" value="'+escape(item.unit??'')+'">'))+
   (type==='delivery'&&note?'<input type="hidden" name="lineSerialNumber" value="">':'')+
-  (type==='delivery'&&!note?field('Serial / asset no.','lineSerialNumber',
-    item.serialNumber??'','maxlength="120"'):'')+
+  (type==='delivery'&&!note?'<div data-tl-delivery-serial'+(deliveryPriced?' hidden':'')+'>'+
+    field('Serial No.','lineSerialNumber',item.serialNumber??'','maxlength="120"','Serial No.')+'</div>':'')+
   ((showPrice||type==='delivery')&&!note?'<output class="tl-ref-item-total" data-tradelink-line-total aria-label="Line amount"'+(type==='delivery'&&!deliveryPriced?' hidden':'')+'>'+
    (deliveryPriced?(tradeLinkExactLineCents(item.quantity,item.unitPrice)===null?'—':formatTradeLinkCents(tradeLinkExactLineCents(item.quantity,item.unitPrice))+' '+escape(currency)):(tradeLinkLineAmount(item)===null?'—':escape(formatTradeLinkAmount(tradeLinkLineAmount(item)))+' '+escape(currency)))+'</output>':'')+
   '<div class="tl-ref-item-actions">'+
@@ -1737,25 +1784,25 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
     '</div>'+
    '</section>'+
    '<section id="tl-section-client" class="tl-reference-form-section tl-reference-client">'+
-    '<h4>Client Information</h4>'+
+    '<h4>'+(type==='po'?'Supplier Information':'Client Information')+'</h4>'+
     '<div class="tl-draft-form-grid">'+
      field(commonPartyLabel,'customerName',fieldValue('customerName',data.customerName||''),
       'maxlength="5000"'+(physical||payment||priced?' required':''),partyPlaceholders[type])+
      field('Contact Person','customerContact',fieldValue('customerContact',data.customerContact||''),
       'maxlength="5000"','Enter contact person name')+
-     (type==='quotation'||type==='delivery'?'<label class="tl-draft-field tl-reference-address-field"><span>Client Address</span>'+
+     '<label class="tl-draft-field tl-reference-address-field"><span>Client Address</span>'+
       '<textarea name="customerAddress" rows="2" maxlength="5000" placeholder="Enter client address">\n'+
-      escape(fieldValue('customerAddress',data.customerAddress||''))+'</textarea></label>':'')+
-     (type==='delivery'?field('Client email','customerEmail',fieldValue('customerEmail',data.customerEmail||''),'type="email" autocomplete="email" maxlength="254"')+
+      escape(fieldValue('customerAddress',data.customerAddress||''))+'</textarea></label>'+
+     (type!=='quotation'?field('Client email','customerEmail',fieldValue('customerEmail',data.customerEmail||''),'type="email" autocomplete="email" maxlength="254"')+
       field('Contact Number','customerPhone',fieldValue('customerPhone',data.customerPhone||''),'type="tel" inputmode="tel" autocomplete="tel" maxlength="100"')+
-      '<label class="tl-draft-field"><span>Payment Terms</span><select name="paymentTerms">'+
-      options([['','Select payment terms...'],['Due on Receipt','Due on Receipt'],['COD (Cash on Delivery)','COD (Cash on Delivery)'],['15 Days PDC','15 Days PDC'],['30 Days PDC','30 Days PDC'],['50% DP-Balance upon completion','50% DP-Balance upon completion'],['Advance payment prior to delivery','Advance payment prior to delivery'],['Installment plans','Installment plans'],['30 Days Net','30 Days Net'],['45 Days Net','45 Days Net'],['60 Days Net','60 Days Net'],['90 Days Net','90 Days Net']],fieldValue('paymentTerms',data.paymentTerms||''))+'</select></label>':'')+
+      quotationCommercialField('paymentTerms',fieldValue('paymentTerms',data.paymentTerms||''),fieldValue('paymentTermsCustom',''),{label:'Payment Terms',required:type==='po'}):'')+
      field(physical?'Source reference':'Reference information','referenceNumber',
       fieldValue('referenceNumber',data.referenceNumber||''),
       'maxlength="5000"'+(physical?' required':''),physical?'Enter shipment reference':'PO Number / Reference #')+
      field('Due date (optional)','dueDate',fieldValue('dueDate',data.dueDate||''),'type="date"')+
-     (type==='esi'||type==='delivery'?field(type==='delivery'?'Customer TIN (for official invoices)':'Client tax identity / TIN','customerTin',
-      fieldValue('customerTin',data.customerTin||''),(type==='esi'?'maxlength="5000" required':'maxlength="5000"')):'')+
+     field(type==='po'?'Supplier TIN':type==='esi'?'Client tax identity / TIN':
+      type==='delivery'?'Customer TIN (for official invoices)':'Customer TIN','customerTin',
+      fieldValue('customerTin',data.customerTin||''),(type==='esi'?'maxlength="5000" required':'maxlength="5000"'))+
      (type==='quotation'?
       '<label class="tl-draft-field"><span>Quotation commercial status</span><select name="quoteStatus">'+
        options([['','Not recorded'],['Working on it','Working on it'],['Sent','Sent'],['Client Review','Client Review'],
@@ -1774,26 +1821,19 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
        'maxlength="5000"')+
       field('Target delivery date','targetDeliveryDate',
        fieldValue('targetDeliveryDate',data.targetDeliveryDate||''),'type="date" required')+
-      field('Payment terms','paymentTerms',fieldValue('paymentTerms',data.paymentTerms||''),
-       'maxlength="5000" list="tl-suggest-paymentTerms" required'):'')+
+      quotationCommercialField('validity',fieldValue('validity',data.validity||''),fieldValue('validityCustom',''),{label:'Validity of PO',required:false})+
+      quotationCommercialField('deliveryCommitment',fieldValue('deliveryCommitment',data.deliveryCommitment||''),fieldValue('deliveryCommitmentCustom',''),{label:'Delivery Commitment',required:false}):'')+
      '<label class="tl-draft-field tl-reference-currency-field"><span>Currency</span>'+
       '<select name="currency" aria-describedby="tl-reference-currency-help">'+
        options(currencies.map(v=>[v,v]),fieldValue('currency',data.currency||'PHP'))+'</select>'+
       '<small id="tl-reference-currency-help">ISO currency code saved with this Draft revision. Currency conversion is never inferred.</small></label>'+
-
+     (payment?'<fieldset data-tl-payment-exchange'+(inputUnit==='PHP'?' hidden disabled':'')+'>'+
+      field('Exchange Rate (PHP)','exchangeRate',fieldValue('exchangeRate',data.exchangeRate??''),
+       'type="number" min="0" max="1000000000000" step="any"','PHP per unit of selected currency')+'</fieldset>':'')+
     '</div>'+
-   '</section>'+commercialSuggestionLists(type)+
+   '</section>'+
    (payment?
-    '<fieldset id="tl-section-items" class="tl-draft-lines tl-reference-payment"><legend>Form of Payment</legend>'+
-     field('Payment particulars','paymentParticulars',fieldValue('paymentParticulars',data.paymentParticulars||''),
-      'maxlength="5000" required')+
-     moneyField('Cash amount','cashAmount',fieldValue('cashAmount',data.cashAmount??''),
-      inputUnit,'type="number" min="0" max="1000000000000" step="any"')+
-     moneyField('Cheque amount','chequeAmount',fieldValue('chequeAmount',data.chequeAmount??''),
-      inputUnit,'type="number" min="0" max="1000000000000" step="any"')+
-     field('Bank name (for cheque)','bankName',fieldValue('bankName',data.bankName||''),'maxlength="5000"')+
-     field('Cheque number (for cheque)','chequeNumber',fieldValue('chequeNumber',data.chequeNumber||''),'maxlength="5000"')+
-    '</fieldset>'+
+    paymentInstrumentGroup(data,fieldValue,inputUnit)+
     '<p class="muted">Payment amounts are unsaved estimates. This form does not receive or verify funds.</p>':
     '<fieldset id="tl-section-items" class="tl-draft-lines tl-reference-items"><legend>Items</legend>'+
      '<div class="tl-ref-items-toolbar">'+

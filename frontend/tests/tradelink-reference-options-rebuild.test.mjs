@@ -15,8 +15,8 @@ const render=type=>renderTradeLinkDraftWorkspace({detail,workspaceId:workspace,
 test('reference options preserve user-editable commercial terms',()=>{
  const quote=render('quotation');
  const po=render('po');
- assert.match(po,/name="paymentTerms"[^>]+list="tl-suggest-paymentTerms"/);
- assert.match(po,/<datalist id="tl-suggest-paymentTerms">/);
+ assert.match(po,/<select[^>]+name="paymentTerms"/);
+ assert.match(po,/name="paymentTermsCustom"/);
  for(const html of [quote,po]){
   assert.match(html,/value="COD \(Cash on Delivery\)"/);
   assert.match(html,/value="90 Days Net"/);
@@ -29,7 +29,8 @@ test('reference options preserve user-editable commercial terms',()=>{
  assert.match(quote,/value="24 Weeks"/);
  assert.equal(TRADELINK_COMMERCIAL_SUGGESTIONS.validity.length,6);
  for(const type of ['esi','packing','delivery','payment']){
-  assert.doesNotMatch(render(type),/tl-suggest-paymentTerms/);
+  assert.match(render(type),/<select[^>]+name="paymentTerms"/);
+  assert.match(render(type),/name="paymentTermsCustom"/);
  }
 });
 

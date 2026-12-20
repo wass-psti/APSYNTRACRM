@@ -7,7 +7,7 @@ export const RECOVERY_FIELDS=Object.freeze([
  'documentType','documentNumber','documentStatus','date','dueDate','vendorId','quoteStatus',
  'customerName','customerContact','customerAddress','referenceNumber','customerTin','customerEmail','customerPhone','drIncludePricing','currency',
  'vatType','discountType','discountValue','exchangeRate','checkedBy','deliveredBy','receivedBy',
- 'verifiedBy','approvedBy','verifiedByEmail','approvedByEmail','paymentParticulars','cashAmount',
+ 'verifiedBy','approvedBy','verifiedByEmail','approvedByEmail','paymentForm','paymentParticulars','cashAmount',
  'chequeAmount','bankName','chequeNumber','validity','deliveryCommitment','paymentTerms',
  'validityCustom','deliveryCommitmentCustom','paymentTermsCustom',
  'targetDeliveryDate','poNumber','remarks','terms',

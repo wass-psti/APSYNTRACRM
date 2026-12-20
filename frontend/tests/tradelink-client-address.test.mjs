@@ -13,10 +13,11 @@ const detail={board:{id:TRADELINK_BOARD_ID,workspace_id:ws,name:'TradeLink',stat
 const form=(value)=>new Map(Object.entries({documentType:'quotation',documentNumber:'Q-TEST-ADDRESS',customerName:'Synthetic client',customerAddress:value}));
 const render=view=>renderTradeLinkDraftWorkspace({detail,workspaceId:ws,view,canManage:true});
 const parse=value=>parseTradeLinkDraftForm(form(value),{purpose:'save'});
-test('optional multiline Client Address appears immediately after Client Name only in Quotation',()=>{
+test('optional multiline Client Address appears in Quotation and the other document types',()=>{
  const html=render(initialTradeLinkDraftView('quotation'));
  assert.match(html,/Client Information[\s\S]*name="customerName"[\s\S]*Client Address<\/span><textarea name="customerAddress" rows="2" maxlength="5000" placeholder="Enter client address">/);
- assert.doesNotMatch(render(initialTradeLinkDraftView('po')),/<textarea name="customerAddress"/);
+ for(const type of ['esi','packing','delivery','payment','po'])
+  assert.match(render(initialTradeLinkDraftView(type)),/<textarea name="customerAddress"/);
 });
 test('address is optional, validated and included in exact Save command',()=>{
  assert.equal(parse(address).customerAddress,address);

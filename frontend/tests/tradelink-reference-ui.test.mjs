@@ -57,7 +57,7 @@ test('all six modules use screenshot-led document cards, accessible tabs and no 
   assert.match(html,/aria-current="page"/);
   assert.match(html,/<select name="documentType" tabindex="-1" aria-hidden="true"/);
   assert.match(html,/Document Information/);
-  assert.match(html,/Client Information/);
+  assert.match(html,module.key==='po'?/Supplier Information/:/Client Information/);
   assert.match(html,/Terms &amp; Conditions/);
   assert.match(html,/name="documentNumber"/);
   assert.match(html,/data-action="tradelink-draft-submit"/);

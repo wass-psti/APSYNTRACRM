@@ -55,5 +55,5 @@ test('older free-text terms and standard values reopen without altering their sa
  assert.match(html,/value="4 Weeks" selected/);
  assert.match(html,/id="tl-quotation-paymentTerms-custom" data-tl-commercial-custom>/);
  assert.match(html,/id="tl-quotation-deliveryCommitment-custom" data-tl-commercial-custom hidden/);
- assert.doesNotMatch(render(initialTradeLinkDraftView('po')),/data-tl-commercial-choice/);
+ assert.match(render(initialTradeLinkDraftView('po')),/Validity of PO/);
 });
