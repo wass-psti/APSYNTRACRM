@@ -2298,7 +2298,8 @@ function shell(body){
    screen:tradeLinkReactScreen,
    userId:state.context?.user_id||'',workspaceId:state.context?.workspace_id||'',
    partyDirectory:PROJECT_LEADS_ENABLED?tradeLinkPartyDirectory:null,
-   paymentBankDirectory:state.boardManage===true?tradeLinkPaymentBankManager:tradeLinkPaymentBankReader
+   paymentBankDirectory:state.boardManage===true&&state.tradeLinkModuleRole==='General Manager'?
+    tradeLinkPaymentBankManager:tradeLinkPaymentBankReader
   }).then(ready=>{
    if(!tradeLinkReactContainer.isConnected)return;
    const fallback=!ready&&tradeLinkReactContainer.dataset.tlRenderer==='legacy-fallback';

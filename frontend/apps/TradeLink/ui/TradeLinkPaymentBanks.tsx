@@ -208,9 +208,14 @@ export function TradeLinkPaymentBankField({
       setSelectedId("");
     }
     const form = hidden.current?.form;
+    // Capture a changed issuer/currency before the CRM's draft recovery listener.
+    form?.addEventListener("input", readScope);
     form?.addEventListener("change", readScope);
     readScope();
-    return () => form?.removeEventListener("change", readScope);
+    return () => {
+      form?.removeEventListener("input", readScope);
+      form?.removeEventListener("change", readScope);
+    };
   }, [issuerId, currency]);
 
   useEffect(() => {

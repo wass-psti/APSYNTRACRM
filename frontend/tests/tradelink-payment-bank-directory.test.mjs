@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { createTradeLinkPaymentBankDirectory } from "../tradelink/payment-bank-directory.js";
 import { TRADELINK_BOARD_ID } from "../tradelink-board-items.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "../workspace-identity.js";
@@ -60,4 +61,9 @@ test("manager sends bank settings only through the dedicated RPC; stale results 
   assert.equal(calls[1][1].p_account_id, id);
   respond(() => { auth.accessToken = "changed"; return [option]; });
   await assert.rejects(directory.list(scope), /session changed/);
+});
+
+test("bank configuration UI mirrors the existing General Manager and board-management check", () => {
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(app, /paymentBankDirectory:state\.boardManage===true&&state\.tradeLinkModuleRole==='General Manager'\s*\?\s*tradeLinkPaymentBankManager:tradeLinkPaymentBankReader/);
 });
