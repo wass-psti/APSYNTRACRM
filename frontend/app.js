@@ -6182,7 +6182,7 @@ async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
    }
    result={...result,assignedOnly:false,sharedVisibility:true};
    result.sixImportAvailable=false;
-   if(tradeLinkSixImportEligible()){
+   if(same()&&state.boardManage===true&&state.tradeLinkModuleRole==='General Manager'){
     try{
      const batch=await db.rpc('tl03_six_import_action',{p_execute:false},{requestKind:'read'});
      result.sixImportAvailable=batch?.available===true;

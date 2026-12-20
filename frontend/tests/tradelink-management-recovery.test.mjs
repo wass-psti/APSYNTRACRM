@@ -7,12 +7,12 @@ import {initialTradeLinkDraftView,normalizeTradeLinkDraftListFilters} from '../t
 const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const helper=source.slice(source.indexOf('async function readTradeLinkManagementAccess()'),source.indexOf('// All Documents requires the unified server repository.'));
 const listing=source.slice(source.indexOf('async function loadTradeLinkDrafts(seq='),source.indexOf('async function openTradeLinkDraft(documentId)'));
-function harness(outcomes,initialManage=false){
+function harness(outcomes,initialManage=false,{role='',rpc}={}){
  const auth={isSignedIn:true,userId:'actor'};
  const state={context:{user_id:'actor',workspace_id:'workspace'},boardId:TRADELINK_BOARD_ID,
-  tab:'tradelink',tradeLinkSection:'documents',boardManage:initialManage,tradeLinkDraft:initialTradeLinkDraftView()};
+  tab:'tradelink',tradeLinkSection:'documents',boardManage:initialManage,tradeLinkModuleRole:role,tradeLinkDraft:initialTradeLinkDraftView()};
  const calls=[];
- const db={async allowed(board,required){
+ const db={rpc,async allowed(board,required){
   calls.push([board,required]);
   const value=outcomes.shift();
   if(value instanceof Error)throw value;
@@ -118,4 +118,17 @@ test('an already retried transport failure does not trigger another management l
  const h=harness([error,true]);
  await assert.rejects(h.readTradeLinkManagementAccess(),observed=>observed===error);
  assert.equal(h.calls.length,1);
+});
+
+
+test('a missing optional historical import action does not block the signed GM register',async()=>{
+ const calls=[];
+ const h=harness([true],true,{role:'General Manager',rpc:async(name,payload)=>{
+  calls.push([name,payload]);throw Object.assign(new Error('Temporary action not installed'),{code:'PGRST202'});
+ }});
+ await h.loadTradeLinkDrafts(1,{recheckManage:true});
+ assert.equal(h.state.tradeLinkDraft.status,'AUTHORIZED_READ');
+ assert.equal(h.state.tradeLinkDraft.sixImportAvailable,false);
+ assert.equal(h.state.tradeLinkDraft.error,'');
+ assert.deepEqual(calls,[['tl03_six_import_action',{p_execute:false}]]);
 });
