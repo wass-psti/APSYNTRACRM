@@ -19,5 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked dependencies for React rendering tests
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify elapsed clock, resume, timestamps, attendance, OT and OJT
         run: node --test frontend/tests/time-tracker-*.test.mjs
