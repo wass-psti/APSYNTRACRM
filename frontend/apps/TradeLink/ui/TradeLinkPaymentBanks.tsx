@@ -49,6 +49,7 @@ export function normalizeTradeLinkBankFields(value: TradeLinkBankFields): TradeL
 type Props = {
   scope: TradeLinkBankScope;
   selectedId: string;
+  persistedId: string;
   directory: TradeLinkBankDirectory;
   onChange(id: string): void;
 };
@@ -59,7 +60,7 @@ export function TradeLinkPaymentBanks(props: Props) {
   return <PaymentBankScope key={JSON.stringify([scope.issuerId, scope.currency])} {...props} />;
 }
 
-function PaymentBankScope({ scope, selectedId, directory, onChange }: Props) {
+function PaymentBankScope({ scope, selectedId, persistedId, directory, onChange }: Props) {
   const { issuerId, currency } = scope;
   const id = useId();
   const mounted = useRef(false);
@@ -120,9 +121,12 @@ function PaymentBankScope({ scope, selectedId, directory, onChange }: Props) {
       await directory.retire({ issuerId, currency }, selectedId);
       if (!mounted.current) return;
       setOptions(previous => previous?.filter(option => option.id !== selectedId) ?? []);
-      onChange("");
+      const keepSavedSelection = selectedId === persistedId;
+      if (!keepSavedSelection) onChange("");
       setConfirmRetire(false);
-      setMessage("Account retired for new invoices. Saved invoices are unchanged.");
+      setMessage(keepSavedSelection
+        ? "Account retired for new invoices. This invoice keeps its saved payment details unless you change them."
+        : "Account retired for new invoices. Saved invoices are unchanged.");
     } catch {
       if (mounted.current) setMessage("Could not confirm retirement. Refresh the list before retrying.");
     } finally {
@@ -184,8 +188,8 @@ function PaymentBankScope({ scope, selectedId, directory, onChange }: Props) {
 
 /** Bridge to the existing signed draft form. Only the selected ID is form data. */
 export function TradeLinkPaymentBankField({
-  initialId, issuerId, currency, directory,
-}: TradeLinkBankScope & { initialId: string; directory: TradeLinkBankDirectory | null }) {
+  initialId, persistedId, issuerId, currency, directory,
+}: TradeLinkBankScope & { initialId: string; persistedId: string; directory: TradeLinkBankDirectory | null }) {
   const hidden = useRef<HTMLInputElement>(null);
   const [selectedId, setSelectedId] = useState(initialId);
   const [scope, setScope] = useState({ issuerId, currency });
@@ -226,7 +230,7 @@ export function TradeLinkPaymentBankField({
   return <>
     <input ref={hidden} type="hidden" name="paymentBankAccountId" value={selectedId} readOnly />
     {directory && <div data-tl-bank-controls>
-      <TradeLinkPaymentBanks scope={scope} selectedId={selectedId} directory={directory} onChange={id => {
+      <TradeLinkPaymentBanks scope={scope} selectedId={selectedId} persistedId={persistedId} directory={directory} onChange={id => {
         const input = hidden.current;
         if (!input) return;
         input.value = id;

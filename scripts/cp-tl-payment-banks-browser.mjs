@@ -67,6 +67,19 @@ try {
     await page.getByText("No accounts are configured for this issuer and currency.").waitFor();
     assert.equal(await add.count(), 0);
     assert.deepEqual(failures, []);
+    await page.goto(url + "?saved");
+    await choices.locator('option[value="1"]').waitFor({ state: "attached" });
+    assert.equal(await choices.inputValue(), "1");
+    await page.getByRole("button", { name: "Retire Selected Account" }).click();
+    await page.getByRole("button", { name: "Confirm Retirement" }).click();
+    await page.getByText("This invoice keeps its saved payment details", { exact: false }).waitFor();
+    await page.getByLabel("Remarks").fill("Unrelated change");
+    assert.equal(await page.locator("form").evaluate(form => new FormData(form).get("paymentBankAccountId")), "1");
+    assert.equal(await choices.locator('option[value="1"]').textContent(), "Previously selected account");
+    await choices.selectOption("");
+    assert.equal(await hiddenId.inputValue(), "");
+    assert.equal(await choices.locator('option[value="1"]').count(), 0);
+    assert.deepEqual(failures, []);
     await page.close();
   }
   console.log("PASS: Electronic SI desktop/mobile multi-account configuration, masked dropdown, company/currency changes, retirement, and read-only controls.");

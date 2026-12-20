@@ -263,6 +263,7 @@ function toReactNode(node, path) {
 
   if (node.hasAttribute("data-tl-payment-bank-picker")) return h(PaymentBankField, {
     key, initialId: node.querySelector('[name="paymentBankAccountId"]')?.value || "",
+    persistedId: node.getAttribute("data-persisted-bank") || "",
     issuerId: node.getAttribute("data-issuer"), currency: node.getAttribute("data-currency")
   });
 

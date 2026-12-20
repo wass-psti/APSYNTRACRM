@@ -82,7 +82,10 @@ BEGIN
   RAISE EXCEPTION 'Cross-currency selection was accepted';
  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
  PERFORM public.tl05_payment_banks(b,'watchdog-sales','PHP','retire',NULL,current_setting('fixture.bank_id')::uuid);
- UPDATE public.tradelink_documents SET revision=2 WHERE id=invoice;
+ IF EXISTS (SELECT 1 FROM jsonb_array_elements(public.tl05_payment_banks(b,'watchdog-sales','PHP','list')) bank_option
+  WHERE bank_option->>'id'=current_setting('fixture.bank_id')) THEN
+  RAISE EXCEPTION 'Retired bank still available to a new invoice'; END IF;
+ UPDATE public.tradelink_documents SET revision=2,content=payload||'{"remarks":"Unrelated revision edit"}' WHERE id=invoice;
  IF (SELECT render_snapshot->'paymentBank' FROM private.tradelink_document_render_snapshots WHERE document_id=invoice AND revision=2)
   IS DISTINCT FROM prior THEN RAISE EXCEPTION 'Retirement rewrote the captured details'; END IF;
  UPDATE public.tradelink_documents SET revision=3,content=base||jsonb_build_object('paymentBankAccountId',current_setting('fixture.bank2_id'))

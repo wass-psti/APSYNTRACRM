@@ -1869,7 +1869,8 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
    (type==='esi'&&live&&editing&&data.paymentBankAccountId?
     '<input type="hidden" name="paymentBankPreviouslySelected" value="true">':'')+
    (type==='esi'&&live?'<div data-tl-payment-bank-picker data-issuer="'+escape(selectedCompanyProfileId)+
-    '" data-currency="'+escape(inputUnit)+'"><input type="hidden" name="paymentBankAccountId" value="'+
+    '" data-currency="'+escape(inputUnit)+'" data-persisted-bank="'+escape(editing?data.paymentBankAccountId||'':'')+
+    '"><input type="hidden" name="paymentBankAccountId" value="'+
      escape(fieldValue('paymentBankAccountId',data.paymentBankAccountId||''))+'"></div>':'')+
    '<details id="tl-section-terms" class="tl-reference-official-terms"><summary>Terms &amp; Conditions · Official TradeLink template</summary>'+
     '<label class="tl-draft-field"><span>Document terms</span>'+
