@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {boardGroupRollupCells,renderBoardCollapsedRollup} from '../board/presentation/group-rollups.js';
+import {teamBoardToolbarLabel} from '../board/presentation/team-board-controls.js';
 import {boardColumnMenu} from '../board/presentation/presentation.js';
 import {BoardGroupStateClient} from '../board/preferences/group-state-client.js';
 const board='11111111-1111-4111-8111-111111111111';
@@ -82,7 +83,7 @@ test('compact board source is CSP-safe and column picker remains header-only',()
  assert.match(app,/board-column-resize-guide/);
  assert.doesNotMatch(app,/boardResize\.guide\.style/);
  assert.match(boardColumnMenu(columns,{}),/summary aria-label="Hide or show columns">◉ Hide/);
- assert.match(boardColumnMenu(columns,{},{teamDesign:true}),/summary aria-label="Hide or show columns">.*<span>Hide<\/span>/);
+ assert.match(boardColumnMenu(columns,{},{summaryMarkup:teamBoardToolbarLabel('hide')}),/summary aria-label="Hide or show columns">.*<span>Hide<\/span>/);
  assert.doesNotMatch(presentation,/>Columns<\/summary>/);
  assert.match(presentation,/data-action="board-add-column"/);
  assert.match(css,/BOARD-COMPACT-36/);

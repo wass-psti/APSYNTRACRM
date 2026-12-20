@@ -1,5 +1,3 @@
-import {groupColorAttribute,teamGroupTone} from './team-board-colors.js';
-import {teamBoardToolbarLabel} from './team-board-controls.js';
 import {registerBoardWindow} from './window.js';
 /**
  * APSYNTRA board presentation state. Never grants access or changes record schemas.
@@ -67,6 +65,13 @@ export function resetBoardLayout(context,boardId,storage=globalThis.localStorage
  try{storage.removeItem(key);return true;}catch{return false;}
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function groupColorAttribute(color) {
+ const hex=typeof color==='string'?color.toLowerCase():'';
+ return /^#[0-9a-f]{6}$/.test(hex)?' data-mb125-color="'+hex+'"':'';
+}
+export function teamGroupTone(id) {
+ return Array.from(String(id)).reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%6;
+}
 export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false,groupAccent=null}={}){
  const available=columns.map(c=>c.key);
  const pref=normalizeLayout(layout||{},[],available);
@@ -114,9 +119,9 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
   '</table></div></div>';
 }
 /** Toolbar Hide is visibility-only; column management stays in the header context menu. */
-export function boardColumnMenu(columns,layout,{teamDesign=false}={}){
+export function boardColumnMenu(columns,layout,{summaryMarkup='◉ Hide'}={}){
  const pref=normalizeLayout(layout||{},[],columns.map(c=>c.key));
- return '<details class="board-column-menu board-hide-columns"><summary aria-label="Hide or show columns">'+(teamDesign?teamBoardToolbarLabel('hide'):'◉ Hide')+'</summary>'+
+ return '<details class="board-column-menu board-hide-columns"><summary aria-label="Hide or show columns">'+summaryMarkup+'</summary>'+
   '<div class="board-column-menu-content" role="group" aria-label="Column visibility">'+
   '<div class="board-hide-columns-title"><strong>Hide columns</strong><span>Personal board view</span></div>'+
   '<label class="sr-only" for="board-hide-search">Find a column</label>'+

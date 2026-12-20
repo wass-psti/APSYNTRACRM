@@ -14,10 +14,3 @@ export function renderTeamBoardStatus(value,config={}) {
   (blank?'#c4c4c4':statusPaint(status.color))+'"'+(blank?' aria-label="Empty status"':'')+'>'+
   (blank?'':escape(status.label))+'</span>';
 }
-export function groupColorAttribute(color) {
- const hex=typeof color==='string'?color.toLowerCase():'';
- return /^#[0-9a-f]{6}$/.test(hex)?' data-mb125-color="'+hex+'"':'';
-}
-export function teamGroupTone(id) {
- return Array.from(String(id)).reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%6;
-}

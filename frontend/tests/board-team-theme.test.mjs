@@ -98,7 +98,7 @@ test('R143E5 status colors mirror the local palette without mutating IDs or expo
 });
 
 test('R143E5 group accents are stable and restricted to safe attributes',async()=>{
- const {groupColorAttribute,teamGroupTone}=await import('../board/presentation/team-board-colors.js');
+ const {groupColorAttribute,teamGroupTone}=await import('../board/presentation/presentation.js');
  assert.equal(groupColorAttribute('#5B7CFA'),' data-mb125-color="#5b7cfa"');
  assert.equal(groupColorAttribute('red" onclick="bad'),'');
  const columns=[{key:'record',title:'Item'}];
