@@ -249,7 +249,9 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,95); // Includes the verified group recovery mutation.
+ assert.equal(writes.length,97); // Includes the signed item update and subitem mutations.
+ for(const name of ['wm_r142_item_updates_read_v1','wm_board_subitems_read_v1'])assert.ok(reads.has(name));
+ for(const name of ['wm_r142_item_update_post_v1','wm_board_subitems_mutate_v1'])assert.ok(writes.includes(name));
  assert.ok(reads.has('wm_r143_group_history_v2'),'Group history must stay read-only.');
  assert.ok(writes.includes('wm_r143_group_lifecycle_v2'),'Group recovery must invalidate the board after commit.');
  assert.ok(writes.includes('mrh_requestor_register_create_v1'),'Requestor material creation must invalidate board readback after commit.');

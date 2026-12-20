@@ -2690,6 +2690,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   };
   cell.record='<button class="board-item-open" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+' details">'+(teamDesign?teamBoardRowDetailIcon():'▥')+'</button> '+
    display('record','<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>');
+  if(teamDesign&&!item.archived_at)cell.record+='<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" title="Expand subitems">'+teamBoardIcon('chevron-down')+'</button>';
   cell.status=display('status','<span class="status '+statusClass(item.status)+'">'+e(item.status||'Planned')+'</span>');
   cell.owner=display('owner',boardReadableCell(item.assignee_id,{data_type:'people'},detail));
   cell.due=display('due',boardReadableCell(item.due_date,{data_type:'date'},detail));
@@ -4163,6 +4164,7 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
 }
 function render(){
  refreshNotificationScope();
+ closeTeamSubitems();
  if(!PROJECT_LEADS_ENABLED||!auth.isSignedIn||state.view!==PROJECT_LEADS_SECTION||state.workspaceTransitionPending||state.context?.user_id!==auth.userId||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID)syncProjectLeads();
  if(!auth.isSignedIn&&ojtIdentityGate.key)ojtIdentityGate.reset({forget:true});
  if(isSharedOjtActor()&&!initialAccountRoleReadPending&&!currentAppOjtIdentity()){
@@ -4436,6 +4438,49 @@ function visibleSelectionOrder(){
  return [...root.querySelectorAll('table[data-group-id]')].flatMap(table=>
   visibleGroupSelectionIds(table.dataset.groupId));
 }
+// R143E6: children are fetched only on explicit expansion. Keep signed scope and
+// current main's row renderer, preference, cache and recovery behavior intact.
+var teamSubitemPanel=null,teamSubitemRequest=0;
+function closeTeamSubitems(){
+ teamSubitemRequest++;
+ teamSubitemPanel?.close();teamSubitemPanel=null;
+}
+function teamSubitemScope(parentId){
+ if(state.workspaceTransitionPending||!activeBoardLayout()||!usesTeamBoardDesign(state.board?.board,state.tab)||state.board.board.status!=='active')return null;
+ const parent=state.board.items?.find(row=>row.id===parentId&&!row.archived_at);
+ if(!parent)return null;
+ const boardId=state.boardId,userId=auth.userId,workspaceId=state.context.workspace_id;
+ const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
+ return {parentId,boardId,userId,workspaceId,title:parent.title,editable:canManuallyEditBoard(state.board.board,state.edit),manage:state.boardManage===true,people:people.people};
+}
+async function toggleTeamSubitems(trigger){
+ const parentId=trigger.dataset.r135Toggle,scope=teamSubitemScope(parentId);
+ if(!scope)return;
+ if(teamSubitemPanel?.active()&&teamSubitemPanel.parentId===parentId){closeTeamSubitems();return;}
+ closeTeamSubitems();const ticket=teamSubitemRequest;
+ try{
+  if(await db.allowed(scope.boardId,'view')!==true)return;
+  const ui=await import('./board/presentation/subitems.js');
+  const now=teamSubitemScope(parentId);
+  if(ticket!==teamSubitemRequest||!trigger.isConnected||!now||now.boardId!==scope.boardId||now.userId!==scope.userId||now.workspaceId!==scope.workspaceId)return;
+  teamSubitemPanel=ui.mountSubitems({root,trigger,scope,getScope:teamSubitemScope,api:db,
+   mountAvatars:node=>void mountAvatarImages(node,profileAvatarClient,null,null),
+   openDrawer:options=>{
+    if(!options.active())return;
+    hideModal();if(!options.active())return;
+    const host=document.createElement('div');modal=host;host.className='modal-backdrop board-detail-backdrop mb129-backdrop';host.dataset.r135Drawer='true';
+    document.body.append(host);
+    const close=()=>{if(modal===host)hideModal();};
+    const dispose=ui.mountSubitemDrawer(host,{...options,close,board:root.querySelector('.aps-board-shell')});
+    host.addEventListener(FORM_DISMISS_EVENT,()=>dispose?.(),{once:true});
+   }});
+ }catch(error){if(ticket===teamSubitemRequest)notice(error);}
+}
+root.addEventListener('click',event=>{
+ const trigger=event.target.closest?.('[data-r135-toggle]');
+ if(!trigger)return;
+ event.preventDefault();event.stopImmediatePropagation();void toggleTeamSubitems(trigger);
+},true);
 function applyBoardItemFilter(query){
  const needle=String(query||'').toLocaleLowerCase().trim();
  filterBoardWindows(needle);
@@ -11108,6 +11153,15 @@ async function openBoardItemDetails(itemId){
   '</aside>';
  document.body.append(modal);
  const detailView=modal;
+ if(!sourcing&&!restricted&&usesTeamBoardDesign(state.board.board,state.tab)&&!item.archived_at){
+  const current=()=>modal===detailView&&!state.workspaceTransitionPending&&boardHistoryAuthorized(snapshot)&&
+   usesTeamBoardDesign(state.board?.board,state.tab)&&state.board?.items?.some(row=>row.id===itemId&&!row.archived_at);
+  const canEdit=()=>current()&&canManuallyEditBoard(state.board.board,state.edit);
+  const host=detailView.querySelector('.board-item-drawer');
+  void import('./board/collaboration/team-item-updates.js').then(({mountTeamItemUpdates})=>{
+   if(current()&&host)void mountTeamItemUpdates(host,{api:db,boardId:snapshot.boardId,itemId,userId:snapshot.userId,current,canEdit});
+  }).catch(()=>{if(current())toast('Item update panel unavailable.',true);});
+ }
  detailView.addEventListener('click',event=>{
   if(isOverlayDismissClick(event,detailView,'[data-dismiss]',{allowBackdrop:!sourcing&&!detailView.querySelector('form')}))hideModal();
  });
