@@ -3668,6 +3668,13 @@
       "file": "20261220090000_cp_tl_historical_import_evidence.sql",
       "bytes": 16057,
       "sha256": "3a3e94ce6dad4960b3364607e02ece39aefda24ff4f84d4d9d58a5f0883f46f0"
+    },
+    {
+      "version": "20261220123602",
+      "name": "tradelink_esi_payment_bank_accounts",
+      "file": "20261220123602_tradelink_esi_payment_bank_accounts.sql",
+      "bytes": 10371,
+      "sha256": "acc2ae67cb4e53323afe429b848bba4ef74a1d01da676c9a34d78132da09e37f"
     }
   ],
   "applied_only": [

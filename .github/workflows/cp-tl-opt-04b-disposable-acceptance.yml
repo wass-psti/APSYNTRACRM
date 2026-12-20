@@ -9,7 +9,7 @@ on:
     paths:
       - 'supabase/migrations/20261127120000_cp_tl_opt_04_document_template_render_snapshots.sql'
       - 'scripts/cp-tl-opt-04-disposable-acceptance.sql'
-      - 'supabase/migration-candidates/tradelink-esi-payment-bank-accounts.sql'
+      - 'supabase/migrations/20261220123602_tradelink_esi_payment_bank_accounts.sql'
       - 'sql/tests/cp-tl-payment-banks-disposable.sql'
       - 'scripts/cp-tl-opt-04-asset-acceptance.mjs'
       - 'frontend/assets/tradelink/profiles/v1/**'
@@ -19,7 +19,7 @@ on:
     paths:
       - 'supabase/migrations/20261127120000_cp_tl_opt_04_document_template_render_snapshots.sql'
       - 'scripts/cp-tl-opt-04-disposable-acceptance.sql'
-      - 'supabase/migration-candidates/tradelink-esi-payment-bank-accounts.sql'
+      - 'supabase/migrations/20261220123602_tradelink_esi_payment_bank_accounts.sql'
       - 'sql/tests/cp-tl-payment-banks-disposable.sql'
       - 'scripts/cp-tl-opt-04-asset-acceptance.mjs'
       - 'frontend/assets/tradelink/profiles/v1/**'

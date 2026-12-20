@@ -9,7 +9,7 @@ CREATE OR REPLACE FUNCTION public.current_workspace_id(p_actor uuid) RETURNS uui
 AS $$ SELECT CASE WHEN p_actor IS NULL THEN NULL ELSE current_setting('fixture.workspace')::uuid END $$;
 CREATE FUNCTION private.tl03_can_manage(uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=''
 AS $$ SELECT auth.uid()='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid $$;
-\ir ../../supabase/migration-candidates/tradelink-esi-payment-bank-accounts.sql
+\ir ../../supabase/migrations/20261220123602_tradelink_esi_payment_bank_accounts.sql
 
 SELECT set_config('fixture.workspace','00000000-0000-4000-8000-000000000001',false);
 SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
