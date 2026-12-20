@@ -649,7 +649,10 @@ export function timeTrackerLogHours(row,otDays=null){
    otStartAt:policy.paidOtMinutes>0&&validTime(policy.regularShiftEnd)?Date.parse(policy.regularShiftEnd):null};
  }
  const split=!row.isOjt&&row.classification!=='Administrative closure';
- const shiftStartAt=split?timeTrackerShiftCreditStart(row.ownerId,row.clockIn):null;
+ // CP-TT-LOG-OJT-SHIFT-START-01: OJT rows without a frozen OJT policy are credited from
+ // clock-in (completedLogWorkDurationMs), so their 9-hour shift starts at clock-in.
+ const ojtFromClockIn=row.isOjt&&row.classification!=='Administrative closure';
+ const shiftStartAt=split?timeTrackerShiftCreditStart(row.ownerId,row.clockIn):ojtFromClockIn?Date.parse(row.clockIn):null;
  const otStart=split?timeTrackerOtStartAt(row.ownerId,row.clockIn):null;
  const approvedMs=split?(otDayFor(row,otDays)?.approved||[]).reduce((sum,item)=>sum+item.paidMinutes*60000,0):0;
  if(row.status!=='Completed'||!validTime(row.clockOut)||Date.parse(row.clockOut)<Date.parse(row.clockIn))
