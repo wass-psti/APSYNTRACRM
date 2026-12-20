@@ -1,0 +1,966 @@
+# Isolated benchmark only. Never merge this pilot workflow into main.
+# The paired variants share seven exact-revision database jobs per run.
+name: CRM frontend and database overlap rehearsal
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/cp-crm-frontend-db-overlap-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  serial-frontend-release:
+    needs:
+      - disposable-postgres
+      - disposable-toolbox-postgres
+      - disposable-collaboration-postgres
+      - disposable-ot-postgres
+      - disposable-ot-overnight-postgres
+      - disposable-board-import-sync-postgres
+      - global-search-postgres
+    runs-on: ubuntu-latest
+    env:
+      PILOT_MODE: baseline
+    steps: &frontend_steps
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked frontend dependencies (FM1 validation)
+        run: npm ci --no-audit --no-fund
+      - name: Verify public-source boundary and client configuration
+        run: node scripts/verify-pages-source.mjs
+      - name: Rebuild the pinned Supabase Auth browser module
+        run: npm run build:auth-vendor
+      - name: Verify deterministic CSS source bundle
+        run: node scripts/build-priority5-styles.mjs --check
+      - name: Verify CRM Global Search trigger and presentation contracts
+        run: |
+          node --check frontend/app.js
+          node --test frontend/tests/global-search-trigger-ui.test.mjs frontend/tests/global-search.test.mjs
+      - name: Run overview and sidebar navigation regression tests
+        run: node --test frontend/tests/overview-experience.test.mjs frontend/tests/shell-navigation.test.mjs frontend/tests/shell-release-guard.test.mjs frontend/tests/cp-crm-overview-redesign-01.test.mjs frontend/tests/time-tracker-react-host.test.mjs
+      - name: Build and verify the Cloudflare public runtime
+        run: |
+          set -euo pipefail
+          node --check scripts/build-intracom-react-host.mjs
+          node --check frontend/apps/Intracom/ui/IntracomApp.js
+          node --check frontend/apps/Intracom/ui/NativePortal.js
+          node --check frontend/apps/Intracom/command-recovery.js
+          node --check frontend/apps/Intracom/native-portal.js
+          node --check frontend/apps/Intracom/contracts.js
+          node --check frontend/tests/intracom-react-foundation.test.mjs
+          node --check frontend/tests/intracom-ui-05a.test.mjs
+          node --check frontend/tests/intracom-command-recovery.test.mjs
+          node --check scripts/intracom-native-gotrue.mjs
+          node --check scripts/cp-intracom-ui-01-browser.mjs
+          node --check scripts/build-timetracker-react-host.mjs
+          node --check scripts/cp-crm-fe-mod-01c-worker-browser.mjs
+          node --check
+          node --check frontend/time-tracker-react-host.js
+          node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
+          node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
+          node --check frontend/apps/TimeTracker/ui/components/TimeTrackerClockScreen.js
+          node --check scripts/cp-crm-fe-mod-01e1-worker-browser.mjs
+          node --check scripts/cp-crm-fe-mod-01e2-worker-browser.mjs
+          for source in frontend/apps/TimeTracker/ui/components/TimeTrackerLog*.js; do node --check "$source"; done
+          node --check frontend/apps/TimeTracker/ui/mount.js
+          node --check frontend/tests/time-tracker-react-host.test.mjs
+          node --check frontend/chatroom-route.js
+          node --check frontend/chatroom-host.js
+          node --check scripts/build-chatroom-react-host.mjs
+          node --check frontend/tests/chatroom-foundation.test.mjs
+          node --check
+          node --check scripts/cp-intracom-ui-02a-worker-browser.mjs
+          node --check scripts/cp-intracom-ui-03a-worker-browser.mjs
+          node --check scripts/cp-intracom-ui-04a-worker-browser.mjs
+          node --check scripts/build-fueltrack-react-host.mjs
+          node --check frontend/fueltrack-react-host.js
+          node --check scripts/package-cloudflare-assets.mjs
+          node --check scripts/verify-pages-service-worker-retirement.mjs
+          node scripts/package-cloudflare-assets.mjs
+          test -f .cloudflare-build/APSYNTRACRM/index.html
+          test ! -e .cloudflare-build/APSYNTRACRM/service-worker.js
+          test ! -e .cloudflare-build/APSYNTRACRM/supabase
+          test ! -e .cloudflare-build/APSYNTRACRM/scripts
+          test ! -e .cloudflare-build/APSYNTRACRM/docs
+      - name: Verify static HTTP behavior in local Workers runtime
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > /tmp/cf-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/cf-preview.log' EXIT
+          base=http://127.0.0.1:8791
+          for attempt in $(seq 1 45); do
+            if curl -fsS "$base/APSYNTRACRM/" -o /tmp/cf-index; then break; fi
+            sleep 2
+          done
+          bash scripts/verify-cloudflare-preview.sh "$base"
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/run-release-browser-checks.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01c-worker-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01d-worker-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp02-workspace-application-routing-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-dropdown-02a-browser.mjs
+      # Production delivery runs below in this same validated main-branch job.
+      # See docs/CP-CRM-MANUAL-WRANGLER-DEPLOYMENT.md.
+      - name: Check shipped JavaScript syntax
+        run: |
+          for source in frontend/*.js; do node --check "$source"; done
+          node --check frontend/vendor/supabase-auth.js
+          node --check frontend/auth/supabase-auth-entry.js
+          node --check frontend/auth/failure-classification.js
+          node --check frontend/startup-recovery-policy.js
+          node --check frontend/workspace-preference.js
+          node --check scripts/build-supabase-auth-vendor.mjs
+          node --check scripts/cp-ws-auth-continuity-browser.mjs
+          node --check scripts/cp-crm-auth-multidevice-01-gotrue.mjs
+          node --check scripts/cp-board-col01-signed-http.mjs
+          node --check frontend/fueltrans/station-evidence07.js
+          node --check scripts/cp-ft-ui07-browser.mjs
+          node --check scripts/cp-ft-ui07-real-browser.mjs
+          node --check scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
+          node --check frontend/fueltrans/station-owner-review08.js
+          node --check frontend/fueltrans/station-staging08.js
+          node --check scripts/cp-ft-ui08-browser.mjs
+          node --check frontend/fueltrans/station-import-plan09.js
+          node --check scripts/cp-ft-ui09-station-import-dry-run.mjs
+          node --check scripts/cp-ft-ui09-browser.mjs
+          node --check scripts/cp02-workspace-application-routing-browser.mjs
+          node --check scripts/cp-crm-dropdown-02a-browser.mjs
+      - name: Verify React host source quality
+        run: |
+          node --check frontend/react/host/mount-react-host.js
+          node --check frontend/tests/react-host-contract.test.mjs
+          node --check frontend/chatroom-route.js
+          node --check frontend/chatroom-host.js
+          node --check scripts/build-chatroom-react-host.mjs
+          node --check frontend/tests/chatroom-foundation.test.mjs
+          node --check frontend/time-tracker-react-host.js
+          node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
+          node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
+          node --check frontend/apps/TimeTracker/ui/mount.js
+          npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs scripts/cp02-workspace-application-routing-browser.mjs
+          npx prettier --write frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/management-dialog.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs docs/CP-CHATROOM-01A.md scripts/cp02-workspace-application-routing-browser.mjs frontend/apps/Chatroom/ui/messaging-service.ts frontend/apps/Chatroom/ui/protocol.ts frontend/tests/chatroom-messaging.test.mjs
+          echo "CHATROOM_PRETTIER_DIFF_BEGIN"
+          git --no-pager diff --no-color -- frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs docs/CP-CHATROOM-01A.md scripts/cp02-workspace-application-routing-browser.mjs
+          echo "CHATROOM_PRETTIER_DIFF_END"
+          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/management-dialog.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css frontend/chatroom-host.js frontend/chatroom-route.js scripts/build-chatroom-react-host.mjs frontend/tests/chatroom-foundation.test.mjs docs/CP-CHATROOM-01A.md scripts/cp02-workspace-application-routing-browser.mjs frontend/apps/Chatroom/ui/messaging-service.ts frontend/apps/Chatroom/ui/protocol.ts frontend/tests/chatroom-messaging.test.mjs
+      - name: Verify React Clock source and component contract
+        run: |
+          npx eslint frontend/apps/TimeTracker/ui/components/TimeTrackerClockScreen.js frontend/tests/cp-crm-fe-mod-01e1-clock-react.test.mjs scripts/cp-crm-fe-mod-01e1-worker-browser.mjs
+          node --test frontend/tests/cp-crm-fe-mod-01e1-clock-react.test.mjs
+      - name: Verify React Log source and component contract
+        run: |
+          npx eslint frontend/apps/TimeTracker/ui/components/TimeTrackerLog*.js frontend/tests/cp-crm-fe-mod-01e2-log-react.test.mjs scripts/cp-crm-fe-mod-01e2-worker-browser.mjs
+          node --test frontend/tests/cp-crm-fe-mod-01e2-log-react.test.mjs
+      - name: Verify Material Sourcing React registry source and contracts
+        run: |
+          npx eslint frontend/apps/MaterialSourcing/ui/components/*.js frontend/apps/MaterialSourcing/ui/MaterialRegistry.js frontend/apps/MaterialSourcing/ui/mount.js frontend/material-sourcing-react-host.js scripts/build-material-registry-react-host.mjs scripts/cp-crm-fe-mod-02a-worker-browser.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
+          node --test frontend/tests/material-sourcing-registry-model.test.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
+      - name: Verify Fund Tracker SolidJS source and contracts
+        run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo "BLOCKED: Chrome/Chromium unavailable" >&2; exit 1; }
+          export CHROME_BIN="$BROWSER"
+          npx eslint frontend/apps/FundTracker/registry-model.js frontend/fund-tracker-solid-host.js scripts/build-fund-tracker-solid-host.mjs scripts/cp-crm-fe-mod-03a-worker-browser.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs
+          npm run typecheck:fund-tracker-solid
+          npx prettier --check tsconfig.fundtracker-solid.json
+          npm run build:fund-tracker-solid
+          node scripts/build-fund-tracker-react-wizard.mjs
+          node scripts/build-fund-tracker-react-dashboard.mjs
+          node scripts/test-fund-tracker-react-dashboard.mjs
+          node scripts/test-fund-tracker-react-registry.mjs
+          node scripts/test-fund-tracker-react-detail.mjs
+          node scripts/test-fund-tracker-react-manual-opex.mjs
+          node --test frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/fund-tracker-solid-host.test.mjs frontend/tests/cp-crm-fe-mod-03a-solid.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/fund-tracker-ui-02.test.mjs frontend/tests/frt-navigation.test.mjs frontend/tests/frt-reference-dashboard.test.mjs frontend/tests/frt-collaboration.test.mjs frontend/tests/fund-tracker-native-ui-02b.test.mjs
+          # Validate the native fallback and SolidJS archive/deadline parity on the built branch assets.
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo "BLOCKED: Chrome/Chromium unavailable" >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/fund-tracker-native-browser-acceptance.mjs
+      - name: Type-check the shared CRM React platform
+        run: npm run typecheck
+      - name: Verify FuelTrack React host lifecycle and existing projections
+        run: node --test frontend/tests/fueltrack-react-host.test.mjs frontend/tests/fueltrack-v3-application.test.mjs
+      - name: Verify shared CRM React adapter behavior
+        run: npm run test:react-platform
+      - name: Verify TradeLink React workspace and browser reconciliation
+        run: |
+          node --check frontend/tradelink-react-host.js
+          node --check frontend/apps/TradeLink/ui/TradeLinkApp.js
+          node --check frontend/apps/TradeLink/ui/mount.js
+          node --check scripts/build-tradelink-react-host.mjs
+          node --check scripts/cp-tl-react-02a-browser.mjs
+          node --check frontend/tests/tradelink-react-02a.test.mjs
+          node --test frontend/tests/tradelink-react-02a.test.mjs
+          npx eslint frontend/tradelink-react-host.js frontend/apps/TradeLink/ui/TradeLinkApp.js frontend/apps/TradeLink/ui/mount.js scripts/build-tradelink-react-host.mjs scripts/cp-tl-react-02a-browser.mjs frontend/tests/tradelink-react-02a.test.mjs
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-tl-react-02a-browser.mjs
+      - name: Verify CRM Global Search React presentation and browser interactions
+        run: |
+          set -euo pipefail
+          node --check frontend/global-search-react-host.js
+          node --check frontend/apps/CrmShell/ui/mount.js
+          node --check scripts/build-global-search-react-host.mjs
+          node --check frontend/tests/global-search-react-host.test.mjs
+          node --check scripts/cp-crm-global-search-02a-browser.mjs
+          npm run build:global-search-react
+          node --test frontend/tests/global-search-react-host.test.mjs frontend/tests/global-search.test.mjs
+          npx eslint frontend/global-search.js frontend/global-search-react-host.js frontend/apps/CrmShell/ui/mount.js scripts/build-global-search-react-host.mjs frontend/tests/global-search-react-host.test.mjs scripts/cp-crm-global-search-02a-browser.mjs
+          npx prettier --check frontend/global-search-react-host.js frontend/apps/CrmShell/ui/GlobalSearchPalette.tsx frontend/apps/CrmShell/ui/mount.js frontend/apps/CrmShell/ui/styles.css scripts/build-global-search-react-host.mjs frontend/tests/global-search-react-host.test.mjs frontend/tests/fixtures/global-search-react-host.html scripts/cp-crm-global-search-02a-browser.mjs docs/CP-CRM-UI-STANDARD-02A.md package.json tsconfig.json
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" npm run test:global-search:browser
+      - name: Verify Chatroom native shell, messaging and media contracts
+        run: |
+          npm run test:chatroom
+          npx prettier --check frontend/apps/Chatroom/ui/media-contract.ts frontend/apps/Chatroom/ui/media-service.ts frontend/apps/Chatroom/ui/media-ui.ts scripts/cp-chatroom-01e-media-browser.mjs
+      - name: Verify INTRACOM native React source quality
+        run: |
+          npx eslint frontend/apps/Intracom/ui/IntracomApp.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/command-recovery.js frontend/apps/Intracom/native-portal.js frontend/apps/Intracom/contracts.js frontend/tests/intracom-react-foundation.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-command-recovery.test.mjs scripts/build-intracom-react-host.mjs scripts/cp-intracom-ui-01-browser.mjs
+          npx prettier docs/CP-INTRACOM-UI-05A.md > /tmp/intracom-doc.prettier.md
+          diff -u docs/CP-INTRACOM-UI-05A.md /tmp/intracom-doc.prettier.md || true
+          npx prettier docs/CP-INTRACOM-NATIVE-01B.md > /tmp/intracom-native-doc.prettier.md
+          diff -u docs/CP-INTRACOM-NATIVE-01B.md /tmp/intracom-native-doc.prettier.md || true
+          npx prettier docs/intracom-native-backend-contract.md > /tmp/intracom-backend-doc.prettier.md
+          diff -u docs/intracom-native-backend-contract.md /tmp/intracom-backend-doc.prettier.md || true
+          npx prettier --check frontend/apps/Intracom/ui/IntracomApp.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/command-recovery.js frontend/apps/Intracom/native-portal.js frontend/apps/Intracom/contracts.js frontend/apps/Intracom/ui/portal.css frontend/intracom-host.js frontend/tests/intracom-react-foundation.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/fixtures/intracom-react-foundation.js scripts/build-intracom-react-host.mjs scripts/cp-intracom-ui-01-browser.mjs docs/CP-INTRACOM-UI-05A.md docs/CP-INTRACOM-NATIVE-01B.md docs/intracom-native-backend-contract.md docs/CP-CRM-RELEASE-COORDINATION-01B-INTRACOM-ACTIVATION.md
+      - name: Format-check the shared CRM React platform
+        run: npx prettier --check tsconfig.json frontend/react/platform/contracts.ts frontend/react/platform/crm-runtime.ts frontend/react/host/mount-react-host.d.ts frontend/react/host/mount-crm-react-host.ts frontend/tests/react-platform-context.test.js docs/CP-CRM-FE-MOD-01B.md frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/management-dialog.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css docs/CP-CHATROOM-01A.md frontend/apps/Chatroom/ui/messaging-service.ts frontend/apps/Chatroom/ui/protocol.ts frontend/tests/chatroom-messaging.test.mjs
+      - name: Check main HTML entry point
+        run: |
+          test -f index.html
+          test -f frontend/app.js
+          test -f frontend/styles.css
+          grep -q 'frontend/app.js' index.html
+      - name: Block regression to broad FRT read RPCs in shipped first-party code
+        run: node scripts/sec14-legacy-read-consumer-guard.mjs
+      - name: Verify recovered production migration source manifest
+        run: node scripts/verify-migration-source-manifest.mjs
+      - name: Run TradeLink repository frontend regression tests
+        run: node --test frontend/tests/tradelink-draft-workspace.test.mjs frontend/tests/tradelink-activity-request.test.mjs
+      - name: Test authentication and existing backend contracts
+        shell: bash
+        run: |
+          set +e
+          node --test frontend/tests/*.test.mjs > /tmp/apsyntra-frontend-tests.log 2>&1
+          test_status=$?
+          set -e
+          if [ "$test_status" -ne 0 ]; then
+            grep -A 24 -B 3 -E '^(not ok |# tests |# pass |# fail )' /tmp/apsyntra-frontend-tests.log | head -n 220
+            exit "$test_status"
+          fi
+          tail -n 20 /tmp/apsyntra-frontend-tests.log
+
+      # CP-CRM-CF-04G: exercise the real FuelTrans module with disposable GoTrue,
+      # PostgREST, and PostgreSQL services. No production credentials or data.
+      - name: Verify FuelTrans two-session, token-refresh, and browser lifecycle in disposable services
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          FT_UI07_BROWSER=1 CHROME_BIN="$BROWSER" bash scripts/cp-ft-ui06-gotrue-postgrest.sh
+
+      - name: Verify CP-CRM-LOAD-01D in-place application navigation in Chromium
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-load-01d-navigation-browser.mjs
+
+      - name: Verify CRM Sidebar scroll preservation in Chromium
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-sidebar-scroll-preservation-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-sidebar-controls-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-platform-initial-render-browser.mjs
+
+      - name: Verify mobile Application navigation and theme acceptance
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-ui-restore-01-mobile-browser.mjs
+
+      - name: Verify unified application selector and board-only overview search
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-shell-02-dashboard-splash-browser.mjs
+
+      - name: Verify INTRACOM frontend workflow in desktop and mobile Chromium
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-ic-crm-01-browser.mjs
+
+      - name: Verify CP-CRM-SESSION-01A Auth recovery in isolated Chromium
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" npm run test:ws-auth:browser
+
+      # Keep validation and release on this runner to avoid duplicate checkout/install.
+      # Record separate validation evidence before any live release operations.
+      - name: Verify role-management and Tool Traceability release regressions
+        run: |
+          node --test \
+            frontend/tests/cloudflare-production-build.test.mjs \
+            frontend/tests/application-role-configuration.test.mjs \
+            frontend/tests/cp-role-ui01.test.mjs \
+            frontend/tests/native-application-role-assignment.test.mjs \
+            frontend/tests/role-configuration-client.test.mjs \
+            frontend/tests/role-configuration-experience.test.mjs \
+            frontend/tests/role-configuration-gate.test.mjs \
+            frontend/tests/role-configuration-ui.test.mjs \
+            frontend/tests/tool-traceability-native-route.test.mjs
+
+      - name: Validate the exact production Worker deployment without uploading
+        run: npm run deploy:cloudflare:production -- --dry-run
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+
+      - name: Verify browser lanes and release failure propagation
+        run: node --test scripts/run-release-browser-checks.test.mjs
+
+      - name: Exercise isolated Cloudflare rollback failure path
+        run: node scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
+
+      - name: Record exact revision validation evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          checked_out_sha="$(git rev-parse HEAD)"
+          test "$checked_out_sha" = "$GITHUB_SHA" || exit 1
+          {
+            echo "### Validation evidence"
+            echo "Revision: $checked_out_sha"
+            echo "Ref: $GITHUB_REF"
+            echo "Run: $GITHUB_RUN_ID (attempt $GITHUB_RUN_ATTEMPT)"
+            if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+              echo "Main validation passed; production delivery disposition is recorded separately."
+            else
+              echo "Candidate validation passed; no production release attempted."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Retain exact public release package and SHA-256 manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-evidence
+          git rev-parse HEAD > release-evidence/commit.txt
+          node scripts/inventory-release-evidence.mjs record .cloudflare-build release-evidence/assets.json
+          tar -czf release-evidence/public-assets.tar.gz -C .cloudflare-build .
+          sha256sum release-evidence/public-assets.tar.gz > release-evidence/archive.sha256
+          node scripts/inventory-release-evidence.mjs check .cloudflare-build release-evidence/assets.json
+      - name: Upload exact public release evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: overlap-${{ env.PILOT_MODE }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: release-evidence/
+          if-no-files-found: error
+          retention-days: 7
+
+      - &release_probe
+        name: Verify the exact package and run the unchanged release browser suite (disposable)
+        if: env.PILOT_MODE != 'overlap-build'
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(cat release-evidence/commit.txt)" = "$GITHUB_SHA"
+          sha256sum --check release-evidence/archive.sha256
+          node scripts/inventory-release-evidence.mjs check .cloudflare-build release-evidence/assets.json
+          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > /tmp/overlap-release.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/overlap-release.log' EXIT
+          base=http://127.0.0.1:8791
+          for attempt in $(seq 1 45); do
+            if curl -fsS "$base/APSYNTRACRM/" -o /tmp/overlap-index; then break; fi
+            sleep 2
+          done
+          bash scripts/verify-cloudflare-preview.sh "$base"
+          node scripts/inventory-release-evidence.mjs hosted release-evidence/assets.json "$base"
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER"
+          CHROME_BIN="$BROWSER" node scripts/run-release-browser-checks.mjs "$base"
+
+  overlap-frontend:
+    runs-on: ubuntu-latest
+    env:
+      PILOT_MODE: overlap-build
+    steps: *frontend_steps
+
+  overlap-release:
+    needs:
+      - overlap-frontend
+      - disposable-postgres
+      - disposable-toolbox-postgres
+      - disposable-collaboration-postgres
+      - disposable-ot-postgres
+      - disposable-ot-overnight-postgres
+      - disposable-board-import-sync-postgres
+      - global-search-postgres
+    runs-on: ubuntu-latest
+    env:
+      PILOT_MODE: overlap-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Retrieve archive from this run and attempt only
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: overlap-overlap-build-${{ github.sha }}-${{ github.run_attempt }}
+          path: release-evidence/
+      - name: Verify SHA and transfer the exact validated package into the release directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(cat release-evidence/commit.txt)" = "$GITHUB_SHA"
+          sha256sum --check release-evidence/archive.sha256
+          mkdir .cloudflare-build
+          tar -xzf release-evidence/public-assets.tar.gz -C .cloudflare-build
+      - *release_probe
+
+  disposable-postgres:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact database validation revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Verify isolated PostgreSQL 17 migrations and effective role boundaries
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-frt-sec06-disposable-setup.sql \
+            -f sql/cp-frt-sec06-crm-platform-role-cap.sql \
+            -f sql/cp-frt-sec06-domain-role-ceiling.sql \
+            -f sql/tests/cp-frt-sec06-disposable-acceptance.sql \
+            -f sql/tests/cp-frt-sec10-disposable-session-transitions.sql \
+            -f sql/cp-frt-sec11-signed-effective-access.sql \
+            -f sql/tests/cp-frt-sec11-self-access-disposable.sql \
+            -f sql/tests/cp-frt-sec10-ci03-native-finance.sql \
+            -f sql/tests/cp-frt-sec14-canonical-preflight-fixture.sql \
+            -f sql/cp-frt-sec14-production-additive-read-activation.sql \
+            -f sql/tests/cp-frt-sec14-production-additive-disposable.sql \
+            -f sql/cp-frt-sec14-restricted-details-action-access.sql \
+            -f sql/cp-frt-sec14-board-safe-read-contracts.sql \
+            -f sql/cp-frt-sec14-financial-analytics-safe.sql \
+            -f sql/cp-frt-sec14-legacy-summary-list-cutover.sql \
+            -f sql/tests/cp-frt-sec14-safe-board-disposable.sql \
+            -f sql/tests/cp-frt-sec14-financial-analytics-disposable.sql \
+            -f sql/cp-frt-board03-date-cas-CANDIDATE.sql \
+            -f sql/tests/cp-frt-board03-date-cas-disposable.sql \
+            -f sql/tests/cp-frt-board03b-disposable-profile-compat.sql \
+            -f sql/cp-frt-board03b-person-assignment-CANDIDATE.sql \
+            -f sql/tests/cp-frt-board03b-person-assignment-disposable.sql \
+            -f sql/tests/cp-frt-board03c-signed-refresh-isolation-disposable.sql \
+            -f sql/cp-frt-filing01-CANDIDATE.sql \
+            -f sql/tests/cp-frt-filing01-disposable.sql \
+            -f sql/tests/cp-frt-recipient02-storage-fixture.sql \
+            -f sql/cp-frt-recipient02-CANDIDATE.sql \
+            -f sql/tests/cp-frt-recipient02-disposable.sql \
+            -f supabase/migrations/20261203150800_cp_ft_dropdown_01b_shared_saved_account_catalog.sql \
+            -f sql/tests/cp-ft-dropdown-01b-disposable.sql \
+            -f sql/tests/cp-frt-sec14-retirement-disposable-preflight.sql \
+            -f sql/cp-frt-sec14-legacy-read-grant-retirement-candidate.sql \
+            -f sql/cp-frt-sec14-legacy-read-grant-retirement-candidate.sql \
+            -f sql/tests/cp-frt-sec14-auto-foreign-ci-bootstrap.sql \
+            -f sql/cp-frt-sec14-auto-foreign-denials.sql \
+            -f sql/tests/cp-frt-sec14-auto-foreign-disposable.sql \
+            -f sql/tests/cp-frt-sec14-auto-foreign-grant-drift.sql \
+            -f supabase/migrations/20261113060749_cp_frt_ic_01_intercompany_ledger.sql \
+            -f sql/tests/cp-frt-ic-01-disposable-acceptance.sql
+      - name: Verify Chatroom persistent messaging in an isolated PostgreSQL database
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: |
+          createdb chatroom_01b_disposable
+          PGDATABASE=chatroom_01b_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-chatroom-01b-setup.sql \
+            -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql \
+            -f sql/tests/cp-chatroom-01b-acceptance.sql
+          PGDATABASE=chatroom_01b_disposable bash scripts/cp-chatroom-01b-concurrent-acceptance.sh
+      - name: Verify Chatroom management migration against existing messaging in isolated PostgreSQL 17
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: |
+          createdb chatroom_01c_disposable
+          PGDATABASE=chatroom_01c_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-chatroom-01b-setup.sql \
+            -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql \
+            -f sql/tests/cp-chatroom-01b-acceptance.sql \
+            -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql \
+            -f sql/tests/cp-chatroom-01c-acceptance.sql
+          PGDATABASE=chatroom_01c_disposable bash scripts/cp-chatroom-01c-concurrent-acceptance.sh
+          PGDATABASE=chatroom_01c_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f supabase/migrations/20261207160000_cp_chatroom_01d_batch_participants.sql \
+            -f sql/tests/cp-chatroom-01d-acceptance.sql
+      - name: Verify Chatroom media metadata and isolated storage policies
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: |
+          createdb chatroom_01e_disposable
+          PGDATABASE=chatroom_01e_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-chatroom-01b-setup.sql \
+            -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql \
+            -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql \
+            -f supabase/migrations/20261207160000_cp_chatroom_01d_batch_participants.sql \
+            -f sql/tests/cp-chatroom-01e-storage-setup.sql \
+            -f supabase/migrations/20261207170000_cp_chatroom_01e_media.sql \
+            -f sql/tests/cp-chatroom-01e-acceptance.sql
+          PGDATABASE=chatroom_01e_disposable python3 scripts/cp-chatroom-01e-media-concurrency.py
+      - name: Verify Main Workspace owner Admin scope and workspace email isolation
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: |
+          createdb main_workspace_owner_disposable
+          PGDATABASE=main_workspace_owner_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-main-workspace-owner-admin-setup.sql \
+            -f supabase/migrations/20261113031952_main_workspace_owner_crm_admin_20261113.sql \
+            -f sql/tests/cp-main-workspace-owner-admin-acceptance.sql
+      - name: Verify FuelTrans two-identity persisted lifecycle with existing RLS contracts
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: |
+          createdb cp_ft_ui05_disposable
+          PGDATABASE=cp_ft_ui05_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-ft-ui05-prerequisites.sql \
+            -f supabase/migrations/20260928034824_fueltrans_workspace_integration.sql \
+            -f supabase/migrations/20260928035728_fueltrans_membership_identity.sql \
+            -f supabase/migrations/20260928035850_fueltrans_notifications.sql \
+            -f supabase/migrations/20260928040345_fueltrans_admin_state_and_hardening.sql \
+            -f supabase/migrations/20260928041601_fueltrans_policy_hardening.sql \
+            -f supabase/migrations/20260929005600_fueltrans_workspace_contract_guard.sql \
+            -f sql/tests/cp-ft-ui05-disposable-lifecycle.sql
+      - name: Verify real GoTrue two-session FuelTrans REST lifecycle in disposable containers
+        run: |
+          sh scripts/cp-ft-ui06-gotrue-postgrest.sh
+      - name: Verify TradeLink creation-order pagination and reviewer merge in disposable PostgreSQL 17
+        if: always()
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          createdb cp_tl_document_identity_order_01b
+          PGDATABASE=cp_tl_document_identity_order_01b psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-tl03-disposable-setup.sql \
+            -f sql/cp-tl03-staged-domain.sql \
+            -f sql/tradelink-documents-page-candidate.sql \
+            -f supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql \
+            -f sql/tests/cp-tl-document-identity-order-01b-preflight.sql \
+            -f supabase/migrations/20261123080322_cp_tl_document_identity_order_01.sql \
+            -f sql/tests/cp-tl-document-identity-order-01b-disposable.sql
+      - name: Verify TradeLink All Documents bulk actions in disposable PostgreSQL 17
+        if: always()
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          createdb cp_tl_document_bulk_actions_01
+          PGDATABASE=cp_tl_document_bulk_actions_01 psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-tl03-disposable-setup.sql \
+            -f sql/cp-tl03-staged-domain.sql \
+            -f sql/tradelink-documents-page-candidate.sql \
+            -f supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql \
+            -f sql/tests/cp-tl-document-identity-order-01b-preflight.sql \
+            -f supabase/migrations/20261123080322_cp_tl_document_identity_order_01.sql \
+            -f sql/tests/cp-tl-document-identity-order-01b-disposable.sql \
+            -f supabase/migrations/20261117020000_tradelink_immutable_revision_snapshots.sql \
+            -f supabase/migrations/20261123103806_cp_tl_document_bulk_actions.sql \
+            -f sql/tests/cp-tl-document-bulk-actions-disposable.sql
+      - name: Verify CP-TL-OPT-01 unified repository in disposable PostgreSQL 17
+        if: always()
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          createdb cp_tl_opt_01_disposable
+          PGDATABASE=cp_tl_opt_01_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-tl03-disposable-setup.sql \
+            -f sql/cp-tl03-staged-domain.sql \
+            -f sql/tradelink-documents-page-candidate.sql \
+            -f supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql \
+            -f sql/tests/cp-tl-document-identity-order-01b-preflight.sql \
+            -f supabase/migrations/20261123080322_cp_tl_document_identity_order_01.sql \
+            -f supabase/migrations/20261117020000_tradelink_immutable_revision_snapshots.sql \
+            -f supabase/migrations/20261123103806_cp_tl_document_bulk_actions.sql \
+            -f sql/tests/cp-tl-opt-01-disposable-setup.sql \
+            -f supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql \
+            -f supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql \
+            -f supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql \
+            -f sql/tests/cp-tl-opt-01-disposable.sql
+  disposable-toolbox-postgres:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact database validation revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Verify Toolbox source-membership role assignment in disposable PostgreSQL 17
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-urm-app-toolbox-01-disposable-setup.sql \
+            -f supabase/migrations/20261113042607_cp_urm_app_toolbox_01_source_membership_role_assignment.sql \
+            -f sql/tests/cp-urm-app-toolbox-01-disposable-acceptance.sql
+
+  disposable-collaboration-postgres:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact database validation revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Verify isolated board collaboration authorization candidate
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-board-collab01-disposable-setup.sql \
+            -f sql/cp-board-collab01-authorization-candidate.sql \
+            -f sql/tests/cp-board-collab01-disposable-acceptance.sql \
+            -f sql/tests/cp-board-collab01-revocation-acceptance.sql \
+            -f sql/cp-board-collab01-rollback.sql \
+            -f sql/tests/cp-board-collab01-rollback-acceptance.sql
+
+  disposable-ot-postgres:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact database validation revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Verify signed OT permissions in disposable PostgreSQL 17
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-tt-ot02-disposable-setup.sql \
+            -f sql/cp-tt-ot01-staged-bootstrap-approval.sql \
+            -f supabase/migrations/20261123160000_cp_tt_manual_ot_01_manual_submission_and_scoped_review.sql \
+            -f supabase/migrations/20261123170000_cp_tt_hr_ot_all_user_log_01.sql \
+            -f supabase/migrations/20261123180000_cp_tt_bootstrap_ot_self_review_01.sql \
+            -f sql/tests/cp-tt-ot02-disposable-acceptance.sql \
+            -f sql/cp-tt-monitor01-staged-health.sql \
+            -f sql/tests/cp-tt-monitor01-disposable-acceptance.sql \
+            -f sql/cp-tt-gps02-server-read-redaction.sql \
+            -f sql/tests/cp-tt-gps02-disposable-redaction.sql \
+            -f sql/tests/cp-tt-gps03-disposable-setup.sql \
+            -f sql/cp-tt-gps03-remaining-read-path-redaction.sql \
+            -f sql/tests/cp-tt-gps03-disposable-acceptance.sql \
+            -f sql/tests/cp-tt-live01-disposable-setup.sql \
+            -f sql/cp-tt-live01-staged-atomic-attendance.sql \
+            -f sql/tests/cp-tt-live01-disposable-acceptance.sql \
+            -f sql/cp-tt-gps04-fix-privileged-snapshot-cte.sql \
+            -f supabase/migrations/20261127170000_cp_tt_log_location_01a_hr_admin_gps_read.sql \
+            -v gps_actor=10000000-0000-4000-8000-000000000011 \
+            -v gps_session=10000000-0000-4000-8000-000000000031 \
+            -v gps_board=10000000-0000-4000-8000-000000000021 \
+            -v gps_foreign=20000000-0000-4000-8000-000000000015 \
+            -f sql/tests/cp-tt-gps04-disposable-acceptance.sql
+  disposable-board-import-sync-postgres:
+    name: Authoritative board counts and scoped pagination (PostgreSQL 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: disposable_ci_only
+      PGCONNECT_TIMEOUT: '5'
+      PGOPTIONS: '-c statement_timeout=30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact database validation revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-client
+      - name: Assert disposable database identity
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          psql -X -v ON_ERROR_STOP=1 -Atqc "SELECT current_database(), current_setting('server_version_num')::integer >= 170000" | grep -Fx 'postgres|t'
+      - name: Create isolated board import/count database
+        run: createdb cp_board_import_sync_disposable
+      - name: Apply authoritative count migration and verify paging, group reconciliation and board denial
+        env:
+          PGDATABASE: cp_board_import_sync_disposable
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-board-import-sync-01-disposable-setup.sql \
+            -c "BEGIN;" \
+            -f supabase/migrations/20261115132051_cp_board_import_sync_01_authoritative_counts.sql \
+            -c "COMMIT;" \
+            -f sql/tests/cp-board-import-sync-01-disposable-acceptance.sql
+
+  global-search-postgres:
+    name: Global search RPC acceptance (PostgreSQL 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_search_only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: disposable_search_only
+      PGCONNECT_TIMEOUT: '5'
+      PGOPTIONS: '-c statement_timeout=30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact database validation revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-client
+      - name: Assert isolated PostgreSQL 17 database
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -Atqc "SELECT current_database(), current_setting('server_version_num')::integer >= 170000" | grep -Fx 'postgres|t'
+      - name: Create disposable global-search database
+        run: createdb cp_crm_global_search_disposable
+      - name: Apply search RPC and verify workspace, board, field and role boundaries
+        env:
+          PGDATABASE: cp_crm_global_search_disposable
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-crm-global-search-setup.sql \
+            -f sql/tests/cp-crm-global-search-acceptance.sql
+      - name: Benchmark indexed global search at production-scale row counts
+        env:
+          PGDATABASE: cp_crm_global_search_disposable
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-crm-global-search-benchmark.sql
+      - name: Verify two-character prefix queries use B-tree indexes
+        env:
+          PGDATABASE: cp_crm_global_search_disposable
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-crm-global-search-prefix-index-usage.sql
+
+# Production delivery is performed at the end of the frontend job above.
+# That job waits for all existing disposable PostgreSQL acceptance jobs.
+
+  disposable-ot-overnight-postgres:
+    name: Cross-midnight overtime PostgreSQL 17 replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: overnight_disposable_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact database validation revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Replay overnight OT migration and exercise employee/admin approval lifecycle
+        env:
+          PGPASSWORD: overnight_disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-tt-ot-overnight-01-disposable-setup.sql \
+            -f supabase/migrations/20261203090000_cp_tt_ot_overnight_01.sql \
+            -f supabase/migrations/20261203100000_cp_tt_ot_overnight_01a_admin_current_day.sql \
+            -f sql/tests/cp-tt-ot-overnight-01-disposable-acceptance.sql
