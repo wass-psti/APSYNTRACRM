@@ -13,7 +13,7 @@ CREATE TABLE public.profiles (id uuid PRIMARY KEY, status text NOT NULL DEFAULT 
 CREATE TABLE public.workspace_members (workspace_id uuid,user_id uuid,active boolean NOT NULL DEFAULT true, PRIMARY KEY(workspace_id,user_id));
 CREATE TABLE public.work_boards (id uuid PRIMARY KEY, workspace_id uuid NOT NULL, name text NOT NULL, status text NOT NULL DEFAULT 'active',updated_by uuid,updated_at timestamptz DEFAULT clock_timestamp());
 CREATE TABLE public.work_board_members (board_id uuid REFERENCES public.work_boards,user_id uuid,role text NOT NULL,PRIMARY KEY(board_id,user_id));
-CREATE TABLE public.work_board_groups (id uuid PRIMARY KEY, board_id uuid NOT NULL REFERENCES public.work_boards,title text NOT NULL,updated_at timestamptz NOT NULL DEFAULT clock_timestamp());
+CREATE TABLE public.work_board_groups (id uuid PRIMARY KEY, board_id uuid NOT NULL REFERENCES public.work_boards,title text NOT NULL,accent_color text,updated_at timestamptz NOT NULL DEFAULT clock_timestamp());
 CREATE TABLE public.work_board_items (id uuid PRIMARY KEY,board_id uuid NOT NULL REFERENCES public.work_boards,group_id uuid NOT NULL REFERENCES public.work_board_groups,title text NOT NULL);
 CREATE TABLE public.work_board_columns (id uuid PRIMARY KEY,board_id uuid NOT NULL REFERENCES public.work_boards);
 CREATE TABLE public.work_board_item_values (item_id uuid REFERENCES public.work_board_items,column_id uuid REFERENCES public.work_board_columns);
@@ -213,7 +213,11 @@ CREATE FUNCTION public.wm_list_boards(p_status text) RETURNS jsonb
 $$;
 CREATE FUNCTION public.wm_get_board_shell(p_board_id uuid) RETURNS jsonb
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
- SELECT jsonb_build_object('board',s->'board','groups',s->'groups','columns','[]'::jsonb,'members','[]'::jsonb)
+ SELECT jsonb_build_object('board',s->'board','groups',s->'groups', 'columns',jsonb_build_array(jsonb_build_object(
+ 'id','33333333-3333-4333-8333-333333333333','board_id',p_board_id,
+ 'name','Fixture Status','data_type','status','position',1,'visible',true,
+ 'config',jsonb_build_object('labels',jsonb_build_array(jsonb_build_object('id','done','name','Done','color','#00c875'))))),
+ 'members','[]'::jsonb)
  FROM (SELECT public.team_recovery_fixture_snapshot(p_board_id) AS s) snapshot
 $$;
 CREATE FUNCTION public.wm_get_board_items_page(p_board_id uuid,p_after_position integer,p_after_id uuid,p_limit integer) RETURNS jsonb
@@ -229,7 +233,9 @@ CREATE FUNCTION public.wm_get_board_items_page(p_board_id uuid,p_after_position 
   count_rows:=jsonb_array_length(rows);
   SELECT coalesce(jsonb_agg(entry||jsonb_build_object('active_count',entry->'total_count','archived_count',0)),'[]'::jsonb)
    INTO groups FROM jsonb_array_elements(snapshot#>'{pagination,group_counts}') AS per_group(entry);
-  RETURN jsonb_build_object('items',rows,'values','[]'::jsonb,'has_more',false,'next_cursor',NULL,
+  RETURN jsonb_build_object( 'items',rows,'values',(SELECT coalesce(jsonb_agg(jsonb_build_object(
+ 'item_id',entry->>'id','column_id','33333333-3333-4333-8333-333333333333','value','done')),'[]'::jsonb)
+ FROM jsonb_array_elements(rows) AS page_rows(entry)),'has_more',false,'next_cursor',NULL,
    'counts',jsonb_build_object('total_count',count_rows,'active_count',count_rows,'archived_count',0,'groups',groups));
  END
 $$;

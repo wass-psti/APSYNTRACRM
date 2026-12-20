@@ -39,9 +39,17 @@ jobs:
           set -euo pipefail
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$CHROME_BIN" || { echo 'Chrome or Chromium is unavailable'; exit 1; }
-          node scripts/board-team-theme-browser.mjs
+          BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/board-team-theme-browser.mjs
           node scripts/board-team-query-browser.mjs
           node scripts/board-team-group-recovery-browser.mjs
+
+      - name: Upload synthetic R143E5 visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: board-r143e5-visual-evidence
+          path: ${{ runner.temp }}/board-parity/*.png
+          if-no-files-found: warn
 
   signed-disposable-recovery:
     name: Signed group recovery against disposable PostgreSQL and Storage
