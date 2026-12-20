@@ -62,10 +62,40 @@ for f in \
   sql/tests/cp-tl-rh08-approved-revision-disposable.sql; do
   apply tl_revision "$f"
 done
-echo "== Historical persistence SQL acceptance (isolated revision database) =="
-apply tl_revision supabase/migrations/20261125014338_cp_tl_large_save_02_capacity.sql
-apply tl_revision supabase/migrations/20261125020000_cp_tl_quotation_email_validation_01.sql
-apply tl_revision supabase/migrations/20261217174500_cp_tl_description_capacity_01a.sql
-apply tl_revision scripts/tradelink-migration/evidence-schema.sql
-apply tl_revision scripts/tradelink-migration/native-persistence-probe.sql
+echo "== Historical persistence SQL acceptance (dedicated capacity baseline) =="
+create_db tl_historical
+# Reuse the established large-save acceptance migration sequence.
+for file in \
+ sql/tests/cp-tl03-disposable-setup.sql \
+ sql/tests/cp-tl-create-new-02-user-fixture.sql \
+ sql/cp-tl03-staged-domain.sql \
+ supabase/migrations/20261112042602_cp_tl_func_02_signed_documents_page_activation.sql \
+ supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql \
+ supabase/migrations/20261112093727_tradelink_revision_required_edit_compat.sql \
+ supabase/migrations/20261113065300_tradelink_retry_safe_revision_bound_updates.sql \
+ supabase/migrations/20261116062500_cp_tl_legacy_analytics_summary.sql \
+ supabase/migrations/20261116070000_cp_tl_legacy_numbering_dates_aging.sql \
+ supabase/migrations/20261117020000_tradelink_immutable_revision_snapshots.sql \
+ supabase/migrations/20261117045417_tradelink_approved_revision_flow.sql \
+ sql/tests/cp-tl-create-new-02-user-rpc-grants.sql \
+ sql/tests/cp-tl-large-save-02-disposable-grants.sql \
+ supabase/migrations/20261117060100_tradelink_submitted_workflow_activation.sql \
+ supabase/migrations/20261119073346_tradelink_user_draft_creation.sql \
+ supabase/migrations/20261119073608_tradelink_document_read_policy_consolidation.sql \
+ supabase/migrations/20261119080635_cp_tl_create_new_02_user_board_projection_insert.sql \
+ supabase/migrations/20261119085430_cp_tl_create_new_02_user_board_projection_insert.sql \
+ supabase/migrations/20261123080322_cp_tl_document_identity_order_01.sql \
+ supabase/migrations/20261123103806_cp_tl_document_bulk_actions.sql \
+ sql/tests/cp-tl-gm-approval-02-legacy-pending-fixture.sql \
+ supabase/migrations/20261125012603_cp_tl_gm_approval_exemption.sql \
+ sql/tests/cp-tl-create-new-02-user-six-module-disposable.sql \
+ sql/tests/cp-tl-gm-approval-02-policy-disposable.sql \
+ supabase/migrations/20261125014338_cp_tl_large_save_02_capacity.sql \
+ sql/tests/cp-tl-large-save-02-disposable.sql; do
+  apply tl_historical "$file"
+done
+apply tl_historical supabase/migrations/20261125020000_cp_tl_quotation_email_validation_01.sql
+apply tl_historical supabase/migrations/20261217174500_cp_tl_description_capacity_01a.sql
+apply tl_historical scripts/tradelink-migration/evidence-schema.sql
+apply tl_historical scripts/tradelink-migration/native-persistence-probe.sql
 echo "CP_CRM_NATIVE04A_TRADELINK_DISPOSABLE_PASS"
