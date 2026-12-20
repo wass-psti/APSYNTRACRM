@@ -328,8 +328,8 @@ function heading(title,desc){
   esc(desc)+'</p></div></div>';
 }
 /** Text under "Start regular shift": the employee's usual late time. */
-function regularShiftHint(userId){
- const cutoff=timeTrackerArrivalCutoffMinutes('cloud:'+String(userId||''));
+function regularShiftHint(userId,policy){
+ const cutoff=timeTrackerArrivalCutoffMinutes('cloud:'+String(userId||''),policy);
  if(cutoff===null)return 'Your usual flexible hours. Cancels today\u2019s change.';
  const h=Math.floor(cutoff/60),m=cutoff%60;
  return 'Late after '+(h%12||12)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM')+' as usual. Cancels today\u2019s change.';
@@ -404,18 +404,20 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
   autoClockout.status==='PENDING_GPS'?'Automatic clock-out pending · fresh foreground GPS required':
   autoClockout.status==='DUE'?'Automatic clock-out due · scheduled cutoff ':
   'Automatic clock-out monitoring unavailable';
- return {access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel};
+ const expected=access?.shiftChanges?.get(access.userId+'|'+(active?timeTrackerManilaDay(active.clockIn):today));
+ const canChangeShift=!clockOutDue&&!ojtMode&&access?.moduleRole!=='OJT'&&!active&&!todayRows.length&&!clockPending&&writeReady&&!adminLogged;
+ // CP-TT-CHANGE-SHIFT-02: with a change set today, clock-in offers the changed or the regular shift.
+ const shiftChoice=!!expected&&canChangeShift;
+ const regularHint=shiftChoice?regularShiftHint(access?.userId,access?.latePolicy):'';
+ return {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel};
 }
 
 function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-out',locationPreference='',{
  success='',clockCorrectionNotice='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',workPlanDraft='',displayName='',referenceShell=false,gpsDiagnosticsAvailable=false,ojtMode=false
 }={}){
- const {access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel}=timeTrackerClockModel(result,busy,now,clockPending,clockPendingAction,locationPreference,{
+ const {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel}=timeTrackerClockModel(result,busy,now,clockPending,clockPendingAction,locationPreference,{
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell,gpsDiagnosticsAvailable,ojtMode
  });
- const expected=access?.shiftChanges?.get(access.userId+'|'+(active?timeTrackerManilaDay(active.clockIn):today));
- // CP-TT-CHANGE-SHIFT-02: with a change set today, clock-in offers the changed or the regular shift.
- const shiftChoice=!!expected&&!ojtMode&&!active&&!clockOutDue&&!todayRows.length;
  let html='<div class="tt-clock-stage tt-command-center">'+
   (referenceShell?'<header class="tt-page-banner tt-clock-banner" data-tt-banner="clock">'+bannerArt('clock'):'')+
   '<h2 class="tt-reference-welcome"><span data-tt-welcome-greeting>'+t.greeting+'</span> '+
@@ -537,10 +539,10 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
         clockOutDue?'Clock out':active?'End session':shiftChoice?'Start my '+formatTimeTrackerAutoClockoutTime(expected)+' shift':'Start session')+'</button>')+
      (shiftChoice?'<small class="tt-clock-hint">Late after '+esc(formatTimeTrackerAutoClockoutTime(expected))+'. Ends 10 hours after you start (1-hour break).</small>'+
       '<button class="tt-secondary-button" type="submit" name="tt-action" value="clock-in" data-tt-shift="regular"'+(busy||!writeReady||!employeeDepartment||adminLogged?' disabled':'')+'>Start regular shift</button>'+
-      '<small class="tt-clock-hint">'+esc(regularShiftHint(access?.userId))+'</small>':'')+
+      '<small class="tt-clock-hint">'+esc(regularHint)+'</small>':'')+
      (clockOutDue?'<p class="tt-clock-hint">'+esc(clockOutDue.hint)+'</p>':'')+
      (!ojtMode&&expected&&!shiftChoice?'<p class="tt-clock-hint" role="status">Changed shift · '+esc(formatTimeTrackerAutoClockoutTime(expected))+' PHT</p>':'')+
-     (!clockOutDue&&!ojtMode&&access?.moduleRole!=='OJT'&&!active&&!todayRows.length&&!clockPending&&writeReady?
+     (canChangeShift?
       '<button class="tt-secondary-button" type="button" data-action="tt-change-shift"'+(busy?' disabled':'')+'>Change Shift</button>'+
       '<small class="tt-clock-hint">For today only. Pick a later start time; your 9-hour shift moves with it.</small>':'')+
      (adminLogged&&!clockOutDue?

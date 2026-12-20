@@ -1,3 +1,4 @@
+import { logShift } from "./TimeTrackerLogShift.js";
 import { createElement as h, Fragment, createContext, useContext, useState, useLayoutEffect, useRef } from "react";
 import {
   TT_LOG_DEFAULT_FILTERS, TT_LOG_COLUMNS, TT_LOG_PERIODS, TT_LOG_STATUSES, TT_LOG_SORT_MODES,
@@ -120,6 +121,7 @@ export function LogToolbar({ model, screen }) {
       iconButton("tt-log-insights", "About this page and attendance insights", "info")));
 }
 export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
+  const shift = logShift(row, screen);
   const selected = screen.selectedIds?.includes(row.id) === true;
   const viewing = screen.expandedRecordIds?.includes(row.id) === true;
   const done = row.status === "Completed";
@@ -139,7 +141,9 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
     h("td", { colSpan: TT_LOG_COLUMNS.length },
       h("details", { className: "tt-log-detail", "data-record-id": row.id },
         h("summary", { className: "tt-log-row-summary", "data-action": "tt-log-open-detail", "data-record-id": row.id, "aria-haspopup": "dialog", "aria-label": "Open attendance details for " + person },
-          h("span", { className: "tt-log-row-clock", title: phtDate(row.clockIn) }, h("strong", null, logRowTime(row.clockIn)), row.location === "Offsite (Home)" && row.workNote && h("span", { className: "tt-log-work-plan", title: row.workNote }, row.workNote),
+          h("span", { className: "tt-log-row-clock", title: phtDate(row.clockIn) },
+            shift && h("span", { className: "tt-log-shift-badge", title: shift.detail }, shift.label),
+            h("strong", null, logRowTime(row.clockIn)), row.location === "Offsite (Home)" && row.workNote && h("span", { className: "tt-log-work-plan", title: row.workNote }, row.workNote),
             row.manualEntry && h("span", { className: "tt-log-manual-badge", title: "Manual entry · " + timeTrackerManualEntryBy(row.manualEntry) + (row.manualEntry.reason ? " · " + row.manualEntry.reason : "") }, "Manual · " + row.manualEntry.addedByName)),
           h("span", { className: "tt-log-row-person" }, h(LogAvatar, { row }), h("strong", { title: person }, person), h("small", { className: "tt-log-row-date" }, logRowDate(row.clockIn))),
           h("span", { className: "tt-log-row-location", title: location }, locationLabel(location)),

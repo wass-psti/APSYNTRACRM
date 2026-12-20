@@ -25,6 +25,9 @@ const rules=new Set(Object.keys(TT_LATE_RULES));
 /** Validate the signed snapshot; returns null for anything outside the signed scope. */
 export function projectShiftChanges(rows=[]){
  const changes=new Map();
+ // Keep timestamps with this signed snapshot across the React bundle boundary.
+ const changeSetAt=new Map();
+ Object.defineProperty(changes,'setAtByDay',{value:changeSetAt});
  if(!Array.isArray(rows))return changes;
  for(const row of rows){
   if(!uuid.test(row?.userId||'')||typeof row.expectedAt!=='string')continue;
@@ -35,13 +38,11 @@ export function projectShiftChanges(rows=[]){
  }
  return changes;
 }
-// When each change was set, keyed like the changes themselves (for the Log indicator).
-const changeSetAt=new Map();
 /** CP-TT-CHANGE-SHIFT-02: {expectedAt,setAt} when this clock-in used a changed shift, else null. */
 export function shiftChangeInfo(ownerId,clockIn,policy=current){
  const expectedAt=expectedShift(ownerId,clockIn,policy);
  if(!expectedAt)return null;
- return {expectedAt,setAt:changeSetAt.get(memberId(ownerId)+'|'+timeTrackerManilaDay(clockIn))||null};
+ return {expectedAt,setAt:policy.shiftChanges.setAtByDay?.get(memberId(ownerId)+'|'+timeTrackerManilaDay(clockIn))||null};
 }
 export function expectedShift(ownerId,clockIn,policy=current){
  return policy?.shiftChanges?.get(memberId(ownerId)+'|'+timeTrackerManilaDay(clockIn))||null;

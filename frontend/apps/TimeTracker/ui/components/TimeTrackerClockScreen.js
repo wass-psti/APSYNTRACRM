@@ -121,10 +121,12 @@ function ClockForm({ model, screen }) {
     if (!requireHomeNote || draft.trim()) setInvalid(false);
   }, [requireHomeNote, draft]);
   const { busy, clockPending, clockPendingAction, ojtMode, geoPromptVisible, clockStage } = screen;
+  const { expected, canChangeShift, shiftChoice, regularHint } = model;
+  const start = expected && formatTimeTrackerAutoClockoutTime(expected);
   const label = busy && ({
     "auto-location": "Getting GPS for automatic clock-out…", "auto-saving": "Completing automatic clock-out…",
     location: "Getting GPS…", saving: "Saving securely…", verifying: "Verifying record…",
-  })[clockStage] || (clockOutDue ? "Clock out" : active ? "End session" : "Start session");
+  })[clockStage] || (clockOutDue ? "Clock out" : active ? "End session" : shiftChoice ? "Start my " + start + " shift" : "Start session");
   return h("form", { id: "tt-clock-form", ref: formRef },
     clockOutDue ? null : active ? h("div", { className: "tt-active-session-context", "aria-label": "Active attendance details" },
       h("div", null, h("span", null, "⌖ Location"), h("strong", null, active.location === "Offsite (Home)" ? "Offsite · Home" : active.location)),
@@ -160,7 +162,17 @@ function ClockForm({ model, screen }) {
         button(label, "tt-clockout-confirm", { className: "tt-start-button", value: "clock-out", disabled: Boolean(busy) }),
         h("p", { className: "tt-clock-hint" }, clockOutDue.hint))
       : h("button", { className: "tt-start-button", ...(ojtMode ? { type: "button", "data-action": "tt-ojt-clock" } : { type: "submit", name: "tt-action" }),
+        "data-tt-shift": shiftChoice ? "changed" : undefined,
         value: active ? "clock-out" : "clock-in", disabled: Boolean(busy || !writeReady || (!active && !employeeDepartment) || adminLogged) }, label),
+    shiftChoice && h(Fragment, null,
+      h("small", { className: "tt-clock-hint" }, "Late after " + start + ". Ends 10 hours after the later of this time or clock-in (1-hour break)."),
+      h("button", { className: "tt-secondary-button", type: "submit", name: "tt-action", value: "clock-in",
+        "data-tt-shift": "regular", disabled: Boolean(busy || !writeReady || !employeeDepartment || adminLogged) }, "Start regular shift"),
+      h("small", { className: "tt-clock-hint" }, regularHint)),
+    !ojtMode && expected && !shiftChoice && status("tt-clock-hint", "Changed shift · " + start + " PHT"),
+    canChangeShift && h(Fragment, null,
+      button("Change Shift", "tt-change-shift", { className: "tt-secondary-button", disabled: Boolean(busy) }),
+      h("small", { className: "tt-clock-hint" }, "For today only. Pick a later start time. Saving the change requires GPS.")),
     adminLogged && !clockOutDue && h("p", { className: "tt-write-restriction", role: "status", "data-tt-admin-logged": "" },
       "HR or a System Admin already recorded your attendance for today (", formatTimeTrackerAutoClockoutTime(adminLogged.clockIn),
       adminLogged.clockOut ? " – " + formatTimeTrackerAutoClockoutTime(adminLogged.clockOut) : "", "). Ask them to correct that log if it needs changes."),
@@ -176,7 +188,7 @@ function ClockConsole({ model, screen }) {
     screen.clockCorrectionNotice && status("tt-clock-sync-status", screen.clockCorrectionNotice),
     div("tt-console-kicker", h("span", { className: "tt-console-kicker-mark", "aria-hidden": true }), " ATTENDANCE CONTROL"),
     !active && div("tt-clock-card-head", h("h4", null, clockOutDue ? clockOutDue.title : "Ready to start")),
-    h("p", { className: "tt-console-description", role: clockOutDue ? "status" : undefined }, clockOutDue ? clockOutDue.description : active ? (selfClockOut ? TT_SELF_CLOCK_OUT_NOTE : "End the current signed attendance session using a fresh GPS fix.") : "GPS is requested only when you start or end a session."),
+    h("p", { className: "tt-console-description", role: clockOutDue ? "status" : undefined }, clockOutDue ? clockOutDue.description : active ? (selfClockOut ? TT_SELF_CLOCK_OUT_NOTE : "End the current signed attendance session using a fresh GPS fix.") : "GPS is requested when you change shift, start or end a session."),
     h(ClockForm, { key: (screen.identityKey || "") + ":" + (active?.id || "idle"), model, screen }));
 }
 
