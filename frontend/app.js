@@ -8457,7 +8457,7 @@ async function verifyTimeTrackerAttendance(){
   if(seq===routeSerial&&run===state.ttRunId){state.ttBusy=false;render();}
  }
 }
-async function submitTimeTrackerAction(form,actionName){
+async function submitTimeTrackerAction(form,actionName,shiftChoice=''){
  if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN')return;
  // Capture the live textarea before any validation or GPS-triggered rerender.
  // Retain exact whitespace for editing; only the payload is trimmed.
@@ -8517,6 +8517,9 @@ async function submitTimeTrackerAction(form,actionName){
    recordTimeTrackerGpsDiagnostic({phase:'session-context-changed-before-commit',action:actionName});
    throw new Error('Attendance session changed before commit');
   }
+  // CP-TT-CHANGE-SHIFT-02: "Start regular shift" sets today's change aside before clock-in.
+  if(actionName==='clock-in'&&shiftChoice==='regular')
+   await timeTracker.useRegularShift(boardId,identity,ws);
   recordTimeTrackerGpsDiagnostic({phase:'attendance-commit-start',action:actionName});
   commitAttempted=true;
   rememberTimeTrackerClockPending({...context,receiptVerified:false});
@@ -19906,7 +19909,7 @@ root.addEventListener('submit',event=>{
   recordTimeTrackerGpsDiagnostic({phase:submitter?'submit-event':'submitter-missing',
    action:kind,submitterAvailable:!!submitter});
   if(!submitter)render();
-  Promise.resolve(submitTimeTrackerAction(event.target,kind)).catch(notice);
+  Promise.resolve(submitTimeTrackerAction(event.target,kind,submitter?.dataset?.ttShift||'')).catch(notice);
  }
 });
 // Reorder only within the signed, currently displayed Draft editor.

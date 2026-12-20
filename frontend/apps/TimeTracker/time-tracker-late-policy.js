@@ -29,9 +29,19 @@ export function projectShiftChanges(rows=[]){
  for(const row of rows){
   if(!uuid.test(row?.userId||'')||typeof row.expectedAt!=='string')continue;
   const day=timeTrackerManilaDay(row.expectedAt);
-  if(day)changes.set(row.userId+'|'+day,row.expectedAt);
+  if(!day)continue;
+  changes.set(row.userId+'|'+day,row.expectedAt);
+  if(typeof row.setAt==='string'&&Number.isFinite(Date.parse(row.setAt)))changeSetAt.set(row.userId+'|'+day,row.setAt);
  }
  return changes;
+}
+// When each change was set, keyed like the changes themselves (for the Log indicator).
+const changeSetAt=new Map();
+/** CP-TT-CHANGE-SHIFT-02: {expectedAt,setAt} when this clock-in used a changed shift, else null. */
+export function shiftChangeInfo(ownerId,clockIn,policy=current){
+ const expectedAt=expectedShift(ownerId,clockIn,policy);
+ if(!expectedAt)return null;
+ return {expectedAt,setAt:changeSetAt.get(memberId(ownerId)+'|'+timeTrackerManilaDay(clockIn))||null};
 }
 export function expectedShift(ownerId,clockIn,policy=current){
  return policy?.shiftChanges?.get(memberId(ownerId)+'|'+timeTrackerManilaDay(clockIn))||null;
@@ -126,8 +136,9 @@ export function timeTrackerNineCreditedHoursEnd(clockIn){
  return end;
 }
 export function timeTrackerOtStartAt(ownerId,clockIn,policy=current){
+ // CP-TT-CHANGE-SHIFT-02: a changed shift always spans 10 hours (9 paid + 1-hour break).
  if(expectedShift(ownerId,clockIn,policy))
-  return timeTrackerNineCreditedHoursEnd(new Date(timeTrackerShiftCreditStart(ownerId,clockIn,policy)).toISOString());
+  return timeTrackerShiftCreditStart(ownerId,clockIn,policy)+10*3600000;
  const nine=timeTrackerNineCreditedHoursEnd(clockIn);
  if(nine===null)return null;
  if(timeTrackerLateRule(ownerId,policy)!=='standard')return nine;

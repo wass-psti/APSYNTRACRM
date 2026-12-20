@@ -37,6 +37,22 @@ export function creditedAttendanceMs(start,end){
  return Math.max(0,b-a-deducted);
 }
 
+/** CP-TT-CHANGE-SHIFT-02 (mirrors private.tt_shift_change_credited_ms): a changed shift
+ * deducts one break hour, the 5th hour after the paid start, instead of 12-1 PM. */
+export const TT_SHIFT_CHANGE_MARK='|changed-shift';
+export function shiftChangeCreditedMs(start,end){
+ const a=new Date(start).getTime(),b=new Date(end).getTime();
+ if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)return 0;
+ const breakStart=a+4*PHT_HOUR_MS,breakEnd=a+5*PHT_HOUR_MS;
+ return Math.max(0,b-a-Math.max(0,Math.min(b,breakEnd)-breakStart));
+}
+/** Credit from a paid start; a start carrying TT_SHIFT_CHANGE_MARK uses the changed-shift break. */
+export function paidStartCreditedMs(paidStart,end){
+ const value=String(paidStart??'');
+ return value.endsWith(TT_SHIFT_CHANGE_MARK)?
+  shiftChangeCreditedMs(value.slice(0,-TT_SHIFT_CHANGE_MARK.length),end):creditedAttendanceMs(paidStart,end);
+}
+
 /** Use an explicit System Admin duration override when present; otherwise preserve the existing PHT break policy. */
 export function creditedAttendanceRecordMs(record,start,end){
  const override=record?.creditedMsOverride;

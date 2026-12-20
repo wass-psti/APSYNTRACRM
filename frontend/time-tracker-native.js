@@ -717,6 +717,15 @@ export class TimeTrackerNativeClient{
   if(receipt?.actorId!==actor||receipt.workspaceId!==workspace||Date.parse(receipt.expectedAt)!==expected.getTime())
    deny('Shift could not be verified. Refresh before retrying.');
  }
+ /** CP-TT-CHANGE-SHIFT-02: set today's changed shift aside; the next clock-in uses the regular rule. */
+ async useRegularShift(boardId,actor,workspace){
+  const access=await this.access(boardId,{includeDirectory:false});
+  if(access.userId!==actor||access.workspaceId!==workspace||access.userId===TIMETRACKER_SHARED_OJT_USER_ID)
+   deny('Invalid shift request. Refresh attendance.');
+  const receipt=await this.api.rpc('timetracker_use_regular_shift',{p_board_id:boardId,p_actor_id:actor},{retryUnauthorized:false});
+  if(receipt?.actorId!==actor||receipt.workspaceId!==workspace||receipt.shift!=='regular')
+   deny('Regular shift could not be confirmed. Refresh before retrying.');
+ }
  /** Set (or clear, rule=null) one employee's late rule, then verify by signed readback. */
  async setLateRule(boardId,userId,rule){
   const access=await this.access(boardId);

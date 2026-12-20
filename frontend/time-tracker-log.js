@@ -3,7 +3,7 @@ import {formatTimeTrackerDurationMs} from './time-tracker-duration-format.js';
 import {formatTimeTrackerClock,formatTimeTrackerShortDateTime,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 /** Native signed TimeTracker Log. System Admin mutations use the dedicated signed RPC; other roles remain read-only. */
 import {TT_LOCATIONS,creditedAttendanceMs,completedLogWorkDurationMs,manilaClockMinutes} from './time-tracker-policy.js';
-import {expectedShift,timeTrackerArrival,timeTrackerLateMinutes,timeTrackerOtStartAt,timeTrackerShiftCreditStart} from './apps/TimeTracker/time-tracker-late-policy.js';
+import {expectedShift,shiftChangeInfo,timeTrackerArrival,timeTrackerLateMinutes,timeTrackerOtStartAt,timeTrackerShiftCreditStart} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {filterMyAttendancePeriod} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217';
 import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
@@ -61,6 +61,14 @@ export function retainTimeTrackerLogDetailIds(snapshot,expandedIds=[]){
 }
 
 const phtTime=value=>validTime(value)?formatTimeTrackerClock(value):'—';
+/** CP-TT-CHANGE-SHIFT-02: the changed shift this session used, or null. */
+const shiftChangeFor=row=>row&&!row.isOjt?shiftChangeInfo(row.ownerId,row.clockIn):null;
+function shiftChangeBadge(row){
+ const change=shiftChangeFor(row);
+ if(!change)return '';
+ const set=change.setAt?' · set at '+phtTime(change.setAt):'';
+ return '<span class="tt-log-shift-badge" title="'+esc('Changed shift: starts '+phtTime(change.expectedAt)+set)+'">Changed · '+esc(phtTime(change.expectedAt))+'</span>';
+}
 const phtDate=value=>new Intl.DateTimeFormat('en-PH',{
  timeZone:'Asia/Manila',weekday:'long',year:'numeric',month:'long',day:'numeric'
 }).format(new Date(value));
@@ -321,6 +329,8 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
    clockOutConfirmCard(row)+hoursCard+otCard+note+manualEntryCard(row.manualEntry)+logActivityCard(row,otDayFor(row,otDays))+
    '<section class="tt-record-card tt-record-details"><h4>Details</h4><div class="tt-record-fields">'+
     field('Department',row.department||'Unassigned')+field('Location',location)+
+    field('Shift',(change=>change?'Changed · starts '+phtTime(change.expectedAt)+(change.setAt?' (set at '+phtTime(change.setAt)+')':''):'Regular')(shiftChangeFor(row)),
+     shiftChangeFor(row)?'tt-record-tone-accent':'')+
     field('Arrival',arrival,arrival==='Late'?'tt-record-tone-amber':arrival==='On time'?'tt-record-tone-green':'')+
     field('Status',status,status==='Completed'?'tt-record-tone-green':active?'tt-record-tone-accent':'')+
     field('Clock-out basis',row.clockOutBasis||'Not recorded')+'</div></section>'+
@@ -652,7 +662,7 @@ export function timeTrackerLogHours(row,otDays=null){
   overtime=Number.isInteger(row.overtimeMinutes)&&row.overtimeMinutes>0?row.overtimeMinutes*60000:approvedMs;
  }
  if(split&&expectedShift(row.ownerId,row.clockIn))
-  overtime=Math.min(overtime,Math.max(0,total-9*3600000),creditedAttendanceMs(otStart,row.clockOut));
+  overtime=Math.min(overtime,Math.max(0,total-9*3600000),Math.max(0,Date.parse(row.clockOut)-otStart));
  overtime=Math.min(Math.max(overtime,0),total);
  return {regularMs:total-overtime,overtimeMs:overtime,totalMs:total,shiftStartAt,
   otStartAt:overtime>0?otStart:null};
@@ -759,7 +769,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
   '<td colspan="'+TT_LOG_COLUMNS.length+'"><details class="tt-log-detail" data-record-id="'+esc(r.id)+'">'+
    '<summary class="tt-log-row-summary" data-action="tt-log-open-detail" data-record-id="'+esc(r.id)+
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
-   '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'"><strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
+   '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'">'+shiftChangeBadge(r)+'<strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
     (r.location==='Offsite (Home)'&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+
     manualEntryBadge(r.manualEntry)+'</span>'+
    '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(r.name),r.ownerId)+'</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+'</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
