@@ -2,7 +2,6 @@
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
-@import "../../../tradelink-monday-ui.css";
 @source "../../../react/ui";
 @source "./TradeLinkPresentation.tsx";
 @theme inline {

@@ -21,9 +21,6 @@ on:
       - 'supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql'
       - 'supabase/migrations/20261112093727_tradelink_revision_required_edit_compat.sql'
       - 'frontend/tradelink-reference-ui.css'
-      - 'frontend/tradelink-monday-ui.css'
-      - 'scripts/cp-tl-monday-ui-browser.mjs'
-      - 'frontend/tests/fixtures/tradelink-monday-ui.html'
       - 'frontend/tests/tradelink-reference-ui.test.mjs'
       - 'frontend/tests/tradelink-six-module-save-integrity.test.mjs'
       - 'frontend/tests/tradelink-native-integration.test.mjs'
@@ -61,9 +58,6 @@ on:
       - 'supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql'
       - 'supabase/migrations/20261112093727_tradelink_revision_required_edit_compat.sql'
       - 'frontend/tradelink-reference-ui.css'
-      - 'frontend/tradelink-monday-ui.css'
-      - 'scripts/cp-tl-monday-ui-browser.mjs'
-      - 'frontend/tests/fixtures/tradelink-monday-ui.html'
       - 'frontend/tests/tradelink-reference-ui.test.mjs'
       - 'frontend/tests/tradelink-six-module-save-integrity.test.mjs'
       - 'frontend/tests/tradelink-native-integration.test.mjs'
@@ -129,11 +123,6 @@ jobs:
           node --check scripts/build-tradelink-react-host.mjs
           node --check scripts/cp-tl-react-02a-browser.mjs
           CHROME_BIN="$CHROME_BIN" node scripts/cp-tl-react-02a-browser.mjs
-      - name: Verify Monday-style TradeLink editor and register in Chromium
-        run: |
-          set -euo pipefail
-          CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
-          CHROME_BIN="$CHROME_BIN" node scripts/cp-tl-monday-ui-browser.mjs
       - name: Render isolated browser screenshots and verify geometry
         run: |
           set -euo pipefail
