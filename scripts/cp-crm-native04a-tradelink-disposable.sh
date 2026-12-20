@@ -96,7 +96,7 @@ for file in \
 done
 apply tl_historical supabase/migrations/20261125020000_cp_tl_quotation_email_validation_01.sql
 apply tl_historical supabase/migrations/20261217174500_cp_tl_description_capacity_01a.sql
-apply tl_historical scripts/tradelink-migration/evidence-schema.sql
+apply tl_historical supabase/migrations/20261220090000_cp_tl_historical_import_evidence.sql
 apply tl_historical scripts/tradelink-migration/native-persistence-probe.sql
 node --experimental-strip-types scripts/tradelink-migration/provider-disposable.mjs "$NAME"
 echo "CP_CRM_NATIVE04A_TRADELINK_DISPOSABLE_PASS"
