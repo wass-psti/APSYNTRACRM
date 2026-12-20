@@ -40,8 +40,12 @@ export function TradeLinkPartyPicker({ kind }: { kind: TradeLinkPartyKind }) {
         if (!current) return;
         setOptions(results);
         setMessage(results.length ? "" : "No matches. You can still enter details manually.");
-      } catch {
-        if (current) setMessage("Directory unavailable for this session. Enter details manually.");
+      } catch (error) {
+        if (!current) return;
+        const limited = error instanceof Error && "code" in error && error.code === "TL_SUPPLIER_SEARCH_LIMIT";
+        setMessage(limited
+          ? "Use a more specific supplier name, or enter details manually."
+          : "Directory unavailable for this session. Enter details manually.");
       }
     }, 250);
     return () => { current = false; window.clearTimeout(timer); };

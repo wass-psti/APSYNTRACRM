@@ -11,12 +11,26 @@ export function createTradeLinkPartyDirectory(withRegistry) {
       const term = typeof query === "string" ? query.trim() : "";
       if (!recognized(kind) || term.length < 2 || term.length > 120) return [];
       return withRegistry(async repository => {
-        const response = kind === "supplier"
-          ? await repository.catalog("suppliers", { query: term, limit: 12 })
-          : await repository.clients({ query: term, limit: 12 });
-        return response.items.filter(row => kind === "client" || row.status === "active")
-          .map(row => ({ id: row.id, name: row.name,
-            secondary: kind === "client" && typeof row.address === "string" ? row.address : "" }));
+        const limit = 12;
+        const option = row => ({
+          id: row.id, name: row.name,
+          secondary: kind === "client" && typeof row.address === "string" ? row.address : "",
+        });
+        if (kind === "client") {
+          const { items } = await repository.clients({ query: term, limit });
+          return items.map(option);
+        }
+        const active = new Map();
+        const pageSize = 25;
+        for (let offset = 0; offset < 100; offset += pageSize) {
+          const { items, count } = await repository.catalog("suppliers", { query: term, limit: pageSize, offset });
+          for (const row of items) if (row.status === "active") active.set(row.id, option(row));
+          if (active.size >= limit || offset + items.length >= count || items.length < pageSize) break;
+          if (offset + pageSize >= 100 && active.size === 0) {
+            throw Object.assign(new Error("Refine the supplier search."), { code: "TL_SUPPLIER_SEARCH_LIMIT" });
+          }
+        }
+        return [...active.values()].slice(0, limit);
       });
     },
     async read(kind, id) {

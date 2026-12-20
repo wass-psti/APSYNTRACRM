@@ -20,7 +20,36 @@ test("lookup enforces a two-character threshold and only returns active supplier
   assert.deepEqual(await adapter.search("supplier"," Fixture "),[
     {id:"a",name:"Fixture One",secondary:""},
   ]);
-  assert.deepEqual(calls,[["suppliers",{query:"Fixture",limit:12}]]);
+  assert.deepEqual(calls,[["suppliers",{query:"Fixture",limit:25,offset:0}]]);
+});
+
+test("supplier lookup continues past a page of inactive results", async () => {
+  const offsets = [];
+  const adapter = createTradeLinkPartyDirectory(work => work({
+    async catalog(kind, { offset, limit }) {
+      offsets.push(offset);
+      return offset === 0 ? {
+        count: limit + 1,
+        items: Array.from({ length: limit }, (_, index) => ({ id: String(index), status: "inactive" })),
+      } : { count: limit + 1, items: [{ id: "active", name: "Active supplier", status: "active" }] };
+    },
+  }));
+  assert.deepEqual(await adapter.search("supplier", "Example"), [
+    { id: "active", name: "Active supplier", secondary: "" },
+  ]);
+  assert.deepEqual(offsets, [0, 25]);
+});
+
+test("an incomplete bounded supplier scan is not reported as no matches", async () => {
+  const offsets = [];
+  const adapter = createTradeLinkPartyDirectory(work => work({
+    async catalog(kind, { offset, limit }) {
+      offsets.push(offset);
+      return { count: 101, items: Array.from({ length: limit }, () => ({ status: "inactive" })) };
+    },
+  }));
+  await assert.rejects(adapter.search("supplier", "Example"), { code: "TL_SUPPLIER_SEARCH_LIMIT" });
+  assert.deepEqual(offsets, [0, 25, 50, 75]);
 });
 
 test("client lookup returns allowed contact fields and only a unique primary contact", async () => {
