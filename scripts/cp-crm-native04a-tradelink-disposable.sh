@@ -60,4 +60,9 @@ for f in \
   sql/tests/cp-tl-rh08-approved-revision-disposable.sql; do
   apply tl_revision "$f"
 done
+echo "== Historical persistence SQL acceptance (isolated revision database) =="
+apply tl_revision supabase/migrations/20261116070000_cp_tl_legacy_numbering_dates_aging.sql
+apply tl_revision supabase/migrations/20261217174500_cp_tl_description_capacity_01a.sql
+apply tl_revision scripts/tradelink-migration/evidence-schema.sql
+apply tl_revision scripts/tradelink-migration/native-persistence-probe.sql
 echo "CP_CRM_NATIVE04A_TRADELINK_DISPOSABLE_PASS"
