@@ -4,9 +4,11 @@
  *
  * Browsers and the Cloudflare edge keep a file by its full address. The hand-written
  * `?v=` tags in index.html only changed when a pull request remembered to edit them, so
- * a merged CSS-only change could stay invisible. Each reference now ends in
- * `?v=<first 12 hex of the packaged file's SHA-256>`: the address changes exactly when
- * the file's bytes change, and unchanged files keep their cache.
+ * a merged CSS-only change could stay invisible. Each reference now also carries
+ * `h=<first 12 hex of the packaged file's SHA-256>`: the address changes exactly when
+ * the file's bytes change, and unchanged files keep their cache. The existing query
+ * (including any hand-written `v=` tag) is kept verbatim, because release checks look
+ * for those tags in the served page.
  *
  * Only the packaged copy is rewritten; index.html in the repository is unchanged.
  */
@@ -33,7 +35,7 @@ export function stampAssetVersions(html, entry, readPackaged, prefix = 'APSYNTRA
     const fragment = hashIndex >= 0 ? ref.slice(hashIndex) : '';
     const base = hashIndex >= 0 ? ref.slice(0, hashIndex) : ref;
     const [pathPart, query = ''] = base.split('?');
-    const params = query.split('&').filter(part => part && !/^v=/.test(part));
-    return attr + '=' + quote + pathPart + '?' + ['v=' + hash, ...params].join('&') + fragment + quote;
+    const params = query.split('&').filter(part => part && !/^h=/.test(part));
+    return attr + '=' + quote + pathPart + '?' + [...params, 'h=' + hash].join('&') + fragment + quote;
   });
 }
