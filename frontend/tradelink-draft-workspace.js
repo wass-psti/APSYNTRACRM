@@ -2526,7 +2526,7 @@ export function renderTradeLinkDocumentRepository({detail,workspaceId,
  const linked=pageRow&&matchesSelection(pageRow)?pageRow:verifiedRow;
  let selectedPreview='';
  if(linked&&selectedRecord){
-  try{selectedPreview=renderTradeLinkSavedDocumentPreview(selectedRecord,workspaceId,selection.documentId)+renderTradeLinkHistoricalStatus(linked.historicalStatus);}
+  try{selectedPreview=renderTradeLinkSavedDocumentPreview(selectedRecord,workspaceId,selection.documentId)+renderTradeLinkHistoricalStatus(selectedRecord.historicalStatus??linked.historicalStatus);}
   catch{selectedPreview='';}
  }
  return '<section class="tl-content-panel tl-document-repository" data-tl-screen="documents" aria-labelledby="tl-domain-repository-title">'+
