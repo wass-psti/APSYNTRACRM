@@ -49,11 +49,14 @@ const aging = {
 };
 const userId = "11111111-1111-4111-8111-111111111111",
   workspaceId = "22222222-2222-4222-8222-222222222222";
+const browserLaunchStarted = performance.now();
 const browser = await chromium.launch({
   headless: true,
   ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}),
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
+const browserLaunchMs = performance.now() - browserLaunchStarted;
+const phaseTimings = [];
 const results = [];
 try {
   for (const [width, height] of [
@@ -63,6 +66,7 @@ try {
     [390, 844],
   ]) {
     for (const theme of ["light", "dark"]) {
+      const pageSetupStarted = performance.now();
       const page = await browser.newPage({
         viewport: { width, height },
         colorScheme: theme,
@@ -83,7 +87,11 @@ try {
           body: html,
         }),
       );
+      const pageSetupMs = performance.now() - pageSetupStarted;
+      const navigationStarted = performance.now();
       await page.goto(fixtureUrl);
+      const navigationMs = performance.now() - navigationStarted;
+      const evaluationStarted = performance.now();
       const output = await page.evaluate(
         async ({
           companies,
@@ -94,6 +102,12 @@ try {
           workspaceId,
           theme,
         }) => {
+          const fixtureStarted = performance.now();
+          const importsStarted = performance.now();
+          let nativeRenderMs = 0;
+          let appMountMs = 0;
+          let renderCalls = 0;
+          let mounts = 0;
           document.documentElement.dataset.theme = theme;
           document.body.dataset.theme = theme;
           document.documentElement.dataset.apsMondayTheme = theme;
@@ -104,6 +118,7 @@ try {
           const adapter = await import("./frontend/fund-tracker-solid-host.js");
           const { reconcileRegistryPresentation } =
             await import("./frontend/navigation/stable-registry-presentation.js");
+          const importsMs = performance.now() - importsStarted;
           const slot = document.querySelector(".main-content");
           let lastStablePresentation = null;
           if (innerWidth <= 570)
@@ -118,8 +133,10 @@ try {
               throw Error("Presentation must not call RPC");
             },
           };
+          const preloadStarted = performance.now();
           if (!(await adapter.prepareFundTrackerRegistrySolid()))
             throw Error("Bundle unavailable");
+          const preloadMs = performance.now() - preloadStarted;
           const stylesheet = document.querySelector(
             'link[data-frt-solid-styles="ready"]',
           );
@@ -298,6 +315,12 @@ try {
                 props,
               };
             const mountMs = performance.now() - mountStart;
+            nativeRenderMs += nativeMs;
+            renderCalls++;
+            if (solid) {
+              appMountMs += mountMs;
+              mounts++;
+            }
             if (solid) {
               same(
                 expected,
@@ -1399,13 +1422,38 @@ try {
             roleFixtures,
             filterFixtures: cases.length + 2,
             medianMountMs: median,
+            phaseTiming: {
+              importsMs,
+              preloadMs,
+              nativeRenderMs,
+              appMountMs,
+              renderCalls,
+              mounts,
+              checksAndInteractionsMs: Math.max(
+                0,
+                performance.now() - fixtureStarted - importsMs - preloadMs - nativeRenderMs - appMountMs,
+              ),
+            },
           };
         },
         { companies, requests, summary, aging, userId, workspaceId, theme },
       );
+      const evaluateMs = performance.now() - evaluationStarted;
       assert.deepEqual(errors, [], width + " " + theme + " browser errors");
-      results.push({ width, height, theme, ...output });
+      const { phaseTiming, ...result } = output;
+      results.push({ width, height, theme, ...result });
+      const closeStarted = performance.now();
       await page.close();
+      phaseTimings.push({
+        width,
+        height,
+        theme,
+        pageSetupMs,
+        navigationMs,
+        evaluateMs,
+        closeMs: performance.now() - closeStarted,
+        ...phaseTiming,
+      });
     }
   }
   console.log(
@@ -1418,5 +1466,14 @@ try {
       }),
   );
 } finally {
+  const browserCloseStarted = performance.now();
   await browser.close();
+  console.log(
+    "CP_FRT_BROWSER_PHASE_TIMING " +
+      JSON.stringify({
+        browserLaunchMs,
+        browserCloseMs: performance.now() - browserCloseStarted,
+        scenarios: phaseTimings,
+      }),
+  );
 }
