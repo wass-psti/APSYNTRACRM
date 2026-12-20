@@ -45,9 +45,13 @@ test('entry pages reference stylesheets and scripts by the packaged content vers
   const html = readFileSync(resolve(output, 'index.html'), 'utf8');
   const css = readFileSync(resolve(output, 'frontend/apsyntra-styles.bundle.css'));
   const cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12);
-  assert.ok(html.includes('./frontend/apsyntra-styles.bundle.css?v=' + cssHash + '"'), 'stylesheet carries its content version');
-  assert.ok(html.includes('./frontend/app.js?v='), 'app.js is versioned');
-  assert.doesNotMatch(html, /\?v=cp-/, 'hand-written version tags are replaced in the package');
+  assert.match(html, new RegExp('\\./frontend/apsyntra-styles\\.bundle\\.css\\?v=[^"&]+&h=' + cssHash + '"'),
+    'stylesheet keeps its tag and carries its content version');
+  assert.match(html, /\.\/frontend\/app\.js\?v=[^"]*cp-intracom-06a2-20261210-notifications[^"]*&h=[0-9a-f]{12}"/,
+    'hand-written tags that release checks look for are kept');
+  // Every stamped reference is the source reference plus h=<hash>, nothing else changed.
+  const source = readFileSync(resolve(root, 'index.html'), 'utf8');
+  assert.equal(html.replace(/[?&]h=[0-9a-f]{12}(?=["'#])/g, ''), source, 'only h= is added');
 });
 
 test('production Worker identity and static asset configuration remain canonical', packageTestOptions, () => {
