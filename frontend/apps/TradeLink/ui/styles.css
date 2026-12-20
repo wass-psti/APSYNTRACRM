@@ -3101,3 +3101,42 @@ html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app
 .tl-party-picker li span {
   overflow-wrap: anywhere;
 }
+
+/* Electronic SI payment bank details use the same form field rhythm. */
+.tl-payment-banks {
+  margin-block: 16px;
+}
+
+.tl-payment-banks h3 {
+  margin-block: 0 8px;
+  font: inherit;
+  font-weight: 650;
+}
+
+.tl-payment-banks select {
+  max-width: 100%;
+}
+
+.tl-payment-banks button {
+  justify-self: start;
+}
+
+.tl-payment-bank-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+}
+
+.tl-payment-bank-fields legend svg {
+  display: inline-block;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+
+@media (max-width: 600px) {
+  .tl-payment-bank-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

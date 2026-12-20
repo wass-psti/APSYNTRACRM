@@ -24,7 +24,7 @@ import {TradeLinkNativeClient,TL03_DOMAIN_READS_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
  validateTradeLinkDraftEnvelope,
- normalizeTradeLinkDomainRow} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
+ normalizeTradeLinkDomainRow} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
 
 export const TL03_DRAFT_INTERFACE_ENABLED=true; // presentation only
 const typeLabels=Object.freeze([
@@ -271,6 +271,13 @@ export function parseTradeLinkDraftForm(fields,{
  // The selected profile is resolved only from the bundled official directory.
  const draft={documentType:type,documentNumber:value('documentNumber'),
   vendorId:companyProfileId,templateId:tradeLinkCompanyTemplateSnapshot(companyProfileId).id,terms};
+ const bankAccountId=value("paymentBankAccountId");
+ if(type==="esi"&&bankAccountId){
+  if(!validUuid(bankAccountId))throw new ApiError("Invalid Electronic SI payment bank account.",400);
+  draft.paymentBankAccountId=bankAccountId;
+ }else if(type==="esi"&&value("paymentBankPreviouslySelected")==="true"){
+  draft.paymentBankAccountId=null; // An explicit clear, not an older client omitting the field.
+ }
  // The signed Draft-write API permits incomplete quotation content. The
  // separate submission workflow enforces commercial readiness. Preserve
  // full validation for Preview and all existing non-quotation modules.
@@ -1859,6 +1866,12 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
        escape(fieldValue('remarks',data.remarks||''))+'</textarea>'+
      '<small>Additional notes are saved with this document revision.</small>'+
     '</label></section>'+
+   (type==='esi'&&live&&editing&&data.paymentBankAccountId?
+    '<input type="hidden" name="paymentBankPreviouslySelected" value="true">':'')+
+   (type==='esi'&&live?'<div data-tl-payment-bank-picker data-issuer="'+escape(selectedCompanyProfileId)+
+    '" data-currency="'+escape(inputUnit)+'" data-persisted-bank="'+escape(editing?data.paymentBankAccountId||'':'')+
+    '"><input type="hidden" name="paymentBankAccountId" value="'+
+     escape(fieldValue('paymentBankAccountId',data.paymentBankAccountId||''))+'"></div>':'')+
    '<details id="tl-section-terms" class="tl-reference-official-terms"><summary>Terms &amp; Conditions · Official TradeLink template</summary>'+
     '<label class="tl-draft-field"><span>Document terms</span>'+
      '<textarea name="terms" maxlength="5000" rows="12" placeholder="Enter terms and conditions">'+escape(selectedTerms)+'</textarea>'+

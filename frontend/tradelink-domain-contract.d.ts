@@ -58,6 +58,8 @@ export interface TradeLinkDraftInput {
   verifiedByEmail?: string;
   approvedBy?: string;
   approvedByEmail?: string;
+  /** Opaque Electronic SI payment option; full bank details are server-owned. */
+  paymentBankAccountId?: string | null;
   paymentForm?: 'cash' | 'cheque';
   cashAmount?: number;
   bankName?: string;
