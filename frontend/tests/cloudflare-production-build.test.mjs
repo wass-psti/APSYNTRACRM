@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { ENTRY_PAGES, stampAssetVersions } from '../../scripts/cloudflare-asset-versions.mjs';
 
 const root = process.cwd();
 const packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
@@ -29,8 +31,28 @@ before(() => {
 function sourceAndPackagedBytes(relativePath) {
   const source = readFileSync(resolve(root, relativePath));
   const packaged = readFileSync(resolve(output, relativePath));
+  if (ENTRY_PAGES.includes(relativePath)) {
+    // Entry pages differ only by the content versions stamped on local CSS/JS references.
+    const expected = stampAssetVersions(source.toString('utf8'), relativePath,
+      path => existsSync(resolve(output, path)) ? readFileSync(resolve(output, path)) : null);
+    assert.equal(packaged.toString('utf8'), expected, relativePath + ' must only gain content versions');
+    return;
+  }
   assert.deepEqual(packaged, source, relativePath + ' must be copied without modification');
 }
+
+test('entry pages reference stylesheets and scripts by the packaged content version', packageTestOptions, () => {
+  const html = readFileSync(resolve(output, 'index.html'), 'utf8');
+  const css = readFileSync(resolve(output, 'frontend/apsyntra-styles.bundle.css'));
+  const cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12);
+  assert.match(html, new RegExp('\\./frontend/apsyntra-styles\\.bundle\\.css\\?v=[^"&]+&h=' + cssHash + '"'),
+    'stylesheet keeps its tag and carries its content version');
+  assert.match(html, /\.\/frontend\/app\.js\?v=[^"]*cp-intracom-06a2-20261210-notifications[^"]*&h=[0-9a-f]{12}"/,
+    'hand-written tags that release checks look for are kept');
+  // Every stamped reference is the source reference plus h=<hash>, nothing else changed.
+  const source = readFileSync(resolve(root, 'index.html'), 'utf8');
+  assert.equal(html.replace(/[?&]h=[0-9a-f]{12}(?=["'#])/g, ''), source, 'only h= is added');
+});
 
 test('production Worker identity and static asset configuration remain canonical', packageTestOptions, () => {
   assert.equal(wrangler.name, 'apsyntracrm');

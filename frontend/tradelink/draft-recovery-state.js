@@ -5,7 +5,7 @@ export const RECOVERY_MAX_BYTES=4*1024*1024;
 export const RECOVERY_TYPES=Object.freeze(['esi','quotation','packing','delivery','payment','po']);
 export const RECOVERY_FIELDS=Object.freeze([
  'documentType','documentNumber','documentStatus','date','dueDate','vendorId','quoteStatus',
- 'customerName','customerContact','customerAddress','referenceNumber','customerTin','customerEmail','customerPhone','drIncludePricing','currency',
+ 'customerName','customerContact','customerAddress','referenceNumber','customerTin','customerEmail','customerPhone','drIncludePricing','currency','paymentBankAccountId',
  'vatType','discountType','discountValue','exchangeRate','checkedBy','deliveredBy','receivedBy',
  'verifiedBy','approvedBy','verifiedByEmail','approvedByEmail','paymentForm','paymentParticulars','cashAmount',
  'chequeAmount','bankName','chequeNumber','validity','deliveryCommitment','paymentTerms',

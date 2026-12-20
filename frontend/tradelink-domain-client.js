@@ -244,8 +244,19 @@ export function normalizeTradeLinkDocumentRenderSnapshot(value,documentId,revisi
   typeof snapshot.terms!=='string'||snapshot.terms.length>100000||
   !RENDER_TERMS_SOURCE.has(snapshot.termsSource))
   deny('Invalid or mismatched immutable TradeLink rendering snapshot.',409);
+ const bank=snapshot.paymentBank;
+ if(bank!==undefined&&(!validUuid(bank?.id)||
+   !['PHP','USD','EUR','GBP','JPY','CNY','SGD','AUD','SAR'].includes(bank.currency)||
+   ![['bank',120],['accountName',160],['accountNumber',64],['accountType',64],['branchCode',40],['swiftCode',11]]
+    .every(([key,max])=>typeof bank[key]==='string'&&bank[key].length<=max)||
+   !bank.bank||!bank.accountName||!bank.accountNumber||!bank.accountType))
+  deny('Invalid immutable Electronic SI payment bank snapshot.',409);
  const normalizedSnapshot=Object.freeze({
   ...snapshot,
+  ...(bank?{paymentBank:Object.freeze({
+    id:bank.id,currency:bank.currency,bank:bank.bank,accountName:bank.accountName,
+    accountNumber:bank.accountNumber,accountType:bank.accountType,branchCode:bank.branchCode,swiftCode:bank.swiftCode
+  })}:{}),
   company:Object.freeze({...company}),
   template:Object.freeze({...template,
    stylesheetAssets:Object.freeze([...stylesheets]),

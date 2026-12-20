@@ -13,6 +13,9 @@ request() {
 }
 same_asset() {
   local url="$1" file="$2" expected="$3" actual
+  # CP-CRM-CF-ASSET-VERSION-01: entry pages are version-stamped at packaging time, so
+  # compare against the packaged copy that was deployed when it is present.
+  if [[ -f ".cloudflare-build/APSYNTRACRM/$file" ]]; then file=".cloudflare-build/APSYNTRACRM/$file"; fi
   # Add a unique query key so Cloudflare edge cache cannot return a stale prior release during certification.
   actual="$(request -o "$temp/body" -w '%{http_code}' "$base$url?__cf_verify=$(date +%s%N)")"
   test "$actual" = "$expected" || { echo "FAIL $url: expected $expected, received $actual" >&2; exit 1; }
@@ -50,6 +53,7 @@ same_asset /APSYNTRACRM/frontend/fueltrans/storage-client.js frontend/fueltrans/
 same_asset /APSYNTRACRM/frontend/fueltrans-lazy.js frontend/fueltrans-lazy.js 200
 same_asset /APSYNTRACRM/frontend/startup-guard.js frontend/startup-guard.js 200
 same_asset /APSYNTRACRM/frontend/apsyntra-styles.bundle.css frontend/apsyntra-styles.bundle.css 200
+same_asset /APSYNTRACRM/frontend/apps/TradeLink/ui/generated/tradelink-react-host.css frontend/apps/TradeLink/ui/generated/tradelink-react-host.css 200
 same_asset /APSYNTRACRM/frontend/apps/Intracom/ui/generated/intracom-react-host.js frontend/apps/Intracom/ui/generated/intracom-react-host.js 200
 same_asset /APSYNTRACRM/frontend/apps/Intracom/ui/generated/intracom-react-host.css frontend/apps/Intracom/ui/generated/intracom-react-host.css 200
 same_asset /APSYNTRACRM/frontend/intracom-host.js frontend/intracom-host.js 200
