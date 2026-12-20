@@ -3077,3 +3077,27 @@ html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app
   color: #244f9e;
   font-variant-numeric: tabular-nums;
 }
+
+/* Search results stay inside the same form width on phones and desktops. */
+.tl-party-picker {
+  margin-block-end: 1rem;
+}
+.tl-party-picker ul {
+  display: grid;
+  gap: .25rem;
+  list-style: none;
+  margin: 0;
+  max-block-size: 13rem;
+  overflow: auto;
+  padding: .25rem;
+}
+.tl-party-picker li button {
+  block-size: auto;
+  inline-size: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+}
+.tl-party-picker li span {
+  overflow-wrap: anywhere;
+}

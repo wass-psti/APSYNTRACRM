@@ -1785,6 +1785,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
    '</section>'+
    '<section id="tl-section-client" class="tl-reference-form-section tl-reference-client">'+
     '<h4>'+(type==='po'?'Supplier Information':'Client Information')+'</h4>'+
+    (mode==='create'&&live?'<div data-tl-party-picker="'+(type==='po'?'supplier':'client')+'"></div>':'')+
     '<div class="tl-draft-form-grid">'+
      field(commonPartyLabel,'customerName',fieldValue('customerName',data.customerName||''),
       'maxlength="5000"'+(physical||payment||priced?' required':''),partyPlaceholders[type])+
