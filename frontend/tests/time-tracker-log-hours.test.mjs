@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   renderTimeTrackerLog, timeTrackerLogHours, timeTrackerLogOtDays, timeTrackerLogActivity,
-  timeTrackerLogCsv, TT_LOG_COLUMNS
+  timeTrackerLogCsv, TT_LOG_COLUMNS, timeTrackerLogShiftStartNote
 } from "../time-tracker-log.js";
 import { projectTimeTrackerLog } from "../time-tracker-history.js";
 import { timeTrackerOtStartAt, timeTrackerShiftCreditStart, timeTrackerArrival, projectTimeTrackerLatePolicy } from "../apps/TimeTracker/time-tracker-late-policy.js";
@@ -33,7 +33,8 @@ test("hours split: OT is what was granted, regular is the rest of the day", () =
   assert.equal(activeHours.totalMs, null);
   assert.equal(new Date(activeHours.shiftStartAt).toISOString(), pht("2026-12-10T08:00:00"));
   assert.equal(activeHours.otStartAt, null);
-  assert.deepEqual(timeTrackerLogHours({ ...active, isOjt: true }), { regularMs: null, overtimeMs: null, totalMs: null, otStartAt: null, shiftStartAt: null });
+  // OJT rows without a frozen policy are credited from clock-in, so the shift starts at clock-in.
+  assert.deepEqual(timeTrackerLogHours({ ...active, isOjt: true }), { regularMs: null, overtimeMs: null, totalMs: null, otStartAt: null, shiftStartAt: Date.parse(active.clockIn) });
 });
 
 test("reported 2026-12-10: 3 hours filed stay 3 hours, and the 9-hour shift stays 9 hours", () => {
@@ -199,4 +200,15 @@ test("reported 2026-12-10: overtime never turns a late arrival into an on-time o
   // The grace still protects the pay: nine credited hours from the clock-in, nothing deducted.
   assert.equal(new Date(timeTrackerOtStartAt("cloud:" + worker, pht("2026-12-10T08:04:00"), policy)).toISOString(), pht("2026-12-10T18:04:00"));
   assert.equal(new Date(timeTrackerOtStartAt("cloud:" + admin, pht("2026-12-10T08:04:00"), policy)).toISOString(), pht("2026-12-10T18:00:00"));
+});
+
+test("OJT rows without a frozen policy show the 9-hour shift starting at clock-in", () => {
+  const ojt = { ownerId: "cloud:ojt-shared", isOjt: true, status: "Completed", classification: "Late",
+    clockIn: "2026-12-16T08:04:44+08:00", clockOut: "2026-12-16T17:27:37+08:00" };
+  const hours = timeTrackerLogHours(ojt);
+  assert.equal(hours.shiftStartAt, Date.parse(ojt.clockIn));
+  assert.equal(hours.regularMs, ((8 * 60 + 22) * 60 + 53) * 1000, "hours are unchanged: clock-in to clock-out minus lunch");
+  assert.equal(hours.overtimeMs, 0);
+  assert.equal(timeTrackerLogShiftStartNote(hours.shiftStartAt), "9 Hour Shift Starts at 08:04 AM");
+  assert.equal(timeTrackerLogHours({ ...ojt, classification: "Administrative closure" }).shiftStartAt, null);
 });
