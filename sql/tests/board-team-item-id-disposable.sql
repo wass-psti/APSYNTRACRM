@@ -15,8 +15,10 @@ ALTER TABLE public.work_board_columns ADD COLUMN name text NOT NULL DEFAULT 'Fix
 ALTER TABLE public.work_board_items ADD COLUMN created_at timestamptz NOT NULL DEFAULT clock_timestamp(), ADD COLUMN created_by uuid;
 ALTER TABLE public.work_board_item_values ADD COLUMN value jsonb, ADD COLUMN updated_by uuid, ADD COLUMN updated_at timestamptz DEFAULT clock_timestamp(), ADD PRIMARY KEY(item_id,column_id);
 ALTER TABLE public.work_board_item_updates ADD COLUMN body text;
-CREATE TABLE private.fixture_subitems (id uuid PRIMARY KEY,parent_id uuid NOT NULL REFERENCES public.work_board_items,title text NOT NULL);
-REVOKE ALL ON private.fixture_subitems FROM PUBLIC,anon,authenticated;
+-- Model the known subitem dependency with its exact catalog relation name.
+-- The recovery guard must continue rejecting unreviewed foreign keys.
+CREATE TABLE private.wm_board_subitems_v1 (id uuid PRIMARY KEY,parent_id uuid NOT NULL REFERENCES public.work_board_items,title text NOT NULL);
+REVOKE ALL ON private.wm_board_subitems_v1 FROM PUBLIC,anon,authenticated;
 -- Preserve the fixture's authorization while excluding native/protected boards.
 CREATE OR REPLACE FUNCTION private.wm_r142_ordinary_board_v1(bid uuid,capability text) RETURNS boolean
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
@@ -47,7 +49,7 @@ CREATE FUNCTION public.team_recovery_fixture_related(bid uuid) RETURNS jsonb
   RETURN jsonb_build_object(
    'values',(SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.item_id,v.column_id),'[]') FROM public.work_board_item_values v JOIN public.work_board_items i ON i.id=v.item_id WHERE i.board_id=bid AND NOT private.wm_r143c_hidden_v1(i.group_id)),
    'updates',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY u.item_id,u.body),'[]') FROM public.work_board_item_updates u JOIN public.work_board_items i ON i.id=u.item_id WHERE i.board_id=bid AND NOT private.wm_r143c_hidden_v1(i.group_id)),
-   'subitems',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.id),'[]') FROM private.fixture_subitems s JOIN public.work_board_items i ON i.id=s.parent_id WHERE i.board_id=bid AND NOT private.wm_r143c_hidden_v1(i.group_id)));
+   'subitems',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.id),'[]') FROM private.wm_board_subitems_v1 s JOIN public.work_board_items i ON i.id=s.parent_id WHERE i.board_id=bid AND NOT private.wm_r143c_hidden_v1(i.group_id)));
  END; $$;
 REVOKE ALL ON FUNCTION public.team_recovery_fixture_related(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.team_recovery_fixture_related(uuid) TO authenticated;

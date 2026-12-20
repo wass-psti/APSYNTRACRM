@@ -62,7 +62,7 @@ psql([
  "INSERT INTO public.work_board_columns(id,board_id,name) VALUES ("+uuid(idColumn)+","+uuid(boardId)+",'Item ID');",
  "INSERT INTO public.work_board_item_values(item_id,column_id,value) VALUES ("+uuid(itemId)+","+uuid(idColumn)+",'42'::jsonb);",
  "INSERT INTO public.work_board_item_updates(item_id,board_id,body) VALUES ("+uuid(itemId)+","+uuid(boardId)+",'Original text update');",
- "INSERT INTO private.fixture_subitems(id,parent_id,title) VALUES ("+uuid(subitemId)+","+uuid(itemId)+",'Original child');",
+ "INSERT INTO private.wm_board_subitems_v1(id,parent_id,title) VALUES ("+uuid(subitemId)+","+uuid(itemId)+",'Original child');",
  "INSERT INTO public.work_boards(id,workspace_id,name,description) VALUES ("+uuid(nativeBoard)+","+uuid(workspaceId)+",'TimeTracker Attendance','[APSYNTRA:MODULE:TIMETRACKER]');",
  "INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(nativeBoard)+","+uuid(signs.owner.id)+",'owner');",
  'COMMIT;'
