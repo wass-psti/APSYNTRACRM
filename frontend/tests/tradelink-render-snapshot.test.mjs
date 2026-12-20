@@ -195,3 +195,31 @@ test('All Documents print flow fetches and mounts the exact revision snapshot an
  assert.ok(output.includes('if(!await active.stylesheetReady)'));
  assert.match(output,/stylesheetLinks\.forEach\(link=>link\.remove\(\)\)/);
 });
+
+test('Electronic SI printable output requires revision-matched payment account and preserves the captured instructions', () => {
+ const paymentBank={
+  id:'d0000000-0000-4000-8000-000000000025',currency:'PHP',bank:'Fixture Bank',
+  accountName:'Synthetic & Holder', accountNumber:'QA-0001', accountType:'Savings',
+  branchCode:'QA', swiftCode:'TESTPH00'
+ };
+ const row=record();
+ row.document_type=row.content.documentType='esi';
+ row.document_number=row.content.documentNumber='ESI-FIXTURE-01';
+ row.content.paymentBankAccountId=paymentBank.id;
+ const snapshot=snapshotResult({paymentBank});
+ const rendered=renderTradeLinkSavedDocumentOutput(row,workspaceId,documentId,{renderSnapshot:snapshot});
+ assert.match(rendered,/Payment Bank Details/);
+ assert.match(rendered,/Synthetic &amp; Holder/);
+ assert.match(rendered,/QA-0001/);
+ assert.throws(()=>renderTradeLinkSavedDocumentOutput(row,workspaceId,documentId), /match this saved invoice revision/);
+ assert.throws(()=>renderTradeLinkSavedDocumentOutput(row,workspaceId,documentId,{
+  renderSnapshot:snapshotResult({paymentBank:{...paymentBank,currency:'USD'}})
+ }), /match this saved invoice revision/);
+ assert.throws(()=>renderTradeLinkSavedDocumentOutput(row,workspaceId,documentId,{
+  renderSnapshot:snapshotResult({paymentBank:{...paymentBank,id:documentId}})
+ }), /match this saved invoice revision/);
+ const newRow={...row,revision:6};
+ const newSnapshot={...snapshotResult({paymentBank:{...paymentBank,accountNumber:'QA-0002'}}),revision:6};
+ assert.match(renderTradeLinkSavedDocumentOutput(newRow,workspaceId,documentId,{renderSnapshot:newSnapshot}),/QA-0002/);
+ assert.equal(renderTradeLinkSavedDocumentOutput(row,workspaceId,documentId,{renderSnapshot:snapshot}),rendered);
+});

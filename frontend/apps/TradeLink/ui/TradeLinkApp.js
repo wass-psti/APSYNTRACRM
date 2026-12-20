@@ -1,5 +1,11 @@
-import { createElement as h, useMemo } from "react";
+import { createContext, createElement as h, useContext, useMemo } from "react";
 import "./styles.css";
+import { TradeLinkPaymentBankField } from "./TradeLinkPaymentBanks";
+
+const PaymentBankContext = createContext(null);
+function PaymentBankField(props) {
+  return h(TradeLinkPaymentBankField, { ...props, directory: useContext(PaymentBankContext) });
+}
 import { renderTradeLinkPresentation } from "./TradeLinkPresentation";
 import { TradeLinkPartyDirectoryContext, TradeLinkPartyPicker } from "./TradeLinkPartyPicker";
 
@@ -255,6 +261,11 @@ function toReactNode(node, path) {
     }, h(tag, { ...props, key }, ...childArray(children)));
   }
 
+  if (node.hasAttribute("data-tl-payment-bank-picker")) return h(PaymentBankField, {
+    key, initialId: node.querySelector('[name="paymentBankAccountId"]')?.value || "",
+    issuerId: node.getAttribute("data-issuer"), currency: node.getAttribute("data-currency")
+  });
+
   const partyKind = node.getAttribute("data-tl-party-picker");
   if (partyKind === "client" || partyKind === "supplier")
     return h(TradeLinkPartyPicker, { key, kind: partyKind });
@@ -290,8 +301,9 @@ function TradeLinkPortalShell({ screen, children }) {
   }, ...childArray(children)));
 }
 
-export function TradeLinkApp({ html = "", screen = "drafts", partyDirectory = null }) {
+export function TradeLinkApp({ html = "", screen = "drafts", partyDirectory = null, paymentBankDirectory = null }) {
   const content = useMemo(() => parseTradeLinkMarkup(html), [html]);
   return h(TradeLinkPartyDirectoryContext.Provider, { value: partyDirectory },
-    h(TradeLinkPortalShell, { screen }, ...content));
+    h(PaymentBankContext.Provider, { value: paymentBankDirectory },
+      h(TradeLinkPortalShell, { screen }, ...content)));
 }

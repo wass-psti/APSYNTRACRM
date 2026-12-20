@@ -9,6 +9,8 @@ on:
     paths:
       - 'supabase/migrations/20261127120000_cp_tl_opt_04_document_template_render_snapshots.sql'
       - 'scripts/cp-tl-opt-04-disposable-acceptance.sql'
+      - 'supabase/migration-candidates/tradelink-esi-payment-bank-accounts.sql'
+      - 'sql/tests/cp-tl-payment-banks-disposable.sql'
       - 'scripts/cp-tl-opt-04-asset-acceptance.mjs'
       - 'frontend/assets/tradelink/profiles/v1/**'
       - 'frontend/assets/tradelink/templates/**'
@@ -17,6 +19,8 @@ on:
     paths:
       - 'supabase/migrations/20261127120000_cp_tl_opt_04_document_template_render_snapshots.sql'
       - 'scripts/cp-tl-opt-04-disposable-acceptance.sql'
+      - 'supabase/migration-candidates/tradelink-esi-payment-bank-accounts.sql'
+      - 'sql/tests/cp-tl-payment-banks-disposable.sql'
       - 'scripts/cp-tl-opt-04-asset-acceptance.mjs'
       - 'frontend/assets/tradelink/profiles/v1/**'
       - 'frontend/assets/tradelink/templates/**'
@@ -77,3 +81,10 @@ jobs:
             | grep -Fx 'tradelink_opt04b_disposable|t'
       - name: Run complete 63-revision backfill, version-pairing and immutable RPC acceptance
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/cp-tl-opt-04-disposable-acceptance.sql
+
+      - name: Verify bank setup and Electronic SI revision retention in the same disposable database
+        run: |
+          set -euo pipefail
+          awk '/^CREATE OR REPLACE FUNCTION private.tl03_validate_draft\(/ { copying=1 } copying { print } /^\$validate\$;/ { exit }' \
+            supabase/migrations/20261217174500_cp_tl_description_capacity_01a.sql | psql -X -v ON_ERROR_STOP=1
+          psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tl-payment-banks-disposable.sql

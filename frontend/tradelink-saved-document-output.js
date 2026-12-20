@@ -9,7 +9,7 @@ import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEME
  */
 import {ApiError} from './session.js';
 import {TRADELINK_MAX_ITEMS,TRADELINK_MAX_DESCRIPTION_CHARS} from './tradelink/limits.js';
-import {normalizeTradeLinkDomainRow,normalizeTradeLinkDocumentRenderSnapshot} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a';
+import {normalizeTradeLinkDomainRow,normalizeTradeLinkDocumentRenderSnapshot} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES} from './tradelink-finance.js';
 import {resolveTradeLinkOfficialTemplate,TRADELINK_DEFAULT_TERMS,
  TRADELINK_TEMPLATE_VERSION} from './tradelink-official-templates.js';
@@ -209,6 +209,15 @@ export function renderTradeLinkSavedDocumentOutput(record,workspaceId,documentId
   throw new ApiError("Saved TradeLink official profile does not match the selected revision's company/template snapshot.",409);
  const logo=logoUrl(company.logoAsset);
  const currency=TRADELINK_CURRENCIES.includes(data.currency)?data.currency:'—';
+ const bank=renderSnapshot?.snapshot.paymentBank;
+ if((data.paymentBankAccountId||bank)&&
+   (row.document_type!=='esi'||!bank||data.paymentBankAccountId!==bank.id||bank.currency!==currency))
+  throw new ApiError('The payment bank account does not match this saved invoice revision.',409);
+ const paymentBank=bank?'<section class="tl-official-terms"><h2>Payment Bank Details</h2>'+
+  [['Bank',bank.bank],['Account Name',bank.accountName],['Account Number',bank.accountNumber],
+   ['Account Type',bank.accountType],['Branch Code',bank.branchCode],['SWIFT Code',bank.swiftCode]]
+   .filter(([,text])=>text).map(([label,text])=>'<p><strong>'+label+':</strong> '+safe(text)+'</p>').join('')+
+  '</section>':'';
  const terms=renderSnapshot?renderSnapshot.snapshot.terms:
   (typeof data.terms==='string'?data.terms:TRADELINK_DEFAULT_TERMS[row.document_type]||'');
  if(row.document_type==='quotation')return renderTradeLinkQuotationPrint({
@@ -249,7 +258,7 @@ export function renderTradeLinkSavedDocumentOutput(record,workspaceId,documentId
   '<span>Revision '+safe(tradeLinkDisplayRevision(row.revision,row.created_at))+'</span></div>';
  const mainHeaderContent=companyHeader+workflowLine+party;
  const mainBodyContent=commercial+payment+renderItems(data,row.document_type,currency)+
-  renderFinancial(data,row.document_type,currency)+remarks+renderApproval(data,row,resolvedCreatorName);
+  renderFinancial(data,row.document_type,currency)+paymentBank+remarks+renderApproval(data,row,resolvedCreatorName);
  const continuationHeader='<header class="tl-official-continuation"><span>'+safe(company.name)+
   '</span><span>'+safe(row.document_number)+'</span></header>';
  const flowingTerms=termsHtml&&template.termsMode!=='new-page'?

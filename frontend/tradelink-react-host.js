@@ -1,6 +1,6 @@
 export const TRADELINK_REACT_HOST_MARKUP = '<div id="tradelink-react-host" data-tl-react-host></div>';
 
-const REACT_HOST_VERSION = "cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-visibility-03a-20261211-cp-tl-ui-standard-03a-20261211-cp-tl-revision-confirmation-01-cp-tl-actions-style-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01";
+const REACT_HOST_VERSION = "cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-visibility-03a-20261211-cp-tl-ui-standard-03a-20261211-cp-tl-revision-confirmation-01-cp-tl-actions-style-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01";
 
 const loadTradeLinkReactBundle = () => import(
   new URL(
@@ -397,7 +397,8 @@ export function createTradeLinkReactSync({
     screen = "drafts",
     userId = "",
     workspaceId = "",
-    partyDirectory = null
+    partyDirectory = null,
+    paymentBankDirectory = null
   } = {}) {
     if (!container?.isConnected || !userId || !workspaceId) {
       dispose();
@@ -408,7 +409,7 @@ export function createTradeLinkReactSync({
       html: String(html ?? ""),
       screen: String(screen || "drafts"),
       documentType: readTradeLinkDocumentType(html),
-      partyDirectory
+      partyDirectory, paymentBankDirectory
     };
 
     if (active &&
@@ -418,7 +419,8 @@ export function createTradeLinkReactSync({
       if (active.props.html === props.html &&
           active.props.screen === props.screen &&
           active.props.documentType === props.documentType &&
-          active.props.partyDirectory === props.partyDirectory) {
+          active.props.partyDirectory === props.partyDirectory &&
+          active.props.paymentBankDirectory === props.paymentBankDirectory) {
         return active.pending || Promise.resolve(true);
       }
 

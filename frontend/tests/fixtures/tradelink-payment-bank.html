@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>TradeLink payment bank fixture</title>
+<div id="app"></div>
+<script type="module">
+  import { createElement } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { TradeLinkApp } from '../../apps/TradeLink/ui/TradeLinkApp.js';
+  const manager = !location.search.includes('reader');
+  const banks = new Map();
+  let count = 0;
+  const key = ({ issuerId, currency }) => issuerId + ':' + currency;
+  const directory = {
+    list: async scope => banks.get(key(scope)) || [],
+    ...(manager && {
+      create: async (scope, { bank, accountName, accountType, accountNumber }) => {
+        const item = { id: String(++count), bank, accountName, accountType, lastFour: accountNumber.slice(-4) };
+        banks.set(key(scope), [...(banks.get(key(scope)) || []), item]);
+        return item;
+      },
+      retire: async (scope, id) => {
+        banks.set(key(scope), (banks.get(key(scope)) || []).filter(item => item.id !== id));
+      },
+    }),
+  };
+  const html = `<form data-tradelink-draft-form>
+    <input type="hidden" name="documentType" value="esi">
+    <label>Company <select name="vendorId">
+      <option value="watchdog-sales" selected>Sales</option>
+      <option value="another-issuer">Another</option>
+    </select></label>
+    <label>Currency <select name="currency"><option selected>PHP</option><option>USD</option></select></label>
+    <div data-tl-payment-bank-picker data-issuer="watchdog-sales" data-currency="PHP">
+      <input type="hidden" name="paymentBankAccountId" value="">
+    </div></form>`;
+  createRoot(document.querySelector('#app')).render(createElement(TradeLinkApp, { html, paymentBankDirectory: directory }));
+</script>
+</html>
