@@ -24,6 +24,8 @@ export function projectFRTLiquidationFollowup(raw,companyCode){
  for(const row of raw.rows){
   if(!row||typeof row!=='object'||!uuid.test(row.requestId||'')||seen.has(row.requestId)||
      !(short(row.voucher,100)||row.voucher===null)||!short(row.title,250)||
+     !(row.requestorName===undefined||row.requestorName===null||short(row.requestorName,180))||
+     !(row.onBehalfOf===undefined||row.onBehalfOf===null||short(row.onBehalfOf,120))||
      !liquidationStates.has(row.liquidationStatus)||!isTime(row.executedAt)||!isTime(row.deadlineAt)||
      Date.parse(row.deadlineAt)-Date.parse(row.executedAt)!==72*60*60*1000||
      !deadlineStates.has(row.deadlineState)||!Number.isSafeInteger(row.daysOverdue)||row.daysOverdue<0||
@@ -36,7 +38,9 @@ export function projectFRTLiquidationFollowup(raw,companyCode){
    liquidationStatus:row.liquidationStatus,executedAt:row.executedAt,deadlineAt:row.deadlineAt,
    deadlineState:row.deadlineState,daysOverdue:row.daysOverdue,releasedAmount:row.releasedAmount,
    spentAmount:row.spentAmount,balanceToReturn:row.balanceToReturn,reimbursementDue:row.reimbursementDue,
-   submissionCount:row.submissionCount,lastReminderAt:row.lastReminderAt});
+   submissionCount:row.submissionCount,lastReminderAt:row.lastReminderAt,
+   ...(row.requestorName===undefined?{}:{requestor:row.requestorName?.trim()||'Unresolved requestor'}),
+   ...(row.onBehalfOf===undefined?{}:{onBehalfOf:row.onBehalfOf?.trim()||''})});
  }
  return {companyCode,generatedAt:raw.generatedAt,rows};
 }

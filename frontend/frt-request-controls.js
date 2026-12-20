@@ -52,7 +52,7 @@ const validControls=row=>money.test(row?.amount||'')&&nullableText(row.requestor
  (row.deadline_at===null||Number.isFinite(Date.parse(row.deadline_at)))&&(row.delete_block===null||blocks.has(row.delete_block));
 /** Extra register fields; an older safe-list row contributes none. */
 export const projectFRTControls=row=>row?.amount===undefined?{}:{
- amount:row.amount,requestor:row.requestor_name||'',onBehalfOf:row.on_behalf_of||'',isOwn:row.is_own===true,
+ amount:row.amount,requestor:row.requestor_name?.trim()||'Unresolved requestor',onBehalfOf:row.on_behalf_of||'',isOwn:row.is_own===true,
  attachmentCount:row.attachment_count,deadlineAt:row.deadline_at,deleteBlock:row.delete_block,canArchive:row.can_archive===true};
 
 async function write(api,name,args,verb){

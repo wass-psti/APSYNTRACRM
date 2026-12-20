@@ -213,7 +213,7 @@ function RegistryRow(props: {
       <td class="frt-ref-requestor">
         <Show
           when={props.row.requestor}
-          fallback={<span class="frt-ref-none">—</span>}
+          fallback={<span class="frt-ref-none">Unresolved requestor<Show when={props.row.onBehalfOf}><small>For {props.row.onBehalfOf}</small></Show></span>}
         >
           <div>
             <i aria-hidden="true">{frtInitials(props.row.requestor)}</i>

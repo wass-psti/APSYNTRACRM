@@ -279,7 +279,7 @@ function RegistryRow({
             </span>
           </div>
         ) : (
-          <span className="frt-ref-none">—</span>
+          <span className="frt-ref-none">Unresolved requestor{row.onBehalfOf && <small>For {row.onBehalfOf}</small>}</span>
         )}
       </td>
       <td>
