@@ -5,7 +5,8 @@
 import {installForegroundDetailsMenus} from '../../dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205';
 
 export const BOARD_TOOLBAR_POPOVER_SELECTOR=
- '.aps-board-shell .board-customize-toolbar > details:is(.board-tool-menu,.board-column-menu)';
+ '.aps-board-shell .board-customize-toolbar > details:is(.board-tool-menu,.board-column-menu), '+
+ '.aps-board-reference-design .board-customize-toolbar > .board-toolbar-primary-split > details.board-new-menu';
 
 function toolbarMenus(root){
  return [...root.querySelectorAll(BOARD_TOOLBAR_POPOVER_SELECTOR)];

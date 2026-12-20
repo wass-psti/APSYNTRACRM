@@ -55,7 +55,7 @@ psql([
  "INSERT INTO public.workspace_members(workspace_id,user_id) VALUES ("+uuid(workspaceId)+","+uuid(signs.owner.id)+"),("+uuid(workspaceId)+","+uuid(signs.viewer.id)+");",
  "INSERT INTO public.work_boards(id,workspace_id,name) VALUES ("+uuid(boardId)+","+uuid(workspaceId)+",'Disposable Board');",
  "INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(boardId)+","+uuid(signs.owner.id)+",'owner'),("+uuid(boardId)+","+uuid(signs.viewer.id)+",'viewer');",
- "INSERT INTO public.work_board_groups(id,board_id,title) VALUES ("+uuid(groupId)+","+uuid(boardId)+",'Fixture Group'),("+uuid(keepId)+","+uuid(boardId)+",'Keep Group');",
+ "INSERT INTO public.work_board_groups(id,board_id,title,accent_color) VALUES ("+uuid(groupId)+","+uuid(boardId)+",'Fixture Group','#5b7cfa'),("+uuid(keepId)+","+uuid(boardId)+",'Keep Group','#dc7a34');",
  "INSERT INTO public.work_board_items(id,board_id,group_id,title) VALUES ("+uuid(itemId)+","+uuid(boardId)+","+uuid(groupId)+",'Original Item');",
  "INSERT INTO public.work_board_item_files(id,board_id,item_id,storage_path) VALUES ("+uuid(fileId)+","+uuid(boardId)+","+uuid(itemId)+","+quote(path)+");",
  'COMMIT;'
@@ -117,7 +117,7 @@ try{
    }
   }
   const page=await browser.newPage({viewport:{width:390,height:780}});
-  let nav=0, historyReads=0;
+  let nav=0, historyReads=0, boardReads=0;
   const reconciler=createGroupRestoreReconciler({delays:[0]});
   await page.route('**/*',async route=>{
    const target=route.request().url();
@@ -140,7 +140,12 @@ try{
    try{
     return {ok:true,result:await reconciler.restore({...scope,row:r,filter:selectedFilter,api:client,
      verify:async()=>{assert.equal((await request('/auth/v1/user',{token:signs.owner.token})).id,signs.owner.id);},
-     readBoard:()=>snapshot(client),
+     readBoard:async()=>{
+      boardReads++;
+      // Trash exercises pending second proof, followed by read-only recheck.
+      if(action==='trash'&&boardReads===2)return null;
+      return snapshot(client);
+     },
      loadHistory:async f=>{
       const fresh=await readBoardGroupRecovery(client,f,workspaceId);
       historyReads++;
@@ -168,9 +173,12 @@ try{
   await dialog.getByText('Fixture Group (1 item)').waitFor();
   page.once('dialog',confirm=>confirm.accept());
   await dialog.getByRole('button',{name:'Restore',exact:true}).click();
-  await dialog.getByText(/Restore was accepted/).waitFor();
-  await dialog.getByRole('button',{name:'Recheck restore',exact:true}).click();
-  await dialog.getByText('Group restored.').waitFor();
+  if(action==='trash'){
+   await dialog.getByText(/Restore was accepted/).waitFor();
+   await dialog.getByRole('button',{name:'Recheck restore',exact:true}).click();
+  }
+  await dialog.getByText(/Group restored\./).waitFor();
+  assert.ok(boardReads>=2,'Contradictory history requires a second independent board read');
   assert.equal(nav,1);
   assert.deepEqual(cases,[action,'restore']);
   const after=await snapshot(client);

@@ -9,7 +9,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 function chevron() {
   return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
     'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
-    'aria-hidden="true">' + lucideMarkup('chevrons-down') + '</svg>';
+    'aria-hidden="true">' + lucideMarkup('chevron-down') + '</svg>';
 }
 
 export function renderTeamBoardHeader(board) {
@@ -26,4 +26,13 @@ export function renderTeamBoardHeader(board) {
     '<button type="button" popovertarget="team-board-info" popovertargetaction="hide" ' +
     'aria-label="Close board information">Close</button></div>' +
     '<p class="mb-info-description">' + description + '</p></section></div>';
+}
+
+/** The local discussion surface was a preview. Do not advertise a live inbox. */
+export function renderTeamBoardQuickActions(actorName,initials) {
+ return '<div class="aps-board-quick-actions" role="group" aria-label="Board quick actions">'+
+  '<button type="button" class="aps-board-quick-action" disabled aria-label="Board discussion not connected" title="Board discussion is not connected to a signed service">'+
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'+lucideMarkup('message-circle')+'</svg></button>'+
+  '<button type="button" class="aps-board-quick-action aps-board-activity-avatar" data-action="board-activity" aria-label="View activity log" title="View activity log for '+escape(actorName)+'">'+
+  '<span class="aps-board-self-avatar r143e5-activity-initials" aria-hidden="true">'+escape(initials)+'</span></button></div>';
 }

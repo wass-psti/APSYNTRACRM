@@ -65,7 +65,14 @@ export function resetBoardLayout(context,boardId,storage=globalThis.localStorage
  try{storage.removeItem(key);return true;}catch{return false;}
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false}={}){
+export function groupColorAttribute(color) {
+ const hex=typeof color==='string'?color.toLowerCase():'';
+ return /^#[0-9a-f]{6}$/.test(hex)?' data-mb125-color="'+hex+'"':'';
+}
+export function teamGroupTone(id) {
+ return Array.from(String(id)).reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%6;
+}
+export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false,groupAccent=null}={}){
  const available=columns.map(c=>c.key);
  const pref=normalizeLayout(layout||{},[],available);
  const visible=pref.columns.filter(k=>!pref.hidden.includes(k));
@@ -80,9 +87,9 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
     (i===0&&selection?.enabled&&row.itemId?'<input id="board-row-select-'+esc(row.itemId)+'" name="board-row-select-'+esc(row.itemId)+'" type="checkbox" class="board-row-select" data-board-select-item="'+esc(row.itemId)+'" aria-label="Select this record"'+(selection.selected?.has(row.itemId)?' checked':'')+' />':'')+
     String(row.cells?.[k]??'<span class="board-empty-cell" aria-label="Empty cell"></span>')+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>').join('');
  const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(addColumn?1:0)):null;
- const teamTone=Array.from(String(groupId)).reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%6;
+ const teamTone=teamGroupTone(groupId);
  const panelClass='panel board-group-panel'+(teamDesign?' mb-board-grid':'');
- const toneMarkup=teamDesign?' data-mb-tone="'+teamTone+'"':'';
+ const toneMarkup=teamDesign?' data-mb-tone="'+teamTone+'"'+groupColorAttribute(groupAccent):'';
  return '<div class="'+panelClass+'"'+toneMarkup+'><div class="table-scroll board-group-scroll" '+
   'role="region" tabindex="0" aria-label="Horizontally scrollable board group">'+
   '<table class="board-table board-table-custom" data-group-id="'+esc(groupId)+'"'+
@@ -112,9 +119,9 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
   '</table></div></div>';
 }
 /** Toolbar Hide is visibility-only; column management stays in the header context menu. */
-export function boardColumnMenu(columns,layout){
+export function boardColumnMenu(columns,layout,{summaryMarkup='◉ Hide'}={}){
  const pref=normalizeLayout(layout||{},[],columns.map(c=>c.key));
- return '<details class="board-column-menu board-hide-columns"><summary aria-label="Hide or show columns">◉ Hide</summary>'+
+ return '<details class="board-column-menu board-hide-columns"><summary aria-label="Hide or show columns">'+summaryMarkup+'</summary>'+
   '<div class="board-column-menu-content" role="group" aria-label="Column visibility">'+
   '<div class="board-hide-columns-title"><strong>Hide columns</strong><span>Personal board view</span></div>'+
   '<label class="sr-only" for="board-hide-search">Find a column</label>'+
