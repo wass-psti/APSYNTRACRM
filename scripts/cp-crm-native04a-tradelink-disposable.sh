@@ -53,6 +53,8 @@ for f in \
   supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql \
   supabase/migrations/20261112093727_tradelink_revision_required_edit_compat.sql \
   supabase/migrations/20261113065300_tradelink_retry_safe_revision_bound_updates.sql \
+  supabase/migrations/20261116062500_cp_tl_legacy_analytics_summary.sql \
+  supabase/migrations/20261116070000_cp_tl_legacy_numbering_dates_aging.sql \
   sql/tests/cp-tl-revision-history-fixture.sql \
   sql/tests/cp-tl-rh08-legacy-approved-fixture.sql \
   supabase/migrations/20261117020000_tradelink_immutable_revision_snapshots.sql \
@@ -61,7 +63,6 @@ for f in \
   apply tl_revision "$f"
 done
 echo "== Historical persistence SQL acceptance (isolated revision database) =="
-apply tl_revision supabase/migrations/20261116070000_cp_tl_legacy_numbering_dates_aging.sql
 apply tl_revision supabase/migrations/20261217174500_cp_tl_description_capacity_01a.sql
 apply tl_revision scripts/tradelink-migration/evidence-schema.sql
 apply tl_revision scripts/tradelink-migration/native-persistence-probe.sql
