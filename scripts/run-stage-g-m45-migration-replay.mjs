@@ -272,6 +272,7 @@ function validateSource() {
       '20261219154335', // Native Order Intake monetary precision; outside frozen historical replay
       '20261219125321', // FuelTrack owner refueling and receipt workflow; applied after the frozen 2026-12-05 baseline
       '20261217174500', // CP-TL-DESCRIPTION-CAPACITY-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
+      '20261220090000', // TradeLink historical evidence candidate; outside frozen production ledger
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
