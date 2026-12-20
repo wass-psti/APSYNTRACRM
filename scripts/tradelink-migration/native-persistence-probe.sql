@@ -8,7 +8,7 @@ DECLARE
  b uuid := '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
  w uuid := '00000000-0000-4000-8000-000000000001';
  d uuid := '10000000-aaaa-4000-8000-000000009991';
- p jsonb := '{"documentType":"quotation","documentNumber":"Q-999991","customerName":"Synthetic historical customer","items":[{"id":"synthetic","kind":"item","description":"Synthetic line","quantity":2,"unitPrice":50}]}';
+ p jsonb := '{"documentType":"quotation","documentNumber":"Q-999991","customerName":"Synthetic historical customer","verifiedBy":"Sales Supervisor","verifiedByEmail":"aacsenagan@watchdogautomation.com.ph","approvedBy":"Management","approvedByEmail":"dsenagan@watchdogautomation.com.ph","items":[{"id":"synthetic","kind":"item","description":"Synthetic line","quantity":2,"unitPrice":50}]}';
  r jsonb;
 BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended(d::text,0));
