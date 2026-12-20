@@ -17,6 +17,7 @@ import { loadFRTPersonAssignment, saveFRTPersonAssignment } from "./frt-board-pe
 import { executeFRTDomainAction, frtActionSpec } from "./frt-board-domain-actions.js";
 import { loadFRTLiquidation, submitFRTLiquidation, downloadFRTLiquidationAttachment } from "./frt-liquidation.js";
 import { submitFRTLiquidationBatch } from "./frt-liquidation-batch.js";
+import { sendFRTLiquidationReminders } from "./frt-liquidation-followup.js";
 import { loadFRTBankExecution, recordFRTBankExecution } from "./frt-bank-execution.js";
 import {
   loadFRTComments,
@@ -120,6 +121,10 @@ export class FundTrackerNativeClient {
 
   actionSpec(code) {
     return frtActionSpec(code);
+  }
+
+  sendLiquidationReminders(args = {}) {
+    return sendFRTLiquidationReminders({ ...args, auth: this.auth, api: this.api });
   }
 
   loadLiquidation(args = {}) {

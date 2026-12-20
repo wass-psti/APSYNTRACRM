@@ -3675,6 +3675,13 @@
       "file": "20261220123602_tradelink_esi_payment_bank_accounts.sql",
       "bytes": 10371,
       "sha256": "acc2ae67cb4e53323afe429b848bba4ef74a1d01da676c9a34d78132da09e37f"
+    },
+    {
+      "version": "20261221090000",
+      "name": "cp_frt_liquidation_followup_01a",
+      "file": "20261221090000_cp_frt_liquidation_followup_01a.sql",
+      "bytes": 7712,
+      "sha256": "9d8c999d5efe66aba5569db94aae4ac72e53dd7b29b161bf6686cf008a86057a"
     }
   ],
   "applied_only": [
