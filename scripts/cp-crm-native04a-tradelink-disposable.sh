@@ -63,6 +63,8 @@ for f in \
   apply tl_revision "$f"
 done
 echo "== Historical persistence SQL acceptance (isolated revision database) =="
+apply tl_revision supabase/migrations/20261125014338_cp_tl_large_save_02_capacity.sql
+apply tl_revision supabase/migrations/20261125020000_cp_tl_quotation_email_validation_01.sql
 apply tl_revision supabase/migrations/20261217174500_cp_tl_description_capacity_01a.sql
 apply tl_revision scripts/tradelink-migration/evidence-schema.sql
 apply tl_revision scripts/tradelink-migration/native-persistence-probe.sql
