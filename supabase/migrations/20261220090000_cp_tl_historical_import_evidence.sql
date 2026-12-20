@@ -254,3 +254,45 @@ BEGIN
  RETURN result;
 END $function$
 ;
+
+-- Signed original-source classification only. This does not represent native approval.
+CREATE OR REPLACE FUNCTION private.tl03_historical_status(
+ p_board_id uuid, p_document_id uuid
+) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+AS $historical$
+ SELECT CASE
+  WHEN e.command #>> '{evidence,originalStatus}' IN ('Approved','For Approval')
+  THEN e.command #>> '{evidence,originalStatus}'
+  ELSE NULL
+ END
+ FROM public.tradelink_documents d
+ JOIN private.tradelink_historical_import_evidence e
+  ON e.document_id=d.id AND e.board_id=d.board_id AND e.workspace_id=d.workspace_id
+ WHERE d.id=p_document_id AND d.board_id=p_board_id
+  AND d.deleted_at IS NULL
+  AND d.workspace_id=public.current_workspace_id(auth.uid())
+  AND private.tl03_can_view_documents(p_board_id) IS TRUE;
+$historical$;
+REVOKE ALL ON FUNCTION private.tl03_historical_status(uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.tl03_historical_status(uuid,uuid) TO authenticated;
+
+-- Keep the original SECURITY INVOKER document SELECT and RLS behavior unchanged.
+CREATE OR REPLACE FUNCTION public.tl03_document_read(p_board_id uuid, p_document_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY INVOKER
+ SET search_path TO ''
+AS $function$
+DECLARE result jsonb;
+BEGIN
+ IF private.tl03_can_view_documents(p_board_id) IS DISTINCT FROM TRUE
+ THEN RAISE EXCEPTION 'Signed TradeLink document read denied' USING ERRCODE='42501'; END IF;
+ SELECT pg_catalog.to_jsonb(d) || pg_catalog.jsonb_build_object(
+   'created_by_name',private.tl03_document_creator_name(p_board_id,p_document_id),
+   'historicalStatus',private.tl03_historical_status(p_board_id,p_document_id)
+  ) INTO result
+ FROM public.tradelink_documents d
+ WHERE d.board_id=p_board_id AND d.id=p_document_id AND d.deleted_at IS NULL;
+ RETURN result;
+END $function$;
