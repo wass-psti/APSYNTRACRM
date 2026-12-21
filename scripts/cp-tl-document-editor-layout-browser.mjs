@@ -3,11 +3,19 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 const server = await createServer({ logLevel: "error", server: { host: "127.0.0.1", port: 0 } });
-const modules = ["quotation"];
+const modules = ["quotation", "esi", "packing", "delivery", "payment", "po"];
+const formFields = {
+  quotation: '[name="quoteStatus"]',
+  esi: '[name="paymentBankAccountId"]',
+  packing: '[name="referenceNumber"]',
+  delivery: '[name="drIncludePricing"]',
+  payment: '[name="paymentForm"]',
+  po: '[name="targetDeliveryDate"]',
+};
 let browser;
 try {
   await server.listen();
-  const url = "http://127.0.0.1:" + server.httpServer.address().port + "/frontend/tests/fixtures/tradelink-quotation-layout.html";
+  const url = "http://127.0.0.1:" + server.httpServer.address().port + "/frontend/tests/fixtures/tradelink-document-editor-layout.html";
   browser = await chromium.launch({
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
     ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}),
@@ -18,11 +26,11 @@ try {
     const runtimeErrors = [];
     page.on("pageerror", e => runtimeErrors.push(e.message));
     await page.goto(url);
-    await page.waitForFunction(() => typeof window.renderQuotationFixture === "function");
+    await page.waitForFunction(() => typeof window.renderDocumentEditorFixture === "function");
     for (const theme of ["light", "dark"]) {
       for (const module of modules) {
         const context = width + "/" + theme + "/" + module;
-        assert.equal(await page.evaluate(params => window.renderQuotationFixture(params), { theme, module, section: "drafts", manager: true }), true);
+        assert.equal(await page.evaluate(params => window.renderDocumentEditorFixture(params), { theme, module, section: "drafts", manager: true }), true);
         await page.locator('.tl-app-nav-links [aria-current="page"]').waitFor();
         await page.waitForFunction(() => {
           const active = document.querySelector('.tl-app-nav-links [aria-current="page"]');
@@ -64,28 +72,36 @@ try {
         assert.ok(bounds.documentWidth <= width + 1, context);
         assert.equal(await page.getByRole("button", { name: "Save", exact: true }).isEnabled(), true, context);
         assert.equal(await page.getByRole("button", { name: "Print PDF", exact: true }).isEnabled(), false, context);
+        assert.equal(await page.getByRole("button", { name: "Templates", exact: true }).isEnabled(), false, context);
+        assert.equal(await page.locator(`[data-tl-editor-module="${module}"]`).count(), 1, context);
+        assert.equal(await page.locator(formFields[module]).count(), 1, context);
+        const party = await page.locator("#tl-section-client h4").textContent();
+        assert.equal(party, module === "po" ? "Supplier Information" : "Client Information", context);
+        if (module === "delivery") {
+          assert.equal(await page.locator(formFields.delivery).isChecked(), false, context);
+          assert.ok(await page.locator("[data-tl-delivery-serial]").first().isVisible(), context);
+        }
+        if (module === "payment") {
+          assert.equal(await page.locator(formFields.payment).inputValue(), "cash", context);
+          assert.equal(await page.locator('[data-tl-payment-instrument="cheque"]').isVisible(), false, context);
+        }
+        if (process.env.TRADELINK_EDITOR_SCREENSHOTS && width === 1188 && theme === "light") {
+          await page.screenshot({ path: process.env.TRADELINK_EDITOR_SCREENSHOTS + "/" + module + ".png" });
+        }
         editors++;
       }
-      assert.equal(await page.getByRole("button", { name: "Templates", exact: true }).isEnabled(), false);
-      assert.equal(await page.getByRole("heading", { name: "Quotation", exact: true }).count(), 1);
-      assert.equal(await page.locator('[data-tl-editor-module="quotation"]').count(), 1);
-      if (process.env.QUOTE_SCREENSHOTS && (width === 1188 || width === 320)) {
-        await page.screenshot({ path: process.env.QUOTE_SCREENSHOTS + "/quotation-" + width + "-" + theme + ".png" });
-      }
-      for (const module of ["esi", "packing", "delivery", "payment", "po"]) {
-        assert.equal(await page.evaluate(params => window.renderQuotationFixture(params), {
-          theme, module, section: "drafts", manager: true,
-        }), true);
-        assert.equal(await page.locator('[data-tl-editor-module="quotation"]').count(), 0);
-        const styles = await page.locator(".tl-app-nav-links").evaluate(el => getComputedStyle(el).display);
-        assert.equal(styles, "grid", module + "/" + width + "/" + theme);
-        registers++;
-      }
+      assert.equal(await page.evaluate(params => window.renderDocumentEditorFixture(params), {
+        theme, module: "quotation", section: "documents", manager: true,
+      }), true);
+      assert.equal(await page.locator("[data-tl-editor-module]").count(), 0);
+      const register = page.locator('.tl-reference-portal[data-tl-section="documents"]');
+      assert.equal(await register.evaluate(el => getComputedStyle(el).getPropertyValue("--tl-vibe-panel").trim()), "");
+      registers++;
     }
     assert.deepEqual(runtimeErrors, []);
     await page.close();
   }
-  console.log(JSON.stringify({ status: "PASS", editorLayouts: editors, untouchedEditorLayouts: registers, unchangedPermissionControls: true }));
+  console.log(JSON.stringify({ status: "PASS", editorLayouts: editors, untouchedRegisterLayouts: registers, unchangedPermissionControls: true }));
 } finally {
   await browser?.close();
   await server.close();

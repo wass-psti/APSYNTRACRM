@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TradeLink Quotation layout fixture</title>
+<title>TradeLink document editor layouts fixture</title>
 <link rel="stylesheet" href="../../apsyntra-styles.bundle.css">
 <div id="app"><main class="main aps-app-reference">
   <div class="main-content"><div id="tradelink-react-host" data-tl-react-host></div></div>
@@ -22,7 +22,7 @@
   const sync = createTradeLinkReactSync();
   const container = document.querySelector('#tradelink-react-host');
 
-  window.renderQuotationFixture = async ({ theme, module: moduleType, section, manager }) => {
+  window.renderDocumentEditorFixture = async ({ theme, module: moduleType, section, manager }) => {
     document.documentElement.dataset.apsMondayTheme = theme;
     const draftView = { ...initialTradeLinkDraftView(moduleType), sharedVisibility: true };
     const html = renderTradeLinkApplication({
