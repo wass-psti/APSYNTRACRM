@@ -153,6 +153,49 @@ try{
   assert.equal(await page.locator('#dashboard-search').isVisible(),true,theme+' theme keeps search visible');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,theme+' theme has no horizontal overflow');
  }
+ for(const width of [390,768,1440])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:900});
+  await page.evaluate(value=>{document.documentElement.dataset.apsMondayTheme=value;},theme);
+  const layout=await page.locator('.aps-overview').evaluate(overview=>{
+   const hero=overview.querySelector('.dash-hero').getBoundingClientRect();
+   const field=overview.querySelector('.dash-search-field').getBoundingClientRect();
+   const cue=getComputedStyle(overview.querySelector('.dash-app-open'));
+   const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1
+    &&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+   const coveredLabels=Array.from(overview.querySelectorAll('.dash-app:not([hidden])')).filter(card=>{
+    const label=card.querySelector('.dash-app-name').getBoundingClientRect();
+    const arrow=card.querySelector('.dash-app-open').getBoundingClientRect();
+    return overlaps(label,arrow);
+   }).length;
+   const actions=Array.from(overview.querySelectorAll('.dash-hero .head-actions button'));
+   return {
+    space: field.top-hero.bottom,
+    cueVisible: cue.display!=='none'&&Number(cue.opacity)===1,
+    coveredLabels,
+    actionsFit: actions.length>0&&actions.every(button=>button.getBoundingClientRect().height>=44),
+    overflow: document.documentElement.scrollWidth-innerWidth
+   };
+  });
+  const label=theme+' '+width+'px';
+  assert.ok(layout.space>=8,label+' search is visually separate from the welcome panel');
+  assert.equal(layout.cueVisible,true,label+' app launch cue does not require hover');
+  assert.equal(layout.coveredLabels,0,label+' app launch cues never cover app names');
+  const cards=page.locator('.dash-app');
+  await cards.first().focus();
+  await page.keyboard.press('Tab');
+  const focus=await cards.nth(1).evaluate(card=>({
+   active: document.activeElement===card,
+   visible: card.matches(':focus-visible'),
+   width: parseFloat(getComputedStyle(card).outlineWidth),
+   style: getComputedStyle(card).outlineStyle
+  }));
+  assert.equal(focus.active&&focus.visible,true,label+' keyboard focus moves to next app');
+  assert.ok(focus.width>=2&&focus.style==='solid',label+' keyboard focus has a visible outline');
+  console.log('DASHBOARD_LAYOUT',label,JSON.stringify({...layout,focus}));
+  assert.equal(layout.actionsFit,true,label+' welcome actions have 44px targets');
+  assert.ok(layout.overflow<=1,label+' overview has no horizontal page overflow');
+ }
+ await page.setViewportSize({width:390,height:844});
  await page.evaluate(()=>{document.documentElement.dataset.apsMondayTheme='light';});
  if(shots)await page.screenshot({path:shots+"/dashboard-mobile.png",fullPage:true});
  // Board identity uses the same Lucide registry in sidebar, Overview, catalogue and search results.

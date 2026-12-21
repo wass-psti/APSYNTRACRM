@@ -481,3 +481,44 @@ html[data-aps-monday-theme="dark"] body #app .aps-overview .dash-hero .dash-welc
 html body #app .aps-overview .dash-hero .overview-hero-copy p { margin: 0; color: var(--dash-muted); font-size: 15px; }
 html body #app .aps-overview .dash-hero .head-actions { position: static; display: flex; justify-content: center; gap: 10px; margin: 4px 0 0; }
 html body #app .aps-overview .dash-hero .overview-hero-art { display: none; }
+
+/* CRM Overview only: separate search and make app launch affordances persistent. */
+html #app#app .shell .aps-overview .dash-hero {
+  padding-block: 18px;
+}
+html #app#app .shell .aps-overview .dash-hero .head-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+html #app#app .shell .aps-overview .dash-hero .head-actions button {
+  min-height: 44px;
+}
+html #app#app .shell .aps-overview .dash-search {
+  width: min(100%, 660px);
+  margin: 12px auto 20px;
+}
+html #app#app .shell .aps-overview .dash-app {
+  position: relative;
+}
+html #app#app .shell .aps-overview .dash-app-open {
+  display: inline-grid;
+  flex: none;
+  opacity: 1;
+  transform: none;
+}
+html #app#app .shell .aps-overview :is(.dash-app, .dash-board-row):focus-visible {
+  outline: 2px solid var(--ws-focus);
+  outline-offset: 2px;
+}
+html #app#app .shell .aps-overview .dash-board-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+@media (max-width: 640px) {
+  html #app#app .shell .aps-overview .dash-apps:not([data-layout="list"]) .dash-app-open {
+    position: absolute;
+    inset-block-start: 14px;
+    inset-inline-end: 12px;
+  }
+}
