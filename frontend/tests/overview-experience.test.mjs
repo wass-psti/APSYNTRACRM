@@ -18,7 +18,7 @@ const card=app.slice(app.indexOf('function boardCard(board,index,catalog){'),app
 
 test('overview is isolated from signed sidebar and other board views',()=>{
  assert.ok(start>0&&end>start);
- assert.match(view,/return \`<div class="aps-overview">/);
+ assert.match(view,/return \`<div class="aps-overview" data-overview-design>/);
  assert.match(app,/root\.querySelector\('\.main'\)\?\.classList\.toggle\('aps-overview-shell',state\.view==='overview'\)/);
  assert.match(app,/mountOverviewMotion\(root\.querySelector\('\.aps-overview'\),state\.view\)/);
  assert.match(app,/stopOverviewMotion\(\)/);
@@ -206,7 +206,7 @@ test('dashboard leads with search and the permitted applications, and indexes ev
   signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'tl',()=>false,boardIcon,
   ()=>apps,name=>'<svg data-i="'+name+'"></svg>',()=>'<svg data-oi></svg>');
  const search=html.indexOf('data-dashboard-search'),appsAt=html.indexOf('class="dash-apps'),stats=html.indexOf('overview-stat-grid'),preview=html.indexOf('overview-board-grid');
- assert.ok(search>0&&search<appsAt&&appsAt<stats&&stats<preview,'search, then apps, then stats, then board preview');
+ assert.ok(search>0&&search<appsAt&&appsAt<preview&&preview<stats,'prioritize the app and board launch surfaces over metrics');
  assert.match(html,/<input type="search" id="dashboard-search" data-dashboard-search data-aps-search-native placeholder="Search apps and boards…"/);
  assert.match(html,/<span class="sr-only">Search apps and boards<\/span>/);
  assert.match(html,/Open an app or a board, or search everything you can access\./);

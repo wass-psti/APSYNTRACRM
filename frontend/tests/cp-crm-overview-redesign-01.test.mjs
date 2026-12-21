@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import {
   STYLE_BUNDLE,
@@ -14,35 +13,21 @@ const index = readFileSync("index.html", "utf8");
 const start = app.indexOf("function overview(){");
 const end = app.indexOf("function boardsPage(){", start);
 const renderer = app.slice(start, end);
-// CP-DASH-DARK-01 (2026-12-05): baseline re-approved by the product owner:
-// dashboard Applications grid (sidebar order) in one purple/blue tone with a
-// per-app symbol, and one search over apps and boards. Supersedes the
-// CP-CRM-ICON-01C board-only Overview search.
-const approvedBaselineRendererHash =
-  "cd0e33b93275a478624b61080bc860dceb1e26ce86f6d10430a551417229c478";
-
-test("Overview renderer exactly matches the approved apps-and-boards UI baseline", () => {
+test("Overview has a search-first launch header and separate app and board panels", () => {
   assert.ok(start >= 0 && end > start);
-  // Normalize only the approved board-identity swap before checking the original layout baseline.
-  const baselineRenderer = renderer.replace(
-    "'<span class=\"dash-board-icon\" aria-hidden=\"true\">'+boardIcon(board)+'</span>'+",
-    "'<span class=\"dash-board-initial\" aria-hidden=\"true\">'+e(title.slice(0,1).toUpperCase())+'</span>'+",
-  );
-  const hash = createHash("sha256").update(baselineRenderer).digest("hex");
-  assert.equal(hash, approvedBaselineRendererHash);
-  assert.match(renderer, /class=\"dash-board-icon\"/);
-  assert.match(renderer, /boardIcon\(board\)/);
-  assert.ok(renderer.includes('return `\<div class="aps-overview">'));
+  assert.match(renderer, /class="aps-overview" data-overview-design/);
   assert.match(renderer, /class="overview-hero-art"/);
+  assert.match(renderer, /class="dash-board-icon"/);
+  assert.match(renderer, /boardIcon\(board\)/);
+  assert.match(renderer, /Welcome to APSYNTRA CRM, /);
   assert.doesNotMatch(renderer, /overview-wave|👋/);
-  assert.match(
-    renderer,
-    /Welcome to APSYNTRA CRM, `\+e\(name\(\)\.split\(' '\)\[0\]\)\+`!/,
-  );
-  assert.doesNotMatch(
-    renderer,
-    /overview-dashboard|overview-metrics-section|overview-board-list/,
-  );
+  const headerEnd = renderer.indexOf("</section>");
+  assert.ok(renderer.indexOf("dashboardSearch()") < headerEnd);
+  const directory = renderer.indexOf('class="overview-directory"');
+  const apps = renderer.indexOf("dashboardApps()");
+  const boards = renderer.indexOf('class="overview-board-section"');
+  const stats = renderer.indexOf('class="stat-grid overview-stat-grid');
+  assert.ok(headerEnd < directory && directory < apps && apps < boards && boards < stats);
 });
 
 test("baseline Overview keeps live board totals, role context and existing actions", () => {

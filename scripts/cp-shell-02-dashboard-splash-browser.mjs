@@ -57,12 +57,12 @@ const render=new Function('state','name','e','overviewIcon','boardCard','empty',
  'dashboardApplications','sidebarIcon','oiIcon',
  card+view+'\nreturn overview();');
 const dashboard=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Ampalayohan',esc,overviewIcon,undefined,
- ()=>'<div>Empty</div>',()=> 'Workspace member',()=> 'member',()=> 'Workspace member','tl',()=>false,()=> 'VIEW',false,new Set(),i=>['','green','orange','pink','blue','violet'][i%6],()=> 'Track your team’s work and updates.',()=> 'Nov 29, 2026',boardIcon,
+ ()=>'<div>Empty</div>',()=> 'Workspace member',()=> 'member',()=> 'Workspace member','tl',()=>false,board=>board.id==='b0'?'MANAGE':'VIEW',true,new Set(),i=>['','green','orange','pink','blue','violet'][i%6],()=> 'Track your team’s work and updates.',()=> 'Nov 29, 2026',boardIcon,
  ()=>apps,()=>glyph('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>'),()=>glyph('<path d="M8 4h8v4H8zM6 6H4v14h16V6h-2"/>'));
 const index=readFileSync(join(repo,'index.html'),'utf8');
 const splash=index.slice(index.indexOf('<div id="apsyntra-init"'),index.indexOf('<div id="app"></div>'));
 const pages={
- '/':`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><div class="shell"><aside class="sidebar aps-sidebar" aria-label="Workspace sidebar"></aside><main class="main"><div class="main-content">${dashboard}</div></main></div></div>
+ '/':`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><div class="shell"><aside class="sidebar aps-sidebar" aria-label="Workspace sidebar"></aside><main class="main aps-overview-shell"><div class="main-content">${dashboard}</div></main></div></div>
 <script type="module">import '/frontend/brand-fonts.js';import {mountDashboardSearch} from '/frontend/shell-navigation.js';import {startSearchExperience} from '/frontend/search-experience.js';mountDashboardSearch(document.getElementById('app'));startSearchExperience(document.body);</script></body></html>`,
  '/board-icons':`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><div class="shell">${sidebarMarkup}<main class="main aps-overview-shell"><div class="main-content"><div class="aps-overview"><div class="card-grid overview-board-grid">${catalogueCards}</div>${boardResultsMarkup}</div></div></main></div><div class="main aps-boards-shell"><div class="main-content"><div class="aps-boards"><div class="card-grid boards-catalog-grid">${catalogueCards}</div></div></div></div></div><script>document.querySelectorAll('[data-dashboard-section="boards"],.dash-board-row').forEach(el=>el.removeAttribute('hidden'));</script></body></html>`,
  '/splash':`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/frontend/initialization-core.css"></head><body>${splash}<div id="app"></div></body></html>`
@@ -82,27 +82,39 @@ try{
  const search=page.locator('#dashboard-search');
  const visibleApps=()=>page.$$eval('.dash-app',els=>els.filter(el=>el.offsetParent).map(el=>el.textContent.trim()));
  const visibleBoards=()=>page.$$eval('.dash-board-row',els=>els.filter(el=>el.offsetParent).map(el=>el.querySelector('.dash-board-name').textContent));
- // CP-SHELL-04: centred Montserrat welcome with the first name and no wave.
+ // The left-aligned welcome stays personal and uses the CRM brand typeface.
  const welcome=page.locator('#overview-title');
  assert.equal(await welcome.innerText(),'Welcome to APSYNTRA CRM, Lucky!');
  assert.equal(await page.locator('.overview-wave').count(),0);
- assert.equal(await welcome.evaluate(el=>getComputedStyle(el).textAlign),'center');
+ assert.equal(await welcome.evaluate(el=>getComputedStyle(el).textAlign),'start');
  assert.match(await welcome.evaluate(el=>getComputedStyle(el).fontFamily),/^Montserrat/);
  const wb=await welcome.boundingBox(),hb=await page.locator('.dash-hero').boundingBox();
- assert.ok(Math.abs((wb.x+wb.width/2)-(hb.x+hb.width/2))<=2,'welcome is horizontally centred');
+ assert.ok(wb.x-hb.x>=16 && wb.x-hb.x<=55,'welcome aligns with the launch controls');
  assert.match(await page.locator('.dash-search input').evaluate(el=>getComputedStyle(el).fontFamily),/^Roboto/);
  // The dashboard search keeps its own single magnifier; the generic decorator stays out.
  await page.waitForTimeout(300);
  assert.equal(await page.locator('#dashboard-search[data-aps-search-native]').count(),1);
  assert.equal(await page.locator('.dash-search :is(.aps-search-field,.aps-search-mark)').count(),0,'no second search icon');
  assert.equal(await page.locator('main .aps-search-field').count(),0,'search decorator is active but skips the dashboard field');
- // Layout: search first, then apps, then stats, then the board preview.
- const tops=await page.$$eval('.dash-search,.dash-apps,.overview-stat-grid,.overview-board-section',els=>els.map(el=>Math.round(el.getBoundingClientRect().top)));
- assert.deepEqual(tops,[...tops].sort((a,b)=>a-b));
- assert.equal(tops.length,4);
+ // Search lives in the header, and the desktop has distinct app and board panels.
+ const panels=await page.locator('.overview-directory').evaluate(directory=>{
+  const apps=directory.querySelector('.dash-apps').getBoundingClientRect();
+  const boards=directory.querySelector('.overview-board-section').getBoundingClientRect();
+  return {appTop:apps.top,boardTop:boards.top,appRight:apps.right,boardLeft:boards.left};
+ });
+ assert.ok(Math.abs(panels.appTop-panels.boardTop)<2 && panels.boardLeft>panels.appRight);
+ assert.equal(await page.locator('.dash-hero .dash-search').count(),1);
  assert.deepEqual(await visibleApps(),apps.map(app=>app.label),'every permitted app, in sidebar order');
  assert.deepEqual(await visibleBoards(),[],'board rows only appear while searching');
  assert.equal(await page.getByLabel('Search apps and boards').count(),1);
+ const firstBoard=page.locator('.overview-board-grid .board-card').first();
+ // Inspect the existing management route without making a board mutation.
+ await firstBoard.locator('summary').focus();
+ await page.keyboard.press('Enter');
+ assert.equal(await firstBoard.getByRole('button',{name:'Edit board',exact:true}).isVisible(),true);
+ await page.keyboard.press('Enter');
+ assert.equal(await firstBoard.getByRole('button',{name:'Edit board',exact:true}).isVisible(),false);
+
  if(shots)await page.screenshot({path:shots+'/dashboard.png',fullPage:true});
  const listButton=page.getByRole('button',{name:'List',exact:true});
  await listButton.focus();
@@ -153,12 +165,16 @@ try{
   assert.equal(await page.locator('#dashboard-search').isVisible(),true,theme+' theme keeps search visible');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,theme+' theme has no horizontal overflow');
  }
- for(const width of [390,768,1440])for(const theme of ['light','dark']){
+ for(const width of [320,390,768,1440])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:900});
   await page.evaluate(value=>{document.documentElement.dataset.apsMondayTheme=value;},theme);
   const layout=await page.locator('.aps-overview').evaluate(overview=>{
    const hero=overview.querySelector('.dash-hero').getBoundingClientRect();
    const field=overview.querySelector('.dash-search-field').getBoundingClientRect();
+   const copy=overview.querySelector('.overview-hero-copy > p').getBoundingClientRect();
+   const apps=overview.querySelector('.dash-apps').getBoundingClientRect();
+   const boards=overview.querySelector('.overview-board-section').getBoundingClientRect();
+   const metrics=overview.querySelector('.overview-stat-grid').getBoundingClientRect();
    const cue=getComputedStyle(overview.querySelector('.dash-app-open'));
    const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1
     &&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
@@ -169,7 +185,12 @@ try{
    }).length;
    const actions=Array.from(overview.querySelectorAll('.dash-hero .head-actions button'));
    return {
-    space: field.top-hero.bottom,
+    space: field.top-copy.bottom,
+    heroWidth: hero.width, fieldWidth: field.width,
+    searchInside: field.top>=hero.top && field.bottom<hero.bottom && field.right<hero.right,
+    panelColumns: boards.left>=apps.right,
+    stackedPanels: boards.top>=apps.bottom,
+    metricsBelow: metrics.top>=Math.max(apps.bottom,boards.bottom),
     cueVisible: cue.display!=='none'&&Number(cue.opacity)===1,
     coveredLabels,
     actionsFit: actions.length>0&&actions.every(button=>button.getBoundingClientRect().height>=44),
@@ -177,7 +198,9 @@ try{
    };
   });
   const label=theme+' '+width+'px';
-  assert.ok(layout.space>=8,label+' search is visually separate from the welcome panel');
+  assert.ok(layout.space>=8 && layout.searchInside,label+' search is embedded with clear spacing '+JSON.stringify(layout));
+  assert.equal(width>=1440 ? layout.panelColumns : layout.stackedPanels,true,label+' panels reflow at available width');
+  assert.equal(layout.metricsBelow,true,label+' shows actions before workspace statistics');
   assert.equal(layout.cueVisible,true,label+' app launch cue does not require hover');
   assert.equal(layout.coveredLabels,0,label+' app launch cues never cover app names');
   const cards=page.locator('.dash-app');
@@ -192,8 +215,17 @@ try{
   assert.equal(focus.active&&focus.visible,true,label+' keyboard focus moves to next app');
   assert.ok(focus.width>=2&&focus.style==='solid',label+' keyboard focus has a visible outline');
   console.log('DASHBOARD_LAYOUT',label,JSON.stringify({...layout,focus}));
+  if(shots && width!==320)await page.screenshot({path:shots+'/overview-'+theme+'-'+width+'.png',fullPage:true});
   assert.equal(layout.actionsFit,true,label+' welcome actions have 44px targets');
   assert.ok(layout.overflow<=1,label+' overview has no horizontal page overflow');
+  await search.fill('inventory');
+  assert.deepEqual(await visibleBoards(),['Inventory Material Requests']);
+  assert.equal(await page.locator('.overview-board-section').isVisible(),false, label+' suspends the board preview during search');
+  const result=page.getByRole('link',{name:/Inventory Material Requests/});
+  assert.equal(await result.count(),1);
+  assert.equal(await result.getAttribute('href'),'#/boards/b3');
+  await search.fill('');
+
  }
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(()=>{document.documentElement.dataset.apsMondayTheme='light';});
@@ -252,7 +284,7 @@ try{
  assert.deepEqual(await reduced.evaluate(()=>document.getAnimations().map(a=>a.animationName)),[]);
  await reduced.close();
  assert.deepEqual(errors,[]);
- console.log('PASS: centred Montserrat welcome (no wave), single-icon dashboard search, search-first layout, app tiles in sidebar order, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile light/dark fit; logo splash animation and reduced motion');
+ console.log('PASS: left-aligned Montserrat welcome, embedded single-icon search, responsive launchpad, app tiles in sidebar order, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile light/dark fit; logo splash animation and reduced motion');
 }finally{
  try{await browser?.close();}finally{await new Promise(r=>server.close(r));}
 }
