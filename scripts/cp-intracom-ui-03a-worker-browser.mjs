@@ -273,10 +273,13 @@ try {
       const reactRetryContainer = document.createElement("div");
       document.querySelector("#fixture").append(reactRetryContainer);
       let directoryAttempts = 0;
+      const feedReads = [];
+      let heldFeedRead;
+      let releaseFeedRead;
       const rendererUser = "00000000-0000-4000-8000-000000000031";
       const rendererAuth = { isSignedIn: true, userId: rendererUser };
       const rendererApi = {
-        async rpc(name) {
+        async rpc(name, args) {
           if (name === "intracom_directory_v1") {
             directoryAttempts += 1;
             if (directoryAttempts === 1) {
@@ -316,6 +319,21 @@ try {
             };
           }
           if (name === "intracom_list_v1") {
+            if (args.p_filter.notificationInbox) {
+              return {
+                contract: "intracom-list-v1",
+                workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+                notifications: [],
+                unreadCount: 0,
+                totalCount: 0,
+                hasMore: false,
+                nextCursor: null,
+              };
+            }
+            feedReads.push(args.p_filter);
+            if (args.p_filter.ownerId === rendererUser && heldFeedRead) {
+              await heldFeedRead;
+            }
             return {
               contract: "intracom-list-v1",
               workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
@@ -361,6 +379,41 @@ try {
       );
       if (directoryAttempts !== 2) {
         throw new Error("Native repository retry did not perform exactly one retry.");
+      }
+
+      // Reproduce production latency with a held read. Only the last clicked
+      // view should load next, using its own established backend filter.
+      await waitFor(() => feedReads.length > 0, "Initial native feed did not load.");
+      const nativeFeedButton = (label) =>
+        Array.from(reactRetryContainer.querySelectorAll(".ic-ui-section-nav__item"))
+          .find((button) => button.textContent.trim() === label);
+      await waitFor(
+        () => nativeFeedButton("Assigned to Me"),
+        "The signed feed navigation did not render.",
+      );
+      const readsBeforeSwitch = feedReads.length;
+      heldFeedRead = new Promise((resolve) => { releaseFeedRead = resolve; });
+      nativeFeedButton("Assigned to Me").click();
+      await waitFor(
+        () => feedReads.length === readsBeforeSwitch + 1 &&
+          nativeFeedButton("Assigned to Me")?.getAttribute("aria-current") === "page",
+        "The first scoped discussion read did not start.",
+      );
+      nativeFeedButton("My Department").click();
+      nativeFeedButton("All Departments").click();
+      if (feedReads.length !== readsBeforeSwitch + 1) {
+        throw new Error("A feed click started a second read while one was in flight.");
+      }
+      releaseFeedRead();
+      await waitFor(
+        () => feedReads.length === readsBeforeSwitch + 2 &&
+          nativeFeedButton("All Departments")?.getAttribute("aria-current") === "page",
+        "The last feed choice was dropped while the previous read was loading.",
+      );
+      if (feedReads.at(-2).ownerId !== rendererUser ||
+          feedReads.at(-1).groupOnly !== true ||
+          "ownerId" in feedReads.at(-1) || "departmentId" in feedReads.at(-1)) {
+        throw new Error("The queued feed choice used the wrong discussion query.");
       }
 
       const cleanContainer = mounted.find(
