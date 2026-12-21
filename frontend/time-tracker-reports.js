@@ -7,7 +7,7 @@ import {manilaDay} from './time-tracker-overview.js';
 import {reconcileTimeTrackerAccounting} from './time-tracker-accounting-reconciliation.js';
 
 export const TT_REPORT_DEFAULT_FILTERS=Object.freeze({
- search:'',status:'all',start:'',end:'',ownerId:''
+ search:'',status:'all',start:'',end:'',ownerId:'',sort:'newest'
 });
 const PHT_OFFSET=8*60*60*1000;
 const DAY=24*60*60*1000;
@@ -33,9 +33,10 @@ const phtDayBoundary=(now,period)=>{
  if(period==='month')start=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),1);
  return new Date(start).toISOString().slice(0,10);
 };
-const ordered=(rows,now)=>Array.isArray(rows)?
+// CP-TT-SORT-PREF-01: newest first unless the user chose oldest first.
+const ordered=(rows,now,sort='newest')=>Array.isArray(rows)?
  rows.filter(r=>r&&isTime(r.clockIn)&&Date.parse(r.clockIn)<=now.getTime())
- .sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn)):[];
+ .sort((a,b)=>sort==='oldest'?Date.parse(a.clockIn)-Date.parse(b.clockIn):Date.parse(b.clockIn)-Date.parse(a.clockIn)):[];
 export function filterTimeTrackerReportRows(rows=[],{
  period='all',filters={},now=new Date(),includeSearch=true
 }={}){
@@ -52,7 +53,7 @@ export function filterTimeTrackerReportRows(rows=[],{
  const status=['all','Late','Active','Completed'].includes(options.status)?
   options.status:'all';
  const query=includeSearch?String(options.search||'').toLocaleLowerCase().trim().slice(0,120):'';
- return ordered(rows,instant).filter(r=>{
+ return ordered(rows,instant,options.sort==='oldest'?'oldest':'newest').filter(r=>{
   const day=manilaDay(r.clockIn);
   return (!earliest||day>=earliest)&&day<=today&&
    (period!=='custom'||day>=start&&day<=end)&&

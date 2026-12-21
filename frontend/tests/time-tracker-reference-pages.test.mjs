@@ -54,7 +54,7 @@ test('report reference has one filter toolbar, compact records and real classifi
  assert.equal((html.match(/class="ttr-filterbar ttr-report-toolbar"/g)||[]).length,1);
  assert.match(html,/id="tt-report-period"/);assert.match(html,/Status breakdown/);
  assert.match(html,/100% on time/);
- assert.match(html,/Date ↓/);assert.doesNotMatch(html,/Overtime by employee/);
+ assert.match(html,/<th scope="col" aria-sort="descending"><button type="button" class="tt-sort-header" data-action="tt-report-sort-toggle"[^>]*><span>Date<\/span>/);assert.doesNotMatch(html,/Overtime by employee/);
  // CP-TT-REPORTS-40: Hours split into Regular, OT and Total, as in the Log.
  assert.match(html,/<th scope="col">Regular<\/th><th scope="col">OT<\/th><th scope="col">Total<\/th>/);
  assert.match(html,/Regular hours/);assert.match(html,/Overtime hours/);

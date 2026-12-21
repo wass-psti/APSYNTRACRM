@@ -307,6 +307,7 @@ import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
 import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
+import {readTimeTrackerSortPreference,saveTimeTrackerSortPreference,toggleTimeTrackerSort} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
 import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,validateTimeTrackerOtRange,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement} from './time-tracker-overtime.js';
@@ -3292,7 +3293,7 @@ function renderTimeTrackerApplication(){
     identityKey:[state.context?.workspace_id,state.context?.user_id,state.boardId,sharedOjtOverview?state.ttOjtSelected?.id:''].join(':'),
     referenceShell:state.ttStandalone===true,busy:state.ttBusy||(sharedOjtOverview&&state.ttOjtBusy),
     scope:snapshot.sharedRead?.log?.scope||snapshot.log?.scope||'OWN_ATTENDANCE_ONLY',
-    filters:state.ttLogFilters,otRequests:snapshot.otRequests||[],otContractActive:snapshot.access?.otContractActive===true,
+    filters:ttLogFiltersSorted(),otRequests:snapshot.otRequests||[],otContractActive:snapshot.access?.otContractActive===true,
     gpsEligible,gpsData:gpsEligible?state.ttLogGpsData:null,gpsBusy:state.ttLogGpsBusy,gpsError:state.ttLogGpsError,
     gpsErrorRecordId:state.ttLogGpsErrorRecordId,expandedRecordIds:state.ttLogExpandedIds,
     mapEnabled:auth.isSignedIn&&gpsEligible,mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
@@ -3330,8 +3331,8 @@ function renderTimeTrackerApplication(){
   geoMessage:state.ttGeoMessage,clockStage:state.ttClockStage,
   clockCorrectionNotice:state.ttClockCorrectionNotice,
   error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,
-  view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,
-  reportFilters:state.ttReportFilters,reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,
+  view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:ttLogFiltersSorted(),
+  reportFilters:ttReportFiltersSorted(),reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,
   calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,
   otExpandedRequestIds:state.ttOtExpandedRequestIds,
   otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,
@@ -3868,7 +3869,7 @@ function boardPage(){
   '>'+t.label+'</a></div>').join('')}</div>
 
 <div data-board-live-content>
-${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,deleteSelectedIds:state.fuelTrackDeleteSelectedIds,deleteConfirm:state.fuelTrackDeleteConfirm,deleteCleanupPaths:state.fuelTrackDeleteCleanupPaths,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy},onDeleteSelectionChange:changeFuelTrackDeleteSelection}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,reportFilters:state.ttReportFilters,reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerLogGpsEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerMapEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
+${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,deleteSelectedIds:state.fuelTrackDeleteSelectedIds,deleteConfirm:state.fuelTrackDeleteConfirm,deleteCleanupPaths:state.fuelTrackDeleteCleanupPaths,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy},onDeleteSelectionChange:changeFuelTrackDeleteSelection}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:ttLogFiltersSorted(),reportFilters:ttReportFiltersSorted(),reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerLogGpsEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerMapEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
  gpsEligible:timeTrackerGpsEvidenceEligible(),gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,geofence:state.ttGeofence,geofenceDraft:state.ttGeofenceDraft,geofenceAssignDraft:state.ttGeofenceAssignDraft,geofenceBusy:state.ttGeofenceBusy,geofenceError:state.ttGeofenceError,geofenceSuccess:state.ttGeofenceSuccess,gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError}):state.tab==='tradelink'&&moduleKey==='tradelink'?renderTradeLinkApplication({detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,canCreate:tradeLinkCanCreate(),actorId:state.context?.user_id||'',actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole}):state.tab==='issues'?issuesPage():`
  <div class="toolbar board-customize-toolbar">
  ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?(teamDesign?teamBoardNewItemControl({disabled:projectedGroups!==null}):'<button class="primary" data-action="new-item">＋ New item</button>'):''}
@@ -7868,6 +7869,35 @@ async function loadTradeLinkAnalytics(seq=routeSerial){
   }
  }
 }
+// CP-TT-LOG-PREFETCH-01: after the light Clock snapshot, fetch the full signed snapshot
+// once in the background while the browser is idle, so the first open of Log, Reports
+// and the other detail views does not wait for it. Used at most once, only for the same
+// user, workspace and board, only while fresh, and discarded on any clock action.
+const TT_PREFETCH_MAX_AGE_MS=60000;
+let ttDetailPrefetch=null;
+function ttPrefetchKey(){return [state.context?.user_id,state.context?.workspace_id,state.boardId].join('|');}
+function discardTimeTrackerDetailPrefetch(){ttDetailPrefetch=null;}
+function scheduleTimeTrackerDetailPrefetch(snapshot){
+ if(snapshot?.status!=='VERIFIED_READ'||snapshot.clockOnly!==true||snapshot.ojtRoster?.mode==='SHARED_LOGIN')return;
+ const key=ttPrefetchKey(),boardId=state.boardId;
+ if(ttDetailPrefetch?.key===key)return;
+ const entry={key,at:0,promise:null};
+ ttDetailPrefetch=entry;
+ const start=()=>{
+  if(ttDetailPrefetch!==entry||ttPrefetchKey()!==key||!auth.isSignedIn)return;
+  entry.at=Date.now();
+  entry.promise=timeTracker.snapshot(boardId,{clockOnly:false});
+  // A failed background read is dropped quietly; the normal load runs instead.
+  entry.promise.catch(()=>{if(ttDetailPrefetch===entry)ttDetailPrefetch=null;});
+ };
+ if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:2500});
+ else setTimeout(start,1200);
+}
+function takeTimeTrackerDetailPrefetch(){
+ const entry=ttDetailPrefetch;
+ ttDetailPrefetch=null;
+ return entry?.promise&&entry.key===ttPrefetchKey()&&Date.now()-entry.at<=TT_PREFETCH_MAX_AGE_MS?entry.promise:null;
+}
 function timeTrackerClockOnlyForRoute(identity,workspaceId,boardId){
  if(state.ttView!=='clock')return false;
  const pending=pendingNativeSearchSelection;
@@ -7877,6 +7907,12 @@ function timeTrackerClockOnlyForRoute(identity,workspaceId,boardId){
   pending.boardId===boardId;
  return !hasPendingRecord;
 }
+// CP-TT-SORT-PREF-01: Log and Reports order is a per-user preference (this browser,
+// workspace and user). It is applied wherever their filters are read, so resets,
+// navigation and reloads keep the user's choice.
+function ttSortScope(){return {workspaceId:state.context?.workspace_id,userId:state.context?.user_id};}
+function ttLogFiltersSorted(filters=state.ttLogFilters){return {...filters,sort:readTimeTrackerSortPreference('log',ttSortScope())};}
+function ttReportFiltersSorted(filters=state.ttReportFilters){return {...filters,sort:readTimeTrackerSortPreference('reports',ttSortScope())};}
 async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  if(state.view!=='board'||state.tab!=='attendance'||
     moduleByBoardName(state.board?.board?.name)?.key!=='timetracker')return;
@@ -7894,12 +7930,15 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';
  state.ttReadLoading=true;state.ttBusy=true;state.ttError='';render();
  try{
-  const snapshot=await timeTracker.snapshot(state.boardId,{
+  const prefetched=clockOnly?null:takeTimeTrackerDetailPrefetch();
+  if(clockOnly)discardTimeTrackerDetailPrefetch();
+  const snapshot=(prefetched&&await prefetched.catch(()=>null))||await timeTracker.snapshot(state.boardId,{
    clockOnly,nativeContext
   });
   if(run===state.ttRunId&&seq===routeSerial&&auth.isSignedIn&&
     state.context?.user_id===identity&&state.context?.workspace_id===ws)
    {state.ttAttendance=snapshot;
+    scheduleTimeTrackerDetailPrefetch(snapshot);
     if(['SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(snapshot.ojtRoster?.mode)||
      (snapshot.ojtRoster?.mode==='SHARED_LOGIN'&&['employees','team','gps'].includes(state.ttView)))
      state.ttView='clock';
@@ -15243,6 +15282,7 @@ async function action(name,button){
   break;
  }
  case 'tt-change-shift':{
+  discardTimeTrackerDetailPrefetch();
   const board=state.boardId, snapshot=state.ttAttendance;
   if(state.ttBusy||state.ttClockPending||snapshot?.status!=='VERIFIED_READ'||snapshot.active||
    snapshot.access?.attendanceWritesAccepted!==true)break;
@@ -15531,6 +15571,18 @@ async function action(name,button){
   [...root.querySelectorAll('[data-action="tt-log-row-select"]')].find(row=>row.dataset.recordId===id)?.focus();
   break;
  }
+ case 'tt-log-sort-toggle':
+ case 'tt-report-sort-toggle':{
+  const surface=name==='tt-log-sort-toggle'?'log':'reports';
+  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!==surface||state.ttAttendance?.status!=='VERIFIED_READ')return;
+  const order=toggleTimeTrackerSort(readTimeTrackerSortPreference(surface,ttSortScope()));
+  if(!saveTimeTrackerSortPreference(surface,ttSortScope(),order))toast('Sort order applies to this visit only: this browser is not saving preferences.',true);
+  if(surface==='log'){state.ttLogFilters={...state.ttLogFilters,sort:order};state.ttLogExpandedIds=[];}
+  else state.ttReportFilters={...state.ttReportFilters,sort:order};
+  render();
+  root.querySelector('[data-action="'+name+'"]')?.focus();
+  break;
+ }
  case 'tt-log-view':
  case 'tt-log-date-clear':
  case 'tt-log-filter-reset':
@@ -15549,11 +15601,12 @@ async function action(name,button){
    const panel=button.closest('.tt-log-filter-panel');
    if(!panel)return;
    for(const key of ['period','status','location','department','sort','start','end'])next[key]=panel.querySelector('#tt-log-'+key)?.value||TT_LOG_DEFAULT_FILTERS[key];
+   saveTimeTrackerSortPreference('log',ttSortScope(),next.sort);
    if(next.period==='custom'&&(!next.start||!next.end||next.start>next.end)){toast('Select a valid start and end date.',true);return;}
    if(next.period!=='all')next.date='';
   }
   state.ttLogFilters=next;
-  const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),next).map(r=>r.id));
+  const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),ttLogFiltersSorted(next)).map(r=>r.id));
   state.ttLogSelectedIds=state.ttLogSelectedIds.filter(id=>visible.has(id));
   state.ttLogExpandedIds=[];
   render();
@@ -15700,7 +15753,7 @@ async function action(name,button){
   if(state.ttBusy||state.ttView!=='log'||state.view!=='board'||
      state.tab!=='attendance'||state.ttAttendance?.status!=='VERIFIED_READ')return;
   const snapshot=timeTrackerDisplaySnapshot();
-  const rows=filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(snapshot),state.ttLogFilters);
+  const rows=filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(snapshot),ttLogFiltersSorted());
   if(!rows.length)return;
   const blob=new Blob([timeTrackerLogCsv(rows,timeTrackerLogOtDays(snapshot?.otRequests||[]))],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
@@ -15716,7 +15769,7 @@ async function action(name,button){
   const attendanceRows=timeTrackerLogRowsForSnapshot(reportSnapshot);
   const records=filterTimeTrackerReportRows(
    [...attendanceRows,...timeTrackerReportLeaveRows(state.ttReportLeave?.data,attendanceRows)],
-   {period:state.ttReportPeriod,filters:state.ttReportFilters}
+   {period:state.ttReportPeriod,filters:ttReportFiltersSorted()}
   );
   if(!records.length)return;
   const blob=new Blob([timeTrackerLogCsv(records,timeTrackerLogOtDays(reportSnapshot?.otRequests||[]))],{type:'text/csv;charset=utf-8'});
@@ -19817,7 +19870,7 @@ root.addEventListener('change',event=>{
   const next={...TT_LOG_DEFAULT_FILTERS,...state.ttLogFilters,date,period:'all',start:'',end:''};
   if(next.view==='today')next.view='all';
   state.ttLogFilters=next;
-  const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),next).map(r=>r.id));
+  const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),ttLogFiltersSorted(next)).map(r=>r.id));
   state.ttLogSelectedIds=state.ttLogSelectedIds.filter(id=>visible.has(id));
   state.ttLogExpandedIds=[];
   render();
@@ -20331,6 +20384,8 @@ root.addEventListener('submit',event=>{
   recordTimeTrackerGpsDiagnostic({phase:submitter?'submit-event':'submitter-missing',
    action:kind,submitterAvailable:!!submitter});
   if(!submitter)render();
+  // A clock action changes attendance: never show a background copy taken before it.
+  discardTimeTrackerDetailPrefetch();
   Promise.resolve(submitTimeTrackerAction(event.target,kind,submitter?.dataset?.ttShift||'')).catch(notice);
  }
 });

@@ -10,6 +10,7 @@ import {
 } from "../../../../time-tracker-log.js";
 import { memberAvatarUserId } from "../../../../member-avatars.js";
 import { clockOutConfirmView } from "../../time-tracker-clockout-confirm.js";
+import { timeTrackerSortHeader } from "../../time-tracker-sort-preference.js";
 
 const actionButton = (label, action, props = {}, ...children) =>
   h("button", { type: "button", "data-action": action, ...props }, ...(children.length ? children : [label]));
@@ -36,6 +37,14 @@ export function LogIcon({ name }) {
 }
 function iconButton(action, label, icon, disabled = false, extraClass = "") {
   return actionButton(label, action, { className: "tt-log-icon " + extraClass, title: label, "aria-label": label, disabled }, h(LogIcon, { name: icon }));
+}
+/** CP-TT-SORT-PREF-01: Employee header orders sessions by clock-in date, newest or oldest first. */
+function LogSortButton({ label, order }) {
+  const sort = timeTrackerSortHeader(order);
+  return h("button", { type: "button", className: "tt-sort-header", "data-action": "tt-log-sort-toggle", title: sort.title },
+    h("span", null, label),
+    h("span", { className: "tt-sort-icon-wrap" + (order === "oldest" ? " is-up" : ""), "aria-hidden": true }, h(LogIcon, { name: "chevron" })),
+    h("span", { className: "tt-sr-only" }, ", " + sort.hint));
 }
 export const LogAvatarPaths = createContext(null);
 export function LogAvatar({ row, className = "tt-log-avatar" }) {
@@ -172,7 +181,8 @@ export function LogRecords({ model, screen, inlineDetails }) {
         h("table", { className: "board-table tt-log-table" },
           h("colgroup", null, ["check", ...TT_LOG_COLUMNS.map(([key]) => key)].map(key => h("col", { key, className: "tt-log-col-" + key }))),
           h("thead", null, h("tr", null, h("th", { className: "tt-log-check-heading", "aria-label": "Selection" }),
-            TT_LOG_COLUMNS.map(([key, label]) => h("th", { key }, label, h("span", { className: "tt-log-resize", role: "separator", tabIndex: 0, "aria-orientation": "vertical", "aria-label": "Resize " + label + " column", "aria-valuemin": 96, "aria-valuemax": 960, "aria-valuenow": 160, "data-tt-log-resize": key }))))),
+            TT_LOG_COLUMNS.map(([key, label]) => h("th", { key, ...(key === "person" ? { "aria-sort": timeTrackerSortHeader(model.options.sort).ariaSort } : {}) },
+              key === "person" ? h(LogSortButton, { label, order: model.options.sort }) : label, h("span", { className: "tt-log-resize", role: "separator", tabIndex: 0, "aria-orientation": "vertical", "aria-label": "Resize " + label + " column", "aria-valuemin": 96, "aria-valuemax": 960, "aria-valuenow": 160, "data-tt-log-resize": key }))))),
           h("tbody", null, model.rows.map(row => h(LogSessionRow, { key: row.id, row, screen, model, visible: visibleIds.has(row.id), inlineDetails })))))) :
       h("p", { className: "tt-log-empty" }, "No authorized attendance sessions match these filters."),
     model.rows.length > 0 && h("p", { id: "tt-log-empty-search", className: "tt-log-empty", hidden: !!model.visible.length }, "No sessions match the current search."),
