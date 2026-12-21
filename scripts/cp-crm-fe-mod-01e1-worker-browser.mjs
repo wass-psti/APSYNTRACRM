@@ -6,7 +6,7 @@ assert.ok(["http://127.0.0.1:8791", "https://apsyntracrm.watchdog-521.workers.de
 const base = origin + "/APSYNTRACRM/";
 const fixture = base + "__cp_crm_fe_mod_01e1.html";
 const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\'; style-src-attr \'none\'; img-src \'self\' data:; font-src \'self\'; connect-src \'self\'"><link rel="stylesheet" href="' + base + 'frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><div class="aps-board-shell"><div class="main aps-time-tracker-shell"><div class="main-content"><div id="timetracker-react-host"></div></div></div></div></div></body></html>';
-const viewports = [[1440, 900], [834, 1112], [1024, 768], [390, 844]];
+const viewports = [[1440, 900], [834, 1112], [1024, 768], [390, 844], [320, 800]];
 const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}), args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 const evidence = [];
 try {
@@ -69,11 +69,25 @@ try {
       const stage = page.locator("[data-tt-react-clock]");
       const note = page.locator("#tt-note");
       const submit = page.locator("#tt-clock-form button[type=submit]");
+      const quickLocations = page.locator('.tt-quick-location button[data-action="tt-location-shortcut"]');
+      async function checkLocationAlignment(selected) {
+        const boxes = await quickLocations.evaluateAll(buttons => buttons.map(button => {
+          const { top, height } = button.getBoundingClientRect();
+          return { top, height, pressed: button.getAttribute("aria-pressed"), value: button.dataset.location };
+        }));
+        const context = width + "/" + theme + "/" + selected;
+        assert.equal(boxes.length, 2, context);
+        assert.ok(Math.abs(boxes[0].height - boxes[1].height) <= 1, context + " action heights " + JSON.stringify(boxes));
+        assert.ok(Math.abs(boxes[0].top - boxes[1].top) <= 1, context + " action row " + JSON.stringify(boxes));
+        assert.equal(boxes.find(box => box.pressed === "true")?.value, selected, context);
+      }
       await stage.waitFor();
       assert.equal(await submit.textContent(), "Start session");
+      await checkLocationAlignment("Office-Base Duty");
       assert.equal(await page.locator('[data-target="clock"]').getAttribute("aria-selected"), "true");
       await page.locator('[data-action="tt-location-shortcut"][data-location="Offsite (Home)"]').click();
       await note.waitFor({ state: "visible" });
+      await checkLocationAlignment("Offsite (Home)");
       assert.equal(await page.locator("#tt-location").inputValue(), "Offsite (Home)");
       assert.equal(await note.getAttribute("required"), "");
       await submit.click();

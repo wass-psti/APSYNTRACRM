@@ -13213,6 +13213,11 @@ html[data-aps-monday-theme="dark"] .apx-loader,
 #app .aps-board-shell .tt-native .tt-attendance-console .tt-quick-location{
  margin:0 0 2px;
 }
+/* Clock location choices keep their geometry when the selection changes. */
+#app .aps-board-shell .tt-native .tt-attendance-console .tt-quick-location > button{
+ box-sizing:border-box;
+ min-block-size:36px;
+}
 #app .aps-board-shell .tt-native .tt-attendance-console .tt-start-button{
  margin-top:4px;
  min-height:55px;
@@ -13252,6 +13257,16 @@ html[data-aps-monday-theme="dark"] .apx-loader,
  }
 }
 @media(max-width:600px){
+ #app .aps-board-shell .tt-native .tt-attendance-console .tt-quick-location{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ #app .aps-board-shell .tt-native .tt-attendance-console .tt-quick-location > span{grid-column:1/-1}
+ #app .aps-board-shell .tt-native .tt-attendance-console .tt-quick-location > button{
+  min-block-size:44px;
+  min-inline-size:0;
+  padding-inline:8px;
+ }
  #app .aps-board-shell .tt-native .tt-clock-stage.tt-command-center{
   padding:11px;
  }
