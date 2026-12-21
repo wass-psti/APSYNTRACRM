@@ -12,6 +12,36 @@ const formFields = {
   payment: '[name="paymentForm"]',
   po: '[name="targetDeliveryDate"]',
 };
+// Compare the actual control boxes, not just CSS class names. The text needs a
+// clear lane between both affordances even when application input rules load later.
+async function assertSearchGeometry(input, context, { clearVisible = false } = {}) {
+  const geometry = await input.evaluate(control => {
+    const shell = control.closest(".aps-search-field");
+    const mark = shell?.querySelector(":scope > .aps-search-mark");
+    const clear = shell?.querySelector(":scope > .aps-search-clear");
+    if (!mark?.querySelector("svg") || !clear) return null;
+    const field = control.getBoundingClientRect();
+    const icon = mark.getBoundingClientRect();
+    const end = clear.getBoundingClientRect();
+    const style = getComputedStyle(control);
+    const rtl = style.direction === "rtl";
+    return {
+      leadingGap: rtl
+        ? icon.left - (field.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight))
+        : field.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) - icon.right,
+      trailingGap: rtl
+        ? field.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) - end.right
+        : end.left - (field.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight)),
+      iconWidth: icon.width,
+      clearVisible: !clear.hidden && end.width > 0,
+    };
+  });
+  assert.ok(geometry, context + ": missing search controls");
+  assert.ok(geometry.iconWidth > 0, context + ": missing icon");
+  assert.ok(geometry.leadingGap >= 4, context + ": icon-to-text gap " + geometry.leadingGap);
+  assert.equal(geometry.clearVisible, clearVisible, context + ": clear button visibility");
+  if (clearVisible) assert.ok(geometry.trailingGap >= 3, context + ": text-to-clear gap " + geometry.trailingGap);
+}
 let browser;
 try {
   await server.listen();
@@ -98,6 +128,12 @@ try {
       assert.equal(await register.evaluate(el => getComputedStyle(el).getPropertyValue("--tl-vibe-panel").trim()), "");
       assert.equal(await page.getByRole("heading", { name: /^All Documents/ }).count(), 1);
       assert.equal(await page.getByRole("searchbox").count(), 1);
+      const query = register.locator('input[name="query"]');
+      await assertSearchGeometry(query, width + "/" + theme + "/TradeLink All Documents");
+      await query.fill("Q-LAYOUT");
+      await assertSearchGeometry(query, width + "/" + theme + "/TradeLink All Documents typed", { clearVisible: true });
+      await query.locator("..").getByRole("button", { name: /^Clear / }).click();
+      assert.equal(await query.inputValue(), "");
       assert.equal(await page.getByRole("button", { name: "Apply Date Range" }).count(), 1);
       assert.equal(await page.getByRole("link", { name: "Create New Document" }).count(), 1);
       assert.equal(await page.getByText("Q-LAYOUT-FIXTURE", { exact: true }).count(), 1);
@@ -164,7 +200,33 @@ try {
     assert.deepEqual(runtimeErrors, []);
     await page.close();
   }
-  console.log(JSON.stringify({ status: "PASS", editorLayouts: editors, registerLayouts: registers, supportingScreenLayouts: supportingScreens, unchangedPermissionControls: true }));
+  let sharedSearchLayouts = 0;
+  for (const width of [320, 768, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(url.replace("tradelink-document-editor-layout.html", "search-icon-layout.html"));
+    await page.locator('[name="fuelRequests"].aps-search-source').waitFor();
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(theme => { document.documentElement.dataset.apsMondayTheme = theme; }, theme);
+      for (const name of ["fuelRequests", "fuelActivity", "materials", "tasks", "fundActivity", "tickets", "stations", "items", "manual", "people"]) {
+        const input = page.locator(`[name="${name}"]`);
+        const context = width + "/" + theme + "/" + name;
+        await assertSearchGeometry(input, context);
+        const duplicates = await input.evaluate(el => [...el.parentElement.parentElement.children]
+          .filter(sibling => sibling.matches('svg, [aria-hidden="true"]') && getComputedStyle(sibling).display !== "none").length);
+        assert.equal(duplicates, 0, context + ": duplicate decoration");
+        await input.fill("Q-123");
+        await assertSearchGeometry(input, context, { clearVisible: true });
+        await input.locator("..").getByRole("button", { name: /^Clear / }).click();
+        assert.equal(await input.inputValue(), "", context);
+        assert.equal(await input.evaluate(el => el === el.ownerDocument.activeElement), true, context);
+        sharedSearchLayouts++;
+      }
+    }
+    assert.equal(await page.locator('[name="native"],[name="disabled"],[name="ordinary"]').evaluateAll(
+      fields => fields.filter(el => el.closest(".aps-search-field")).length), 0);
+    await page.close();
+  }
+  console.log(JSON.stringify({ status: "PASS", editorLayouts: editors, registerLayouts: registers, supportingScreenLayouts: supportingScreens, sharedSearchLayouts, unchangedPermissionControls: true }));
 } finally {
   await browser?.close();
   await server.close();

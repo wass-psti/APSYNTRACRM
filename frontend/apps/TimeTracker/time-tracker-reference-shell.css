@@ -264,8 +264,9 @@ html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell 
 #app#app .tt-log-reference-header .tt-log-search input {width:100%;min-width:0;min-height:0;padding:0;border:0;background:transparent;color:inherit;box-shadow:none;font:400 14px Inter,system-ui,sans-serif}
 /* The global search enhancer owns the icon and clear control after attachment. */
 #app#app .tt-log-reference-header .tt-log-search:has(> .aps-search-field) > svg {display:none}
-#app#app .tt-log-reference-header .tt-log-search .aps-search-mark {left:0;color:var(--tt-shell-muted,#4a4860)}
-#app#app .tt-log-reference-header .tt-log-search .aps-search-source {padding:0 34px 0 28px}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-field {--aps-search-icon-start:0px;--aps-search-text-start:28px}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-mark {color:var(--tt-shell-muted,#4a4860)}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-source {padding-block:0}
 #app#app .tt-log-reference-header .tt-log-filter-trigger {display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--tt-shell-line,#e3e0ee);border-radius:8px;background:var(--tt-shell-surface,#fff);color:inherit;font-size:13px;font-weight:500;cursor:pointer;list-style:none;white-space:nowrap}
 #app#app .tt-log-reference-header .tt-log-filter-trigger::-webkit-details-marker {display:none}
 #app#app .tt-log-reference-header .tt-log-filter-trigger svg {width:16px;height:16px}

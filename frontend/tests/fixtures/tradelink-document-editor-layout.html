@@ -19,6 +19,9 @@
     id: TRADELINK_BOARD_ID, workspace_id: workspaceId, name: 'TradeLink', status: 'active',
     description: '[APSYNTRA:MODULE:tradelink:v1]'
   }};
+  import { startSearchExperience } from '../../search-experience.js';
+
+  startSearchExperience();
   const sync = createTradeLinkReactSync();
   const container = document.querySelector('#tradelink-react-host');
 

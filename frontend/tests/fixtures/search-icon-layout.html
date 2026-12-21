@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-aps-monday-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM search icon layout fixture</title>
+<link rel="stylesheet" href="../../apsyntra-styles.bundle.css">
+<link rel="stylesheet" href="../../apps/DailyDepartmentActivity/activity-screen.css">
+<div id="app">
+  <form>
+    <div class="ft3-request-search"><span aria-hidden="true">⌕</span><input type="search" name="fuelRequests" aria-label="Search fuel requests"></div>
+    <div class="ft3-activity-search-wrap"><svg aria-hidden="true" class="ft3-lucide" width="16" height="16"></svg><input type="search" name="fuelActivity" aria-label="Search fuel activity"></div>
+    <label class="mrh-search-field"><span class="sr-only">Search materials</span><span aria-hidden="true" class="mrh-search-icon">⌕</span><input type="search" name="materials"></label>
+    <label class="dda-search-field dda-app"><svg aria-hidden="true" width="16" height="16"></svg><span class="dda-sr">Search tasks</span><input type="search" name="tasks"></label>
+    <label class="frt-collab-search"><span>Search logs</span><svg aria-hidden="true" width="16" height="16"></svg><input type="search" name="fundActivity"></label>
+    <div class="ft-list-search"><span aria-hidden="true" class="ft-icon ft-icon-search">⌕</span><input type="search" name="tickets" aria-label="Search tickets"></div>
+    <label class="sm-search"><svg class="sm-ic" aria-hidden="true" width="16" height="16"></svg><input type="search" name="stations" aria-label="Search stations"></label>
+    <div class="aps-board-shell aps-board-reference-design">
+      <div class="board-customize-toolbar"><div class="search-wrap board-toolbar-search"><svg class="board-toolbar-search-icon" aria-hidden="true" width="16" height="16"></svg><input type="text" class="search-input" id="search-board-items" name="items" aria-label="Search board items"></div></div>
+    </div>
+    <div class="tl-manual-search-control"><span aria-hidden="true">⌕</span><input type="search" name="manual" aria-label="Search topics"><button type="button">Search</button></div>
+    <input type="search" name="native" data-aps-search-native aria-label="Native search">
+    <input type="search" name="disabled" disabled aria-label="Disabled search">
+    <input type="text" name="ordinary" aria-label="Ordinary input">
+  </form>
+</div>
+<div class="modal-backdrop"><label>Search people<input type="search" name="people"></label></div>
+<script type="module">
+  import { startSearchExperience } from '../../search-experience.js';
+  startSearchExperience();
+</script>
+</html>
