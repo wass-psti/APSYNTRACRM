@@ -284,7 +284,7 @@ export class AuthClient {
     try{this.storage?.removeItem(STORE_KEY);}
     catch{/* The stale persisted entry cannot be removed in this browser context. */}
   }
-  async call(path,{method='GET',body,accessToken,signal,readTimeoutMs,requestKind='unknown',preflightCacheEligible=false}={}){
+  async call(path,{method='GET',body,accessToken,signal,readTimeoutMs,requestKind='unknown',preflightCacheEligible=false,exactCount=false}={}){
     if(signal?.aborted)throw new ApiError('Request was cancelled.',0,'REQUEST_ABORTED');
     const controller=new AbortController();
     const abort=()=>controller.abort();
@@ -318,6 +318,7 @@ export class AuthClient {
       const response=await Promise.race([this.fetchImpl(SUPABASE_URL+path,{
         method,mode:'cors',redirect:'error',cache:reusePreflightCache?'default':'no-store',
         headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json',
+           ...(exactCount&&method==='GET'?{Prefer:'count=exact'}:{}),
            ...(accessToken?{Authorization:'Bearer '+accessToken}:{})},
         ...(body===undefined?{}:{body:JSON.stringify(body)}),
         signal:controller.signal
@@ -369,7 +370,7 @@ export class AuthClient {
         }
         throw error;
       }
-      return data;
+      return exactCount&&method==='GET'?{data,contentRange:response.headers?.get?.('Content-Range')??null}:data;
     }catch(error){
       if(error instanceof ApiError)throw error;
       if(timedOut)throw timeoutError||new ApiError('The service did not respond before its response deadline.',0,'REQUEST_TIMEOUT');

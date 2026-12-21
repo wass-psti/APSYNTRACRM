@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {isCurrentApplicationRouteRead} from '../application-loading.js';
+import {canPageOrderIntake} from '../order-intake-list-page.js';
 import {canReadOrderIntakeOverview} from '../order-intake-overview-read.js';
 
 const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
@@ -18,6 +19,7 @@ function fixture({result=true,error=null,hash='#/order-intake',stale=false}={}){
  const ctx={parts:['order-intake'],hash,state,orderIntakeRoute:null,modal:null,
   orderIntakeActionRun:0,
   canReadOrderIntakeOverview,orderIntakeOverviewRead:{clear(){}},
+  canPageOrderIntake,orderIntakeListRead:{resetPage(){}},clearOrderIntakeSelection(){},
   routeSerial:0,orderIntakeTable:{page:0,selected:new Set()},
   location:{hash,pathname:'/',search:''},history:{replaceState(){}},
   parseOrderIntakeRoute:()=>({section:'dashboard',filters:{},canonicalHash:hash}),
