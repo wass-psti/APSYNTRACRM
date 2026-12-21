@@ -1,0 +1,40 @@
+/* CRM Overview only: separate search and make app launch affordances persistent. */
+#app#app .shell .aps-overview .dash-hero {
+  padding-block: 18px;
+}
+#app#app .shell .aps-overview .dash-hero .head-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+#app#app .shell .aps-overview .dash-hero .head-actions button {
+  min-height: 44px;
+}
+#app#app .shell .aps-overview .dash-search {
+  width: min(100%, 660px);
+  margin: 12px auto 20px;
+}
+#app#app .shell .aps-overview .dash-app {
+  position: relative;
+}
+#app#app .shell .aps-overview .dash-app-open {
+  display: inline-grid;
+  flex: none;
+  opacity: 1;
+  transform: none;
+}
+#app#app .shell .aps-overview :is(.dash-app, .dash-board-row):focus-visible {
+  outline: 2px solid var(--ws-focus);
+  outline-offset: 2px;
+}
+#app#app .shell .aps-overview .dash-board-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+@media (max-width: 640px) {
+  #app#app .shell .aps-overview .dash-apps:not([data-layout="list"]) .dash-app-open {
+    position: absolute;
+    inset-block-start: 14px;
+    inset-inline-end: 12px;
+  }
+}

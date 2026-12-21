@@ -153,6 +153,28 @@ try{
   assert.equal(await page.locator('#dashboard-search').isVisible(),true,theme+' theme keeps search visible');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,theme+' theme has no horizontal overflow');
  }
+ for(const width of [390,768,1440])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:900});
+  await page.evaluate(value=>{document.documentElement.dataset.apsMondayTheme=value;},theme);
+  const layout=await page.locator('.aps-overview').evaluate(overview=>{
+   const hero=overview.querySelector('.dash-hero').getBoundingClientRect();
+   const field=overview.querySelector('.dash-search-field').getBoundingClientRect();
+   const cue=getComputedStyle(overview.querySelector('.dash-app-open'));
+   const actions=Array.from(overview.querySelectorAll('.dash-hero .head-actions button'));
+   return {
+    space: field.top-hero.bottom,
+    cueVisible: cue.display!=='none'&&Number(cue.opacity)===1,
+    actionsFit: actions.length>0&&actions.every(button=>button.getBoundingClientRect().height>=44),
+    overflow: document.documentElement.scrollWidth-innerWidth
+   };
+  });
+  const label=theme+' '+width+'px';
+  assert.ok(layout.space>=8,label+' search is visually separate from the welcome panel');
+  assert.equal(layout.cueVisible,true,label+' app launch cue does not require hover');
+  assert.equal(layout.actionsFit,true,label+' welcome actions have 44px targets');
+  assert.ok(layout.overflow<=1,label+' overview has no horizontal page overflow');
+ }
+ await page.setViewportSize({width:390,height:844});
  await page.evaluate(()=>{document.documentElement.dataset.apsMondayTheme='light';});
  if(shots)await page.screenshot({path:shots+"/dashboard-mobile.png",fullPage:true});
  // Board identity uses the same Lucide registry in sidebar, Overview, catalogue and search results.
