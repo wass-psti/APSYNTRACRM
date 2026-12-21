@@ -90,7 +90,7 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
    if(type==='text/javascript'){
     const text=String(body);
     if(text.includes('/APSYNTRACRM/frontend/config.js'))configImports++;
-    assert.ok(!text.includes(api),'Fixture endpoint must remain external to the bundle');
+    assert.ok(!text.includes(api),'Fixture endpoint must remain external to the startup bundle: '+path);
    }
    await mkdir(dirname(destination),{recursive:true});
    await writeFile(destination,body);

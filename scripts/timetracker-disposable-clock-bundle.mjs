@@ -12,8 +12,16 @@ export async function buildDisposableClockBundle({root,config,externalConfig=nul
    name:'disposable-clock-fixture-config',enforce:'pre',
    resolveId(source,importer){
     const path=source.split('?')[0];
-    if(importer&&path.startsWith('.')&&resolve(dirname(importer.split('?')[0]),path)===configId)
-     return externalConfig?{id:externalConfig,external:true}:marker;
+    if(!importer||!path.startsWith('.'))return;
+    const resolved=resolve(dirname(importer.split('?')[0]),path);
+    if(resolved===configId)return externalConfig?{id:externalConfig,external:true}:marker;
+    // Keep the separately packaged application hosts as independently versioned
+    // assets, not nested inside the shared startup bundle.
+    if(externalConfig&&resolved.startsWith(resolve(root,'frontend')+sep)&&
+       /(?:\/generated\/|\/inventory-generated\/).+\.m?js$/.test(resolved)){
+     const original='/APSYNTRACRM/'+relative(root,resolved).split(sep).join('/');
+     return {id:original+source.slice(path.length),external:true};
+    }
    },
    load(id){if(id===marker)return config;},
    transform(code,id){
