@@ -1,6 +1,7 @@
 /* Tailwind v4 only; no global Preflight. */
 @import "../../../tradelink-document-editor-layout.css";
 @import "../../../tradelink-portal-visual.css";
+@import "../../../tradelink-rich-description.css";
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);

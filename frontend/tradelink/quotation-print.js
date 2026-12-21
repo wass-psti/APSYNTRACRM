@@ -1,6 +1,7 @@
 import {tradeLinkDisplayRevision} from './revision-display.js';
 // Reference quotation layouts: print-only presentation of an already verified revision.
 import {isQuotationApprovalPolicy,quotationApprovalStageLabel,validQuotationApprovalProjection} from './quotation-approval-projection.js';
+import {renderTradeLinkDescription} from './rich-description.js';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount} from '../tradelink-finance.js';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY} from './approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 
@@ -25,8 +26,8 @@ const vatLabels={'12':'12%',zero:'0% - Zero Rated',exempt:'0% - Tax Exempt','15_
 function itemTable(items,currency){
  let n=0;
  return '<section class="tl-official-items"><table><colgroup><col class="tl-quote-col-number"><col class="tl-quote-col-description"><col class="tl-quote-col-quantity"><col class="tl-quote-col-price"><col class="tl-quote-col-price"></colgroup><thead><tr><th>#</th><th>MATERIAL DESCRIPTION</th><th>QTY</th><th>UNIT PRICE</th><th>TOTAL</th></tr></thead><tbody>'+
- items.map(item=>item.kind==='note'?'<tr class="tl-official-note-row'+(typeof item.description==='string'&&item.description.length>2000?' tl-official-long-description':'')+'"><td></td><td colspan="4">'+display(item.description)+'</td></tr>':
- '<tr'+(typeof item.description==='string'&&item.description.length>2000?' class="tl-official-long-description"':'')+'><td class="tl-official-number">'+(++n)+'</td><td>'+display(item.description)+'</td><td class="tl-official-number">'+display(item.quantity)+'</td><td class="tl-official-money">'+money(item.unitPrice,currency)+'</td><td class="tl-official-money">'+money(item.quantity*item.unitPrice,currency)+'</td></tr>').join('')+'</tbody></table></section>';
+ items.map(item=>item.kind==='note'?'<tr class="tl-official-note-row'+(typeof item.description==='string'&&item.description.length>2000?' tl-official-long-description':'')+'"><td></td><td colspan="4">'+(renderTradeLinkDescription(item.description)||'—')+'</td></tr>':
+ '<tr'+(typeof item.description==='string'&&item.description.length>2000?' class="tl-official-long-description"':'')+'><td class="tl-official-number">'+(++n)+'</td><td>'+(renderTradeLinkDescription(item.description)||'—')+'</td><td class="tl-official-number">'+display(item.quantity)+'</td><td class="tl-official-money">'+money(item.unitPrice,currency)+'</td><td class="tl-official-money">'+money(item.quantity*item.unitPrice,currency)+'</td></tr>').join('')+'</tbody></table></section>';
 }
 function totals(data,currency){
  const t=calculateTradeLinkAmounts(data);
