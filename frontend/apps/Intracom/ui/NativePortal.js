@@ -700,6 +700,7 @@ export function NativePortal({
   const readyRef = useRef(false);
   const pendingRef = useRef(null);
   const busyRef = useRef(false);
+  const feedReadRef = useRef(null);
   const rootRef = useRef(null);
   const realtimeRefreshRef = useRef(null);
   const realtimeReconnectRef = useRef(null);
@@ -1584,29 +1585,48 @@ export function NativePortal({
     return true;
   }
 
-  function selectFeed(value) {
-    if (blockPendingNavigation()) return;
-    void perform(async () => {
-      setManagement(null);
-      setSelectedIds([]);
-      setSelectionMode(false);
-      setFeed(value);
-      let nextFilter = { groupOnly: value === "All Departments" };
-      if (value === "My Department") {
-        if (!actor?.departmentId) {
-          setFilter(nextFilter);
-          setItems([]);
-          setCursor(null);
-          return;
-        }
-        nextFilter = { departmentId: actor.departmentId, groupOnly: false };
-      } else if (value === "Assigned to Me") {
-        nextFilter = { ownerId: actor?.id || "", groupOnly: false };
-      } else if (value === "Closed") {
-        nextFilter = { status: "Closed", groupOnly: false };
+  async function loadFeedView(value) {
+    setManagement(null);
+    setSelectedIds([]);
+    setSelectionMode(false);
+    setFeed(value);
+    let nextFilter = { groupOnly: value === "All Departments" };
+    if (value === "My Department") {
+      if (!actor?.departmentId) {
+        setFilter(nextFilter);
+        setItems([]);
+        setCursor(null);
+        return;
       }
-      setFilter(nextFilter);
-      await loadList(nextFilter);
+      nextFilter = { departmentId: actor.departmentId, groupOnly: false };
+    } else if (value === "Assigned to Me") {
+      nextFilter = { ownerId: actor?.id || "", groupOnly: false };
+    } else if (value === "Closed") {
+      nextFilter = { status: "Closed", groupOnly: false };
+    }
+    setFilter(nextFilter);
+    await loadList(nextFilter);
+  }
+
+  function selectFeed(value) {
+    if (blockPendingNavigation() || !active()) return;
+    if (feedReadRef.current) {
+      // Keep only the last view chosen during this read. Do not queue behind
+      // unrelated actions, and keep the same signed read and error handling.
+      feedReadRef.current.next = value;
+      return;
+    }
+    if (busyRef.current) return;
+    const read = { next: value };
+    feedReadRef.current = read;
+    void perform(async () => {
+      while (read.next && active()) {
+        const next = read.next;
+        read.next = null;
+        await loadFeedView(next);
+      }
+    }).finally(() => {
+      if (feedReadRef.current === read) feedReadRef.current = null;
     });
   }
 
