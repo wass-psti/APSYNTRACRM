@@ -27,8 +27,8 @@ const iconShapes = {
   info: ["M12 11v5m0-8h.01"],
   search: ["m15.5 15.5 5 5"]
 };
-export function LogIcon({ name }) {
-  return h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: false },
+export function LogIcon({ name, size }) {
+  return h("svg", { ...(size ? { width: size, height: size } : {}), viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: false },
     (iconShapes[name] || []).map(d => h("path", { key: d, d })),
     name === "filter" && h("circle", { cx: 15, cy: 7, r: 2 }),
     name === "filter" && h("circle", { cx: 9, cy: 17, r: 2 }),
@@ -43,9 +43,12 @@ function LogSortButton({ label, order }) {
   const sort = timeTrackerSortHeader(order);
   return h("button", { type: "button", className: "tt-sort-header", "data-action": "tt-log-sort-toggle", title: sort.title },
     h("span", null, label),
-    h("span", { className: "tt-sort-icon-wrap" + (order === "oldest" ? " is-up" : ""), "aria-hidden": true }, h(LogIcon, { name: "chevron" })),
-    h("span", { className: "tt-sr-only" }, ", " + sort.hint));
+    // Sized and hidden by their own attributes, so the header stays compact even while a
+    // long-open tab still has an older stylesheet.
+    h("span", { className: "tt-sort-icon-wrap" + (order === "oldest" ? " is-up" : ""), "aria-hidden": true, style: { display: "inline-flex", width: 14, height: 14, flex: "none", transform: order === "oldest" ? "rotate(180deg)" : undefined } }, h(LogIcon, { name: "chevron", size: 14 })),
+    h("span", { className: "tt-sr-only", style: srOnly }, ", " + sort.hint));
 }
+const srOnly = { position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0, 0, 0, 0)", whiteSpace: "nowrap", border: 0 };
 export const LogAvatarPaths = createContext(null);
 export function LogAvatar({ row, className = "tt-log-avatar" }) {
   const id = memberAvatarUserId(row.ownerId);
@@ -66,7 +69,7 @@ const filterKeys = ["period", "status", "location", "department", "sort", "start
 function filterDraft(options) {
   return Object.fromEntries(filterKeys.map(key => [key, options[key]]));
 }
-export function LogFilters({ model, search, onSearch }) {
+export function LogFilters({ model, search, onSearch, screen = {} }) {
   const { options, totals, places, departments } = model;
   const [draft, setDraft] = useState(() => filterDraft(options));
   const draftKey = JSON.stringify(filterDraft(options));
@@ -90,7 +93,8 @@ export function LogFilters({ model, search, onSearch }) {
           h(LogIcon, { name: "search" }),
           h("input", { type: "search", id: "tt-log-search", maxLength: 120, value: search, placeholder: "Search employee or department", autoComplete: "off", "data-aps-search-native": "", onChange: e => onSearch(e.target.value) }))),
       options.employeeId && actionButton("Clear employee filter", "tt-log-employee-clear", { className: "tt-log-employee-clear" })),
-    h("nav", { className: "tt-log-flat-stats", "aria-label": "Signed attendance history snapshot" },
+    h("nav", { className: "tt-log-flat-stats" + (screen.adminFullAccess ? " has-selection" : ""), "aria-label": "Signed attendance history snapshot" },
+      h(LogSelectionTools, { model, screen }),
       [["all", "All sessions", totals.sessions], ["today", "Today", totals.today], ["Completed", "Completed", totals.completed], ["Active", "Active", totals.active]].map(([key, label, count]) =>
         actionButton(label, "tt-log-view", { key, className: "tt-log-view-tab" + (options.view === key ? " is-current" : ""), "aria-pressed": options.view === key, "data-target": key }, label, h("span", null, count))),
       h("label", { className: "tt-log-date-picker" }, h("span", null, "Date"), h("input", { type: "date", id: "tt-log-date", "aria-label": "Attendance date (Philippine time)", defaultValue: options.date, key: options.date })),
@@ -111,18 +115,24 @@ export function LogFilters({ model, search, onSearch }) {
               actionButton("Reset", "tt-log-filter-reset", { onClick: () => { setDraft(filterDraft(TT_LOG_DEFAULT_FILTERS)); if (popover.current) popover.current.open = false; } }),
               actionButton("Apply filters", "tt-log-filter-apply", { onClick: () => { if (draft.period !== "custom" || (draft.start && draft.end && draft.start <= draft.end)) { if (popover.current) popover.current.open = false; } } })))))));
 }
-export function LogToolbar({ model, screen }) {
-  const { adminFullAccess, adminCanCreate, adminBusy, adminEditor, adminDeleteConfirm, selectedIds = [], busy } = screen;
-  const { selectionLabel, editableVisible, standardSelected, visible } = model;
-  return h("div", { className: "tt-log-reference-toolbar" },
-    adminFullAccess ? h("div", { className: "tt-log-admin-toolbar", role: "region", "aria-label": "System Admin attendance record management" },
+/** CP-TT-LOG-TOOLBAR-02: selection tools sit at the start of the tab row (System Admin). */
+export function LogSelectionTools({ model, screen }) {
+  const { adminFullAccess, adminBusy, selectedIds = [] } = screen;
+  const { selectionLabel, editableVisible, standardSelected } = model;
+  if (!adminFullAccess) return null;
+  return h("div", { className: "tt-log-admin-toolbar", role: "region", "aria-label": "System Admin attendance record management" },
       h("div", { className: "tt-log-admin-toolbar-copy" },
         actionButton("Select visible standard employee records", "tt-log-admin-select-visible", { className: "tt-log-checkbox", role: "checkbox", "aria-label": "Select visible standard employee records", "aria-checked": selectionLabel, disabled: !editableVisible || adminBusy }, selectionLabel === "true" ? "✓" : selectionLabel === "mixed" ? "−" : ""),
         h("span", { className: "tt-log-admin-selection-status" }, h("strong", { className: "tt-log-admin-selected" }, selectedIds.length), " selected")),
       h("div", { className: "tt-log-admin-toolbar-actions" },
         iconButton("tt-log-admin-bulk-edit", "Edit selected", "edit", !standardSelected.length || adminBusy),
         iconButton("tt-log-admin-bulk-delete", "Delete selected", "delete", !standardSelected.length || adminBusy, "tt-log-admin-delete"),
-        iconButton("tt-log-admin-clear-selection", "Clear selection", "clear", !selectedIds.length || adminBusy))) : h("span"),
+        iconButton("tt-log-admin-clear-selection", "Clear selection", "clear", !selectedIds.length || adminBusy)));
+}
+export function LogToolbar({ model, screen }) {
+  const { adminFullAccess, adminCanCreate, adminBusy, adminEditor, adminDeleteConfirm, busy } = screen;
+  const { visible } = model;
+  return h("div", { className: "tt-log-reference-toolbar is-actions-only" },
     h("div", { className: "tt-log-reference-actions" },
       (adminFullAccess || adminCanCreate) && actionButton("Add Log", "tt-log-admin-add", { className: "tt-log-add", disabled: !!(adminBusy || adminEditor || adminDeleteConfirm) }, h(LogIcon, { name: "add" }), "Add Log"),
       iconButton("tt-log-export", "Export CSV", "export", busy || !visible.length),
@@ -151,13 +161,15 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
       h("details", { className: "tt-log-detail", "data-record-id": row.id },
         h("summary", { className: "tt-log-row-summary", "data-action": "tt-log-open-detail", "data-record-id": row.id, "aria-haspopup": "dialog", "aria-label": "Open attendance details for " + person },
           h("span", { className: "tt-log-row-clock", title: phtDate(row.clockIn) },
-            shift && h("span", { className: "tt-log-shift-badge", title: shift.detail }, shift.label),
             h("strong", null, logRowTime(row.clockIn)), row.location === "Offsite (Home)" && row.workNote && h("span", { className: "tt-log-work-plan", title: row.workNote }, row.workNote),
             row.manualEntry && h("span", { className: "tt-log-manual-badge", title: "Manual entry · " + timeTrackerManualEntryBy(row.manualEntry) + (row.manualEntry.reason ? " · " + row.manualEntry.reason : "") }, "Manual · " + row.manualEntry.addedByName)),
           h("span", { className: "tt-log-row-person" }, h(LogAvatar, { row }), h("strong", { title: person }, person), h("small", { className: "tt-log-row-date" }, logRowDate(row.clockIn))),
           h("span", { className: "tt-log-row-location", title: location }, locationLabel(location)),
           h("span", { className: "tt-log-row-department", title: row.isOjt ? "OJT intern · Shared login" : department }, department),
-          h("span", { className: "tt-log-row-arrival" + (arrival === "Late" ? " is-late" : arrival === "On-Time" ? " is-ontime" : ""), title: row.classification || "" }, arrival),
+          // CP-TT-LOG-SHIFT-02: a changed shift is shown under Arrival, which it decides.
+          h("span", { className: "tt-log-row-arrival" + (arrival === "Late" ? " is-late" : arrival === "On-Time" ? " is-ontime" : "") + (shift ? " has-shift" : ""), title: shift ? (row.classification || "") + " · " + shift.detail : row.classification || "" },
+            shift ? h("strong", null, arrival) : arrival,
+            shift && h("small", { className: "tt-log-shift-note" }, shift.label)),
           h("span", { className: "tt-log-row-out", title: clockOutText === "—" ? "" : phtDate(row.clockOut) + (approvedOt ? " · Approved OT · " + clockOutText : "") }, clockOutText,
             confirm?.badge && h("span", { className: "tt-log-manual-badge tt-log-clockout-" + confirm.tone, title: confirm.value + " · " + confirm.note }, confirm.badge)),
           h("span", { className: "tt-log-row-regular", title: "Regular hours; unpaid lunch excluded" },
@@ -200,7 +212,7 @@ export function TimeTrackerLogRegister({ screen, inlineDetails, renderExtras }) 
   }, [options.search]);
   const model = timeTrackerLogModel({ ...screen, filters: { ...options, search } });
   return h("section", { className: "tt-log tt-log-command", "aria-label": model.scopeLabel, "data-tt-log-reference": "", "data-tt-react-log-register": "" },
-    h(LogFilters, { model, search, onSearch: setSearch }),
+    h(LogFilters, { model, search, onSearch: setSearch, screen }),
     h(LogRecords, { model, screen, inlineDetails }),
     renderExtras?.(model));
 }
