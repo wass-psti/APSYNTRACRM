@@ -20,7 +20,7 @@ try {
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
     ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}),
   });
-  let editors = 0, registers = 0;
+  let editors = 0, registers = 0, supportingScreens = 0;
   for (const width of [320, 768, 1188, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const runtimeErrors = [];
@@ -96,12 +96,75 @@ try {
       assert.equal(await page.locator("[data-tl-editor-module]").count(), 0);
       const register = page.locator('.tl-reference-portal[data-tl-section="documents"]');
       assert.equal(await register.evaluate(el => getComputedStyle(el).getPropertyValue("--tl-vibe-panel").trim()), "");
+      assert.equal(await page.getByRole("heading", { name: /^All Documents/ }).count(), 1);
+      assert.equal(await page.getByRole("searchbox").count(), 1);
+      assert.equal(await page.getByRole("button", { name: "Apply Date Range" }).count(), 1);
+      assert.equal(await page.getByRole("link", { name: "Create New Document" }).count(), 1);
+      assert.equal(await page.getByText("Q-LAYOUT-FIXTURE", { exact: true }).count(), 1);
+      const registerStyle = await page.locator(".tl-records-table").evaluate(table => {
+        const row = table.querySelector("thead th");
+        const data = table.querySelector("tbody td");
+        const scroller = table.closest(".tl-records-scroll");
+        return {
+          headerHeight: row.getBoundingClientRect().height,
+          rowHeight: data.getBoundingClientRect().height,
+          rowBackground: getComputedStyle(data).backgroundColor,
+          headerBackground: getComputedStyle(table.closest(".tl-document-repository").querySelector(".tl-reference-repository-actions")).backgroundColor,
+          listBackground: getComputedStyle(table.closest("[data-tradelink-domain-list]")).backgroundColor,
+          contentWidth: scroller.clientWidth,
+          documentWidth: document.documentElement.scrollWidth
+        };
+      });
+      assert.ok(registerStyle.headerHeight >= 36 && registerStyle.headerHeight <= 56);
+      assert.ok(registerStyle.rowHeight >= 52);
+      if (theme === "dark") {
+        for (const surface of ["rowBackground", "headerBackground", "listBackground"]) {
+          const channels = registerStyle[surface].match(/\d+/g)?.map(Number) || [];
+          assert.ok(channels.length >= 3 && Math.max(...channels.slice(0, 3)) < 90, surface + ": " + registerStyle[surface]);
+        }
+      }
+      assert.ok(registerStyle.documentWidth <= width + 1 && registerStyle.contentWidth <= width);
+      if (process.env.TRADELINK_PORTAL_SCREENSHOTS && width === 1188) {
+        await page.screenshot({ path: process.env.TRADELINK_PORTAL_SCREENSHOTS + "/register-" + theme + ".png" });
+      }
+      assert.equal(await page.evaluate(params => window.renderDocumentEditorFixture(params), {
+        theme, module: "quotation", section: "documents", manager: false,
+      }), true);
+      assert.equal(await page.getByRole("link", { name: "Create New Document" }).count(), 0);
+      assert.equal(await page.locator('[data-tl-tab="create"]').getAttribute("aria-disabled"), "true");
       registers++;
+      for (const section of ["activity", "analytics", "manual"]) {
+        assert.equal(await page.evaluate(params => window.renderDocumentEditorFixture(params), {
+          theme, module: "quotation", section, manager: true,
+        }), true);
+        const screen = page.locator(`.tl-reference-portal[data-tl-section="${section}"]`);
+        if (theme === "light") {
+          await page.waitForFunction(() => {
+            const active = document.querySelector('.tl-reference-portal-links [aria-current="page"]');
+            return active && getComputedStyle(active).color === "rgb(23, 61, 166)";
+          }, null, { timeout: 3000 });
+        }
+        const header = await screen.locator(".tl-reference-topbar").evaluate(el => ({
+          direction: getComputedStyle(el).flexDirection,
+          height: el.getBoundingClientRect().height,
+          logoVisible: el.querySelector(".tl-reference-logo").getBoundingClientRect().width > 0,
+          width: document.documentElement.scrollWidth,
+          activeColor: getComputedStyle(el.querySelector('[aria-current="page"]')).color,
+          brandSubtitle: getComputedStyle(el.querySelector('.tl-reference-brand small')).display,
+        }));
+        assert.equal(header.direction, "row", section);
+        assert.ok(header.height >= 64 && header.logoVisible);
+        assert.equal(header.brandSubtitle, "none");
+        if (theme === "light") assert.equal(header.activeColor, "rgb(23, 61, 166)", section);
+        assert.ok(header.width <= width + 1, section);
+        assert.equal(await screen.locator('.tl-reference-portal-links [aria-current="page"]').count(), 1);
+        supportingScreens++;
+      }
     }
     assert.deepEqual(runtimeErrors, []);
     await page.close();
   }
-  console.log(JSON.stringify({ status: "PASS", editorLayouts: editors, untouchedRegisterLayouts: registers, unchangedPermissionControls: true }));
+  console.log(JSON.stringify({ status: "PASS", editorLayouts: editors, registerLayouts: registers, supportingScreenLayouts: supportingScreens, unchangedPermissionControls: true }));
 } finally {
   await browser?.close();
   await server.close();
