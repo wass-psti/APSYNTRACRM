@@ -27533,14 +27533,14 @@ select.aps-select-source{
  --aps-search-shadow:0 16px 42px #1d346928,0 5px 18px #17305b12;
  --aps-search-radius:11px;
 }
-#app .aps-search-field{
+:is(#app,.modal-backdrop,dialog) .aps-search-field{
  box-sizing:border-box;display:flex;position:relative;
  align-items:center;width:100%;min-width:0;
  flex:1 1 auto;vertical-align:middle;isolation:isolate;
 }
-#app .aps-search-field .aps-search-source{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source{
  box-sizing:border-box;display:block;width:100%;min-width:0;max-width:none;
- min-height:43px;padding:10px 43px 10px 42px;
+ min-height:43px;padding-block:10px;
  border:1px solid var(--aps-search-border);
  border-radius:var(--aps-search-radius);
  color:var(--aps-search-ink);background:var(--aps-search-surface);
@@ -27549,54 +27549,59 @@ select.aps-select-source{
  outline:none;appearance:none;-webkit-appearance:none;
  transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;
 }
-#app .aps-search-field .aps-search-source:hover:not(:disabled){
+/* The overlay icon and clear button need their own space even when an
+ * application's input shorthand resets padding. Only decorated inputs opt in. */
+:is(#app,.modal-backdrop,dialog) .aps-search-field > input.aps-search-source{
+ padding-inline:var(--aps-search-text-start,42px) 45px!important;
+}
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source:hover:not(:disabled){
  background:#fbfcff;border-color:var(--aps-search-border-hover);
 }
-#app .aps-search-field .aps-search-source:focus,
-#app .aps-search-field .aps-search-source:focus-visible{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source:focus,
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source:focus-visible{
  outline:3px solid #8598ee91;outline-offset:2px;
  border-color:var(--aps-search-accent);
  box-shadow:0 0 0 4px #6076d91d;
 }
-#app .aps-search-field .aps-search-source::placeholder{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source::placeholder{
  color:var(--aps-search-muted);opacity:1;font-weight:520;
 }
-#app .aps-search-field .aps-search-source::-webkit-search-cancel-button{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source::-webkit-search-cancel-button{
  display:none;
 }
-#app .aps-search-field .aps-search-mark{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-mark{
  box-sizing:border-box;display:flex;align-items:center;justify-content:center;
- position:absolute;left:13px;top:50%;z-index:1;
+ position:absolute;inset-inline-start:var(--aps-search-icon-start,13px);top:50%;z-index:1;
  width:19px;height:19px;transform:translateY(-50%);
  color:#889cbd;pointer-events:none;
 }
-#app .aps-search-field .aps-search-mark>.aps-action-icon{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-mark>.aps-action-icon{
  width:18px;height:18px;stroke:currentColor;stroke-width:1.9;
  fill:none;overflow:visible;
 }
-#app .aps-search-field .aps-search-clear{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-clear{
  box-sizing:border-box;display:flex;align-items:center;justify-content:center;
- position:absolute;right:8px;top:50%;z-index:2;
+ position:absolute;inset-inline-end:8px;top:50%;z-index:2;
  width:28px;height:28px;min-width:28px;min-height:28px;
  padding:0;transform:translateY(-50%);
  border:1px solid transparent;border-radius:7px;
  background:transparent;color:#8492af;cursor:pointer;
  transition:background-color .14s ease,color .14s ease;
 }
-#app .aps-search-field .aps-search-clear:hover{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-clear:hover{
  background:#edf1ff;color:#5269d2;
 }
-#app .aps-search-field .aps-search-clear:focus-visible{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-clear:focus-visible{
  outline:2px solid var(--aps-search-focus);outline-offset:2px;
 }
-#app .aps-search-field .aps-search-clear>.aps-action-icon{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-clear>.aps-action-icon{
  width:16px;height:16px;stroke:currentColor;stroke-width:2;
  pointer-events:none;
 }
-#app .aps-search-field .aps-search-clear[hidden]{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-clear[hidden]{
  display:none!important;
 }
-#app .aps-search-field .aps-search-suggestions{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions{
  box-sizing:border-box;display:grid;gap:3px;
  position:absolute;z-index:170;top:calc(100% + 8px);
  left:0;right:0;bottom:auto;
@@ -27609,22 +27614,22 @@ select.aps-select-source{
  box-shadow:var(--aps-search-shadow);
  scrollbar-width:thin;scrollbar-color:#afbee1 transparent;
 }
-#app .aps-search-field .aps-search-suggestions[hidden]{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions[hidden]{
  display:none!important;
 }
-#app .aps-search-field .aps-search-suggestions.aps-search-above{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions.aps-search-above{
  top:auto;bottom:calc(100% + 8px);
 }
-#app .aps-search-field .aps-search-suggestions.aps-search-align-end{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions.aps-search-align-end{
  left:auto;right:0;
 }
-#app .aps-search-field .aps-search-suggestions.aps-search-compact{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions.aps-search-compact{
  max-height:125px;
 }
-#app .aps-search-field .aps-search-suggestions.aps-search-medium{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions.aps-search-medium{
  max-height:220px;
 }
-#app .aps-search-field .aps-search-option{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-option{
  box-sizing:border-box;display:flex;align-items:center;
  min-height:39px;max-width:100%;padding:10px 12px;
  border:1px solid transparent;border-radius:9px;
@@ -27632,15 +27637,15 @@ select.aps-select-source{
  font:650 12px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
  overflow-wrap:anywhere;cursor:pointer;
 }
-#app .aps-search-field .aps-search-option:hover,
-#app .aps-search-field .aps-search-option.is-active,
-#app .aps-search-field .aps-search-option[aria-selected="true"]{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-option:hover,
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-option.is-active,
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-option[aria-selected="true"]{
  color:#4259c3;background:#eff3ff;border-color:#d7e0ff;
 }
-#app .aps-search-field .aps-search-option.is-active{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-option.is-active{
  box-shadow:inset 3px 0 #6c7cdc;
 }
-#app .aps-search-field .aps-search-status{
+:is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-status{
  position:absolute;width:1px;height:1px;overflow:hidden;
  clip-path:inset(50%);white-space:nowrap;
 }
@@ -27649,7 +27654,19 @@ select.aps-select-source{
 #app .role-search-wrap:has(>.aps-search-field)::after{
  content:none!important;display:none!important;
 }
-#app .aps-boards .search-wrap:has(>.aps-search-field)>.boards-search-icon{
+#app .aps-boards .search-wrap:has(>.aps-search-field)>.boards-search-icon,
+#app .board-toolbar-search:has(> .aps-search-field) > .board-toolbar-search-icon{
+ display:none!important;
+}
+/* Keep each application's original icon when the shared enhancer is absent.
+ * When it is active, hide only the redundant decorative sibling, not labels
+ * or app-owned filter buttons. */
+:is(#app,.modal-backdrop,dialog) :is(
+ .ft3-request-search,.ft3-activity-search-wrap,.tl-manual-search-control
+):has(> .aps-search-field) > :is(span[aria-hidden="true"],svg.ft3-lucide),
+:is(#app,.modal-backdrop,dialog) .mrh-search-field:has(> .aps-search-field) > :is(.mrh-search-icon,.ms-ui-icon),
+:is(#app,.modal-backdrop,dialog) :is(.dda-search-field,.frt-collab-search,.sm-search):has(> .aps-search-field) > svg[aria-hidden="true"],
+:is(#app,.modal-backdrop,dialog) .ft-list-search:has(> .aps-search-field) > .ft-icon-search{
  display:none!important;
 }
 /* Previous board catalog input is still the same ID/name; only its wrapper changed. */
@@ -27682,14 +27699,14 @@ select.aps-select-source{
 #app .aps-board-shell .tt-native .tt-reports-record-head .aps-search-field{
  max-width:360px;
 }
-#app .aps-search-field:focus-within{
+:is(#app,.modal-backdrop,dialog) .aps-search-field:focus-within{
  z-index:60;
 }
 @supports (anchor-name:--aps-search-input) and (top:anchor(bottom)){
- #app .aps-search-field .aps-search-source:focus{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source:focus{
   anchor-name:--aps-search-input;
  }
- #app .aps-search-field .aps-search-suggestions:not([hidden]){
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions:not([hidden]){
   position:fixed;
   position-anchor:--aps-search-input;
   top:anchor(bottom);left:anchor(left);right:auto;bottom:auto;
@@ -27697,42 +27714,42 @@ select.aps-select-source{
  }
 }
 @media(max-width:720px){
- #app .aps-search-field .aps-search-source{
-  min-height:45px;padding:12px 44px 12px 43px;
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source{
+  min-height:45px;padding-block:12px;
  }
- #app .aps-search-field .aps-search-clear{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-clear{
   width:32px;height:32px;min-width:32px;min-height:32px;
  }
- #app .aps-search-field .aps-search-option{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-option{
   min-height:44px;padding:12px 13px;
  }
- #app .aps-search-field .aps-search-suggestions{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions{
   max-height:min(275px,55dvh);
  }
 }
 @media(prefers-reduced-motion:reduce){
- #app .aps-search-field .aps-search-source,
- #app .aps-search-field .aps-search-clear{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source,
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-clear{
   transition:none!important;animation:none!important;
  }
 }
 @media(prefers-contrast:more){
- #app .aps-search-field .aps-search-source{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source{
   border:2px solid #3d5383;
  }
- #app .aps-search-field .aps-search-source:focus-visible{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source:focus-visible{
   outline:3px solid #30469f;
  }
- #app .aps-search-field .aps-search-suggestions{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions{
   border:2px solid #384e7a;
  }
 }
 @media(forced-colors:active){
- #app .aps-search-field .aps-search-source,
- #app .aps-search-field .aps-search-suggestions{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-source,
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-suggestions{
   forced-color-adjust:auto;border:1px solid ButtonText;
  }
- #app .aps-search-field .aps-search-option.is-active{
+ :is(#app,.modal-backdrop,dialog) .aps-search-field .aps-search-option.is-active{
   outline:2px solid Highlight;
  }
 }
@@ -37651,19 +37668,21 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-ojt .tt-work-plan-validat
   color: var(--tt-shell-muted); background: var(--tt-shell-surface); text-transform: none; letter-spacing: 0;
 }
 #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button { background: var(--tt-shell-accent); }
-/* Change Shift and Start regular shift: outlined companions to the Start session button. */
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button {
+/* Change Shift and Start regular shift: outlined companions to the Start session button.
+ * Not tied to .tt-sidebar-mounted / .aps-time-tracker-shell: the Clock shows these buttons
+ * in every shell layout, including the application sidebar. */
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button {
   display: block; width: 100%; min-height: 44px; margin: 8px 0 0; padding: 10px 12px;
-  border: 1px solid var(--tt-shell-accent); border-radius: 10px; background: var(--tt-shell-surface);
-  box-shadow: none; color: var(--tt-shell-accent); font: 600 13px/1.2 inherit; font-family: inherit;
+  border: 1px solid var(--tt-compact-button, var(--tt-shell-accent)); border-radius: 10px; background: var(--tt-shell-surface, #fff);
+  box-shadow: none; color: var(--tt-compact-button, var(--tt-shell-accent)); font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.2;
   letter-spacing: 0; text-transform: none; cursor: pointer;
   transition: background-color .15s ease, color .15s ease;
 }
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button:hover:not(:disabled) { background: var(--tt-shell-selected); }
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button:focus-visible { outline: 2px solid var(--tt-shell-accent); outline-offset: 2px; }
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button:disabled { opacity: .55; cursor: not-allowed; }
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button + .tt-clock-hint { display: block; margin-top: 8px; text-align: center; }
-@media (prefers-reduced-motion: reduce) { #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button { transition: none; } }
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button:hover:not(:disabled) { background: var(--tt-shell-selected); }
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button:focus-visible { outline: 2px solid var(--tt-compact-button, var(--tt-shell-accent)); outline-offset: 2px; }
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button:disabled { opacity: .55; cursor: not-allowed; }
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button + .tt-clock-hint { display: block; margin-top: 8px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { #app#app .shell .tt-native .tt-attendance-console .tt-secondary-button { transition: none; } }
 html[data-aps-monday-theme="dark"] #app#app .shell {
   /* CP-CRM-DARK-X-01: near-black palette. */
   --tt-shell-bg: #000000; --tt-shell-surface: #16181c; --tt-shell-ink: #e7e9ea;
@@ -37748,8 +37767,9 @@ html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell 
 #app#app .tt-log-reference-header .tt-log-search input {width:100%;min-width:0;min-height:0;padding:0;border:0;background:transparent;color:inherit;box-shadow:none;font:400 14px Inter,system-ui,sans-serif}
 /* The global search enhancer owns the icon and clear control after attachment. */
 #app#app .tt-log-reference-header .tt-log-search:has(> .aps-search-field) > svg {display:none}
-#app#app .tt-log-reference-header .tt-log-search .aps-search-mark {left:0;color:var(--tt-shell-muted,#4a4860)}
-#app#app .tt-log-reference-header .tt-log-search .aps-search-source {padding:0 34px 0 28px}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-field {--aps-search-icon-start:0px;--aps-search-text-start:28px}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-mark {color:var(--tt-shell-muted,#4a4860)}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-source {padding-block:0}
 #app#app .tt-log-reference-header .tt-log-filter-trigger {display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--tt-shell-line,#e3e0ee);border-radius:8px;background:var(--tt-shell-surface,#fff);color:inherit;font-size:13px;font-weight:500;cursor:pointer;list-style:none;white-space:nowrap}
 #app#app .tt-log-reference-header .tt-log-filter-trigger::-webkit-details-marker {display:none}
 #app#app .tt-log-reference-header .tt-log-filter-trigger svg {width:16px;height:16px}
@@ -38652,6 +38672,147 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log-details-dialog .t
 #app#app .tt-native .tt-log-details-dialog .tt-record-activity-list li {display:grid;gap:2px;padding-left:12px;border-left:2px solid var(--tt-log-line,#e4e4ea)}
 #app#app .tt-native .tt-log-details-dialog .tt-record-activity-time {font-size:11.5px;color:var(--tt-log-muted,#676879)}
 #app#app .tt-native .tt-log-details-dialog .tt-record-activity-list small {color:var(--tt-log-muted,#676879);overflow-wrap:anywhere}
+
+/* frontend/apps/TimeTracker/change-shift.css */
+/* CP-TT-CHANGE-SHIFT-03: Change Shift dialog in the TimeTracker Clock palette.
+ * The dialog is appended to <body>, outside #app, so it carries its own tokens. */
+dialog.tt-shift-dialog {
+  --shift-surface: #fff;
+  --shift-panel: #e6f1fb;
+  --shift-ink: #24205f;
+  --shift-text: #17171c;
+  --shift-muted: #59595d;
+  --shift-line: #dedee2;
+  --shift-accent: #4f43b1;
+  --shift-accent-hover: #40359a;
+  --shift-accent-soft: #eeebfc;
+  --shift-ok: #1f7a4d;
+  --shift-ok-soft: #e7f6ee;
+  --shift-warn: #a33a1f;
+  --shift-warn-soft: #fdeee9;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--shift-line);
+  border-radius: 20px;
+  background: var(--shift-surface);
+  color: var(--shift-text);
+  box-shadow: 0 24px 60px rgb(20 18 58 / 22%), 0 2px 8px rgb(20 18 58 / 8%);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color-scheme: light;
+}
+dialog.tt-shift-dialog::backdrop { background: rgb(20 18 58 / 38%); backdrop-filter: blur(2px); }
+dialog.tt-shift-dialog[open] { animation: tt-shift-in .16s ease-out; }
+@keyframes tt-shift-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+.tt-shift-dialog .tt-shift-form { display: grid; gap: 16px; padding: 22px; margin: 0; }
+.tt-shift-dialog .tt-shift-icon { width: 18px; height: 18px; flex: none; }
+.tt-shift-dialog .tt-shift-icon.is-up { transform: rotate(180deg); }
+
+.tt-shift-dialog .tt-shift-head { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; }
+.tt-shift-dialog .tt-shift-badge {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+  background: var(--shift-accent-soft); color: var(--shift-accent);
+}
+.tt-shift-dialog .tt-shift-badge .tt-shift-icon { width: 20px; height: 20px; }
+.tt-shift-dialog h2 {
+  margin: 0; color: var(--shift-ink); font-family: Montserrat, Inter, system-ui, sans-serif;
+  font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: 0;
+}
+.tt-shift-dialog #tt-shift-intro { margin: 2px 0 0; color: var(--shift-muted); font-size: 13px; }
+.tt-shift-dialog .tt-shift-close {
+  display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -6px 0 0; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--shift-muted); cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-close:hover:not(:disabled) { background: var(--shift-accent-soft); color: var(--shift-accent); }
+
+.tt-shift-dialog .tt-shift-time {
+  display: grid; gap: 12px; margin: 0; padding: 16px; border: 0; border-radius: 14px; background: var(--shift-panel);
+}
+.tt-shift-dialog .tt-shift-time legend {
+  float: left; width: 100%; margin: 0; padding: 0; color: var(--shift-ink);
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+}
+.tt-shift-dialog .tt-shift-time legend span { margin-left: 6px; color: var(--shift-muted); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.tt-shift-dialog .tt-shift-picker { display: flex; align-items: center; justify-content: center; gap: 8px; clear: both; }
+.tt-shift-dialog .tt-shift-segment { display: grid; justify-items: center; gap: 2px; }
+.tt-shift-dialog .tt-shift-step {
+  display: grid; place-items: center; width: 64px; height: 26px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--shift-accent); cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-step:hover:not(:disabled) { background: rgb(79 67 177 / 10%); }
+.tt-shift-dialog .tt-shift-value {
+  width: 64px; height: 56px; padding: 0; border: 1px solid var(--shift-line); border-radius: 12px;
+  background: var(--shift-surface); color: var(--shift-ink); text-align: center;
+  font-family: inherit; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.tt-shift-dialog .tt-shift-value:focus { border-color: var(--shift-accent); outline: 2px solid rgb(79 67 177 / 25%); outline-offset: 1px; }
+.tt-shift-dialog .tt-shift-colon { color: var(--shift-ink); font-size: 28px; font-weight: 700; line-height: 1; }
+.tt-shift-dialog .tt-shift-period {
+  display: grid; gap: 4px; margin-left: 6px; padding: 4px; border-radius: 12px; background: var(--shift-surface);
+  border: 1px solid var(--shift-line);
+}
+.tt-shift-dialog .tt-shift-period button {
+  min-width: 52px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--shift-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-period button.is-selected { background: var(--shift-accent); color: #fff; }
+.tt-shift-dialog .tt-shift-period button:hover:not(.is-selected):not(:disabled) { background: var(--shift-accent-soft); color: var(--shift-accent); }
+
+.tt-shift-dialog .tt-shift-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tt-shift-dialog .tt-shift-quick button {
+  padding: 6px 12px; border: 1px solid rgb(79 67 177 / 30%); border-radius: 999px; background: var(--shift-surface);
+  color: var(--shift-accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-quick button:hover:not(:disabled) { background: var(--shift-accent-soft); }
+
+.tt-shift-dialog .tt-shift-summary { margin: 0; min-height: 1.45em; color: var(--shift-muted); font-size: 13px; text-align: center; }
+.tt-shift-dialog .tt-shift-summary strong { color: var(--shift-ink); font-weight: 600; }
+.tt-shift-dialog .tt-shift-error {
+  margin: -6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--shift-warn-soft);
+  color: var(--shift-warn); font-size: 13px; font-weight: 500;
+}
+.tt-shift-dialog .tt-shift-location {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px;
+  background: var(--shift-accent-soft); color: var(--shift-accent); font-size: 13px; font-weight: 500;
+}
+.tt-shift-dialog .tt-shift-location.is-pending .tt-shift-icon { animation: tt-shift-pulse 1.2s ease-in-out infinite; }
+.tt-shift-dialog .tt-shift-location.is-ready { background: var(--shift-ok-soft); color: var(--shift-ok); }
+.tt-shift-dialog .tt-shift-location.is-error { background: var(--shift-warn-soft); color: var(--shift-warn); }
+@keyframes tt-shift-pulse { 50% { opacity: .35; } }
+
+.tt-shift-dialog .tt-shift-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tt-shift-dialog .tt-shift-actions button {
+  min-height: 44px; padding: 10px 14px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.tt-shift-dialog .tt-shift-cancel { border: 1px solid var(--shift-accent); background: var(--shift-surface); color: var(--shift-accent); }
+.tt-shift-dialog .tt-shift-cancel:hover:not(:disabled) { background: var(--shift-accent-soft); }
+.tt-shift-dialog .tt-shift-save { border: 0; background: var(--shift-accent); color: #fff; }
+.tt-shift-dialog .tt-shift-save:hover:not(:disabled) { background: var(--shift-accent-hover); }
+.tt-shift-dialog button:disabled, .tt-shift-dialog input:disabled { opacity: .55; cursor: not-allowed; }
+.tt-shift-dialog button:focus-visible { outline: 2px solid var(--shift-accent); outline-offset: 2px; }
+
+html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog {
+  --shift-surface: #242832; --shift-panel: #293d59; --shift-ink: #e2dfff; --shift-text: #edf0f7;
+  --shift-muted: #bec8d9; --shift-line: #495365; --shift-accent: #8f82ff; --shift-accent-hover: #a59bff;
+  --shift-accent-soft: #373d64; --shift-ok: #8fe0b5; --shift-ok-soft: #1d3a2d; --shift-warn: #ffb4a1; --shift-warn-soft: #4a2a22;
+  color-scheme: dark;
+}
+html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog .tt-shift-save,
+html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog .tt-shift-period button.is-selected { background: #6555ce; }
+html[data-aps-monday-theme="dark"] dialog.tt-shift-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+
+@media (max-width: 420px) {
+  .tt-shift-dialog .tt-shift-form { padding: 18px; }
+  .tt-shift-dialog .tt-shift-value, .tt-shift-dialog .tt-shift-step { width: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.tt-shift-dialog[open], .tt-shift-dialog .tt-shift-location.is-pending .tt-shift-icon { animation: none; }
+}
 
 /* frontend/workspace-system.css */
 /* Shared shell primitives. Keep native status colours and print layouts local. */
@@ -49952,7 +50113,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   #search-board-items.aps-search-source {
   /* The shared Lucide icon and clear button replace the standalone decoration. */
-  padding-inline: 37px 40px !important;
+  padding-inline: 37px 45px !important;
 }
 
 #app#app

@@ -38,9 +38,13 @@ on:
       - 'scripts/build-tradelink-react-host.mjs'
       - 'scripts/cp-tl-react-02a-browser.mjs'
       - 'scripts/cp-tl-payment-banks-browser.mjs'
-      - 'scripts/cp-tl-quotation-layout-browser.mjs'
-      - 'frontend/tradelink-quotation-layout.css'
-      - 'frontend/tests/fixtures/tradelink-quotation-layout.html'
+      - 'scripts/cp-tl-document-editor-layout-browser.mjs'
+      - 'frontend/tradelink-document-editor-layout.css'
+      - 'frontend/tradelink-portal-visual.css'
+      - 'frontend/tests/fixtures/tradelink-document-editor-layout.html'
+      - 'frontend/tests/fixtures/search-icon-layout.html'
+      - 'frontend/search-experience.css'
+      - 'frontend/search-experience.js'
       - 'frontend/tests/fixtures/tradelink-payment-bank.html'
       - 'index.html'
       - '.github/workflows/cp-tl03d-reference-ui.yml'
@@ -80,9 +84,13 @@ on:
       - 'scripts/build-tradelink-react-host.mjs'
       - 'scripts/cp-tl-react-02a-browser.mjs'
       - 'scripts/cp-tl-payment-banks-browser.mjs'
-      - 'scripts/cp-tl-quotation-layout-browser.mjs'
-      - 'frontend/tradelink-quotation-layout.css'
-      - 'frontend/tests/fixtures/tradelink-quotation-layout.html'
+      - 'scripts/cp-tl-document-editor-layout-browser.mjs'
+      - 'frontend/tradelink-document-editor-layout.css'
+      - 'frontend/tradelink-portal-visual.css'
+      - 'frontend/tests/fixtures/tradelink-document-editor-layout.html'
+      - 'frontend/tests/fixtures/search-icon-layout.html'
+      - 'frontend/search-experience.css'
+      - 'frontend/search-experience.js'
       - 'frontend/tests/fixtures/tradelink-payment-bank.html'
       - 'index.html'
       - '.github/workflows/cp-tl03d-reference-ui.yml'
@@ -132,7 +140,7 @@ jobs:
           node --check frontend/apps/TradeLink/ui/mount.js
           node --check scripts/build-tradelink-react-host.mjs
           node --check scripts/cp-tl-react-02a-browser.mjs
-          CHROME_BIN="$CHROME_BIN" node scripts/cp-tl-react-02a-browser.mjs && node scripts/cp-tl-payment-banks-browser.mjs && node scripts/cp-tl-quotation-layout-browser.mjs
+          CHROME_BIN="$CHROME_BIN" node scripts/cp-tl-react-02a-browser.mjs && node scripts/cp-tl-payment-banks-browser.mjs && node scripts/cp-tl-document-editor-layout-browser.mjs
       - name: Render isolated browser screenshots and verify geometry
         run: |
           set -euo pipefail

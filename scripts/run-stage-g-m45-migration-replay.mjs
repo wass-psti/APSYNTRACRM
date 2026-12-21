@@ -275,6 +275,8 @@ function validateSource() {
       '20261217174500', // CP-TL-DESCRIPTION-CAPACITY-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
       '20261220090000', // TradeLink historical evidence candidate; outside frozen production ledger
       '20261220123602', // Applied TradeLink Electronic SI bank directory; verified in dedicated PostgreSQL replay.
+      '20261221090000', // Fund Tracker liquidation follow-up candidate, outside the frozen 2026-12-05 ledger.
+      '20261221100000', // Fund Tracker requestor identity correction, outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

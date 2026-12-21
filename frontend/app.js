@@ -143,7 +143,7 @@ import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkAppli
 import {TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
  searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01';
 import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
@@ -287,6 +287,7 @@ import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217';
+import {frtReminderSummary} from './frt-liquidation-followup.js';
 import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-context.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-react-dashboard-01a-20261219';
@@ -17855,6 +17856,32 @@ async function action(name,button){
     await loadFRTFinance(companyCode);
    },{submitLabel:'Save intercompany entry',
       successMessage:'Intercompany obligation saved and dashboard refreshed.'});
+   break;
+ }
+ case 'frt-liquidation-remind':{
+   if(state.tab!=='finance'||state.frtFinanceBusy||!auth.isSignedIn||
+      state.frtFinance?.status!=='PASS'||state.frtFinance?.followupStatus!=='PASS'||
+      !['GENERAL_MANAGER','FINANCE_MANAGER','FINANCE_APPROVER'].includes(state.frtFinance.role))return;
+   const rows=state.frtFinance.followup?.rows||[];
+   const allowedRequestIds=rows.map(row=>row.requestId);
+   const requestIds=String(button?.dataset?.requestIds||'').split(',').filter(Boolean);
+   const chosen=rows.filter(row=>requestIds.includes(row.requestId));
+   if(!chosen.length||chosen.length!==requestIds.length)return;
+   const workspaceId=state.context?.workspace_id,companyCode=state.frtFinance.companyCode,
+    role=state.frtFinance.role,boardId=state.boardId,actor=auth.userId,seq=routeSerial;
+   const body='<p>Send an in-app liquidation reminder to the requestor of '+chosen.length+
+    (chosen.length===1?' request':' requests')+'? Requests reminded in the last 12 hours are skipped.</p><ul>'+
+    chosen.slice(0,10).map(row=>'<li>'+e(row.voucher)+' · '+e(row.title)+'</li>').join('')+
+    (chosen.length>10?'<li>and '+(chosen.length-10)+' more</li>':'')+'</ul>';
+   openModal('Send liquidation reminders',body,async()=>{
+    if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
+       auth.userId!==actor||state.context?.workspace_id!==workspaceId||
+       state.frtFinance?.companyCode!==companyCode)
+     throw new ApiError('FRT session or company changed. Reopen reminders.',409);
+    const outcome=await fundTracker.sendLiquidationReminders({workspaceId,companyCode,role,requestIds,allowedRequestIds});
+    toast(frtReminderSummary(outcome));
+    await loadFRTFinance(companyCode);
+   },{submitLabel:'Send reminders',successMessage:''});
    break;
  }
  case 'frt-ic-settle':{

@@ -165,19 +165,21 @@
   color: var(--tt-shell-muted); background: var(--tt-shell-surface); text-transform: none; letter-spacing: 0;
 }
 #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button { background: var(--tt-shell-accent); }
-/* Change Shift and Start regular shift: outlined companions to the Start session button. */
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button {
+/* Change Shift and Start regular shift: outlined companions to the Start session button.
+ * Not tied to .tt-sidebar-mounted / .aps-time-tracker-shell: the Clock shows these buttons
+ * in every shell layout, including the application sidebar. */
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button {
   display: block; width: 100%; min-height: 44px; margin: 8px 0 0; padding: 10px 12px;
-  border: 1px solid var(--tt-shell-accent); border-radius: 10px; background: var(--tt-shell-surface);
-  box-shadow: none; color: var(--tt-shell-accent); font: 600 13px/1.2 inherit; font-family: inherit;
+  border: 1px solid var(--tt-compact-button, var(--tt-shell-accent)); border-radius: 10px; background: var(--tt-shell-surface, #fff);
+  box-shadow: none; color: var(--tt-compact-button, var(--tt-shell-accent)); font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.2;
   letter-spacing: 0; text-transform: none; cursor: pointer;
   transition: background-color .15s ease, color .15s ease;
 }
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button:hover:not(:disabled) { background: var(--tt-shell-selected); }
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button:focus-visible { outline: 2px solid var(--tt-shell-accent); outline-offset: 2px; }
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button:disabled { opacity: .55; cursor: not-allowed; }
-#app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button + .tt-clock-hint { display: block; margin-top: 8px; text-align: center; }
-@media (prefers-reduced-motion: reduce) { #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-secondary-button { transition: none; } }
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button:hover:not(:disabled) { background: var(--tt-shell-selected); }
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button:focus-visible { outline: 2px solid var(--tt-compact-button, var(--tt-shell-accent)); outline-offset: 2px; }
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button:disabled { opacity: .55; cursor: not-allowed; }
+#app#app .shell .tt-native .tt-attendance-console .tt-secondary-button + .tt-clock-hint { display: block; margin-top: 8px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { #app#app .shell .tt-native .tt-attendance-console .tt-secondary-button { transition: none; } }
 html[data-aps-monday-theme="dark"] #app#app .shell {
   /* CP-CRM-DARK-X-01: near-black palette. */
   --tt-shell-bg: #000000; --tt-shell-surface: #16181c; --tt-shell-ink: #e7e9ea;
@@ -262,8 +264,9 @@ html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell 
 #app#app .tt-log-reference-header .tt-log-search input {width:100%;min-width:0;min-height:0;padding:0;border:0;background:transparent;color:inherit;box-shadow:none;font:400 14px Inter,system-ui,sans-serif}
 /* The global search enhancer owns the icon and clear control after attachment. */
 #app#app .tt-log-reference-header .tt-log-search:has(> .aps-search-field) > svg {display:none}
-#app#app .tt-log-reference-header .tt-log-search .aps-search-mark {left:0;color:var(--tt-shell-muted,#4a4860)}
-#app#app .tt-log-reference-header .tt-log-search .aps-search-source {padding:0 34px 0 28px}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-field {--aps-search-icon-start:0px;--aps-search-text-start:28px}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-mark {color:var(--tt-shell-muted,#4a4860)}
+#app#app .tt-log-reference-header .tt-log-search .aps-search-source {padding-block:0}
 #app#app .tt-log-reference-header .tt-log-filter-trigger {display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--tt-shell-line,#e3e0ee);border-radius:8px;background:var(--tt-shell-surface,#fff);color:inherit;font-size:13px;font-weight:500;cursor:pointer;list-style:none;white-space:nowrap}
 #app#app .tt-log-reference-header .tt-log-filter-trigger::-webkit-details-marker {display:none}
 #app#app .tt-log-reference-header .tt-log-filter-trigger svg {width:16px;height:16px}

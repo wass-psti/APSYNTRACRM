@@ -10,7 +10,8 @@ const actionLabels=Object.freeze({
  FINANCE_APPROVAL_REVOKED:'Finance approval revoked',GM_VERIFICATION_REVOKED:'GM verification revoked',
  REQUEST_CLOSED:'Fund request closed',REQUEST_ARCHIVED:'Fund request archived',
  REQUEST_FILING_STATUS_CHANGED:'Filing status changed',REQUEST_DATE_UPDATED:'Required date updated',
- REQUEST_PERSON_ASSIGNED:'Request assignee updated',REQUEST_DATE_CORRECTED:'Required date corrected'
+ REQUEST_PERSON_ASSIGNED:'Request assignee updated',REQUEST_DATE_CORRECTED:'Required date corrected',
+ LIQUIDATION_REMINDER_SENT:'Liquidation reminder from Finance'
 });
 const fail=(message,status=400,code='FRT_COLLABORATION_INVALID')=>{
  const error=new Error(message);error.status=status;error.code=code;return error;
@@ -110,7 +111,7 @@ export async function loadFRTDeadlineSnapshots({api,workspaceId,requests=[],conc
     const snapshot=await api.rpc('frt_bank_execution_snapshot',{p_workspace_id:workspaceId,p_request_id:request.requestId});
     if(!validObject(snapshot)||snapshot.workspaceId!==workspaceId||snapshot.requestId!==request.requestId||
      typeof snapshot.recorded!=='boolean'||typeof snapshot.eligible!=='boolean'||
-     !['NOT_SUBMITTED','SUBMITTED','APPROVED'].includes(snapshot.liquidationStatus)||
+     !['NOT_SUBMITTED','SUBMITTED','UNDER_REVIEW','APPROVED','RETURNED'].includes(snapshot.liquidationStatus)||
      !['NO_BANK_EXECUTION','STAFF_RECORDED_BANK_EVIDENCE'].includes(snapshot.source)||
      (snapshot.recorded&&(!isoDate(snapshot.executedAt)||!isoDate(snapshot.deadlineAt)||
       snapshot.source!=='STAFF_RECORDED_BANK_EVIDENCE'||

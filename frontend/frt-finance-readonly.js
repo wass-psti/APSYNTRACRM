@@ -1,3 +1,4 @@
+import {loadFRTLiquidationFollowup} from './frt-liquidation-followup.js';
 /** CP-FRT-SEC12 / EXEC-02: signed FRT board projection. READ ONLY.
  * Uses existing Supabase RPCs and the existing FRT domain session/role guard.
  * Register rows carry the request amount and requestor name, which every Fund Tracker
@@ -198,7 +199,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
    return denied('UNAUTHORIZED_COMPANY_SELECTION');
 
   const readRows=code=>readFRTRegisterRows({api,workspaceId:context.workspace_id,companyCode:code,search,limit:registerLimit,loadCompany:loadFRTCompanyRequests});
-  const [dashboard,ownPage,icRead,agingRead,opexRead]=await Promise.all([
+  const [dashboard,ownPage,icRead,agingRead,opexRead,followupRead]=await Promise.all([
    api.rpc('frt_board_dashboard_safe',
     {p_workspace_id:context.workspace_id,p_company:selected}),
    readRows(selected),
@@ -210,7 +211,9 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
     p_workspace_id:context.workspace_id,p_company:selected
    }).then(raw=>({raw,available:true})).catch(()=>({raw:null,available:false})),
    includeOpex?readFRTOpex({api,workspaceId:context.workspace_id,companyCode:selected,role:membership.role,range:opexRange})
-    .then(value=>({value,failed:false})).catch(()=>({value:null,failed:true})):Promise.resolve({value:null,failed:false})
+    .then(value=>({value,failed:false})).catch(()=>({value:null,failed:true})):Promise.resolve({value:null,failed:false}),
+   includeOpex?loadFRTLiquidationFollowup({api,workspaceId:context.workspace_id,companyCode:selected,role:membership.role})
+    .catch(()=>({status:'UNAVAILABLE',followup:null})):Promise.resolve({status:'NOT_REQUESTED',followup:null})
   ]);
   const items=ownPage.rows;
   const keys=['total_requests','pending','in_progress','completed','pending_liquidation_count'];
@@ -287,6 +290,7 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
   return {status:'PASS',reason:null,role:membership.role,companies,companyCode:selected,
    summary:Object.fromEntries(keys.map(k=>[k,dashboard[k]])),requests,
    analytics,analyticsStatus,aging,agingStatus,icSnapshot,icStatus,
+   followup:followupRead.followup,followupStatus:followupRead.status,
    totals:ownPage.totals,opex:opexRead.value?{from:opexRead.value.from,to:opexRead.value.to,requestCount:opexRead.value.requestCount,departments:opexRead.value.departments}:null,
    selectedTotalCount:ownPage.matching,paginationStatus:ownPage.matching===items.length?'COMPLETE':ownPage.matching===null?'LEGACY_LIMITED':'PARTIAL',
    totalVisible:items.length,visibleLimit:ownPage.limit,writesAttempted:0,

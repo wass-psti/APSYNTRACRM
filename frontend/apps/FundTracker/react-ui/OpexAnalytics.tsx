@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Bell,
   Building2,
   Calendar,
   ChartNoAxesColumn,
@@ -20,6 +21,7 @@ import {
   centsToDecimal,
   formatAmount,
   percentLabel,
+  peso,
   pesoCompact,
   utilization,
 } from "../ui/money";
@@ -682,6 +684,192 @@ const ranges = [
   ["6 Months", 6],
 ] as const;
 
+const deadlineLabel = (row: any) =>
+  row.deadlineState === "OVERDUE"
+    ? row.daysOverdue > 0
+      ? row.daysOverdue + (row.daysOverdue === 1 ? " day" : " days") + " overdue"
+      : "Overdue"
+    : row.deadlineState === "DUE_SOON"
+      ? "Due within 24 hours"
+      : "On track";
+
+const liquidationLabel = (status: string) =>
+  ({
+    NOT_SUBMITTED: "Not submitted",
+    SUBMITTED: "Submitted, awaiting review",
+    UNDER_REVIEW: "Under review",
+    APPROVED: "Approved, balance open",
+    RETURNED: "Returned for correction",
+  })[status] || status;
+
+/** Finance follow-up: pending liquidations with reconciliation and reminders. */
+function PendingLiquidations({ result }: { result: any }) {
+  const status = result.followupStatus;
+  const rows: any[] =
+    status === "PASS" && Array.isArray(result.followup?.rows)
+      ? result.followup.rows
+      : [];
+  const [selected, setSelected] = useState<string[]>([]);
+  useEffect(() => {
+    const ids = new Set(rows.map((row) => row.requestId));
+    setSelected((current) => current.filter((id) => ids.has(id)));
+  }, [result.followup]);
+  if (status === "NOT_REQUESTED" || status === undefined) return null;
+  const toggle = (id: string) =>
+    setSelected((current) =>
+      current.includes(id)
+        ? current.filter((value) => value !== id)
+        : [...current, id],
+    );
+  const overdueIds = rows
+    .filter((row) => row.deadlineState === "OVERDUE")
+    .map((row) => row.requestId);
+  const allSelected = rows.length > 0 && selected.length === rows.length;
+  return (
+    <section
+      className="frt-exec-panel frt-liquidation-followup"
+      aria-label="Pending liquidations"
+      data-frt-liquidation-followup
+    >
+      <header>
+        <div>
+          <h3>Pending liquidations</h3>
+          <p>
+            {result.companyCode} · Released requests still awaiting a full,
+            approved liquidation
+          </p>
+        </div>
+        {rows.length ? (
+          <div className="frt-liquidation-followup-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={!overdueIds.length}
+              onClick={() => setSelected(overdueIds)}
+            >
+              Select overdue
+            </button>
+            <button
+              type="button"
+              className="primary"
+              data-action="frt-liquidation-remind"
+              data-request-ids={selected.join(",")}
+              disabled={!selected.length}
+            >
+              <Bell size={16} aria-hidden="true" />
+              Notify {selected.length ? "(" + selected.length + ")" : ""}
+            </button>
+          </div>
+        ) : null}
+      </header>
+      {status !== "PASS" ? (
+        <p className="frt-exec-aging-empty" role="status">
+          Pending liquidations are unavailable right now. Refresh to try again.
+        </p>
+      ) : !rows.length ? (
+        <p className="frt-exec-aging-empty" role="status">
+          No released requests are waiting on a liquidation.
+        </p>
+      ) : (
+        <div className="table-scroll">
+          <table className="board-table frt-liquidation-followup-table">
+            <thead>
+              <tr>
+                <th scope="col">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all pending liquidations"
+                    checked={allSelected}
+                    onChange={() =>
+                      setSelected(
+                        allSelected ? [] : rows.map((row) => row.requestId),
+                      )
+                    }
+                  />
+                </th>
+                <th scope="col">Request</th>
+                <th scope="col">Deadline</th>
+                <th scope="col">Liquidation</th>
+                <th scope="col">Released</th>
+                <th scope="col">Spent</th>
+                <th scope="col">To return</th>
+                <th scope="col">Reimbursement due</th>
+                <th scope="col">Last reminder</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr
+                  key={row.requestId}
+                  className={
+                    row.deadlineState === "OVERDUE"
+                      ? "is-overdue"
+                      : row.deadlineState === "DUE_SOON"
+                        ? "is-due-soon"
+                        : ""
+                  }
+                >
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={"Select " + row.voucher}
+                      checked={selected.includes(row.requestId)}
+                      onChange={() => toggle(row.requestId)}
+                    />
+                  </td>
+                  <td>
+                    <strong>{row.voucher}</strong>
+                    <div className="muted">{row.title}</div>
+                    <div>{row.requestor || "Unresolved requestor"}</div>
+                    {row.onBehalfOf && <small>For {row.onBehalfOf}</small>}
+                  </td>
+                  <td>
+                    <span
+                      className={
+                        "frt-ref-status is-" +
+                        (row.deadlineState === "OVERDUE"
+                          ? "blocked"
+                          : row.deadlineState === "DUE_SOON"
+                            ? "pending"
+                            : "completed")
+                      }
+                    >
+                      {row.deadlineState === "OVERDUE" ? (
+                        <TriangleAlert size={14} aria-hidden="true" />
+                      ) : null}
+                      {deadlineLabel(row)}
+                    </span>
+                    <div className="muted">
+                      {new Date(row.deadlineAt).toLocaleString()}
+                    </div>
+                  </td>
+                  <td>{liquidationLabel(row.liquidationStatus)}</td>
+                  <td>{peso(row.releasedAmount)}</td>
+                  <td>{peso(row.spentAmount)}</td>
+                  <td>{peso(row.balanceToReturn)}</td>
+                  <td>{peso(row.reimbursementDue)}</td>
+                  <td>
+                    {row.lastReminderAt
+                      ? new Date(row.lastReminderAt).toLocaleString()
+                      : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="frt-exec-aging-disclosure">
+        Deadlines are 72 hours after the bank execution Finance recorded.
+        &ldquo;To return&rdquo; is released minus spent so far, which includes
+        receipts not yet submitted. Notify adds an in-app reminder to the
+        requestor&rsquo;s notifications; each request can be reminded once
+        every 12 hours.
+      </p>
+    </section>
+  );
+}
+
 export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
   const summary = result.summary || {};
   const analytics = result.analytics;
@@ -935,6 +1123,7 @@ export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
         </Panel>
       </div>
       <FundTrackerLiquidationAgingReact result={result} />
+      <PendingLiquidations result={result} />
       <IntercompanyMatrix result={result} />
       <p className="frt-exec-disclosure">
         Net position is the total requested, not an approved budget.{" "}

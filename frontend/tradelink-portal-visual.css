@@ -1,0 +1,199 @@
+/* TradeLink's shared workspace. Measurements come from the signed Monday reference.
+   Scope all design tokens here; other CRM apps keep their current theme. */
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] {
+  --tl-portal-surface: var(--ref-surface, #fff);
+  --tl-portal-soft: var(--ref-sunken, #fafafa);
+  --tl-portal-line: var(--ref-line, #e4e4e7);
+  --tl-portal-text: var(--ref-ink, #18181b);
+  --tl-portal-muted: var(--ref-muted, #52525b);
+  --tl-portal-active: var(--ref-accent, #173da6);
+  --tl-portal-shadow: 0 2px 4px rgb(24 24 27 / 10%), 0 0 1px rgb(24 24 27 / 30%);
+  color: var(--tl-portal-text);
+}
+html:not([data-aps-monday-theme="dark"]) #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] {
+  --tl-portal-surface: #fff;
+  --tl-portal-soft: #fafafa;
+  --tl-portal-line: #e4e4e7;
+  --tl-portal-text: #18181b;
+  --tl-portal-muted: #52525b;
+  --tl-portal-active: #173da6;
+  --ref-ink: #18181b;
+  --ref-title: #18181b;
+  --ref-muted: #52525b;
+  --ref-line: #e4e4e7;
+  --ref-sunken: #fafafa;
+  --ref-hover: #f4f4f5;
+  --ref-selected: #e9eefb;
+  --ref-accent: #173da6;
+  --ref-accent-hover: #122e80;
+
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-topbar {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 64px;
+  padding: 8px clamp(10px, 2vw, 24px);
+  margin: 0;
+  border: 1px solid var(--tl-portal-line);
+  border-radius: 16px;
+  background: var(--tl-portal-surface);
+  box-shadow: var(--tl-portal-shadow);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-brand {
+  order: 0;
+  justify-content: start;
+  align-self: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-logo {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  color: var(--ref-accent-ink, #fff);
+  background: var(--tl-portal-active);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-brand strong {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--tl-portal-text);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-brand small {
+  display: none;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] :is(.tl-reference-portal-links,.tl-reference-document-filter-tabs) {
+  display: flex;
+  flex-flow: row nowrap;
+  justify-content: start;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--tl-portal-line);
+  border-radius: 12px;
+  background: var(--tl-portal-soft);
+  box-shadow: none;
+  scrollbar-width: thin;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] :is(.tl-reference-portal-links,.tl-reference-document-filter-tabs) > :is(a,button,span[data-tl-tab]) {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tl-portal-muted);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: none;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] :is(.tl-reference-portal-links,.tl-reference-document-filter-tabs) > :is(a,button):is(.active,[aria-current="page"],[aria-current="true"]) {
+  background: var(--tl-portal-surface);
+  color: var(--tl-portal-active);
+  box-shadow: var(--tl-portal-shadow);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-active-indicator {
+  opacity: 0;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-app-main > :is(section,.tl-draft-workspace) {
+  min-width: 0;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-app-main > section {
+  padding: clamp(12px, 2.5vw, 24px);
+  border: 1px solid var(--tl-portal-line);
+  border-radius: 16px;
+  background: var(--tl-portal-surface);
+  box-shadow: var(--tl-portal-shadow);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-repository-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-repository-actions h2 {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--tl-portal-text);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] :is(.tl-reference-repository-buttons,.tl-reference-date-presets) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] :is(.tl-reference-repository-actions, .tl-document-list-pane > [data-tradelink-domain-list]) {
+  color: var(--tl-portal-text);
+  background: var(--tl-portal-surface);
+  box-shadow: none;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-reference-repository-actions {
+  padding: 0 0 12px;
+  margin: 0;
+  border-color: var(--tl-portal-line);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-document-list-pane > [data-tradelink-domain-list] {
+  border: 0;
+  padding: 0;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] :is(.tl-ref-count-badge,[data-tl-selected-count],#tl-draft-search-scope,.tl-ref-advanced-filters summary) {
+  background: var(--tl-portal-soft);
+  border-color: var(--tl-portal-line);
+  color: var(--tl-portal-muted);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-records-table :is(tbody tr, tbody td) {
+  background: var(--tl-portal-surface);
+  color: var(--tl-portal-text);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-records-table tbody tr:hover td {
+  background: var(--tl-portal-soft);
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-records-scroll {
+  max-width: 100%;
+  border: 1px solid var(--tl-portal-line);
+  border-radius: 10px;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-records-table :is(th,td) {
+  padding: 8px 12px;
+  border-color: var(--tl-portal-line);
+  font-size: 14px;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-records-table th {
+  height: 36px;
+  background: var(--tl-portal-soft);
+  color: var(--tl-portal-muted);
+  font-weight: 600;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-records-table td {
+  height: 52px;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] :is(.tl-draft-list-filters,.tl-reference-document-datebar,.tl-ref-advanced-filters) {
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  box-shadow: none;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-records-table th {
+  letter-spacing: 0;
+  text-transform: none;
+}
+@media (max-width: 650px) {
+  #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-topbar {
+    justify-content: start;
+  }
+  #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] :is(.tl-reference-portal-links,.tl-reference-document-filter-tabs) > :is(a,button,span[data-tl-tab]) {
+    min-height: 44px;
+  }
+}

@@ -1,5 +1,6 @@
 /* Tailwind v4 only; no global Preflight. */
-@import "../../../tradelink-quotation-layout.css";
+@import "../../../tradelink-document-editor-layout.css";
+@import "../../../tradelink-portal-visual.css";
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
@@ -3140,4 +3141,13 @@ html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app
   .tl-payment-bank-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Keep refresh action text readable even when shared secondary-button styles are loaded later. */
+html:not([data-aps-monday-theme="dark"]) :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(button[data-action="tradelink-activity-refresh"],button[data-action="tradelink-analytics-refresh"]) {
+  color: #172033 !important;
+  background-color: #ffffff !important;
+}
+html:not([data-aps-monday-theme="dark"]) :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(button[data-action="tradelink-activity-refresh"],button[data-action="tradelink-analytics-refresh"]):hover:not(:disabled) {
+  background-color: #edf2ff !important;
 }
