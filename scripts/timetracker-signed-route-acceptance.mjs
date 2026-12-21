@@ -6,6 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
+import { profileSignedClock } from './timetracker-clock-entry-profile.mjs';
 import { chromium } from 'playwright';
 import { WORK_MANAGEMENT_BOARD_IDS } from '../frontend/workspace-application-ownership.js';
 import { TIMETRACKER_SHARED_OJT_USER_ID } from '../frontend/apps/TimeTracker/time-tracker-ojt.js';
@@ -48,7 +49,9 @@ const server=createServer(async(req,res)=>{
       const source=await readFile(file,'utf8');
       assert.equal(source.split(loader).length,2);
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
-        source.replace(loader,loader+'\n globalThis.timeTrackerLegacyCalls.push({boardId,tab});'));
+        source.replace(loader,loader+'\n globalThis.timeTrackerLegacyCalls.push({boardId,tab});')
+          .replace('const startupCriticalPath=createStartupCriticalPath();',
+            'const startupCriticalPath=createStartupCriticalPath();globalThis.clockStartupSample=()=>startupCriticalPath.snapshot();'));
     }
     res.writeHead(200,{'content-type':mime[extname(file)]||'application/octet-stream'});
     createReadStream(file).pipe(res);
@@ -154,6 +157,7 @@ try{
   await applicationRole(hr,'HR');
   await applicationRole(ojt,'Employee');
   await db.query("insert into private.tt_employee_departments(workspace_id,user_id,department,changed_by) values($1,$2,'OJT',$2) on conflict (workspace_id,user_id) do update set department=excluded.department",[workspaceId,ojt.id]);
+  await db.query("insert into private.tt_employee_departments(workspace_id,user_id,department,changed_by) values($1,$2,'Information Technology',$2) on conflict (workspace_id,user_id) do update set department=excluded.department",[workspaceId,employee.id]);
   await boardAccess(boardId,ojt);
   const internId=await sharedIntern(ojt);
   const standalone=randomUUID();
@@ -229,6 +233,10 @@ try{
   assert.equal(stateReads,directReads,'OT → Log must not repeat the signed module-state snapshot');
   await noLegacy(page);
   console.log('PASS: signed OT → Log reused its full snapshot ('+(Date.now()-start)+' ms observed)');
+
+  stage='signed Clock entry and Clock to Log profile';
+  await profileSignedClock({page,origin,api,home,attendanceId,noLegacy});
+
 
   stage='HR signed attendance and OT';
   const manager=await signIn(hr);
