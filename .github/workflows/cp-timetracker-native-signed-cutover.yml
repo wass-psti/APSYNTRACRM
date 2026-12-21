@@ -30,7 +30,12 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run pretest
-          npx playwright install --with-deps chromium
+          BROWSER="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$BROWSER" ] && "$BROWSER" --version; then
+            printf 'CHROME_BIN=%s\n' "$BROWSER" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
           npm install --prefix "$TIMETRACKER_TEST_DEPS" --no-audit --no-fund pg@8.16.3
       - name: Replay registered migrations on isolated Supabase
         env:

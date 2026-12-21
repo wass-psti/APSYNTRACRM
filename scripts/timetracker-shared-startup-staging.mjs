@@ -137,7 +137,7 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
    await stageContext?.close().catch(()=>{});stageContext=null;
   }
   const checks=await runNode(root,'scripts/run-release-browser-checks.mjs',[origin],
-   {CHROME_BIN:chromium.executablePath()});
+   {CHROME_BIN:process.env.CHROME_BIN||chromium.executablePath()});
   const ready=Boolean(timing&&timing.improvement>=.30&&timing.logAfter<=timing.logBefore&&
    appChecks.length===5&&appChecks.every(row=>row.passed)&&checks.code===0);
   console.log('TT_STAGING_GATE '+JSON.stringify({ready,appChecks,timing,releaseBrowserPassed:checks.code===0}));
