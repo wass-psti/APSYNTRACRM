@@ -30,23 +30,34 @@ const db=new Client({connectionString:dbUrl});
 const root=process.cwd();
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
 const loader='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
+const appSource=await readFile(resolve(root,'frontend/app.js'),'utf8');
+const trial=JSON.parse(await readFile(resolve(root,'scripts/fixtures/timetracker-clock-entry-trial.json'),'utf8'));
+let trialApp=appSource;
+for(const {before,after} of trial){
+ assert.equal(trialApp.split(before).length,2,'The isolated Clock trial no longer matches the checked-in host');
+ trialApp=trialApp.replace(before,()=>after);
+}
+assert.match(trialApp,/function prepareTimeTrackerClockEntry\(/);
 let origin,browser;
 const server=createServer(async(req,res)=>{
   try{
-    const path=new URL(req.url,origin).pathname;
+    const url=new URL(req.url,origin);
+    const path=url.pathname;
     if(path==='/frontend/config.js'){
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
         'export const SUPABASE_URL='+JSON.stringify(api)+';export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';export const APP_NAME="APSYNTRA CRM";');
     }
     if(path==='/'||path==='/index.html'){
-      const html=(await readFile(resolve(root,'index.html'),'utf8')).replace(/connect-src ([^;]+);/,(_,sources)=>
+      let html=(await readFile(resolve(root,'index.html'),'utf8')).replace(/connect-src ([^;]+);/,(_,sources)=>
         'connect-src '+sources.replace(/(?:https|wss):\/\/[^\s;]+\.supabase\.co\s*/g,'')+' '+api+' '+api.replace(/^http/,'ws')+';');
+      if(url.searchParams.get('clock-variant')==='after')
+       html=html.replace(/(src="\.\/frontend\/app\.js\?v=[^"]+)"/,'$1&clock-trial=true"');
       return res.writeHead(200,{'content-type':'text/html'}).end(html);
     }
     const file=resolve(root,'.'+path);
     if(!file.startsWith(root+sep)||!(await stat(file)).isFile())return res.writeHead(404).end();
     if(path==='/frontend/app.js'){
-      const source=await readFile(file,'utf8');
+      const source=url.searchParams.has('clock-trial')?trialApp:appSource;
       assert.equal(source.split(loader).length,2);
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
         source.replace(loader,loader+'\n globalThis.timeTrackerLegacyCalls.push({boardId,tab});')
@@ -235,7 +246,7 @@ try{
   console.log('PASS: signed OT → Log reused its full snapshot ('+(Date.now()-start)+' ms observed)');
 
   stage='signed Clock entry and Clock to Log profile';
-  await profileSignedClock({page,origin,api,home,attendanceId,noLegacy});
+  await profileSignedClock({page,origin,api,home,attendanceId,noLegacy,compare:true});
 
 
   stage='HR signed attendance and OT';
