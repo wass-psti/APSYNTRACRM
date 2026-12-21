@@ -274,7 +274,8 @@ try{
   stage='staging-only local Worker and signed cross-app release checks';
   await applicationRole(employee,'Admin','order-intake');
   await applicationRole(employee,'User','tradelink');
-  await applicationRole(employee,'REQUESTOR','fund-released-tracker');
+  // Fund Tracker uses the existing central application assignment plus its signed domain membership.
+  await db.query("insert into public.module_role_assignments(user_id,module_id,role,enabled,assigned_by) values($1,'fund-released-tracker','REQUESTOR',true,$1) on conflict(user_id,module_id) do update set role=excluded.role,enabled=true",[employee.id]);
   await boardAccess(WORK_MANAGEMENT_BOARD_IDS.tradelink,employee);
   await boardAccess(WORK_MANAGEMENT_BOARD_IDS.frt,employee);
   await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status,display_name) values($1,$2,'REQUESTOR',true,'active','Staging Fund Requestor') on conflict(workspace_id,user_id) do update set role=excluded.role,enabled=true,status='active'",[workspaceId,employee.id]);
