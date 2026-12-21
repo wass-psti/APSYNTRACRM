@@ -1,3 +1,5 @@
+import {renderGroupMenu} from './board/presentation/group-menu.js';
+const pinnedGroupCounts=new Set();
 import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
 import {FORM_DISMISS_EVENT,isOverlayDismissClick} from './form-dismissal.js';
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
@@ -60,7 +62,7 @@ import {runPendingTimeTrackerAutoClockout} from './apps/TimeTracker/time-tracker
 import {readTimeTrackerLocationPreference,saveTimeTrackerLocationPreference,readTimeTrackerViewPreference,saveTimeTrackerViewPreference} from './apps/TimeTracker/time-tracker-preferences.js';
 import {avatarPreviewMarkup,mountAvatarPreview,stopAvatarPreview,mergeProfileAvatarContext} from './profile-avatar.js';
 import {ProfileAvatarClient} from './profile-avatar-client.js';
-import {mountAvatarImages} from './profile-avatar.js';
+import {avatarImageMarkup,mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-form-dismissal-01a';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
@@ -242,7 +244,7 @@ import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLay
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7';
 import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7';
 import {renderTeamBoardHeader,renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
-import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5';
+import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10';
 import {renderTeamBoardStatus} from './board/presentation/team-board-colors.js?v=team-boards-r143e5';
 import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e7';
 import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler,compareRecoveryRevisions} from './board/services/team-group-recovery.js?v=team-boards-r143e4c';
@@ -299,7 +301,7 @@ import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncT
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
-import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205';
+import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205-r143e10';
 import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02a2-20261205';
 import {startGlobalSearch} from './global-search.js?v=cp-native-application-discovery-01a';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
@@ -2958,6 +2960,19 @@ function groupHeading(group,count){
  const board=state.board?.board;
  const showOrdinaryCounts=!!board&&state.tab==='items'&&!isStandaloneApplicationBoard(board)&&
   !isProtectedBoard(board)&&!moduleByBoardName(board.name);
+ const countKey=showOrdinaryCounts?boardGroupCollapseKey('count-visibility'):'';
+ const hoverOnly=!pinnedGroupCounts.has(countKey);
+ const localMenu=showOrdinaryCounts?renderGroupMenu({
+  id:group.id,title:group.title||'Group',collapsed,hoverOnly,
+  label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',
+  editable:canManuallyEditBoard(board,state.edit),groupOperations:canManuallyEditBoard(board,state.edit),
+  canSelect:!collapsed&&items.length>0,allSelectable:state.board.pagination?.loaded===true&&!state.board.pagination.has_more&&count===activeCount&&archivedCount===0,
+  canDelete:ordinaryDelete&&persistedCount!==null,canArchive:ordinaryDelete&&persistedCount!==null,
+  canCollapseSubitems:true,canExport:state.edit
+ }).replace('data-action="group-delete-empty"','data-action="team-group-trash"')
+ .replace('data-action="group-archive-empty"','data-action="team-group-archive"')
+ .replace('data-action="group-export-excel"','data-action="team-group-excel"')
+ .replace('data-mb126-choose',state.boardManage?'data-action="group-move-board" data-id="'+id+'"':'disabled'):'';
  const recoveryActions=()=>ordinaryDelete&&showOrdinaryCounts?
   '<button type="button" data-action="team-group-archive" data-id="'+id+'">Archive group</button>'+
   '<button type="button" data-action="team-group-trash" data-id="'+id+'">Move group to Trash</button>':'';
@@ -2996,7 +3011,7 @@ function groupHeading(group,count){
     groupId:group.id,groupTitle:group.title||'Group',itemCount:totalCount,
     countLabel:showOrdinaryCounts&&state.board?.pagination?.loaded===true?groupCountLabel:null,
     showColumnLabels:showOrdinaryCounts})+
-   (state.edit?'<details class="board-group-actions board-collapsed-group-menu"><summary aria-label="Actions for '+displayTitle+'">⋯</summary>'+
+   (showOrdinaryCounts?localMenu:state.edit?'<details class="board-group-actions board-collapsed-group-menu"><summary aria-label="Actions for '+displayTitle+'">⋯</summary>'+
     '<div class="board-group-actions-list"><button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
     '<button type="button" data-action="board-group-toggle" data-id="'+id+'">Expand group</button>'+
     '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
@@ -3006,12 +3021,12 @@ function groupHeading(group,count){
      managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
     '</div></details>':'')+'</section>';
  }
- return '<div class="group-heading'+(collapsed?' is-collapsed':'')+(showOrdinaryCounts?' r143e5-group-heading mb123-group-heading'+(state.board?.pagination?.has_more===true?'':' r143e5-hover-count'):'')+'" data-group-id="'+id+
+ return '<div class="group-heading'+(collapsed?' is-collapsed':'')+(showOrdinaryCounts?' r143e5-group-heading mb122-group-heading mb123-group-heading'+(!hoverOnly||state.board?.pagination?.has_more===true?'':' r143e5-hover-count'):'')+'" data-group-id="'+id+
   '" data-group-collapsed="'+collapsed+'"'+(showOrdinaryCounts?' data-board-reference-tone="'+tone+'"':'')+accent+'>'+
-  '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(showOrdinaryCounts?teamBoardIcon(collapsed?'chevron-right':'chevron-down'):(collapsed?'▸':'▾'))+'</button><h3>'+displayTitle+'</h3>'+
+  localMenu+'<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(showOrdinaryCounts?teamBoardIcon(collapsed?'chevron-right':'chevron-down'):(collapsed?'▸':'▾'))+'</button><h3>'+displayTitle+'</h3>'+
   (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">✎ <span>Edit name</span></button>':'')+
   (state.board?.pagination?.loaded===true?'<small>'+e(groupCountLabel)+'</small>':'')+
-  (state.edit?'<details class="board-group-actions"><summary aria-label="Actions for '+displayTitle+
+  (!showOrdinaryCounts&&state.edit?'<details class="board-group-actions"><summary aria-label="Actions for '+displayTitle+
    '" title="Group actions">⋮</summary><div class="board-group-actions-list">'+
    '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
    '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
@@ -3857,7 +3872,7 @@ function boardPage(){
  ${teamDesign?renderTeamBoardHeader(b):'<h1>'+e(b.name)+'</h1><p>'+e(publicBoardDescription(b))+'</p>'}</div>
  <div class="head-actions">
  ${isMaterialSourcingBoard(b)&&state.edit&&['items','sourcing'].includes(state.tab)?'<button class="primary" data-action="mrh-new-part">＋ New part number</button>':''}
- ${teamDesign?renderTeamBoardQuickActions(name(),initials(name())):''}
+ ${teamDesign?renderTeamBoardQuickActions(name(),initials(name())).replace('aria-hidden="true">'+e(initials(name()))+'</span>','aria-hidden="true">'+avatarImageMarkup(initials(name()),{path:state.context?.profile?.avatar_path,userId:state.context?.user_id})+'</span>'):''}
  ${boardInviteControl(normalizeBoardPeople(state.board,{boardId:b.id,workspaceId:b.workspace_id}))}
  ${boardToolbarMore}
  </div></div>
@@ -12985,9 +13000,10 @@ async function action(name,button){
  case 'board-activity':{await openBoardActivity();break;}
  case 'team-group-duplicate':
  case 'team-group-duplicate-updates':
+ case 'group-move-board':
  case 'team-group-move':{
   button.closest('details')?.removeAttribute('open');
-  await openTeamGroupOperation(button.dataset.id,button.dataset.action==='team-group-move'?'move':button.dataset.action==='team-group-duplicate-updates'?'updates':'items');break;
+  await openTeamGroupOperation(button.dataset.id,(button.dataset.action==='group-move-board'||button.dataset.action==='team-group-move')?'move':button.dataset.action==='team-group-duplicate-updates'?'updates':'items');break;
  }
  case 'team-group-excel':{button.closest('details')?.removeAttribute('open');await exportTeamGroup(button.dataset.id);break;}
  case 'team-group-recovery':{button.closest('details')?.removeAttribute('open');showTeamGroupRecovery();break;}
@@ -18338,6 +18354,21 @@ async function action(name,button){
   }finally{state.boardLifecycleBusy=false;}
   break;
  }
+case 'group-count-visibility':{
+ if(!usesTeamBoardDesign(state.board?.board,state.tab))return;
+ const key=boardGroupCollapseKey('count-visibility');
+ if(pinnedGroupCounts.has(key))pinnedGroupCounts.delete(key);else pinnedGroupCounts.add(key);
+ render();break;
+}
+case 'group-collapse-subitems':{
+ if(state.board?.items?.some(item=>item.group_id===button.dataset.id&&item.id===teamSubitemPanel?.parentId))closeTeamSubitems();
+ break;
+}
+case 'group-duplicate':{
+ if(!usesTeamBoardDesign(state.board?.board,state.tab)||!state.edit)return;
+ await openTeamGroupOperation(button.dataset.id,button.dataset.mode==='updates'?'updates':'items');break;
+}
+case 'group-color-edit':
 case 'group-inline-edit':{
  // Open immediately during the originating user gesture. Waiting for a second
  // permission RPC here can leave the menu dismissed with no visible editor.
@@ -18349,10 +18380,11 @@ case 'group-inline-edit':{
  state.groupEditId=groupId;
  render();
  const editor=root.querySelector('[data-group-inline-form="'+groupId+'"] input');
- editor?.focus();editor?.select();
+ if(button.dataset.action==='group-color-edit')editor?.form?.querySelector('[name="accent"]')?.focus();
+ else {editor?.focus();editor?.select();}
  break;
 }
-case 'group-inline-cancel':{if(!state.groupEditBusy){state.groupEditId=null;render();}break;}
+case 'group-inline-cancel' :{if(!state.groupEditBusy){state.groupEditId=null;render();}break;}
 case 'group-select-visible':{
  if(!activeBoardLayout())return;
  const visible=visibleGroupSelectionIds(button.dataset.id);

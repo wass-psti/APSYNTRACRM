@@ -1,3 +1,4 @@
+import {installGroupSubmenus} from './board/presentation/group-menu.js';
 /** Global three-dot action menus — accessible progressive enhancement.
  * Native <details> and existing signed data-action handlers remain authoritative.
  * Floating UI shares the strict-CSP, pinned loader with select-experience.js.
@@ -5,7 +6,7 @@
  * No new permissions, remote data access, inline styles or CSSOM mutations.
  */
 import {loadPinnedFloatingUI} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
-import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
+import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205-r143e10';
 import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a2-20261205';
 import {lucideNodes} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
@@ -290,6 +291,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
   details.classList.add('aps-action-surface');
   menu.classList.add('aps-action-popover');
   enhanceVisuals(trigger,menu,{replaceTrigger:true});
+  const groupSubmenus=details.classList.contains('mb123-group-menu')?installGroupSubmenus(menu):null;
   const releaseTrigger=registerDropdownTrigger(trigger);
   let stopPosition=null,stopForeground=null,stopManager=null,shown=false;
   const close=(focus=false)=>{
@@ -303,7 +305,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
    stopPosition?.();stopPosition=null;
    stopForeground?.();stopForeground=null;
    stopManager?.();stopManager=null;
-   abort.abort();releaseTrigger();
+   groupSubmenus?.destroy();abort.abort();releaseTrigger();
    controllers.delete(details);
   }};
   function sync(){
@@ -311,7 +313,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
    if(shown===open&&trigger.getAttribute('aria-expanded')===String(open))return;
    trigger.setAttribute('aria-expanded',String(open));
    if(!open){
-    shown=false;keyboard.cancelFocus();
+    shown=false;groupSubmenus?.hide();keyboard.cancelFocus();
     stopPosition?.();stopPosition=null;
     stopForeground?.();stopForeground=null;
     stopManager?.();stopManager=null;
@@ -322,7 +324,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
     // Read-only board notices need the same placement and dismissal as commands.
     if(hasItems||menu.querySelector('.board-card-actions-info')){
      stopForeground=showForegroundPopover(menu,trigger,{
-      kind:'action',onDismiss:reason=>close(reason==='escape'),onPlaced:keyboard.onPlaced,
+      groupSide:!!groupSubmenus,kind:'action',onDismiss:reason=>close(reason==='escape'),onPlaced:keyboard.onPlaced,
       onPlacementFailure:()=>close(false)
      });
      if(!stopForeground){

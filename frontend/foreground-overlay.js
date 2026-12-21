@@ -237,6 +237,7 @@ export function showForegroundPopover(menu, trigger, {
   gap = null,
   padding = null,
   maxHeight = 370,
+  groupSide = false,
   allowAnchorFallback = false
 } = {}) {
   const doc = menu?.ownerDocument;
@@ -255,6 +256,7 @@ export function showForegroundPopover(menu, trigger, {
   if (!menu.id) menu.id = 'aps-foreground-' + (++surfaceSequence);
   const resolvedPlacement = placement || (kind === 'action' ? 'bottom-end' : 'bottom-start');
   const align = resolvedPlacement.endsWith('-end') ? 'end' : 'start';
+  if (groupSide) maxHeight = 1000;
   const placementRule = createPlacementRule(doc, menu, maxHeight);
   const anchorFallback = !placementRule && kind === 'menu' &&
     allowAnchorFallback && supportsCssAnchorPositioning(doc);
@@ -332,7 +334,7 @@ export function showForegroundPopover(menu, trigger, {
     const before = menu.getBoundingClientRect();
     const viewport = currentViewport(win);
     if (placementRule) {
-      const position = calculateMenuPlacement(anchor, before, viewport, {
+      const position = groupSide ? calculateGroupMenuPlacement(anchor,before,viewport) : calculateMenuPlacement(anchor, before, viewport, {
         gap: resolvedGap, padding: resolvedPadding, maxHeight, align
       });
       if (!position || !placementRule.place(position)) {
@@ -344,7 +346,7 @@ export function showForegroundPopover(menu, trigger, {
     const validPosition = anchorFallback
       ? isMenuAdjacentToAnchor(anchor, after) &&
         isMenuInsideViewport(after, viewport)
-      : isForegroundPositionValid(anchor, after, viewport) &&
+      : (groupSide ? groupMenuPositionValid(anchor,after,viewport) : isForegroundPositionValid(anchor, after, viewport)) &&
         isMenuInsideViewport(after, viewport);
     if (validPosition) {
       menu.classList.remove('aps-foreground-pending');
@@ -403,3 +405,20 @@ export function showForegroundPopover(menu, trigger, {
   }
   return cleanup;
 }
+export function calculateGroupMenuPlacement(anchor,menu,viewport,{padding=10}={}){
+ if(!anchor||!menu||!viewport)return null;
+ const nums=[anchor.left,anchor.top,anchor.right,anchor.bottom,menu.width,menu.height,viewport.width,viewport.height];
+ if(!nums.every(Number.isFinite)||anchor.right<=anchor.left||anchor.bottom<=anchor.top||menu.width<=0||menu.height<=0)return null;
+ const left=(Number(viewport.left)||0)+padding,top=(Number(viewport.top)||0)+padding;
+ const right=left+viewport.width-2*padding,bottom=top+viewport.height-2*padding;
+ if(right-left<menu.width-1||bottom-top<40||anchor.right<=left||anchor.left>=right||anchor.bottom<=top||anchor.top>=bottom)return null;
+ const height=Math.min(menu.height,bottom-top);
+ const x=anchor.right+menu.width<=right?anchor.right:anchor.left-menu.width>=left?anchor.left-menu.width:Math.max(left,Math.min(anchor.right,right-menu.width));
+ const y=Math.max(top,Math.min(anchor.top,bottom-height));
+ return Object.freeze({left:Math.round(x*100)/100,top:Math.round(y*100)/100,maxHeight:Math.round((bottom-top)*100)/100,width:menu.width,placement:'group-side'});
+}
+function groupMenuPositionValid(anchor,menu,viewport){
+ const expected=calculateGroupMenuPlacement(anchor,menu,viewport);
+ return !!expected&&Math.abs(menu.left-expected.left)<=2&&Math.abs(menu.top-expected.top)<=2&&menu.height<=expected.maxHeight+2;
+}
+
