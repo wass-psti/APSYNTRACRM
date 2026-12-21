@@ -3805,7 +3805,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   #search-board-items.aps-search-source {
   /* The shared Lucide icon and clear button replace the standalone decoration. */
-  padding-inline: 37px 40px !important;
+  padding-inline: 37px 45px !important;
 }
 
 #app#app
