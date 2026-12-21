@@ -49,7 +49,7 @@ import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intak
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js?v=cp-oi-overview-read-01';
 import {canReadOrderIntakeOverview,readOrderIntakeOverview} from './order-intake-overview-read.js';
-import {renderOrderIntake} from './order-intake-ui.js?v=cp-oi-list-page-01';
+import {renderOrderIntake,renderOrderIntakeSavedRecord} from './order-intake-ui.js?v=cp-oi-saved-record-01';
 import {canPageOrderIntake,createOrderIntakeListState,readAllMatchingOrderIntakeRows} from './order-intake-list-page.js';
 import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
@@ -865,27 +865,34 @@ function clearOrderIntake(){
  orderIntakeEditorGeneration++;orderIntakeCreateSave=null;orderIntakeCreateScope=null;
  orderIntakeRead.clear();orderIntakeArchived.clear();orderIntakeOverviewRead.clear();orderIntakeListRead.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
 }
-async function loadOrderIntakeRecord(route,scope,{background=false}={}){
+async function loadOrderIntakeRecord(route,scope,{background=false,prioritizeRecord=false}={}){
  orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
  const run=++orderIntakeRecordRun;
  if(!route.recordId){orderIntakeRecord=null;return;}
- if(!background){orderIntakeRecord={busy:true};render();}
+ const currentRoute=()=>run===orderIntakeRecordRun&&orderIntakeCurrent(scope)&&
+  orderIntakeRoute===route&&location.hash===route.canonicalHash;
+ if(!background){orderIntakeRecord={busy:true,prioritized:prioritizeRecord};render();}
  else if(!orderIntakeRecord)orderIntakeRecord={busy:true};
  try{
   const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
   const row=await client.detail(route.recordId,{includeArchived:route.section==='archived'});
   if(route.section==='archived'&&row.archived!==true)throw new Error('This order is no longer archived. Open All Orders.');
+  if(!currentRoute())return;
+  if(row.id!==route.recordId||row.workspace_id!==state.context?.workspace_id)throw new Error('Order record unavailable.');
+  if(prioritizeRecord){
+   orderIntakeRecord={row,supplementalPending:true,prioritized:true};
+   render();
+  }
   const [activity,expenseResult,documents]=await Promise.all([
    client.operationalActivity(row).catch(error=>({error:errorMessage(error)})),
    client.linkedExpenses(row).then(linkedExpenses=>({linkedExpenses})).catch(error=>
     error?.code==='PGRST202'||Number(error?.status)===404?{}:{linkedExpensesError:true}),
    client.documentTrace(row).catch(()=>({error:true}))
   ]);
-  if(row.id!==route.recordId||row.workspace_id!==state.context?.workspace_id)throw new Error('Order record unavailable.');
-  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope)){
-   orderIntakeRecord={row,activity,documents,...expenseResult};
+  if(currentRoute()){
+   orderIntakeRecord={row,activity,documents,...expenseResult,prioritized:prioritizeRecord};
    if(expenseResult.linkedExpenses||expenseResult.linkedExpensesError){
-    const current=()=>run===orderIntakeRecordRun&&orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===row.id;
+    const current=currentRoute;
     orderIntakeExpenseRefresh=createLinkedExpenseRefresh({
      read:()=>client.linkedExpenses(row),isCurrent:current,isVisible:()=>!document.hidden,
      apply:({summary,error})=>{
@@ -901,10 +908,10 @@ async function loadOrderIntakeRecord(route,scope,{background=false}={}){
    }
   }
  }catch(error){
-  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))orderIntakeRecord={error:errorMessage(error)};
+  if(currentRoute())orderIntakeRecord={error:errorMessage(error),prioritized:prioritizeRecord};
  }
- if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope)){
-  if(background)renderBackground();else render();
+ if(currentRoute()){
+  if(background||prioritizeRecord)renderBackground();else render();
  }
 }
 // A record action is not a navigation request. Load fresh details without
@@ -4470,9 +4477,13 @@ function render(){
   const scope=orderIntakeScope(),route=orderIntakeRoute;
   const snapshot=orderIntakeCurrent(scope)?currentOrderIntakeRead().read(scope):null;
   let candidate=null;
-  shell(!snapshot||(snapshot.busy&&!snapshot.rows?.length)?sharedApplicationLoading():renderOrderIntake({route,snapshot,
-   record:orderIntakeCurrent(scope)?orderIntakeRecord:null,tableState:orderIntakeTable,
-   onRegistryModel:props=>{candidate=props;}}));
+  if(!snapshot||(snapshot.busy&&!snapshot.rows?.length)){
+   shell(orderIntakeCurrent(scope)&&orderIntakeRecord?.prioritized?
+    renderOrderIntakeSavedRecord(route,orderIntakeRecord):sharedApplicationLoading());
+  }else{
+   shell(renderOrderIntake({route,snapshot,record:orderIntakeCurrent(scope)?orderIntakeRecord:null,
+    tableState:orderIntakeTable,onRegistryModel:props=>{candidate=props;}}));
+  }
   if(candidate)mountOrderIntakePresentation(candidate,scope,snapshot,route);
   else if(snapshot&&route.section!=='workflow')void prepareOrderIntakeRegistryReact();
  }
@@ -9709,6 +9720,13 @@ async function onRoute(){
   const scope=orderIntakeScope();
   resetOrderIntakeDrag();
   if(orderIntakeCurrent(scope))saveOrderIntakePreference(scope,nextRoute);
+  if(entering&&nextRoute.recordId){
+   // The saved drawer should not wait for dashboard or register pages it covers.
+   await loadOrderIntakeRecord(nextRoute,scope,{prioritizeRecord:true});
+   if(orderIntakeCurrent(scope)&&orderIntakeRoute===nextRoute&&location.hash===nextRoute.canonicalHash)
+    await currentOrderIntakeRead().open(scope,completeOrderIntakeView());
+   return;
+  }
   const read=currentOrderIntakeRead().open(scope,completeOrderIntakeView());
   const record=loadOrderIntakeRecord(nextRoute,scope);
   render();

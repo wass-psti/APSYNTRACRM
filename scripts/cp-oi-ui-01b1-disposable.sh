@@ -57,6 +57,12 @@ if [[ "${OI_VERIFY_OVERVIEW:-0}" == 1 ]]; then
   run <<SQL
 CREATE ROLE authenticator LOGIN PASSWORD '$DB_PASSWORD';
 GRANT authenticated,anon TO authenticator;
+CREATE FUNCTION public.has_module_access(p_module_id text) RETURNS boolean
+LANGUAGE sql STABLE AS \$\$
+ SELECT public.has_module_access(p_module_id,auth.uid())
+\$\$;
+REVOKE ALL ON FUNCTION public.has_module_access(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_module_access(text) TO authenticated;
 SQL
   JWT_SECRET=$(openssl rand -hex 48)
   docker run -d --network "$NET" --name "$REST" -p 127.0.0.1::3000 \
