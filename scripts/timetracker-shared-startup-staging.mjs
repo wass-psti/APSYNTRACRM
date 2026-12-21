@@ -47,7 +47,7 @@ function relocate(path,root){
  return file;
 }
 
-export async function verifyStagedStartup({root,api,config,signIn,employee,alternate,attendanceId,standaloneId}){
+export async function verifyStagedStartup({root,api,config,signIn,employee,alternate,workspaceId,attendanceId,standaloneId}){
  assert.equal(process.env.GITHUB_ACTIONS,'true','This stage must use a disposable CI runner');
  assert.equal(new URL(api).hostname,'127.0.0.1','Staging must use loopback Auth');
  await ensureFreePort();
@@ -55,13 +55,24 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
  const assets=resolve(dir,'assets'),site=resolve(assets,'APSYNTRACRM');
  let worker,stop,stageContext;
  try{
-  const pack=await runNode(root,'scripts/package-cloudflare-assets.mjs');
+  // Some prebuilt application hosts embed the build-time public config
+  // (including Chatroom storage). Build them with the same disposable endpoint
+  // as the signed shell, then restore the checkout before continuing.
+  const sourceConfig=resolve(root,'frontend/config.js');
+  const originalConfig=await readFile(sourceConfig);
+  let pack;
+  try{
+   await writeFile(sourceConfig,config);
+   pack=await runNode(root,'scripts/package-cloudflare-assets.mjs');
+  }finally{await writeFile(sourceConfig,originalConfig);}
   assert.equal(pack.code,0,'The existing static asset packager failed');
   await cp(resolve(root,'.cloudflare-build'),assets,{recursive:true});
   const configTarget=resolve(site,'frontend/config.js');
   const entry=resolve(site,'index.html');
   const reference=secureHtml(await readFile(entry,'utf8'),api);
   await writeFile(configTarget,config);
+  const mediaHost=await readFile(resolve(site,'frontend/apps/Chatroom/ui/generated/chatroom-react-host.js'),'utf8');
+  assert.ok(mediaHost.includes(api),'Packaged Chatroom storage must use the disposable endpoint');
   await writeFile(resolve(site,'reference.html'),reference);
 
   const bundled=await buildDisposableClockBundle({
@@ -127,6 +138,18 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
   try{
    const signed=await signIn(employee,undefined,origin,prefix);
    stageContext=signed.context;
+   const authorized=async(name,data)=>{
+    const response=await signed.context.request.post(api+'/rest/v1/rpc/'+name,{headers:signed.headers,data});
+    return {status:response.status(),body:await response.json().catch(()=>null)};
+   };
+   const [native,bootstrap]=await Promise.all([
+    authorized('native_fund_tracker_context',{}),
+    authorized('frt_bootstrap',{p_workspace_id:workspaceId})
+   ]);
+   console.log('TT_STAGING_FRT_SCOPE '+JSON.stringify({native:native.status,bootstrap:bootstrap.status,
+    role:bootstrap.body?.membership?.role??null,
+    companies:Array.isArray(bootstrap.body?.companies)?bootstrap.body.companies.map(x=>x.code):[],
+    code:bootstrap.body?.code??native.body?.code??null}));
    const referenceChecks=await checkSignedApps({page:signed.page,attendanceId,standaloneId,entry:'reference'});
    const candidateChecks=await checkSignedApps({page:signed.page,attendanceId,standaloneId,entry:''});
    appChecks=candidateChecks.map((row,index)=>({...row,referencePassed:referenceChecks[index]?.passed===true,
@@ -176,9 +199,9 @@ async function checkSignedApps({page,attendanceId,standaloneId,entry}){
    await p.locator('.aps-tradelink-app[data-tl-section="documents"]').waitFor();
    await p.locator('#tl-domain-repository-title').waitFor();
   }],
-  ['Fund Tracker','#/fund-tracker',async p=>{
+  ['Fund Tracker','#/fund-tracker?company=WAO',async p=>{
    await p.getByText('Fund Tracker',{exact:true}).first().waitFor();
-   await p.getByRole('button',{name:/New Fund Request/i}).first().click();
+   await p.locator('[data-frt-section="new"]:visible').or(p.getByRole('button',{name:/New Fund Request/i})).first().click();
    await p.locator('[data-frt-wizard-progress]').waitFor();
   }],
   ['TimeTracker saved attendance','#/time-tracker/attendance/'+attendanceId,async p=>{
