@@ -75,7 +75,12 @@ try {
         body: html,
       }),
     );
-    await page.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
+    // The fixture must be styled before comparing scroll and row geometry.
+    await page.goto(fixtureUrl, { waitUntil: "load" });
+    assert.ok(
+      await page.locator('link[rel="stylesheet"]').evaluate((link) => !!link.sheet),
+      "Order Intake fixture stylesheet did not load",
+    );
     const result = await page.evaluate(
       async ({ rows, userId, workspaceId }) => {
         const [
@@ -167,6 +172,9 @@ try {
           throw Error(
             "Expected Order Intake table, filter, selection, menu and drawer controls",
           );
+        // Trigger layout for the mounted table before waiting on its fonts.
+        table.getBoundingClientRect();
+        await document.fonts.ready;
         menu.open = true;
         checkbox.checked = true;
         secondCheckbox.checked = true;

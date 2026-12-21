@@ -16,6 +16,7 @@ on:
       - ".gitignore"
       - ".github/workflows/apsyntra-frontend.yml"
       - "scripts/run-release-browser-checks.mjs"
+      - "scripts/cp-oi-react-01a-worker-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
       - ".prettierignore"
       - "eslint.config.js"
@@ -247,6 +248,7 @@ on:
       - "supabase/migration-source-manifest.json"
       - ".github/workflows/apsyntra-frontend.yml"
       - "scripts/run-release-browser-checks.mjs"
+      - "scripts/cp-oi-react-01a-worker-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
   workflow_dispatch:
 jobs:
