@@ -8,6 +8,7 @@ import {formatTimeTrackerClock as clock,formatTimeTrackerDateTime} from './time-
 import {classifyTimeTrackerMonitor,formatMonitorDuration,summarizeTimeTrackerMonitorHistory} from './time-tracker-monitor.js';
 import {memberAvatarContent} from './member-avatars.js';
 import {timeTrackerLogRowsForSnapshot,timeTrackerLogHours,timeTrackerLogOtDays} from './time-tracker-log.js';
+import {timeTrackerSortHeader,timeTrackerSortIconMarkup} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {timeTrackerReportLeaveRows,timeTrackerReportLeaveHours,timeTrackerReportLeaveLabel} from './apps/TimeTracker/time-tracker-report-leave.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const H=3600000,D=86400000;
@@ -27,7 +28,8 @@ const header=(title,desc,actions='')=>'<header class="ttr-head"><div><h2>'+esc(t
 const metric=(label,value,detail='',tone='')=>'<article class="ttr-metric '+(tone?'ttr-metric-'+tone:'')+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></article>';
 const metrics=items=>'<div class="ttr-metrics">'+items.map(x=>metric(...x)).join('')+'</div>';
 const panel=(title,html,extra='')=>'<section class="ttr-panel"><header><h3>'+esc(title)+'</h3>'+extra+'</header>'+html+'</section>';
-const table=(headers,rows,footer='')=>'<div class="ttr-table-scroll"><table class="ttr-table"><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">No authorized records.</td></tr>')+'</tbody>'+footer+'</table></div>';
+// A header is text, or {html,ariaSort} for a cell with its own controls (already escaped).
+const table=(headers,rows,footer='')=>'<div class="ttr-table-scroll"><table class="ttr-table"><thead><tr>'+headers.map(h=>h&&typeof h==='object'?'<th scope="col"'+(h.ariaSort?' aria-sort="'+esc(h.ariaSort)+'"':'')+'>'+h.html+'</th>':'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">No authorized records.</td></tr>')+'</tbody>'+footer+'</table></div>';
 const bars=(items,unit='')=>{
  const max=Math.max(1,...items.map(i=>i.value));
  return '<svg class="ttr-bars" viewBox="0 0 560 155" role="img" aria-label="Bar chart">'+items.map((x,i)=>{
@@ -122,6 +124,12 @@ export function renderReferenceOverview(snapshot,now,filters={}){
  return wrap('overview',body+panel('Today’s attendance records',controls+sessionTable(selected),btn('Export attendance','tt-overview-export',selected.length?'':'disabled'))+
  '<div class="ttr-grid">'+panel('Clock-ins by hour',bars((o.hourly||[]).map(x=>({label:x.hour+':00',value:x.count}))))+panel('Active work locations',table(['Location','Employees'],(o.locations||[]).map(x=>[esc(x.location),esc(x.count)])))+'</div>');
 }
+/** CP-TT-SORT-PREF-01: the Reports Date column toggles newest/oldest first for this user. */
+function reportDateHeader(order){
+ const s=timeTrackerSortHeader(order);
+ return {ariaSort:s.ariaSort,html:'<button type="button" class="tt-sort-header" data-action="tt-report-sort-toggle" title="'+esc(s.title)+'">'+
+  '<span>Date</span>'+timeTrackerSortIconMarkup(order)+'<span class="tt-sr-only">, '+esc(s.hint)+'</span></button>'};
+}
 export function renderReferenceReports(snapshot,now,period,filters={},busy=false,leave=null){
  // CP-TT-REPORTS-LEAVE-41: approved leave joins the attendance rows (9h regular when paid).
  const attendance=rowsOf(snapshot),leaveRows=timeTrackerReportLeaveRows(leave?.data,attendance);
@@ -158,7 +166,7 @@ export function renderReferenceReports(snapshot,now,period,filters={},busy=false
  fields+metrics([['Regular hours',hours(regularTotal),paidLeaveDays?'Includes '+paidLeaveDays+' paid leave day'+(paidLeaveDays===1?'':'s'):'Completed sessions'],['Overtime hours',hours(otTotal),'Paid OT · completed sessions'],['Total hours',hours(credited),'Regular + overtime'],['Late arrivals',late,summary.onTimeRate===null?'Recorded arrivals':summary.onTimeRate+'% on time']])+
  '<div class="ttr-grid ttr-grid-wide">'+panel('Hours per week',weekly.length?bars(weekly):'<p class="ttr-note">No attendance in this range.</p>','<span>Regular + overtime</span>')+
  panel('Status breakdown',rs.length?donut(breakdown,rs.length,'records'):'<p class="ttr-note">No matching attendance records.</p>','<span>'+rs.length+' records</span>')+'</div>'+
- '<section class="ttr-panel ttr-report-records" aria-label="Attendance records">'+table(['Employee','Date ↓','Clock in','Clock out','Regular','OT','Total','Status'],rs.map(r=>{
+ '<section class="ttr-panel ttr-report-records" aria-label="Attendance records">'+table(['Employee',reportDateHeader(filters.sort),'Clock in','Clock out','Regular','OT','Total','Status'],rs.map(r=>{
   if(r.leave)return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn))),'<span class="ttr-muted">On leave</span>','—',esc(cell(r,'regularMs')),esc(cell(r,'overtimeMs')),'<strong>'+esc(cell(r,'totalMs'))+'</strong>',chip(timeTrackerReportLeaveLabel(r),r.leave.conflict?'warn':r.leave.paid?'leave':'neutral')];
   const status=r.status==='Active'?'Active':r.classification==='On time'?'On time':r.classification==='Late'?'Late':r.status||'Unknown';
   return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn))),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),esc(cell(r,'regularMs')),esc(cell(r,'overtimeMs')),'<strong>'+esc(cell(r,'totalMs'))+'</strong>',chip(status,status==='On time'?'good':status==='Late'?'warn':'neutral')];
