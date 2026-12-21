@@ -254,11 +254,18 @@ try{
   console.log('PASS: signed OT → Log reused its full snapshot ('+(Date.now()-start)+' ms observed)');
 
   stage='signed Clock entry and Clock to Log profile';
-  try{bundledClock=await buildDisposableClockBundle({root,config:browserConfig,decorateHost});}
+  try{
+   bundledClock=await buildDisposableClockBundle({root,config:browserConfig,decorateHost:code=>{
+    const idle=" if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:2500});\n else setTimeout(start,1200);";
+    assert.equal(code.split(idle).length,2,'Expected the existing Clock-to-Log prefetch scheduler');
+    // Reuse the same signed full-Log loader, including its scope and OJT guards.
+    return decorateHost(code.replace(idle,' start();'));
+   }});
+  }
   catch(error){
    console.log('TT_CLOCK_ASSET_BUILD_UNAVAILABLE '+String(error.message||error).slice(0,600));
   }
-  await profileSignedClock({page,origin,api,home,attendanceId,noLegacy,compare:true,compareBundle:Boolean(bundledClock)});
+  await profileSignedClock({page,origin,api,home,attendanceId,noLegacy,compare:true,compareBundle:Boolean(bundledClock),compareBundleOnly:true});
 
 
   stage='HR signed attendance and OT';

@@ -6,7 +6,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
 const elapsed=start=>Math.round(performance.now()-start);
 
-export async function profileSignedClock({page,origin,api,home,attendanceId,noLegacy,compare=false,compareBundle=false}){
+export async function profileSignedClock({page,origin,api,home,attendanceId,noLegacy,compare=false,compareBundle=false,compareBundleOnly=false}){
  const clock=home+'/view/clock',log=home+'/view/log';
  const clockView=page.locator('.tt-application[data-tt-view="clock"] .tt-clock-stage');
  const readyLog=page.locator('.tt-application[data-tt-view="log"] [data-record-id="'+attendanceId+'"]').first();
@@ -68,6 +68,7 @@ export async function profileSignedClock({page,origin,api,home,attendanceId,noLe
  page.on('request',request);page.on('requestfinished',finish);page.on('requestfailed',finish);
  try{
   if(compare){
+   if(!compareBundleOnly){
    await page.route(apiRoute,pacedRead);
    const results=[];
    for(const latency of [0,125]){
@@ -108,6 +109,7 @@ export async function profileSignedClock({page,origin,api,home,attendanceId,noLe
     ready:normal.rememberedClock.improvement>=.30&&logParity,logParity,
     requiredClockImprovement:.30,trialOnly:true
    }));
+   }
    if(compareBundle){
     floor=0;
     const pairs=[];
@@ -125,7 +127,7 @@ export async function profileSignedClock({page,origin,api,home,attendanceId,noLe
     }
     const before=median(pairs.map(p=>p.before.clockMs)),after=median(pairs.map(p=>p.bundle.clockMs));
     const logBefore=median(pairs.map(p=>p.before.logMs)),logAfter=median(pairs.map(p=>p.bundle.logMs));
-    console.log('TT_CLOCK_ASSET_PAIRED '+JSON.stringify({before,after,logBefore,logAfter,gain:1-after/before,
+    console.log('TT_CLOCK_ASSET_PAIRED '+JSON.stringify({before,after,logBefore,logAfter,gain:1-after/before,logPreserved:logAfter<=logBefore+Math.max(35,logBefore*.10),
      pairs:pairs.map(p=>[p.before.clockMs,p.bundle.clockMs,p.before.logMs,p.bundle.logMs]),
      beforeAssets:pairs[0].before.assets,afterAssets:pairs[0].bundle.assets}));
    }
@@ -145,7 +147,7 @@ export async function profileSignedClock({page,origin,api,home,attendanceId,noLe
   console.log('TT_CLOCK_ENTRY_PROFILE '+JSON.stringify(summary));
  }finally{
   floor=0;
-  if(compare)await page.unrouteAll({behavior:'wait'});
+  if(compare&&!compareBundleOnly)await page.unrouteAll({behavior:'wait'});
   page.off('request',request);page.off('requestfinished',finish);page.off('requestfailed',finish);
  }
 }
