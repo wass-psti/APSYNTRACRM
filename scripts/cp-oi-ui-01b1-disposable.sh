@@ -19,7 +19,7 @@ run < supabase/migrations/20261124075640_cp_oi_native_02f_legacy_read.sql
 run <<'SQL'
 CREATE TABLE public.workspace_members(workspace_id uuid,user_id uuid,active boolean);
 CREATE TABLE public.profiles(id uuid PRIMARY KEY,display_name text,email text,status text);
-CREATE FUNCTION public.is_platform_admin(actor uuid) RETURNS boolean LANGUAGE sql STABLE AS \$\$
+CREATE FUNCTION public.is_platform_admin(actor uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
  SELECT coalesce((SELECT allowed FROM public.fixture_access WHERE user_id=actor),false)
 $$;
 SQL
