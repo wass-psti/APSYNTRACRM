@@ -2,7 +2,7 @@
 import {dirname,extname,resolve} from 'node:path';
 import {build} from 'vite';
 
-export async function buildDisposableClockBundle({root,config,decorateHost}){
+export async function buildDisposableClockBundle({root,config,externalConfig=null,decorateHost}){
  const configId=resolve(root,'frontend/config.js');
  const appId=resolve(root,'frontend/app.js');
  const marker='\0disposable-clock-config';
@@ -12,7 +12,8 @@ export async function buildDisposableClockBundle({root,config,decorateHost}){
    name:'disposable-clock-fixture-config',enforce:'pre',
    resolveId(source,importer){
     const path=source.split('?')[0];
-    if(importer&&path.startsWith('.')&&resolve(dirname(importer.split('?')[0]),path)===configId)return marker;
+    if(importer&&path.startsWith('.')&&resolve(dirname(importer.split('?')[0]),path)===configId)
+     return externalConfig?{id:externalConfig,external:true}:marker;
    },
    load(id){if(id===marker)return config;},
    transform(code,id){if(id.split('?')[0]===appId)return decorateHost(code);}

@@ -6,8 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
-import { profileSignedClock } from './timetracker-clock-entry-profile.mjs';
-import { buildDisposableClockBundle } from './timetracker-disposable-clock-bundle.mjs';
+import { verifyStagedStartup } from './timetracker-shared-startup-staging.mjs';
 import { chromium } from 'playwright';
 import { WORK_MANAGEMENT_BOARD_IDS } from '../frontend/workspace-application-ownership.js';
 import { TIMETRACKER_SHARED_OJT_USER_ID } from '../frontend/apps/TimeTracker/time-tracker-ojt.js';
@@ -32,14 +31,7 @@ const root=process.cwd();
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
 const loader='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
 const appSource=await readFile(resolve(root,'frontend/app.js'),'utf8');
-const trial=JSON.parse(await readFile(resolve(root,'scripts/fixtures/timetracker-clock-entry-trial.json'),'utf8'));
-let trialApp=appSource;
-for(const {before,after} of trial){
- assert.equal(trialApp.split(before).length,2,'The isolated Clock trial no longer matches the checked-in host');
- trialApp=trialApp.replace(before,()=>after);
-}
-assert.match(trialApp,/function prepareTimeTrackerClockEntry\(/);
-let origin,browser,bundledClock=null;
+let origin,browser;
 const browserConfig='export const SUPABASE_URL='+JSON.stringify(api)+';export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';export const APP_NAME="APSYNTRA CRM";';
 function decorateHost(source){
  assert.equal(source.split(loader).length,2);
@@ -56,20 +48,15 @@ const server=createServer(async(req,res)=>{
         browserConfig);
     }
     if(path==='/'||path==='/index.html'){
-      const htmlSource=url.searchParams.get('clock-variant')==='bundle'&&bundledClock?bundledClock.html:
-       await readFile(resolve(root,'index.html'),'utf8');
-      let html=htmlSource.replace(/connect-src ([^;]+);/,(_,sources)=>
+      const source=await readFile(resolve(root,'index.html'),'utf8');
+      const html=source.replace(/connect-src ([^;]+);/,(_,sources)=>
         'connect-src '+sources.replace(/(?:https|wss):\/\/[^\s;]+\.supabase\.co\s*/g,'')+' '+api+' '+api.replace(/^http/,'ws')+';');
-      if(url.searchParams.get('clock-variant')==='after')
-       html=html.replace(/(src="\.\/frontend\/app\.js\?v=[^"]+)"/,'$1&clock-trial=true"');
       return res.writeHead(200,{'content-type':'text/html'}).end(html);
     }
-    const asset=bundledClock?.files.get(path);
-    if(asset)return res.writeHead(200,{'content-type':asset.type}).end(asset.body);
     const file=resolve(root,'.'+path);
     if(!file.startsWith(root+sep)||!(await stat(file)).isFile())return res.writeHead(404).end();
     if(path==='/frontend/app.js'){
-      const source=url.searchParams.has('clock-trial')?trialApp:appSource;
+      const source=appSource;
       return res.writeHead(200,{'content-type':'text/javascript'}).end(decorateHost(source));
     }
     res.writeHead(200,{'content-type':mime[extname(file)]||'application/octet-stream'});
@@ -94,13 +81,13 @@ async function actor(label, fixedId) {
   return {id,email,password};
 }
 
-async function signIn(user, internId) {
+async function signIn(user, internId, siteOrigin=origin, entry='/') {
   const context=await browser.newContext({serviceWorkers:'block'});
   await context.addInitScript(()=>{globalThis.timeTrackerLegacyCalls=[];});
-  await context.route('**/*',route=>[origin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
+  await context.route('**/*',route=>[siteOrigin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
   const page=await context.newPage();
   page.setDefaultTimeout(25000);
-  await page.goto(origin+'/#/login');
+  await page.goto(siteOrigin+entry+'#/login');
   await page.locator('#login-form input[type=email]').fill(user.email);
   await page.locator('#login-form input[type=password]').fill(user.password);
   const [response]=await Promise.all([
@@ -156,8 +143,8 @@ async function coldOpen(page,hash){
   await page.goto(origin+'/?case='+randomUUID()+hash,{waitUntil:'domcontentloaded'});
   await page.getByText('Secure session',{exact:true}).waitFor();
 }
-async function applicationRole(user,role){
-  await db.query("insert into public.apsyntra_workspace_module_roles(workspace_id,user_id,module_id,role,enabled) values($1,$2,'time-tracker',$3,true) on conflict (workspace_id,user_id,module_id) do update set role=excluded.role,enabled=true",[workspaceId,user.id,role]);
+async function applicationRole(user,role,module='time-tracker'){
+  await db.query("insert into public.apsyntra_workspace_module_roles(workspace_id,user_id,module_id,role,enabled) values($1,$2,$4,$3,true) on conflict (workspace_id,user_id,module_id) do update set role=excluded.role,enabled=true",[workspaceId,user.id,role,module]);
 }
 async function boardAccess(id,user){
   await db.query("insert into public.work_board_members(board_id,user_id,role) values($1,$2,'viewer') on conflict do nothing",[id,user.id]);
@@ -253,21 +240,6 @@ try{
   await noLegacy(page);
   console.log('PASS: signed OT → Log reused its full snapshot ('+(Date.now()-start)+' ms observed)');
 
-  stage='signed Clock entry and Clock to Log profile';
-  try{
-   bundledClock=await buildDisposableClockBundle({root,config:browserConfig,decorateHost:code=>{
-    const idle=" if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:2500});\n else setTimeout(start,1200);";
-    assert.equal(code.split(idle).length,2,'Expected the existing Clock-to-Log prefetch scheduler');
-    // Reuse the same signed full-Log loader, including its scope and OJT guards.
-    return decorateHost(code.replace(idle,' start();'));
-   }});
-  }
-  catch(error){
-   console.log('TT_CLOCK_ASSET_BUILD_UNAVAILABLE '+String(error.message||error).slice(0,600));
-  }
-  await profileSignedClock({page,origin,api,home,attendanceId,noLegacy,compare:true,compareBundle:Boolean(bundledClock),compareBundleOnly:true});
-
-
   stage='HR signed attendance and OT';
   const manager=await signIn(hr);
   assert.equal((await rpc(manager,'native_application_board_context',{p_module_id:'time-tracker'})).role,'HR');
@@ -298,6 +270,17 @@ try{
   await page.getByText('Standalone TimeTracker route control',{exact:true}).first().waitFor();
   assert.ok((await page.evaluate(()=>globalThis.timeTrackerLegacyCalls)).some(call=>call.boardId===standalone));
   console.log('PASS: Board-only account remains denied; standalone Board still uses its original loader');
+
+  stage='staging-only local Worker and signed cross-app release checks';
+  await applicationRole(employee,'Admin','order-intake');
+  await applicationRole(employee,'User','tradelink');
+  await applicationRole(employee,'REQUESTOR','fund-released-tracker');
+  await boardAccess(WORK_MANAGEMENT_BOARD_IDS.tradelink,employee);
+  await boardAccess(WORK_MANAGEMENT_BOARD_IDS.frt,employee);
+  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status,display_name) values($1,$2,'REQUESTOR',true,'active','Staging Fund Requestor') on conflict(workspace_id,user_id) do update set role=excluded.role,enabled=true,status='active'",[workspaceId,employee.id]);
+  await db.query("insert into public.order_intake_orders(workspace_id,po_number,client_name,po_date,date_received,delivery_date,currency,po_amount,vat_rate,vat_exclusive_amount,vat_amount,procurement_expenses,gross_profit,status,company,industry,fiscal_year) values($1,'STAGE-PO-001','Disposable Staging Customer',$2,$2,$2,'PHP',112,12,100,12,5,95,'Processed','Fixture','Fixture',extract(year from $2::date)::integer)",[workspaceId,date]);
+  await verifyStagedStartup({root,api,config:browserConfig,signIn,employee,alternate:employee,attendanceId,standaloneId:standalone});
+
 }catch(error){
   console.error('TimeTracker signed acceptance failed at: '+stage);
   throw error;
