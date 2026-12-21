@@ -103,3 +103,15 @@ Hosted desktop/mobile acceptance is retained from the successful production Work
 ### Chronological replay correction (CP-PL-PDE-01H-UAT.2C.5B-R1)
 
 The actual M45 replay reaches 20261203031632 before 20261203090000 replaces the duration decision RPC. The marker recognizes the exact multiline Bootstrap self-review clause installed by 20261127110000, in addition to the two compact overnight states. Each accepted clause must be unique and mutually exclusive. Unknown drift still aborts. The marker remains validation-only; the original archive and canonical source are untouched. Same-version manifest fixtures replace obsolete cross-version expectations, including explicit rejection of identical and differing cross-version mappings.
+
+
+## R143E8 — Boards production ledger source restoration (2026-12-21)
+
+Main deployment log at 04:16:13 UTC: `Remote migration versions not found in local migrations directory.` Read-only comparison of the GitHub main directory (525 SQL versions) with the production ledger (517 versions) establishes 515 shared, two remote-only, and ten Git-only versions.
+
+Restore the two already-applied Boards version names from the production ledger, preserving the order and text of the 10 and 137 statement arrays. Only missing statement terminators and separation newlines were added to serialize executable SQL; recovered hashes and lengths were independently compared against the server calculation. The original projection artifacts under release/boards-r143e6 are unchanged. Register the two restored sources in the forward manifest without changing the recovered baseline.
+
+- `20261212190000_cp_board_group_operations_v1.sql`: 21,061 bytes, SHA-256 `684c07e9f8ccdb6cada421b3ba8cad226acdd57bf2d6e4ca8bc914f87e428860`.
+- `20261216010000_cp_wm_r143d1_group_recovery.sql`: 132,767 bytes, SHA-256 `f1d283b1e57f56b81972ed8d57762b00a5304dd6b2b884ec81122bf565212a3e`.
+
+These are historical production sources, not newly authorized SQL. Do not manually run these against production, and do not repair or remove migration history. Historical replay on a clean database is unqualified; the existing catalog/hash guards are retained unchanged. Keep this PR draft until compatibility and fresh CI are verified. The source-level difference predicts zero remote-only versions after merge if production and main do not change. Ten Git-only versions touching other modules still remain: do not use this fix to automatically activate those migrations without reviewing them and deployment behavior. No database writes or production merge were performed.

@@ -8,7 +8,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 const root=resolve(import.meta.dirname,'..');
 const allow=new Set(['/frontend/tests/fixtures/board-preferences-browser.html',
- '/frontend/board/services/preferences-idb.js','/frontend/board/presentation/presentation.js',
+ '/frontend/board/services/preferences-idb.js','/frontend/board/presentation/presentation.js','/frontend/board/presentation/column-description.js',
  '/frontend/board/presentation/window.js']);
 const server=createServer((req,res)=>{
  const url=new URL(req.url,'http://127.0.0.1');

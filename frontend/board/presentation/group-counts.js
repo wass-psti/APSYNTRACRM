@@ -8,7 +8,7 @@ export function boardGroupArchiveSuffix(activeCount,archivedCount){
 }
 
 /** Apply the board's existing item terminology without changing stored labels. */
-function boardGroupItemTerm(label,count){
+export function boardGroupItemTerm(label,count){
  const term=String(label??'').trim()||'Item';
  const [,prefix,word]=term.match(/^(.*?)(\S+)$/su);
  const lower=word.toLowerCase();

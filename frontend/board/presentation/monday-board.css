@@ -3696,3 +3696,10 @@ body>.mb129-backdrop>.mb129-drawer .r142-composer textarea:not([readonly]){curso
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .r143e5-group-heading:not(:hover):not(:focus-within):not(:has(details[open])) > .board-group-actions{opacity:0;}
 #app .aps-board-shell.aps-board-reference-design .r143e5-hover-count:not(:hover):not(:focus-within):not(:has(details[open])) > small{opacity:0;}
 }
+
+/* R143E7 temporary ordinary board pinning, no inline style attributes. */
+#app table[data-mb81-pin-count] [data-mb81-pin="1"]{--mb81-left:var(--mb81-offset-1,auto);--mb81-layer:var(--mb81-layer-1,3);--mb81-head-layer:var(--mb81-head-layer-1,6);}
+#app table[data-mb81-pin-count] [data-mb81-pin="2"]{--mb81-left:var(--mb81-offset-2,auto);--mb81-layer:var(--mb81-layer-2,3);--mb81-head-layer:var(--mb81-head-layer-2,6);}
+#app table[data-mb81-pin-count] [data-mb81-pin="3"]{--mb81-left:var(--mb81-offset-3,auto);--mb81-layer:var(--mb81-layer-3,3);--mb81-head-layer:var(--mb81-head-layer-3,6);}
+#app table[data-mb81-pin-count] [data-mb81-pin="4"]{--mb81-left:var(--mb81-offset-4,auto);--mb81-layer:var(--mb81-layer-4,3);--mb81-head-layer:var(--mb81-head-layer-4,6);}
+#app table[data-mb81-pin-count] [data-mb81-pin="5"]{--mb81-left:var(--mb81-offset-5,auto);--mb81-layer:var(--mb81-layer-5,3);--mb81-head-layer:var(--mb81-head-layer-5,6);}

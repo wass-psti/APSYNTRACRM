@@ -9,18 +9,19 @@ let models=new Map();
 let mounted=[];
 let dispose=null;
 let pendingFrame=0;
-export function boardWindowSlice(total,top=0,viewport=900){
+export function boardWindowSlice(total,top=0,viewport=900,rowHeight=BOARD_WINDOW_ROW_HEIGHT){
  if(!Number.isSafeInteger(total)||total<0)throw Error('Invalid board window total');
- const start=Math.min(total,Math.max(0,Math.floor(Math.max(0,top)/BOARD_WINDOW_ROW_HEIGHT)-OVERSCAN));
+ rowHeight=[36,72,108].includes(rowHeight)?rowHeight:BOARD_WINDOW_ROW_HEIGHT;
+ const start=Math.min(total,Math.max(0,Math.floor(Math.max(0,top)/rowHeight)-OVERSCAN));
  const end=Math.min(total,Math.max(start+BOARD_WINDOW_SIZE,
-  Math.ceil((Math.max(0,top)+Math.max(0,viewport))/BOARD_WINDOW_ROW_HEIGHT)+OVERSCAN));
- return {start,end:Math.min(total,end),above:start*BOARD_WINDOW_ROW_HEIGHT,
-  below:Math.max(0,total-Math.min(total,end))*BOARD_WINDOW_ROW_HEIGHT};
+  Math.ceil((Math.max(0,top)+Math.max(0,viewport))/rowHeight)+OVERSCAN));
+ return {start,end:Math.min(total,end),above:start*rowHeight,
+  below:Math.max(0,total-Math.min(total,end))*rowHeight};
 }
-export function registerBoardWindow(groupId,rows,renderRows,colspan){
+export function registerBoardWindow(groupId,rows,renderRows,colspan,rowHeight=BOARD_WINDOW_ROW_HEIGHT){
  if(rows.length<BOARD_WINDOW_THRESHOLD)return null;
  const model={groupId,rows,filtered:rows,renderRows,colspan,start:-1,end:-1,
-  lastQuery:'',searchIndex:rows.map(row=>String(row.search||'').toLocaleLowerCase())};
+  rowHeight:[36,72,108].includes(rowHeight)?rowHeight:BOARD_WINDOW_ROW_HEIGHT,lastQuery:'',searchIndex:rows.map(row=>String(row.search||'').toLocaleLowerCase())};
  models.set(groupId,model);
  return renderWindow(model,0,900);
 }
@@ -33,7 +34,7 @@ function renderWindow(model,top,viewport){
   model.start=0;model.end=0;
   return '<tr class="board-empty-row"><td colspan="'+model.colspan+'">No matching items</td></tr>';
  }
- const {start,end,above,below}=boardWindowSlice(model.filtered.length,top,viewport);
+ const {start,end,above,below}=boardWindowSlice(model.filtered.length,top,viewport,model.rowHeight);
  model.start=start;model.end=end;
  return spacer(above,model.colspan)+model.renderRows(model.filtered.slice(start,end),start)+
   spacer(below,model.colspan);
@@ -67,7 +68,7 @@ function replaceWindow(model,tbody,top,viewport){
 function updateTable(model,table,{force=false,resetView=false}={}){
  const tbody=table.tBodies[0];if(!tbody)return;
  const top=resetView?0:-tbody.getBoundingClientRect().top;
- const view=boardWindowSlice(model.filtered.length,top,window.innerHeight||900);
+ const view=boardWindowSlice(model.filtered.length,top,window.innerHeight||900,model.rowHeight);
  if(!force&&view.start===model.start&&view.end===model.end)return;
  const focus=document.activeElement;
  if(focus&&tbody.contains(focus)&&focus.matches('input:not([type="checkbox"]),textarea,select,[contenteditable="true"]'))return;
@@ -94,9 +95,9 @@ function keyboardAdvance(event){
  const start=Math.max(0,nextIndex-Math.floor(BOARD_WINDOW_SIZE/2));
  const end=Math.min(model.filtered.length,start+BOARD_WINDOW_SIZE);
  model.start=start;model.end=end;
- tbody.innerHTML=spacer(start*BOARD_WINDOW_ROW_HEIGHT,model.colspan)+
+ tbody.innerHTML=spacer(start*model.rowHeight,model.colspan)+
   model.renderRows(model.filtered.slice(start,end),start)+
-  spacer((model.filtered.length-end)*BOARD_WINDOW_ROW_HEIGHT,model.colspan);
+  spacer((model.filtered.length-end)*model.rowHeight,model.colspan);
  const target=[...tbody.querySelectorAll('tr[aria-rowindex]')]
   .find(next=>Number(next.getAttribute('aria-rowindex'))===nextIndex+2);
  const nextControls=target?[...target.querySelectorAll(FOCUSABLE)]:[];

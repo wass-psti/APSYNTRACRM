@@ -1,6 +1,6 @@
 export const TRADELINK_REACT_HOST_MARKUP = '<div id="tradelink-react-host" data-tl-react-host></div>';
 
-const REACT_HOST_VERSION = "cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-visibility-03a-20261211-cp-tl-ui-standard-03a-20261211-cp-tl-revision-confirmation-01-cp-tl-actions-style-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01";
+const REACT_HOST_VERSION = "cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-visibility-03a-20261211-cp-tl-ui-standard-03a-20261211-cp-tl-revision-confirmation-01-cp-tl-actions-style-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01";
 
 const loadTradeLinkReactBundle = () => import(
   new URL(

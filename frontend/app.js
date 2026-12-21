@@ -143,7 +143,7 @@ import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkAppli
 import {TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
  searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01';
 import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
@@ -226,7 +226,7 @@ import {MANAGED_TT_GROUP_DELETE_ENABLED,isManagedTimeTrackerBoard,
  readHiddenEmptyGroups,hideEmptyTimeTrackerGroup,
  restoreHiddenTimeTrackerGroups,deleteEmptyManagedTimeTrackerGroup} from './managed-time-tracker-groups.js';
 import {isRow01Fixture,readRow01Pending,prepareRow01Acceptance,finalizeRow01Acceptance,sanitizeRow01Report} from './board/acceptance/row01-signed-acceptance.js';
-import {normalizeBoardActivity,renderBoardActivityResults,boardItemSummary} from './board/presentation/activity-ui.js';
+import {normalizeBoardActivity,filterBoardActivity,renderBoardActivityResults,boardItemSummary} from './board/presentation/activity-ui.js';
 import {BOARD_COL01_AUDIT_CURSOR_ENABLED,BOARD_COL01_AUDIT_MAX_PAGES,
  loadBoardInvitableDirectory,renderBoardInvitableDirectory,
  loadBoardAuditCursorPage,renderBoardAuditCursorPage} from './board/columns/col01-readers.js';
@@ -238,13 +238,20 @@ import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e5';
-import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e5';
+ normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7';
+import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7';
 import {renderTeamBoardHeader,renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5';
 import {renderTeamBoardStatus} from './board/presentation/team-board-colors.js?v=team-boards-r143e5';
-import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e4a';
+import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e7';
 import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler,compareRecoveryRevisions} from './board/services/team-group-recovery.js?v=team-boards-r143e4c';
+import {signedGroupDestinations,signedGroupOperation,signedGroupAppearance,assertGroupOperationReadback} from './board/services/team-group-operations.js';
+import {GROUP_COLORS,normalizeGroupAccent} from './board/presentation/group-color.js';
+import {boardExcelXlsx} from './board/presentation/board-excel.js';
+import {boardActivityXlsx} from './board/presentation/activity-export.js';
+import {observePinOffsets,pinChoices} from './board/presentation/toolbar-pin-columns.js';
+import {isItemId,itemIdCandidate,itemIdSettings,formatItemId,itemIdHref,saveItemId,readItemIdOrdinals,normalizeItemIdSettings} from './board/columns/item-id.js';
+import {readColumnDescriptions,columnDescriptionRequest} from './board/presentation/column-description.js';
 import {openTeamGroupRecoveryDialog} from './board/presentation/team-group-recovery-dialog.js?v=team-boards-r143e4c';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
@@ -2679,8 +2686,9 @@ function boardReadableCell(value,definition,detail){
 }
 function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle='Record',detail=state.board,columnLabels={},primaryEditable=false,searchText=null){
  const minimal=isItemOnlyBoard(detail,state.boardUi);
+ const descriptions=currentTeamColumnDescriptions(detail);
  const columns=genericBoardColumns(detail,{primaryTitle,columnLabels,minimal,
-  hiddenVirtual:state.boardUi?.hiddenVirtual});
+  hiddenVirtual:state.boardUi?.hiddenVirtual}).map(col=>col.key.startsWith('col:')&&descriptions?.[col.key.slice(4)]?{...col,description:descriptions[col.key.slice(4)]}:col);
  const writable=canManuallyEditBoard(detail?.board,allowEdit);
  const teamDesign=usesTeamBoardDesign(detail?.board,state.tab);
  const rows=items.map(item=>{
@@ -2694,12 +2702,18 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   };
   cell.record='<button class="board-item-open" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+' details">'+(teamDesign?teamBoardRowDetailIcon():'▥')+'</button> '+
    display('record','<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>');
+  if(teamDesign&&!item.archived_at)cell.record+='<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" title="Expand subitems">'+teamBoardIcon('chevron-down')+'</button>';
   cell.status=display('status','<span class="status '+statusClass(item.status)+'">'+e(item.status||'Planned')+'</span>');
   cell.owner=display('owner',boardReadableCell(item.assignee_id,{data_type:'people'},detail));
   cell.due=display('due',boardReadableCell(item.due_date,{data_type:'date'},detail));
   for(const column of columns.filter(c=>c.key.startsWith('col:'))){
    const def=cellColumn(detail,column.key);
    const value=expectedCellValue(detail,item,column.key);
+   if(teamDesign&&isItemId(def)){
+    const label=formatItemId(value,itemIdSettings(def),currentTeamItemOrdinals(detail)?.get(item.id+'|'+def.id));
+    cell[column.key]=label?'<button type="button" class="board-inline-cell" data-action="team-item-id-copy" data-id="'+e(item.id)+'" data-key="'+e(column.key)+'" title="Copy generated item ID">'+e(label)+'</button>':'<span class="muted">—</span>';
+    continue;
+   }
    const status=def?.data_type==='status'?configuredStatus(value,def.config):null;
    const formatted=status?(teamDesign?renderTeamBoardStatus(value,def.config):
     '<span class="board-configured-status '+statusColorClass(status.color)+'">'+
@@ -2722,7 +2736,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   summaries:detail?.pagination?.loaded!==true||detail?.pagination?.has_more===true?null:groupColumnSummaries({items,columns,detail}),
   addColumn:writable&&state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED,minimal,
   virtualize:true,primaryEditable,
-  teamDesign,groupAccent:teamDesign?detail?.groups?.find(g=>g.id===groupId)?.accent_color:null});
+  teamDesign,viewOptions:teamDesign?teamBoardQueryView:null,groupAccent:teamDesign?detail?.groups?.find(g=>g.id===groupId)?.accent_color:null});
 }
 
 function bulkReadyFor(board){
@@ -2800,7 +2814,7 @@ function canRequestBulk(board){
 }
 /** Non-destructive loaded-row filters, isolated to the current signed board. */
 const boardViewFilter={person:'',status:'',sort:'board'};
-const teamBoardQueryView={searchField:'',sortField:'',sortDirection:'asc',groupField:''};
+const teamBoardQueryView={searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:'',sortSecond:'',sortSecondDirection:'asc',filterField1:'',filterOperator1:'contains',filterValue1:'',filterField2:'',filterOperator2:'contains',filterValue2:'',filterMode:'all',pinThrough:'',headerHeight:'1',itemHeight:'1'};
 let boardViewFilterScope='';
 function applyBoardViewFilter(rows){
  const filtered=rows.filter(item=>
@@ -2946,6 +2960,12 @@ function groupHeading(group,count){
   '<button type="button" data-action="team-group-archive" data-id="'+id+'">Archive group</button>'+
   '<button type="button" data-action="team-group-trash" data-id="'+id+'">Move group to Trash</button>':'';
 
+ const extraGroupActions=()=>showOrdinaryCounts&&state.edit?
+  '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Change group color</button>'+
+  '<button type="button" data-action="team-group-duplicate" data-id="'+id+'">Duplicate items</button>'+
+  '<button type="button" data-action="team-group-duplicate-updates" data-id="'+id+'">Duplicate items &amp; updates</button>'+
+  (state.boardManage?'<button type="button" data-action="team-group-move" data-id="'+id+'">Move to another board</button>':'')+
+  '<button type="button" data-action="team-group-excel" data-id="'+id+'">Export loaded group to Excel</button>':'';
  const groupCountLabel=showOrdinaryCounts?boardGroupCountLabel({count,persistedCount,
   partial:state.board?.pagination?.has_more===true,
   label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',archiveSuffix}):persistedCount===null?
@@ -2959,6 +2979,7 @@ function groupHeading(group,count){
   '<form class="board-group-inline-form" data-group-inline-form="'+id+'">'+
   '<label class="sr-only" for="group-title-'+id+'">Group name</label>'+
   '<input id="group-title-'+id+'" name="title" required maxlength="120" value="'+title+'"'+(state.groupEditBusy?' disabled':'')+' />'+
+  (showOrdinaryCounts?'<label>Group color <select name="accent" data-aps-select-native'+(state.groupEditBusy?' disabled':'')+'><option value="">Keep current color</option>'+GROUP_COLORS.map(([hex,label])=>'<option value="'+hex+'"'+(normalizeGroupAccent(group.accent_color)===hex?' selected':'')+'>'+e(label)+'</option>').join('')+'</select></label>':'')+
   '<button type="submit" class="primary"'+(state.groupEditBusy?' disabled':'')+'>Save</button>'+
   '<button type="button" class="secondary" data-action="group-inline-cancel"'+(state.groupEditBusy?' disabled':'')+'>Cancel</button>'+
   '</form></div>';
@@ -2977,7 +2998,8 @@ function groupHeading(group,count){
     '<div class="board-group-actions-list"><button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
     '<button type="button" data-action="board-group-toggle" data-id="'+id+'">Expand group</button>'+
     '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
-    (ordinaryDelete&&showOrdinaryCounts?recoveryActions():ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
+    extraGroupActions()+
+   (ordinaryDelete&&showOrdinaryCounts?recoveryActions():ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
      managedDelete?'<button type="button" data-action="managed-group-delete-empty" data-id="'+id+'">Delete empty group</button>':
      managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
     '</div></details>':'')+'</section>';
@@ -2991,6 +3013,7 @@ function groupHeading(group,count){
    '" title="Group actions">⋮</summary><div class="board-group-actions-list">'+
    '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
    '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
+   extraGroupActions()+
    (ordinaryDelete&&showOrdinaryCounts?recoveryActions():ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
     managedDelete?'<button type="button" data-action="managed-group-delete-empty" data-id="'+id+'">Delete empty group</button>':
     managedEmpty?'<button type="button" data-action="group-hide-empty" data-id="'+id+'">Hide empty group (reversible)</button>':'')+
@@ -3703,7 +3726,7 @@ function boardPage(){
  if(boardViewFilterScope!==viewFilterScope){
   boardViewFilterScope=viewFilterScope;
   state.boardItemSearch='';
-  Object.assign(teamBoardQueryView,{searchField:'',sortField:'',sortDirection:'asc',groupField:''});
+  Object.assign(teamBoardQueryView,{searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:'',sortSecond:'',sortSecondDirection:'asc',filterField1:'',filterOperator1:'contains',filterValue1:'',filterField2:'',filterOperator2:'contains',filterValue2:'',filterMode:'all',pinThrough:'',headerHeight:'1',itemHeight:'1'});
   boardViewFilter.person='';boardViewFilter.status='';boardViewFilter.sort='board';
  }
  // TradeLink Draft archives retain signed Board/audit records, but are not
@@ -3768,20 +3791,32 @@ function boardPage(){
  if(!validQueryField(teamBoardQueryView.searchField))teamBoardQueryView.searchField='';
  if(!validQueryField(teamBoardQueryView.sortField))teamBoardQueryView.sortField='';
  if(!validQueryField(teamBoardQueryView.groupField))teamBoardQueryView.groupField='';
- const queryText=query?item=>query.searchText(item,teamBoardQueryView.searchField):null;
- if(query&&teamBoardQueryView.sortField){
-  const sortRows=rows=>query.sort(rows,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection);
+ for(const key of ['searchSecond','sortSecond','filterField1','filterField2'])
+  if(!validQueryField(teamBoardQueryView[key]))teamBoardQueryView[key]='';
+ const searchFields=teamBoardQueryView.searchField?[teamBoardQueryView.searchField,teamBoardQueryView.searchSecond].filter(Boolean):'';
+ const queryText=query?item=>query.searchText(item,searchFields):null;
+ const filteredRows=rows=>query.rules(rows,[1,2].map(n=>({field:teamBoardQueryView['filterField'+n],operator:teamBoardQueryView['filterOperator'+n],value:teamBoardQueryView['filterValue'+n]})),teamBoardQueryView.filterMode);
+ if(query){
+  for(const [id,rows] of groupedItems)groupedItems.set(id,filteredRows(rows));
+  ungroupedItems.splice(0,ungroupedItems.length,...filteredRows(ungroupedItems));
+ }
+ if(query&&(teamBoardQueryView.sortField||teamBoardQueryView.sortSecond)){
+  const sortRows=rows=>query.sort(rows,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection,teamBoardQueryView.sortSecond,teamBoardQueryView.sortSecondDirection);
   for(const [id,rows] of groupedItems)groupedItems.set(id,sortRows(rows));
   ungroupedItems.splice(0,ungroupedItems.length,...sortRows(ungroupedItems));
  }
  const projectionSource=query&&teamBoardQueryView.groupField?
   query.filter([...shownGroups.flatMap(group=>groupedItems.get(group.id)||[]),...ungroupedItems],
-   teamBoardQueryView.searchField,state.boardItemSearch):[];
- const projectedRows=query&&teamBoardQueryView.sortField?
-  query.sort(projectionSource,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection):projectionSource;
+   searchFields,state.boardItemSearch):[];
+ const projectedRows=query&&(teamBoardQueryView.sortField||teamBoardQueryView.sortSecond)?
+  query.sort(projectionSource,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection,teamBoardQueryView.sortSecond,teamBoardQueryView.sortSecondDirection):projectionSource;
  const projectedGroups=query?.group(projectedRows,teamBoardQueryView.groupField)??null;
  const fieldOptions=(selected)=>queryFields.map(field=>'<option value="'+e(field.key)+'"'+
   (field.key===selected?' selected':'')+'>'+e(field.title||field.key)+'</option>').join('');
+ const pinOptions=teamDesign?pinChoices(columns,layout).slice(1,6):[];
+ if(!pinOptions.some(col=>col.key===teamBoardQueryView.pinThrough))teamBoardQueryView.pinThrough='';
+ const queryOptions=(values,selected)=>values.map(([value,label])=>'<option value="'+e(value)+'"'+(selected===value?' selected':'')+'>'+e(label)+'</option>').join('');
+ const queryRule=n=>'<label for="team-board-filter-field-'+n+'">Rule '+n+'</label><select data-aps-select-native id="team-board-filter-field-'+n+'"><option value="">No rule</option>'+fieldOptions(teamBoardQueryView['filterField'+n])+'</select><select data-aps-select-native aria-label="Rule '+n+' condition" id="team-board-filter-operator-'+n+'">'+queryOptions([['contains','Contains'],['equals','Equals'],['empty','Is empty'],['not-empty','Is not empty']],teamBoardQueryView['filterOperator'+n])+'</select><input aria-label="Rule '+n+' value" id="team-board-filter-value-'+n+'" maxlength="160" value="'+e(teamBoardQueryView['filterValue'+n])+'" placeholder="Value">';
  const tabLookup=new Map(tabSpecs.map(t=>[t.key,t]));
  const tabOrder=applyBoardViewSettings(moduleKey==='timetracker'?tabSpecs:
   layout.tabs.map(k=>tabLookup.get(k)).filter(Boolean),state.boardUi);
@@ -3816,12 +3851,12 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
  ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?(teamDesign?teamBoardNewItemControl({disabled:projectedGroups!==null}):'<button class="primary" data-action="new-item">＋ New item</button>'):''}
  <div class="search-wrap board-toolbar-search"><svg class="board-toolbar-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="${e(state.boardItemSearch)}" /></div>
  <details class="board-tool-menu"><summary>${toolbarLabel('person','♙ Person')}</summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>${(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('')}</select></div></details>
- <details class="board-tool-menu"><summary>${toolbarLabel('filter','▽ Filter')}</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select>${teamDesign?'<label for="team-board-search-field">Search in loaded fields</label><select id="team-board-search-field" data-aps-select-native><option value="">All visible fields</option>'+fieldOptions(teamBoardQueryView.searchField)+'</select>':''}</div></details>
- <details class="board-tool-menu"><summary>${toolbarLabel('sort','⇅ Sort')}</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select>${teamDesign?'<label for="team-board-sort-field">Sort by visible field</label><select id="team-board-sort-field" data-aps-select-native><option value="">Use board sort</option>'+fieldOptions(teamBoardQueryView.sortField)+'</select><label for="team-board-sort-direction">Field sort order</label><select id="team-board-sort-direction" data-aps-select-native><option value="asc"'+(teamBoardQueryView.sortDirection==='asc'?' selected':'')+'>Ascending</option><option value="desc"'+(teamBoardQueryView.sortDirection==='desc'?' selected':'')+'>Descending</option></select>':''}</div></details>
+ <details class="board-tool-menu"><summary>${toolbarLabel('filter','▽ Filter')}</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select>${teamDesign?'<label for="team-board-search-field">Search in loaded fields</label><select id="team-board-search-field" data-aps-select-native><option value="">All visible fields</option>'+fieldOptions(teamBoardQueryView.searchField)+'</select><label for="team-board-search-second">Also search in</label><select data-aps-select-native id="team-board-search-second"><option value="">None</option>'+fieldOptions(teamBoardQueryView.searchSecond)+'</select><label for="team-board-filter-mode">Match rules</label><select data-aps-select-native id="team-board-filter-mode">'+queryOptions([['all','All rules'],['any','Any rule']],teamBoardQueryView.filterMode)+'</select>'+queryRule(1)+queryRule(2):''}</div></details>
+ <details class="board-tool-menu"><summary>${toolbarLabel('sort','⇅ Sort')}</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select>${teamDesign?'<label for="team-board-sort-field">Sort by visible field</label><select id="team-board-sort-field" data-aps-select-native><option value="">Use board sort</option>'+fieldOptions(teamBoardQueryView.sortField)+'</select><label for="team-board-sort-direction">Field sort order</label><select id="team-board-sort-direction" data-aps-select-native><option value="asc"'+(teamBoardQueryView.sortDirection==='asc'?' selected':'')+'>Ascending</option><option value="desc"'+(teamBoardQueryView.sortDirection==='desc'?' selected':'')+'>Descending</option></select><label for="team-board-sort-second">Then sort by</label><select data-aps-select-native id="team-board-sort-second"><option value="">None</option>'+fieldOptions(teamBoardQueryView.sortSecond)+'</select><label for="team-board-sort-second-direction">Second sort order</label><select data-aps-select-native id="team-board-sort-second-direction">'+queryOptions([['asc','Ascending'],['desc','Descending']],teamBoardQueryView.sortSecondDirection)+'</select>':''}</div></details>
  ${boardColumnMenu(columns,layout,teamDesign?{summaryMarkup:teamBoardToolbarLabel('hide')}:undefined)}
  <details class="board-tool-menu"><summary>${toolbarLabel('group','▣ Group by')}</summary><div class="board-tool-menu-panel">${teamDesign?'<label for="team-board-group-field">Group loaded items by</label><select id="team-board-group-field" data-aps-select-native><option value="">Saved board groups</option>'+fieldOptions(teamBoardQueryView.groupField)+'</select><p class="muted">This view does not move items between saved groups.</p>':'<strong>Saved board groups</strong><p>Items remain in their authorized group.</p>'}</div></details>
 
- ${teamDesign?'<details class="board-tool-menu r143e5-toolbar-more"><summary aria-label="More view options">'+teamBoardIcon('ellipsis-vertical')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button><button type="button" data-action="board-layout-reset">Reset board layout</button></div></details>':''}
+ ${teamDesign?'<details class="board-tool-menu r143e5-toolbar-more"><summary aria-label="More view options">'+teamBoardIcon('ellipsis-vertical')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button><label for="team-board-pin-through">Pin through column</label><select data-aps-select-native id="team-board-pin-through"><option value="">Item only</option>'+queryOptions(pinOptions.map(col=>[col.key,col.title]),teamBoardQueryView.pinThrough)+'</select><label for="team-board-header-height">Header height</label><select data-aps-select-native id="team-board-header-height">'+queryOptions([['1','Single'],['2','Double'],['3','Triple']],teamBoardQueryView.headerHeight)+'</select><label for="team-board-item-height">Item height</label><select data-aps-select-native id="team-board-item-height">'+queryOptions([['1','Single'],['2','Double'],['3','Triple']],teamBoardQueryView.itemHeight)+'</select><button type="button" data-action="board-layout-reset">Reset board layout</button></div></details>':''}
  ${moduleKey==='tradelink'&&state.boardManage&&!tradeLinkSetupStatus(state.board).ready?'<button type="button" class="secondary" data-action="tradelink-configure" '+(state.tradeLinkSetupBusy?'disabled':'')+'>'+(state.tradeLinkSetupBusy?'Configuring TradeLink…':'Configure TradeLink columns')+'</button>':''}
   ${moduleKey==='timetracker'&&TT_BOARD_GPS_PROJECTION_ENABLED&&(state.roleVerified===true||state.ttBoardGpsEligible===true)?'<button type="button" class="secondary" data-action="tt-board-gps">Restricted attendance GPS</button>':''}
   ${engineeringUi&&state.edit&&canBulkEditBoard(b)?'<button type="button" class="secondary" data-action="bulk02-verify" '+(state.bulk02Busy?'disabled':'')+'>'+(
@@ -4165,8 +4200,11 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
   if(ready&&current()&&!interacted&&!container.contains(document.activeElement))mountOrderIntakeRegistryReact(props);
  }).finally(()=>{for(const event of events)container.removeEventListener(event,retainNative,true);});
 }
+let disposeTeamPins=null;
+function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(root);}
 function render(){
  refreshNotificationScope();
+ closeTeamSubitems();
  if(!PROJECT_LEADS_ENABLED||!auth.isSignedIn||state.view!==PROJECT_LEADS_SECTION||state.workspaceTransitionPending||state.context?.user_id!==auth.userId||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID)syncProjectLeads();
  if(!auth.isSignedIn&&ojtIdentityGate.key)ojtIdentityGate.reset({forget:true});
  if(isSharedOjtActor()&&!initialAccountRoleReadPending&&!currentAppOjtIdentity()){
@@ -4387,9 +4425,11 @@ function render(){
   mountBoardWindows(root,syncBoardSelectionUi);
   applyBoardItemFilter(state.boardItemSearch);
   syncBoardSelectionUi();
+  mountTeamColumnMetadata();mountTeamItemOrdinals();
   mountBoardPaginationUi();
  }
  mountBoardHorizontalRail(root);
+ mountTeamPins();
  mountSourcingOperationalReads();
  mountFundTrackerPresentation();
  loadFundTrackerSecondaryReads();
@@ -4440,6 +4480,49 @@ function visibleSelectionOrder(){
  return [...root.querySelectorAll('table[data-group-id]')].flatMap(table=>
   visibleGroupSelectionIds(table.dataset.groupId));
 }
+// R143E6: children are fetched only on explicit expansion. Keep signed scope and
+// current main's row renderer, preference, cache and recovery behavior intact.
+var teamSubitemPanel=null,teamSubitemRequest=0;
+function closeTeamSubitems(){
+ teamSubitemRequest++;
+ teamSubitemPanel?.close();teamSubitemPanel=null;
+}
+function teamSubitemScope(parentId){
+ if(state.workspaceTransitionPending||!activeBoardLayout()||!usesTeamBoardDesign(state.board?.board,state.tab)||state.board.board.status!=='active')return null;
+ const parent=state.board.items?.find(row=>row.id===parentId&&!row.archived_at);
+ if(!parent)return null;
+ const boardId=state.boardId,userId=auth.userId,workspaceId=state.context.workspace_id;
+ const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
+ return {parentId,boardId,userId,workspaceId,title:parent.title,editable:canManuallyEditBoard(state.board.board,state.edit),manage:state.boardManage===true,people:people.people};
+}
+async function toggleTeamSubitems(trigger){
+ const parentId=trigger.dataset.r135Toggle,scope=teamSubitemScope(parentId);
+ if(!scope)return;
+ if(teamSubitemPanel?.active()&&teamSubitemPanel.parentId===parentId){closeTeamSubitems();return;}
+ closeTeamSubitems();const ticket=teamSubitemRequest;
+ try{
+  if(await db.allowed(scope.boardId,'view')!==true)return;
+  const ui=await import('./board/presentation/subitems.js');
+  const now=teamSubitemScope(parentId);
+  if(ticket!==teamSubitemRequest||!trigger.isConnected||!now||now.boardId!==scope.boardId||now.userId!==scope.userId||now.workspaceId!==scope.workspaceId)return;
+  teamSubitemPanel=ui.mountSubitems({root,trigger,scope,getScope:teamSubitemScope,api:db,
+   mountAvatars:node=>void mountAvatarImages(node,profileAvatarClient,null,null),
+   openDrawer:options=>{
+    if(!options.active())return;
+    hideModal();if(!options.active())return;
+    const host=document.createElement('div');modal=host;host.className='modal-backdrop board-detail-backdrop mb129-backdrop';host.dataset.r135Drawer='true';
+    document.body.append(host);
+    const close=()=>{if(modal===host)hideModal();};
+    const dispose=ui.mountSubitemDrawer(host,{...options,close,board:root.querySelector('.aps-board-shell')});
+    host.addEventListener(FORM_DISMISS_EVENT,()=>dispose?.(),{once:true});
+   }});
+ }catch(error){if(ticket===teamSubitemRequest)notice(error);}
+}
+root.addEventListener('click',event=>{
+ const trigger=event.target.closest?.('[data-r135-toggle]');
+ if(!trigger)return;
+ event.preventDefault();event.stopImmediatePropagation();void toggleTeamSubitems(trigger);
+},true);
 function applyBoardItemFilter(query){
  const needle=String(query||'').toLocaleLowerCase().trim();
  filterBoardWindows(needle);
@@ -4615,26 +4698,32 @@ async function saveGroupInline(form){
  const id=state.groupEditId,group=state.board.groups?.find(g=>g.id===id);
  const title=String(new FormData(form).get('title')||'').trim();
  if(!group||title.length<1||title.length>120)throw new ApiError('Group name must contain 1–120 characters.');
- if(title===group.title){state.groupEditId=null;render();return;}
+ const accent=usesTeamBoardDesign(state.board?.board,state.tab)?normalizeGroupAccent(new FormData(form).get('accent')):null;
+ const colorChanged=accent!==null&&accent!==normalizeGroupAccent(group.accent_color);
+ if(title===group.title&&!colorChanged){state.groupEditId=null;render();return;}
  state.groupEditBusy=true;
  const boardId=state.boardId,identity=state.context?.user_id,workspace=state.context?.workspace_id;
  try{
-  const verified=await auth.getVerifiedUser(),fresh=await db.board(boardId);
+  const verified=await auth.getVerifiedUser(),fresh=await db.board(boardId,{freshRead:true});
   const original=fresh.groups?.find(g=>g.id===id);
   if(verified?.id!==identity||!fresh.board||fresh.board.workspace_id!==workspace||
     !original||original.updated_at!==group.updated_at||original.title!==group.title)
    throw new ApiError('Group changed since opening. Refresh before editing.',409);
   if(!await db.allowed(boardId,'edit'))throw new ApiError('Group editing is not permitted.',403);
+  if(state.boardId!==boardId||auth.userId!==identity||state.context?.user_id!==identity||state.context?.workspace_id!==workspace||state.workspaceTransitionPending)throw new ApiError('Board scope changed.',403);
   // Use the signed, revision-protected group writer for every board type.
   // The older updateGroup RPC is not a compare-and-swap operation.
-  await db.updateGroupCas(boardId,original,title);
+  if(colorChanged){
+   if(!usesTeamBoardDesign(fresh.board,'items')||state.workspaceTransitionPending)throw new ApiError('Board scope changed.',403);
+   await signedGroupAppearance(db,boardId,original,{title,accent});
+  }else await db.updateGroupCas(boardId,original,title);
   if(state.boardId!==boardId||state.context?.user_id!==identity||
     state.context?.workspace_id!==workspace)return;
-  const confirmed=await db.board(boardId);
+  const confirmed=await db.board(boardId,{freshRead:true});
   const saved=confirmed.groups?.find(g=>g.id===id);
-  if(saved?.title!==title)throw new ApiError(
+  if(saved?.title!==title||(colorChanged&&normalizeGroupAccent(saved.accent_color)!==accent))throw new ApiError(
    'The group rename could not be verified. Reload this board before trying again.',409);
-  state.groupEditId=null;await loadBoard(boardId,'items');toast('Group renamed.');
+  state.groupEditId=null;await loadBoard(boardId,'items');toast(colorChanged?'Group appearance saved.':'Group renamed.');
  }finally{state.groupEditBusy=false;flushVisibleBoardContent({afterLocalSave:true});}
 }
 
@@ -5545,6 +5634,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup);
  if(stablePresentation){
   if(state.tab==='sourcing')mountSourcingOperationalReads();
+  if(state.tab==='items'){mountTeamColumnMetadata();mountTeamItemOrdinals();}
   shellBodyMarkup=nextBody;return true;
  }
  disposeMaterialRegistryReact();disposeFundTrackerRegistrySolid({disposeApproval:true});
@@ -5557,8 +5647,10 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     mountBoardWindows(root,syncBoardSelectionUi);
     applyBoardItemFilter(state.boardItemSearch);
     syncBoardSelectionUi();
+    mountTeamColumnMetadata();mountTeamItemOrdinals();
     mountBoardPaginationUi();
     mountBoardHorizontalRail(root);
+    mountTeamPins();
    }
   }
  });
@@ -10876,6 +10968,157 @@ function showTeamGroupRecovery(){
   }
  });
 }
+let teamItemOrdinals=null;
+function teamItemOrdinalKey(detail){
+ const key=teamColumnMetadataKey(detail);
+ const ids=(detail?.columns||[]).filter(isItemId).map(col=>col.id);
+ return key&&ids.length?key+'|'+ids.join(',')+'|'+(detail.items||[]).map(item=>item.id).join(','):null;
+}
+function currentTeamItemOrdinals(detail){
+ const key=teamItemOrdinalKey(detail);
+ return key&&teamItemOrdinals?.key===key?teamItemOrdinals.rows:null;
+}
+function mountTeamItemOrdinals(){
+ const detail=state.board,key=teamItemOrdinalKey(detail);
+ if(!key){teamItemOrdinals=null;return;}
+ if(teamItemOrdinals?.key===key)return;
+ const scope=teamGroupScope(),record={key,rows:null};teamItemOrdinals=record;
+ void readItemIdOrdinals(db,scope.boardId,(detail.items||[]).map(item=>item.id),(detail.columns||[]).filter(isItemId).map(col=>col.id)).then(rows=>{
+  if(teamItemOrdinals!==record||!scope.current()||teamItemOrdinalKey(state.board)!==key)return;
+  record.rows=rows;deferVisibleBoardContent();
+ }).catch(()=>{/* Never generate custom keys without server ordinals. */});
+}
+async function openTeamItemIdEditor(key){
+ const scope=teamGroupScope(),origin=inlineColumnSnapshot();
+ if(!scope.current()||!state.boardManage||!origin)return;
+ await scope.verify();const fresh=await verifyInlineColumnBoard(origin);scope.assertCurrent();
+ const col=cellColumn(fresh,key);
+ if(!col||(!isItemId(col)&&!itemIdCandidate(col)))throw new ApiError('Select an eligible Item ID numeric column.',403);
+ // Missing deployed RPC must keep the configuration editor unavailable.
+ try{await readItemIdOrdinals(db,scope.boardId,[],[]);}
+ catch{throw new ApiError('Item ID backend is not available on this deployment.',409);}
+ scope.assertCurrent();
+ const settings=itemIdSettings(col),action=isItemId(col)?'settings':'adopt';
+ const form='<p>'+ (action==='adopt'?'Existing unique positive numeric IDs are retained. Missing IDs are allocated.':'Generated IDs remain unchanged.')+'</p>'+
+  '<label>Display<select name="mode"><option value="number"'+(settings.mode==='number'?' selected':'')+'>Numeric ID</option><option value="custom"'+(settings.mode==='custom'?' selected':'')+'>Custom key</option></select></label>'+
+  '<label>Prefix<input name="prefix" maxlength="8" value="'+e(settings.prefix)+'"></label>'+
+  '<label>Leading zeros<input name="zeros" type="number" min="0" max="12" value="'+settings.zeros+'"></label>'+
+  '<label>Copy on click<select name="copy"><option value="id"'+(settings.copy==='id'?' selected':'')+'>ID</option><option value="url"'+(settings.copy==='url'?' selected':'')+'>Item URL</option></select></label>';
+ openModal('Generated Item ID',form,async fd=>{
+  await scope.verify();const before=await verifyInlineColumnBoard(origin);scope.assertCurrent();
+  const requested=normalizeItemIdSettings({mode:fd.get('mode'),prefix:fd.get('prefix'),zeros:Number(fd.get('zeros')),copy:fd.get('copy')});
+  try{
+   const receipt=await saveItemId(db,before,{action,columnId:col.id,settings:requested});
+   const after=await readTeamGroupBoard(scope),confirmed=after.columns?.find(c=>c.id===col.id);
+   if(compareRecoveryRevisions(after.board.updated_at,receipt.updated_at)!==0||!isItemId(confirmed)||JSON.stringify(itemIdSettings(confirmed))!==JSON.stringify(requested))throw new Error('Readback mismatch');
+   publishTeamGroupBoard(scope,after);
+  }catch(error){throw new ApiError('Item ID save could not be verified. Close and refresh before trying again.',409);}
+ },{submitLabel:'Save Item ID',successMessage:'Item ID settings verified.',disableOnConflict:true});
+}
+let teamColumnMetadata=null;
+function teamColumnMetadataKey(detail){
+ if(state.view!=='board'||detail?.board?.id!==state.boardId||!usesTeamBoardDesign(detail?.board,state.tab)||!auth.isSignedIn||auth.userId!==state.context?.user_id||detail.board.workspace_id!==state.context?.workspace_id||
+    !detail.board.updated_at||state.workspaceTransitionPending)return null;
+ return [auth.userId,state.context.workspace_id,detail.board.id,detail.board.updated_at].join('|');
+}
+function currentTeamColumnDescriptions(detail){
+ const key=teamColumnMetadataKey(detail);
+ return key&&teamColumnMetadata?.key===key?teamColumnMetadata.descriptions:null;
+}
+function mountTeamColumnMetadata(){
+ const detail=state.board,key=teamColumnMetadataKey(detail);
+ if(!key){teamColumnMetadata=null;return;}
+ if(teamColumnMetadata?.key===key)return;
+ const scope=teamGroupScope(),record={key,descriptions:null};teamColumnMetadata=record;
+ void readColumnDescriptions(db,detail).then(descriptions=>{
+  if(teamColumnMetadata!==record||!scope.current()||teamColumnMetadataKey(state.board)!==key)return;
+  record.descriptions=descriptions;
+  if(Object.keys(descriptions).length)deferVisibleBoardContent();
+ }).catch(()=>{/* optional metadata must not block board access; refresh on next revision */});
+}
+async function editTeamColumnDescription(key){
+ const scope=teamGroupScope(),columnId=key?.startsWith('col:')?key.slice(4):null;
+ if(!scope.current()||!state.boardManage||!columnId)return;
+ const origin=inlineColumnSnapshot();
+ await scope.verify();
+ const fresh=await verifyInlineColumnBoard(origin);scope.assertCurrent();
+ if(!usesTeamBoardDesign(fresh.board,'items')||!fresh.columns?.some(c=>c.id===columnId&&!c.system_key&&!c.required))throw new ApiError('Custom column required.',403);
+ const descriptions=await readColumnDescriptions(db,fresh);scope.assertCurrent();
+ const original=descriptions[columnId]||'';
+ openModal('Column description','<label>Description<textarea name="description" maxlength="500" rows="4">'+e(original)+'</textarea></label>',async fd=>{
+  await scope.verify();
+  const before=await verifyInlineColumnBoard(origin);scope.assertCurrent();
+  const description=String(fd.get('description')||'').trim();
+  let receipt;
+  try{
+   receipt=await columnDescriptionRequest(db,before,columnId,'save',description);
+   const after=await readTeamGroupBoard(scope);
+   const confirmed=await readColumnDescriptions(db,after);scope.assertCurrent();
+   if((confirmed[columnId]||'')!==receipt.description)throw new Error('Description readback mismatch.');
+   teamColumnMetadata={key:teamColumnMetadataKey(after),descriptions:confirmed};publishTeamGroupBoard(scope,after);
+  }catch(error){throw new ApiError('Column description could not be verified. Close and refresh before retrying.',409);}
+ },{submitLabel:'Save description',successMessage:'Column description saved and verified.',disableOnConflict:true});
+}
+let teamOperationBusy=null;
+async function openTeamGroupOperation(groupId,action){
+ const scope=teamGroupScope();
+ if(!scope.current()||!state.edit||teamOperationBusy?.current())return;
+ const displayed=state.board.groups.find(group=>group.id===groupId);
+ if(!displayed)return;
+ await scope.verify();
+ if(!await db.allowed(scope.boardId,action==='move'?'manage':'edit'))throw new ApiError('Group operation permission required.',403);
+ const before=await readTeamGroupBoard(scope),group=before.groups.find(row=>row.id===groupId);
+ if(!group||compareRecoveryRevisions(group.updated_at,displayed.updated_at)!==0||!Number.isSafeInteger(group.total_item_count)||group.total_item_count<0)throw new ApiError('Group revision or count could not be verified. Refresh and try again.',409);
+ let destinations=[];
+ if(action==='move'){
+  if(!state.boardManage)return;
+  const eligible=await signedGroupDestinations(db,scope.boardId,group);
+  scope.assertCurrent();
+  destinations=state.boards.filter(board=>eligible.ids.includes(board.id)&&board.workspace_id===scope.workspaceId&&board.status==='active'&&usesTeamBoardDesign(board,'items'));
+  if(!destinations.length)throw new ApiError(eligible.reason||'No compatible authorized destination boards.',409);
+ }
+ const fields=action==='move'?'<p>Move all included items and updates to a compatible board. They become visible to its authorized members.</p><label>Destination board<select required name="destination" data-aps-select-native><option value="">Choose board</option>'+destinations.map(board=>'<option value="'+e(board.id)+'">'+e(board.name)+'</option>').join('')+'</select></label>':
+  '<p>Duplicate <strong>'+e(group.title)+'</strong> with its '+(action==='updates'?'items and text updates':'items')+'.</p>';
+ openModal(action==='move'?'Move group':'Duplicate group',fields,async fd=>{
+  if(teamOperationBusy?.current())throw new ApiError('Group operation already in progress.',409);
+  teamOperationBusy=scope;
+  try{
+   await scope.verify();
+   if(!state.edit||!await db.allowed(scope.boardId,action==='move'?'manage':'edit'))throw new ApiError('Group operation permission changed.',403);
+   const target=action==='move'?String(fd.get('destination')||''):null;
+   if(action==='move'){
+    if(!state.boardManage||!destinations.some(board=>board.id===target))throw new ApiError('Invalid destination.',403);
+    const eligible=await signedGroupDestinations(db,scope.boardId,group);
+    if(!eligible.ids.includes(target))throw new ApiError('Destination is no longer eligible.',409);
+   }
+   scope.assertCurrent();
+   try{
+    const receipt=await signedGroupOperation(db,scope.boardId,group,action,target);
+    const after=await readTeamGroupBoard(scope);
+    let destination=after;
+    if(target){
+     if(!await db.allowed(target,'view'))throw new Error('Destination access changed.');
+     destination=await db.board(target,{complete:false,freshRead:true});
+     scope.assertCurrent();
+    }
+    assertGroupOperationReadback({source:after,destination,workspaceId:scope.workspaceId,boardId:scope.boardId,group,receipt,action,target});
+    publishTeamGroupBoard(scope,after);
+    if(target)db.invalidateBoardCache(target,{invalidateContext:false});
+   }catch(error){throw new ApiError('Group operation could not be verified. Close and inspect both boards before retrying.',409);}
+  }finally{if(teamOperationBusy===scope)teamOperationBusy=null;}
+ },{submitLabel:action==='move'?'Move group':'Duplicate group',successMessage:'Group operation verified.',disableOnConflict:true});
+}
+async function exportTeamGroup(groupId){
+ const scope=teamGroupScope();if(!scope.current())return;
+ await scope.verify();if(!await db.allowed(scope.boardId,'view'))return;
+ scope.assertCurrent();
+ const detail=state.board,group=detail.groups.find(row=>row.id===groupId);
+ if(!group)return;
+ const data=boardExcelXlsx({...detail,items:detail.items.filter(row=>row.group_id===groupId)},{primaryTitle:state.boardUi?.primaryLabel||'Item',columnLabels:state.boardUi?.columnLabels||{},minimal:isItemOnlyBoard(detail,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual||[]});
+ scope.assertCurrent();
+ const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+ const link=document.createElement('a');link.href=url;link.download='board-group-'+groupId+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 async function confirmTeamGroupRecoveryChange(groupId,action){
  const scope=teamGroupScope();
  if(!scope.current()||!state.boardManage)return;
@@ -10980,12 +11223,28 @@ async function openBoardActivity(){
   '<div class="modal-head"><h2 id="board-activity-title">Board activity history</h2>'+
   '<button type="button" data-dismiss class="modal-close" aria-label="Close activity history">×</button></div>'+
   '<p class="muted">'+(cursorMode?'Signed server-paginated board events. Older pages use a protected audit cursor.':'Read-only signed board events. Filters apply to records retrieved from the authoritative server.')+'</p>'+
+  (usesTeamBoardDesign(state.board?.board,state.tab)?'<button type="button" class="secondary" data-board-history-action="export-activity">Export loaded activity to Excel</button>':'')+
   '<div data-board-activity-results></div></section>';
  document.body.append(modal);
  modal.addEventListener('click',async event=>{
   if(event.target===modal||event.target.closest('[data-dismiss]')){hideModal();boardHistory=null;return;}
   const action=event.target.closest('[data-board-history-action]')?.dataset.boardHistoryAction;
   if(!action||!boardHistoryAuthorized(boardHistory)||boardHistory.busy)return;
+  if(action==='export-activity'){
+   const current=boardHistory;
+   current.busy=true;
+   try{
+    const scope=teamGroupScope();await scope.verify();
+    if(!boardHistoryAuthorized(current)||boardHistory!==current||!await db.allowed(current.boardId,'view'))throw new ApiError('Board access changed.',403);
+    scope.assertCurrent();
+    const rows=current.mode==='cursor'?(current.pages[current.index]?.rows||[]):filterBoardActivity(current.rows,current);
+    const data=boardActivityXlsx(rows.map(row=>({...row,subject:row.entityId||row.entityType||''})));
+    const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const link=document.createElement('a');link.href=url;link.download='board-activity-'+current.boardId+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   }catch(error){notice(error);}
+   finally{if(boardHistory===current){current.busy=false;redrawBoardHistory();}}
+   return;
+  }
   if(action==='restore-column'){
    if(!state.boardManage)return;
    const current=boardHistory;
@@ -11119,6 +11378,15 @@ async function openBoardItemDetails(itemId){
   '</aside>';
  document.body.append(modal);
  const detailView=modal;
+ if(!sourcing&&!restricted&&usesTeamBoardDesign(state.board.board,state.tab)&&!item.archived_at){
+  const current=()=>modal===detailView&&!state.workspaceTransitionPending&&boardHistoryAuthorized(snapshot)&&
+   usesTeamBoardDesign(state.board?.board,state.tab)&&state.board?.items?.some(row=>row.id===itemId&&!row.archived_at);
+  const canEdit=()=>current()&&canManuallyEditBoard(state.board.board,state.edit);
+  const host=detailView.querySelector('.board-item-drawer');
+  void import('./board/collaboration/team-item-updates.js').then(({mountTeamItemUpdates})=>{
+   if(current()&&host)void mountTeamItemUpdates(host,{api:db,boardId:snapshot.boardId,itemId,userId:snapshot.userId,current,canEdit});
+  }).catch(()=>{if(current())toast('Item update panel unavailable.',true);});
+ }
  detailView.addEventListener('click',event=>{
   if(isOverlayDismissClick(event,detailView,'[data-dismiss]',{allowBackdrop:!sourcing&&!detailView.querySelector('form')}))hideModal();
  });
@@ -12649,6 +12917,13 @@ async function action(name,button){
  case 'refresh':{try{await refreshWorkspace();render();toast(state.boardCatalogError?
   'Native application access refreshed; board catalog remains unavailable.':'Workspace refreshed.');}catch(err){notice(err);}break;}
  case 'board-activity':{await openBoardActivity();break;}
+ case 'team-group-duplicate':
+ case 'team-group-duplicate-updates':
+ case 'team-group-move':{
+  button.closest('details')?.removeAttribute('open');
+  await openTeamGroupOperation(button.dataset.id,button.dataset.action==='team-group-move'?'move':button.dataset.action==='team-group-duplicate-updates'?'updates':'items');break;
+ }
+ case 'team-group-excel':{button.closest('details')?.removeAttribute('open');await exportTeamGroup(button.dataset.id);break;}
  case 'team-group-recovery':{button.closest('details')?.removeAttribute('open');showTeamGroupRecovery();break;}
  case 'team-group-archive':
  case 'team-group-trash':{
@@ -14322,7 +14597,9 @@ async function action(name,button){
  }
  case 'board-layout-reset':{
   const current=activeBoardLayout();if(!current)return;
-  resetBoardLayout(state.context,state.boardId,boardPreferences);render();break;
+  resetBoardLayout(state.context,state.boardId,boardPreferences);
+  if(usesTeamBoardDesign(state.board?.board,state.tab))Object.assign(teamBoardQueryView,{pinThrough:'',headerHeight:'1',itemHeight:'1'});
+  render();break;
  }
  case 'board-primary-label-edit':{beginPrimaryHeaderEdit(button);break;}
  case 'board-column-context':{
@@ -14356,6 +14633,15 @@ async function action(name,button){
   }else contextualColumnEditor(key);
   break;
  }
+ case 'team-item-id-settings':{const key=button.dataset.key;closeBoardColumnContext();await openTeamItemIdEditor(key);break;}
+ case 'team-item-id-copy':{
+  if(!usesTeamBoardDesign(state.board?.board,state.tab)||!teamGroupScope().current())break;
+  const item=state.board.items.find(row=>row.id===button.dataset.id),col=cellColumn(state.board,button.dataset.key);
+  if(!item||!isItemId(col))break;
+  const settings=itemIdSettings(col),label=formatItemId(expectedCellValue(state.board,item,button.dataset.key),settings,currentTeamItemOrdinals(state.board)?.get(item.id+'|'+col.id));
+  if(!label)break;await navigator.clipboard.writeText(settings.copy==='url'?itemIdHref(state.boardId,item.id,location.href):label);toast('Item ID copied.');break;
+ }
+ case 'team-column-description':{const key=button.dataset.key;closeBoardColumnContext();await editTeamColumnDescription(key);break;}
  case 'board-column-delete-custom':{
   const key=button.dataset.key,layout=activeBoardLayout();
   closeBoardColumnContext();
@@ -18416,7 +18702,9 @@ function openBoardColumnContext(trigger){
  const customId=key.startsWith('col:')?key.slice(4):null;
  const editableCustom=state.boardManage&&customId&&
   describeBoardColumns(state.board).some(c=>c.id===customId&&c.deletable);
- const manageable=state.boardManage&&(key==='record'||editableCustom);
+ const generated=cellColumn(state.board,key);
+ const idSettings=state.boardManage&&usesTeamBoardDesign(state.board?.board,state.tab)&&(isItemId(generated)||itemIdCandidate(generated));
+ const manageable=state.boardManage&&(key==='record'||editableCustom)&&!isItemId(generated);
  const make=(action,label)=>'<button type="button" role="menuitem" data-action="'+action+
   '" data-key="'+e(key)+'">'+e(label)+'</button>';
  const node=document.createElement('div');
@@ -18427,7 +18715,9 @@ function openBoardColumnContext(trigger){
   (!BOARD_REQUIRED_COLUMNS.includes(key)?make('board-column-hide','Hide from my board view'):'')+
   (manageable?make('board-column-manage',key==='record'?'Rename primary column inline…':
    'Configure column here…'):'')+
-  (editableCustom?make('board-column-delete-custom','Delete column here…'):'');
+  (editableCustom&&usesTeamBoardDesign(state.board?.board,state.tab)?make('team-column-description','Edit column description…'):'')+
+  (idSettings?make('team-item-id-settings','Generated Item ID settings…'):'')+
+  (editableCustom&&!isItemId(generated)?make('board-column-delete-custom','Delete column here…'):'');
  root.append(node);
  boardColumnMenuNode=node;boardColumnMenuTrigger=trigger;
  trigger.setAttribute('aria-expanded','true');
@@ -19291,7 +19581,7 @@ root.addEventListener('change',event=>{
  }
  if(syncTradeLinkFinanceInput(event))return;
  const queryKey={'team-board-search-field':'searchField','team-board-sort-field':'sortField',
-  'team-board-sort-direction':'sortDirection','team-board-group-field':'groupField'}[event.target.id];
+  'team-board-sort-direction':'sortDirection','team-board-group-field':'groupField','team-board-search-second':'searchSecond','team-board-sort-second':'sortSecond','team-board-sort-second-direction':'sortSecondDirection','team-board-filter-mode':'filterMode','team-board-filter-field-1':'filterField1','team-board-filter-operator-1':'filterOperator1','team-board-filter-value-1':'filterValue1','team-board-filter-field-2':'filterField2','team-board-filter-operator-2':'filterOperator2','team-board-filter-value-2':'filterValue2','team-board-pin-through':'pinThrough','team-board-header-height':'headerHeight','team-board-item-height':'itemHeight'}[event.target.id];
  if(queryKey&&state.view==='board'&&usesTeamBoardDesign(state.board?.board,state.tab)&&activeBoardLayout()){
   teamBoardQueryView[queryKey]=event.target.value;
   render();

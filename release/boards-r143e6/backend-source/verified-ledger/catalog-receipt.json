@@ -1,0 +1,111 @@
+{
+  "observedDate": "2026-12-20",
+  "projection": "array_to_string(statements, E'\\n')",
+  "source": "supabase_migrations.schema_migrations; pg_proc; read-only catalog",
+  "files": [
+    {
+      "file": "20261212190000_cp_board_group_operations_v1.sql.txt",
+      "statementCount": 10,
+      "characterCount": 21050,
+      "md5": "beed5c771dc826d73a0521de70af087e",
+      "sha256": "c0ceede7aca1f8ce295e0a5c1844003db15a5c1b450a858a95075cd17df8cad0"
+    },
+    {
+      "file": "20261216010000_cp_wm_r143d1_group_recovery.sql.txt",
+      "statementCount": 137,
+      "characterCount": 132764,
+      "md5": "f6a79ceab40d3e42b98e737250226889",
+      "sha256": "2d94b92f3c0070d36d9b5f54d78c364f47fc9e09143d0fa6bc6438014fed94ae"
+    }
+  ],
+  "routines": [
+    {
+      "qualifiedName": "public.wm_board_column_description",
+      "normalizedBodyMd5": "4c0d9312064885e98205db048e0ac8ed",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_board_column_descriptions_read",
+      "normalizedBodyMd5": "7233eda498c22e6abcb7bf6e1fcb5fe7",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_board_recovery_history",
+      "normalizedBodyMd5": "b5086ad9fa00023b4b2add3bb4465df0",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_board_subitems_mutate_v1",
+      "normalizedBodyMd5": "b9b74598353f0a2503bec4b35e7f3f5c",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_board_subitems_read_v1",
+      "normalizedBodyMd5": "3f360bd74cfd46bd9ab755d3a97ab463",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_group_destinations_v1",
+      "normalizedBodyMd5": "1469778c89819cabfe974fb9472024c5",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_group_operation_v1",
+      "normalizedBodyMd5": "afa8964840ef21955fe0b8be0c771ed4",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_r142_group_appearance_v1",
+      "normalizedBodyMd5": "4d551c1f50141dde869c829ffcddeb3e",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_r142_item_update_post_v1",
+      "normalizedBodyMd5": "9355d100286d30f6feb3294fc06d6d99",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_r142_item_updates_read_v1",
+      "normalizedBodyMd5": "b0a7cf16a82fe2d2f6da2bdb285a3a4a",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "private.wm_r142_ordinary_board_v1",
+      "normalizedBodyMd5": "22fc8cb9c12358f2b619b64c196552f0",
+      "authenticatedExecute": false,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_r143_group_history_v2",
+      "normalizedBodyMd5": "4cc80fb538f773fe6ae890fee526f00d",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    },
+    {
+      "qualifiedName": "public.wm_r143_group_lifecycle_v2",
+      "normalizedBodyMd5": "f2c29ad37f2e6801d66dbd3068c777ca",
+      "authenticatedExecute": true,
+      "anonExecute": false
+    }
+  ],
+  "legacyRoutine": {
+    "qualifiedName": "public.wm_move_board_group",
+    "normalizedBodyMd5": "17943eceec8b14bf16ddbc525745a117",
+    "authenticatedExecute": true,
+    "anonExecute": false
+  },
+  "missingPublicRoutines": [
+    "wm_board_item_id_read",
+    "wm_board_item_id_configure"
+  ]
+}

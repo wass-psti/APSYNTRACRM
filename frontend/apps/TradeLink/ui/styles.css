@@ -3142,3 +3142,12 @@ html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Keep refresh action text readable even when shared secondary-button styles are loaded later. */
+html:not([data-aps-monday-theme="dark"]) :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(button[data-action="tradelink-activity-refresh"],button[data-action="tradelink-analytics-refresh"]) {
+  color: #172033 !important;
+  background-color: #ffffff !important;
+}
+html:not([data-aps-monday-theme="dark"]) :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(button[data-action="tradelink-activity-refresh"],button[data-action="tradelink-analytics-refresh"]):hover:not(:disabled) {
+  background-color: #edf2ff !important;
+}

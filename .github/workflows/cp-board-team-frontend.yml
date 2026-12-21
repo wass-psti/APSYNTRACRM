@@ -7,11 +7,15 @@ on:
       - 'frontend/board/presentation/team-*.js'
       - 'frontend/board/presentation/monday-board.css'
       - 'frontend/board/presentation/presentation.js'
-      - 'frontend/board/services/team-group-recovery.js'
+      - 'frontend/board/services/team-group-*.js'
+      - 'frontend/tests/board-r143e6-*.test.mjs'
+      - 'frontend/tests/board-r143e7-*.test.mjs'
+      - 'release/boards-r143e6/**'
       - 'frontend/tests/board-team-*.test.mjs'
       - 'scripts/board-team-*-browser.mjs'
       - 'scripts/board-team-recovery-signed-disposable.mjs'
       - 'sql/tests/board-team-recovery-disposable.sql'
+      - 'sql/tests/board-team-item-id-disposable.sql'
       - '.github/workflows/cp-board-team-frontend.yml'
   workflow_dispatch:
 
@@ -32,7 +36,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Verify Board scope, rendering, and recovery contracts
-        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs
+        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs frontend/tests/board-r143e6-*.test.mjs frontend/tests/board-r143e7-*.test.mjs
       - name: Verify the team layout and scoped recovery UI with synthetic data
         shell: bash
         run: |
@@ -99,6 +103,8 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$CHROME_BIN"
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-recovery-disposable.sql
+          PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-item-id-disposable.sql
+          PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f release/boards-r143e6/backend-source/qualification/r143e7_item_id_candidate.sql
           node scripts/board-team-recovery-signed-disposable.mjs
       - name: Remove the disposable stack
         if: always()

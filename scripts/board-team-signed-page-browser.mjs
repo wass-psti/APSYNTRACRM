@@ -115,6 +115,24 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  assert.equal(await row.count(),1);
  await groupBy('');
  await page.getByRole('heading',{name:'Fixture Group',exact:true}).waitFor();
+
+ // Exercise real view controls in signed owner/viewer sessions without any writes.
+ async function choose(selector,value){
+  const select=page.locator(selector),menu=select.locator('xpath=ancestor::details');
+  if(!await menu.evaluate(details=>details.open))await menu.locator('summary').click();
+  await select.selectOption(value,{timeout:5000});
+ }
+ await choose('#team-board-filter-field-1','record');
+ await choose('#team-board-filter-operator-1','empty');
+ await row.waitFor({state:'hidden'});
+ await choose('#team-board-filter-field-1','');
+ await row.waitFor({state:'visible'});
+ await choose('#team-board-header-height','2');
+ await page.locator('table[data-mb82-header="2"]').first().waitFor();
+ await choose('#team-board-item-height','2');
+ await page.locator('table[data-mb82-item="2"]').first().waitFor();
+ await choose('#team-board-item-height','1');
+ await choose('#team-board-header-height','1');
  assert.equal(await page.locator('[data-action="group-inline-edit"][data-id]').count()>0,owner);
  assert.deepEqual(rpcWrites,[]);
 }

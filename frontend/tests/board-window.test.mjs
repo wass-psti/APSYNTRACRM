@@ -66,3 +66,18 @@ test('Priority 5 avoids unchanged-query DOM reconstruction and normalizes search
  assert.match(source,/if\(model\.lastQuery===needle\)continue/);
  assert.match(source,/model\.searchIndex\[index\]\.includes\(needle\)/);
 });
+
+test('temporary ordinary-board heights and pins preserve virtual window geometry and stay off native tables',()=>{
+ resetBoardWindows();
+ const opts={headerHeight:'2',itemHeight:'3',pinThrough:'status'};
+ const html=boardTable({columns,rows,groupId:'team-view',teamDesign:true,viewOptions:opts});
+ assert.match(html,/data-mb81-pin-count="2"/);
+ assert.match(html,/data-mb82-header="2" data-mb82-item="3"/);
+ assert.match(html,/data-mb81-pin="1"/);
+ const native=boardTable({columns,rows,groupId:'native-view',teamDesign:false,viewOptions:opts});
+ assert.doesNotMatch(native,/data-mb81-pin|data-mb82-item/);
+ for(const height of [36,72,108]){
+  const view=boardWindowSlice(500,9000,780,height);
+  assert.equal(view.above+view.below+(view.end-view.start)*height,500*height);
+ }
+});
