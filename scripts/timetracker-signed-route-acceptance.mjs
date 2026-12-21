@@ -7,6 +7,7 @@ import { createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { profileSignedClock } from './timetracker-clock-entry-profile.mjs';
+import { buildDisposableClockBundle } from './timetracker-disposable-clock-bundle.mjs';
 import { chromium } from 'playwright';
 import { WORK_MANAGEMENT_BOARD_IDS } from '../frontend/workspace-application-ownership.js';
 import { TIMETRACKER_SHARED_OJT_USER_ID } from '../frontend/apps/TimeTracker/time-tracker-ojt.js';
@@ -38,31 +39,38 @@ for(const {before,after} of trial){
  trialApp=trialApp.replace(before,()=>after);
 }
 assert.match(trialApp,/function prepareTimeTrackerClockEntry\(/);
-let origin,browser;
+let origin,browser,bundledClock=null;
+const browserConfig='export const SUPABASE_URL='+JSON.stringify(api)+';export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';export const APP_NAME="APSYNTRA CRM";';
+function decorateHost(source){
+ assert.equal(source.split(loader).length,2);
+ return source.replace(loader,loader+'\n globalThis.timeTrackerLegacyCalls.push({boardId,tab});')
+  .replace('const startupCriticalPath=createStartupCriticalPath();',
+   'const startupCriticalPath=createStartupCriticalPath();globalThis.clockStartupSample=()=>startupCriticalPath.snapshot();');
+}
 const server=createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,origin);
     const path=url.pathname;
     if(path==='/frontend/config.js'){
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
-        'export const SUPABASE_URL='+JSON.stringify(api)+';export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';export const APP_NAME="APSYNTRA CRM";');
+        browserConfig);
     }
     if(path==='/'||path==='/index.html'){
-      let html=(await readFile(resolve(root,'index.html'),'utf8')).replace(/connect-src ([^;]+);/,(_,sources)=>
+      const htmlSource=url.searchParams.get('clock-variant')==='bundle'&&bundledClock?bundledClock.html:
+       await readFile(resolve(root,'index.html'),'utf8');
+      let html=htmlSource.replace(/connect-src ([^;]+);/,(_,sources)=>
         'connect-src '+sources.replace(/(?:https|wss):\/\/[^\s;]+\.supabase\.co\s*/g,'')+' '+api+' '+api.replace(/^http/,'ws')+';');
       if(url.searchParams.get('clock-variant')==='after')
        html=html.replace(/(src="\.\/frontend\/app\.js\?v=[^"]+)"/,'$1&clock-trial=true"');
       return res.writeHead(200,{'content-type':'text/html'}).end(html);
     }
+    const asset=bundledClock?.files.get(path);
+    if(asset)return res.writeHead(200,{'content-type':asset.type}).end(asset.body);
     const file=resolve(root,'.'+path);
     if(!file.startsWith(root+sep)||!(await stat(file)).isFile())return res.writeHead(404).end();
     if(path==='/frontend/app.js'){
       const source=url.searchParams.has('clock-trial')?trialApp:appSource;
-      assert.equal(source.split(loader).length,2);
-      return res.writeHead(200,{'content-type':'text/javascript'}).end(
-        source.replace(loader,loader+'\n globalThis.timeTrackerLegacyCalls.push({boardId,tab});')
-          .replace('const startupCriticalPath=createStartupCriticalPath();',
-            'const startupCriticalPath=createStartupCriticalPath();globalThis.clockStartupSample=()=>startupCriticalPath.snapshot();'));
+      return res.writeHead(200,{'content-type':'text/javascript'}).end(decorateHost(source));
     }
     res.writeHead(200,{'content-type':mime[extname(file)]||'application/octet-stream'});
     createReadStream(file).pipe(res);
@@ -246,7 +254,11 @@ try{
   console.log('PASS: signed OT → Log reused its full snapshot ('+(Date.now()-start)+' ms observed)');
 
   stage='signed Clock entry and Clock to Log profile';
-  await profileSignedClock({page,origin,api,home,attendanceId,noLegacy,compare:true});
+  try{bundledClock=await buildDisposableClockBundle({root,config:browserConfig,decorateHost});}
+  catch(error){
+   console.log('TT_CLOCK_ASSET_BUILD_UNAVAILABLE '+String(error.message||error).slice(0,600));
+  }
+  await profileSignedClock({page,origin,api,home,attendanceId,noLegacy,compare:true,compareBundle:Boolean(bundledClock)});
 
 
   stage='HR signed attendance and OT';
