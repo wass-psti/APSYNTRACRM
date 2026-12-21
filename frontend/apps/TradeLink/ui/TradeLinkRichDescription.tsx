@@ -364,7 +364,12 @@ export function TradeLinkRichDescription({ source }: { source: ComponentProps<"t
       data-invalid={missing || undefined} onKeyDown={onKeyDown}
       {...(expanded ? { role: "dialog", "aria-modal": true, "aria-label": label } : {})}>
       <textarea {...fieldProps} className={`${className || ""} tl-rich-source`} ref={field} tabIndex={-1}
-        onFocus={() => editor?.commands.focus("end")} />
+        onFocus={() => {
+          // Hand over at once: commands.focus waits a frame and could drop the first key.
+          if (!editor?.isEditable) return;
+          editor.commands.setTextSelection(editor.state.doc.content.size);
+          editor.view.focus();
+        }} />
       {editor && <Toolbar editor={editor} expanded={expanded} onExpand={() => setExpanded(open => !open)} />}
       <div className="tl-rich-page" data-empty={!text || undefined} data-placeholder={source.placeholder}
         onMouseDown={event => {

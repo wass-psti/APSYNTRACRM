@@ -163,9 +163,13 @@ try {
 
   await page.evaluate(() => {
     const description = document.querySelector('textarea[name="lineDescription"]');
+    // The Quotation field hands focus to its formatting editor.
     description.focus();
-    description.setSelectionRange(2, 9);
+    const surface = description.closest(".tl-ref-item-description").querySelector(".tl-rich-surface");
+    const text = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT).nextNode();
+    getSelection().setBaseAndExtent(text, 2, text, 9);
     window.__tlFocusedTextareaBeforeUpdate = description;
+    window.__tlFocusedSurfaceBeforeUpdate = surface;
   });
   const secondMarkup = await page.evaluate(() =>
     window.__tlBuildMarkup({ status: "Second preview" })
@@ -184,9 +188,10 @@ try {
     return {
       ready: window.__tlSecondUpdate,
       sameNode: description === window.__tlFocusedTextareaBeforeUpdate,
-      focused: document.activeElement === description,
-      selectionStart: description?.selectionStart,
-      selectionEnd: description?.selectionEnd,
+      focused: document.activeElement === window.__tlFocusedSurfaceBeforeUpdate,
+      selectionStart: getSelection().anchorOffset,
+      selectionEnd: getSelection().focusOffset,
+      selected: getSelection().toString(),
       value: description?.value
     };
   });
@@ -195,6 +200,7 @@ try {
   assert.equal(textareaFocus.focused, true);
   assert.equal(textareaFocus.selectionStart, 2);
   assert.equal(textareaFocus.selectionEnd, 9);
+  assert.equal(textareaFocus.selected, "cally e", "A refresh must keep the selected editor text.");
   assert.equal(textareaFocus.value, "Locally edited item");
 
   const resetMarkup = await page.evaluate(() =>
@@ -253,7 +259,8 @@ try {
     const lineDescription = page.locator('textarea[name="lineDescription"]');
     assert.equal(await lineDescription.inputValue(), "Test item",
       "Every document type must retain its editable multiline item description.");
-    await lineDescription.fill("Edited " + type);
+    const writable = type === "quotation" ? page.locator(".tl-rich-surface") : lineDescription;
+    await writable.fill("Edited " + type);
     await page.evaluate(async documentType => {
       await window.__tlSync({
         container: document.querySelector("#tradelink-react-host"),

@@ -58,7 +58,7 @@ html[data-aps-monday-theme="dark"] { --tl-c-gray: #a4adbb; --tl-c-red: #ff9a90; 
 #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-total > .tl-ref-item-total {
   display: flex; align-items: center; justify-content: flex-start; justify-self: start; min-height: 42px; margin: 0; padding: 0; text-align: start; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; background: none;
 }
-#app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > .tl-ref-item-actions { flex: none; height: 34px; min-height: 0; margin: 0 0 4px auto; padding: 0; }
+#app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > .tl-ref-item-actions { flex: none; flex-wrap: nowrap; align-items: center; align-self: flex-end; box-sizing: border-box; height: 34px; min-width: max-content; min-height: 0; margin: 0 0 4px auto; padding: 0; border: 0; }
 #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > .tl-ref-item-description { flex: 1 0 100%; order: 1; gap: 6px; padding: 0; min-width: 0; }
 #app#app .aps-app-reference .tl-reference-portal .tl-rich-note-title { align-self: flex-end; margin-bottom: 10px; font-size: 14px; }
 
@@ -126,11 +126,23 @@ html[data-aps-monday-theme="dark"] .tl-rich-message { color: #ff9a90; }
 .tl-saved-item dl > .is-total { margin-inline-start: auto; text-align: end; }
 .tl-saved-item-description { padding: 16px 20px 20px; max-width: 82ch; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-@container tl-editor-items (max-width: 640px) {
-  #app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > .tl-ref-item-actions { order: -1; width: auto; margin: 0 0 2px auto; }
+/* Laptop and tablet panes: same single strip, tighter fields. */
+@container tl-editor-items (max-width: 800px) {
+  #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item { column-gap: 10px; }
+  #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > .tl-ref-item-quantity { flex-basis: 100px; }
+  #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > .tl-ref-item-price { flex-basis: 140px; }
+  #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-total { flex-basis: 105px; padding: 0; }
+}
+/* Narrow panes: item number and actions, then figures, then the description. */
+@container tl-editor-items (max-width: 645px) {
+  #app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > .tl-ref-item-actions { order: -1; flex: 1 1 calc(100% - 90px); width: auto; justify-content: flex-end; margin: 0 0 2px; }
+  #app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-reference-note-row.tl-rich-line-item > .tl-ref-item-actions { flex-basis: calc(100% - 160px); }
   #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > :is(.tl-ref-item-handle, .tl-ref-item-index, .tl-rich-note-title) { order: -2; }
   #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > :is(.tl-ref-item-quantity, .tl-ref-item-price) { flex: 1 1 calc(50% - 6px); }
   #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-total { display: flex; align-items: center; justify-content: space-between; flex-basis: 100%; padding: 0; }
   .tl-rich-page { padding-inline: 14px; }
   .tl-rich-editor:not([popover]) .tl-rich-toolbar { position: static; }
+}
+@container tl-editor-items (max-width: 440px) {
+  #app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal .tl-reference-items .tl-rich-line-item > .tl-ref-item-handle { display: none; }
 }

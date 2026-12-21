@@ -162,12 +162,21 @@ try {
   await item.getByText("Enter a description for this item.").waitFor();
 
   // Layout holds at every supported width and theme; other modules are untouched.
-  for (const theme of ["light", "dark"]) for (const width of [1440, 1188, 768, 390, 320]) {
+  for (const theme of ["light", "dark"]) for (const width of [1440, 1188, 860, 768, 700, 600, 390, 320]) {
     await page.setViewportSize({ width, height: 950 });
     await render({ theme, lines: reordered });
     const fit = await page.evaluate(() => ({ page: document.documentElement.scrollWidth,
       inside: [...document.querySelectorAll(".tl-rich-line-item")].every(row => row.scrollWidth <= row.clientWidth + 1) }));
     assert.ok(fit.page <= width + 1 && fit.inside, theme + "/" + width + " " + JSON.stringify(fit));
+    // Either one strip, or number + actions above quantity + price. Never a mix.
+    const tidy = await page.evaluate(() => [...document.querySelectorAll(".tl-rich-line-item:not(.tl-reference-note-row)")].every(row => {
+      const middle = selector => { const box = row.querySelector(selector).getBoundingClientRect(); return (box.top + box.bottom) / 2; };
+      const near = (a, b) => Math.abs(middle(a) - middle(b)) < 8;
+      const actions = row.querySelector(".tl-ref-item-actions").getBoundingClientRect();
+      return near(".tl-ref-item-index", ".tl-ref-item-actions") && near('[name="lineQuantity"]', '[name="lineUnitPrice"]') &&
+        near(".tl-ref-item-index", ".tl-ref-item-delete") && row.getBoundingClientRect().right - actions.right < 24;
+    }));
+    assert.ok(tidy, theme + "/" + width + " item figures and actions stay aligned");
     if (shots) await page.locator("#tl-section-items").screenshot({ path: `${shots}/items-${theme}-${width}.png` });
   }
   for (const module of ["esi", "packing", "delivery", "po"]) {
