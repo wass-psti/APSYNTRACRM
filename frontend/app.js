@@ -145,7 +145,7 @@ import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkAppli
 import {TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
  searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01-cp-tl-rich-desc-01';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01-cp-tl-rich-desc-01-cp-crm-button-align-01';
 import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01-cp-tl-rich-desc-01';
@@ -293,7 +293,7 @@ import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-
 import {frtReminderSummary} from './frt-liquidation-followup.js';
 import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-context.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
-import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-react-dashboard-01a-20261219';
+import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-react-dashboard-01a-20261219-cp-crm-button-align-01';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';

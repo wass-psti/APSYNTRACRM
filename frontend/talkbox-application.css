@@ -197,3 +197,6 @@
   #app#app .aps-app-reference .tb-app .tb-hero-actions { flex-wrap: wrap; }
 }
 #app#app .aps-app-reference .tb-app :is(.tb-panel-footer, .tb-panel thead) { background: var(--ref-sunken); color: var(--ref-muted); border-color: var(--ref-line); }
+
+/* Match Apply and Clear to adjacent filter fields without altering other actions. */
+#app#app .aps-app-reference .tb-app .tb-filter > button { min-block-size:40px; align-self:center; }

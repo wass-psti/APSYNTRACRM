@@ -27,6 +27,7 @@
 .oi-filter-form .oi-filter-field:first-child { flex:2 1 260px; }
 .oi-filter-form .oi-apply-filters { min-width:82px; }
 .oi-reset-filters { padding:10px 5px; font-size:12px; white-space:nowrap; }
+.oi-filter-main > .oi-reset-filters { display:inline-flex; align-items:center; justify-content:center; min-block-size:40px; box-sizing:border-box; padding-block:0; }
 .oi-more-filters { border-top:1px solid var(--oi-border); padding-top:8px; }
 .oi-more-filters summary { cursor:pointer; color:var(--oi-purple); font-size:12px; font-weight:650; }
 .oi-advanced-filter-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding-top:12px; }
@@ -235,7 +236,7 @@ body > .modal-backdrop[data-oi-editor] { z-index:210; }
 @media(max-width:560px) {
  .oi-app h1 { font-size:22px; }
  .oi-filter-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
- .oi-filter-main .oi-filter-field:first-child { grid-column:1/-1; }
+ .oi-filter-main .oi-filter-field:is(:first-child,:has(+ .oi-apply-filters)) { grid-column:1/-1; }
  .oi-filter-main .oi-apply-filters { width:100%; }
  .oi-reset-filters { align-self:center; text-align:center; }
  .oi-advanced-filter-grid { grid-template-columns:minmax(0,1fr); }

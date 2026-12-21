@@ -197,7 +197,7 @@ test("native adapter composes the existing signed FRT domain APIs instead of int
   assert.ok(solidRegistry.includes("clipboard-list"));
   assert.ok(solidOverview.includes("frt-ui-dialog"));
   const version = solidHost.match(/const HOST_VERSION\s*=\s*"([^"]+)";/)?.[1];
-  assert.equal(version, "cp-frt-react-dashboard-01a-20261219");
+  assert.equal(version, "cp-frt-react-dashboard-01a-20261219-cp-crm-button-align-01");
   assert.ok(app.includes("fund-tracker-solid-host.js?v=" + version));
 });
 
