@@ -37,7 +37,7 @@ export function boardGroupItemTerm(label,count){
  return result[0].toUpperCase()+result.slice(1);
 }
 
-export function boardGroupCountLabel({count,persistedCount=null,partial=false,label='Item',archiveSuffix=''}){
+export function boardGroupCountLabel({count,persistedCount=null,partial=false,label='Item',archiveSuffix='',subitemCount=null}){
  const known=Number.isSafeInteger(persistedCount)&&persistedCount>=count;
  const total=known?persistedCount:count;
  const countText=count.toLocaleString('en-US');
@@ -45,5 +45,6 @@ export function boardGroupCountLabel({count,persistedCount=null,partial=false,la
  // A stale total must not imply that fewer records exist than are already visible.
  const prefix=known&&count<total?'Showing '+countText+' of '+total.toLocaleString('en-US'):countText;
  const shown=!known&&(partial||persistedCount!==null)?' shown':'';
- return prefix+' '+noun+shown+archiveSuffix;
+ const sub=Number.isSafeInteger(subitemCount)&&subitemCount>0?' / '+subitemCount.toLocaleString('en-US')+' Subitem'+(subitemCount===1?'':'s'):'';
+ return prefix+' '+noun+shown+sub+archiveSuffix;
 }

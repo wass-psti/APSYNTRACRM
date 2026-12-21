@@ -25,10 +25,11 @@ const initials=name=>name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join
 /** Fail closed on missing or mismatched board membership data.
  * Member records are not collected from a workspace-wide directory.
  */
-export function normalizeBoardPeople(detail,{boardId,workspaceId}={}){
+export function normalizeBoardPeople(detail,{boardId,workspaceId,context,actorId}={}){
   if(!validUuid(boardId)||!validUuid(workspaceId)||
       detail?.board?.id!==boardId||detail.board.workspace_id!==workspaceId||
       !Array.isArray(detail.members)||detail.members.length>MAX_PEOPLE)return fail();
+  const ownProfile=validUuid(actorId)&&context?.user_id===actorId&&context.workspace_id===workspaceId&&context.profile&&Object.hasOwn(context.profile,'avatar_path')?context.profile:null;
   const seen=new Set(),
     people=[];
   for(const row of detail.members){
@@ -39,7 +40,7 @@ export function normalizeBoardPeople(detail,{boardId,workspaceId}={}){
     const name=safeName(row.display_name)||safeName(row.name);
     if(!name)return fail();
     seen.add(id);
-    people.push(Object.freeze({id,name,role:row.role,avatarPath:verifiedBoardAvatarPath(row.avatar_path,id)}));
+    people.push(Object.freeze({id,name,role:row.role,avatarPath:verifiedBoardAvatarPath(ownProfile&&id===actorId?ownProfile.avatar_path:row.avatar_path,id)}));
   }
   people.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
   return Object.freeze({status:'SIGNED_MEMBERSHIP',people,

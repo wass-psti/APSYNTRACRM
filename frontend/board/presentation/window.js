@@ -10,8 +10,8 @@ let mounted=[];
 let dispose=null;
 let pendingFrame=0;
 export function boardWindowSlice(total,top=0,viewport=900,rowHeight=BOARD_WINDOW_ROW_HEIGHT){
+ if(![36,72,108].includes(rowHeight))rowHeight=BOARD_WINDOW_ROW_HEIGHT;
  if(!Number.isSafeInteger(total)||total<0)throw Error('Invalid board window total');
- rowHeight=[36,72,108].includes(rowHeight)?rowHeight:BOARD_WINDOW_ROW_HEIGHT;
  const start=Math.min(total,Math.max(0,Math.floor(Math.max(0,top)/rowHeight)-OVERSCAN));
  const end=Math.min(total,Math.max(start+BOARD_WINDOW_SIZE,
   Math.ceil((Math.max(0,top)+Math.max(0,viewport))/rowHeight)+OVERSCAN));
@@ -20,8 +20,8 @@ export function boardWindowSlice(total,top=0,viewport=900,rowHeight=BOARD_WINDOW
 }
 export function registerBoardWindow(groupId,rows,renderRows,colspan,rowHeight=BOARD_WINDOW_ROW_HEIGHT){
  if(rows.length<BOARD_WINDOW_THRESHOLD)return null;
- const model={groupId,rows,filtered:rows,renderRows,colspan,start:-1,end:-1,
-  rowHeight:[36,72,108].includes(rowHeight)?rowHeight:BOARD_WINDOW_ROW_HEIGHT,lastQuery:'',searchIndex:rows.map(row=>String(row.search||'').toLocaleLowerCase())};
+ const model={groupId,rows,filtered:rows,renderRows,colspan,rowHeight,start:-1,end:-1,
+  lastQuery:'',searchIndex:rows.map(row=>String(row.search||'').toLocaleLowerCase())};
  models.set(groupId,model);
  return renderWindow(model,0,900);
 }
@@ -66,13 +66,14 @@ function replaceWindow(model,tbody,top,viewport){
  }
 }
 function updateTable(model,table,{force=false,resetView=false}={}){
- const tbody=table.tBodies[0];if(!tbody)return;
+ const tbody=table.tBodies[0];if(!tbody)return false;
  const top=resetView?0:-tbody.getBoundingClientRect().top;
  const view=boardWindowSlice(model.filtered.length,top,window.innerHeight||900,model.rowHeight);
- if(!force&&view.start===model.start&&view.end===model.end)return;
+ if(!force&&view.start===model.start&&view.end===model.end)return false;
  const focus=document.activeElement;
- if(focus&&tbody.contains(focus)&&focus.matches('input:not([type="checkbox"]),textarea,select,[contenteditable="true"]'))return;
+ if(focus&&tbody.contains(focus)&&focus.matches('input:not([type="checkbox"]),textarea,select,[contenteditable="true"]'))return false;
  replaceWindow(model,tbody,top,window.innerHeight||900);
+ return true;
 }
 function keyboardAdvance(event){
  if(event.key!=='Tab'||event.defaultPrevented)return;
@@ -103,30 +104,36 @@ function keyboardAdvance(event){
  const nextControls=target?[...target.querySelectorAll(FOCUSABLE)]:[];
  (event.shiftKey?nextControls.at(-1):nextControls[0])?.focus({preventScroll:true});
  target?.scrollIntoView({block:'nearest',inline:'nearest'});
+ return true;
 }
 export function mountBoardWindows(root,onUpdate=()=>{}){
  if(models.size===0)return;
+ dispose?.();dispose=null;
+ if(pendingFrame)cancelAnimationFrame(pendingFrame);pendingFrame=0;
  mounted=[...root.querySelectorAll('table[data-board-virtual]')]
   .map(table=>({table,model:models.get(table.dataset.groupId)}))
   .filter(pair=>pair.model);
+ let initial=true;
  const refresh=()=>{
   pendingFrame=0;
+  let changed=initial;initial=false;
   for(const {table,model} of mounted){
    if(!table.isConnected)continue;
-   updateTable(model,table);
+   if(updateTable(model,table))changed=true;
   }
-  onUpdate();
+  if(changed)onUpdate();
  };
+ const onKeydown=event=>{if(keyboardAdvance(event))onUpdate();};
  const schedule=()=>{
   if(!pendingFrame)pendingFrame=requestAnimationFrame(refresh);
  };
  window.addEventListener('scroll',schedule,{passive:true});
- root.addEventListener('keydown',keyboardAdvance);
+ root.addEventListener('keydown',onKeydown);
  root.addEventListener('focusout',schedule);
  window.addEventListener('resize',schedule,{passive:true});
  dispose=()=>{
   window.removeEventListener('scroll',schedule);
-  root.removeEventListener('keydown',keyboardAdvance);
+  root.removeEventListener('keydown',onKeydown);
   root.removeEventListener('focusout',schedule);
   window.removeEventListener('resize',schedule);
  };

@@ -1,3 +1,4 @@
+import {isItemId} from '../columns/item-id.js';
 /** CP-BOARD-ROW01: shared board footer and typed inline cell controls.
  * Manual writes are limited to ordinary signed boards; domain-owned boards
  * must be populated via their own authoritative application workflow.
@@ -107,7 +108,7 @@ export function visibleValue(value,type,config={}){
 }
 export function editableCellButton({key,item,detail,writable,editing=false,cellContent}){
  const col=cellColumn(detail,key);
- if(!writable||!col||editing)return cellContent;
+ if(!writable||!col||editing||isItemId(col))return cellContent;
  return '<button type="button" class="board-inline-cell-trigger'+
   (col.data_type==='status'?' board-full-status-trigger':'')+'" data-action="inline-cell-start" '+
   'data-item-id="'+esc(item.id)+'" data-column-key="'+esc(key)+'" '+
@@ -168,6 +169,7 @@ export function inputForColumn(col,value,members=[]){
 }
 export function parseCellForm(col,formData){
  if(!col)throw new ApiError('Column no longer exists.',409);
+ if(isItemId(col))throw new ApiError('Generated Item IDs are read-only.',403);
  const type=col.data_type;
  if(type==='checkbox')return formData.get('value')==='on';
  if(type==='timeline'){
@@ -211,7 +213,7 @@ export function parseCellForm(col,formData){
 }
 export function renderInlineCellEditor({item,key,detail,members=[]}){
  const col=cellColumn(detail,key);
- if(!col)return '';
+ if(!col||isItemId(col))return '';
  return '<form class="board-inline-cell-form" data-inline-cell-form="'+esc(item.id)+'" '+
   'data-column-key="'+esc(key)+'" aria-label="Edit '+esc(col.name||key)+'">'+
   inputForColumn(col,expectedCellValue(detail,item,key),members)+
@@ -242,6 +244,7 @@ export function groupColumnSummaries({items=[],columns=[],detail}={}){
   const id=c.key.slice(4),col=(detail?.columns||[]).find(x=>x.id===id);
   if(!col)continue;
   const vals=active.map(x=>lookup.get(x.id+':'+id)).filter(v=>v!=null);
+  if(isItemId(col)){cells[c.key]='';continue;}
   if(col.data_type==='number'){
    const nums=vals.filter(x=>typeof x==='number'&&Number.isFinite(x));
    cells[c.key]=nums.length?'Σ '+Number(nums.reduce((a,b)=>a+b,0).toFixed(2)):'—';

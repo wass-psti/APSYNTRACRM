@@ -227,6 +227,7 @@ import {MANAGED_TT_GROUP_DELETE_ENABLED,isManagedTimeTrackerBoard,
  restoreHiddenTimeTrackerGroups,deleteEmptyManagedTimeTrackerGroup} from './managed-time-tracker-groups.js';
 import {isRow01Fixture,readRow01Pending,prepareRow01Acceptance,finalizeRow01Acceptance,sanitizeRow01Report} from './board/acceptance/row01-signed-acceptance.js';
 import {normalizeBoardActivity,filterBoardActivity,renderBoardActivityResults,boardItemSummary} from './board/presentation/activity-ui.js';
+import {normalizeBoardActivity as normalizeEnhancedActivity,filterBoardActivity as filterEnhancedActivity,renderBoardActivityResults as renderEnhancedActivity,installBoardActivityInteractions} from './board/presentation/activity-ui-enhanced.js';
 import {BOARD_COL01_AUDIT_CURSOR_ENABLED,BOARD_COL01_AUDIT_MAX_PAGES,
  loadBoardInvitableDirectory,renderBoardInvitableDirectory,
  loadBoardAuditCursorPage,renderBoardAuditCursorPage} from './board/columns/col01-readers.js';
@@ -4659,7 +4660,7 @@ async function startBoardInlineEdit(itemId,key){
   !canManuallyEditBoard(state.board?.board,state.edit))return;
  const boardId=state.boardId,item=state.board.items?.find(x=>x.id===itemId);
  const col=cellColumn(state.board,key);
- if(!item||item.archived_at||!col)return;
+ if(!item||item.archived_at||!col||isItemId(col))return;
  if(col.virtual&&!await ensureSignedBulkReady(state.board.board))return;
  // Opening a select is a local, nonmutating UI action. Keep the same signed
  // preflight for normal fields, but open a physical status picker synchronously
@@ -4699,7 +4700,7 @@ async function saveBoardInlineCell(form){
   const fresh=await verifyOrdinaryItemWrite(boardId);
   const item=fresh.items?.find(x=>x.id===stateCell.itemId),
    column=cellColumn(fresh,stateCell.key);
-  if(!item||item.archived_at||!column||column.id!==col.id||
+  if(!item||item.archived_at||!column||isItemId(column)||column.id!==col.id||
    column.data_type!==col.data_type||
    JSON.stringify(expectedCellValue(fresh,item,stateCell.key))!==JSON.stringify(stateCell.expected))
    throw new ApiError('This cell changed. Reload it before saving.',409);
@@ -11197,7 +11198,8 @@ function redrawBoardHistory({focus=false}={}){
   void mountAvatarImages(host,profileAvatarClient,null,null);
   return;
  }
- const results=renderBoardActivityResults(boardHistory.rows,boardHistory);
+ const openMenu=host.querySelector('[data-mb-activity-menu][open]')?.dataset.mbActivityMenu||'';
+ const results=boardHistory.enhanced?renderEnhancedActivity(boardHistory.rows,{...boardHistory,openMenu}):renderBoardActivityResults(boardHistory.rows,boardHistory);
  boardHistory.page=results.page;
  host.innerHTML=renderBoardColumnRecoveryList(boardHistory.recoveries)+results.html;
  void mountAvatarImages(host,profileAvatarClient,null,null);
@@ -11220,6 +11222,7 @@ async function openBoardActivity(){
   }
  }
  const cursorMode=BOARD_COL01_AUDIT_CURSOR_ENABLED;
+ const enhanced=!cursorMode&&usesTeamBoardDesign(state.board?.board,state.tab);
  const events=cursorMode?
   await loadBoardAuditCursorPage(db,snapshot.boardId):
   await db.boardEvents(snapshot.boardId,100);
@@ -11238,15 +11241,15 @@ async function openBoardActivity(){
   actorAvatars.set(snapshot.userId,state.context.profile.avatar_path);
  boardHistory=cursorMode?
   {...snapshot,recoveries,avatarPaths:actorAvatars,mode:'cursor',pages:[events],index:0,busy:false,error:''}:
-  {...snapshot,recoveries,avatarPaths:actorAvatars,rows:normalizeBoardActivity(events),limit:100,
-   search:'',type:'all',actor:'all',page:0,busy:false,error:''};
+  {...snapshot,recoveries,avatarPaths:actorAvatars,enhanced,rows:enhanced?normalizeEnhancedActivity(events):normalizeBoardActivity(events),limit:100,
+   search:'',type:'all',actor:'all',time:'all',group:'all',column:'all',tab:'activity',groupNames:new Map((state.board.groups||[]).map(g=>[g.id,g.title||g.name||g.id])),page:0,busy:false,error:''};
  hideModal();modal=document.createElement('div');
- modal.className='modal-backdrop board-history-backdrop';
- modal.innerHTML='<section class="modal board-history-modal" role="dialog" aria-modal="true" aria-labelledby="board-activity-title">'+
-  '<div class="modal-head"><h2 id="board-activity-title">Board activity history</h2>'+
+ modal.className='modal-backdrop board-history-backdrop'+(enhanced?' mb-activity-backdrop':'');
+ modal.innerHTML='<section class="modal board-history-modal'+(enhanced?' mb-activity-drawer':'')+'" role="dialog" aria-modal="true" aria-labelledby="board-activity-title">'+
+  '<div class="modal-head"><h2 id="board-activity-title">'+(enhanced?e(state.board.board.name)+' <span>Log</span>':'Board activity history')+'</h2>'+
   '<button type="button" data-dismiss class="modal-close" aria-label="Close activity history">×</button></div>'+
-  '<p class="muted">'+(cursorMode?'Signed server-paginated board events. Older pages use a protected audit cursor.':'Read-only signed board events. Filters apply to records retrieved from the authoritative server.')+'</p>'+
-  (usesTeamBoardDesign(state.board?.board,state.tab)?'<button type="button" class="secondary" data-board-history-action="export-activity">Export loaded activity to Excel</button>':'')+
+  (enhanced?'':'<p class="muted">'+(cursorMode?'Signed server-paginated board events. Older pages use a protected audit cursor.':'Read-only signed board events. Filters apply to records retrieved from the authoritative server.')+'</p>')+
+  (!enhanced&&usesTeamBoardDesign(state.board?.board,state.tab)?'<button type="button" class="secondary" data-board-history-action="export-activity">Export loaded activity to Excel</button>':'')+
   '<div data-board-activity-results></div></section>';
  document.body.append(modal);
  modal.addEventListener('click',async event=>{
@@ -11260,8 +11263,8 @@ async function openBoardActivity(){
     const scope=teamGroupScope();await scope.verify();
     if(!boardHistoryAuthorized(current)||boardHistory!==current||!await db.allowed(current.boardId,'view'))throw new ApiError('Board access changed.',403);
     scope.assertCurrent();
-    const rows=current.mode==='cursor'?(current.pages[current.index]?.rows||[]):filterBoardActivity(current.rows,current);
-    const data=boardActivityXlsx(rows.map(row=>({...row,subject:row.entityId||row.entityType||''})));
+    const rows=current.mode==='cursor'?(current.pages[current.index]?.rows||[]):current.enhanced?filterEnhancedActivity(current.rows,current):filterBoardActivity(current.rows,current);
+    const data=boardActivityXlsx(rows.map(row=>({...row,subject:row.subject||row.entityId||row.entityType||''})));
     const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
     const link=document.createElement('a');link.href=url;link.download='board-activity-'+current.boardId+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    }catch(error){notice(error);}
@@ -11329,7 +11332,7 @@ async function openBoardActivity(){
     const limit=action==='more'?200:current.limit;
     const rows=await db.boardEvents(current.boardId,limit);
     if(!boardHistoryAuthorized(current)||boardHistory!==current)return;
-    current.rows=normalizeBoardActivity(rows);current.limit=limit;current.page=0;current.error='';
+    current.rows=current.enhanced?normalizeEnhancedActivity(rows):normalizeBoardActivity(rows);current.limit=limit;current.page=0;current.error='';
    }catch(err){if(boardHistory===current)current.error='Activity could not be refreshed. Retry after checking your signed access.';}
    finally{current.busy=false;}
   }
@@ -11347,6 +11350,7 @@ async function openBoardActivity(){
   else return;
   boardHistory.page=0;redrawBoardHistory();
  });
+ if(enhanced)installBoardActivityInteractions(modal,{getState:()=>boardHistory,authorized:boardHistoryAuthorized,redraw:redrawBoardHistory});
  redrawBoardHistory();modal.querySelector('[data-dismiss]')?.focus();
 }
 async function openBoardItemDetails(itemId){

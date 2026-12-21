@@ -3,6 +3,7 @@
  * Never infer whole-group totals or field aggregates from an incomplete page.
  */
 import {normalizeLayout} from './presentation.js';
+import {isItemId} from '../columns/item-id.js';
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'
 }[c]));
@@ -72,7 +73,7 @@ export function boardGroupRollupCells({detail,items,columns,layout,complete=fals
   summary[key]='';
   if(key==='record'||key==='actions'||!complete)continue;
   const type=columnType(detail,key);
-  if(!['status','rating','timeline','number','people'].includes(type))continue;
+  if(!['status','rating','timeline','number','people'].includes(type)||isItemId((detail?.columns||[]).find(c=>'col:'+c.id===key)))continue;
   const entries=items.map(i=>getValue(detail,i,key,values)).filter(v=>v!==null&&v!==undefined&&v!=='');
   if(type==='status'){summary[key]=statusBar(entries);continue;}
   if(type==='people'){summary[key]=avatarStack(entries,detail);continue;}
