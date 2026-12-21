@@ -31,6 +31,7 @@ const integrationFixture=fixture+
  const orderIntakeCurrent=scope=>scope===orderIntakeScope()&&!!orderIntakeRoute;
  const orderIntakeRead={read:()=>({rows}),refresh:async()=>{}};
  const orderIntakeArchived={read:()=>({rows:[]}),clear:()=>{}};
+ const orderIntakeOverviewRead={read:()=>null,clear:()=>{}};
  const currentOrderIntakeRead=()=>orderIntakeRead,completeOrderIntakeView=()=>true;
  let detailDelay=null,latestRevision=null;
  class OrderIntakeRegistryClient{

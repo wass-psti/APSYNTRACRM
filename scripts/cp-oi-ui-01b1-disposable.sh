@@ -4,8 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 DB="oi-history-$$"
 TMP=$(mktemp -d)
-trap 'docker rm -fv "$DB" >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
-docker run -d --rm --name "$DB" -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" postgres:17-alpine >/dev/null
+NET="$DB-net"; REST="$DB-rest"
+DB_PASSWORD=$(openssl rand -hex 24)
+trap 'docker rm -fv "$REST" "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
+docker run -d --rm --name "$DB" -e POSTGRES_PASSWORD="$DB_PASSWORD" postgres:17-alpine >/dev/null
 run(){ docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres; }
 for i in $(seq 1 40); do
  if docker exec "$DB" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi
@@ -48,3 +50,20 @@ DO \$\$ BEGIN
 END \$\$;
 SQL
 echo 'CP_OI_UI_01B1_DISPOSABLE_PASS: 909 source payloads preserved, currency precision, revision conflict, workspace isolation, audit, native preservation, concurrent edit/status'
+
+if [[ "${OI_VERIFY_OVERVIEW:-0}" == 1 ]]; then
+  docker network create "$NET" >/dev/null
+  docker network connect "$NET" "$DB"
+  run <<SQL
+CREATE ROLE authenticator LOGIN PASSWORD '$DB_PASSWORD';
+GRANT authenticated,anon TO authenticator;
+SQL
+  JWT_SECRET=$(openssl rand -hex 48)
+  docker run -d --network "$NET" --name "$REST" -p 127.0.0.1::3000 \
+    -e PGRST_DB_URI="postgres://authenticator:$DB_PASSWORD@$DB:5432/postgres" \
+    -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT_SECRET" \
+    public.ecr.aws/supabase/postgrest:v16.4 >/dev/null
+  REST_PORT=$(docker port "$REST" 3000/tcp | tail -1 | sed 's/.*://')
+  OI_FIXTURE_JWT_SECRET="$JWT_SECRET" OI_OVERVIEW_FIXTURE="$DB" \
+    node scripts/order-intake-overview-performance.mjs "$REST_PORT"
+fi

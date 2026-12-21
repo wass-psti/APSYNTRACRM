@@ -14,6 +14,7 @@ on:
       - 'frontend/apsyntra-styles.bundle.css'
       - 'frontend/tests/order-intake-*.test.mjs'
       - 'scripts/order-intake-reference-browser.mjs'
+      - 'scripts/order-intake-overview-performance.mjs'
       - '.github/workflows/cp-oi-ui-01.yml'
 permissions:
   contents: read
@@ -60,5 +61,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Rehearse historical corrections in disposable PostgreSQL
-        run: bash scripts/cp-oi-ui-01b1-disposable.sh
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install dependencies for signed browser comparisons
+        run: npm ci --no-audit --no-fund
+      - name: Rehearse historical corrections and measure the signed overview
+        env:
+          OI_VERIFY_OVERVIEW: '1'
+        run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'Chromium is unavailable on this runner'; exit 1; }
+          CHROME_BIN="$BROWSER" bash scripts/cp-oi-ui-01b1-disposable.sh
