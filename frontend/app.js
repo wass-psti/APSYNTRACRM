@@ -47,7 +47,8 @@ import {bulkFields} from './order-intake-bulk-ui.js';
 import {lifecycleActions,lifecycleFields,saveLifecycle,bindWorkflowDrag} from './order-intake-lifecycle.js';
 import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intake-preference.js';
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
-import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js';
+import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js?v=cp-oi-overview-read-01';
+import {canReadOrderIntakeOverview,readOrderIntakeOverview} from './order-intake-overview-read.js';
 import {renderOrderIntake} from './order-intake-ui.js';
 import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
@@ -828,7 +829,14 @@ const orderIntakeArchived=createOrderIntakeReadState({
  clientFor:scope=>({list:options=>new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]}).list({...options,archived:true})}),
  isCurrent:orderIntakeCurrent,onChange:()=>{if(shouldRenderOrderIntakeReadChange(orderIntakeArchived.read(orderIntakeScope())))renderBackground();}
 });
-const currentOrderIntakeRead=()=>orderIntakeRoute?.section==='archived'?orderIntakeArchived:orderIntakeRead;
+const orderIntakeOverviewRead=createOrderIntakeReadState({
+ clientFor:scope=>new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]}),
+ isCurrent:scope=>orderIntakeCurrent(scope)&&canReadOrderIntakeOverview(orderIntakeRoute),
+ onChange:()=>{if(shouldRenderOrderIntakeReadChange(orderIntakeOverviewRead.read(orderIntakeScope())))renderBackground();},
+ completeRead:(client,current)=>readOrderIntakeOverview(client,orderIntakeRoute,current)
+});
+const currentOrderIntakeRead=()=>canReadOrderIntakeOverview(orderIntakeRoute)?orderIntakeOverviewRead:
+ (orderIntakeRoute?.section==='archived'?orderIntakeArchived:orderIntakeRead);
 const completeOrderIntakeView=()=>Boolean(orderIntakeRoute);
 let orderIntakeLifecycleBusy=false;
 const orderIntakeTable={page:0,selected:new Set(),results:[],busy:false};
@@ -842,7 +850,7 @@ function clearOrderIntake(){
  orderIntakeActionRun++;
  if(modal?.dataset.oiEditor)hideModal();
  orderIntakeEditorGeneration++;orderIntakeCreateSave=null;orderIntakeCreateScope=null;
- orderIntakeRead.clear();orderIntakeArchived.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
+ orderIntakeRead.clear();orderIntakeArchived.clear();orderIntakeOverviewRead.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
 }
 async function loadOrderIntakeRecord(route,scope,{background=false}={}){
  orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
@@ -946,7 +954,8 @@ async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.r
  const save=historical?createHistoricalEditorSave({client,row,isCurrent:current}):edit?createOrderEditorSave({client,row,isCurrent:current}):
   (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
  // Suggest values only from workspace-scoped active and archived registry rows; all fields remain editable.
- const suggestionRows=[...(orderIntakeRead.read(scope)?.rows||[]),...(orderIntakeArchived.read(scope)?.rows||[])];
+ const activeSuggestions=orderIntakeRead.read(scope)?.rows??orderIntakeOverviewRead.read(scope)?.rows??[];
+ const suggestionRows=[...activeSuggestions,...(orderIntakeArchived.read(scope)?.rows||[])];
  let vatClassificationAvailable=suggestionRows.some(item=>Object.hasOwn(item,'vat_classification'));
  if(!edit&&!vatClassificationAvailable){
   const actionRun=orderIntakeActionRun;
@@ -964,12 +973,14 @@ async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.r
    const saved=await save(Object.fromEntries(fd));
    if(!edit&&orderIntakeCreateSave===save){orderIntakeCreateSave=null;}
    if(!current())return;
-   if(modal!==view){if(orderIntakeRoute?.section==='archived')orderIntakeRead.clear();else void orderIntakeRead.refresh(scope,completeOrderIntakeView());return;}
+   if(currentOrderIntakeRead()===orderIntakeOverviewRead)orderIntakeRead.clear();
+   else orderIntakeOverviewRead.clear();
+   if(modal!==view){if(orderIntakeRoute?.section==='archived')orderIntakeRead.clear();else void currentOrderIntakeRead().refresh(scope,completeOrderIntakeView());return;}
    toast('Purchase order saved and verified.');
    if(orderIntakeRoute?.recordId===saved.id){
     await loadOrderIntakeRecord(orderIntakeRoute,scope);
    }else if(!edit)location.hash=orderIntakeHref('all-orders',{},saved.id);
-   await orderIntakeRead.refresh(scope,true);
+   await currentOrderIntakeRead().refresh(scope,true);
   }catch(error){
    const message=errorMessage(error);
    feedback.textContent=message.includes('ORDER_INTAKE_REVISION_CONFLICT')?'This order changed elsewhere. Close, refresh and reopen it before editing again.':message;
@@ -999,6 +1010,8 @@ function openOrderIntakeLifecycle(action,id,target=null){
    const saved=await saveLifecycle({client,row,action,target:fd.get('status'),isCurrent:current});
    if(!current())return;
    const active=orderIntakeRoute?.section!=='archived';
+   if(currentOrderIntakeRead()===orderIntakeOverviewRead)orderIntakeRead.clear();
+   else orderIntakeOverviewRead.clear();
    if(active){if(action!=='status')orderIntakeArchived.clear();}else orderIntakeRead.clear();
    if(orderIntakeRoute?.recordId===saved.id){
     if(action==='archive'||action==='restore'){
@@ -1088,6 +1101,7 @@ function openOrderIntakeBulk(action){
    }});
    if(!current())return;
    orderIntakeTable.results=results;orderIntakeTable.selected.clear();
+   orderIntakeOverviewRead.clear();
    if(orderIntakeRoute.section==='archived')orderIntakeRead.clear();else orderIntakeArchived.clear();
    await currentOrderIntakeRead().refresh(scope,true);
    if(orderIntakeRoute.recordId)await loadOrderIntakeRecord(orderIntakeRoute,scope);
@@ -9632,6 +9646,10 @@ async function onRoute(){
   state.view='order-intake';state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
   if(orderIntakeRoute?.section!==nextRoute.section||JSON.stringify(orderIntakeRoute?.filters)!==JSON.stringify(nextRoute.filters)){orderIntakeTable.page=0;orderIntakeTable.selected.clear();}
+  if(!canReadOrderIntakeOverview(orderIntakeRoute)||
+     !canReadOrderIntakeOverview(nextRoute)||
+     JSON.stringify(orderIntakeRoute.filters)!==JSON.stringify(nextRoute.filters))
+   orderIntakeOverviewRead.clear();
   orderIntakeRoute=nextRoute;
   orderIntakeActionRun++;
   const scope=orderIntakeScope();

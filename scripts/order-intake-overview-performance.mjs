@@ -1,0 +1,151 @@
+/** Paired browser benchmark against a loopback-only signed PostgREST fixture. */
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {createServer} from 'node:http';
+import {setTimeout as delay} from 'node:timers/promises';
+import {chromium} from 'playwright';
+import {createServer as createVite} from 'vite';
+
+const port=Number(process.argv[2]);
+assert.ok(Number.isInteger(port)&&port>1024&&port<=65535);
+const key=process.env.OI_FIXTURE_JWT_SECRET;
+assert.match(key??'',/^[a-f0-9]{96}$/);
+assert.match(process.env.OI_OVERVIEW_FIXTURE??'',/^oi-history-\d+$/);
+const workspace='00000000-0000-4000-8000-000000000001';
+const actor='10000000-0000-4000-8000-000000000001';
+const endpoint='http://127.0.0.1:'+port;
+const registry='/rest/v1/order_intake_operational_registry';
+function fixtureToken(sub) {
+ const encode=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
+ const payload=encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub,role:'authenticated',exp:Math.floor(Date.now()/1000)+300});
+ return payload+'.'+createHmac('sha256',key).update(payload).digest('base64url');
+}
+const token=fixtureToken(actor);
+async function read(path,search,credential=token) {
+ return fetch(endpoint+path.replace('/rest/v1','')+search,{
+  headers:credential?{Authorization:'Bearer '+credential}:{},signal:AbortSignal.timeout(5000),
+ });
+}
+for(let attempt=0;attempt<30;attempt++){
+ try{const health=await fetch(endpoint+'/',{signal:AbortSignal.timeout(1500)});if(health.ok)break;}
+ catch{/* Disposable API startup. */}
+ await delay(500);
+}
+// Test the same view and existing row policies, not a mock allowed/denied flag.
+const scope='?workspace_id=eq.'+workspace+'&limit=1';
+assert.equal((await read(registry,scope,null)).ok,false);
+const unrelated=await read(registry,scope,fixtureToken('10000000-0000-4000-8000-000000000002'));
+assert.ok(unrelated.ok);
+assert.deepEqual(await unrelated.json(),[]);
+const visible=await read(registry,scope);
+assert.ok(visible.ok);
+assert.equal((await visible.json()).length,1);
+
+const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div class="shell"><main class="main aps-order-intake-shell aps-app-reference"><div id="host" class="main-content"></div></main></div><script type="module">
+import {OrderIntakeOperationalClient} from '/frontend/order-intake-operational-client.js';
+import {createOrderIntakeReadState} from '/frontend/order-intake-read-state.js';
+import {readOrderIntakeOverview} from '/frontend/order-intake-overview-read.js';
+import {projectOrderIntakeRegistry} from '/frontend/apps/OrderIntake/registry-model.js';
+import {parseOrderIntakeRoute} from '/frontend/order-intake-route.js';
+import {renderOrderIntake} from '/frontend/order-intake-ui.js';
+const host=document.querySelector('#host');
+const auth={isSignedIn:true,userId:${JSON.stringify(actor)},authorized:async path=>{
+ const result=await fetch(path);if(!result.ok)throw Error('Signed fixture read failed');return result.json();
+}};
+const client=new OrderIntakeOperationalClient({auth,api:{},workspaceId:${JSON.stringify(workspace)}});
+window.runOverview=async(mode,hash)=>{
+ const route=parseOrderIntakeRoute(hash);
+ const begin=performance.now();
+ const state=createOrderIntakeReadState({clientFor:()=>client,isCurrent:()=>true,onChange:()=>{},
+  ...(mode==='candidate'?{completeRead:(c,current)=>readOrderIntakeOverview(c,route,current)}:{})});
+ await state.open('fixture',true);
+ const snapshot=state.read('fixture');
+ if(!snapshot||snapshot.error||snapshot.busy||snapshot.hasMore)throw Error(snapshot?.error||'Dashboard not complete');
+ const model=projectOrderIntakeRegistry({route,snapshot});
+ host.innerHTML=renderOrderIntake({route,snapshot});
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ const elapsed=performance.now()-begin;
+ return {elapsed,loaded:snapshot.rows.length,totals:model.dashboard,visible:model.visibleRows,
+  panels:host.querySelectorAll('.oi-metric-card').length,overflow:document.documentElement.scrollWidth>innerWidth+1};
+};
+</script></body></html>`;
+const vite=await createVite({configFile:false,server:{middlewareMode:true,hmr:false},appType:'custom'});
+const server=createServer((req,res)=>{
+ if(req.url==='/__overview'){res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end(html);return;}
+ vite.middlewares(req,res,()=>{res.writeHead(404);res.end();});
+});
+let browser;
+try{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ const pageErrors=[];
+ let requests=[],paceMs=0;
+ page.on('pageerror',error=>pageErrors.push(error.message));
+ await page.route('**'+registry+'?*',async route=>{
+  const url=new URL(route.request().url());
+  const start=performance.now();
+  try{
+   const answer=await read(url.pathname,url.search);
+   const text=await answer.text();
+   const remaining=paceMs-(performance.now()-start);
+   if(remaining>0)await delay(remaining);
+   requests.push({projection:url.searchParams.has('select'),rows:JSON.parse(text).length,bytes:Buffer.byteLength(text)});
+   await route.fulfill({status:answer.status,body:text,contentType:'application/json'});
+  }catch{await route.fulfill({status:502,json:{error:'Signed fixture request failed'}});}
+ });
+ await page.goto('http://127.0.0.1:'+server.address().port+'/__overview',{waitUntil:'load'});
+ await page.waitForFunction(()=>typeof window.runOverview==='function');
+ async function run(mode,hash='#/order-intake'){
+  requests=[];
+  const result=await page.evaluate(({mode,hash})=>window.runOverview(mode,hash),{mode,hash});
+  return {result,requests:requests.slice()};
+ }
+ function compare(before,after) {
+  for(const key of ['loaded','totals','visible','panels','overflow']){
+   assert.deepEqual(after.result[key],before.result[key],'Overview parity: '+key);
+  }
+  assert.equal(after.result.panels,4);
+  assert.equal(after.result.overflow,false);
+  assert.equal(after.requests.filter(r=>!r.projection).length,1);
+  assert.ok(after.requests.filter(r=>!r.projection).every(r=>r.rows<=10));
+ }
+ const warmBaseline=await run('baseline'),warmCandidate=await run('candidate');
+ compare(warmBaseline,warmCandidate);
+ assert.ok(warmBaseline.result.loaded>=900);
+ const filtered='#/order-intake?year=2026&company=Fixture';
+ compare(await run('baseline',filtered),await run('candidate',filtered));
+ await page.setViewportSize({width:390,height:840});
+ compare(await run('baseline'),await run('candidate'));
+ await page.setViewportSize({width:1440,height:900});
+
+ // A disclosed 100ms floor models a remote browser hop; both revisions get
+ // identical pacing, the same database, session, viewport and warmed assets.
+ // The unpaced runs below are retained separately, not sold as live metrics.
+ const measurements=[];
+ for(const floor of [0,100]){
+  paceMs=floor;
+  const pairs=[];
+  for(let i=0;i<3;i++){
+   let before,after;
+   if(i%2){after=await run('candidate');before=await run('baseline');}
+   else{before=await run('baseline');after=await run('candidate');}
+   compare(before,after);
+   pairs.push({
+    baselineMs:Math.round(before.result.elapsed),candidateMs:Math.round(after.result.elapsed),
+    baselineReads:before.requests.length,candidateReads:after.requests.length,
+    baselineBytes:before.requests.reduce((sum,row)=>sum+row.bytes,0),
+    candidateBytes:after.requests.reduce((sum,row)=>sum+row.bytes,0),
+   });
+  }
+  const median=xs=>xs.slice().sort((a,b)=>a-b)[1];
+  const baseline=median(pairs.map(p=>p.baselineMs));
+  const candidate=median(pairs.map(p=>p.candidateMs));
+  measurements.push({floor,pairs,medianSaving:1-candidate/baseline});
+ }
+ assert.deepEqual(pageErrors,[]);
+ console.log('OI_OVERVIEW_SIGNED_PAIRS '+JSON.stringify(measurements));
+ assert.ok(measurements[1].medianSaving>=.40,'Signed paced benchmark missed the 40% median target');
+}finally{
+ await browser?.close();await vite.close();await new Promise(resolve=>server.close(resolve));
+}

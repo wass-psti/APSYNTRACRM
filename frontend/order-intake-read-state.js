@@ -4,7 +4,7 @@ export function shouldRenderOrderIntakeReadChange(snapshot) {
   return snapshot?.refreshing !== true;
 }
 /** Shared read state; bounded pages and stale-response protection. */
-export function createOrderIntakeReadState({ clientFor, isCurrent, onChange }) {
+export function createOrderIntakeReadState({ clientFor, isCurrent, onChange, completeRead }) {
   let generation = 0;
   let snapshot = null;
   let completeRun = null;
@@ -24,6 +24,20 @@ export function createOrderIntakeReadState({ clientFor, isCurrent, onChange }) {
       try {
         if (!current(scope, run)) return;
         const client = clientFor(scope);
+        if (complete && completeRead) {
+          try {
+            const projected = await completeRead(client, () => current(scope, run));
+            if (current(scope, run) && projected) {
+              emit({ scope, rows: projected, busy: false, refreshing: false, hasMore: false, error: '', overview: true });
+            }
+            return;
+          } catch (error) {
+            if (!current(scope, run)) return;
+            // Both overview reads use the same signed registry. If a concurrent
+            // edit changes their results, recover through the established reader.
+            if (error?.code !== 'OI_OVERVIEW_CHANGED') throw error;
+          }
+        }
         const seen = new Set(rows.map(row => row.id));
         let hasMore;
         do {
