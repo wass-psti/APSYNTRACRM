@@ -248,6 +248,8 @@ function validateSource() {
       ...postBaselineAppliedOnlyVersions,
       // Explicitly excluded from the frozen 2026-12-05 production-ledger replay.
       // The source-manifest digest is still verified below before exclusion.
+      '20261212190000', // Recovered applied Boards group operations; postdates the frozen production ledger.
+      '20261216010000', // Recovered applied R143D1 group recovery; postdates the frozen production ledger.
       '20261215104946', // CP-FRT-OI PO linkage; already applied and independently rehearsed
       '20261215105000', // CP-FRT-OI VAT classification; already applied and independently rehearsed
       '20261215120000', // CP-TT-OT department approval authority (PR #1550)
