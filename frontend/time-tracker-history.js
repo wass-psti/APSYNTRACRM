@@ -74,7 +74,7 @@ export function timeTrackerTimeHistory(record){
  * Nonmanagement users retain self-only history unless the signed shared-read contract is supplied.
  * Personnel absent from the authorized active directory are excluded, not guessed.
  */
-export function projectTimeTrackerLog({value,directory=[],userId,moduleRole,sharedRead=false}={}){
+export function projectTimeTrackerLog({value,directory=[],userId,moduleRole,sharedRead=false,latePolicy=undefined}={}){
  if(typeof userId!=='string'||!userId||!Array.isArray(directory)||
     directory.length>10000)
   deny('Signed TimeTracker Log context is invalid');
@@ -107,7 +107,7 @@ export function projectTimeTrackerLog({value,directory=[],userId,moduleRole,shar
   const invalidOut=Boolean(record.clockOut)&&!outTime;
   const closed=record.clockOut?.status==='administratively_closed'||
     record.reconciliation?.type==='legacy_duplicate_session';
-  const classification=closed?'Administrative closure':timeTrackerArrival(record.ownerId,inTime);
+  const classification=closed?'Administrative closure':timeTrackerArrival(record.ownerId,inTime,latePolicy);
   const status=outTime?'Completed':invalidOut?'Unknown':'Active';
   const location=TT_LOCATIONS.includes(record.clockIn.location)?
    record.clockIn.location:'Unspecified';

@@ -3689,6 +3689,13 @@
       "file": "20261221100000_cp_frt_requestor_identity_01a.sql",
       "bytes": 17969,
       "sha256": "23edd7f1a207e7428377c6ad80eac8f9cdbd8c5f107c43a401eb3234031dd029"
+    },
+    {
+      "version": "20261221141000",
+      "name": "cp_tt_arrival_policy_read_parity",
+      "file": "20261221141000_cp_tt_arrival_policy_read_parity.sql",
+      "bytes": 3581,
+      "sha256": "2eb611ffa0f7bb1d561c866809f966c8b0daea56aa1d1640b615edbb12275f54"
     }
   ],
   "applied_only": [

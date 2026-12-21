@@ -102,3 +102,50 @@ test('regular employees get a public, read-only Overview of everyone today with 
 test('the designated shared OJT intern read does not produce a workspace Overview',()=>{
  assert.equal(projectTimeTrackerSharedRead({...response,internId:intern},access,intern).overview,null);
 });
+
+test('arrival projection uses the same scoped employee rules for every viewer',async()=>{
+ const {projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy}=await import('../apps/TimeTracker/time-tracker-late-policy.js');
+ const {projectTimeTrackerLog}=await import('../time-tracker-history.js');
+ const {timeTrackerLogArrival}=await import('../time-tracker-log.js');
+ const extended='21000000-0000-4000-8000-000000000003';
+ const at=(hour,minute)=>new Date(Date.UTC(2026,11,21,hour-8,minute)).toISOString();
+ const rec=(id,user,ts)=>({...record(id,user),clockIn:{...record(id,user).clockIn,timestamp:ts}});
+ const live={...response,directory:[...response.directory,{id:extended,status:'active',display_name:'Extended Person'}],
+  attendance:{version:1,records:[rec('standard',self,at(8,30)),rec('flexible',peer,at(9,13)),
+   rec('extended-in',extended,at(9,59)),rec('extended-late',extended,at(10,1))]}};
+ const raw={contract:'tt-late-policy-1',workspaceId:access.workspaceId,boardId:access.boardId,actorId:self,canManage:false,
+  employees:[{userId:self,rule:'standard',override:null,department:null},
+   {userId:peer,rule:'flexible',override:null,department:null},{userId:extended,rule:'extended',override:null,department:null}],
+  otDays:[]};
+ const policy=projectTimeTrackerLatePolicy(raw,access);
+ assert.ok(policy);
+ // An unrelated or incomplete global policy must not override the signed read.
+ setTimeTrackerLatePolicy(null);
+ const expected={'standard':'Late','flexible':'On-Time','extended-in':'On-Time','extended-late':'Late'};
+ const labels=rows=>Object.fromEntries(rows.map(r=>[r.id,timeTrackerLogArrival(r.classification)]));
+ try{
+  for(const moduleRole of ['Employee','Supervisor','Finance','HR','IT Administrator','System Admin']){
+   const view={...access,moduleRole};
+   const shared=projectTimeTrackerSharedRead(live,view,null,policy);
+   assert.deepEqual(labels(shared.log.rows),expected,moduleRole);
+   if(['HR','IT Administrator','System Admin'].includes(moduleRole)){
+    const admin=projectTimeTrackerLog({value:live.attendance,directory:live.directory,userId:self,moduleRole,latePolicy:policy});
+    assert.deepEqual(labels(admin.rows),expected,moduleRole+' full log');
+   }
+  }
+  const internView=projectTimeTrackerSharedRead({...live,internId:intern},access,intern,policy);
+  assert.deepEqual(labels(internView.log.rows),expected);
+ }finally{setTimeTrackerLatePolicy(null);}
+});
+
+test('peer rule migration preserves signed scope, privileged metadata and existing OT and shift rules',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const sql=readFileSync(new URL('../../supabase/migrations/20261221141000_cp_tt_arrival_policy_read_parity.sql',import.meta.url),'utf8');
+ assert.match(sql,/private\.tt_role_in_workspace\(m\.user_id,v_ws\) IS NOT NULL/);
+ assert.match(sql,/'override',CASE WHEN v_all OR m\.user_id=v_actor THEN/);
+ assert.match(sql,/'department',CASE WHEN v_all OR m\.user_id=v_actor THEN/);
+ assert.match(sql,/m\.workspace_id=v_ws AND m\.active AND pr\.status='active'/);
+ assert.match(sql,/r\.ot_date>=.*AND \(v_all OR r\.owner_id=v_actor\)/);
+ assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.timetracker_late_policy_snapshot\(uuid\) TO authenticated/);
+ assert.doesNotMatch(sql,/\b(?:INSERT INTO|UPDATE public\.|DELETE FROM)\b/i);
+});

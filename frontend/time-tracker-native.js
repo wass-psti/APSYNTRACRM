@@ -290,7 +290,7 @@ function normalizeClockSnapshot(response,access,boardId){
  return null;
 }
 /** A separate signed, read-only contract; never used for Clock or mutation authority. */
-export function projectTimeTrackerSharedRead(response,access,internId=null){
+export function projectTimeTrackerSharedRead(response,access,internId=null,latePolicy=undefined){
  if(!isRecord(response)||response.contract!=='tt-shared-read-1'||
     response.actorId!==access.userId||response.workspaceId!==access.workspaceId||
     response.boardId!==access.boardId||response.internId!==internId||
@@ -317,14 +317,14 @@ export function projectTimeTrackerSharedRead(response,access,internId=null){
    workNote:typeof row.workNote==='string'?row.workNote:''});
  });
  const log=projectTimeTrackerLog({value:response.attendance,directory:response.directory,
-  userId:access.userId,moduleRole:access.moduleRole,sharedRead:true});
+  userId:access.userId,moduleRole:access.moduleRole,sharedRead:true,latePolicy});
  const overtime=projectTimeTrackerOtRows(response.overtime.map(r=>({
   ...r,canReviewOt:false,canReviewDuration:false,canEditDecision:false,
   canWithdraw:response.ojtParity===true&&internId!==null&&r.ownerId==='ojt:'+internId&&r.submittedBy===access.userId&&r.status==='Submitted'
  })));
  // Public, read-only Overview of every employee's attendance today (no write capability).
  const overview=internId===null?projectTimeTrackerOverview({value:response.attendance,directory:response.directory,
-  userId:access.userId,moduleRole:access.moduleRole,sharedRead:true}):null;
+  userId:access.userId,moduleRole:access.moduleRole,sharedRead:true,latePolicy}):null;
  const directory=Object.freeze(response.directory.filter(u=>isRecord(u)&&uuid.test(u.id||'')&&u.status==='active')
   .map(u=>Object.freeze({id:u.id,display_name:String(u.display_name||'Workforce member').slice(0,100),status:'active'})));
  return Object.freeze({internId,log,overview,directory,ojtParity:response.ojtParity===true,internAttendance:Object.freeze(internAttendance),overtime});
@@ -396,12 +396,18 @@ export class TimeTrackerNativeClient{
    return false;
   }
  }
- async sharedReadSnapshot(boardId,access,internId=null){
+ async sharedReadSnapshot(boardId,access,internId=null,latePolicy=undefined){
   try{
    const response=await this.api.rpc('timetracker_shared_read_snapshot',{
     p_board_id:boardId,p_intern_id:internId
    });
-   const result=projectTimeTrackerSharedRead(response,access,internId);
+   // The selected-intern read is independent of the regular snapshot loader.
+   // Resolve the signed rules only after the shared read has authorized the intern.
+   if(internId!==null&&latePolicy===undefined){
+    latePolicy=await this.api.rpc('timetracker_late_policy_snapshot',{p_board_id:boardId})
+     .then(raw=>projectTimeTrackerLatePolicy(raw,access),()=>null);
+   }
+   const result=projectTimeTrackerSharedRead(response,access,internId,latePolicy);
    await checkIdentity(this.auth,this.api,access,boardId);
    return result;
   }catch(error){
@@ -459,7 +465,7 @@ export class TimeTrackerNativeClient{
   // Every role without full attendance access gets the signed workspace-wide read view.
   const publicReader=!designatedSharedOjt&&TT_SHARED_READ_ROLES.includes(access.moduleRole);
   const sharedReadRequest=!clockOnly&&publicReader?
-   latePolicyRead.then(()=>this.sharedReadSnapshot(boardId,access))
+   latePolicyRead.then(policy=>this.sharedReadSnapshot(boardId,access,null,policy))
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
   // HR already has full attendance access, but is neither an OJT administrator
   // nor a public shared reader. Reuse the existing signed read only for intern
@@ -467,7 +473,7 @@ export class TimeTrackerNativeClient{
   // its existing attendance projection or administrative capabilities.
   const ojtPeerReader=access.moduleRole==='HR';
   const ojtPeerRequest=!clockOnly&&ojtPeerReader?
-   latePolicyRead.then(()=>this.sharedReadSnapshot(boardId,access))
+   latePolicyRead.then(policy=>this.sharedReadSnapshot(boardId,access,null,policy))
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
   let raw=null,row=null;
   if(clockOnly){
@@ -499,13 +505,13 @@ export class TimeTrackerNativeClient{
   const overview=clockOnly?null:projectTimeTrackerOverview({
    value:row?row.value:{version:1,records:[]},
    directory:access.overviewDirectory,userId:access.userId,
-   moduleRole:access.moduleRole
+   moduleRole:access.moduleRole,latePolicy
   });
   const withConfirm=log=>log?Object.freeze({...log,rows:withClockOutConfirm(log.rows,clockOutConfirmLog)}):log;
   const log=clockOnly?null:withConfirm(projectTimeTrackerLog({
    value:row?row.value:{version:1,records:[]},
    directory:access.overviewDirectory,userId:access.userId,
-   moduleRole:access.moduleRole
+   moduleRole:access.moduleRole,latePolicy
   }));
   const otRow=clockOnly?null:raw.find(x=>x?.state_key==='timetracker.ot.v1'&&x.scope==='shared');
   let otRequests=clockOnly?[]:projectOwnOvertime(otRow?.value||{version:1,requests:[]},access.userId)
