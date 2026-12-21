@@ -62,7 +62,7 @@ const deny=text=>{throw new Error(text);};
  * they see their own session only.
  */
 export function projectTimeTrackerOverview({
- value,directory=[],userId,moduleRole,now=new Date(),sharedRead=false
+ value,directory=[],userId,moduleRole,now=new Date(),sharedRead=false,latePolicy=undefined
 }={}){
  if(typeof userId!=='string'||!userId||
     !Array.isArray(directory)||directory.length>10000||
@@ -95,7 +95,7 @@ export function projectTimeTrackerOverview({
   const out=isObject(record.clockOut)&&isTime(record.clockOut.timestamp)?
     record.clockOut.timestamp:null;
   if(out&&Date.parse(out)<Date.parse(record.clockIn.timestamp))continue;
-  const lateMinutes=timeTrackerLateMinutes(record.ownerId,record.clockIn.timestamp);
+  const lateMinutes=timeTrackerLateMinutes(record.ownerId,record.clockIn.timestamp,latePolicy);
   const location=allLocations.includes(record.clockIn.location)?
     record.clockIn.location:'Unspecified';
   rows.push(Object.freeze({
@@ -103,7 +103,7 @@ export function projectTimeTrackerOverview({
     safeText(record.clockIn.department||'Unassigned',80),
    location,clockIn:record.clockIn.timestamp,clockOut:out,
    status:out?'Completed':'Active',lateMinutes,
-   classification:timeTrackerArrival(record.ownerId,record.clockIn.timestamp),
+   classification:timeTrackerArrival(record.ownerId,record.clockIn.timestamp,latePolicy),
    creditedMs:clockMs({
     clockIn:record.clockIn.timestamp,clockOut:out,
     creditedMsOverride:record.creditedMsOverride
