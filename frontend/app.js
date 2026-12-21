@@ -18384,7 +18384,7 @@ case 'group-inline-edit':{
  else {editor?.focus();editor?.select();}
  break;
 }
-case 'group-inline-cancel' :{if(!state.groupEditBusy){state.groupEditId=null;render();}break;}
+case 'group-inline-cancel':{if(!state.groupEditBusy){state.groupEditId=null;render();}break;}
 case 'group-select-visible':{
  if(!activeBoardLayout())return;
  const visible=visibleGroupSelectionIds(button.dataset.id);
