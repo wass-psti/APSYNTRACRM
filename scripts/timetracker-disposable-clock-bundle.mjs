@@ -1,5 +1,5 @@
 /** Trial only: build the existing entry against a loopback fixture without writing to the repo. */
-import {dirname,extname,resolve} from 'node:path';
+import {dirname,extname,relative,resolve,sep} from 'node:path';
 import {build} from 'vite';
 
 export async function buildDisposableClockBundle({root,config,externalConfig=null,decorateHost}){
@@ -16,7 +16,16 @@ export async function buildDisposableClockBundle({root,config,externalConfig=nul
      return externalConfig?{id:externalConfig,external:true}:marker;
    },
    load(id){if(id===marker)return config;},
-   transform(code,id){if(id.split('?')[0]===appId)return decorateHost(code);}
+   transform(code,id){
+    const path=id.split('?')[0];
+    let result=path===appId?decorateHost(code):code;
+    if(externalConfig&&path.startsWith(resolve(root,'frontend')+sep)&&result.includes('import.meta.url')){
+     // Host loaders still resolve their public assets from their original module URLs.
+     const original='/APSYNTRACRM/'+relative(root,path).split(sep).join('/');
+     result=result.replaceAll('import.meta.url','new URL('+JSON.stringify(original)+',globalThis.location.origin).href');
+    }
+    return result===code?undefined:result;
+   }
   }],
   build:{write:false,emptyOutDir:false,reportCompressedSize:false,minify:'oxc',
    rollupOptions:{input:resolve(root,'index.html')}}

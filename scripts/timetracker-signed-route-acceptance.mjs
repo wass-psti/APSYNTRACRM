@@ -278,6 +278,7 @@ try{
   await db.query("insert into public.module_role_assignments(user_id,module_id,role,enabled,assigned_by) values($1,'fund-released-tracker','REQUESTOR',true,$1) on conflict(user_id,module_id) do update set role=excluded.role,enabled=true",[employee.id]);
   await boardAccess(WORK_MANAGEMENT_BOARD_IDS.tradelink,employee);
   await boardAccess(WORK_MANAGEMENT_BOARD_IDS.frt,employee);
+  await db.query("insert into public.frt_companies(workspace_id,code,name,display_order) select $1::uuid,c.code,c.name,c.n from (values ('WAO','Watchdog Automation',1),('WASS','Watchdog Automation Sales',2),('PSTI','PSTI',3)) as c(code,name,n) on conflict do nothing",[workspaceId]);
   await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status,display_name) values($1,$2,'REQUESTOR',true,'active','Staging Fund Requestor') on conflict(workspace_id,user_id) do update set role=excluded.role,enabled=true,status='active'",[workspaceId,employee.id]);
   await db.query("insert into public.order_intake_orders(workspace_id,po_number,client_name,po_date,date_received,delivery_date,currency,po_amount,vat_rate,vat_exclusive_amount,vat_amount,procurement_expenses,gross_profit,status,company,industry,fiscal_year) values($1,'STAGE-PO-001','Disposable Staging Customer',$2,$2,$2,'PHP',112,12,100,12,5,95,'Processed','Fixture','Fixture',extract(year from $2::date)::integer)",[workspaceId,date]);
   await verifyStagedStartup({root,api,config:browserConfig,signIn,employee,alternate:employee,attendanceId,standaloneId:standalone});

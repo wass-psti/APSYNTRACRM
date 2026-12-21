@@ -86,7 +86,13 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
    manifest.set(path.slice(1),digest(body));
   }
   assert.ok(configImports>0,'Candidate must import the deployment-time config separately');
-  const candidate=secureHtml(bundled.html,api);
+  const sourceVersion=reference.match(/src="\.\/frontend\/app\.js\?([^"]+)"/)?.[1];
+  assert.ok(sourceVersion,'The packaged source entry must have a release version');
+  const moduleUrl=/src="(\.\/assets\/index-[^"]+\.js)"/;
+  assert.equal((bundled.html.match(new RegExp(moduleUrl.source,'g'))||[]).length,1,'One compiled startup entry is required');
+  // Preserve the existing release provenance on the actual cache-busted entry.
+  const candidate=secureHtml(bundled.html,api).replace(moduleUrl,(_,url)=>
+   'src="'+url+'?'+sourceVersion+'-staged-startup"');
   await writeFile(entry,candidate);
   manifest.set('',digest(candidate));
   manifest.set('frontend/config.js',digest(config));
@@ -121,7 +127,10 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
   try{
    const signed=await signIn(employee,undefined,origin,prefix);
    stageContext=signed.context;
-   appChecks=await checkSignedApps({page:signed.page,attendanceId,standaloneId});
+   const referenceChecks=await checkSignedApps({page:signed.page,attendanceId,standaloneId,entry:'reference'});
+   const candidateChecks=await checkSignedApps({page:signed.page,attendanceId,standaloneId,entry:''});
+   appChecks=candidateChecks.map((row,index)=>({...row,referencePassed:referenceChecks[index]?.passed===true,
+    passed:row.passed&&referenceChecks[index]?.passed===true}));
   }catch(error){
    appChecks=[{name:'Signed staging launch',passed:false,reason:String(error.message).split('\n')[0].slice(0,180)}];
   }finally{
@@ -153,7 +162,7 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
  }
 }
 
-async function checkSignedApps({page,attendanceId,standaloneId}){
+async function checkSignedApps({page,attendanceId,standaloneId,entry}){
  const cases=[
   ['Standalone Boards','#/boards/'+standaloneId,async p=>{
    await p.getByText('Standalone TimeTracker route control',{exact:true}).first().waitFor();
@@ -181,12 +190,12 @@ async function checkSignedApps({page,attendanceId,standaloneId}){
   const errors=[];
   const pageError=error=>errors.push(error.message);
   const missing=response=>{
-   if(response.status()>=400&&response.url().startsWith(origin+prefix)&&/\.(?:js|mjs|css)(?:\?|$)/.test(response.url()))
+   if(response.status()>=400&&response.url().startsWith(origin+prefix)&&/\.(?:js|mjs|css|woff2?)(?:\?|$)/.test(response.url()))
     errors.push(new URL(response.url()).pathname+' '+response.status());
   };
   page.on('pageerror',pageError);page.on('response',missing);
   try{
-   await page.goto(origin+prefix+'?stage-flow='+randomUUID()+hash,{waitUntil:'domcontentloaded'});
+   await page.goto(origin+prefix+entry+'?stage-flow='+randomUUID()+hash,{waitUntil:'domcontentloaded'});
    await inspect(page);
    assert.deepEqual(errors,[]);
    out.push({name,passed:true});
@@ -194,7 +203,7 @@ async function checkSignedApps({page,attendanceId,standaloneId}){
    out.push({name,passed:false,reason:String(error.message).split('\n')[0].slice(0,180),errors:errors.slice(0,4)});
   }finally{page.off('pageerror',pageError);page.off('response',missing);}
  }
- console.log('TT_STAGING_SIGNED_APPS '+JSON.stringify(out));
+ console.log('TT_STAGING_SIGNED_APPS '+JSON.stringify({entry:entry||'bundle',results:out}));
  return out;
 }
 
