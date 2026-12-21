@@ -272,7 +272,18 @@ function RegistryRow({
       <td className="frt-ref-requestor">
         {row.requestor ? (
           <div>
-            <i aria-hidden="true">{frtInitials(row.requestor)}</i>
+            <i aria-hidden="true">
+              <span data-avatar-initials="">{frtInitials(row.requestor)}</span>
+              {row.requestorId && model.requestorAvatars?.[row.requestorId] && (
+                <img
+                  data-avatar-current=""
+                  data-avatar-path={model.requestorAvatars[row.requestorId]}
+                  data-avatar-user-id={row.requestorId}
+                  alt=""
+                  hidden
+                />
+              )}
+            </i>
             <span>
               {row.requestor}
               {row.onBehalfOf && <small>For {row.onBehalfOf}</small>}

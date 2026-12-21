@@ -45362,6 +45362,14 @@ html[data-aps-monday-theme="dark"] #app .aps-tradelink-app :is(
 ) {background:#30384c;color:#dce6ff}
 html[data-aps-monday-theme="dark"] #app .aps-tradelink-app .tl-draft-list-filters :disabled {
  background:#303030;color:#c2c2c2;border-color:#606060}
+/* Match both signed reporting refresh controls to the opaque dark surface. */
+html[data-aps-monday-theme="dark"] #app .tl-reference-portal .tl-analytics .tl-panel-heading>[data-action="tradelink-analytics-refresh"],
+html[data-aps-monday-theme="dark"] #app .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"] {
+ background:#353535;color:#ededed;border-color:#626262;box-shadow:none}
+html[data-aps-monday-theme="dark"] #app .tl-reference-portal .tl-analytics .tl-panel-heading>[data-action="tradelink-analytics-refresh"]:hover:not(:disabled),
+html[data-aps-monday-theme="dark"] #app .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]:hover:not(:disabled) {
+ background:#464646;color:#fff;border-color:#848484}
+html[data-aps-monday-theme="dark"] #app .tl-reference-portal .tl-activity-heading-tools button[data-action="tradelink-activity-refresh"]>span {color:#b8d0ff}
 html[data-aps-monday-theme="dark"] #app .aps-tradelink-app :is(input,select,textarea,button):focus-visible {
  outline:2px solid #a9c6ff;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){

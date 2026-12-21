@@ -216,7 +216,18 @@ function RegistryRow(props: {
           fallback={<span class="frt-ref-none">Unresolved requestor<Show when={props.row.onBehalfOf}><small>For {props.row.onBehalfOf}</small></Show></span>}
         >
           <div>
-            <i aria-hidden="true">{frtInitials(props.row.requestor)}</i>
+            <i aria-hidden="true">
+              <span data-avatar-initials="">{frtInitials(props.row.requestor)}</span>
+              <Show when={props.row.requestorId && props.model?.requestorAvatars?.[props.row.requestorId]}>
+                <img
+                  data-avatar-current=""
+                  data-avatar-path={props.model.requestorAvatars[props.row.requestorId]}
+                  data-avatar-user-id={props.row.requestorId}
+                  alt=""
+                  hidden
+                />
+              </Show>
+            </i>
             <span>
               {props.row.requestor}
               <Show when={props.row.onBehalfOf}>

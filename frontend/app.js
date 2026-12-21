@@ -3387,6 +3387,28 @@ function syncMountedTimeTrackerReactClock(){
  return true;
 }
 let pendingFundTrackerRegistry=null;
+// CP-FRT-REQUESTOR-AVATAR-01A: requestors' account profile pictures in the register.
+// Only paths from the signed co-member avatar read are used; otherwise initials stay.
+function withFRTRequestorAvatars(model){
+ if(!model||typeof model!=='object')return model;
+ const avatars={};
+ for(const row of [...(model.filteredRows||[]),...(model.archive?.requests||[])]){
+  const id=memberAvatarUserId(row?.requestorId);
+  const path=id&&memberAvatarPath(id);
+  if(path)avatars[id]=path;
+ }
+ return {...model,requestorAvatars:avatars};
+}
+const frtAvatarObserved=new WeakSet();
+function observeFRTRequestorAvatars(container){
+ if(!container||frtAvatarObserved.has(container)||typeof MutationObserver!=='function')return;
+ frtAvatarObserved.add(container);
+ let queued=false;
+ const hydrate=()=>{queued=false;if(container.isConnected)void mountAvatarImages(container,profileAvatarClient,null,null);};
+ new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(hydrate);}})
+  .observe(container,{childList:true,subtree:true});
+ hydrate();
+}
 function renderFundTrackerApplication(){
  pendingFundTrackerRegistry=null;
  // A background financial read must not replace an already rendered tracker.
@@ -3404,7 +3426,7 @@ function renderFundTrackerApplication(){
    overdueIds:fundTrackerOverdueIds(),updatedAt:state.frtFinanceUpdatedAt||0,
    archiveCount:state.frtArchiveCount?.key===fundTrackerArchiveCountKey()?state.frtArchiveCount.count:null,
    bannerHidden:fundTrackerBannerHidden(),
-   onRegistryModel:props=>{pendingFundTrackerRegistry={...props,userId:auth.userId,workspaceId:state.context?.workspace_id,boardId:state.boardId};}
+   onRegistryModel:props=>{pendingFundTrackerRegistry={...props,model:withFRTRequestorAvatars(props.model),userId:auth.userId,workspaceId:state.context?.workspace_id,boardId:state.boardId};}
   });
  }
 const FRT_BANNER_KEY='aps.frt.company-banner';
@@ -3496,6 +3518,7 @@ function mountFundTrackerPresentation(){
  pendingFundTrackerRegistry=null;
  const container=root.querySelector('[data-frt-solid-host]');
  if(!container||!candidate)return;
+ observeFRTRequestorAvatars(container);
  const current=()=>container.isConnected&&isFundTrackerFinanceView()&&
   ['tracker','manual','executive','opex'].includes(state.frtFinanceView)&&!state.frtFinanceBusy&&!state.workspaceTransitionPending&&
   auth.isSignedIn&&auth.userId===candidate.userId&&state.context?.user_id===candidate.userId&&
