@@ -65,10 +65,11 @@ jobs:
         with:
           node-version: '22'
       - name: Install dependencies for signed browser comparisons
-        run: |
-          npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
+        run: npm ci --no-audit --no-fund
       - name: Rehearse historical corrections and measure the signed overview
         env:
           OI_VERIFY_OVERVIEW: '1'
-        run: bash scripts/cp-oi-ui-01b1-disposable.sh
+        run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'Chromium is unavailable on this runner'; exit 1; }
+          CHROME_BIN="$BROWSER" bash scripts/cp-oi-ui-01b1-disposable.sh
