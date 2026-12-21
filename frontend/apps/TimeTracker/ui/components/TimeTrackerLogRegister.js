@@ -69,7 +69,7 @@ const filterKeys = ["period", "status", "location", "department", "sort", "start
 function filterDraft(options) {
   return Object.fromEntries(filterKeys.map(key => [key, options[key]]));
 }
-export function LogFilters({ model, search, onSearch, screen = {} }) {
+export function LogFilters({ model, search, onSearch }) {
   const { options, totals, places, departments } = model;
   const [draft, setDraft] = useState(() => filterDraft(options));
   const draftKey = JSON.stringify(filterDraft(options));
@@ -93,8 +93,7 @@ export function LogFilters({ model, search, onSearch, screen = {} }) {
           h(LogIcon, { name: "search" }),
           h("input", { type: "search", id: "tt-log-search", maxLength: 120, value: search, placeholder: "Search employee or department", autoComplete: "off", "data-aps-search-native": "", onChange: e => onSearch(e.target.value) }))),
       options.employeeId && actionButton("Clear employee filter", "tt-log-employee-clear", { className: "tt-log-employee-clear" })),
-    h("nav", { className: "tt-log-flat-stats" + (screen.adminFullAccess ? " has-selection" : ""), "aria-label": "Signed attendance history snapshot" },
-      h(LogSelectionTools, { model, screen }),
+    h("nav", { className: "tt-log-flat-stats", "aria-label": "Signed attendance history snapshot" },
       [["all", "All sessions", totals.sessions], ["today", "Today", totals.today], ["Completed", "Completed", totals.completed], ["Active", "Active", totals.active]].map(([key, label, count]) =>
         actionButton(label, "tt-log-view", { key, className: "tt-log-view-tab" + (options.view === key ? " is-current" : ""), "aria-pressed": options.view === key, "data-target": key }, label, h("span", null, count))),
       h("label", { className: "tt-log-date-picker" }, h("span", null, "Date"), h("input", { type: "date", id: "tt-log-date", "aria-label": "Attendance date (Philippine time)", defaultValue: options.date, key: options.date })),
@@ -115,24 +114,18 @@ export function LogFilters({ model, search, onSearch, screen = {} }) {
               actionButton("Reset", "tt-log-filter-reset", { onClick: () => { setDraft(filterDraft(TT_LOG_DEFAULT_FILTERS)); if (popover.current) popover.current.open = false; } }),
               actionButton("Apply filters", "tt-log-filter-apply", { onClick: () => { if (draft.period !== "custom" || (draft.start && draft.end && draft.start <= draft.end)) { if (popover.current) popover.current.open = false; } } })))))));
 }
-/** CP-TT-LOG-TOOLBAR-02: selection tools sit at the start of the tab row (System Admin). */
-export function LogSelectionTools({ model, screen }) {
-  const { adminFullAccess, adminBusy, selectedIds = [] } = screen;
-  const { selectionLabel, editableVisible, standardSelected } = model;
-  if (!adminFullAccess) return null;
-  return h("div", { className: "tt-log-admin-toolbar", role: "region", "aria-label": "System Admin attendance record management" },
+export function LogToolbar({ model, screen }) {
+  const { adminFullAccess, adminCanCreate, adminBusy, adminEditor, adminDeleteConfirm, selectedIds = [], busy } = screen;
+  const { selectionLabel, editableVisible, standardSelected, visible } = model;
+  return h("div", { className: "tt-log-reference-toolbar" },
+    adminFullAccess ? h("div", { className: "tt-log-admin-toolbar", role: "region", "aria-label": "System Admin attendance record management" },
       h("div", { className: "tt-log-admin-toolbar-copy" },
         actionButton("Select visible standard employee records", "tt-log-admin-select-visible", { className: "tt-log-checkbox", role: "checkbox", "aria-label": "Select visible standard employee records", "aria-checked": selectionLabel, disabled: !editableVisible || adminBusy }, selectionLabel === "true" ? "✓" : selectionLabel === "mixed" ? "−" : ""),
         h("span", { className: "tt-log-admin-selection-status" }, h("strong", { className: "tt-log-admin-selected" }, selectedIds.length), " selected")),
       h("div", { className: "tt-log-admin-toolbar-actions" },
         iconButton("tt-log-admin-bulk-edit", "Edit selected", "edit", !standardSelected.length || adminBusy),
         iconButton("tt-log-admin-bulk-delete", "Delete selected", "delete", !standardSelected.length || adminBusy, "tt-log-admin-delete"),
-        iconButton("tt-log-admin-clear-selection", "Clear selection", "clear", !selectedIds.length || adminBusy)));
-}
-export function LogToolbar({ model, screen }) {
-  const { adminFullAccess, adminCanCreate, adminBusy, adminEditor, adminDeleteConfirm, busy } = screen;
-  const { visible } = model;
-  return h("div", { className: "tt-log-reference-toolbar is-actions-only" },
+        iconButton("tt-log-admin-clear-selection", "Clear selection", "clear", !selectedIds.length || adminBusy))) : h("span"),
     h("div", { className: "tt-log-reference-actions" },
       (adminFullAccess || adminCanCreate) && actionButton("Add Log", "tt-log-admin-add", { className: "tt-log-add", disabled: !!(adminBusy || adminEditor || adminDeleteConfirm) }, h(LogIcon, { name: "add" }), "Add Log"),
       iconButton("tt-log-export", "Export CSV", "export", busy || !visible.length),
@@ -212,7 +205,7 @@ export function TimeTrackerLogRegister({ screen, inlineDetails, renderExtras }) 
   }, [options.search]);
   const model = timeTrackerLogModel({ ...screen, filters: { ...options, search } });
   return h("section", { className: "tt-log tt-log-command", "aria-label": model.scopeLabel, "data-tt-log-reference": "", "data-tt-react-log-register": "" },
-    h(LogFilters, { model, search, onSearch: setSearch, screen }),
+    h(LogFilters, { model, search, onSearch: setSearch }),
     h(LogRecords, { model, screen, inlineDetails }),
     renderExtras?.(model));
 }

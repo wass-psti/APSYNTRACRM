@@ -1167,12 +1167,6 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manu
 /* CP-TT-CHANGE-SHIFT-02: marks a session that used a changed shift, above its clock-in time. */
 #app .aps-board-shell .tt-native .tt-log-row-clock .tt-log-shift-badge{display:block;width:max-content;max-width:100%;margin-bottom:2px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:600;line-height:16px;background:#e8e6fb;color:#3f35a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-row-clock .tt-log-shift-badge{background:#2c2766;color:#cfcaff}
-/* CP-TT-LOG-TOOLBAR-02: selection tools at the start of the tab row; tabs, date and Filter on
- * the right; Add Log and its icons alone on the next row. */
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats.has-selection .tt-log-admin-toolbar{display:flex;align-items:center;gap:12px;margin:0 auto 0 0;padding:6px 12px 6px 4px;border:0;background:transparent;box-shadow:none;min-height:0}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats.has-selection .tt-log-admin-toolbar>div{width:auto}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats.has-selection .tt-log-filter-slot{margin-left:12px}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-reference-toolbar.is-actions-only{justify-content:flex-end}
 /* CP-TT-LOG-SHIFT-02: a changed shift is a second line under Arrival, like the notes under Regular. */
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > .tt-log-row-arrival.has-shift{display:flex;flex-direction:column;gap:1px;min-width:0}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary > .tt-log-row-arrival.has-shift > strong{font-weight:inherit;color:inherit}
@@ -1181,8 +1175,3 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-row-
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary.tt-log-row-summary{grid-template-columns:minmax(0,9fr) minmax(0,15fr) minmax(0,9fr) minmax(0,10fr) minmax(0,10fr) minmax(0,9fr) minmax(0,11fr) minmax(0,11fr) minmax(0,7fr) minmax(0,6fr)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{font-size:11px;font-weight:600;line-height:1.25;color:#4f43b1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{color:#b9b1ff}
-@media (max-width:640px){
- #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats.has-selection .tt-log-admin-toolbar{flex:1 1 100%;margin:0;padding:8px 4px;border-bottom:1px solid var(--tt-log-line,#e7e4ef)}
- #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats.has-selection .tt-log-admin-toolbar button{flex:0 0 auto}
- #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats.has-selection .tt-log-filter-slot{margin-left:auto}
-}
