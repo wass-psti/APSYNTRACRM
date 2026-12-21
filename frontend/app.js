@@ -49,7 +49,8 @@ import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intak
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js?v=cp-oi-overview-read-01';
 import {canReadOrderIntakeOverview,readOrderIntakeOverview} from './order-intake-overview-read.js';
-import {renderOrderIntake} from './order-intake-ui.js';
+import {renderOrderIntake} from './order-intake-ui.js?v=cp-oi-list-page-01';
+import {canPageOrderIntake,createOrderIntakeListState,readAllMatchingOrderIntakeRows} from './order-intake-list-page.js';
 import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
 import {applySearchVisibility} from './interaction-search.js';
@@ -835,12 +836,24 @@ const orderIntakeOverviewRead=createOrderIntakeReadState({
  onChange:()=>{if(shouldRenderOrderIntakeReadChange(orderIntakeOverviewRead.read(orderIntakeScope())))renderBackground();},
  completeRead:(client,current)=>readOrderIntakeOverview(client,orderIntakeRoute,current)
 });
+const orderIntakeListRead=createOrderIntakeListState({
+ clientFor:scope=>new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]}),
+ routeFor:()=>orderIntakeRoute,pageFor:()=>orderIntakeTable.page,
+ setPage:page=>{orderIntakeTable.page=page;},isCurrent:orderIntakeCurrent,
+ onChange:()=>renderBackground(),fallback:orderIntakeRead
+});
 const currentOrderIntakeRead=()=>canReadOrderIntakeOverview(orderIntakeRoute)?orderIntakeOverviewRead:
- (orderIntakeRoute?.section==='archived'?orderIntakeArchived:orderIntakeRead);
+ (canPageOrderIntake(orderIntakeRoute)?orderIntakeListRead:
+  (orderIntakeRoute?.section==='archived'?orderIntakeArchived:orderIntakeRead));
 const completeOrderIntakeView=()=>Boolean(orderIntakeRoute);
 let orderIntakeLifecycleBusy=false;
-const orderIntakeTable={page:0,selected:new Set(),results:[],busy:false};
-function resetOrderIntakeTable(){orderIntakeTable.page=0;orderIntakeTable.selected.clear();orderIntakeTable.results=[];orderIntakeTable.busy=false;}
+const orderIntakeTable={page:0,selected:new Set(),selectedRows:new Map(),results:[],busy:false};
+function clearOrderIntakeSelection(){orderIntakeTable.selected.clear();orderIntakeTable.selectedRows.clear();}
+function setOrderIntakeSelection(row,checked){
+ if(checked){orderIntakeTable.selected.add(row.id);orderIntakeTable.selectedRows.set(row.id,row);}
+ else{orderIntakeTable.selected.delete(row.id);orderIntakeTable.selectedRows.delete(row.id);}
+}
+function resetOrderIntakeTable(){orderIntakeTable.page=0;clearOrderIntakeSelection();orderIntakeTable.results=[];orderIntakeTable.busy=false;}
 function orderIntakeMatching(){const snapshot=currentOrderIntakeRead().read(orderIntakeScope());return filterOrderIntakeRows(snapshot?.rows||[],orderIntakeRoute?.filters);}
 function orderIntakeTableReady(){const scope=orderIntakeScope(),snapshot=currentOrderIntakeRead().read(scope);return orderIntakeCurrent(scope)&&snapshot&&!snapshot.busy&&!snapshot.hasMore&&!snapshot.error&&!orderIntakeTable.busy&&!orderIntakeLifecycleBusy;}
 let resetOrderIntakeDrag=()=>{};
@@ -850,7 +863,7 @@ function clearOrderIntake(){
  orderIntakeActionRun++;
  if(modal?.dataset.oiEditor)hideModal();
  orderIntakeEditorGeneration++;orderIntakeCreateSave=null;orderIntakeCreateScope=null;
- orderIntakeRead.clear();orderIntakeArchived.clear();orderIntakeOverviewRead.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
+ orderIntakeRead.clear();orderIntakeArchived.clear();orderIntakeOverviewRead.clear();orderIntakeListRead.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
 }
 async function loadOrderIntakeRecord(route,scope,{background=false}={}){
  orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
@@ -954,7 +967,7 @@ async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.r
  const save=historical?createHistoricalEditorSave({client,row,isCurrent:current}):edit?createOrderEditorSave({client,row,isCurrent:current}):
   (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
  // Suggest values only from workspace-scoped active and archived registry rows; all fields remain editable.
- const activeSuggestions=orderIntakeRead.read(scope)?.rows??orderIntakeOverviewRead.read(scope)?.rows??[];
+ const activeSuggestions=orderIntakeRead.read(scope)?.rows??orderIntakeOverviewRead.read(scope)?.rows??orderIntakeListRead.read(scope)?.facets??[];
  const suggestionRows=[...activeSuggestions,...(orderIntakeArchived.read(scope)?.rows||[])];
  let vatClassificationAvailable=suggestionRows.some(item=>Object.hasOwn(item,'vat_classification'));
  if(!edit&&!vatClassificationAvailable){
@@ -973,8 +986,9 @@ async function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.r
    const saved=await save(Object.fromEntries(fd));
    if(!edit&&orderIntakeCreateSave===save){orderIntakeCreateSave=null;}
    if(!current())return;
-   if(currentOrderIntakeRead()===orderIntakeOverviewRead)orderIntakeRead.clear();
-   else orderIntakeOverviewRead.clear();
+   if(currentOrderIntakeRead()!==orderIntakeOverviewRead)orderIntakeOverviewRead.clear();
+   if(currentOrderIntakeRead()!==orderIntakeListRead)orderIntakeListRead.clear();
+   if(currentOrderIntakeRead()!==orderIntakeRead)orderIntakeRead.clear();
    if(modal!==view){if(orderIntakeRoute?.section==='archived')orderIntakeRead.clear();else void currentOrderIntakeRead().refresh(scope,completeOrderIntakeView());return;}
    toast('Purchase order saved and verified.');
    if(orderIntakeRoute?.recordId===saved.id){
@@ -1010,8 +1024,9 @@ function openOrderIntakeLifecycle(action,id,target=null){
    const saved=await saveLifecycle({client,row,action,target:fd.get('status'),isCurrent:current});
    if(!current())return;
    const active=orderIntakeRoute?.section!=='archived';
-   if(currentOrderIntakeRead()===orderIntakeOverviewRead)orderIntakeRead.clear();
-   else orderIntakeOverviewRead.clear();
+   if(currentOrderIntakeRead()!==orderIntakeOverviewRead)orderIntakeOverviewRead.clear();
+   if(currentOrderIntakeRead()!==orderIntakeListRead)orderIntakeListRead.clear();
+   if(currentOrderIntakeRead()!==orderIntakeRead)orderIntakeRead.clear();
    if(active){if(action!=='status')orderIntakeArchived.clear();}else orderIntakeRead.clear();
    if(orderIntakeRoute?.recordId===saved.id){
     if(action==='archive'||action==='restore'){
@@ -1085,7 +1100,9 @@ async function openOrderIntakeInbox(){
 function openOrderIntakeBulk(action){
  if(!orderIntakeTableReady())return;
  const scope=orderIntakeScope(),generation=orderIntakeEditorGeneration;
- const rows=orderIntakeMatching().filter(row=>orderIntakeTable.selected.has(row.id));
+ const paged=currentOrderIntakeRead().read(scope)?.pageData;
+ const rows=paged?[...orderIntakeTable.selectedRows.values()]:
+  orderIntakeMatching().filter(row=>orderIntakeTable.selected.has(row.id));
  if(!rows.length)return;
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
  const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope);
@@ -1100,9 +1117,11 @@ function openOrderIntakeBulk(action){
     if(current()&&modal===view)view.querySelector('[data-oi-bulk-progress]').textContent=results.length+' of '+rows.length+' processed';
    }});
    if(!current())return;
-   orderIntakeTable.results=results;orderIntakeTable.selected.clear();
+   orderIntakeTable.results=results;clearOrderIntakeSelection();
    orderIntakeOverviewRead.clear();
-   if(orderIntakeRoute.section==='archived')orderIntakeRead.clear();else orderIntakeArchived.clear();
+   if(currentOrderIntakeRead()!==orderIntakeListRead)orderIntakeListRead.clear();
+   if(currentOrderIntakeRead()!==orderIntakeRead)orderIntakeRead.clear();
+   if(orderIntakeRoute.section!=='archived')orderIntakeArchived.clear();
    await currentOrderIntakeRead().refresh(scope,true);
    if(orderIntakeRoute.recordId)await loadOrderIntakeRecord(orderIntakeRoute,scope);
    if(current())toast(results.filter(r=>r.state==='verified').length+' orders verified. Review bulk operation results.');
@@ -1110,19 +1129,52 @@ function openOrderIntakeBulk(action){
  },{submitLabel:'Confirm batch',successMessage:'',orderIntakeIcons:true});
  view=modal;view.dataset.oiEditor='true';
 }
-function handleOrderIntakeTableAction(action){
+function exportOrderIntakeMatches(rows){
+ const url=URL.createObjectURL(new Blob([orderExportCsv(rows)],{type:'text/csv;charset=utf-8'}));
+ const link=document.createElement('a');link.href=url;link.download='order-intake-matching.csv';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function handleOrderIntakeTableAction(action){
  if(orderIntakeTable.busy)return;
- const matching=orderIntakeMatching(),page=orderTablePage(matching,orderIntakeTable.page,orderPageSize(orderIntakeRoute?.section));
- if(action==='prev-page'||action==='next-page'){orderIntakeTable.page=page.page+(action==='next-page'?1:-1);render();return;}
- if(action==='clear-selection'){orderIntakeTable.selected.clear();render();return;}
- if(!orderIntakeTableReady())return;
- if(action==='select-page'||action==='select-all'){
-  for(const row of action==='select-page'?page.rows:matching)orderIntakeTable.selected.add(row.id);
-  render();return;
+ const scope=orderIntakeScope(),route=orderIntakeRoute,reader=currentOrderIntakeRead();
+ const snapshot=reader.read(scope),paged=snapshot?.pageData;
+ const matching=orderIntakeMatching(),page=paged??orderTablePage(matching,orderIntakeTable.page,orderPageSize(route?.section));
+ if(action==='prev-page'||action==='next-page'){
+  if(snapshot?.busy)return;
+  const next=page.page+(action==='next-page'?1:-1);
+  if(next<0||next>=page.pages)return;
+  orderIntakeTable.page=next;
+  if(paged)await reader.open(scope);else render();
+  return;
  }
- if(action==='export'){
-  const url=URL.createObjectURL(new Blob([orderExportCsv(matching)],{type:'text/csv;charset=utf-8'}));
-  const link=document.createElement('a');link.href=url;link.download='order-intake-matching.csv';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
+ if(action==='clear-selection'){clearOrderIntakeSelection();render();return;}
+ if(!orderIntakeTableReady())return;
+ if(action==='select-page'){for(const row of page.rows)setOrderIntakeSelection(row,true);render();return;}
+ if(action==='select-all'||action==='export'){
+  let all=matching;
+  if(paged){
+   const generation=orderIntakeEditorGeneration,hash=location.hash;
+   const current=()=>orderIntakeCurrent(scope)&&route===orderIntakeRoute&&hash===location.hash&&
+    generation===orderIntakeEditorGeneration;
+   orderIntakeTable.busy=true;render();
+   try{
+    const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
+    all=await readAllMatchingOrderIntakeRows(client,route,current);
+    if(!current()||!all)return;
+    if(all.length!==paged.total){
+     toast('The number of matching orders changed. The list was refreshed; try again.',true);
+     await reader.refresh(scope);
+     return;
+    }
+   }catch(error){if(current())notice(error);return;}
+   finally{
+    if(generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)){
+     orderIntakeTable.busy=false;render();
+    }
+   }
+  }
+  if(action==='select-all'){for(const row of all)setOrderIntakeSelection(row,true);render();}
+  else exportOrderIntakeMatches(all);
+  return;
  }
  if(action.startsWith('bulk-'))openOrderIntakeBulk(action.slice(5));
 }
@@ -9645,7 +9697,9 @@ async function onRoute(){
   if(state.view!=='order-intake'){clearOrderIntake();routeSerial++;stopTimeTrackerClock();}
   state.view='order-intake';state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
-  if(orderIntakeRoute?.section!==nextRoute.section||JSON.stringify(orderIntakeRoute?.filters)!==JSON.stringify(nextRoute.filters)){orderIntakeTable.page=0;orderIntakeTable.selected.clear();}
+  if(orderIntakeRoute?.section!==nextRoute.section||JSON.stringify(orderIntakeRoute?.filters)!==JSON.stringify(nextRoute.filters)){
+   orderIntakeTable.page=0;clearOrderIntakeSelection();orderIntakeListRead.resetPage();
+  }
   if(!canReadOrderIntakeOverview(orderIntakeRoute)||
      !canReadOrderIntakeOverview(nextRoute)||
      JSON.stringify(orderIntakeRoute.filters)!==JSON.stringify(nextRoute.filters))
@@ -19681,8 +19735,9 @@ root.addEventListener('change',event=>{
  const select=event.target.closest?.('[data-oi-select]');
  if(select&&state.view==='order-intake'){
   const id=select.dataset.oiSelect;
-  if(orderIntakeTableReady()&&orderIntakeMatching().some(row=>row.id===id)){
-   if(select.checked)orderIntakeTable.selected.add(id);else orderIntakeTable.selected.delete(id);
+  const row=orderIntakeMatching().find(value=>value.id===id);
+  if(orderIntakeTableReady()&&row){
+   setOrderIntakeSelection(row,select.checked);
    render();[...root.querySelectorAll('[data-oi-select]')].find(node=>node.dataset.oiSelect===id)?.focus();
   }
   return;

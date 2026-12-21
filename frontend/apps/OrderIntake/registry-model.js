@@ -8,7 +8,7 @@ export function projectOrderIntakeRegistry({route,snapshot,tableState=null}){
  const filtered=filterOrderIntakeRows(rows,route.filters);
  const partial=!snapshot||snapshot.hasMore||snapshot.busy||Boolean(snapshot.error);
  const isTable=['search','all-orders','archived'].includes(route.section);
- const page=isTable&&tableState?orderTablePage(filtered,tableState.page,orderPageSize(route.section)):null;
+ const page=isTable&&tableState?(snapshot?.pageData??orderTablePage(filtered,tableState.page,orderPageSize(route.section))):null;
  const ready=!partial&&!tableState?.busy;
  const selected=tableState?.selected||null;
  return {rows,filtered,partial,isTable,page,ready,selected,

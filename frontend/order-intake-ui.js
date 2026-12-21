@@ -2,7 +2,7 @@ import {formatLinkedExpenseValue,formatLinkedExpenseStatus} from './frt-po-expen
 import {renderOrderIntakeDocumentTrace} from './order-intake-document-trace.js';
 import {oiIcon} from './order-intake-icons.js';
 import {orderPageSize} from './order-intake-search.js';
-import {projectOrderIntakeRegistry} from './apps/OrderIntake/registry-model.js';
+import {projectOrderIntakeRegistry} from './apps/OrderIntake/registry-model.js?v=cp-oi-list-page-01';
 import {bulkToolbar,bulkResults} from './order-intake-bulk-ui.js';
 import { orderIntakeHref,ORDER_INTAKE_NAV } from './order-intake-route.js';
 import { ORDER_INTAKE_STATUSES } from './order-intake-native.js';
@@ -212,7 +212,7 @@ export function renderOrderIntake({route,snapshot,record=null,tableState=null,on
   if(route.section==='dashboard')content=host(renderSalesDashboard(filtered,{recentOrders:orderTable(visibleRows,route),complete:!partial,projection:dashboard,filters:route.filters}));
   else if(route.section==='workflow')content=workflow(filtered,route);
   else{
-   const toolbar=tableState?bulkToolbar({selected:selected.size,total:filtered.length,page:page?.page??0,pages:page?.pages??1,ready,busy:tableState.busy,archived:route.section==='archived'}):'';
+   const toolbar=tableState?bulkToolbar({selected:selected.size,total:page?.total??filtered.length,page:page?.page??0,pages:page?.pages??1,ready,busy:tableState.busy||Boolean(snapshot?.pageData&&snapshot.busy),archived:route.section==='archived'}):'';
    content='<section class="oi-orders-card"><div class="oi-orders-card-heading"><div><h2>'+(route.section==='archived'?'Archived orders':route.section==='search'?'Search Results':'All Orders')+'</h2><p>'+ (page&&route.section==='all-orders'?'Showing '+(page.total?page.page*orderPageSize(route.section)+1:0)+'–'+Math.min((page.page+1)*orderPageSize(route.section),page.total)+' of '+page.total+' orders':filtered.length+' matching records')+'</p></div><div class="oi-record-tabs"><a href="'+esc(orderIntakeHref('all-orders',route.filters))+'"'+(route.section!=='archived'?' aria-current="page"':'')+'>'+oiIcon('clipboard-list',16)+'Active</a><a href="'+esc(orderIntakeHref('archived',route.filters))+'"'+(route.section==='archived'?' aria-current="page"':'')+'>'+oiIcon('archive',16)+'Archived</a></div></div>'+toolbar+
     host(orderTable(visibleRows,route,selected,!ready))+
     '</section>';
@@ -221,9 +221,11 @@ export function renderOrderIntake({route,snapshot,record=null,tableState=null,on
  }catch(error){content='<p role="alert">'+esc(error.message)+'</p>';}
  const sectionTitle=navItems.find(([section])=>section===route.section)?.[1]||'Dashboard';
  const nav=navItems.map(([section,label,icon])=>'<a href="'+esc(orderIntakeHref(section,route.filters))+'"'+((section===route.section)?' aria-current="page"':'')+'>'+oiIcon(icon)+label+'</a>').join('');
- const countMessage=(snapshot?.busy?'Refreshing orders… ':'')+filtered.length+' matching of '+rows.length+' loaded orders. '+(partial?'Partial or unconfirmed results; totals cover loaded records only.':'All available pages loaded; refresh for current records.');
+ const countMessage=snapshot?.pageData?
+  (snapshot.busy?'Refreshing orders… ':'')+snapshot.pageData.total+' matching orders.':
+  (snapshot?.busy?'Refreshing orders… ':'')+filtered.length+' matching of '+rows.length+' loaded orders. '+(partial?'Partial or unconfirmed results; totals cover loaded records only.':'All available pages loaded; refresh for current records.');
  return '<section class="oi-app" aria-label="Order Intake"><nav class="oi-tabs" aria-label="Order Intake views">'+nav+'</nav><header class="oi-header"><div class="oi-brand"><span class="oi-brand-icon" aria-hidden="true">'+oiIcon('zap',26)+'</span><div><h1>Order Intake</h1><p>Sales Operations Intelligence · '+esc(sectionTitle)+'</p></div></div><div class="oi-header-actions"><button class="secondary" type="button" data-oi-action="inbox">'+oiIcon('bell')+'Notifications</button><button class="secondary oi-refresh-button" type="button" data-oi-action="refresh"'+(snapshot?.busy?' disabled':'')+'>'+oiIcon('refresh-cw')+'<span>Refresh</span></button><button class="primary" type="button" data-oi-action="create" aria-label="New purchase order">'+oiIcon('plus')+'New PO</button></div></header>'+
-  '<div class="oi-view-layout'+(route.section==='search'?' oi-search-layout':'')+'"><div class="oi-view-filters">'+filterForm(rows,route)+'</div><div class="oi-view-content">'+
+  '<div class="oi-view-layout'+(route.section==='search'?' oi-search-layout':'')+'"><div class="oi-view-filters">'+filterForm(snapshot?.facets??rows,route)+'</div><div class="oi-view-content">'+
   '<p class="oi-count" role="status">'+esc(countMessage)+'</p>'+
   (snapshot?.error?'<p role="alert" class="oi-error">'+oiIcon('triangle-alert')+esc(snapshot.error)+'</p>':'')+
   (isTable&&tableState?bulkResults(tableState.results):'')+content+'</div></div>'+detail(record,route)+

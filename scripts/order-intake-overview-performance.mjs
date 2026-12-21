@@ -21,9 +21,9 @@ function fixtureToken(sub) {
  return payload+'.'+createHmac('sha256',key).update(payload).digest('base64url');
 }
 const token=fixtureToken(actor);
-async function read(path,search,credential=token) {
+async function read(path,search,credential=token,prefer=null) {
  return fetch(endpoint+path.replace('/rest/v1','')+search,{
-  headers:credential?{Authorization:'Bearer '+credential}:{},signal:AbortSignal.timeout(5000),
+  headers:{...(credential?{Authorization:'Bearer '+credential}:{}),...(prefer?{Prefer:prefer}:{})},signal:AbortSignal.timeout(5000),
  });
 }
 for(let attempt=0;attempt<30;attempt++){
@@ -45,12 +45,18 @@ const html=`<!doctype html><html><head><meta name="viewport" content="width=devi
 import {OrderIntakeOperationalClient} from '/frontend/order-intake-operational-client.js';
 import {createOrderIntakeReadState} from '/frontend/order-intake-read-state.js';
 import {readOrderIntakeOverview} from '/frontend/order-intake-overview-read.js';
+import {createOrderIntakeListState,readAllMatchingOrderIntakeRows} from '/frontend/order-intake-list-page.js';
+import {filterOrderIntakeRows} from '/frontend/order-intake-read-state.js';
+import {orderExportCsv} from '/frontend/order-intake-search.js';
 import {projectOrderIntakeRegistry} from '/frontend/apps/OrderIntake/registry-model.js';
 import {parseOrderIntakeRoute} from '/frontend/order-intake-route.js';
 import {renderOrderIntake} from '/frontend/order-intake-ui.js';
 const host=document.querySelector('#host');
-const auth={isSignedIn:true,userId:${JSON.stringify(actor)},authorized:async path=>{
- const result=await fetch(path);if(!result.ok)throw Error('Signed fixture read failed');return result.json();
+const auth={isSignedIn:true,userId:${JSON.stringify(actor)},authorized:async (path,options={})=>{
+ const result=await fetch(path,options.exactCount?{headers:{Prefer:'count=exact'}}:{});
+ if(!result.ok)throw Object.assign(Error('Signed fixture read failed'),{status:result.status});
+ const data=await result.json();
+ return options.exactCount?{data,contentRange:result.headers.get('Content-Range')}:data;
 }};
 const client=new OrderIntakeOperationalClient({auth,api:{},workspaceId:${JSON.stringify(workspace)}});
 window.runOverview=async(mode,hash)=>{
@@ -67,6 +73,35 @@ window.runOverview=async(mode,hash)=>{
  const elapsed=performance.now()-begin;
  return {elapsed,loaded:snapshot.rows.length,totals:model.dashboard,visible:model.visibleRows,
   panels:host.querySelectorAll('.oi-metric-card').length,overflow:document.documentElement.scrollWidth>innerWidth+1};
+};
+window.runAllOrders=async(mode,hash,requestedPage=0)=>{
+ const route=parseOrderIntakeRoute(hash);
+ const scope='fixture',begin=performance.now();
+ const tableState={page:requestedPage,selected:new Set(),results:[],busy:false};
+ const baseline=createOrderIntakeReadState({clientFor:()=>client,isCurrent:()=>true,onChange:()=>{}});
+ const reader=mode==='candidate'?createOrderIntakeListState({clientFor:()=>client,routeFor:()=>route,
+  pageFor:()=>tableState.page,setPage:page=>{tableState.page=page;},
+  isCurrent:()=>true,onChange:()=>{},fallback:baseline}):baseline;
+ await reader.open(scope,true);
+ const snapshot=reader.read(scope);
+ if(!snapshot||snapshot.error||snapshot.busy||snapshot.hasMore)throw Error(snapshot?.error||'All Orders not complete');
+ const model=projectOrderIntakeRegistry({route,snapshot,tableState});
+ host.innerHTML=renderOrderIntake({route,snapshot,tableState});
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ return {elapsed:performance.now()-begin,paged:Boolean(snapshot.pageData),
+  page:model.page,options:[...host.querySelectorAll('select')].map(el=>[el.name,[...el.options].map(o=>o.value)]),
+  overflow:document.documentElement.scrollWidth>innerWidth+1};
+};
+window.runMatchingActions=async hash=>{
+ const route=parseOrderIntakeRoute(hash);
+ const baseline=createOrderIntakeReadState({clientFor:()=>client,isCurrent:()=>true,onChange:()=>{}});
+ await baseline.open('fixture',true);
+ const original=filterOrderIntakeRows(baseline.read('fixture').rows,route.filters);
+ const current=await readAllMatchingOrderIntakeRows(client,route,()=>true);
+ const selected=new Set();
+ for(const row of current)selected.add(row.id);
+ return {matching:original.length,selection:original.every(row=>selected.has(row.id))&&selected.size===original.length,
+  csv:orderExportCsv(original)===orderExportCsv(current)};
 };
 </script></body></html>`;
 const vite=await createVite({configFile:false,server:{middlewareMode:true,hmr:false},appType:'custom'});
@@ -86,12 +121,14 @@ try{
   const url=new URL(route.request().url());
   const start=performance.now();
   try{
-   const answer=await read(url.pathname,url.search);
+   const answer=await read(url.pathname,url.search,token,route.request().headers().prefer);
    const text=await answer.text();
    const remaining=paceMs-(performance.now()-start);
    if(remaining>0)await delay(remaining);
    requests.push({projection:url.searchParams.has('select'),rows:JSON.parse(text).length,bytes:Buffer.byteLength(text)});
-   await route.fulfill({status:answer.status,body:text,contentType:'application/json'});
+   const range=answer.headers.get('Content-Range');
+   await route.fulfill({status:answer.status,body:text,contentType:'application/json',
+    headers:range?{'Content-Range':range}:{}});
   }catch{await route.fulfill({status:502,json:{error:'Signed fixture request failed'}});}
  });
  await page.goto('http://127.0.0.1:'+server.address().port+'/__overview',{waitUntil:'load'});
@@ -146,6 +183,55 @@ try{
  assert.deepEqual(pageErrors,[]);
  console.log('OI_OVERVIEW_SIGNED_PAIRS '+JSON.stringify(measurements));
  assert.ok(measurements[1].medianSaving>=.40,'Signed paced benchmark missed the 40% median target');
+
+ async function runList(mode,hash='#/order-intake/all-orders',pageIndex=0){
+  requests=[];
+  const result=await page.evaluate(({mode,hash,pageIndex})=>window.runAllOrders(mode,hash,pageIndex),{mode,hash,pageIndex});
+  return {result,requests:requests.slice()};
+ }
+ function compareList(before,after) {
+  assert.equal(after.result.paged,true);
+  assert.deepEqual(after.result.page,before.result.page);
+  assert.deepEqual(after.result.options,before.result.options);
+  const full=after.requests.filter(r=>!r.projection);
+  assert.equal(full.length,1);
+  assert.ok(full[0].rows<=50);
+ }
+ const allOrders='#/order-intake/all-orders';
+ // Release proof includes first, middle, last and empty pages, one combined
+ // structured filter and on-demand matching counts/CSV across the full scope.
+ paceMs=0;
+ for(const [hash,index] of [[allOrders,1],[allOrders,18],
+   [allOrders+'?year=2026&company=Fixture',0],[allOrders+'?company=Unavailable%20Company',0]]){
+  compareList(await runList('baseline',hash,index),await runList('candidate',hash,index));
+ }
+ const matching=await page.evaluate(hash=>window.runMatchingActions(hash),allOrders);
+ assert.ok(matching.matching>=900&&matching.selection&&matching.csv);
+ await page.setViewportSize({width:390,height:840});
+ compareList(await runList('baseline'),await runList('candidate'));
+ await page.setViewportSize({width:1440,height:900});
+ const listMeasurements=[];
+ for(const floor of [0,100]){
+  paceMs=floor;
+  const pairs=[];
+  for(let i=0;i<3;i++){
+   let before,after;
+   if(i%2){after=await runList('candidate');before=await runList('baseline');}
+   else{before=await runList('baseline');after=await runList('candidate');}
+   compareList(before,after);
+   pairs.push({
+    baselineMs:Math.round(before.result.elapsed),candidateMs:Math.round(after.result.elapsed),
+    baselineReads:before.requests.length,candidateReads:after.requests.length,
+    baselineBytes:before.requests.reduce((sum,row)=>sum+row.bytes,0),
+    candidateBytes:after.requests.reduce((sum,row)=>sum+row.bytes,0),
+   });
+  }
+  const median=xs=>xs.slice().sort((a,b)=>a-b)[1];
+  listMeasurements.push({floor,pairs,medianSaving:1-median(pairs.map(p=>p.candidateMs))/median(pairs.map(p=>p.baselineMs))});
+ }
+ assert.deepEqual(pageErrors,[]);
+ console.log('OI_ALL_ORDERS_SIGNED_PAIRS '+JSON.stringify(listMeasurements));
+ assert.ok(listMeasurements[1].medianSaving>=.40,'Signed All Orders benchmark missed the 40% median target');
 }finally{
  await browser?.close();await vite.close();await new Promise(resolve=>server.close(resolve));
 }
