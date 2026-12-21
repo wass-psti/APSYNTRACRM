@@ -3411,6 +3411,13 @@
       "sha256": "6871c986bd0131de6517d280589b7ce4cb400a3083dc20c9043b341f79cf5342"
     },
     {
+      "version": "20261212190000",
+      "name": "cp_board_group_operations_v1",
+      "file": "20261212190000_cp_board_group_operations_v1.sql",
+      "bytes": 21061,
+      "sha256": "684c07e9f8ccdb6cada421b3ba8cad226acdd57bf2d6e4ca8bc914f87e428860"
+    },
+    {
       "version": "20261213101123",
       "name": "cp_crm_unified_visibility_vis01_fueltrack_shared_summary",
       "file": "20261213101123_cp_crm_unified_visibility_vis01_fueltrack_shared_summary.sql",
@@ -3521,6 +3528,13 @@
       "file": "20261215170000_cp_tt_ot_strict_approval_authority.sql",
       "bytes": 17307,
       "sha256": "2b11320601d8aed9d98e5d6d2b97d1a8c6f456c2dc73fb7b86c483b9dc84c4e7"
+    },
+    {
+      "version": "20261216010000",
+      "name": "cp_wm_r143d1_group_recovery",
+      "file": "20261216010000_cp_wm_r143d1_group_recovery.sql",
+      "bytes": 132767,
+      "sha256": "f1d283b1e57f56b81972ed8d57762b00a5304dd6b2b884ec81122bf565212a3e"
     },
     {
       "version": "20261216020000",
