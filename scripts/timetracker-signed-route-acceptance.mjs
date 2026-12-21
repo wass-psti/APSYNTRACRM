@@ -1,6 +1,6 @@
 /** Signed browser acceptance against the isolated M45 Supabase replay. */
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
@@ -272,6 +272,21 @@ try{
   console.log('PASS: Board-only account remains denied; standalone Board still uses its original loader');
 
   stage='staging-only local Worker and signed cross-app release checks';
+  // The M45 TimeTracker replay predates this registered Fund Tracker entry.
+  // Reuse its exact committed contract only on the verified loopback database.
+  const nativeContextPresent=await db.query("select to_regprocedure('public.native_fund_tracker_context()') is not null as installed");
+  if(!nativeContextPresent.rows[0].installed){
+   const name='20261216234255_cp_native_fund_tracker_context_01b.sql';
+   const migration=await readFile(resolve(root,'supabase/migrations',name));
+   const manifest=JSON.parse(await readFile(resolve(root,'supabase/migration-source-manifest.json'),'utf8'));
+   const pinned=manifest.forward_migrations.find(entry=>entry.file===name);
+   assert.equal(migration.length,pinned?.bytes,'Unexpected registered Fund Tracker entry length');
+   assert.equal(createHash('sha256').update(migration).digest('hex'),pinned?.sha256,
+    'Unexpected registered Fund Tracker entry digest');
+   await db.query(migration.toString('utf8'));
+   await db.query("notify pgrst, 'reload schema'");
+   console.log('TT_STAGING_REPLAY_FRT_NATIVE '+JSON.stringify({version:pinned.version,disposable:true}));
+  }
   await applicationRole(employee,'Admin','order-intake');
   await applicationRole(employee,'User','tradelink');
   // Fund Tracker uses the existing central application assignment plus its signed domain membership.
