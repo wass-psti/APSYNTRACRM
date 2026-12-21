@@ -27,7 +27,12 @@ test("Overview has a search-first launch header and separate app and board panel
   const apps = renderer.indexOf("dashboardApps()");
   const boards = renderer.indexOf('class="overview-board-section"');
   const stats = renderer.indexOf('class="stat-grid overview-stat-grid');
-  assert.ok(headerEnd < directory && directory < apps && apps < boards && boards < stats);
+  assert.ok(
+    headerEnd < directory &&
+      directory < apps &&
+      apps < boards &&
+      boards < stats,
+  );
 });
 
 test("baseline Overview keeps live board totals, role context and existing actions", () => {
