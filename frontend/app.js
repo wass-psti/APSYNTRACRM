@@ -302,11 +302,11 @@ import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './ti
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
 import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205-r143e10';
-import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02a2-20261205';
+import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02a2-20261205-r143e10';
 import {startGlobalSearch} from './global-search.js?v=cp-native-application-discovery-01a';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
 import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js?v=cp-native-application-discovery-01a';
-import {startInputExperience} from './input-experience.js';
+import {startInputExperience} from './input-experience.js?v=cp-crm-dropdown-02a2-20261205-r143e10';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
 import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
@@ -18384,7 +18384,7 @@ case 'group-inline-edit':{
  else {editor?.focus();editor?.select();}
  break;
 }
-case 'group-inline-cancel' :{if(!state.groupEditBusy){state.groupEditId=null;render();}break;}
+case 'group-inline-cancel':{if(!state.groupEditBusy){state.groupEditId=null;render();}break;}
 case 'group-select-visible':{
  if(!activeBoardLayout())return;
  const visible=visibleGroupSelectionIds(button.dataset.id);
