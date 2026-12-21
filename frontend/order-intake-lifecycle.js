@@ -8,9 +8,10 @@ export function lifecycleActions(row){
  return {status:Boolean(operational&&row.archived!==true&&!terminal.has(row.status)),
   archive:Boolean(operational&&row.archived!==true),restore:Boolean(operational&&row.archived===true)};
 }
-export function lifecycleControls(row,{card=false}={}){
+export function lifecycleControls(row,{card=false,drawer=false}={}){
  const actions=lifecycleActions(row);
- const button=(action,label)=>'<button type="button" class="secondary" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'">'+oiActionIcon(action)+label+'</button>';
+ const button=(action,label)=>'<button type="button" class="secondary"'+
+  (drawer?' id="oi-drawer-'+action+'"':'')+' data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'">'+oiActionIcon(action)+label+'</button>';
  return '<div class="oi-lifecycle-controls">'+(actions.status?button('status','Change status'):'')+
   (!card&&actions.archive?button('archive','Archive order'):'')+
   (actions.restore?button('restore','Restore order'):'')+'</div>';

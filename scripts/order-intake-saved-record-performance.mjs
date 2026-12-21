@@ -19,6 +19,7 @@ import {createOrderIntakeListState,canPageOrderIntake} from '/frontend/order-int
 import {parseOrderIntakeRoute} from '/frontend/order-intake-route.js';
 import {renderOrderIntake,renderOrderIntakeSavedRecord} from '/frontend/order-intake-ui.js';
 import {createLinkedExpenseRefresh} from '/frontend/order-intake-expense-refresh.js';
+import {preserveNavigation} from '/frontend/navigation/navigation-state.js';
 const auth={isSignedIn:true,userId:${JSON.stringify(actor)}};
 const workspaceId=${JSON.stringify(workspace)};
 const root=document.querySelector('#host');
@@ -46,7 +47,7 @@ const orderIntakeTable={page:0,selected:new Set(),results:[],busy:false};
 const clientFor=()=>new OrderIntakeRegistryClient({auth,api:db,workspaceId});
 const orderIntakeScope=()=>scope;
 const orderIntakeCurrent=value=>scope===value&&state.view==='order-intake'&&Boolean(parseOrderIntakeRoute(location.hash));
-const settings={clientFor,isCurrent:orderIntakeCurrent,onChange:()=>render()};
+const settings={clientFor,isCurrent:orderIntakeCurrent,onChange:()=>renderBackground()};
 const orderIntakeRead=createOrderIntakeReadState(settings);
 const orderIntakeArchived=createOrderIntakeReadState({...settings,clientFor:()=>{
  const client=clientFor();return {list:options=>client.list({...options,archived:true})};
@@ -74,9 +75,10 @@ function render(){
  const drawer=root.querySelector('.oi-detail-redesign');
  if(!drawer||readyPrimary||!orderIntakeRoute.recordId)return;
  readyPrimary=[drawer.querySelector('h2').textContent,drawer.querySelector('.oi-drawer-close').getAttribute('href')];
+ if(orderIntakeRecord?.supplementalPending&&new URLSearchParams(location.search).has('focus'))drawer.querySelector('#oi-drawer-confirmation').focus();
  requestAnimationFrame(()=>{readyMs=performance.now()-begin;});
 }
-const renderBackground=render;
+const renderBackground=()=>preserveNavigation(root,render);
 ${loader}
 async function navigate(){
  const hash=location.hash,parts=['order-intake'];
@@ -87,7 +89,7 @@ function measure(){
  return navigate().finally(()=>{settled=true;});
 }
 window.savedResult=()=>({
- readyMs,readyPrimary,settled,
+ readyMs,readyPrimary,settled,focus:document.activeElement?.id,
  details:root.querySelector('.oi-detail-redesign')?.textContent??'',
  drawerCount:root.querySelectorAll('.oi-drawer').length,
  error:root.querySelector('.oi-drawer [role=alert]')?.textContent??(state.view==='order-intake-unavailable'?root.textContent:''),
@@ -102,9 +104,10 @@ export async function checkSavedRecordPerformance({page,base,requests,configure,
  const nativeHash='#/order-intake/all-orders/record/'+native.id+'?year=2026';
  const legacyHash='#/order-intake/search/record/'+legacy.id+'?q=TEST';
  const archivedHash='#/order-intake/archived/record/'+native.id;
- async function run(mode,hash,{cold=true}={}){
+ let visit=0;
+ async function run(mode,hash,{cold=true,focus=false}={}){
   requests.length=0;
-  if(cold)await page.goto(base+'/__saved?mode='+mode+hash);
+  if(cold)await page.goto(base+'/__saved?mode='+mode+'&visit='+(++visit)+(focus?'&focus=1':'')+hash);
   else await page.evaluate(value=>{location.hash=value;},hash);
   await page.waitForFunction(want=>window.savedResult?.().settled&&location.hash===want&&
    (window.savedResult().readyMs!==null||window.savedResult().error||!want.includes('/record/')),hash);
@@ -137,6 +140,7 @@ export async function checkSavedRecordPerformance({page,base,requests,configure,
  }
  console.log('OI_SAVED_RECORD_SIGNED_PAIRS '+JSON.stringify(samples));
  assert.ok(samples[1].medianSaving>=.40,'Saved-order reload missed the 40% median target with matched network latency');
+ assert.equal((await run('candidate',nativeHash,{focus:true})).view.focus,'oi-drawer-confirmation');
  configure({floor:0});
  await page.setViewportSize({width:390,height:840});
  compare(await run('baseline',legacyHash),await run('candidate',legacyHash),legacy);
