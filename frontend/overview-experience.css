@@ -452,7 +452,7 @@ html[data-aps-monday-theme="dark"] #app .aps-overview {
 #app .aps-overview .dash-none[hidden] { display: none; }
 
 /* While searching: matching apps and boards only. */
-#app .aps-overview.dash-searching :is(.overview-stat-grid, .overview-board-section, .overview-essentials, .overview-essentials-heading, .boards-empty-state) { display: none; }
+html #app#app .shell .aps-overview.dash-searching :is(.overview-stat-grid, .overview-board-section, .overview-essentials, .overview-essentials-heading, .boards-empty-state) { display: none; }
 #app .aps-overview .dash-board-results[hidden] { display: none; }
 #app .aps-overview .dash-board-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 14px; }
 #app .aps-overview .dash-board-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--dash-line); border-radius: 12px; background: var(--dash-surface); color: var(--dash-ink); text-decoration: none; }
@@ -482,43 +482,298 @@ html body #app .aps-overview .dash-hero .overview-hero-copy p { margin: 0; color
 html body #app .aps-overview .dash-hero .head-actions { position: static; display: flex; justify-content: center; gap: 10px; margin: 4px 0 0; }
 html body #app .aps-overview .dash-hero .overview-hero-art { display: none; }
 
-/* CRM Overview only: separate search and make app launch affordances persistent. */
-html #app#app .shell .aps-overview .dash-hero {
-  padding-block: 18px;
+/* Overview launchpad: existing signed controls, new composition. */
+html #app#app .shell .aps-overview[data-overview-design] {
+  container: overview / inline-size;
 }
-html #app#app .shell .aps-overview .dash-hero .head-actions {
+html #app#app .shell .aps-overview[data-overview-design] .dash-hero {
+  display: block;
+  margin: 0 0 24px;
+  padding: clamp(22px, 4cqi, 46px);
+  border: 1px solid #28544f;
+  border-radius: 20px 20px 20px 4px;
+  background:
+    radial-gradient(ellipse at 92% 26%, #1b6258, transparent 55%),
+    linear-gradient(125deg, #102c33, #163e42);
+  text-align: start;
+}
+html #app#app .shell .aps-overview[data-overview-design] .overview-hero-copy {
+  display: grid;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 600px);
+  min-width: 0;
+  gap: 10px;
+}
+#app .aps-overview .overview-kicker {
+  color: #9fead5;
+  font: 700 11px/1.4 var(--aps-font-heading);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+html #app#app .shell .aps-overview[data-overview-design] .dash-welcome {
+  color: #fff;
+  font-size: clamp(26px, 4.3cqi, 48px);
+  font-weight: 700;
+  letter-spacing: -.045em;
+  text-wrap: pretty;
+}
+html #app#app .shell .aps-overview[data-overview-design] .overview-hero-copy > p {
+  color: #d4e4e3;
+  line-height: 1.5;
+}
+html #app#app .shell .aps-overview[data-overview-design] .overview-hero-art {
+  display: block;
+  inset: auto 0 0 auto;
+  width: min(48%, 510px);
+  color: #b6f1df;
+  opacity: .85;
+}
+#app .aps-overview[data-overview-design] .overview-scene {
+  inset-inline-end: 0;
+}
+html #app#app .shell .aps-overview[data-overview-design] .dash-search {
+  width: min(100%, 520px);
+  min-width: 0;
+  margin: 9px 0 0;
+}
+html #app#app .shell .aps-overview[data-overview-design] .dash-search-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+html #app#app .shell .aps-overview[data-overview-design] .dash-search-field:focus-within {
+  outline: 2px solid #a4f0d9;
+  outline-offset: 3px;
+}
+#app .aps-overview[data-overview-design] .dash-search-status { color: #d4e4e3; }
+html #app#app .shell .aps-overview[data-overview-design] .dash-hero .head-actions {
+  width: auto;
   flex-direction: row;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
+  justify-content: flex-start;
+  margin: 2px 0 0;
 }
-html #app#app .shell .aps-overview .dash-hero .head-actions button {
+html #app#app .shell .aps-overview[data-overview-design] .head-actions button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  border-radius: 8px;
+}
+html #app#app .shell .aps-overview[data-overview-design] .head-actions .overview-create {
+  color: #123530;
+  background: #a4f0d9;
+}
+html #app#app .shell .aps-overview[data-overview-design] .head-actions .overview-refresh {
+  color: #fff;
+  border-color: #8bb6ae;
+  background: transparent;
+}
+html #app#app .shell .aps-overview[data-overview-design] .head-actions .overview-refresh:hover {
+  background: #315950;
+}
+html #app#app .shell .aps-overview[data-overview-design] .head-actions .overview-create:hover {
+  background: #d0fff0;
+}
+html #app#app .shell .aps-overview[data-overview-design] .head-actions button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+#app .aps-overview[data-overview-design] .overview-directory {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+html #app#app .shell .aps-overview[data-overview-design] .overview-directory > :is(.dash-apps, .overview-board-section, .dash-board-results) {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(14px, 2.1cqi, 24px);
+  border: 1px solid var(--dash-line);
+  border-radius: 16px;
+  background: var(--dash-surface);
+}
+@container overview (min-width: 870px) {
+  #app .aps-overview[data-overview-design] .overview-directory:has(> .dash-apps) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+html #app#app .shell .aps-overview[data-overview-design] .overview-directory .overview-section-heading {
+  margin: 0 0 14px;
+  align-items: flex-start;
+}
+#app .aps-overview[data-overview-design] .overview-section-heading .section-title {
+  font-size: clamp(18px, 2.5cqi, 24px);
+}
+#app .aps-overview[data-overview-design] .overview-board-count {
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+html #app#app .shell .aps-overview[data-overview-design] :is(.inline-link, .directory-layout button, .overview-empty button) {
   min-height: 44px;
 }
-html #app#app .shell .aps-overview .dash-search {
-  width: min(100%, 660px);
-  margin: 12px auto 20px;
+html #app#app .shell .aps-overview[data-overview-design] .directory-layout button {
+  padding-inline: 9px;
 }
-html #app#app .shell .aps-overview .dash-app {
-  position: relative;
+html #app#app .shell .aps-overview[data-overview-design] .directory-layout button[aria-pressed="true"] {
+  background: var(--dash-selected);
+  color: var(--dash-accent);
 }
-html #app#app .shell .aps-overview .dash-app-open {
+html #app#app .shell .aps-overview[data-overview-design] :is(.dash-app-grid, .dash-board-list) {
+  margin-top: 0;
+  gap: 6px;
+}
+html #app#app .shell .aps-overview[data-overview-design] .dash-apps:not([data-layout="list"]) .dash-app-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr));
+}
+html #app#app .shell .aps-overview[data-overview-design] .dash-app {
+  min-height: 56px;
+  padding: 8px;
+  gap: 8px;
+  flex-direction: row;
+  align-items: center;
+  border-radius: 8px;
+  transform: none;
+}
+html #app#app .shell .aps-overview[data-overview-design] .dash-app-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+#app .aps-overview[data-overview-design] .dash-app-name { font-size: 13px; }
+html #app#app .shell .aps-overview[data-overview-design] .dash-app-open {
   display: inline-grid;
   flex: none;
+  position: static;
   opacity: 1;
   transform: none;
 }
-html #app#app .shell .aps-overview :is(.dash-app, .dash-board-row):focus-visible {
-  outline: 2px solid var(--ws-focus);
+html #app#app .shell .aps-overview[data-overview-design] :is(.dash-app, .dash-board-row):focus-visible {
+  outline: 2px solid var(--ws-focus, var(--dash-accent));
   outline-offset: 2px;
 }
-html #app#app .shell .aps-overview .dash-board-list {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+
+html #app#app .shell .aps-overview[data-overview-design] :is(.overview-board-grid, .dash-board-list) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
-@media (max-width: 640px) {
-  html #app#app .shell .aps-overview .dash-apps:not([data-layout="list"]) .dash-app-open {
+html #app#app .shell .aps-overview[data-overview-design] .overview-board-grid .board-card {
+  border: 1px solid var(--dash-line);
+  border-radius: 9px;
+  background: var(--dash-surface);
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  min-height: 0;
+  padding: 10px;
+  gap: 8px;
+}
+html #app#app .shell .aps-overview[data-overview-design] .overview-board-grid .board-card:hover {
+  transform: none;
+  background: var(--dash-hover);
+}
+#app .aps-overview[data-overview-design] .overview-board-grid .board-card::before { display: none; }
+html #app#app .shell .aps-overview[data-overview-design] .board-card-top {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+  margin: 0;
+}
+html #app#app .shell .aps-overview[data-overview-design] .board-card-actions summary { min-height: 44px; min-width: 44px; }
+html #app#app .shell .aps-overview[data-overview-design] .board-card-actions-list { inset-inline: 0 auto; }
+html #app#app .shell .aps-overview[data-overview-design] .board-card-main p {
+  min-height: 0;
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--dash-muted);
+}
+html #app#app .shell .aps-overview[data-overview-design] .board-card-footer {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  border: 0;
+  padding: 4px 0 0;
+  font-size: 11px;
+}
+html #app#app .shell .aps-overview[data-overview-design] .board-card-footer span:first-child {
+  color: var(--dash-ink);
+  background: var(--dash-selected);
+}
+#app .aps-overview[data-overview-design] .overview-empty button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+#app .aps-overview[data-overview-design] .overview-stat-grid { margin: 24px 0 0; }
+html #app#app .shell .aps-overview[data-overview-design] .overview-stat-grid .stat-card {
+  padding: 14px;
+  transform: none;
+}
+#app .aps-overview[data-overview-design] .stat-card::before { display: none; }
+html #app#app .shell .aps-overview[data-overview-design] .stat-icon {
+  width: 32px;
+  height: 32px;
+  color: var(--dash-accent);
+  background: var(--dash-selected);
+}
+html #app#app .shell .aps-overview[data-overview-design] :is(.stat-label, .stat-footer) {
+  padding: 0;
+  font-size: 12px;
+}
+html #app#app .shell .aps-overview[data-overview-design] .overview-essentials {
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-line);
+  box-shadow: none;
+}
+@container overview (max-width: 440px) {
+  html #app#app .shell .aps-overview[data-overview-design]:not(.dash-searching) .overview-stat-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  html #app#app .shell .aps-overview[data-overview-design] .stat-icon {
+    float: none;
+    margin-bottom: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .aps-overview[data-overview-design] :is(.dash-app, .dash-search-field, .head-actions button) {
+    transition: none;
+  }
+}
+
+html[data-aps-monday-theme="dark"] body #app#app .shell .aps-overview[data-overview-design] {
+  --dash-muted: #b4c5df;
+}
+html[data-aps-monday-theme="dark"] #app#app .shell .aps-overview[data-overview-design] .overview-board-grid .board-card {
+  background: var(--dash-surface);
+  border-color: var(--dash-line);
+}
+html[data-aps-monday-theme="dark"] #app#app .shell .aps-overview[data-overview-design] .overview-board-grid .board-card:is(:hover, :focus-within) {
+  background: var(--dash-hover);
+  border-color: var(--dash-accent);
+}
+@container overview (max-width: 440px) {
+  html #app#app .shell .aps-overview[data-overview-design] .dash-search-field {
+    padding-inline: 34px 8px;
+  }
+  #app .aps-overview[data-overview-design] .dash-search-icon { inset-inline-start: 10px; }
+  #app .aps-overview[data-overview-design] .dash-search-field input {
+    font-size: 14px;
+    letter-spacing: normal;
+    text-overflow: ellipsis;
+  }
+}
+@container overview (min-width: 260px) and (max-width: 440px) {
+  html #app#app .shell .aps-overview[data-overview-design] .dash-apps:not([data-layout="list"]) .dash-app-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html #app#app .shell .aps-overview[data-overview-design] .dash-apps:not([data-layout="list"]) .dash-app {
+    position: relative;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 80px;
+  }
+  html #app#app .shell .aps-overview[data-overview-design] .dash-apps:not([data-layout="list"]) .dash-app-open {
     position: absolute;
-    inset-block-start: 14px;
-    inset-inline-end: 12px;
+    inset: 14px 8px auto auto;
   }
 }

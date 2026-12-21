@@ -2538,15 +2538,17 @@ function overview(){
  const total=visibleBoards.reduce((a,b)=>a+(Number(b.item_count)||0),0);
  const recent=overviewBoardPreview(visibleBoards);
  const countLabel=value=>Number(value).toLocaleString('en-US');
- return `<div class="aps-overview">
+ return `<div class="aps-overview" data-overview-design>
  <section class="page-head overview-hero dash-hero overview-entrance" aria-labelledby="overview-title">
   <div class="overview-hero-copy">
+   <span class="overview-kicker">Workspace / Overview</span>
    <h1 id="overview-title" class="dash-welcome">Welcome to APSYNTRA CRM, `+e(name().split(' ')[0])+`!</h1>
    <p>Open an app or a board, or search everything you can access.</p>
-  </div>
-  <div class="head-actions">
+   `+dashboardSearch()+`
+   <div class="head-actions">
    <button type="button" class="secondary overview-refresh" data-action="refresh">`+overviewIcon('refresh')+`<span>Refresh</span></button>
    <button type="button" class="primary overview-create" data-action="new-board">`+overviewIcon('plus')+`<span>New board</span></button>
+   </div>
   </div>
   <svg class="overview-hero-art" viewBox="0 0 430 230" aria-hidden="true" focusable="false" fill="none">
    <circle cx="358" cy="49" r="112" stroke="currentColor" stroke-opacity=".12"/>
@@ -2556,7 +2558,20 @@ function overview(){
    <circle cx="145" cy="185" r="3" fill="#dce0ff" fill-opacity=".7"/>
   </svg>
  </section>
- `+dashboardSearch()+dashboardApps()+(state.boardCatalogError?'<div class="panel boards-empty-state" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Application navigation remains available in the sidebar. Retry workspace refresh to restore board discovery.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':'')+ `
+ `+(state.boardCatalogError?'<div class="panel boards-empty-state" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Application navigation remains available in the sidebar. Retry workspace refresh to restore board discovery.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':'')+ `
+ <div class="overview-directory">
+ `+dashboardApps()+`
+ <section class="overview-board-section" aria-labelledby="overview-boards-title">
+ <div class="section-header overview-section-heading overview-entrance">
+  <div class="overview-heading-copy"><span class="overview-section-eyebrow">YOUR WORKSPACE</span><h2 id="overview-boards-title" class="section-title">Your boards</h2><p class="overview-board-count">Showing `+recent.length+` of `+countLabel(visibleBoards.length)+` available boards</p></div>
+  <a class="inline-link" href="#/boards"><span>View all boards</span>`+overviewIcon('arrow')+`</a>
+ </div>
+ `+(recent.length?
+  '<div class="card-grid overview-board-grid overview-entrance">'+recent.map(boardCard).join('')+'</div>':
+  '<div class="panel overview-empty">'+empty('Start with your first board',
+   'Create a board to organize tasks and updates.',
+   '<button class="primary" data-action="new-board">'+overviewIcon('plus')+'<span>Create board</span></button>')+'</div>')+'</section>'+dashboardBoardResults(visibleBoards)+`
+ </div>
  <section class="stat-grid overview-stat-grid overview-entrance" aria-label="Workspace statistics">
   <div class="stat-card" role="group" aria-label="Active boards: `+countLabel(visibleBoards.length)+`">
    <span class="stat-icon">`+overviewIcon('grid')+`</span>
@@ -2583,16 +2598,7 @@ function overview(){
    <div class="stat-footer">`+e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))+` · `+e(signedCrmIdentityLabel(state.context))+`</div>
   </div>
  </section>
- <section class="overview-board-section" aria-labelledby="overview-boards-title">
- <div class="section-header overview-section-heading overview-entrance">
-  <div class="overview-heading-copy"><span class="overview-section-eyebrow">YOUR WORKSPACE</span><h2 id="overview-boards-title" class="section-title">Your boards</h2><p class="overview-board-count">Showing `+recent.length+` of `+countLabel(visibleBoards.length)+` available boards</p></div>
-  <a class="inline-link" href="#/boards"><span>View all boards</span>`+overviewIcon('arrow')+`</a>
- </div>
- `+(recent.length?
-  '<div class="card-grid overview-board-grid overview-entrance">'+recent.map(boardCard).join('')+'</div>':
-  '<div class="panel overview-empty">'+empty('Start with your first board',
-   'Create a board to organize tasks and updates.',
-   '<button class="primary" data-action="new-board">＋ Create board</button>')+'</div>')+'</section>'+dashboardBoardResults(visibleBoards)+(state.roleVerified===true?`
+ `+(state.roleVerified===true?`
  <div class="section-header overview-section-heading overview-essentials-heading overview-entrance">
   <div class="overview-heading-copy"><span class="overview-section-eyebrow">FOUNDATION</span><h2 class="section-title">Workspace essentials</h2></div>
  </div>
@@ -2631,7 +2637,7 @@ function dashboardApps(){
  const apps=dashboardApplications();
  if(!apps.length)return '';
  return `<section class="dash-apps overview-entrance" aria-labelledby="dash-apps-title" data-dashboard-section="apps">
-  <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">WORKTRACER PORTAL</span>
+  <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">LAUNCHPAD</span>
    <h2 id="dash-apps-title" class="section-title">Applications <span class="dash-count">`+apps.length+`</span></h2>
    <p class="overview-board-count">`+(state.appOrder?.canEdit===true?'Drag apps in the sidebar to set this order for everyone in the workspace.':'Your workspace administrators set this order.')+`</p></div></div>
   <div class="dash-app-grid">`+apps.map(app=>'<a class="dash-app" href="'+e(app.href)+'" data-dashboard-item data-dashboard-text="'+e(app.label)+'">'+
