@@ -189,7 +189,27 @@ html:not([data-aps-monday-theme="dark"]) #app#app .aps-app-reference .tl-react-a
   letter-spacing: 0;
   text-transform: none;
 }
+/* Match the date fields and the actions on the same row; the preset
+   wrapper's navigation margin would otherwise lift the buttons by 6.5px. */
+.tl-reference-portal[data-tl-section="documents"] .tl-reference-document-datebar {
+  --tl-date-control-height: 40px;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-reference-document-datebar {
+  align-items: center;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-reference-document-datebar .tl-reference-date-presets {
+  margin: 0;
+  align-items: center;
+}
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="documents"] .tl-reference-document-datebar :is(input[type="date"], button) {
+  box-sizing: border-box;
+  min-block-size: var(--tl-date-control-height);
+  margin-block: 0;
+}
 @media (max-width: 650px) {
+  .tl-reference-portal[data-tl-section="documents"] .tl-reference-document-datebar {
+    --tl-date-control-height: 44px;
+  }
   #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-topbar {
     justify-content: start;
   }

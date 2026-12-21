@@ -1,9 +1,9 @@
-const HOST_VERSION="cp-frt-react-dashboard-01a-20261219";
+const HOST_VERSION="cp-frt-react-dashboard-01a-20261219-cp-crm-button-align-01";
 const HOST_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.js?v='+HOST_VERSION,import.meta.url).href;
 const STYLES_URL=new URL('./apps/FundTracker/ui/generated/fund-tracker-solid-host.css?v='+HOST_VERSION,import.meta.url).href;
 
 const FONTS_URL=new URL('./fund-tracker-fonts.css?v='+HOST_VERSION,import.meta.url).href;
-const REACT_DASHBOARD_VERSION='cp-frt-react-dashboard-01a-20261219';
+const REACT_DASHBOARD_VERSION='cp-frt-react-dashboard-01a-20261219-cp-crm-button-align-01';
 const REACT_DASHBOARD_URL=new URL('./apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js?v='+REACT_DASHBOARD_VERSION,import.meta.url).href;
 
 let stylesPending=null;
