@@ -5,6 +5,7 @@ import {createServer} from 'node:http';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {createServer as createVite} from 'vite';
+import {savedRecordFixture,checkSavedRecordPerformance} from './order-intake-saved-record-performance.mjs';
 
 const port=Number(process.argv[2]);
 assert.ok(Number.isInteger(port)&&port>1024&&port<=65535);
@@ -105,7 +106,9 @@ window.runMatchingActions=async hash=>{
 };
 </script></body></html>`;
 const vite=await createVite({configFile:false,server:{middlewareMode:true,hmr:false},appType:'custom'});
+const savedHtml=savedRecordFixture({actor,workspace});
 const server=createServer((req,res)=>{
+ if(req.url?.startsWith('/__saved?')){res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end(savedHtml);return;}
  if(req.url==='/__overview'){res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end(html);return;}
  vite.middlewares(req,res,()=>{res.writeHead(404);res.end();});
 });
@@ -232,6 +235,36 @@ try{
  assert.deepEqual(pageErrors,[]);
  console.log('OI_ALL_ORDERS_SIGNED_PAIRS '+JSON.stringify(listMeasurements));
  assert.ok(listMeasurements[1].medianSaving>=.40,'Signed All Orders benchmark missed the 40% median target');
+ const findRecord=async po=>{
+  const response=await read(registry,scope+'&po_number=eq.'+po+'&select=id,po_number');
+  assert.ok(response.ok);const data=await response.json();assert.equal(data.length,1);return data[0];
+ };
+ const [native,legacy]=await Promise.all([findRecord('NATIVE-TEST'),findRecord('TEST-1')]);
+ const deniedToken=fixtureToken('10000000-0000-4000-8000-000000000003');
+ let savedRequests=[],savedFloor=0,savedDenied=false;
+ await page.unroute('**'+registry+'?*');
+ await page.route('**/rest/v1/**',async route=>{
+  const request=route.request(),url=new URL(request.url()),started=performance.now();
+  savedRequests.push({path:url.pathname,id:url.searchParams.get('id')?.replace(/^eq\./,'')??null});
+  try{
+   const headers={Authorization:'Bearer '+(savedDenied?deniedToken:token)};
+   for(const name of ['prefer','content-type']){
+    if(request.headers()[name])headers[name]=request.headers()[name];
+   }
+   const answer=await fetch(endpoint+url.pathname.replace('/rest/v1','')+url.search,{
+    method:request.method(),body:request.postData()??undefined,headers,signal:AbortSignal.timeout(5000)
+   });
+   const body=await answer.text(),remaining=savedFloor-(performance.now()-started);
+   if(remaining>0)await delay(remaining);
+   const range=answer.headers.get('Content-Range');
+   await route.fulfill({status:answer.status,body,contentType:'application/json',
+    headers:range?{'Content-Range':range}:{}});
+  }catch{await route.fulfill({status:502,json:{error:'Signed fixture request failed'}});}
+ });
+ await checkSavedRecordPerformance({page,base:'http://127.0.0.1:'+server.address().port,requests:savedRequests,
+  configure:({floor,denied=false})=>{savedFloor=floor;savedDenied=denied;},native,legacy});
+ assert.deepEqual(pageErrors,[]);
+
 }finally{
  await browser?.close();await vite.close();await new Promise(resolve=>server.close(resolve));
 }

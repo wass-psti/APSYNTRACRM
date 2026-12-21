@@ -19,7 +19,7 @@ run < supabase/migrations/20261124075640_cp_oi_native_02f_legacy_read.sql
 run <<'SQL'
 CREATE TABLE public.workspace_members(workspace_id uuid,user_id uuid,active boolean);
 CREATE TABLE public.profiles(id uuid PRIMARY KEY,display_name text,email text,status text);
-CREATE FUNCTION public.is_platform_admin(actor uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+CREATE FUNCTION public.is_platform_admin(actor uuid) RETURNS boolean LANGUAGE sql STABLE AS \$\$
  SELECT coalesce((SELECT allowed FROM public.fixture_access WHERE user_id=actor),false)
 $$;
 SQL
@@ -57,6 +57,12 @@ if [[ "${OI_VERIFY_OVERVIEW:-0}" == 1 ]]; then
   run <<SQL
 CREATE ROLE authenticator LOGIN PASSWORD '$DB_PASSWORD';
 GRANT authenticated,anon TO authenticator;
+CREATE FUNCTION public.has_module_access(p_module_id text) RETURNS boolean
+LANGUAGE sql STABLE AS \$\$
+ SELECT public.has_module_access(p_module_id,auth.uid())
+\$\$;
+REVOKE ALL ON FUNCTION public.has_module_access(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_module_access(text) TO authenticated;
 SQL
   JWT_SECRET=$(openssl rand -hex 48)
   docker run -d --network "$NET" --name "$REST" -p 127.0.0.1::3000 \

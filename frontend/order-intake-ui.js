@@ -168,7 +168,7 @@ function detailProgress(row){
 function detail(record,route){
  if(!route.recordId)return '';
  const closeHref=orderIntakeHref(route.section,route.filters);
- if(record?.busy)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><p role="status">'+oiIcon('refresh-cw')+'Loading order…</p></aside>';
+ if(!record||record.busy)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">'+oiIcon('x')+'</a><p role="status">'+oiIcon('refresh-cw')+'Loading order…</p></aside>';
  if(record?.error)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">'+oiIcon('x')+'</a><p role="alert">'+esc(record.error)+'</p></aside>';
  const row=record?.row;
  if(!row)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">'+oiIcon('x')+'</a><p>'+oiIcon('triangle-alert')+'Order unavailable.</p></aside>';
@@ -177,7 +177,7 @@ function detail(record,route){
   ['VAT-exclusive',money(row.vat_exclusive_amount,row.currency),''],
   [history(row)?'Reported VAT':'VAT',money(row.vat_amount,row.currency),''],
   ...(Object.hasOwn(row,'vat_classification')?[['VAT treatment',show(row.vat_classification),'']]:[]),
-  [record.linkedExpenses||record.linkedExpensesError?'Original / recorded procurement expenses':'Procurement expenses',money(row.procurement_expenses,row.currency),''],
+  [record.supplementalPending||record.linkedExpenses||record.linkedExpensesError?'Original / recorded procurement expenses':'Procurement expenses',money(row.procurement_expenses,row.currency),''],
   ...(record.linkedExpenses||record.linkedExpensesError?[['Linked Fund Tracker expenses',esc(formatLinkedExpenseValue(record.linkedExpenses)),'primary oi-linked-financial','linked']]:[]),
   [history(row)?'Reported gross profit':'Gross profit',money(row.gross_profit,row.currency),'']
  ];
@@ -198,8 +198,12 @@ function detail(record,route){
    (row.notes?'<div class="oi-detail-notes"><small>Notes</small><p>'+show(row.notes)+'</p></div>':'')+
   '</section>'+
   (Number.isSafeInteger(row.revision)?'<section class="oi-drawer-section"><header><h3>'+oiIcon('bell')+'Notifications</h3></header><button type="button" class="secondary" data-oi-action="recipient" data-oi-id="'+esc(row.id)+'">'+oiIcon('users')+'Notification recipient</button></section>':'')+
-  renderOrderIntakeDocumentTrace(row,record.documents)+
-  renderOrderActivity(record.activity)+'</aside>';
+  (record.supplementalPending?
+   '<section class="oi-drawer-section"><p role="status">Loading linked expenses, documents, and activity…</p></section>':
+   renderOrderIntakeDocumentTrace(row,record.documents)+renderOrderActivity(record.activity))+'</aside>';
+}
+export function renderOrderIntakeSavedRecord(route,record){
+ return '<section class="oi-app" aria-label="Order Intake">'+detail(record,route)+'</section>';
 }
 const navItems=ORDER_INTAKE_NAV;
 export function renderOrderIntake({route,snapshot,record=null,tableState=null,onRegistryModel=null}){

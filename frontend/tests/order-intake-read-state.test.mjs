@@ -86,7 +86,7 @@ test('Order Intake refresh keeps selections and refreshes record details without
  const recordStart=app.indexOf('async function loadOrderIntakeRecord(');
  const recordEnd=app.indexOf('// A record action is not a navigation request.',recordStart);
  const loader=app.slice(recordStart,recordEnd);
- assert.match(loader,/if\(background\)renderBackground\(\);else render\(\)/);
+ assert.match(loader,/if\(background\|\|prioritizeRecord\)renderBackground\(\);else render\(\)/);
 });
 
 
