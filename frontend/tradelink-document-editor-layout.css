@@ -1,4 +1,4 @@
-/* Monday-inspired layout for the six document editors. Registers and other views stay native. */
+/* Monday-inspired layout for the six document editors. Shared chrome lives in tradelink-portal-visual.css. */
 #app#app .aps-app-reference .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) {
   --tl-vibe-panel: var(--ref-surface, #fff);
   --tl-vibe-soft: var(--ref-sunken, #f5f6f8);
@@ -8,42 +8,7 @@
   --tl-vibe-accent: var(--ref-accent, #264bcc);
   --tl-vibe-shadow: 0 1px 3px rgb(15 23 42 / 10%);
 }
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-reference-topbar {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  min-height: 60px;
-  margin-block-end: 0;
-  padding: 8px 14px;
-  border-radius: 12px;
-  background: var(--tl-vibe-panel);
-  box-shadow: var(--tl-vibe-shadow);
-}
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-reference-brand {
-  justify-content: start;
-  gap: 8px;
-  min-width: 0;
-}
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-reference-brand strong {
-  font-size: 16px;
-}
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-reference-brand small {
-  font-size: 10px;
-  line-height: 1;
-}
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-reference-brand small::before {
-  content: none;
-}
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-reference-logo {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  color: var(--ref-accent-ink, #fff);
-  background: var(--tl-vibe-accent);
-}
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) :is(.tl-reference-portal-links,.tl-app-nav-links) {
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-app-nav-links {
   display: flex;
   flex-flow: row nowrap;
   align-items: center;
@@ -57,7 +22,7 @@
   background: var(--tl-vibe-soft);
   scrollbar-width: thin;
 }
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) :is(.tl-reference-portal-links,.tl-app-nav-links) > :where(a,button,span[data-tl-tab]) {
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-app-nav-links > :where(a,button,span[data-tl-tab]) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -74,21 +39,16 @@
   white-space: nowrap;
   box-shadow: none;
 }
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) :is(.tl-reference-portal-links,.tl-app-nav-links) > :is(.active,[aria-current="page"],[aria-current="true"],[aria-pressed="true"]) {
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-app-nav-links > :is(.active,[aria-current="page"],[aria-current="true"],[aria-pressed="true"]) {
   border-color: var(--tl-vibe-outline);
   background: var(--tl-vibe-panel);
   color: var(--tl-vibe-text);
   font-weight: 680;
   box-shadow: var(--tl-vibe-shadow);
 }
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) :is(.tl-reference-portal-links,.tl-app-nav-links) > :is(a,button):focus-visible {
+#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-app-nav-links > :is(a,button):focus-visible {
   outline: 2px solid var(--tl-vibe-accent);
   outline-offset: -2px;
-}
-/* The active segment has its own surface; keep the shared animation logic
-   but don't draw a second highlight over the selected link. */
-#app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-reference-active-indicator {
-  opacity: 0;
 }
 #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-reference-editor {
   container-type: inline-size;
@@ -164,15 +124,6 @@
     padding-inline: 8px;
   }
 }
-@media (max-width: 650px) {
-  #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) .tl-reference-topbar {
-    justify-content: start;
-  }
-  #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) :is(.tl-reference-portal-links) > :is(a,button) {
-    min-height: 44px;
-  }
-}
-
 /* Collapse only empty placeholders; recovery messages and jump links remain. */
 #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section="drafts"]:has(.tl-reference-editor[data-tl-editor-module]) [data-tradelink-recovery-choices]:empty {
   display: none;

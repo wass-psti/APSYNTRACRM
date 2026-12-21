@@ -25,6 +25,20 @@
   window.renderDocumentEditorFixture = async ({ theme, module: moduleType, section, manager }) => {
     document.documentElement.dataset.apsMondayTheme = theme;
     const draftView = { ...initialTradeLinkDraftView(moduleType), sharedVisibility: true };
+    if (section === "documents") {
+      draftView.status = "AUTHORIZED_READ";
+      draftView.rows = [{
+        documentId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        documentNumber: "Q-LAYOUT-FIXTURE",
+        clientName: "Example customer",
+        createdByName: "Fixture employee",
+        documentType: "quotation",
+        workflowState: "draft",
+        revision: 1,
+        createdAt: "2026-12-20T00:00:00Z",
+        updatedAt: "2026-12-20T00:00:00Z",
+      }];
+    }
     const html = renderTradeLinkApplication({
       detail, workspaceId, section, draftView, canManage: manager, canCreate: manager, actorId: userId
     });
