@@ -8,5 +8,5 @@ export function logShift(row, screen) {
   if (!change) return null;
   const start = phtTime(change.expectedAt);
   const set = change.setAt ? " (set at " + phtTime(change.setAt) + ")" : "";
-  return { label: "Changed · " + start, detail: "Changed · starts " + start + set };
+  return { label: "Shift change: " + start, detail: "Shift change · starts " + start + set };
 }

@@ -48,7 +48,7 @@ test("React Log uses the employee and Manila day of the signed snapshot", () => 
   const row = { ownerId: "cloud:" + userId, clockIn: at("14:05") };
   const screen = { snapshot: { access: { shiftChanges: projectShiftChanges([change]) } } };
   const other = { snapshot: { access: { shiftChanges: projectShiftChanges([{ ...change, setAt: at("10:20") }]) } } };
-  assert.match(logShift(row, screen).label, /Changed · .*2:00/);
+  assert.match(logShift(row, screen).label, /Shift change: .*2:00/);
   assert.match(logShift(row, screen).detail, /set at .*9:12/);
   assert.match(logShift(row, other).detail, /set at .*10:20/);
   assert.equal(logShift({ ...row, isOjt: true }, screen), null);
@@ -56,13 +56,15 @@ test("React Log uses the employee and Manila day of the signed snapshot", () => 
   assert.equal(logShift({ ...row, ownerId: "cloud:other" }, screen), null);
 });
 
-test("React Log shows the changed start above clock-in and in record details", () => {
+test("React Log shows the shift change under Arrival and in record details", () => {
   const row = { id: "row", ownerId: "cloud:" + userId, clockIn: at("14:05"),
     clockOut: at("17:00"), creditedMs: 10500000, status: "Completed" };
   const screen = { snapshot: { access: { shiftChanges: projectShiftChanges([change]) } } };
   const model = { approvedOtRecords: new Set(), otDays: new Map() };
   const register = renderToStaticMarkup(createElement(LogSessionRow, { row, screen, model, visible: true }));
-  assert.match(register, /tt-log-shift-badge[^>]*set at .*9:12/);
+  // Under Arrival (not above the clock-in), with when it was set in the tooltip.
+  assert.match(register, /class="tt-log-row-arrival[^"]*has-shift"[^>]*title="[^"]*set at .*9:12[^"]*"><strong>[^<]*<\/strong><small class="tt-log-shift-note">Shift change: 0?2:00 PM<\/small>/);
+  assert.doesNotMatch(register, /tt-log-row-clock[^>]*>(?:(?!<\/span>).)*Shift change/);
   const dialog = renderToStaticMarkup(createElement(LogDetailDialog, { row, screen }));
-  assert.match(dialog, /Changed · starts .*2:00/);
+  assert.match(dialog, /Shift change · starts .*2:00/);
 });

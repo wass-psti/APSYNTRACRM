@@ -67,7 +67,7 @@ function shiftChangeBadge(row){
  const change=shiftChangeFor(row);
  if(!change)return '';
  const set=change.setAt?' · set at '+phtTime(change.setAt):'';
- return '<span class="tt-log-shift-badge" title="'+esc('Changed shift: starts '+phtTime(change.expectedAt)+set)+'">Changed · '+esc(phtTime(change.expectedAt))+'</span>';
+ return '<small class="tt-log-shift-note" title="'+esc('Shift change · starts '+phtTime(change.expectedAt)+set)+'">Shift change: '+esc(phtTime(change.expectedAt))+'</small>';
 }
 const phtDate=value=>new Intl.DateTimeFormat('en-PH',{
  timeZone:'Asia/Manila',weekday:'long',year:'numeric',month:'long',day:'numeric'
@@ -329,7 +329,7 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
    clockOutConfirmCard(row)+hoursCard+otCard+note+manualEntryCard(row.manualEntry)+logActivityCard(row,otDayFor(row,otDays))+
    '<section class="tt-record-card tt-record-details"><h4>Details</h4><div class="tt-record-fields">'+
     field('Department',row.department||'Unassigned')+field('Location',location)+
-    field('Shift',(change=>change?'Changed · starts '+phtTime(change.expectedAt)+(change.setAt?' (set at '+phtTime(change.setAt)+')':''):'Regular')(shiftChangeFor(row)),
+    field('Shift',(change=>change?'Shift change · starts '+phtTime(change.expectedAt)+(change.setAt?' (set at '+phtTime(change.setAt)+')':''):'Regular')(shiftChangeFor(row)),
      shiftChangeFor(row)?'tt-record-tone-accent':'')+
     field('Arrival',arrival,arrival==='Late'?'tt-record-tone-amber':arrival==='On time'?'tt-record-tone-green':'')+
     field('Status',status,status==='Completed'?'tt-record-tone-green':active?'tt-record-tone-accent':'')+
@@ -772,13 +772,14 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
   '<td colspan="'+TT_LOG_COLUMNS.length+'"><details class="tt-log-detail" data-record-id="'+esc(r.id)+'">'+
    '<summary class="tt-log-row-summary" data-action="tt-log-open-detail" data-record-id="'+esc(r.id)+
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
-   '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'">'+shiftChangeBadge(r)+'<strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
+   '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'"><strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
     (r.location==='Offsite (Home)'&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+
     manualEntryBadge(r.manualEntry)+'</span>'+
    '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(r.name),r.ownerId)+'</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+'</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
    '<span class="tt-log-row-location" title="'+esc(r.location||'Unspecified')+'">'+esc(locationLabel(r.location||'Unspecified'))+'</span>'+
    '<span class="tt-log-row-department" title="'+esc(r.isOjt?'OJT intern · Shared login':r.department||'Unassigned')+'">'+esc(r.department||'Unassigned')+'</span>'+
-   '<span class="tt-log-row-arrival'+(arrival==='Late'?' is-late':arrival==='On-Time'?' is-ontime':'')+'" title="'+esc(r.classification||'')+'">'+esc(arrival)+'</span>'+
+   (shiftChangeFor(r)?'<span class="tt-log-row-arrival has-shift'+(arrival==='Late'?' is-late':arrival==='On-Time'?' is-ontime':'')+'" title="'+esc(r.classification||'')+'"><strong>'+esc(arrival)+'</strong>'+shiftChangeBadge(r)+'</span>':
+    '<span class="tt-log-row-arrival'+(arrival==='Late'?' is-late':arrival==='On-Time'?' is-ontime':'')+'" title="'+esc(r.classification||'')+'">'+esc(arrival)+'</span>')+
    '<span class="tt-log-row-out" title="'+esc(validTime(r.clockOut)?phtDate(r.clockOut)+(approvedOt?' · Approved OT · '+clockOutText:''):'')+'">'+esc(clockOutText)+clockOutConfirmBadge(r)+'</span>'+
    '<span class="tt-log-row-regular" title="Regular hours; unpaid lunch excluded"><strong>'+esc(hoursText(hours.regularMs))+'</strong>'+
     (shiftStartNote(hours.shiftStartAt)?'<small>'+esc(shiftStartNote(hours.shiftStartAt))+'</small>':'')+'</span>'+
