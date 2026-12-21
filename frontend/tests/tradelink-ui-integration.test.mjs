@@ -44,7 +44,7 @@ test('reviewer presentation remains an assigned-document view and does not grant
 test('TradeLink route, sidebar module, host state and delegated data-action events reuse the existing CRM lifecycle',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const manifest=readFileSync('frontend/board/services/manifest.js','utf8');
- assert.match(app,/from '\.\/tradelink-ui\.js\?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01'/);
+ assert.match(app,/from '\.\/tradelink-ui\.js\?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01'/);
  assert.match(app,/from '\.\/tradelink-native\.js\?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01'/);
  assert.match(app,/if\(parts\[0\]==='tradelink'\)/);
  assert.match(app,/parseTradeLinkApplicationRoute\(parts\)/);

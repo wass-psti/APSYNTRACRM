@@ -6,6 +6,7 @@ const PaymentBankContext = createContext(null);
 function PaymentBankField(props) {
   return h(TradeLinkPaymentBankField, { ...props, directory: useContext(PaymentBankContext) });
 }
+import { TradeLinkRichDescription } from "./TradeLinkRichDescription";
 import { renderTradeLinkPresentation } from "./TradeLinkPresentation";
 import { TradeLinkPartyDirectoryContext, TradeLinkPartyPicker } from "./TradeLinkPartyPicker";
 
@@ -266,6 +267,9 @@ function toReactNode(node, path) {
     persistedId: node.getAttribute("data-persisted-bank") || "",
     issuerId: node.getAttribute("data-issuer"), currency: node.getAttribute("data-currency")
   });
+
+  if (tagName === "textarea" && node.hasAttribute("data-tl-rich-description"))
+    return h(TradeLinkRichDescription, { key, source: props });
 
   const partyKind = node.getAttribute("data-tl-party-picker");
   if (partyKind === "client" || partyKind === "supplier")

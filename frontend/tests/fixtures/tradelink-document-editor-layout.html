@@ -25,9 +25,9 @@
   const sync = createTradeLinkReactSync();
   const container = document.querySelector('#tradelink-react-host');
 
-  window.renderDocumentEditorFixture = async ({ theme, module: moduleType, section, manager }) => {
+  window.renderDocumentEditorFixture = async ({ theme, module: moduleType, section, manager, lines }) => {
     document.documentElement.dataset.apsMondayTheme = theme;
-    const draftView = { ...initialTradeLinkDraftView(moduleType), sharedVisibility: true };
+    const draftView = { ...initialTradeLinkDraftView(moduleType), sharedVisibility: true, ...(lines ? { lineDrafts: lines } : {}) };
     if (section === "documents") {
       draftView.status = "AUTHORIZED_READ";
       draftView.rows = [{

@@ -8,6 +8,7 @@ import {ApiError} from './session.js';
 import {USE_TIME_NOW_BUTTON_MARKUP} from './tradelink/use-time-now-button-markup.js?v=cp-tl-use-time-ui-01-20261210';
 import {reviewStageAvailable,savedReviewRow,reviewStageLatestAt} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {TRADELINK_MAX_ITEMS,TRADELINK_MAX_DESCRIPTION_CHARS} from './tradelink/limits.js';
+import {renderTradeLinkDescription,tradeLinkPlainDescription} from './tradelink/rich-description.js';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 import {validUuid} from './data.js';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES,TRADELINK_VAT_CODES} from './tradelink-finance.js';
@@ -1330,7 +1331,7 @@ export function tradeLinkDraftLocalSummaryValues(draft){
  const money=name=>typeof draft[name]==='number'?
   formatTradeLinkAmount(draft[name])+' '+unit:'';
  const fields={
-  ...draft,lineDescription:item.description??'',lineQuantity:item.quantity??'',
+  ...draft,lineDescription:descriptionSummary(item.description),lineQuantity:item.quantity??'',
   lineUnit:item.unit??'',lineSerialNumber:item.serialNumber??'',
   lineUnitPrice:typeof item.unitPrice==='number'?
    formatTradeLinkAmount(item.unitPrice)+' '+unit:'',
@@ -1581,6 +1582,56 @@ export function updateTradeLinkLineRowTotals(form){
  const panel=form.querySelector('[data-tradelink-delivery-pricing-total]');
  if(panel&&typeof panel.querySelector==='function'){panel.hidden=!enabled;const output=panel.querySelector('[data-tradelink-delivery-total]');if(output)output.textContent=(hasLines?formatTradeLinkCents(total):'0.00')+' '+currency;}
 }
+/** First line of an item description, for single-line summaries. */
+function descriptionSummary(value){
+ const line=tradeLinkPlainDescription(value).split('\n').map(text=>text.trim()).find(Boolean)||'';
+ return line.length>160?line.slice(0,157).trimEnd()+'…':line;
+}
+/** Quotation item: quantity, price and total stay on one strip above a
+ * full-width description, so a long description can never push them aside.
+ * The textarea remains the form field; the React host mounts the formatting
+ * editor beside it and the plain field stays usable if that host is missing.
+ */
+function renderQuotationLineItem(item,currency,index,lineId){
+ const note=item.kind==='note',label=(note?'Note ':'Item ')+String(index+1);
+ const amount=note||String(item.unitPrice??'')===''?null:tradeLinkLineAmount(item);
+ const number=(caption,name,value,placeholder,className)=>
+  '<label class="tl-draft-field '+className+'"><span class="sr-only">'+escape(label+' '+caption[0].toLowerCase()+caption.slice(1))+'</span>'+
+   '<span class="tl-ref-item-label" aria-hidden="true">'+escape(caption)+'</span>'+
+   '<input name="'+name+'" type="number" min="0" max="1000000000" step="any" value="'+escape(value)+
+   '" placeholder="'+placeholder+'" required></label>';
+ return '<div class="tl-reference-line-item tl-rich-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
+  '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
+  '<span class="tl-ref-item-index" aria-label="'+escape(label)+'">'+escape(index+1)+'</span>'+
+  (note?'<strong class="tl-rich-note-title">Note</strong>'+
+   '<input type="hidden" name="lineQuantity" value=""><input type="hidden" name="lineUnitPrice" value="">':
+   number('Quantity','lineQuantity',item.quantity??'1','Enter quantity','tl-ref-item-quantity')+
+   number('Unit price ('+currency+')','lineUnitPrice',item.unitPrice??'','Enter unit price','tl-ref-item-price')+
+   '<div class="tl-rich-line-total"><span class="tl-ref-item-label" aria-hidden="true">Line total</span>'+
+    '<output class="tl-ref-item-total" data-tradelink-line-total aria-label="Line amount">'+
+    (amount===null?'—':escape(formatTradeLinkAmount(amount))+' '+escape(currency))+'</output></div>')+
+  '<input type="hidden" name="lineUnit" value="'+escape(note?'':item.unit??'')+'">'+
+  lineItemActions(label,index)+
+  '<div class="tl-draft-field tl-ref-item-description">'+
+   '<span class="sr-only">'+escape(label)+' description</span>'+
+   '<span class="tl-ref-item-label" aria-hidden="true">'+escape(label)+' description</span>'+
+   '<textarea name="lineDescription" data-tl-rich-description data-aps-input-native aria-label="'+escape(label)+
+    ' description" maxlength="'+TRADELINK_MAX_DESCRIPTION_CHARS+'" rows="8" placeholder="'+
+    (note?'Enter item note':'Enter item description')+'" required>'+
+    // The HTML parser drops one leading newline inside a textarea.
+    '\n'+escape(item.description??'')+'</textarea></div>'+
+  '<input type="hidden" name="lineKind" value="'+(note?'note':'item')+'">'+
+  '<input type="hidden" name="lineId" value="'+escape(lineId)+'">'+
+  '</div>';
+}
+function lineItemActions(label,index){
+ return '<div class="tl-ref-item-actions">'+
+  '<button type="button" data-action="tradelink-draft-move-line" data-direction="up" aria-label="Move '+escape(label)+' up" title="Move up">↑</button>'+
+  '<button type="button" data-action="tradelink-draft-move-line" data-direction="down" aria-label="Move '+escape(label)+' down" title="Move down">↓</button>'+
+  '<button type="button" data-action="tradelink-draft-add-line" aria-label="Add item after '+escape(label)+'" title="Add item">＋</button>'+
+  '<button type="button" data-action="tradelink-draft-remove-line" aria-label="Remove item '+escape(index+1)+'" title="Remove item" class="tl-ref-item-delete">♲</button>'+
+ '</div>';
+}
 /** Render one existing or newly added item; all untrusted fields are escaped. */
 export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='PHP',index=0,includePricing=false){
  const physical=type==='packing'||type==='delivery',priced=['esi','quotation','po'].includes(type);
@@ -1591,6 +1642,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
  const req=(physical||priced)?' required':'';
  const desc=escape(item.description??'');
  const lineId=String(item.id||globalThis.crypto.randomUUID());
+ if(type==='quotation')return renderQuotationLineItem(item,currency,index,lineId);
  const quantity=item.quantity??(note?'':'1'),unitPrice=item.unitPrice??(type==='delivery'?'0.00':'');
  return '<div class="tl-reference-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
   '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
@@ -1619,12 +1671,7 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
     field('Serial No.','lineSerialNumber',item.serialNumber??'','maxlength="120"','Serial No.')+'</div>':'')+
   ((showPrice||type==='delivery')&&!note?'<output class="tl-ref-item-total" data-tradelink-line-total aria-label="Line amount"'+(type==='delivery'&&!deliveryPriced?' hidden':'')+'>'+
    (deliveryPriced?(tradeLinkExactLineCents(item.quantity,item.unitPrice)===null?'—':formatTradeLinkCents(tradeLinkExactLineCents(item.quantity,item.unitPrice))+' '+escape(currency)):(tradeLinkLineAmount(item)===null?'—':escape(formatTradeLinkAmount(tradeLinkLineAmount(item)))+' '+escape(currency)))+'</output>':'')+
-  '<div class="tl-ref-item-actions">'+
-   '<button type="button" data-action="tradelink-draft-move-line" data-direction="up" aria-label="Move '+escape(label)+' up" title="Move up">↑</button>'+
-   '<button type="button" data-action="tradelink-draft-move-line" data-direction="down" aria-label="Move '+escape(label)+' down" title="Move down">↓</button>'+
-   '<button type="button" data-action="tradelink-draft-add-line" aria-label="Add item after '+escape(label)+'" title="Add item">＋</button>'+
-   '<button type="button" data-action="tradelink-draft-remove-line" aria-label="Remove item '+escape(index+1)+'" title="Remove item" class="tl-ref-item-delete">♲</button>'+
-  '</div>'+
+  lineItemActions(label,index)+
   '<input type="hidden" name="lineKind" value="'+(note?'note':'item')+'">'+
   '<input type="hidden" name="lineId" value="'+escape(lineId)+'">'+
   '</div>';
@@ -2120,6 +2167,24 @@ export function updateTradeLinkDraftListUI(container,input={}){
  return count;
 }
 
+/** Reviewer reading layout: figures first, then the full-width description. */
+function renderSavedQuotationItems(items,currency){
+ let number=0;
+ return '<section class="tl-saved-items" aria-label="Quotation items"><h4>Persisted line items · '+escape(currency)+'</h4>'+
+  items.map(item=>{
+   const note=item.kind==='note',amount=note?null:tradeLinkLineAmount(item);
+   const figure=(label,value,className='')=>'<div'+(className?' class="'+className+'"':'')+'><dt>'+label+'</dt><dd>'+escape(value)+'</dd></div>';
+   const money=value=>formatTradeLinkAmount(value)+' '+currency;
+   return '<article class="tl-saved-item'+(note?' is-note':'')+'"><header>'+
+    (note?'<strong class="tl-rich-note-title">Note</strong>':
+     '<span class="tl-ref-item-index">'+(++number)+'</span><dl>'+
+      figure('Quantity',(item.quantity??'—')+(item.unit?' '+item.unit:''))+
+      figure('Unit price',typeof item.unitPrice==='number'?money(item.unitPrice):'—')+
+      figure('Line total',amount===null?'—':money(amount),'is-total')+'</dl>')+
+    '</header><div class="tl-saved-item-description">'+
+     (renderTradeLinkDescription(item.description)||'—')+'</div></article>';
+  }).join('')+'</section>';
+}
 /**
  * Only render the exact revision that came from the authenticated domain
  * read API. This does not interpret a Board item as document content.
@@ -2172,7 +2237,7 @@ export function renderTradeLinkSavedDocumentPreview(record,workspaceId,documentI
    )].map(([label,value])=>'<div><dt>'+escape(label)+'</dt><dd>'+
     escape(value)+'</dd></div>').join('')+
   '</dl>'+
-  (items.length?'<div class="tl-records-scroll"><table class="tl-records-table">'+
+  (items.length&&row.document_type==='quotation'?renderSavedQuotationItems(items,currency):items.length?'<div class="tl-records-scroll"><table class="tl-records-table">'+
    '<caption>Persisted line items · '+escape(currency)+'</caption>'+
    '<thead><tr><th scope="col">Item</th><th scope="col">Description</th>'+
    '<th scope="col">Quantity</th><th scope="col">Unit</th>'+

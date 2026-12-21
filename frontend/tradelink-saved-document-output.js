@@ -1,5 +1,5 @@
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
-import {renderTradeLinkQuotationPrint} from './tradelink/quotation-print.js?v=cp-tl-account-approval-01-20261202-01';
+import {renderTradeLinkQuotationPrint} from './tradelink/quotation-print.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-rich-desc-01';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 /**
  * CP-TL-09B — Official TradeLink output from an authenticated, revision-matched
