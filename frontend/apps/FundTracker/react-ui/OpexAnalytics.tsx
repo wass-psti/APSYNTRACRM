@@ -820,6 +820,8 @@ function PendingLiquidations({ result }: { result: any }) {
                   <td>
                     <strong>{row.voucher}</strong>
                     <div className="muted">{row.title}</div>
+                    <div>{row.requestor || "Unresolved requestor"}</div>
+                    {row.onBehalfOf && <small>For {row.onBehalfOf}</small>}
                   </td>
                   <td>
                     <span

@@ -170,9 +170,10 @@ function DetailContent(props: Props) {
   const actor = () => collaboration().actor || {};
   const requestId = () => props.selectedRequestId || "";
   const onBehalfOf = () =>
-    (props.result.requests || []).find(
+    metadata()?.onBehalfOf ??
+    ((props.result.register?.requests || props.result.requests || []).find(
       (row: any) => row.requestId === props.selectedRequestId,
-    )?.onBehalfOf || "";
+    )?.onBehalfOf || "");
   const approvalStage = () => projectFRTApprovalStage(detail(), bank());
   const status = () =>
     approvalLabels[approvalStage() || ""] || "Approval stage unavailable";
@@ -379,7 +380,7 @@ function DetailContent(props: Props) {
                 <div class="frt-reference-info-grid">
                   <InfoField
                     label="Requestor"
-                    value={metadata()?.requestor}
+                    value={metadata()?.requestor || "Unresolved requestor"}
                     icon="user"
                     tone="is-blue"
                   />

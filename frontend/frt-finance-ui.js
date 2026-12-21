@@ -365,7 +365,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const d=detailResult.detail,bank=detailResult.bankRelease,metadata=detailResult.presentation;
  const collab=detailResult.collaboration||{},actor=collab.actor||{};
  const id=escape(selectedRequestId);
- const onBehalfOf=(result.requests||[]).find(row=>row.requestId===selectedRequestId)?.onBehalfOf||'';
+ const onBehalfOf=metadata?.onBehalfOf??((result.register?.requests||result.requests||[]).find(row=>row.requestId===selectedRequestId)?.onBehalfOf||'');
  const approvalStage=projectFRTApprovalStage(d,bank);
  const approvalLabels={pending_finance_approval:'Pending Finance Approval',pending_gm_approval:'Pending GM Approval',approved_for_release:'Approved for Release',released:'Released',closed:'Closed',blocked:'Stuck',rejected:'Rejected'};
  const status=approvalLabels[approvalStage]||'Approval stage unavailable';
@@ -391,7 +391,7 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
   field(balanceLabel,'₱'+balanceValue,'calculator',balanceTone)+
   field('Submission history',String(balance.submissionCount),'history'):'';
  const info='<div class="frt-reference-info-grid">'+
-  field('Requestor',metadata?.requestor,'user','is-blue')+
+  field('Requestor',metadata?.requestor||'Unresolved requestor','user','is-blue')+
   (onBehalfOf?field('On Behalf Of',onBehalfOf,'user'):'')+
   field('Date Needed',d.dateNeeded,'calendar','is-purple')+
   field('Fund Source Account',metadata?.fundSource,'building-2','is-green is-wide')+
@@ -621,7 +621,7 @@ export function renderFRTFinanceReadOnly({
     '<td>'+(liquidation==='—'?'<span class="frt-ref-none">—</span>':'<span class="frt-ref-liquidation is-'+registryLiquidationTone(r)+'">'+liquidation+'</span>')+'</td>'+
     '<td><button type="button" class="frt-ref-filing '+(filed?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(filed?frtReferenceIcon('square-check')+'Filed':'Not Filed')+'</button></td>'+
     '<td class="frt-ref-date"><span>'+registryDateLabel(r.dateNeeded)+'</span>'+(age>0?'<small class="'+(age>=14?'is-late':'')+'">'+age+'d ago</small>':'')+'</td>'+
-    '<td class="frt-ref-requestor">'+escape(r.requestor||'—')+(r.onBehalfOf?'<small>For '+escape(r.onBehalfOf)+'</small>':'')+'</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy)+'</td></tr>';
+    '<td class="frt-ref-requestor">'+escape(r.requestor||'Unresolved requestor')+(r.onBehalfOf?'<small>For '+escape(r.onBehalfOf)+'</small>':'')+'</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy)+'</td></tr>';
   }).join('')||'<tr><td colspan="10" class="frt-ref-empty">'+(unified&&!registerAvailable?'Requests could not be loaded. Refresh to retry.':'No requests match the current filters.')+'</td></tr>';
   html+='</tbody></table></div>'+(registerAvailable&&result.register.canLoadMore?'<div class="frt-ref-load-more"><button type="button" class="frt-ref-action" data-action="frt-register-more"'+(busy?' disabled':'')+'>Load More</button><span>'+result.register.requests.length+' of '+result.register.matching+' loaded</span></div>':'')+'<footer class="frt-ref-table-footer">'+
    '<div>Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+' of '+filteredRows.length+'</div>'+

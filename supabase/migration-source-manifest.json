@@ -3682,6 +3682,13 @@
       "file": "20261221090000_cp_frt_liquidation_followup_01a.sql",
       "bytes": 7712,
       "sha256": "9d8c999d5efe66aba5569db94aae4ac72e53dd7b29b161bf6686cf008a86057a"
+    },
+    {
+      "version": "20261221100000",
+      "name": "cp_frt_requestor_identity_01a",
+      "file": "20261221100000_cp_frt_requestor_identity_01a.sql",
+      "bytes": 17969,
+      "sha256": "23edd7f1a207e7428377c6ad80eac8f9cdbd8c5f107c43a401eb3234031dd029"
     }
   ],
   "applied_only": [

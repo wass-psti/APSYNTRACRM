@@ -121,7 +121,8 @@ export function projectFRTDetailMetadata(raw,{requestId,workspaceId,companyCode}
  const text=(value,max)=>typeof value==='string'&&value.length<=max?value.trim():'';
  const categories=Array.isArray(voucher.items)&&voucher.items.length<=100?
   [...new Set(voucher.items.map(item=>text(item?.category,180)).filter(Boolean))]:[];
- return {requestor:text(voucher.preparedBy,180),fundSource:text(voucher.fundSource,180),categories};
+ return {requestor:text(voucher.preparedBy,180)||'Unresolved requestor',fundSource:text(voucher.fundSource,180),categories,
+  ...(raw.on_behalf_of===undefined?{}:{onBehalfOf:text(raw.on_behalf_of,120)})};
 }
 
 export async function loadFRTRequestDetailReadOnly({

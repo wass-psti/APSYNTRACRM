@@ -431,9 +431,10 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
   const actor = collaboration.actor || {};
   const requestId = selectedRequestId || "";
   const onBehalfOf =
-    (result.requests || []).find(
+    metadata?.onBehalfOf ??
+    ((result.register?.requests || result.requests || []).find(
       (row: any) => row.requestId === selectedRequestId,
-    )?.onBehalfOf || "";
+    )?.onBehalfOf || "");
   const approvalStage = projectFRTApprovalStage(detail, bank);
   const status =
     approvalLabels[approvalStage || ""] || "Approval stage unavailable";
@@ -638,7 +639,7 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
                 <div className="frt-reference-info-grid">
                   <InfoField
                     label="Requestor"
-                    value={metadata?.requestor}
+                    value={metadata?.requestor || "Unresolved requestor"}
                     icon="user"
                     tone="is-blue"
                   />
