@@ -31,6 +31,7 @@ const html=(variant)=>'<!doctype html><html><head><meta charset="UTF-8"><meta na
  '<link rel="stylesheet" href="/'+STYLE_BUNDLE+'">')+'</head><body>'+sample+'</body></html>';
 const allow=new Set([...STYLE_SOURCES,STYLE_BUNDLE,
  'frontend/action-menu-experience.js','frontend/foreground-overlay.js',
+ 'frontend/board/presentation/group-menu.js','frontend/board/presentation/group-counts.js','frontend/board-icons.js',
  'frontend/dropdown-manager.js','frontend/dropdown-experience.js',
  'frontend/board/presentation/toolbar-popovers.js',
  'frontend/select-experience.js','frontend/lucide-icons.js']);
