@@ -306,7 +306,7 @@ import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02
 import {startGlobalSearch} from './global-search.js?v=cp-native-application-discovery-01a';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
 import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js?v=cp-native-application-discovery-01a';
-import {startInputExperience} from './input-experience.js?v=cp-crm-dropdown-02a2-20261205-r143e10';
+import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
 import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
