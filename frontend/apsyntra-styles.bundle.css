@@ -47022,6 +47022,23 @@ html
   }
 }
 
+/* Request confirmation actions stay aligned when the submit label wraps. */
+@media (max-width: 720px) {
+  html body #app#app#app .ttr-dialog:not(.ttr-detail):not(.ttr-management) .ttr-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  html body #app#app#app .ttr-dialog:not(.ttr-detail):not(.ttr-management) .ttr-actions > button {
+    min-inline-size: 0;
+    inline-size: 100%;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* frontend/board-overhaul-experience.css */
 /*
  * CP-CRM-BOARDS-OVERHAUL-01

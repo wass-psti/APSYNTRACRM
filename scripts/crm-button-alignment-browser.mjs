@@ -395,7 +395,30 @@ try {
             group.locator("button:not([hidden])"),
           );
           const context = app.name + " " + selector + " " + width + "/" + theme;
-          checkControls(controls, { context, count: 2, equalRow: true, width });
+          const confirmation = selector.startsWith(".ttr-dialog");
+          checkControls(controls, {
+            context,
+            count: 2,
+            equalRow: true,
+            equalWidth: confirmation && width <= 720,
+            width,
+          });
+          if (confirmation && width <= 720) {
+            const buttons = group.locator("button:not([hidden])");
+            await buttons.evaluateAll((items) => items.forEach((button) => { button.style.fontSize = "18px"; }));
+            for (const label of ["Submit Request", "Submit preview request with attachments"]) {
+              await buttons.last().evaluate((button, text) => {
+                button.textContent = text;
+              }, label);
+              checkControls(await readBoxes(buttons), {
+                context: context + " " + label,
+                count: 2,
+                equalRow: true,
+                equalWidth: true,
+                width,
+              });
+            }
+          }
           assert.ok(
             controls.every(
               (button) => button.height >= (width <= 720 ? 44 : 40),
