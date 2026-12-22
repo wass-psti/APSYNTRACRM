@@ -54,7 +54,9 @@
 
     const view = document.querySelector(".frt-wizard-backdrop");
     const renderer = new URLSearchParams(location.search).get("renderer");
-    if (renderer === "react") {
+    // The normal host loads the reference presentation before mounting a renderer.
+    // The bare fixture also covers a wizard that can only load the CRM stylesheet.
+    if (renderer !== "native-base") {
       const fonts = document.createElement("link");
       fonts.rel = "stylesheet";
       fonts.href = "/frontend/fund-tracker-fonts.css";
@@ -72,6 +74,8 @@
         stylesheet.onload = resolve;
         stylesheet.onerror = () => reject(new Error("React wizard stylesheet unavailable"));
       });
+    }
+    if (renderer === "react") {
       const { mountFundTrackerReactRequestWizard } = await import("/frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js");
       const form = document.querySelector("#modal-form");
       const footer = form.querySelector(".modal-actions");

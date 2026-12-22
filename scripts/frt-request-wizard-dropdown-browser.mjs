@@ -279,9 +279,12 @@ try {
     [1440, 900, 720, 2],
     [1280, 800, 720, 2],
     [834, 720, 720, 2],
+    [834, 850, 720, 2],
     [621, 540, 585, 2],
     [620, 680, 602, 1],
     [390, 780, 372, 1],
+    [390, 620, 372, 1],
+    [320, 560, 302, 1],
     [320, 568, 302, 1],
   ];
   for (const theme of ["light", "dark"]) {
@@ -343,9 +346,75 @@ try {
         assert.equal(layout.columns, columns, label);
         assert.equal(layout.fitsViewport && layout.onlyBodyScrolls && layout.buttonsFit && layout.poFits, true,
           label + " " + JSON.stringify(layout));
-        if (width >= 621) assert.equal(layout.sameRow, true, label + " " + JSON.stringify(layout));
+        if (width >= 621 || height <= 640) {
+          assert.equal(layout.sameRow, true, label + " " + JSON.stringify(layout));
+        }
+        if (width === 320 && height === 560) {
+          assert.ok(layout.debug[3] >= 160, label + " field viewport: " + layout.debug[3]);
+        }
       }
     }
+  }
+
+  // Unlike the draft-restored matrix, this starts with every required field missing.
+  // This is the largest warning and the shortest available space for editable fields.
+  const compact = await browser.newPage({
+    viewport: { width: 320, height: 560 },
+    hasTouch: true,
+  });
+  const emptyDraftLayouts = [];
+  try {
+    for (const theme of ["light", "dark"]) {
+      const renderer = process.env.FRT_WIZARD_RENDERER === "react" ? "?renderer=react" : "?renderer=native-base";
+      await compact.goto(baseUrl + "/scripts/fixtures/frt-request-wizard.html" + renderer);
+      await compact.waitForFunction(() => window.__wizardReady === true);
+      await compact.evaluate((value) => {
+        document.documentElement.dataset.apsMondayTheme = value;
+      }, theme);
+      const progress = compact.locator(".frt-wizard-steps");
+      const labels = await progress.locator("button > strong").evaluateAll((items) =>
+        items.map((label) => {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const boxes = [...range.getClientRects()];
+          const button = label.closest("button").getBoundingClientRect();
+          return {
+            text: label.innerText,
+            lineCount: boxes.length,
+            contained: boxes.every((box) => box.left >= button.left && box.right <= button.right),
+            touchSized: button.height >= 44,
+          };
+        }),
+      );
+      assert.deepEqual(labels.map((label) => label.text), ["Basic Info", "Recipient", "Details"]);
+      assert.ok(labels.every((label) => label.lineCount === 1 && label.contained && label.touchSized));
+      await progress.getByRole("button", { name: /Details/ }).tap();
+      assert.match(await progress.locator('[aria-current="step"]').innerText(), /^3\s*Details$/i);
+      const form = compact.locator(".frt-wizard-modal");
+      const scroller = form.locator(".frt-wizard-scroll");
+      const status = form.locator("[data-frt-wizard-missing]");
+      assert.equal(await status.isVisible(), true);
+      assert.equal(await form.getByRole("button", { name: "Submit Fund Request" }).isDisabled(), true);
+      const bodyHeight = await scroller.evaluate((element) => element.clientHeight);
+      assert.ok(bodyHeight >= 160, theme + " empty draft field viewport: " + bodyHeight);
+      const description = form.getByRole("textbox", { name: /Expense Description/ });
+      const longText = "Unbroken project context ".repeat(65);
+      await description.fill(longText);
+      assert.equal(await description.inputValue(), longText);
+      assert.equal(await scroller.evaluate((element) => element.scrollWidth <= element.clientWidth + 1), true);
+      const stepLink = status.getByRole("button", { name: "Recipient", exact: true });
+      await stepLink.focus();
+      await stepLink.press("Enter");
+      assert.match(await progress.locator('[aria-current="step"]').innerText(), /^2\s*Recipient$/i);
+      await progress.getByRole("button", { name: /Details/ }).tap();
+      assert.equal(await description.inputValue(), longText);
+      const close = form.getByRole("button", { name: "Close", exact: true });
+      const closeBox = await close.boundingBox();
+      assert.ok(closeBox.width >= 44 && closeBox.height >= 44, "Close remains touch-sized");
+      emptyDraftLayouts.push({ theme, bodyHeight });
+    }
+  } finally {
+    await compact.close();
   }
 
   if (process.env.FRT_WIZARD_RENDERER === "react") {
@@ -381,6 +450,7 @@ try {
         draftRestore: true,
         desktop: bounds,
         mobile,
+        emptyDraftLayouts,
       }) +
       "\n",
   );
