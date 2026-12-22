@@ -46874,6 +46874,152 @@ html body #app .shell .aps-account-menu[data-account-menu] .aps-account-logout[d
     min-height: 44px;
   }
 }
+/* Button dimensions by comparable role. Deliberately no catch-all button selector:
+   content cards, dropdown options, icon-only actions, and app destination tabs
+   must not inherit the sizing of form actions or small segmented filters. */
+:root {
+  --aps-peer-height: 40px;
+  --aps-peer-pad-inline: 12px;
+  --aps-peer-font-size: 13px;
+  --aps-peer-font-weight: 650;
+}
+@media (max-width: 720px), (pointer: coarse) {
+  :root {
+    --aps-peer-height: 44px;
+  }
+}
+
+/* Two- or three-way filters are equal opportunities, not longer CTAs. */
+html
+  body
+  #app#app#app
+  :is(.directory-layout, .boards-status-segments, .dda-segmented),
+html body #app#app#app .teams-tabs {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  max-inline-size: 100%;
+}
+html
+  body
+  #app#app#app
+  :is(.directory-layout, .boards-status-segments, .dda-segmented, .teams-tabs)
+  > button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  min-height: var(--aps-peer-height);
+  padding-inline: var(--aps-peer-pad-inline);
+  text-align: center;
+  font-size: var(--aps-peer-font-size);
+  font-weight: var(--aps-peer-font-weight);
+  line-height: 1.25;
+}
+html body #app#app#app .teams-tabs {
+  display: grid;
+  grid-auto-columns: minmax(0, 9rem);
+  justify-content: start;
+}
+
+/* Common filter/action rows, across separate application implementations. */
+html
+  body
+  #app#app#app
+  :is(
+    .oi-filter-main > :is(.oi-apply-filters, .oi-reset-filters),
+    .frt-ui-filter-actions > button,
+    .ft3-request-controls > .ft3-soft-action,
+    .ms-native-list-toolbar > button
+  ) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--aps-peer-height);
+  padding-inline: var(--aps-peer-pad-inline);
+  font-size: var(--aps-peer-font-size);
+  font-weight: var(--aps-peer-font-weight);
+  line-height: 1.25;
+  text-align: center;
+}
+/* Hidden action affordances are not turned into visible flex boxes. */
+html
+  body
+  #app#app#app
+  :is(
+    .oi-filter-main,
+    .frt-ui-filter-actions,
+    .ft3-request-controls,
+    .ms-native-list-toolbar
+  )
+  > button[hidden] {
+  display: none;
+}
+
+/* Icon-only Teams actions retain square hit targets, not text-button padding. */
+html body #app#app#app .teams-header-actions > button {
+  inline-size: var(--aps-peer-height);
+  min-inline-size: var(--aps-peer-height);
+  block-size: var(--aps-peer-height);
+  min-block-size: var(--aps-peer-height);
+  padding: 0;
+}
+
+/* Scoped command rows in native headers and confirmation dialogs. */
+html
+  body
+  #app#app#app
+  :is(
+    .ttr-actions:not(.ttr-filters),
+    .ee-editor-actions,
+    #modal-form .modal-actions
+  )
+  > button:not([hidden]) {
+  box-sizing: border-box;
+  min-height: var(--aps-peer-height);
+  padding-inline: var(--aps-peer-pad-inline);
+  font-size: var(--aps-peer-font-size);
+  font-weight: var(--aps-peer-font-weight);
+  line-height: 1.25;
+}
+
+/* The six TradeLink editors share these secondary peers and one primary save.
+   On phones keep the primary on its own row while the secondary pair matches. */
+html body #app#app#app .tl-reference-portal .tl-reference-document-toolbar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+html
+  body
+  #app#app#app
+  .tl-reference-portal
+  .tl-reference-document-toolbar
+  > button {
+  min-width: 0;
+  height: auto;
+  min-height: var(--aps-peer-height);
+  padding-inline: var(--aps-peer-pad-inline);
+  font-size: var(--aps-peer-font-size);
+  font-weight: var(--aps-peer-font-weight);
+  line-height: 1.25;
+  white-space: normal;
+}
+@media (max-width: 620px) {
+  html body #app#app#app .tl-reference-portal .tl-reference-document-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html
+    body
+    #app#app#app
+    .tl-reference-portal
+    .tl-reference-document-toolbar
+    > .tl-reference-save {
+    grid-column: 1 / -1;
+  }
+}
 
 /* frontend/board-overhaul-experience.css */
 /*
@@ -51572,151 +51718,3 @@ html[data-aps-monday-theme="dark"] #app .ft3-new-submit:disabled{border-color:#4
 }
 #app#app .aps-app-reference .ft3-app .ft3-request-workspace-head :is(span:first-child:not(:only-child), small:first-child) { display: none; }
 #app#app .aps-app-reference .ft3-app .ft3-request-workspace-head h3 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
-
-/* frontend/button-group-consistency.css */
-/* Button dimensions by comparable role. Deliberately no catch-all button selector:
-   content cards, dropdown options, icon-only actions, and app destination tabs
-   must not inherit the sizing of form actions or small segmented filters. */
-:root {
-  --aps-peer-height: 40px;
-  --aps-peer-pad-inline: 12px;
-  --aps-peer-font-size: 13px;
-  --aps-peer-font-weight: 650;
-}
-@media (max-width: 720px), (pointer: coarse) {
-  :root {
-    --aps-peer-height: 44px;
-  }
-}
-
-/* Two- or three-way filters are equal opportunities, not longer CTAs. */
-html
-  body
-  #app#app#app
-  :is(.directory-layout, .boards-status-segments, .dda-segmented),
-html body #app#app#app .teams-tabs {
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  max-inline-size: 100%;
-}
-html
-  body
-  #app#app#app
-  :is(.directory-layout, .boards-status-segments, .dda-segmented, .teams-tabs)
-  > button {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 0;
-  min-height: var(--aps-peer-height);
-  padding-inline: var(--aps-peer-pad-inline);
-  text-align: center;
-  font-size: var(--aps-peer-font-size);
-  font-weight: var(--aps-peer-font-weight);
-  line-height: 1.25;
-}
-html body #app#app#app .teams-tabs {
-  display: grid;
-  grid-auto-columns: minmax(0, 9rem);
-  justify-content: start;
-}
-
-/* Common filter/action rows, across separate application implementations. */
-html
-  body
-  #app#app#app
-  :is(
-    .oi-filter-main > :is(.oi-apply-filters, .oi-reset-filters),
-    .frt-ui-filter-actions > button,
-    .ft3-request-controls > .ft3-soft-action,
-    .ms-native-list-toolbar > button
-  ) {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--aps-peer-height);
-  padding-inline: var(--aps-peer-pad-inline);
-  font-size: var(--aps-peer-font-size);
-  font-weight: var(--aps-peer-font-weight);
-  line-height: 1.25;
-  text-align: center;
-}
-/* Hidden action affordances are not turned into visible flex boxes. */
-html
-  body
-  #app#app#app
-  :is(
-    .oi-filter-main,
-    .frt-ui-filter-actions,
-    .ft3-request-controls,
-    .ms-native-list-toolbar
-  )
-  > button[hidden] {
-  display: none;
-}
-
-/* Icon-only Teams actions retain square hit targets, not text-button padding. */
-html body #app#app#app .teams-header-actions > button {
-  inline-size: var(--aps-peer-height);
-  min-inline-size: var(--aps-peer-height);
-  block-size: var(--aps-peer-height);
-  min-block-size: var(--aps-peer-height);
-  padding: 0;
-}
-
-/* Scoped command rows in native headers and confirmation dialogs. */
-html
-  body
-  #app#app#app
-  :is(
-    .ttr-actions:not(.ttr-filters),
-    .ee-editor-actions,
-    #modal-form .modal-actions
-  )
-  > button:not([hidden]) {
-  box-sizing: border-box;
-  min-height: var(--aps-peer-height);
-  padding-inline: var(--aps-peer-pad-inline);
-  font-size: var(--aps-peer-font-size);
-  font-weight: var(--aps-peer-font-weight);
-  line-height: 1.25;
-}
-
-/* The six TradeLink editors share these secondary peers and one primary save.
-   On phones keep the primary on its own row while the secondary pair matches. */
-html body #app#app#app .tl-reference-portal .tl-reference-document-toolbar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: stretch;
-}
-html
-  body
-  #app#app#app
-  .tl-reference-portal
-  .tl-reference-document-toolbar
-  > button {
-  min-width: 0;
-  height: auto;
-  min-height: var(--aps-peer-height);
-  padding-inline: var(--aps-peer-pad-inline);
-  font-size: var(--aps-peer-font-size);
-  font-weight: var(--aps-peer-font-weight);
-  line-height: 1.25;
-  white-space: normal;
-}
-@media (max-width: 620px) {
-  html body #app#app#app .tl-reference-portal .tl-reference-document-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  html
-    body
-    #app#app#app
-    .tl-reference-portal
-    .tl-reference-document-toolbar
-    > .tl-reference-save {
-    grid-column: 1 / -1;
-  }
-}
