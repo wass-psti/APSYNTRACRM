@@ -187,6 +187,7 @@ try{
     return overlaps(label,arrow);
    }).length;
    const actions=Array.from(overview.querySelectorAll('.dash-hero .head-actions button'));
+   const choices=Array.from(overview.querySelectorAll('.directory-layout button')).map(button=>button.getBoundingClientRect().width);
    return {
     space: field.top-copy.bottom,
     heroWidth: hero.width, fieldWidth: field.width,
@@ -199,6 +200,7 @@ try{
     metricsBelow: metrics.top>=Math.max(apps.bottom,boards.bottom),
     cueVisible: cue.display!=='none'&&Number(cue.opacity)===1,
     coveredLabels,
+    choicesFit: choices.length===2 && Math.abs(choices[0]-choices[1])<=1,
     actionsFit: actions.length>0&&actions.every(button=>button.getBoundingClientRect().height>=44),
     overflow: document.documentElement.scrollWidth-innerWidth
    };
@@ -226,6 +228,7 @@ try{
   assert.ok(focus.width>=2&&focus.style==='solid',label+' keyboard focus has a visible outline');
   console.log('DASHBOARD_LAYOUT',label,JSON.stringify({...layout,focus}));
   if(shots && width!==320)await page.screenshot({path:shots+'/overview-'+theme+'-'+width+'.png',fullPage:true});
+  assert.equal(layout.choicesFit,true,label+' Grid and List use equal widths');
   assert.equal(layout.actionsFit,true,label+' welcome actions have 44px targets');
   assert.ok(layout.overflow<=1,label+' overview has no horizontal page overflow');
   await search.fill('inventory');

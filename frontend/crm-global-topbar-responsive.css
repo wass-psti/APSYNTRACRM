@@ -75,7 +75,7 @@ html body #aps-monday-notifications {
   }
   & .aps-monday-notification-tabs {
     display: grid;
-    grid-template-columns: minmax(0,.8fr) minmax(0,1fr) minmax(0,1.6fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin: 0 18px;
     padding: 3px;
     gap: 3px;
@@ -91,7 +91,10 @@ html body #aps-monday-notifications {
     border: 1px solid transparent;
     border-radius: 8px;
     font-size: 12px;
+    font-weight: 650;
     line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   & .aps-monday-notification-tabs button[aria-selected="true"] {
     background: var(--nt-surface);
