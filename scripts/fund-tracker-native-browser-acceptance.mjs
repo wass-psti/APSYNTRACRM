@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import { renderFundTrackerNative } from "../frontend/fund-tracker-ui.js";
+import { renderFRTActionReview } from "../frontend/frt-finance-ui.js";
 import { renderFRTArchive } from "../frontend/frt-archive-ui.js";
 import {
   renderFRTCompanyManagementTabs,
@@ -71,6 +72,59 @@ const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_B
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  // Mount the actual shared modal around native Fund Tracker review markup.
+  const appSource = readFileSync("frontend/app.js", "utf8");
+  const modalStart = appSource.indexOf("function openModal(");
+  const modalEnd = appSource.indexOf("function openFRTCollabPanel(", modalStart);
+  assert.ok(modalStart >= 0 && modalEnd > modalStart);
+  const openModal = appSource.slice(modalStart, modalEnd);
+  for (const width of [320, 390, 834, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"]) {
+      await page.setContent('<!doctype html><html data-aps-monday-theme="' + theme + '"><body><div id="app"></div></body></html>');
+      await page.addStyleTag({ content: styles });
+      for (const label of ["Archive Request", "Delete Request", "Permanently Remove"]) {
+        const fields = renderFRTActionReview({ label, title: "Fixture request", voucher: "DV-TEST", status: "PENDING_APPROVAL" });
+        const destructive = label !== "Archive Request";
+        await page.evaluate(({ openModal, fields, label, destructive }) => {
+          const mount = new Function(`
+            let modal;
+            const root = document.getElementById("app"), e = String;
+            const hideModal = () => { modal?.remove(); modal = null; };
+            const isOverlayDismissClick = (event, view, selector) =>
+              view.contains(event.target.closest(selector));
+            ${openModal}
+            return openModal;
+          `)();
+          window.reviewFixtureSubmits = 0;
+          mount(label, fields, () => { window.reviewFixtureSubmits++; }, { submitLabel: label, destructive });
+        }, { openModal, fields, label, destructive });
+        const dialog = page.getByRole("dialog", { name: label, exact: true });
+        const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
+        const submit = dialog.getByRole("button", { name: label, exact: true });
+        assert.equal(await cancel.evaluate(button => document.activeElement === button), true);
+        assert.equal(await submit.evaluate(button => button.classList.contains("board-modal-danger")), destructive);
+        const measurements = await dialog.locator(".modal-actions > button").evaluateAll(buttons => buttons.map(button => {
+          const rect = button.getBoundingClientRect();
+          const style = getComputedStyle(button);
+          return [rect.height, style.fontSize, style.fontWeight, style.paddingInline,
+            rect.left >= 0 && rect.right <= innerWidth + 1 && button.scrollWidth <= button.clientWidth + 1];
+        }));
+        const context = label + " " + width + " " + theme;
+        assert.equal(measurements.length, 2, context);
+        assert.deepEqual(measurements[0], measurements[1], context);
+        const [height, font, weight, padding, fits] = measurements[0];
+        assert.ok(height >= (width <= 720 ? 44 : 40), context);
+        assert.deepEqual([font, weight, padding, fits], ["13px", "650", "12px", true], context);
+        await cancel.click();
+        await dialog.waitFor({ state: "detached" });
+        assert.equal(await page.evaluate(() => window.reviewFixtureSubmits), 0);
+      }
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  console.log("Fund Tracker review modal: 24 layouts, danger treatment and cancel without writes verified.");
+
   await page.setContent(
     '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
       '<div id="app"><div class="aps-board-shell">' + html + "</div></div>" +

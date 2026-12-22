@@ -76,7 +76,7 @@ export class TeamsController {
   this.snapshot=null;this.selectedTeamId=null;this.directoryView=true;this.memberFilter='all';this.memberSort='default';this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
   this.tab='users';this.userSearch='';this.contentSearch='';this.systemAdminsOnly=false;
   this.addUsersOpen=false;this.addUsersSearch='';this.theme=appTheme();this.modal=null;this.themeObserver=null;
-  this.onClick=this.onClick.bind(this);this.onInput=this.onInput.bind(this);
+  this.onClick=this.onClick.bind(this);this.onPointerDown=this.onPointerDown.bind(this);this.onInput=this.onInput.bind(this);
   this.onChange=this.onChange.bind(this);this.onKey=this.onKey.bind(this);
   this.globalBound=false;
  }
@@ -95,11 +95,11 @@ export class TeamsController {
   this.mountedScope=identity;
   if(this.host!==host){
    this.lastMarkup=null;this.lastModal=null;this.lastViewState=null;
-   this.host?.removeEventListener('click',this.onClick,true);
+   this.host?.removeEventListener('click',this.onClick,true);this.host?.removeEventListener('pointerdown',this.onPointerDown,true);
    this.host?.removeEventListener('input',this.onInput,true);
    this.host?.removeEventListener('change',this.onChange,true);
    this.host=host;
-   host?.addEventListener('click',this.onClick,true);
+   host?.addEventListener('click',this.onClick,true);host?.addEventListener('pointerdown',this.onPointerDown,true);
    host?.addEventListener('input',this.onInput,true);
    host?.addEventListener('change',this.onChange,true);
   }
@@ -107,7 +107,7 @@ export class TeamsController {
   this.render();
  }
  unmount(){
-  this.seq++;this.host?.removeEventListener('click',this.onClick,true);
+  this.seq++;this.host?.removeEventListener('click',this.onClick,true);this.host?.removeEventListener('pointerdown',this.onPointerDown,true);
   this.host?.removeEventListener('input',this.onInput,true);
   this.host?.removeEventListener('change',this.onChange,true);
   document.removeEventListener('keydown',this.onKey,true);
@@ -430,6 +430,13 @@ export class TeamsController {
   }else if(event.target.id==='teams-admins-only'){
    event.stopImmediatePropagation();this.systemAdminsOnly=event.target.checked===true;this.render();
   }
+ }
+ onPointerDown(event){
+  if(event.button!==0||event.isPrimary===false)return;
+  const action=event.target?.closest?.('.teams-subdialog .teams-dialog-buttons > button:not([disabled])');
+  // On blur the CRM field enhancer can expand the form and move the button
+  // before pointerup. Preserve focus through press, not the eventual click.
+  if(action&&this.host?.contains(action))event.preventDefault();
  }
  async onClick(event){
   if(!this.host?.contains(event.target))return;

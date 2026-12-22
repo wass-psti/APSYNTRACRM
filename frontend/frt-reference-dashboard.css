@@ -1195,3 +1195,19 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
 .frt-attachment-preview-frame{display:block;width:100%;height:min(65vh,720px);border:0;background:#fff}
 .frt-attachment-preview-image{display:block;max-width:100%;max-height:65vh;object-fit:contain}
 .frt-attachment-preview-text{max-height:50vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Review dialogs mount outside #app. Match their actions without changing danger colors. */
+.modal-backdrop .modal:has(.frt-action-review) .modal-actions > button {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding-inline: 12px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+@media (max-width: 720px) {
+  .modal-backdrop .modal:has(.frt-action-review) .modal-actions > button {
+    min-height: 44px;
+  }
+}

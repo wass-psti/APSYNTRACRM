@@ -124,11 +124,11 @@ try{
  await page.route(origin+'/**',async route=>{
   const name=new URL(route.request().url()).pathname;
   if(name==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body style="margin:0"><div id="app"><div id="teams-route-host"></div></div></body></html>'});
-  const allowed=['/frontend/lucide-icons.js','/frontend/teams/teams-controller.js','/frontend/teams/teams-client.js','/frontend/teams/teams-ui.js','/frontend/teams/teams.css','/frontend/organization/department-directory.js'];
-  if(!allowed.includes(name))return route.abort();
+  if(!/^\/frontend\/[\w./-]+\.(?:js|css)$/.test(name)||name.includes('..')||!fs.existsSync('.'+name))return route.abort();
   return route.fulfill({contentType:name.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync('.'+name,'utf8')});
  });
  await page.setViewportSize({width:1440,height:900});await page.goto(origin+'/');
+ await page.addStyleTag({path:'frontend/apsyntra-styles.bundle.css'});
  const result=await page.evaluate(async ({ws,actor,directory,teamId})=>{
   const {TeamsController}=await import('/frontend/teams/teams-controller.js');
   const raw=()=>({contract:'apsyntra-organizational-teams-v1',workspaceId:ws,actorId:actor,
@@ -156,6 +156,7 @@ try{
    getContext:()=>({user_id:actor,workspace_id:ws}),getBoards:()=>[],onClose:()=>{outerCloses++;}});
   const host=document.querySelector('#teams-route-host');
   c.mount(host);await c.load();
+  window.fixtureTeamsController=c;
   const dialog=host.querySelector('.teams-dialog'),field=host.querySelector('#teams-user-search');
   field.focus();field.value='member';field.setSelectionRange(2,2);
   const table=host.querySelector('.teams-table-wrap');table.scrollTop=100;
@@ -209,10 +210,91 @@ try{
   c.closeDialog();
   host.querySelector('[data-action="teams-reset"]').click();
   if(!unlinked||!linked||!sorted||document.activeElement.id!=='teams-user-search')throw Error('People filter or sort failed');
-  observer.disconnect();c.unmount();
+  observer.disconnect();
   return {quiet,deferred,retained,committed,noSecondRender,memberRetained,memberCommitted,memberNoSecondRender};
  },{ws,actor,directory,teamId:id(120)});
  assert.deepEqual(result,{quiet:true,deferred:true,retained:true,committed:true,noSecondRender:true,
   memberRetained:true,memberCommitted:true,memberNoSecondRender:true});
  console.log('TEAMS_RENDER_STABILITY_PASS: '+JSON.stringify(result));
+ // Signed CRM mounts this enhancer globally. Blurring an empty required field
+ // must not insert validation feedback between pointerdown and pointerup.
+ await page.evaluate(async()=>{
+  const {startInputExperience}=await import('/frontend/input-experience.js');
+  window.disposeTeamsFixtureInput=startInputExperience(document.body);
+  window.teamsFixtureSubmits=0;
+  document.addEventListener('submit',event=>{
+   if(event.target.matches('[data-teams-confirm]')){event.preventDefault();window.teamsFixtureSubmits++;}
+  },true);
+ });
+ await page.setViewportSize({width:320,height:900});
+ const create=page.locator('[data-action="teams-create"]');
+ const confirmation=page.locator('.teams-subdialog');
+ const cancel=confirmation.locator('[data-teams-cancel]');
+ const input=confirmation.locator('input[required]');
+ await create.click();
+ await input.locator('xpath=following-sibling::*[1][contains(@class,"aps-field-feedback")]').waitFor({state:'attached'});
+ assert.equal(await input.evaluate(node=>document.activeElement===node),true);
+ const point=await cancel.boundingBox();
+ const x=point.x+point.width/2,y=point.y+point.height/2;
+ await page.mouse.move(x,y);
+ await page.mouse.down();
+ const remaining=await page.evaluate(({x,y})=>({
+  cancel:!!document.elementFromPoint(x,y)?.closest('[data-teams-cancel]'),
+  feedback:!!document.querySelector('.teams-subdialog .aps-field-feedback:not([hidden])'),
+ }),{x,y});
+ console.log('TEAMS_CANCEL_POINTER_STABILITY: '+JSON.stringify(remaining));
+ assert.deepEqual(remaining,{cancel:true,feedback:false});
+ await page.mouse.up();
+ await confirmation.waitFor({state:'detached'});
+ await create.click();
+ await confirmation.getByRole('button',{name:'Create',exact:true}).click();
+ assert.equal(await confirmation.count(),1);
+ assert.equal(await input.evaluate(node=>node.validity.valueMissing),true);
+ await confirmation.getByText('This field is required.',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>window.teamsFixtureSubmits),0);
+ await input.focus();
+ await page.keyboard.press('Tab');
+ assert.equal(await cancel.evaluate(node=>document.activeElement===node),true);
+ await page.keyboard.press('Enter');
+ await confirmation.waitFor({state:'detached'});
+
+ // Actual controller confirmation markup, with the same shared stylesheet used by CRM.
+ // Exercise the create entry and the longest existing confirmation labels without submitting.
+ let confirmations=0;
+ for(const width of [320,390,768,1440])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:900});
+  await page.evaluate(theme=>{const c=window.fixtureTeamsController;c.theme=theme;c.render();},theme);
+  for(const [title,submit,danger] of [['New team','Create',false],['Assign department','Save department',false],['Remove team member','Remove member',true],['Delete team','Delete team',true]]){
+   if(submit==='Create')await page.locator('[data-action="teams-create"]').click();
+   else await page.evaluate(({title,submit,danger})=>window.fixtureTeamsController.ask(title,'Synthetic verification; do not submit.','none',{},'',submit,danger),{title,submit,danger});
+   const row=page.locator('.teams-dialog-buttons');
+   const controls=await row.evaluate(el=>({
+    width:el.clientWidth,scroll:el.scrollWidth,
+    buttons:[...el.querySelectorAll('button')].map(button=>{
+     const rect=button.getBoundingClientRect(),style=getComputedStyle(button);
+     return {label:button.textContent,top:rect.top,width:rect.width,height:rect.height,
+      padding:style.paddingInline,fontSize:style.fontSize,fontWeight:style.fontWeight,
+      clipped:button.scrollWidth>button.clientWidth+1};
+    })
+   }));
+   assert.equal(controls.buttons.length,2);
+   assert.equal(controls.buttons[1].label,submit);
+   assert.ok(controls.scroll<=controls.width+1);
+   for(const button of controls.buttons){
+    assert.equal(button.height,width<=720?44:40);
+    assert.equal(button.padding,'12px');
+    assert.equal(button.fontSize,'13px');
+    assert.equal(button.fontWeight,'650');
+    assert.equal(button.clipped,false);
+   }
+   assert.equal(controls.buttons[0].top,controls.buttons[1].top);
+   if(width<=720)assert.equal(controls.buttons[0].width,controls.buttons[1].width);
+   await page.locator('[data-teams-cancel]').click();
+   assert.equal(await row.count(),0);
+   confirmations++;
+  }
+ }
+ assert.equal(confirmations,32);
+ await page.evaluate(()=>{window.fixtureTeamsController.unmount();delete window.fixtureTeamsController;});
+ console.log('TEAMS_CONFIRMATION_GEOMETRY_PASS: '+confirmations+' cases');
 }finally{await browser.close();}
