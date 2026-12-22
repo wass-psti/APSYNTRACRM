@@ -175,7 +175,7 @@ try {
     await scrollbarDrawer.getByRole("button", { name: "Close lead drawer" }).click();
     await scrollbarDrawer.waitFor({ state: "hidden" });
 
-    for (const width of [320, 390, 768, 1440]) {
+    for (const width of [320, 390, 560, 561, 768, 1440]) {
       await notificationPage.setViewportSize({ width, height: 850 });
       await notificationPage.goto(base + "/notification-layout-fixture");
       await notificationPage.evaluate(async (theme) => {
@@ -189,13 +189,28 @@ try {
         const viewport = document.documentElement.clientWidth;
         const box = drawer.getBoundingClientRect();
         const pageFits = document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;
-        return { pageFits, gutter: innerWidth - viewport, left: box.left, right: box.right, width: box.width, viewport };
+        return {
+          pageFits, gutter: innerWidth - viewport, left: box.left, right: box.right,
+          top: box.top, bottom: box.bottom, width: box.width, height: box.height,
+          viewport, viewportHeight: document.documentElement.clientHeight,
+          drawerFits: drawer.scrollWidth <= drawer.clientWidth + 1,
+        };
       });
       assert.ok(geometry.pageFits, theme + " CRM shell fits the usable viewport at " + width);
       const label = theme + " notification drawer at " + width;
       assert.ok(geometry.gutter > 0, "fixture must use a classic page scrollbar: " + label);
-      assert.ok(geometry.left >= -1 && Math.abs(geometry.right - geometry.viewport) <= 1, label);
-      assert.ok(Math.abs(geometry.width - Math.min(560, geometry.viewport)) <= 1, label);
+      const fullScreen = width <= 560;
+      const edgeInset = fullScreen ? 0 : 16;
+      const topInset = fullScreen ? 0 : 68;
+      const expectedWidth = fullScreen ? geometry.viewport : Math.min(524, geometry.viewport - 32);
+      const expectedHeight = fullScreen ? geometry.viewportHeight : Math.min(740, geometry.viewportHeight - 84);
+      assert.ok(geometry.drawerFits, "drawer content fits horizontally: " + label);
+      assert.ok(geometry.left >= -1 && geometry.right <= geometry.viewport + 1, "drawer fits horizontally: " + label);
+      assert.ok(geometry.top >= -1 && geometry.bottom <= geometry.viewportHeight + 1, "drawer fits vertically: " + label);
+      assert.ok(Math.abs(geometry.right - (geometry.viewport - edgeInset)) <= 1, "right inset: " + label);
+      assert.ok(Math.abs(geometry.top - topInset) <= 1, "top inset: " + label);
+      assert.ok(Math.abs(geometry.width - expectedWidth) <= 1, "drawer width: " + label);
+      assert.ok(Math.abs(geometry.height - expectedHeight) <= 1, "drawer height: " + label);
       await panel.getByRole("button", { name: "Close notifications" }).click();
       await panel.waitFor({ state: "hidden" });
     }

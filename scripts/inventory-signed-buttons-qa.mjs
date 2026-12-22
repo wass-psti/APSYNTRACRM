@@ -183,7 +183,9 @@ try{
       await host.locator('.inventory-root[data-theme="'+theme+'"]').waitFor();
       for(const company of ['WASS','PSTI']){
         await host.getByRole('combobox',{name:'Company',exact:true}).selectOption(company);
-        await host.getByText(seeded[company].sku,{exact:true}).first().waitFor();
+        // Inventory renders both the responsive card and desktop table. Require
+        // the correct visible record, not the first hidden desktop duplicate.
+        await host.getByText(seeded[company].sku,{exact:true}).filter({visible:true}).first().waitFor();
         const toolbar=await verifyPeers(host,['Scan barcode / QR','Export loaded CSV','New item']);
         await host.getByRole('button',{name:'New item',exact:true}).click();
         const dialog=host.getByRole('dialog',{name:'New item',exact:true});

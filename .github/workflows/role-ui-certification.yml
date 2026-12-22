@@ -25,13 +25,16 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Prepare exact CRM package and Chromium
+      - name: Install locked project and signed-test dependencies
         run: |
           npm ci --no-audit --no-fund
+          npm install --prefix "$ROLE_UI_TEST_DEPS" --no-audit --no-fund pg@8.16.3
+      - name: Prepare exact CRM package
+        run: |
           npm run pretest
           npm run build:cloudflare:production
-          npx playwright install --with-deps chromium
-          npm install --prefix "$ROLE_UI_TEST_DEPS" --no-audit --no-fund pg@8.16.3
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
       - name: Replay registered migrations on isolated Supabase
         env:
           CP_TT_OT_CUMULATIVE_REPLAY: '1'
