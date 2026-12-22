@@ -34,6 +34,12 @@ jobs:
           node --check scripts/crm-startup-paired-acceptance.mjs
           node --check scripts/lib/material-save-probe.mjs
           npm run pretest
+          # pretest builds the Solid host, not the React wizard/dashboard produced by the release package.
+          node scripts/build-fund-tracker-react-wizard.mjs
+          node scripts/build-fund-tracker-react-dashboard.mjs
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.css
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js
       - name: Prepare Chromium
         run: npx playwright install --with-deps chromium
       - name: Replay registered migrations on isolated Supabase

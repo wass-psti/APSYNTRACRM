@@ -73,7 +73,19 @@ export async function verifyRouteLoadingTargets({fixture,signIn,rpc,openWithoutL
     await openWithoutLegacy(sessions.requestor,fund.hash,p.locator(fund.target));
     await p.getByRole('button',{name:'New Fund Request',exact:true}).first().click();
     const wizard=p.locator('#modal-form');
-    await wizard.locator('[data-frt-wizard-form-react]').waitFor();
+    try {
+      await wizard.locator('[data-frt-wizard-form-react]').waitFor();
+    } catch(error) {
+      const state=await p.evaluate(()=>({
+        modalOpen:!!document.querySelector('#modal-form'),
+        react:!!document.querySelector('[data-frt-wizard-form-react]'),
+        solid:!!document.querySelector('[data-frt-wizard-form-solid]'),
+        alerts:[...document.querySelectorAll('#modal-form [role="alert"]')].map(node=>node.textContent.trim()).slice(0,3),
+        wizardResources:performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname).filter(path=>path.includes('fund-tracker-react-wizard'))
+      }));
+      console.log('CRM_ROUTE_WIZARD_DIAGNOSTIC '+JSON.stringify({arm,state,errors:sessions.requestor.routeErrors}));
+      throw error;
+    }
     const company=wizard.locator('[name=companyCode]');
     await company.selectOption('WAO');
     await wizard.locator('[name=dateNeeded]').fill(new Date(Date.now()+86400000).toISOString().slice(0,10));
