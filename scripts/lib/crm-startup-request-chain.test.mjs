@@ -36,5 +36,7 @@ test('source reader resolves only static relative frontend imports',()=>{
 test('aggregate requires six matched baseline pairs and preserves distinct stages',()=>{
   const samples=Array.from({length:6},(_,round)=>['direct-origin','intercept-all'].map(mode=>({role:'Requestor',route:'Overview',round,mode,readyMs:100,entryMs:50,lastScriptMs:40,scriptCpuMs:5,prebootLongTaskMs:0,prebootTransferredBytes:100,warmMs:30,chain:{requestCount:1,peakConcurrentRequests:1,fetchWindowMs:30,idleWithinFetchWindowMs:0,observedParentCount:0,staticParentCount:0,duplicatePaths:[],lastResponseMs:40,lastChains:[[{path:'frontend/app.js',request:10,end:40}]]}}))).flat();
   assert.equal(aggregateChainSamples(samples).sampleCount,12);
+  const reference=aggregateChainSamples(samples.filter(s=>s.mode==='intercept-all'),{referenceOnly:true});
+  assert.equal(reference.sampleCount,6);assert.ok(!reference.groups[0]['direct-origin']);assert.ok(!reference.groups[0].pairedDirectMinusInterceptMs);
   assert.throws(()=>aggregateChainSamples(samples.slice(0,-1)),/Six baseline pairs/);
 });

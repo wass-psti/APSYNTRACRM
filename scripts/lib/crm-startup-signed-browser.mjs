@@ -128,18 +128,18 @@ export async function profileSignedStartupChains({browser,origin,basePath,api,pi
       ['Material Sourcing',profileRoutes['Material Sourcing'],profileRoutes.Overview],
       ...(role==='Requestor'?[['Saved material request',saved,{...profileRoutes['Material Sourcing'],closeSaved:true}]]:[])];
     for(const [name,route,warmRoute] of routes)for(let i=0;i<6;i++){
-      const order=i%2?['direct-origin','intercept-all']:['intercept-all','direct-origin'];
+      const order=['intercept-all'];
       for(const mode of order){
         const sample=await measureEntry({browser,storageState,origin,basePath,api,pilotHeader,route,warmRoute,mode,readImports});
         samples.push({role,route:name,round:i+1,...sample});
         console.log('CRM_CHAIN_SAMPLE '+JSON.stringify({role,route:name,round:i+1,mode,readyMs:sample.readyMs,entryMs:sample.entryMs,lastScriptMs:sample.lastScriptMs,modules:sample.chain.requestCount,matched:sample.matched,observedParents:sample.chain.observedParentCount,staticParents:sample.chain.staticParentCount}));
       }
-      if(i===5)await writeFile(process.env.CRM_CHAIN_REPORT_PATH,JSON.stringify({revision:process.env.GITHUB_SHA,partial:true,samples},null,2));
+      await writeFile(process.env.CRM_CHAIN_REPORT_PATH,JSON.stringify({revision:process.env.GITHUB_SHA,partial:true,samples},null,2));
     }
   }
-  assert.equal(samples.length,60,'Six pairs across all five signed baseline groups required');
-  const summary=aggregateChainSamples(samples);
-  const report={revision:process.env.GITHUB_SHA,browser:browser.version(),scope:'Identical deployed source, signed disposable replay; compares proven Playwright interception against direct asset requests with modeled API delays; interception mechanisms differ, so compare preboot separately, not product speedup. Observed initiator chains and explicitly labelled inferred static edges; overlapping intervals are not summed.',...summary};
+  assert.equal(samples.length,30,'Six repeat launches across all five signed baseline groups required');
+  const summary=aggregateChainSamples(samples,{referenceOnly:true});
+  const report={revision:process.env.GITHUB_SHA,browser:browser.version(),scope:'Identical deployed source, signed disposable replay, six cold/warm launches in each of five groups with proven Playwright request interception. Direct-origin mode previously completed two traces then stalled with incomplete module requests before any API read, so these are reference-chain measurements, not a product speedup or direct-vs-intercept comparison. Observed initiator chains and explicitly labelled inferred static edges; overlapping intervals are not summed.',...summary};
   await writeFile(process.env.CRM_CHAIN_REPORT_PATH,JSON.stringify({report,samples},null,2));
   console.log('CRM_CHAIN_SUMMARY '+JSON.stringify(report));
 }

@@ -109,20 +109,21 @@ export function summarizeModuleChain(raw,{entryMs,readImports}){
     lastChains:latest.map(chain)};
 }
 
-export function aggregateChainSamples(samples){
-  const direct=samples.filter(s=>s.mode==='direct-origin');
-  assert.ok(direct.length>=6,'Direct-origin samples required');
+export function aggregateChainSamples(samples,{referenceOnly=false}={}){
+  const observed=samples.filter(s=>s.mode===(referenceOnly?'intercept-all':'direct-origin'));
+  assert.ok(observed.length>=6,'Selected diagnostic samples required');
   const groups=[];
   for(const identity of new Set(samples.map(s=>s.role+' / '+s.route))){
     const group=samples.filter(s=>s.role+' / '+s.route===identity);
     const result={identity};
-    for(const mode of ['intercept-all','direct-origin']){
+    for(const mode of referenceOnly?['intercept-all']:['intercept-all','direct-origin']){
       const arm=group.filter(s=>s.mode===mode);assert.equal(arm.length,6,'Six baseline pairs per group required');
       result[mode]=Object.fromEntries(['readyMs','entryMs','lastScriptMs','scriptCpuMs','prebootLongTaskMs','prebootTransferredBytes'].map(k=>[k,round(median(arm.map(s=>s[k])))]));
       result[mode].requestCount=round(median(arm.map(s=>s.chain.requestCount)));
       for(const key of ['peakConcurrentRequests','fetchWindowMs','idleWithinFetchWindowMs'])result[mode][key]=round(median(arm.map(s=>s.chain[key])));
       result[mode].medianWarmMs=round(median(arm.map(s=>s.warmMs)));
     }
+    if(!referenceOnly){
     const deltas=[];
     for(const round of new Set(group.map(s=>s.round))){
       const a=group.find(s=>s.round===round&&s.mode==='intercept-all'),b=group.find(s=>s.round===round&&s.mode==='direct-origin');
@@ -131,17 +132,18 @@ export function aggregateChainSamples(samples){
     }
     assert.equal(deltas.length,6);
     result.pairedDirectMinusInterceptMs={ready:round(median(deltas.map(d=>d.ready))),entry:round(median(deltas.map(d=>d.entry)))};
+    }
     groups.push(result);
   }
   const late=new Map();
-  for(const sample of direct)for(const path of new Set(sample.chain.lastChains.map(chain=>chain.at(-1).path))){
+  for(const sample of observed)for(const path of new Set(sample.chain.lastChains.map(chain=>chain.at(-1).path))){
     const leaf=sample.chain.lastChains.find(chain=>chain.at(-1).path===path).at(-1);
     const a=late.get(path)||{path,occurrences:0,ends:[],starts:[]};a.occurrences++;a.ends.push(leaf.end);a.starts.push(leaf.request);late.set(path,a);
   }
   const lastModules=[...late.values()].sort((a,b)=>b.occurrences-a.occurrences).slice(0,12).map(a=>({path:a.path,occurrences:a.occurrences,medianRequestMs:round(median(a.starts)),medianEndMs:round(median(a.ends))}));
-  const longest=direct.reduce((a,b)=>a.chain.lastResponseMs>b.chain.lastResponseMs?a:b);
-  return {sampleCount:samples.length,groups,lastModules,medianObservedParentCount:round(median(direct.map(s=>s.chain.observedParentCount))),
-    medianStaticParentCount:round(median(direct.map(s=>s.chain.staticParentCount))),
-    medianDuplicatePaths:round(median(direct.map(s=>s.chain.duplicatePaths.length))),
-    slowestDirectSample:{role:longest.role,route:longest.route,round:longest.round,lastChains:longest.chain.lastChains.slice(0,3)}};
+  const longest=observed.reduce((a,b)=>a.chain.lastResponseMs>b.chain.lastResponseMs?a:b);
+  return {sampleCount:samples.length,groups,lastModules,medianObservedParentCount:round(median(observed.map(s=>s.chain.observedParentCount))),
+    medianStaticParentCount:round(median(observed.map(s=>s.chain.staticParentCount))),
+    medianDuplicatePaths:round(median(observed.map(s=>s.chain.duplicatePaths.length))),
+    slowestObservedSample:{role:longest.role,route:longest.route,round:longest.round,lastChains:longest.chain.lastChains.slice(0,3)}};
 }
