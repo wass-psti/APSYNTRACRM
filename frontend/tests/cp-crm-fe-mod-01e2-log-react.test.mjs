@@ -143,7 +143,10 @@ test("Log uses the existing signed snapshot, React rendering, and delegated cont
   const end = app.indexOf("timeTrackerReactMarkup = renderTimeTrackerNative", begin);
   assert.ok(begin >= 0 && end > begin);
   assert.doesNotMatch(app.slice(begin, end), /\.rpc\s*\(|fetch\s*\(/);
-  assert.match(app.slice(begin, end), /timeTrackerLogRowsForSnapshot\(snapshot\)/);
+  assert.match(app.slice(begin, end), /timeTrackerLogRowsWithLeave\(snapshot,state\.ttReportLeave\?\.data\)/);
+  const log = readFileSync("frontend/time-tracker-log.js", "utf8");
+  assert.match(log, /export function timeTrackerLogRowsWithLeave\(snapshot,leave=null\)\{\s*const rows=timeTrackerLogRowsForSnapshot\(snapshot\)/,
+    "The display projection must still start with the authorized signed attendance rows");
   for (const name of ["TimeTrackerLogScreen", "TimeTrackerLogRegister", "TimeTrackerLogDetails", "TimeTrackerLogAdminFields", "TimeTrackerLogCorrectionEditors", "TimeTrackerLogAdminDialogs"]) {
     const source = readFileSync("frontend/apps/TimeTracker/ui/components/" + name + ".js", "utf8");
     assert.doesNotMatch(source, /dangerouslySetInnerHTML|\.innerHTML\s*=|\.rpc\s*\(|fetch\s*\(/, name);

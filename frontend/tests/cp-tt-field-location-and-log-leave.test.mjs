@@ -6,7 +6,7 @@ import {timeTrackerWorkNoteRule,isTimeTrackerWorkNoteRequired,isTimeTrackerField
  from '../time-tracker-offsite-note.js';
 import {timeTrackerLogLeaveRows,timeTrackerReportLeaveRows,TT_LEAVE_PAID_SHIFT_MS}
  from '../apps/TimeTracker/time-tracker-report-leave.js';
-import {timeTrackerLogRowsWithLeave,filterTimeTrackerLogRows,timeTrackerLogSummary,
+import {timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,filterTimeTrackerLogRows,timeTrackerLogSummary,
  timeTrackerLogCsv,TT_LOG_STATUSES} from '../time-tracker-log.js';
 import {buildManualAttendanceEntry} from '../apps/TimeTracker/time-tracker-manual-attendance.js';
 
@@ -147,8 +147,10 @@ test('the Log merges leave with attendance and leaves mutation rows untouched',(
  assert.equal(merged.length,5,'one attendance row plus four approved leave days');
  assert.equal(timeTrackerLogRowsWithLeave(snapshot,null).length,1,
   'without a leave read the Log is exactly as before');
- // Leave ids are distinct from attendance ids, so no admin lookup can match one.
+ // The actual mutation projection remains attendance-only, even after rendering leave.
+ assert.deepEqual(timeTrackerLogRowsForSnapshot(snapshot).map(r=>r.id),['a1']);
  assert.equal(merged.filter(r=>r.leave).every(r=>r.id.startsWith('leave:')),true);
+ assert.equal(timeTrackerLogRowsForSnapshot(snapshot).some(r=>r.leave),false);
 });
 
 test('leave rows answer the Log filters, counts and totals correctly',()=>{
