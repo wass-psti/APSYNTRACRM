@@ -109,7 +109,7 @@ export async function verifyRouteLoadingTargets({fixture,signIn,rpc,openWithoutL
     await review.click();
     await p.locator('#modal-form .frt-action-review').waitFor();
     await p.locator('.modal-close').first().click();
-    await p.locator('[data-action="frt-voucher-open"]').click();
+    await p.locator('[data-frt-detail-root]').getByRole('button',{name:'Disbursement Voucher',exact:true}).click();
     await p.locator('[data-frt-voucher-document]').waitFor();
     assert.ok((await p.locator('[data-frt-voucher-document]').innerText()).includes(title));
     console.log('CRM_ROUTE_TARGET_STAGE '+arm+' finance review and voucher passed');
