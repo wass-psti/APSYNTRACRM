@@ -51684,3 +51684,39 @@ html
   font-weight: var(--aps-peer-font-weight);
   line-height: 1.25;
 }
+
+/* The six TradeLink editors share these secondary peers and one primary save.
+   On phones keep the primary on its own row while the secondary pair matches. */
+html body #app#app#app .tl-reference-portal .tl-reference-document-toolbar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+html
+  body
+  #app#app#app
+  .tl-reference-portal
+  .tl-reference-document-toolbar
+  > button {
+  min-width: 0;
+  height: auto;
+  min-height: var(--aps-peer-height);
+  padding-inline: var(--aps-peer-pad-inline);
+  font-size: var(--aps-peer-font-size);
+  font-weight: var(--aps-peer-font-weight);
+  line-height: 1.25;
+  white-space: normal;
+}
+@media (max-width: 620px) {
+  html body #app#app#app .tl-reference-portal .tl-reference-document-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html
+    body
+    #app#app#app
+    .tl-reference-portal
+    .tl-reference-document-toolbar
+    > .tl-reference-save {
+    grid-column: 1 / -1;
+  }
+}

@@ -20,7 +20,7 @@ The 18 primary applications below come from WORK_MANAGEMENT_APPLICATIONS. Grand 
 | TimeTracker | Log date, clear and filter baseline alignment checked. | Clock, overtime, leave, reports, settings, signed GPS, all drawers/menus. |
 | Fund Tracker | Finance tracker filter pair checked. | Request form, approval, liquidation, attachments, accounting and role variants. |
 | FuelTrack+ | Requests filter actions checked. | LightFuels, receipts, registration, dialogs and app-specific role variants. |
-| TradeLink | Real React date-bar presets and Apply/Clear routing checked. | Six editors, record actions, finance/approval controls and all dropdown variants. |
+| TradeLink | Real React date-bar presets and Apply/Clear routing plus the action toolbar in all six editors checked. | Editor body actions, record menus, finance/approval controls and all dropdown variants. |
 | Paseo de Lomboy | Source candidates only. | Booking, courts, schedule, calendar, user profiles and management. |
 | Chatroom | Source candidates only. | Threads, composer, calls, attachment controls and management menus. |
 | FuelTrans Support Portal | Source candidates only. | Ticket queues, details, create/update, claims and reports. |

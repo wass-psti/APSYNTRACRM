@@ -266,6 +266,7 @@ const native = [
 ];
 let browser;
 let cases = 0;
+let editorGroups = 0;
 try {
   await server.listen();
   const base = "http://127.0.0.1:" + server.httpServer.address().port;
@@ -318,6 +319,70 @@ try {
         "tradelink-documents-apply-dates",
       );
       cases++;
+
+      // An action on the register may update the hash. Start each editor from a fresh fixture.
+      await page.goto(
+        base +
+          "/frontend/tests/fixtures/tradelink-document-editor-layout.html?editor-sizing=" +
+          width +
+          "-" +
+          theme,
+      );
+      await page.waitForFunction(
+        () => typeof window.renderDocumentEditorFixture === "function",
+      );
+      for (const module of [
+        "quotation",
+        "esi",
+        "packing",
+        "delivery",
+        "payment",
+        "po",
+      ]) {
+        await page.evaluate(
+          ({ theme, module }) =>
+            window.renderDocumentEditorFixture({
+              theme,
+              module,
+              section: "drafts",
+              manager: true,
+            }),
+          { theme, module },
+        );
+        const controls = page.locator(".tl-reference-document-toolbar");
+        await controls
+          .getByRole("button", { name: "Save", exact: true })
+          .waitFor();
+        const all = await readBoxes(controls.locator("button"));
+        const context =
+          "TradeLink " + module + " editor " + width + "/" + theme;
+        checkControls(all, {
+          context,
+          count: 3,
+          equalRow: width > 620,
+          equalWidth: width > 620,
+          width,
+        });
+        checkControls(all.slice(0, 2), {
+          context,
+          count: 2,
+          equalRow: true,
+          equalWidth: true,
+          width,
+        });
+        assert.ok(
+          all.every((button) => button.height >= (width <= 720 ? 44 : 40)),
+          context,
+        );
+        assert.deepEqual(
+          await controls
+            .locator("button")
+            .evaluateAll((nodes) => nodes.map((button) => button.disabled)),
+          [true, true, false],
+          context + ": permission-related disabled states unchanged",
+        );
+        editorGroups++;
+      }
 
       for (const pane of panes) {
         await page.setContent(
@@ -418,6 +483,7 @@ try {
     JSON.stringify({
       status: "PASS",
       buttonAlignmentCases: cases,
+      tradeLinkEditorCases: editorGroups,
       screenGroups:
         panes.length +
         native.reduce((count, app) => count + app.checks.length, 1),
