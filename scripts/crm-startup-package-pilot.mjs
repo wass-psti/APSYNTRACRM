@@ -3,6 +3,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import {rolldown} from 'rolldown';
 import {addStartupProbe} from './lib/crm-startup-timing.mjs';
+import {addMaterialSaveProbe} from './lib/material-save-probe.mjs';
 const {parse}=createRequire(import.meta.url)('acorn');
 const repo=process.cwd();
 const target=process.env.CRM_STARTUP_OUTPUT;
@@ -19,7 +20,7 @@ function scan(id){
  r.code=readFileSync(p,'utf8');
  if(process.env.CRM_STARTUP_PROFILE==='1'){
   const relativePath=new URL(id,origin).pathname.slice('/APSYNTRACRM'.length);
-  r.code=addStartupProbe(relativePath,r.code);
+  r.code=addMaterialSaveProbe(relativePath,addStartupProbe(relativePath,r.code));
   if(relativePath==='/frontend/app.js'){
    if(r.code.split(loader).length!==2)throw Error('Unexpected Board loader boundary');
    r.code=r.code.replace(loader,loader+'\n globalThis.mrhLegacyEntryCalls.push({boardId,tab});');

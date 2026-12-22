@@ -10,6 +10,7 @@ import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import {addStartupProbe} from './lib/crm-startup-timing.mjs';
 import {profileSharedStartupPairs} from './lib/crm-startup-signed-browser.mjs';
+import {addMaterialSaveProbe} from './lib/material-save-probe.mjs';
 import { MATERIAL_SOURCING_BOARD_ID as boardId } from '../frontend/material-sourcing-schema-plan.js';
 import { WORK_MANAGEMENT_WORKSPACE_ID as workspaceId } from '../frontend/workspace-identity.js';
 
@@ -95,7 +96,7 @@ const server=createServer(async(req,res)=>{
     if(!file.startsWith(root+sep)||(!controlOverride&&!(await stat(file)).isFile()))return res.writeHead(404).end();
     if(path==='/frontend/app.js'){
       const original=await readSource(file);
-      const source=startupProfile?addStartupProbe(path,original):original;
+      const source=startupProfile?addMaterialSaveProbe(path,addStartupProbe(path,original)):original;
       assert.equal(source.split(loader).length,2);
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
         source.replace(loader,loader+'\n globalThis.mrhLegacyEntryCalls.push({boardId,tab});'));
@@ -125,10 +126,14 @@ async function actor(label, role) {
   return {id,email,password,hasMaterialAccess:!!role};
 }
 
-async function signIn(user) {
+async function signIn(user,arm='candidate') {
   const context=await browser.newContext({serviceWorkers:'block'});
-  await context.addInitScript(()=>{globalThis.mrhLegacyEntryCalls=[];});
-  await context.route('**/*',route=>[origin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
+  await context.addInitScript(()=>{globalThis.mrhLegacyEntryCalls=[];globalThis.__mrhSaveTrace=[];});
+  await context.route('**/*',route=>{
+    const host=new URL(route.request().url()).origin;
+    if(host===origin)return route.continue({headers:{...route.request().headers(),[pilotHeader]:arm}});
+    return host===api?route.continue():route.abort();
+  });
   const page=await context.newPage();
   page.setDefaultTimeout(25000);
   await page.goto(origin+basePath+'/#/login');
@@ -190,6 +195,83 @@ async function openWithoutLegacy(session, hash, marker) {
   assert.deepEqual(await page.evaluate(()=>globalThis.mrhLegacyEntryCalls),[],hash);
 }
 
+
+async function compareSignedRegisterSaves(requestor,requester){
+  const control=await signIn(requestor,'control');
+  const sessions={control,candidate:requester};
+  const results=[];
+  try{
+    for(let round=1;round<=6;round++){
+      for(const arm of round%2?['control','candidate']:['candidate','control']){
+        const signed=sessions[arm],page=signed.page;
+        const title='Disposable save pair '+round+' '+arm+' '+randomUUID();
+        const form=page.locator('#mrh-add-material-form');
+        const errors=[];
+        const onError=error=>errors.push(error.name);
+        page.on('pageerror',onError);
+        try{
+          await openWithoutLegacy(signed,'#/material-sourcing/add',form);
+          await form.locator('[name=partNumber]').fill(title);
+          for(const [name,value] of [['brand','Disposable QA'],['description','Signed register save pair'],['quantity','1']]){
+            const field=form.locator('[name='+name+']');
+            if(await field.isEnabled())await field.fill(value);
+          }
+          const source=form.locator('[name=sourceType]');
+          if(await source.isEnabled())await source.selectOption('Local');
+          await page.evaluate(()=>{globalThis.__mrhSaveTrace=[];});
+          const started=await page.evaluate(()=>performance.now());
+          const [response]=await Promise.all([
+            page.waitForResponse(res=>new URL(res.url()).pathname.endsWith('/rpc/mrh_requestor_register_create_v1')&&
+              res.request().postDataJSON()?.p_part_number===title),
+            form.locator('[data-mrh-add-submit]').click(),
+          ]);
+          assert.equal(response.status(),200,'Signed browser save must return a successful response');
+          const receipt=await response.json();
+          assert.equal(receipt.status,'committed');
+          assert.equal(receipt.part_number,title);
+          let uiMs=null;
+          try{
+            const ready=await page.waitForFunction(({title})=>{
+              const form=document.querySelector('#mrh-add-material-form');
+              const row=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes(title)&&r.getClientRects().length);
+              const completed=globalThis.__mrhSaveTrace?.some(event=>event.stage==='finally-after-control');
+              return !form&&row&&completed?performance.now():0;
+            },{title},{timeout:5000});
+            uiMs=await ready.jsonValue()-started;
+          }catch(error){if(error.name!=='TimeoutError')throw error;}
+          const evidence=await page.evaluate(()=>({
+            hash:location.hash,formPresent:!!document.querySelector('#mrh-add-material-form'),
+            buttonText:document.querySelector('[data-mrh-add-submit]')?.textContent?.trim()??null,
+            buttonDisabled:document.querySelector('[data-mrh-add-submit]')?.disabled??null,
+            drawer:!!document.querySelector('.mrh-detail-drawer'),
+            trace:globalThis.__mrhSaveTrace,legacy:globalThis.mrhLegacyEntryCalls.length,
+          }));
+          assert.equal(evidence.legacy,0);
+          const readback=await rpc(signed,'mrh_native_ordinary_page',{p_limit:500});
+          assert.equal(readback.items.filter(row=>row.title===title&&row.id===receipt.item_id).length,1);
+          assert.equal(readback.items.filter(row=>row.title===title).length,1,'Save must create exactly one material');
+          const registerRow=page.locator('tr').filter({hasText:title}).first();
+          await openWithoutLegacy(signed,'#/material-sourcing',registerRow);
+          const after=await rpc(signed,'mrh_native_ordinary_page',{p_limit:500});
+          assert.equal(after.items.filter(row=>row.title===title&&row.id===receipt.item_id).length,1);
+          assert.equal(after.items.filter(row=>row.title===title).length,1);
+          const result={round,arm,uiMs,uiPass:uiMs!==null,persisted:true,duplicates:0,errors,evidence};
+          results.push(result);
+          console.log('CRM_MATERIAL_SAVE_PAIR '+JSON.stringify(result));
+        }finally{page.off('pageerror',onError);}
+      }
+    }
+    const summary={control:results.filter(x=>x.arm==='control'&&x.uiPass).length,
+      candidate:results.filter(x=>x.arm==='candidate'&&x.uiPass).length,
+      persisted:results.filter(x=>x.persisted).length,
+      duplicates:results.reduce((n,x)=>n+x.duplicates,0),
+      errors:results.reduce((n,x)=>n+x.errors.length,0)};
+    console.log('CRM_MATERIAL_SAVE_SUMMARY '+JSON.stringify(summary));
+    assert.deepEqual(summary,{control:6,candidate:6,persisted:12,duplicates:0,errors:0},
+      'Both exact arms must return to the register after all six signed saves');
+  }finally{await control.context.close();}
+}
+
 try{
   await db.connect();
   assert.equal((await db.query("select to_regprocedure('public.mrh_native_ordinary_page(integer,uuid,integer)') is not null as installed")).rows[0].installed,true,'Missing replayed Material Sourcing contract');
@@ -209,6 +291,7 @@ try{
   const scopedPage=await rpc(requester,'mrh_native_ordinary_page',{});
   assert.equal(scopedPage.role,'REQUESTOR');
   assert.equal(scopedPage.boardView,false,'Requestor received unexpected Board visibility');
+  await compareSignedRegisterSaves(requestor,requester);
 
   const title='Disposable Material '+randomUUID();
   const form=requester.page.locator('#mrh-add-material-form');

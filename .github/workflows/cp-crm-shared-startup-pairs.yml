@@ -32,6 +32,8 @@ jobs:
       - name: Prepare application hosts and opt-in package
         run: |
           node --test scripts/lib/crm-startup-timing.test.mjs frontend/tests/board-session-cache.test.mjs frontend/tests/material-sourcing-native-entry.test.mjs frontend/tests/material-sourcing-native-integration.test.mjs frontend/tests/notification-host.test.mjs frontend/tests/notification-navigation.test.mjs frontend/tests/notification-inbox-ui.test.mjs
+          node --check scripts/crm-startup-paired-acceptance.mjs
+          node --check scripts/lib/material-save-probe.mjs
           npm run pretest
           node scripts/crm-startup-package-pilot.mjs
       - name: Prepare Chromium
