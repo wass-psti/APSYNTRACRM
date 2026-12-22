@@ -5,6 +5,7 @@ on:
       - 'frontend/apps/Chatroom/**'
       - 'frontend/tests/chatroom-*.test.mjs'
       - 'scripts/cp-chatroom-01e-media-browser.mjs'
+      - 'scripts/cp-chatroom-ui-01a-browser.mjs'
       - 'scripts/build-chatroom-react-host.mjs'
       - 'scripts/chatroom-legacy-review/**'
       - 'scripts/package-cloudflare-assets.mjs'
@@ -42,6 +43,8 @@ jobs:
         run: node scripts/package-cloudflare-assets.mjs
       - name: Install browser
         run: npx playwright install --with-deps chromium
+      - name: Chatroom responsive and short dialog UI in disposable browser
+        run: node scripts/cp-chatroom-ui-01a-browser.mjs
       - name: Actual attachment UI in disposable browser
         run: |
           set -euo pipefail

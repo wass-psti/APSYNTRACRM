@@ -59,7 +59,7 @@ function rowMarkup(record,overdue,canArchive,automatic=false,creatorId=null,crea
 // document retains its single deterministic stylesheet; only this route adds
 // the scoped reference styles, once per document.
 export function ensureNativeMaterialSourcingStyles(doc){
- const href=new URL('./native-screen.css?v=cp-ms-ui-redesign-02a',import.meta.url).href;
+ const href=new URL('./native-screen.css?v=cp-ms-mobile-register-01',import.meta.url).href;
  const existing=Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).find(link=>link.href===href);
  if(existing)return existing;
  const link=doc.createElement('link');link.rel='stylesheet';link.href=href;doc.head.append(link);return link;
@@ -98,14 +98,15 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
    '<label class="mrh-tracker-overdue"><input type="checkbox" id="mrh-tracker-overdue"'+(filters.overdue?' checked':'')+'> <span>Overdue only</span></label>'+
    '<button type="button" class="mrh-export-csv" data-action="mrh-export-csv" title="Export only loaded public fields">'+materialIcon('download')+' Export CSV</button>'+
    '<span class="mrh-loaded-count" role="status">'+records.length+' of '+all.length+' loaded</span></div>'+
-   '<div class="ms-native-table-caption"><span class="ms-native-table-caption-title">Main group</span><small>'+(ordinaryOnly?'Scroll for more columns':'Scroll for sourcing and cost columns')+'</small></div>'+
+   '<div class="ms-native-table-caption"><span class="ms-native-table-caption-title">Main group</span><small>'+(ordinaryOnly?'Scroll for more columns':'Scroll for sourcing and cost columns')+'</small>'+
+   '<label class="ms-native-table-mode"><input class="ms-native-full-table" type="checkbox"'+(model.fullTable?' checked':'')+'> Show all columns</label></div>'+
    '<div class="ms-native-table-scroll mrh-tracker-table-scroll" role="region" aria-label="Horizontally scrollable materials table" tabindex="0"><table class="ms-native-table mrh-tracker-table"><thead><tr>'+headings+'</tr></thead><tbody aria-label="'+escape(projection.records[0]?.group||'Main group')+'">'+
    (records.length?records.map(({record,overdue,creatorId,creatorName})=>rowMarkup(record,overdue,options.canArchiveRestore===true,automatic,creatorId,creatorName,ordinaryOnly,features.canViewCommercial===true,features.canViewProcurement===true)).join(''):'<tr><td class="ms-native-empty-state" colspan="'+columns.length+'"><strong>No matching materials</strong><span>Adjust the search or filters to see more records.</span></td></tr>')+
    '</tbody></table></div></div>'+
    '<details class="ms-native-surface ms-native-archived" aria-label="Archived materials"><summary><span>Archived materials ('+fmt(archivedRows.length)+(projection.itemsComplete?'':' loaded')+')</span><span class="ms-native-archived-count">View archive</span></summary>'+
    (archivedRows.length?'<ul>'+archivedRows.map(row=>'<li><span><strong>'+escape(row.title)+'</strong><small>Archived '+escape(date(row.archived_at))+'</small></span>'+(options.canArchiveRestore===true?'<button type="button" class="secondary" data-action="mrh-native-restore" data-id="'+escape(row.id)+'" aria-label="Restore material '+escape(row.title)+'">Restore</button>':'')+'</li>').join('')+'</ul>':'<p>No archived Main group materials in the loaded records.</p>')+'</details>'+
   '</section>';
- return '<section class="mrh-tracker ms-native-sourcing ms-native-sourcing--redesign'+(adding?' ms-native-sourcing--add':'')+'" aria-label="Material Sourcing application">'+
+ return '<section class="mrh-tracker ms-native-sourcing ms-native-sourcing--redesign'+(adding?' ms-native-sourcing--add':'')+'" data-ms-full-table="'+model.fullTable+'" aria-label="Material Sourcing application">'+
   '<header class="ms-native-header"><div class="ms-native-brand"><span class="ms-native-logo">'+materialIcon('clipboard-list')+'</span><div><span class="ms-native-eyebrow">Procurement workspace</span><h2>Material Sourcing</h2><p>Manage your material register, requests, and supplier references.</p></div></div>'+
   '<div class="ms-native-header-actions">'+(adding?'':'<button type="button" class="secondary" data-action="refresh-board" aria-label="Refresh Material Sourcing">'+materialIcon('refresh-cw')+' Refresh</button>')+'</div></header>'+
   '<div class="ms-native-body">'+tabActions+(adding?'':

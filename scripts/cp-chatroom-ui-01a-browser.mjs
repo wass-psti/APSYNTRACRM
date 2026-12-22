@@ -41,13 +41,16 @@ async function mountFixture(theme) {
     "Ella Torres",
     "Paolo Diaz",
     "Bea Lim",
-    "Nico Ramos",
+    "Nico VandenBerghDelaCruzMontenegroSantosVillanueva-Ramos",
   ].map((name, i) => ({
     id: id(2, i + 1),
     name,
     hasPersonnel: true,
     isHead: false,
-    departmentName: ["Operations", "Design", "Sales"][i % 3],
+    departmentName:
+      i === 6
+        ? "ManufacturingEngineeringAndCommissioningPMO"
+        : ["Operations", "Design", "Sales"][i % 3],
     position: ["Project manager", "Designer", "Account lead"][i % 3],
   }));
   const timestamps = (i) =>
@@ -318,24 +321,132 @@ async function exercise(browser, width, theme) {
   await root.getByRole("dialog").waitFor();
   await capture("group");
   const people = root.getByRole("searchbox", { name: "Filter participants" });
+  await people.fill("VandenBergh");
+  const contact = root.locator(".chatroom-group-contact-option");
+  await contact.waitFor();
+  const geometry = await contact.evaluate((row) => {
+    const list = row.parentElement;
+    const clip = list.getBoundingClientRect();
+    const check = row.querySelector("input").getBoundingClientRect();
+    const text = [...row.querySelectorAll("strong, small")].flatMap(
+      (element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()];
+      },
+    );
+    return {
+      listWidth: list.clientWidth,
+      listScrollWidth: list.scrollWidth,
+      rightOverflow: Math.max(...text.map((box) => box.right)) - clip.right,
+      checkboxInside: check.left >= clip.left && check.right <= clip.right,
+    };
+  });
+  await capture("group-long-contact");
+  assert.ok(
+    geometry.checkboxInside &&
+      geometry.listScrollWidth <= geometry.listWidth + 1 &&
+      geometry.rightOverflow <= 1,
+    "Long directory label fits without horizontal scrolling: " +
+      JSON.stringify({ width, theme, geometry }),
+  );
+  await root.getByRole("checkbox").press("Space");
+  assert.equal(await root.getByRole("checkbox").isChecked(), true);
+  await root.getByRole("checkbox").press("Space");
+  assert.equal(await root.getByRole("checkbox").isChecked(), false);
+  if (width <= 390) {
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width, height: 420 });
+    const groupDialog = root.getByRole("dialog", {
+      name: "New group conversation",
+    });
+    const short = await groupDialog.evaluate((dialog) => {
+      window.scrollTo(0, 0);
+      dialog.scrollTop = 0;
+      const panel = dialog.getBoundingClientRect();
+      const close = dialog
+        .querySelector(".chatroom-group-dialog-header button")
+        .getBoundingClientRect();
+      return {
+        top: panel.top,
+        bottom: panel.bottom,
+        closeTop: close.top,
+        closeBottom: close.bottom,
+        viewport: innerHeight,
+        scroll: dialog.scrollHeight,
+        area: dialog.clientHeight,
+      };
+    });
+    if (process.env.CAPTURE)
+      await page.screenshot({
+        path: join(
+          process.env.CAPTURE,
+          "group-short-" + width + "-" + theme + ".png",
+        ),
+      });
+    assert.ok(
+      short.top >= 0 &&
+        short.bottom <= short.viewport + 1 &&
+        short.closeTop >= 0 &&
+        short.closeBottom <= short.viewport + 1,
+      "Group dialog and Close remain inside a short mobile viewport: " +
+        JSON.stringify({ width, theme, short }),
+    );
+    await groupDialog.evaluate((dialog) => {
+      dialog.scrollTop = dialog.scrollHeight;
+    });
+    assert.ok(
+      await groupDialog
+        .locator(".chatroom-group-dialog-actions")
+        .evaluate((actions) => {
+          const rect = actions.getBoundingClientRect();
+          const dialog = actions.closest(".chatroom-group-dialog");
+          const panel = dialog.getBoundingClientRect();
+          return (
+            rect.top >= panel.top - 1 &&
+            rect.bottom <= panel.bottom + 1 &&
+            rect.top >= 0 &&
+            rect.bottom <= innerHeight + 1 &&
+            window.scrollY === 0
+          );
+        }),
+      "Group actions reachable without scrolling the outer CRM page",
+    );
+    await page.setViewportSize(viewport);
+  }
   await people.fill("Maya");
   await root.getByRole("checkbox").check();
-  const backdrop=root.locator(".chatroom-group-dialog-backdrop");
-  const outside=await backdrop.evaluate(el=>{
-    const rect=el.getBoundingClientRect(),tree=el.getRootNode();
-    for(let y=Math.max(1,Math.ceil(rect.top)+1);y<Math.min(innerHeight,rect.bottom);y+=4)
-      for(let x=Math.max(1,Math.ceil(rect.left)+1);x<Math.min(innerWidth,rect.right);x+=4)
-        if(tree.elementFromPoint(x,y)===el)return {x,y};
+  const backdrop = root.locator(".chatroom-group-dialog-backdrop");
+  const outside = await backdrop.evaluate((el) => {
+    const rect = el.getBoundingClientRect(),
+      tree = el.getRootNode();
+    for (
+      let y = Math.max(1, Math.ceil(rect.top) + 1);
+      y < Math.min(innerHeight, rect.bottom);
+      y += 4
+    )
+      for (
+        let x = Math.max(1, Math.ceil(rect.left) + 1);
+        x < Math.min(innerWidth, rect.right);
+        x += 4
+      )
+        if (tree.elementFromPoint(x, y) === el) return { x, y };
     return null;
   });
-  if(outside)await page.mouse.click(outside.x,outside.y);
+  if (outside) await page.mouse.click(outside.x, outside.y);
   else {
-    await backdrop.dispatchEvent("pointerdown",{bubbles:true,cancelable:true});
-    await backdrop.dispatchEvent("mousedown",{bubbles:true,cancelable:true});
+    await backdrop.dispatchEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+    });
+    await backdrop.dispatchEvent("mousedown", {
+      bubbles: true,
+      cancelable: true,
+    });
   }
-  assert.equal(await root.getByRole("dialog").isVisible(),true);
-  assert.equal(await people.inputValue(),"Maya");
-  assert.equal(await root.getByRole("checkbox",{checked:true}).count(),1);
+  assert.equal(await root.getByRole("dialog").isVisible(), true);
+  assert.equal(await people.inputValue(), "Maya");
+  assert.equal(await root.getByRole("checkbox", { checked: true }).count(), 1);
   await people.fill("Paolo");
   assert.equal(await root.getByRole("checkbox").count(), 1);
   await people.press("Escape");

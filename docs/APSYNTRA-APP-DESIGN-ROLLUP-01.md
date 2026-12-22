@@ -37,3 +37,12 @@ Exact repository revision: `06c5e29c96cdfef82c7d6405eb251dc456bbf1d7`. Route inv
 [Impeccable](https://github.com/pbakaus/impeccable) treats operational screens as tools: familiar patterns, restraint and scanability.
 [Taste](https://github.com/Leonxlnx/taste-skill) informs clear hierarchy, intentional density and product-specific detail; marketing styling is not appropriate for business forms.
 [Emil Kowalski](https://github.com/emilkowalski/skills) informs short, purposeful interaction motion and avoiding decorative transitions on repeat work.
+
+## Batch 2 — compact register and short-screen dialog
+
+Baseline: `7089bb41e28cc34af5d15876006be637ca380822`. Disposable browser evidence, not signed production acceptance.
+
+- Material Sourcing: both the React register and native fallback show Part number, Source type and Qty at phone widths. Show all columns restores the original authorized table; it survives filtering/re-rendering. No duplicate register or extra reads. Verified 40 role, renderer, viewport and theme combinations plus six route cases; compact view fits the 260/330px scrollers at 320/390px, and full view retains its original columns, filtering, sorting, export and item controls.
+- Chatroom: the Create Group dialog stays within 320/390×420px viewports in both themes, with scrolling content and reachable actions. Eight ordinary viewport/theme cases and four short-screen cases passed; long contact names, keyboard navigation, focus, Escape and backdrop behavior remain usable. Add the browser regression to the existing pull-request-only Chatroom job; the production release matrix is unchanged.
+- Project Leads: ten disposable drawer layout cases and fifteen CRM navigation destinations using two fixture roles passed. No additional change justified by that evidence.
+- Focused regression: Material Sourcing 271 passed, one skipped; Chatroom 134 passed. No new runtime dependencies, data contracts, permissions or production writes.
