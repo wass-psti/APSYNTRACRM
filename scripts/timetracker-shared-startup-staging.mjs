@@ -258,8 +258,9 @@ async function compareClock(page,attendanceId){
    }
   },true);
  },{attendanceId});
- async function once(path){
+ async function once(path,pairIndex){
   const requests=[];
+  let phase='entry navigation';
   const capture=request=>{
    const match=new URL(request.url()).pathname.match(/\/rest\/v1\/rpc\/([^/]+)$/);
    if(!match)return;
@@ -270,13 +271,17 @@ async function compareClock(page,attendanceId){
   };
   page.on('request',capture);
   try{
-   await page.goto(origin+prefix+path+'?stage-sample='+randomUUID()+'#/time-tracker',{waitUntil:'domcontentloaded'});
+   await page.goto(origin+prefix+path+'?stage-sample='+randomUUID()+clock,{waitUntil:'domcontentloaded'});
+   phase='Clock control';
    await clockControl.waitFor();
    const button=await clockControl.evaluate(el=>({value:el.value,disabled:el.disabled}));
    if(!path)assert.equal(requests.filter(name=>name==='list_module_directory').length,1,
     'Start one signed Log directory lookup before the Clock control is ready');
+   phase='Log link';
    await logLink.click();
+   phase='Log row';
    await logRow.waitFor();
+   phase='DOM timing';
    await page.waitForFunction(()=>Number.isFinite(window.signedStageTiming?.log));
    const result=await page.evaluate(()=>window.signedStageTiming);
    assert.ok(Number.isFinite(result.clock)&&Number.isFinite(result.log));
@@ -288,7 +293,20 @@ async function compareClock(page,attendanceId){
       'timetracker_employee_department_for_clock','list_module_state'])
      assert.equal(requests.filter(name=>name===rpc).length,1,'One staged Clock/Log startup read: '+rpc);
    }
-   return {clock:Math.round(result.clock),log:Math.round(result.log),button};
+   const sample={clock:Math.round(result.clock),log:Math.round(result.log),button};
+   console.log('TT_STAGING_CLOCK_SAMPLE '+JSON.stringify({pair:pairIndex,variant:path||'bundle',...sample}));
+   return sample;
+  }catch(error){
+   const state=await page.evaluate(()=>({
+    hash:location.hash,view:document.querySelector('[data-tt-view]')?.getAttribute('data-tt-view'),
+    alerts:[...document.querySelectorAll('.tt-native [role="alert"], .tt-application [role="alert"]')]
+     .map(node=>node.textContent.trim().slice(0,150)).slice(0,3),
+    timing:window.signedStageTiming
+   })).catch(()=>null);
+   console.log('TT_STAGING_CLOCK_SAMPLE_FAILURE '+JSON.stringify({
+    pair:pairIndex,variant:path||'bundle',phase,state,requests
+   }));
+   throw error;
   }finally{page.off('request',capture);}
  }
  await page.goto(origin+prefix+'?stage-prime='+randomUUID()+clock);
@@ -297,7 +315,7 @@ async function compareClock(page,attendanceId){
   const pair={};
   for(const variant of index%2?['bundle','reference']:['reference','bundle']){
    if(await logRow.isVisible()){await clockLink.click();await clockControl.waitFor();}
-   pair[variant]=await once(variant==='reference'?'reference':'');
+   pair[variant]=await once(variant==='reference'?'reference':'',index+1);
   }
   assert.deepEqual(pair.bundle.button,pair.reference.button);
   pairs.push(pair);
