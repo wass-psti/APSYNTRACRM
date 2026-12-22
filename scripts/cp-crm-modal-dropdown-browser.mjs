@@ -34,9 +34,8 @@ try {
         const address = new URL(route.request().url());
         if (
           address.origin !== base ||
-          !/^\/(frontend|scripts\/fixtures)\/[a-z0-9_./-]+\.(js|css|html)$/i.test(
-            address.pathname,
-          )
+          !(/^\/(frontend|scripts\/fixtures)\/[a-z0-9_./-]+\.(js|css|html)$/i.test(address.pathname) ||
+            /^\/frontend\/assets\/fonts\/[a-z0-9_.-]+\.woff2$/i.test(address.pathname))
         )
           return route.abort();
         try {
@@ -46,7 +45,9 @@ try {
               ? "text/javascript"
               : address.pathname.endsWith(".css")
                 ? "text/css"
-                : "text/html",
+                : address.pathname.endsWith(".woff2")
+                  ? "font/woff2"
+                  : "text/html",
           });
         } catch {
           return route.fulfill({ status: 404 });
