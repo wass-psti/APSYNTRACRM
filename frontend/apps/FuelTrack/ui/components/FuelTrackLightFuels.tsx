@@ -1,15 +1,32 @@
+import { useMemo, useState } from "react";
 import { Input } from "../../../../react/ui/Input";
 import { FuelTrackIcon } from "./FuelTrackIcon";
+import { cn } from "../../../../react/ui/utils";
 import { Button } from "../../../../react/ui/Button";
 import type {FuelTrackApprovalModel,FuelTrackLightFuelsModel,FuelTrackReceiptLink,FuelTrackRefuelingDialog} from "../types";
 import { ApprovalCard } from "./FuelTrackApprovals";
 type Props={model:FuelTrackLightFuelsModel|null;actionEnabled:boolean;deleteEnabled?:boolean;receiptLink:FuelTrackReceiptLink|null;dialog:FuelTrackRefuelingDialog|null;busy:boolean;approvals?:FuelTrackApprovalModel|null;approvalActionEnabled?:boolean;selectedIds?:string[];deleteConfirm?:{ids:string[]}|null;cleanupPendingCount?:number;onSelectionChange?:(requestId:string,checked:boolean)=>void};
 const displayDate=(value:string)=>new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true}).format(new Date(value));
-function Metric({label,value}:{label:string;value:string|number}){return <div className="ft3-light-metric"><small>{label}</small><strong>{value}</strong></div>;}
+const relativeAge=(value:string)=>{
+ const started=Date.parse(value);
+ if(!Number.isFinite(started))return null;
+ const hours=Math.floor((Date.now()-started)/3600000);
+ return hours<0?null:hours;
+};
+const relativeLabel=(hours:number)=>hours<1?"<1h":hours<72?hours+"h":Math.floor(hours/24)+"d";
+/** CP-FT-MONDAY-PARITY-01: the reference queue ranks by how long a request has
+ * been waiting, so the oldest approved requests are refuelled first. */
+function WaitBadge({hours}:{hours:number|null}){
+ if(hours===null)return null;
+ const tone=hours>=168?"is-critical":hours>=24?"is-overdue":"is-fresh";
+ return <span className={cn("ft3-light-age",tone)} title={"Waiting "+relativeLabel(hours)}><FuelTrackIcon name="clock" /> {relativeLabel(hours)}</span>;
+}
+function Metric({label,value,icon,tone}:{label:string;value:string|number;icon:"activity"|"circle-check"|"chart-no-axes-column";tone:string}){return <div className={"ft3-light-metric ft3-light-metric-"+tone}><span className="ft3-light-metric-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span><div><small>{label}</small><strong>{value}</strong></div></div>;}
 function QueueCard({request:r,actionEnabled,deleteEnabled,isOwner,selectedIds,onSelectionChange}:{request:FuelTrackLightFuelsModel["queue"][number];actionEnabled:boolean;deleteEnabled:boolean;isOwner:boolean;selectedIds:string[];onSelectionChange?:(requestId:string,checked:boolean)=>void}){
  const canAct=actionEnabled&&r.actionable!==false&&Number.isSafeInteger(r.revision)&&(r.revision??0)>0,canDelete=deleteEnabled&&Number.isSafeInteger(r.revision)&&(r.revision??0)>0,awaiting=r.status==="Awaiting Refueling";
- return <article className="ft3-light-card" aria-label="Refueling request">
-  <div className="ft3-light-card-top">{deleteEnabled?<label className="ft3-delete-select"><input type="checkbox" data-ft3-delete-select="" data-id={r.id} checked={selectedIds.includes(r.id)} onChange={event=>onSelectionChange?.(r.id,event.currentTarget.checked)} data-ft3-react-delete-select="" aria-label={"Select request from "+r.requestor}/><span>Select</span></label>:null}<div className="ft3-light-card-person"><span className="ft3-light-card-icon" aria-hidden="true"><FuelTrackIcon name={r.type==="vehicle"?"fuel":"package-search"} /></span><div><span className="ft3-light-card-overline">FUEL REQUEST</span><h3>{r.requestor}</h3></div></div><span className="ft3-light-card-type">{r.type==="vehicle"?"Vehicle":"Container"}</span></div>
+ const waited=relativeAge(r.createdAt);
+ return <article className={cn("ft3-light-card",awaiting?"is-awaiting":"is-refueled",waited!==null&&waited>=24&&"is-overdue")} aria-label="Refueling request">
+  <div className="ft3-light-card-top">{deleteEnabled?<label className="ft3-delete-select"><input type="checkbox" data-ft3-delete-select="" data-id={r.id} checked={selectedIds.includes(r.id)} onChange={event=>onSelectionChange?.(r.id,event.currentTarget.checked)} data-ft3-react-delete-select="" aria-label={"Select request from "+r.requestor}/><span>Select</span></label>:null}<div className="ft3-light-card-person"><span className="ft3-light-card-icon" aria-hidden="true"><FuelTrackIcon name={r.type==="vehicle"?"fuel":"package-search"} /></span><div><span className="ft3-light-card-overline">FUEL REQUEST</span><h3>{r.requestor}</h3></div></div><span className="ft3-light-card-tags"><WaitBadge hours={waited}/><span className="ft3-light-card-type">{r.type==="vehicle"?"Vehicle":"Container"}</span></span></div>
   <div className="ft3-light-card-info"><div><span>Reference</span><strong>{r.reference}</strong></div><div><span>Submitted</span><strong>{displayDate(r.createdAt)}</strong></div></div>
   {r.purpose?<div className="ft3-light-purpose"><span>Request purpose</span><p>{r.purpose}</p></div>:null}
   <div className="ft3-light-card-status"><span className={"ft3-light-state"+(awaiting?" is-awaiting":"")}><FuelTrackIcon name="circle-dot" /> {r.status}</span></div>
@@ -66,19 +83,40 @@ function PendingApprovals({approvals,actionEnabled,busy}:{approvals:FuelTrackApp
 }
 export function FuelTrackLightFuels({model,actionEnabled,deleteEnabled=false,receiptLink,dialog,busy,approvals=null,approvalActionEnabled=false,selectedIds=[],deleteConfirm=null,cleanupPendingCount=0,onSelectionChange}:Props){
  const isOwner=model?.role==="User";
+ const [query,setQuery]=useState("");
+ const [kind,setKind]=useState<"all"|"vehicle"|"container">("all");
+ const [historyOpen,setHistoryOpen]=useState(false);
+ const needle=query.trim().toLocaleLowerCase();
+ const queue=useMemo(()=>{
+  const rows=model?.queue??[];
+  return rows.filter(r=>(kind==="all"||r.type===kind)&&
+   (!needle||[r.requestor,r.reference,r.status,r.purpose??""].join(" ").toLocaleLowerCase().includes(needle)));
+ },[model,kind,needle]);
+ const filtered=!!model&&queue.length!==model.queue.length;
  return <>
   <section className="ft3-light ft3-react-section" aria-labelledby="ft3-light-heading">
    <header className="ft3-light-head"><div><h2 id="ft3-light-heading">LightFuels</h2><p>{model?model.activeCount+" in queue · "+model.processedCount+" processed":"Queue and processing data unavailable"}</p></div><div className="ft3-light-head-actions">{deleteEnabled?<><Button variant="outline" size="sm" type="button" data-action="ft3-delete-select-all">Select All</Button><Button variant="outline" size="sm" type="button" data-action="ft3-delete-clear" disabled={!selectedIds.length}>Clear</Button><Button variant="destructive" size="sm" type="button" data-action="ft3-delete-selected" disabled={!selectedIds.length||busy}><FuelTrackIcon name="remove" /> Delete Selected ({selectedIds.length})</Button></>:null}<Button variant="outline" size="sm" type="button" data-action="refresh-board"><FuelTrackIcon name="refresh-cw" /> Refresh</Button>{deleteEnabled&&cleanupPendingCount>0?<Button variant="destructive" size="sm" type="button" data-action="ft3-delete-cleanup-retry" disabled={busy}>Retry receipt cleanup ({cleanupPendingCount})</Button>:null}</div></header>
    <aside className="ft3-light-reminder"><strong><FuelTrackIcon name="info" /> {isOwner?"Your refueling reminder":"Fuel attendant reminder"}</strong><p>{isOwner?"After approval, mark your own request Refueling Done, record the actual amount and fuel quantity, and attach your receipt.":"Mark a request as Refueling Done only after physical refueling. Then record required receipt and refueling details."}</p></aside>
    {model&&model.overdueCount!==null&&model.overdueCount>0?<p className="ft3-light-warning">{model.overdueCount} overdue requests require attention</p>:null}
-   <PendingApprovals approvals={approvals} actionEnabled={approvalActionEnabled} busy={busy}/>
-   <div className="ft3-light-metrics"><Metric label={"Active Queue"} value={model?model.activeCount:"—"}/><Metric label="Completed Today" value={model?(model.completedToday??"—"):"—"}/><Metric label={"Total Processed"} value={model?model.processedCount:"—"}/></div>
+   <div className="ft3-light-metrics"><Metric label="Active Queue" icon="activity" tone="queue" value={model?model.activeCount:"—"}/><Metric label="Session Done" icon="circle-check" tone="done" value={model?(model.completedToday??"—"):"—"}/><Metric label="Total Processed" icon="chart-no-axes-column" tone="processed" value={model?model.processedCount:"—"}/></div>
    {!model?<p className="ft3-light-unavailable" role="status">The signed LightFuels queue and refueling workflow are not connected. No request or completion totals are inferred from Board items, and no refueling operation was attempted.</p>:model.activeCount===0?<div className="ft3-light-empty"><h3>{"Queue clear"}</h3><p>{"No requests awaiting refueling."}</p></div>:<>
     <div className="ft3-light-queue-head"><div><span>ACTIVE REQUESTS</span><h3>Refueling queue</h3></div><strong>{model.activeCount} awaiting processing</strong></div>
-    <div className="ft3-light-queue">{model.queue.map(r=><QueueCard key={r.id} request={r} actionEnabled={actionEnabled} deleteEnabled={deleteEnabled} isOwner={isOwner} selectedIds={selectedIds} onSelectionChange={onSelectionChange}/>)}{model.activeCount>model.queue.length?<p>More queue records require a signed paginated response.</p>:null}</div>
+    <div className="ft3-light-queue-tools" role="search">
+     <label className="ft3-light-search" htmlFor="ft3-light-search"><FuelTrackIcon name="search" /><Input id="ft3-light-search" type="search" maxLength={120} value={query} placeholder="Search queue…" aria-label="Search the refueling queue" onChange={event=>setQuery(event.currentTarget.value)}/></label>
+     <div className="ft3-light-kinds" role="group" aria-label="Filter the queue by request type">
+      {([["all","All"],["vehicle","Vehicle"],["container","Container"]] as const).map(([key,label])=>
+       <button key={key} type="button" className={cn("ft3-light-kind",kind===key&&"is-active")} aria-pressed={kind===key} onClick={()=>setKind(key)}>{label}</button>)}
+     </div>
+    </div>
+    {queue.length?<div className="ft3-light-queue">{queue.map(r=><QueueCard key={r.id} request={r} actionEnabled={actionEnabled} deleteEnabled={deleteEnabled} isOwner={isOwner} selectedIds={selectedIds} onSelectionChange={onSelectionChange}/>)}</div>:
+     <div className="ft3-light-empty"><h3>No matching requests</h3><p>No request in the refueling queue matches this search or type filter.</p></div>}
+    {filtered?<p className="ft3-light-filter-note" role="status">Showing {queue.length} of {model.queue.length} loaded queue records.</p>:null}
+    {model.activeCount>model.queue.length?<p className="ft3-light-filter-note">More queue records require a signed paginated response.</p>:null}
    </>}
-   <section className="ft3-light-completed" aria-labelledby="ft3-light-history-title"><header className="ft3-light-history-head"><div><span className="ft3-light-history-eyebrow">TRANSACTION HISTORY</span><h3 id="ft3-light-history-title">Recently Completed</h3><p>Latest verified fuel transactions</p></div>{model?<span className="ft3-light-history-count">{model.processedCount} processed</span>:null}</header>
-    {model&&model.recent.length?<div className="ft3-light-table-scroll"><table className="ft3-light-history-table"><thead><tr>{deleteEnabled?<th scope="col">Select</th>:null}<th scope="col">Requestor</th><th scope="col">Vehicle / Container</th><th scope="col">Completed</th><th scope="col">Receipt</th></tr></thead><tbody>{model.recent.map(r=><CompletedRow key={r.id} request={r} actionEnabled={actionEnabled} deleteEnabled={deleteEnabled} receiptLink={receiptLink} selectedIds={selectedIds} onSelectionChange={onSelectionChange}/>)}</tbody></table></div>:<div className="ft3-light-completed-empty"><FuelTrackIcon name="circle-check" /><p>{model?"No completed transactions in the verified response.":"Completed records unavailable without a signed service."}</p></div>}
+   <PendingApprovals approvals={approvals} actionEnabled={approvalActionEnabled} busy={busy}/>
+   <section className="ft3-light-completed" aria-labelledby="ft3-light-history-title"><header className="ft3-light-history-head"><div><span className="ft3-light-history-eyebrow">TRANSACTION HISTORY</span><h3 id="ft3-light-history-title">Recently Completed</h3><p>Latest verified fuel transactions</p></div><div className="ft3-light-history-head-actions">{model?<span className="ft3-light-history-count">{model.processedCount} processed</span>:null}{model&&model.recent.length?<Button variant="outline" size="sm" type="button" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(open=>!open)}><FuelTrackIcon name={historyOpen?"chevron-left":"chevron-right"} /> {historyOpen?"Hide history":"Load history"}</Button>:null}</div></header>
+    {model&&model.recent.length&&!historyOpen?<p className="ft3-light-history-hint">Choose “Load history” to review the latest {model.recent.length} completed fuel transactions.</p>:null}
+    {model&&model.recent.length&&historyOpen?<div className="ft3-light-table-scroll"><table className="ft3-light-history-table"><thead><tr>{deleteEnabled?<th scope="col">Select</th>:null}<th scope="col">Requestor</th><th scope="col">Vehicle / Container</th><th scope="col">Completed</th><th scope="col">Receipt</th></tr></thead><tbody>{model.recent.map(r=><CompletedRow key={r.id} request={r} actionEnabled={actionEnabled} deleteEnabled={deleteEnabled} receiptLink={receiptLink} selectedIds={selectedIds} onSelectionChange={onSelectionChange}/>)}</tbody></table></div>:model&&model.recent.length?null:<div className="ft3-light-completed-empty"><FuelTrackIcon name="circle-check" /><p>{model?"No completed transactions in the verified response.":"Completed records unavailable without a signed service."}</p></div>}
    </section>
    <details className="ft3-light-guide"><summary>Refueling workflow requirements</summary><div className="ft3-light-guide-steps"><section><h3>1. Mark as Refueling Done</h3><p>{isOwner?"After approval, mark only your own request as Refueling Done.":"Confirm physical refueling is complete. This transition requires an authorized, audited server operation."}</p></section><section><h3>2. Enter Refueling &amp; Receipt Details</h3><p>Record the actual amount and fuel quantity. The invoice or receipt number and receipt photo remain optional.</p><p>{isOwner?"Attach the receipt to your own request in LightFuels.":"Complete the signed form inside the Refueling Done request card. Private receipt uploads are attached to the verified Board request."}</p></section></div></details>
   </section>

@@ -1,4 +1,5 @@
-const REACT_HOST_VERSION = "cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219";
+const REACT_HOST_VERSION =
+  "cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-01-20261223";
 const REACT_HOST_URL = new URL(
   "./apps/FuelTrack/ui/generated/fueltrack-react-host.js?v=" + REACT_HOST_VERSION,
   import.meta.url,
@@ -17,6 +18,29 @@ function loadFuelTrackReactStylesheet(container) {
   const documentRef = container?.ownerDocument;
   if (!documentRef?.head || typeof documentRef.createElement !== "function") {
     return Promise.reject(new Error("The FuelTrack document head is unavailable."));
+  }
+
+  // CP-FT-MONDAY-PARITY-01: the Fund Tracker / TradeLink reference typeface, so
+  // FuelTrack+ renders the same family as the rest of the CRM applications.
+  // Typeface only: text stays readable in the CRM fallback stack if the file
+  // cannot load, and the link is added once per document.
+  if (!documentRef.querySelector("link[data-ft-reference-fonts]")) {
+    const fonts = documentRef.createElement("link");
+    fonts.rel = "stylesheet";
+    fonts.href = new URL(
+      "./fund-tracker-fonts.css?v=" + REACT_HOST_VERSION,
+      import.meta.url,
+    ).href;
+    fonts.dataset.ftReferenceFonts = "loading";
+    fonts.addEventListener(
+      "load",
+      () => {
+        fonts.dataset.ftReferenceFonts = "ready";
+      },
+      { once: true },
+    );
+    fonts.addEventListener("error", () => fonts.remove(), { once: true });
+    documentRef.head.append(fonts);
   }
 
   let link = documentRef.querySelector("link[data-ft-react-styles]");

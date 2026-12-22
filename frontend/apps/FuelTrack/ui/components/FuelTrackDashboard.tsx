@@ -1,5 +1,7 @@
+import { useMemo, useState } from "react";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
+import { cn } from "../../../../react/ui/utils";
 import type {
   FuelTrackDashboardModel,
   FuelTrackSignedSnapshot,
@@ -386,12 +388,41 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
     ? numberFormat.format(Number(financialSummary.totalLiters)) + " L"
     : "—";
 
+  // CP-FT-MONDAY-PARITY-01 — the reference dashboard filters the recent list in
+  // place. Purely a view filter over the rows the signed read already returned.
+  const [recentFilter, setRecentFilter] = useState<string>("all");
+  const recentChips = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of snapshot.rows) {
+      counts.set(row.state, (counts.get(row.state) || 0) + 1);
+    }
+    return [
+      { key: "all", label: "All", count: snapshot.rows.length },
+      ...signedStatuses
+        .filter((status) => (counts.get(status.key) || 0) > 0)
+        .map((status) => ({
+          key: status.key as string,
+          label: status.label as string,
+          count: counts.get(status.key) || 0,
+        })),
+    ];
+  }, [snapshot]);
+  const recentRows = useMemo(
+    () => (recentFilter === "all"
+      ? snapshot.rows
+      : snapshot.rows.filter((row) => row.state === recentFilter)
+    ).slice(0, 8),
+    [snapshot, recentFilter],
+  );
+
   return (
     <div className="ft3-dashboard ft3-signed-rich ft3-dashboard-view">
       <section className="ft3-dashboard-hero" aria-label="Fuel operations summary">
         <div className="ft3-dashboard-hero-top">
           <div>
-            <span className="ft3-dashboard-kicker">FUEL CONTROL / VERIFIED OPERATIONS</span>
+            <span className="ft3-dashboard-kicker">
+              <FuelTrackIcon name="layout-dashboard" /> {manilaGreeting()}
+            </span>
             <h2>Fuel operations at a glance</h2>
             <p>{sharedSummaryAvailable
               ? "Shared workspace request status and authorized financial totals"
@@ -462,7 +493,18 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
           Shared workspace summary unavailable. The figures below reflect only the existing authorized view.
         </p>
       ) : null}
-      <SignedStatusPanel snapshot={snapshot} sharedSummaryAvailable={sharedSummaryAvailable} />
+      <div className="ft3-dashboard-insight-grid">
+        <SignedStatusPanel snapshot={snapshot} sharedSummaryAvailable={sharedSummaryAvailable} />
+        <section className="ft3-panel ft3-dashboard-leaderboard" aria-label="Requestor leaderboard">
+          <header className="ft3-panel-head">
+            <div>
+              <h3>Requestor activity</h3>
+              <p>Who is submitting the fuel requests in this response</p>
+            </div>
+          </header>
+          <TopRequestors snapshot={snapshot} />
+        </section>
+      </div>
 
       <section className="ft3-panel ft3-dashboard-recent">
         <header className="ft3-panel-head">
@@ -477,6 +519,22 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
           <Button asChild variant="ghost" size="sm" className="ft3-text-link tw:h-auto tw:p-0"><a href="#/fueltrack/requests">View all requests <FuelTrackIcon name="arrow-right" /></a></Button>
         </header>
         {snapshot.rows.length > 0 ? (
+          <div className="ft3-dashboard-recent-filters" role="group" aria-label="Filter recent fuel requests by status">
+            {recentChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                className={cn("ft3-dashboard-recent-chip", "is-" + chip.key, recentFilter === chip.key && "is-active")}
+                aria-pressed={recentFilter === chip.key}
+                onClick={() => setRecentFilter(chip.key)}
+              >
+                <span>{chip.label}</span>
+                <strong>{numberFormat.format(chip.count)}</strong>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {recentRows.length > 0 ? (
           <div className="ft3-recent-scroll">
             <table className="ft3-recent-table ft3-signed-table">
               <thead>
@@ -488,7 +546,7 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
                 </tr>
               </thead>
               <tbody>
-                {snapshot.rows.slice(0, 8).map((row) => (
+                {recentRows.map((row) => (
                   <tr key={row.id}>
                     <td><strong className="ft3-request-title">{row.requestor_name}</strong></td>
                     <td>
@@ -515,11 +573,80 @@ function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
           </div>
         ) : (
           <div className="ft3-empty">
-            <strong>No fuel requests in this signed response</strong>
-            <p>Submitted requests will appear after they are saved.</p>
+            <strong>{snapshot.rows.length ? "No requests with this status" : "No fuel requests in this signed response"}</strong>
+            <p>{snapshot.rows.length
+              ? "Choose another status to see the loaded requests."
+              : "Submitted requests will appear after they are saved."}</p>
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+
+/** CP-FT-MONDAY-PARITY-01 — the reference dashboard opens with a greeting, so
+ * the operator sees whose workspace this is before the figures. Manila-local,
+ * matching every other date on this screen. */
+function manilaGreeting() {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-PH", {
+      timeZone: "Asia/Manila",
+      hour: "numeric",
+      hour12: false,
+    }).format(new Date()),
+  );
+  if (!Number.isFinite(hour)) return "WELCOME";
+  if (hour < 12) return "GOOD MORNING";
+  if (hour < 18) return "GOOD AFTERNOON";
+  return "GOOD EVENING";
+}
+
+function requestorInitials(name: string) {
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((part) => Array.from(part)[0] || "").join("").toUpperCase() || "A";
+}
+
+/** Counts only the verified rows already returned by the signed read. No
+ * request totals are inferred for requestors outside that response. */
+function TopRequestors({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
+  const leaders = useMemo(() => {
+    const tally = new Map<string, number>();
+    for (const row of snapshot.rows) {
+      const name = String(row.requestor_name || "").trim();
+      if (!name) continue;
+      tally.set(name, (tally.get(name) || 0) + 1);
+    }
+    return [...tally.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 5);
+  }, [snapshot]);
+
+  if (!leaders.length) return null;
+  const top = leaders[0][1] || 1;
+
+  return (
+    <div className="ft3-dashboard-requestors" aria-label="Top requestors">
+      <span className="ft3-dashboard-requestors-label">
+        <FuelTrackIcon name="users" /> TOP REQUESTORS
+      </span>
+      <ol className="ft3-dashboard-requestor-list">
+        {leaders.map(([name, count]) => (
+          <li className="ft3-dashboard-requestor" key={name}>
+            <span className="ft3-dashboard-requestor-avatar" aria-hidden="true">
+              {requestorInitials(name)}
+            </span>
+            <span className="ft3-dashboard-requestor-name">{name}</span>
+            <span className="ft3-dashboard-requestor-bar" aria-hidden="true">
+              <span style={{ width: Math.round(count / top * 100) + "%" }} />
+            </span>
+            <strong className="ft3-dashboard-requestor-count">{count}</strong>
+          </li>
+        ))}
+      </ol>
+      <small className="ft3-dashboard-requestors-note">
+        Counted from the {snapshot.rows.length} records in this signed response.
+      </small>
     </div>
   );
 }

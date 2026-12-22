@@ -59,6 +59,8 @@ export type FuelTrackSignedRequest = {
   requestor_name: string;
   created_at: string;
   updated_at?: string;
+  completed_at?: string | null;
+  reference?: string | null;
   is_mine?: boolean;
   summary_only?: boolean;
   details: {

@@ -1,4 +1,6 @@
+import { useMemo, useState } from "react";
 import { Input } from "../../../../react/ui/Input";
+import { cn } from "../../../../react/ui/utils";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
 import type { FuelTrackApprovalModel, FuelTrackApprovalRequest } from "../types";
@@ -54,8 +56,63 @@ export function ApprovalCard({request:r,index,actionEnabled}:{request:FuelTrackA
 function Metric({value,label,icon,tone}:{value:string|number;label:string;icon: FuelTrackIconName;tone:string}) {
   return <article className={"ft3-approval-metric ft3-approval-metric-"+tone}><span className="ft3-approval-metric-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span><div><small>{label}</small><strong>{value}</strong></div></article>;
 }
+
+/** CP-FT-MONDAY-PARITY-01 — the reference decision centre lists its keyboard
+ * path next to the queue, so a reviewer can work a long queue without the
+ * mouse. These mirror the shortcuts the existing approval screen already
+ * handles; nothing new is bound here. */
+function KeyboardShortcuts() {
+  const shortcuts = [
+    { keys: "\u2191 \u2193", action: "Navigate requests" },
+    { keys: "Enter", action: "Expand or collapse" },
+    { keys: "A", action: "Approve focused" },
+    { keys: "R", action: "Reject focused" },
+  ];
+  return (
+    <section className="ft3-approvals-shortcuts" aria-label="Keyboard shortcuts">
+      <span className="ft3-approvals-shortcuts-label">Keyboard shortcuts</span>
+      <dl>
+        {shortcuts.map((shortcut) => (
+          <div key={shortcut.action}>
+            <dt><kbd>{shortcut.keys}</kbd></dt>
+            <dd>{shortcut.action}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+const QUEUE_ORDERS = [
+  { key: "newest", label: "Newest" },
+  { key: "oldest", label: "Oldest" },
+  { key: "urgency", label: "Urgency" },
+  { key: "name", label: "Name" },
+] as const;
+
+type QueueOrder = (typeof QUEUE_ORDERS)[number]["key"];
+
+function sortPending(pending: FuelTrackApprovalRequest[], order: QueueOrder) {
+  const rows = [...pending];
+  const at = (value: string) => {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  if (order === "oldest") return rows.sort((a, b) => at(a.createdAt) - at(b.createdAt));
+  // Urgency is simply how long a request has been waiting for a decision.
+  if (order === "urgency") return rows.sort((a, b) => at(a.createdAt) - at(b.createdAt));
+  if (order === "name") {
+    return rows.sort((a, b) =>
+      String(a.requestorName || "").localeCompare(String(b.requestorName || "")) ||
+      at(b.createdAt) - at(a.createdAt));
+  }
+  return rows.sort((a, b) => at(b.createdAt) - at(a.createdAt));
+}
+
 export function FuelTrackApprovals({model,actionEnabled,busy=false}:Props) {
   const rate=model&&model.decisionsToday>0?Math.round(model.approvedToday/model.decisionsToday*100)+"%":"—";
+  const [order,setOrder]=useState<QueueOrder>("newest");
+  const pending=useMemo(()=>sortPending(model?.pending??[],order),[model,order]);
   return <section className="ft3-approvals ft3-react-section" aria-labelledby="ft3-approvals-heading">
     <header className="ft3-approvals-heading"><div className="ft3-approvals-heading-main">
       <span className="ft3-approval-eyebrow">FUEL OPERATIONS / DECISION CENTER</span>
@@ -71,7 +128,11 @@ export function FuelTrackApprovals({model,actionEnabled,busy=false}:Props) {
       <Metric value={model?model.decisionsToday:"—"} label="Decisions today" icon="activity" tone="decisions"/>
       <Metric value={rate} label="Approval rate" icon="clock" tone="rate"/>
     </div>
-    <div className="ft3-approvals-sort" aria-label="Queue ordering"><span>Queue order</span><span>Newest submissions first</span></div>
+    <KeyboardShortcuts/>
+    <div className="ft3-approvals-sort" role="group" aria-label="Queue ordering"><span>Queue order</span>
+      {QUEUE_ORDERS.map(option=>
+        <button key={option.key} type="button" className={cn("ft3-approvals-sort-option",order===option.key&&"is-active")} aria-pressed={order===option.key} onClick={()=>setOrder(option.key)}>{option.label}</button>)}
+    </div>
     {!model?<div className="ft3-approval-unavailable" role="status"><span className="ft3-approval-unavailable-icon" aria-hidden="true"><FuelTrackIcon name="clock" /></span><div>
       <span className="ft3-approval-eyebrow">SIGNED DATA NOT VERIFIED</span><h3>Approval queue unavailable</h3>
       <p>Approval statistics and pending requests are unavailable until the signed FuelTrack approval service is connected. No decision or delegation was attempted.</p>
@@ -79,8 +140,8 @@ export function FuelTrackApprovals({model,actionEnabled,busy=false}:Props) {
     <div className="ft3-approvals-queue" role="region" aria-label="Pending approval requests">
       <div className="ft3-approvals-queue-heading"><div><span className="ft3-approval-queue-label">REVIEW QUEUE</span><h3>Awaiting your decision</h3><p>{model.pendingCount} request{model.pendingCount===1?"":"s"} waiting for an approval decision</p></div><span className="ft3-approval-queue-count">{model.pendingCount} pending</span></div>
       {busy?<p className="ft3-approval-readonly" role="status">Saving decision…</p>:!actionEnabled?<p className="ft3-approval-readonly">Review actions are unavailable until the existing signed decision workflow is ready.</p>:null}
-      <ul className="ft3-approval-cards">{model.pending.map((request,index)=><ApprovalCard key={request.id} request={request} index={index} actionEnabled={actionEnabled}/>)}</ul>
-      {model.pendingCount>model.pending.length?<p className="ft3-approval-pagination-note">Additional requests require a signed paginated response.</p>:null}
+      <ul className="ft3-approval-cards">{pending.map((request,index)=><ApprovalCard key={request.id} request={request} index={index} actionEnabled={actionEnabled}/>)}</ul>
+      {model.pendingCount>pending.length?<p className="ft3-approval-pagination-note">Additional requests require a signed paginated response.</p>:null}
     </div>}
   </section>;
 }
