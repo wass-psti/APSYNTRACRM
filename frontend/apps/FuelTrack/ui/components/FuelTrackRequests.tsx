@@ -438,6 +438,65 @@ function BoardRequests({
   );
 }
 
+/** CP-FT-MONDAY-PARITY-01 — the reference register shows each request's progress
+ * through the existing signed workflow: a request is submitted, an Admin
+ * approves it, it waits for refueling, and it closes once the receipt and
+ * refueling details are recorded. Stage dates come only from the verified row;
+ * nothing is inferred for a stage the record has not reached. */
+const LIFECYCLE_STAGES = [
+  { key: "submitted", label: "Submitted" },
+  { key: "approved", label: "Approved" },
+  { key: "refueling_done", label: "Refueling Done" },
+  { key: "completed", label: "Completed" },
+] as const;
+
+function RequestLifecycle({ row }: { row: FuelTrackSignedRequest }) {
+  const rejected = row.state === "rejected";
+  const reachedIndex = rejected
+    ? 0
+    : LIFECYCLE_STAGES.findIndex((stage) => stage.key === row.state);
+  const updated = row.updated_at || row.created_at;
+
+  return (
+    <div className="ft3-request-lifecycle" aria-label="Request lifecycle">
+      <span className="ft3-request-lifecycle-label">REQUEST LIFECYCLE</span>
+      <ol className={cn("ft3-request-lifecycle-track", rejected && "is-rejected")}>
+        {LIFECYCLE_STAGES.map((stage, index) => {
+          const done = reachedIndex >= 0 && index < reachedIndex;
+          const current = index === reachedIndex;
+          const at = index === 0
+            ? row.created_at
+            : current
+              ? updated
+              : null;
+          return (
+            <li
+              key={stage.key}
+              className={cn(
+                "ft3-request-lifecycle-stage",
+                done && "is-done",
+                current && "is-current",
+              )}
+              aria-current={current ? "step" : undefined}
+            >
+              <span className="ft3-request-lifecycle-dot" aria-hidden="true" />
+              <span className="ft3-request-lifecycle-copy">
+                <strong>{stage.label}</strong>
+                <small>{at ? formatSignedDate(at) : "\u2014"}</small>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {rejected ? (
+        <p className="ft3-request-lifecycle-note" role="status">
+          This request was rejected on {formatSignedDate(updated)} and did not enter the refueling queue.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function SignedRequestDetails({ row }: { row: FuelTrackSignedRequest }) {
   const summaryOnly = row.summary_only === true;
   const reference = signedReference(row);
@@ -494,6 +553,7 @@ function SignedRequestDetails({ row }: { row: FuelTrackSignedRequest }) {
           {summaryOnly ? "Summary only" : reference}
         </span>
       </header>
+      <RequestLifecycle row={row} />
       <div className="ft3-request-detail-grid">
         {visibleFields.map(([label, value]) => (
           <div className="ft3-request-detail-field" key={label}>
@@ -705,6 +765,7 @@ function SignedRequests({
                   <th scope="col">Request</th>
                   <th scope="col">Type</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Refueled at</th>
                   <th scope="col">Submitted</th>
                   <th scope="col"><span className="ft3-visually-hidden">Details</span></th>
                 </tr>
@@ -752,6 +813,18 @@ function SignedRequests({
                             {signedStateLabels[row.state] || "Unknown"}
                           </span>
                         </td>
+                        <td data-label="Refueled at">
+                          {row.state === "completed" || row.state === "refueling_done" ? (
+                            <span className="ft3-request-refueled">
+                              <FuelTrackIcon name="fuel" />
+                              <time dateTime={row.completed_at || row.updated_at || row.created_at}>
+                                {formatSignedDate(row.completed_at || row.updated_at || row.created_at)}
+                              </time>
+                            </span>
+                          ) : (
+                            <span className="ft3-request-refueled is-pending" aria-label="Not refueled yet">{"\u2014"}</span>
+                          )}
+                        </td>
                         <td data-label="Submitted">
                           <time dateTime={row.created_at}>{formatSignedDate(row.created_at)}</time>
                         </td>
@@ -773,7 +846,7 @@ function SignedRequests({
                       </tr>
                       {expanded ? (
                         <tr className="ft3-request-detail-row" key={row.id + "-detail"}>
-                          <td colSpan={5}><SignedRequestDetails row={row} /></td>
+                          <td colSpan={6}><SignedRequestDetails row={row} /></td>
                         </tr>
                       ) : null}
                     </Fragment>

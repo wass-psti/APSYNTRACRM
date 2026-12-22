@@ -331,3 +331,731 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-react-app :is(.ft3
   #fueltrack-react-host .ft3-refuel-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #fueltrack-react-host .ft3-refuel-quick > button { min-height: 44px; }
 }
+
+/* ===========================================================================
+   CP-FT-MONDAY-PARITY-01 — FuelTrack+ reference parity.
+
+   One typeface, one rhythm, one set of state colours across all seven
+   workspaces, and a layout that collapses cleanly from a wide desktop shell
+   to a phone. Everything is scoped to the FuelTrack React host, so no other
+   CRM application is restyled. Colours resolve through the existing --ft3-*
+   tokens so dark mode and the CRM fallback stack keep working.
+   =========================================================================== */
+
+#fueltrack-react-host .ft3-react-app {
+  /* The Fund Tracker / TradeLink reference typeface. The CRM shell applies
+     `font-family: var(--aps-font-body) !important` to every element, so
+     rebinding both tokens inside this subtree is what actually changes the
+     family. Text stays readable in the CRM stack if the font cannot load. */
+  --ft3-font-ui: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --aps-font-body: var(--ft3-font-ui);
+  --aps-font-heading: var(--ft3-font-ui);
+  font-family: var(--ft3-font-ui);
+  font-variant-numeric: tabular-nums;
+
+  --ft3-good: #1f8a60;
+  --ft3-good-bg: #e8f7f0;
+  --ft3-warn: #946a12;
+  --ft3-warn-bg: #fdf4e0;
+  --ft3-bad: #c2414c;
+  --ft3-bad-bg: #fcf0f1;
+  --ft3-info: #2b6fa8;
+  --ft3-info-bg: #ebf4fb;
+}
+
+/* SVG text is excluded from the shell rule above, so set it here. */
+#fueltrack-react-host .ft3-react-app svg text { font-family: var(--ft3-font-ui); }
+
+/* --- Shell ---------------------------------------------------------------- */
+@media (max-width: 760px) {
+  #fueltrack-react-host .ft3-app-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px 16px 14px;
+  }
+  #fueltrack-react-host .ft3-app-identity { justify-content: flex-start; }
+  #fueltrack-react-host .ft3-preflight { padding: 10px 16px; }
+  #fueltrack-react-host .ft3-app-tabs { padding: 8px 12px 0; }
+  #fueltrack-react-host .ft3-app-body { padding: 16px 14px 22px; }
+  #fueltrack-react-host .ft3-react-app { border-radius: 16px; }
+}
+
+/* --- Dashboard: greeting, leaderboard, transaction filters ---------------- */
+#fueltrack-react-host .ft3-dashboard-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#fueltrack-react-host .ft3-dashboard-kicker .ft3-lucide {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+#fueltrack-react-host .ft3-dashboard-insight-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1040px) {
+  #fueltrack-react-host .ft3-dashboard-insight-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+#fueltrack-react-host .ft3-dashboard-requestors {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 18px 18px;
+}
+#fueltrack-react-host .ft3-dashboard-requestors-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #6c7d8e;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+}
+#fueltrack-react-host .ft3-dashboard-requestors-label .ft3-lucide {
+  inline-size: 14px;
+  block-size: 14px;
+}
+#fueltrack-react-host .ft3-dashboard-requestor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#fueltrack-react-host .ft3-dashboard-requestor {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 68px auto;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}
+#fueltrack-react-host .ft3-dashboard-requestor-avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 9px;
+  background: #e8f3f5;
+  color: #126f80;
+  font-size: 10px;
+  font-weight: 750;
+}
+#fueltrack-react-host .ft3-dashboard-requestor-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: #2c3e4f;
+  font-size: 12.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#fueltrack-react-host .ft3-dashboard-requestor-bar {
+  block-size: 6px;
+  border-radius: 99px;
+  background: #eaf0f4;
+  overflow: hidden;
+}
+#fueltrack-react-host .ft3-dashboard-requestor-bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #4fb0a6, #167d8d);
+}
+#fueltrack-react-host .ft3-dashboard-requestor-count {
+  color: #1f2d3d;
+  font-size: 13px;
+  font-weight: 760;
+}
+#fueltrack-react-host .ft3-dashboard-requestors-note {
+  color: #87939f;
+  font-size: 10.5px;
+}
+@media (max-width: 420px) {
+  #fueltrack-react-host .ft3-dashboard-requestor { grid-template-columns: 26px minmax(0, 1fr) auto; }
+  #fueltrack-react-host .ft3-dashboard-requestor-bar { display: none; }
+}
+
+#fueltrack-react-host .ft3-dashboard-recent-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 18px 14px;
+}
+#fueltrack-react-host .ft3-dashboard-recent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--ft3-border);
+  border-radius: 999px;
+  background: #fff;
+  color: #5d6e80;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#fueltrack-react-host .ft3-dashboard-recent-chip strong {
+  color: #42566a;
+  font-size: 11px;
+  font-weight: 780;
+}
+#fueltrack-react-host .ft3-dashboard-recent-chip:hover { border-color: #a9cdd4; background: #f1f8f9; }
+#fueltrack-react-host .ft3-dashboard-recent-chip.is-active {
+  border-color: #167d8d;
+  background: #e8f5f6;
+  color: #10606f;
+}
+#fueltrack-react-host .ft3-dashboard-recent-chip.is-active strong { color: #10606f; }
+#fueltrack-react-host .ft3-dashboard-recent-chip.is-completed.is-active,
+#fueltrack-react-host .ft3-dashboard-recent-chip.is-approved.is-active {
+  border-color: var(--ft3-good);
+  background: var(--ft3-good-bg);
+  color: var(--ft3-good);
+}
+#fueltrack-react-host .ft3-dashboard-recent-chip.is-submitted.is-active {
+  border-color: var(--ft3-warn);
+  background: var(--ft3-warn-bg);
+  color: var(--ft3-warn);
+}
+#fueltrack-react-host .ft3-dashboard-recent-chip.is-rejected.is-active {
+  border-color: var(--ft3-bad);
+  background: var(--ft3-bad-bg);
+  color: var(--ft3-bad);
+}
+
+/* --- All Requests: lifecycle timeline and refueling column ---------------- */
+#fueltrack-react-host .ft3-request-lifecycle {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--ft3-border);
+  border-radius: 14px;
+  background: #fbfdfe;
+}
+#fueltrack-react-host .ft3-request-lifecycle-label {
+  color: #6c7d8e;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+}
+#fueltrack-react-host .ft3-request-lifecycle-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#fueltrack-react-host .ft3-request-lifecycle-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+  padding-inline-end: 10px;
+}
+/* The connector runs between the dots, not past the final stage. */
+#fueltrack-react-host .ft3-request-lifecycle-stage::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline: 14px -10px;
+  block-size: 2px;
+  border-radius: 2px;
+  background: #e2eaf0;
+}
+#fueltrack-react-host .ft3-request-lifecycle-stage:last-child::before { display: none; }
+#fueltrack-react-host .ft3-request-lifecycle-stage.is-done::before { background: #4fb0a6; }
+#fueltrack-react-host .ft3-request-lifecycle-dot {
+  position: relative;
+  z-index: 1;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 2px solid #d4dee6;
+  border-radius: 50%;
+  background: #fff;
+}
+#fueltrack-react-host .ft3-request-lifecycle-stage.is-done .ft3-request-lifecycle-dot {
+  border-color: #167d8d;
+  background: #167d8d;
+}
+#fueltrack-react-host .ft3-request-lifecycle-stage.is-current .ft3-request-lifecycle-dot {
+  border-color: #167d8d;
+  background: #fff;
+  box-shadow: 0 0 0 4px #167d8d26;
+}
+#fueltrack-react-host .ft3-request-lifecycle-track.is-rejected .ft3-request-lifecycle-stage.is-current .ft3-request-lifecycle-dot {
+  border-color: var(--ft3-bad);
+  box-shadow: 0 0 0 4px #c2414c26;
+}
+#fueltrack-react-host .ft3-request-lifecycle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+#fueltrack-react-host .ft3-request-lifecycle-copy strong {
+  color: #58697b;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+#fueltrack-react-host .ft3-request-lifecycle-stage.is-done .ft3-request-lifecycle-copy strong,
+#fueltrack-react-host .ft3-request-lifecycle-stage.is-current .ft3-request-lifecycle-copy strong {
+  color: #1f2d3d;
+}
+#fueltrack-react-host .ft3-request-lifecycle-copy small {
+  color: #8c99a6;
+  font-size: 10.5px;
+}
+#fueltrack-react-host .ft3-request-lifecycle-note {
+  margin: 0;
+  color: var(--ft3-bad);
+  font-size: 11.5px;
+}
+@media (max-width: 680px) {
+  #fueltrack-react-host .ft3-request-lifecycle-track { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #fueltrack-react-host .ft3-request-lifecycle-stage {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding-inline-end: 0;
+  }
+  #fueltrack-react-host .ft3-request-lifecycle-stage::before { display: none; }
+  #fueltrack-react-host .ft3-request-lifecycle-copy { flex-direction: row; align-items: baseline; gap: 8px; }
+}
+
+#fueltrack-react-host .ft3-request-refueled {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #2c7566;
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#fueltrack-react-host .ft3-request-refueled .ft3-lucide {
+  inline-size: 14px;
+  block-size: 14px;
+}
+#fueltrack-react-host .ft3-request-refueled.is-pending { color: #a3aeb9; font-weight: 600; }
+
+/* --- Approvals: shortcuts and queue ordering ------------------------------ */
+#fueltrack-react-host .ft3-approvals-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 15px 18px;
+  border: 1px solid var(--ft3-border);
+  border-radius: 14px;
+  background: #fff;
+}
+#fueltrack-react-host .ft3-approvals-shortcuts-label {
+  color: #46586b;
+  font-size: 11.5px;
+  font-weight: 750;
+}
+#fueltrack-react-host .ft3-approvals-shortcuts dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+#fueltrack-react-host .ft3-approvals-shortcuts dl > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+}
+#fueltrack-react-host .ft3-approvals-shortcuts dt { margin: 0; }
+#fueltrack-react-host .ft3-approvals-shortcuts kbd {
+  display: inline-block;
+  min-inline-size: 26px;
+  padding: 4px 7px;
+  border: 1px solid #dde5ec;
+  border-block-end-width: 2px;
+  border-radius: 6px;
+  background: #f6f9fb;
+  color: #4a5d70;
+  font-family: var(--ft3-font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+}
+#fueltrack-react-host .ft3-approvals-shortcuts dd {
+  margin: 0;
+  color: #6a798a;
+  font-size: 11.5px;
+}
+@media (max-width: 860px) {
+  #fueltrack-react-host .ft3-approvals-shortcuts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+  #fueltrack-react-host .ft3-approvals-shortcuts dl { grid-template-columns: minmax(0, 1fr); }
+}
+
+#fueltrack-react-host .ft3-approvals-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+#fueltrack-react-host .ft3-approvals-sort > span {
+  color: #7a8796;
+  font-size: 11px;
+  font-weight: 700;
+}
+#fueltrack-react-host .ft3-approvals-sort-option {
+  min-height: 32px;
+  padding: 6px 13px;
+  border: 1px solid var(--ft3-border);
+  border-radius: 999px;
+  background: #fff;
+  color: #5d6e80;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#fueltrack-react-host .ft3-approvals-sort-option:hover { border-color: #a9cdd4; background: #f1f8f9; }
+#fueltrack-react-host .ft3-approvals-sort-option.is-active {
+  border-color: #167d8d;
+  background: #e8f5f6;
+  color: #10606f;
+}
+
+/* --- LightFuels: the refueling verification queue -------------------------
+   The attendant works this screen on a phone at the pump, so the card grid
+   collapses to one column and every control keeps a 44px touch target. */
+#fueltrack-react-host .ft3-light-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+  border: 0;
+  background: none;
+}
+#fueltrack-react-host .ft3-light-metric {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 17px;
+  border: 1px solid var(--ft3-border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 5px 16px #172a3e09;
+}
+#fueltrack-react-host .ft3-light-metric-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 12px;
+  background: #edf5f7;
+  color: #267386;
+}
+#fueltrack-react-host .ft3-light-metric-done .ft3-light-metric-icon {
+  background: var(--ft3-good-bg);
+  color: var(--ft3-good);
+}
+#fueltrack-react-host .ft3-light-metric > div { min-inline-size: 0; }
+#fueltrack-react-host .ft3-light-metric strong {
+  display: block;
+  color: #1f2d3d;
+  font-size: 23px;
+  font-weight: 760;
+  letter-spacing: -.03em;
+}
+
+#fueltrack-react-host .ft3-light-queue-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+#fueltrack-react-host .ft3-light-search {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+  padding-inline-start: 12px;
+  border: 1px solid var(--ft3-border);
+  border-radius: 10px;
+  background: #fff;
+  color: #7c8a99;
+}
+#fueltrack-react-host .ft3-light-search input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#fueltrack-react-host .ft3-light-search input:focus { border: 0; box-shadow: none; }
+#fueltrack-react-host .ft3-light-search:focus-within {
+  border-color: #4b9aa7;
+  box-shadow: 0 0 0 3px #167d8d1a;
+}
+#fueltrack-react-host .ft3-light-kinds { display: flex; flex-wrap: wrap; gap: 7px; }
+#fueltrack-react-host .ft3-light-kind {
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--ft3-border);
+  border-radius: 999px;
+  background: #fff;
+  color: #5d6e80;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#fueltrack-react-host .ft3-light-kind:hover { border-color: #a9cdd4; background: #f1f8f9; }
+#fueltrack-react-host .ft3-light-kind.is-active {
+  border-color: #167d8d;
+  background: #e8f5f6;
+  color: #10606f;
+}
+
+#fueltrack-react-host .ft3-light-queue {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  align-items: stretch;
+}
+#fueltrack-react-host .ft3-light-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* The leading edge carries the state, so a long queue reads at a glance. */
+  border-inline-start: 3px solid #4fb0a6;
+}
+#fueltrack-react-host .ft3-light-card.is-refueled { border-inline-start-color: var(--ft3-warn); }
+#fueltrack-react-host .ft3-light-card.is-overdue { border-inline-start-color: var(--ft3-bad); }
+#fueltrack-react-host .ft3-light-card .ft3-light-card-status { margin-block-start: auto; }
+#fueltrack-react-host .ft3-light-card-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+#fueltrack-react-host .ft3-light-age {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+#fueltrack-react-host .ft3-light-age .ft3-lucide { inline-size: 12px; block-size: 12px; }
+#fueltrack-react-host .ft3-light-age.is-fresh {
+  border-color: #cfe6e5;
+  background: var(--ft3-good-bg);
+  color: var(--ft3-good);
+}
+#fueltrack-react-host .ft3-light-age.is-overdue {
+  border-color: #ecdcb4;
+  background: var(--ft3-warn-bg);
+  color: var(--ft3-warn);
+}
+#fueltrack-react-host .ft3-light-age.is-critical {
+  border-color: #f0c9cd;
+  background: var(--ft3-bad-bg);
+  color: var(--ft3-bad);
+}
+#fueltrack-react-host .ft3-light-filter-note {
+  margin: 12px 0 0;
+  color: #7f8c99;
+  font-size: 11.5px;
+}
+#fueltrack-react-host .ft3-light-history-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+#fueltrack-react-host .ft3-light-history-hint {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--ft3-border);
+  border-radius: 12px;
+  color: #7f8c99;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+@media (max-width: 1180px) {
+  #fueltrack-react-host .ft3-light-queue { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  #fueltrack-react-host .ft3-light-queue { grid-template-columns: minmax(0, 1fr); }
+  #fueltrack-react-host .ft3-light-metrics { grid-template-columns: minmax(0, 1fr); }
+  #fueltrack-react-host .ft3-light-kind,
+  #fueltrack-react-host .ft3-light-card button { min-height: 44px; }
+  #fueltrack-react-host .ft3-light-head { flex-direction: column; align-items: stretch; }
+  #fueltrack-react-host .ft3-light-head-actions { flex-wrap: wrap; }
+}
+
+/* The completed-transaction table becomes stacked records on a phone. */
+@media (max-width: 720px) {
+  #fueltrack-react-host .ft3-light-history-table thead { display: none; }
+  #fueltrack-react-host .ft3-light-history-table,
+  #fueltrack-react-host .ft3-light-history-table tbody,
+  #fueltrack-react-host .ft3-light-history-row,
+  #fueltrack-react-host .ft3-light-history-table td { display: block; inline-size: 100%; }
+  #fueltrack-react-host .ft3-light-history-row {
+    margin-block-end: 12px;
+    border: 1px solid var(--ft3-border);
+    border-radius: 12px;
+    background: #fff;
+  }
+  #fueltrack-react-host .ft3-light-history-table td {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    border: 0;
+    border-block-end: 1px solid #f0f4f7;
+  }
+  #fueltrack-react-host .ft3-light-history-table td:last-child { border-block-end: 0; }
+  #fueltrack-react-host .ft3-light-history-table td::before {
+    content: attr(data-label);
+    color: #8d99a6;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  #fueltrack-react-host .ft3-light-history-actions { flex-wrap: wrap; gap: 8px; }
+}
+
+/* --- The signed request register becomes stacked records on a phone ------- */
+@media (max-width: 860px) {
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table thead { display: none; }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table,
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table tbody,
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-row,
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-detail-row,
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table td { display: block; inline-size: 100%; }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-row {
+    margin-block-end: 12px;
+    border: 1px solid var(--ft3-border);
+    border-radius: 14px;
+    background: #fff;
+    overflow: hidden;
+  }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table td {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    border: 0;
+    border-block-end: 1px solid #f0f4f7;
+  }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table td:last-child { border-block-end: 0; }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table td::before {
+    content: attr(data-label);
+    color: #8d99a6;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table td[data-label="Details"]::before { content: none; }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table td[data-label="Details"] { grid-template-columns: minmax(0, 1fr); }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-detail-row td { grid-template-columns: minmax(0, 1fr); }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-detail-row td::before { content: none; }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-table-scroll { overflow: visible; }
+  #fueltrack-react-host .ft3-signed-rich .ft3-request-view { min-height: 44px; justify-content: center; inline-size: 100%; }
+}
+@media (max-width: 760px) {
+  #fueltrack-react-host .ft3-request-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #fueltrack-react-host .ft3-approvals-metrics,
+  #fueltrack-react-host .ft3-activity-pulse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+  #fueltrack-react-host .ft3-request-stats,
+  #fueltrack-react-host .ft3-approvals-metrics,
+  #fueltrack-react-host .ft3-activity-pulse-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A queue card is about a third of the shell wide, so its two facts stack
+   rather than wrapping the submission timestamp mid-line. */
+#fueltrack-react-host .ft3-light-card-info { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (min-width: 1500px) {
+  #fueltrack-react-host .ft3-light-card-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+#fueltrack-react-host .ft3-light-card-info strong { white-space: nowrap; }
+/* Pending approvals sit after the queue, so the refueling work reads first. */
+#fueltrack-react-host .ft3-light-pending { margin-block-start: 26px; }
+
+/* Keep the completion figure legible on top of its ring. */
+#fueltrack-react-host .ft3-dashboard-progress-wrap { position: relative; display: grid; place-items: center; }
+#fueltrack-react-host .ft3-dashboard-progress-copy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  text-align: center;
+  pointer-events: none;
+}
+#fueltrack-react-host .ft3-dashboard-progress-copy strong {
+  color: #1f2d3d;
+  font-size: 19px;
+  font-weight: 780;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+}
+#fueltrack-react-host .ft3-dashboard-progress-copy span {
+  color: #6c7d8e;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+/* The toolbar turns into a column on narrow screens, where a flex-basis set
+   for a row becomes the field's HEIGHT. Pin the search field's block size so
+   it stays a single input line at every width. */
+@media (max-width: 760px) {
+  #fueltrack-react-host .ft3-requests-toolbar { flex-direction: column; align-items: stretch; }
+  #fueltrack-react-host .ft3-request-search,
+  #fueltrack-react-host .ft3-light-search {
+    flex: 0 0 auto;
+    inline-size: 100%;
+    block-size: auto;
+    min-block-size: 44px;
+  }
+  #fueltrack-react-host .ft3-request-toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  #fueltrack-react-host .ft3-request-toolbar-actions > * { flex: 1 1 150px; min-height: 44px; }
+  #fueltrack-react-host .ft3-light-queue-tools { flex-direction: column; align-items: stretch; }
+}
+
+/* A requestor's name breaks at spaces, never mid-word. The card head wraps so
+   the name keeps the full card width and the badges drop below it. */
+#fueltrack-react-host .ft3-light-card-person h3 {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+#fueltrack-react-host .ft3-light-card-top { flex-wrap: wrap; row-gap: 9px; }
+#fueltrack-react-host .ft3-light-card-person { flex: 1 1 100%; }
+#fueltrack-react-host .ft3-light-card-tags { flex: 1 1 100%; justify-content: flex-start; }
+@media (min-width: 1500px) {
+  #fueltrack-react-host .ft3-light-card-person { flex: 1 1 auto; }
+  #fueltrack-react-host .ft3-light-card-tags { flex: 0 0 auto; justify-content: flex-end; }
+}
