@@ -3844,6 +3844,18 @@ html[data-aps-monday-theme="dark"]
 @media (max-width: 680px) {
   :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
     .tl-reference-portal .tl-reference-totals dd.tl-ref-total-discount-fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 136px);
+  }
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+    .tl-reference-portal .tl-reference-totals
+    dd.tl-ref-total-discount-fields > output[data-tradelink-draft-amount] {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+@media (max-width: 360px) {
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+    .tl-reference-portal .tl-reference-totals dd.tl-ref-total-discount-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 }
