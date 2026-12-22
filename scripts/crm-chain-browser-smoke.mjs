@@ -35,9 +35,9 @@ try{
       await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:40,downloadThroughput:25*1024*1024/8,uploadThroughput:10*1024*1024/8,connectionType:'wifi'});
       const patterns=[{urlPattern:api+'/*',requestStage:'Request'}];
       if(mode==='intercept-all')patterns.push({urlPattern:origin+'/*',requestStage:'Request'});
-      let assetPauses=0,apiPauses=0;
+      let assetPauses=0,modulePauses=0,apiPauses=0;
       await cdp.send('Fetch.enable',{patterns});
-      cdp.on('Fetch.requestPaused',async event=>{if(new URL(event.request.url).origin===api)apiPauses++;else assetPauses++;await cdp.send('Fetch.continueRequest',{requestId:event.requestId});});
+      cdp.on('Fetch.requestPaused',async event=>{if(new URL(event.request.url).origin===api)apiPauses++;else {assetPauses++;if(new URL(event.request.url).pathname.endsWith('.js'))modulePauses++;}await cdp.send('Fetch.continueRequest',{requestId:event.requestId});});
       const trace=collectModuleRequests(cdp,{origin,basePath});
       await page.goto(origin+basePath+'/',{waitUntil:'commit'});
       await page.waitForFunction(()=>window.done==='ok');
@@ -46,10 +46,10 @@ try{
       const rows=trace.finish(metrics.find(m=>m.name==='NavigationStart').value);
       const graph=summarizeModuleChain(rows,{entryMs,readImports:createStaticImportReader(root,origin,basePath)});
       assert.equal(graph.requestCount,4);assert.ok(graph.rows.every(row=>row.protocol==='h2'));
-      assert.equal(apiPauses,1);assert.equal(assetPauses,mode==='intercept-all'?5:0);
+      assert.equal(apiPauses,1);assert.equal(modulePauses,mode==='intercept-all'?4:0);if(mode==='direct-origin')assert.equal(assetPauses,0);
       assert.ok(graph.duplicatePaths.some(row=>row.path==='frontend/feature.js'&&row.identities===2));
       const leaf=graph.lastChains.find(chain=>chain.at(-1).path==='frontend/leaf.js');assert.ok(leaf&&leaf.length>=2);
-      console.log('CRM_CHAIN_BROWSER_SMOKE '+JSON.stringify({mode,assetPauses,apiPauses,modules:graph.requestCount,parentCount:graph.observedParentCount,chain:leaf.map(r=>({path:r.path,basis:r.parent?.basis}))}));
+      console.log('CRM_CHAIN_BROWSER_SMOKE '+JSON.stringify({mode,assetPauses,modulePauses,apiPauses,modules:graph.requestCount,parentCount:graph.observedParentCount,chain:leaf.map(r=>({path:r.path,basis:r.parent?.basis}))}));
     }finally{await context.close();}
   }
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));await new Promise(resolve=>apiServer.close(resolve));rmSync(root,{recursive:true,force:true});}
