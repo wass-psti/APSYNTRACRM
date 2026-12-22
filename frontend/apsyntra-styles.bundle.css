@@ -46709,6 +46709,373 @@ html[data-aps-monday-theme="dark"] #app .pdl-crm-portal .pdl-crm-button-secondar
  * Keep this source at its established manifest position to preserve CSS order contracts.
  */
 
+/* Signed CRM notification center. Native filters and flyout behavior stay intact. */
+html body .aps-monday-drawer-backdrop {
+  background: #11182745;
+  backdrop-filter: none;
+}
+html body #aps-monday-notifications {
+  --nt-page: #fafafa;
+  --nt-surface: #fff;
+  --nt-ink: #252525;
+  --nt-title: var(--nt-ink);
+  --nt-muted: #585858;
+  --nt-line: #dedede;
+  --nt-hover: #f2f3f5;
+  --nt-selected: #e9effb;
+  --nt-accent: #2455b5;
+  --nt-violet: #6740a6;
+  --nt-mint: #006d67;
+  --nt-action: #77450d;
+  --nt-warning: #fff2d8;
+  inset: 68px 16px auto auto;
+  width: min(524px, calc(100% - 32px));
+  height: min(740px, calc(100dvh - 84px));
+  border: 1px solid var(--nt-line);
+  border-radius: 16px;
+  background: var(--nt-surface);
+  box-shadow: 0 18px 48px #10182833;
+  overflow: hidden;
+  padding: 0;
+}
+html[data-aps-monday-theme="dark"] body #aps-monday-notifications {
+  --nt-page: #1b1b1b;
+  --nt-surface: #202020;
+  --nt-ink: #f3f3f3;
+  --nt-muted: #c0c0c0;
+  --nt-line: #484848;
+  --nt-hover: #2b2d31;
+  --nt-selected: #263650;
+  --nt-accent: #abcaff;
+  --nt-violet: #d2b8ff;
+  --nt-mint: #8ad9d1;
+  --nt-action: #ffe0a7;
+  --nt-warning: #443217;
+  box-shadow: 0 18px 48px #0007;
+}
+html body #aps-monday-notifications {
+  & .aps-monday-drawer-head {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    align-items: center;
+    justify-content: normal;
+    gap: 12px;
+    padding: 17px 18px 14px;
+  }
+  & .aps-notify-heading-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--nt-selected);
+    color: var(--nt-accent);
+  }
+  & .aps-notify-head-copy { gap: 2px; }
+  & .aps-monday-drawer-head h2 { font-size: 21px; font-weight: 700; }
+  & .aps-notify-head-copy p { font-size: 12px; line-height: 1.4; }
+  & .aps-monday-close {
+    width: 44px;
+    height: 44px;
+    border-radius: 9px;
+  }
+  & .aps-monday-notification-tabs {
+    display: grid;
+    grid-template-columns: minmax(0,.8fr) minmax(0,1fr) minmax(0,1.6fr);
+    margin: 0 18px;
+    padding: 3px;
+    gap: 3px;
+    border: 1px solid var(--nt-line);
+    border-radius: 12px;
+    background: var(--nt-page);
+  }
+  & .aps-monday-notification-tabs button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px;
+    gap: 4px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  & .aps-monday-notification-tabs button[aria-selected="true"] {
+    background: var(--nt-surface);
+    border-color: var(--nt-line);
+    color: var(--nt-accent);
+  }
+  & [role="tab"][aria-selected="true"] span:not(:empty) {
+    color: var(--nt-accent);
+    background: var(--nt-selected);
+  }
+  & .aps-notify-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    padding: 13px 18px;
+    gap: 8px;
+    border-bottom: 1px solid var(--nt-line);
+  }
+  & .aps-notify-search { padding: 0; position: relative; }
+  & .aps-notify-search svg { inset-inline-start: 12px; }
+  & .aps-notify-search input {
+    height: 44px;
+    padding-inline: 38px 9px;
+    border-radius: 9px;
+    background: var(--nt-page);
+  }
+  & .aps-notify-tools :is(select,button) {
+    height: 44px;
+    min-height: 44px;
+    border-radius: 9px;
+  }
+  & .aps-notify-tools button { width: 44px; }
+  & .aps-notify-search-empty { margin: 8px 14px 0; }
+  & .aps-monday-notification-body {
+    background: var(--nt-page);
+    padding: 8px 16px 18px;
+    min-height: 0;
+  }
+  & .aps-source-health {
+    margin: 0 0 8px;
+    border-bottom: 1px solid var(--nt-line);
+  }
+  & .aps-source-health summary { min-height: 44px; padding: 11px 5px; }
+  & .tt-notify-group-title {
+    color: var(--nt-muted);
+    font: 650 12px/1.4 system-ui;
+    letter-spacing: .02em;
+    text-transform: none;
+    margin: 14px 5px 7px;
+  }
+  & .tt-notify-list {
+    padding: 0;
+    margin: 0;
+    gap: 0;
+    border: 1px solid var(--nt-line);
+    border-radius: 12px;
+    background: var(--nt-surface);
+  }
+  & li[data-notify-source] {
+    border: 0;
+    border-bottom: 1px solid var(--nt-line);
+    border-radius: 0;
+    background: var(--nt-surface);
+  }
+  & li[data-notify-source]:first-child { border-radius: 11px 11px 0 0; }
+  & li[data-notify-source]:last-child { border-bottom: 0; border-radius: 0 0 11px 11px; }
+  & li[data-notify-source]:only-child { border-radius: 11px; }
+  & li[data-unread="true"] {
+    background: color-mix(in srgb, var(--nt-surface), var(--nt-selected) 48%);
+    box-shadow: inset 3px 0 var(--nt-accent);
+  }
+  & .tt-notify-item {
+    border-radius: inherit;
+    padding: 12px;
+    grid-template-columns: 36px minmax(0,1fr);
+  }
+  & .tt-notify-item:hover { background: var(--nt-hover); }
+  & .tt-notify-item:focus-visible { outline-offset: -3px; }
+  & .tt-notify-avatar { border-radius: 9px; }
+  & .tt-notify-text strong { font-weight: 700; }
+  & .tt-notify-text .tt-notify-source { color: var(--nt-muted); }
+  & [data-notification-read] { margin: 0 0 6px 52px; min-height: 44px; }
+  & [data-notify-clear] { min-height: 44px; }
+  & .aps-monday-notification-empty {
+    margin: 24px auto 0;
+    padding: 16px 12px;
+    min-width: 0;
+    text-align: center;
+  }
+}
+html body #app .topbar .aps-monday-top-icon[data-aps-monday-notifications][aria-expanded="true"] {
+  background: var(--ws-tint, #e9effb);
+  color: var(--ws-accent, #2455b5);
+}
+@media (max-width: 560px) {
+  html body #aps-monday-notifications {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    & .aps-monday-drawer-head { padding: max(14px, env(safe-area-inset-top)) 12px 10px; gap: 8px; }
+    & .aps-notify-heading-icon { width: 36px; height: 36px; }
+    & .aps-monday-drawer-head h2 { font-size: 19px; }
+    & .aps-monday-notification-tabs { margin-inline: 12px; }
+    & .aps-notify-toolbar { grid-template-columns: minmax(0,1fr); padding: 9px 12px; }
+    & .aps-notify-tools select { width: auto; flex: 1; min-width: 0; }
+    & :is(.aps-notify-search input, .aps-notify-tools select) { font-size: 16px; }
+    & .aps-monday-notification-body { padding-inline: 10px; }
+  }
+}
+@media (max-height: 490px) {
+  html body #aps-monday-notifications {
+    overflow: auto;
+    & .aps-monday-notification-body { min-height: 140px; }
+    & .aps-notify-head-copy p { display: none; }
+  }
+}
+/* Profile dropdown only: identity, workspace context, account actions and appearance. */
+html body #app .shell .aps-account-menu[data-account-menu] {
+  --account-surface: #fff;
+  --account-subtle: #f6f6f6;
+  --account-line: #e4e4e4;
+  --account-ink: #252525;
+  --account-muted: #595959;
+  --account-accent: #2455b5;
+  --account-danger: #a72d40;
+  --account-danger-hover: #fff0f1;
+  box-sizing: border-box;
+  width: 344px;
+  max-width: calc(100vw - 20px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+  border: 1px solid var(--account-line);
+  border-radius: 16px;
+  background: var(--account-surface);
+  color: var(--account-ink);
+  box-shadow: 0 16px 42px #0003, 0 3px 10px #0001;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+html[data-aps-monday-theme="dark"] body #app .shell .aps-account-menu[data-account-menu] {
+  --account-surface: #202020;
+  --account-subtle: #2b2b2b;
+  --account-line: #464646;
+  --account-ink: #f0f0f0;
+  --account-muted: #c2c2c2;
+  --account-accent: #abcaff;
+  --account-danger: #ffa9b6;
+  --account-danger-hover: #3f292e;
+}
+html body #app .shell .aps-account-menu[data-account-menu] > :is(.aps-account-head, .aps-account-section, .aps-account-footer) {
+  grid-column: 1 / -1;
+}
+html body #app .shell .aps-account-menu[data-account-menu] > .aps-account-head {
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--account-line);
+  background: var(--account-subtle);
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-avatar {
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--account-line);
+  border-radius: 12px;
+  background: var(--account-surface);
+  color: var(--account-accent);
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-identity strong {
+  color: var(--account-ink);
+  font-size: 15px;
+  line-height: 1.35;
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-identity > span {
+  color: var(--account-muted);
+  line-height: 1.45;
+}
+html body #app .shell .aps-account-menu[data-account-menu] > .aps-account-workspace {
+  min-width: 0;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--account-subtle);
+  color: var(--account-muted);
+}
+html body #app .shell .aps-account-menu[data-account-menu] > .aps-account-workspace:not([data-account-department-row]):has(+ [hidden]),
+html body #app .shell .aps-account-menu[data-account-menu]:not(:has(> .aps-account-workspace:not([data-account-department-row]))) > [data-account-department-row] {
+  grid-column: 1 / -1;
+}
+html body #app .shell .aps-account-menu[data-account-menu] > .aps-account-workspace + .aps-account-workspace {
+  border-inline-start: 1px solid var(--account-line);
+}
+html body #app .shell .aps-account-menu[data-account-menu] > [data-account-department-row][hidden] { display: none; }
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-workspace span {
+  min-width: 0;
+  color: var(--account-ink);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-workspace small {
+  margin-bottom: 2px;
+  color: var(--account-muted);
+  line-height: 1.35;
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-section {
+  padding: 8px 10px;
+  border-top-color: var(--account-line);
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-label {
+  margin: 0 5px 4px;
+  color: var(--account-muted);
+  letter-spacing: .015em;
+  text-transform: none;
+}
+html body #app .shell .aps-account-menu[data-account-menu] :is(a, button)[data-account-item] {
+  height: auto;
+  min-height: 40px;
+  gap: 8px;
+  border-radius: 9px;
+  color: var(--account-ink);
+}
+html body #app .shell .aps-account-menu[data-account-menu] :is(a, button)[data-account-item]:is(:hover, :focus-visible) {
+  background: var(--account-subtle);
+}
+html body #app .shell .aps-account-menu[data-account-menu] :is(a, button)[data-account-item]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--account-accent);
+}
+html body #app .shell .aps-account-menu[data-account-menu] svg {
+  flex: none;
+  color: var(--account-accent);
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-section [role="menuitem"] > svg {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  padding: 5px;
+  margin-inline-start: -5px;
+  border-radius: 6px;
+  background: var(--account-subtle);
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-theme {
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-theme [data-account-item] {
+  border: 1px solid var(--account-line);
+  min-height: 40px;
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-theme [aria-checked="true"] {
+  background: var(--account-subtle);
+  border-color: var(--account-accent);
+  color: var(--account-ink);
+  font-weight: 700;
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-footer {
+  padding: 6px 10px;
+  border-top-color: var(--account-line);
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-logout[data-account-item],
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-logout svg {
+  color: var(--account-danger);
+}
+html body #app .shell .aps-account-menu[data-account-menu] .aps-account-logout[data-account-item]:is(:hover, :focus-visible) {
+  background: var(--account-danger-hover);
+}
+@media (max-width: 810px), (pointer: coarse) {
+  html body #app .shell .aps-account-menu[data-account-menu] :is(a, button)[data-account-item],
+  html body #app .shell .aps-account-menu[data-account-menu] .aps-account-theme [data-account-item] {
+    min-height: 44px;
+  }
+}
+
 /* frontend/board-overhaul-experience.css */
 /*
  * CP-CRM-BOARDS-OVERHAUL-01
