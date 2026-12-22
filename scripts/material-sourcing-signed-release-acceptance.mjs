@@ -7,6 +7,8 @@ import { createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
+import {addStartupProbe} from './lib/crm-startup-timing.mjs';
+import {profileSharedStartup} from './lib/crm-startup-signed-browser.mjs';
 import { MATERIAL_SOURCING_BOARD_ID as boardId } from '../frontend/material-sourcing-schema-plan.js';
 import { WORK_MANAGEMENT_WORKSPACE_ID as workspaceId } from '../frontend/workspace-identity.js';
 
@@ -26,6 +28,7 @@ const {Client}=createRequire(resolve(process.env.MRH_TEST_TOOLS,'package.json'))
 const db=new Client({connectionString:dbUrl});
 const bucket='material-request-hub-attachments';
 const root=process.cwd();
+const startupProfile=process.env.CRM_STARTUP_PROFILE==='1';
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
 const loader='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
 let origin,browser;
@@ -44,10 +47,14 @@ const server=createServer(async(req,res)=>{
     const file=resolve(root,'.'+path);
     if(!file.startsWith(root+sep)||!(await stat(file)).isFile())return res.writeHead(404).end();
     if(path==='/frontend/app.js'){
-      const source=await readFile(file,'utf8');
+      const original=await readFile(file,'utf8');
+      const source=startupProfile?addStartupProbe(path,original):original;
       assert.equal(source.split(loader).length,2);
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
         source.replace(loader,loader+'\n globalThis.mrhLegacyEntryCalls.push({boardId,tab});'));
+    }
+    if(startupProfile&&path==='/frontend/performance-critical-path.js'){
+      return res.writeHead(200,{'content-type':'text/javascript'}).end(addStartupProbe(path,await readFile(file,'utf8')));
     }
     res.writeHead(200,{'content-type':mime[extname(file)]||'application/octet-stream'});
     createReadStream(file).pipe(res);
@@ -217,6 +224,7 @@ try{
   assert.ok(!blockedStorage.ok(),'Unassigned account could download attachment');
   await openWithoutLegacy(unassigned,'#/material-sourcing',unassigned.page.getByText('Access denied by your workspace permissions.',{exact:true}));
   console.log('PASS: three real GoTrue accounts; register create; request create and versioned edit; attachment registration and exact byte round trip; denied RPCs and Storage; zero legacy loader calls on five signed routes.');
+  if(startupProfile)await profileSharedStartup({browser,origin,api,actors:[['Requestor',requester],['Material Admin',manager]]});
 }finally{
   await browser?.close();
   if(server.listening)await new Promise(resolve=>server.close(resolve));

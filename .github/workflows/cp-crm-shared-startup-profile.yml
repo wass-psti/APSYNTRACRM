@@ -1,0 +1,54 @@
+name: Shared CRM startup signed staging profile
+on:
+  push:
+    branches: ['diagnostics/shared-crm-startup-20261222']
+permissions:
+  contents: read
+
+jobs:
+  signed:
+    if: github.ref == 'refs/heads/diagnostics/shared-crm-startup-20261222'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      MRH_TEST_TOOLS: /tmp/mrh-signed-tools
+      TMPDIR: /tmp
+      CRM_STARTUP_PROFILE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prepare CRM and Chromium
+        run: |
+          node --test scripts/lib/crm-startup-timing.test.mjs
+          npm ci --no-audit --no-fund
+          npm run pretest
+          npm run build:material-registry-react
+          npx playwright install --with-deps chromium
+          npm install --prefix "$MRH_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
+      - name: Replay registered migrations on isolated Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        run: node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Verify signed behavior and measure cold CRM startup
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/mrh-stack-status.json"
+          node scripts/material-sourcing-signed-release-acceptance.mjs "$RUNNER_TEMP/mrh-stack-status.json"
+      - name: Remove disposable services and credentials
+        if: always()
+        run: |
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/mrh-stack-status.json"
