@@ -283,7 +283,10 @@ try{
     });
   });
   await requester.page.goto(origin+basePath+'/#/overview',{waitUntil:'domcontentloaded'});
-  await requester.page.waitForFunction(()=>globalThis.__signedInboxEvidence.length>=1,null,{timeout:12000});
+  // A hash-only goto may retain the previous document; force a fresh document
+  // so the inbox event observer is installed before boot.
+  await requester.page.reload({waitUntil:'domcontentloaded'});
+  await requester.page.waitForFunction(()=>globalThis.__signedInboxEvidence?.length>=1,null,{timeout:12000});
   const bell=requester.page.locator('[data-aps-monday-notifications]').filter({visible:true}).first();
   await bell.click();
   const refresh=requester.page.getByRole('button',{name:'Refresh notifications',exact:true});
