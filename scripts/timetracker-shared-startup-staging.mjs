@@ -10,6 +10,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {buildDisposableClockBundle} from './timetracker-disposable-clock-bundle.mjs';
 import {overlapClockLogHost,overlapClockLogNative} from './timetracker-clock-log-overlap-trial.mjs';
+import {instrumentTimeTrackerLog} from './timetracker-log-timing-probe.mjs';
 
 const origin='http://127.0.0.1:8791';
 const prefix='/APSYNTRACRM/';
@@ -75,10 +76,14 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
   const mediaHost=await readFile(resolve(site,'frontend/apps/Chatroom/ui/generated/chatroom-react-host.js'),'utf8');
   assert.ok(mediaHost.includes(api),'Packaged Chatroom storage must use the disposable endpoint');
   await writeFile(resolve(site,'reference.html'),reference);
+  const referenceEntry=resolve(site,'frontend/app.js');
+  const referenceProbe=instrumentTimeTrackerLog(await readFile(referenceEntry,'utf8'));
+  await writeFile(referenceEntry,referenceProbe);
 
   const bundled=await buildDisposableClockBundle({
    root,externalConfig:'/APSYNTRACRM/frontend/config.js',
-   decorateHost:overlapClockLogHost,decorateNative:overlapClockLogNative
+   decorateHost:code=>instrumentTimeTrackerLog(overlapClockLogHost(code)),
+   decorateNative:overlapClockLogNative
   });
   const manifest=new Map();
   let configImports=0;
@@ -105,6 +110,7 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
   await writeFile(entry,candidate);
   manifest.set('',digest(candidate));
   manifest.set('frontend/config.js',digest(config));
+  manifest.set('frontend/app.js',digest(referenceProbe));
 
   const workersConfig=resolve(dir,'wrangler.json');
   await writeFile(workersConfig,JSON.stringify({
@@ -239,13 +245,35 @@ async function compareClock(page,attendanceId){
  await page.addInitScript(({attendanceId})=>{
   const clockSelector='.tt-application[data-tt-view="clock"] #tt-clock-form .tt-start-button';
   const logSelector='.tt-application[data-tt-view="log"] [data-record-id="'+attendanceId+'"]';
-  window.signedStageTiming={clock:null,log:null,click:null};
+  const detailSelector=logSelector+'[data-action="tt-log-open-detail"]';
+  window.signedStageTiming={clock:null,log:null,click:null,usable:null};
+  let prefetch='not-started';
+  window.ttStagingLogMark=name=>{
+   const s=window.signedStageTiming;
+   if(name==='prefetch-start')prefetch='in-flight';
+   if(name==='prefetch-ready')prefetch='resolved';
+   if(name==='prefetch-rejected')prefetch='rejected';
+   if(s.click===null||s.usable!==null)return;
+   const at=performance.now();
+   if(name==='log-existing-full')Object.assign(s,{source:'existing-full',load:at,read:at,ready:at});
+   if(name==='log-load-start')s.load??=at;
+   if(name==='log-read-start')s.read??=at;
+   if(name==='log-cache-await')s.source='prefetch';
+   if(name==='log-fallback')s.source='network';
+   if(name==='log-snapshot-ready')s.ready??=at;
+   if(name==='log-render-start')s.render??=at;
+  };
   const next=()=>{
    const s=window.signedStageTiming;
    if(s.clock===null&&document.querySelector(clockSelector)?.getClientRects().length)
     s.clock=performance.now();
    if(s.click!==null&&s.log===null&&document.querySelector(logSelector)?.getClientRects().length)
     s.log=performance.now()-s.click;
+   if(s.click===null||s.render===undefined||s.usable!==null)return;
+   const rowControl=document.querySelector(detailSelector);
+   if(rowControl?.getClientRects().length&&!rowControl.disabled&&
+      rowControl.getAttribute('aria-disabled')!=='true'&&!rowControl.closest('[aria-busy="true"]')&&
+      getComputedStyle(rowControl).visibility==='visible')s.usable=performance.now();
   };
   const attach=()=>{
    new MutationObserver(next).observe(document.documentElement,{subtree:true,childList:true,attributes:true});
@@ -254,7 +282,7 @@ async function compareClock(page,attendanceId){
   if(document.documentElement)attach();else document.addEventListener('DOMContentLoaded',attach,{once:true});
   document.addEventListener('click',event=>{
    if(event.target.closest?.('a[href="#/time-tracker/view/log"]')){
-    window.signedStageTiming.click=performance.now();window.signedStageTiming.log=null;
+    Object.assign(window.signedStageTiming,{click:performance.now(),log:null,cacheAtClick:prefetch});
    }
   },true);
  },{attendanceId});
@@ -282,7 +310,7 @@ async function compareClock(page,attendanceId){
    phase='Log row';
    await logRow.waitFor();
    phase='DOM timing';
-   await page.waitForFunction(()=>Number.isFinite(window.signedStageTiming?.log));
+   await page.waitForFunction(()=>Number.isFinite(window.signedStageTiming?.usable));
    const result=await page.evaluate(()=>window.signedStageTiming);
    assert.ok(Number.isFinite(result.clock)&&Number.isFinite(result.log));
    if(!path){
@@ -293,14 +321,23 @@ async function compareClock(page,attendanceId){
       'timetracker_employee_department_for_clock','list_module_state'])
      assert.equal(requests.filter(name=>name===rpc).length,1,'One staged Clock/Log startup read: '+rpc);
    }
-   const sample={clock:Math.round(result.clock),log:Math.round(result.log),button};
+   const marks=[result.click,result.load,result.read,result.ready,result.render,result.usable];
+   assert.ok(marks.every(Number.isFinite)&&marks.every((value,index)=>index===0||value>=marks[index-1]),
+    'Stage diagnostic requires six ordered marks per sample');
+   assert.ok(['existing-full','prefetch','network'].includes(result.source),'Unknown Log data path');
+   const ms=marks.slice(1).map((value,index)=>value-marks[index]);
+   const total=result.usable-result.click;
+   assert.ok(Math.abs(ms.reduce((sum,next)=>sum+next,0)-total)<=1,'Log phases must reconcile');
+   const phases=Object.fromEntries(['route','beforeRead','snapshot','afterSnapshot','render'].map(
+    (name,index)=>[name,Math.round(ms[index]*10)/10]));
+   const sample={clock:Math.round(result.clock),log:Math.round(result.log),button,
+    diagnostic:{usable:Math.round(total),source:result.source,cacheAtClick:result.cacheAtClick,phases}};
    console.log('TT_STAGING_CLOCK_SAMPLE '+JSON.stringify({pair:pairIndex,variant:path||'bundle',...sample}));
    return sample;
   }catch(error){
    const state=await page.evaluate(()=>({
-    hash:location.hash,view:document.querySelector('[data-tt-view]')?.getAttribute('data-tt-view'),
-    alerts:[...document.querySelectorAll('.tt-native [role="alert"], .tt-application [role="alert"]')]
-     .map(node=>node.textContent.trim().slice(0,150)).slice(0,3),
+    view:document.querySelector('[data-tt-view]')?.getAttribute('data-tt-view'),
+    alertCount:document.querySelectorAll('.tt-native [role="alert"], .tt-application [role="alert"]').length,
     timing:window.signedStageTiming
    })).catch(()=>null);
    console.log('TT_STAGING_CLOCK_SAMPLE_FAILURE '+JSON.stringify({
@@ -322,6 +359,8 @@ async function compareClock(page,attendanceId){
  }
  const before=median(pairs.map(p=>p.reference.clock)),after=median(pairs.map(p=>p.bundle.clock));
  const logBefore=median(pairs.map(p=>p.reference.log)),logAfter=median(pairs.map(p=>p.bundle.log));
+ const diagnostics=Object.fromEntries(['reference','bundle'].map(variant=>[variant,pairs.map(pair=>pair[variant].diagnostic)]));
+ console.log('TT_STAGING_LOG_PHASES '+JSON.stringify(diagnostics));
  const report={before,after,logBefore,logAfter,improvement:1-after/before,
   pairs:pairs.map(p=>[p.reference.clock,p.bundle.clock,p.reference.log,p.bundle.log])};
  console.log('TT_STAGING_CLOCK_PAIRED '+JSON.stringify(report));
