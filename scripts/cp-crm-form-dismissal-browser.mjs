@@ -28,23 +28,45 @@ try{
  const base='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||
   (process.platform==='darwin'?'/Applications/Chromium.app/Contents/MacOS/Chromium':chromium.executablePath())});
- for(const [width,hasTouch] of [[1280,false],[768,false],[390,true]]){
-  const page=await browser.newPage({viewport:{width,height:860},hasTouch});
+ const geometryFailures=[];
+ const contrastMetrics={title:Infinity,input:Infinity,close:Infinity,actions:Infinity};
+ const minimumContrast={light:{...contrastMetrics},dark:{...contrastMetrics}};
+ async function loadFixture(width,hasTouch,theme=null){
+  const page=await browser.newPage({viewport:{width,height:860},hasTouch,colorScheme:theme,reducedMotion:theme?'reduce':'no-preference'});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.origin!==base||route.request().method()!=='GET')return route.abort();
    if(url.pathname==='/form-dismissal-fixture')return route.fulfill({contentType:'text/html',body:
-    '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><main id="app"><button id="open-form">Open form</button></main>'});
+    '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><div id="app"><div class="shell"><main class="main main-content fixture-app"><button id="open-form">Open form</button></main></div></div>'});
    return route.continue();
   });
   await page.goto(base+'/form-dismissal-fixture');
-  await page.evaluate(async source=>{
+  await page.evaluate(async ({source,theme})=>{
+   const {startDarkAdapter,parseColor,luminance}=await import('/frontend/dark-adapter.js');
+   if(theme){
+    document.documentElement.setAttribute('data-aps-monday-theme',theme);
+    startDarkAdapter(document,{cssHref:'/frontend/dark-adapter.css?v=cp-dash-dark-01-20261205'});
+   }
+   window.fixtureContrast=element=>{
+    const ink=parseColor(getComputedStyle(element).color);
+    let surface=element;
+    let fill=null;
+    while(surface&&!fill){
+     const background=parseColor(getComputedStyle(surface).backgroundColor);
+     if(background?.a===1)fill=background;
+     surface=surface.parentElement;
+    }
+    if(!ink||!fill||ink.a!==1)throw Error('Expected solid computed dialog colours');
+    const lights=[luminance(ink),luminance(fill)].sort((a,b)=>b-a);
+    return (lights[0]+0.05)/(lights[1]+0.05);
+   };
    const {isOverlayDismissClick,FORM_DISMISS_EVENT}=await import('/frontend/form-dismissal.js');
    const {renderFRTRequestWizard,enhanceFRTRequestWizard}=await import('/frontend/frt-request-wizard.js');
    const {mountFRTRequestDraft}=await import('/frontend/frt-request-draft.js');
-   const run=new Function('isOverlayDismissClick','FORM_DISMISS_EVENT','renderFRTRequestWizard','enhanceFRTRequestWizard','mountFRTRequestDraft',
+   const {oiIcon,oiSubmitIcon}=await import('/frontend/order-intake-icons.js');
+   const run=new Function('isOverlayDismissClick','FORM_DISMISS_EVENT','renderFRTRequestWizard','enhanceFRTRequestWizard','mountFRTRequestDraft','oiIcon','oiSubmitIcon',
     `let modal=null,draftController=null;
     const root=document.querySelector('#app'),e=s=>String(s),toast=()=>{},notice=error=>{throw error;};
     const events={saves:[],clears:0,submits:0},companies=[{code:'WAO',name:'Synthetic WAO'}];
@@ -58,11 +80,15 @@ try{
       draftController=mountFRTRequestDraft(modal,{companies,wizard,delay:3600000,store:{load:()=>null,save:d=>{events.saves.push(d);return true;},clear:()=>{events.clears++;return true;}}});
      },
      replace(){hideModal();},
-     simple(){openModal('Test editor','<input name="requiredValue" required>',async()=>{events.submits++;});}
+     simple(title='Test editor'){openModal(title,'<input name="requiredValue" required aria-label="Details">',async()=>{events.submits++;},{orderIntake:root.querySelector('.fixture-app').classList.contains('aps-order-intake-shell')});}
     };
     document.querySelector('#open-form').onclick=()=>window.fixture.open();`);
-   run(isOverlayDismissClick,FORM_DISMISS_EVENT,renderFRTRequestWizard,enhanceFRTRequestWizard,mountFRTRequestDraft);
-  },controller);
+   run(isOverlayDismissClick,FORM_DISMISS_EVENT,renderFRTRequestWizard,enhanceFRTRequestWizard,mountFRTRequestDraft,oiIcon,oiSubmitIcon);
+  },{source:controller,theme});
+  return {page,errors};
+ }
+ for(const [width,hasTouch] of [[1280,false],[768,false],[390,true]]){
+  const {page,errors}=await loadFixture(width,hasTouch);
   const view=page.locator('.modal-backdrop');
   const outside=async()=>{
    const point=await page.evaluate(()=>{
@@ -156,7 +182,84 @@ try{
   await page.locator('.tt-add-department-cancel').click();
   assert.equal(await view.count(),0);
   assert.deepEqual(errors,[]);
+  await page.close();
  }
+  // These existing caller labels exercise the real shared dialog controller.
+  const surfaces=[
+   ['order-intake','aps-order-intake-shell','Edit APSYNT-2026-NORTHWINDINDUSTRIESSERVICES012402603724682304712'],
+   ['time-tracker','aps-time-tracker-shell','Assign department · Aleksandra Northwind-Fitzgerald-Castellanos-Yamaguchi-Smith-Williams-Romero-Ortega'],
+   ['boards','aps-boards-shell','Edit board — FY2026-NorthwindIntercompanyProjectMaterialsAndEquipmentTrackingRegister'],
+  ];
+  // Separate browser contexts reproduce stable light and dark sessions, not a theme transition.
+  for(const screenWidth of [320,390,768,1440]){
+   for(const theme of ['light','dark']){
+    const hasTouch=screenWidth<=390;
+    const {page,errors}=await loadFixture(screenWidth,hasTouch,theme);
+    for(const [surface,scope,title] of surfaces){
+     await page.locator('#open-form').focus();
+     await page.evaluate(({scope,title})=>{
+      document.querySelector('.fixture-app').classList.add(scope);
+      window.fixture.simple(title);
+     },{scope,title});
+     const dialog=page.getByRole('dialog',{name:title,exact:true});
+     const close=dialog.getByRole('button',{name:'Close dialog'});
+     const contrast=await dialog.evaluate(async dialog=>{
+      // Let the shipped dark adapter apply its queued surface classes.
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      return {
+       title:window.fixtureContrast(dialog.querySelector('#modal-title')),
+       input:window.fixtureContrast(dialog.querySelector('[name=requiredValue]')),
+       close:window.fixtureContrast(dialog.querySelector('.modal-close')),
+       actions:Math.min(...[...dialog.querySelectorAll('.modal-actions button')].map(window.fixtureContrast)),
+      };
+     });
+     for(const key of Object.keys(minimumContrast[theme])){
+      minimumContrast[theme][key]=Math.min(minimumContrast[theme][key],contrast[key]);
+     }
+     const geometry=await dialog.evaluate(dialog=>{
+      const heading=dialog.querySelector('#modal-title');
+      const titleRange=document.createRange();
+      titleRange.selectNodeContents(heading);
+      const titleRects=[...titleRange.getClientRects()];
+      const {left,right,top,bottom}=dialog.getBoundingClientRect();
+      const close=dialog.querySelector('.modal-close').getBoundingClientRect();
+      return {
+       pageFits:document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,
+       closeFits:close.left>=left-1&&close.right<=right+1&&close.top>=top-1&&close.bottom<=bottom+1,
+       textFits:titleRects.every(rect=>rect.left>=left-1&&rect.right<=Math.min(right,close.left)+1),
+       contentFits:dialog.scrollWidth<=dialog.clientWidth+1,
+       dialogWidth:right-left,scrollWidth:dialog.scrollWidth,closeRight:close.right,dialogRight:right,
+      };
+     });
+     const label=surface+'-'+screenWidth+'-'+theme;
+     if(process.env.CRM_DIALOG_QA_SCREENSHOTS&&screenWidth===320){
+      await page.screenshot({path:process.env.CRM_DIALOG_QA_SCREENSHOTS+'/'+label+'.png'});
+     }
+     if(contrast.title<4.5||contrast.input<4.5||contrast.actions<4.5||contrast.close<3){
+      geometryFailures.push([label,{contrast}]);
+     }
+     if(!geometry.pageFits||!geometry.closeFits||!geometry.textFits||!geometry.contentFits){
+      geometryFailures.push([label,geometry]);
+      await page.keyboard.press('Escape');
+     }else if(hasTouch){
+      await close.tap();
+     }else{
+      await close.focus();
+      await page.keyboard.press('Enter');
+     }
+     await dialog.waitFor({state:'detached'});
+     assert.equal(await page.locator('#open-form').evaluate(el=>el===document.activeElement),true);
+     await page.evaluate(scope=>document.querySelector('.fixture-app').classList.remove(scope),scope);
+    }
+    assert.deepEqual(errors,[]);
+    await page.close();
+   }
+  }
+
+ if(geometryFailures.length)console.error('CRM_DIALOG_TITLE_LAYOUT',JSON.stringify(geometryFailures));
+ assert.deepEqual(geometryFailures,[],'long caller labels keep all title text and the close control inside the dialog');
+ console.log('CRM_DIALOG_CONTRAST',JSON.stringify(minimumContrast));
+ console.log('CRM_DIALOG_TITLE_LAYOUT_PASS: 24 light/dark cases, four viewport widths, three real caller title patterns');
  console.log('CRM_FORM_DISMISSAL_BROWSER_PASS: mouse, touch, empty and dirty forms, retained sensitive input in memory, explicit save/close and focus recovery');
 }finally{
  await browser?.close();
