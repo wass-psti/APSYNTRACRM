@@ -11,14 +11,17 @@ test('TradeLink approval-free release uses consistent browser asset identities',
  const approval='cp-tl-universal-edit-01k-20261126-01-cp-tl-approval-02-20261127';
  const snapshotRelease='cp-tl-account-approval-01-20261202-01';
  const longRelease='cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01';
+ // CP-TL-RICH-DESC-ALL-01: the shared item description editor reaches browsers
+ // only when the importers of its module carry a new address.
+ const descriptionRelease='-cp-tl-rich-desc-all-01-20261223';
  const imports=[
   ['index.html','./frontend/app.js'],
   ['frontend/app.js','./tradelink-ui.js',selection+'-'+longRelease],
-  ['frontend/app.js','./tradelink-draft-workspace.js',snapshotRelease+'-'+longRelease],
+  ['frontend/app.js','./tradelink-draft-workspace.js',snapshotRelease+'-'+longRelease+descriptionRelease],
   ['frontend/app.js','./tradelink-native.js',snapshotRelease+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01'],
   ['frontend/app.js','./tradelink-saved-document-output.js',snapshotRelease+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01-cp-tl-rich-desc-01'],
   ['frontend/tradelink-ui.js','./tradelink-application.js',selection+'-'+longRelease],
-  ['frontend/tradelink-application.js','./tradelink-draft-workspace.js',selection+'-'+longRelease],
+  ['frontend/tradelink-application.js','./tradelink-draft-workspace.js',selection+'-'+longRelease+descriptionRelease],
   ['frontend/tradelink-application.js','./tradelink-domain-client.js',tag+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01'],
   ['frontend/tradelink-draft-workspace.js','./tradelink-native.js',snapshotRelease+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01'],
   ['frontend/tradelink-draft-workspace.js','./tradelink/approval-policy.js'],
