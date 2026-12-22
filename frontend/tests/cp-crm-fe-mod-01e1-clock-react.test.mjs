@@ -74,7 +74,7 @@ test("Clock bridge preserves signed controller and single timer without an addit
   const end = app.indexOf("timeTrackerReactMarkup = renderTimeTrackerNative", start);
   assert.ok(start >= 0 && end > start);
   assert.doesNotMatch(app.slice(start, end), /\.rpc\s*\(|fetch\s*\(/);
-  assert.match(app, /else syncTimeTrackerClock\(root\)/);
+  assert.match(app, /else timeTrackerUi\.read\(\)\?\.syncTimeTrackerClock\(root\)/);
   assert.match(app, /if\(root.querySelector\('\[data-tt-react-clock\]'\)\)\{\s*if\(changed\|\|reconciled\)syncMountedTimeTrackerReactClock\(\);\s*return;/);
   const correctionStart = app.indexOf("function syncMountedTimeTrackerReactClock(){");
   const correctionEnd = app.indexOf("function renderFundTrackerApplication(){", correctionStart);

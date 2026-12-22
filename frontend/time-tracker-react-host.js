@@ -193,3 +193,31 @@ export function createTimeTrackerReactHostSync({
 }
 
 export const syncTimeTrackerReact = createTimeTrackerReactHostSync();
+
+// Code is reusable across sessions. Signed context and attendance are not stored here.
+export function createTimeTrackerUiLoader(
+  load = () =>
+    import("./time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-route-ui-01"),
+) {
+  let presentation;
+  let pending;
+  return {
+    read: () => presentation,
+    prepare() {
+      if (!pending) {
+        pending = Promise.resolve()
+          .then(load)
+          .then(
+            (value) => (presentation = value),
+            (error) => {
+              pending = null;
+              throw error;
+            },
+          );
+        // A superseded route may not await the speculative code-only load.
+        void pending.catch(() => {});
+      }
+      return pending;
+    },
+  };
+}

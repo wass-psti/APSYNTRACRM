@@ -663,7 +663,7 @@ function dispatchRowAction(name, state, client) {
     e: String,
     ApiError: Error,
     fundTracker: client,
-    renderFRTActionReview: (props) => props,
+    fundTrackerPresentation: { renderFRTActionReview: (props) => props },
     toast: () => {},
     notice: (error) => {
       throw error;

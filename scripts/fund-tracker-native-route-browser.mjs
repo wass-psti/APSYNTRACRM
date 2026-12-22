@@ -89,12 +89,20 @@ try {
     const calls = [];
     const legacyEntryCalls = [];
     const errors = [];
+    const presentationRequests = [];
+    let blockPresentation = false;
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await context.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
-      if (url.origin === origin) return route.continue();
+      if (url.origin === origin) {
+        if (url.pathname === '/frontend/fund-tracker-presentation.js') {
+          presentationRequests.push(calls.includes('native_fund_tracker_context'));
+          if (blockPresentation) return route.abort();
+        }
+        return route.continue();
+      }
       if (!url.hostname.endsWith('.supabase.co')) return route.abort();
       const headers = { 'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
@@ -129,6 +137,20 @@ try {
         headers, contentType: 'application/json', body: JSON.stringify(value) });
     });
 
+    if (code === 'WAO') {
+      await page.goto(origin + '/#/overview', { waitUntil: 'networkidle' });
+      await page.locator('.topbar').waitFor({ timeout: 15000 });
+      assert.deepEqual(presentationRequests, [], 'Overview must not fetch Fund Tracker presentation');
+      blockPresentation = true;
+      await page.goto(origin + '/#/fund-tracker?company=WAO');
+      await page.getByText('The Fund Tracker interface is unavailable. Reload this page to retry.', { exact: true }).waitFor();
+      assert.deepEqual(presentationRequests, [true], 'same-session route import follows signed context');
+      blockPresentation = false;
+      await page.reload();
+      await page.locator('[data-action="frt-finance-detail"][data-request-id="' + requests.WAO.id + '"]').first().waitFor();
+      assert.ok(presentationRequests.length >= 2 && presentationRequests.every(Boolean), 'page reload recovers a failed module fetch');
+      assert.deepEqual(errors, []);
+    }
     const record = '#/fund-tracker/record/' + code + '/' + requests[code].id;
     const entryPaths = [
       ['app', '#/fund-tracker?company=' + code],
@@ -139,6 +161,7 @@ try {
     for (const [entry, hash] of entryPaths) {
       calls.length = 0;
       legacyEntryCalls.length = 0;
+      presentationRequests.length = 0;
       // Reload so each entry exercises real cold startup, not just a hash change.
       await page.goto(origin + '/' + hash, { waitUntil: 'domcontentloaded' });
       await page.reload({ waitUntil: 'domcontentloaded' });
@@ -155,6 +178,8 @@ try {
           body: (await page.locator('body').innerText()).slice(-2200) }), { cause: error });
       }
       assert.ok(calls.includes('native_fund_tracker_context'), code + ' ' + entry);
+      assert.ok(presentationRequests.length > 0 && presentationRequests.every(Boolean),
+        code + ' ' + entry + ': presentation loads only after the existing native context read');
       if (entry !== 'app') {
         assert.ok(calls.includes('frt_restricted_request_detail'), code + ' ' + entry);
         assert.ok(page.url().endsWith(record), 'saved route must canonicalize');
@@ -171,6 +196,14 @@ try {
         await row.locator('.frt-ref-more summary').click(); return row.locator('.frt-ref-more-menu button', { hasText: label }); };
       const dialog = page.locator('.modal-backdrop .modal');
       await openTracker();
+      await page.getByRole('button', { name: 'New Fund Request', exact: true }).click();
+      const wizard = page.getByRole('dialog', { name: 'New Fund Request', exact: true });
+      await wizard.locator('[data-frt-step="1"]:not([hidden])').waitFor({ timeout: 15000 });
+      await wizard.getByRole('button', { name: 'Continue' }).click();
+      await wizard.locator('[data-frt-step="2"]:not([hidden])').waitFor();
+      await wizard.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await wizard.waitFor({ state: 'detached' });
+      assert.equal(writes.length, 0, 'closing the request wizard must not write');
       assert.equal(await (await menu('Liquidated request', 'Delete Request')).isDisabled(), true, 'released requests cannot be deleted');
       await page.keyboard.press('Escape');
       await openTracker();

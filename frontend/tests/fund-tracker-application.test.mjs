@@ -244,10 +244,11 @@ test("Fund Tracker route uses native context with the existing adapter, renderer
     ":renderFundTrackerApplication());",
   ])
     assert.ok(app.includes(fragment), fragment);
-  assert.match(
-    app,
-    /import \{renderFundTrackerNative\} from '\.\/fund-tracker-ui\.js\?v=[^']+'/,
-  );
+  const presentation = readFileSync(new URL("../fund-tracker-presentation.js", import.meta.url), "utf8");
+  assert.match(app, /import\('\.\/fund-tracker-presentation\.js'\)/);
+  assert.match(presentation, /export \{renderFundTrackerNative\} from '\.\/fund-tracker-ui\.js\?v=[^']+'/);
+  assert.match(app, /Promise\.all\(\[prepareFundTrackerPresentation\(\),fundTracker\.snapshot\(/);
+  assert.doesNotMatch(app, /from '\.\/fund-tracker-(?:ui|presentation)\.js/);
   const fundTracker = workspaceApplicationsForNavigation(
     WORK_MANAGEMENT_WORKSPACE_ID,
     [],
