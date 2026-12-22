@@ -44,7 +44,7 @@ export async function seedRouteLoadingTargets({db,actor,workspaceId}) {
 export async function verifyRouteLoadingTargets({fixture,signIn,rpc,openWithoutLegacy}) {
   const {workspaceId,requestor,finance,employee,hr,requestId,title,attendanceId,otId}=fixture;
   const record='#/fund-tracker/record/WAO/'+requestId;
-  const fund={name:'Fund Tracker register',hash:'#/fund-tracker?company=WAO',target:'[data-action="frt-finance-detail"][data-request-id="'+requestId+'"]',text:title};
+  const fund={name:'Fund Tracker register',hash:'#/fund-tracker?company=WAO',target:'.frt-ref-request-open[data-action="frt-finance-detail"][data-request-id="'+requestId+'"]',text:title};
   const fundRecord={name:'Fund Tracker saved request',hash:record,target:'[data-frt-detail-root] .frt-reference-detail-subtitle',text:title};
   const clock={name:'Clock',hash:'#/time-tracker/view/clock',target:'[data-tt-view="clock"] #tt-clock-form'};
   const log={name:'Log',hash:'#/time-tracker/view/log',target:'[data-tt-view="log"] [data-record-id="'+attendanceId+'"]'};
