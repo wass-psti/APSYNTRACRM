@@ -75,6 +75,16 @@ try {
       const stage = page.locator("[data-tt-react-log]");
       const table = page.locator(".tt-log-table");
       await stage.waitFor();
+      const adminTools=page.locator(".tt-log-admin-toolbar-actions > .tt-log-icon");
+      assert.equal(await adminTools.count(),3);
+      for (const tool of await adminTools.all()) {
+        const bounds=await tool.boundingBox();
+        const size=width<=720?44:40;
+        assert.equal(bounds.width,size);
+        assert.equal(bounds.height,size);
+        assert.equal(await tool.isDisabled(),true);
+      }
+
       assert.equal(await page.locator(".tt-log-filterable").count(), 2);
       assert.equal(await page.locator("[data-tt-log-resize]").count(), 10);
       assert.equal(await page.locator('[data-target="log"]').getAttribute("aria-selected"), "true");

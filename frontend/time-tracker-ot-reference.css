@@ -268,3 +268,10 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-delet
  #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
  #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason{grid-column:1/-1}
 }
+
+/* Filing footer peers keep the same typography and spacing. */
+#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-modal-footer > button,
+#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-modal-footer > button[type="submit"] {
+  padding-inline: 14px;
+  font-weight: 650;
+}

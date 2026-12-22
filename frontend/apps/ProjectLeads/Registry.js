@@ -185,7 +185,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
       ...[["table","Table"],["kanban","Kanban"],["calendar","Calendar"],["timeline","Timeline"]].map(([key,label])=>h("button",{key,type:"button","aria-pressed":view===key,onClick:()=>{setRequestedView(null);setNavigationEvent({mode:"push",from:activeView});setView(key);if(key==="kanban"&&!configuration)setStageRequest(value=>value+1);}},label))):null,
     stageError?h("p",{role:"alert"},stageError):null,
     state.error?h("p",{role:"alert"},state.error):state.loading?h("p",{role:"status"},"Loading…"):directory==="registry"&&view!=="table"?h(RegistryViews,{view,items:state.items,stages:configuration?.stages??[],onLeadDetail:lifecycleEnabled?id=>setDrawer({id}):null}):h(RegistryTable,{directory,items:state.items,onClientFilter:filterClient,onClientDetail:setSelectedClient,onLeadDetail:lifecycleEnabled?id=>setDrawer({id}):null}),
-    h("div",{className:"pl-controls"},
+    h("div",{className:"pl-controls pl-registry-pagination",role:"group","aria-label":"Registry pagination"},
      h("button",{type:"button",disabled:state.loading||pages.length===1,onClick:()=>setPages([null])},"First page"),
      h("button",{type:"button",disabled:state.loading||pages.length===1,onClick:()=>setPages(previous=>previous.slice(0,-1))},"Previous page"),
      h("button",{type:"button",disabled:state.loading||!state.cursor,onClick:()=>setPages(previous=>[...previous,state.cursor])},"Next page"),

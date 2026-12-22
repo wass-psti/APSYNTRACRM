@@ -28,6 +28,20 @@ try{
  await home.getByRole("region",{name:"Home workspace summary"}).waitFor();
  await home.getByRole("button",{name:"Open lead registry",exact:true}).click();
  await page.getByText("First Lead",{exact:true}).waitFor();
+ const pagination=page.getByRole("group",{name:"Registry pagination"}).getByRole("button");
+ for(const width of [320,390,834,1440]){
+  await page.setViewportSize({width,height:844});
+  for(const theme of ["light","dark"]){
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const boxes=await pagination.evaluateAll(buttons=>buttons.map(b=>{
+    const {width,height,right}=b.getBoundingClientRect();
+    return {width,height,right,clipped:b.scrollWidth>b.clientWidth+1};
+   }));
+   assert.equal(boxes.length,4);
+   assert.ok(boxes.every(box=>box.height>=44&&Math.abs(box.width-boxes[0].width)<=1&&Math.abs(box.height-boxes[0].height)<=1&&!box.clipped&&box.right<=width+1),JSON.stringify({width,theme,boxes}));
+  }
+ }
+ await page.evaluate(()=>delete document.documentElement.dataset.apsMondayTheme);
  const summary=page.getByRole("region",{name:"Lead registry summary"});
  assert.equal(await summary.locator(".pl-kpi-card").count(),5);
  assert.equal(await summary.locator(".pl-kpi-value").first().textContent(),"1");

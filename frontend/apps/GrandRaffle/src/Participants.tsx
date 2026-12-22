@@ -179,6 +179,7 @@ export function Participants({ data, save }: Editor) {
           ))}
         </NativeSelect>
         <Button
+          className="raffle-roster-export"
           aria-label="Export roster"
           title="Export roster"
           size="icon"

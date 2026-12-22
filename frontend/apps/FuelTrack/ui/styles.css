@@ -300,3 +300,34 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-react-app :is(.ft3
 #fueltrack-react-host .ft3-light-card-top{gap:12px}
 #fueltrack-react-host .ft3-light-history-table th:first-child,#fueltrack-react-host .ft3-light-history-table td:first-child{width:54px;text-align:center}
 @media(max-width:760px){#fueltrack-react-host .ft3-light-head-actions{justify-content:flex-start;width:100%}}
+
+/* Match the paired confirmation actions and receipt presets. */
+#fueltrack-react-host .ft3-refuel-dialog-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  inline-size: min(100%, 420px);
+  margin-inline-start: auto;
+}
+#fueltrack-react-host .ft3-refuel-dialog-footer > button,
+#fueltrack-react-host .ft3-refuel-dialog-footer > .ft3-refuel-primary {
+  min-height: 44px;
+  padding-inline: 13px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+#fueltrack-react-host .ft3-refuel-quick {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#fueltrack-react-host .ft3-refuel-quick > button {
+  min-height: 36px;
+  min-inline-size: 0;
+  white-space: normal;
+}
+@media (max-width: 520px) {
+  #fueltrack-react-host .ft3-refuel-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #fueltrack-react-host .ft3-refuel-quick > button { min-height: 44px; }
+}
