@@ -490,11 +490,12 @@ html #app#app .shell .aps-overview[data-overview-design] .dash-hero {
   display: block;
   margin: 0 0 24px;
   padding: clamp(22px, 4cqi, 46px);
-  border: 1px solid #28544f;
+  /* Navy, blue and violet from the APSYNTRA mark; keep the left side legible. */
+  border: 1px solid #344981;
   border-radius: 20px 20px 20px 4px;
   background:
-    radial-gradient(ellipse at 92% 26%, #1b6258, transparent 55%),
-    linear-gradient(125deg, #102c33, #163e42);
+    radial-gradient(ellipse at 92% 26%, #344399, transparent 55%),
+    linear-gradient(125deg, #081637, #192854);
   text-align: start;
 }
 html #app#app .shell .aps-overview[data-overview-design] .overview-hero-copy {
@@ -506,7 +507,7 @@ html #app#app .shell .aps-overview[data-overview-design] .overview-hero-copy {
   gap: 10px;
 }
 #app .aps-overview .overview-kicker {
-  color: #9fead5;
+  color: #bac9ff;
   font: 700 11px/1.4 var(--aps-font-heading);
   letter-spacing: .13em;
   text-transform: uppercase;
@@ -519,16 +520,17 @@ html #app#app .shell .aps-overview[data-overview-design] .dash-welcome {
   text-wrap: pretty;
 }
 html #app#app .shell .aps-overview[data-overview-design] .overview-hero-copy > p {
-  color: #d4e4e3;
+  color: #dbe4fb;
   line-height: 1.5;
 }
 html #app#app .shell .aps-overview[data-overview-design] .overview-hero-art {
   display: block;
   inset: auto 0 0 auto;
   width: min(48%, 510px);
-  color: #b6f1df;
+  color: #92c8ff;
   opacity: .85;
 }
+#app .aps-overview[data-overview-design] .overview-hero-art circle[fill] { fill: currentColor; }
 #app .aps-overview[data-overview-design] .overview-scene {
   inset-inline-end: 0;
 }
@@ -546,10 +548,10 @@ html #app#app .shell .aps-overview[data-overview-design] .dash-search-field {
   box-shadow: none;
 }
 html #app#app .shell .aps-overview[data-overview-design] .dash-search-field:focus-within {
-  outline: 2px solid #a4f0d9;
+  outline: 2px solid #8dc4ff;
   outline-offset: 3px;
 }
-#app .aps-overview[data-overview-design] .dash-search-status { color: #d4e4e3; }
+#app .aps-overview[data-overview-design] .dash-search-status { color: #dbe4fb; }
 html #app#app .shell .aps-overview[data-overview-design] .dash-hero .head-actions {
   width: auto;
   flex-direction: row;
@@ -563,19 +565,19 @@ html #app#app .shell .aps-overview[data-overview-design] .head-actions button {
   border-radius: 8px;
 }
 html #app#app .shell .aps-overview[data-overview-design] .head-actions .overview-create {
-  color: #123530;
-  background: #a4f0d9;
+  color: #081637;
+  background: #8dc4ff;
 }
 html #app#app .shell .aps-overview[data-overview-design] .head-actions .overview-refresh {
   color: #fff;
-  border-color: #8bb6ae;
+  border-color: #8b9fce;
   background: transparent;
 }
 html #app#app .shell .aps-overview[data-overview-design] .head-actions .overview-refresh:hover {
-  background: #315950;
+  background: #354b83;
 }
 html #app#app .shell .aps-overview[data-overview-design] .head-actions .overview-create:hover {
-  background: #d0fff0;
+  background: #bddeff;
 }
 html #app#app .shell .aps-overview[data-overview-design] .head-actions button:focus-visible {
   outline: 2px solid #fff;

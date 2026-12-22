@@ -169,7 +169,10 @@ try{
   await page.setViewportSize({width,height:900});
   await page.evaluate(value=>{document.documentElement.dataset.apsMondayTheme=value;},theme);
   const layout=await page.locator('.aps-overview').evaluate(overview=>{
-   const hero=overview.querySelector('.dash-hero').getBoundingClientRect();
+   const heroElement=overview.querySelector('.dash-hero');
+   const hero=heroElement.getBoundingClientRect();
+   const primary=getComputedStyle(heroElement.querySelector('.overview-create'));
+   const heroPalette=getComputedStyle(heroElement).backgroundImage;
    const field=overview.querySelector('.dash-search-field').getBoundingClientRect();
    const copy=overview.querySelector('.overview-hero-copy > p').getBoundingClientRect();
    const apps=overview.querySelector('.dash-apps').getBoundingClientRect();
@@ -187,6 +190,9 @@ try{
    return {
     space: field.top-copy.bottom,
     heroWidth: hero.width, fieldWidth: field.width,
+    heroPalette,
+    primaryColor: primary.backgroundColor,
+    primaryText: primary.color,
     searchInside: field.top>=hero.top && field.bottom<hero.bottom && field.right<hero.right,
     panelColumns: boards.left>=apps.right,
     stackedPanels: boards.top>=apps.bottom,
@@ -201,6 +207,10 @@ try{
   assert.ok(layout.space>=8 && layout.searchInside,label+' search is embedded with clear spacing '+JSON.stringify(layout));
   assert.equal(width>=1440 ? layout.panelColumns : layout.stackedPanels,true,label+' panels reflow at available width');
   assert.equal(layout.metricsBelow,true,label+' shows actions before workspace statistics');
+  assert.match(layout.heroPalette,/rgb\(8, 22, 55\)/,label+' header uses the logo navy');
+  assert.match(layout.heroPalette,/rgb\(52, 67, 153\)/,label+' header uses the blue-violet highlight');
+  assert.equal(layout.primaryColor,'rgb(141, 196, 255)',label+' primary action uses the logo blue');
+  assert.equal(layout.primaryText,'rgb(8, 22, 55)',label+' primary action text stays high contrast');
   assert.equal(layout.cueVisible,true,label+' app launch cue does not require hover');
   assert.equal(layout.coveredLabels,0,label+' app launch cues never cover app names');
   const cards=page.locator('.dash-app');
