@@ -1,6 +1,7 @@
 // CP-TT-MANUAL-ATTENDANCE: shared client-side date and payload rules.
 // The signed database RPC independently enforces every rule.
 import {creditedAttendanceMs} from './time-tracker-policy.js';
+import {timeTrackerWorkNoteRule} from '../../time-tracker-offsite-note.js';
 export const TT_MANUAL_LOCATIONS=Object.freeze([
  'Office-Base Duty','Offsite (Home)','Local Field Works',
  'Out of Town Assignment','International Field Assignments'
@@ -82,8 +83,13 @@ export function buildManualAttendanceEntry(input,{now=new Date(),roster=[]}={}){
  const reason=String(input.reason||'').trim();
  const workNote=String(input.workNote||'').trim();
  if(!reason||reason.length>500)throw Error('Provide a manual entry reason of 1–500 characters.');
- if(workNote.length>500||(location==='Offsite (Home)'&&!workNote))
-  throw Error('Offsite work requires a work note (maximum 500 characters).');
+ // CP-TT-FIELD-LOCATION-01: a manual entry carries the same note the employee
+ // would have given: a work plan for Offsite (Home), the place for field work.
+ const noteRule=timeTrackerWorkNoteRule(location);
+ if(workNote.length>500)throw Error('The work note may be at most 500 characters.');
+ if(noteRule.required&&!workNote)
+  throw Error(noteRule.kind==='field-location'?
+   noteRule.message:'Offsite work requires a work note (maximum 500 characters).');
  return Object.freeze({
   employeeId,employeeType,date,clockInAt:start.toISOString(),
   clockOutAt:end?.toISOString()??null,

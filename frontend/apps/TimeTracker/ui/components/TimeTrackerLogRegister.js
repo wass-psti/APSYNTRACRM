@@ -9,6 +9,9 @@ import {
   logInitials, logRowTime, logRowDate, locationLabel, phtDate
 } from "../../../../time-tracker-log.js";
 import { memberAvatarUserId } from "../../../../member-avatars.js";
+import { isTimeTrackerFieldLocation } from "../../../../time-tracker-offsite-note.js";
+import { timeTrackerReportLeaveLabel } from "../../time-tracker-report-leave.js";
+import { formatTimeTrackerDurationMs } from "../../../../time-tracker-duration-format.js";
 import { clockOutConfirmView } from "../../time-tracker-clockout-confirm.js";
 import { timeTrackerSortHeader } from "../../time-tracker-sort-preference.js";
 
@@ -132,7 +135,32 @@ export function LogToolbar({ model, screen }) {
       iconButton("tt-refresh", "Refresh attendance", "refresh", busy),
       iconButton("tt-log-insights", "About this page and attendance insights", "info")));
 }
+/** CP-TT-LOG-LEAVE-01: an approved leave day. Read-only, with no clock times
+ * and no detail dialog, because there is no attendance record behind it. */
+export function LogLeaveRow({ row, visible }) {
+  const label = row.statusLabel || timeTrackerReportLeaveLabel(row);
+  const tone = row.leave?.conflict ? "tt-log-badge-unknown" : row.leave?.paid ? "tt-log-badge-leave" : "tt-log-badge-unpaid";
+  const hours = formatTimeTrackerDurationMs(Number.isFinite(row.creditedMs) ? row.creditedMs : 0);
+  const person = row.name || "Signed member";
+  return h("tr", { className: "tt-log-filterable tt-log-leave-row", "data-record-id": row.id, "data-log-search": timeTrackerLogSearchText(row), "data-tt-leave": "true", hidden: !visible },
+    h("td", { className: "tt-log-check-cell" }),
+    h("td", { colSpan: TT_LOG_COLUMNS.length },
+      h("div", { className: "tt-log-row-summary tt-log-leave-summary" },
+        h("span", { className: "tt-log-row-clock", title: phtDate(row.clockIn) },
+          h("strong", null, "—"), h("span", { className: "tt-log-leave-tag" }, "On leave")),
+        h("span", { className: "tt-log-row-person" }, h(LogAvatar, { row }), h("strong", { title: person }, person),
+          h("small", { className: "tt-log-row-date" }, logRowDate(row.clockIn))),
+        h("span", { className: "tt-log-row-location", title: "Approved leave · no attendance recorded" }, "Leave"),
+        h("span", { className: "tt-log-row-department", title: row.department || "Unassigned" }, row.department || "Unassigned"),
+        h("span", { className: "tt-log-row-arrival" }, "—"),
+        h("span", { className: "tt-log-row-out" }, "—"),
+        h("span", { className: "tt-log-row-regular", title: "Approved leave counted as a regular shift" }, h("strong", null, hours)),
+        h("span", { className: "tt-log-row-overtime" }, h("strong", null, formatTimeTrackerDurationMs(0))),
+        h("span", { className: "tt-log-row-duration", title: "Approved leave counted as a regular shift" }, hours),
+        h("span", { className: "tt-log-row-status" }, h("span", { className: "tt-log-badge " + tone, title: label }, label)))));
+}
 export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
+  if (row.leave) return h(LogLeaveRow, { row, visible });
   const shift = logShift(row, screen);
   const selected = screen.selectedIds?.includes(row.id) === true;
   const viewing = screen.expandedRecordIds?.includes(row.id) === true;
@@ -154,7 +182,7 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
       h("details", { className: "tt-log-detail", "data-record-id": row.id },
         h("summary", { className: "tt-log-row-summary", "data-action": "tt-log-open-detail", "data-record-id": row.id, "aria-haspopup": "dialog", "aria-label": "Open attendance details for " + person },
           h("span", { className: "tt-log-row-clock", title: phtDate(row.clockIn) },
-            h("strong", null, logRowTime(row.clockIn)), row.location === "Offsite (Home)" && row.workNote && h("span", { className: "tt-log-work-plan", title: row.workNote }, row.workNote),
+            h("strong", null, logRowTime(row.clockIn)), (row.location === "Offsite (Home)" || isTimeTrackerFieldLocation(row.location)) && row.workNote && h("span", { className: "tt-log-work-plan", title: row.workNote }, row.workNote),
             row.manualEntry && h("span", { className: "tt-log-manual-badge", title: "Manual entry · " + timeTrackerManualEntryBy(row.manualEntry) + (row.manualEntry.reason ? " · " + row.manualEntry.reason : "") }, "Manual · " + row.manualEntry.addedByName)),
           h("span", { className: "tt-log-row-person" }, h(LogAvatar, { row }), h("strong", { title: person }, person), h("small", { className: "tt-log-row-date" }, logRowDate(row.clockIn))),
           h("span", { className: "tt-log-row-location", title: location }, locationLabel(location)),

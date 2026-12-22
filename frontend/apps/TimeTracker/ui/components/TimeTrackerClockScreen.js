@@ -1,6 +1,6 @@
 import { createElement as h, Fragment, useLayoutEffect, useRef, useState } from "react";
 import { TT_LOCATIONS } from "../../../../time-tracker-policy.js";
-import { isTimeTrackerHomeNoteRequired } from "../../../../time-tracker-offsite-note.js";
+import { isTimeTrackerHomeNoteRequired, timeTrackerWorkNoteRule } from "../../../../time-tracker-offsite-note.js";
 import { formatTimeTrackerDurationMs } from "../../../../time-tracker-duration-format.js";
 import { formatTimeTrackerAutoClockoutTime } from "../../../../time-tracker-auto-clockout.js";
 import { timeTrackerClockModel, timeTrackerGoalRemaining, TT_SELF_CLOCK_OUT_NOTE } from "../../../../time-tracker-ui.js";
@@ -101,9 +101,15 @@ function ClockForm({ model, screen }) {
   const [invalid, setInvalid] = useState(false);
   const noteRef = useRef(null);
   const formRef = useRef(null);
-  const requireHomeNote = !active && !clockOutDue && (screen.ojtMode
-    ? location === "Offsite (Home)"
-    : isTimeTrackerHomeNoteRequired(location, model.access?.email, model.access?.userId));
+  // CP-TT-FIELD-LOCATION-01: the shared rule labels one note field per work location.
+  const noteRule = screen.ojtMode
+    ? timeTrackerWorkNoteRule(location)
+    : timeTrackerWorkNoteRule(location, model.access?.email, model.access?.userId);
+  const activeNoteRule = screen.ojtMode
+    ? timeTrackerWorkNoteRule(active?.location)
+    : timeTrackerWorkNoteRule(active?.location, model.access?.email, model.access?.userId);
+  const requireHomeNote = !active && !clockOutDue && noteRule.required;
+  const noteRuleShown = active ? activeNoteRule : noteRule;
   const noteValue = active ? signedNote : draft;
   useLayoutEffect(() => {
     const node = formRef.current;
@@ -117,9 +123,9 @@ function ClockForm({ model, screen }) {
   }, [active]);
   useLayoutEffect(() => {
     noteRef.current?.setCustomValidity(requireHomeNote && draft && !draft.trim()
-      ? "Work Plan is required for Offsite (Home)." : "");
+      ? noteRule.message : "");
     if (!requireHomeNote || draft.trim()) setInvalid(false);
-  }, [requireHomeNote, draft]);
+  }, [requireHomeNote, draft, noteRule.message]);
   const { busy, clockPending, clockPendingAction, ojtMode, geoPromptVisible, clockStage } = screen;
   const { expected, canChangeShift, shiftChoice, regularHint } = model;
   const start = expected && formatTimeTrackerAutoClockoutTime(expected);
@@ -142,16 +148,16 @@ function ClockForm({ model, screen }) {
         h("div", { className: "tt-employee-department", "aria-label": "Assigned employee department" },
           h("span", null, "Department"), h("strong", null, employeeDepartment || "Not assigned"),
           !employeeDepartment && h("small", null, "Ask your TimeTracker administrator to assign your department before clocking in."))),
-    h("label", { htmlFor: "tt-note", className: "tt-note-field", id: "tt-note-wrap", hidden: !(active ? showActiveHomeNote : requireHomeNote) },
-      "Work Plan", !active && h("span", { id: "tt-note-requirement" }, requireHomeNote ? " (required)" : " (optional)"),
+    h("label", { htmlFor: "tt-note", className: "tt-note-field", id: "tt-note-wrap", hidden: !(active ? showActiveHomeNote : requireHomeNote), "data-tt-note-kind": noteRuleShown.kind || "" },
+      h("span", { id: "tt-note-label" }, noteRuleShown.label), !active && h("span", { id: "tt-note-requirement" }, requireHomeNote ? " (required)" : " (optional)"),
       h("textarea", { id: "tt-note", required: !active && requireHomeNote, readOnly: Boolean(active),
         ref: noteRef, value: noteValue, "aria-invalid": invalid ? true : undefined,
         ...(active ? { "data-tt-synced-work-note": signedNote, onBlur: () => setSignedNote(active.workNote || "") } : {
           onChange: event => setDraft(event.target.value),
           onInvalid: () => setInvalid(true),
         }),
-        maxLength: 500, rows: 3, "aria-describedby": "tt-work-plan-validation", placeholder: "Describe your offsite work plan" }),
-      h("span", { id: "tt-work-plan-validation", className: "tt-work-plan-validation", role: "alert", hidden: !invalid || !requireHomeNote }, "Work Plan is required for Offsite (Home).")),
+        maxLength: 500, rows: noteRuleShown.kind === "field-location" ? 2 : 3, "aria-describedby": "tt-work-plan-validation", placeholder: noteRuleShown.placeholder }),
+      h("span", { id: "tt-work-plan-validation", className: "tt-work-plan-validation", role: "alert", hidden: !invalid || !requireHomeNote }, noteRule.message)),
     geoPromptVisible && h("div", { className: "tt-location-readiness " + (model.locationEnabled ? "is-ready" : model.geoWarning ? "needs-action" : "needs-permission"), role: "status", "aria-live": "polite" },
       h("span", { className: "tt-location-indicator", "aria-hidden": true }, model.locationEnabled ? "✓" : "⌖"),
       div("tt-location-content", h("strong", null, model.geoTitle), h("p", null, model.geoDescription))),

@@ -127,7 +127,7 @@ test('signed migrations remove the OT cutoff and synchronize attendance',()=>{
 
 test('changing the Add Log date resets the session status to that date’s default',async()=>{
  const {syncManualAttendanceForm}=await import('../apps/TimeTracker/time-tracker-manual-attendance-ui.js');
- const node=()=>({hidden:false,style:{},textContent:''});
+ const node=()=>({hidden:false,style:{},textContent:'',dataset:{}});
  const option=()=>({disabled:false});
  const options={active:option(),completed:option()};
  const field=value=>({value,disabled:false,required:false,min:'',max:'',dataset:{},setCustomValidity(){}});

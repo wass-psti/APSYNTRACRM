@@ -275,7 +275,9 @@ test('Clock Out appends OT only for a signed matching approved request beyond ni
 });
 test('native Log route receives only signed OT snapshot data and preserves the binding timestamp',()=>{
  const ui=readFileSync('frontend/time-tracker-ui.js','utf8');
- assert.match(ui,/renderTimeTrackerLog\(\{\s*records:timeTrackerLogRowsForSnapshot\(result\),\s*otRequests:result\.otRequests\|\|\[\],otContractActive:result\.access\?\.otContractActive===true/);
+ // CP-TT-LOG-LEAVE-01: the Log also displays approved leave from the signed
+ // Leave Manager snapshot. OT still comes only from the attendance snapshot.
+ assert.match(ui,/renderTimeTrackerLog\(\{[\s\S]{0,120}?records:timeTrackerLogRowsWithLeave\(result,reportLeave\?\.data\),\s*otRequests:result\.otRequests\|\|\[\],otContractActive:result\.access\?\.otContractActive===true/);
  const overtime=readFileSync('frontend/time-tracker-overtime.js','utf8');
  assert.match(overtime,/attendanceClockInAt:typeof r\.attendanceClockInAt==='string'\?r\.attendanceClockInAt:null/);
 });

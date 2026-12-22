@@ -158,6 +158,7 @@ test('structured attendance conflict codes invalidate both editor and deletion f
 
 test('CP-PLATFORM-AUTO-REFRESH-01B.6 cache-busts the app and TimeTracker native module',()=>{
  const index=readFileSync('index.html','utf8');
- assert.match(app,/from '\.\/time-tracker-native\.js\?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217'/);
+ // Later releases append their own token, so the pin may carry a suffix.
+ assert.match(app,/from '\.\/time-tracker-native\.js\?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217[^']*'/);
  assert.match(index,/frontend\/app\.js\?v=[^"]*cp-platform-auto-refresh-01b6-20261216[^"]*cp-tt-ot-performance-01a/);
 });

@@ -42,7 +42,8 @@ test('office switch does not erase a home draft or accidentally send it as an Of
  const html=clock(draft.read(scope),{locationPreference:'Office-Base Duty'});
  assert.match(html,/id="tt-note-wrap" hidden/);
  assert.match(html,/Keep before switching location/);
- assert.match(app,/actionName==='clock-in'&&location==='Offsite \(Home\)'\?/);
+ // CP-TT-FIELD-LOCATION-01: one shared rule decides whether a note is sent.
+ assert.match(app,/actionName==='clock-in'&&noteRule\.visible\?/);
  assert.doesNotMatch(app,/if\(!showHomeNote\)note\.value='';/);
  assert.equal(draft.read(scope),'  Keep before switching location  ');
 });
@@ -101,7 +102,7 @@ test('volatility and length bounds avoid persisting sensitive work plans',()=>{
  const office=renderTimeTrackerOjtClock({...options,locationSelection:'Office-Base Duty'});
  const home=renderTimeTrackerOjtClock({...options,locationSelection:'Offsite (Home)'});
  assert.match(office,/id="tt-ojt-note-wrap" hidden/);
- assert.match(home,/id="tt-ojt-note-wrap"><label for="tt-ojt-note">Work Plan \(required\)/);
+ assert.match(home,/id="tt-ojt-note-wrap" data-tt-note-kind="work-plan"><label for="tt-ojt-note"><span id="tt-ojt-note-label">Work Plan<\/span> \(required\)/);
  assert.match(home,/id="tt-ojt-note" required/);
  assert.match(office,/Saved draft/);
  const invalid=renderTimeTrackerOjtClock({...options,locationSelection:'Offsite (Home)',error:'Work Plan is required for Offsite (Home).'});

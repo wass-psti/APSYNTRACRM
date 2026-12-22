@@ -1,4 +1,4 @@
-import {isTimeTrackerHomeNoteRequired} from './time-tracker-offsite-note.js';
+import {isTimeTrackerHomeNoteRequired,timeTrackerWorkNoteRule} from './time-tracker-offsite-note.js';
 import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs,completedLogWorkDurationMs,manilaClockMinutes,TT_PHT_OFFSET_MS} from './time-tracker-policy.js';
 export {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
 import {projectTimeTrackerOverview,mergeTimeTrackerOjtOverview,TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
@@ -1507,8 +1507,11 @@ export class TimeTrackerNativeClient{
   // authoritative. The SQL write endpoint independently enforces the mapping.
   const note=String(workNote||'').trim();
   if(note.length>500)deny('Work note exceeds 500 characters');
-  if(action==='clock-in'&&isTimeTrackerHomeNoteRequired(committedLocation,before.access.email,before.access.userId)&&!note)
-   deny('Offsite Work Note is mandatory');
+  // CP-TT-FIELD-LOCATION-01: Offsite (Home) needs a work plan; a field work
+  // location needs the specific place. Both are carried by the same note.
+  const noteRule=timeTrackerWorkNoteRule(committedLocation,before.access.email,before.access.userId);
+  if(action==='clock-in'&&noteRule.required&&!note)
+   deny(noteRule.kind==='field-location'?'Specific Field Works Location is mandatory':'Offsite Work Note is mandatory');
   if(!isRecord(geo)||geo.status!=='captured'||!Number.isFinite(geo.latitude)||
     geo.latitude < -90||geo.latitude>90||!Number.isFinite(geo.longitude)||
     geo.longitude < -180||geo.longitude>180||!Number.isFinite(geo.accuracy)||

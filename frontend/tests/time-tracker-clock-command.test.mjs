@@ -186,9 +186,22 @@ test('header uses role-derived identity and retains accessible signed navigation
  const home=renderTimeTrackerNative({result,view:'clock',locationPreference:'Offsite (Home)',workPlanDraft:'Preserved draft'});
  assert.match(office,/id="tt-note-wrap" hidden/);
  assert.doesNotMatch(office,/textarea id="tt-note" required/);
- assert.match(home,/id="tt-note-wrap">Work Plan/);
+ // CP-TT-FIELD-LOCATION-01: the label is its own element so field work can relabel it.
+ assert.match(home,/id="tt-note-wrap" data-tt-note-kind="work-plan"><span id="tt-note-label">Work Plan<\/span>/);
  assert.match(home,/textarea id="tt-note" required/);
  assert.match(home,/Work Plan is required for Offsite \(Home\)/);
  assert.match(office,/Preserved draft/);
  assert.match(home,/Preserved draft/);
+ });
+
+ test('field work asks for the specific place instead of a work plan',()=>{
+  const result={status:'VERIFIED_READ',access:{...access,employeeDepartment:'Engineering'},records:[],active:null};
+  for(const location of ['Local Field Works','Out of Town Assignment','International Field Assignments']){
+   const html=renderTimeTrackerNative({result,view:'clock',locationPreference:location});
+   assert.match(html,/id="tt-note-wrap" data-tt-note-kind="field-location"><span id="tt-note-label">Specific Field Works Location<\/span>/,location);
+   assert.match(html,/textarea id="tt-note" required/,location);
+   assert.ok(html.includes('Specific Field Works Location is required for '+location+'.'),location);
+   assert.doesNotMatch(html,/id="tt-note-wrap" hidden/,location+' must show the field');
+   assert.doesNotMatch(html,/Describe your offsite work plan/,location+' must not offer a work plan');
+  }
  });

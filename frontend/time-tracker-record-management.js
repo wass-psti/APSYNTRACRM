@@ -1,3 +1,4 @@
+import {timeTrackerWorkNoteLabel} from './time-tracker-offsite-note.js';
 import {formatTimeTrackerDurationMs,parseTimeTrackerDuration} from './time-tracker-duration-format.js';
 import {formatTimeTrackerAdminWallDateTime,parseTimeTrackerAdminWallDateTime,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 /** System Admin attendance record editor. All mutations are delegated to the signed PostgreSQL RPC. */
@@ -246,8 +247,8 @@ export function timeTrackerAdminEditorModel({editor,directory=[],departments=[]}
 }
 
 /** CP-TT-LOG-03: offsite note correction; every change is listed in the log's Activity. */
-const workNoteField=record=>'<section class="tt-admin-field-section tt-admin-note-section"><h4>Offsite note</h4>'+
-  '<label class="tt-admin-field"><span>Work note shown on the log (leave empty to remove)</span>'+
+const workNoteField=record=>'<section class="tt-admin-field-section tt-admin-note-section"><h4>'+esc(timeTrackerWorkNoteLabel(record?.clockIn?.location))+'</h4>'+
+  '<label class="tt-admin-field"><span>Note shown on the log (leave empty to remove)</span>'+
   '<textarea name="workNote" maxlength="500" rows="2" data-tt-admin-work-note>'+esc(String(record?.clockIn?.workNote??''))+'</textarea></label>'+
   '<p>Only HR and System Admin can change this note. The previous note and who changed it appear in the log\'s Activity.</p></section>';
 export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[],busy=false,error='',timeOnly=false}={}){
