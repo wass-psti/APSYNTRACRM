@@ -112,3 +112,33 @@ test('create rejects normalized impossible dates before sending an RPC',()=>{
   assert.throws(()=>parseMaterialAddForm(activated,draft({partNumber:'X',due})),/Invalid required date/);
  assert.equal(parseMaterialAddForm(activated,draft({partNumber:'X',due:'2028-02-29'})).ordinary[0].value,'2028-02-29');
 });
+
+test('committed register save publishes the list after busy clears, not while a form is unsaved',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const start=app.indexOf('function publishMaterialRegisterAfterCommittedSave(snapshot){');
+ const end=app.indexOf('function materialRegisterCreateMode(){',start);
+ assert.ok(start>=0&&end>start);
+ const source=app.slice(start,end);
+ const invoke=new Function('state','routeSerial','boardHistoryAuthorized','render','snapshot',
+  'let pendingBoardContent={pending:true};'+source+
+  ';return {published:publishMaterialRegisterAfterCommittedSave(snapshot),pendingBoardContent};');
+ const state={mrhAddBusy:false,mrhAddView:false,workspaceTransitionPending:false,tab:'sourcing'};
+ let renders=0;
+ const render=()=>renders++;
+ const ok=invoke(state,7,()=>true,render,{routeSerial:7});
+ assert.deepEqual(ok,{published:true,pendingBoardContent:null});
+ assert.equal(renders,1);
+ for(const overrides of [{mrhAddBusy:true},{mrhAddView:true},{workspaceTransitionPending:true},{tab:'items'}]){
+  assert.equal(invoke({...state,...overrides},7,()=>true,render,{routeSerial:7}).published,false);
+ }
+ assert.equal(invoke(state,8,()=>true,render,{routeSerial:7}).published,false);
+ assert.equal(invoke(state,7,()=>false,render,{routeSerial:7}).published,false);
+ assert.equal(renders,1);
+ for(const [from,to] of [["if(event.target.id==='mrh-add-material-form')","if(event.target.matches('[data-ft3-receipt]'))"],
+   ["case 'mrh-recover-create':","case 'mrh-add-view':"]]){
+  const section=app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(from)));
+  assert.match(section,/committed=true;/);
+  assert.match(section,/finally(?:\(\(\)=>)?\{\s*state\.mrhAddBusy=false;\s*if\(committed\)publishMaterialRegisterAfterCommittedSave\(snapshot\);/);
+  assert.ok(section.indexOf('committed=true;')<section.indexOf('await loadMaterialSourcingRoute()'));
+ }
+});

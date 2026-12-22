@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - name: Pin the exact control revision
-        run: git fetch --depth 1 origin 3168aea98f0a6d966a253924e6d9138894aefed4
+        run: git fetch --depth 1 origin 06c5e29c96cdfef82c7d6405eb251dc456bbf1d7
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'

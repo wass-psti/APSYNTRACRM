@@ -31,7 +31,7 @@ const db=new Client({connectionString:dbUrl});
 const bucket='material-request-hub-attachments';
 const root=process.cwd();
 const startupProfile=process.env.CRM_STARTUP_PROFILE==='1';
-const baseline='3168aea98f0a6d966a253924e6d9138894aefed4';
+const baseline='06c5e29c96cdfef82c7d6405eb251dc456bbf1d7';
 assert.equal(startupProfile,true,'Paired startup pilot is opt-in in the disposable runner only');
 const baselineFiles=new Map();
 const changed=execFileSync('git',['diff','--name-only',baseline,'HEAD','--','index.html','frontend'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);

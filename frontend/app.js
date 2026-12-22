@@ -3612,6 +3612,16 @@ function materialSourcingNavigationReady(){
   state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'&&
   state.board?.board?.workspace_id===state.context?.workspace_id&&isMaterialTrackerBoard(state.board);
 }
+// A verified create/recovery is an explicit view transition, not a background
+// refresh. Background guards correctly preserve forms while saving, so publish
+// the signed register once the save has finished and its scope is still current.
+function publishMaterialRegisterAfterCommittedSave(snapshot){
+ if(snapshot.routeSerial!==routeSerial||state.mrhAddBusy||state.mrhAddView||
+    state.workspaceTransitionPending||state.tab!=='sourcing'||!boardHistoryAuthorized(snapshot))return false;
+ pendingBoardContent=null;
+ render();
+ return true;
+}
 function materialRegisterCreateMode(){
  if(!materialSourcingNavigationReady()||!state.mrhAddView)return null;
  const features=materialSourcingFeatureProjection();
@@ -14532,9 +14542,10 @@ async function action(name,button){
   if(!form)break;
   const status=form.querySelector('[data-mrh-add-status]');
   const submit=form.querySelector('[data-mrh-add-submit]');
-  const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id,tab:'sourcing'};
+  const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id,tab:'sourcing',routeSerial};
   const current=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&state.mrhAddView&&form.isConnected;
   state.mrhAddBusy=true;button.disabled=true;if(submit)submit.disabled=true;
+  let committed=false;
   try{
    const recover=createMode==='requestor'?recoverRequestorRegisterCreation:recoverMaterialCreation;
    const result=await recover({api:db,auth,workspaceId:snapshot.workspaceId});
@@ -14546,6 +14557,7 @@ async function action(name,button){
     if(submit)submit.textContent='Retry original save';
     break;
    }
+   committed=true;
    state.mrhAddView=false;writeMaterialSourcingView('list');db.invalidateBoardCache(null,{invalidateContext:false});
    await loadMaterialSourcingRoute();
    if(!boardHistoryAuthorized(snapshot)||state.tab!=='sourcing')break;
@@ -14554,7 +14566,11 @@ async function action(name,button){
     await openBoardItemDetails(result.itemId);
    toast('Previous creation committed. '+(result.available?'Review the recovered material.':'Its active Main group row is unavailable.')+' No new material was created.');
   }catch(error){if(current()&&status)status.textContent=errorMessage(error);}
-  finally{state.mrhAddBusy=false;if(button.isConnected)button.disabled=false;if(submit?.isConnected)submit.disabled=false;}
+  finally{
+   state.mrhAddBusy=false;
+   if(committed)publishMaterialRegisterAfterCommittedSave(snapshot);
+   if(button.isConnected)button.disabled=false;if(submit?.isConnected)submit.disabled=false;
+  }
   break;
  }
  case 'mrh-add-view':
@@ -19660,7 +19676,7 @@ root.addEventListener('submit',event=>{
  if(event.target.id==='mrh-add-material-form'){
   event.preventDefault();
   const form=event.target,button=form.querySelector('[data-mrh-add-submit]');
-  const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id,tab:'sourcing'};
+  const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id,tab:'sourcing',routeSerial};
   const createMode=materialRegisterCreateMode();
   const authorized=()=>!!createMode&&materialRegisterCreateMode()===createMode&&boardHistoryAuthorized(snapshot);
   if(!authorized()||state.mrhAddBusy||!button)return;
@@ -19673,7 +19689,7 @@ root.addEventListener('submit',event=>{
     plan=retainMaterialCreatePlan(form,plan,snapshot.userId+':'+snapshot.workspaceId);
   }catch(err){if(status)status.textContent=errorMessage(err);return;}
   state.mrhAddBusy=true;button.disabled=true;button.textContent='Saving material…';
-  let uncertain=false;
+  let uncertain=false,committed=false;
   const requestId=form.dataset.mrhRequestId||
    (globalThis.crypto?.randomUUID?.()||'');
   if(!requestId){
@@ -19691,6 +19707,7 @@ root.addEventListener('submit',event=>{
     MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?await createMaterialWithRecovery(options):
     await createMaterialSourcingAtomic({api:db,auth,workspaceId:snapshot.workspaceId,requestId,plan});
    if(!authorized())return;
+   committed=true;
    db.invalidateBoardCache(null,{invalidateContext:false});
    state.mrhAddView=false;writeMaterialSourcingView('list');
    await loadMaterialSourcingRoute();
@@ -19725,6 +19742,7 @@ root.addEventListener('submit',event=>{
    button.textContent='Retry original save';
   }).finally(()=>{
    state.mrhAddBusy=false;
+   if(committed)publishMaterialRegisterAfterCommittedSave(snapshot);
    if(authorized()&&!uncertain&&form.isConnected){
     button.disabled=false;button.textContent='＋ Add Material';
    }

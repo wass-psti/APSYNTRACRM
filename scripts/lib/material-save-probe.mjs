@@ -22,16 +22,16 @@ export function addMaterialSaveProbe(path, source) {
   };`);
  replace("  state.mrhAddBusy=true;button.disabled=true;button.textContent='Saving material…';",
  "  state.mrhAddBusy=true;button.disabled=true;button.textContent='Saving material…';\n traceSave('submit');");
- replace("   if(!authorized())return;\n   db.invalidateBoardCache(null,{invalidateContext:false});",
- "   traceSave('signed-create-returned');\n   if(!authorized())return;\n   db.invalidateBoardCache(null,{invalidateContext:false});");
+ replace("   if(!authorized())return;\n   committed=true;\n   db.invalidateBoardCache(null,{invalidateContext:false});",
+ "   traceSave('signed-create-returned');\n   if(!authorized())return;\n   committed=true;\n   db.invalidateBoardCache(null,{invalidateContext:false});");
  replace("   await loadMaterialSourcingRoute();",
  "   traceSave('before-register-reload');\n   await loadMaterialSourcingRoute();\n   traceSave('after-register-reload');");
  replace("   await openBoardItemDetails(created.itemId);",
  "   traceSave('before-detail');\n   await openBoardItemDetails(created.itemId);\n   traceSave('after-detail');");
  replace("  }).catch(error=>{",
  "  }).catch(error=>{\n   traceSave('error',{name:error?.name,status:error?.status??null});");
- replace("   state.mrhAddBusy=false;\n   if(authorized()&&!uncertain&&form.isConnected){",
- "   state.mrhAddBusy=false;\n   traceSave('finally-before-control');\n   if(authorized()&&!uncertain&&form.isConnected){");
+ replace("   state.mrhAddBusy=false;\n   if(committed)publishMaterialRegisterAfterCommittedSave(snapshot);\n   if(authorized()&&!uncertain&&form.isConnected){",
+ "   state.mrhAddBusy=false;\n   traceSave('finally-before-control');\n   if(committed)publishMaterialRegisterAfterCommittedSave(snapshot);\n   traceSave('after-committed-publication');\n   if(authorized()&&!uncertain&&form.isConnected){");
  replace("    button.disabled=false;button.textContent='＋ Add Material';\n   }",
  "    button.disabled=false;button.textContent='＋ Add Material';\n   }\n   traceSave('finally-after-control');");
  return source.slice(0,start)+handler+source.slice(end);
