@@ -1262,3 +1262,128 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
     white-space: normal;
   }
 }
+
+/* Keep short-phone wizard actions and progress visible without shrinking its fields. */
+@media (max-width: 620px) and (max-height: 640px) {
+  body .modal-backdrop.frt-wizard-backdrop .modal.frt-wizard-modal {
+    & .modal-head {
+      align-items: center;
+      padding: 4px 12px 0;
+    }
+    & .modal-head::before {
+      display: none;
+    }
+    & .modal-head .modal-close {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      padding: 0;
+    }
+    & .frt-wizard-intro {
+      padding: 2px 12px 4px;
+      gap: 4px 8px;
+    }
+    & .frt-wizard-steps {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 4px 12px;
+      gap: 4px;
+    }
+    & .frt-wizard-steps > div {
+      min-width: 0;
+      padding: 0;
+    }
+    & .frt-wizard-steps > div > button {
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      border: 1px solid var(--crm-native-border, #dce3ec);
+      border-radius: 8px;
+      background: var(--crm-native-elevated, #fff);
+      color: var(--crm-native-text, #172033);
+      font: inherit;
+      min-width: 0;
+      min-height: 44px;
+      padding: 2px;
+      gap: 4px;
+      white-space: normal;
+    }
+    & .frt-wizard-steps > div > button > span {
+      position: relative;
+      flex: none;
+      width: 22px;
+      height: 22px;
+    }
+    & .frt-wizard-steps > div[aria-current="step"] > button {
+      border-color: var(--ref-accent, #2563eb);
+    }
+    & .frt-wizard-steps > div > button > strong {
+      min-width: 0;
+      font-size: 11px;
+      text-transform: none;
+      white-space: nowrap;
+    }
+    & .frt-wizard-steps > div::after {
+      display: none;
+    }
+    & .frt-wizard-summary {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 8px;
+      padding: 2px 12px 4px;
+    }
+    & .frt-wizard-summary > div {
+      display: flex;
+      align-items: baseline;
+      min-width: 0;
+      gap: 6px;
+    }
+    & .frt-wizard-summary strong {
+      overflow-wrap: anywhere;
+    }
+    & .frt-wizard-scroll {
+      padding-block: 8px;
+    }
+    & [data-frt-draft-status] {
+      margin: 0;
+      padding: 4px 12px;
+    }
+    & .frt-wizard-missing:not([hidden]) {
+      box-sizing: border-box;
+      flex: none;
+      max-height: 54px;
+      margin: 0;
+      overflow: auto;
+      padding: 5px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+    }
+    & #modal-form .modal-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.8fr);
+      padding: 6px 12px;
+      gap: 6px;
+    }
+    & #modal-form .modal-actions:has(.frt-wizard-back[hidden]) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+    }
+    & #modal-form .modal-actions > button {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      margin: 0;
+      padding: 4px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+}
