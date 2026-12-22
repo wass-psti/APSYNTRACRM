@@ -49,6 +49,11 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,dela
     },{readyMs,origin});
     assert.equal(snapshot.legacyCalls,0,'Standalone and saved routes must not invoke the Board loader');
     const result=readStartupProfile(snapshot,cpuMs);
+    // Only endpoint names and relative times, never query strings, IDs or payloads.
+    const coldApi=await page.evaluate(({api,readyMs})=>performance.getEntriesByType('resource')
+      .filter(r=>new URL(r.name).origin===api&&r.startTime<=readyMs)
+      .map(r=>({endpoint:new URL(r.name).pathname,startMs:Math.round(r.startTime),
+        endMs:Math.round(r.responseEnd)})),{api,readyMs});
     assert.ok(result.scriptCount>0&&result.scriptTransferredBytes>0,'Cold responses required');
     let warmMs=null,warmTrace=null;
     if(warmRoute){
@@ -75,6 +80,7 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,dela
         const scripts=rows.filter(r=>r.url.origin===origin&&/\.m?js$/.test(r.url.pathname));
         return {apiCount:apiReads.length,apiMaxMs:Math.max(0,...apiReads.map(r=>r.ms)),
           apiStartedBeforeClick:apiReads.filter(r=>r.start<start).length,
+          endpoints:apiReads.map(r=>({endpoint:r.url.pathname,startMs:Math.round(r.start-start),endMs:Math.round(r.end-start)})),
           scriptCount:scripts.length,scriptsStartedBeforeClick:scripts.filter(r=>r.start<start).length,
           scriptNames:scripts.map(r=>r.url.pathname.split('/').at(-1))};
       },{start:transitionStart,end,api,origin});
@@ -82,7 +88,7 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,dela
     }
     assert.equal(await page.evaluate(()=>globalThis.mrhLegacyEntryCalls.length),0);
     assert.deepEqual(errors,[],'Unexpected browser errors during shared startup/navigation');
-    return {...result,warmMs,warmTrace};
+    return {...result,coldApi,warmMs,warmTrace};
   }finally{await context.close();}
 }
 
