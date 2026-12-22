@@ -1,8 +1,12 @@
 /** Receipt form; no local-only financial save. */
 import {projectFRTDraftReconciliation,projectFRTExpenseAllocation} from './frt-liquidation.js';
 import {validateLiquidationFiles,FRT_LIQUIDATION_FILE_LIMIT} from './frt-liquidation-attachments.js';
-const stagedFiles=new WeakMap();
 import {lucideMarkup} from './lucide-icons.js';
+const stagedFiles=new WeakMap();
+const reconciliationLabels=new Map([
+ ['NOT_SUBMITTED','Not submitted'],['BALANCED','Balanced'],
+ ['UNLIQUIDATED','Unliquidated'],['OVERAGE_RECORDED','Overage recorded']
+]);
 const icon=name=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -55,7 +59,7 @@ export function renderFRTLiquidationForm(snapshot){
  const metric=(label,value)=>'<div><span>'+escape(label)+'</span><strong>'+escape(value)+'</strong></div>';
  return '<div class="frt-liquidation-workspace" data-frt-liquidation-extended="'+extended+'"><div class="frt-liquidation-summary" aria-label="Cumulative signed liquidation balances">'+
   metric('Original request','₱'+snapshot.requestedAmount)+metric('Cumulative submitted','₱'+snapshot.spentAmount)+
-  metric(balanceLabel,'₱'+balanceValue)+metric('Submissions',String(snapshot.submissionCount))+metric('Reconciliation',snapshot.reconciliationState||'NOT_SUBMITTED')+'</div>'+
+  metric(balanceLabel,'₱'+balanceValue)+metric('Submissions',String(snapshot.submissionCount))+metric('Reconciliation',reconciliationLabels.get(snapshot.reconciliationState||'NOT_SUBMITTED')||'Status unavailable')+'</div>'+
   renderFRTLiquidationHistory(snapshot.submissions)+
   (snapshot.submissionCount?'<p class="note">This is a new partial submission. Previous receipts and supporting documents remain in submission history.</p>':'')+
   '<div class="frt-liquidation-draft" aria-live="polite" data-frt-liquidation-requested="'+escape(snapshot.requestedAmount)+'" data-frt-liquidation-previous-spent="'+escape(snapshot.spentAmount)+'"><span data-frt-liquidation-receipt-count>'+list.length+' receipt(s)</span><span>Draft receipt total <strong data-frt-liquidation-draft-total>Incomplete receipts</strong></span><span>Projected balance <strong data-frt-liquidation-draft-balance>Incomplete receipts</strong></span></div>'+
@@ -160,7 +164,15 @@ export function enhanceFRTLiquidationForm(modal,{downloadAttachment}={}){
  list.addEventListener('click',event=>{
   const remove=event.target.closest('[data-frt-receipt-remove]');
   if(!remove||list.children.length<=1)return;
-  remove.closest('.frt-receipt-row')?.remove();renumber();refreshSummary();
+  const row=remove.closest('.frt-receipt-row');
+  if(!row)return;
+  const neighbor=row.nextElementSibling||row.previousElementSibling;
+  const restoreFocus=remove===modal.ownerDocument.activeElement;
+  row.remove();renumber();refreshSummary();
+  if(restoreFocus){
+   const target=list.children.length===1?modal.querySelector('[data-frt-receipt-add]'):neighbor?.querySelector('[data-frt-receipt-remove]');
+   target?.focus();
+  }
  });
  list.addEventListener('input',refreshSummary);
  list.addEventListener('change',refreshSummary);

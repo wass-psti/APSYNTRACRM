@@ -62,6 +62,7 @@ on:
       - "scripts/build-priority5-styles.mjs"
       - "scripts/pages-smoke.mjs"
       - "scripts/fund-tracker-native-browser-acceptance.mjs"
+      - "scripts/frt-liquidation-layout-browser.mjs"
       - "scripts/fund-tracker-native-route-browser.mjs"
       - "scripts/frt-supabase-staging-acceptance.mjs"
       - "scripts/fixtures/frt-supabase-staging-seed.mjs"
@@ -92,6 +93,7 @@ jobs:
           for source in frontend/fund-tracker-*.js; do node --check "$source"; done
           node --check frontend/sidebar-visuals.js
           node --check scripts/fund-tracker-native-browser-acceptance.mjs
+          node --check scripts/frt-liquidation-layout-browser.mjs
       - name: Verify generated stylesheet matches the ordered manifest
         run: node scripts/build-priority5-styles.mjs --check
       - name: Verify registered Supabase migration source hashes and ledger mapping
@@ -118,6 +120,7 @@ jobs:
       - name: Verify Fund Tracker native renderer and responsive layout in Chromium
         run: |
           node scripts/fund-tracker-native-browser-acceptance.mjs
+          node scripts/frt-liquidation-layout-browser.mjs
           node scripts/fund-tracker-native-route-browser.mjs
       - name: Build GitHub Pages production assets
         run: npm run build

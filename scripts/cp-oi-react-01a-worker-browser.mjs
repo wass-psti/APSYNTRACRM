@@ -300,6 +300,24 @@ try {
     assert.equal(result.cycles, 20);
     assert.equal(result.remounts, 0);
     assert.equal(result.changedUpdates, 1);
+    // The real drawer Close link must be easy to hit on phones and keep its
+    // existing keyboard navigation and compact desktop geometry.
+    const close = page.getByRole("link", { name: "Close details" });
+    const closeSize = width <= 560 ? 44 : 36;
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => {
+        document.documentElement.setAttribute("data-aps-monday-theme", value);
+      }, theme);
+      const rect = await close.boundingBox();
+      assert.equal(rect?.width, closeSize, "Close width: " + theme);
+      assert.equal(rect?.height, closeSize, "Close height: " + theme);
+    }
+    const closeHref = await close.getAttribute("href");
+    assert.ok(closeHref?.startsWith("#/order-intake/"));
+    assert.ok(!closeHref.includes("/record/"));
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((href) => location.hash === href, closeHref);
     assert.deepEqual(errors, []);
     console.log(
       "PASS Order Intake React " +

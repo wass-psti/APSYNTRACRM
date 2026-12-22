@@ -242,7 +242,8 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-paid{
 #app .aps-board-shell .tt-native .tt-ot-reference :is(.tt-ot-filed,.tt-ot-decided){display:block;color:#6b6f80;font-size:11.5px;font-weight:500;line-height:1.35}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final{justify-self:start;align-self:center;padding:3px 10px;border-radius:999px;background:#e3f5ea;color:#17663a;font-weight:700;white-space:nowrap}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final.tt-ot-final-submitted{background:#fff4d6;color:#7a5800}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final.tt-ot-final-rejected{background:#f0f0f3;color:#8a8d99;text-decoration:line-through}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final.tt-ot-final-rejected{background:#f0f0f3;color:var(--ot-ink);text-decoration:line-through}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-pill.tt-ot-approved{color:#17663a}
 #app .aps-board-shell .tt-native .tt-ot-delete-dialog{max-width:520px}
 #app .aps-board-shell .tt-native .tt-ot-delete-dialog .tt-ot-danger-eyebrow{color:#b42318}
 #app .aps-board-shell .tt-native .tt-ot-delete-dialog .tt-ot-delete-body{padding:4px 24px 8px}
@@ -252,9 +253,11 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-paid{
 #app .aps-board-shell .tt-native .tt-ot-delete-dialog .tt-ot-danger:hover:not(:disabled){background:#a5281a}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-break-policy{background:#173a27;color:#9fe0b8}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference :is(.tt-ot-filed,.tt-ot-decided){color:#a3a7b7}
-html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final{background:#173a27;color:#9fe0b8}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final,
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-pill.tt-ot-approved{background:#173a27;color:#9fe0b8}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final.tt-ot-final-submitted{background:#3d3215;color:#f2d38a}
-html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final.tt-ot-final-rejected{background:#2b2c33;color:#8a8d99}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-final.tt-ot-final-rejected{background:#2b2c33;color:var(--ot-muted)}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-pill.tt-ot-rejected{background:#3a1714;color:#ffb4ab}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-delete-dialog .tt-ot-delete-warning{border-color:#6b2a24;background:#3a1714;color:#ffb4ab}
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-delete-dialog ul{color:#c9ccd6}
 
