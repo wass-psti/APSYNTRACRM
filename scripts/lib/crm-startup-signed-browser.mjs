@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import {setTimeout as delay} from 'node:timers/promises';
+import {profileRoutes,readStartupProfile,summarizeStartupProfiles,evaluatePairedStartup} from './crm-startup-timing.mjs';
+
+// All timing and storage state stay within the isolated signed GitHub runner.
+async function measureEntry({browser,storageState,origin,basePath,api,route,delayMs,arm,pilotHeader,warmRoute}) {
+  const context=await browser.newContext({serviceWorkers:'block',storageState,viewport:{width:1440,height:900}});
+  try {
+    await context.route('**/*',async intercept=>{
+      const request=intercept.request(),host=new URL(request.url()).origin;
+      if(![origin,api].includes(host))return intercept.abort();
+      if(host===api){
+        if(delayMs)await delay(delayMs);
+        return intercept.continue();
+      }
+      return intercept.continue({headers:{...request.headers(),[pilotHeader]:arm}});
+    });
+    await context.addInitScript(()=>{
+      performance.setResourceTimingBufferSize(2000);
+      globalThis.mrhLegacyEntryCalls=[];
+    });
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.name));
+    const cdp=await context.newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const prior=await scriptDuration(cdp);
+    await page.goto(origin+basePath+'/'+route.hash,{waitUntil:'commit'});
+    const readyMs=await waitUsable(page,route);
+    await page.waitForFunction(()=>!!globalThis.__crmSignedStartupTimings,null,{timeout:10000});
+    const cpuMs=(await scriptDuration(cdp)-prior)*1000;
+    const snapshot=await page.evaluate(({readyMs,origin})=>{
+      const {responseStart,responseEnd}=performance.getEntriesByType('navigation')[0];
+      const scripts=performance.getEntriesByType('resource').filter(entry=>{
+        const url=new URL(entry.name);
+        return url.origin===origin && /\.m?js$/.test(url.pathname);
+      }).map(({responseEnd,transferSize})=>({responseEnd,transferSize}));
+      return {readyMs,navigation:{responseStart,responseEnd},scripts,
+        startup:globalThis.__crmSignedStartupTimings,legacyCalls:globalThis.mrhLegacyEntryCalls.length};
+    },{readyMs,origin});
+    assert.equal(snapshot.legacyCalls,0,'Standalone and saved routes must not invoke the Board loader');
+    const result=readStartupProfile(snapshot,cpuMs);
+    assert.ok(result.scriptCount>0&&result.scriptTransferredBytes>0,'Cold responses required');
+    let warmMs=null;
+    if(warmRoute){
+      const transitionStart=await page.evaluate(hash=>{
+        const started=performance.now();
+        location.hash=hash;
+        return started;
+      },warmRoute.hash);
+      warmMs=(await waitUsable(page,{...warmRoute,requireHash:true,drawerClosed:true}))-transitionStart;
+      assert.ok(Number.isFinite(warmMs)&&warmMs>=0,'Invalid warm navigation duration');
+    }
+    assert.equal(await page.evaluate(()=>globalThis.mrhLegacyEntryCalls.length),0);
+    assert.deepEqual(errors,[],'Unexpected browser errors during shared startup/navigation');
+    return {...result,warmMs};
+  }finally{await context.close();}
+}
+
+async function waitUsable(page,{target,text,hash,requireHash=false,drawerClosed=false}){
+  const result=await page.waitForFunction(({target,text,hash,requireHash,drawerClosed})=>{
+    if(requireHash&&location.hash!==hash)return 0;
+    if(drawerClosed&&document.querySelector('.mrh-detail-drawer'))return 0;
+    const control=document.querySelector(target);
+    if(!control||!control.getClientRects().length||control.matches(':disabled,[aria-disabled="true"]')||
+      control.closest('[aria-busy="true"],[hidden],[inert]')||
+      getComputedStyle(control).visibility!=='visible'||
+      (text&&control.textContent.trim()!==text))return 0;
+    return performance.now();
+  },{target,text:text??null,hash,requireHash,drawerClosed},{timeout:25000});
+  return result.jsonValue();
+}
+async function scriptDuration(session){
+  const {metrics}=await session.send('Performance.getMetrics');
+  return metrics.find(metric=>metric.name==='ScriptDuration').value;
+}
+
+export async function profileSharedStartupPairs({browser,origin,basePath,api,pilotHeader,actors,savedLink,savedTitle}){
+  const groups=[];
+  const saved={hash:savedLink,target:'.mrh-detail-drawer #board-detail-title',text:savedTitle};
+  for(const [role,signed] of actors){
+    const storageState=await signed.context.storageState();
+    const routes=[
+      ['Overview',profileRoutes.Overview,profileRoutes['Material Sourcing']],
+      ['Material Sourcing',profileRoutes['Material Sourcing'],profileRoutes.Overview],
+      ...(role==='Requestor'?[['Saved material request',saved,profileRoutes['Material Sourcing']]]:[]),
+    ];
+    for(const [name,route,warmRoute] of routes){
+      const pairs=[];
+      for(let i=0;i<6;i++){
+        const order=i%2?['candidate','control']:['control','candidate'];
+        const pair={};
+        for(const arm of order){
+          const result=await measureEntry({browser,storageState,origin,basePath,api,route,delayMs:80,arm,pilotHeader,warmRoute});
+          pair[arm]=result;
+          console.log('CRM_STARTUP_PAIR_SAMPLE '+JSON.stringify({role,route:name,round:i+1,arm,...result}));
+        }
+        pairs.push(pair);
+      }
+      const baseline=summarizeStartupProfiles(pairs.map(pair=>pair.control));
+      const candidate=summarizeStartupProfiles(pairs.map(pair=>pair.candidate));
+      const gate=evaluatePairedStartup(pairs,{requireThirtyPercent:name!=='Saved material request'});
+      const group={role,route:name,...gate,baseline,candidate};
+      groups.push(group);
+      console.log('CRM_STARTUP_PAIR_GROUP '+JSON.stringify(group));
+    }
+  }
+  const passed=groups.every(group=>group.pass);
+  console.log('CRM_STARTUP_PAIRED_SUMMARY '+JSON.stringify({candidate:process.env.GITHUB_SHA,browser:browser.version(),scope:'Six alternating signed disposable desktop pairs for each role/route at 80 ms per API request; no production timing claim.',pass:passed,groups}));
+  assert.equal(passed,true,'Startup candidate must meet the 30% median launch gate and no saved-link or warm-navigation slowdown; remain isolated otherwise');
+}
