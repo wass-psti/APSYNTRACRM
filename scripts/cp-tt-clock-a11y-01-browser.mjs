@@ -295,6 +295,211 @@ try {
   assert.deepEqual(transition.violations, []);
   assert.deepEqual(pageErrors, []);
 
+  const locationContrastFailures = [];
+  const overtimeContrastFailures = [];
+  for (const width of [320, 390, 834, 1440]) {
+    for (const theme of ["light", "dark"]) {
+      const clock = await browser.newPage({
+        viewport: { width, height: 844 },
+        colorScheme: theme,
+        hasTouch: width < 500,
+        reducedMotion: "reduce",
+      });
+      await clock.goto(url, { waitUntil: "networkidle" });
+      await clock.waitForFunction(
+        () => window.__timeTrackerFixtureReady === true,
+      );
+      await clock.evaluate(async (mode) => {
+        document.documentElement.dataset.apsMondayTheme = mode;
+        const { startDarkAdapter } = await import("/frontend/dark-adapter.js");
+        window.__timeTrackerRender({
+          referenceShell: true,
+          displayName: "Fixture employee",
+          now: new Date("2026-11-24T06:07:00Z"),
+          result: {
+            status: "VERIFIED_READ",
+            access: {
+              moduleRole: "Employee",
+              employeeDepartment: "Engineering",
+              attendanceWritesAccepted: true,
+            },
+            records: [],
+            active: null,
+            otRequests: [],
+          },
+        });
+        startDarkAdapter(document, {
+          cssHref: "/frontend/dark-adapter.css?v=cp-dash-dark-01-20261205",
+        });
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+      }, theme);
+      await clock.addScriptTag({ content: axeSource });
+      const contrast = await clock.evaluate(async () => {
+        const selectors = [
+          'label[for="tt-location"]',
+          ".tt-quick-location > span",
+        ];
+        const result = await window.axe.run(
+          { include: selectors.map((selector) => [selector]) },
+          { runOnly: { type: "rule", values: ["color-contrast"] } },
+        );
+        return {
+          passed: result.passes.flatMap((rule) =>
+            rule.nodes
+              .filter((node) => selectors.includes(node.target.join(" ")))
+              .map((node) => ({
+                target: node.target.join(" "),
+                ratio: node.any.find((check) => check.id === "color-contrast")
+                  ?.data?.contrastRatio,
+              })),
+          ),
+          failed: result.violations.flatMap((rule) =>
+            rule.nodes.map((node) => node.failureSummary),
+          ),
+          colors: selectors.map(
+            (selector) =>
+              getComputedStyle(document.querySelector(selector)).color,
+          ),
+        };
+      });
+      if (process.env.TT_CLOCK_DESIGN_SHOTS && [320, 1440].includes(width)) {
+        await clock.screenshot({
+          path:
+            process.env.TT_CLOCK_DESIGN_SHOTS +
+            "/clock-" +
+            width +
+            "-" +
+            theme +
+            ".png",
+        });
+      }
+      if (
+        contrast.passed.length !== 2 ||
+        contrast.passed.some(
+          ({ ratio }) => !Number.isFinite(ratio) || ratio < 4.5,
+        ) ||
+        contrast.failed.length
+      ) {
+        locationContrastFailures.push({ width, theme, contrast });
+      }
+      console.log(
+        "TT_CLOCK_LOCATION_CONTRAST",
+        JSON.stringify({ width, theme, ...contrast }),
+      );
+      const overtime = await clock.evaluate(async () => {
+        const { parseColor, luminance } =
+          await import("/frontend/dark-adapter.js");
+        window.__timeTrackerRender({
+          view: "ot",
+          referenceShell: true,
+          now: new Date("2026-11-24T06:07:00Z"),
+          otFilters: { status: "All" },
+          result: {
+            status: "VERIFIED_READ",
+            access: {
+              moduleRole: "Employee",
+              otContractActive: true,
+              durationOtContractActive: true,
+            },
+            records: [],
+            otRequests: ["Submitted", "Approved", "Rejected"].map((status) => ({
+              id: status,
+              name: "Fixture employee",
+              status,
+              date: "2026-11-24",
+              submittedAt: "2026-11-24T04:00:00Z",
+              otPolicy: "duration-v1",
+              durationMinutes: 100,
+            })),
+          },
+        });
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        const composite = (front, back) => ({
+          r: front.r * front.a + back.r * (1 - front.a),
+          g: front.g * front.a + back.g * (1 - front.a),
+          b: front.b * front.a + back.b * (1 - front.a),
+        });
+        const sample = (element) => {
+          const style = getComputedStyle(element);
+          const ink = parseColor(style.color);
+          if (!ink) throw new Error("Expected a readable OT badge color");
+          const layers = [];
+          for (let node = element; node; node = node.parentElement) {
+            const surface = parseColor(getComputedStyle(node).backgroundColor);
+            if (surface) layers.unshift(surface);
+            if (surface?.a === 1) break;
+          }
+          const fill = layers.reduce((back, front) => composite(front, back), {
+            r: 255,
+            g: 255,
+            b: 255,
+          });
+          const values = [
+            luminance(composite(ink, fill)),
+            luminance(fill),
+          ].sort((a, b) => b - a);
+          return {
+            text: element.textContent.trim(),
+            contrast: (values[0] + 0.05) / (values[1] + 0.05),
+            crossedOut: style.textDecorationLine.includes("line-through"),
+          };
+        };
+        return [
+          ...document.querySelectorAll(".tt-ot-reference-row[data-request-id]"),
+        ].map((row) => ({
+          status: sample(row.querySelector(".tt-ot-pill")),
+          finalHours: sample(row.querySelector(".tt-ot-reference-final")),
+        }));
+      });
+      assert.deepEqual(overtime.map(({ status }) => status.text).sort(), [
+        "Approved",
+        "Pending",
+        "Rejected",
+      ]);
+      for (const { status, finalHours } of overtime) {
+        assert.equal(finalHours.text, "1h 40m");
+        assert.equal(finalHours.crossedOut, status.text === "Rejected");
+        if (status.contrast < 4.5 || finalHours.contrast < 4.5) {
+          overtimeContrastFailures.push({ width, theme, status, finalHours });
+        }
+      }
+      if (process.env.TT_CLOCK_DESIGN_SHOTS && [320, 1440].includes(width)) {
+        await clock.screenshot({
+          path:
+            process.env.TT_CLOCK_DESIGN_SHOTS +
+            "/overtime-" +
+            width +
+            "-" +
+            theme +
+            ".png",
+          fullPage: true,
+        });
+      }
+      console.log(
+        "TT_OT_STATUS_CONTRAST",
+        JSON.stringify({ width, theme, overtime }),
+      );
+      await clock.close();
+    }
+  }
+  assert.deepEqual(
+    locationContrastFailures,
+    [],
+    JSON.stringify(locationContrastFailures),
+  );
+  console.log(
+    "TT_CLOCK_LOCATION_CONTRAST_PASS: eight responsive light/dark cases",
+  );
+  assert.deepEqual(
+    overtimeContrastFailures,
+    [],
+    JSON.stringify(overtimeContrastFailures),
+  );
+  console.log("TT_OT_STATUS_CONTRAST_PASS: eight responsive light/dark cases");
   console.log("CP_TT_CLOCK_A11Y_01_BROWSER_PASS");
   console.log(
     "WCAG 2.2 AA Clock checks passed; Work Plan text opacity stays constant; background refresh preserves Clock DOM, focus, scroll, and layout; active-to-idle reconciliation passed.",

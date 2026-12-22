@@ -1166,6 +1166,7 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
 .modal-backdrop .frt-liquidation-workspace [data-frt-receipt=amount]{text-align:right;font-variant-numeric:tabular-nums}
 .modal-backdrop .frt-liquidation-workspace :is([data-frt-receipt-add],[data-frt-receipt-remove]){display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px}
 .modal-backdrop .frt-liquidation-workspace [data-frt-receipt-remove]{margin-top:12px}
+.modal-backdrop .frt-liquidation-workspace [data-frt-receipt-remove][hidden]{display:none}
 .modal-backdrop .frt-action-review-heading{display:flex;align-items:flex-start;gap:12px;min-width:0}
 .modal-backdrop .frt-action-review-heading>i{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:9px;background:var(--fw-surface);color:var(--fw-fg)}
 .modal-backdrop .frt-action-review-heading h3{font-size:17px;margin:0 0 4px;color:var(--fw-fg)}
@@ -1209,5 +1210,55 @@ body:has(#app .frt-reference-detail)>.modal-backdrop{z-index:1301}
 @media (max-width: 720px) {
   .modal-backdrop .modal:has(.frt-action-review) .modal-actions > button {
     min-height: 44px;
+  }
+}
+
+
+/* Single-request liquidation: keep actions available while the receipts scroll. */
+.modal-backdrop .modal:has(> #modal-form > .frt-liquidation-workspace[data-frt-liquidation-extended]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal-backdrop .modal:has(> #modal-form > .frt-liquidation-workspace[data-frt-liquidation-extended]) > .modal-head {
+  flex: 0 0 auto;
+}
+.modal-backdrop #modal-form:has(> .frt-liquidation-workspace[data-frt-liquidation-extended]) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.modal-backdrop #modal-form > .frt-liquidation-workspace[data-frt-liquidation-extended] {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 2px 6px 10px 2px;
+}
+.modal-backdrop #modal-form:has(> .frt-liquidation-workspace[data-frt-liquidation-extended]) > .modal-actions {
+  margin-top: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--crm-native-border, #dce3ec);
+}
+.modal-backdrop #modal-form:has(> .frt-liquidation-workspace[data-frt-liquidation-extended]) > .modal-actions > button {
+  min-height: 40px;
+}
+@media (max-width: 720px) {
+  .modal-backdrop #modal-form:has(> .frt-liquidation-workspace[data-frt-liquidation-extended]) > .modal-actions > button,
+  .modal-backdrop .frt-liquidation-workspace :is([data-frt-receipt-add], [data-frt-receipt-remove]) {
+    min-height: 44px;
+  }
+}
+@media (max-width: 420px) {
+  .modal-backdrop #modal-form:has(> .frt-liquidation-workspace[data-frt-liquidation-extended]) > .modal-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+    gap: 8px;
+  }
+  .modal-backdrop #modal-form:has(> .frt-liquidation-workspace[data-frt-liquidation-extended]) > .modal-actions > button {
+    min-width: 0;
+    white-space: normal;
   }
 }

@@ -425,6 +425,10 @@
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-attendance-console .tt-quick-location > span {
   color: #665c53;
 }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-clock-card form > label[for="tt-location"],
+html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-attendance-console .tt-quick-location > span {
+  color: var(--tt-compact-muted, var(--tt-header-muted));
+}
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employee-department {
   display: flex;
   flex-wrap: wrap;

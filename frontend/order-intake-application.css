@@ -250,6 +250,7 @@ body > .modal-backdrop[data-oi-editor] { z-index:210; }
  .oi-bulk-toolbar { align-items:stretch; }
  .oi-bulk-toolbar span { flex-basis:100%; }
  .oi-drawer-header,.oi-drawer-actions,.oi-drawer-section { padding-left:15px; padding-right:15px; }
+ .oi-drawer-close { flex-basis:44px; width:44px; height:44px; }
  .oi-detail-financials { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
  .oi-detail-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
  .oi-editor { grid-template-columns:minmax(0,1fr); }
