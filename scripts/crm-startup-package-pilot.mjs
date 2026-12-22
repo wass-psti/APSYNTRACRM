@@ -71,7 +71,7 @@ const plugin={
 };
 mkdirSync(target,{recursive:true});
 const b=await rolldown({input:Object.fromEntries(bundledRoots.map(v=>['startup-'+roots.indexOf(v),v])),plugins:[plugin],treeshake:false});
-const res=await b.write({dir:target,format:'esm',entryFileNames:'[name]-[hash].js',chunkFileNames:'shared-[hash].js',minify:false});
+const res=await b.write({dir:target,format:'esm',entryFileNames:'[name]-[hash].js',chunkFileNames:'shared-[hash].js',minify:{compress:false,mangle:false,codegen:true}});
 const total=ls=>[ls.length,ls.reduce((n,s)=>n+Buffer.byteLength(s),0),ls.reduce((n,s)=>n+gzipSync(s).length,0)];
 const stats={eager:[...eager].length,movable:movable.length,baseline:total([...eager].map(x=>scan(x).code)),raw:total(retained.map(x=>scan(x).code)),packaged:total(res.output.map(x=>x.code)),entries:res.output.filter(x=>x.isEntry).map(x=>[x.name,x.fileName]),asyncClosure:raw.size,unavailable:[...unavailable].map(x=>x.split('?')[0])};
 writeFileSync(target+'/manifest.json',JSON.stringify(stats,null,2)+'\n');
