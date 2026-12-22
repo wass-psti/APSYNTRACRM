@@ -152,17 +152,6 @@ export const WORK_MANAGEMENT_AUXILIARY_APPLICATIONS = Object.freeze([
     ownerWorkspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
   }),
   Object.freeze({
-    id: "fm1-ticketing",
-    moduleKey: null,
-    name: "FM1 Ticketing",
-    label: "FM1 Ticketing",
-    routeKind: "auxiliary",
-    route: "#/fm1",
-    navigationOrder: 10,
-    boardId: null,
-    ownerWorkspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
-  }),
-  Object.freeze({
     id: "paseo-de-lomboy",
     moduleKey: null,
     name: "Paseo de Lomboy",
@@ -171,18 +160,6 @@ export const WORK_MANAGEMENT_AUXILIARY_APPLICATIONS = Object.freeze([
     route: "#/paseo",
     navigationOrder: 60,
     boardId: null,
-    ownerWorkspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
-  }),
-  Object.freeze({
-    id: "talkbox",
-    moduleKey: "toolbox",
-    name: "TalkBox",
-    label: "TalkBox",
-    routeKind: "auxiliary",
-    route: "#/talkbox",
-    navigationOrder: 70,
-    boardId: null,
-    requiresBoardModuleKey: "toolbox",
     ownerWorkspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
   }),
   Object.freeze({
@@ -265,7 +242,7 @@ export function validateWorkspaceApplicationOwnership() {
   );
   return (
     WORK_MANAGEMENT_BOARD_APPLICATIONS.length === 12 &&
-    WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length === 6 + Number(DDA_RELEASE_ENABLED) + Number(PROJECT_LEADS_ENABLED) &&
+    WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length === 4 + Number(DDA_RELEASE_ENABLED) + Number(PROJECT_LEADS_ENABLED) &&
     new Set(moduleKeys).size === 12 &&
     new Set(applicationIds).size === WORK_MANAGEMENT_APPLICATIONS.length &&
     new Set(boardIds).size === 12 &&

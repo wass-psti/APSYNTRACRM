@@ -52,6 +52,8 @@ function isRuntime(path) {
   if (rootFiles.has(path)) return true;
   if (!/^(frontend|paseo)\//.test(path)) return false;
   if (/(^|\/)(tests|fixtures)(\/|$)/.test(path)) return false;
+  // Retired app modules remain in source for recovery and historical tests only.
+  if (/^frontend\/(?:fm1\/|talkbox-[^/]+\.(?:js|css)$)/.test(path)) return false;
   if (path.startsWith('frontend/apps/Paseo/source/')) return false;
   if (/\.(test|spec)\.[^/]+$/.test(path)) return false;
   return extensions.test(path);

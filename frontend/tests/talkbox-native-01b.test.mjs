@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {reconcileTalkBoxIssueIdentities,reconcileTalkBoxSubitemIdentities,TALKBOX_SOURCE_BOARD_ID,TALKBOX_SOURCE_SUBITEM_BOARD_ID} from '../talkbox-reconciliation.js';
 import {TalkBoxNativeClient} from '../talkbox-native.js';
 import {renderTalkBoxApplication} from '../talkbox-ui.js';
@@ -81,12 +80,6 @@ test('subtask controls use delegated actions and never expose unescaped task tit
  assert.match(html,/data-action="tb-subtask-new"/);
  assert.match(html,/data-action="tb-subtask-status"/);
  assert.doesNotMatch(html,/<script>/);
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/case 'tb-subtask-new':/);
- assert.match(app,/case 'tb-subtask-status':/);
- assert.match(app,/createVerified/);
- assert.match(app,/updateVerified/);
- assert.match(app,/postVerified/);
 });
 
 test('subitem reconciliation rejects incorrect board provenance despite matching titles',()=>{
@@ -100,15 +93,6 @@ test('subitem reconciliation rejects incorrect board provenance despite matching
  assert.equal(matching.status,'MATCHED');
  assert.equal(matching.counts.matched,1);
  assert.equal(matching.writesAuthorized,false);
-});
-
-test('issue drawer follows canonical browser navigation and cached board refresh',()=>{
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/case 'tb-open':\{location\.hash=talkBoxIssueHref\(button\.dataset\.id\)/);
- assert.match(app,/case 'tb-close':\{talkBoxState\.selected=null;location\.hash=TALKBOX_APPLICATION_ROUTE/);
- assert.match(app,/if\(tab==='talkbox'\)await loadTalkBox\(\)/);
- assert.match(app,/return refreshVisibleBoard\(boardId,tab\)/);
- assert.match(app,/if\(!issueId\)talkBoxState\.selected=null/);
 });
 
 test('subitem reconciliation refuses duplicate destination record identities',()=>{

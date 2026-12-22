@@ -65,7 +65,7 @@ test('four server-sourced metrics and full twelve-module and board listings are 
   ['Board memberships',1],['Available boards',1]
  ])assert.ok(output.includes('>'+label+'</span><strong class="stat-value">'+count+'</strong>'),label);
  assert.equal((output.match(/class="stat-card user-role-stat-card/g)||[]).length,4);
- assert.equal((output.match(/data-action="user-role-edit-module"/g)||[]).length,12);
+ assert.equal((output.match(/data-action="user-role-edit-module"/g)||[]).length,11);
  assert.equal((output.match(/data-action="user-role-edit-board"/g)||[]).length,1);
  assert.equal((output.match(/aria-label="Application-specific assignments"/g)||[]).length,1);
  assert.equal((output.match(/aria-label="Individual board access"/g)||[]).length,1);
@@ -85,7 +85,7 @@ test('verified protected administrator remains immutable in all controls',()=>{
  assert.match(result,/Protected administrator — role modifications are intentionally disabled/);
  assert.match(result,/admin_general_manager/);
  assert.match(result,/data-action="user-role-edit-crm-platform"[^>]*disabled/);
- assert.equal((result.match(/data-action="user-role-edit-module"[^>]*disabled/g)||[]).length,12);
+ assert.equal((result.match(/data-action="user-role-edit-module"[^>]*disabled/g)||[]).length,11);
  assert.match(result,/data-action="user-role-edit-board"[^>]*disabled/);
  assert.doesNotMatch(result,/data-action="user-role-revert-crm-platform"/);
  assert.match(result,/Verified CRM Administrators can manage roles in their active workspace/);
@@ -179,10 +179,10 @@ test('multi-workspace target keeps MRH and board roles scoped while blocking glo
  const multi={...data,users:data.users.map(u=>u.id===target?{...u,activeWorkspaceCount:2}:u)};
  const output=renderUserRoleManagement({verified:true,data:multi,selectedUserId:target});
  assert.match(output,/This account has 2 active workspace memberships/);
- for(const moduleId of Object.keys(MODULE_ROLE_OPTIONS)){
+ for(const moduleId of Object.keys(MODULE_ROLE_OPTIONS).filter(id=>id!=='toolbox-issues')){
   const button=output.match(new RegExp('data-action="user-role-edit-module" data-user-id="'+target+'" data-resource="'+moduleId+'"[^>]*'));
   assert.ok(button,moduleId);
-  if(['material-request-hub','toolbox-issues'].includes(moduleId))assert.doesNotMatch(button[0],/disabled/);
+  if(moduleId==='material-request-hub')assert.doesNotMatch(button[0],/disabled/);
   else assert.match(button[0],/disabled/,moduleId);
  }
  assert.ok(output.includes('data-action="user-role-edit-board" data-user-id="'+target+'" data-resource="'+boardId+'" >'));
@@ -202,7 +202,7 @@ test('signed-in owner with no other workspace members sees explicit self-assignm
  const output=renderUserRoleManagement({verified:true,data:isolated,selectedUserId:owner.id,actorUserId:owner.id});
  assert.match(output,/The signed-in administrator cannot assign or modify roles on their own account/);
  assert.match(output,/There are no other eligible active members in this workspace/);
- assert.equal((output.match(/data-action="user-role-edit-module"[^>]*disabled/g)||[]).length,12);
+ assert.equal((output.match(/data-action="user-role-edit-module"[^>]*disabled/g)||[]).length,11);
  assert.match(output,/data-action="user-role-edit-module"[^>]*title="Self-assignment is not permitted\."/);
 });
 
@@ -214,8 +214,8 @@ test('default selection and single-workspace application controls remain actiona
  const output=renderUserRoleManagement({verified:true,data:expanded,selectedUserId:ordinary.id,actorUserId:'77777777-7777-4777-8777-777777777777'});
  assert.match(output,/data-action="user-role-edit-module" data-user-id="66666666-6666-4666-8666-666666666666" data-resource="time-tracker" >/);
  assert.doesNotMatch(output,/data-action="user-role-edit-module" data-user-id="66666666-6666-4666-8666-666666666666" data-resource="time-tracker"[^>]*disabled/);
- assert.match(output,/data-action="user-role-edit-module" data-user-id="66666666-6666-4666-8666-666666666666" data-resource="toolbox-issues" >/);
- assert.match(output,/data-resource="toolbox-issues"[^>]*>Assign \/ change<\/button>/);
+ assert.doesNotMatch(output,/data-action="user-role-edit-module" data-user-id="66666666-6666-4666-8666-666666666666" data-resource="toolbox-issues" >/);
+ assert.doesNotMatch(output,/data-resource="toolbox-issues"[^>]*>Assign \/ change<\/button>/);
 });
 
 test('multi-workspace target keeps workspace-scoped MRH and board controls but explains legacy application limits',()=>{
@@ -227,7 +227,7 @@ test('multi-workspace target keeps workspace-scoped MRH and board controls but e
  assert.match(output,/Legacy application roles are global across workspaces/);
  assert.match(output,/data-resource="time-tracker" disabled title="This legacy application role is global/);
  assert.match(output,/data-resource="material-request-hub" >/);
- assert.match(output,/data-resource="toolbox-issues" >/);
+ assert.doesNotMatch(output,/data-resource="toolbox-issues" >/);
  assert.match(output,/data-action="user-role-edit-board" data-user-id="88888888-8888-4888-8888-888888888888"/);
  assert.doesNotMatch(output,/data-action="user-role-edit-board"[^>]*disabled/);
 });
@@ -245,19 +245,10 @@ test('initial role-management render defaults away from the first protected acco
  assert.match(output,/data-action="user-role-edit-module" data-user-id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" data-resource="time-tracker" >/);
 });
 
-test('Toolbox source membership is displayed as the effective role with change and revoke controls',()=>{
+test('retired Toolbox memberships are preserved in the signed snapshot but not assignable from CRM',()=>{
  const source={...data,moduleAssignments:[{userId:target,moduleId:'toolbox-issues',
   role:'supervisor',enabled:true,updatedAt:'2026-11-13T04:00:00Z'}]};
  const output=renderUserRoleManagement({verified:true,data:source,selectedUserId:target});
- assert.match(output,/Active: supervisor/);
- assert.match(output,/Existing domain role handler/);
- assert.match(output,/data-action="user-role-edit-module" data-user-id="11111111-1111-4111-8111-111111111111" data-resource="toolbox-issues" >/);
- assert.match(output,/data-action="user-role-revoke-module" data-user-id="11111111-1111-4111-8111-111111111111" data-resource="toolbox-issues"/);
-});
-
-test('Toolbox assignment fails closed when the backend has not verified the target workspace count',()=>{
- const unverified={...data,users:[{...data.users[0],activeWorkspaceCount:null}]};
- const output=renderUserRoleManagement({verified:true,data:unverified,selectedUserId:target});
- assert.match(output,/The backend has not verified this account’s active workspace scope/);
- assert.match(output,/data-resource="toolbox-issues" disabled title="The backend has not verified this account/);
+ assert.doesNotMatch(output,/data-resource="toolbox-issues"/);
+ assert.equal(source.moduleAssignments[0].enabled,true);
 });

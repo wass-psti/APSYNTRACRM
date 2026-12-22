@@ -61,7 +61,7 @@ test('all pre-existing proposal controls, data sources and native search inputs 
   assert.ok(app.includes("case '"+action+"'"),action);
  }
  assert.equal((renderRoleConfiguration({verified:true,data,tab:'matrix'})
-  .match(/data-action="role-propose-permission"/g)||[]).length,12*PERMISSION_ACTIONS.length);
+  .match(/data-action="role-propose-permission"/g)||[]).length,11*PERMISSION_ACTIONS.length);
  for(const [tab,id] of [['roles','search-system-roles'],['users','search-workspace-members'],
   ['matrix','filter-role-permission-modules'],['audit','search-role-proposals']]){
   const markup=renderRoleConfiguration({verified:true,data,tab});

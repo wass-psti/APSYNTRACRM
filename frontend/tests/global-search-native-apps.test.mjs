@@ -53,24 +53,23 @@ test('registry capacity includes all existing and newly integrated application a
  const {auth,api}=makeClients();
  const remaining=createRemainingNativeSearchAdapters({auth,api,getBoards:()=>boards});
  const registry=createNativeSearchRegistry([...remaining,...remaining]);
- assert.equal(registry.adapters.length,18);
+ assert.equal(registry.adapters.length,14);
 });
 
 test('all remaining native application adapters search existing records and emit exact native record routes',async()=>{
  const {auth,api,calls}=makeClients();
  const adapters=createRemainingNativeSearchAdapters({auth,api,getBoards:()=>boards});
- assert.equal(adapters.length,9);
+ assert.equal(adapters.length,7);
  const registry=createNativeSearchRegistry(adapters,{limit:20});
  const result=await registry.search('pump',{userId:user,workspaceId:workspace});
  assert.equal(result.errors.length,0,JSON.stringify(result.errors));
- assert.equal(result.results.length,9);
+ assert.equal(result.results.length,7);
  assert.equal(calls.filter(call=>call[0]==='context').length,1);
  assert.equal(calls.filter(call=>call[0]==='verified-user').length,1);
  const idsSeen=new Set(result.results.map(row=>row.recordId));
- for(const id of Object.values(ids))assert.ok(idsSeen.has(id),'missing '+id);
+ for(const [kind,id] of Object.entries(ids).filter(([kind])=>kind!=='fm1'&&kind!=='issue'))assert.ok(idsSeen.has(id),'missing '+id);
  for(const row of result.results){
-  if(row.applicationId==='fm1')assert.match(row.href,/^#\/fm1\/ticket\//);
-  else if(row.applicationId==='orders')assert.match(row.href,/^#\/order-intake\/all-orders\/record\//);
+  if(row.applicationId==='orders')assert.match(row.href,/^#\/order-intake\/all-orders\/record\//);
   else if(row.applicationId==='tools')assert.equal(row.href,
    '#/tool-traceability/record/'+row.navigationScope+'/'+encodeURIComponent(row.recordId));
   else if(row.applicationId==='evaluation')assert.equal(row.href,employeeEvaluationRecordHref(row.recordId));
@@ -79,12 +78,10 @@ test('all remaining native application adapters search existing records and emit
  }
  assert.ok(calls.some(call=>call[1]==='tool_traceability_list_tools'));
  assert.ok(calls.some(call=>call[1]==='tool_traceability_list_requests'));
- assert.ok(calls.some(call=>call[1]==='toolbox_issues_list_issues'));
+ assert.ok(!calls.some(call=>String(call[1]).startsWith('toolbox_issues_')));
  assert.ok(calls.some(call=>call[1]==='material_request_hub_list_requests'));
  assert.ok(calls.some(call=>call[1]==='employee_evaluation_management_snapshot'));
- assert.ok(calls.some(call=>call[1]==='fm1_list_tickets_v1'));
- const fm1Result=result.results.find(row=>row.recordId===ids.fm1);
- assert.equal(fm1Result.href,'#/fm1/ticket/'+ids.fm1);
+ assert.ok(!calls.some(call=>String(call[1]).startsWith('fm1_')));
  assert.ok(calls.some(call=>call[0]==='authorized'&&call[1].includes('/rpc/charter_dispatch')));
  assert.ok(calls.some(call=>call[0]==='authorized'&&call[1].includes('/order_intake_orders')));
  assert.ok(calls.some(call=>call[0]==='authorized'&&call[1].includes('/aps_aims_entities')));
@@ -112,13 +109,11 @@ test('native detail readers use the matching existing application detail contrac
  const cases=[
   ['tools',ids.tool,'tools','tool_traceability_get_item'],
   ['tools',ids.request,'requests','tool_traceability_get_item'],
-  ['toolbox',ids.issue,'','toolbox_issues_get_issue'],
   ['materials',ids.material,'','material_request_hub_get_request'],
   ['evaluation',ids.evaluation,'','employee_evaluation_management_snapshot'],
   ['charter',ids.charter,'','charter_dispatch'],
   ['orders',ids.order,'','order_intake_orders'],
   ['aims',ids.aims,'','aps_aims_entities'],
-  ['fm1',ids.fm1,'','fm1_ticket_detail_v1']
  ];
  for(const [applicationId,recordId,navigationScope] of cases){
   const detail=await readNativeSearchRecordDetail({applicationId,recordId,navigationScope,auth,api,workspaceId:workspace});
@@ -130,7 +125,10 @@ test('native detail readers use the matching existing application detail contrac
  const requestCalls=calls.filter(call=>call[1]==='tool_traceability_get_item');
  assert.equal(requestCalls[1][2].p_board,'requests');
  assert.ok(calls.some(call=>call[0]==='authorized'&&call[1].includes('/rpc/charter_dispatch')&&call[2].body.p_method==='GET'));
- assert.ok(calls.some(call=>call[1]==='fm1_ticket_detail_v1'&&call[2].p_ticket_id===ids.fm1));
+ for(const [applicationId,recordId] of [['fm1',ids.fm1],['toolbox',ids.issue]]){
+  await assert.rejects(()=>readNativeSearchRecordDetail({applicationId,recordId,auth,api,workspaceId:workspace}),/Unsupported native application/);
+ }
+ assert.ok(!calls.some(call=>/^(fm1_|toolbox_issues_)/.test(call[1])));
 });
 
 test('native detail rendering escapes all values and keeps bounded field output',()=>{

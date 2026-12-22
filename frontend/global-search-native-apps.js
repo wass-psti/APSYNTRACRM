@@ -13,15 +13,11 @@ import {createIntracomRepository} from './apps/Intracom/native-repository.js?v=c
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 
 const MODULES=Object.freeze({
- tools:'Tool Traceability',toolbox:'Toolbox Issues',materials:'Material Request Hub',
- evaluation:'Employee Evaluation',charter:'Charter Navigator',orders:'Order Intake',aims:'APS AIMS',fm1:'Feedmill Ticketing Portal'
+ tools:'Tool Traceability',materials:'Material Request Hub',
+ evaluation:'Employee Evaluation',charter:'Charter Navigator',orders:'Order Intake',aims:'APS AIMS'
 });
 const clean=value=>String(value??'').replace(/\s+/g,' ').trim().slice(0,120);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const FM1_STATUSES=new Set(['New','Triaged','Assigned','In Progress','Waiting','Restored','Resolution Review','Closed','Reopened','Duplicate','Cancelled']);
-const validFm1Ticket=(ticket,workspaceId)=>Boolean(ticket&&UUID.test(ticket.id||'')&&
- /^FM1-\d{4}-\d{6}$/.test(ticket.ticket_number||'')&&ticket.workspace_id===workspaceId&&
- Number.isSafeInteger(ticket.revision)&&Number.isFinite(Date.parse(ticket.received_at||''))&&FM1_STATUSES.has(ticket.status));
 const words=query=>clean(query).toLocaleLowerCase().split(/\s+/).filter(Boolean);
 const firstTerm=query=>words(query)[0]||'';
 const matches=(query,fields)=>{
@@ -115,7 +111,7 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
  };
  const scope=async(applicationId,context)=>{
   const identity=await identityScope(context);
-  if(applicationId==='fm1'||applicationId==='orders')return identity;
+  if(applicationId==='orders')return identity;
   const moduleName=MODULES[applicationId];
   const board=array(getBoards()).find(item=>item?.name===moduleName&&item?.status!=='trashed');
   if(!board?.id)throw new Error('The application board is not available in this workspace.');
@@ -153,28 +149,6 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
   getSearchFields:row=>[row.reference,row.name,row.requestStatus,row.extensionState],
   getNavigationScope:()=> 'requests',
   getHref:row=>toolTraceabilityRecordHref('requests',row.id)
- });
- const toolbox=createNativeSearchAdapter({
-  id:'toolbox-issues',applicationId:'toolbox',name:'Toolbox Issues',recordType:'Issue',
-  read:async(query,context={})=>{
-   const s=await scope('toolbox',context),term=firstTerm(query).slice(0,120);
-   const requests=[
-    api.rpc('toolbox_issues_list_issues',{p_workspace_id:s.workspaceId,
-     p_where:{name:term},p_order_by:{column:'updatedAt',direction:'desc'},p_limit:Math.min(20,context.limit||20),p_cursor:null}),
-    api.rpc('toolbox_issues_list_issues',{p_workspace_id:s.workspaceId,
-     p_where:{person:term},p_order_by:{column:'updatedAt',direction:'desc'},p_limit:Math.min(20,context.limit||20),p_cursor:null})
-   ];
-   const pages=await Promise.all(requests),seen=new Set(),rows=[];
-   for(const page of pages)for(const row of safeRows(page))if(row?.id&&!seen.has(String(row.id))){
-    seen.add(String(row.id));if(matches(query,[row.name,row.status,row.date,row.person,row.targetDate]))rows.push(row);
-   }
-   return rows.slice(0,Math.min(20,context.limit||20));
-  },
-  getId:row=>row.id,getTitle:row=>row.name||'Untitled issue',
-  getSubtitle:row=>[row.status,row.date].filter(Boolean).join(' · '),
-  getExcerpt:row=>Array.isArray(row.person)?row.person.map(p=>p?.name).filter(Boolean).join(', '):'',
-  getSearchFields:row=>[row.name,row.status,row.date,row.person],
-  getHref:row=>nativeHref(getBoards(),'toolbox',row.id)
  });
  const materials=createNativeSearchAdapter({
   id:'material-request-hub',applicationId:'materials',name:'Material Request Hub',recordType:'Material request',
@@ -266,30 +240,10 @@ export function createRemainingNativeSearchAdapters({auth,api,getBoards}={}){
   getSearchFields:row=>[row.entityType,row.payload?.name,row.payload?.assetTag,row.payload?.serialNumber,row.payload?.status],
   getHref:row=>nativeHref(getBoards(),'aims',row.id)
  });
- const fm1=createNativeSearchAdapter({
-  id:'fm1-incidents',applicationId:'fm1',name:'Feedmill Ticketing Portal',recordType:'Incident ticket',
-  read:async(query,context={})=>{
-   const s=await scope('fm1',context),term=firstTerm(query).slice(0,160);
-   if(term.length<2)return [];
-   const result=await api.rpc('fm1_list_tickets_v1',{p_workspace_id:s.workspaceId,
-    p_limit:Math.min(20,context.limit||20),p_offset:0,p_search:term,p_status:null,p_priority:null});
-   const rows=safeRows(result);
-   return rows.filter(row=>validFm1Ticket(row,s.workspaceId)&&
-    matches(query,[row.ticket_number,row.subject,row.requester_name,row.status,row.priority_effective]))
-    .map(row=>({...row,nativeKind:'fm1'}));
-  },
-  getId:row=>row.id,getTitle:row=>row.ticket_number,
-  getSubtitle:row=>[row.subject,row.status].filter(Boolean).join(' · '),
-  getExcerpt:row=>[row.priority_effective,row.requester_name].filter(Boolean).join(' · '),
-  getSearchFields:row=>[row.ticket_number,row.subject,row.requester_name,row.status,row.priority_effective],
-  getHref:row=>nativeHref(getBoards(),'fm1',row.id)
- });
-
- return Object.freeze([tools,requests,toolbox,materials,evaluation,charter,orders,aims,fm1]);
+ return Object.freeze([tools,requests,materials,evaluation,charter,orders,aims]);
 }
 
 function nativeHref(boards,moduleKey,recordId,scopeValue=''){
- if(moduleKey==='fm1')return '#/fm1/ticket/'+encodeURIComponent(String(recordId));
  if(moduleKey==='orders')return '#/order-intake/all-orders/record/'+encodeURIComponent(String(recordId));
  const name=MODULES[moduleKey],board=array(boards).find(item=>item?.name===name&&item?.status!=='trashed');
  return board?.id?'#/boards/'+board.id+'/native/'+moduleKey+'/'+encodeURIComponent(String(recordId))+
@@ -360,19 +314,9 @@ export async function readNativeSearchRecordDetail({applicationId,recordId,navig
     context?.workspace_id!==workspaceId)
   throw new Error('Signed native record context changed.');
  switch(applicationId){
-  case 'fm1':{
-   if(!UUID.test(recordId))throw new TypeError('Invalid FM1 ticket identifier.');
-   const detail=await api.rpc('fm1_ticket_detail_v1',{p_workspace_id:workspaceId,p_ticket_id:recordId});
-   if(!detail||!validFm1Ticket(detail.ticket,workspaceId)||
-      !['obligations','events','milestones','holds','audit','conversations'].every(key=>Array.isArray(detail[key])))
-    throw new Error('FM1 ticket detail response could not be verified.');
-   return detail;
-  }
   case 'tools':
    return api.rpc('tool_traceability_get_item',{p_workspace_id:workspaceId,
     p_board:navigationScope==='requests'?'requests':'tools',p_item_id:recordId});
-  case 'toolbox':
-   return api.rpc('toolbox_issues_get_issue',{p_workspace_id:workspaceId,p_issue_id:recordId});
   case 'materials':
    return api.rpc('material_request_hub_get_request',{p_workspace_id:workspaceId,p_request_id:recordId});
   case 'evaluation':{

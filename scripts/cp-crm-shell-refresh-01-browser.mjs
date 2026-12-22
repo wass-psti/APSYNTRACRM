@@ -60,7 +60,7 @@ try {
           "intracom",
           "timetracker",
           "order-intake",
-          "fm1",
+          "fueltrans",
           "tradelink",
           "chatroom",
         ];

@@ -14,7 +14,6 @@ import {
 } from "./workspace-identity.js";
 
 export const APPLICATION_ICONS = Object.freeze({
-  "fm1-ticketing": "ticket",
   timetracker: "clock",
   fueltrans: "headset",
   orders: "clipboard-list",
@@ -22,7 +21,6 @@ export const APPLICATION_ICONS = Object.freeze({
   fueltrack: "fuel",
   tradelink: "link",
   "paseo-de-lomboy": "map-pin",
-  talkbox: "message-square",
   chatroom: "message-circle",
   intracom: "messages-square",
   inventory: "archive",
@@ -124,8 +122,7 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = [], {ma
 
   const visible = applicationsForWorkspace(workspaceId).filter(
     (application) => {
-      // TalkBox is the sole issue-management navigation entry. Keep the
-      // Toolbox board registered for its existing data, routes and dependency.
+      // The historical Toolbox board is not a launchable CRM application.
       if (application.id === "toolbox") return false;
       if (signedAuxiliaryAccess?.[application.id]===false) return false;
       if (application.id === "project-leads") return projectLeadsAccess === true;

@@ -4,7 +4,7 @@
 import {PROJECT_LEADS_ENABLED} from "./apps/ProjectLeads/registration.js";
 const PRIMARY_ROUTES=new Set([
  ...(PROJECT_LEADS_ENABLED?["project-leads"]:[]),
- 'overview','boards','fm1','time-tracker','fund-tracker','fueltrack','fueltrans','tradelink','talkbox',
+ 'overview','boards','time-tracker','fund-tracker','fueltrack','fueltrans','tradelink',
  'paseo','order-intake','material-sourcing','tool-traceability','employee-evaluation','daily-department-activity','intracom','inventory','chatroom','foundation','security','native-application-access','user-role-management','settings','acceptance'
 ]);
 export function sidebarActiveRoute(hash,{

@@ -81,17 +81,18 @@ function assignments(d){
  sectionTable(['Account','Platform role','Actual module assignments','Proposal'],rows||'<tr><td colspan="4">No members</td></tr>','Workspace member role assignments')+
  '<div class="note">Effective access is still decided by the existing central backend, active workspace and module-specific guards. These records show authoritative stored assignments; pending proposals do not grant access.</div>';
 }
+const ACTIVE_ROLE_MODULES=BOARD_MODULES.filter(module=>module.key!=='toolbox');
 function matrix(d){
  const roleNames=(d.roles||[]).map(r=>r.roleKey).filter(Boolean);
  let rows='';
- for(const module of BOARD_MODULES){
+ for(const module of ACTIVE_ROLE_MODULES){
   const displayName=module.key==='fueltrans'?'FuelTrans Support Portal':module.name;
   rows+='<tr data-searchable="'+x(displayName.toLowerCase())+'"><td><strong>'+x(displayName)+'</strong></td>'+
   actions.map(action=>'<td><button class="secondary" data-action="role-propose-permission" data-module-id="'+x(ROLE_MODULE_OPTIONS.find(m=>m[1]===displayName)?.[0]||module.key)+'" data-capability="'+action+'" aria-label="Stage '+x(action)+' proposal for '+x(displayName)+'; no live permission change" title="Stage a proposal; no live change"><span class="rc-stage">Stage</span><span class="rc-action">'+x(action)+'</span></button></td>').join('')+'</tr>';
  }
- return '<div class="section-header"><strong>Module permission matrix</strong><span class="muted">12 modules × 7 capabilities</span></div>'+
+ return '<div class="section-header"><strong>Module permission matrix</strong><span class="muted">'+ACTIVE_ROLE_MODULES.length+' modules × 7 capabilities</span></div>'+
  '<div class="note">All matrix entries are proposal controls, <strong>not effective grants</strong>. Module-specific roles remain mapped to the existing authorization system. Approval and activation are disabled until separately authorized.</div>'+
- filters('<input type="search" id="filter-role-permission-modules" placeholder="Filter application modules" aria-label="Filter application modules" autocomplete="off">',[['','All capabilities'],...actions.map(key=>[key,key[0].toUpperCase()+key.slice(1)])],'Focus on a capability',BOARD_MODULES.length)+
+ filters('<input type="search" id="filter-role-permission-modules" placeholder="Filter application modules" aria-label="Filter application modules" autocomplete="off">',[['','All capabilities'],...actions.map(key=>[key,key[0].toUpperCase()+key.slice(1)])],'Focus on a capability',ACTIVE_ROLE_MODULES.length)+
  sectionTable(['Module',...actions],rows,'Module permission proposal matrix')+
  '<p class="muted csp-u027" >Available role keys: '+x(roleNames.join(', '))+'</p>';
 }
@@ -153,7 +154,7 @@ export function renderRoleConfiguration({verified=false,loading=false,data=null,
  tab==='workspace'?workspaces(data):audit(data);
  return html+'</div></section></div></div>';
 }
-export const ROLE_MODULE_OPTIONS=BOARD_MODULES.map(m=>[{
+export const ROLE_MODULE_OPTIONS=ACTIVE_ROLE_MODULES.map(m=>[{
  fueltrans:'fueltrans',tools:'tool-traceability',toolbox:'toolbox-issues',frt:'fund-released-tracker',
  fueltrack:'fueltrack-plus',tradelink:'tradelink',timetracker:'time-tracker',orders:'order-intake',
  evaluation:'employee-eval',charter:'charter-navigator',aims:'aps-aims',materials:'material-request-hub'

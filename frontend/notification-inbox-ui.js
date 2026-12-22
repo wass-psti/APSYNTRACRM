@@ -7,7 +7,6 @@ export const SOURCE_LABELS = Object.freeze({
   intracom: "IntraCom",
   chatroom: "Chatroom",
   fueltrans: "FuelTrans Support",
-  fm1: "FM1 Ticketing",
   tradelink: 'TradeLink',
 });
 
@@ -62,7 +61,6 @@ const sourceIcons = {
   intracom: "messages-square",
   chatroom: "message-circle",
   fueltrans: "ticket",
-  fm1: "ticket",
   tradelink: "link",
 };
 function icon(name) {

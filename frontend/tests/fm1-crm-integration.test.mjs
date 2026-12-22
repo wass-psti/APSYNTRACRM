@@ -25,29 +25,20 @@ const apiClient = readFileSync(
 );
 const dataLayer = readFileSync(new URL("../data.js", import.meta.url), "utf8");
 
-test("FM1 is integrated into the existing CRM sidebar and hash router", () => {
-  assert.match(
-    app,
-    /workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards\)/,
-  );
-  const fm1 = workspaceApplicationsForNavigation(
+test("FM1 is retired from navigation and no longer mounts in CRM", () => {
+  const navigation = workspaceApplicationsForNavigation(
     WORK_MANAGEMENT_WORKSPACE_ID,
     [],
-  ).find((item) => item.id === "fm1-ticketing");
-  assert.equal(fm1?.href, "#/fm1");
-  assert.equal(fm1?.icon, "ticket");
-  assert.match(
-    app,
-    /if\(parts\[0\]==='fm1'\)\{\s*const routeRead=beginApplicationRouteRead\('FM1 Ticketing'\);\s*try\{fm1Module=await import\('\.\/fm1\/index\.js'\);\}/,
   );
-  assert.match(
-    app,
-    /mountFm1Application\(root\.querySelector\('#fm1-application-root'\),\{userId:state\.context\?\.user_id,workspaceId:state\.context\?\.workspace_id,api:db\}\)/,
+  assert.equal(
+    navigation.some((item) => item.id === "fm1-ticketing"),
+    false,
   );
-  assert.match(
+  assert.doesNotMatch(
     app,
-    /state\.view=parts\[0\]==='boards'\?'boards':parts\[0\]==='fm1'\?'fm1'/,
+    /mountFm1Application|fm1Module|notificationTicketRoute/,
   );
+  assert.match(app, /retiredApplicationForRoute\(parts\)/);
 });
 
 test("FM1 reuses the existing CRM HTML entry and loads its stylesheet", () => {

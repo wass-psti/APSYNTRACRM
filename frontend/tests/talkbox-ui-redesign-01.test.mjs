@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {renderTalkBoxApplication} from '../talkbox-ui.js';
 
 const issue={id:'55',name:'Fueltrans (UNIOIL)',status:'Stuck',version:3,date:'2026-11-24',
@@ -54,21 +53,9 @@ test('meeting data and issue names are escaped and no unsafe name appears as HTM
  assert.doesNotMatch(html,/<script>bad<\/script>/);
 });
 
-test('TalkBox meeting view state persists across signed issue refreshes and is scoped to current board',()=>{
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/case 'tb-meeting-enter':/);
- assert.match(app,/case 'tb-meeting-back':/);
- assert.match(app,/meetingOpen:talkBoxState\.meetingOpen===true,meetingDate:talkBoxState\.meetingDate/);
- assert.match(app,/meetingDate:talkBoxState\.meetingDate\|\|''/);
-});
-
-
-test('meeting sheet exposes version-checked inline status editing only to existing editors',()=>{
+test('archived meeting sheet exposes inline status editing only to editors',()=>{
  const editor=page({meetingOpen:true,meetingDate:'2026-11-21'});
  assert.match(editor,/data-tb-inline-status="55"/);
  const viewer=renderTalkBoxApplication({page:{items:[issue],total:1},meetingOpen:true,canEdit:false});
  assert.doesNotMatch(viewer,/data-tb-inline-status=/);
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/updateVerified\(row\.id,\{status:inline\.value\},row\.version\)/);
- assert.match(app,/if\(!talkBoxCurrent\(scope\)\|\|!state\.edit\|\|talkBoxState\.busy\)return/);
 });

@@ -22,19 +22,19 @@ const allCanonicalBoards = WORK_MANAGEMENT_BOARD_APPLICATIONS.map(
   }),
 );
 
-test("Work Management receives the ordered 18-application navigation catalog without duplicate Toolbox Issues", () => {
+test("Work Management receives the ordered 16-application navigation catalog without duplicate Toolbox Issues", () => {
   const applications = workspaceApplicationsForNavigation(
     WORK_MANAGEMENT_WORKSPACE_ID,
     allCanonicalBoards,
   );
-  assert.equal(applications.length, 18);
+  assert.equal(applications.length, 16);
   assert.deepEqual(
     applications.map((application) => application.id),
     WORK_MANAGEMENT_APPLICATIONS.filter((application) => !["toolbox", "project-leads"].includes(application.id)).map((application) => application.id),
   );
   assert.equal(
     new Set(applications.map((application) => application.href)).size,
-    18,
+    16,
   );
   assert.ok(
     applications.every(
@@ -67,7 +67,6 @@ test("board-backed applications appear only when their canonical board is in the
   assert.deepEqual(
     nativeAndAuxiliary.map((application) => application.id),
     [
-      "fm1-ticketing",
       "timetracker",
       "frt",
       "fueltrack",
@@ -93,9 +92,9 @@ test("board-backed applications appear only when their canonical board is in the
       ),
     ],
   );
-  assert.ok(withToolbox.some((application) => application.id === "talkbox"));
+  assert.ok(!withToolbox.some((application) => application.id === "talkbox"));
   assert.ok(!withToolbox.some((application) => application.id === "toolbox"));
-  assert.equal(withToolbox.length, 12);
+  assert.equal(withToolbox.length, 10);
   assert.ok(withToolbox.some((application) => application.id === "daily-department-activity"));
   assert.ok(withToolbox.some((application) => application.id === "fueltrans"));
 });
@@ -186,22 +185,6 @@ test("known application routes with missing workspace identity are not treated a
   assert.equal(result.applicationId, "tradelink");
 });
 
-test("TalkBox route retains the Toolbox Issues board dependency in sidebar navigation", () => {
-  const source = readFileSync(
-    "frontend/workspace-application-ownership.js",
-    "utf8",
-  );
-  assert.match(source, /requiresBoardModuleKey: "toolbox"/);
-  const applications = workspaceApplicationsForNavigation(
-    WORK_MANAGEMENT_WORKSPACE_ID,
-    allCanonicalBoards,
-  );
-  const talkbox = applications.find(
-    (application) => application.id === "talkbox",
-  );
-  assert.equal(talkbox?.href, "#/talkbox");
-});
-
 test("Chatroom is a native Work Management application with its own Lucide icon", () => {
   const applications = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, []);
   const chatroom = applications.find((application) => application.id === "chatroom");
@@ -245,18 +228,9 @@ test("app shell checks workspace ownership and signed application-entry access b
   const routeGuard = app.indexOf(
     "const applicationRoute=workspaceApplicationRouteAccess",
   );
-  const fm1Route = app.indexOf("if(parts[0]==='fm1'){", routeGuard);
-  const fm1Loading = app.indexOf(
-    "beginApplicationRouteRead('FM1 Ticketing')",
-    fm1Route,
-  );
-  const fm1Import = app.indexOf(
-    "fm1Module=await import('./fm1/index.js')",
-    fm1Loading,
-  );
-  assert.ok(routeGuard > 0 && fm1Route > routeGuard);
-  assert.ok(fm1Loading > fm1Route && fm1Import > fm1Loading);
-  const guardBranch = app.slice(routeGuard, fm1Route);
+  const paseoRoute = app.indexOf("if(parts[0]==='paseo'){", routeGuard);
+  assert.ok(routeGuard > 0 && paseoRoute > routeGuard);
+  const guardBranch = app.slice(routeGuard, paseoRoute);
   assert.match(guardBranch, /const auxiliaryDenied=normalizeAuxiliaryApplicationAccess\(state\.context\?\.auxiliary_application_access\)\?\.\[applicationRoute\.application\?\.id\]===false;/);
   assert.match(guardBranch, /if\(!applicationRoute\.allowed\|\|auxiliaryDenied\)\{/);
   assert.match(guardBranch, /await onRoute\(\);[\s\S]*?return;/);
@@ -359,7 +333,7 @@ test("Material Sourcing uses the canonical Lucide package-search icon", () => {
   assert.match(svg, /aria-hidden="true" focusable="false"/);
   assert.match(svg, /data-lucide-icon="package-search"/);
   assert.doesNotMatch(svg, /icon-outline|icon-solid/);
-  assert.equal(applications.filter((application) => application.id === "talkbox").length, 1);
+  assert.equal(applications.filter((application) => application.id === "talkbox").length, 0);
   assert.equal(applications.some((application) => application.label === "Toolbox Issues"), false);
 });
 
@@ -371,7 +345,7 @@ test("every registered workspace application has an explicit pinned Lucide icon"
     assert.ok(LUCIDE_ICON_NAMES.includes(icon), "unregistered Lucide icon " + icon);
   }
   const visible = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, allCanonicalBoards);
-  assert.equal(visible.length, 18);
+  assert.equal(visible.length, 16);
   for (const application of visible) {
     assert.equal(application.icon, APPLICATION_ICONS[application.id]);
     assert.ok(LUCIDE_ICON_NAMES.includes(application.icon));
@@ -404,7 +378,7 @@ test("Inventory is a Work Management auxiliary preview without a new board or ro
 test("activated Project Leads is listed exactly once only after signed access in Work Management",()=>{
  const options={projectLeadsAccess:true};
  const allowed=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,allCanonicalBoards,options);
- assert.equal(allowed.length,19);
+ assert.equal(allowed.length,17);
  assert.equal(allowed.filter(a=>a.id==="project-leads").length,1);
  const entry=allowed.find(a=>a.id==="project-leads");
  assert.equal(entry.href,"#/project-leads");

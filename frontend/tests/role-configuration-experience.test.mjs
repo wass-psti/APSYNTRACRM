@@ -97,7 +97,7 @@ test('six tabs preserve server data and original action handlers, selection and 
  assert.match(roles,/class="board-table role-data-table"/);
  assert.match(roles,/scope="col"/);
  const matrix=renderRoleConfiguration({verified:true,data,tab:'matrix'});
- assert.equal((matrix.match(/data-action="role-propose-permission"/g)||[]).length,12*PERMISSION_ACTIONS.length);
+ assert.equal((matrix.match(/data-action="role-propose-permission"/g)||[]).length,11*PERMISSION_ACTIONS.length);
  assert.match(matrix,/not effective grants/);
  const assignments=renderRoleConfiguration({verified:true,data,tab:'users'});
  assert.match(assignments,/data-action="role-propose-assign"/);

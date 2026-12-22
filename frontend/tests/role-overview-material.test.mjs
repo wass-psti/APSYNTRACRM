@@ -43,7 +43,7 @@ test('all six role sections retain their original proposal and display contracts
   assert.match(markup,/Role proposals: STAGED ONLY/);
  }
  const matrix=renderRoleConfiguration({verified:true,data,tab:'matrix'});
- assert.equal((matrix.match(/data-action="role-propose-permission"/g)||[]).length,12*PERMISSION_ACTIONS.length);
+ assert.equal((matrix.match(/data-action="role-propose-permission"/g)||[]).length,11*PERMISSION_ACTIONS.length);
  assert.match(matrix,/not effective grants/);
  assert.match(source,/Protected bootstrap identity/);
 });

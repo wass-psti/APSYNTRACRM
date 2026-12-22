@@ -13,19 +13,19 @@ function makeSnapshot(workspaceId, unread = true) {
     workspaceId,
     userId: USER,
     sources: [{
-      source: "fm1",
+      source: "order-intake",
       status: "success",
       unreadCount: unread ? 1 : 0,
       pendingCount: 0,
       items: [{
-        id: "fm1:" + NOTIFICATION_ID,
-        source: "fm1",
+        id: "order-intake:" + NOTIFICATION_ID,
+        source: "order-intake",
         sourceId: NOTIFICATION_ID,
-        kind: "ticket_update",
-        title: "Ticket assigned",
-        message: "FM1-2026-001",
+        kind: "order_update",
+        title: "Purchase order approved",
+        message: "PO-2026-001",
         createdAt: AT,
-        href: "#/fm1/ticket/" + NOTIFICATION_ID,
+        href: "#/order-intake/all-orders/record/" + NOTIFICATION_ID,
         isUnread: unread,
         requiresAction: false,
         metadata: {},
@@ -131,7 +131,7 @@ test("marks unread items through their source adapter and refreshes persisted st
   await host.refresh();
   const item = host.getSnapshot().items[0];
   assert.equal(await host.markRead(item), true);
-  assert.deepEqual(calls, ["fm1:" + NOTIFICATION_ID]);
+  assert.deepEqual(calls, ["order-intake:" + NOTIFICATION_ID]);
   assert.equal(host.getSnapshot().unreadCount, 0);
   assert.equal(host.getSnapshot().items[0].isUnread, false);
   host.dispose();
@@ -159,7 +159,7 @@ test("opens notifications through the existing application navigation callback",
     detail: host.getSnapshot().items[0],
   }));
 
-  assert.deepEqual(opened, ["fm1:" + NOTIFICATION_ID]);
+  assert.deepEqual(opened, ["order-intake:" + NOTIFICATION_ID]);
   host.dispose();
 });
 
@@ -287,7 +287,7 @@ test("FuelTrans polling merges into the signed bell and discards stale workspace
   id:"fueltrans:"+NOTIFICATION_ID}],unreadCount:1,pendingCount:0});
  await first;
  assert.equal(host.getSnapshot().unreadCount,2);
- assert.deepEqual(host.getSnapshot().items.map(i=>i.source).sort(),["fm1","fueltrans"]);
+ assert.deepEqual(host.getSnapshot().items.map(i=>i.source).sort(),["fueltrans","order-intake"]);
  const stale=poll();
  context.workspace_id=OTHER_WORKSPACE;
  resolve(null);

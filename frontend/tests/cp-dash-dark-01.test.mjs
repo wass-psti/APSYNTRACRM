@@ -22,7 +22,7 @@ test('dashboard apps use one purple/blue tone, a per-app symbol and the name bes
  assert.match(css,/#app \.aps-overview \.dash-app \{ --tone: var\(--dash-accent\); \}/);
  assert.match(css,/--dash-line:#2f3336; --dash-surface:#16181c; --dash-ink:#e7e9ea; --dash-muted:#8b9198/);
  const routing=read('../workspace-application-routing.js');
- for(const [id,icon] of [['timetracker','clock'],['frt','wallet'],['fueltrack','fuel'],['tradelink','link'],['talkbox','message-square'],['orders','clipboard-list']])
+ for(const [id,icon] of [['timetracker','clock'],['frt','wallet'],['fueltrack','fuel'],['tradelink','link'],['orders','clipboard-list']])
   assert.match(routing,new RegExp(`${id}: "${icon}"`),`${id} has its own symbol`);
 });
 
