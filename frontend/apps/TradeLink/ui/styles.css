@@ -3711,3 +3711,252 @@ html[data-aps-monday-theme="dark"]
       #tl-section-totals, #tl-section-terms, #tl-section-approval)) {
   box-shadow: none;
 }
+
+/* ===========================================================================
+   CP-TL-UI-COHERENCE-02 — spacing, alignment and the portal mark.
+
+   Presentation only, and a continuation of CP-TL-UI-COHERENCE-01 above: it
+   reuses that layer's tokens and changes no markup contract or domain rule.
+
+     1. Section headings sit inside their panel instead of straddling the
+        border, which is what a <legend> does by default.
+     2. Totals keep a reserved, right-aligned amount column, so a long figure
+        is never clipped or pressed against the card edge.
+     3. The item strip places quantity, price, unit, serial and line total on
+        one row at readable widths, above the full-width description editor
+        that every document module now uses.
+     4. The portal action bar is centred.
+     5. The application mark is TradeLink's own artwork.
+   =========================================================================== */
+
+/* --- 1. Section headings inside the panel ---------------------------------
+   A <legend> is painted in the fieldset's border unless it is disqualified as
+   the rendered legend. Floating it does that, so the heading joins the normal
+   flow; the element after it clears the float. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal form[data-tradelink-draft-form] > fieldset {
+  display: flow-root;
+  padding-block-start: 18px;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal form[data-tradelink-draft-form] > fieldset > legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 var(--tl-gap-md);
+  padding: 0 0 var(--tl-gap-sm);
+  border-bottom: 1px solid var(--ref-line, #e2e5ee);
+  color: var(--ref-ink, #172033);
+  font-size: var(--tl-fs-md);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal form[data-tradelink-draft-form] > fieldset > legend + * {
+  clear: both;
+}
+
+/* --- 2. Totals: a reserved amount column ---------------------------------- */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals {
+  padding: var(--tl-gap-lg);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-draft-finance-results > div {
+  gap: var(--tl-gap-md);
+  padding-block: 10px;
+}
+/* The figure keeps its own lane and a gutter, so it never meets the edge. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-draft-finance-results dd {
+  gap: var(--tl-gap-sm);
+  padding-inline-end: 2px;
+  font-size: var(--tl-fs-base);
+  overflow: visible;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-draft-finance-results
+  :is(dd[data-tradelink-draft-amount], dd > output[data-tradelink-draft-amount]) {
+  flex: none;
+  min-width: 124px;
+  text-align: end;
+  white-space: nowrap;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-draft-finance-results
+  dd > output[data-tradelink-draft-amount] {
+  justify-content: flex-end;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-ref-total-discount {
+  /* Pulled out by its own padding so the inset band's figure column lines up
+     with the plain rows above and below it. */
+  margin-inline: -14px !important;
+  padding: 12px 14px !important;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals dd.tl-ref-total-discount-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 168px) minmax(124px, max-content);
+  gap: var(--tl-gap-sm);
+}
+/* A long figure widens its own column rather than being cut off. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals
+  dd.tl-ref-total-discount-fields > output[data-tradelink-draft-amount] {
+  width: auto;
+  min-width: 124px;
+  max-width: none;
+  overflow: visible;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-ref-total-vat dd {
+  justify-content: flex-end;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-ref-total-vat dd select {
+  flex: 0 1 168px;
+  min-width: 0;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-ref-total-grand {
+  margin-block-start: var(--tl-gap-xs);
+  padding-block: var(--tl-gap-md) 4px;
+  font-size: var(--tl-fs-lg);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-ref-total-grand dt {
+  color: var(--tl-ui-primary, #4c37c8);
+  font-size: var(--tl-fs-md);
+  font-weight: 800;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-totals .tl-ref-total-grand dd {
+  font-size: var(--tl-fs-lg);
+  font-weight: 800;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal :is(.tl-reference-totals-help, .tl-reference-totals-status) {
+  margin: var(--tl-gap-xs) 0 0;
+  font-size: var(--tl-fs-sm);
+}
+@media (max-width: 680px) {
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+    .tl-reference-portal .tl-reference-totals dd.tl-ref-total-discount-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- 3. One item strip for all six modules -------------------------------- */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-items .tl-rich-line-item {
+  gap: var(--tl-gap-sm) var(--tl-gap-md);
+  padding: var(--tl-gap-md);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-items .tl-rich-line-item
+  > :is(.tl-ref-item-unit, .tl-rich-line-serial) {
+  flex: 0 1 180px;
+  min-width: 0;
+}
+/* The serial block wraps its own field; flatten it onto the strip. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-items .tl-rich-line-item
+  > .tl-rich-line-serial > .tl-draft-field {
+  gap: var(--tl-gap-xs);
+  margin: 0;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-items .tl-rich-line-item
+  > .tl-rich-line-serial :is(span, label) {
+  font-size: var(--tl-fs-sm);
+  font-weight: 600;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-items .tl-rich-line-item .tl-ref-item-label {
+  font-size: var(--tl-fs-sm);
+  font-weight: 600;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-items .tl-rich-line-item
+  > .tl-ref-item-description {
+  margin-block-start: var(--tl-gap-xs);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-items .tl-rich-line-total
+  > .tl-ref-item-total {
+  font-size: var(--tl-fs-md);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-items .tl-ref-items-toolbar {
+  gap: var(--tl-gap-sm);
+  margin-block-end: var(--tl-gap-md);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-items .tl-reference-line-item
+  + .tl-reference-line-item {
+  margin-block-start: var(--tl-gap-sm);
+}
+
+/* --- 4. Centred portal action bar -----------------------------------------
+   tradelink-portal-visual.css pins this bar to a space-between flex row at a
+   higher specificity, so these rules match its shape to take precedence. */
+#app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen
+  .tl-reference-portal[data-tl-section] .tl-reference-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--tl-gap-md);
+  padding: 14px var(--tl-gap-lg);
+}
+#app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen
+  .tl-reference-portal[data-tl-section] .tl-reference-topbar > .tl-reference-brand {
+  grid-column: 1;
+  justify-self: start;
+  min-width: 0;
+}
+#app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen
+  .tl-reference-portal[data-tl-section] .tl-reference-topbar > .tl-reference-portal-links {
+  grid-column: 2;
+  justify-self: center;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 1100px) {
+  #app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen
+    .tl-reference-portal[data-tl-section] .tl-reference-topbar {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  #app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen
+    .tl-reference-portal[data-tl-section] .tl-reference-topbar
+    > :is(.tl-reference-brand, .tl-reference-portal-links) {
+    grid-column: 1;
+    justify-self: center;
+  }
+}
+
+/* --- 5. The application mark ---------------------------------------------- */
+#app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen
+  .tl-reference-portal[data-tl-section] .tl-reference-logo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ref-selected, #eae5fa);
+  color: var(--ref-accent, #4c37c8);
+  box-shadow: none;
+}
+#app#app#app .aps-app-reference .tl-react-app-root .tl-react-screen
+  .tl-reference-portal[data-tl-section] .tl-reference-logo
+  [data-app-icon="tradelink-mark"] {
+  width: 30px;
+  height: 30px;
+}
