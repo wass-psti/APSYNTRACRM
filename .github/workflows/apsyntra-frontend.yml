@@ -223,8 +223,7 @@ on:
     paths:
       - "frontend/sidebar-experience.css"
       - "scripts/cp-crm-sidebar-controls-browser.mjs"
-      - "frontend/notification-center-experience.css"
-      - "frontend/account-menu-experience.css"
+      - "frontend/crm-global-topbar-responsive.css"
       - "scripts/cp-crm-notification-center-browser.mjs"
       - "scripts/cp-crm-profile-dropdown-browser.mjs"
       - "frontend/overview-experience.css"
