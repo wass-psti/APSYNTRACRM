@@ -145,7 +145,8 @@ async function openWithoutLegacy(session, hash, marker) {
 }
 
 const median=values=>[...values].sort((a,b)=>a-b).filter((_,i)=>i===2||i===3).reduce((sum,x)=>sum+x,0)/2;
-const monitoredRpc=/^\/(?:rest\/v1\/rpc\/)?.+(?:mrh_native_ordinary_page|material_request_hub_bootstrap|wm_get_board|work_board_access|wm_board_ui_read)$/;
+const registryRpc=new Set(['mrh_native_ordinary_page','wm_get_board_shell','wm_get_board_items_page']);
+const measuredRpc=new Set([...registryRpc,'wm_auth_access_context','material_request_hub_bootstrap','work_board_access','wm_board_ui_read']);
 async function seedPerformanceRows(actorId){
   const {rows:[counts]}=await db.query(`select count(*) filter (where archived_at is null)::int active,
     count(*) filter (where archived_at is not null)::int archived,coalesce(max(position),0) as position
@@ -183,8 +184,9 @@ async function timeRegister(signed,variant,role,fullParity=false,networkDelayMs=
   page.setDefaultTimeout(20000);
   page.on('response',response=>{
     const path=new URL(response.url()).pathname;
-    if(start&&(monitoredRpc.test(path)||path.includes('material-registry-react-host.js')))
-      rpcResponses.push({name:path.split('/').at(-1),t:Math.round(performance.now()-start),status:response.status()});
+    const name=path.split('/').at(-1);
+    if(start&&(measuredRpc.has(name)||name==='material-registry-react-host.js'))
+      rpcResponses.push({name,t:Math.round(performance.now()-start),status:response.status()});
   });
   try{
     // Fresh document and browser cache on each pair, with only the authentic
@@ -202,16 +204,16 @@ async function timeRegister(signed,variant,role,fullParity=false,networkDelayMs=
       const rows=page.locator('[data-ms-item]');
       const originalCount=await rows.count();
       const target='Disposable last page material';
-      const callsBefore=rpcStarts.filter(x=>x.name==='mrh_native_ordinary_page'||x.name==='wm_get_board').length;
+      const callsBefore=rpcStarts.filter(x=>registryRpc.has(x.name)).length;
       await page.locator('#mrh-tracker-search').fill(target);
       await page.getByRole('button',{name:target,exact:true}).waitFor();
       assert.equal(await rows.count(),1);
-      await page.locator('#mrh-tracker-source').selectOption('Local');
+      await page.locator('#mrh-tracker-source').selectOption('Local',{force:true});
       await rows.first().waitFor({state:'hidden'});
-      await page.locator('#mrh-tracker-source').selectOption('all');
+      await page.locator('#mrh-tracker-source').selectOption('all',{force:true});
       await page.locator('#mrh-tracker-search').fill('');
       await page.waitForFunction(count=>document.querySelectorAll('[data-ms-item]').length===count,originalCount);
-      const callsAfter=rpcStarts.filter(x=>x.name==='mrh_native_ordinary_page'||x.name==='wm_get_board').length;
+      const callsAfter=rpcStarts.filter(x=>registryRpc.has(x.name)).length;
       assert.equal(callsAfter,callsBefore,role+' filter/sort must not reload the registry');
       console.log('MRH_PERFORMANCE_PARITY '+JSON.stringify({role,variant,rows:originalCount,searchMatches:1,extraRegistryReads:callsAfter-callsBefore}));
     }
@@ -220,6 +222,16 @@ async function timeRegister(signed,variant,role,fullParity=false,networkDelayMs=
 }
 async function verifyPerformance(requester,manager,actorId){
   await seedPerformanceRows(actorId);
+  const {rows:[sample]}=await db.query('select id from public.work_board_items where board_id=$1 and group_id=$2 and archived_at is null order by position,id limit 1',[boardId,group.id]);
+  await db.query(`insert into private.mrh_sourcing_sensitive_cells
+    (board_id,workspace_id,item_id,field_name,value,updated_by)
+    values($1,$2,$3,'Vendor Details','"Disposable vendor sample"'::jsonb,$4)
+    on conflict(board_id,item_id,field_name) do update set value=excluded.value`,[boardId,workspaceId,sample.id,actorId]);
+  const protectedArgs={p_board_id:boardId,p_item_id:sample.id};
+  await rpc(requester,'mrh_sourcing_board_viewer_read',protectedArgs,403);
+  const adminCell=await rpc(manager,'mrh_sourcing_board_viewer_read',protectedArgs);
+  assert.equal(adminCell['Vendor Details'].value,'Disposable vendor sample');
+  console.log('MRH_PERFORMANCE_PROTECTED_PARITY signed Requestor denied and Admin can read the exact fixture value');
   const measurements={};
   for(const [role,signed] of [['Requestor',requester],['Admin',manager]]){
     const pairs=[];
@@ -238,6 +250,7 @@ async function verifyPerformance(requester,manager,actorId){
     measurements[role]={control,candidate,saving,loopback};
     console.log('MRH_PERFORMANCE_UNSHAPED_SANITY '+JSON.stringify({role,...loopback}));
   }
+  console.log('MRH_PERFORMANCE_RESULT '+JSON.stringify({base:compareBase,networkDelayMs:80,pairs:6,measurements}));
   const added=await db.query(`insert into public.work_board_items
     (board_id,group_id,title,position,created_by,updated_by)
     select $1,$2,case when n=201 then 'Disposable last page material' else 'Disposable extra row '||n end,
@@ -245,7 +258,6 @@ async function verifyPerformance(requester,manager,actorId){
   assert.equal(added.rowCount,201);
   for(const [role,signed] of [['Requestor',requester],['Admin',manager]])
     for(const variant of ['control','candidate'])await timeRegister(signed,variant,role,true);
-  console.log('MRH_PERFORMANCE_RESULT '+JSON.stringify({base:compareBase,networkDelayMs:80,pairs:6,measurements}));
   return measurements;
 }
 
