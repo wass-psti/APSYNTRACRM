@@ -1,13 +1,15 @@
 /** Authenticate real users against an isolated M45 Supabase replay. Never use a hosted project. */
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
-import { MATERIAL_SOURCING_BOARD_ID as boardId } from '../frontend/material-sourcing-schema-plan.js';
+import { MATERIAL_SOURCING_BOARD_ID as boardId, MATERIAL_SOURCING_GROUP as group } from '../frontend/material-sourcing-schema-plan.js';
 import { WORK_MANAGEMENT_WORKSPACE_ID as workspaceId } from '../frontend/workspace-identity.js';
 
 assert.equal(process.env.GITHUB_ACTIONS,'true','Use a disposable GitHub runner');
@@ -28,6 +30,14 @@ const bucket='material-request-hub-attachments';
 const root=process.cwd();
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
 const loader='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
+const compareBase=process.env.MRH_PERFORMANCE_BASELINE;
+const baseline=new Map();
+if(compareBase) {
+  assert.match(compareBase,/^[0-9a-f]{40}$/);
+  for(const file of ['frontend/app.js','frontend/apps/MaterialSourcing/native-entry.js']){
+    baseline.set('/'+file,execFileSync('git',['show',compareBase+':'+file],{encoding:'utf8',maxBuffer:3*1024*1024}));
+  }
+}
 let origin,browser;
 const server=createServer(async(req,res)=>{
   try{
@@ -43,11 +53,13 @@ const server=createServer(async(req,res)=>{
     }
     const file=resolve(root,'.'+path);
     if(!file.startsWith(root+sep)||!(await stat(file)).isFile())return res.writeHead(404).end();
-    if(path==='/frontend/app.js'){
-      const source=await readFile(file,'utf8');
-      assert.equal(source.split(loader).length,2);
-      return res.writeHead(200,{'content-type':'text/javascript'}).end(
-        source.replace(loader,loader+'\n globalThis.mrhLegacyEntryCalls.push({boardId,tab});'));
+    if(path==='/frontend/app.js'||baseline.has(path)){
+      const control=req.headers.cookie?.split('; ').includes('mrh_case=control');
+      const source=(control&&baseline.get(path))||await readFile(file,'utf8');
+      const served=path==='/frontend/app.js'?
+        source.replace(loader,loader+'\n globalThis.mrhLegacyEntryCalls.push({boardId,tab});'):source;
+      if(path==='/frontend/app.js')assert.equal(source.split(loader).length,2);
+      return res.writeHead(200,{'content-type':'text/javascript'}).end(served);
     }
     res.writeHead(200,{'content-type':mime[extname(file)]||'application/octet-stream'});
     createReadStream(file).pipe(res);
@@ -132,6 +144,111 @@ async function openWithoutLegacy(session, hash, marker) {
   assert.deepEqual(await page.evaluate(()=>globalThis.mrhLegacyEntryCalls),[],hash);
 }
 
+const median=values=>[...values].sort((a,b)=>a-b).filter((_,i)=>i===2||i===3).reduce((sum,x)=>sum+x,0)/2;
+const monitoredRpc=/^\/(?:rest\/v1\/rpc\/)?.+(?:mrh_native_ordinary_page|material_request_hub_bootstrap|wm_get_board|work_board_access|wm_board_ui_read)$/;
+async function seedPerformanceRows(actorId){
+  const {rows:[counts]}=await db.query(`select count(*) filter (where archived_at is null)::int active,
+    count(*) filter (where archived_at is not null)::int archived,coalesce(max(position),0) as position
+    from public.work_board_items where board_id=$1 and group_id=$2`,[boardId,group.id]);
+  assert.ok(counts.active<=4&&counts.archived<=3,'Performance fixture must have four active and three archived rows');
+  let position=counts.position;
+  for(const [total,existing,archived] of [[4,counts.active,false],[3,counts.archived,true]]){
+    for(let i=existing;i<total;i++){
+      await db.query(`insert into public.work_board_items
+        (board_id,group_id,title,position,archived_at,created_by,updated_by)
+        values($1,$2,$3,$4,case when $5 then now() else null end,$6,$6)`,
+      [boardId,group.id,'Disposable benchmark '+(archived?'archived':'active')+' '+i,++position,archived,actorId]);
+    }
+  }
+}
+
+async function timeRegister(signed,variant,role,fullParity=false,networkDelayMs=80){
+  const context=await browser.newContext({serviceWorkers:'block',storageState:await signed.context.storageState()});
+  await context.addCookies([{name:'mrh_case',value:variant,url:origin}]);
+  await context.addInitScript(()=>{globalThis.mrhLegacyEntryCalls=[];});
+  const rpcStarts=[],rpcResponses=[];
+  let start=0;
+  await context.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(![origin,api].includes(url.origin))return route.abort();
+    // Same fixed transport latency for both candidates; the actual RPC goes
+    // to replayed Supabase under the genuine signed token, never a stub.
+    if(start&&url.origin===api){
+      if(url.pathname.includes('/rpc/'))rpcStarts.push({name:url.pathname.split('/').at(-1),t:Math.round(performance.now()-start)});
+      if(networkDelayMs)await new Promise(resolve=>setTimeout(resolve,networkDelayMs));
+    }
+    return route.continue();
+  });
+  const page=await context.newPage();
+  page.setDefaultTimeout(20000);
+  page.on('response',response=>{
+    const path=new URL(response.url()).pathname;
+    if(start&&(monitoredRpc.test(path)||path.includes('material-registry-react-host.js')))
+      rpcResponses.push({name:path.split('/').at(-1),t:Math.round(performance.now()-start),status:response.status()});
+  });
+  try{
+    // Fresh document and browser cache on each pair, with only the authentic
+    // session state restored. Count the initial signed context in the timing.
+    start=performance.now();
+    await page.goto(origin+'/#/material-sourcing',{waitUntil:'domcontentloaded'});
+    await page.locator('[data-ms-item] [data-action="board-item-detail"]').first().waitFor();
+    const elapsed=Math.round(performance.now()-start);
+    assert.equal(await page.locator('[data-ms-item]').count(),fullParity?205:4);
+    assert.equal(await page.locator('#mrh-tracker-search').isEnabled(),true);
+    assert.deepEqual(await page.evaluate(()=>globalThis.mrhLegacyEntryCalls),[]);
+    const commercial=await page.locator('[data-ms-commercial]').count();
+    assert.equal(commercial>0,role==='Admin',role+' commercial surface visibility');
+    if(fullParity){
+      const rows=page.locator('[data-ms-item]');
+      const originalCount=await rows.count();
+      const target='Disposable last page material';
+      const callsBefore=rpcStarts.filter(x=>x.name==='mrh_native_ordinary_page'||x.name==='wm_get_board').length;
+      await page.locator('#mrh-tracker-search').fill(target);
+      await page.getByRole('button',{name:target,exact:true}).waitFor();
+      assert.equal(await rows.count(),1);
+      await page.locator('#mrh-tracker-source').selectOption('Local');
+      await rows.first().waitFor({state:'hidden'});
+      await page.locator('#mrh-tracker-source').selectOption('all');
+      await page.locator('#mrh-tracker-search').fill('');
+      await page.waitForFunction(count=>document.querySelectorAll('[data-ms-item]').length===count,originalCount);
+      const callsAfter=rpcStarts.filter(x=>x.name==='mrh_native_ordinary_page'||x.name==='wm_get_board').length;
+      assert.equal(callsAfter,callsBefore,role+' filter/sort must not reload the registry');
+      console.log('MRH_PERFORMANCE_PARITY '+JSON.stringify({role,variant,rows:originalCount,searchMatches:1,extraRegistryReads:callsAfter-callsBefore}));
+    }
+    return {elapsed,rpcStarts,rpcResponses};
+  }finally{await context.close();}
+}
+async function verifyPerformance(requester,manager,actorId){
+  await seedPerformanceRows(actorId);
+  const measurements={};
+  for(const [role,signed] of [['Requestor',requester],['Admin',manager]]){
+    const pairs=[];
+    for(let i=0;i<6;i++){
+      const pair={};
+      for(const variant of (i%2?['candidate','control']:['control','candidate']))
+        pair[variant]=await timeRegister(signed,variant,role);
+      pairs.push(pair);
+      console.log('MRH_PERFORMANCE_PAIR '+JSON.stringify({role,pair:i+1,...pair}));
+    }
+    const control=median(pairs.map(pair=>pair.control.elapsed));
+    const candidate=median(pairs.map(pair=>pair.candidate.elapsed));
+    const saving=1-candidate/control;
+    const loopback={};
+    for(const variant of ['control','candidate'])loopback[variant]=(await timeRegister(signed,variant,role,false,0)).elapsed;
+    measurements[role]={control,candidate,saving,loopback};
+    console.log('MRH_PERFORMANCE_UNSHAPED_SANITY '+JSON.stringify({role,...loopback}));
+  }
+  const added=await db.query(`insert into public.work_board_items
+    (board_id,group_id,title,position,created_by,updated_by)
+    select $1,$2,case when n=201 then 'Disposable last page material' else 'Disposable extra row '||n end,
+      10000+n,$3,$3 from generate_series(1,201) n`,[boardId,group.id,actorId]);
+  assert.equal(added.rowCount,201);
+  for(const [role,signed] of [['Requestor',requester],['Admin',manager]])
+    for(const variant of ['control','candidate'])await timeRegister(signed,variant,role,true);
+  console.log('MRH_PERFORMANCE_RESULT '+JSON.stringify({base:compareBase,networkDelayMs:80,pairs:6,measurements}));
+  return measurements;
+}
+
 try{
   await db.connect();
   assert.equal((await db.query("select to_regprocedure('public.mrh_native_ordinary_page(integer,uuid,integer)') is not null as installed")).rows[0].installed,true,'Missing replayed Material Sourcing contract');
@@ -152,6 +269,8 @@ try{
   assert.equal(scopedPage.role,'REQUESTOR');
   assert.equal(scopedPage.boardView,false,'Requestor received unexpected Board visibility');
 
+  const manager=await signIn(editor);
+  const performanceResults=compareBase?await verifyPerformance(requester,manager,editor.id):null;
   const title='Disposable Material '+randomUUID();
   const form=requester.page.locator('#mrh-add-material-form');
   await openWithoutLegacy(requester,'#/material-sourcing/add',form);
@@ -172,7 +291,13 @@ try{
   assert.equal(receipt.status,'committed');
   assert.equal(receipt.part_number,title);
   const pageAfterCreate=await rpc(requester,'mrh_native_ordinary_page',{});
-  assert.ok(pageAfterCreate.items.some(row=>row.id===receipt.item_id&&row.title===title),'Committed register item missing from signed readback');
+  let readback=pageAfterCreate;
+  let found=readback.items.some(row=>row.id===receipt.item_id&&row.title===title);
+  while(!found&&readback.has_more){
+    readback=await rpc(requester,'mrh_native_ordinary_page',{p_after_id:readback.next_cursor.id,p_after_position:readback.next_cursor.position});
+    found=readback.items.some(row=>row.id===receipt.item_id&&row.title===title);
+  }
+  assert.ok(found,'Committed register item missing from signed readback');
   const registerRow=page=>page.locator('tr').filter({hasText:title}).first();
   await openWithoutLegacy(requester,'#/material-sourcing',registerRow(requester.page));
   console.log('PASS: Requestor register create from browser, independent signed readback, and cold launch');
@@ -203,7 +328,6 @@ try{
   const savedLink='#/boards/'+boardId+'/native/materials/'+encodeURIComponent(created.id);
   await openWithoutLegacy(requester,savedLink,requester.page.getByRole('heading',{name:edited.name,exact:true}));
 
-  const manager=await signIn(editor);
   const editorPage=await rpc(manager,'mrh_native_ordinary_page',{});
   assert.equal(editorPage.role,'ADMIN');
   assert.equal(editorPage.boardView,true);
@@ -216,6 +340,8 @@ try{
   const blockedStorage=await unassigned.context.request.get(api+'/storage/v1/object/authenticated/'+bucket+'/'+object,{headers:unassigned.headers});
   assert.ok(!blockedStorage.ok(),'Unassigned account could download attachment');
   await openWithoutLegacy(unassigned,'#/material-sourcing',unassigned.page.getByText('Access denied by your workspace permissions.',{exact:true}));
+  if(performanceResults)for(const [role,{saving}] of Object.entries(performanceResults))
+    assert.ok(saving>=0.30,role+' median must improve by at least 30%');
   console.log('PASS: three real GoTrue accounts; register create; request create and versioned edit; attachment registration and exact byte round trip; denied RPCs and Storage; zero legacy loader calls on five signed routes.');
 }finally{
   await browser?.close();

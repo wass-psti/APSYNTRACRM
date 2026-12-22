@@ -29,7 +29,7 @@ export async function readMaterialSourcingEntry(options){
  }
  throw new ApiError('The session is refreshing. Try opening Material Sourcing again.',409);
 }
-async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCurrent=()=>true}){
+async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,confirmBoardPresentation,isCurrent=()=>true}){
  if(!uuid.test(userId||'')||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)denied();
  const token=auth.accessToken;
  const check=()=>{
@@ -46,8 +46,14 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
  check();
  const items=[],values=[],seen=new Set();
  let cursor=null,columns=null,counts=null,role=null,board=null,roleCapabilities=null,materialRole=null,materialBoardView=false,materialRequestorRegisterCreate=false;
+ const readPage=()=>rpc('mrh_native_ordinary_page',{p_after_position:cursor?.position??null,p_after_id:cursor?.id??null,p_limit:200});
+ // These two RPCs enforce their own signed access. No results are exposed
+ // unless both are resolved against the same current identity and token.
+ const firstPage=readPage();
+ const bootstrapResult=rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId})
+  .then(data=>({data}),error=>({error}));
  while(true){
-  const page=await rpc('mrh_native_ordinary_page',{p_after_position:cursor?.position??null,p_after_id:cursor?.id??null,p_limit:200});
+  const page=await (cursor?readPage():firstPage);
   check();
   if(page?.contract!=='mrh-native-ordinary-v1'||page.userId!==userId||page.workspaceId!==workspaceId||
      !['ADMIN','Admin','REQUESTOR','APPROVER','WAREHOUSE','VIEWER'].includes(page.role)||
@@ -56,20 +62,14 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
      !Array.isArray(page.groups)||page.groups.length!==1||page.groups[0].id!==MATERIAL_SOURCING_GROUP.id||
      page.groups[0].board_id!==MATERIAL_SOURCING_BOARD_ID||page.groups[0].title!==MATERIAL_SOURCING_GROUP.title)invalid();
   if(!roleCapabilities){
-   let bootstrap=null,roleLookupUnavailable=false;
-   try{bootstrap=await rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});}
-   catch(error){
-    check();
-    // The signed native-entry contract remains authoritative for application
-    // access. A missing separate MRH domain role must not block that route;
-    // existing board VIEW/EDIT context continues to govern board features.
-    if(error?.status===403){
-     roleCapabilities=[];materialRole=null;materialBoardView=page.boardView;roleLookupUnavailable=true;
-    }else throw error;
-   }
+   const result=await bootstrapResult;
    check();
-   if(!roleLookupUnavailable){
-    if(!bootstrap)invalid();
+   if(result.error){
+    if(result.error.status!==403)throw result.error;
+    // Native-entry authority is independent of an optional MRH domain role.
+    roleCapabilities=[];
+   }else{
+    const bootstrap=result.data;
     const bootstrapRole=String(bootstrap?.role||'').toUpperCase();
     const allowedRoles=new Set(['ADMIN','REQUESTOR','APPROVER','WAREHOUSE','VIEWER']);
     const allowedCapabilities=new Set(['view','create','edit','approve','reject','release','comment','attach','admin']);
@@ -80,8 +80,8 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
     roleCapabilities=[...bootstrap.capabilities];
     materialRole=bootstrapRole;
     materialRequestorRegisterCreate=bootstrapRole==='REQUESTOR'&&bootstrap.registerCreate===true;
-    materialBoardView=page.boardView;
    }
+   materialBoardView=page.boardView;
   }else if(materialBoardView!==page.boardView)invalid();
   if(!cursor&&page.boardView){
    const full=await read(readFullBoard);
@@ -89,7 +89,10 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
    if(full?.board?.id!==MATERIAL_SOURCING_BOARD_ID||full.board.workspace_id!==workspaceId)invalid();
    // A second signed entry receipt prevents a grant revoked during full read
    // from being treated as a current application entry.
-   const receipt=await rpc('mrh_native_ordinary_page',{p_after_position:null,p_after_id:null,p_limit:1});
+   const [receipt]=await Promise.all([
+    rpc('mrh_native_ordinary_page',{p_after_position:null,p_after_id:null,p_limit:1}),
+    confirmBoardPresentation?read(confirmBoardPresentation):null
+   ]);
    check();
    if(receipt?.contract!=='mrh-native-ordinary-v1'||receipt.userId!==userId||
       receipt.workspaceId!==workspaceId||receipt.role!==page.role||receipt.boardView!==true||

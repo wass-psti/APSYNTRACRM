@@ -5664,13 +5664,29 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
 async function readMaterialSourcingState(isCurrent){
  const registryReady=prepareMaterialRegistryReact();
  const userId=state.context?.user_id,workspaceId=state.context?.workspace_id;
+ let boardUi=null,boardPermissions=null;
  const detail=await readMaterialSourcingEntry({api:db,auth,userId,workspaceId,isCurrent,
-  readFullBoard:()=>readVisibleBoardSnapshot(MATERIAL_SOURCING_BOARD_ID,'sourcing')});
- if(ordinaryMaterialEntry(detail)){await registryReady;return [detail,false,false,null];}
- const [edit,manage,boardUi]=await Promise.all([db.allowed(MATERIAL_SOURCING_BOARD_ID,'edit'),
-  db.allowed(MATERIAL_SOURCING_BOARD_ID,'manage'),boardStructureClient.read(MATERIAL_SOURCING_BOARD_ID)]);
+  readFullBoard:async()=>{
+   // Both reads enforce the independently verified board visibility.
+   const [board,structure]=await Promise.all([
+    readVisibleBoardSnapshot(MATERIAL_SOURCING_BOARD_ID,'sourcing'),
+    boardStructureClient.read(MATERIAL_SOURCING_BOARD_ID)
+   ]);
+   boardUi=structure;
+   return board;
+  },
+  confirmBoardPresentation:async()=>{
+   // Keep these mutable permissions close to the render: an edit-only
+   // revocation during the full read must not resurrect write controls.
+   boardPermissions=await Promise.all([
+    db.allowed(MATERIAL_SOURCING_BOARD_ID,'edit'),
+    db.allowed(MATERIAL_SOURCING_BOARD_ID,'manage')
+   ]);
+  }});
+ // The entry reader rechecks signed scope and board-view entitlement after
+ // the parallel reads. The complete model is rendered just once.
  await registryReady;
- return [detail,edit,manage,boardUi];
+ return ordinaryMaterialEntry(detail)?[detail,false,false,null]:[detail,...boardPermissions,boardUi];
 }
 async function refreshMaterialSourcingView({background=false}={}){
  const seq=routeSerial,refresh=++visibleBoardRefreshSerial,userId=auth.userId,workspaceId=state.context?.workspace_id;
