@@ -124,8 +124,7 @@ try{
  await page.route(origin+'/**',async route=>{
   const name=new URL(route.request().url()).pathname;
   if(name==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body style="margin:0"><div id="app"><div id="teams-route-host"></div></div></body></html>'});
-  const allowed=['/frontend/lucide-icons.js','/frontend/teams/teams-controller.js','/frontend/teams/teams-client.js','/frontend/teams/teams-ui.js','/frontend/teams/teams.css','/frontend/organization/department-directory.js'];
-  if(!allowed.includes(name))return route.abort();
+  if(!/^\/frontend\/[\w./-]+\.(?:js|css)$/.test(name)||name.includes('..')||!fs.existsSync('.'+name))return route.abort();
   return route.fulfill({contentType:name.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync('.'+name,'utf8')});
  });
  await page.setViewportSize({width:1440,height:900});await page.goto(origin+'/');
@@ -217,6 +216,48 @@ try{
  assert.deepEqual(result,{quiet:true,deferred:true,retained:true,committed:true,noSecondRender:true,
   memberRetained:true,memberCommitted:true,memberNoSecondRender:true});
  console.log('TEAMS_RENDER_STABILITY_PASS: '+JSON.stringify(result));
+ // Signed CRM mounts this enhancer globally. Blurring an empty required field
+ // must not insert validation feedback between pointerdown and pointerup.
+ await page.evaluate(async()=>{
+  const {startInputExperience}=await import('/frontend/input-experience.js');
+  window.disposeTeamsFixtureInput=startInputExperience(document.body);
+  window.teamsFixtureSubmits=0;
+  document.addEventListener('submit',event=>{
+   if(event.target.matches('[data-teams-confirm]')){event.preventDefault();window.teamsFixtureSubmits++;}
+  },true);
+ });
+ await page.setViewportSize({width:320,height:900});
+ const create=page.locator('[data-action="teams-create"]');
+ const confirmation=page.locator('.teams-subdialog');
+ const cancel=confirmation.locator('[data-teams-cancel]');
+ const input=confirmation.locator('input[required]');
+ await create.click();
+ await input.locator('xpath=following-sibling::*[1][contains(@class,"aps-field-feedback")]').waitFor({state:'attached'});
+ assert.equal(await input.evaluate(node=>document.activeElement===node),true);
+ const point=await cancel.boundingBox();
+ const x=point.x+point.width/2,y=point.y+point.height/2;
+ await page.mouse.move(x,y);
+ await page.mouse.down();
+ const remaining=await page.evaluate(({x,y})=>({
+  cancel:!!document.elementFromPoint(x,y)?.closest('[data-teams-cancel]'),
+  feedback:!!document.querySelector('.teams-subdialog .aps-field-feedback:not([hidden])'),
+ }),{x,y});
+ console.log('TEAMS_CANCEL_POINTER_STABILITY: '+JSON.stringify(remaining));
+ assert.deepEqual(remaining,{cancel:true,feedback:false});
+ await page.mouse.up();
+ await confirmation.waitFor({state:'detached'});
+ await create.click();
+ await confirmation.getByRole('button',{name:'Create',exact:true}).click();
+ assert.equal(await confirmation.count(),1);
+ assert.equal(await input.evaluate(node=>node.validity.valueMissing),true);
+ await confirmation.getByText('This field is required.',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>window.teamsFixtureSubmits),0);
+ await input.focus();
+ await page.keyboard.press('Tab');
+ assert.equal(await cancel.evaluate(node=>document.activeElement===node),true);
+ await page.keyboard.press('Enter');
+ await confirmation.waitFor({state:'detached'});
+
  // Actual controller confirmation markup, with the same shared stylesheet used by CRM.
  // Exercise the create entry and the longest existing confirmation labels without submitting.
  let confirmations=0;

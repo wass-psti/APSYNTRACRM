@@ -148,11 +148,17 @@ try{
   assert.equal((await db.query("select to_regprocedure('public.inventory_snapshot_v1(uuid,text,uuid,integer,boolean)') is not null as installed")).rows[0].installed,true);
   const admin=await createActor('admin','admin_general_manager');
   const member=await createActor('member','employee');
-  const denied=await createActor('denied','employee');
-  denied.denied=true;
-  await db.query(`insert into public.apsyntra_workspace_module_roles
-    (workspace_id,user_id,module_id,role,enabled,assigned_by,updated_at)
-    values($1,$2,'inventory','access-only',false,$3,now())`,[workspaceId,denied.id,admin.id]);
+  // The existing 03B access CI certifies the disabled-entry contract independently.
+  // Exercise its genuine signed route here only on a replay that includes that exact migration.
+  const hasAuxiliaryGate=(await db.query("select to_regprocedure('private.apsyntra_auxiliary_require_access(uuid,uuid,text)') is not null as installed")).rows[0].installed;
+  let denied=null;
+  if(hasAuxiliaryGate){
+    denied=await createActor('denied','employee');
+    denied.denied=true;
+    await db.query(`insert into public.apsyntra_workspace_module_roles
+      (workspace_id,user_id,module_id,role,enabled,assigned_by,updated_at)
+      values($1,$2,'inventory','access-only',false,$3,now())`,[workspaceId,denied.id,admin.id]);
+  }
   const seeded=await seedItems(admin);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   origin='http://127.0.0.1:'+server.address().port;
@@ -189,6 +195,7 @@ try{
     }
     await signed.context.close();
   }
+  if(denied){
   const blocked=await signIn(denied);
   await rpc(blocked,'inventory_snapshot_v1',{p_workspace_id:workspaceId,p_company_code:'WASS'},403);
   let inventoryReads=0;
@@ -201,6 +208,9 @@ try{
   assert.equal(inventoryReads,0);
   console.log('INVENTORY_SIGNED_BUTTONS_DENIED PASS: denied snapshot and route; zero native Inventory requests');
   await blocked.context.close();
+  }else{
+    console.log('INVENTORY_AUXILIARY_DISABLED_SIGNED_NOT_COVERED: frozen replay plus registered Inventory sequence predates December 11; separate existing 03B contract workflow remains required.');
+  }
 }finally{
   await browser?.close();
   if(server.listening) await new Promise(resolve=>server.close(resolve));
