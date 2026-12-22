@@ -225,7 +225,7 @@ function ApprovalCards({
             data-action="frt-finance-action"
             data-request-id={requestId}
             data-frt-action="approve"
-            className="frt-reference-action"
+            className="primary frt-reference-primary tw:w-full"
           >
             <CircleCheck size={16} />
             {gmApprovalRequired

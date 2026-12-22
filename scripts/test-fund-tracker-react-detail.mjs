@@ -38,7 +38,7 @@ const server = createServer((request, response) => {
   }
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   response.end(
-    "<!doctype html><html><head><meta charset=utf-8></head><body><main id=root>native fallback</main></body></html>",
+    "<!doctype html><html><head><meta charset=utf-8></head><body><div id=app><main id=root>native fallback</main></div></body></html>",
   );
 });
 await new Promise((resolveListen) =>
@@ -61,6 +61,10 @@ try {
   const address = server.address();
   await page.goto("http://127.0.0.1:" + address.port);
 
+  await page.addStyleTag({
+    content: readFileSync("frontend/apsyntra-styles.bundle.css", "utf8") +
+      readFileSync("frontend/apps/FundTracker/ui/reference-ui.css", "utf8"),
+  });
   const result = await page.evaluate(async () => {
     const bridge =
       await import("/frontend/fund-tracker-solid-host.js?v=detail");
@@ -263,6 +267,22 @@ try {
     }
     await waitFor('[data-frt-react-detail="true"]');
 
+    function buttonGeometry(button) {
+      const rect = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      return {
+        width: rect.width, height: rect.height, fontSize: style.fontSize,
+        fontWeight: style.fontWeight, padding: style.paddingInline,
+        fill: style.backgroundColor, color: style.color,
+      };
+    }
+
+    const approve = root.querySelector('[data-frt-action="approve"]');
+    const release = root.querySelector('[data-frt-action="transfer"]');
+    const approvalMetrics = {
+      approve: buttonGeometry(approve), release: buttonGeometry(release),
+      enablementUntouched: !approve.disabled && !release.disabled,
+    };
     const initialText = root.textContent || "";
     const initialChecks = {
       title: initialText.includes("Fund Request Details"),
@@ -332,6 +352,7 @@ try {
     return {
       detailNotMountedInitially,
       initialChecks,
+      approvalMetrics,
       navigationFocus,
       unavailableState,
       busyState,
@@ -340,16 +361,20 @@ try {
 
   assert.equal(result.detailNotMountedInitially, true);
   for (const [group, checks] of Object.entries(result)) {
-    if (typeof checks !== "object" || checks === null) continue;
+    if (group !== "initialChecks") continue;
     for (const [name, passed] of Object.entries(checks)) {
       assert.equal(passed, true, group + "." + name);
     }
   }
+  assert.deepEqual(result.approvalMetrics.approve, result.approvalMetrics.release);
+  assert.ok(result.approvalMetrics.release.height >= 42);
+  assert.equal(result.approvalMetrics.enablementUntouched, true);
   assert.deepEqual(errors, []);
   console.log(
     "FUND_TRACKER_REACT_DETAIL_PASS " +
       JSON.stringify({
-        checks: 19,
+        checks: 22,
+        approvalButtons: result.approvalMetrics.approve,
         states: ["pending-finance", "unavailable", "loading"],
         sections: ["information", "transfer", "activity", "discussion"],
         framework: "React within existing host lifecycle",

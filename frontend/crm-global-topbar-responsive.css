@@ -508,6 +508,7 @@ html
 @media (max-width: 620px) {
   html body #app#app#app .tl-reference-portal .tl-reference-document-toolbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
   }
   html
     body

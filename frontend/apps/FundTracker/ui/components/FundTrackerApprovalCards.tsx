@@ -14,7 +14,7 @@ export function FundTrackerApprovalCards(props: Props) {
           <p>{gmApprovalRequired() ? "Review and endorse this fund request to GM." : "Review and authorize this fund request for release."}</p>
           <label for="frt-finance-remarks">Approval Notes</label>
           <textarea id="frt-finance-remarks" data-frt-approval-remarks="" maxLength={500} class="tw:w-full tw:rounded-md tw:border tw:p-2" />
-          <button type="button" data-slot="button" data-action="frt-finance-action" data-request-id={props.requestId} data-frt-action="approve" class="frt-reference-action">
+          <button type="button" data-slot="button" data-action="frt-finance-action" data-request-id={props.requestId} data-frt-action="approve" class="primary frt-reference-primary tw:w-full">
             <FundTrackerIcon name="circle-check" size={16} />{gmApprovalRequired() ? "Approve & Endorse to GM" : "Approve Fund Request"}
           </button>
         </section>

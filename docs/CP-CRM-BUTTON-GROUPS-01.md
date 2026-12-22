@@ -18,7 +18,7 @@ The 18 primary applications below come from WORK_MANAGEMENT_APPLICATIONS. Grand 
 | Shared CRM shell | Notifications peer tabs; Overview Grid/List; Boards status; verified with real renderers in disposable Chromium. Shared markup is reused across apps, not independently signed in to each app. | Sidebar navigation/data-specific menus and shared modal role variants; mobile Safari. |
 | Teams | Header icon pair checked. Team detail tab rules scoped. | Team, inherited-role and admin-only modals/popovers and detail tabs. |
 | TimeTracker | Log date, clear and filter baseline alignment checked. | Clock, overtime, leave, reports, settings, signed GPS, all drawers/menus. |
-| Fund Tracker | Finance tracker filter pair checked. | Request form, approval, liquidation, attachments, accounting and role variants. |
+| Fund Tracker | Finance tracker filter pair and request-detail approvals checked. | Request form, additional approval states, liquidation, attachments, accounting and role variants. |
 | FuelTrack+ | Requests filter actions checked. | LightFuels, receipts, registration, dialogs and app-specific role variants. |
 | TradeLink | Real React date-bar presets and Apply/Clear routing plus the action toolbar in all six editors checked. | Editor body actions, record menus, finance/approval controls and all dropdown variants. |
 | Paseo de Lomboy | Source candidates only. | Booking, courts, schedule, calendar, user profiles and management. |
@@ -42,3 +42,5 @@ No production data was used. Retired TalkBox source is not an integrated-runtime
 ## Reproduce
 
 Regenerate the deterministic stylesheet and the TradeLink React host using the existing scripts. Run `scripts/cp-crm-notification-center-browser.mjs`, `scripts/cp-shell-02-dashboard-splash-browser.mjs`, and `scripts/crm-button-alignment-browser.mjs` using Playwright Chromium. The case matrices cover widths of 320, 390, 768/834 and 1440 CSS px under light and dark themes.
+
+Fund Tracker’s React and modular approval cards now reuse the existing primary action treatment, as the fallback already did. The browser compares approval geometry in the React detail and all nine WAO/WASS/PSTI fallback layouts; approvals are not submitted.
