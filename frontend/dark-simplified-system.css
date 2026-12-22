@@ -533,3 +533,12 @@
   .aps-dk-ia:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*):hover { background-color: var(--x-hover, #1d1f23); }
   .aps-dk-hv:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*):hover { background-color: var(--x-hover, #1d1f23); }
 }
+
+/* The shared dialog is appended to body, outside the workspace token scope. */
+@media screen {
+  html[data-aps-monday-theme="dark"] body > .modal-backdrop > .modal:has(> .modal-head > #modal-title) {
+    background-color: var(--x-surface);
+    border-color: var(--x-line);
+    color: var(--x-ink);
+  }
+}

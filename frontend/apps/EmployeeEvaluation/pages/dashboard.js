@@ -7,7 +7,7 @@ import {showEvaluationReport,showLeadershipCriteria} from './evaluation-report.j
 import {showDepartmentAssignment} from './department-assignment.js';
 import {departmentFilterValue,departmentFilterId,departmentKey,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
 import {showPersonnelEditor} from './personnel-editor.js';
-import {showEmployeeEditor} from './employee-editor.js';
+import {showEmployeeEditor} from './employee-editor.js?v=directory-footer-01';
 import {employeeWriteMessage} from '../domain/employee-profile.js';
 import {showEvaluationConfiguration} from './configuration.js';
 import {staffCatalogStatus} from '../domain/readiness.js';

@@ -228,3 +228,31 @@ html[data-aps-monday-theme="dark"] .ee-app .ee-score-strip[data-rated="true"],[d
 .ee-app .ee-avatar img[hidden]{display:none!important}
 html[data-aps-monday-theme="dark"] .ee-app .ee-card[data-department] .ee-department-chip,[data-theme="dark"] .ee-app .ee-card[data-department] .ee-department-chip,.dark .ee-app .ee-card[data-department] .ee-department-chip{background:var(--ee-card);color:var(--ee-text)}
 html[data-aps-monday-theme="dark"] .ee-app [data-ee-departments] button.ee-department-chip,[data-theme="dark"] .ee-app [data-ee-departments] button.ee-department-chip,.dark .ee-app [data-ee-departments] button.ee-department-chip{background:var(--ee-card);color:var(--ee-text)}
+
+/* Only the directory employee editor keeps its form actions outside the scroll area. */
+.ee-app dialog.ee-modal:has(> .ee-employee-editor) {
+  overflow: hidden;
+}
+.ee-app dialog.ee-modal > .ee-employee-editor {
+  grid-template-rows: minmax(0, 1fr) auto;
+  max-height: calc(100dvh - 90px);
+}
+.ee-employee-editor-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 12px;
+}
+.ee-employee-editor-content:focus-within {
+  scroll-padding-block: 6px;
+}
+.ee-employee-editor-footer {
+  border-top: 1px solid var(--ee-line);
+  padding-top: 10px;
+}
+@media (max-width: 600px) {
+  .ee-app dialog.ee-modal > .ee-employee-editor {
+    max-height: calc(100dvh - 50px);
+  }
+}

@@ -7,6 +7,7 @@ on:
       - 'frontend/tests/employee-evaluation-*.test.mjs'
       - 'frontend/tests/fixtures/employee-evaluation-preview*'
       - 'scripts/cp-ee-crm-01-browser.mjs'
+      - 'scripts/employee-evaluation-editor-layout-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
       - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
       - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
@@ -33,6 +34,7 @@ on:
       - 'frontend/tests/employee-evaluation-*.test.mjs'
       - 'frontend/tests/fixtures/employee-evaluation-preview*'
       - 'scripts/cp-ee-crm-01-browser.mjs'
+      - 'scripts/employee-evaluation-editor-layout-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
       - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
       - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
@@ -77,6 +79,7 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$CHROME_BIN"
           node scripts/cp-ee-crm-01-browser.mjs
+          node scripts/employee-evaluation-editor-layout-browser.mjs
       - name: Cloudflare package
         run: npm run build:cloudflare:production
 
