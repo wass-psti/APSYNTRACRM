@@ -64,7 +64,7 @@ export function projectMaterialRegistry(detail,filters={},now=new Date(),options
  const heading=projection.itemsComplete?'Total items':'Loaded items';
  const filterOptions=[['all','All sources'],['Local','Local'],['Import','Import'],['Unknown','Unspecified']];
  const columns=ordinaryOnly?nativeColumns.filter(([,,kind])=>kind==='identity'||kind==='public'):automatic?operationalColumns:nativeColumns;
- return {projection,ordinaryOnly,automatic,features,adding,overviewOpen:options.overviewOpen===true,archivedRows,all,records,
+ return {projection,ordinaryOnly,automatic,features,adding,overviewOpen:options.overviewOpen===true,fullTable:options.fullTable===true,archivedRows,all,records,
   local,imported,unknown,heading,filterOptions,columns};
 }
 

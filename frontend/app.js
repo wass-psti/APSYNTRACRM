@@ -185,9 +185,9 @@ import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} fr
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {materialSourcingView,materialSourcingHref} from './material-sourcing-route.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-ui-redesign-02a';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-mobile-register-01';
 import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-12a-cp-ms-register-requestor';
-import {prepareMaterialRegistryReact,mountMaterialRegistryReact,disposeMaterialRegistryReact} from './material-sourcing-react-host.js?v=cp-ms-ui-redesign-02a';
+import {prepareMaterialRegistryReact,mountMaterialRegistryReact,disposeMaterialRegistryReact} from './material-sourcing-react-host.js?v=cp-ms-mobile-register-01';
 import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-ui-redesign-02a';
 import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js?v=cp-ms-register-requestor';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
@@ -3648,6 +3648,7 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
  const previous=root.querySelector('.ms-native-sourcing');
  const previousView=previous?.classList.contains('ms-native-sourcing--add')?'add':'list';
  const overviewOpen=previousView===(options.view||'list')&&previous?.querySelector('.ms-native-metrics-panel')?.open===true;
+ const fullTable=previousView==='list'&&previous?.dataset.msFullTable==='true';
  const workspaceId=state.context?.workspace_id;
  if(!auth.isSignedIn||state.context?.user_id!==auth.userId||state.workspaceTransitionPending||
     detail?.board?.workspace_id!==workspaceId)
@@ -3656,7 +3657,7 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
  const ordinaryOnly=ordinaryMaterialEntry(detail);
  const featureCapabilities=materialSourcingFeatureProjection(detail,options.canCreate===true);
  return renderNativeMaterialSourcing(detail,filters,now,{
-  ...options,overviewOpen,workspaceId,automatic:true,ordinaryOnly,featureCapabilities,
+  ...options,overviewOpen,fullTable,workspaceId,automatic:true,ordinaryOnly,featureCapabilities,
   canCreate:featureCapabilities.canCreateMaterial,
   canArchiveRestore:featureCapabilities.canArchiveRestore,
   onRegistryModel:model=>{
@@ -19477,6 +19478,11 @@ root.addEventListener('change',event=>{
   // Re-rendering on a select change discards the other unsaved inputs.
   if(event.target.closest('[data-frt-search-form]'))return;
   state.frtStatusFilter=String(event.target.value||'all');render();return;
+ }
+ if(event.target.matches?.('.ms-native-full-table')&&state.view==='board'&&state.tab==='sourcing'){
+  const register=event.target.closest('.ms-native-sourcing');
+  if(register)register.dataset.msFullTable=String(event.target.checked);
+  return;
  }
  if(state.view==='board'&&state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)&&
     ['mrh-tracker-source','mrh-tracker-overdue'].includes(event.target.id)){

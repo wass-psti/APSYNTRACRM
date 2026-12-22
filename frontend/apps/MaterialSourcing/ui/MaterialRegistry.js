@@ -45,7 +45,8 @@ function RegistryList({model,filters}){
   // Native workflows own the descendants of these empty panels.
   h('section',{className:'ms-native-surface ms-procurement-workflow','aria-label':'RFQ and procurement workflow','data-ms-procurement-workflow':'',hidden:true}),
   h('div',{className:'ms-native-surface ms-native-list-surface'},h(Toolbar,{model,filters}),
-   h('div',{className:'ms-native-table-caption'},h('span',{className:'ms-native-table-caption-title'},'Main group'),h('small',null,ordinaryOnly?'Scroll for more columns':'Scroll for sourcing and cost columns')),
+   h('div',{className:'ms-native-table-caption'},h('span',{className:'ms-native-table-caption-title'},'Main group'),h('small',null,ordinaryOnly?'Scroll for more columns':'Scroll for sourcing and cost columns'),
+    h('label',{className:'ms-native-table-mode'},h('input',{className:'ms-native-full-table',type:'checkbox',defaultChecked:model.fullTable}),' Show all columns')),
    h(RegistryTable,{model})),
   h(Archive,{model}));
 }

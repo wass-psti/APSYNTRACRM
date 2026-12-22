@@ -1,5 +1,5 @@
 // The native shell remains available if this route-local bundle cannot load.
-const HOST_URL=new URL('./apps/MaterialSourcing/ui/generated/material-registry-react-host.js?v=cp-ms-ui-redesign-02a',import.meta.url).href;
+const HOST_URL=new URL('./apps/MaterialSourcing/ui/generated/material-registry-react-host.js?v=cp-ms-mobile-register-01',import.meta.url).href;
 
 export function createMaterialRegistryHost({loadHost=()=>import(HOST_URL)}={}){
  let loaded=null,pending=null,active=null;

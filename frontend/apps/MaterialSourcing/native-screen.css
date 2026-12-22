@@ -1058,3 +1058,59 @@ html[data-aps-monday-theme="dark"] #app #mrh-add-material-form button[data-mrh-a
 html[data-aps-monday-theme="dark"] #app #mrh-add-material-form button[data-mrh-add-submit]:not(:disabled):hover {
   background: var(--ms-action-hover);
 }
+
+.ms-native-sourcing .ms-native-table-mode { display: none; }
+
+@media (max-width: 640px) {
+  .ms-native-sourcing.ms-native-sourcing--redesign .ms-native-table-caption > small { display: none; }
+  .ms-native-sourcing .ms-native-table-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--ms-ink);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .ms-native-sourcing .ms-native-table-mode input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--ms-accent);
+  }
+  /* Project the same table, rows, and controls; no second register is rendered. */
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table [data-ms-col]:not([data-ms-col="name"],[data-ms-col="source"],[data-ms-col="quantity"]) {
+    display: none;
+  }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table [data-ms-col] {
+    min-width: 0;
+    max-width: none;
+    padding-inline: 8px;
+    box-shadow: none;
+  }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table [data-ms-col="name"] { width: 47%; }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table [data-ms-col="source"] { width: 33%; }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table [data-ms-col="quantity"] { width: 20%; }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table th button {
+    min-height: 44px;
+    max-width: 100%;
+    text-align: start;
+    white-space: normal;
+  }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table .ms-native-item-main {
+    align-items: center;
+    gap: 6px;
+  }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table .ms-native-item-marker { margin: 0; }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table .ms-native-item-actions { margin: 4px 0 0; }
+  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-surface:not(:has(.ms-native-full-table:checked)) .ms-native-table :is(.mrh-part-link,.ms-native-read) {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
