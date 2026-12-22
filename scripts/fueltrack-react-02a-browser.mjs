@@ -32,7 +32,13 @@ function makeScreen(section,withDialog=false,busy=false,selectedIds=[],deleteCon
 const generated=resolve(root,"frontend/apps/FuelTrack/ui/generated");
 const bundle=readFileSync(resolve(generated,"fueltrack-react-host.js")),reactCss=readFileSync(resolve(generated,"fueltrack-react-host.css")),adapter=readFileSync(resolve(root,"frontend/fueltrack-react-host.js"),"utf8"),appCss=readFileSync(resolve(root,"frontend/apsyntra-styles.bundle.css"));
 const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><link rel=\"icon\" href=\"data:,\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><link rel=\"stylesheet\" href=\"/application.css\"></head><body><main id=\"app\">"+FUELTRACK_REACT_HOST_MARKUP+"</main><script type=\"module\" src=\"/bootstrap.js\"></script></body></html>";
-const server=createServer((req,res)=>{const path=new URL(req.url||"/","http://127.0.0.1").pathname;if(path==="/"){res.writeHead(200,{"content-type":"text/html; charset=utf-8"});res.end(html);return;}if(path==="/bootstrap.js"){res.writeHead(200,{"content-type":"text/javascript; charset=utf-8"});res.end('import {syncFuelTrackReact} from "/fueltrack-react-adapter.js";window.syncFuelTrackReact=syncFuelTrackReact;');return;}const assets={"/fueltrack-react-adapter.js":[adapter,"text/javascript; charset=utf-8"],"/apps/FuelTrack/ui/generated/fueltrack-react-host.js":[bundle,"text/javascript; charset=utf-8"],"/apps/FuelTrack/ui/generated/fueltrack-react-host.css":[reactCss,"text/css; charset=utf-8"],"/application.css":[appCss,"text/css; charset=utf-8"]};const asset=assets[path];if(!asset){res.writeHead(404);res.end("Not found");return;}res.writeHead(200,{"content-type":asset[1]});res.end(asset[0]);});
+// The host loads the real shared stylesheet and its relative font URLs in production.
+const referenceFontAssets = {
+  "/fund-tracker-fonts.css": [readFileSync(resolve(root, "frontend/fund-tracker-fonts.css")), "text/css; charset=utf-8"],
+  "/assets/fonts/PlusJakartaSans-Latin-Variable.woff2": [readFileSync(resolve(root, "frontend/assets/fonts/PlusJakartaSans-Latin-Variable.woff2")), "font/woff2"],
+  "/assets/fonts/PlusJakartaSans-LatinExt-Variable.woff2": [readFileSync(resolve(root, "frontend/assets/fonts/PlusJakartaSans-LatinExt-Variable.woff2")), "font/woff2"],
+};
+const server=createServer((req,res)=>{const path=new URL(req.url||"/","http://127.0.0.1").pathname;if(path==="/"){res.writeHead(200,{"content-type":"text/html; charset=utf-8"});res.end(html);return;}if(path==="/bootstrap.js"){res.writeHead(200,{"content-type":"text/javascript; charset=utf-8"});res.end('import {syncFuelTrackReact} from "/fueltrack-react-adapter.js";window.syncFuelTrackReact=syncFuelTrackReact;');return;}const assets={...referenceFontAssets,"/fueltrack-react-adapter.js":[adapter,"text/javascript; charset=utf-8"],"/apps/FuelTrack/ui/generated/fueltrack-react-host.js":[bundle,"text/javascript; charset=utf-8"],"/apps/FuelTrack/ui/generated/fueltrack-react-host.css":[reactCss,"text/css; charset=utf-8"],"/application.css":[appCss,"text/css; charset=utf-8"]};const asset=assets[path];if(!asset){res.writeHead(404);res.end("Not found");return;}res.writeHead(200,{"content-type":asset[1]});res.end(asset[0]);});
 await new Promise(resolveListen=>server.listen(0,"127.0.0.1",resolveListen));
 const address=server.address();assert.ok(address&&typeof address==="object");const origin="http://127.0.0.1:"+address.port,browserInstance=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{})}),pageErrors=[],consoleErrors=[];let checks=0,page;
 async function mount(section,withDialog=false,busy=false,selectedIds=[],deleteConfirm=null,role="Admin",dialogId=ids[2]){const screen=makeScreen(section,withDialog,busy,selectedIds,deleteConfirm,role,dialogId);const ready=await page.evaluate(async({nextScreen,nextUserId,nextWorkspaceId})=>{const container=document.querySelector("[data-fueltrack-react-mount]"),auth={isSignedIn:true,userId:nextUserId};if(!window.__ft02aActions){window.__ft02aActions=[];document.querySelector("#app")?.addEventListener("click",event=>{const target=event.target?.closest?.("[data-action]");if(target)window.__ft02aActions.push(target.getAttribute("data-action"));});}if(!window.__ft02aSelectionEvents)window.__ft02aSelectionEvents=[];nextScreen.onDeleteSelectionChange=(requestId,checked)=>window.__ft02aSelectionEvents.push({requestId,checked});return window.syncFuelTrackReact({container,auth,userId:nextUserId,workspaceId:nextWorkspaceId,html:"<section>FuelTrack fallback</section>",screen:nextScreen});},{nextScreen:screen,nextUserId:userId,nextWorkspaceId:workspaceId});assert.equal(ready,true,section+" React root must mount");assert.equal(await page.locator('[data-fueltrack-renderer="react"]').count(),1,section+" must render natively");assert.equal(await page.locator(".ft3-app-tab").count(),7,"all seven navigation entries remain available");assert.equal(await page.locator(".ft3-app-tab svg.ft3-lucide").count(),7,"all navigation icons render as Lucide SVG");checks+=4;}
@@ -42,6 +48,14 @@ try{
  await page.goto(origin);await page.waitForFunction(()=>typeof window.syncFuelTrackReact==="function");
  for(const section of ["dashboard","analytics","requests","new-request","approvals","lightfuels","activity"]){
   await mount(section);
+  if(section==="dashboard"){
+   await page.waitForFunction(() => document.querySelector("link[data-ft-reference-fonts]")?.dataset.ftReferenceFonts === "ready");
+   assert.ok(await page.evaluate(async () => {
+     const faces = await document.fonts.load('400 12px "Plus Jakarta Sans"', "FuelTrack");
+     return faces.length > 0 && faces.every(face => face.status === "loaded");
+   }), "The shared Plus Jakarta Sans font must load from the fixture server");
+   checks++;
+  }
   if(section==="new-request"){
    const steps=page.locator(".ft3-new-progress li");
    assert.equal(await steps.count(),3);
@@ -106,6 +120,20 @@ try{
    checks+=3;
   }
   if(section==="lightfuels"){
+   const historyRows=page.locator(".ft3-light-history-row");
+   const loadHistory=page.getByRole("button",{name:"Load history",exact:true});
+   const hideHistory=page.getByRole("button",{name:"Hide history",exact:true});
+   const ensureHistoryOpen=async()=>{if(await loadHistory.count())await loadHistory.click();await hideHistory.waitFor();};
+   assert.equal(await historyRows.count(),0,"Completed history initially stays collapsed");
+   assert.equal(await loadHistory.getAttribute("aria-expanded"),"false");
+   await ensureHistoryOpen();
+   assert.equal(await hideHistory.getAttribute("aria-expanded"),"true");
+   assert.equal(await historyRows.count(),1,"Admin can load the verified completed row");
+   await hideHistory.click();
+   await loadHistory.waitFor();
+   assert.equal(await historyRows.count(),0,"Hide history collapses the completed rows");
+   await ensureHistoryOpen();
+   checks+=5;
    // CP-FT3-LIGHTFUELS-APPROVE-42: Admins approve submitted requests from LightFuels.
    assert.match(await page.locator(".ft3-light-pending").innerText(),/Pending approval[\s\S]*Approval Requestor/);
    assert.equal(await page.locator('.ft3-light-pending [data-action="ft3-approve"][data-id="'+ids[0]+'"]').count(),1);
@@ -176,6 +204,7 @@ try{
    await mount("lightfuels",false,false,selectedIds);
    assert.equal(await queueSelection.isChecked(),true);
    assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \(1\)/);
+   await ensureHistoryOpen();
    const completedSelection=page.locator('input[data-ft3-delete-select][data-id="'+ids[3]+'"]');
    await completedSelection.click();
    assert.deepEqual(await takeSelectionEvents(),[{requestId:ids[3],checked:true}]);
@@ -194,6 +223,7 @@ try{
    await mount("lightfuels",false,false,[],null,"User");
    assert.match(await page.locator(".ft3-light-queue-head").innerText(),/Refueling queue/);
    assert.equal(await page.locator(".ft3-light-card").count(),3,"owner retains shared active rows");
+   await ensureHistoryOpen();
    assert.equal(await page.locator(".ft3-light-history-row").count(),2,"owner retains shared completed rows");
    assert.equal(await page.locator('[data-action="ft3-mark-refueled"]').count(),1);
    assert.equal(await page.locator('[data-action="ft3-open-receipt"]').count(),1);
@@ -214,6 +244,7 @@ try{
    await mount("new-request",false,false,[],null,"User");
    assert.equal(await page.locator(".ft3-receipt-action:visible").count(),1,"owner sees receipt workflow link in active request form");
    await mount("lightfuels",false,false,[],null,"User");
+   await ensureHistoryOpen();
    await responsive("lightfuels-user");
    checks+=19;
   }

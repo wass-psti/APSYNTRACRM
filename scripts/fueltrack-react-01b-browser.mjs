@@ -175,11 +175,18 @@ const signedAnalytics = fuelTrackV3ApplicationView({
 });
 
 const html = "<!doctype html>\n"
-  + "<html lang=\"en\"><head><meta charset=\"utf-8\">"
+  + "<html lang=\"en\"><head><meta charset=\"utf-8\"><link rel=\"icon\" href=\"data:,\">"
   + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
   + "<link rel=\"stylesheet\" href=\"/application.css\">"
   + "</head><body><main id=\"app\">" + FUELTRACK_REACT_HOST_MARKUP + "</main>"
   + "<script type=\"module\" src=\"/bootstrap.js\"></script></body></html>";
+
+// The host loads the real shared stylesheet and its relative font URLs in production.
+const referenceFontAssets = {
+  "/fund-tracker-fonts.css": [readFileSync(resolve(root, "frontend/fund-tracker-fonts.css")), "text/css; charset=utf-8"],
+  "/assets/fonts/PlusJakartaSans-Latin-Variable.woff2": [readFileSync(resolve(root, "frontend/assets/fonts/PlusJakartaSans-Latin-Variable.woff2")), "font/woff2"],
+  "/assets/fonts/PlusJakartaSans-LatinExt-Variable.woff2": [readFileSync(resolve(root, "frontend/assets/fonts/PlusJakartaSans-LatinExt-Variable.woff2")), "font/woff2"],
+};
 
 const server = createServer((request, response) => {
   const path = new URL(request.url || "/", "http://127.0.0.1").pathname;
@@ -200,6 +207,7 @@ const server = createServer((request, response) => {
   }
 
   const assets = {
+    ...referenceFontAssets,
     "/fueltrack-react-adapter.js": [hostAdapter, "text/javascript; charset=utf-8"],
     "/apps/FuelTrack/ui/generated/fueltrack-react-host.js": [reactBundle, "text/javascript; charset=utf-8"],
     "/apps/FuelTrack/ui/generated/fueltrack-react-host.css": [reactStyles, "text/css; charset=utf-8"],
@@ -285,6 +293,12 @@ try {
   );
 
   await mountScreen(boardDashboard);
+  await page.waitForFunction(() => document.querySelector("link[data-ft-reference-fonts]")?.dataset.ftReferenceFonts === "ready");
+  assert.ok(await page.evaluate(async () => {
+    const faces = await document.fonts.load('400 12px "Plus Jakarta Sans"', "FuelTrack");
+    return faces.length > 0 && faces.every(face => face.status === "loaded");
+  }), "The shared Plus Jakarta Sans font must load from the fixture server");
+  checks++;
   assert.match(await page.locator(".ft3-app-body").innerText(), /Top Vehicles/);
   assert.match(await page.locator(".ft3-app-body").innerText(), /Status Overview/);
   assert.equal(await page.locator(".ft3-metric").count(), 4);
