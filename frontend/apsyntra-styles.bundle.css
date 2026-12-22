@@ -15484,6 +15484,34 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-row-
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{font-size:11px;font-weight:600;line-height:1.25;color:#4f43b1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{color:#b9b1ff}
 
+/* Size administrative icon targets and matching record actions consistently. */
+#app#app#app .tt-native .tt-log-command .tt-log-admin-toolbar-actions > .tt-log-icon {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-admin-row-actions > button,
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions > button {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding-inline: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  #app#app#app .tt-native .tt-log-command .tt-log-admin-toolbar-actions > .tt-log-icon {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  #app .aps-board-shell .tt-native .tt-log-command .tt-log-admin-row-actions > button,
+  #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions > button {
+    min-height: 44px;
+  }
+}
+
 /* frontend/time-tracker-reports-command.css */
 /* TimeTracker Reports command view. Decoration only; all report records, SVG
  * charts, filtering and export remain existing signed native DOM operations.
@@ -17359,6 +17387,13 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-delet
 @container tt-ot-reference-table (max-width:560px){
  #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
  #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason{grid-column:1/-1}
+}
+
+/* Filing footer peers keep the same typography and spacing. */
+#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-modal-footer > button,
+#app .aps-board-shell .tt-native .tt-overtime.tt-ot-reference .tt-ot-modal-footer > button[type="submit"] {
+  padding-inline: 14px;
+  font-weight: 650;
 }
 
 /* frontend/time-tracker-my-hours-command.css */

@@ -1175,3 +1175,31 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-row-
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary.tt-log-row-summary{grid-template-columns:minmax(0,9fr) minmax(0,15fr) minmax(0,9fr) minmax(0,10fr) minmax(0,10fr) minmax(0,9fr) minmax(0,11fr) minmax(0,11fr) minmax(0,7fr) minmax(0,6fr)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{font-size:11px;font-weight:600;line-height:1.25;color:#4f43b1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-arrival .tt-log-shift-note{color:#b9b1ff}
+
+/* Size administrative icon targets and matching record actions consistently. */
+#app#app#app .tt-native .tt-log-command .tt-log-admin-toolbar-actions > .tt-log-icon {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-admin-row-actions > button,
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions > button {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding-inline: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  #app#app#app .tt-native .tt-log-command .tt-log-admin-toolbar-actions > .tt-log-icon {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  #app .aps-board-shell .tt-native .tt-log-command .tt-log-admin-row-actions > button,
+  #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions > button {
+    min-height: 44px;
+  }
+}

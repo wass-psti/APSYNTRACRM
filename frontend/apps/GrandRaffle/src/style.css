@@ -611,3 +611,15 @@ footer [aria-pressed="true"] {
     display: none;
   }
 }
+
+[data-slot="button"].raffle-roster-export {
+  inline-size: 42px;
+  block-size: 42px;
+  padding: 0;
+}
+@media (max-width: 680px) {
+  [data-slot="button"].raffle-roster-export {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}

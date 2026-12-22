@@ -31,10 +31,10 @@ const activity={snapshot:{status:"VERIFIED_READ",boardId:FUELTRACK_V3_ID,workspa
 function makeScreen(section,withDialog=false,busy=false,selectedIds=[],deleteConfirm=null,role="Admin",dialogId=ids[2]){return fuelTrackV3ApplicationView({detail,section,actorName:"React browser acceptance",backend:{snapshot:role==="User"?userSnapshot:snapshot,analytics,busy,deleteSelectedIds:selectedIds,deleteConfirm,refuelingDialog:section==="lightfuels"&&withDialog?{id:dialogId,stage:dialogId===ids[0]?"confirm":"details"}:null},activity});}
 const generated=resolve(root,"frontend/apps/FuelTrack/ui/generated");
 const bundle=readFileSync(resolve(generated,"fueltrack-react-host.js")),reactCss=readFileSync(resolve(generated,"fueltrack-react-host.css")),adapter=readFileSync(resolve(root,"frontend/fueltrack-react-host.js"),"utf8"),appCss=readFileSync(resolve(root,"frontend/apsyntra-styles.bundle.css"));
-const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><link rel=\"stylesheet\" href=\"/application.css\"></head><body><main id=\"app\">"+FUELTRACK_REACT_HOST_MARKUP+"</main><script type=\"module\" src=\"/bootstrap.js\"></script></body></html>";
+const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><link rel=\"icon\" href=\"data:,\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><link rel=\"stylesheet\" href=\"/application.css\"></head><body><main id=\"app\">"+FUELTRACK_REACT_HOST_MARKUP+"</main><script type=\"module\" src=\"/bootstrap.js\"></script></body></html>";
 const server=createServer((req,res)=>{const path=new URL(req.url||"/","http://127.0.0.1").pathname;if(path==="/"){res.writeHead(200,{"content-type":"text/html; charset=utf-8"});res.end(html);return;}if(path==="/bootstrap.js"){res.writeHead(200,{"content-type":"text/javascript; charset=utf-8"});res.end('import {syncFuelTrackReact} from "/fueltrack-react-adapter.js";window.syncFuelTrackReact=syncFuelTrackReact;');return;}const assets={"/fueltrack-react-adapter.js":[adapter,"text/javascript; charset=utf-8"],"/apps/FuelTrack/ui/generated/fueltrack-react-host.js":[bundle,"text/javascript; charset=utf-8"],"/apps/FuelTrack/ui/generated/fueltrack-react-host.css":[reactCss,"text/css; charset=utf-8"],"/application.css":[appCss,"text/css; charset=utf-8"]};const asset=assets[path];if(!asset){res.writeHead(404);res.end("Not found");return;}res.writeHead(200,{"content-type":asset[1]});res.end(asset[0]);});
 await new Promise(resolveListen=>server.listen(0,"127.0.0.1",resolveListen));
-const address=server.address();assert.ok(address&&typeof address==="object");const origin="http://127.0.0.1:"+address.port,browserInstance=await chromium.launch({headless:true}),pageErrors=[],consoleErrors=[];let checks=0,page;
+const address=server.address();assert.ok(address&&typeof address==="object");const origin="http://127.0.0.1:"+address.port,browserInstance=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{})}),pageErrors=[],consoleErrors=[];let checks=0,page;
 async function mount(section,withDialog=false,busy=false,selectedIds=[],deleteConfirm=null,role="Admin",dialogId=ids[2]){const screen=makeScreen(section,withDialog,busy,selectedIds,deleteConfirm,role,dialogId);const ready=await page.evaluate(async({nextScreen,nextUserId,nextWorkspaceId})=>{const container=document.querySelector("[data-fueltrack-react-mount]"),auth={isSignedIn:true,userId:nextUserId};if(!window.__ft02aActions){window.__ft02aActions=[];document.querySelector("#app")?.addEventListener("click",event=>{const target=event.target?.closest?.("[data-action]");if(target)window.__ft02aActions.push(target.getAttribute("data-action"));});}if(!window.__ft02aSelectionEvents)window.__ft02aSelectionEvents=[];nextScreen.onDeleteSelectionChange=(requestId,checked)=>window.__ft02aSelectionEvents.push({requestId,checked});return window.syncFuelTrackReact({container,auth,userId:nextUserId,workspaceId:nextWorkspaceId,html:"<section>FuelTrack fallback</section>",screen:nextScreen});},{nextScreen:screen,nextUserId:userId,nextWorkspaceId:workspaceId});assert.equal(ready,true,section+" React root must mount");assert.equal(await page.locator('[data-fueltrack-renderer="react"]').count(),1,section+" must render natively");assert.equal(await page.locator(".ft3-app-tab").count(),7,"all seven navigation entries remain available");assert.equal(await page.locator(".ft3-app-tab svg.ft3-lucide").count(),7,"all navigation icons render as Lucide SVG");checks+=4;}
 async function responsive(section){for(const width of [1440,768,390,360]){await page.setViewportSize({width,height:900});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);assert.equal(overflow,false,section+" overflows at "+width+"px");checks++;}}
 try{
@@ -125,6 +125,25 @@ try{
    checks+=3;
    await mount("lightfuels",true);
    assert.equal(await page.locator("#ft3-refuel-details-form").count(),1);
+   for(const width of [320,390,768,1440]) {
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]) {
+     await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+     for(const [selector,count,min] of [
+       [".ft3-refuel-dialog-footer button",2,44],
+       ["[data-action=ft3-refuel-amount]",6,width<=520?44:36],
+       ["[data-action=ft3-refuel-liters]",6,width<=520?44:36],
+     ]) {
+      const sizes=await page.locator(selector).evaluateAll(items=>items.map(item=>{
+       const {width,height,right}=item.getBoundingClientRect();return {width,height,right};
+      }));
+      assert.equal(sizes.length,count);
+      assert.ok(sizes.every(item=>Math.abs(item.width-sizes[0].width)<=1&&item.height>=min&&item.right<=width+1),JSON.stringify({width,theme,selector,sizes}));
+     }
+    }
+   }
+   await page.evaluate(()=>delete document.documentElement.dataset.apsMondayTheme);
+
    assert.match(await page.locator(".ft3-refuel-dialog .ft3-light-purpose").innerText(),/Container test purpose/);checks++;
    assert.equal(await page.locator('[data-ft3-receipt="'+ids[2]+'"]').count(),1);
    assert.equal(await page.locator("#ft3-refuel-amount").count(),1);
