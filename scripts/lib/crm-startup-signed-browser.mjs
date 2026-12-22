@@ -18,15 +18,22 @@ async function waitUsable(page,{target,text,hash,requireHash=false,drawerClosed=
 }
 const getMetrics=async cdp=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(({name,value})=>[name,value]));
 
-// Both modes load precisely the same app and disposable backend. Both use
-// identical CDP API interception; the second stops intercepting the hundreds
-// of same-origin asset requests. Browser-wide loopback-only proxy/DNS guards
+// Both modes load precisely the same app and disposable backend. Reuse the
+// proven Playwright route in the intercepted reference; CDP Fetch matches
+// only API requests in the direct-origin mode. Compare preboot separately
+// from later signed API overhead (the interception mechanisms differ). Browser-wide loopback-only proxy/DNS guards
 // are set by the disposable launcher in both modes.
 async function measureEntry({browser,storageState,origin,basePath,api,route,warmRoute,mode,pilotHeader,readImports}){
   const context=await browser.newContext({serviceWorkers:'block',ignoreHTTPSErrors:true,storageState,viewport:{width:1440,height:900}});
   let closed=false,originContinuations=0,apiContinuations=0;
   const errors=[];
   try{
+    if(mode==='intercept-all')await context.route('**/*',async intercept=>{
+      const request=intercept.request(),host=new URL(request.url()).origin;
+      if(![origin,api].includes(host))return intercept.abort();
+      if(host===api){apiContinuations++;await delay(80);return intercept.continue();}
+      originContinuations++;return intercept.continue({headers:{...request.headers(),[pilotHeader]:'control'}});
+    });
     await context.addInitScript(()=>{
       performance.setResourceTimingBufferSize(3000);
       globalThis.mrhLegacyEntryCalls=[];globalThis.__crmLongTasks=[];
@@ -46,20 +53,34 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,warm
       const url=new URL(event.response.url);
       if(/^https?:$/.test(url.protocol)&&![origin,api].includes(url.origin)&&event.response.status>=200&&event.response.status<400)externalSuccess++;
     });
-    const patterns=[{urlPattern:api+'/*',requestStage:'Request'}];
-    if(mode==='intercept-all')patterns.push({urlPattern:origin+'/*',requestStage:'Request'});
-    await cdp.send('Fetch.enable',{patterns});
-    cdp.on('Fetch.requestPaused',async event=>{
-      const host=new URL(event.request.url).origin;
-      if(host===api){apiContinuations++;await delay(80);}
-      else if(host===origin&&mode==='intercept-all')originContinuations++;
-      else {errors.push('UnexpectedFetchScope');await cdp.send('Fetch.failRequest',{requestId:event.requestId,errorReason:'Aborted'}).catch(()=>{});return;}
-      if(!closed)await cdp.send('Fetch.continueRequest',{requestId:event.requestId}).catch(()=>{if(!closed)errors.push('FetchContinueError');});
-    });
+    if(mode==='direct-origin'){
+      await cdp.send('Fetch.enable',{patterns:[{urlPattern:api+'/*',requestStage:'Request'}]});
+      cdp.on('Fetch.requestPaused',async event=>{
+        const host=new URL(event.request.url).origin;
+        if(host!==api){errors.push('UnexpectedFetchScope');await cdp.send('Fetch.failRequest',{requestId:event.requestId,errorReason:'Aborted'}).catch(()=>{});return;}
+        apiContinuations++;await delay(80);
+        if(!closed)await cdp.send('Fetch.continueRequest',{requestId:event.requestId}).catch(()=>{if(!closed)errors.push('FetchContinueError');});
+      });
+    }
     const chainTrace=collectModuleRequests(cdp,{origin,basePath});
     const before=await getMetrics(cdp);
     await page.goto(origin+basePath+'/'+route.hash,{waitUntil:'commit'});
-    const readyMs=await waitUsable(page,route);
+    let readyMs;
+    try {readyMs=await waitUsable(page,route);}
+    catch(error){
+      const state=await page.evaluate(({target,origin})=>({
+        targetCount:document.querySelectorAll(target).length,
+        targetVisible:!!document.querySelector(target)?.getClientRects().length,
+        hashKind:location.hash.split('/').slice(0,2).join('/'),
+        startup:!!globalThis.__crmSignedStartupTimings,
+        loginForm:!!document.querySelector('form input[type=password]'),
+        heading:[...document.querySelectorAll('main h1,main h2')].filter(h=>h.getClientRects().length).map(h=>h.textContent.trim()).slice(0,3),
+        alerts:[...document.querySelectorAll('main [role="alert"]')].filter(h=>h.getClientRects().length).map(h=>h.textContent.trim()).slice(0,3),
+        modules:performance.getEntriesByType('resource').filter(r=>new URL(r.name).origin===origin&&/[.]m?js$/.test(new URL(r.name).pathname)).length
+      }),{target:route.target,origin}).catch(()=>null);
+      console.log('CRM_CHAIN_READY_FAILURE '+JSON.stringify({mode,originContinuations,apiContinuations,state,errors}));
+      throw error;
+    }
     await page.waitForFunction(()=>!!globalThis.__crmSignedStartupTimings,null,{timeout:10000});
     const metrics=await getMetrics(cdp);
     const snapshot=await page.evaluate(({readyMs,origin})=>{
@@ -118,7 +139,7 @@ export async function profileSignedStartupChains({browser,origin,basePath,api,pi
   }
   assert.equal(samples.length,60,'Six pairs across all five signed baseline groups required');
   const summary=aggregateChainSamples(samples);
-  const report={revision:process.env.GITHUB_SHA,browser:browser.version(),scope:'Identical deployed source, signed disposable replay; compares CDP asset interception with identical API delays, not a product candidate. Observed initiator chains and explicitly labelled inferred static edges; overlapping intervals are not summed.',...summary};
+  const report={revision:process.env.GITHUB_SHA,browser:browser.version(),scope:'Identical deployed source, signed disposable replay; compares proven Playwright interception against direct asset requests with modeled API delays; interception mechanisms differ, so compare preboot separately, not product speedup. Observed initiator chains and explicitly labelled inferred static edges; overlapping intervals are not summed.',...summary};
   await writeFile(process.env.CRM_CHAIN_REPORT_PATH,JSON.stringify({report,samples},null,2));
   console.log('CRM_CHAIN_SUMMARY '+JSON.stringify(report));
 }
