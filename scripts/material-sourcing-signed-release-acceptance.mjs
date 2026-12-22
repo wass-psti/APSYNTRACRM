@@ -121,6 +121,7 @@ async function rpc(session, name, data, expected=200) {
 
 async function openWithoutLegacy(session, hash, marker) {
   const {page}=session;
+  await page.goto('about:blank');
   await page.goto(origin+'/'+hash,{waitUntil:'domcontentloaded'});
   await page.reload({waitUntil:'domcontentloaded'});
   try{
@@ -152,30 +153,95 @@ try{
   assert.equal(scopedPage.role,'REQUESTOR');
   assert.equal(scopedPage.boardView,false,'Requestor received unexpected Board visibility');
 
-  const title='Disposable Material '+randomUUID();
+  // Verify the actual post-save transition, rather than navigating away
+  // immediately after the write response and accidentally hiding a stuck form.
+  let title;
   const form=requester.page.locator('#mrh-add-material-form');
-  await openWithoutLegacy(requester,'#/material-sourcing/add',form);
-  await form.locator('[name=partNumber]').fill(title);
-  for(const [name,value] of [['brand','Disposable QA'],['description','Signed register acceptance'],['quantity','1']]){
-    const field=form.locator('[name='+name+']');
-    if(await field.isEnabled())await field.fill(value);
-  }
-  const source=form.locator('[name=sourceType]');
-  if(await source.isEnabled())await source.selectOption('Local');
-  const [write]=await Promise.all([
-    requester.page.waitForResponse(res=>new URL(res.url()).pathname.endsWith('/rpc/mrh_requestor_register_create_v1')&&
-      res.request().postDataJSON()?.p_part_number===title),
-    form.locator('[data-mrh-add-submit]').click(),
-  ]);
-  assert.equal(write.status(),200,'Signed browser register create did not succeed');
-  const receipt=await write.json();
-  assert.equal(receipt.status,'committed');
-  assert.equal(receipt.part_number,title);
-  const pageAfterCreate=await rpc(requester,'mrh_native_ordinary_page',{});
-  assert.ok(pageAfterCreate.items.some(row=>row.id===receipt.item_id&&row.title===title),'Committed register item missing from signed readback');
   const registerRow=page=>page.locator('tr').filter({hasText:title}).first();
-  await openWithoutLegacy(requester,'#/material-sourcing',registerRow(requester.page));
-  console.log('PASS: Requestor register create from browser, independent signed readback, and cold launch');
+  async function fillMaterial(value){
+    await form.locator('[name=partNumber]').fill(value);
+    for(const [name,fieldValue] of [['brand','Disposable QA'],['description','Signed register acceptance'],['quantity','1']]){
+      const field=form.locator('[name='+name+']');
+      if(await field.isEnabled())await field.fill(fieldValue);
+    }
+    const source=form.locator('[name=sourceType]');
+    if(await source.isEnabled())await source.selectOption('Local');
+  }
+  async function verifyReturnedRegister(receipt,started){
+    assert.equal(receipt.status,'committed');
+    assert.equal(receipt.part_number,title);
+    await form.waitFor({state:'detached',timeout:5000});
+    await registerRow(requester.page).waitFor({timeout:5000});
+    await requester.page.getByRole('heading',{name:title,exact:true}).waitFor({timeout:5000});
+    const elapsed=await requester.page.evaluate(()=>performance.now())-started;
+    assert.ok(elapsed<=5000,'Committed save must return to the register within five seconds');
+    await requester.page.getByRole('button',{name:'Close item details',exact:true}).click();
+    const add=requester.page.locator('[data-action="mrh-add-view"]').filter({visible:true}).first();
+    assert.equal(await add.isEnabled(),true,'Add Material remains available after confirmed save');
+    const pageAfterCreate=await rpc(requester,'mrh_native_ordinary_page',{p_limit:500});
+    assert.equal(pageAfterCreate.items.filter(row=>row.id===receipt.item_id&&row.title===title).length,1);
+    assert.equal(pageAfterCreate.items.filter(row=>row.title===title).length,1,'No duplicate persisted record');
+    await openWithoutLegacy(requester,'#/material-sourcing',registerRow(requester.page));
+    const reloaded=await rpc(requester,'mrh_native_ordinary_page',{p_limit:500});
+    assert.equal(reloaded.items.filter(row=>row.id===receipt.item_id&&row.title===title).length,1);
+    assert.equal(reloaded.items.filter(row=>row.title===title).length,1,'No duplicate after cold reload');
+    return Math.round(elapsed);
+  }
+  const timings=[];
+  for(let round=1;round<=6;round++){
+    title='Disposable Material '+randomUUID();
+    if(round===1)await openWithoutLegacy(requester,'#/material-sourcing/add',form);
+    else{
+      await requester.page.locator('[data-action="mrh-add-view"]').filter({visible:true}).first().click();
+      await form.waitFor();
+    }
+    await fillMaterial(title);
+    const started=await requester.page.evaluate(()=>performance.now());
+    const [write]=await Promise.all([
+      requester.page.waitForResponse(res=>new URL(res.url()).pathname.endsWith('/rpc/mrh_requestor_register_create_v1')&&
+        res.request().postDataJSON()?.p_part_number===title),
+      form.locator('[data-mrh-add-submit]').click(),
+    ]);
+    assert.equal(write.status(),200,'Signed register write must succeed');
+    timings.push(await verifyReturnedRegister(await write.json(),started));
+  }
+  console.log('PASS: six consecutive signed register saves, immediate register + detail, enabled Add Material, cold persistence and zero duplicates. '+JSON.stringify({timings}));
+
+  // Lose only the response after the real local server commits. The user must
+  // recover the same saved row through the original receipt without a duplicate.
+  const lastNormalTitle=title;
+  title='Disposable recovered Material '+randomUUID();
+  await requester.page.locator('[data-action="mrh-add-view"]').filter({visible:true}).first().click();
+  await form.waitFor();
+  await fillMaterial(title);
+  const writeUrl=api+'/rest/v1/rpc/mrh_requestor_register_create_v1';
+  let lostReceipt=null;
+  await requester.page.route(writeUrl,async route=>{
+    const body=route.request().postDataJSON();
+    assert.equal(body.p_part_number,title);
+    const response=await route.fetch();
+    assert.equal(response.status(),200);
+    lostReceipt=await response.json();
+    await route.abort('failed');
+  });
+  try{
+    await form.locator('[data-mrh-add-submit]').click();
+    await requester.page.getByText('Creation status needs verification.',{exact:false}).waitFor({timeout:10000});
+    assert.equal(lostReceipt?.status,'committed');
+  }finally{await requester.page.unroute(writeUrl);}
+  const recoverStarted=await requester.page.evaluate(()=>performance.now());
+  const [recovery]=await Promise.all([
+    requester.page.waitForResponse(res=>new URL(res.url()).pathname.endsWith('/rpc/mrh_requestor_register_create_v1')&&
+      res.request().postDataJSON()?.p_request_id===lostReceipt.request_id&&
+      !res.request().postDataJSON()?.p_part_number),
+    form.getByRole('button',{name:'Recover previous save',exact:true}).click(),
+  ]);
+  assert.equal(recovery.status(),200);
+  const recovered=await recovery.json();
+  assert.equal(recovered.item_id,lostReceipt.item_id);
+  const recoveryMs=await verifyReturnedRegister(recovered,recoverStarted);
+  console.log('PASS: committed response loss recovered through signed receipt with zero duplicates. '+JSON.stringify({recoveryMs}));
+  title=lastNormalTitle;
 
   const created=await rpc(requester,'material_request_hub_create_request',{...args,p_fields:{name:'Disposable signed request',requestedQty:1}});
   assert.equal(created.version,1);
