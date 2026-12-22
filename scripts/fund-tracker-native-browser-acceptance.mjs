@@ -337,7 +337,27 @@ try {
       assert.equal(await detail.locator('[data-frt-detail-section]').count(),4);
       assert.equal(await detail.locator('.frt-detail-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),viewport.width>1000?2:1);
       const releaseButton=detail.getByRole('button',{name:'Approve for Release',exact:true});
-      const releaseWidth=await releaseButton.evaluate(button=>button.getBoundingClientRect().width);
+      const primaryMetrics = button => {
+        const {width, height} = button.getBoundingClientRect();
+        const {fontSize, fontWeight, paddingInline} = getComputedStyle(button);
+        return {width, height, fontSize, fontWeight, paddingInline};
+      };
+      const releaseClass=await releaseButton.getAttribute("class");
+      const releaseMetrics=await releaseButton.evaluate(primaryMetrics);
+      const releaseWidth=releaseMetrics.width;
+      const endorseResult={...companyDetailResult,detail:{...companyDetailResult.detail,
+        status:'PENDING_APPROVAL',financeApproved:false,financeApprovedAt:null,gmApprovalRequired:true,
+        workflow:[{code:'approve',label:'Finance approval',candidate:true}]}};
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app">'+
+        renderFundTrackerNative({result:{...companyReport,role:"FINANCE_APPROVER"},view:"tracker",detailResult:endorseResult,selectedRequestId:companyRequest.requestId})+'</div></body></html>');
+      await page.addStyleTag({content:styles});
+      const endorseDetail=page.getByRole('dialog',{name:'Fund Request Details'});
+      const endorseButton=endorseDetail.getByRole('button',{name:'Approve & Endorse to GM',exact:true});
+      assert.equal(await endorseButton.isEnabled(),true);
+      assert.equal(await endorseButton.getAttribute("class"),releaseClass);
+      assert.equal(await endorseDetail.getByRole('button',{name:'Approve for Release',exact:true}).isDisabled(),true);
+      assert.deepEqual(await endorseButton.evaluate(primaryMetrics),releaseMetrics,company.code+" "+viewport.name+" approval button style");
+
       const lowDetailResult={...companyDetailResult,detail:{...companyDetailResult.detail,gmApprovalRequired:false,workflow:[]},bankRelease:{...companyDetailResult.bankRelease,eligible:true}};
       await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app">'+
         renderFundTrackerNative({result:{...companyReport,role:"FINANCE_APPROVER"},view:"tracker",detailResult:lowDetailResult,selectedRequestId:companyRequest.requestId})+'</div></body></html>');

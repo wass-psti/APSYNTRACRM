@@ -76,6 +76,11 @@ try {
     overflow:el.scrollWidth>el.clientWidth+1,backdrop:getComputedStyle(el).backgroundColor,
     marker:getComputedStyle(row).boxShadow,close:height('[data-aps-monday-close]'),
     search:height('[data-aps-notify-search]'),tabs:height('[role=tab]'),
+    tabPeers:[...el.querySelectorAll('[role=tab]')].map(tab=>{
+     const style=getComputedStyle(tab), box=tab.getBoundingClientRect();
+     return {width:box.width,height:box.height,top:box.top,weight:style.fontWeight,padding:style.padding,
+      clipped:tab.scrollWidth>tab.clientWidth+1||tab.scrollHeight>tab.clientHeight+1};
+    }),
     toolbarBelowTabs:el.querySelector('.aps-notify-toolbar').getBoundingClientRect().top>
       el.querySelector('[role=tablist]').getBoundingClientRect().top};
   });
@@ -86,6 +91,15 @@ try {
   assert.match(geometry.marker,/inset/);
   assert.ok([geometry.close,geometry.search,geometry.tabs].every(height=>height>=44));
   assert.equal(geometry.y,width<=560?0:68);
+  assert.equal(geometry.tabPeers.length,3);
+  assert.ok(geometry.tabPeers.every(tab=>!tab.clipped),JSON.stringify(geometry.tabPeers));
+  for(const axis of ['width','height','top']){
+   const values=geometry.tabPeers.map(tab=>tab[axis]);
+   assert.ok(Math.max(...values)-Math.min(...values)<=1,axis+' matches across All, Unread and Action required');
+  }
+  for(const style of ['weight','padding']){
+   assert.equal(new Set(geometry.tabPeers.map(tab=>tab[style])).size,1,style+' is consistent across filter peers');
+  }
 
   const all=drawer.getByRole('tab',{name:/^All/});
   await all.focus();
