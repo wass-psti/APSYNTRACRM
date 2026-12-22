@@ -176,6 +176,9 @@ async function rpc(session, name, data, expected=200) {
 
 async function openWithoutLegacy(session, hash, marker) {
   const {page}=session;
+  // Force a new document, not a hash change racing an earlier form handler.
+  // Then exercise the same direct link and its cold reload as before.
+  await page.goto('about:blank');
   await page.goto(origin+basePath+'/'+hash,{waitUntil:'domcontentloaded'});
   await page.reload({waitUntil:'domcontentloaded'});
   try{
@@ -229,7 +232,7 @@ try{
   const pageAfterCreate=await rpc(requester,'mrh_native_ordinary_page',{});
   assert.ok(pageAfterCreate.items.some(row=>row.id===receipt.item_id&&row.title===title),'Committed register item missing from signed readback');
   const registerRow=page=>page.locator('tr').filter({hasText:title}).first();
-  await openWithoutLegacy(requester,'#/material-sourcing',registerRow(requester.page));
+  await requester.page.waitForFunction(()=>{\n    const submit=document.querySelector('#mrh-add-material-form [data-mrh-add-submit]');\n    return !submit||!submit.disabled;\n  },null,{timeout:25000});\n  await openWithoutLegacy(requester,'#/material-sourcing',registerRow(requester.page));
   console.log('PASS: Requestor register create from browser, independent signed readback, and cold launch');
 
   const created=await rpc(requester,'material_request_hub_create_request',{...args,p_fields:{name:'Disposable signed request',requestedQty:1}});
