@@ -273,6 +273,8 @@ async function compareClock(page,attendanceId){
    await page.goto(origin+prefix+path+'?stage-sample='+randomUUID()+'#/time-tracker',{waitUntil:'domcontentloaded'});
    await clockControl.waitFor();
    const button=await clockControl.evaluate(el=>({value:el.value,disabled:el.disabled}));
+   if(!path)assert.equal(requests.filter(name=>name==='list_module_directory').length,1,
+    'Start one signed Log directory lookup before the Clock control is ready');
    await logLink.click();
    await logRow.waitFor();
    await page.waitForFunction(()=>Number.isFinite(window.signedStageTiming?.log));
@@ -283,7 +285,7 @@ async function compareClock(page,attendanceId){
     const clock=requests.indexOf('timetracker_clock_snapshot');
     assert.ok(native>=0&&clock>native,'The staged startup must resolve signed access before reading Clock');
     for(const rpc of ['timetracker_auto_clockout_snapshot','timetracker_attendance_capabilities',
-      'timetracker_employee_department_for_clock','list_module_directory','list_module_state'])
+      'timetracker_employee_department_for_clock','list_module_state'])
      assert.equal(requests.filter(name=>name===rpc).length,1,'One staged Clock/Log startup read: '+rpc);
    }
    return {clock:Math.round(result.clock),log:Math.round(result.log),button};

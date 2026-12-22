@@ -46,7 +46,10 @@ export function overlapClockLogNative(code){
  code=replaceOnce(code,'  const access=await this.access(boardId,{nativeContext,includeDirectory:!clockOnly});',
   `  const token=this.auth.accessToken;
   const access=await this.access(boardId,{nativeContext,includeDirectory:!clockOnly});
-  if(startupReads&&this.auth.accessToken!==token)deny('Signed TimeTracker session changed during startup');
+  if(startupReads&&this.auth.accessToken!==token){
+   if(!clockOnly)deny('Signed TimeTracker session changed during startup');
+   startupReads=null;
+  }
   // Coalesce only these identical, individually authorized reads within this
   // single Clock/Log startup pair. Nothing is shared across sessions or routes.
   const share=(name,load)=>{
