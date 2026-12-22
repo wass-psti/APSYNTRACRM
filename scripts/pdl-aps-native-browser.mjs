@@ -309,6 +309,42 @@ try{
  await modules.getByText('Court schedule',{exact:true}).waitFor();
  await modules.goForward();
  await modules.getByText('Weekly operating hours · Court 1',{exact:true}).waitFor();
+ // The reservation card shares these actions between the three management queues.
+ await modules.goto(base+'paseo/admin/live-reservations');
+ const reservationActions=modules.locator('.staging-reservation-card .booking-actions').first();
+ await reservationActions.getByRole('button',{name:'Cancel booking (no automatic refund)'}).waitFor();
+ for(const width of [1440,768,390,320]){
+  await modules.setViewportSize({width,height:950});
+  for(const colorScheme of ['light','dark']){
+   await modules.emulateMedia({colorScheme,reducedMotion:'reduce'});
+   const controls=await reservationActions.getByRole('button').evaluateAll(buttons=>buttons.map(button=>{
+    const bounds=button.getBoundingClientRect();
+    const text=document.createRange();
+    text.selectNodeContents(button);
+    return {
+     label:button.textContent.trim(),height:bounds.height,width:bounds.width,
+     textContained:[...text.getClientRects()].every(rect=>rect.left>=bounds.left && rect.right<=bounds.right
+      && rect.top>=bounds.top && rect.bottom<=bounds.bottom),
+    };
+   }));
+   assert.deepEqual(controls.map(control=>control.label),[
+    'Preview payment proof','Mark payment verified','Reject payment proof','Cancel booking (no automatic refund)',
+   ]);
+   assert.ok(controls.every(control=>control.height>=42 && control.textContained),
+    `Reservation controls retain full labels at ${width}px with ${colorScheme} preference`);
+   assert.ok(controls.every(control=>Math.abs(control.height-controls[0].height)<1),
+    `Reservation peers retain equal heights at ${width}px with ${colorScheme} preference`);
+   if(width<=680)assert.ok(controls.every(control=>Math.abs(control.width-controls[0].width)<1));
+  }
+ }
+ await reservationActions.getByRole('button',{name:'Reject payment proof'}).focus();
+ await modules.keyboard.press('Tab');
+ await reservationActions.getByRole('button',{name:'Cancel booking (no automatic refund)'}).evaluate(button=>{
+  if(document.activeElement!==button)throw Error('Cancel remains reachable from the preceding reservation action');
+ });
+ await modules.setViewportSize({width:900,height:950});
+ await modules.emulateMedia({colorScheme:'light',reducedMotion:'no-preference'});
+ console.log('PASS reservation action sizes, full labels and keyboard order at desktop, tablet and phone widths');
  // Stateful, isolated HTTP fixtures verify genuine UI save -> GET -> reload flows.
  await modules.goto(base+'paseo/admin/courts');
  await modules.getByRole('heading',{name:'Three-court rate readiness'}).waitFor();

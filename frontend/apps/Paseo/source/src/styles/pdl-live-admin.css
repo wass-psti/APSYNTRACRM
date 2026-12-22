@@ -121,7 +121,7 @@
   .pdl-reservation-top { display:block; }
   .pdl-reservation-badges { justify-content:flex-start; margin-top:13px; }
   .pdl-reservation-details { grid-template-columns:1fr; }
-  .pdl-live-admin .staging-reservation-card .booking-actions { display:grid; }
+  .pdl-live-admin .staging-reservation-card .booking-actions { display:grid; grid-auto-rows:1fr; }
   .pdl-live-config-grid,.pdl-live-admin .managed-qr-grid { grid-template-columns:1fr; }
 }
 @media(prefers-reduced-motion:reduce) {
