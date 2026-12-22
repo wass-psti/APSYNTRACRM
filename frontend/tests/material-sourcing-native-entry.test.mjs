@@ -189,3 +189,52 @@ test('a real identity change still rejects signed entry and never retries old sc
  await assert.rejects(readMaterialSourcingEntry(s.opts),error=>error.status===403);
  assert.equal(s.calls.length,1);
 });
+
+test('signed Board entry prepares the fresh full snapshot while the independent role lookup runs',async()=>{
+ const s=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
+ let finishRole,finishBoard;
+ let roleStarted=false,boardStarted=false;
+ const invalidations=[];
+ const rpc=s.opts.api.rpc;
+ s.opts.api.invalidateBoardCache=(id,options)=>invalidations.push([id,options]);
+ s.opts.api.rpc=async(name,args)=>{
+  if(name==='material_request_hub_bootstrap'){
+   roleStarted=true;
+   return new Promise(resolve=>{finishRole=()=>resolve({workspaceId,role:'ADMIN',capabilities:['view','admin']});});
+  }
+  return rpc(name,args);
+ };
+ s.opts.readFullBoard=()=>{
+  boardStarted=true;
+  return new Promise(resolve=>{finishBoard=()=>resolve({board:page(1).board,items:[row(1)],columns:[],groups:[],values:[]});});
+ };
+ const entry=readMaterialSourcingEntry(s.opts);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(roleStarted,true);
+ assert.equal(boardStarted,true);
+ assert.deepEqual(invalidations,[[boardId,{invalidateContext:false}]]);
+ assert.equal(s.calls.length,1,'fresh final receipt must follow both signed reads');
+ finishBoard();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(s.calls.length,1);
+ finishRole();
+ const detail=await entry;
+ assert.equal(detail.materialRole,'ADMIN');
+ assert.equal(detail.materialEntryMode,'board');
+ assert.equal(s.calls.length,2);
+ assert.equal(s.calls[1].args.p_limit,1);
+});
+
+test('overlapped full read cannot bypass a failed role receipt or changed session',async()=>{
+ const failure=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
+ const rpc=failure.opts.api.rpc;
+ failure.opts.api.rpc=(name,args)=>name==='material_request_hub_bootstrap'
+  ?Promise.reject(Object.assign(Error('Role lookup unavailable'),{status:500})):rpc(name,args);
+ await assert.rejects(readMaterialSourcingEntry(failure.opts),/Role lookup unavailable/);
+ assert.equal(failure.calls.length,1,'no final receipt after failed bootstrap');
+ const changed=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
+ const full=changed.opts.readFullBoard;
+ changed.opts.readFullBoard=async()=>{const value=await full();changed.auth.userId=id(9);return value;};
+ await assert.rejects(readMaterialSourcingEntry(changed.opts),error=>error.status===403);
+ assert.equal(changed.calls.filter(call=>call.name==='mrh_native_ordinary_page').length,1);
+});

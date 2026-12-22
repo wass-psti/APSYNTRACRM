@@ -4166,6 +4166,8 @@ const notificationHost=startNotificationHost({
  auth,
  api:db,
  getContext:()=>state.workspaceTransitionPending?null:state.context,
+ // Initial bell hydration is background work; explicit bell clicks stay immediate.
+ getForegroundState:()=>({busy:startupBusy||applicationReadPending(),key:location.hash||routeHome}),
  getTimeTrackerModel:refreshTimeTrackerNotifications,
  onOpen:openUnifiedNotification,
 });
@@ -4181,7 +4183,7 @@ function refreshNotificationScope(){
   ? auth.userId+'|'+context.workspace_id : '';
  if(nextScope===notificationScope)return;
  notificationScope=nextScope;
- if(nextScope)window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh'));
+ if(nextScope)window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh-background'));
  else resetNotificationScope();
 }
 setInterval(()=>{

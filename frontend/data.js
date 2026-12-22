@@ -268,6 +268,9 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  // Volatile receipt lookup takes a transaction advisory lock; do not coalesce
  // or retry it, but it must not invalidate an unrelated signed workspace read.
  'mrh_material_create_receipt',
+ // Stable signed entry receipts are deliberately independent, not coalesced or retried.
+ // Reading them must not evict unrelated board or workspace snapshots.
+ 'mrh_native_ordinary_page',
  'material_request_hub_bootstrap','material_request_hub_directory',
  'material_request_hub_list_requests','material_request_hub_get_request',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startNotificationHost } from "../notification-host.js";
+import { createBackgroundNotificationRefresh, startNotificationHost } from "../notification-host.js";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const WORKSPACE = "22222222-2222-4222-8222-222222222222";
@@ -294,4 +294,90 @@ test("FuelTrans polling merges into the signed bell and discards stale workspace
  await stale;
  assert.equal(host.getSnapshot().unreadCount,2);
  host.dispose();
+});
+
+function deterministicClock() {
+  let time = 0, counter = 0;
+  const timers = new Map();
+  return {
+    now: () => time,
+    setTimer(callback, delay) {
+      const id = ++counter;
+      timers.set(id, { at: time + delay, callback });
+      return id;
+    },
+    clearTimer: id => timers.delete(id),
+    advance(ms) {
+      const until = time + ms;
+      for (;;) {
+        const next = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next || next[1].at > until) break;
+        timers.delete(next[0]);
+        time = next[1].at;
+        next[1].callback();
+      }
+      time = until;
+    },
+  };
+}
+
+test("background bell waits for a quiet current route, coalesces and cannot starve", () => {
+  const clock = deterministicClock();
+  let busy = true, key = "overview";
+  const executions = [];
+  const scheduler = createBackgroundNotificationRefresh({
+    foreground: () => ({ busy, key }),
+    refresh: () => executions.push(clock.now()),
+    ...clock,
+  });
+  scheduler.queue();
+  scheduler.queue();
+  clock.advance(300);
+  assert.deepEqual(executions, []);
+  busy = false;
+  clock.advance(100);
+  key = "materials";
+  busy = true;
+  clock.advance(200);
+  assert.deepEqual(executions, []);
+  busy = false;
+  clock.advance(200);
+  assert.equal(executions.length, 1);
+  scheduler.queue();
+  busy = true;
+  clock.advance(1500);
+  assert.equal(executions.length, 2);
+  assert.equal(scheduler.pending(), false);
+});
+
+test("explicit bell refresh bypasses pending background load; reset cancels it", async () => {
+  const target = makeTarget(), clock = deterministicClock();
+  const auth = {isSignedIn: true, userId: USER};
+  const context = {user_id: USER,workspace_id: WORKSPACE};
+  let reads = 0;
+  const host = startNotificationHost({
+    auth, api: {}, eventTarget: target, getContext: () => context,
+    getForegroundState: () => ({busy: true,key: "materials"}),
+    backgroundClock: clock,
+    createSources: ({workspaceId}) => ({
+      async loadAll() { reads++; return makeSnapshot(workspaceId); },
+      async markRead() {},
+    }),
+  });
+  target.dispatchEvent(new Event("apsyntra:notifications:refresh-background"));
+  clock.advance(800);
+  assert.equal(reads, 0);
+  const update = new Promise(resolve => target.addEventListener("apsyntra:notifications:update",resolve,{once:true}));
+  target.dispatchEvent(new Event("apsyntra:notifications:refresh"));
+  await update;
+  assert.equal(reads,1);
+  clock.advance(2000);
+  assert.equal(reads,1);
+  target.dispatchEvent(new Event("apsyntra:notifications:refresh-background"));
+  target.dispatchEvent(new Event("apsyntra:notifications:reset"));
+  auth.isSignedIn=false;
+  clock.advance(2000);
+  assert.equal(reads,1);
+  assert.equal(host.getSnapshot(),null);
+  host.dispose();
 });

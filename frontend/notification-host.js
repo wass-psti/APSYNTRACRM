@@ -18,6 +18,41 @@ function validItem(item) {
     typeof item.id === "string" && typeof item.source === "string";
 }
 
+// Low-priority initial inbox load waits for a short quiet navigation window.
+ // Explicit refreshes never use this queue. A bounded wait prevents starvation.
+export function createBackgroundNotificationRefresh({
+  foreground, refresh, now = Date.now,
+  setTimer = setTimeout, clearTimer = clearTimeout,
+  quietMs = 150, maxWaitMs = 1500,
+}) {
+  let queuedAt = null, quietSince = null, lastKey = null, timer = null;
+  function cancel() {
+    if (timer !== null) clearTimer(timer);
+    queuedAt = quietSince = lastKey = timer = null;
+  }
+  function check() {
+    if (queuedAt === null) return;
+    const time = now();
+    const { busy, key } = foreground();
+    if (busy || key !== lastKey) quietSince = null;
+    lastKey = key;
+    if (!busy && quietSince === null) quietSince = time;
+    if (time - queuedAt >= maxWaitMs ||
+        (quietSince !== null && time - quietSince >= quietMs)) {
+      cancel();
+      refresh();
+    } else {
+      timer = setTimer(check, 50);
+    }
+  }
+  function queue() {
+    if (queuedAt !== null) return;
+    queuedAt = now();
+    check();
+  }
+  return { queue, cancel, pending: () => queuedAt !== null };
+}
+
 /**
  * Connects the shared inbox to the current signed CRM session.
  * Source reads and acknowledgements remain owned by their application APIs.
@@ -27,6 +62,8 @@ export function startNotificationHost({
   api,
   getContext,
   getTimeTrackerModel = () => null,
+  getForegroundState = () => ({busy: false, key: ""}),
+  backgroundClock = {},
   onOpen = () => {},
   eventTarget = globalThis.window,
   createSources = createNotificationSources,
@@ -68,7 +105,14 @@ export function startNotificationHost({
       current?.workspaceId === scope.workspaceId;
   }
 
+  const backgroundRefresh = createBackgroundNotificationRefresh({
+    foreground: getForegroundState,
+    refresh: () => { void refresh(); },
+    ...backgroundClock,
+  });
+
   function reset({ notify = true } = {}) {
+    backgroundRefresh.cancel();
     generation += 1;
     scopeKey = "";
     sourceClient = null;
@@ -78,6 +122,7 @@ export function startNotificationHost({
   }
 
   async function refresh() {
+    backgroundRefresh.cancel();
     if (disposed) return null;
 
     const scope = currentScope();
@@ -217,6 +262,10 @@ export function startNotificationHost({
     void refresh();
   }
 
+  function handleBackgroundRefresh() {
+    if (!disposed && currentScope()) backgroundRefresh.queue();
+  }
+
   function handleMarkRead(event) {
     void markRead(event.detail);
   }
@@ -238,12 +287,13 @@ export function startNotificationHost({
 
   function handleVisibility() {
     if (!eventTarget.document || eventTarget.document.visibilityState !== "hidden") {
-      void refresh();
+      if (!backgroundRefresh.pending()) void refresh();
     }
   }
 
   eventTarget.addEventListener("apsyntra:notifications:refresh", handleRefresh);
   eventTarget.addEventListener("apsyntra:notifications:refresh-data", handleRefresh);
+  eventTarget.addEventListener("apsyntra:notifications:refresh-background", handleBackgroundRefresh);
   eventTarget.addEventListener("apsyntra:notifications:mark-read", handleMarkRead);
   eventTarget.addEventListener("apsyntra:notifications:open", handleOpen);
   eventTarget.addEventListener("apsyntra:notifications:reset", handleReset);
@@ -257,6 +307,7 @@ export function startNotificationHost({
     eventTarget.removeEventListener("apsyntra:fueltrans:created", pollFuelTrans);
     eventTarget.removeEventListener("apsyntra:notifications:refresh", handleRefresh);
     eventTarget.removeEventListener("apsyntra:notifications:refresh-data", handleRefresh);
+    eventTarget.removeEventListener("apsyntra:notifications:refresh-background", handleBackgroundRefresh);
     eventTarget.removeEventListener("apsyntra:notifications:mark-read", handleMarkRead);
     eventTarget.removeEventListener("apsyntra:notifications:open", handleOpen);
     eventTarget.removeEventListener("apsyntra:notifications:reset", handleReset);
