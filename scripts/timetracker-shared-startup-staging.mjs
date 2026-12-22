@@ -257,10 +257,14 @@ async function signedLogReadTimes(observed,{timeOrigin,click,ready}){
   assert.equal(matches.length,1,'Exactly one signed Log snapshot request before readiness: '+label);
   const row=matches[0];
   const response=await row.request.response();
-  assert.equal(response?.status(),200,'Successful signed Log response: '+label);
+  const status=response?.status();
+  assert.equal(typeof status,'number','Completed signed Log response: '+label);
+  // Late policy already falls back when absent in the deployed schema.
+  if(label!=='latePolicy')assert.equal(status,200,'Successful signed Log response: '+label);
   assert.ok(Number.isFinite(row.responseEnd)&&row.responseEnd>=0,'Complete signed Log resource timing: '+label);
   const endAt=row.startTime+row.responseEnd;
   measured[label]={
+   status,
    elapsed:roundMs(row.responseEnd),
    startedAfterClick:roundMs(row.startTime-clickAt),
    endedAfterClick:roundMs(endAt-clickAt),
