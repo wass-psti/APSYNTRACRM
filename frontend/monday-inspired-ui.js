@@ -60,9 +60,14 @@ drawer.setAttribute('role', 'dialog');
 drawer.setAttribute('aria-modal', 'true');
 drawer.setAttribute('aria-labelledby', 'aps-monday-notifications-title');
 // The drawer consumes source-owned notification snapshots from the signed app host.
-drawer.innerHTML = '<header class="aps-monday-drawer-head"><div class="aps-notify-head-copy"><h2 id="aps-monday-notifications-title">Notifications</h2>' +
+drawer.innerHTML = '<header class="aps-monday-drawer-head"><span class="aps-notify-heading-icon">' + icons.bell + '</span>' +
+  '<div class="aps-notify-head-copy"><h2 id="aps-monday-notifications-title">Notifications</h2>' +
   '<p>Application updates, unread messages and approvals.</p></div>' +
   '<button type="button" class="aps-monday-close" data-aps-monday-close aria-label="Close notifications">' + glyph(lucideMarkup('x')) + '</button></header>' +
+  '<div class="aps-monday-notification-tabs" role="tablist" aria-label="Notification filters">' +
+  '<button type="button" role="tab" data-aps-monday-filter="all" aria-selected="true">All</button>' +
+  '<button type="button" role="tab" data-aps-monday-filter="unread" aria-selected="false" tabindex="-1">Unread</button>' +
+  '<button type="button" role="tab" data-aps-monday-filter="action" aria-selected="false" tabindex="-1">Action required</button></div>' +
   '<div class="aps-notify-toolbar"><div class="aps-notify-search" role="search">' + glyph(lucideMarkup('search')) +
   '<input type="search" id="aps-notify-search" name="aps-notify-search" data-aps-notify-search data-aps-search-native placeholder="Search notifications…" aria-label="Search notifications" autocomplete="off"/></div>' +
   '<div class="aps-notify-tools"><select name="aps-inbox-source" data-aps-select-native data-notify-source-filter aria-label="Filter by application">' +
@@ -71,10 +76,6 @@ drawer.innerHTML = '<header class="aps-monday-drawer-head"><div class="aps-notif
   '<button type="button" data-notify-refresh aria-label="Refresh notifications" title="Refresh notifications">' +
   glyph(lucideMarkup('refresh-cw')) + '</button></div></div>' +
   '<div role="status" data-notify-feedback hidden></div>' +
-  '<div class="aps-monday-notification-tabs" role="tablist" aria-label="Notification filters">' +
-  '<button type="button" role="tab" data-aps-monday-filter="all" aria-selected="true">All</button>' +
-  '<button type="button" role="tab" data-aps-monday-filter="unread" aria-selected="false" tabindex="-1">Unread</button>' +
-  '<button type="button" role="tab" data-aps-monday-filter="action" aria-selected="false" tabindex="-1">Action required</button></div>' +
   '<p class="aps-notify-search-empty" data-aps-notify-search-empty role="status" hidden>No notifications match these filters. ' +
   '<button type="button" data-notify-clear>Clear filters</button></p>' +
   '<section class="aps-monday-notification-body" role="tabpanel" id="aps-inbox-panel" tabindex="0">' +

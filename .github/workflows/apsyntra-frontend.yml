@@ -223,6 +223,10 @@ on:
     paths:
       - "frontend/sidebar-experience.css"
       - "scripts/cp-crm-sidebar-controls-browser.mjs"
+      - "frontend/notification-center-experience.css"
+      - "frontend/account-menu-experience.css"
+      - "scripts/cp-crm-notification-center-browser.mjs"
+      - "scripts/cp-crm-profile-dropdown-browser.mjs"
       - "frontend/overview-experience.css"
       - "scripts/cp-shell-02-dashboard-splash-browser.mjs"
       - "frontend/apps/FundTracker/**"
@@ -533,6 +537,14 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-crm-sidebar-scroll-preservation-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-sidebar-controls-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-platform-initial-render-browser.mjs
+
+      - name: Verify redesigned top-bar panels in Chromium
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-notification-center-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-profile-dropdown-browser.mjs
 
       - name: Verify mobile Application navigation and theme acceptance
         run: |
