@@ -176,6 +176,15 @@ try{
  check(!!desktopLayout&&desktopLayout.scrollable&&desktopLayout.firstSticky&&desktopLayout.secondSticky&&desktopLayout.firstAligned&&desktopLayout.secondAligned,
   'desktop table keeps Part number and Created columns sticky during horizontal scroll');
  await page.setViewportSize({width:390,height:844});
+ const mobileMode=page.getByRole('checkbox',{name:'Show all columns'});
+ const compactMobile=await page.evaluate(()=>{
+  const region=document.querySelector('.ms-native-table-scroll');
+  const visible=[...region.querySelectorAll('thead th[data-ms-col]')].filter(th=>th.getClientRects().length).map(th=>th.dataset.msCol);
+  return {visible,contained:region.clientWidth>0&&region.scrollWidth<=region.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+1};
+ });
+ check(compactMobile.contained&&compactMobile.visible.join(',')==='name,source,quantity',
+  'default mobile register contains the three priority columns without horizontal overflow');
+ await mobileMode.check();
  const mobileLayout=await page.evaluate(()=>{
   const root=document.querySelector('.ms-native-sourcing'),region=root?.querySelector('.ms-native-table-scroll'),table=region?.querySelector('table');
   const first=table?.querySelector('thead th[data-ms-col="name"]'),second=table?.querySelector('thead th[data-ms-col="created"]');
@@ -185,7 +194,8 @@ try{
    secondUnpinned:!!second&&getComputedStyle(second).left==='auto'};
  });
  check(mobileLayout.rootFits&&mobileLayout.scrollable&&mobileLayout.firstSticky&&mobileLayout.secondUnpinned,
-  'mobile layout remains contained with a scrollable table and only the material name pinned');
+  'mobile full-table mode remains contained with a scrollable table and only the material name pinned');
+ await mobileMode.uncheck();
  await page.setViewportSize({width:1440,height:900});
 
  check(await page.evaluate(()=>window.msFixture.reads())===0,'no commercial calls on initial render');
@@ -403,8 +413,15 @@ try{
  check(await page.evaluate(()=>window.msFixture.lifecycleWrites())===6,'one existing lifecycle RPC per selected item');
  for(const width of [1440,768,390,320]){
   await page.setViewportSize({width,height:900});
-  const layout=await page.evaluate(()=>{const host=document.querySelector('.ms-native-sourcing'),scroller=host.querySelector('.ms-native-table-scroll');return {host:host.getBoundingClientRect().width,scroll:scroller.scrollWidth,client:scroller.clientWidth,document:document.documentElement.scrollWidth,viewport:innerWidth};});
+  const readLayout=()=>page.evaluate(()=>{const host=document.querySelector('.ms-native-sourcing'),scroller=host.querySelector('.ms-native-table-scroll');return {host:host.getBoundingClientRect().width,scroll:scroller.scrollWidth,client:scroller.clientWidth,document:document.documentElement.scrollWidth,viewport:innerWidth};});
+  if(width<=640){
+   const compact=await readLayout();
+   check(compact.host<=width&&compact.scroll<=compact.client+1&&compact.document<=width+1,'contained compact register at '+width+'px');
+   await mobileMode.check();
+  }
+  const layout=await readLayout();
   check(layout.host<=width&&layout.scroll>layout.client&&layout.document<=width+1,'contained horizontal scroll at '+width+'px');
+  if(width<=640)await mobileMode.uncheck();
  }
  if(await firstOverview.locator('.ms-native-metrics').first().isHidden())await firstOverview.locator('summary').click();
  const metricStrip=await page.locator('.ms-native-metrics').first().evaluate(n=>{
