@@ -10,6 +10,7 @@ import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import {addStartupProbe} from './lib/crm-startup-timing.mjs';
 import {profileSharedStartupPairs} from './lib/crm-startup-signed-browser.mjs';
+import {replayRouteLoadingMigrations} from './lib/crm-route-loading-replay.mjs';
 import {seedRouteLoadingTargets,verifyRouteLoadingTargets} from './lib/crm-route-loading-targets.mjs';
 import {addMaterialSaveProbe} from './lib/material-save-probe.mjs';
 import { MATERIAL_SOURCING_BOARD_ID as boardId } from '../frontend/material-sourcing-schema-plan.js';
@@ -272,6 +273,7 @@ async function compareSignedRegisterSaves(requestor,requester){
 
 try{
   await db.connect();
+  await replayRouteLoadingMigrations(db,dbUrl);
   assert.equal((await db.query("select to_regprocedure('public.mrh_native_ordinary_page(integer,uuid,integer)') is not null as installed")).rows[0].installed,true,'Missing replayed Material Sourcing contract');
   if(!(await db.query("select to_regprocedure('public.mrh_requestor_register_create_v1(uuid,text,jsonb)') is not null as installed")).rows[0].installed){
     await db.query(await readFile(resolve(root,'supabase/migrations/20261214042825_cp_ms_register_requestor_create.sql'),'utf8'));
@@ -391,7 +393,10 @@ try{
   await requester.page.getByRole('button',{name:'Close notifications',exact:true}).click();
   console.log('PASS: background bell publication, explicit open and refresh, signed inbox sources and identity retained.');
   const targetFixture=await seedRouteLoadingTargets({db,actor,workspaceId});
+  const fundCount=async()=>Number((await db.query('select count(*) from public.frt_requests where workspace_id=$1',[workspaceId])).rows[0].count);
+  const beforeFundCount=await fundCount();
   const extraGroups=await verifyRouteLoadingTargets({fixture:targetFixture,signIn,rpc,openWithoutLegacy});
+  assert.equal(await fundCount(),beforeFundCount,'Opening the wizard, Finance review and voucher must not create financial records');
   await profileSharedStartupPairs({browser,origin,basePath,api,pilotHeader,extraGroups,actors:[['Requestor',requester],['Material Admin',manager]],savedLink,savedTitle:edited.name});
 }finally{
   await browser?.close();

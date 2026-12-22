@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {profileRoutes} from './crm-startup-timing.mjs';
+import {WORK_MANAGEMENT_BOARD_IDS} from '../../frontend/workspace-application-ownership.js';
 
 export async function seedRouteLoadingTargets({db,actor,workspaceId}) {
   const requestor=await actor('fund-requestor'),finance=await actor('fund-finance');
@@ -37,18 +38,18 @@ export async function seedRouteLoadingTargets({db,actor,workspaceId}) {
     do update set value=excluded.value,revision=module_state_entries.revision+1,updated_by=excluded.updated_by`,[workspaceId,JSON.stringify(attendance),employee.id]);
   await db.query(`insert into public.timetracker_ot_requests(id,workspace_id,owner_id,ot_date,start_time,end_time,duration_minutes,reason,submitted_by,submission_source,status)
     values($1,$2,$3,$4,'18:00','19:00',60,'Disposable route-loading OT',$3,'employee','Submitted')`,[otId,workspaceId,employee.id,date]);
-  return {requestor,finance,employee,hr,requestId,title,attendanceId,otId};
+  return {workspaceId,requestor,finance,employee,hr,requestId,title,attendanceId,otId};
 }
 
 export async function verifyRouteLoadingTargets({fixture,signIn,rpc,openWithoutLegacy}) {
-  const {requestor,finance,employee,hr,requestId,title,attendanceId,otId}=fixture;
+  const {workspaceId,requestor,finance,employee,hr,requestId,title,attendanceId,otId}=fixture;
   const record='#/fund-tracker/record/WAO/'+requestId;
   const fund={name:'Fund Tracker register',hash:'#/fund-tracker?company=WAO',target:'[data-action="frt-finance-detail"][data-request-id="'+requestId+'"]',text:title};
   const fundRecord={name:'Fund Tracker saved request',hash:record,target:'[data-frt-detail-root] .frt-reference-detail-subtitle',text:title};
   const clock={name:'Clock',hash:'#/time-tracker/view/clock',target:'[data-tt-view="clock"] #tt-clock-form'};
   const log={name:'Log',hash:'#/time-tracker/view/log',target:'[data-tt-view="log"] [data-record-id="'+attendanceId+'"]'};
   const ot={name:'Overtime',hash:'#/time-tracker/view/ot',target:'[data-tt-view="ot"] [data-request-id="'+otId+'"]'};
-  const reports={name:'Reports',hash:'#/time-tracker/view/reports',target:'.tt-reports #tt-report-period'};
+  const reports={name:'Reports',hash:'#/time-tracker/view/reports',target:'[data-tt-view="reports"] #tt-report-period'};
   const savedAttendance={hash:'#/time-tracker/attendance/'+attendanceId,target:'[data-tt-log-detail-dialog][data-record-id="'+attendanceId+'"]'};
   const savedOT={hash:'#/time-tracker/overtime/'+otId,target:'.tt-ot-request[data-request-id="'+otId+'"] .tt-ot-detail'};
   const targets={};
@@ -63,11 +64,16 @@ export async function verifyRouteLoadingTargets({fixture,signIn,rpc,openWithoutL
       assert.equal(auth.role,role,'Unexpected signed application role');
       sessions[label]=signed;
     }
+    const register=await rpc(sessions.requestor,'frt_register_page',{p_workspace_id:workspaceId,p_company:'WAO',p_search:title,p_limit:25});
+    assert.ok(register.rows.some(row=>row.id===requestId&&row.title===title),'Signed Fund Tracker register fixture missing');
+    const overtime=await rpc(sessions.employee,'timetracker_ot_snapshot',{p_board_id:WORK_MANAGEMENT_BOARD_IDS.timetracker});
+    assert.ok(overtime.rows?.some(row=>row.id===otId),'Signed TimeTracker OT fixture missing');
+    console.log('CRM_ROUTE_TARGET_STAGE '+arm+' signed fixture readback passed');
     let p=sessions.requestor.page;
     await openWithoutLegacy(sessions.requestor,fund.hash,p.locator(fund.target));
     await p.getByRole('button',{name:'New Fund Request',exact:true}).first().click();
-    let wizard=p.locator('#modal-form [data-frt-wizard-form-react]');
-    await wizard.waitFor();
+    const wizard=p.locator('#modal-form');
+    await wizard.locator('[data-frt-wizard-form-react]').waitFor();
     const company=wizard.locator('[name=companyCode]');
     await company.selectOption('WAO');
     await wizard.locator('[name=dateNeeded]').fill(new Date(Date.now()+86400000).toISOString().slice(0,10));
@@ -75,15 +81,16 @@ export async function verifyRouteLoadingTargets({fixture,signIn,rpc,openWithoutL
     await wizard.locator('[name=expenseCategory]').first().selectOption('Christmas Party Expenses');
     await wizard.locator('[name=expenseAmount]').first().fill('125.50');
     await wizard.locator('.frt-wizard-next').click();
-    await wizard.locator('[data-frt-step="2"]').waitFor();
+    await wizard.locator('[data-frt-step="2"]').waitFor({state:'visible'});
     await wizard.getByRole('button',{name:'Back',exact:true}).click();
-    await wizard.locator('[data-frt-step="1"]').waitFor();
+    await wizard.locator('[data-frt-step="1"]').waitFor({state:'visible'});
     await p.locator('.modal-close').first().click();
     await openWithoutLegacy(sessions.requestor,fund.hash,p.locator(fund.target));
     await p.getByRole('button',{name:'New Fund Request',exact:true}).first().click();
-    await wizard.waitFor();
+    await wizard.locator('[data-frt-wizard-form-react]').waitFor();
     assert.equal(await wizard.locator('[name=expenseAmount]').first().inputValue(),'125.50');
     await p.locator('.modal-close').first().click();
+    console.log('CRM_ROUTE_TARGET_STAGE '+arm+' requestor wizard draft reload passed');
     p=sessions.finance.page;
     await openWithoutLegacy(sessions.finance,record,p.locator(fundRecord.target));
     const review=p.locator('[data-frt-approval-card] [data-frt-action="approve"]');
@@ -93,6 +100,7 @@ export async function verifyRouteLoadingTargets({fixture,signIn,rpc,openWithoutL
     await p.locator('[data-action="frt-voucher-open"]').click();
     await p.locator('[data-frt-voucher-document]').waitFor();
     assert.ok((await p.locator('[data-frt-voucher-document]').innerText()).includes(title));
+    console.log('CRM_ROUTE_TARGET_STAGE '+arm+' finance review and voucher passed');
     for(const [label,route] of [['employee',clock],['employee',savedAttendance],['employee',savedOT],['hr',reports]]){
       const s=sessions[label];
       await openWithoutLegacy(s,route.hash,s.page.locator(route.target).first());

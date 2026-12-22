@@ -30,7 +30,7 @@ jobs:
           npm install --prefix "$MRH_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
       - name: Prepare exact control and candidate application hosts
         run: |
-          node --test scripts/lib/crm-startup-timing.test.mjs frontend/tests/board-session-cache.test.mjs frontend/tests/material-sourcing-native-entry.test.mjs frontend/tests/material-sourcing-native-integration.test.mjs frontend/tests/notification-host.test.mjs frontend/tests/notification-navigation.test.mjs frontend/tests/notification-inbox-ui.test.mjs
+          node --test scripts/lib/crm-startup-timing.test.mjs scripts/lib/crm-route-loading-replay.test.mjs frontend/tests/board-session-cache.test.mjs frontend/tests/material-sourcing-native-entry.test.mjs frontend/tests/material-sourcing-native-integration.test.mjs frontend/tests/notification-host.test.mjs frontend/tests/notification-navigation.test.mjs frontend/tests/notification-inbox-ui.test.mjs
           node --check scripts/crm-startup-paired-acceptance.mjs
           node --check scripts/lib/material-save-probe.mjs
           npm run pretest
