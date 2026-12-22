@@ -101,17 +101,27 @@ try {
   // The host mount completes before the native data request; wait for the
   // first loaded page before checking its navigation contract.
   await nativeRoot.getByRole("heading", { name: "Discussion Feed" }).waitFor();
-  const feedButtons = nativeRoot.getByRole("navigation", { name: "Discussion feed views" }).getByRole("button");
+  const feedButtons = nativeRoot
+    .getByRole("navigation", { name: "Discussion feed views" })
+    .getByRole("button");
   const feedFirst = feedButtons.first();
   for (const width of [320, 390, 834, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await feedButtons.nth(1).click();
     const idle = await feedFirst.boundingBox();
     await feedFirst.press("Enter");
-    await page.waitForFunction(() => document.querySelector('[aria-label="Discussion feed views"] button')?.getAttribute("aria-current")==="page");
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[aria-label="Discussion feed views"] button')
+          ?.getAttribute("aria-current") === "page",
+    );
     const current = await feedFirst.boundingBox();
-    assert.ok(Math.abs(current.width-idle.width)<=1 && Math.abs(current.height-idle.height)<=1);
-    if (width<=640) assert.ok(current.height>=44);
+    assert.ok(
+      Math.abs(current.width - idle.width) <= 1 &&
+        Math.abs(current.height - idle.height) <= 1,
+    );
+    if (width <= 640) assert.ok(current.height >= 44);
   }
 
   assert.equal(await nativeRoot.locator(".ic-portal__nav-item").count(), 6);
