@@ -788,17 +788,27 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
   pointer-events: none;
 }
 
-/* Signed navigation: share the existing CRM shell palette. Keep cascade
-   priority over legacy sidebar rules without restyling the rest of the shell. */
+/* Workspace sidebar: a neutral panel, compact row rhythm and an outlined
+   workspace switcher. Brand colors remain on the logo and focus cues only. */
 @layer signed-navigation {
  #app .shell > .aps-sidebar[data-admin-rail] {
-  --rail-surface: var(--shell-surface);
-  --rail-ink: var(--shell-ink);
-  --rail-muted: var(--shell-muted);
-  --rail-line: var(--shell-line);
-  --rail-accent: var(--shell-accent);
-  --rail-hover: var(--shell-hover);
-  --rail-selected: var(--shell-selected);
+  --rail-surface: #fff;
+  --rail-ink: #252525;
+  --rail-muted: #595959;
+  --rail-line: #d6d6d6;
+  --rail-accent: #2455b5;
+  --rail-hover: #f4f4f4;
+  --rail-selected: #eaeaea;
+
+  html[data-aps-monday-theme="dark"] & {
+   --rail-surface: #202020;
+   --rail-ink: #f0f0f0;
+   --rail-muted: #c2c2c2;
+   --rail-line: #474747;
+   --rail-accent: #abcaff;
+   --rail-hover: #2c2c2c;
+   --rail-selected: #393939;
+  }
 
   background: var(--rail-surface) !important;
   color: var(--rail-ink) !important;
@@ -816,11 +826,7 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
   }
   & .brand-text .csp-u043 { color: var(--rail-accent) !important; }
   & .brand-mark { box-shadow: none !important; }
-  & .sidebar-brand-subtitle {
-   color: var(--rail-muted) !important;
-   font-size: 9px !important;
-   letter-spacing: .09em !important;
-  }
+  & .sidebar-brand-subtitle { display: none !important; }
   & :is(.sidebar-layout-toggle, .ws01-switcher-button) {
    background: var(--rail-surface) !important;
    color: var(--rail-ink) !important;
@@ -831,11 +837,27 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
    background: var(--rail-hover) !important;
   }
   & .sidebar-layout-toggle-glyph, & .ws01-chevron { color: var(--rail-muted) !important; }
-  & .workspace-switcher { box-shadow: none !important; }
-  & .workspace-name { color: var(--rail-ink) !important; font-weight: 700 !important; }
+  & .workspace-switcher {
+   background: transparent !important;
+   border-color: transparent !important;
+   box-shadow: none !important;
+  }
+  & .workspace-switcher::after { content: none !important; }
+  & .ws01-switcher-button { border-radius: 5px !important; }
+  & .workspace-name {
+   max-inline-size: none !important;
+   font-size: 13px !important;
+   color: var(--rail-ink) !important;
+   font-weight: 650 !important;
+  }
+  & .workspace-sub { display: none !important; }
+  & .ws01-context-relation { color: var(--rail-muted) !important; }
   & .workspace-icon {
+   width: 24px !important;
+   height: 24px !important;
+   border-radius: 5px !important;
    background: var(--rail-selected) !important;
-   color: var(--rail-accent) !important;
+   color: var(--rail-ink) !important;
    box-shadow: none !important;
   }
 
@@ -843,7 +865,7 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
    position: relative;
    background: var(--rail-hover) !important;
    border: 1px solid var(--rail-line) !important;
-   border-radius: 9px !important;
+   border-radius: 5px !important;
    box-shadow: none !important;
    padding-inline: 11px 6px !important;
   }
@@ -880,9 +902,9 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
    & .side-section {
     color: var(--rail-muted) !important;
     border-color: var(--rail-line) !important;
-    text-transform: uppercase !important;
-    font: 700 10.5px/1.4 system-ui !important;
-    letter-spacing: .08em !important;
+    text-transform: none !important;
+    font: 650 12px/1.4 system-ui !important;
+    letter-spacing: 0 !important;
    }
    & .side-section:has([data-app-disclosure]) { padding-block-end: 2px !important; }
    & [data-app-disclosure] {
@@ -920,9 +942,14 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
     background: transparent !important;
     box-shadow: none !important;
     border-color: transparent !important;
-    border-radius: 8px !important;
+    border-radius: 5px !important;
    }
-   & .nav-label { color: inherit !important; font-weight: 580 !important; }
+   & .nav-label { color: inherit !important; font-weight: 500 !important; }
+   & .sidebar-board-icon {
+    background: none !important;
+    color: var(--rail-muted) !important;
+    box-shadow: none !important;
+   }
    & .nav-ico {
     background: transparent !important;
     color: var(--rail-muted) !important;
@@ -942,7 +969,7 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
    & :is(.nav-link.active, .aps-sidebar-app-child.is-current) {
     color: var(--rail-accent) !important;
     background: var(--rail-selected) !important;
-    box-shadow: inset 3px 0 var(--rail-accent) !important;
+    box-shadow: inset 2px 0 var(--rail-accent) !important;
    }
    & .aps-sidebar-app-row > .nav-link { background: transparent !important; box-shadow: none !important; }
    & .aps-sidebar-app-group.is-current-app > .aps-sidebar-app-row {
@@ -951,7 +978,7 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
    }
    & .aps-sidebar-app-group.is-current-app:not(:has(.aps-sidebar-app-sections:not([hidden]) .is-current)) > .aps-sidebar-app-row {
     background: var(--rail-selected) !important;
-    box-shadow: inset 3px 0 var(--rail-accent) !important;
+    box-shadow: inset 2px 0 var(--rail-accent) !important;
    }
    & :is(.nav-link.active, .is-current-app) .nav-ico, & .is-current-app .aps-sidebar-app-toggle {
     color: var(--rail-accent) !important;
@@ -968,17 +995,19 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
  }
  @media (min-width: 811px) and (pointer: fine) {
   #app .shell:not(.sidebar-user-collapsed) > [data-admin-rail] {
-   & .sidebar-brand-wrap { padding: 16px 46px 13px 13px !important; }
+   & .sidebar-brand-wrap { padding: 12px 49px 11px 14px !important; }
    & .brand { padding: 0 !important; gap: 8px !important; }
    & .brand-text { font-size: 14px !important; }
-   & .brand-mark { width: 32px !important; height: 32px !important; }
-   & .sidebar-layout-toggle { inset-block-start: 16px; inset-inline-end: 12px; }
+   & .brand-mark { width: 28px !important; height: 28px !important; border-radius: 6px !important; }
+   & .sidebar-layout-toggle { inset-block-start: 10px; inset-inline-end: 12px; }
+   & .ws01-switcher-button { min-height: 36px !important; padding-block: 5px !important; }
    & .sidebar-nav-scroll { padding-block-start: 6px; }
    & #sidebar-navigation-content .side-section { margin-inline: 14px !important; }
    & #sidebar-navigation-content .nav-list .side-section { margin-inline: 5px !important; }
-   & #sidebar-navigation-content .nav-link { min-height: 38px !important; }
-   & #sidebar-navigation-content .aps-sidebar-app-toggle { min-height: 38px !important; flex-basis: 36px; }
-   & #sidebar-navigation-content .aps-sidebar-app-child { min-height: 34px !important; }
+   & #sidebar-navigation-content .nav-list { gap: 1px; }
+   & #sidebar-navigation-content .nav-link { min-height: 34px !important; padding-block: 4px !important; }
+   & #sidebar-navigation-content .aps-sidebar-app-toggle { min-height: 34px !important; flex-basis: 34px; }
+   & #sidebar-navigation-content .aps-sidebar-app-child { min-height: 32px !important; }
   }
  }
  @media (min-width: 811px) {
@@ -987,7 +1016,7 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
   }
   #app .shell.sidebar-user-collapsed > [data-admin-rail] .aps-sidebar-app-group.is-current-app > .aps-sidebar-app-row {
    background: var(--rail-selected) !important;
-   box-shadow: inset 3px 0 var(--rail-accent) !important;
+   box-shadow: inset 2px 0 var(--rail-accent) !important;
   }
  }
  @media (max-width: 810px) {
@@ -1005,7 +1034,7 @@ html body #app#app .shell > .sidebar.aps-sidebar .nav-list .nav-link::before { c
   }
   #app .shell:not(.sidebar-mobile-open) > [data-admin-rail] .aps-sidebar-app-group.is-current-app > .aps-sidebar-app-row {
    background: var(--rail-selected) !important;
-   box-shadow: inset 3px 0 var(--rail-accent) !important;
+   box-shadow: inset 2px 0 var(--rail-accent) !important;
   }
  }
  @media (prefers-reduced-motion: no-preference) {

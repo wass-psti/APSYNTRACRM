@@ -221,6 +221,8 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "frontend/sidebar-experience.css"
+      - "scripts/cp-crm-sidebar-controls-browser.mjs"
       - "frontend/overview-experience.css"
       - "scripts/cp-shell-02-dashboard-splash-browser.mjs"
       - "frontend/apps/FundTracker/**"

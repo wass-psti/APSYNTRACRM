@@ -9,7 +9,7 @@ const root=resolve('.');
 const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><div id="app"><div class="shell">'+
  '<aside data-admin-rail class="sidebar aps-sidebar" data-app-order-scope="fixture" data-app-order="[]" data-app-order-editable="false">'+
- '<div class="sidebar-brand-wrap"></div><div class="sidebar-nav-scroll" id="sidebar-navigation-content"><nav class="nav-list" aria-label="Primary">'+
+ '<div class="sidebar-brand-wrap"><a class="brand" href="#/overview"><span class="brand-mark" aria-hidden="true">A</span><span class="brand-text">APSYNTRA CRM</span></a><span class="sidebar-brand-subtitle" aria-hidden="true">Workspace operations</span></div><div class="sidebar-nav-scroll" id="sidebar-navigation-content"><nav class="nav-list" aria-label="Primary">'+
  '<div class="side-section sidebar-nav-section" data-app-heading>Applications</div><span id="fixture-insert"></span></nav></div></aside>'+
  '<main class="main"><header class="topbar"><div class="breadcrumb">Workspace</div></header><div class="main-content"><p>Content stays in its own track.</p></div></main></div></div>'+
  '<script type="module" src="/test-controls.js"></script>';
@@ -18,8 +18,10 @@ const fixture=`
  import {sidebarIcon} from '/frontend/sidebar-visuals.js';
  import {mountSidebarTools} from '/frontend/shell-navigation.js';
  import {createSidebarResize} from '/frontend/sidebar-resize.js';
+ import {renderWorkspaceSwitcher} from '/frontend/workspace-ui.js';
  const host=document.querySelector('#app'),shell=host.querySelector('.shell');
  const rail=shell.querySelector('.aps-sidebar'),sizing=createSidebarResize(host);
+ rail.querySelector('.sidebar-brand-wrap').insertAdjacentHTML('afterend',renderWorkspaceSwitcher({id:'11111111-1111-4111-8111-111111111111',name:'Production Operations and Logistics'}));
  const keys=['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','employee-evaluation','material-sourcing','daily-department-activity','intracom','inventory','project-leads'];
  const label=key=>key==='order-intake'?'Order Intake':key==='intracom'?'IntraCom Portal':key;
  function app(key,ready){
@@ -99,7 +101,40 @@ try{
   assert.ok(rows.every(visible),JSON.stringify(rows.filter(x=>!visible(x))));
   assert.equal(await page.getByRole('link',{name:'plain-app',exact:true}).count(),1);
  }
+ async function palette(width){
+  for(const theme of ['light','dark']){
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   assert.equal(await page.getByRole('button',{name:'Browse workspace: Production Operations and Logistics'}).count(),1);
+   const nav=await page.locator('.aps-sidebar').evaluate(rail=>{
+    const style=el=>getComputedStyle(el);
+    const workspace=rail.querySelector('.ws01-switcher-button');
+    const current=rail.querySelector('.aps-sidebar-app-group.is-current-app .aps-sidebar-app-row');
+    return {
+     background:style(rail).backgroundColor, pattern:style(rail).backgroundImage,
+     workspace:style(workspace).backgroundColor, selectorHeight:workspace.getBoundingClientRect().height,
+     selected:style(current).backgroundColor, chrome:style(rail.querySelector('.sidebar-brand-wrap')).backgroundColor,
+     rowHeight:rail.querySelector('.nav-link').getBoundingClientRect().height,
+     search:style(rail.querySelector('.aps-board-search-field')).backgroundColor,
+     overflow:document.documentElement.scrollWidth>innerWidth,
+    };
+   });
+   const surface=theme==='light'?'rgb(255, 255, 255)':'rgb(32, 32, 32)';
+   assert.equal(nav.background,surface,'sidebar uses an achromatic surface');
+   assert.equal(nav.pattern,'none','sidebar has no colored gradient');
+   assert.equal(nav.workspace,surface,'workspace button has the same neutral surface');
+   assert.equal(nav.search,theme==='light'?'rgb(244, 244, 244)':'rgb(44, 44, 44)','search has a neutral fill');
+   assert.equal(nav.chrome,'rgba(0, 0, 0, 0)','header is visually part of the sidebar');
+   const channels=nav.selected.match(/[0-9]+/g)||[];
+   assert.ok(channels.length===3&&channels.every(channel=>channel===channels[0]),'selection has a grayscale fill');
+   assert.ok(nav.rowHeight>=(width<=810?44:32),'navigation targets suit the input size');
+   assert.ok(nav.selectorHeight>=(width<=810?44:32),'workspace selector remains easy to activate');
+   assert.equal(nav.overflow,false);
+   console.log('CRM_SIDEBAR_PALETTE',width,theme,JSON.stringify(nav));
+  }
+  await page.evaluate(()=>delete document.documentElement.dataset.apsMondayTheme);
+ }
  await handle.waitFor();
+ await palette(1440);
  // The grip occupies an explicit grid cell even before a width is set.
  // Assert the original navigation and main pane remain in row one.
  const defaults=await size();
@@ -157,6 +192,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('.shell').classList.contains('sidebar-mobile-open'));
   await chevrons();
   assert.equal(await byKey('order-intake').getAttribute('aria-expanded'),'true');
+  await palette(w);
  }
  await page.setViewportSize({width:1440,height:900});await width(348);
  await page.evaluate(()=>document.documentElement.setAttribute('data-aps-monday-theme','dark'));await chevrons();
