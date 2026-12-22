@@ -122,11 +122,16 @@ test('sidebar visuals never fetch, change permissions, create GPU loops or injec
  assert.doesNotMatch(source,/auth\.|db\.|roleVerified|grant|permission|token/i);
 });
 
-test('the signed sidebar follows the existing workspace palette in both themes',()=>{
+test('the signed sidebar uses neutral surfaces without changing the workspace palette',()=>{
  const signedLayer=css.slice(css.indexOf('@layer signed-navigation'));
- for(const token of ['surface','ink','muted','line','accent','hover','selected']){
-  assert.ok(signedLayer.includes(`--rail-${token}: var(--shell-${token})`),token);
+ for(const [token,light,dark] of [
+  ['surface','#fff','#202020'],['hover','#f4f4f4','#2c2c2c'],['selected','#eaeaea','#393939'],
+ ]){
+  assert.ok(signedLayer.includes(`--rail-${token}: ${light};`),`light ${token}`);
+  assert.ok(signedLayer.includes(`--rail-${token}: ${dark};`),`dark ${token}`);
  }
+ assert.match(signedLayer,/background: var\(--rail-surface\) !important/);
+ assert.doesNotMatch(signedLayer,/--rail-surface: var\(--shell-surface\)/);
  assert.doesNotMatch(signedLayer,/#(?:091e46|1357ce|51f0d1)\b/i);
  assert.match(signedLayer,/\.aps-sidebar-app-child\.is-current/);
  assert.match(signedLayer,/\.aps-sidebar-app-sections:not\(\[hidden\]\) \.is-current/);
