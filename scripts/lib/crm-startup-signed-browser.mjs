@@ -26,7 +26,16 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,dela
     await cdp.send('Performance.enable');
     const prior=await scriptDuration(cdp);
     await page.goto(origin+basePath+'/'+route.hash,{waitUntil:'commit'});
-    const readyMs=await waitUsable(page,route);
+    let readyMs;
+    try{readyMs=await waitUsable(page,route);}
+    catch(error){
+      const state=await page.evaluate(({target,text})=>({hash:location.hash,targetCount:document.querySelectorAll(target).length,
+        savedDrawer:!!document.querySelector('.native-search-detail-drawer'),
+        expectedHeadingVisible:[...document.querySelectorAll('h1,h2,h3,[role="heading"]')].some(h=>h.textContent.trim()===text&&h.getClientRects().length),
+        startup:!!globalThis.__crmSignedStartupTimings}),{target:route.target,text:route.text??null});
+      console.log('CRM_STARTUP_LOCATOR_FAILURE '+JSON.stringify({arm,route:route.hash,state,errors}));
+      throw error;
+    }
     await page.waitForFunction(()=>!!globalThis.__crmSignedStartupTimings,null,{timeout:10000});
     const cpuMs=(await scriptDuration(cdp)-prior)*1000;
     const snapshot=await page.evaluate(({readyMs,origin})=>{
@@ -41,26 +50,46 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,dela
     assert.equal(snapshot.legacyCalls,0,'Standalone and saved routes must not invoke the Board loader');
     const result=readStartupProfile(snapshot,cpuMs);
     assert.ok(result.scriptCount>0&&result.scriptTransferredBytes>0,'Cold responses required');
-    let warmMs=null;
+    let warmMs=null,warmTrace=null;
     if(warmRoute){
-      const transitionStart=await page.evaluate(hash=>{
-        const started=performance.now();
-        location.hash=hash;
-        return started;
-      },warmRoute.hash);
-      warmMs=(await waitUsable(page,{...warmRoute,requireHash:true,drawerClosed:true}))-transitionStart;
+      const cpuBefore=await scriptDuration(cdp);
+      let transitionStart;
+      if(warmRoute.closeSaved){
+        transitionStart=await page.evaluate(()=>performance.now());
+        await page.getByRole('button',{name:'Close record details',exact:true}).click();
+      }else{
+        transitionStart=await page.evaluate(hash=>{
+          const started=performance.now();
+          location.hash=hash;
+          return started;
+        },warmRoute.hash);
+      }
+      const end=await waitUsable(page,{...warmRoute,requireHash:!warmRoute.closeSaved,drawerClosed:true});
+      warmMs=end-transitionStart;
       assert.ok(Number.isFinite(warmMs)&&warmMs>=0,'Invalid warm navigation duration');
+      const resources=await page.evaluate(({start,end,api,origin})=>{
+        const rows=performance.getEntriesByType('resource')
+          .filter(r=>r.startTime<=end&&r.responseEnd>=start)
+          .map(r=>({url:new URL(r.name),start:r.startTime,end:r.responseEnd,ms:r.duration}));
+        const apiReads=rows.filter(r=>r.url.origin===api);
+        const scripts=rows.filter(r=>r.url.origin===origin&&/\.m?js$/.test(r.url.pathname));
+        return {apiCount:apiReads.length,apiMaxMs:Math.max(0,...apiReads.map(r=>r.ms)),
+          apiStartedBeforeClick:apiReads.filter(r=>r.start<start).length,
+          scriptCount:scripts.length,scriptsStartedBeforeClick:scripts.filter(r=>r.start<start).length,
+          scriptNames:scripts.map(r=>r.url.pathname.split('/').at(-1))};
+      },{start:transitionStart,end,api,origin});
+      warmTrace={scriptCpuMs:(await scriptDuration(cdp)-cpuBefore)*1000,...resources};
     }
     assert.equal(await page.evaluate(()=>globalThis.mrhLegacyEntryCalls.length),0);
     assert.deepEqual(errors,[],'Unexpected browser errors during shared startup/navigation');
-    return {...result,warmMs};
+    return {...result,warmMs,warmTrace};
   }finally{await context.close();}
 }
 
 async function waitUsable(page,{target,text,hash,requireHash=false,drawerClosed=false}){
   const result=await page.waitForFunction(({target,text,hash,requireHash,drawerClosed})=>{
     if(requireHash&&location.hash!==hash)return 0;
-    if(drawerClosed&&document.querySelector('.mrh-detail-drawer'))return 0;
+    if(drawerClosed&&document.querySelector('.mrh-detail-drawer,.native-search-detail-drawer'))return 0;
     const control=document.querySelector(target);
     if(!control||!control.getClientRects().length||control.matches(':disabled,[aria-disabled="true"]')||
       control.closest('[aria-busy="true"],[hidden],[inert]')||
@@ -77,13 +106,13 @@ async function scriptDuration(session){
 
 export async function profileSharedStartupPairs({browser,origin,basePath,api,pilotHeader,actors,savedLink,savedTitle}){
   const groups=[];
-  const saved={hash:savedLink,target:'.mrh-detail-drawer #board-detail-title',text:savedTitle};
+  const saved={hash:savedLink,target:'.native-search-detail-drawer #native-search-detail-title',text:savedTitle};
   for(const [role,signed] of actors){
     const storageState=await signed.context.storageState();
     const routes=[
       ['Overview',profileRoutes.Overview,profileRoutes['Material Sourcing']],
       ['Material Sourcing',profileRoutes['Material Sourcing'],profileRoutes.Overview],
-      ...(role==='Requestor'?[['Saved material request',saved,profileRoutes['Material Sourcing']]]:[]),
+      ...(role==='Requestor'?[['Saved material request',saved,{...profileRoutes['Material Sourcing'],closeSaved:true}]]:[]),
     ];
     for(const [name,route,warmRoute] of routes){
       const pairs=[];
