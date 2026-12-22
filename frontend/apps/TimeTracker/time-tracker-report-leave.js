@@ -81,3 +81,24 @@ export function timeTrackerReportLeaveLabel(row) {
  if (l.conflict) return l.type + ' · clocked in — HR review';
  return l.type + (l.paid ? ' · Paid' : ' · Unpaid');
 }
+
+/** CP-TT-LOG-LEAVE-01: the same approved leave, shaped for the attendance Log.
+ *
+ * Decided 2026-12-23 with the product owner. A paid leave day is a counted
+ * 9-hour shift in its own right, so it belongs in the Log and not only in
+ * Reports. The row carries no clock-in and no clock-out: nobody was present.
+ *
+ * `status` is 'Leave', which is neither 'Active' nor 'Completed', so the Log's
+ * Active and Completed tabs and counts are untouched. The row is read-only:
+ * it is never selectable, editable or deletable, because leave lives in Leave
+ * Manager and an attendance record is never created from it.
+ */
+export function timeTrackerLogLeaveRows(leave, attendance = []) {
+ return timeTrackerReportLeaveRows(leave, attendance).map(row => Object.freeze({
+  ...row,
+  workDurationMs: row.creditedMs,
+  statusLabel: timeTrackerReportLeaveLabel(row),
+  isLeave: true,
+  isReadOnly: true
+ }));
+}

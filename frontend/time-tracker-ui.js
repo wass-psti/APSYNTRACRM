@@ -1,5 +1,5 @@
 import {timeTrackerNavigationSections} from './apps/TimeTracker/time-tracker-section-navigation.js';
-import {isTimeTrackerHomeNoteRequired} from './time-tracker-offsite-note.js';
+import {isTimeTrackerHomeNoteRequired,timeTrackerWorkNoteRule} from './time-tracker-offsite-note.js';
 import {formatTimeTrackerDurationMs} from './time-tracker-duration-format.js';
 import {formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 /** Native TimeTracker UI. Screen language adapted from the supplied Clock-tab reference.
@@ -8,14 +8,14 @@ import {formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 import {
  TT_LOCATIONS,creditedAttendanceMs,filterMyAttendancePeriod,
  TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_POLICY,timeTrackerAdminRecordedToday
-} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217';
+} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
 import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js';
 import {paidStartCreditedMs,TT_SHIFT_CHANGE_MARK} from './apps/TimeTracker/time-tracker-policy.js';
 import {timeTrackerArrivalCutoffMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {clockOutConfirmPrompt} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
 import {renderTimeTrackerOverview,projectTimeTrackerOverview,mergeTimeTrackerOjtOverview} from './time-tracker-overview.js';
-import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot} from './time-tracker-log.js';
+import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave} from './time-tracker-log.js';
 import {renderTimeTrackerReports} from './time-tracker-reports.js';
 import {renderTimeTrackerCalendar} from './time-tracker-calendar.js?v=cp-tt-holidays-2027-44-20261217';
 import {ojtClosureLabel,timeTrackerOjtArrival} from './apps/TimeTracker/time-tracker-ojt.js';
@@ -379,11 +379,16 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
   'Please press Start Session or End Session to request a fresh location fix.');
  const employeeDepartment=access?.employeeDepartment||null;
  const location=TT_LOCATIONS.includes(locationPreference)?locationPreference:'Office-Base Duty';
- const requireHomeNote=ojtMode?location==='Offsite (Home)':isTimeTrackerHomeNoteRequired(location,access?.email,access?.userId);
+ // CP-TT-FIELD-LOCATION-01: one rule decides the note for every work location.
+ // An OJT intern has no account exemption, so the rule is read without identity.
+ const noteRule=ojtMode?timeTrackerWorkNoteRule(location):
+  timeTrackerWorkNoteRule(location,access?.email,access?.userId);
+ const activeNoteRule=ojtMode?timeTrackerWorkNoteRule(active?.location):
+  timeTrackerWorkNoteRule(active?.location,access?.email,access?.userId);
+ const requireHomeNote=noteRule.required;
  // Exempt employees have no Home note field, whether starting or ending a session.
- const showHomeNote=location==='Offsite (Home)'&&requireHomeNote;
- const showActiveHomeNote=active?.location==='Offsite (Home)'&&
-  (ojtMode||isTimeTrackerHomeNoteRequired(active.location,access?.email,access?.userId));
+ const showHomeNote=noteRule.visible;
+ const showActiveHomeNote=activeNoteRule.visible&&!!active;
  const autoClockout=active&&result.autoClockout?.recordId===active.id?result.autoClockout:null;
  const overtimeCutoff=autoClockout?.overtimeCutoffAt;
  const signedPolicy=ojtMode?active?.shiftPolicy:null;
@@ -409,13 +414,13 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
  // CP-TT-CHANGE-SHIFT-02: with a change set today, clock-in offers the changed or the regular shift.
  const shiftChoice=!!expected&&canChangeShift;
  const regularHint=shiftChoice?regularShiftHint(access?.userId,access?.latePolicy):'';
- return {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel};
+ return {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,noteRule,activeNoteRule,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel};
 }
 
 function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-out',locationPreference='',{
  success='',clockCorrectionNotice='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',workPlanDraft='',displayName='',referenceShell=false,gpsDiagnosticsAvailable=false,ojtMode=false
 }={}){
- const {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel}=timeTrackerClockModel(result,busy,now,clockPending,clockPendingAction,locationPreference,{
+ const {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,noteRule,activeNoteRule,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel}=timeTrackerClockModel(result,busy,now,clockPending,clockPendingAction,locationPreference,{
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell,gpsDiagnosticsAvailable,ojtMode
  });
  let html='<div class="tt-clock-stage tt-command-center">'+
@@ -512,12 +517,14 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
        '<span>Department</span><strong>'+esc(employeeDepartment||'Not assigned')+'</strong>'+
        (employeeDepartment?'':'<small>Ask your TimeTracker administrator to assign your department before clocking in.</small>')+
       '</div>')+
+     // CP-TT-FIELD-LOCATION-01: one field, labelled by the chosen work location.
      '<label for="tt-note" class="tt-note-field" id="tt-note-wrap"'+
-      ((active?showActiveHomeNote:showHomeNote&&!clockOutDue)?'':' hidden')+'>'+
-      'Work Plan'+(!active?'<span id="tt-note-requirement">'+(requireHomeNote?' (required)':' (optional)')+'</span>':'')+'<textarea id="tt-note"'+((!active&&requireHomeNote&&!clockOutDue)?' required':'')+
+      ((active?showActiveHomeNote:showHomeNote&&!clockOutDue)?'':' hidden')+
+      ' data-tt-note-kind="'+esc((active?activeNoteRule:noteRule).kind||'')+'">'+
+      '<span id="tt-note-label">'+esc((active?activeNoteRule:noteRule).label)+'</span>'+(!active?'<span id="tt-note-requirement">'+(requireHomeNote?' (required)':' (optional)')+'</span>':'')+'<textarea id="tt-note"'+((!active&&requireHomeNote&&!clockOutDue)?' required':'')+
       (active?' readonly':'')+(active?' data-tt-synced-work-note="'+esc(active.workNote||'')+'"':'')+
-      ' maxlength="500" rows="3" aria-describedby="tt-work-plan-validation" placeholder="Describe your offsite work plan">'+
-      (active?esc(active.workNote||''):esc(workPlanDraft))+'</textarea><span id="tt-work-plan-validation" class="tt-work-plan-validation" role="alert" hidden>Work Plan is required for Offsite (Home).</span></label>'+
+      ' maxlength="500" rows="'+(((active?activeNoteRule:noteRule).kind==='field-location')?'2':'3')+'" aria-describedby="tt-work-plan-validation" placeholder="'+esc((active?activeNoteRule:noteRule).placeholder)+'">'+
+      (active?esc(active.workNote||''):esc(workPlanDraft))+'</textarea><span id="tt-work-plan-validation" class="tt-work-plan-validation" role="alert" hidden>'+esc((active?activeNoteRule:noteRule).message||'')+'</span></label>'+
      (geoPromptVisible?'<div class="tt-location-readiness '+(locationEnabled?'is-ready':geoWarning?'needs-action':'needs-permission')+
       '" role="status" aria-live="polite">'+
       '<span class="tt-location-indicator" aria-hidden="true">'+(locationEnabled?'✓':'⌖')+'</span>'+
@@ -947,7 +954,8 @@ export function renderTimeTrackerNative({
   return html+applicationFooter()+'</div></section>';
  }
  if(selected==='log')html+=renderTimeTrackerLog({
-  records:timeTrackerLogRowsForSnapshot(result),
+  // CP-TT-LOG-LEAVE-01: approved leave is displayed alongside attendance.
+  records:timeTrackerLogRowsWithLeave(result,reportLeave?.data),
    otRequests:result.otRequests||[],otContractActive:result.access?.otContractActive===true,
   scope:result.sharedRead?.log?.scope||result.log?.scope||'OWN_ATTENDANCE_ONLY',
   filters:logFilters,now,busy,

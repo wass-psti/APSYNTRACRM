@@ -49,3 +49,67 @@ export function createTimeTrackerWorkNoteDraft(){
   }
  });
 }
+
+/** CP-TT-FIELD-LOCATION-01: a field work location must name the place.
+ *
+ * Decided 2026-12-23 with the product owner. An employee who clocks in for
+ * field work states where they will actually be ("Shangri-La Mactan, Cebu").
+ * The GPS fix is NOT required to match that place: people type it before
+ * travelling. Where a site is pinned in Geofence the existing radius check
+ * still applies, unchanged by this rule.
+ *
+ * The place is stored in the same signed `workNote` the Offsite (Home) work
+ * plan uses, so it needs no new column and HR's existing note correction
+ * applies to it. Only the label, placeholder and validation text differ.
+ */
+export const TT_FIELD_LOCATIONS=Object.freeze([
+ 'Local Field Works','Out of Town Assignment','International Field Assignments'
+]);
+
+const FIELD_LABEL='Specific Field Works Location';
+const FIELD_PLACEHOLDER='Where exactly will you be working? e.g. Shangri-La Mactan, Cebu';
+const PLAN_LABEL='Work Plan';
+const PLAN_PLACEHOLDER='Describe your offsite work plan';
+
+/** Is this location one that must name the place of work? */
+export function isTimeTrackerFieldLocation(location){
+ return TT_FIELD_LOCATIONS.includes(location);
+}
+
+/**
+ * The single rule every clock-in path shares: whether the note field is shown,
+ * whether it is required, and how it is labelled for this work location.
+ *
+ * `verifiedEmail` / `verifiedUserId` must come from the server-verified
+ * TimeTracker snapshot; they exempt two accounts from the Home work plan only.
+ * Field locations have no exemptions.
+ */
+export function timeTrackerWorkNoteRule(location,verifiedEmail,verifiedUserId){
+ if(isTimeTrackerFieldLocation(location))return Object.freeze({
+  kind:'field-location',visible:true,required:true,
+  label:FIELD_LABEL,placeholder:FIELD_PLACEHOLDER,
+  message:FIELD_LABEL+' is required for '+location+'.'
+ });
+ if(location===HOME_LOCATION){
+  const required=isTimeTrackerHomeNoteRequired(location,verifiedEmail,verifiedUserId);
+  return Object.freeze({
+   kind:'work-plan',visible:required,required,
+   label:PLAN_LABEL,placeholder:PLAN_PLACEHOLDER,
+   message:PLAN_LABEL+' is required for Offsite (Home).'
+  });
+ }
+ return Object.freeze({
+  kind:null,visible:false,required:false,
+  label:PLAN_LABEL,placeholder:PLAN_PLACEHOLDER,message:''
+ });
+}
+
+/** True when this clock-in may not proceed without a note. */
+export function isTimeTrackerWorkNoteRequired(location,verifiedEmail,verifiedUserId){
+ return timeTrackerWorkNoteRule(location,verifiedEmail,verifiedUserId).required;
+}
+
+/** Column heading / detail label for a stored note, by the record's location. */
+export function timeTrackerWorkNoteLabel(location){
+ return isTimeTrackerFieldLocation(location)?FIELD_LABEL:PLAN_LABEL;
+}

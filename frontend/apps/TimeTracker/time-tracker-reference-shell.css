@@ -1176,3 +1176,30 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log-details-dialog .t
     margin-inline-start:0;padding-inline:0 8px;border-inline-start:0;
   }
 }
+
+/* CP-TT-LOG-LEAVE-01: approved leave shown in the attendance Log.
+   A leave row is read-only: no checkbox, no detail dialog, no clock times. */
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row > td {background:var(--tt-log-leave-bg,#f7f5ff)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row:hover > td {background:var(--tt-log-hover)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row .tt-log-row-summary {cursor:default}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row :is(.tt-log-row-arrival,.tt-log-row-out) {color:var(--tt-log-muted)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-tag {display:block;font:600 11px Inter,system-ui,sans-serif;color:var(--tt-log-muted);letter-spacing:.01em}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-badge-leave {background:var(--tt-log-selected);color:var(--tt-log-accent)}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-badge-unpaid {background:#edf0f5;color:#657084}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row > td {background:var(--tt-log-hover)}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-badge-unpaid {background:rgba(255,255,255,.08);color:var(--tt-log-muted)}
+/* The leave badge names the leave type, so it may wrap rather than be clipped. */
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row .tt-log-row-status .tt-log-badge {white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35;padding:3px 9px}
+@media (max-width:820px) {
+ #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-row .tt-log-row-status .tt-log-badge {font-size:11px;padding:2px 7px}
+ #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-leave-tag {font-size:10.5px}
+}
+
+/* CP-TT-FIELD-LOCATION-01: the clock-in note is a work plan or a field place.
+   Both use one field; only the label, rows and placeholder change. */
+#app#app .tt-native .tt-note-field[data-tt-note-kind="field-location"] textarea {min-height:64px;resize:vertical}
+#app#app .tt-native .tt-note-field[data-tt-note-kind="field-location"] #tt-note-label {font-weight:600}
+#app#app .tt-native .tt-manual-work-note[data-tt-note-kind="field-location"] textarea {min-height:60px}
+@media (max-width:480px) {
+ #app#app .tt-native .tt-note-field textarea {font-size:16px}
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from '../time-tracker-offsite-note.js';
+import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft,timeTrackerWorkNoteRule} from '../time-tracker-offsite-note.js';
 import {attendanceSnapshotOutcome,attendanceAuthFailure,attendanceClockError}
  from '../time-tracker-clock-recovery.js';
 import {recordTimeTrackerGpsDiagnostic,clearTimeTrackerGpsDiagnostics}
@@ -51,6 +51,7 @@ function harness({commit=async()=>({action:'clock-out',revision:2,recordId}),
   'TT_LIVE_ATTENDANCE_WRITES_ACCEPTED','FormData','captureAttendanceGeo',
   'recordTimeTrackerGpsDiagnostic','timeTracker','routeSerial','navigator','attendanceSnapshotOutcome',
   'attendanceAuthFailure','attendanceClockError','isTimeTrackerHomeNoteRequired',
+  'timeTrackerWorkNoteRule',
   'rememberTimeTrackerClockPending','clearTimeTrackerClockPending',
   'restoreTimeTrackerClockPending','ttWorkNoteDraft','timeTrackerWorkNoteScope',clockSource+
   ';return {submitTimeTrackerAction,verifyTimeTrackerAttendance};')(
@@ -58,6 +59,7 @@ function harness({commit=async()=>({action:'clock-out',revision:2,recordId}),
   ()=>({key:'timetracker'}),true,
   class{get(key){return key==='tt-location'?location:key==='tt-department'?'HR':null;}},capture,recordTimeTrackerGpsDiagnostic,timeTracker,1,{geolocation:{}},
   attendanceSnapshotOutcome,attendanceAuthFailure,attendanceClockError,isTimeTrackerHomeNoteRequired,
+  timeTrackerWorkNoteRule,
   context=>{state.ttClockPending=context;},
   ()=>{state.ttClockPending=null;},
   ()=>{},draft,noteScope

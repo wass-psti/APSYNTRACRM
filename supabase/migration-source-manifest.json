@@ -3717,6 +3717,13 @@
       "file": "20261221150000_cp_frt_requestor_avatar_01a.sql",
       "bytes": 6616,
       "sha256": "c58d2720cb640fe0c70ed0965486df19739848e00a021a98939b13dbad97f7f4"
+    },
+    {
+      "version": "20261223080000",
+      "name": "cp_tt_field_location_note",
+      "file": "20261223080000_cp_tt_field_location_note.sql",
+      "bytes": 6764,
+      "sha256": "29830e422a21409a3e20275d9767c9d9e1ca619889b9175e67b254754a435809"
     }
   ],
   "applied_only": [

@@ -286,7 +286,7 @@ import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './f
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217';
@@ -297,8 +297,8 @@ import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFun
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
-import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217';
-import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
+import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
+import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft,timeTrackerWorkNoteRule,isTimeTrackerFieldLocation,timeTrackerWorkNoteLabel} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
 import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205-r143e10';
@@ -309,7 +309,7 @@ import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
-import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
+import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
 import {readTimeTrackerSortPreference,saveTimeTrackerSortPreference,toggleTimeTrackerSort} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
@@ -3146,7 +3146,8 @@ let timeTrackerReactAppliedMarkup = null;
 // CP-TT-REPORTS-LEAVE-41: Reports reads approved leave from the signed Leave
 // Manager snapshot (workspace-wide read) once per workspace and minute.
 function loadTimeTrackerReportLeaveIfNeeded(){
- if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='reports')return;
+ // CP-TT-LOG-LEAVE-01: the Log needs the same approved-leave read as Reports.
+ if(state.view!=='board'||state.tab!=='attendance'||!['reports','log'].includes(state.ttView))return;
  if(state.ttAttendance?.status!=='VERIFIED_READ'||isSharedOjtActor())return;
  const workspaceId=state.context?.workspace_id,userId=state.context?.user_id;
  const cur=state.ttReportLeave;
@@ -3161,7 +3162,7 @@ function loadTimeTrackerReportLeaveIfNeeded(){
   console.warn('[TimeTracker] Reports leave read failed',error);
   state.ttReportLeave={...entry,busy:false,at:Date.now(),error:'unavailable'};
  }).finally(()=>{
-  if(state.ttReportLeave?.workspaceId===workspaceId&&state.view==='board'&&state.tab==='attendance'&&state.ttView==='reports')render();
+  if(state.ttReportLeave?.workspaceId===workspaceId&&state.view==='board'&&state.tab==='attendance'&&['reports','log'].includes(state.ttView))render();
  });
 }
 function mountTimeTrackerLeaveManagerIfNeeded(){
@@ -3258,7 +3259,8 @@ function renderTimeTrackerApplication(){
   // The loading shell, not the React toolbar, owns Log until its signed data arrives.
   if(snapshot?.status==='VERIFIED_READ'&&snapshot.clockOnly!==true){
    const ojtMode=sharedOjtOverview&&state.ttAttendance.ojtRoster.mode==='SHARED_LOGIN';
-   const records=timeTrackerLogRowsForSnapshot(snapshot);
+   // CP-TT-LOG-LEAVE-01: the Log displays approved leave beside attendance.
+   const records=timeTrackerLogRowsWithLeave(snapshot,state.ttReportLeave?.data);
    const avatarPaths=new Map();
    for(const row of records){
     const id=memberAvatarUserId(row.ownerId);
@@ -8686,10 +8688,15 @@ async function submitTimeTrackerAction(form,actionName,shiftChoice=''){
   state.ttError='Your department has not been assigned by a TimeTracker administrator. Clock In is unavailable until it is verified.';
   render();return;
  }
- const workNote=actionName==='clock-in'&&location==='Offsite (Home)'?
+ // CP-TT-FIELD-LOCATION-01: Offsite (Home) sends a work plan; a field work
+ // location sends the specific place. Both travel in the same signed note.
+ const noteRule=timeTrackerWorkNoteRule(location,state.ttAttendance.access?.email,state.ttAttendance.access?.userId);
+ const workNote=actionName==='clock-in'&&noteRule.visible?
   String(form.querySelector('#tt-note')?.value||'').trim():'';
- if(actionName==='clock-in'&&isTimeTrackerHomeNoteRequired(location,state.ttAttendance.access?.email,state.ttAttendance.access?.userId)&&!workNote){
-  state.ttError='Work Plan is required for Offsite (Home). Enter a reason before starting your session.';
+ if(actionName==='clock-in'&&noteRule.required&&!workNote){
+  state.ttError=noteRule.kind==='field-location'?
+   noteRule.message+' Enter where you will be working before starting your session.':
+   noteRule.message+' Enter a reason before starting your session.';
   render();return;
  }
  const seq=routeSerial,run=++state.ttRunId,identity=state.context.user_id,
@@ -14848,12 +14855,14 @@ async function action(name,button){
    state.ttAttendance?.status!=='VERIFIED_READ')break;
   const active=state.ttOjtSnapshot?.active||null,action=active?'clock-out':'clock-in';
   const locationValue=active?.location||String(document.getElementById('tt-location')?.value||'');
-  const note=active||locationValue!=='Offsite (Home)'?'':String(document.getElementById('tt-note')?.value||'').trim();
+  // CP-TT-FIELD-LOCATION-01: interns follow the same rule; no account exemption.
+  const ojtNoteRule=timeTrackerWorkNoteRule(locationValue);
+  const note=active||!ojtNoteRule.visible?'':String(document.getElementById('tt-note')?.value||'').trim();
   if(!active)state.ttOjtLocationSelection=locationValue;
   if(action==='clock-in')ttWorkNoteDraft.write(timeTrackerWorkNoteScope(selected.id),
    document.getElementById('tt-note')?.value||'');
-  if(action==='clock-in'&&locationValue==='Offsite (Home)'&&!note){
-   state.ttOjtError='Work Plan is required for Offsite (Home).';render();break;
+  if(action==='clock-in'&&ojtNoteRule.required&&!note){
+   state.ttOjtError=ojtNoteRule.message;render();break;
   }
   state.ttOjtBusy=true;state.ttOjtError='';state.ttOjtSuccess='';
   state.ttOjtGeoProgress='Finding your GPS location…';render();
@@ -14953,18 +14962,20 @@ async function action(name,button){
     !['System Admin','HR'].includes(access?.moduleRole)||!auth.isSignedIn||access.userId!==auth.userId||
     access.workspaceId!==state.context?.workspace_id||access.boardId!==state.boardId||state.ttLogAdminBusy)break;
   const row=timeTrackerLogRowsForSnapshot(state.ttAttendance).find(r=>r.id===button.dataset.recordId);
-  if(!row?.isOjt||!row.noteCorrectionAvailable||row.location!=='Offsite (Home)'||!Number.isSafeInteger(row.revision))break;
+  // CP-TT-FIELD-LOCATION-01: field-work places are correctable the same way.
+  if(!row?.isOjt||!row.noteCorrectionAvailable||!(row.location==='Offsite (Home)'||isTimeTrackerFieldLocation(row.location))||!Number.isSafeInteger(row.revision))break;
   const seq=routeSerial,scope={userId:access.userId,workspaceId:access.workspaceId,boardId:access.boardId};
-  openModal('Correct offsite note · '+row.name,
-   '<p class="note">Only the work note changes. The original and corrected text are retained in audit history.</p>'+
-   '<label>Work note<textarea name="note" required maxlength="500">'+e(row.workNote||'')+'</textarea></label>'+
+  const correctionLabel=timeTrackerWorkNoteLabel(row.location);
+  openModal('Correct '+correctionLabel.toLowerCase()+' · '+row.name,
+   '<p class="note">Only the note changes. The original and corrected text are retained in audit history.</p>'+
+   '<label>'+e(correctionLabel)+'<textarea name="note" required maxlength="500">'+e(row.workNote||'')+'</textarea></label>'+
    '<label>Reason<textarea name="reason" required maxlength="500"></textarea></label>',
    async fd=>{
     if(seq!==routeSerial||state.ttView!=='log'||state.boardId!==scope.boardId||auth.userId!==scope.userId||
      state.context?.workspace_id!==scope.workspaceId||!['System Admin','HR'].includes(state.ttAttendance?.access?.moduleRole))
      throw Error('Signed TimeTracker scope changed');
     await timeTrackerOjt.correctNote(scope,{recordId:row.id.slice(4),revision:row.revision,note:String(fd.get('note')||''),reason:String(fd.get('reason')||'')});
-    await loadTimeTracker();toast('Offsite note corrected.');
+    await loadTimeTracker();toast(correctionLabel+' corrected.');
    },{submitLabel:'Save note'});
   break;
  }
@@ -15464,7 +15475,7 @@ async function action(name,button){
   if(state.ttBusy||state.ttView!=='log'||state.view!=='board'||
      state.tab!=='attendance'||state.ttAttendance?.status!=='VERIFIED_READ')return;
   const snapshot=timeTrackerDisplaySnapshot();
-  const rows=filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(snapshot),ttLogFiltersSorted());
+  const rows=filterTimeTrackerLogRows(timeTrackerLogRowsWithLeave(snapshot,state.ttReportLeave?.data),ttLogFiltersSorted());
   if(!rows.length)return;
   const blob=new Blob([timeTrackerLogCsv(rows,timeTrackerLogOtDays(snapshot?.otRequests||[]))],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
@@ -19644,12 +19655,19 @@ root.addEventListener('change',event=>{
   const group=root.querySelector('#tt-note-wrap');
   const note=root.querySelector('#tt-note');
   if(group&&note){
-   const showHomeNote=event.target.value==='Offsite (Home)'&&
-    isTimeTrackerHomeNoteRequired(event.target.value,state.ttAttendance?.access?.email,state.ttAttendance?.access?.userId);
-   group.hidden=!showHomeNote;
-   note.required=showHomeNote;
-   if(!showHomeNote){const message=root.querySelector('#tt-work-plan-validation');if(message)message.hidden=true;note.removeAttribute('aria-invalid');note.setCustomValidity('');}
-   else note.setCustomValidity(note.value&&!note.value.trim()?'Work Plan is required for Offsite (Home).':'');
+   // CP-TT-FIELD-LOCATION-01: relabel the one note field for the chosen location.
+   const rule=timeTrackerWorkNoteRule(event.target.value,state.ttAttendance?.access?.email,state.ttAttendance?.access?.userId);
+   group.hidden=!rule.visible;
+   group.dataset.ttNoteKind=rule.kind||'';
+   note.required=rule.required;
+   note.placeholder=rule.placeholder;
+   note.rows=rule.kind==='field-location'?2:3;
+   const label=root.querySelector('#tt-note-label');
+   if(label)label.textContent=rule.label;
+   const message=root.querySelector('#tt-work-plan-validation');
+   if(message)message.textContent=rule.message;
+   if(!rule.visible){if(message)message.hidden=true;note.removeAttribute('aria-invalid');note.setCustomValidity('');}
+   else note.setCustomValidity(note.value&&!note.value.trim()?rule.message:'');
    const requirement=root.querySelector('#tt-note-requirement');
    if(requirement)requirement.textContent=note.required?' (required)':' (optional)';
   }
@@ -20150,10 +20168,16 @@ root.addEventListener('change',async event=>{
    state.ttOjtLocationSelection=String(event.target.value||'Office-Base Duty');
    const group=root.querySelector('#tt-ojt-note-wrap');
    const note=root.querySelector('#tt-ojt-note');
-   const show=state.ttOjtLocationSelection==='Offsite (Home)';
+   const rule=timeTrackerWorkNoteRule(state.ttOjtLocationSelection);
+   const show=rule.visible;
+   const message=root.querySelector('#tt-ojt-work-plan-validation');
    if(group)group.hidden=!show;
-   if(note)note.required=show;
-   if(!show){const message=root.querySelector('#tt-ojt-work-plan-validation');if(message)message.hidden=true;if(state.ttOjtError==='Work Plan is required for Offsite (Home).')state.ttOjtError='';}
+   if(note){note.required=rule.required;note.placeholder=rule.placeholder;note.rows=rule.kind==='field-location'?2:3;}
+   const label=root.querySelector('#tt-ojt-note-label');
+   if(label)label.textContent=rule.label;
+   if(message&&state.ttOjtError===message.textContent)state.ttOjtError='';
+   if(message)message.textContent=rule.message;
+   if(!show&&message)message.hidden=true;
   }
   return;
  }
@@ -20307,13 +20331,15 @@ root.addEventListener('input',event=>{
   if(event.target.readOnly)return;
   ttWorkNoteDraft.write(timeTrackerWorkNoteScope(timeTrackerOjtScope()?state.ttOjtSelected?.id||'':''),event.target.value);
   if(event.target.closest('[data-tt-react-clock]'))return;
-  event.target.setCustomValidity(event.target.required&&event.target.value&&!event.target.value.trim()?'Work Plan is required for Offsite (Home).':'');
+  // The rendered message already matches the chosen work location.
+  const noteMessage=root.querySelector('#tt-work-plan-validation')?.textContent||'';
+  event.target.setCustomValidity(event.target.required&&event.target.value&&!event.target.value.trim()?noteMessage:'');
   if(event.target.value.trim()){const message=root.querySelector('#tt-work-plan-validation');if(message)message.hidden=true;event.target.removeAttribute('aria-invalid');}
   return;
  }
  if(event.target.id==='tt-ojt-note'&&timeTrackerOjtScope()&&state.ttOjtSelected){
   ttWorkNoteDraft.write(timeTrackerWorkNoteScope(state.ttOjtSelected.id),event.target.value);
-  if(event.target.value.trim()){const message=root.querySelector('#tt-ojt-work-plan-validation');if(message)message.hidden=true;if(state.ttOjtError==='Work Plan is required for Offsite (Home).')state.ttOjtError='';}
+  if(event.target.value.trim()){const message=root.querySelector('#tt-ojt-work-plan-validation');if(message)message.hidden=true;if(message&&state.ttOjtError===message.textContent)state.ttOjtError='';}
   return;
  }
  if(event.target.matches('[data-board-hide-search]')){

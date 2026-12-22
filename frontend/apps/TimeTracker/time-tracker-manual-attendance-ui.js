@@ -1,4 +1,5 @@
 import {manualAttendanceToday,manualAttendanceDatePolicy,TT_MANUAL_LOCATIONS,buildManualAttendanceEntry} from './time-tracker-manual-attendance.js';
+import {timeTrackerWorkNoteRule} from '../../time-tracker-offsite-note.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(value,label,selected,disabled=false)=>'<option value="'+esc(value)+'"'+
  (value===selected?' selected':'')+(disabled?' disabled':'')+'>'+esc(label)+'</option>';
@@ -59,12 +60,18 @@ export function syncManualAttendanceForm(form,now=new Date()){
   modeField.hidden=true;modeField.style.display='none';
   outFields.hidden=true;outFields.style.display='none';
  }
- const offsite=form.elements.location.value==='Offsite (Home)';
+ // CP-TT-FIELD-LOCATION-01: label the note for the chosen work location.
+ const noteRule=timeTrackerWorkNoteRule(form.elements.location.value);
+ const offsite=noteRule.visible;
  const noteField=form.querySelector('[data-tt-manual-work-note]');
  const requiredBadge=form.querySelector('[data-tt-manual-note-required]');
- form.elements.workNote.required=offsite;
- if(noteField){noteField.hidden=!offsite;noteField.style.display=offsite?'':'none';}
- if(requiredBadge)requiredBadge.hidden=!offsite;
+ const noteLabel=form.querySelector('[data-tt-manual-note-label]');
+ form.elements.workNote.required=noteRule.required;
+ form.elements.workNote.placeholder=noteRule.visible?noteRule.placeholder:'';
+ if(noteLabel)noteLabel.textContent=noteRule.kind==='field-location'?noteRule.label:'Work note';
+ if(noteField){noteField.hidden=!offsite;noteField.style.display=offsite?'':'none';
+  noteField.dataset.ttNoteKind=noteRule.kind||'';}
+ if(requiredBadge)requiredBadge.hidden=!noteRule.required;
  const policyText=policy.activeAllowed?
   (completed?'Times are in Philippine Time. A completed log for today records a shift that has already ended; the employee cannot clock in again today.':
    'Times are in Philippine Time. An active clock-in appears on the employee’s Clock and closes automatically after 9 credited hours (plus any approved overtime).'):
@@ -83,7 +90,11 @@ export function manualAttendanceEditorModel({editor,now=new Date()}={}){
  const completed=status==='completed';
  const clockOutMode=completed?(d.clockOutMode||'standard'):'standard';
  const location=d.location||TT_MANUAL_LOCATIONS[0];
- const offsite=location==='Offsite (Home)';
+ // CP-TT-FIELD-LOCATION-01: same note field, labelled by the work location.
+ const noteRule=timeTrackerWorkNoteRule(location);
+ const offsite=noteRule.visible;
+ // This form has always said "Work note" for Offsite (Home); only field work is new.
+ const noteLabel=noteRule.kind==='field-location'?noteRule.label:'Work note';
  const capability=editor.capability||{};
  const activeReady=capability.activeReady===true;
  const historicalReady=capability.historicalReady===true;
@@ -102,11 +113,11 @@ export function manualAttendanceEditorModel({editor,now=new Date()}={}){
   policy.historicalAllowed?
    'Times are in Philippine Time. Past dates create completed historical records. Historical records never enter today’s auto-clockout queue.':
    'Select today or a past Philippine date. Future dates are not permitted.';
- return {today,d,date,policy,status,completed,clockOutMode,location,offsite,capability,activeReady,historicalReady,ready,warning,employee,policyText};
+ return {today,d,date,policy,status,completed,clockOutMode,location,noteRule,noteLabel,offsite,capability,activeReady,historicalReady,ready,warning,employee,policyText};
 }
 export function renderManualAttendanceEditor({editor,busy=false,error='',now=new Date()}={}){
  if(editor?.mode!=='manual')return '';
- const {today,d,date,policy,status,completed,clockOutMode,location,offsite,ready,warning,employee,policyText}=manualAttendanceEditorModel({editor,now});
+ const {today,d,date,policy,status,completed,clockOutMode,location,noteRule,noteLabel,offsite,ready,warning,employee,policyText}=manualAttendanceEditorModel({editor,now});
  const input=(label,name,type,value,attrs='')=>'<label class="tt-admin-field"><span>'+esc(label)+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
  return '<div class="tt-admin-editor-backdrop tt-manual-attendance-backdrop" data-tt-admin-backdrop>'+
  '<form id="tt-attendance-admin-form" class="tt-admin-editor" role="dialog" aria-modal="true" aria-labelledby="tt-admin-editor-title" aria-describedby="tt-manual-policy" data-tt-admin-dialog data-mode="manual" data-tt-manual-attendance>'+
@@ -134,7 +145,7 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
  '<div class="tt-admin-grid tt-admin-grid-two" data-tt-manual-out'+(completed&&clockOutMode==='actual'?'':' hidden style="display:none"')+'>'+
  input('Actual clock-out date','clockOutDate','date',completed&&clockOutMode==='actual'?(d.clockOutDate||date):'','min="'+esc(date)+'" max="'+today+'" '+(completed&&clockOutMode==='actual'?'required':'disabled'))+
  input('Actual clock-out time','clockOutTime','time',completed&&clockOutMode==='actual'?(d.clockOutTime||''):'',completed&&clockOutMode==='actual'?'required':'disabled')+'</div></div>'+
- '<label class="tt-admin-field tt-manual-work-note" data-tt-manual-work-note'+(offsite?'':' hidden style="display:none"')+'><span>Work note <span class="tt-manual-required" data-tt-manual-note-required'+(offsite?'':' hidden')+'>Required</span></span><textarea name="workNote" maxlength="500"'+(offsite?' required':'')+'>'+esc(d.workNote)+'</textarea></label>'+
+ '<label class="tt-admin-field tt-manual-work-note" data-tt-manual-work-note'+(offsite?'':' hidden style="display:none"')+' data-tt-note-kind="'+esc(noteRule.kind||'')+'"><span><span data-tt-manual-note-label>'+esc(noteLabel)+'</span> <span class="tt-manual-required" data-tt-manual-note-required'+(noteRule.required?'':' hidden')+'>Required</span></span><textarea name="workNote" maxlength="500"'+(noteRule.required?' required':'')+' placeholder="'+esc(offsite?noteRule.placeholder:'')+'">'+esc(d.workNote)+'</textarea></label>'+
  '<label class="tt-admin-field tt-manual-reason-field"><span>Reason for manual entry</span><textarea name="reason" maxlength="500" rows="2" required>'+esc(d.reason)+'</textarea></label>'+
  '<p class="tt-manual-policy" id="tt-manual-policy" data-tt-manual-policy>'+policyText+'</p>'+
  '</div></fieldset><footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">'+

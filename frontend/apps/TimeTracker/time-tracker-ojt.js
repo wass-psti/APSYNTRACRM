@@ -2,6 +2,7 @@
  * Selecting a name attributes attendance; it does not create another Auth account.
  * The signed PostgreSQL RPCs independently validate the shared account and intern roster.
  */
+import {timeTrackerWorkNoteRule} from '../../time-tracker-offsite-note.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** Existing verified company login: ojt@watchdogautomation.com.ph.
  * TimeTracker application role remains Employee; department is OJT.
@@ -307,7 +308,9 @@ export function renderTimeTrackerOjtClock({
  if(selected&&!attendance?.active)html+='<button type="button" class="secondary" data-action="tt-ojt-leave"'+disabled+
   '>Switch intern</button>';
  html+='</div>';
- const planError=error==='Work Plan is required for Offsite (Home).';
+ // CP-TT-FIELD-LOCATION-01: the note rule is shared with the signed clock screen.
+ const noteRule=timeTrackerWorkNoteRule(locationSelection);
+ const planError=!!noteRule.message&&error===noteRule.message;
  if(error&&!planError)html+='<p class="tt-ojt-error" role="alert">'+esc(error)+'</p>';
  if(success)html+='<p class="tt-ojt-success" role="status">'+esc(success)+'</p>';
  if(roster?.mode==='SHARED_DISABLED')
@@ -330,6 +333,7 @@ export function renderTimeTrackerOjtClock({
   return html+'</section>';
  }
  const active=attendance?.active||null;
+ const activeNoteRule=timeTrackerWorkNoteRule(active?.location);
  html+='<div class="tt-ojt-selected"><span class="tt-ojt-avatar">'+
    esc(selected.name[0]?.toUpperCase()||'O')+'</span><div><strong>'+
    esc(selected.name)+'</strong><small>Selected intern</small></div></div>'+
@@ -342,9 +346,9 @@ export function renderTimeTrackerOjtClock({
      locationOptions.map(v=>'<option value="'+esc(v)+'"'+
        (v===locationSelection?' selected':'')+'>'+esc(v)+'</option>').join('')+
      '</select>')+
-   (active?(active.location==='Offsite (Home)'?'<div class="tt-ojt-work-plan"><strong>Work Plan</strong><p>'+esc(active.workNote||'')+'</p></div>':''):
-    '<div id="tt-ojt-note-wrap"'+(locationSelection==='Offsite (Home)'?'':' hidden')+'><label for="tt-ojt-note">Work Plan (required)</label>'+
-    '<textarea id="tt-ojt-note"'+(locationSelection==='Offsite (Home)'?' required':'')+' maxlength="500" rows="3" aria-describedby="tt-ojt-work-plan-validation" placeholder="Describe your offsite work plan">'+esc(workPlanDraft)+'</textarea><p id="tt-ojt-work-plan-validation" class="tt-work-plan-validation" role="alert"'+(planError?'':' hidden')+'>Work Plan is required for Offsite (Home).</p></div>')+
+   (active?(activeNoteRule.visible?'<div class="tt-ojt-work-plan"><strong>'+esc(activeNoteRule.label)+'</strong><p>'+esc(active.workNote||'')+'</p></div>':''):
+    '<div id="tt-ojt-note-wrap"'+(noteRule.visible?'':' hidden')+' data-tt-note-kind="'+esc(noteRule.kind||'')+'"><label for="tt-ojt-note"><span id="tt-ojt-note-label">'+esc(noteRule.label)+'</span> (required)</label>'+
+    '<textarea id="tt-ojt-note"'+(noteRule.required?' required':'')+' maxlength="500" rows="'+(noteRule.kind==='field-location'?'2':'3')+'" aria-describedby="tt-ojt-work-plan-validation" placeholder="'+esc(noteRule.placeholder)+'">'+esc(workPlanDraft)+'</textarea><p id="tt-ojt-work-plan-validation" class="tt-work-plan-validation" role="alert"'+(planError?'':' hidden')+'>'+esc(noteRule.message)+'</p></div>')+
    (busy&&geoProgress?'<p class="tt-ojt-geo-progress" role="status" aria-live="polite">'+
      esc(geoProgress)+'</p>':'')+
    '<button type="button" class="tt-ojt-clock-button" data-action="tt-ojt-clock"'+disabled+'>'+

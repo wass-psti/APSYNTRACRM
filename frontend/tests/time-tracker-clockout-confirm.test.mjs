@@ -133,7 +133,10 @@ function controller({confirm,capture,reads=[],attendance=snapshot(),commit}={}){
   formatTimeTrackerAutoClockoutTime:v=>new Date(Date.parse(v)+288e5).toISOString().slice(11,16),errorMessage:e=>e.message,
   recordTimeTrackerGpsDiagnostic:()=>{},attendanceAuthFailure:()=>false,attendanceClockError:e=>e.message,
   restoreTimeTrackerClockPending:()=>{},moduleByBoardName:()=>({key:'timetracker'}),TT_LIVE_ATTENDANCE_WRITES_ACCEPTED:true,
-  isTimeTrackerHomeNoteRequired:()=>false,FormData:class{get(){return '';}},
+  isTimeTrackerHomeNoteRequired:()=>false,
+  // CP-TT-FIELD-LOCATION-01: the clock-in path reads the shared work-note rule.
+  timeTrackerWorkNoteRule:()=>({kind:null,visible:false,required:false,label:'Work Plan',placeholder:'',message:''}),
+  FormData:class{get(){return '';}},
   rememberTimeTrackerClockPending:c=>{state.ttClockPending=c;},clearTimeTrackerClockPending:()=>{state.ttClockPending=null;},
   attendanceSnapshotOutcome:s=>s.active?'STILL_ACTIVE':'CONFIRMED',ttWorkNoteDraft:{clear(){}},timeTrackerWorkNoteScope:()=>null};
  const src=cut('function reconcileTimeTrackerClock(','async function verifyTimeTrackerAttendance')+

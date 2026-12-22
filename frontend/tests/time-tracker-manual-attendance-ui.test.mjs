@@ -35,7 +35,8 @@ test('manual form defaults to an active same-day regular employee session',()=>{
 
 test('Offsite Home reveals a required work note while the regular office default keeps it out of the way',()=>{
  const html=render({location:'Offsite (Home)',workNote:'Working from home, coordinating with the client.'});
- assert.match(html,/data-tt-manual-work-note[^>]*><span>Work note <span class="tt-manual-required"[^>]*>Required/);
+ // CP-TT-FIELD-LOCATION-01: the label sits in its own span so field work can relabel it.
+ assert.match(html,/data-tt-manual-work-note[^>]*><span><span data-tt-manual-note-label>Work note<\/span> <span class="tt-manual-required"[^>]*>Required/);
  assert.match(html,/textarea name="workNote" maxlength="500" required/);
  assert.match(html,/Offsite – Home/);
  assert.doesNotMatch(html,/data-tt-manual-work-note hidden/);

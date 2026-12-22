@@ -4,7 +4,7 @@ import {formatTimeTrackerClock,formatTimeTrackerShortDateTime,formatTimeTrackerD
 /** Native signed TimeTracker Log. System Admin mutations use the dedicated signed RPC; other roles remain read-only. */
 import {TT_LOCATIONS,creditedAttendanceMs,completedLogWorkDurationMs,manilaClockMinutes} from './time-tracker-policy.js';
 import {expectedShift,shiftChangeInfo,timeTrackerArrival,timeTrackerLateMinutes,timeTrackerOtStartAt,timeTrackerShiftCreditStart} from './apps/TimeTracker/time-tracker-late-policy.js';
-import {filterMyAttendancePeriod} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217';
+import {filterMyAttendancePeriod} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
 import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
 import {mapFrame} from './time-tracker-map.js';
@@ -12,6 +12,8 @@ import {renderTimeTrackerAdminEditor,renderTimeTrackerAdminDeleteDialog,renderTi
 import {ojtClosureLabel,projectOjtAttendanceMetadata,timeTrackerOjtArrival} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOjtAdminEditor} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
 import {memberAvatarContent} from './member-avatars.js';
+import {timeTrackerWorkNoteLabel,isTimeTrackerFieldLocation} from './time-tracker-offsite-note.js';
+import {timeTrackerLogLeaveRows,timeTrackerReportLeaveLabel} from './apps/TimeTracker/time-tracker-report-leave.js';
 import {clockOutConfirmView} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
@@ -51,6 +53,18 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
  return [...standard,...ojtRows];
 }
 
+/** CP-TT-LOG-LEAVE-01: what the Log DISPLAYS — attendance plus approved leave.
+ *
+ * Mutation, selection and detail lookups keep using
+ * timeTrackerLogRowsForSnapshot, so a leave row can never be edited, deleted
+ * or clocked out: it is a projection of a Leave Manager decision, not a record.
+ */
+export function timeTrackerLogRowsWithLeave(snapshot,leave=null){
+ const rows=timeTrackerLogRowsForSnapshot(snapshot);
+ if(!leave)return rows;
+ return [...rows,...timeTrackerLogLeaveRows(leave,rows)];
+}
+
 /** Keep one open Log detail only while that signed record remains authorized.
  * Includes prefixed OJT sessions; never retains a stale or cross-role record.
  */
@@ -87,10 +101,11 @@ export const TT_LOG_INITIAL_FILTERS=Object.freeze({...TT_LOG_DEFAULT_FILTERS,vie
 const periods=[['all','All dates'],['today','Today'],
  ['last7','Last 7 days'],['week','This week'],['month','This month'],['custom','Custom range']];
 const statuses=[['all','All statuses'],['Active','Active'],
- ['Completed','Completed'],['Late','Late'],['Administrative closure','Administrative closure']];
+ ['Completed','Completed'],['Leave','On leave'],['Late','Late'],['Administrative closure','Administrative closure']];
 const sortModes=[['newest','Newest first'],['oldest','Oldest first']];
 const searchText=r=>[r.name,r.location,r.department,r.classification,r.status,
- manilaDay(r.clockIn),phtTime(r.clockIn),
+ manilaDay(r.clockIn),r.leave?'':phtTime(r.clockIn),
+ r.leave?'leave '+(r.statusLabel||r.leave.type||''):'',
  r.manualEntry?'manual entry '+r.manualEntry.addedByName:'']
  .map(x=>String(x??'').toLocaleLowerCase()).join(' ');
 
@@ -133,8 +148,10 @@ export function timeTrackerLogSummary(rows=[],now=new Date()){
  completed:eligible.filter(r=>r.status==='Completed').length,
  active:eligible.filter(r=>r.status==='Active').length,
  late:eligible.filter(r=>r.classification==='Late').length,
+ leave:eligible.filter(r=>r.leave).length,
+ // An approved paid leave day is counted hours even though nobody clocked in.
  creditedMs:eligible.reduce((total,r)=>total+(
-  r.status==='Completed'&&Number.isFinite(r.creditedMs)&&r.creditedMs>=0?
+  (r.status==='Completed'||r.leave)&&Number.isFinite(r.creditedMs)&&r.creditedMs>=0?
    r.creditedMs:0),0)
  });
 }
@@ -314,9 +331,13 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
   const status=row.status||'Unknown';
   // CP-TT-LOG-02: two independent columns so cards stack without gaps; the
   // offsite work note sits directly under the shift summary.
-  const note=(row.location==='Offsite (Home)'||row.noteHistory?.length)&&row.workNote?
-   '<section class="tt-record-card tt-record-note-card"><h4>Offsite work note</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p>'+
-   (row.isOjt&&row.location==='Offsite (Home)'&&row.noteCorrectionAvailable&&adminCanCreate&&!row.isReadOnly?'<button type="button" data-action="tt-ojt-note-correct" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Correct offsite note</button>':'')+'</section>':'';
+  // CP-TT-FIELD-LOCATION-01: the same stored note is an offsite work plan or
+  // the specific place of field work, depending on the record's location.
+  const noteLabel=isTimeTrackerFieldLocation(row.location)?timeTrackerWorkNoteLabel(row.location):'Offsite work note';
+  const noteCorrectable=row.location==='Offsite (Home)'||isTimeTrackerFieldLocation(row.location);
+  const note=(noteCorrectable||row.noteHistory?.length)&&row.workNote?
+   '<section class="tt-record-card tt-record-note-card"><h4>'+esc(noteLabel)+'</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p>'+
+   (row.isOjt&&noteCorrectable&&row.noteCorrectionAvailable&&adminCanCreate&&!row.isReadOnly?'<button type="button" data-action="tt-ojt-note-correct" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Correct '+esc(noteLabel.toLowerCase())+'</button>':'')+'</section>':'';
   const hoursCard=row.isOjt&&!row.shiftPolicy?'':logHoursCard(row,otDays);
   const otCard=logOvertimeCard(otDayFor(row,otDays),row.isOjt);
   return '<div class="tt-record-grid tt-record-columns">'+
@@ -380,8 +401,8 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<span><small>Department</small>'+esc(row.department||'Unassigned')+'</span>'+
     '<span><small>Location</small>'+esc(row.location||'Unspecified')+'</span>'+
     '<span><small>Arrival</small>'+esc(row.classification||'Unknown')+'</span></div>'+
-    (row.location==='Offsite (Home)'&&row.workNote?
-     '<p class="tt-log-offsite-note"><strong>Offsite Work Note</strong> '+esc(row.workNote)+'</p>':'')+
+    ((row.location==='Offsite (Home)'||isTimeTrackerFieldLocation(row.location))&&row.workNote?
+     '<p class="tt-log-offsite-note"><strong>'+esc(isTimeTrackerFieldLocation(row.location)?timeTrackerWorkNoteLabel(row.location):'Offsite Work Note')+'</strong> '+esc(row.workNote)+'</p>':'')+
     (row.manualEntry?'<p class="tt-log-manual-note" data-tt-manual-entry><strong>Manual entry</strong> '+
      esc(manualEntryBy(row.manualEntry))+' · Reason: '+esc(row.manualEntry.reason||'Not recorded')+'</p>':'')+
     '</section>'+
@@ -753,7 +774,35 @@ export function timeTrackerLogApprovedOtRecords(records=[],otRequests=[],otContr
  return matched;
 }
 
+/** CP-TT-LOG-LEAVE-01: an approved leave day, read-only and without clock times.
+ * It carries no checkbox and no detail dialog: there is no record to open. */
+const leaveRow=(r,query='')=>{
+ const hidden=query&&!searchText(r).includes(query.toLocaleLowerCase().trim());
+ const label=r.statusLabel||timeTrackerReportLeaveLabel(r);
+ const tone=r.leave?.conflict?'tt-log-badge-unknown':r.leave?.paid?'tt-log-badge-leave':'tt-log-badge-unpaid';
+ const hours=durationLabel(Number.isFinite(r.creditedMs)?r.creditedMs:0);
+ return '<tr class="tt-log-filterable tt-log-leave-row" data-record-id="'+esc(r.id)+
+  '" data-log-search="'+esc(searchText(r))+'" data-tt-leave="true"'+(hidden?' hidden':'')+'>'+
+  '<td class="tt-log-check-cell"></td>'+
+  '<td colspan="'+TT_LOG_COLUMNS.length+'"><div class="tt-log-row-summary tt-log-leave-summary">'+
+   '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'"><strong>—</strong>'+
+    '<span class="tt-log-leave-tag">On leave</span></span>'+
+   '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(r.name),r.ownerId)+
+    '</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+
+    '</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
+   '<span class="tt-log-row-location" title="Approved leave · no attendance recorded">Leave</span>'+
+   '<span class="tt-log-row-department" title="'+esc(r.department||'Unassigned')+'">'+esc(r.department||'Unassigned')+'</span>'+
+   '<span class="tt-log-row-arrival">—</span>'+
+   '<span class="tt-log-row-out">—</span>'+
+   '<span class="tt-log-row-regular" title="Approved leave counted as a regular shift"><strong>'+esc(hours)+'</strong></span>'+
+   '<span class="tt-log-row-overtime"><strong>'+esc(durationLabel(0))+'</strong></span>'+
+   '<span class="tt-log-row-duration" title="Approved leave counted as a regular shift">'+esc(hours)+'</span>'+
+   '<span class="tt-log-row-status"><span class="tt-log-badge '+tone+'" title="'+esc(label)+'">'+esc(label)+'</span></span>'+
+  '</div></td></tr>';
+};
+
 const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
+ if(r.leave)return leaveRow(r,query);
  const hidden=query&&!searchText(r).includes(query.toLocaleLowerCase().trim());
  const selected=gpsOptions.selectedIds?.includes(r.id)===true;
  const viewing=gpsOptions.expandedRecordIds?.includes(r.id)===true;
@@ -773,7 +822,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
    '<summary class="tt-log-row-summary" data-action="tt-log-open-detail" data-record-id="'+esc(r.id)+
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
    '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'"><strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
-    (r.location==='Offsite (Home)'&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+
+    ((r.location==='Offsite (Home)'||isTimeTrackerFieldLocation(r.location))&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+
     manualEntryBadge(r.manualEntry)+'</span>'+
    '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(r.name),r.ownerId)+'</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+'</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
    '<span class="tt-log-row-location" title="'+esc(r.location||'Unspecified')+'">'+esc(locationLabel(r.location||'Unspecified'))+'</span>'+
@@ -797,7 +846,8 @@ export function timeTrackerLogModel({records=[],scope='OWN_ATTENDANCE_ONLY',filt
  const visible=filterTimeTrackerLogRows(records,options,now);
  const approvedOtRecords=timeTrackerLogApprovedOtRecords(records,otRequests,otContractActive);
  const otDays=timeTrackerLogOtDays(otRequests);
- const editableVisible=visible.some(row=>!row.isOjt);
+ // CP-TT-LOG-LEAVE-01: leave rows are read-only, so they never count as selectable.
+ const editableVisible=visible.some(row=>!row.isOjt&&!row.leave);
  const standardSelected=selectedIds.filter(id=>rows.some(row=>row.id===id&&!row.isOjt));
  const query=String(options.search??'').slice(0,120);
  const summary=timeTrackerLogSummary(rows,now);
@@ -806,7 +856,7 @@ export function timeTrackerLogModel({records=[],scope='OWN_ATTENDANCE_ONLY',filt
  const scopeLabel=scope==='AUTHORIZED_WORKSPACE_TEAM'?'Authorized team history':'Your attendance history';
  const totals=timeTrackerLogSummary(safeRows(records).filter(r=>!options.date||manilaDay(r.clockIn)===options.date),now);
  const departments=[...new Set(safeRows(records).map(r=>r.department||'Unassigned'))].sort();
- const visibleStandard=visible.filter(r=>!r.isOjt);
+ const visibleStandard=visible.filter(r=>!r.isOjt&&!r.leave);
  const allSelected=visibleStandard.length>0&&visibleStandard.every(r=>standardSelected.includes(r.id));
  const someSelected=visibleStandard.some(r=>standardSelected.includes(r.id));
  const selectionLabel=allSelected?'true':someSelected?'mixed':'false';
