@@ -179,10 +179,26 @@ try {
     assert.ok(tidy, theme + "/" + width + " item figures and actions stay aligned");
     if (shots) await page.locator("#tl-section-items").screenshot({ path: `${shots}/items-${theme}-${width}.png` });
   }
-  for (const module of ["esi", "packing", "delivery", "po"]) {
+  // CP-TL-UI-COHERENCE-02: every module gets the formatting editor, and the
+  // textarea stays the single submitted description field behind it.
+  await page.setViewportSize({ width: 1440, height: 950 });
+  for (const module of ["esi", "packing", "delivery", "po", "payment"]) {
     await render({ module });
-    assert.equal(await page.locator(".tl-rich-editor").count(), 0, module);
-    assert.equal(await page.locator('textarea[name="lineDescription"]').count(), 1, module);
+    const expected = module === "payment" ? 0 : 1;
+    assert.equal(await page.locator(".tl-rich-editor").count(), expected, module);
+    assert.equal(await page.locator('textarea[name="lineDescription"]').count(), expected, module);
+    if (!expected) continue;
+    await page.locator(".tl-rich-editor").first().waitFor();
+    // The figures strip sits above a description that spans the row.
+    const geometry = await page.locator("[data-tradelink-line-item]").first().evaluate(row => {
+      const description = row.querySelector(".tl-ref-item-description").getBoundingClientRect();
+      const quantity = row.querySelector('[name="lineQuantity"]').getBoundingClientRect();
+      const bounds = row.getBoundingClientRect();
+      return { below: description.top >= quantity.bottom - 1, ratio: description.width / bounds.width,
+        descriptionTop: description.top, quantityBottom: quantity.bottom, width: bounds.width };
+    });
+    assert.ok(geometry.below && geometry.ratio > 0.9,
+      module + ": description spans the row below the figures " + JSON.stringify(geometry));
   }
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ status: "PASS", suite: "tradelink-rich-description" }));

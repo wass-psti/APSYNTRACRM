@@ -28,6 +28,10 @@ on:
       - 'scripts/priority5-style-browser.mjs'
       - 'scripts/cp-crm-dropdown-02a-browser.mjs'
       - 'scripts/cp-crm-modal-dropdown-browser.mjs'
+      - 'scripts/fixtures/frt-request-wizard.html'
+      - 'scripts/build-fund-tracker-react-wizard.mjs'
+      - 'frontend/apps/FundTracker/react-ui/**'
+      - 'frontend/fund-tracker-fonts.css'
       - 'scripts/cp-crm-fluid-layout-browser.mjs'
       - 'scripts/cp-crm-form-dismissal-browser.mjs'
       - 'frontend/styles.css'
@@ -69,6 +73,10 @@ on:
       - 'scripts/priority5-style-browser.mjs'
       - 'scripts/cp-crm-dropdown-02a-browser.mjs'
       - 'scripts/cp-crm-modal-dropdown-browser.mjs'
+      - 'scripts/fixtures/frt-request-wizard.html'
+      - 'scripts/build-fund-tracker-react-wizard.mjs'
+      - 'frontend/apps/FundTracker/react-ui/**'
+      - 'frontend/fund-tracker-fonts.css'
       - 'scripts/cp-crm-fluid-layout-browser.mjs'
       - 'scripts/cp-crm-form-dismissal-browser.mjs'
       - 'frontend/styles.css'
@@ -141,9 +149,10 @@ jobs:
         run: node scripts/build-priority5-styles.mjs --check
       - name: Run real Chromium dropdown acceptance
         run: node scripts/cp-crm-dropdown-02a-browser.mjs
-      - name: Build the Fund Tracker SolidJS and Project Leads presentations
+      - name: Build the Fund Tracker SolidJS, React wizard and Project Leads presentations
         run: |
           npm run build:fund-tracker-solid
+          node scripts/build-fund-tracker-react-wizard.mjs
           npm run build:project-leads-react
       - name: Verify dropdowns above CRM and native dialogs
         run: |

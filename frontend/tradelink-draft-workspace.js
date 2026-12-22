@@ -1587,30 +1587,59 @@ function descriptionSummary(value){
  const line=tradeLinkPlainDescription(value).split('\n').map(text=>text.trim()).find(Boolean)||'';
  return line.length>160?line.slice(0,157).trimEnd()+'…':line;
 }
-/** Quotation item: quantity, price and total stay on one strip above a
- * full-width description, so a long description can never push them aside.
- * The textarea remains the form field; the React host mounts the formatting
- * editor beside it and the plain field stays usable if that host is missing.
+/** Every document item uses one layout: quantity, price, unit, serial and the
+ * line total sit on a strip above a full-width description, so a long
+ * description can never push them aside. The textarea remains the form field;
+ * the React host mounts the formatting editor beside it, and the plain field
+ * stays usable if that host is missing. Per-type fields, required flags and
+ * hidden states are the ones each document module already used.
  */
-function renderQuotationLineItem(item,currency,index,lineId){
- const note=item.kind==='note',label=(note?'Note ':'Item ')+String(index+1);
- const amount=note||String(item.unitPrice??'')===''?null:tradeLinkLineAmount(item);
- const number=(caption,name,value,placeholder,className)=>
-  '<label class="tl-draft-field '+className+'"><span class="sr-only">'+escape(label+' '+caption[0].toLowerCase()+caption.slice(1))+'</span>'+
+function renderRichLineItem(item,type,currency,index,lineId,includePricing){
+ const note=item.kind==='note';
+ const physical=type==='packing'||type==='delivery';
+ const priced=['esi','quotation','po'].includes(type);
+ const deliveryPriced=type==='delivery'&&includePricing===true;
+ const showPrice=priced||deliveryPriced;
+ const showPriceField=!(physical&&type!=='delivery');
+ const showTotal=showPrice||type==='delivery';
+ const label=(note?'Note ':'Item ')+String(index+1);
+ const quantityRequired=physical||priced;
+ const amount=note?null:
+  deliveryPriced?(tradeLinkExactLineCents(item.quantity,item.unitPrice)===null?null:
+   formatTradeLinkCents(tradeLinkExactLineCents(item.quantity,item.unitPrice))):
+  String(item.unitPrice??'')===''?null:
+  (tradeLinkLineAmount(item)===null?null:formatTradeLinkAmount(tradeLinkLineAmount(item)));
+ const quantity=item.quantity??(note?'':'1');
+ const unitPrice=item.unitPrice??(type==='delivery'?'0.00':'');
+ const number=(caption,name,value,placeholder,className,required,hidden)=>
+  '<label class="tl-draft-field '+className+'"'+(hidden?' hidden':'')+'><span class="sr-only">'+
+   escape(label+' '+caption[0].toLowerCase()+caption.slice(1))+'</span>'+
    '<span class="tl-ref-item-label" aria-hidden="true">'+escape(caption)+'</span>'+
    '<input name="'+name+'" type="number" min="0" max="1000000000" step="any" value="'+escape(value)+
-   '" placeholder="'+placeholder+'" required></label>';
+   '" placeholder="'+placeholder+'"'+(required?' required':'')+'></label>';
+ const text=(caption,name,value,className,attrs)=>
+  '<label class="tl-draft-field '+className+'"><span class="sr-only">'+escape(label+' '+caption.toLowerCase())+'</span>'+
+   '<span class="tl-ref-item-label" aria-hidden="true">'+escape(caption)+'</span>'+
+   '<input name="'+name+'" value="'+escape(value)+'" '+attrs+'></label>';
  return '<div class="tl-reference-line-item tl-rich-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
   '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
   '<span class="tl-ref-item-index" aria-label="'+escape(label)+'">'+escape(index+1)+'</span>'+
   (note?'<strong class="tl-rich-note-title">Note</strong>'+
-   '<input type="hidden" name="lineQuantity" value=""><input type="hidden" name="lineUnitPrice" value="">':
-   number('Quantity','lineQuantity',item.quantity??'1','Enter quantity','tl-ref-item-quantity')+
-   number('Unit price ('+currency+')','lineUnitPrice',item.unitPrice??'','Enter unit price','tl-ref-item-price')+
-   '<div class="tl-rich-line-total"><span class="tl-ref-item-label" aria-hidden="true">Line total</span>'+
-    '<output class="tl-ref-item-total" data-tradelink-line-total aria-label="Line amount">'+
-    (amount===null?'—':escape(formatTradeLinkAmount(amount))+' '+escape(currency))+'</output></div>')+
-  '<input type="hidden" name="lineUnit" value="'+escape(note?'':item.unit??'')+'">'+
+   '<input type="hidden" name="lineQuantity" value="">'+
+   (physical?'':'<input type="hidden" name="lineUnitPrice" value="">')+
+   '<input type="hidden" name="lineUnit" value="">':
+   number('Quantity','lineQuantity',quantity,'Enter quantity','tl-ref-item-quantity',quantityRequired,false)+
+   (showPriceField?number('Unit price ('+currency+')','lineUnitPrice',unitPrice,'Enter unit price',
+     'tl-ref-item-price',showPrice,type==='delivery'&&!deliveryPriced):'')+
+   (physical?text('Unit','lineUnit',item.unit??'','tl-ref-item-unit','maxlength="120" placeholder="Enter unit"'):
+    '<input type="hidden" name="lineUnit" value="'+escape(item.unit??'')+'">')+
+   (showTotal?'<div class="tl-rich-line-total"'+(type==='delivery'&&!deliveryPriced?' hidden':'')+'>'+
+     '<span class="tl-ref-item-label" aria-hidden="true">Line total</span>'+
+     '<output class="tl-ref-item-total" data-tradelink-line-total aria-label="Line amount">'+
+     (amount===null?'—':escape(amount)+' '+escape(currency))+'</output></div>':''))+
+  (type==='delivery'&&note?'<input type="hidden" name="lineSerialNumber" value="">':'')+
+  (type==='delivery'&&!note?'<div class="tl-rich-line-serial" data-tl-delivery-serial'+(deliveryPriced?' hidden':'')+'>'+
+    field('Serial No.','lineSerialNumber',item.serialNumber??'','maxlength="120"','Serial No.')+'</div>':'')+
   lineItemActions(label,index)+
   '<div class="tl-draft-field tl-ref-item-description">'+
    '<span class="sr-only">'+escape(label)+' description</span>'+
@@ -1634,47 +1663,8 @@ function lineItemActions(label,index){
 }
 /** Render one existing or newly added item; all untrusted fields are escaped. */
 export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='PHP',index=0,includePricing=false){
- const physical=type==='packing'||type==='delivery',priced=['esi','quotation','po'].includes(type);
- const deliveryPriced=type==='delivery'&&includePricing===true;
- const showPrice=priced||deliveryPriced;
- const note=item.kind==='note';
- const label=(note?'Note ':'Item ')+String(index+1);
- const req=(physical||priced)?' required':'';
- const desc=escape(item.description??'');
  const lineId=String(item.id||globalThis.crypto.randomUUID());
- if(type==='quotation')return renderQuotationLineItem(item,currency,index,lineId);
- const quantity=item.quantity??(note?'':'1'),unitPrice=item.unitPrice??(type==='delivery'?'0.00':'');
- return '<div class="tl-reference-line-item'+(note?' tl-reference-note-row':'')+'" data-tradelink-line-item>'+
-  '<div class="tl-ref-item-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</div>'+
-  '<span class="tl-ref-item-index" aria-label="'+escape(label)+'">'+escape(index+1)+'</span>'+
-  '<label class="tl-draft-field tl-ref-item-description"><span class="sr-only">'+escape(label)+' description</span>'+
-   '<span class="tl-ref-item-label" aria-hidden="true">'+escape(label)+' description</span>'+
-   '<textarea name="lineDescription" maxlength="'+TRADELINK_MAX_DESCRIPTION_CHARS+'" rows="2" placeholder="'+(note?'Enter item note':'Enter item description')+'" required>'+desc+'</textarea></label>'+
-  (note?
-   '<input type="hidden" name="lineQuantity" value="">'+
-   (physical?'':'<input type="hidden" name="lineUnitPrice" value="">')+
-   '<input type="hidden" name="lineUnit" value="">':
-   '<label class="tl-draft-field tl-ref-item-quantity"><span class="sr-only">'+escape(label)+' quantity</span>'+
-    '<span class="tl-ref-item-label" aria-hidden="true">Quantity</span>'+
-    '<input name="lineQuantity" type="number" min="0" max="1000000000" step="any" value="'+escape(quantity)+'" placeholder="Enter quantity"'+req+'></label>'+
-   (physical&&type!=='delivery'?'':
-    '<label class="tl-draft-field tl-ref-item-price"'+(type==='delivery'&&!deliveryPriced?' hidden':'')+'><span class="sr-only">'+escape(label)+' unit price ('+escape(currency)+')</span>'+
-    '<span class="tl-ref-item-label" aria-hidden="true">Unit price ('+escape(currency)+')</span>'+
-    '<input name="lineUnitPrice" type="number" min="0" max="1000000000" step="any" value="'+escape(unitPrice)+'" placeholder="Enter unit price"'+(showPrice?' required':'')+'></label>')+
-   (physical?
-    '<label class="tl-draft-field tl-ref-item-unit"><span class="sr-only">'+escape(label)+' unit</span>'+
-     '<span class="tl-ref-item-label" aria-hidden="true">Unit</span>'+
-     '<input name="lineUnit" value="'+escape(item.unit??'')+'" maxlength="120" placeholder="Enter unit"></label>':
-    '<input type="hidden" name="lineUnit" value="'+escape(item.unit??'')+'">'))+
-  (type==='delivery'&&note?'<input type="hidden" name="lineSerialNumber" value="">':'')+
-  (type==='delivery'&&!note?'<div data-tl-delivery-serial'+(deliveryPriced?' hidden':'')+'>'+
-    field('Serial No.','lineSerialNumber',item.serialNumber??'','maxlength="120"','Serial No.')+'</div>':'')+
-  ((showPrice||type==='delivery')&&!note?'<output class="tl-ref-item-total" data-tradelink-line-total aria-label="Line amount"'+(type==='delivery'&&!deliveryPriced?' hidden':'')+'>'+
-   (deliveryPriced?(tradeLinkExactLineCents(item.quantity,item.unitPrice)===null?'—':formatTradeLinkCents(tradeLinkExactLineCents(item.quantity,item.unitPrice))+' '+escape(currency)):(tradeLinkLineAmount(item)===null?'—':escape(formatTradeLinkAmount(tradeLinkLineAmount(item)))+' '+escape(currency)))+'</output>':'')+
-  lineItemActions(label,index)+
-  '<input type="hidden" name="lineKind" value="'+(note?'note':'item')+'">'+
-  '<input type="hidden" name="lineId" value="'+escape(lineId)+'">'+
-  '</div>';
+ return renderRichLineItem(item,type,currency,index,lineId,includePricing);
 }
 /** Snapshot in-memory editor rows without creating records or using storage. */
 export function snapshotTradeLinkDraftLineItems(form){

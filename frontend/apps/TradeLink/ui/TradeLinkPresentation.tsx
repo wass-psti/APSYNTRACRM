@@ -1,6 +1,7 @@
 import { createElement as h, type ComponentProps, type ReactNode } from "react";
 import { AppIcon, type AppIconName } from "../../../react/ui/AppIcon";
 import { Button } from "../../../react/ui/Button";
+import { TradeLinkMark } from "../../../react/ui/TradeLinkMark";
 
 const tabs: Record<string, AppIconName> = {
   create: "plus", documents: "documents", activity: "activity",
@@ -101,8 +102,10 @@ export function renderTradeLinkPresentation(
   const parent = node.parentElement;
   let icon: AppIconName | undefined;
 
-  if (node.matches(".tl-reference-logo")) icon = "brand";
-  else if (node.matches(".tl-module-short")) {
+  // The portal mark is the application's own artwork, not a generic icon.
+  if (node.matches(".tl-reference-logo"))
+    return h(tag, props, <TradeLinkMark size={26} />);
+  if (node.matches(".tl-module-short")) {
     const name = parent?.getAttribute("data-tl-module-nav") || "";
     if (Object.hasOwn(modules, name)) icon = modules[name];
   } else if (node.matches(".tl-module-chevron")) icon = "chevron-right";

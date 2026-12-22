@@ -16,14 +16,26 @@ try {
         hasTouch: width < 500,
       });
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      const startupDiagnostics = [];
+      page.on("pageerror", (error) => {
+        errors.push(error.message);
+        startupDiagnostics.push(`page error: ${error.stack || error.message}`);
+      });
+      page.on("console", (message) => {
+        if (message.type() === "error") startupDiagnostics.push(`console: ${message.text()}`);
+      });
+      page.on("response", (response) => {
+        if (response.status() >= 400) startupDiagnostics.push(`HTTP ${response.status()}: ${response.url()}`);
+      });
+      page.on("requestfailed", (request) => {
+        startupDiagnostics.push(`failed request: ${request.url()} (${request.failure()?.errorText})`);
+      });
       await page.route("**/*", async (route) => {
         const address = new URL(route.request().url());
         if (
           address.origin !== base ||
-          !/^\/(frontend|scripts\/fixtures)\/[a-z0-9_./-]+\.(js|css|html)$/i.test(
-            address.pathname,
-          )
+          !(/^\/(frontend|scripts\/fixtures)\/[a-z0-9_./-]+\.(js|css|html)$/i.test(address.pathname) ||
+            /^\/frontend\/assets\/fonts\/[a-z0-9_.-]+\.woff2$/i.test(address.pathname))
         )
           return route.abort();
         try {
@@ -33,14 +45,26 @@ try {
               ? "text/javascript"
               : address.pathname.endsWith(".css")
                 ? "text/css"
-                : "text/html",
+                : address.pathname.endsWith(".woff2")
+                  ? "font/woff2"
+                  : "text/html",
           });
         } catch {
           return route.fulfill({ status: 404 });
         }
       });
       await page.goto(url);
-      await page.waitForFunction(() => window.__wizardReady);
+      try {
+        await page.waitForFunction(() => window.__wizardReady);
+      } catch (cause) {
+        const state = await page.evaluate(() => ({
+          readyState: document.readyState,
+          wizardReady: window.__wizardReady ?? null,
+          wizardFields: document.querySelectorAll("[data-frt-step]").length,
+          enhancedWizard: typeof window.__setWizardStep === "function",
+        }));
+        throw new Error(`Fund Request fixture did not initialize at ${width}px (${theme}): ${JSON.stringify(state)}\n${startupDiagnostics.join("\n")}`, { cause });
+      }
       await page.evaluate(async (theme) => {
         document.documentElement.dataset.apsMondayTheme = theme;
         const { startSelectExperience } =

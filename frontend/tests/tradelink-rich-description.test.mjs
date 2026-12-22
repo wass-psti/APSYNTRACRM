@@ -70,14 +70,38 @@ test('a formatted description passes through Save unchanged in the existing fiel
  assert.equal(draft.items[0].description,formatted);
 });
 
-test('Quotation places figures before a full-width description; other modules keep their layout',()=>{
+test('every module places figures before a full-width formatted description',()=>{
  const html=renderTradeLinkDraftLineItem({id:'a',kind:'item',description:'\nX <b>',quantity:2,unitPrice:5},'quotation');
  assert.ok(html.indexOf('lineQuantity')<html.indexOf('lineUnitPrice')&&html.indexOf('lineUnitPrice')<html.indexOf('lineDescription'));
  assert.match(html,/data-tl-rich-description[^>]*required>\n\nX &lt;b&gt;<\/textarea>/);
  assert.match(html,/data-tradelink-line-total aria-label="Line amount">10\.00 PHP/);
  assert.match(renderTradeLinkDraftLineItem({id:'a',description:'X'},'quotation'),/aria-label="Line amount">—/);
- for(const type of ['esi','packing','delivery','payment','po'])
-  assert.doesNotMatch(renderTradeLinkDraftLineItem({id:'a',description:'X'},type),/tl-rich/,type);
+ // CP-TL-UI-COHERENCE-02: the formatting editor is the layout for all six modules.
+ for(const type of ['esi','packing','delivery','payment','po']){
+  const row=renderTradeLinkDraftLineItem({id:'a',description:'X'},type);
+  assert.match(row,/tl-rich-line-item/,type);
+  assert.match(row,/data-tl-rich-description/,type);
+  assert.ok(row.indexOf('lineQuantity')<row.indexOf('lineDescription'),type);
+ }
+});
+
+test('per-module item fields, required flags and hidden states are unchanged',()=>{
+ const packing=renderTradeLinkDraftLineItem({id:'a',description:'X',unit:'box'},'packing');
+ assert.doesNotMatch(packing,/name="lineUnitPrice"/);
+ assert.match(packing,/name="lineUnit" value="box" maxlength="120"/);
+ assert.doesNotMatch(packing,/data-tradelink-line-total/);
+ const delivery=renderTradeLinkDraftLineItem({id:'a',description:'X'},'delivery');
+ assert.match(delivery,/class="tl-draft-field tl-ref-item-price" hidden/);
+ assert.match(delivery,/data-tl-delivery-serial(?! hidden)/);
+ assert.match(delivery,/class="tl-rich-line-total" hidden/);
+ const priced=renderTradeLinkDraftLineItem({id:'a',description:'X'},'delivery','PHP',0,true);
+ assert.doesNotMatch(priced,/class="tl-draft-field tl-ref-item-price" hidden/);
+ assert.match(priced,/data-tl-delivery-serial hidden/);
+ const note=renderTradeLinkDraftLineItem({id:'a',kind:'note',description:'N'},'packing');
+ assert.doesNotMatch(note,/name="lineUnitPrice"/);
+ assert.match(note,/<input type="hidden" name="lineQuantity" value="">/);
+ const esiNote=renderTradeLinkDraftLineItem({id:'a',kind:'note',description:'N'},'esi');
+ assert.match(esiNote,/<input type="hidden" name="lineUnitPrice" value="">/);
 });
 
 test('reviewer view and print output show the same formatted description',()=>{

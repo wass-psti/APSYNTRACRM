@@ -75,7 +75,10 @@ try {
 
   assert.equal(initial.renderer, "react");
   assert.equal(await page.locator('[data-tl-tab="documents"] svg[data-app-icon="documents"]').count(), 1);
-  assert.equal(await page.locator('.tl-reference-logo svg[data-app-icon="brand"]').count(), 1);
+  const portalMark = page.locator('.tl-reference-logo svg[data-app-icon="tradelink-mark"]');
+  assert.equal(await portalMark.count(), 1, "TradeLink must render its own application mark.");
+  assert.equal(await portalMark.getAttribute("aria-hidden"), "true");
+  assert.equal(await page.locator('.tl-reference-logo svg[data-app-icon="brand"]').count(), 0);
   assert.equal(await page.locator('[data-action="tradelink-draft-submit"][data-slot="button"] svg[data-app-icon="save"]').count(), 1);
   assert.equal(await page.locator('[data-action="tradelink-draft-move-line"] svg[data-app-icon="arrow-up"]').count(), 1);
   assert.equal((await page.locator('[data-tl-tab="documents"]').innerText()).trim(), "All Documents");
@@ -163,7 +166,7 @@ try {
 
   await page.evaluate(() => {
     const description = document.querySelector('textarea[name="lineDescription"]');
-    // The Quotation field hands focus to its formatting editor.
+    // The description field hands focus to its formatting editor.
     description.focus();
     const surface = description.closest(".tl-ref-item-description").querySelector(".tl-rich-surface");
     const text = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT).nextNode();
@@ -259,7 +262,8 @@ try {
     const lineDescription = page.locator('textarea[name="lineDescription"]');
     assert.equal(await lineDescription.inputValue(), "Test item",
       "Every document type must retain its editable multiline item description.");
-    const writable = type === "quotation" ? page.locator(".tl-rich-surface") : lineDescription;
+    const writable = page.locator("[data-tradelink-line-item] .tl-rich-surface");
+    assert.equal(await writable.count(), 1, "Every document type must mount its rich description editor: " + type);
     await writable.fill("Edited " + type);
     await page.evaluate(async documentType => {
       await window.__tlSync({
