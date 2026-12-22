@@ -39,6 +39,13 @@ jobs:
           CP_TT_OT_CUMULATIVE_REPLAY: '1'
           CP_TT_CRM_02A8_KEEP_STACK: '1'
         run: node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Fetch the pinned performance control
+        if: github.head_ref == 'kelly/material-sourcing-entry-performance'
+        env:
+          BASE: da3ac284c58220508a10813e5217245d51d382c5
+        run: |
+          git fetch --depth=1 origin "$BASE"
+          echo "MRH_PERFORMANCE_BASELINE=$BASE" >> "$GITHUB_ENV"
       - name: Verify signed create, edit, file bytes and access
         run: |
           set -euo pipefail

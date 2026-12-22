@@ -22,7 +22,7 @@ function setup(pages){
  const opts={auth,userId,workspaceId,api:{rpc:async(name,args)=>{
   calls.push({name,args});
   if(name==='material_request_hub_bootstrap'){
-   const role=String(pages[0]?.role||'REQUESTOR').toUpperCase();
+   const role=String(pages.find(value=>value?.role)?.role||'REQUESTOR').toUpperCase();
    return {workspaceId,role,capabilities:capabilities[role]};
   }
   const result=pages.shift();if(result instanceof Error)throw result;return result;
@@ -187,5 +187,49 @@ test('a real identity change still rejects signed entry and never retries old sc
   return result;
  };
  await assert.rejects(readMaterialSourcingEntry(s.opts),error=>error.status===403);
- assert.equal(s.calls.length,1);
+ // The already-started independent bootstrap is harmless; no new page
+ // or board read may proceed under the former scope.
+ assert.deepEqual(s.calls.map(({name})=>name),['mrh_native_ordinary_page','material_request_hub_bootstrap']);
+ assert.equal(s.fullCalls(),0);
+});
+
+test('initial page and bootstrap overlap without publishing unauthenticated records',async()=>{
+ const s=setup([page(1),page(2)]);
+ const run=s.opts.api.rpc;
+ let releasePage,releaseBootstrap;
+ const pageGate=new Promise(resolve=>{releasePage=resolve;});
+ const bootstrapGate=new Promise(resolve=>{releaseBootstrap=resolve;});
+ const started=[];
+ s.opts.api.rpc=async(name,args)=>{
+  started.push(name);
+  if(name==='material_request_hub_bootstrap')await bootstrapGate;
+  else if(args.p_after_id===null)await pageGate;
+  return run(name,args);
+ };
+ const detail=readMaterialSourcingEntry(s.opts);
+ assert.deepEqual(started,['mrh_native_ordinary_page','material_request_hub_bootstrap']);
+ releaseBootstrap();
+ releasePage();
+ assert.deepEqual((await detail).items.map(item=>item.id),[id(1),id(2)]);
+ assert.equal(s.fullCalls(),0);
+ assert.deepEqual(started,['mrh_native_ordinary_page','material_request_hub_bootstrap','mrh_native_ordinary_page']);
+});
+
+test('board presentation checks edit/manage only after the full signed snapshot',async()=>{
+ const s=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
+ const run=s.opts.readFullBoard;
+ let completed=false;
+ s.opts.readFullBoard=async()=>{
+  const board=await run();
+  completed=true;
+  return board;
+ };
+ let confirmations=0;
+ s.opts.confirmBoardPresentation=async()=>{
+  assert.equal(completed,true);
+  assert.equal(s.calls.at(-1).args.p_limit,1,'permission check starts alongside the final signed receipt');
+  confirmations++;
+ };
+ await readMaterialSourcingEntry(s.opts);
+ assert.equal(confirmations,1);
 });
