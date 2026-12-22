@@ -176,3 +176,17 @@ test('unknown RPC remains conservative and invalidates cached snapshots',async()
  await api.boardCached(boardId,scope);
  assert.equal(calls.filter(c=>c.path.endsWith('/wm_get_board_shell')).length,2);
 });
+
+test('native Material Sourcing entry receipts remain fresh without evicting the signed board snapshot',async()=>{
+ const {api,calls}=fixture();
+ const page={p_after_position:null,p_after_id:null,p_limit:1};
+ await api.boardCached(boardId,scope);
+ const boardGeneration=api.boardReadGeneration;
+ const contextGeneration=api.contextReadGeneration;
+ await Promise.all([api.rpc('mrh_native_ordinary_page',page),api.rpc('mrh_native_ordinary_page',page)]);
+ assert.equal(calls.filter(c=>c.path.endsWith('/mrh_native_ordinary_page')).length,2,'each receipt must independently reach server');
+ assert.equal(api.boardReadGeneration,boardGeneration);
+ assert.equal(api.contextReadGeneration,contextGeneration);
+ await api.boardCached(boardId,scope);
+ assert.equal(calls.filter(c=>c.path.endsWith('/wm_get_board_shell')).length,1);
+});

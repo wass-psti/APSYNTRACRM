@@ -55,6 +55,14 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
      page.board.workspace_id!==workspaceId||page.board.name!=='Material Request Hub'||page.board.status!=='active'||
      !Array.isArray(page.groups)||page.groups.length!==1||page.groups[0].id!==MATERIAL_SOURCING_GROUP.id||
      page.groups[0].board_id!==MATERIAL_SOURCING_BOARD_ID||page.groups[0].title!==MATERIAL_SOURCING_GROUP.title)invalid();
+  // The first signed receipt has verified independent Board VIEW. The full
+  // Board snapshot and optional MRH bootstrap are independently authorized.
+  // Keep the fresh Material snapshot semantics without evicting shared context.
+  let fullRead=null;
+  if(!cursor&&page.boardView){
+   api.invalidateBoardCache?.(MATERIAL_SOURCING_BOARD_ID,{invalidateContext:false});
+   fullRead=read(readFullBoard).then(data=>({data}),error=>({error}));
+  }
   if(!roleCapabilities){
    let bootstrap=null,roleLookupUnavailable=false;
    try{bootstrap=await rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});}
@@ -84,8 +92,10 @@ async function readEntrySnapshot({api,auth,userId,workspaceId,readFullBoard,isCu
    }
   }else if(materialBoardView!==page.boardView)invalid();
   if(!cursor&&page.boardView){
-   const full=await read(readFullBoard);
+   const result=await fullRead;
    check();
+   if(result.error)throw result.error;
+   const full=result.data;
    if(full?.board?.id!==MATERIAL_SOURCING_BOARD_ID||full.board.workspace_id!==workspaceId)invalid();
    // A second signed entry receipt prevents a grant revoked during full read
    // from being treated as a current application entry.

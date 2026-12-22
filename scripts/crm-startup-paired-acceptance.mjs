@@ -46,7 +46,12 @@ const packageRoot=resolve(process.env.CRM_STARTUP_OUTPUT);
 const manifest=JSON.parse(await readFile(resolve(packageRoot,'manifest.json'),'utf8'));
 const entry=manifest.entries.find(([name])=>name==='startup-0')?.[1];
 assert.match(entry,/^startup-0-[A-Za-z0-9_-]+\.js$/);
-assert.equal(changed.length,0,'This pilot changes no production source; package selection is disposable-only');
+assert.deepEqual(changed.sort(),[
+  'frontend/apps/MaterialSourcing/native-entry.js',
+  'frontend/data.js',
+  'frontend/tests/board-session-cache.test.mjs',
+  'frontend/tests/material-sourcing-native-entry.test.mjs',
+],'Only the isolated Material entry candidate and its regression tests may differ from the deployed control');
 assert.equal(manifest.packaged[0],1,'Expected exactly one conservative package');
 console.log('CRM_STARTUP_PACKAGE '+JSON.stringify(manifest));
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
