@@ -175,6 +175,7 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
   const checks=await runNode(root,'scripts/run-release-browser-checks.mjs',[origin],
    {CHROME_BIN:process.env.CHROME_BIN||chromium.executablePath()});
   const ready=Boolean(timing&&timing.improvement>=.30&&timing.logAfter<=timing.logBefore&&
+   timing.usableLogAfter<=timing.usableLogBefore&&
    appChecks.length===5&&appChecks.every(row=>row.passed)&&checks.code===0);
   console.log('TT_STAGING_GATE '+JSON.stringify({ready,appChecks,timing,releaseBrowserPassed:checks.code===0}));
   if(!ready)process.exitCode=1;
@@ -234,6 +235,42 @@ async function checkSignedApps({page,attendanceId,standaloneId,entry}){
  return out;
 }
 
+const logReads=Object.freeze({
+ directory:'list_module_directory',
+ moduleState:'list_module_state',
+ latePolicy:'timetracker_late_policy_snapshot',
+ shared:'timetracker_shared_read_snapshot',
+});
+const roundMs=value=>Math.round(value*10)/10;
+
+// Times are read only after the usable row is recorded. The browser's
+// navigation time origin aligns the request trace with its DOM marks.
+async function signedLogReadTimes(observed,{timeOrigin,click,ready}){
+ const snapshotReady=timeOrigin+ready;
+ const clickAt=timeOrigin+click;
+ const measured={};
+ for(const [label,rpc] of Object.entries(logReads)){
+  const matches=observed
+   .filter(row=>row.name===rpc)
+   .map(({request})=>({request,...request.timing()}))
+   .filter(row=>Number.isFinite(row.startTime)&&row.startTime>=timeOrigin&&row.startTime<=snapshotReady);
+  assert.equal(matches.length,1,'Exactly one signed Log snapshot request before readiness: '+label);
+  const row=matches[0];
+  const response=await row.request.response();
+  assert.equal(response?.status(),200,'Successful signed Log response: '+label);
+  assert.ok(Number.isFinite(row.responseEnd)&&row.responseEnd>=0,'Complete signed Log resource timing: '+label);
+  const endAt=row.startTime+row.responseEnd;
+  measured[label]={
+   elapsed:roundMs(row.responseEnd),
+   startedAfterClick:roundMs(row.startTime-clickAt),
+   endedAfterClick:roundMs(endAt-clickAt),
+   remainingAtClick:roundMs(Math.max(0,endAt-Math.max(clickAt,row.startTime))),
+  };
+ }
+ const latestEnd=Math.max(...Object.values(measured).map(row=>row.endedAfterClick));
+ return {measured,afterLastMeasuredRead:roundMs(ready-click-latestEnd)};
+}
+
 async function compareClock(page,attendanceId){
  const clock='#/time-tracker/view/clock',log='#/time-tracker/view/log';
  const clockControl=page.locator('.tt-application[data-tt-view="clock"] #tt-clock-form .tt-start-button').first();
@@ -287,7 +324,7 @@ async function compareClock(page,attendanceId){
   },true);
  },{attendanceId});
  async function once(path,pairIndex){
-  const requests=[];
+  const requests=[],observed=[];
   let phase='entry navigation';
   const capture=request=>{
    const match=new URL(request.url()).pathname.match(/\/rest\/v1\/rpc\/([^/]+)$/);
@@ -296,6 +333,7 @@ async function compareClock(page,attendanceId){
    if(['native_application_board_context','list_module_directory','list_module_state'].includes(name)&&
       request.postDataJSON()?.p_module_id!=='time-tracker')return;
    requests.push(name);
+   if(Object.values(logReads).includes(name))observed.push({name,request});
   };
   page.on('request',capture);
   try{
@@ -311,7 +349,7 @@ async function compareClock(page,attendanceId){
    await logRow.waitFor();
    phase='DOM timing';
    await page.waitForFunction(()=>Number.isFinite(window.signedStageTiming?.usable));
-   const result=await page.evaluate(()=>window.signedStageTiming);
+   const result=await page.evaluate(()=>({...window.signedStageTiming,timeOrigin:performance.timeOrigin}));
    assert.ok(Number.isFinite(result.clock)&&Number.isFinite(result.log));
    if(!path){
     const native=requests.indexOf('native_application_board_context');
@@ -330,8 +368,10 @@ async function compareClock(page,attendanceId){
    assert.ok(Math.abs(ms.reduce((sum,next)=>sum+next,0)-total)<=1,'Log phases must reconcile');
    const phases=Object.fromEntries(['route','beforeRead','snapshot','afterSnapshot','render'].map(
     (name,index)=>[name,Math.round(ms[index]*10)/10]));
+   phase='signed RPC timing';
+   const reads=await signedLogReadTimes(observed,result);
    const sample={clock:Math.round(result.clock),log:Math.round(result.log),button,
-    diagnostic:{usable:Math.round(total),source:result.source,cacheAtClick:result.cacheAtClick,phases}};
+    diagnostic:{usable:Math.round(total),source:result.source,cacheAtClick:result.cacheAtClick,phases,reads}};
    console.log('TT_STAGING_CLOCK_SAMPLE '+JSON.stringify({pair:pairIndex,variant:path||'bundle',...sample}));
    return sample;
   }catch(error){
@@ -361,7 +401,9 @@ async function compareClock(page,attendanceId){
  const logBefore=median(pairs.map(p=>p.reference.log)),logAfter=median(pairs.map(p=>p.bundle.log));
  const diagnostics=Object.fromEntries(['reference','bundle'].map(variant=>[variant,pairs.map(pair=>pair[variant].diagnostic)]));
  console.log('TT_STAGING_LOG_PHASES '+JSON.stringify(diagnostics));
- const report={before,after,logBefore,logAfter,improvement:1-after/before,
+ const usableLogBefore=median(pairs.map(p=>p.reference.diagnostic.usable));
+ const usableLogAfter=median(pairs.map(p=>p.bundle.diagnostic.usable));
+ const report={before,after,logBefore,logAfter,usableLogBefore,usableLogAfter,improvement:1-after/before,
   pairs:pairs.map(p=>[p.reference.clock,p.bundle.clock,p.reference.log,p.bundle.log])};
  console.log('TT_STAGING_CLOCK_PAIRED '+JSON.stringify(report));
  return report;
