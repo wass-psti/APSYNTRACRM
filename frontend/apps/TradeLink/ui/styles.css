@@ -3152,3 +3152,562 @@ html:not([data-aps-monday-theme="dark"]) :is(#app#app .aps-app-reference .tl-rea
 html:not([data-aps-monday-theme="dark"]) :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(button[data-action="tradelink-activity-refresh"],button[data-action="tradelink-analytics-refresh"]):hover:not(:disabled) {
   background-color: #edf2ff !important;
 }
+
+/* ===========================================================================
+   CP-TL-UI-COHERENCE-01 — TradeLink readability and layout coherence.
+
+   Presentation only. No markup contract, route, signed action, approval
+   semantic or finance formula is touched by this layer; it restyles the
+   elements the earlier TradeLink layers already render.
+
+   What it does:
+     1. One typeface  — Plus Jakarta Sans, the Fund Tracker reference family,
+        loaded by tradelink-react-host.js and inherited by every control.
+     2. One type scale — six tokens replace the ad hoc 10px-23px sizes so
+        labels, helper text, headings and table cells line up.
+     3. Centred documents — the editor column is measured and centred instead
+        of stretching the full workspace width.
+     4. Meaningful colour — the CRM accent for interaction, the shared
+        semantic tokens (--ref-good/info/warn/bad) for state, and a per-module
+        hue so the six document types are tellable apart at a glance.
+     5. Less clutter — one elevation level, quieter dividers, grouped actions.
+   All colours resolve through --ref-* tokens, so dark mode follows for free.
+   =========================================================================== */
+
+.tl-react-app-root {
+  --tl-font-ui: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* One scale. Every size below comes from these six steps. */
+  --tl-fs-xs: 11.5px;
+  --tl-fs-sm: 12.5px;
+  --tl-fs-base: 13.5px;
+  --tl-fs-md: 15px;
+  --tl-fs-lg: 17px;
+  --tl-fs-xl: 22px;
+
+  --tl-lh-tight: 1.3;
+  --tl-lh-base: 1.55;
+
+  /* One rhythm. */
+  --tl-gap-xs: 6px;
+  --tl-gap-sm: 10px;
+  --tl-gap-md: 16px;
+  --tl-gap-lg: 22px;
+
+  /* One readable measure for a document sheet, centred in the workspace. */
+  --tl-measure: 1180px;
+
+  /* One elevation. */
+  --tl-elevation: 0 1px 2px rgb(15 23 42 / 4%), 0 6px 18px rgb(15 23 42 / 5%);
+
+  --tl-module-accent: var(--ref-accent, #4c37c8);
+  --tl-module-accent-bg: var(--ref-selected, #eae5fa);
+
+  /* The CRM shell applies `font-family: var(--aps-font-body) !important` to every
+     element, so rebinding the two tokens inside this subtree is what actually
+     changes the family — the same mechanism Fund Tracker uses for this typeface.
+     Nothing outside .tl-react-app-root is affected, and text stays readable in
+     the CRM stack if the font file cannot load. */
+  --aps-font-body: var(--tl-font-ui);
+  --aps-font-heading: var(--tl-font-ui);
+
+  font-family: var(--tl-font-ui);
+  font-size: var(--tl-fs-base);
+  line-height: var(--tl-lh-base);
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG text is excluded from the shell rule above, so set it here. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal svg text {
+  font-family: var(--tl-font-ui);
+}
+
+/* --- 1. Per-module colour -------------------------------------------------
+   The six document types read as one system but are distinguishable. Hues
+   come from the shared semantic tokens, so they stay on-brand in both themes. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal [data-tl-editor-module="quotation"] {
+  --tl-module-accent: var(--ref-accent, #4c37c8);
+  --tl-module-accent-bg: var(--ref-selected, #eae5fa);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal [data-tl-editor-module="esi"] {
+  --tl-module-accent: var(--ref-info, #3b6fd8);
+  --tl-module-accent-bg: var(--ref-info-bg, #e8effc);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal [data-tl-editor-module="payment"] {
+  --tl-module-accent: var(--ref-good, #16976b);
+  --tl-module-accent-bg: var(--ref-good-bg, #e4f5ee);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal [data-tl-editor-module="po"] {
+  --tl-module-accent: var(--ref-warn, #a86a12);
+  --tl-module-accent-bg: var(--ref-warn-bg, #fdf1db);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal :is([data-tl-editor-module="packing"], [data-tl-editor-module="delivery"]) {
+  --tl-module-accent: var(--ref-title, #2b2170);
+  --tl-module-accent-bg: var(--ref-hover, #f3f1fb);
+}
+
+/* --- 2. Centred, measured document column --------------------------------- */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tl-gap-md);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor
+  > :is(.tl-reference-document-topcard, .tl-reference-editor-content, .tl-app-nav,
+        .tl-draft-feedback, .tl-draft-editor-navigation, [data-tradelink-recovery-choices],
+        [data-tradelink-recovery-status], p[role="alert"], p[role="status"]) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--tl-measure);
+  /* align-self centres the block even where an earlier layer pins its margin. */
+  align-self: center;
+  margin-inline: auto;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor-content {
+  margin-top: 0;
+}
+
+/* The top card carries the module hue as a quiet rule, not a block of colour. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor .tl-reference-document-topcard {
+  padding: 18px var(--tl-gap-lg);
+  border-top: 3px solid var(--tl-module-accent);
+  border-radius: 16px;
+  box-shadow: var(--tl-elevation);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor .tl-reference-document-icon {
+  width: 42px;
+  height: 42px;
+  border-color: transparent;
+  border-radius: 12px;
+  background: var(--tl-module-accent-bg);
+  color: var(--tl-module-accent);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor .tl-reference-document-title h3 {
+  font-size: var(--tl-fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: var(--tl-lh-tight);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor .tl-reference-draft-status {
+  font-size: var(--tl-fs-sm);
+}
+
+/* --- 3. Module tabs, guidance and jump bar: one row of chrome, not three --- */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor-content .tl-reference-document-tabs {
+  gap: 4px;
+  margin-bottom: var(--tl-gap-md);
+  padding: 4px;
+  border: 1px solid var(--ref-line, #e2e5ee);
+  border-radius: 12px;
+  background: var(--ref-sunken, #f7f7fb);
+  box-shadow: none;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor-content .tl-reference-document-tabs a {
+  border-radius: 8px;
+  font-size: var(--tl-fs-base);
+  font-weight: 600;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor-content
+  .tl-reference-document-tabs a:is(.active, [aria-current="page"]) {
+  border-color: transparent;
+  background: var(--tl-module-accent);
+  color: var(--ref-accent-ink, #fff);
+  box-shadow: none;
+}
+
+/* The module strip above the editor gets the same treatment as the in-content
+   tabs, and marks the current document type with that module's hue. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor > .tl-app-nav {
+  margin: 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--ref-sunken, #f7f7fb);
+  box-shadow: none;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor > .tl-app-nav .tl-app-nav-links
+  > :is(a, button, span[data-tl-tab]) {
+  font-size: var(--tl-fs-base);
+  font-weight: 600;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-editor > .tl-app-nav .tl-app-nav-links
+  > :is(.active, [aria-current="page"], [aria-current="true"]) {
+  border-color: transparent;
+  background: var(--tl-module-accent);
+  color: var(--ref-accent-ink, #fff);
+  box-shadow: none;
+}
+
+/* Guidance is a note, so it reads as one — no panel weight of its own. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-module-guidance {
+  display: grid;
+  gap: 3px;
+  margin-bottom: var(--tl-gap-md);
+  padding: 12px 16px;
+  border: 0;
+  border-left: 3px solid var(--tl-module-accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--tl-module-accent-bg);
+  box-shadow: none;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-module-guidance strong {
+  font-size: var(--tl-fs-base);
+  font-weight: 700;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-module-guidance p {
+  margin: 0;
+  font-size: var(--tl-fs-base);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-module-guidance small {
+  font-size: var(--tl-fs-xs);
+}
+
+/* The jump bar sticks, so the sections stay reachable in a long document. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-section-nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 4px;
+  margin-bottom: var(--tl-gap-md);
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: var(--ref-surface, #fff);
+  box-shadow: var(--tl-elevation);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-section-nav-label {
+  font-size: var(--tl-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-section-nav button {
+  min-height: 32px;
+  font-size: var(--tl-fs-sm);
+  font-weight: 600;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-section-nav button:hover {
+  border-color: transparent;
+  background: var(--tl-module-accent-bg);
+  color: var(--tl-module-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+    .tl-reference-portal .tl-reference-editor-content {
+    scroll-behavior: smooth;
+  }
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal form[data-tradelink-draft-form] > :is(section, fieldset) {
+  scroll-margin-top: 64px;
+}
+
+/* --- 4. Form sections: one card weight, one heading size, one label size --- */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal form[data-tradelink-draft-form] {
+  gap: var(--tl-gap-md);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal form[data-tradelink-draft-form]
+  > :is(#tl-section-document, #tl-section-client, #tl-section-items, #tl-section-totals,
+        #tl-section-notes, #tl-section-terms, #tl-section-approval, .tl-draft-actions,
+        [data-tradelink-draft-preview-status], [data-tradelink-local-summary]) {
+  border-radius: 14px;
+  box-shadow: var(--tl-elevation);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-form-section h4,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-approval > h4,
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-lines legend {
+  margin-bottom: var(--tl-gap-md);
+  padding-bottom: var(--tl-gap-sm);
+  font-size: var(--tl-fs-md);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-field > span:not(.sr-only) {
+  font-size: var(--tl-fs-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-field :is(input, select, textarea) {
+  font-size: var(--tl-fs-base);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-field small {
+  font-size: var(--tl-fs-xs);
+  line-height: 1.45;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-portal :is(th, td),
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal :is(th, td) {
+  font-size: var(--tl-fs-base);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal :is(.tl-reference-document-toolbar, .tl-draft-actions,
+    .tl-ref-items-toolbar) button {
+  font-size: var(--tl-fs-base);
+  font-weight: 650;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-document-toolbar .tl-reference-save:not(:disabled) {
+  box-shadow: none;
+}
+/* A disabled tool reads as unavailable rather than as a second primary action. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-reference-document-toolbar button:disabled {
+  opacity: 0.55;
+}
+
+/* --- 5. Unfinished documents on this device -------------------------------- */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery {
+  padding: 18px var(--tl-gap-lg);
+  border-radius: 16px;
+  box-shadow: var(--tl-elevation);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--tl-gap-xs) var(--tl-gap-sm);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-header h3 {
+  margin: 0;
+  color: var(--ref-ink, #172033);
+  font-size: var(--tl-fs-lg);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-count {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ref-sunken, #f7f7fb);
+  color: var(--ref-muted, #64748b);
+  font-size: var(--tl-fs-xs);
+  font-weight: 650;
+  white-space: nowrap;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-boundary {
+  margin: var(--tl-gap-xs) 0 var(--tl-gap-md);
+  color: var(--ref-muted, #64748b);
+  font-size: var(--tl-fs-sm);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-list {
+  display: grid;
+  gap: var(--tl-gap-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--tl-gap-sm) var(--tl-gap-md);
+  padding: 12px 14px;
+  border: 1px solid var(--ref-line, #e2e5ee);
+  border-left: 3px solid var(--tl-module-accent);
+  border-radius: 12px;
+  background: var(--ref-surface, #fff);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-card:hover {
+  border-color: var(--ref-line-strong, #cdd2df);
+  border-left-color: var(--tl-module-accent);
+  background: var(--ref-hover, #f3f1fb);
+}
+/* The badge hue repeats the module colour used by the editor above. */
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-card[data-tl-recovery-type="quotation"] {
+  --tl-module-accent: var(--ref-accent, #4c37c8);
+  --tl-module-accent-bg: var(--ref-selected, #eae5fa);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-card[data-tl-recovery-type="esi"] {
+  --tl-module-accent: var(--ref-info, #3b6fd8);
+  --tl-module-accent-bg: var(--ref-info-bg, #e8effc);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-card[data-tl-recovery-type="payment"] {
+  --tl-module-accent: var(--ref-good, #16976b);
+  --tl-module-accent-bg: var(--ref-good-bg, #e4f5ee);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-card[data-tl-recovery-type="po"] {
+  --tl-module-accent: var(--ref-warn, #a86a12);
+  --tl-module-accent-bg: var(--ref-warn-bg, #fdf1db);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-card:is([data-tl-recovery-type="packing"],
+    [data-tl-recovery-type="delivery"]) {
+  --tl-module-accent: var(--ref-title, #2b2170);
+  --tl-module-accent-bg: var(--ref-hover, #f3f1fb);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--tl-gap-xs) var(--tl-gap-sm);
+  min-width: 0;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--tl-module-accent-bg);
+  color: var(--tl-module-accent);
+  font-size: var(--tl-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-title {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ref-ink, #172033);
+  font-size: var(--tl-fs-base);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-number {
+  color: var(--ref-muted, #64748b);
+  font-size: var(--tl-fs-sm);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--ref-muted, #64748b);
+  font-size: var(--tl-fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-meta time {
+  color: var(--ref-ink, #172033);
+  font-weight: 600;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--tl-gap-xs);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-actions button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--ref-line, #e2e5ee);
+  border-radius: 9px;
+  background: var(--ref-surface, #fff);
+  color: var(--ref-ink, #172033);
+  font-size: var(--tl-fs-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-actions .tl-draft-recovery-resume {
+  border-color: var(--ref-accent, #4c37c8);
+  background: var(--ref-accent, #4c37c8);
+  color: var(--ref-accent-ink, #fff);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-actions .tl-draft-recovery-resume:hover {
+  filter: brightness(0.94);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-actions .tl-draft-recovery-discard:hover {
+  border-color: var(--ref-bad, #c0392b);
+  background: var(--ref-bad-bg, #fde7e4);
+  color: var(--ref-bad, #c0392b);
+}
+:is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-note {
+  color: var(--ref-warn, #a86a12);
+  font-size: var(--tl-fs-sm);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+    .tl-reference-portal .tl-draft-recovery-card {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+    .tl-reference-portal .tl-reference-section-nav {
+    position: static;
+  }
+}
+
+/* Dark theme: surfaces follow the shared tokens, which already invert. */
+html[data-aps-monday-theme="dark"]
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal :is(.tl-draft-recovery-card, .tl-reference-section-nav) {
+  background: var(--ref-surface, #171a31);
+  border-color: var(--ref-line, #2d3154);
+}
+html[data-aps-monday-theme="dark"]
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal .tl-draft-recovery-card {
+  border-left-color: var(--tl-module-accent);
+}
+html[data-aps-monday-theme="dark"]
+  :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen)
+  .tl-reference-portal :is(.tl-reference-editor .tl-reference-document-topcard,
+    form[data-tradelink-draft-form] > :is(.tl-reference-form-section, #tl-section-items,
+      #tl-section-totals, #tl-section-terms, #tl-section-approval)) {
+  box-shadow: none;
+}

@@ -1,6 +1,6 @@
 export const TRADELINK_REACT_HOST_MARKUP = '<div id="tradelink-react-host" data-tl-react-host></div>';
 
-const REACT_HOST_VERSION = "cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-visibility-03a-20261211-cp-tl-ui-standard-03a-20261211-cp-tl-revision-confirmation-01-cp-tl-actions-style-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01-cp-tl-rich-desc-01-cp-crm-button-align-01";
+const REACT_HOST_VERSION = "cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-visibility-03a-20261211-cp-tl-ui-standard-03a-20261211-cp-tl-revision-confirmation-01-cp-tl-actions-style-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01-cp-tl-rich-desc-01-cp-crm-button-align-01-cp-tl-ui-coherence-01";
 
 const loadTradeLinkReactBundle = () => import(
   new URL(
@@ -38,6 +38,24 @@ function loadTradeLinkReactStylesheet(container) {
   if (existing?.dataset.tlReactStyles === "loading" && existing.__tlReady) {
     stylesheetPromise = existing.__tlReady;
     return stylesheetPromise;
+  }
+
+  // CP-TL-UI-COHERENCE-01: the Fund Tracker reference typeface, shared so TradeLink
+  // and Fund Tracker render the same family. Typeface only: text stays readable in
+  // the CRM fallback stack if the file cannot load, and the link is added once.
+  if (!document.querySelector("link[data-tl-reference-fonts]")) {
+    const fonts = document.createElement("link");
+    fonts.rel = "stylesheet";
+    fonts.href = new URL(
+      "./fund-tracker-fonts.css?v=" + REACT_HOST_VERSION,
+      import.meta.url
+    ).href;
+    fonts.dataset.tlReferenceFonts = "loading";
+    fonts.addEventListener("load", () => {
+      fonts.dataset.tlReferenceFonts = "ready";
+    }, { once: true });
+    fonts.addEventListener("error", () => fonts.remove(), { once: true });
+    document.head.append(fonts);
   }
 
   const link = document.createElement("link");
