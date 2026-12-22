@@ -26,6 +26,7 @@ import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-r
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView,employeeEvaluationRecordHref,parseEmployeeEvaluationRecordHash} from './employee-evaluation-route.js';
+import {retiredApplicationForRoute} from './retired-applications.js';
 import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP,toolTraceabilityRecordHref,parseToolTraceabilityRecordHash} from './tool-traceability-route.js';
 import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a';
@@ -116,9 +117,6 @@ import {renderPagesAcceptance} from './pages-acceptance-ui.js';
 import {mountPagesAcceptanceMotion,stopPagesAcceptanceMotion} from './pages-acceptance-visuals.js';
 import {runNativeQa} from './native-qa.js';
 import {NativeIssueClient} from './native-client.js';
-import {TalkBoxNativeClient} from './talkbox-native.js';
-import {renderTalkBoxApplication} from './talkbox-ui.js';
-import {findTalkBoxBoard,TALKBOX_APPLICATION_ROUTE,talkBoxIssueHref} from './talkbox-application.js';
 import {BOARD_MODULES,moduleByBoardName} from './board/services/manifest.js';
 import {inspectFoundation,provisionMissingBoards} from './board/foundation/foundation.js';
 import {renderFoundation} from './board/presentation/foundation-ui.js';
@@ -352,7 +350,6 @@ import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName
 const BOARD_BASE_COLUMNS=[{key:'record',title:'Item name'},{key:'status',title:'Status'},
  {key:'owner',title:'Owner'},{key:'due',title:'Due date'},{key:'actions',title:'Actions'}];
 const root=document.getElementById('app');
-let fm1Module=null;
 const auth=new AuthClient();
 const db=new DomainApi(auth);
 const boardCacheChannel=new BoardCacheChannel({auth,onInvalidate:({boardId,revision,userId,workspaceId})=>{
@@ -634,7 +631,8 @@ const workspaceName=()=>state.workspaceTransitionPending?
 const STANDALONE_APPLICATION_MODULE_KEYS=new Set(['timetracker','frt','tradelink','fueltrack','fueltrans','tools']);
 const isStandaloneApplicationBoard=board=>board?.id===MATERIAL_SOURCING_BOARD_ID||board?.id===WORK_MANAGEMENT_BOARD_IDS.evaluation||STANDALONE_APPLICATION_MODULE_KEYS.has(
  moduleByBoardName(board?.name)?.key)||moduleByBoardName(board?.name)?.key==='toolbox';
-const cards=()=>state.showTrash?state.trashed:state.showArchived?state.archived:
+const withoutRetiredBoard=boards=>boards.filter(board=>board.id!==WORK_MANAGEMENT_BOARD_IDS.toolbox);
+const cards=()=>state.showTrash?withoutRetiredBoard(state.trashed):state.showArchived?withoutRetiredBoard(state.archived):
  state.boards.filter(board=>!isStandaloneApplicationBoard(board));
 const routeHome='#/overview';
 const unsavedTradeLinkWarning='You have unsaved TradeLink Draft changes. Leave this page and discard them?';
@@ -659,117 +657,6 @@ const AUXILIARY_NATIVE_SEARCH_APPLICATIONS=Object.freeze({
  'chatroom':Object.freeze({name:'Chatroom',view:CHATROOM_SECTION,route:CHATROOM_ROUTE}),
  'intracom':Object.freeze({name:'IntraCom Portal',view:INTRACOM_SECTION,route:INTRACOM_ROUTE})
 });
-let talkBoxState={page:null,selected:null,busy:false,error:'',scope:'',filter:{name:'',status:'All'},features:null,meetingOpen:false,meetingDate:'',meetingHistory:[],meetingRecord:null,meetingRows:[]};
-let talkBoxReportUrl=null;
-function clearTalkBoxReportUrl(){
- if(talkBoxReportUrl){URL.revokeObjectURL(talkBoxReportUrl);talkBoxReportUrl=null;}
-}
-const talkBoxClient=()=>new TalkBoxNativeClient({api:db,workspaceId:state.context.workspace_id});
-async function talkBoxMeetings(){
- // Meeting functionality is not part of the ordinary CRM startup module graph.
- const {TalkBoxMeetingsClient}=await import('./talkbox-meetings.js');
- return new TalkBoxMeetingsClient({api:db,workspaceId:state.context.workspace_id});
-}
-async function talkBoxAttachments(){
- // Private upload/download code must not inflate the ordinary CRM startup graph.
- const {TalkBoxAttachmentClient}=await import('./talkbox-attachments.js');
- return new TalkBoxAttachmentClient({api:db,auth,workspaceId:state.context.workspace_id});
-}
-function talkBoxCurrent(scope){return auth.isSignedIn&&state.view==='talkbox'&&state.tab==='talkbox'&&state.context?.user_id===auth.userId&&
- [auth.userId,state.context.workspace_id,state.boardId].join('|')===scope;}
-function renderTalkBoxNativeApplication(){
- const talkBoxScope=[auth.userId,state.context?.workspace_id,state.boardId].join('|');
- const hasCurrentPage=!!talkBoxState.page&&talkBoxState.scope===talkBoxScope;
- if((state.loading||state.nativeInitialRead==='talkbox'||talkBoxState.busy)&&!hasCurrentPage)
-  return sharedApplicationLoading();
- return renderTalkBoxApplication({
-  page:talkBoxState.page,selected:talkBoxState.selected,
-  busy:talkBoxState.busy||state.loading,
-  error:talkBoxState.error||state.error||'',
-  canEdit:state.edit,filter:talkBoxState.filter,features:talkBoxState.features||{},
-  meetingOpen:talkBoxState.meetingOpen===true,meetingDate:talkBoxState.meetingDate||'',
-  meetingHistory:talkBoxState.meetingHistory||[],meetingRecord:talkBoxState.meetingRecord||null,
-  meetingRows:talkBoxState.meetingRows||[],meetingError:talkBoxState.meetingError||'',
-  reportUrl:talkBoxState.reportUrl||''
- });
-}
-async function loadTalkBox({more=false,selectedId=null}={}){
- const scope=[auth.userId,state.context?.workspace_id,state.boardId].join('|');
- if(!talkBoxCurrent(scope)||talkBoxState.busy)return;
- // Never carry a previously selected issue or list page into a new workspace.
- if(talkBoxState.scope!==scope)talkBoxState={
-  page:null,selected:null,busy:false,error:'',scope,filter:{name:'',status:'All'},features:null,meetingOpen:false,meetingDate:'',meetingHistory:[],meetingRecord:null,meetingRows:[]
- };
- clearTalkBoxReportUrl();
- talkBoxState={...talkBoxState,busy:true,error:'',scope,reportUrl:''};render();
- try{
-  const client=talkBoxClient();
-  const features=talkBoxState.features??await client.nativeV2Capabilities();
-  const page=await client.list(more?talkBoxState.page?.cursor:null,talkBoxState.filter);
-  if(!talkBoxCurrent(scope))return;
-  const existing=more?(talkBoxState.page?.items||[]):[];
-  const known=new Set(existing.map(item=>item.id));
-  const items=[...existing,...page.items.filter(item=>!known.has(item.id))];
-  // Read the durable meeting ledger separately from the issue list. A failed
-  // meeting read must not hide otherwise valid native issues.
-  let meetingHistory=[],meetingRecord=null,meetingRows=[],meetingError='';
-  try{
-   const stored=await (await talkBoxMeetings()).read();
-   meetingHistory=stored.meetings;
-   if(talkBoxState.meetingOpen){
-    meetingRecord=stored.meetings.find(x=>x.date===talkBoxState.meetingDate)||null;
-    if(meetingRecord){
-     // Read active issues in 50-item pages rather than issuing a separate
-     // detail RPC for each meeting reference. Stop as soon as all are found.
-     const needed=new Set(meetingRecord.issueIds),active=new Map(),cursors=new Set();
-     let cursor=null,pages=0;
-     do{
-      const visible=await client.list(cursor);
-      for(const issue of visible.items)if(needed.has(issue.id))active.set(issue.id,issue);
-      cursor=visible.cursor;pages++;
-      if(cursor){
-       if(cursors.has(cursor)||pages>=50)throw Error('Meeting issue pagination is incomplete');
-       cursors.add(cursor);
-      }
-     }while(cursor&&active.size<needed.size);
-     for(const id of meetingRecord.issueIds){
-      const record=active.get(id);
-      if(record){meetingRows.push(record);continue;}
-      const snapshot=meetingRecord.issueSnapshots.find(x=>x.id===id);
-      if(snapshot)meetingRows.push({id:snapshot.id,name:snapshot.name,status:snapshot.status,
-       date:snapshot.date,person:snapshot.person?[{name:snapshot.person}]:[],unavailable:true});
-     }
-    }
-   }
-  }catch(error){meetingError=errorMessage(error);}
-  if(!talkBoxCurrent(scope))return;
-  let reportUrl='';
-  if(meetingRecord&&!meetingError){
-   const {meetingReportCsv}=await import('./talkbox-meetings.js');
-   if(!talkBoxCurrent(scope))return;
-   const csv=meetingReportCsv(meetingRecord,meetingRows);
-   reportUrl=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-   talkBoxReportUrl=reportUrl;
-  }
-  const openId=selectedId||talkBoxState.selected?.id;
-  const selected=openId?await client.getIfAvailable(openId):null;
-  if(!talkBoxCurrent(scope))return;
-  talkBoxState={page:{...page,items},selected,busy:false,error:'',scope,filter:talkBoxState.filter,features,
-   meetingOpen:talkBoxState.meetingOpen===true,meetingDate:talkBoxState.meetingDate||'',
-   meetingHistory,meetingRecord,meetingRows,meetingError,reportUrl};
- }catch(err){if(talkBoxCurrent(scope))talkBoxState={...talkBoxState,busy:false,error:errorMessage(err)};}
- finally{if(talkBoxCurrent(scope)){talkBoxState.busy=false;render();}}
-}
-async function openTalkBoxIssue(issueId){
- const scope=[auth.userId,state.context?.workspace_id,state.boardId].join('|');
- if(!talkBoxCurrent(scope)||talkBoxState.busy)return;
- talkBoxState.busy=true;render();
- try{const selected=await talkBoxClient().getIfAvailable(issueId);
-  if(talkBoxCurrent(scope))talkBoxState={...talkBoxState,selected,
-   error:selected?'':'This issue is no longer available. Refresh the list.'};
- }catch(err){if(talkBoxCurrent(scope))talkBoxState.error=errorMessage(err);}
- finally{if(talkBoxCurrent(scope)){talkBoxState.busy=false;render();}}
-}
 const trashPermanentDelete=new BoardTrashPermanentDeleteClient(db);
 const trashBoardSelection=new Set();
 let routeSerial=0;
@@ -806,11 +693,10 @@ function applicationReadPending(){
    (state.tradeLinkDraft?.busy&&state.tradeLinkDraft?.status==='LOADING'));
  return initialAccountRoleReadPending===true||!!applicationRouteRead||
   (state.view==='board'&&state.loading===true)||
-  (['board','talkbox'].includes(state.view)&&!!state.nativeInitialRead)||
+  (state.view==='board'&&!!state.nativeInitialRead)||
   (state.view==='board'&&state.tab==='attendance'&&state.ttReadLoading===true)||
   (state.view==='fund-tracker'&&state.frtFinanceBusy===true)||
   (state.view==='board'&&state.boardId===FUELTRACK_V3_ID&&state.fuelTrackBackendBusy===true)||
-  (state.view==='talkbox'&&talkBoxState.busy===true&&!talkBoxState.page)||
   tradeLinkInitialRead;
 }
 let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0,orderIntakeExpenseRefresh=null;
@@ -2211,7 +2097,7 @@ function syncOverviewScene(host){
 }
 function shell(body){
  stopAuthVisuals();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
@@ -2445,11 +2331,9 @@ function shell(body){
  root.querySelector('.main')?.classList.toggle('aps-order-intake-shell',state.view==='order-intake');
  root.querySelector('.main')?.classList.toggle('aps-dda-shell',state.view===DDA_ROUTE_SECTION);
  root.querySelector('.main')?.classList.toggle('aps-overview-shell',state.view==='overview');
- root.querySelector('.main')?.classList.toggle('aps-fm1-shell',state.view==='fm1');
- root.querySelector('.main')?.classList.toggle('aps-talkbox-shell',state.view==='talkbox');
  // CP-SHELL-05: the eight workspace applications share TimeTracker's reference look
  // (tokens, full-width canvas, cards, controls). Each keeps its own markup and logic.
- root.querySelector('.main')?.classList.toggle('aps-app-reference',state.view==='talkbox'||state.view==='order-intake'||
+ root.querySelector('.main')?.classList.toggle('aps-app-reference',state.view==='order-intake'||
   state.tlStandalone===true||state.fuelTrackStandalone===true||state.frtStandalone===true||
   (state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance')||
   state.view===EMPLOYEE_EVALUATION_SECTION||state.view===INTRACOM_SECTION||
@@ -4360,7 +4244,7 @@ function render(){
   state.boardItemSearch='';state.boardItemSearchBoard=null;
   boardItemFilterScope=filterScope;
  }
- if(!state.context){syncIntracom();syncChatroom();applicationRouteRead=null;fm1Module?.unmountFm1Application();closeTradeLinkSavedDocumentOutput();renderLogin();return;}
+ if(!state.context){syncIntracom();syncChatroom();applicationRouteRead=null;closeTradeLinkSavedDocumentOutput();renderLogin();return;}
  if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistrySolid({disposeApproval:true});}
  if(initialAccountRoleReadPending){
   void syncTradeLinkReact({container:null});
@@ -4376,7 +4260,6 @@ function render(){
   shell(sharedApplicationLoading());return;
  }
  if(applicationRouteRead){shell(sharedApplicationLoading());return;}
- if(state.view!=='fm1')fm1Module?.unmountFm1Application();
  preserveTimeTrackerLogExpansion();
  captureTradeLinkTabMotion(root);
  if(state.view==='fund-tracker')shell(state.error?renderBoardLoadingError(state.error,{application:'Fund Tracker'}):renderFundTrackerApplication());
@@ -4404,8 +4287,6 @@ function render(){
   busy:invitationAcceptanceBusy,status:invitationAcceptanceStatus
  }));
  else if(state.view==='boards')shell(boardsPage());
- else if(state.view==='fm1'){shell('<div id="fm1-application-root"></div>');fm1Module?.mountFm1Application(root.querySelector('#fm1-application-root'),{userId:state.context?.user_id,workspaceId:state.context?.workspace_id,api:db});}
- else if(state.view==='talkbox')shell(renderTalkBoxNativeApplication());
  else if(state.view==='time-tracker')shell(renderTimeTrackerRouteUnavailable());
  else if(state.view==='paseo')shell(renderPaseoNative());
  else if(state.view===INVENTORY_SECTION){
@@ -5115,7 +4996,6 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
    if(nativeModuleId==='tradelink')state.tradeLinkModuleRole=resolvedNative?.role||'';
   if(tab==='issues')state.issues=await db.issues(boardId,workspaceId);
-  if(tab==='talkbox')await loadTalkBox();
   if(tab==='attendance'&&moduleByBoardName(detail.board.name)?.key==='timetracker'){
    const snapshotAtRead=state.ttAttendance,viewAtRead=state.ttView,runAtRead=state.ttRunId;
    const fresh=await timeTracker.snapshot(boardId,{
@@ -5463,12 +5343,8 @@ async function refreshVerifiedWorkspace(request){
    state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsBusy=false;
    state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;
    state.paseoManagement=null;paseoReadRunId++;
-   talkBoxState={page:null,selected:null,busy:false,error:'',scope:'',
-    filter:{name:'',status:'All'},features:null,meetingOpen:false,meetingDate:'',
-    meetingHistory:[],meetingRecord:null,meetingRows:[]};
-   clearTalkBoxReportUrl();
    pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;
-   fm1Module?.unmountFm1Application();
+
    stopTimeTrackerClock();
    history.replaceState(null,'',location.pathname+location.search+routeHome);
    approvedRouteHash=routeHome;
@@ -5709,7 +5585,7 @@ let disposeBoardPagination=null;
 // other module tabs need only the signed board shell and must not fetch item rows.
 async function readVisibleBoardSnapshot(boardId,tab,{itemCount=BOARD_ITEM_PAGE_SIZE}={}){
  const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
- if(['attendance','finance','fueltrans','issues','talkbox'].includes(tab))
+ if(['attendance','finance','fueltrans','issues'].includes(tab))
   return db.boardCached(boardId,{...scope,includeItems:false});
  return db.boardCachedThrough(boardId,scope,{
   itemCount:['sourcing','fueltrack','tradelink'].includes(tab)?
@@ -6234,7 +6110,6 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   if(state.fuelTrackSection==='activity')await loadFuelTrackActivity(seq);
  }
  if(tab==='issues')await loadIssues(seq);
- if(tab==='talkbox'&&moduleByBoardName(state.board?.board?.name)?.key==='toolbox')await loadTalkBox();
  if(tab==='tradelink'&&state.tradeLinkSection==='activity'&&state.board?.board?.id===TRADELINK_BOARD_ID)
   await loadTradeLinkActivity(seq);
  if(tab==='tradelink'&&state.tradeLinkSection==='analytics'&&
@@ -6289,8 +6164,8 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
  }
 }
 function showBoardBackedRouteLoading(boardId,tab,preserveFRTNavigation=false){
- state.nativeInitialRead=['attendance','finance','fueltrack','talkbox'].includes(tab)?tab:null;state.ttReadLoading=false;
- if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView=preserveFRTNavigation?state.frtFinanceView:'tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
+ state.nativeInitialRead=['attendance','finance','fueltrack'].includes(tab)?tab:null;state.ttReadLoading=false;
+ state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView=preserveFRTNavigation?state.frtFinanceView:'tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
  render();
 }
 
@@ -9230,14 +9105,6 @@ function navigateGlobalSearchResult(item){
   else location.hash=target;
   return;
  }
- if(item.native===true&&item.applicationId==='fm1'&&item.recordId){
-  pendingNativeSearchSelection={applicationId:'fm1',recordId:item.recordId,boardId:null,
-   userId:auth.userId,workspaceId:state.context?.workspace_id};
-  const target='#/fm1/ticket/'+encodeURIComponent(item.recordId);
-  if(location.hash===target)void onRoute().catch(error=>notice(error));
-  else location.hash=target;
-  return;
- }
  const auxiliaryApplication=item.native===true?AUXILIARY_NATIVE_SEARCH_APPLICATIONS[item.applicationId]:null;
  if(auxiliaryApplication&&item.recordId){
   pendingNativeSearchSelection={applicationId:item.applicationId,recordId:item.recordId,
@@ -9267,7 +9134,7 @@ function navigateGlobalSearchResult(item){
   else location.hash=target;
   return;
  }
- if(item.native===true&&['toolbox','materials','charter','aims'].includes(item.applicationId)&&
+ if(item.native===true&&['materials','charter','aims'].includes(item.applicationId)&&
    item.recordId){
   const module=BOARD_MODULES.find(entry=>entry.key===item.applicationId);
   const board=module&&state.boards.find(entry=>entry.name===module.name&&entry.status!=='trashed');
@@ -9340,18 +9207,16 @@ async function openPendingNativeSearchRecord(boardId){
   if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;
   return;
  }
- const fm1=pending?.applicationId==='fm1';
  const auxiliary=pending?AUXILIARY_NATIVE_SEARCH_APPLICATIONS[pending.applicationId]:null;
- const boardApplication=!fm1&&!auxiliary&&['tools','toolbox','materials','evaluation','charter','orders','aims'].includes(pending?.applicationId);
- if(!pending||(!fm1&&!auxiliary&&!boardApplication)||
-    ((fm1||auxiliary)?boardId!==null:pending.boardId!==boardId))return;
+ const boardApplication=!auxiliary&&['tools','materials','evaluation','charter','orders','aims'].includes(pending?.applicationId);
+ if(!pending||(!auxiliary&&!boardApplication)||
+    (auxiliary?boardId!==null:pending.boardId!==boardId))return;
  const serial=routeSerial,userId=pending.userId,workspaceId=pending.workspaceId;
- const module=fm1?{name:'Feedmill Ticketing Portal'}:auxiliary?{name:auxiliary.name}:
+ const module=auxiliary?{name:auxiliary.name}:
   BOARD_MODULES.find(item=>item.key===pending.applicationId);
  const current=()=>pendingNativeSearchSelection===pending&&serial===routeSerial&&auth.isSignedIn&&auth.userId===userId&&
   state.context?.user_id===userId&&state.context?.workspace_id===workspaceId&&
-  (fm1?state.view==='fm1'&&state.boardId===null:
-   auxiliary?state.view===auxiliary.view&&state.boardId===null:
+  (auxiliary?state.view===auxiliary.view&&state.boardId===null:
    state.view==='board'&&state.boardId===boardId&&state.board?.board?.id===boardId&&state.board?.board?.name===module?.name);
  if(!current()){if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;return;}
  try{
@@ -9504,6 +9369,16 @@ async function onRoute(){
  const routePath=hash.split('?')[0];
  const routeQuery=new URLSearchParams(hash.split('?')[1]||'').get('q')||'';
  const parts=routePath.replace(/^#\/?/,'').split('/');
+ // Old bookmarks must never reach an app loader or its backing board.
+ const retiredApp=retiredApplicationForRoute(parts);
+ if(retiredApp){
+  pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;
+  history.replaceState(null,'',location.pathname+location.search+routeHome);
+  approvedRouteHash=routeHome;
+  await onRoute();
+  toast(retiredApp+' has been retired.');
+  return;
+ }
  if(parts[0]==='role-configuration'){
   const destination='#/native-application-access';
   history.replaceState(null,'',location.pathname+location.search+destination);
@@ -9538,7 +9413,6 @@ async function onRoute(){
   if(state.tradeLinkAnalyticsBusy){state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;}
   state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkSection='overview';
  }
- if(parts[0]!=='fm1')fm1Module?.unmountFm1Application();
  if(deferredBoardCatalog&&!isFundTrackerEntryHash(hash)){
   const actor=auth.userId,workspace=state.context?.workspace_id;
   try{
@@ -9574,12 +9448,8 @@ async function onRoute(){
   state.fuelTrackActivity=null;state.fuelTrackActivityBusy=false;
   state.fuelTrackPendingSubmission=null;state.fuelTrackRefuelingDialog=null;
   state.paseoManagement=null;paseoReadRunId++;
-  talkBoxState={page:null,selected:null,busy:false,error:'',scope:'',
-   filter:{name:'',status:'All'},features:null,meetingOpen:false,meetingDate:'',
-   meetingHistory:[],meetingRecord:null,meetingRows:[]};
-  clearTalkBoxReportUrl();
   pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;
-  fm1Module?.unmountFm1Application();
+
   history.replaceState(null,'',location.pathname+location.search+routeHome);
   approvedRouteHash=routeHome;
   await onRoute();
@@ -9594,23 +9464,6 @@ async function onRoute(){
  if(parts[0]==='paseo'){
   state.view='paseo';await loadPaseoManagement();await openPendingNativeSearchRecord(null);return;
  }
- if(parts[0]==='fm1'){
-  const routeRead=beginApplicationRouteRead('FM1 Ticketing');
-  try{fm1Module=await import('./fm1/index.js');}
-  catch{
-   if(finishApplicationRouteRead(routeRead)){
-    state.view='fm1';shell(renderBoardLoadingError('FM1 Ticketing could not load. Refresh to retry.'));
-   }
-   return;
-  }
-  if(!finishApplicationRouteRead(routeRead))return;
- }
- const notificationTicketRoute=new URLSearchParams(hash.split('?')[1]||'').get('source')==='notification';
- if(parts[0]==='fm1'&&parts[1]==='ticket'&&parts[2]&&!notificationTicketRoute){
-  let recordId='';try{recordId=decodeURIComponent(parts[2]);}catch{}
-  if(recordId&&recordId.length<=180)pendingNativeSearchSelection={applicationId:'fm1',recordId,boardId:null,
-   userId:auth.userId,workspaceId:state.context?.workspace_id};
- }else if(parts[0]==='fm1'&&pendingNativeSearchSelection?.applicationId==='fm1')pendingNativeSearchSelection=null;
  if(parts[0]===INVENTORY_SECTION){
   const href=inventoryHref(parseInventoryView(hash));
   if(hash!==href)history.replaceState(null,'',location.pathname+location.search+href);
@@ -9823,22 +9676,6 @@ async function onRoute(){
   await openPendingNativeSearchRecord(FUELTRACK_V3_ID);
   return;
  }
- if(parts[0]==='talkbox'){
-  const board=findTalkBoxBoard(state.boards,moduleByBoardName);
-  if(!board){routeSerial++;state.boardId=null;state.board=null;state.loading=false;
-   state.error='The existing Toolbox Issues board was not found in this workspace.';
-   state.view='board';render();return;}
-  const issueId=parts[1]==='issue'&&/^[1-9][0-9]{0,18}$/.test(parts[2]||'')?parts[2]:null;
-  if(state.boardId!==board.id||state.tab!=='talkbox'){
-   clearTalkBoxReportUrl();
-   talkBoxState={page:null,selected:null,busy:false,error:'',scope:'',
-   filter:{name:'',status:'All'},features:null,meetingOpen:false,meetingDate:'',meetingHistory:[],meetingRecord:null,meetingRows:[]};
-  }
-  if(!issueId)talkBoxState.selected=null;
-  await loadBoard(board.id,'talkbox');
-  if(issueId)await openTalkBoxIssue(issueId);
-  return;
- }
  if(parts[0]==='fund-tracker'){
   state.frtStandalone=true;
   const routeRead=beginApplicationRouteRead('Fund Tracker');
@@ -9977,13 +9814,6 @@ async function onRoute(){
    history.replaceState(null,'',location.pathname+location.search+TOOL_TRACEABILITY_ROUTE);
    return onRoute();
   }
-  const legacyTalkBox=state.boards.find(b=>b.id===parts[1]&&moduleByBoardName(b.name)?.key==='toolbox');
-  if(legacyTalkBox){
-   const target=parts[2]==='talkbox'&&parts[3]&&/^[1-9][0-9]{0,18}$/.test(parts[3])?
-    TALKBOX_APPLICATION_ROUTE+'/issue/'+parts[3]:TALKBOX_APPLICATION_ROUTE;
-   history.replaceState(null,'',location.pathname+location.search+target);
-   return onRoute();
-  }
  if(parts[1]===FUELTRANS_BOARD_ID){
    const legacy=parts[2]==='fueltrans'?parts.slice(3):[];
    const canonical=fuelTransApplicationHref(legacy.join('/'));
@@ -10023,7 +9853,6 @@ async function onRoute(){
     b.id===parts[1]&&moduleByBoardName(b.name)?.key==='timetracker');
   const requested=parts[1]===MATERIAL_SOURCING_BOARD_ID&&parts[2]==='native'&&parts[3]==='materials'?'sourcing':
     parts[2]==='issues'?'issues':
-    parts[2]==='talkbox'&&moduleByBoardName(state.boards.find(b=>b.id===parts[1])?.name)?.key==='toolbox'?'talkbox':
     parts[2]==='native'?'items':
     parts[2]==='finance'?'finance':
     parts[2]==='attendance'?'attendance':
@@ -10045,7 +9874,7 @@ async function onRoute(){
    pendingNativeSearchSelection={applicationId:'frt',recordId:parts[5],navigationScope:parts[4],
     query:routeQuery,boardId:parts[1],userId:auth.userId,workspaceId:state.context?.workspace_id};
   }
-  const nativeApp=['tools','toolbox','materials','evaluation','charter','orders','aims'].includes(parts[3])?parts[3]:null;
+  const nativeApp=['tools','materials','evaluation','charter','orders','aims'].includes(parts[3])?parts[3]:null;
   if(parts[2]==='native'&&nativeApp&&parts[4]){
    let recordId='';try{recordId=decodeURIComponent(parts[4]);}catch{}
    if(recordId&&recordId.length<=180)pendingNativeSearchSelection={applicationId:nativeApp,recordId,
@@ -10058,7 +9887,7 @@ async function onRoute(){
   return;
  }
  pendingGlobalSearchItem=null;
- routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='fm1'?'fm1':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':'overview';
+ routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':'overview';
  if(['native-application-access','foundation','acceptance'].includes(state.view)){
    // Independent signed server checks; bootstrap is an identity label only.
    const roleAdmin=['native-application-access','user-role-management'].includes(state.view);
@@ -10096,7 +9925,6 @@ async function onRoute(){
    finally{state.foundationBusy=false;}
  }
  render();
- if(state.view==='fm1')await openPendingNativeSearchRecord(null);
 }
 function validateAndSubmitAccessRequest(form,event){
  const recipient=form.getAttribute('action')||'';
@@ -12993,7 +12821,7 @@ async function action(name,button){
       state.view='overview';state.ttStandalone=false;state.frtStandalone=false;
       state.tlStandalone=false;state.fuelTrackStandalone=false;
       pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;
-      fm1Module?.unmountFm1Application();stopTimeTrackerClock();
+      stopTimeTrackerClock();
       history.replaceState(null,'',location.pathname+location.search+routeHome);
       approvedRouteHash=routeHome;
       render();
@@ -14985,256 +14813,6 @@ async function action(name,button){
    break;
   }
   case 'board-load-more':{await loadMoreBoardItems();break;}
- case 'tb-meeting-enter':{
-  const scope=talkBoxState.scope;
-  if(!talkBoxCurrent(scope)||talkBoxState.busy)break;
-  const {meetingDay}=await import('./talkbox-meetings.js');
-  const chosen=meetingDay(root.querySelector('#tb-meeting-date')?.value||new Date().toLocaleDateString('sv-SE'));
-  // A meeting must never capture only the first page of active issues.
-  const client=talkBoxClient(),issues=[],seen=new Set(),cursors=new Set();
-  let cursor=null;
-  do{
-   const page=await client.list(cursor);
-   for(const issue of page.items)if(!seen.has(issue.id)){
-    issues.push(issue);seen.add(issue.id);
-   }
-   if(issues.length>500)throw Error('Meeting supports at most 500 active issues');
-   cursor=page.cursor;
-   if(cursor){if(cursors.has(cursor))throw Error('Issue pagination repeated');cursors.add(cursor);}
-  }while(cursor);
-  if(!talkBoxCurrent(scope))break;
-  if(!state.edit&&!talkBoxState.meetingHistory?.some(item=>item.date===chosen))
-   throw Error('Editing access is required to create a new meeting sheet');
-  await (await talkBoxMeetings()).openOrCreate(chosen,issues);
-  if(!talkBoxCurrent(scope))break;
-  talkBoxState.meetingDate=chosen;talkBoxState.meetingOpen=true;
-  talkBoxState.filter={name:'',status:'All'};
-  await loadTalkBox();toast('Meeting sheet saved in this workspace.');break;
- }
- case 'tb-meeting-history':{
-  if(!talkBoxCurrent(talkBoxState.scope)||talkBoxState.busy)break;
-  const {meetingDay}=await import('./talkbox-meetings.js');
-  const day=meetingDay(button.dataset.date);
-  if(!talkBoxState.meetingHistory?.some(item=>item.date===day))break;
-  talkBoxState.meetingDate=day;talkBoxState.meetingOpen=true;
-  talkBoxState.filter={name:'',status:'All'};
-  await loadTalkBox();break;
- }
- case 'tb-meeting-notes':{
-  if(!state.edit||!talkBoxCurrent(talkBoxState.scope)||!talkBoxState.meetingRecord)break;
-  const scope=talkBoxState.scope,day=talkBoxState.meetingRecord.date;
-  await (await talkBoxMeetings()).saveNotes(day,root.querySelector('#tb-meeting-notes')?.value||'');
-  if(talkBoxCurrent(scope)){await loadTalkBox();toast('Meeting notes saved.');}
-  break;
- }
- case 'tb-meeting-back':{
-  if(!talkBoxCurrent(talkBoxState.scope))break;
-  clearTalkBoxReportUrl();
-  talkBoxState.meetingOpen=false;talkBoxState.reportUrl='';render();break;
- }
- case 'tb-filter':{
-  if(!talkBoxCurrent(talkBoxState.scope))break;
-  const name=String(root.querySelector('#tb-search-text')?.value||'').trim();
-  const status=String(root.querySelector('#tb-search-status')?.value||'All');
-  talkBoxState.filter={name,status};talkBoxState.page=null;
-  await loadTalkBox();break;
- }
- case 'tb-clear-filter':{
-  if(!talkBoxCurrent(talkBoxState.scope))break;
-  talkBoxState.filter={name:'',status:'All'};talkBoxState.page=null;
-  await loadTalkBox();break;
- }
- case 'tb-refresh':{await loadTalkBox();break;}
- case 'tb-more':{if(talkBoxState.page?.cursor)await loadTalkBox({more:true});break;}
- case 'tb-open':{location.hash=talkBoxIssueHref(button.dataset.id);break;}
- case 'tb-close':{talkBoxState.selected=null;location.hash=TALKBOX_APPLICATION_ROUTE;render();break;}
- case 'tb-new':{
-  if(!state.edit||!talkBoxCurrent(talkBoxState.scope))break;
-  openModal('Create TalkBox issue',input('Issue name','name'),async fd=>{
-   const saved=await talkBoxClient().createVerified(fd.get('name'));
-   if(talkBoxState.meetingOpen&&talkBoxState.meetingRecord)
-    await (await talkBoxMeetings()).includeIssue(talkBoxState.meetingRecord.date,saved.id);
-   talkBoxState.selected=saved;await loadTalkBox({selectedId:saved.id});
-  });break;
- }
- case 'tb-edit':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const current=talkBoxState.selected;
-  openModal('Edit TalkBox issue',input('Issue name','name',current.name)+
-   select('Status','status',[['Working on it','Working on it'],['Stuck','Stuck'],['Done','Done']],current.status)+
-   input('Target date (optional)','date',current.date||'','date',false),async fd=>{
-    const updated=await talkBoxClient().updateVerified(current.id,{
-     name:fd.get('name'),status:fd.get('status'),date:fd.get('date')||null
-    },current.version);
-    talkBoxState.selected=updated;await loadTalkBox({selectedId:current.id});
-  });break;
- }
- case 'tb-assignees':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const scope=talkBoxState.scope,current=talkBoxState.selected,users=await talkBoxClient().users();
-  if(!talkBoxCurrent(scope)||talkBoxState.selected?.id!==current.id)break;
-  const assigned=new Set(current.person.map(p=>String(p.id).toLowerCase()));
-  const checkboxes=users.map(u=>
-   '<label class="tb-member-choice"><input type="checkbox" name="person" value="'+e(u.id)+'"'+
-   (assigned.has(u.id)?' checked':'')+'> '+e(u.name)+'</label>').join('');
-  openModal('Assign TalkBox workspace members',
-   '<p class="note">Select existing members of this APSYNTRA CRM workspace.</p>'+
-   '<div class="tb-member-directory">'+(checkboxes||'<p>No workspace members available.</p>')+'</div>',
-   async fd=>{
-    if(!talkBoxCurrent(scope))throw Error('TalkBox workspace changed');
-    const ids=fd.getAll('person');
-    const members=users.filter(u=>ids.includes(u.id));
-    const record=await talkBoxClient().saveAssignees(current.id,members,current.version);
-    if(talkBoxCurrent(scope)){talkBoxState.selected=record;await loadTalkBox({selectedId:current.id});}
-   },{submitLabel:'Save assignees'});
-  break;
- }
- case 'tb-timer-start':
- case 'tb-timer-stop':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const scope=talkBoxState.scope,issueId=talkBoxState.selected.id;
-  const record=name==='tb-timer-start'?
-   await talkBoxClient().startTimerVerified(issueId,new Date(),{
-    serverTimer:talkBoxState.features?.serverTimer===true}):
-   await talkBoxClient().stopTimerVerified(issueId,new Date(),{
-    serverTimer:talkBoxState.features?.serverTimer===true});
-  if(talkBoxCurrent(scope)&&talkBoxState.selected?.id===issueId){
-   talkBoxState.selected=record;render();
-   toast(name==='tb-timer-start'?'Timer started.':'Tracked time saved.');
-  }
-  break;
- }
- case 'tb-subtask-delete':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const scope=talkBoxState.scope,issueId=talkBoxState.selected.id,subId=button.dataset.id;
-  if(!talkBoxState.selected.subitems.some(row=>String(row.id)===subId))break;
-  if(!confirm('Delete this subtask? This action cannot be undone.'))break;
-  const record=await talkBoxClient().deleteSubitemVerified(issueId,subId);
-  if(talkBoxCurrent(scope)&&talkBoxState.selected?.id===issueId){
-   talkBoxState.selected=record;render();toast('Subtask deleted.');
-  }
-  break;
- }
- case 'tb-time-edit':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const current=talkBoxState.selected;
-  if(current.timeTracking?.running)throw new Error('Stop the running TalkBox timer before correcting tracked time.');
-  openModal('Correct TalkBox tracked time',
-   input('Tracked hours','hours',current.timeTracking?.hours??0,'number')+
-   input('Tracked minutes (0–59)','minutes',current.timeTracking?.minutes??0,'number'),async fd=>{
-    const hours=Number(fd.get('hours')),minutes=Number(fd.get('minutes'));
-    const timeTracking={...current.timeTracking,
-     hours,minutes,totalSeconds:hours*3600+minutes*60};
-    const updated=await talkBoxClient().updateVerified(current.id,{timeTracking},current.version);
-    talkBoxState.selected=updated;await loadTalkBox({selectedId:current.id});
-   });break;
- }
- case 'tb-post':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const message=root.querySelector('#tb-message')?.value||'';
-  const issueId=talkBoxState.selected.id;
-  const result=await talkBoxClient().postVerified(issueId,message);
-  if(talkBoxCurrent(talkBoxState.scope)){talkBoxState.selected=result.record;render();}
-  break;
- }
- case 'tb-archive':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const issueId=talkBoxState.selected.id;
-  if(!confirm('Archive this TalkBox issue? It will disappear from the active list.'))break;
-  await talkBoxClient().archiveVerified(issueId);
-  if(talkBoxCurrent(talkBoxState.scope)){
-   talkBoxState.selected=null;
-   location.hash=TALKBOX_APPLICATION_ROUTE;
-   await loadTalkBox();
-  }
-  break;
- }
- case 'tb-file-upload':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const file=root.querySelector('#tb-upload-file')?.files?.[0];
-  if(!file)throw new Error('Choose a TalkBox file before uploading.');
-  const scope=talkBoxState.scope,issueId=talkBoxState.selected.id;
-  const saved=await (await talkBoxAttachments()).uploadVerified(issueId,file);
-  if(talkBoxCurrent(scope)&&talkBoxState.selected?.id===issueId){
-   talkBoxState.selected=(await talkBoxClient().get(issueId));
-   render();toast('Native attachment uploaded and verified.');
-  }
-  break;
- }
- case 'tb-file-download':{
-  if(!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const asset=talkBoxState.selected.assets?.find(x=>String(x.id)===button.dataset.id);
-  if(!asset)break;
-  const {blob,fileName}=await (await talkBoxAttachments()).download(talkBoxState.selected.id,asset);
-  const url=URL.createObjectURL(blob);
-  try{
-   const link=document.createElement('a');link.href=url;link.download=fileName;
-   document.body.appendChild(link);link.click();link.remove();
-  }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
-  break;
- }
- case 'tb-reply':{
-  if(!state.edit||!talkBoxState.features?.threadedReplies||
-     !talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const scope=talkBoxState.scope,issueId=talkBoxState.selected.id,parentId=button.dataset.id;
-  if(!talkBoxState.selected.updates.some(row=>String(row.id)===parentId))break;
-  openModal('Reply in TalkBox discussion',input('Reply','reply','', 'text'),async fd=>{
-   const record=await talkBoxClient().replyVerified(issueId,parentId,fd.get('reply'));
-   if(talkBoxCurrent(scope)&&talkBoxState.selected?.id===issueId){
-    talkBoxState.selected=record;render();
-   }
-  },{submitLabel:'Post reply'});
-  break;
- }
- case 'tb-file-cleanup':{
-  if(!state.edit||!talkBoxState.features?.attachmentRemoval||
-     !talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const scope=talkBoxState.scope,issueId=talkBoxState.selected.id;
-  const asset=talkBoxState.selected.pendingAttachmentCleanup?.find(x=>String(x.id)===button.dataset.id);
-  if(!asset)break;
-  await (await talkBoxAttachments()).removeVerified(issueId,asset);
-  if(talkBoxCurrent(scope)&&talkBoxState.selected?.id===issueId){
-   talkBoxState.selected=await talkBoxClient().get(issueId);
-   render();toast('Private attachment cleanup confirmed.');
-  }
-  break;
- }
- case 'tb-file-remove':{
-  if(!state.edit||!talkBoxState.features?.attachmentRemoval||
-     !talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const scope=talkBoxState.scope,issueId=talkBoxState.selected.id;
-  const asset=talkBoxState.selected.assets?.find(x=>String(x.id)===button.dataset.id);
-  if(!asset)break;
-  if(!confirm('Permanently remove this native TalkBox attachment? This cannot be undone.'))break;
-  const detail=await (await talkBoxAttachments()).removeVerified(issueId,asset);
-  if(talkBoxCurrent(scope)&&talkBoxState.selected?.id===issueId){
-   talkBoxState.selected=await talkBoxClient().get(issueId);
-   render();toast('Private attachment removed.');
-  }
-  break;
- }
- case 'tb-subtask-new':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const issueId=talkBoxState.selected.id;
-  openModal('Add TalkBox subtask',input('Subtask name','name'),async fd=>{
-   const record=await talkBoxClient().createSubitem(issueId,fd.get('name'));
-   if(talkBoxCurrent(talkBoxState.scope)){talkBoxState.selected=record;render();}
-  });break;
- }
- case 'tb-subtask-status':{
-  if(!state.edit||!talkBoxState.selected||!talkBoxCurrent(talkBoxState.scope))break;
-  const issueId=talkBoxState.selected.id,subId=button.dataset.id;
-  const sub=talkBoxState.selected.subitems.find(row=>String(row.id)===subId);
-  if(!sub)break;
-  openModal('Edit TalkBox subtask',input('Subtask name','name',sub.name)+
-   select('Status','status',[
-    ['Working on it','Working on it'],['Stuck','Stuck'],['Done','Done']],sub.status),async fd=>{
-    const record=await talkBoxClient().updateSubitem(issueId,subId,{
-     name:fd.get('name'),status:String(fd.get('status'))
-    });
-    if(talkBoxCurrent(talkBoxState.scope)){talkBoxState.selected=record;render();}
-  });break;
- }
  case 'refresh-board':{await loadBoard(state.boardId,state.tab);mountSourcingOperationalReads(true);break;}
  case 'tt-ojt-leave':{
   if(isSharedOjtActor()){await switchAppOjtIdentity();break;}
@@ -17949,7 +17527,7 @@ async function action(name,button){
   const parent=parseFundTrackerApplicationRoute(location.hash)?.returnCompanyCode;
   navigateFundTracker({view:'tracker',
    companyCode:state.frtFinance?.companies?.some(c=>c.code===parent)?parent:state.frtFinance?.companyCode});
-  
+
   break;
  }
  case 'frt-finance-view':{
@@ -19766,28 +19344,6 @@ root.addEventListener('change',event=>{
   }
   return;
  }
- const inline=event.target?.closest?.('[data-tb-inline-status]');
- if(inline){
-  const scope=talkBoxState.scope;
-  if(!talkBoxCurrent(scope)||!state.edit||talkBoxState.busy)return;
-  const row=(talkBoxState.meetingOpen&&talkBoxState.meetingRecord?talkBoxState.meetingRows:talkBoxState.page?.items)?.find(item=>item.id===inline.dataset.tbInlineStatus);
-  if(!row||row.status===inline.value)return;
-  inline.disabled=true;
-  (async()=>{
-   const updated=await talkBoxClient().updateVerified(row.id,{status:inline.value},row.version);
-   if(!talkBoxCurrent(scope))return;
-   if(talkBoxState.selected?.id===updated.id)talkBoxState.selected=updated;
-   await loadTalkBox({selectedId:talkBoxState.selected?.id||null});
-   toast('TalkBox issue status saved.');
-  })().catch(error=>{
-   if(talkBoxCurrent(scope)){
-    toast(errorMessage(error),true);
-    // Reconcile after a rejected concurrent or interrupted update.
-    void loadTalkBox();
-   }
-  });
-  return;
- }
  if(syncTradeLinkFinanceInput(event))return;
  const queryKey={'team-board-search-field':'searchField','team-board-sort-field':'sortField',
   'team-board-sort-direction':'sortDirection','team-board-group-field':'groupField','team-board-search-second':'searchSecond','team-board-sort-second':'sortSecond','team-board-sort-second-direction':'sortSecondDirection','team-board-filter-mode':'filterMode','team-board-filter-field-1':'filterField1','team-board-filter-operator-1':'filterOperator1','team-board-filter-value-1':'filterValue1','team-board-filter-field-2':'filterField2','team-board-filter-operator-2':'filterOperator2','team-board-filter-value-2':'filterValue2','team-board-pin-through':'pinThrough','team-board-header-height':'headerHeight','team-board-item-height':'itemHeight'}[event.target.id];
@@ -21312,7 +20868,7 @@ globalSearchController=startGlobalSearch({
    nativeSearchRegistry.search(query,{userId:state.context?.user_id,
     workspaceId:state.context?.workspace_id})
   ]);
-  const rows=workspace.status==='fulfilled'?[...workspace.value]:[];
+  const rows=workspace.status==='fulfilled'?workspace.value.filter(row=>row.board_id!==WORK_MANAGEMENT_BOARD_IDS.toolbox):[];
   if(native.status==='fulfilled')rows.push(...native.value.results);
   if(workspace.status==='rejected'&&native.status==='rejected')
    throw workspace.reason||native.reason;

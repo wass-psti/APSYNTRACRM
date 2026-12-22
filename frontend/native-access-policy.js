@@ -6,8 +6,9 @@ import { PROJECT_LEADS_APPLICATION } from './apps/ProjectLeads/registration.js';
 import { applicationsForWorkspace,isAuxiliaryAccessApplication } from './workspace-application-ownership.js';
 export {isAuxiliaryAccessApplication};
 export function nativeAccessModuleOptions(legacy, snapshot) {
+ const active=legacy.filter(([id])=>id!=='toolbox-issues');
  const base=snapshot?.projectLeadsAccessAvailable===true
-  ? [...legacy, ['project-leads',PROJECT_LEADS_APPLICATION.name]] : legacy;
+  ? [...active, ['project-leads',PROJECT_LEADS_APPLICATION.name]] : active;
  return snapshot?.auxiliaryAccessAvailable===true?
   [...base,...applicationsForWorkspace(snapshot.workspaceId)
    .filter(a=>isAuxiliaryAccessApplication(a.id)).map(a=>[a.id,a.label])]:base;
@@ -24,7 +25,7 @@ export const NATIVE_ACCESS_DEFAULTS=Object.freeze({
 });
 const MODULE_KEYS=Object.freeze({
  timetracker:'time-tracker',fueltrack:'fueltrack-plus',tradelink:'tradelink',
- toolbox:'toolbox-issues',talkbox:'toolbox-issues',frt:'fund-released-tracker',
+ toolbox:'toolbox-issues',frt:'fund-released-tracker',
  fueltrans:'fueltrans',orders:'order-intake',tools:'tool-traceability',
  materials:'material-request-hub',aims:'aps-aims',evaluation:'employee-eval',
  charter:'charter-navigator'

@@ -7,11 +7,11 @@ const data={workspaceId:'example-workspace',roles:[],users:[],boards:[],assignme
 test('matrix proposes no new effective privileges and each action identifies its module and capability',()=>{
  const markup=renderRoleConfiguration({verified:true,data,tab:'matrix'});
  const names=[...markup.matchAll(/aria-label="Stage ([^"]+)"/g)].map(m=>m[1]);
- assert.equal(names.length,84);
- assert.equal(new Set(names).size,84);
+ assert.equal(names.length,77);
+ assert.equal(new Set(names).size,77);
  assert.ok(names.every(name=>name.includes('proposal for ')&&name.includes('no live permission change')));
- assert.equal((markup.match(/data-action="role-propose-permission"/g)||[]).length,84);
- assert.equal((markup.match(/title="Stage a proposal; no live change"/g)||[]).length,84);
+ assert.equal((markup.match(/data-action="role-propose-permission"/g)||[]).length,77);
+ assert.equal((markup.match(/title="Stage a proposal; no live change"/g)||[]).length,77);
 });
 test('role configuration tables expose scrollable accessible regions without disclosing denied data',()=>{
  const allowed=renderRoleConfiguration({verified:true,data,tab:'roles'});

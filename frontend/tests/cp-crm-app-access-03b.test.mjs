@@ -15,10 +15,10 @@ const users=[{id:userId,activeWorkspaceCount:2,email:'fixture@example.invalid'}]
 const legacy=Object.entries(MODULE_ROLE_OPTIONS).map(([id])=>[id,id]);
 const payload={contract:'apsyntra-auxiliary-access-v1',workspaceId,assignments:ids.map(moduleId=>({userId,moduleId,enabled:true,updatedAt:null,source:'inherited'}))};
 const snapshot={workspaceId,users,boards:[],boardAssignments:[],moduleAssignments:normalizeAuxiliaryAccessSnapshot(payload,workspaceId,users),auxiliaryAccessAvailable:true,projectLeadsAccessAvailable:true,fueltransWorkspaceAvailable:true,toolTraceabilityWorkspaceAvailable:true,frtWorkspaceAvailable:true,charterWorkspaceAvailable:true,workspaceScopedMrhAvailable:true};
-test('all 19 registered entries become selectable only with signed backend capability',()=>{
- assert.equal(nativeAccessCatalog(legacy,snapshot).length,19);
- assert.equal(nativeAccessSelectableModuleIds(legacy,snapshot).length,19);
- assert.equal(nativeAccessModuleOptions(legacy,{...snapshot,auxiliaryAccessAvailable:false}).length,13);
+test('all 17 registered entries become selectable only with signed backend capability',()=>{
+ assert.equal(nativeAccessCatalog(legacy,snapshot).length,17);
+ assert.equal(nativeAccessSelectableModuleIds(legacy,snapshot).length,17);
+ assert.equal(nativeAccessModuleOptions(legacy,{...snapshot,auxiliaryAccessAvailable:false}).length,12);
 });
 test('all six inherited entries plan independent revocations without role changes',()=>{
  const result=planNativeApplicationBatch(snapshot,{userIds:[userId],actorUserId:actor,applications:ids.map(moduleId=>({moduleId})),enabled:false});
@@ -49,10 +49,11 @@ test('sidebar uses only the signed application access projection',()=>{
  const all=Object.fromEntries(ids.map(id=>[id,true]));
  const boards=Object.values(WORK_MANAGEMENT_BOARD_IDS).map(id=>({id}));
  const base=workspaceApplicationsForNavigation(workspaceId,boards,{projectLeadsAccess:true,auxiliaryAccess:all});
- assert.equal(base.length,19);
- for(const id of ids){
+ assert.equal(base.length,17);
+ assert.ok(!base.some(a=>a.id==='fm1-ticketing'||a.id==='talkbox'));
+ for(const id of ids.filter(id=>id!=='fm1-ticketing')){
   const visible=workspaceApplicationsForNavigation(workspaceId,boards,{projectLeadsAccess:true,auxiliaryAccess:{...all,[id]:false}});
-  assert.equal(visible.length,18);assert.ok(!visible.some(a=>a.id===id));
+  assert.equal(visible.length,16);assert.ok(!visible.some(a=>a.id===id));
  }
  assert.throws(()=>normalizeAuxiliaryApplicationAccess({[ids[0]]:true}));
 });

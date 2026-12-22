@@ -1,5 +1,5 @@
 // CP-SHELL-05: compact workspace selector, "Boards" page, notifications drawer,
-// and the shared TimeTracker-style reference layer for eight applications.
+// and the shared TimeTracker-style reference layer for seven applications.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -51,10 +51,10 @@ test('notifications drawer searches real items and groups approvals by day',asyn
  assert.match(html,/<span class="sr-only">Needs review<\/span>/);
 });
 
-test('eight applications share the full-width reference layer without changing their markup',()=>{
+test('seven applications share the full-width reference layer without changing their markup',()=>{
  const toggle=app.slice(app.indexOf("classList.toggle('aps-app-reference'"));
  const condition=toggle.slice(0,toggle.indexOf(');')+2);
- for(const part of ["state.view==='talkbox'","state.view==='order-intake'","state.tlStandalone===true",
+ for(const part of ["state.view==='order-intake'","state.tlStandalone===true",
   "state.fuelTrackStandalone===true","state.frtStandalone===true","state.view===EMPLOYEE_EVALUATION_SECTION",
   "state.view===INTRACOM_SECTION","state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'"])
   assert.ok(condition.includes(part),part);
@@ -62,7 +62,7 @@ test('eight applications share the full-width reference layer without changing t
  assert.match(shared,/#app#app \.main\.aps-app-reference \{[^}]*--ref-accent: #4c37c8/);
  assert.match(shared,/html\[data-aps-monday-theme="dark"\] #app#app \.main\.aps-app-reference \{/);
  assert.match(shared,/#app#app \.main\.aps-app-reference > \.main-content \{[^}]*max-width: none/);
- for(const [file,root] of [['talkbox-application.css','.tb-app'],['order-intake-application.css','.oi-app'],
+ for(const [file,root] of [['order-intake-application.css','.oi-app'],
   ['tradelink-shell-reference.css','.tl-reference-portal'],['fund-tracker-application.css','.frt-ref'],
   ['fueltrack-v3-new-request-redesign.css','.ft3-app'],['apps/EmployeeEvaluation/styles/dashboard.css','.ee-app'],
   ['styles.css','.mrh-tracker'],['application-ui-refinement.css','.ic-react-root']]){

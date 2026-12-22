@@ -8,7 +8,8 @@ const app=readFileSync('frontend/app.js','utf8');
 
 test('standalone application boards are hidden from ordinary board navigation without deleting data',()=>{
  assert.ok(app.includes("new Set(['timetracker','frt','tradelink','fueltrack','fueltrans','tools'])"));
- assert.match(app,/const cards=\(\)=>state\.showTrash\?state\.trashed:state\.showArchived\?state\.archived:\s*state\.boards\.filter\(board=>!isStandaloneApplicationBoard\(board\)\)/);
+ assert.match(app,/const cards=\(\)=>state\.showTrash\?withoutRetiredBoard\(state\.trashed\):state\.showArchived\?withoutRetiredBoard\(state\.archived\):\s*state\.boards\.filter\(board=>!isStandaloneApplicationBoard\(board\)\)/);
+ assert.match(app,/withoutRetiredBoard=boards=>boards\.filter\(board=>board\.id!==WORK_MANAGEMENT_BOARD_IDS\.toolbox\)/);
  assert.match(app,/const recent=state\.boards\.filter\(board=>!isStandaloneApplicationBoard\(board\)\);/);
  assert.match(app,/getBoards:async\(\)=>\{[\s\S]*?return \[\.\.\.state\.boards,\.\.\.archived\]\.filter\(board=>!nativeIds\.has\(board\.id\)\)/);
  assert.match(app,/workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards\)/);

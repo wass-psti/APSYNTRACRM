@@ -10,7 +10,6 @@ const ORDER_NOTIFICATION_ID = "44444444-4444-4444-8444-444444444444";
 const THREAD_ID = "55555555-5555-4555-8555-555555555555";
 const INTRACOM_NOTIFICATION_ID = "66666666-6666-4666-8666-666666666666";
 const CONVERSATION_ID = "77777777-7777-4777-8777-777777777777";
-const FM1_NOTIFICATION_ID = "88888888-8888-4888-8888-888888888888";
 const TICKET_ID = "99999999-9999-4999-8999-999999999999";
 const AT = "2026-12-10T10:00:00.000Z";
 
@@ -99,44 +98,18 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
       return { requestId: command.requestId, threadId: command.threadId, version: 4 };
     },
   };
-  const fm1Client = {
-    async notificationInbox(id, options) {
-      assert.equal(id, workspaceId);
-      assert.deepEqual(options, { limit: 50, offset: 0 });
-      return {
-        items: [{
-          id: FM1_NOTIFICATION_ID,
-          ticket_id: TICKET_ID,
-          event_type: "AssignmentChanged",
-          title: "Ticket assigned",
-          message: "FM1-2026-000001 · Assigned to you",
-          created_at: AT,
-          read_at: null,
-          ticket_number: "FM1-2026-000001",
-          subject: "Pump station outage",
-        }],
-        unread_total: 4,
-      };
-    },
-    async markNotificationRead(id, notificationId) {
-      calls.push({ name: "fm1-read", workspaceId: id, notificationId });
-      return { notification: { id: notificationId, read_at: AT } };
-    },
-  };
-
   const sources = createNotificationSources({
     auth,
     api,
     workspaceId,
     orderIntakeClient,
     intracomRepository,
-    fm1Client,
   });
 
-  return { auth, api, calls, sources, orderIntakeClient, intracomRepository, fm1Client };
+  return { auth, api, calls, sources, orderIntakeClient, intracomRepository };
 }
 
-test("loads all five existing signed notification sources without changing their semantics", async () => {
+test("loads all four core signed notification sources without changing their semantics", async () => {
   const f = fixture();
   const model = {
     total: 2,
@@ -154,10 +127,10 @@ test("loads all five existing signed notification sources without changing their
 
   assert.deepEqual(
     result.sources.map((source) => source.source),
-    ["timetracker", "order-intake", "intracom", "chatroom", "fm1"],
+    ["timetracker", "order-intake", "intracom", "chatroom"],
   );
-  assert.equal(result.items.length, 5);
-  assert.equal(result.unreadCount, 10);
+  assert.equal(result.items.length, 4);
+  assert.equal(result.unreadCount, 6);
   assert.equal(result.pendingCount, 2);
   assert.equal(result.failedSources.length, 0);
   assert.equal(f.calls.some((call) => /read|mark/i.test(call.name)), false);
@@ -181,10 +154,8 @@ test("loads all five existing signed notification sources without changing their
   assert.equal(chatroom.metadata.lastSequence, 9);
   assert.equal(chatroom.metadata.unreadCount, 3);
 
-  const fm1 = result.items.find((item) => item.source === "fm1");
-  assert.equal(fm1.metadata.ticketId, TICKET_ID);
-  assert.equal(fm1.isUnread, true);
-  assert.equal(fm1.href, "#/fm1/ticket/" + TICKET_ID + "?source=notification");
+  assert.equal(result.items.some((item) => item.href.startsWith("#/fm1")), false);
+  assert.equal(f.calls.some((call) => /^fm1_/.test(call.name)), false);
 });
 
 test("routes read acknowledgements through the owning application's existing API", async () => {
@@ -207,7 +178,6 @@ test("routes read acknowledgements through the owning application's existing API
   await f.sources.markRead(find("order-intake"));
   await f.sources.markRead(find("intracom"));
   await f.sources.markRead(find("chatroom"));
-  await f.sources.markRead(find("fm1"));
 
   const order = f.calls.find((call) => call.name === "order-intake-read");
   assert.equal(order.id, ORDER_NOTIFICATION_ID);
@@ -221,8 +191,12 @@ test("routes read acknowledgements through the owning application's existing API
   const chatroom = f.calls.find((call) => call.name === "chatroom_mark_read_v1");
   assert.equal(chatroom.args.p_sequence, 9);
 
-  const fm1 = f.calls.find((call) => call.name === "fm1-read");
-  assert.equal(fm1.notificationId, FM1_NOTIFICATION_ID);
+  const callCount = f.calls.length;
+  await assert.rejects(
+    f.sources.markRead({ source: "fm1", sourceId: TICKET_ID, metadata: {} }),
+    /Unsupported notification source/,
+  );
+  assert.equal(f.calls.length, callCount);
 
   await assert.rejects(
     f.sources.markRead(find("timetracker")),
@@ -230,7 +204,7 @@ test("routes read acknowledgements through the owning application's existing API
   );
 });
 
-test("treats valid empty responses from all five sources as successful", async () => {
+test("treats valid empty responses from all four core sources as successful", async () => {
   const f = fixture();
   f.orderIntakeClient.notifications = async () => ({ rows: [], hasMore: false });
   f.intracomRepository.loadNotifications = async () => ({
@@ -240,7 +214,6 @@ test("treats valid empty responses from all five sources as successful", async (
     hasMore: false,
     nextCursor: null,
   });
-  f.fm1Client.notificationInbox = async () => ({ items: [], unread_total: 0 });
 
   const originalRpc = f.api.rpc.bind(f.api);
   f.api.rpc = async (name, args) => {
@@ -255,7 +228,7 @@ test("treats valid empty responses from all five sources as successful", async (
   });
 
   assert.deepEqual(result.sources.map((source) => source.status), [
-    "success", "success", "success", "success", "success",
+    "success", "success", "success", "success",
   ]);
   assert.equal(result.items.length, 0);
   assert.equal(result.unreadCount, 0);
@@ -290,7 +263,7 @@ test("a missing TimeTracker projection is an error rather than a successful empt
   assert.equal(timeTracker.unreadCount, 0);
   assert.equal(timeTracker.pendingCount, 0);
   assert.deepEqual(result.failedSources, ["timetracker"]);
-  assert.ok(result.items.some((item) => item.source === "fm1"));
+  assert.ok(result.items.some((item) => item.source === "intracom"));
 });
 
 test("a valid empty TimeTracker projection is a successful empty source", async () => {
@@ -323,7 +296,7 @@ test("one unavailable source does not suppress the other notification sources", 
 
   assert.deepEqual(result.failedSources, ["order-intake"]);
   assert.equal(result.sources.find((source) => source.source === "order-intake").status, "error");
-  assert.ok(result.items.some((item) => item.source === "fm1"));
+  assert.ok(result.items.some((item) => item.source === "intracom"));
   assert.ok(result.items.some((item) => item.source === "chatroom"));
 });
 
@@ -364,7 +337,7 @@ test('invalid TradeLink count is a source error rather than a false empty result
  const f=fixture(),original=f.api.rpc.bind(f.api);
  f.api.rpc=async(name,args)=>name==='tl03_quotation_pending_approvals'?{enabled:true,pendingCount:-1,items:[]}:original(name,args);
  const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}});
- assert.ok(result.failedSources.includes('tradelink'));assert.ok(result.items.some(row=>row.source==='fm1'));
+ assert.ok(result.failedSources.includes('tradelink'));assert.ok(result.items.some(row=>row.source==='intracom'));
 });
 
 test("FuelTrans bell uses recipient scope, creator, ticket route and signed receipt",async()=>{

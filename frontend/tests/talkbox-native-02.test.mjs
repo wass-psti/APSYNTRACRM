@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {TalkBoxNativeClient} from '../talkbox-native.js';
 import {renderTalkBoxApplication} from '../talkbox-ui.js';
 
@@ -110,9 +109,4 @@ test('native timer, assignee and delete controls are present without monday serv
   ...initial,timeTracking:{...initial.timeTracking,running:{startedAt:'2026-11-20T08:00:00.000Z'}}},canEdit:true});
  assert.match(running,/data-action="tb-timer-stop"/);
  assert.doesNotMatch(running,/data-action="tb-timer-start"/);
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/case 'tb-assignees':/);
- assert.match(app,/case 'tb-timer-start':/);
- assert.match(app,/case 'tb-subtask-delete':/);
- assert.match(app,/filter:talkBoxState.filter/);
 });

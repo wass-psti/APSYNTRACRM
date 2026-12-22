@@ -8,7 +8,7 @@ const SIDEBAR_ICON_ALIASES=Object.freeze({
   overview:'layout-dashboard', boards:'columns-3', ticket:'ticket',
   fueltrans:'headset', orders:'clipboard-list', clock:'clock',
   finance:'wallet', fueltrack:'fuel', tradelink:'link', paseo:'map-pin',
-  talkbox:'message-square', materials:'package-search', foundation:'building-2',
+  materials:'package-search', foundation:'building-2',
   security:'shield-check', roles:'users', users:'users', settings:'settings',
   acceptance:'circle-check', recent:'list', logout:'log-out', chevron:'chevron-right'
 });

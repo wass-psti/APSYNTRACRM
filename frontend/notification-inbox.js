@@ -8,7 +8,6 @@ const SOURCE_ORDER = Object.freeze([
   "order-intake",
   "intracom",
   "chatroom",
-  "fm1",
 ]);
 const SOURCE_NAMES = new Set([...SOURCE_ORDER,'tradelink','fueltrans']);
 const FILTERS = new Set(["all", "unread", "action"]);

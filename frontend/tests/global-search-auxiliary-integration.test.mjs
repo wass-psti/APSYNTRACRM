@@ -15,7 +15,7 @@ function fixture(){
  return {auth,api,calls};
 }
 
-test('six auxiliary applications fill the 21-adapter registry without truncation',()=>{
+test('six auxiliary applications fit in the shared registry without truncation',()=>{
  const {auth,api}=fixture();
  const fixed=Array.from({length:6},(_,index)=>createNativeSearchAdapter({
   id:'fixed-'+String(index+1).padStart(2,'0'),applicationId:'fixed-'+String(index+1).padStart(2,'0'),
@@ -24,17 +24,17 @@ test('six auxiliary applications fill the 21-adapter registry without truncation
  }));
  const remaining=createRemainingNativeSearchAdapters({auth,api,getBoards:()=>[]});
  const auxiliary=createAuxiliaryNativeSearchAdapters({auth,api});
- assert.equal(remaining.length,9);
+ assert.equal(remaining.length,7);
  assert.deepEqual(auxiliary.map(adapter=>adapter.id),[
   'worktracer-activities','project-leads-registry','inventory-items',
   'paseo-reservations','chatroom-conversations','intracom-discussions'
  ]);
  const all=[...fixed,...remaining,...auxiliary];
- assert.equal(all.length,21);
- assert.equal(new Set(all.map(adapter=>adapter.id)).size,21);
+ assert.equal(all.length,19);
+ assert.equal(new Set(all.map(adapter=>adapter.id)).size,19);
  const registry=createNativeSearchRegistry(all);
  assert.equal(NATIVE_SEARCH_ADAPTER_LIMIT,21);
- assert.equal(registry.adapters.length,21);
+ assert.equal(registry.adapters.length,19);
 });
 
 test('auxiliary search sources stay within the existing Work Management workspace surface',async()=>{
@@ -66,7 +66,7 @@ test('the main CRM routes each auxiliary result to its exact read-only detail dr
  assert.ok(nativeApps.includes('context.workspaceId===WORK_MANAGEMENT_WORKSPACE_ID'));
 });
 
-test('IntraCom is registered as the 21st adapter without changing the global result cap',()=>{
+test('IntraCom is registered as an adapter without changing the global result cap',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const nativeApps=readFileSync(new URL('../global-search-native-apps.js',import.meta.url),'utf8');
  assert.equal(NATIVE_SEARCH_ADAPTER_LIMIT,21);

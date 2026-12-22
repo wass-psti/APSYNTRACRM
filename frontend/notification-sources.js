@@ -2,7 +2,6 @@ import { fuelTransApplicationHref } from "./fueltrans-application-route.js";
 import { OrderIntakeOperationalClient } from "./order-intake-operational-client.js";
 import { orderIntakeHref } from "./order-intake-route.js";
 import { createIntracomRepository } from "./apps/Intracom/native-repository.js?v=cp-crm-notifications-01a6-20261211";
-import { Fm1ApiClient } from "./fm1/api-client.js";
 import { TRADELINK_BOARD_ID } from './tradelink-board-items.js';
 import { tradeLinkApplicationHref } from './tradelink-application-route.js';
 import { isQuotationApprovalStage,quotationApprovalStageLabel } from './tradelink/quotation-approval-projection.js';
@@ -243,41 +242,6 @@ function mapChatroom(result, workspaceId) {
   };
 }
 
-function mapFm1(inbox) {
-  if (!object(inbox) || !Array.isArray(inbox.items) || inbox.items.length > 50) {
-    throw new Error("FM1 notification response is invalid.");
-  }
-  const unreadCount = requireCount(inbox.unread_total, "FM1 unread count");
-
-  const items = inbox.items.map((row) => {
-    if (!object(row) || !isWorkspaceId(row.id) ||
-        !isWorkspaceId(row.ticket_id) || !validDate(row.created_at) ||
-        !(row.read_at === null || validDate(row.read_at))) {
-      throw new Error("FM1 notification row is invalid.");
-    }
-    const mapped = notification("fm1", row.id, {
-      kind: row.event_type || "ticket_update",
-      title: row.title || row.ticket_number || "FM1 ticket update",
-      message: row.message || row.subject || "",
-      createdAt: row.created_at,
-      href: "#/fm1/ticket/" + encodeURIComponent(row.ticket_id) + "?source=notification",
-      isUnread: row.read_at == null,
-      metadata: {
-        ticketId: row.ticket_id,
-        ticketNumber: row.ticket_number || "",
-      },
-    });
-    if (!mapped) throw new Error("FM1 notification row could not be mapped.");
-    return mapped;
-  });
-
-  return {
-    items,
-    unreadCount,
-    pendingCount: 0,
-  };
-}
-
 function mapTradeLinkApprovalInbox(inbox){
  if(!object(inbox)||typeof inbox.enabled!=='boolean'||!Array.isArray(inbox.items)||inbox.items.length>50)throw new Error('TradeLink approval notification response is invalid.');
  const pendingCount=requireCount(inbox.pendingCount,'TradeLink pending count');
@@ -307,7 +271,6 @@ export function createNotificationSources({
   workspaceId,
   orderIntakeClient = null,
   intracomRepository = null,
-  fm1Client = null,
 } = {}) {
   const userId = auth?.userId;
   if (!auth?.isSignedIn || !isWorkspaceId(userId) ||
@@ -320,7 +283,6 @@ export function createNotificationSources({
   const intracom = workspaceId === WORK_MANAGEMENT_WORKSPACE_ID
     ? intracomRepository || createIntracomRepository({ auth, api, workspaceId })
     : null;
-  const fm1 = fm1Client || new Fm1ApiClient(api);
 
   function current() {
     requireSession(auth, userId);
@@ -375,16 +337,6 @@ export function createNotificationSources({
     return mapChatroom(result, workspaceId);
   }
 
-  async function loadFm1() {
-    current();
-    const inbox = await fm1.notificationInbox(workspaceId, {
-      limit: 50,
-      offset: 0,
-    });
-    current();
-    return mapFm1(inbox);
-  }
-
   async function loadFuelTrans() {
     current();
     let inbox;
@@ -431,7 +383,6 @@ export function createNotificationSources({
       ["order-intake", loadOrderIntake],
       ["intracom", loadIntracom],
       ["chatroom", loadChatroom],
-      ["fm1", loadFm1],
       ['tradelink',loadTradeLink],
       ['fueltrans',loadFuelTrans],
     ];
@@ -522,8 +473,6 @@ export function createNotificationSources({
     } else if (item.source === "fueltrans") {
       receipt = await api.rpc("fueltrans_notification_read_v1", {p_workspace_id: workspaceId, p_id: item.sourceId});
       if (receipt !== item.sourceId) throw new Error("FuelTrans receipt mismatch.");
-    } else if (item.source === "fm1") {
-      receipt = await fm1.markNotificationRead(workspaceId, item.sourceId);
     } else if (item.source === 'tradelink') {
       throw new Error('TradeLink approvals are action-required items and do not have an unread state.');
     } else if (item.source === "timetracker") {

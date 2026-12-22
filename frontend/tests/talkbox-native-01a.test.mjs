@@ -8,13 +8,13 @@ import {sidebarActiveRoute} from '../sidebar-active-route.js';
 
 const workspaceId='00000000-0000-4000-8000-000000000001';
 const source={id:'12',name:'Fueltrans (UNIOIL)',status:'Working on it',version:3,updates:[],subitems:[]};
-test('route binds to existing Toolbox module, no provisioning',()=>{
+test('archived route identities are retained without a live sidebar selection',()=>{
  const board={id:'abc',name:'Toolbox Issues',status:'active'};
  assert.equal(findTalkBoxBoard([board],name=>name==='Toolbox Issues'?{key:'toolbox'}:null),board);
  assert.equal(findTalkBoxBoard([],()=>({key:'toolbox'})),null);
  assert.equal(talkBoxIssueHref('12'),'#/talkbox/issue/12');
  assert.equal(talkBoxIssueHref('../x'),TALKBOX_APPLICATION_ROUTE);
- assert.equal(sidebarActiveRoute('#/talkbox/issue/12'),'talkbox');
+ assert.equal(sidebarActiveRoute('#/talkbox/issue/12'),'');
 });
 test('signed RPC contract reads, creates, updates and posts without side stores',async()=>{
  const calls=[];
@@ -51,14 +51,10 @@ test('projection, counters and drawer escape untrusted issue content',()=>{
  assert.doesNotMatch(html,/<script>|<img src=x/);
  assert.match(html,/&lt;script&gt;/);
 });
-test('host integrates route, signed read and delegated actions without new authorization rules',()=>{
- const app=readFileSync('frontend/app.js','utf8');
+test('archived TalkBox styles are not bundled into the live host',()=>{
  const entry=readFileSync('index.html','utf8');
- assert.match(app,/if\(parts\[0\]==='talkbox'\)/);
- assert.match(app,/await loadBoard\(board.id,'talkbox'\)/);
- assert.match(app,/if\(tab==='talkbox'&&moduleByBoardName/);
- assert.match(app,/case 'tb-new':/);
- assert.match(app,/case 'tb-edit':/);
- assert.match(app,/case 'tb-post':/);
+ const manifest=readFileSync('scripts/priority5-style-manifest.mjs','utf8');
+ const bundle=readFileSync('frontend/apsyntra-styles.bundle.css','utf8');
+ for(const source of [entry,manifest,bundle])assert.doesNotMatch(source,/frontend\/talkbox-application\.css/);
  assert.match(readFileSync('frontend/talkbox-application.css','utf8'),/\.tb-app/);
 });

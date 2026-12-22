@@ -17,15 +17,15 @@ const css = readFileSync('frontend/application-role-tabs.css', 'utf8');
 const index = readFileSync('index.html', 'utf8');
 const smoke = readFileSync('scripts/pages-smoke.mjs', 'utf8');
 
-test('all twelve canonical applications have one unique role tab module', () => {
+test('all eleven active applications have one unique role tab module', () => {
   assert.equal(WORK_MANAGEMENT_BOARD_APPLICATIONS.length, 12);
-  assert.equal(APPLICATION_ROLE_TAB_MODULES.length, 12);
+  assert.equal(APPLICATION_ROLE_TAB_MODULES.length, 11);
 
   const moduleIds = APPLICATION_ROLE_TAB_MODULES.map((entry) => entry.moduleId);
-  assert.equal(new Set(moduleIds).size, 12);
+  assert.equal(new Set(moduleIds).size, 11);
   assert.ok(moduleIds.every(Boolean));
 
-  for (const application of WORK_MANAGEMENT_BOARD_APPLICATIONS) {
+  for (const application of WORK_MANAGEMENT_BOARD_APPLICATIONS.filter(app => app.id !== 'toolbox')) {
     const expected = APPLICATION_ROLE_TAB_MODULES.find(
       (entry) => entry.applicationId === application.id,
     );
@@ -44,7 +44,6 @@ test('all twelve canonical applications have one unique role tab module', () => 
     'time-tracker',
     'fueltrack-plus',
     'tradelink',
-    'toolbox-issues',
     'fund-released-tracker',
     'fueltrans',
     'order-intake',
@@ -63,7 +62,7 @@ test('standalone and auxiliary routes resolve only to their registered applicati
     [{ tlStandalone: true }, 'tradelink'],
     [{ fuelTrackStandalone: true }, 'fueltrack-plus'],
     [{ fuelTransStandalone: true }, 'fueltrans'],
-    [{ view: 'talkbox' }, 'toolbox-issues'],
+    [{ view: 'talkbox' }, null],
     [{ view: 'order-intake' }, 'order-intake'],
     [{ view: EMPLOYEE_EVALUATION_SECTION }, 'employee-eval'],
     [{ view: TOOL_TRACEABILITY_SECTION }, 'tool-traceability'],

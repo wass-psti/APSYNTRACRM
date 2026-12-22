@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {TalkBoxNativeClient} from '../talkbox-native.js';
 import {renderTalkBoxApplication} from '../talkbox-ui.js';
 
@@ -78,10 +77,6 @@ test('native UI has no monday runtime dependency and supports date, subtasks and
  assert.match(html,/data-action="tb-subtask-status"/);
  assert.match(html,/Tracked time: 2h 15m/);
  assert.doesNotMatch(html,/<script>/);
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/case 'tb-archive':/);
- assert.match(app,/input\('Target date \(optional\)','date'/);
- assert.match(app,/case 'tb-subtask-status':/);
 });
 
 test('native issues filter through workspace-scoped backend and retain pagination filter',async()=>{
@@ -116,14 +111,7 @@ test('native manual time tracking is persisted and compared by signed readback',
  await assert.rejects(()=>client.update('301',{timeTracking:{hours:1,minutes:60}},1),/Tracked hours/);
 });
 
-test('full frontend native TalkBox search and independent storage controls are wired',()=>{
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/case 'tb-filter':/);
- assert.match(app,/case 'tb-clear-filter':/);
- assert.match(app,/if\(talkBoxState.scope!==scope\)talkBoxState/);
- assert.match(app,/const openId=selectedId\|\|talkBoxState.selected\?\.id/);
- assert.match(app,/case 'tb-time-edit':/);
- assert.match(app,/input\('Tracked hours'/);
+test('archived TalkBox renderer retains safe filtering controls',()=>{
  const html=renderTalkBoxApplication({page:{items:[base],total:1},filter:{
   name:'<img src=x>',status:'Done'
  }});
@@ -161,7 +149,6 @@ test('manual time correction preserves existing backend timer metadata',async()=
  assert.deepEqual(record.timeTracking.legacySegments,[{id:'native-log-1'}]);
 });
 
-
 test('refresh retains the valid issue list when an archived selection returns 404',async()=>{
  const calls=[];
  const client=new TalkBoxNativeClient({workspaceId,api:{rpc:async(name,args)=>{
@@ -188,11 +175,4 @@ test('selected issue recovery does not conceal permission or transport failures'
  }
  await assert.rejects(()=>new TalkBoxNativeClient({workspaceId,api:{rpc:async()=>base}})
   .getIfAvailable('invalid'),/Invalid issue ID/);
-});
-
-test('TalkBox refresh uses missing-selection recovery without weakening signed reads',()=>{
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/const selected=openId\?await client\.getIfAvailable\(openId\):null/);
- assert.match(app,/const selected=await talkBoxClient\(\)\.getIfAvailable\(issueId\)/);
- assert.match(app,/if\(!talkBoxCurrent\(scope\)\)return/);
 });

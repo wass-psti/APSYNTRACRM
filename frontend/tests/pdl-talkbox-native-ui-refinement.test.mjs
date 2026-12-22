@@ -12,13 +12,13 @@ const simplifiedCss = readFileSync('frontend/dark-simplified-system.css', 'utf8'
 const styles = readFileSync('frontend/apsyntra-styles.bundle.css', 'utf8');
 const manifest = readFileSync('scripts/priority5-style-manifest.mjs', 'utf8');
 
-test('Paseo and TalkBox use distinct canonical Lucide icons without altering routes', () => {
+test('Paseo and Chatroom keep their icons and routes after TalkBox retirement', () => {
  const paseo = sidebarIcon('paseo');
- const talkbox = sidebarIcon('talkbox');
- assert.notEqual(paseo, talkbox);
+ const chatroom = sidebarIcon('message-circle');
+ assert.notEqual(paseo, chatroom);
  assert.match(paseo, /data-lucide-icon="map-pin"/);
- assert.match(talkbox, /data-lucide-icon="message-square"/);
- for(const markup of [paseo,talkbox]){
+ assert.match(chatroom, /data-lucide-icon="message-circle"/);
+ for(const markup of [paseo,chatroom]){
   assert.match(markup, /viewBox="0 0 24 24"/);
   assert.match(markup, /aria-hidden="true"/);
   assert.doesNotMatch(markup, /filter=|drop-shadow|glow/);
@@ -27,9 +27,10 @@ test('Paseo and TalkBox use distinct canonical Lucide icons without altering rou
  const boards=WORK_MANAGEMENT_BOARD_APPLICATIONS.map(application=>({id:application.boardId,name:application.name}));
  const navigation=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,boards);
  assert.equal(navigation.find(application=>application.id==='paseo-de-lomboy')?.icon,'map-pin');
- assert.equal(navigation.find(application=>application.id==='talkbox')?.icon,'message-square');
+ assert.equal(navigation.find(application=>application.id==='chatroom')?.icon,'message-circle');
  assert.equal(navigation.find(application=>application.id==='paseo-de-lomboy')?.href,'#/paseo');
- assert.equal(navigation.find(application=>application.id==='talkbox')?.href,'#/talkbox');
+ assert.equal(navigation.find(application=>application.id==='chatroom')?.href,'#/chatroom');
+ assert.ok(!navigation.some(application=>['talkbox','toolbox'].includes(application.id)));
 });
 
 test('modern Paseo launcher retains public and administrator links and both actions', () => {
@@ -53,10 +54,11 @@ test('modern Paseo launcher retains public and administrator links and both acti
 test('native application routes display their own workspace breadcrumb', () => {
  const crumb = app.match(/const crumb=([^;]+);/)?.[1] || '';
  const paseo = crumb.indexOf("state.view==='paseo'?'Paseo de Lomboy'");
- const talkbox = crumb.indexOf("currentSidebarNavigation()==='talkbox'?'TalkBox'");
+ const chatroom = crumb.indexOf("state.view===CHATROOM_SECTION?'Chatroom'");
  const board = crumb.indexOf("state.view==='board'");
  assert.ok(paseo >= 0 && paseo < board, 'Paseo label must precede the generic fallback');
- assert.ok(talkbox >= 0 && talkbox < board, 'TalkBox label must precede the generic board label');
+ assert.ok(chatroom >= 0 && chatroom < board, 'Chatroom label must precede the generic board label');
+ assert.doesNotMatch(crumb,/TalkBox/);
 });
  
 test('UI CSS is scoped, responsive, dark mode and reduced-motion aware', () => {
@@ -67,7 +69,6 @@ test('UI CSS is scoped, responsive, dark mode and reduced-motion aware', () => {
  assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css, /:focus-visible/);
  assert.match(css, /nav-link\[href="#\/paseo"\]/);
- assert.match(css, /nav-link\[href="#\/talkbox"\]/);
  assert.match(manifest, /frontend\/dark-workspace-account-completion\.css/);
  assert.match(styles, /\/\* frontend\/dark-workspace-account-completion\.css \*\//);
  assert.ok(styles.includes('/* frontend/dark-workspace-account-completion.css */'), 'existing workspace/account dark layer remains bundled');

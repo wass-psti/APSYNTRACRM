@@ -72,9 +72,7 @@ test('mismatched final accumulated seconds cannot pass signed readback',async()=
  await assert.rejects(()=>client.stopTimerVerified('301',new Date(),{serverTimer:true}),
   /server timer stop could not be verified/i);
 });
-test('signed browser uses server timer only when the deployed capability reports it',()=>{
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/serverTimer:talkBoxState\.features\?\.serverTimer===true/);
+test('archived server timer candidate keeps signed access, version checks and server clock',()=>{
  const sql=readFileSync('supabase/migration-candidates/cp_tb_independent_native_02c_server_timer.sql','utf8');
  assert.match(sql,/clock_timestamp\(\)/);
  assert.match(sql,/p_expected_version/);

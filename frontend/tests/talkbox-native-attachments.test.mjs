@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TalkBoxAttachmentClient,validateTalkBoxAttachment,TALKBOX_MAX_ATTACHMENT_BYTES} from '../talkbox-attachments.js';
 import {renderTalkBoxApplication} from '../talkbox-ui.js';
-import {readFileSync} from 'node:fs';
 
 const workspaceId='00000000-0000-4000-8000-000000000001';
 const actorId='00000000-0000-4000-8000-000000000002';
@@ -92,8 +91,4 @@ test('attachment controls escape filenames and use native delegated actions',()=
  assert.match(html,/data-action="tb-file-download"/);
  assert.doesNotMatch(html,/<img src=x/);
  assert.match(html,/&lt;img/);
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/case 'tb-file-upload':/);
- assert.match(app,/case 'tb-file-download':/);
- assert.doesNotMatch(readFileSync('frontend/talkbox-attachments.js','utf8'),/monday\.com|service_role/);
 });

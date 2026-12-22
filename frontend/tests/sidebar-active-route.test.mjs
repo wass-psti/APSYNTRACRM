@@ -27,7 +27,7 @@ test('history and application transitions switch selection without retaining sta
  const journey=[
   ['#/overview','overview'],['#/tradelink/drafts/quotation','tradelink'],
   ['#/tradelink/documents','tradelink'],['#/tradelink/activity','tradelink'],
-  ['#/fm1','fm1'],['#/tradelink/analytics','tradelink'],
+  ['#/fm1',''],['#/talkbox',''],['#/tradelink/analytics','tradelink'],
   ['#/time-tracker','time-tracker'],['#/fund-tracker','fund-tracker'],
   ['#/fueltrack/requests','fueltrack'],['#/boards','boards'],
   ['#/boards/ordinary-board/items','recent:ordinary-board'],

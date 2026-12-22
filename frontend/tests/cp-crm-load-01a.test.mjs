@@ -54,7 +54,6 @@ test('central read inventory covers the previously blocking application gates', 
   'state.ttReadLoading',
   'state.frtFinanceBusy',
   'state.fuelTrackBackendBusy',
-  'talkBoxState.busy',
   'state.tradeLinkActivityBusy',
   'state.tradeLinkAnalyticsBusy',
   'state.tradeLinkDraft?.busy'

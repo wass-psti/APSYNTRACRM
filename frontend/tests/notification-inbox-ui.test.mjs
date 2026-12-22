@@ -14,7 +14,7 @@ function fixture() {
       { source: "order-intake", status: "success", itemCount: 1, unreadCount: 2, pendingCount: 0, countsPartial: true },
       { source: "intracom", status: "skipped", itemCount: 0, unreadCount: 0, pendingCount: 0, reason: "Not available in this workspace." },
       { source: "chatroom", status: "error", itemCount: 0, unreadCount: 0, pendingCount: 0, error: "Read unavailable" },
-      { source: "fm1", status: "success", itemCount: 0, unreadCount: 0, pendingCount: 0 },
+      { source: "fueltrans", status: "success", itemCount: 0, unreadCount: 0, pendingCount: 0 },
     ],
     items: [
       {
@@ -63,7 +63,7 @@ test("renders source labels, timestamps, unread state and action-required state"
   assert.match(html, /aria-label="Today"/);
 });
 
-test("exposes all five source statuses and reconciles source-owned counts", () => {
+test("exposes core and optional source statuses and reconciles source-owned counts", () => {
   const data = fixture();
   const html = renderNotificationInbox(data);
 
@@ -72,7 +72,7 @@ test("exposes all five source statuses and reconciles source-owned counts", () =
   assert.ok(html.includes('Order Intake</strong> · Available · 1 returned · 2 unread in returned page · 0 need action'));
   assert.ok(html.includes('IntraCom</strong> · Not available · Not available in this workspace. · counts unavailable'));
   assert.ok(html.includes('Chatroom</strong> · Unavailable · Read unavailable · counts unavailable'));
-  assert.ok(html.includes('FM1 Ticketing</strong> · Available · 0 returned · 0 unread · 0 need action'));
+  assert.ok(html.includes('FuelTrans Support</strong> · Available · 0 returned · 0 unread · 0 need action'));
   assert.equal((html.match(/data-notification-source-status="success"/g) || []).length, 3);
   assert.ok(html.includes('data-notification-source-status="skipped"'));
   assert.ok(html.includes('data-notification-source-status="error"'));
@@ -129,14 +129,14 @@ test("escapes notification text and does not turn source content into markup", (
 
 test("reports partial source failures and retains healthy source notifications", () => {
   const data = fixture();
-  data.failedSources = ["chatroom", "fm1"];
-  const fm1 = data.sources.find((source) => source.source === "fm1");
-  fm1.status = "error";
-  fm1.error = "FM1 read unavailable";
+  data.failedSources = ["chatroom", "fueltrans"];
+  const fueltrans = data.sources.find((source) => source.source === "fueltrans");
+  fueltrans.status = "error";
+  fueltrans.error = "FuelTrans read unavailable";
 
   const html = renderNotificationInbox(data);
 
-  assert.match(html, /Some sources could not refresh: Chatroom, FM1 Ticketing/);
+  assert.match(html, /Some sources could not refresh: Chatroom, FuelTrans Support/);
   assert.match(html, /Purchase order approved/);
   assert.match(html, /Overtime approval/);
 });

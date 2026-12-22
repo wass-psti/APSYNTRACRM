@@ -76,18 +76,16 @@ test("native application board identities are sourced from the ownership manifes
 });
 
 test("all currently registered sidebar applications belong to Work Management", () => {
-  assert.equal(WORK_MANAGEMENT_APPLICATIONS.length, 20);
-  assert.equal(WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length, 8);
+  assert.equal(WORK_MANAGEMENT_APPLICATIONS.length, 18);
+  assert.equal(WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length, 6);
   assert.deepEqual(
     WORK_MANAGEMENT_APPLICATIONS.map((application) => application.id),
     [
-      "fm1-ticketing",
       "timetracker",
       "frt",
       "fueltrack",
       "tradelink",
       "paseo-de-lomboy",
-      "talkbox",
       "chatroom",
       "fueltrans",
       "tools",
@@ -107,13 +105,11 @@ test("all currently registered sidebar applications belong to Work Management", 
     WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.map(
       (application) => application.id,
     ).sort(),
-    ["chatroom", "daily-department-activity", "fm1-ticketing", "intracom", "inventory", "paseo-de-lomboy", "project-leads", "talkbox"],
+    ["chatroom", "daily-department-activity", "intracom", "inventory", "paseo-de-lomboy", "project-leads"],
   );
   assert.equal(
-    WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.find(
-      (application) => application.id === "talkbox",
-    )?.requiresBoardModuleKey,
-    "toolbox",
+    workspaceApplicationOwnership("talkbox"),
+    null,
   );
   assert.ok(
     WORK_MANAGEMENT_APPLICATIONS.every(
@@ -126,7 +122,7 @@ test("all currently registered sidebar applications belong to Work Management", 
 test("application lookup returns the full catalog only for Work Management", () => {
   assert.equal(
     applicationsForWorkspace(WORK_MANAGEMENT_WORKSPACE_ID).length,
-    20,
+    18,
   );
   assert.deepEqual(applicationsForWorkspace(mainWorkspaceId), []);
   assert.deepEqual(applicationsForWorkspace("invalid"), []);
@@ -155,7 +151,7 @@ test("application and canonical board identifiers remain unique", () => {
   assert.equal(
     new Set(WORK_MANAGEMENT_APPLICATIONS.map((application) => application.id))
       .size,
-    20,
+    18,
   );
   assert.equal(
     new Set(

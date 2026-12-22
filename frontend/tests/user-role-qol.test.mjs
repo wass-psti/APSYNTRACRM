@@ -15,7 +15,7 @@ const data={
 };
 test('action labels identify application and board context without changing action hooks',()=>{
  const result=renderUserRoleManagement({verified:true,data,selectedUserId:a});
- assert.equal((result.match(/data-action="user-role-edit-module"/g)||[]).length,12);
+ assert.equal((result.match(/data-action="user-role-edit-module"/g)||[]).length,11);
  assert.match(result,/aria-label="Assign or change TradeLink application role"/);
  assert.match(result,/aria-label="Revoke TradeLink application role"/);
  assert.match(result,/aria-label="Set access for Accounts \(board 33333333\)"/);
@@ -30,7 +30,7 @@ test('verified tables expose keyboard-scrolling regions and protected identities
  const protectedData={...data,users:data.users.map(u=>({...u,protected:true}))};
  const locked=renderUserRoleManagement({verified:true,data:protectedData,selectedUserId:a});
  assert.match(locked,/Protected administrator — role modifications are intentionally disabled/);
- assert.equal((locked.match(/data-action="user-role-edit-module"[^>]*disabled/g)||[]).length,12);
+ assert.equal((locked.match(/data-action="user-role-edit-module"[^>]*disabled/g)||[]).length,11);
  const denied=renderUserRoleManagement({verified:false,data});
  assert.doesNotMatch(denied,/member@example.invalid|role-table-scroll/);
 });

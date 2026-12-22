@@ -142,3 +142,16 @@ test('Cloudflare build and deployment scripts remain available and guarded', pac
 });
 
 test('inventory native bundle and static export are packaged without source files',packageTestOptions,()=>{for(const path of ['frontend/inventory-generated/inventory-host.js','frontend/inventory-generated/inventory-host.css','inventory-preview/index.html'])assert.ok(existsSync(resolve(output,path)),path);assert.match(readFileSync(resolve(output,'inventory-preview/index.html'),'utf8'),/\/APSYNTRACRM\/inventory-preview\/_next\//);assert.equal(existsSync(resolve(output,'packages')),false);});
+
+
+test('retired app runtime is absent from the packaged deployment', packageTestOptions, () => {
+  for (const path of [
+    'frontend/fm1', 'frontend/talkbox-application.js', 'frontend/talkbox-application.css',
+    'frontend/talkbox-native.js', 'frontend/talkbox-ui.js', 'frontend/talkbox-attachments.js',
+    'frontend/talkbox-meetings.js', 'frontend/talkbox-reconciliation.js',
+  ]) assert.equal(existsSync(resolve(output, path)), false, path);
+  assert.ok(existsSync(resolve(output, 'frontend/retired-applications.js')));
+  assert.ok(existsSync(resolve(output, 'frontend/chatroom-host.js')));
+  const css = readFileSync(resolve(output, 'frontend/apsyntra-styles.bundle.css'), 'utf8');
+  assert.doesNotMatch(css, /\/\* Source: frontend\/talkbox-application\.css/);
+});

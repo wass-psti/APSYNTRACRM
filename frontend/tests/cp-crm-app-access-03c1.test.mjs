@@ -5,13 +5,14 @@ import {auxiliaryAccessModuleForState} from '../application-role-tabs.js';
 import {WORK_MANAGEMENT_APPLICATIONS} from '../workspace-application-ownership.js';
 import {nativeRoleModuleForApplication} from '../native-access-policy.js';
 
-test('six auxiliary entry routes resolve to their existing module identity only on the matching view',()=>{
- for(const [id,view] of Object.entries({'fm1-ticketing':'fm1','paseo-de-lomboy':'paseo','chatroom':'chatroom','daily-department-activity':'daily-department-activity','intracom':'intracom','inventory':'inventory'})){
+test('five auxiliary entry routes resolve to their existing module identity only on the matching view',()=>{
+ for(const [id,view] of Object.entries({'paseo-de-lomboy':'paseo','chatroom':'chatroom','daily-department-activity':'daily-department-activity','intracom':'intracom','inventory':'inventory'})){
   const app={id,routeKind:'auxiliary'};
   assert.equal(auxiliaryAccessModuleForState({view},app),id);
   assert.equal(auxiliaryAccessModuleForState({view:'overview'},app),null);
   assert.equal(auxiliaryAccessModuleForState({view},{...app,routeKind:'board'}),null);
  }
+ assert.equal(auxiliaryAccessModuleForState({view:'fm1'},{id:'fm1-ticketing',routeKind:'auxiliary'}),null);
  assert.equal(auxiliaryAccessModuleForState({view:'talkbox'},{id:'talkbox',routeKind:'auxiliary'}),null);
  assert.equal(auxiliaryAccessModuleForState({view:'project-leads'},{id:'project-leads',routeKind:'auxiliary'}),null);
 });
@@ -33,17 +34,18 @@ test('Project Leads independently gates access configuration and preserves the s
  assert.match(registry,/crmAdminVerified===true/);
 });
 
-test('all twenty registered application routes map to nineteen assignment identities',()=>{
- const auxiliaryViews={'fm1-ticketing':'fm1','paseo-de-lomboy':'paseo','chatroom':'chatroom','daily-department-activity':'daily-department-activity','intracom':'intracom','inventory':'inventory'};
- assert.equal(WORK_MANAGEMENT_APPLICATIONS.length,20);
- const routes=WORK_MANAGEMENT_APPLICATIONS.map(app=>app.route.replace(':boardId',app.boardId||''));
- assert.equal(new Set(routes).size,20);
- const modules=WORK_MANAGEMENT_APPLICATIONS.map(app=>
+test('retired applications do not acquire assignment identities',()=>{
+ const auxiliaryViews={'paseo-de-lomboy':'paseo','chatroom':'chatroom','daily-department-activity':'daily-department-activity','intracom':'intracom','inventory':'inventory'};
+ assert.equal(WORK_MANAGEMENT_APPLICATIONS.length,18);
+ const active=WORK_MANAGEMENT_APPLICATIONS.filter(app=>app.id!=='toolbox');
+ const routes=active.map(app=>app.route.replace(':boardId',app.boardId||''));
+ assert.equal(new Set(routes).size,17);
+ const modules=active.map(app=>
   app.id==='project-leads'?app.id:nativeRoleModuleForApplication(app)||
   auxiliaryAccessModuleForState({view:auxiliaryViews[app.id]},app));
  assert.ok(modules.every(Boolean));
- assert.equal(new Set(modules).size,19);
- assert.equal(modules.filter(id=>id==='toolbox-issues').length,2);
+ assert.equal(new Set(modules).size,17);
+ assert.equal(modules.filter(id=>id==='toolbox-issues'||id==='fm1-ticketing').length,0);
 });
 test('Tool Traceability separates CRM access configuration from operational admin controls',()=>{
  const app=readFileSync('frontend/app.js','utf8');

@@ -71,7 +71,6 @@ export const STYLE_SOURCES=Object.freeze([
  "frontend/monday-inspired-ui.css",
  "frontend/board-navigation-sections.css",
  "frontend/login-minimal.css",
- "frontend/talkbox-application.css",
  "frontend/board-invite.css",
  "frontend/enterprise-ui-refinement.css",
  "frontend/application-ui-refinement.css",

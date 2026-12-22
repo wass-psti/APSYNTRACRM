@@ -7,10 +7,10 @@ import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES} from '../user-role-manage
 import {NATIVE_ACCESS_DEFAULTS,nativeRoleModuleForApplication} from '../native-access-policy.js';
 const id='12345678-1234-4234-8234-123456789abc';
 const ws='00000000-0000-4000-8000-000000000001';
-test('all twelve application role mappings resolve to supported module roles and defaults',()=>{
+test('preserved application role mappings resolve to supported module roles and defaults',()=>{
  const applications={
   timetracker:'time-tracker',fueltrack:'fueltrack-plus',tradelink:'tradelink',
-  toolbox:'toolbox-issues',talkbox:'toolbox-issues',frt:'fund-released-tracker',
+  toolbox:'toolbox-issues',frt:'fund-released-tracker',
   fueltrans:'fueltrans',orders:'order-intake',tools:'tool-traceability',
   materials:'material-request-hub',aims:'aps-aims',evaluation:'employee-eval',
   charter:'charter-navigator'

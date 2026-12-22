@@ -85,8 +85,6 @@ try {
    {key:'fund-tracker',href:'#/fund-tracker',label:'Fund Tracker'},
    {key:'fueltrack',href:'#/fueltrack',label:'FuelTrack+'},
    {key:'tradelink',href:'#/tradelink',label:'TradeLink'},
-   {key:'talkbox',href:'#/talkbox',label:'TalkBox'},
-   {key:'fm1',href:'#/fm1',label:'FM1 Ticketing'},
    {key:'paseo',href:'#/paseo',label:'Paseo de Lomboy'},
    {key:'order-intake',href:'#/order-intake',label:'Order Intake'},
    {key:'fueltrans',href:'#/fueltrans',label:'FuelTrans Support Portal'},
@@ -204,8 +202,6 @@ try {
    ['#/fund-tracker','fund-tracker'],
    ['#/fueltrack/requests','fueltrack'],
    ['#/tradelink/documents','tradelink'],
-   ['#/talkbox','talkbox'],
-   ['#/fm1','fm1'],
    ['#/paseo','paseo'],
    ['#/order-intake','order-intake'],
    ['#/fueltrans/ticket/123','fueltrans'],
@@ -309,7 +305,7 @@ try {
  });
 
  assert.deepEqual(pageErrors,[],'Chromium reported page errors');
- assert.equal(result.routeCases,15);
+ assert.equal(result.routeCases,13);
  assert.equal(result.backForward,'PASS');
  assert.equal(result.sameScopeShellRetained,true);
  assert.equal(result.sidebarCatalogRefreshPreservedScroll,true);

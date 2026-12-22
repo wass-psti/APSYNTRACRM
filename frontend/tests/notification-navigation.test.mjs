@@ -39,15 +39,13 @@ test("IntraCom preserves the exact notification identity and existing read ackno
   assert.match(intracom, /mutate\(\s*"mark-read"/);
 });
 
-test("FM1 notification routes open ticket detail without the global-search overlay", () => {
+test("retired FM1 notification links cannot load or open ticket detail", () => {
   const app = read("../app.js");
-  const fm1 = read("../fm1/components.js");
   const sources = read("../notification-sources.js");
-  assert.match(sources, /#\/fm1\/ticket\/.*source=notification/);
-  assert.doesNotMatch(sources, /messaging-service\.ts/);
-  assert.match(app, /notificationTicketRoute/);
-  assert.match(fm1, /#\/fm1\/ticket\//);
-  assert.match(fm1, /loadTicket\(initialTicketId\)/);
+  assert.doesNotMatch(sources, /Fm1ApiClient|fm1\/ticket\/|messaging-service\.ts/);
+  assert.doesNotMatch(app, /notificationTicketRoute|mountFm1Application/);
+  assert.match(read("../retired-applications.js"), /parts\[0\] === "fm1".*"FM1 Ticketing"/);
+  assert.match(app, /if\(retiredApp\)\{[\s\S]*?history\.replaceState\(null,'',location\.pathname\+location\.search\+routeHome\)/);
 });
 
 test("TimeTracker prefetch handles source failures without an unhandled rejection", () => {

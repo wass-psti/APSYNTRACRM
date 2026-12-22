@@ -54,9 +54,11 @@ function snapshot() {
       {
         source: "intracom",
         status: "success",
-        unreadCount: 0,
+        unreadCount: 1,
         pendingCount: 0,
-        items: [],
+        items: [
+          item("intracom", "thread-1", { isUnread: true, title: "Assigned thread" }),
+        ],
       },
       {
         source: "chatroom",
@@ -64,15 +66,6 @@ function snapshot() {
         unreadCount: 0,
         pendingCount: 0,
         items: [],
-      },
-      {
-        source: "fm1",
-        status: "success",
-        unreadCount: 1,
-        pendingCount: 0,
-        items: [
-          item("fm1", "ticket-1", { isUnread: true, title: "Assigned ticket" }),
-        ],
       },
     ],
   };
@@ -82,7 +75,7 @@ test("aggregates source items in deterministic newest-first order", () => {
   const result = aggregateNotificationSources(snapshot());
 
   assert.deepEqual(result.items.map((row) => row.id), [
-    "fm1:ticket-1",
+    "intracom:thread-1",
     "order-intake:order-1",
     "timetracker:ot-1",
     "order-intake:order-2",
@@ -122,14 +115,14 @@ test("filters by unread, action-required, source and text query", () => {
 
   assert.deepEqual(
     filterNotificationItems(result, { filter: "unread" }).map((row) => row.source),
-    ["fm1", "order-intake"],
+    ["intracom", "order-intake"],
   );
   assert.deepEqual(
     filterNotificationItems(result, { filter: "action" }).map((row) => row.source),
     ["timetracker"],
   );
   assert.equal(
-    filterNotificationItems(result, { source: "fm1", query: "assigned" }).length,
+    filterNotificationItems(result, { source: "intracom", query: "assigned" }).length,
     1,
   );
   assert.equal(
@@ -155,7 +148,7 @@ test("keeps a failed source visible as a source-level failure without blocking o
   assert.equal(result.sources.find((row) => row.source === "intracom").unreadCount, 0);
   assert.equal(result.sources.find((row) => row.source === "intracom").pendingCount, 0);
   assert.equal(result.items.some((row) => row.source === "intracom"), false);
-  assert.ok(result.items.some((row) => row.source === "fm1"));
+  assert.ok(result.items.some((row) => row.source === "order-intake"));
 });
 
 test("reports missing sources instead of treating them as empty", () => {
@@ -171,16 +164,16 @@ test("reports missing sources instead of treating them as empty", () => {
 
 test("invalid source counts become source failures rather than false zero counts", () => {
   const data = snapshot();
-  const fm1 = data.sources.find((source) => source.source === "fm1");
-  fm1.unreadCount = -1;
+  const intracom = data.sources.find((source) => source.source === "intracom");
+  intracom.unreadCount = -1;
   const result = aggregateNotificationSources(data);
-  const source = result.sources.find((row) => row.source === "fm1");
+  const source = result.sources.find((row) => row.source === "intracom");
 
   assert.equal(source.status, "error");
   assert.equal(source.unreadCount, 0);
   assert.equal(source.itemCount, 0);
-  assert.ok(result.failedSources.includes("fm1"));
-  assert.equal(result.items.some((item) => item.source === "fm1"), false);
+  assert.ok(result.failedSources.includes("intracom"));
+  assert.equal(result.items.some((item) => item.source === "intracom"), false);
 });
 
 test("preserves page-scoped count metadata through source aggregation", () => {
@@ -238,7 +231,7 @@ test("formats notification badges without inventing unread state", () => {
   assert.equal(notificationBadgeCount(-1), "");
   assert.deepEqual(
     notificationSourceCounts(aggregateNotificationSources(snapshot())).map((row) => row.source),
-    ["timetracker", "order-intake", "intracom", "chatroom", "fm1"],
+    ["timetracker", "order-intake", "intracom", "chatroom"],
   );
 });
 

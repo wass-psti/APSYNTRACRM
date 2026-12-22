@@ -4,7 +4,7 @@ import { EMPLOYEE_EVALUATION_SECTION } from './employee-evaluation-route.js';
 import { TOOL_TRACEABILITY_SECTION } from './tool-traceability-route.js';
 
 export const APPLICATION_ROLE_TAB_MODULES = Object.freeze(
-  WORK_MANAGEMENT_BOARD_APPLICATIONS.map((application) =>
+  WORK_MANAGEMENT_BOARD_APPLICATIONS.filter(app=>app.id!=='toolbox').map((application) =>
     Object.freeze({
       applicationId: application.id,
       label: application.label,
@@ -29,7 +29,6 @@ export function applicationRoleModuleForState(state) {
   if (state.view === TOOL_TRACEABILITY_SECTION) return 'tool-traceability';
   if (state.view === EMPLOYEE_EVALUATION_SECTION) return 'employee-eval';
   if (state.view === 'order-intake') return 'order-intake';
-  if (state.view === 'talkbox') return 'toolbox-issues';
 
   for (const [flag, moduleId] of STANDALONE_APPLICATION_MODULES) {
     if (state[flag] === true) return moduleId;
@@ -46,7 +45,7 @@ export function applicationRoleModuleForState(state) {
 /** Resolve the auxiliary entry only when the selected route and mounted view agree. */
 export function auxiliaryAccessModuleForState(state,application){
  const views={
-  'fm1-ticketing':'fm1','paseo-de-lomboy':'paseo','chatroom':'chatroom',
+  'paseo-de-lomboy':'paseo','chatroom':'chatroom',
   'daily-department-activity':'daily-department-activity','intracom':'intracom','inventory':'inventory'
  };
  const id=application?.id;
@@ -63,7 +62,6 @@ export function nativeRoleModuleForMountedRoute(state,application,hash){
  if(moduleId==='material-request-hub')
   return state?.view==='board'&&state?.tab==='sourcing'&&!state.error?moduleId:null;
  if((moduleId==='order-intake'&&state?.view==='order-intake')||
-    (moduleId==='toolbox-issues'&&state?.view==='talkbox')||
     (moduleId==='employee-eval'&&state?.view===EMPLOYEE_EVALUATION_SECTION)||
     (moduleId==='tool-traceability'&&state?.view===TOOL_TRACEABILITY_SECTION)||
     STANDALONE_APPLICATION_MODULES.some(([flag,id])=>id===moduleId&&state?.[flag]===true))

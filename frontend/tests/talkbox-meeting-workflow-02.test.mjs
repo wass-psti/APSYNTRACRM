@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {TalkBoxMeetingsClient,meetingDay,meetingReportCsv,TALKBOX_MEETING_STATE_KEY} from '../talkbox-meetings.js';
 import {renderTalkBoxApplication} from '../talkbox-ui.js';
 
@@ -112,12 +111,7 @@ test('history, notes, carry-over, report and unavailable historical records have
  assert.match(sheet,/Archived \/ unavailable/);
  assert.match(sheet,/1 issues carried over/);
  assert.match(sheet,/Discuss delivery arrangements/);
- const app=readFileSync('frontend/app.js','utf8');
- for(const action of ['tb-meeting-enter','tb-meeting-history','tb-meeting-notes'])
-  assert.match(app,new RegExp("case '"+action+"':"));
- assert.match(app,/talkBoxState\.meetingRows:talkBoxState\.page\?\.items/);
 });
-
 
 test('CSV download needs a prepared signed meeting URL, not an async button handler',()=>{
  const meeting={date:'2026-11-21',issueIds:['5'],issueSnapshots:[],carriedFrom:null,
@@ -129,8 +123,4 @@ test('CSV download needs a prepared signed meeting URL, not an async button hand
  const ready=renderTalkBoxApplication({...model,reportUrl:'blob:https://example.test/reports'});
  assert.match(ready,/<a class="secondary tb-report-download"/);
  assert.match(ready,/download="talkbox-meeting-2026-11-21.csv"/);
- const app=readFileSync('frontend/app.js','utf8');
- assert.doesNotMatch(app,/case 'tb-meeting-report':/);
- assert.match(app,/const csv=meetingReportCsv\(meetingRecord,meetingRows\)/);
- assert.match(app,/clearTalkBoxReportUrl\(\)/);
 });
