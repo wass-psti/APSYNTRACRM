@@ -1,0 +1,78 @@
+name: Signed CRM startup request-chain diagnostic
+on:
+  push:
+    branches: ['diagnostics/crm-startup-request-chain-20261222']
+permissions:
+  contents: read
+jobs:
+  signed:
+    if: github.ref == 'refs/heads/diagnostics/crm-startup-request-chain-20261222'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      MRH_TEST_TOOLS: /tmp/mrh-signed-tools
+      TMPDIR: /tmp
+      CRM_STARTUP_PROFILE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Pin the exact control revision
+        run: git fetch --depth 1 origin ade925f36b32fca65da9d112f692c3f00ceaef52
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --prefix "$MRH_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
+      - name: Prepare exact deployed application hosts and request-chain helper
+        run: |
+          node --test scripts/lib/crm-startup-timing.test.mjs frontend/tests/board-session-cache.test.mjs frontend/tests/material-sourcing-native-entry.test.mjs frontend/tests/material-sourcing-native-integration.test.mjs frontend/tests/notification-host.test.mjs frontend/tests/notification-navigation.test.mjs frontend/tests/notification-inbox-ui.test.mjs
+          node --check scripts/crm-startup-paired-acceptance.mjs
+          node --check scripts/lib/material-save-probe.mjs
+          npm run pretest
+          node scripts/build-material-registry-react-host.mjs
+          node scripts/build-fund-tracker-react-wizard.mjs
+          node scripts/build-fund-tracker-react-dashboard.mjs
+          node --test scripts/lib/crm-startup-request-chain.test.mjs
+          node --check scripts/lib/crm-startup-signed-browser.mjs
+      - name: Prepare Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Replay registered migrations on isolated Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        run: node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Verify signed workflow and capture module request chains
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/mrh-stack-status.json"
+          export CRM_CDN_PILOT_KEY="$RUNNER_TEMP/crm-cdn-pilot-key.pem"
+          export CRM_CDN_PILOT_CERT="$RUNNER_TEMP/crm-cdn-pilot-cert.pem"
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$CRM_CDN_PILOT_KEY" -out "$CRM_CDN_PILOT_CERT" -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' >/dev/null 2>&1
+          export CRM_CHAIN_REPORT_PATH="$RUNNER_TEMP/crm-chain-report.json"
+          node scripts/crm-chain-browser-smoke.mjs
+          node scripts/crm-startup-paired-acceptance.mjs "$RUNNER_TEMP/mrh-stack-status.json"
+      - name: Upload sanitized public-module timing evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: crm-startup-request-chains
+          path: ${{ runner.temp }}/crm-chain-report.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove disposable services and credentials
+        if: always()
+        run: |
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/mrh-stack-status.json" "$RUNNER_TEMP/crm-cdn-pilot-key.pem" "$RUNNER_TEMP/crm-cdn-pilot-cert.pem"
