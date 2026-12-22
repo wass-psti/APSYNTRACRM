@@ -36,7 +36,7 @@ const baselineFiles=new Map();
 const changed=execFileSync('git',['diff','--name-only',baseline,'HEAD','--','index.html','frontend'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
 for(const path of changed){
   assert.ok(path==='index.html'||path.startsWith('frontend/'),'Unexpected baseline override');
-  try{baselineFiles.set('/'+path,execFileSync('git',['show',baseline+':'+path]));}
+  try{baselineFiles.set('/'+path,execFileSync('git',['show',baseline+':'+path],{maxBuffer:4*1024*1024}));}
   catch{baselineFiles.set('/'+path,null);}
 }
 console.log('CRM_STARTUP_BASELINE '+JSON.stringify({baseline,candidate:process.env.GITHUB_SHA,baselineOverrides:changed}));
@@ -47,11 +47,14 @@ const manifest=JSON.parse(await readFile(resolve(packageRoot,'manifest.json'),'u
 const entry=manifest.entries.find(([name])=>name==='startup-0')?.[1];
 assert.match(entry,/^startup-0-[A-Za-z0-9_-]+\.js$/);
 assert.deepEqual(changed.sort(),[
+  'frontend/app.js',
   'frontend/apps/MaterialSourcing/native-entry.js',
   'frontend/data.js',
+  'frontend/notification-host.js',
   'frontend/tests/board-session-cache.test.mjs',
   'frontend/tests/material-sourcing-native-entry.test.mjs',
-],'Only the isolated Material entry candidate and its regression tests may differ from the deployed control');
+  'frontend/tests/notification-host.test.mjs',
+],'Only the isolated Material and background notification candidates and their regression tests may differ from the deployed control');
 assert.equal(manifest.packaged[0],1,'Expected exactly one conservative package');
 console.log('CRM_STARTUP_PACKAGE '+JSON.stringify(manifest));
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
@@ -269,6 +272,33 @@ try{
   assert.ok(!blockedStorage.ok(),'Unassigned account could download attachment');
   await openWithoutLegacy(unassigned,'#/material-sourcing',unassigned.page.getByText('Access denied by your workspace permissions.',{exact:true}));
   console.log('PASS: three real GoTrue accounts; register create; request create and versioned edit; attachment registration and exact byte round trip; denied RPCs and Storage; zero legacy loader calls on five signed routes.');
+  // Verify the initial background refresh is eventually published, then use
+  // the actual bell and explicit refresh controls without waiting for a quiet route.
+  await requester.page.addInitScript(()=>{
+    globalThis.__signedInboxEvidence=[];
+    window.addEventListener('apsyntra:notifications:update',event=>{
+      const detail=event.detail;
+      globalThis.__signedInboxEvidence.push({userId:detail.userId,workspaceId:detail.workspaceId,
+        sources:detail.sources.map(source=>source.source)});
+    });
+  });
+  await requester.page.goto(origin+basePath+'/#/overview',{waitUntil:'domcontentloaded'});
+  await requester.page.waitForFunction(()=>globalThis.__signedInboxEvidence.length>=1,null,{timeout:12000});
+  const bell=requester.page.locator('[data-aps-monday-notifications]').filter({visible:true}).first();
+  await bell.click();
+  const refresh=requester.page.getByRole('button',{name:'Refresh notifications',exact:true});
+  await refresh.waitFor();
+  await requester.page.waitForFunction(()=>globalThis.__signedInboxEvidence.length>=2,null,{timeout:12000});
+  await refresh.click();
+  await requester.page.waitForFunction(()=>globalThis.__signedInboxEvidence.length>=3,null,{timeout:12000});
+  const inboxResults=await requester.page.evaluate(()=>globalThis.__signedInboxEvidence);
+  for(const sample of inboxResults){
+    assert.equal(sample.userId,requestor.id);
+    assert.equal(sample.workspaceId,workspaceId);
+    for(const source of ['timetracker','order-intake','intracom','chatroom'])assert.ok(sample.sources.includes(source));
+  }
+  await requester.page.getByRole('button',{name:'Close notifications',exact:true}).click();
+  console.log('PASS: background bell publication, explicit open and refresh, signed inbox sources and identity retained.');
   await profileSharedStartupPairs({browser,origin,basePath,api,pilotHeader,actors:[['Requestor',requester],['Material Admin',manager]],savedLink,savedTitle:edited.name});
 }finally{
   await browser?.close();
