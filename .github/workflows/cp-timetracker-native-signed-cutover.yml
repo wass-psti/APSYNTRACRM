@@ -4,6 +4,9 @@ on:
     paths:
       - 'frontend/tests/time-tracker-native-route-cutover.test.mjs'
       - 'scripts/timetracker-signed-route-acceptance.mjs'
+      - 'scripts/timetracker-clock-log-overlap-trial.mjs'
+      - 'scripts/timetracker-disposable-clock-bundle.mjs'
+      - 'scripts/timetracker-shared-startup-staging.mjs'
       - '.github/workflows/cp-timetracker-native-signed-cutover.yml'
   workflow_dispatch:
 

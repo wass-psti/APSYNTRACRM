@@ -9,6 +9,7 @@ import {dirname,resolve,sep} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {buildDisposableClockBundle} from './timetracker-disposable-clock-bundle.mjs';
+import {overlapClockLogHost,overlapClockLogNative} from './timetracker-clock-log-overlap-trial.mjs';
 
 const origin='http://127.0.0.1:8791';
 const prefix='/APSYNTRACRM/';
@@ -76,11 +77,8 @@ export async function verifyStagedStartup({root,api,config,signIn,employee,alter
   await writeFile(resolve(site,'reference.html'),reference);
 
   const bundled=await buildDisposableClockBundle({
-   root,externalConfig:'/APSYNTRACRM/frontend/config.js',decorateHost(code){
-    const idle=" if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:2500});\n else setTimeout(start,1200);";
-    assert.equal(code.split(idle).length,2,'Clock prefetch scheduler drifted');
-    return code.replace(idle,' start();');
-   }
+   root,externalConfig:'/APSYNTRACRM/frontend/config.js',
+   decorateHost:overlapClockLogHost,decorateNative:overlapClockLogNative
   });
   const manifest=new Map();
   let configImports=0;
@@ -261,15 +259,35 @@ async function compareClock(page,attendanceId){
   },true);
  },{attendanceId});
  async function once(path){
-  await page.goto(origin+prefix+path+'?stage-sample='+randomUUID()+'#/time-tracker',{waitUntil:'domcontentloaded'});
-  await clockControl.waitFor();
-  const button=await clockControl.evaluate(el=>({value:el.value,disabled:el.disabled}));
-  await logLink.click();
-  await logRow.waitFor();
-  await page.waitForFunction(()=>Number.isFinite(window.signedStageTiming?.log));
-  const result=await page.evaluate(()=>window.signedStageTiming);
-  assert.ok(Number.isFinite(result.clock)&&Number.isFinite(result.log));
-  return {clock:Math.round(result.clock),log:Math.round(result.log),button};
+  const requests=[];
+  const capture=request=>{
+   const match=new URL(request.url()).pathname.match(/\/rest\/v1\/rpc\/([^/]+)$/);
+   if(!match)return;
+   const name=match[1];
+   if(['native_application_board_context','list_module_directory','list_module_state'].includes(name)&&
+      request.postDataJSON()?.p_module_id!=='time-tracker')return;
+   requests.push(name);
+  };
+  page.on('request',capture);
+  try{
+   await page.goto(origin+prefix+path+'?stage-sample='+randomUUID()+'#/time-tracker',{waitUntil:'domcontentloaded'});
+   await clockControl.waitFor();
+   const button=await clockControl.evaluate(el=>({value:el.value,disabled:el.disabled}));
+   await logLink.click();
+   await logRow.waitFor();
+   await page.waitForFunction(()=>Number.isFinite(window.signedStageTiming?.log));
+   const result=await page.evaluate(()=>window.signedStageTiming);
+   assert.ok(Number.isFinite(result.clock)&&Number.isFinite(result.log));
+   if(!path){
+    const native=requests.indexOf('native_application_board_context');
+    const clock=requests.indexOf('timetracker_clock_snapshot');
+    assert.ok(native>=0&&clock>native,'The staged startup must resolve signed access before reading Clock');
+    for(const rpc of ['timetracker_auto_clockout_snapshot','timetracker_attendance_capabilities',
+      'timetracker_employee_department_for_clock','list_module_directory','list_module_state'])
+     assert.equal(requests.filter(name=>name===rpc).length,1,'One staged Clock/Log startup read: '+rpc);
+   }
+   return {clock:Math.round(result.clock),log:Math.round(result.log),button};
+  }finally{page.off('request',capture);}
  }
  await page.goto(origin+prefix+'?stage-prime='+randomUUID()+clock);
  await clockControl.waitFor();

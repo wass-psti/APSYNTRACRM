@@ -2,9 +2,10 @@
 import {dirname,extname,relative,resolve,sep} from 'node:path';
 import {build} from 'vite';
 
-export async function buildDisposableClockBundle({root,config,externalConfig=null,decorateHost}){
+export async function buildDisposableClockBundle({root,config,externalConfig=null,decorateHost,decorateNative}){
  const configId=resolve(root,'frontend/config.js');
  const appId=resolve(root,'frontend/app.js');
+ const nativeId=resolve(root,'frontend/time-tracker-native.js');
  const marker='\0disposable-clock-config';
  const result=await build({
   root,configFile:false,base:'./',publicDir:false,logLevel:'error',
@@ -26,7 +27,7 @@ export async function buildDisposableClockBundle({root,config,externalConfig=nul
    load(id){if(id===marker)return config;},
    transform(code,id){
     const path=id.split('?')[0];
-    let result=path===appId?decorateHost(code):code;
+    let result=path===appId?decorateHost(code):path===nativeId&&decorateNative?decorateNative(code):code;
     if(externalConfig&&path.startsWith(resolve(root,'frontend')+sep)&&result.includes('import.meta.url')){
      // Host loaders still resolve their public assets from their original module URLs.
      const original='/APSYNTRACRM/'+relative(root,path).split(sep).join('/');
