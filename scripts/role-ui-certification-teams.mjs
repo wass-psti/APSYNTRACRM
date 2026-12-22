@@ -129,8 +129,34 @@ async function measure(page,width,label){
  assert.equal(geometry.buttons[0].top,geometry.buttons[1].top);
  if(width<=720)assert.equal(geometry.buttons[0].width,geometry.buttons[1].width);
  console.log(JSON.stringify({width,theme:await page.locator('.teams-dialog').getAttribute('data-teams-theme'),label,geometry}));
+ // Observe the real click path without replacing handlers or invoking a synthetic click.
+ await page.evaluate(()=>{
+   const host=document.querySelector('#teams-route-host'),button=document.querySelector('[data-teams-cancel]');
+   const identify=node=>node instanceof Element?{tag:node.tagName,classes:node.className?.baseVal??node.className,
+     cancel:node.hasAttribute('data-teams-cancel'),action:node.getAttribute('data-action')}:null;
+   const rect=button.getBoundingClientRect();
+   const evidence={before:{button:identify(button),hit:identify(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)),
+      withinHost:host?.contains(button),active:identify(document.activeElement)},events:[]};
+   window.teamsClickEvidence=evidence;
+   for(const [node,location] of [[window,'window'],[document,'document'],[host,'host']]){
+     for(const type of ['pointerdown','pointerup','click']){
+       node?.addEventListener(type,event=>evidence.events.push({location,type,target:identify(event.target),
+         defaultPrevented:event.defaultPrevented,connected:button.isConnected,
+         withinHost:host?.contains(event.target)}),{capture:true,once:true});
+     }
+   }
+ });
  await modal(page).getByRole('button',{name:'Cancel',exact:true}).click();
- await modal(page).waitFor({state:'hidden'});
+ try{await modal(page).waitFor({state:'hidden',timeout:5000});}
+ catch(error){
+   console.log('TEAMS_CANCEL_EVIDENCE '+JSON.stringify(await page.evaluate(()=>{
+     const host=document.querySelector('#teams-route-host'),button=document.querySelector('[data-teams-cancel]');
+     return {...window.teamsClickEvidence,after:{modalCount:document.querySelectorAll('.teams-subdialog').length,
+       withinHost:host?.contains(button),buttonConnected:button?.isConnected,
+       hash:location.hash,dialogBusy:document.querySelector('.teams-dialog')?.getAttribute('aria-busy')}};
+   })));
+   throw error;
+ }
 }
 try{
  await db.connect();
@@ -141,6 +167,7 @@ try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true});
  const owner=await signIn(admin),page=owner.page;
+ page.on('pageerror',error=>console.log('TEAMS_PAGE_ERROR '+error.name+' '+error.message.slice(0,180)));
  const before=await snapshot(owner);
  let commands=0;
  page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/apsyntra_org_teams_change'))commands++;});
