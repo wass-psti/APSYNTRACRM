@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
+import {buildStartupBundle} from './lib/crm-startup-bundle.mjs';
 
 const userId = '11111111-1111-4111-8111-111111111111';
 const workspaceId = '00000000-0000-4000-8000-000000000001';
@@ -52,10 +53,12 @@ const requestControls = {
     departments: [{ department: 'Engineering', request_count: 3, requested_amount: '300.00', spent_amount: '100.00' }] }),
 };
 const source = resolve('.');
+const bundle = process.env.CRM_STARTUP_BUNDLE_FIXTURE==='1' ? await buildStartupBundle({root:source}) : null;
 const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css',
   '.svg': 'image/svg+xml', '.json': 'application/json' };
 const server = createServer((request, response) => {
   const pathname = new URL(request.url, 'http://127.0.0.1').pathname;
+  if(bundle&&(pathname==='/'||pathname==='/index.html'))return response.writeHead(200,{'Content-Type':'text/html'}).end(bundle.html);
   const file = resolve(source, '.' + (pathname === '/' ? '/index.html' : pathname));
   if (!file.startsWith(source + sep)) {
     response.writeHead(403).end();
