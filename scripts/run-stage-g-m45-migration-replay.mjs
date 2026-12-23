@@ -286,7 +286,7 @@ function validateSource() {
       '20261223140004', // FuelTrack required receipt candidate; dedicated PostgreSQL acceptance, outside frozen 2026-12-05 ledger.
       '20261223155457', // Board update counts/history; dedicated signed PostgreSQL acceptance.
       '20261223171535', // Board rich updates and checklist CAS; dedicated signed PostgreSQL acceptance.
-      '20261223172003', // Board update attachments; dedicated signed Storage and PostgreSQL acceptance.
+      '20261223180958', // Board update attachments; dedicated signed Storage and PostgreSQL acceptance.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

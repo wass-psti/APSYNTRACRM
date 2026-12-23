@@ -538,7 +538,7 @@ const registerStart=registry.indexOf('create or replace function public.wm_regis
 const registerEnd=registry.indexOf('-- Metadata finalization',registerStart);
 assert.ok(registerStart>=0&&registerEnd>registerStart);
 psql(registry.slice(registerStart,registerEnd)+'REVOKE ALL ON FUNCTION public.wm_register_board_item_file(uuid,text,text,text,bigint) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.wm_register_board_item_file(uuid,text,text,text,bigint) TO authenticated;');
-const filesMigration=await readFile('supabase/migrations/20261223172003_cp_board_updates_02b.sql','utf8');
+const filesMigration=await readFile('supabase/migrations/20261223180958_cp_board_updates_02b.sql','utf8');
 psql(filesMigration+"\nNOTIFY pgrst, 'reload schema';");
 let filesReady=false;
 for(let attempt=0;attempt<40;attempt++){
