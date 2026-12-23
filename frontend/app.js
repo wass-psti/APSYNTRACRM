@@ -1,3 +1,4 @@
+import {parseBoardUpdateLink} from './board/collaboration/board-update-link.js';
 import {renderGroupMenu} from './board/presentation/group-menu.js';
 const pinnedGroupCounts=new Set();
 import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
@@ -9786,7 +9787,7 @@ async function openPendingGlobalSearchItem(boardId){
    toast('This record is no longer available in the selected board.',true);return;
   }
   render();
-  if(pending.mention){if(!openOrdinaryBoardUpdates(pending.itemId,pending.mention))toast("This mentioned update is unavailable.",true);}
+  if(pending.mention||pending.updateTarget){if(!openOrdinaryBoardUpdates(pending.itemId,pending.mention||pending.updateTarget))toast("This linked update is unavailable.",true);}
   else await openBoardItemDetails(pending.itemId);
  }catch(error){
   if(pendingGlobalSearchItem===pending)pendingGlobalSearchItem=null;
@@ -10475,6 +10476,10 @@ async function onRoute(){
    if(recordId&&recordId.length<=180)pendingNativeSearchSelection={applicationId:nativeApp,recordId,
     navigationScope:parts[5]||'',boardId:parts[1],userId:auth.userId,workspaceId:state.context?.workspace_id};
   }
+  const sharedUpdate=parseBoardUpdateLink(hash);
+  if(sharedUpdate&&requested==='items'){
+   pendingGlobalSearchItem={boardId:sharedUpdate.boardId,itemId:sharedUpdate.itemId,userId:auth.userId,workspaceId:state.context?.workspace_id,updateTarget:{updateId:sharedUpdate.updateId}};
+  }
   if(requested==='sourcing')await loadMaterialSourcingRoute();
   else await loadBoard(parts[1],requested);
   await openPendingGlobalSearchItem(parts[1]);
@@ -10619,6 +10624,7 @@ async function login(form){
  if(state.authBusy)return;
  const email=String(new FormData(form).get('email')||'');
  const password=String(new FormData(form).get('password')||'');
+ const sharedUpdateHash=parseBoardUpdateLink(location.hash)?location.hash:null;
  const submit=form.querySelector('[type="submit"]');
  state.authBusy=true;submit.disabled=true;submit.textContent='Signing in…';
  try{
@@ -10631,7 +10637,7 @@ async function login(form){
    // Preserve only the volatile B3 row reference through the same-tab auth handoff.
    const returnToB3=state.ws02dB3HandoffPending&&hasWs02dB3ForeignRlsFixture();
    state.ws02dB3HandoffPending=false;
-   location.hash=returnToB3?'#/security':pendingInvitation?.status==='ready'?'#/invitations/accept':routeHome;
+   location.hash=returnToB3?'#/security':pendingInvitation?.status==='ready'?'#/invitations/accept':sharedUpdateHash||routeHome;
    await onRoute();
    toast(returnToB3?'Signed in. In B3, click Step 2 only to test the foreign row.':
     'Successfully signed in.');
@@ -11954,12 +11960,21 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
  const host=overlay.querySelector('.board-updates-drawer');
  const current=()=>modal===overlay&&overlay.isConnected&&auth.userId===snapshot.userId&&
   state.boardId===snapshot.boardId&&state.context?.workspace_id===snapshot.workspaceId&&!!ordinaryUpdatesItem(itemId);
- const close=()=>{if(modal===overlay)hideModal();};
+ const sharedHash=mentionTarget&&!mentionTarget.notificationId?location.hash:null;
+ const closeOnRoute=()=>{if(modal===overlay)hideModal();};
+ const close=()=>{if(modal===overlay){
+  if(sharedHash&&location.hash===sharedHash){
+   const canonical='#/boards/'+snapshot.boardId+'/items';
+   history.replaceState(null,'',location.pathname+location.search+canonical);
+   approvedRouteHash=canonical;
+  }
+  hideModal();
+ }};
  let unmount=null,opening=false;
  boardUpdatesScope={current};
- window.addEventListener('hashchange',close);
+ window.addEventListener('hashchange',closeOnRoute);
  overlay.addEventListener(FORM_DISMISS_EVENT,()=>{
-  window.removeEventListener('hashchange',close);
+  window.removeEventListener('hashchange',closeOnRoute);
   boardUpdatesScope=null;
   unmount?.();unmount=null;
   if(focusReturn?.isConnected)focusReturn.focus({preventScroll:true});
@@ -11988,14 +12003,15 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
   const loading=host.querySelector('.bu-scroll');
   loading.innerHTML='<div class="bu-state" role="status"><span class="bu-skeleton" aria-hidden="true"></span><p>Checking signed item access…</p></div>';
   try{
-   const [allowed,react,updates,rich,files,fileStorage,social,mentions]=await Promise.all([
+   const [allowed,react,updates,rich,files,fileStorage,social,mentions,management]=await Promise.all([
     db.allowed(snapshot.boardId,'view'),prepareBoardInlineReact(),
     import('./board/collaboration/board-updates-history.js'),
     import('./board/collaboration/board-updates-rich.js'),
     import('./board/collaboration/board-updates-files.js'),
     import('./board/collaboration/board-update-attachments.js'),
     import('./board/collaboration/board-updates-social.js'),
-    import('./board/collaboration/board-update-mentions.js')
+    import('./board/collaboration/board-update-mentions.js'),
+    import('./board/collaboration/board-update-management.js')
    ]);
    if(!current())return;
    if(allowed!==true){loading.textContent='This item is unavailable in the current signed Board session.';return;}
@@ -12028,13 +12044,20 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     ],notes:String(selected.notes||''),
     current,canEdit,close,
     expand:expanded=>{if(current())overlay.classList.toggle('bu-expanded',expanded);},
-    load:()=>mentions.loadBoardMentionHistory(db,snapshot.boardId,itemId),
-    loadMore:before=>mentions.loadBoardMentionHistory(db,snapshot.boardId,itemId,before),
+    load:(savedOnly=false)=>management.loadManagedUpdateHistory(db,snapshot.boardId,itemId,null,savedOnly),
+    loadMore:(before,savedOnly=false)=>management.loadManagedUpdateHistory(db,snapshot.boardId,itemId,before,savedOnly),
+    management:{
+     manage:(entry,action,options)=>current()&&(action==='bookmark'||canEdit())?management.manageBoardUpdate(db,snapshot.boardId,itemId,entry,action,options):Promise.reject(new ApiError("Board access changed.",403)),
+     link:id=>location.origin+location.pathname+management.boardUpdateLinkHash(snapshot.boardId,itemId,id)
+    },
     mentionDirectory:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError("Board edit access changed.",403)),
     loadMentionTarget:mentionTarget?async()=>{
+     if(!mentionTarget.notificationId)return management.loadManagedUpdateTarget(db,snapshot.boardId,itemId,mentionTarget.updateId);
      const target=await mentions.loadBoardMentionTarget(db,snapshot.boardId,itemId,mentionTarget.updateId,mentionTarget.notificationId);
      if(current())void db.rpc("wm_board_update_mention_read_v1",{p_workspace_id:snapshot.workspaceId,p_id:mentionTarget.notificationId},{retryUnauthorized:false}).then(()=>{if(current())void notificationHost.refresh();}).catch(()=>{});
-     return target;
+     // Keep the exact reply target; M4 metadata is optional during rollback.
+     try{return {...await management.loadManagedUpdateTarget(db,snapshot.boardId,itemId,mentionTarget.updateId),focusReply:target.focusReply};}
+     catch(error){if(error?.code==='PGRST202'||error?.status===404)return target;throw error;}
     }:undefined,
     postMention:(body,draft,request,ids)=>canEdit()?mentions.postBoardMentionUpdate(db,snapshot.boardId,itemId,request,body,draft,[],ids,snapshot.userId):Promise.reject(new ApiError("Board edit access changed.",403)),
     social:{

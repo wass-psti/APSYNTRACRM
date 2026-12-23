@@ -34,7 +34,7 @@ CREATE FUNCTION private.wm_r142_ordinary_board_v1(bid uuid,capability text) RETU
  SELECT EXISTS(SELECT 1 FROM public.work_board_members m JOIN public.work_boards b ON b.id=m.board_id
  WHERE m.board_id=bid AND m.user_id=auth.uid() AND b.status='active'
  AND b.workspace_id=public.current_workspace_id(auth.uid())
- AND (capability='view' OR (capability IN ('manage','edit') AND m.role='owner')))
+ AND (capability='view' OR (capability='edit' AND m.role IN ('owner','editor')) OR (capability='manage' AND m.role='owner')))
 $$;
 CREATE FUNCTION public.work_board_access(p_board_id uuid,p_required text) RETURNS boolean
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$

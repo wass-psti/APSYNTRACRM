@@ -34,6 +34,8 @@ same_asset /APSYNTRACRM/frontend/board/collaboration/ui/generated/board-update-r
 same_asset /APSYNTRACRM/frontend/board/collaboration/ui/board-update-attachments.css frontend/board/collaboration/ui/board-update-attachments.css 200
 same_asset /APSYNTRACRM/frontend/board/collaboration/board-updates-social.js frontend/board/collaboration/board-updates-social.js 200
 same_asset /APSYNTRACRM/frontend/board/collaboration/board-update-mentions.js frontend/board/collaboration/board-update-mentions.js 200
+same_asset /APSYNTRACRM/frontend/board/collaboration/board-update-management.js frontend/board/collaboration/board-update-management.js 200
+same_asset /APSYNTRACRM/frontend/board/collaboration/board-update-link.js frontend/board/collaboration/board-update-link.js 200
 same_asset /APSYNTRACRM/frontend/board/inline/inline-items.js frontend/board/inline/inline-items.js 200
 same_asset /APSYNTRACRM/frontend/board/presentation/monday-board.css frontend/board/presentation/monday-board.css 200
 same_asset /APSYNTRACRM/frontend/board/presentation/team-board-theme.js frontend/board/presentation/team-board-theme.js 200
