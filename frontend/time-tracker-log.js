@@ -12,7 +12,7 @@ import {renderTimeTrackerAdminEditor,renderTimeTrackerAdminDeleteDialog,renderTi
 import {ojtClosureLabel,projectOjtAttendanceMetadata,timeTrackerOjtArrival} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOjtAdminEditor} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
 import {memberAvatarContent} from './member-avatars.js';
-import {timeTrackerWorkNoteLabel,isTimeTrackerFieldLocation} from './time-tracker-offsite-note.js';
+import {timeTrackerWorkNoteLabel,isTimeTrackerFieldLocation,TT_HOME_LOCATION} from './time-tracker-offsite-note.js';
 import {timeTrackerLogLeaveRows,timeTrackerReportLeaveLabel} from './apps/TimeTracker/time-tracker-report-leave.js';
 import {clockOutConfirmView} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
 
@@ -51,6 +51,31 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
    isOjt:true
   }));
  return [...standard,...ojtRows];
+}
+
+/** CP-TT-FIELD-LOCATION-02: how a log's stored note is presented.
+ *
+ * One note field serves two purposes, decided by the record's work location:
+ * an Offsite (Home) work plan, or the Specific Field Works Location an
+ * employee named when clocking in for field work. Every surface that shows
+ * the note — the legacy detail card, the React detail panel and modal, the
+ * HR correction editors — reads this, so they cannot drift apart.
+ *
+ * `correctable` is true where the location is one that carries a note, which
+ * is also where HR may add or change one on an existing record.
+ */
+export function timeTrackerLogNoteView(row){
+ const field=isTimeTrackerFieldLocation(row?.location);
+ const correctable=field||row?.location===TT_HOME_LOCATION;
+ const text=typeof row?.workNote==='string'?row.workNote:'';
+ return Object.freeze({
+  field,correctable,text,
+  // Shown where the note has its own card or section heading.
+  label:field?timeTrackerWorkNoteLabel(row.location):'Offsite work note',
+  // Shown inline, run into the surrounding text.
+  inlineLabel:field?timeTrackerWorkNoteLabel(row.location):'Offsite Work Note',
+  visible:(correctable||(row?.noteHistory?.length||0)>0)&&!!text
+ });
 }
 
 /** CP-TT-LOG-LEAVE-01: what the Log DISPLAYS — attendance plus approved leave.
@@ -323,6 +348,9 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
    ((adminFullAccess||adminCanCreate)&&active?'<button type="button" data-action="tt-log-admin-manual-clock-out" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Manual clock-out</button>':'')+
    (adminFullAccess?'<button type="button" data-action="tt-log-admin-edit" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Edit log</button>':'')+
    (adminFullAccess?'<button type="button" class="tt-log-admin-delete" data-action="tt-log-admin-delete" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Delete log</button>':'')+'</div>':'');
+ // CP-TT-FIELD-LOCATION-02: an Offsite (Home) work plan or a field work place.
+ // Both detail layouts below show it, so it is read once for the whole renderer.
+ const noteView=timeTrackerLogNoteView(row);
  if(modal){
   const field=(label,value,tone='')=>'<div class="tt-record-field"><small>'+esc(label)+'</small><span class="'+tone+'">'+esc(value)+'</span></div>';
   const evidence=(label,value,tone='neutral')=>'<div class="tt-record-evidence-row"><span>'+esc(label)+'</span><strong class="tt-record-tone-'+tone+'">'+esc(value)+'</strong></div>';
@@ -333,10 +361,10 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
   // offsite work note sits directly under the shift summary.
   // CP-TT-FIELD-LOCATION-01: the same stored note is an offsite work plan or
   // the specific place of field work, depending on the record's location.
-  const noteLabel=isTimeTrackerFieldLocation(row.location)?timeTrackerWorkNoteLabel(row.location):'Offsite work note';
-  const noteCorrectable=row.location==='Offsite (Home)'||isTimeTrackerFieldLocation(row.location);
-  const note=(noteCorrectable||row.noteHistory?.length)&&row.workNote?
-   '<section class="tt-record-card tt-record-note-card"><h4>'+esc(noteLabel)+'</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p>'+
+  const noteLabel=noteView.label;
+  const noteCorrectable=noteView.correctable;
+  const note=noteView.visible?
+   '<section class="tt-record-card tt-record-note-card"><h4>'+esc(noteLabel)+'</h4><p class="tt-record-note-text">'+esc(noteView.text)+'</p>'+
    (row.isOjt&&noteCorrectable&&row.noteCorrectionAvailable&&adminCanCreate&&!row.isReadOnly?'<button type="button" data-action="tt-ojt-note-correct" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Correct '+esc(noteLabel.toLowerCase())+'</button>':'')+'</section>':'';
   const hoursCard=row.isOjt&&!row.shiftPolicy?'':logHoursCard(row,otDays);
   const otCard=logOvertimeCard(otDayFor(row,otDays),row.isOjt);
@@ -365,7 +393,7 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<div class="tt-record-evidence-list">'+evidence('GPS',gpsStatus,available?'green':'neutral')+evidence('Timing','Recorded','green')+
     evidence('Edits',row.timeHistory?.length?(row.timeHistory.length===1?'1 time correction':row.timeHistory.length+' time corrections'):'None recorded',
      row.timeHistory?.length?'amber':'neutral')+evidence('Device','Unavailable')+evidence('Audit score','N/A')+'</div>'+
-    '<p class="tt-record-disclaimer">Read-only view. Offsite note changes and time corrections are listed under Activity, each with who made it and why.</p></section>'+
+    '<p class="tt-record-disclaimer">Read-only view. '+esc(noteLabel)+' changes and time corrections are listed under Activity, each with who made it and why.</p></section>'+
    '</div>'+
    (adminActions?'<div class="tt-record-admin">'+adminActions+'</div>':'')+
    '</div>';
@@ -401,8 +429,8 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<span><small>Department</small>'+esc(row.department||'Unassigned')+'</span>'+
     '<span><small>Location</small>'+esc(row.location||'Unspecified')+'</span>'+
     '<span><small>Arrival</small>'+esc(row.classification||'Unknown')+'</span></div>'+
-    ((row.location==='Offsite (Home)'||isTimeTrackerFieldLocation(row.location))&&row.workNote?
-     '<p class="tt-log-offsite-note"><strong>'+esc(isTimeTrackerFieldLocation(row.location)?timeTrackerWorkNoteLabel(row.location):'Offsite Work Note')+'</strong> '+esc(row.workNote)+'</p>':'')+
+    (noteView.correctable&&noteView.text?
+     '<p class="tt-log-offsite-note"><strong>'+esc(noteView.inlineLabel)+'</strong> '+esc(noteView.text)+'</p>':'')+
     (row.manualEntry?'<p class="tt-log-manual-note" data-tt-manual-entry><strong>Manual entry</strong> '+
      esc(manualEntryBy(row.manualEntry))+' · Reason: '+esc(row.manualEntry.reason||'Not recorded')+'</p>':'')+
     '</section>'+
