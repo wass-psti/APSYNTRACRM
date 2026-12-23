@@ -8,7 +8,7 @@ import { StandardAttendanceEditor, ManualClockOutEditor, OjtAttendanceEditor } f
 export function ManualAttendanceEditor({ editor, busy, error, now }) {
   const model = manualAttendanceEditorModel({ editor, now });
   if (!model) return null;
-  const { today, d, date, policy, status, completed, clockOutMode, location, offsite, ready, warning, employee, policyText } = model;
+  const { today, d, date, policy, status, completed, clockOutMode, location, offsite, noteRule, noteLabel, ready, warning, employee, policyText } = model;
   const actual = completed && clockOutMode === "actual";
   const roster = (editor.roster || []).filter(member => member.active).map(member => ({ value: member.type + ":" + member.id, label: member.name }));
   const options = TT_MANUAL_LOCATIONS.map(value => ({ value, label: value === "Offsite (Home)" ? "Offsite – Home" : value }));
@@ -34,9 +34,9 @@ export function ManualAttendanceEditor({ editor, busy, error, now }) {
       h("div", { className: "tt-admin-grid tt-admin-grid-two", "data-tt-manual-out": "", hidden: !actual },
         inputField("Actual clock-out date", "clockOutDate", actual ? d.clockOutDate || date : "", { type: "date", min: date, max: today, required: actual, disabled: !actual }),
         inputField("Actual clock-out time", "clockOutTime", actual ? d.clockOutTime || "" : "", { type: "time", required: actual, disabled: !actual }))),
-    h("label", { className: "tt-admin-field tt-manual-work-note", "data-tt-manual-work-note": "", hidden: !offsite },
-      h("span", null, "Work note ", h("span", { className: "tt-manual-required", "data-tt-manual-note-required": "", hidden: !offsite }, "Required")),
-      h("textarea", { name: "workNote", maxLength: 500, required: offsite, defaultValue: d.workNote || "" })),
+    h("label", { className: "tt-admin-field tt-manual-work-note", "data-tt-manual-work-note": "", hidden: !offsite, "data-tt-note-kind": noteRule.kind || "" },
+      h("span", null, h("span", { "data-tt-manual-note-label": "" }, noteLabel), " ", h("span", { className: "tt-manual-required", "data-tt-manual-note-required": "", hidden: !noteRule.required }, "Required")),
+      h("textarea", { name: "workNote", maxLength: 500, required: noteRule.required, placeholder: offsite ? noteRule.placeholder : "", defaultValue: d.workNote || "" })),
     h("label", { className: "tt-admin-field tt-manual-reason-field" }, h("span", null, "Reason for manual entry"), h("textarea", { name: "reason", maxLength: 500, rows: 2, required: true, defaultValue: d.reason || "" })),
     h("p", { className: "tt-manual-policy", id: "tt-manual-policy", "data-tt-manual-policy": "" }, policyText));
 }
