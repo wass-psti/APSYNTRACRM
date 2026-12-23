@@ -2665,20 +2665,68 @@ function boardReadableCell(value,definition,detail){
  return '<span class="board-readable-cell">'+e(plain)+'</span>';
 }
 const boardUpdateCounts=new WeakMap();
+function boardUpdatesIdentity(detail){
+ if(!detail||!auth.isSignedIn||state.view!=='board'||state.workspaceTransitionPending||
+    state.context?.user_id!==auth.userId||detail.board?.id!==state.boardId||
+    detail.board?.workspace_id!==state.context?.workspace_id||
+    !usesTeamBoardDesign(detail.board,state.tab))return '';
+ return [auth.userId,state.context.workspace_id,state.boardId,routeSerial].join('|');
+}
+function boardUpdateCountRecord(detail){
+ const identity=boardUpdatesIdentity(detail);
+ if(!identity)return null;
+ let record=boardUpdateCounts.get(detail);
+ if(record?.identity!==identity){
+  record={identity,known:new Map(),requested:new Set(),versions:new Map()};
+  boardUpdateCounts.set(detail,record);
+ }
+ return record;
+}
+function boardUpdateBadgeLabel(count){
+ return /^\d{4,}$/.test(count)?'999+':count==='0'?'':count;
+}
 function boardUpdateCount(detail,itemId){
- return boardUpdateCounts.get(detail)?.get(itemId)||'';
+ return boardUpdateCountRecord(detail)?.known.get(itemId)??'';
 }
 function rememberBoardUpdateCount(detail,itemId,count){
- if(!detail||!/^\d{1,2}\+?$/.test(count))return;
- let known=boardUpdateCounts.get(detail);
- if(!known){known=new Map();boardUpdateCounts.set(detail,known);}
- known.set(itemId,count);
+ const record=boardUpdateCountRecord(detail);
+ if(!record||typeof count!=='string'||!/^(?:[0-9]{1,19}\+?|)$/.test(count))return;
+ record.versions.set(itemId,(record.versions.get(itemId)||0)+1);
+ if(count)record.known.set(itemId,count);else record.known.delete(itemId);
  if(state.board!==detail)return;
  for(const badge of root.querySelectorAll('[data-board-update-count="'+CSS.escape(itemId)+'"]')){
-  badge.textContent=count==='0'?'':count;
-  badge.hidden=count==='0';
-  badge.setAttribute('aria-label',count+' updates');
-  badge.closest('button')?.setAttribute('aria-description',count+' updates');
+  badge.textContent=boardUpdateBadgeLabel(count);
+  badge.hidden=!count||count==='0';
+  if(count){
+   badge.setAttribute('aria-label',count+' updates');
+   badge.title=count+' updates';
+   badge.closest('button')?.setAttribute('aria-description',count+' updates');
+  }else{
+   badge.removeAttribute('aria-label');
+   badge.removeAttribute('title');
+   badge.closest('button')?.removeAttribute('aria-description');
+  }
+ }
+}
+function mountBoardUpdateCounts(){
+ const detail=state.board,record=boardUpdateCountRecord(detail);
+ if(!record)return;
+ // Batch only the signed items already loaded in this Board snapshot.
+ // Repeated renders and inline cell edits never issue an additional request.
+ const ids=[...new Set((detail.items||[]).filter(item=>!item.archived_at).map(item=>item.id))]
+  .filter(id=>!record.requested.has(id));
+ for(let offset=0;offset<ids.length;offset+=500){
+  const batch=ids.slice(offset,offset+500);
+  const versions=batch.map(id=>record.versions.get(id)||0);
+  batch.forEach(id=>record.requested.add(id));
+  void import('./board/collaboration/board-updates-history.js').then(service=>service.loadBoardUpdateCounts(db,detail.board.id,batch))
+   .then(counts=>{
+    if(state.board!==detail||boardUpdatesIdentity(detail)!==record.identity)return;
+    batch.forEach((id,index)=>{
+     // A newer signed drawer result must not be overwritten by a late batch.
+     if((record.versions.get(id)||0)===versions[index])rememberBoardUpdateCount(detail,id,counts.get(id));
+    });
+   }).catch(()=>{/* Unknown is not zero. Next signed Board snapshot retries. */});
  }
 }
 function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle='Record',detail=state.board,columnLabels={},primaryEditable=false,searchText=null){
@@ -2690,12 +2738,13 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
  const teamDesign=usesTeamBoardDesign(detail?.board,state.tab);
  const rows=items.map(item=>{
   const editable=writable&&!item.archived_at,cell={};
+  const updateCount=teamDesign?boardUpdateCount(detail,item.id):'';
   const display=(key,content)=>{
    if(state.inlineCell?.itemId===item.id&&state.inlineCell?.key===key)
     return renderInlineCellEditor({item,key,detail,members:detail?.members||[],draft:state.inlineCell.draft});
    return inlineCellMarkup(item,key,detail,editable,content);
   };
-  cell.record='<button class="board-item-open" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+(teamDesign?' updates':' details')+'"'+(teamDesign&&boardUpdateCount(detail,item.id)?' aria-description="'+e(boardUpdateCount(detail,item.id))+' updates"':'')+'>'+(teamDesign?teamBoardRowDetailIcon()+'<span class="bu-row-count" data-board-update-count="'+e(item.id)+'" '+(!boardUpdateCount(detail,item.id)||boardUpdateCount(detail,item.id)==='0'?'hidden':'')+' aria-label="'+e(boardUpdateCount(detail,item.id)||'')+' updates">'+e(boardUpdateCount(detail,item.id)==='0'?'':boardUpdateCount(detail,item.id))+'</span>':'▥')+'</button> '+
+  cell.record='<button class="board-item-open" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+(teamDesign?' updates':' details')+'"'+(teamDesign&&updateCount?' aria-description="'+e(updateCount)+' updates"':'')+'>'+(teamDesign?teamBoardRowDetailIcon()+'<span class="bu-row-count" data-board-update-count="'+e(item.id)+'" '+(!updateCount||updateCount==='0'?'hidden':'')+' title="'+e(updateCount||'')+' updates" aria-label="'+e(updateCount||'')+' updates">'+e(boardUpdateBadgeLabel(updateCount))+'</span>':'▥')+'</button> '+
    display('record','<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>');
   if(teamDesign&&!item.archived_at)cell.record+='<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" title="Expand subitems">'+teamBoardIcon('chevron-down')+'</button>';
   cell.status=display('status','<span class="status '+statusClass(item.status)+'">'+e(item.status||'Planned')+'</span>');
@@ -4556,7 +4605,7 @@ function render(){
   mountBoardWindows(root,syncBoardSelectionUi);
   applyBoardItemFilter(state.boardItemSearch);
   syncBoardSelectionUi();
-  mountTeamColumnMetadata();mountTeamItemOrdinals();
+  mountTeamColumnMetadata();mountTeamItemOrdinals();mountBoardUpdateCounts();
   mountRetainedInlineEditor();
   mountBoardPaginationUi();
  }
@@ -4913,7 +4962,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-autosave-01-cp-board-updates-01a')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-autosave-01-cp-board-updates-01b')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -6138,7 +6187,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup);
  if(stablePresentation){
   if(state.tab==='sourcing')mountSourcingOperationalReads();
-  if(state.tab==='items'){mountTeamColumnMetadata();mountTeamItemOrdinals();}
+  if(state.tab==='items'){mountTeamColumnMetadata();mountTeamItemOrdinals();mountBoardUpdateCounts();}
   shellBodyMarkup=nextBody;return true;
  }
  disposeMaterialRegistryReact();disposeFundTrackerRegistrySolid({disposeApproval:true});
@@ -6151,7 +6200,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     mountBoardWindows(root,syncBoardSelectionUi);
     applyBoardItemFilter(state.boardItemSearch);
     syncBoardSelectionUi();
-    mountTeamColumnMetadata();mountTeamItemOrdinals();
+    mountTeamColumnMetadata();mountTeamItemOrdinals();mountBoardUpdateCounts();
     mountBoardPaginationUi();
     mountBoardHorizontalRail(root);
     mountTeamPins();
@@ -6236,6 +6285,7 @@ async function refreshVisibleBoard(boardId,tab){
    state.edit!==edit||state.boardManage!==manage;
   state.board=detail;state.boardUi=boardUi;state.edit=edit;state.boardManage=manage;state.boardPageError='';
   if(changed)deferVisibleBoardContent();
+  mountBoardUpdateCounts();
   return true;
  }catch(error){
   if(!current())return false;
@@ -11929,7 +11979,7 @@ function openOrdinaryBoardUpdates(itemId){
   try{
    const [allowed,react,updates]=await Promise.all([
     db.allowed(snapshot.boardId,'view'),prepareBoardInlineReact(),
-    import('./board/collaboration/revision142-updates.js')
+    import('./board/collaboration/board-updates-history.js')
    ]);
    if(!current())return;
    if(allowed!==true){loading.textContent='This item is unavailable in the current signed Board session.';return;}
@@ -11952,7 +12002,8 @@ function openOrdinaryBoardUpdates(itemId){
     ],notes:String(selected.notes||''),
     current,canEdit,close,
     expand:expanded=>{if(current())overlay.classList.toggle('bu-expanded',expanded);},
-    load:()=>updates.loadRevision142Updates(db,snapshot.boardId,itemId),
+    load:()=>updates.loadBoardUpdateHistory(db,snapshot.boardId,itemId),
+    loadMore:before=>updates.loadBoardUpdateHistory(db,snapshot.boardId,itemId,before),
     post:async body=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())
       throw new ApiError('Board edit access changed.',403);
