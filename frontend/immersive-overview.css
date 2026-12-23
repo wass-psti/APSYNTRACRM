@@ -18,7 +18,7 @@
 #app .aps-overview[data-immersive="true"] .overview-hero .dash-search-icon{color:#c5e7df}
 #app .aps-overview[data-immersive="true"] .overview-hero .dash-search-key{color:#d6e5e1;border-color:rgba(224,242,237,.24);background:rgba(255,255,255,.08)}
 #app .aps-overview[data-immersive="true"] .overview-hero .head-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:17px}
-#app .aps-overview[data-immersive="true"] .overview-hero .head-actions button{min-height:42px;border-radius:11px;padding:10px 15px;font-size:12px;font-weight:720;transition:transform 220ms ease,background-color 220ms ease,border-color 220ms ease,box-shadow 220ms ease}
+#app .aps-overview[data-immersive="true"] .overview-hero .head-actions button{min-height:44px;border-radius:11px;padding:10px 15px;font-size:12px;font-weight:720;transition:transform 220ms ease,background-color 220ms ease,border-color 220ms ease,box-shadow 220ms ease}
 #app .aps-overview[data-immersive="true"] .overview-hero .overview-refresh{color:#e4efec;border:1px solid rgba(226,241,237,.28);background:rgba(255,255,255,.08);backdrop-filter:blur(12px)}
 #app .aps-overview[data-immersive="true"] .overview-hero .overview-refresh:hover{color:#fff;border-color:rgba(226,241,237,.52);background:rgba(255,255,255,.15);transform:translateY(-2px)}
 #app .aps-overview[data-immersive="true"] .overview-hero .overview-create{color:#142b30;border:1px solid #c4eee2;background:linear-gradient(115deg,#d8f3eb,#b7e5d9);box-shadow:0 7px 22px rgba(2,18,22,.18)}
