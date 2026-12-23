@@ -259,10 +259,18 @@ try {
     await page.locator(".main-content h1").isVisible(),
     "mobile destination shell replaced existing application content",
   );
-  check(await page.locator(".apsm-app-header [data-aps-monday-notifications]").isVisible(),
-    "mobile destination must expose the existing notification inbox trigger");
-  check(await page.locator(".apsm-app-header [data-aps-monday-notifications]").evaluate(el=>el.getBoundingClientRect().width>=44),
-    "mobile notification trigger must retain a 44px touch target");
+  check(
+    await page
+      .locator(".apsm-app-header [data-aps-monday-notifications]")
+      .isVisible(),
+    "mobile destination must expose the existing notification inbox trigger",
+  );
+  check(
+    await page
+      .locator(".apsm-app-header [data-aps-monday-notifications]")
+      .evaluate((el) => el.getBoundingClientRect().width >= 44),
+    "mobile notification trigger must retain a 44px touch target",
+  );
   await page.locator(".apsm-back").click();
   await page.waitForFunction(() => location.hash === "#/overview");
   await page.waitForFunction(
@@ -271,9 +279,15 @@ try {
         .querySelector('.apsm-bottom-nav a[aria-label="Home"]')
         ?.getAttribute("aria-current") === "page",
   );
-  await page.locator(".apsm-home [data-aps-monday-notifications]").waitFor({state:"visible"});
-  check(await page.locator(".apsm-home [data-aps-monday-notifications]").isVisible(),
-    "mobile home must expose the existing notification inbox trigger");
+  await page
+    .locator(".apsm-home [data-aps-monday-notifications]")
+    .waitFor({ state: "visible" });
+  check(
+    await page
+      .locator(".apsm-home [data-aps-monday-notifications]")
+      .isVisible(),
+    "mobile home must expose the existing notification inbox trigger",
+  );
   await page.locator(".workspace-name").evaluate((element) => {
     element.textContent = "Second Workspace";
   });
