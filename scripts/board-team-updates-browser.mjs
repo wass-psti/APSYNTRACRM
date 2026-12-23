@@ -321,7 +321,8 @@ try{
   await dialog.getByRole('button',{name:'Close item updates'}).click();
   await page.evaluate(()=>window.fixture.manageMode());
   await trigger.click();
-  const managedCard=dialog.locator('.bu-card').first();
+  // Rich mention is now genuinely formatted; choose a distinct plain card for the plain edit/replay case.
+  const managedCard=dialog.locator('.bu-card').filter({has:page.locator('.bu-body')}).first();
   await managedCard.getByLabel('Update actions',{exact:true}).click();
   await managedCard.getByRole('button',{name:'Edit update',exact:true}).click();
   const editBox=managedCard.getByRole('textbox',{name:'Edit update text'});
