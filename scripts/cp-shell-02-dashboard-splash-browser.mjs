@@ -79,6 +79,13 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+'/');
+ const overviewMotion=await page.locator('.aps-overview').evaluate(overview=>({
+ hero:overview.querySelector('.overview-hero-art')?getComputedStyle(overview.querySelector('.overview-hero-art')).animationName:'missing',
+ sections:Array.from(overview.querySelectorAll('.overview-entrance')).map(el=>getComputedStyle(el).animationName)
+}));
+assert.notEqual(overviewMotion.hero,'missing','Overview hero artwork is present');
+assert.equal(overviewMotion.hero,'none','Overview hero artwork does not replay an entrance animation on refresh');
+assert.ok(overviewMotion.sections.every(name=>name==='none'),'Overview sections render in a stable frame without staggered entrance animations');
  const search=page.locator('#dashboard-search');
  const visibleApps=()=>page.$$eval('.dash-app',els=>els.filter(el=>el.offsetParent).map(el=>el.textContent.trim()));
  const visibleBoards=()=>page.$$eval('.dash-board-row',els=>els.filter(el=>el.offsetParent).map(el=>el.querySelector('.dash-board-name').textContent));
@@ -304,7 +311,7 @@ try{
  assert.deepEqual(await reduced.evaluate(()=>document.getAnimations().map(a=>a.animationName)),[]);
  await reduced.close();
  assert.deepEqual(errors,[]);
- console.log('PASS: left-aligned Montserrat welcome, embedded single-icon search, responsive launchpad, app tiles in sidebar order, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile light/dark fit; logo splash animation and reduced motion');
+ console.log('PASS: left-aligned Montserrat welcome, embedded single-icon search, responsive launchpad, app tiles in sidebar order, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile light/dark fit; stable Overview first paint, logo splash animation and reduced motion');
 }finally{
  try{await browser?.close();}finally{await new Promise(r=>server.close(r));}
 }
