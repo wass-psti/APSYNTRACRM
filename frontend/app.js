@@ -125,8 +125,8 @@ import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/
 import {boardGroupArchiveSuffix,boardGroupCountLabel} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
-import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219';
+import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot,mergeFuelTrackSharedSummary,projectFuelTrackLightFuels} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219';
@@ -137,8 +137,8 @@ import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecisio
 import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-ft-ops-01a-m2-idempotency-01-20261210';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js?v=cp-ft-vis-04-2-5-1-20261219';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126-cp-ft-user-own-refueling-01a3-20261219';
-import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,cleanupFuelTrackReceiptPaths} from './fueltrack-v3-receipt-storage.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219';
-import {fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219';
+import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,cleanupFuelTrackReceiptPaths,ensureFuelTrackCompletionReceipt} from './fueltrack-v3-receipt-storage.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-ft-required-receipt-01a';
+import {fuelTrackLightFuelsModel} from './fueltrack-v3-lightfuels.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a';
 import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
@@ -8054,6 +8054,15 @@ async function retryFuelTrackDeleteCleanup(){
  }
 }
 
+async function fuelTrackReceiptDialogDetails(requestId,client){
+ const [bootstrap,existing]=await Promise.all([
+  roleConfig.bootstrapVerified().catch(()=>false),
+  client.receiptRead({requestId}).catch(()=>null)
+ ]);
+ return {id:requestId,stage:'details',receiptRequired:bootstrap!==true,
+  receiptRegistered:existing?.status==='VERIFIED_RECEIPT'};
+}
+
 async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=null,liters=null,receiptNumber=null,receiptFile=null}={}){
  const user=state.context?.user_id,ws=state.context?.workspace_id,seq=routeSerial;
  // CP-FT3-LIGHTFUELS-APPROVE-42: decisions may be recorded from Approvals or LightFuels;
@@ -8075,6 +8084,12 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  if(operation==='complete'&&record.state!=='refueling_done')return;
  const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
  const params={requestId,expectedRevision:Number(record.revision)};
+ if(operation==='complete'&&state.fuelTrackRefuelingDialog?.id===requestId){
+  // Keep the entered values and selected File in this signed, in-memory dialog
+  // through a failed upload or stale completion; never persist draft data.
+  state.fuelTrackRefuelingDialog={...state.fuelTrackRefuelingDialog,
+   draft:{amount,liters,receiptNumber:receiptNumber||'',receiptFile}};
+ }
  let decision=null,decisionResult=null;
  state.fuelTrackBackendBusy=true;
  try{
@@ -8084,16 +8099,17 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
    decisionResult=await client.decide({...params,decision,reason});
   }else if(operation==='mark')await client.markRefueled(params);
   else if(operation==='complete'){
-   if(receiptFile){
-    validFuelTrackReceiptFile(receiptFile);
-    const storage=new FuelTrackV3ReceiptStorageClient({api:db,auth,
-      boardId:FUELTRACK_V3_ID,workspaceId:ws});
-    const existing=await storage.read(requestId);
-    if(!same())return;
-    if(existing.status==='NO_RECEIPT')await storage.uploadAndRegister(requestId,receiptFile);
-    else if(existing.status==='VERIFIED_RECEIPT')
-     toast('Existing private receipt retained for this request.');
-    if(!same())return;
+   const bootstrapVerified=await roleConfig.bootstrapVerified().catch(()=>false);
+   if(!same())return;
+   const storage=new FuelTrackV3ReceiptStorageClient({api:db,auth,
+    boardId:FUELTRACK_V3_ID,workspaceId:ws});
+   const receipt=await ensureFuelTrackCompletionReceipt({storage,requestId,receiptFile,
+    bootstrapVerified,stillCurrent:same});
+   if(!same())return;
+   if(receipt.status==='VERIFIED_RECEIPT'&&state.fuelTrackRefuelingDialog?.id===requestId){
+    state.fuelTrackRefuelingDialog={...state.fuelTrackRefuelingDialog,receiptRegistered:true,
+     draft:{...state.fuelTrackRefuelingDialog.draft,receiptFile:null}};
+    if(receipt.retained)toast('Existing private receipt retained for this request.');
    }
    await client.complete({...params,actualAmount:amount,fuelLiters:liters,receiptNumber});
   }
@@ -8106,8 +8122,11 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
   state.fuelTrackBackend={snapshot:visibility.snapshot,analytics:null};
   state.fuelTrackBackendError=visibility.sharedSummaryAvailable?'':
    'Shared request summary is unavailable. Showing the existing signed request view.';
-  if(operation==='mark'&&state.fuelTrackRefuelingDialog?.id===requestId)
-   state.fuelTrackRefuelingDialog={id:requestId,stage:'details'};
+  if(operation==='mark'&&state.fuelTrackRefuelingDialog?.id===requestId){
+   const dialog=await fuelTrackReceiptDialogDetails(requestId,client);
+   if(!same())return;
+   state.fuelTrackRefuelingDialog=dialog;
+  }
   if(operation==='complete'&&state.fuelTrackRefuelingDialog?.id===requestId)
    state.fuelTrackRefuelingDialog=null;
   state.fuelTrackBackendBusy=false;
@@ -14518,7 +14537,18 @@ async function action(name,button){
    !canManageFuelTrackRequest(snapshot,id,auth.userId)||state.fuelTrackBackendBusy||
    !validUuid(id)||row?.state!==expected||!Number.isSafeInteger(Number(row.revision))||
    Number(row.revision)<1)break;
-  state.fuelTrackRefuelingDialog={id,stage:expected==='approved'?'confirm':'details'};
+  if(expected==='approved')state.fuelTrackRefuelingDialog={id,stage:'confirm'};
+  else{
+   const user=auth.userId,ws=state.context.workspace_id,seq=routeSerial;
+   const pending={id,stage:'loading'};
+   state.fuelTrackRefuelingDialog=pending;
+   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId:ws});
+   const dialog=await fuelTrackReceiptDialogDetails(id,client);
+   if(!auth.isSignedIn||auth.userId!==user||state.context?.workspace_id!==ws||
+    seq!==routeSerial||state.fuelTrackSection!=='lightfuels'||
+    state.fuelTrackRefuelingDialog!==pending)break;
+   state.fuelTrackRefuelingDialog=dialog;
+  }
   render();
   root.querySelector('.ft3-refuel-dialog [data-action="ft3-refuel-cancel"]')?.focus();
   break;
@@ -20248,7 +20278,11 @@ root.addEventListener('submit',event=>{
   const amount=Number(form.elements.namedItem('amount')?.value);
   const liters=Number(form.elements.namedItem('liters')?.value);
   const receiptNumber=String(form.elements.namedItem('receiptNumber')?.value||'').trim();
-  const receiptFile=form.elements.namedItem('receiptPhoto')?.files?.[0]||null;
+  const dialog=state.fuelTrackRefuelingDialog;
+  const receiptFile=form.elements.namedItem('receiptPhoto')?.files?.[0]||dialog.draft?.receiptFile||null;
+  if(dialog.receiptRequired!==false&&dialog.receiptRegistered!==true&&!receiptFile){
+   toast('Upload a valid Receipt / Photo before completing refueling.');return;
+  }
   if(receiptFile)try{validFuelTrackReceiptFile(receiptFile);}
    catch(err){toast(errorMessage(err));return;}
   if(!Number.isFinite(amount)||amount<=0||!Number.isFinite(liters)||liters<=0||

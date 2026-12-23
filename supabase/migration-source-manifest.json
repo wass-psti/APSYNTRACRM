@@ -3724,6 +3724,13 @@
       "file": "20261223080000_cp_tt_field_location_note.sql",
       "bytes": 6764,
       "sha256": "29830e422a21409a3e20275d9767c9d9e1ca619889b9175e67b254754a435809"
+    },
+    {
+      "version": "20261223124833",
+      "name": "cp_ft_required_receipt_01a",
+      "file": "20261223124833_cp_ft_required_receipt_01a.sql",
+      "bytes": 4505,
+      "sha256": "801d9fc0321eee9ad5ff52e957c9a4e7d2ca33d4c3ab8c2c8200e3bcef7582ba"
     }
   ],
   "applied_only": [

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,verifyFuelTrackReceiptSignature,cleanupFuelTrackReceiptPaths}
+import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,verifyFuelTrackReceiptSignature,cleanupFuelTrackReceiptPaths,ensureFuelTrackCompletionReceipt}
  from '../fueltrack-v3-receipt-storage.js';
 import {FuelTrackV3DomainClient} from '../fueltrack-v3-domain-client.js';
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';
@@ -395,4 +395,29 @@ test('private receipt binary verification also requires browser image decoding, 
  });
  await assert.rejects(client.verifyPrivateReceiptBinary(req),/decoder rejected/);
  assert.equal(attempted,1);
+});
+
+test('refueling completion requires a verified existing or newly uploaded receipt except signed bootstrap',async()=>{
+ const calls=[];
+ const storage={read:async()=>{calls.push('read');return {status:'NO_RECEIPT'};},
+  uploadAndRegister:async()=>{calls.push('upload');return {status:'VERIFIED_RECEIPT'};},
+  verifyPrivateReceiptBinary:async()=>{calls.push('verify');return {status:'VERIFIED_PRIVATE_RECEIPT_BINARY'};}};
+ const args={storage,requestId:req,decodeImage:async()=>({width:2,height:2,close(){calls.push('close');}})};
+ await assert.rejects(ensureFuelTrackCompletionReceipt(args),/Receipt \/ Photo/);
+ assert.deepEqual(calls,['read']);calls.length=0;
+ assert.deepEqual(await ensureFuelTrackCompletionReceipt({...args,bootstrapVerified:true}),{status:'BOOTSTRAP_EXEMPT'});
+ assert.deepEqual(calls,[]);
+ await assert.rejects(ensureFuelTrackCompletionReceipt({...args,receiptFile:file,decodeImage:async()=>{throw Error('corrupt image');}}),/corrupt image/);
+ assert.deepEqual(calls,['read']);calls.length=0;
+ assert.deepEqual(await ensureFuelTrackCompletionReceipt({...args,receiptFile:file}),{status:'VERIFIED_RECEIPT',retained:false});
+ assert.deepEqual(calls,['read','close','upload','verify']);calls.length=0;
+ storage.uploadAndRegister=async()=>{calls.push('upload');throw Error('upload failed');};
+ await assert.rejects(ensureFuelTrackCompletionReceipt({...args,receiptFile:file}),/upload failed/);
+ assert.deepEqual(calls,['read','close','upload']);calls.length=0;
+ storage.read=async()=>{calls.push('read');return {status:'VERIFIED_RECEIPT'};};
+ assert.deepEqual(await ensureFuelTrackCompletionReceipt(args),{status:'VERIFIED_RECEIPT',retained:true});
+ assert.deepEqual(calls,['read','verify']);calls.length=0;
+ storage.verifyPrivateReceiptBinary=async()=>{calls.push('verify');throw Error('receipt missing');};
+ await assert.rejects(ensureFuelTrackCompletionReceipt(args),/receipt missing/);
+ assert.deepEqual(calls,['read','verify']);
 });
