@@ -1,0 +1,9 @@
+# CP-EE-CRM-01A — Native route candidate (NOT activated)
+
+Foundation PR #1015 merged at b4908c70164e6266ea5a3924bc6f848589682b88, identical tree a04232a9f607c649e37a0d12d9f2d6b81810dd17 to accepted integrated head 4259dd328934d9ab7242cdce3dbedfd2ab296635. CI foundation run 46562208152 passed, full CRM validation 46562215962 passed (7 jobs). Actions confirmed enabled with all actions permitted; historical missing-run cause unconfirmed. Existing manual Wrangler release policy preserved.
+
+Read-only production inspection: one active linked Work Management employee record with current module access, classified QA ONLY, zero evaluation rows and zero settings. No verified operational directory mapping established. Existing RPCs require an active employee mapping. Do not switch production entry before genuine signed acceptance and explicit reconciliation of operational roster readiness; no employee import or authority changes approved here.
+
+Candidate: retain one canonical application identity, board catalog visibility and Work Management owner; use native route in sidebar; redirect bare legacy board bookmark only; retain explicit legacy item and global search detail routes. Existing CRM local role section and writer retain their checks, module identifier employee-eval and current canonical board visibility. Native host disposed using existing session/workspace transition hooks. No grant or role mutations. Nonstandard/unassigned department categories now count and filter accurately without modifying stored classifications. Existing weighted records remain labeled as legacy. No migrations, new packages, or training.
+
+Browser connector denied access outside originating connected browser context; remote inspection found no existing supported debugging endpoint. Fixture Chromium is not signed production evidence. Keep this candidate unmerged until genuine signed acceptance and operational readiness are established. No deployment from a PR branch.

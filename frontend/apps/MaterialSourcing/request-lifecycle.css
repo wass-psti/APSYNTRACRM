@@ -1,0 +1,56 @@
+.ms-request-lifecycle{margin:14px 0;padding:16px;border:1px solid var(--border-color,rgba(128,128,128,.25));border-radius:12px;background:var(--surface-color,transparent)}
+.ms-request-list,.ms-request-detail{display:grid;gap:12px}
+.ms-request-toolbar,.ms-request-actions{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ms-request-card{padding:14px;border:1px solid var(--border-color,rgba(128,128,128,.25));border-radius:10px;display:grid;gap:8px}
+.ms-request-card>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ms-request-status{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--surface-muted,rgba(128,128,128,.12))}
+.ms-request-status.approved{color:var(--success-color,#16834a)}
+.ms-request-status.rejected{color:var(--danger-color,#b42318)}
+.ms-request-form,.ms-request-detail form{display:grid;gap:12px;max-width:720px}
+.ms-request-form label,.ms-request-detail label{display:grid;gap:5px}
+.ms-request-form input,.ms-request-form select,.ms-request-form textarea,.ms-request-detail textarea,.ms-request-detail input{width:100%;min-width:0;padding:9px;border:1px solid var(--border-color,rgba(128,128,128,.3));border-radius:8px;background:var(--input-background,transparent);color:inherit}
+.ms-request-detail dl{display:grid;grid-template-columns:minmax(110px,180px) 1fr;gap:8px}
+.ms-request-detail dt{font-weight:600}
+.ms-request-detail dd{margin:0;overflow-wrap:anywhere}
+.ms-request-comments article{padding:10px 0;border-bottom:1px solid var(--border-color,rgba(128,128,128,.2))}
+.ms-request-comments p{white-space:pre-wrap}
+.ms-request-attachments{display:flex;gap:8px;flex-wrap:wrap}
+.ms-request-lifecycle button{cursor:pointer}
+@media(max-width:640px){.ms-request-detail dl{grid-template-columns:1fr;gap:4px}.ms-request-detail dd{margin-bottom:8px}.ms-request-toolbar{align-items:flex-start}}
+
+/* CP-MS-UI-REDESIGN-01A — matches the route-owned register surfaces. */
+.ms-native-sourcing .ms-request-lifecycle {
+  background: var(--ms-surface);
+  color: var(--ms-ink);
+  border-color: var(--ms-line);
+  padding: clamp(12px, 3vw, 22px);
+  border-radius: 15px;
+}
+.ms-native-sourcing .ms-request-lifecycle h3,
+.ms-native-sourcing .ms-request-lifecycle h4 { margin-block: 0 8px; color: var(--ms-ink); }
+.ms-native-sourcing .ms-request-lifecycle button { min-height: 42px; white-space: normal; }
+.ms-native-sourcing .ms-request-card { background: var(--ms-control); border-color: var(--ms-line); }
+.ms-native-sourcing .ms-request-status { font-weight: 650; background: var(--ms-highlight); }
+.ms-native-sourcing .ms-request-lifecycle :is(input,select,textarea) { background: var(--ms-control); color: var(--ms-ink); border-color: var(--ms-line); }
+html[data-aps-monday-theme="dark"] .ms-native-sourcing .ms-request-status.approved { color: #a4e8be; }
+html[data-aps-monday-theme="dark"] .ms-native-sourcing .ms-request-status.rejected { color: #ffc2bb; }
+.ms-native-sourcing .ms-request-toolbar { border-bottom: 1px solid var(--ms-line); padding-bottom: 10px; }
+.ms-native-sourcing .ms-request-card { gap: 10px; border-radius: 12px; overflow-wrap: anywhere; }
+.ms-native-sourcing .ms-request-card strong { font-size: 14px; }
+.ms-native-sourcing .ms-request-card p { margin: 0; color: var(--ms-muted); }
+.ms-native-sourcing .ms-request-lifecycle [data-ms-request-action="back"] { justify-self: start; }
+.ms-native-sourcing .ms-request-lifecycle .ms-request-form { padding: 14px; border-radius: 12px; border: 1px solid var(--ms-line); }
+
+/* CP-MS-UI-REDESIGN-02A — use the same hierarchy as the register and form. */
+.ms-native-sourcing .ms-request-toolbar { margin-bottom: 4px; }
+.ms-native-sourcing .ms-request-toolbar h3 { font-size: 18px; letter-spacing: -.022em; }
+.ms-native-sourcing .ms-request-card { padding: 12px; }
+.ms-native-sourcing .ms-request-card > div:first-child { align-items: center; }
+.ms-native-sourcing .ms-request-actions { justify-content: flex-start; }
+.ms-native-sourcing .ms-request-lifecycle .ms-request-form { background: var(--ms-bg); max-width: 800px; }
+.ms-native-sourcing .ms-request-lifecycle [data-ms-request-feedback]:not([hidden]) {
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--ms-alert);
+  border-radius: 7px;
+  background: var(--ms-control);
+}

@@ -1,0 +1,188 @@
+name: CP-FRT-NATIVE-01 Fund Tracker Integration
+on:
+  pull_request:
+    paths:
+      - "index.html"
+      - "frontend/app.js"
+      - "frontend/fund-tracker-*.js"
+      - "frontend/frt-finance-ui.js"
+      - "frontend/frt-finance-workflow.js"
+      - "frontend/frt-workflow-progress.js"
+      - "frontend/frt-bank-execution.js"
+      - "frontend/frt-board-domain-actions.js"
+      - "frontend/frt-reference-dashboard.css"
+      - "frontend/frt-attachment-metadata.js"
+      - "frontend/frt-attachment-transfer.js"
+      - "frontend/tests/frt-attachment-metadata.test.mjs"
+      - "frontend/tests/frt-attachment-transfer.test.mjs"
+      - "sql/tests/cp-frt-reference-02e-disposable-setup.sql"
+      - "sql/tests/cp-frt-reference-02e-disposable.sql"
+      - "scripts/cp-frt-flow03b-disposable-acceptance.sh"
+      - "frontend/tests/frt-navigation.test.mjs"
+      - "frontend/frt-liquidation*.js"
+      - "frontend/tests/frt-liquidation*.test.mjs"
+      - "supabase/migration-candidates/cp-frt-liquidation-01a2.sql"
+      - "supabase/migrations/20261215073808_cp_frt_liquidation_01a2_persistent_expense_details.sql"
+      - "supabase/migrations/20261216020000_cp_frt_company_management_short_name.sql"
+      - "supabase/migrations/20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql"
+      - "sql/tests/cp-frt-company-management-01a-*.sql"
+      - "supabase/migrations/20261217170000_cp_frt_vis_02_stable_cursor_pagination.sql"
+      - "sql/tests/cp-frt-vis-02-disposable.sql"
+      - "supabase/migration-source-manifest.json"
+      - "scripts/verify-migration-source-manifest.mjs"
+      - "sql/tests/cp-frt-liquidation-01a2-*.sql"
+      - "sql/tests/cp-frt-liquidation-01c-*.sql"
+      - "frontend/tests/frt-finance-workflow.test.mjs"
+      - "frontend/tests/frt-bank-execution.test.mjs"
+      - "frontend/tests/frt-monday-workflow.test.mjs"
+      - "scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh"
+      - "frontend/apps/FundTracker/**"
+      - "frontend/tests/fund-tracker-*.test.mjs"
+      - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
+      - "scripts/build-fund-tracker-solid-host.mjs"
+      - "frontend/fund-tracker-application.css"
+      - "frontend/apsyntra-styles.bundle.css"
+      - "frontend/sidebar-visuals.js"
+      - "frontend/tests/fund-tracker-application.test.mjs"
+      - "frontend/tests/frt-finance-readonly.test.mjs"
+      - "frontend/apps/FundTracker/registry-model.js"
+      - "frontend/apps/FundTracker/ui/components/FundTrackerRegistry.tsx"
+      - "frontend/tests/frt-collaboration.test.mjs"
+      - "frontend/tests/global-search-native-adapters.test.mjs"
+      - "frontend/tests/frt-requestor-edit.test.mjs"
+      - "frontend/frt-finance-readonly.js"
+      - "frontend/frt-collaboration.js"
+      - "frontend/frt-attachment-metadata.js"
+      - "frontend/data.js"
+      - "frontend/tests/frt-vis-02-pagination.test.mjs"
+      - "frontend/tests/frt-sec14-signed-acceptance.test.mjs"
+      - "frontend/tests/global-search.test.mjs"
+      - "frontend/tests/board-background-update.test.mjs"
+      - "scripts/priority5-style-manifest.mjs"
+      - "scripts/build-priority5-styles.mjs"
+      - "scripts/pages-smoke.mjs"
+      - "scripts/fund-tracker-native-browser-acceptance.mjs"
+      - "scripts/frt-liquidation-layout-browser.mjs"
+      - "scripts/fund-tracker-native-route-browser.mjs"
+      - "scripts/frt-supabase-staging-acceptance.mjs"
+      - "scripts/fixtures/frt-supabase-staging-seed.mjs"
+      - "sql/tests/cp-frt-native-route-company-matrix.sql"
+      - "docs/CP-FRT-NATIVE-01-FUND-TRACKER-INTEGRATION.md"
+      - ".github/workflows/cp-frt-native-01.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    name: Fund Tracker contract, full frontend regression and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check application module syntax
+        run: |
+          node --check frontend/app.js
+          for source in frontend/fund-tracker-*.js; do node --check "$source"; done
+          node --check frontend/sidebar-visuals.js
+          node --check scripts/fund-tracker-native-browser-acceptance.mjs
+          node --check scripts/frt-liquidation-layout-browser.mjs
+      - name: Verify generated stylesheet matches the ordered manifest
+        run: node scripts/build-priority5-styles.mjs --check
+      - name: Verify registered Supabase migration source hashes and ledger mapping
+        run: node scripts/verify-migration-source-manifest.mjs
+      - name: Run focused cumulative liquidation regressions
+        run: |
+          node --experimental-strip-types --test --test-reporter=spec \
+            frontend/tests/frt-liquidation.test.mjs \
+            frontend/tests/frt-liquidation-01a2.test.mjs \
+            frontend/tests/frt-liquidation-batch.test.mjs \
+            frontend/tests/frt-finance-workflow.test.mjs \
+            frontend/tests/frt-bank-execution.test.mjs \
+            frontend/tests/frt-monday-workflow.test.mjs
+      - name: Build shared test hosts
+        run: npm run pretest
+      - name: Run complete frontend regression suite
+        run: node --experimental-strip-types --test --test-reporter=dot frontend/tests/*.test.mjs
+      - name: Qualify WAO, WASS and PSTI attachment reads in disposable PostgreSQL
+        run: bash scripts/cp-frt-flow03b-disposable-acceptance.sh
+      - name: Qualify Fund Tracker lifecycle and extended liquidation in disposable PostgreSQL
+        run: bash scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh
+      - name: Install Chromium for native renderer browser acceptance
+        run: npx playwright install --with-deps chromium
+      - name: Verify Fund Tracker native renderer and responsive layout in Chromium
+        run: |
+          node scripts/fund-tracker-native-browser-acceptance.mjs
+          node scripts/frt-liquidation-layout-browser.mjs
+          node scripts/fund-tracker-native-route-browser.mjs
+      - name: Build GitHub Pages production assets
+        run: npm run build
+      - name: Qualify Fund Tracker SolidJS and native parity against packaged Worker assets
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run build:cloudflare:production
+          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > /tmp/frt-worker.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/frt-worker.log' EXIT
+          base=http://127.0.0.1:8791
+          for attempt in $(seq 1 45); do
+            if curl -fsS "$base/APSYNTRACRM/" -o /tmp/frt-index; then break; fi
+            sleep 2
+          done
+          curl -fsS "$base/APSYNTRACRM/" -o /tmp/frt-index
+          node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "$base"
+  supabase-staging:
+    name: Full disposable Supabase Auth, API and Storage rehearsal
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 1616 && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      STACK_DIR: /tmp/frt-native-staging
+      FRT_TEST_TOOLS: /tmp/frt-native-staging-tools
+      SUPABASE_VERSION: '2.121.0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify the exact qualified runtime
+        run: |
+          git fetch --no-tags --depth=1 origin 1b2d38c189778ae6a2a418117e744142503341d4
+          git diff --exit-code FETCH_HEAD HEAD -- frontend index.html
+      - name: Prepare frontend and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          npm run pretest
+          npx playwright install --with-deps chromium
+          npm install --prefix "$FRT_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
+      - name: Start isolated Supabase Auth, PostgREST and Storage
+        run: |
+          mkdir -p "$STACK_DIR"
+          cd "$STACK_DIR"
+          npx --yes "supabase@$SUPABASE_VERSION" init
+          umask 077
+          npx --yes "supabase@$SUPABASE_VERSION" start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor > "$STACK_DIR/start.log" 2>&1 || { grep -Ei 'error|failed' "$STACK_DIR/start.log" | tail -20; exit 1; }
+          npx --yes "supabase@$SUPABASE_VERSION" status -o json > "$STACK_DIR/status.json"
+      - name: Certify all three attachment round trips
+        run: node scripts/frt-supabase-staging-acceptance.mjs "$STACK_DIR/status.json"
+      - name: Remove disposable services and credentials
+        if: always()
+        run: |
+          if [ -d "$STACK_DIR/supabase" ]; then
+            (cd "$STACK_DIR" && npx --yes "supabase@$SUPABASE_VERSION" stop --no-backup)
+          fi
+          rm -f "$STACK_DIR/status.json" "$STACK_DIR/start.log"

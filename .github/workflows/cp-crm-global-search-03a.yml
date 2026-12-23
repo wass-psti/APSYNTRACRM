@@ -1,0 +1,48 @@
+name: CP-CRM Global Search 03A
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/global-search-auxiliary-*.js"
+      - "frontend/tests/global-search-auxiliary-*.test.mjs"
+      - "frontend/tests/global-search-native-apps.test.mjs"
+      - "frontend/tests/global-search.test.mjs"
+      - "frontend/global-search-native-apps.js"
+      - "frontend/app.js"
+      - "frontend/apps/Paseo/native-admin.js"
+      - ".github/workflows/cp-crm-global-search-03a.yml"
+permissions:
+  contents: read
+jobs:
+  native-search:
+    name: Native search adapter contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run native auxiliary search acceptance
+        shell: bash
+        run: |
+          shopt -s nullglob
+          tests=(frontend/tests/global-search-auxiliary-*.test.mjs frontend/tests/global-search-native-apps.test.mjs frontend/tests/global-search.test.mjs)
+          if (("${#tests[@]}" > 0)); then
+            node --experimental-strip-types --test "${tests[@]}"
+          else
+            echo "No auxiliary search test files are present in this change."
+          fi
+      - name: Check native search source syntax
+        shell: bash
+        run: |
+          shopt -s nullglob
+          sources=(frontend/global-search-auxiliary-*.js frontend/apps/Paseo/native-admin.js frontend/app.js frontend/global-search-native-apps.js)
+          for source in "${sources[@]}"; do
+            node --check "$source"
+          done

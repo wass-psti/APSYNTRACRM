@@ -1,0 +1,94 @@
+name: CP-TT-CRM-02A.8 M45-to-current PostgreSQL 17 replay
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql'
+      - 'supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql'
+      - 'scripts/verify-cp-db-cpu-20b-migration-ledger.mjs'
+      - 'frontend/tests/cp-db-cpu-20b-migration-ledger.test.mjs'
+      - '.github/workflows/cp-tt-crm-02a8-m45-replay.yml'
+      - 'supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json'
+      - 'supabase/migrations/20261205153336_cp_tt_ot_cumulative_exact_minutes.sql'
+      - 'scripts/run-stage-g-m45-migration-replay.mjs'
+      - 'supabase/tests/m45-replay/fixtures/cp_tt_lrm_lifecycle_disposable_acceptance.sql'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cp-tt-crm-02a8-m45-replay.yml'
+      - 'supabase/baselines/stage-g-m45-pre-m46-bootstrap.sql'
+      - 'supabase/baselines/stage-g-m45-pre-m46-manifest.json'
+      - 'supabase/baselines/production-migration-ledger-20261202.json'
+      - 'supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json'
+      - 'supabase/baselines/production-schema-fingerprint-20261202.json'
+      - 'supabase/migrations/**'
+      - 'supabase/applied-only/**'
+      - 'supabase/migration-source-manifest.json'
+      - 'supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql'
+      - 'supabase/migrations/20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql'
+      - 'scripts/verify-cp-db-cpu-20b-migration-ledger.mjs'
+      - 'frontend/tests/cp-db-cpu-20b-migration-ledger.test.mjs'
+      - 'supabase/tests/m45-replay/**'
+      - 'scripts/run-stage-g-m45-migration-replay.mjs'
+      - 'scripts/m45-replay-catalog-order*.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cp-tt-crm-02a8-m45-replay-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    name: M45 baseline plus all registered production migrations and schema parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact candidate or main revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Verify GitHub-hosted disposable Docker runtime
+        run: docker info --format '{{.ServerVersion}}'
+
+      - name: Verify pinned Supabase CLI
+        run: npx --yes supabase@2.121.0 --version
+
+      - name: Verify historical fixture ordering regression
+        run: node --test scripts/m45-replay-catalog-order.test.mjs
+
+      - name: Verify exact migration source manifest and CP-DB-CPU-20B ledger identity
+        run: |
+          node scripts/verify-migration-source-manifest.mjs
+          node scripts/verify-cp-db-cpu-20b-migration-ledger.mjs
+
+      - name: Replay historical M45 and certify current production baseline plus candidate
+        env:
+          CP_TT_LRM_LIFECYCLE_ACCEPTANCE: '1'
+        run: |
+          set -euo pipefail
+          node --check scripts/run-stage-g-m45-migration-replay.mjs
+          if [ -f supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json ]; then
+            CP_TT_OT_CUMULATIVE_REPLAY=1 node scripts/run-stage-g-m45-migration-replay.mjs
+          else
+            node scripts/run-stage-g-m45-migration-replay.mjs
+          fi
+
+      - name: Preserve replay result and fingerprint evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cp-tt-crm-02a8-m45-replay-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: ignore
+          retention-days: 30

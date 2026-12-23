@@ -1,0 +1,718 @@
+/*
+ * APSYNTRA CRM mobile home / immersive application routes.
+ * Bundled with the CRM styles. All mobile tokens are scoped to the shell.
+ */
+#app .apsm-app-header,
+#app .apsm-home { display: none; }
+
+@media (max-width: 810px) {
+  #app .shell.apsm-shell {
+    --apsm-bg: var(--ws-canvas);
+    --apsm-panel: var(--ws-surface);
+    --apsm-ink: var(--ws-ink);
+    --apsm-muted: var(--ws-muted);
+    --apsm-stroke: var(--ws-edge);
+    --apsm-accent: var(--ws-accent);
+    --apsm-tint: var(--ws-tint);
+    --apsm-gold: #94610b;
+    --apsm-primary: var(--ws-action);
+    display: block !important;
+    grid-template-columns: minmax(0,1fr) !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--apsm-bg);
+    color: var(--apsm-ink);
+  }
+
+  html[data-aps-monday-theme="dark"] #app .shell.apsm-shell {
+    --apsm-bg: var(--ws-canvas);
+    --apsm-panel: var(--ws-surface);
+    --apsm-ink: var(--ws-ink);
+    --apsm-muted: var(--ws-muted);
+    --apsm-stroke: var(--ws-edge);
+    --apsm-accent: var(--ws-accent);
+    --apsm-tint: var(--ws-tint);
+    --apsm-gold: #f7ca66;
+  }
+
+  #app .shell.apsm-shell > .aps-sidebar,
+  #app .shell.apsm-shell > .aps-monday-rail,
+  #app .shell.apsm-shell > .main > .topbar {
+    display: none !important;
+  }
+
+  #app .shell.apsm-shell > .main {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  #app .shell.apsm-home-route > .main {
+    display: none !important;
+  }
+
+  #app .shell.apsm-shell > .main > .main-content,
+  #app .shell.apsm-shell.aps-destination-route > .main > .main-content,
+  #app .shell.apsm-shell.aps-destination-route .aps-board-shell > .main-content {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding: 12px 12px max(36px, env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Use the desktop splash without the usual mobile content gutters. */
+  #app .shell.apsm-shell > .aps-time-tracker-shell > .main-content:has(> .apx-loader) {
+    padding: 0 !important;
+  }
+  #app .shell.apsm-shell .aps-time-tracker-shell .apx-loader {
+    min-height: calc(100dvh - 64px);
+  }
+
+  #app .shell.apsm-destination-route > .apsm-app-header {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    min-height: 57px;
+    padding: 7px 13px;
+    background: var(--apsm-panel);
+    border-bottom: 1px solid var(--apsm-stroke);
+    color: var(--apsm-ink);
+  }
+
+  #app .apsm-app-header > strong {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    font-weight: 760;
+  }
+
+  #app .apsm-back,
+  #app .apsm-notification {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 12px;
+    color: var(--apsm-ink);
+  }
+
+  #app .apsm-back { gap: 4px; padding: 0 5px; font-size: 12px; font-weight: 680; }
+  #app .apsm-notification {
+    position: relative;
+    border: 1px solid var(--apsm-stroke);
+    background: var(--apsm-panel);
+    padding: 0;
+  }
+  #app .apsm-back:hover,
+  #app .apsm-notification:hover,
+  #app .apsm-notification[aria-expanded="true"] { background: var(--apsm-tint); color: var(--apsm-accent); }
+  #app .apsm-notification .tt-notify-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #e2445c;
+    color: #fff;
+    font: 700 11px/18px system-ui, sans-serif;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--apsm-panel);
+    pointer-events: none;
+  }
+
+  #app .shell.apsm-home-route > .apsm-home {
+    display: block;
+    width: 100%;
+    min-height: 100dvh;
+    box-sizing: border-box;
+    padding: 18px clamp(12px,4vw,28px) calc(100px + env(safe-area-inset-bottom));
+    background: var(--apsm-bg);
+    color: var(--apsm-ink);
+  }
+
+  #app .apsm-home [hidden] { display: none !important; }
+  #app .apsm-home :is(a,button,input) { scroll-margin-block: 14px 92px; }
+  #app .apsm-home :is(button,a) { cursor: pointer; touch-action: manipulation; }
+  #app .apsm-hero, #app .apsm-identity {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 8px;
+  }
+  #app .apsm-hero { margin-bottom: 16px; }
+  #app .apsm-identity { flex: 1; gap: 12px; }
+  #app .apsm-identity > div { min-width: 0; }
+  #app .apsm-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--apsm-primary);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  #app .apsm-eyebrow {
+    display: block;
+    color: var(--apsm-accent);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .1em;
+  }
+  #app .apsm-identity h1 {
+    overflow-wrap: anywhere;
+    margin: 2px 0;
+    color: var(--apsm-ink);
+    font-size: clamp(17px,4.7vw,23px);
+    font-weight: 700;
+    letter-spacing: -.025em;
+    line-height: 1.25;
+  }
+  #app .apsm-identity p {
+    overflow-wrap: anywhere;
+    color: var(--apsm-muted);
+    font-size: 13px;
+    margin: 0;
+  }
+  #app .apsm-settings {
+    display: grid;
+    flex: 0 0 44px;
+    place-items: center;
+    height: 44px;
+    color: var(--apsm-ink);
+    border: 1px solid var(--apsm-stroke);
+    border-radius: 13px;
+    background: var(--apsm-panel);
+  }
+  #app .apsm-workspace-switch {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--apsm-stroke);
+    border-radius: 13px;
+    background: var(--apsm-panel);
+    color: var(--apsm-ink);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 720;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  #app .apsm-workspace-switch:hover { background: var(--apsm-bg); }
+  #app .apsm-workspace-switch-icon { display: inline-flex; flex: none; }
+  #app .apsm-workspace-switch-label { line-height: 1; }
+  #app .apsm-workspace-switch-header { border-radius: 12px; padding-inline: 9px; }
+
+  #app .apsm-workspace-switch-home { padding: 0; }
+  #app .apsm-workspace-switch-home .apsm-workspace-switch-label { display: none; }
+
+  #app .apsm-clock-card {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+    border-radius: 16px;
+    background: var(--apsm-tint);
+    color: var(--apsm-ink);
+  }
+  #app .apsm-clock-card > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    color: var(--apsm-accent);
+    font-size: 13px;
+    font-weight: 650;
+  }
+  #app .apsm-clock-card > strong {
+    font-size: 19px;
+    font-weight: 650;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  #app .apsm-clock-badge {
+    border-radius: 999px;
+    padding: 4px 9px;
+    background: var(--apsm-panel);
+    font-size: 12px;
+  }
+  #app .apsm-clock-card[data-status="idle"] .apsm-clock-badge { color: var(--apsm-muted); }
+  #app .apsm-clock-card > a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    border-radius: 10px;
+    background: var(--apsm-primary);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  #app .apsm-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 4px 0 14px;
+    margin-bottom: 12px;
+    border: 1px solid var(--apsm-stroke);
+    border-radius: 12px;
+    color: var(--apsm-muted);
+    background: var(--apsm-panel);
+  }
+  #app .apsm-search:focus-within {
+    outline: 2px solid var(--apsm-accent);
+    outline-offset: 1px;
+  }
+  #app .apsm-search input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--apsm-ink);
+    font: inherit;
+    font-size: 16px;
+  }
+  #app .apsm-search input::placeholder { color: var(--apsm-muted); }
+  #app .apsm-scopes {
+    display: grid;
+    grid-template-columns: .75fr 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    border: 1px solid var(--apsm-stroke);
+    background: var(--apsm-panel);
+  }
+  #app .apsm-scopes button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 9px;
+    min-height: 44px;
+    color: var(--apsm-muted);
+    background: transparent;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  #app .apsm-scopes [aria-pressed="true"], #app .apsm-bottom-nav > .selected {
+    color: var(--apsm-accent);
+    background: var(--apsm-tint);
+  }
+  #app .apsm-result-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #app .apsm-section { min-width: 0; margin-top: 20px; }
+  #app .apsm-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+  }
+  #app .apsm-heading h2 {
+    margin: 0;
+    color: var(--apsm-ink);
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -.015em;
+  }
+  #app .apsm-count {
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--apsm-accent);
+    background: var(--apsm-tint);
+    font-size: 12px;
+    text-align: center;
+    font-weight: 650;
+  }
+  #app .apsm-carousel {
+    display: grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap: 10px;
+  }
+  #app .apsm-card {
+    position: relative;
+    display: flex;
+    border: 1px solid var(--apsm-stroke);
+    border-radius: 14px;
+    background: var(--apsm-panel);
+  }
+  #app .apsm-card-open {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    color: var(--apsm-ink);
+    border-radius: inherit;
+  }
+  #app .apsm-card-icon, #app .apsm-list-icon, #app .apsm-recent-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: var(--apsm-tint);
+    color: var(--apsm-accent);
+  }
+  #app .apsm-card-icon svg { width: 22px; height: 22px; }
+  #app .apsm-card-meta {
+    margin-top: 10px;
+    color: var(--apsm-muted);
+    font-size: 11px;
+  }
+  #app .apsm-card-open strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    margin-top: 2px;
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+  #app .apsm-star, #app .apsm-list-star, #app .apsm-search [data-apsm-clear] {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--apsm-muted);
+  }
+  #app .apsm-star { position: absolute; top: 6px; right: 6px; }
+  #app .apsm-home [data-apsm-favorite][aria-pressed="true"] svg {
+    color: var(--apsm-gold);
+    fill: currentColor;
+  }
+  #app .apsm-recent-list, #app .apsm-list {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 1px;
+    border: 1px solid var(--apsm-stroke);
+    border-radius: 14px;
+    background: var(--apsm-stroke);
+    overflow: hidden;
+  }
+  #app .apsm-recent-row, #app .apsm-list-row, #app .apsm-list-link {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 10px;
+    color: var(--apsm-ink);
+    background: var(--apsm-panel);
+  }
+  #app .apsm-list-row { padding-right: 6px; }
+  #app .apsm-recent-row, #app .apsm-list-link { min-height: 60px; padding: 10px 12px; }
+  #app .apsm-list-link { padding-right: 0; align-self: stretch; }
+  #app .apsm-recent-row > span:nth-child(2), #app .apsm-list-link { flex: 1; min-width: 0; }
+  #app .apsm-recent-row strong, #app .apsm-list-row strong {
+    overflow-wrap: anywhere;
+    color: var(--apsm-ink);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  #app .apsm-recent-arrow { color: var(--apsm-muted); }
+  #app .apsm-all-boards {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -8px 0 -8px auto;
+    color: var(--apsm-accent);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  #app .apsm-empty, #app .apsm-no-results {
+    border: 1px dashed var(--apsm-stroke);
+    border-radius: 14px;
+    padding: 16px;
+    margin: 12px 0 0;
+    color: var(--apsm-muted);
+    background: var(--apsm-panel);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  #app .apsm-bottom-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 80;
+    display: grid;
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    gap: 2px;
+    padding: 7px 8px max(7px,env(safe-area-inset-bottom));
+    border-top: 1px solid var(--apsm-stroke);
+    background: var(--apsm-panel);
+  }
+  #app .apsm-bottom-nav > :is(a,button) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 52px;
+    padding: 0;
+    gap: 5px;
+    border: 0;
+    border-radius: 10px;
+    color: var(--apsm-muted);
+    background: transparent;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  #app .apsm-home a:focus-visible, #app .apsm-home button:focus-visible,
+  #app .apsm-app-header a:focus-visible, #app .apsm-app-header button:focus-visible {
+    outline: 2px solid var(--apsm-accent);
+    outline-offset: -3px;
+  }
+  #app .apsm-clock-card > a:focus-visible { outline-color: #fff; }
+  #app .apsm-home :is(a,button):active { opacity: .78; }
+  @media (hover: hover) {
+    #app .apsm-home :is(.apsm-list-link,.apsm-card-open,.apsm-recent-row,button):hover {
+      color: var(--apsm-accent);
+      background: var(--apsm-tint);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #app .apsm-home :is(button,a) {
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+  }
+
+  /* The signed app controls its own drawers, tabs, and horizontal board scroll. */
+  #app .shell.apsm-shell .tt-native,
+  #app .shell.apsm-shell .aps-board-shell,
+  #app .shell.apsm-shell .board-content {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  #app .apsm-avatar, #app .apsm-workspace-switch-header .apsm-workspace-switch-label { display: none; }
+  #app .apsm-workspace-switch-header { padding-inline: 0; }
+  #app .apsm-bottom-nav > :is(a,button) { font-size: 10px; }
+}
+
+@media (min-width: 600px) and (max-width: 810px) {
+  #app .apsm-clock-card { grid-template-columns: 1fr auto; column-gap: 24px; }
+  #app .apsm-clock-card > div { justify-content: flex-start; }
+  #app .apsm-clock-card > a { grid-area: 1 / 2 / 3; padding-inline: 20px; }
+  #app .apsm-workspace-switch-home { padding-inline: 14px; }
+  #app .apsm-workspace-switch-home .apsm-workspace-switch-label { display: inline; }
+  #app .apsm-carousel { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #app .apsm-list, #app .apsm-recent-list {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 8px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+  }
+  #app .apsm-list-row, #app .apsm-recent-row {
+    overflow: hidden;
+    border: 1px solid var(--apsm-stroke);
+    border-radius: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .apsm-home :is(a,button) { transition: none; }
+}
+
+/* Mobile account actions use the existing settings handlers. */
+#app .apsm-account {display:none}
+@media (max-width:810px){
+ #app .aps-settings .apsm-account {display:block;padding:12px 4px;color:var(--apsm-ink);font-family:inherit}
+ #app .aps-settings .settings-hero,#app .aps-settings .settings-grid {display:none}
+ #app .aps-settings:is(.apsm-profile-expanded,.apsm-security-expanded) .settings-grid {display:block}
+ #app .aps-settings:not(.apsm-profile-expanded) .settings-profile-panel {display:none}
+ #app .aps-settings:not(.apsm-security-expanded) .settings-grid > :not(.settings-profile-panel) {display:none}
+ #app .aps-settings .settings-session-panel .settings-signout-button {display:none}
+ #app .apsm-account h1 {font-size:22px;font-weight:500;margin:0 0 18px}
+ #app .apsm-account h2 {font-size:13px;font-weight:500;margin:20px 4px 8px;color:var(--apsm-muted)}
+ #app .apsm-account-current {display:flex;align-items:center;gap:12px;padding:16px;background:var(--apsm-tint);border-radius:16px;color:var(--apsm-accent)}
+ #app .apsm-account-avatar {display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;background:var(--apsm-bg);border-radius:50%;font-size:15px;font-weight:500;color:var(--apsm-muted)}
+ #app .apsm-account-current .apsm-account-avatar {background:var(--apsm-primary);color:#fff}
+ #app .apsm-account-current div,#app .apsm-account-list button > span:nth-child(2) {min-width:0;flex:1}
+ #app .apsm-account strong,#app .apsm-account small {display:block;overflow-wrap:anywhere;font-weight:500}
+ #app .apsm-account small {font-size:12px;font-weight:400;margin-top:4px}
+ #app .apsm-account-list {overflow:hidden;border-radius:16px;background:var(--apsm-panel)}
+ #app .apsm-account-list p {margin:0;padding:14px;color:var(--apsm-muted);font-size:13px}
+ #app .apsm-account-list button,#app .apsm-account-signout,#app .apsm-account-add {display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px 14px;text-align:left;border:0;background:var(--apsm-panel);color:var(--apsm-ink);font:inherit;font-weight:500}
+ #app .apsm-account-list button + button {border-top:1px solid var(--apsm-stroke)}
+ #app .apsm-account-add {justify-content:center;margin:14px 0 22px;border:1px solid var(--apsm-accent);border-radius:12px;background:transparent;color:var(--apsm-accent)}
+ #app .apsm-account-signout {border-radius:14px;color:#a1262b}
+ html[data-aps-monday-theme="dark"] #app .apsm-account-signout {color:#ffb4b4}
+ #app .apsm-account button:focus-visible {outline:2px solid var(--apsm-accent);outline-offset:-3px}
+}
+
+/* Mobile account and launcher polish: explicit scope defeats later desktop
+ * settings rules in the consolidated stylesheet. Never hide desktop panels. */
+@media (max-width: 810px) {
+  #app .shell.apsm-shell .aps-settings { min-width: 0; }
+  #app .shell.apsm-shell .aps-settings .apsm-account {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 10px 4px 24px;
+    color: var(--apsm-ink);
+  }
+  #app .shell.apsm-shell .aps-settings .settings-hero,
+  #app .shell.apsm-shell .aps-settings:not(.apsm-profile-expanded):not(.apsm-security-expanded) .settings-grid {
+    display: none !important;
+  }
+  #app .shell.apsm-shell .aps-settings:is(.apsm-profile-expanded,.apsm-security-expanded) .settings-grid {
+    display: block !important;
+    min-width: 0;
+  }
+  #app .shell.apsm-shell .aps-settings:not(.apsm-profile-expanded) .settings-profile-panel,
+  #app .shell.apsm-shell .aps-settings:not(.apsm-security-expanded) .settings-grid > :not(.settings-profile-panel) {
+    display: none !important;
+  }
+  #app .shell.apsm-shell .apsm-account h1 {
+    margin: 0 0 20px;
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -.02em;
+    color: var(--apsm-ink);
+  }
+  #app .shell.apsm-shell .apsm-account h2 {
+    margin: 22px 4px 9px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--apsm-muted);
+  }
+  #app .shell.apsm-shell .apsm-account-current {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px;
+    min-width: 0;
+    border-radius: 18px;
+    background: var(--apsm-tint);
+    color: var(--apsm-accent);
+  }
+  #app .shell.apsm-shell .apsm-account-avatar {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  #app .shell.apsm-shell .apsm-account strong,
+  #app .shell.apsm-shell .apsm-account small {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+  #app .shell.apsm-shell .apsm-account strong { font-size: 16px; font-weight: 600; }
+  #app .shell.apsm-shell .apsm-account small { font-size: 12px; font-weight: 400; }
+  #app .shell.apsm-shell .apsm-account-list {
+    border-radius: 16px;
+    background: var(--apsm-panel);
+  }
+  #app .shell.apsm-shell .apsm-account :is(button.apsm-account-add,button.apsm-account-signout,.apsm-account-list button) {
+    appearance: none;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    padding: 12px 14px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    box-shadow: none;
+    cursor: pointer;
+  }
+  #app .shell.apsm-shell .apsm-account-list button {
+    border: 0;
+    border-radius: 0;
+    background: var(--apsm-panel);
+    color: var(--apsm-ink);
+  }
+  #app .shell.apsm-shell .apsm-account-list button + button { border-top: 1px solid var(--apsm-stroke); }
+  #app .shell.apsm-shell .apsm-account-list button > span:last-child {
+    margin-left: auto;
+    flex: 0 0 auto;
+    color: var(--apsm-muted);
+    font-size: 22px;
+    line-height: 1;
+  }
+  #app .shell.apsm-shell .apsm-account-list button > span:nth-child(2),
+  #app .shell.apsm-shell .apsm-account-signout > span:last-child {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  #app .shell.apsm-shell .apsm-account button svg { flex: 0 0 20px; width: 20px; height: 20px; }
+  #app .shell.apsm-shell .apsm-account button.apsm-account-add {
+    justify-content: center;
+    margin: 14px 0 22px;
+    border: 1px solid var(--apsm-accent);
+    border-radius: 14px;
+    color: var(--apsm-accent);
+    background: transparent;
+  }
+  #app .shell.apsm-shell .apsm-account button.apsm-account-signout {
+    border: 1px solid var(--apsm-stroke);
+    border-radius: 16px;
+    background: var(--apsm-panel);
+    color: #a1262b;
+  }
+  html[data-aps-monday-theme="dark"] #app .shell.apsm-shell .apsm-account button.apsm-account-signout { color: #ffb4b4; }
+  #app .shell.apsm-shell .apsm-account button:focus-visible {
+    outline: 2px solid var(--apsm-accent);
+    outline-offset: -3px;
+  }
+}

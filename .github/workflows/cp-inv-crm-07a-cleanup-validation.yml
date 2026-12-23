@@ -1,0 +1,37 @@
+name: CP-INV-CRM-07A Inventory QA cleanup guardrails
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cp-inv-crm-07a-cleanup-validation.yml'
+      - 'docs/CP-INV-CRM-07A.md'
+      - 'scripts/cp-inv-crm-07a-cleanup.test.mjs'
+      - 'supabase/operations/cp-inv-crm-07a-*.sql'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cp-inv-crm-07a-cleanup-validation
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate guarded Inventory QA cleanup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact tested revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify cleanup guardrails
+        run: |
+          set -euo pipefail
+          node --check scripts/cp-inv-crm-07a-cleanup.test.mjs
+          node --test scripts/cp-inv-crm-07a-cleanup.test.mjs

@@ -1,0 +1,10 @@
+{
+  "name": "project-leads-private-documents",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fflate": "0.8.3",
+    "postgres": "3.4.7"
+  }
+}

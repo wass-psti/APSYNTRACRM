@@ -1,0 +1,1135 @@
+/* CP-USER-ROLE-VIS01 — visual-only signed User Role Management surface.
+   All selectors are scoped to #/user-role-management; never override shared RBAC UI. */
+#app .aps-user-roles-shell{
+ --ur-ink:#24314d;--ur-muted:#7886a2;--ur-line:#e3e9f4;--ur-indigo:#6064e8;
+ background:radial-gradient(ellipse 72% 22% at 90% 0%,#e6ebff78,transparent 88%),#f6f8fd;
+ min-width:0
+}
+#app .aps-user-roles-shell>.topbar{
+ min-height:77px;position:relative;background:linear-gradient(90deg,#fff,#fbfcff);
+ border-bottom:1px solid #e7ebf5
+}
+#app .aps-user-roles-shell .topbar .breadcrumb{gap:11px;font-size:12px;color:#8794ac}
+#app .aps-user-roles-shell .topbar .breadcrumb strong{color:#32415e;font-weight:800}
+#app .aps-user-roles-shell .topbar .top-actions{gap:12px}
+#app .aps-user-roles-shell .topbar .top-pill{
+ display:inline-flex;align-items:center;gap:8px;padding:10px 13px;
+ border:1px solid #e3ebf3;border-radius:30px;background:#f8fbfc;
+ color:#526983;font-size:11px;font-weight:790
+}
+#app .aps-user-roles-shell .topbar .online-dot{
+ flex:none;width:7px;height:7px;border-radius:50%;
+ background:#23b58d;box-shadow:0 0 0 3px #25b89420
+}
+#app .aps-user-roles-shell .topbar .top-avatar{
+ display:grid;place-items:center;width:35px;height:35px;border-radius:12px;
+ color:#fff;font-weight:850;background:linear-gradient(135deg,#a4a7ff,#665fe1);
+ box-shadow:0 6px 15px #5e5ace2c;transition:transform .18s,box-shadow .18s
+}
+#app .aps-user-roles-shell .topbar .top-avatar:hover{
+ transform:translateY(-1px);box-shadow:0 8px 21px #5555c743
+}
+#app .aps-user-roles-shell .topbar .top-avatar:focus-visible{
+ outline:2px solid #5f66e9;outline-offset:3px
+}
+#app .aps-user-roles-shell>.main-content{
+ max-width:1570px;padding:33px clamp(21px,3vw,49px) 90px
+}
+#app .aps-user-role-management{min-width:0;color:var(--ur-ink)}
+#app .aps-user-role-management .role-icon{display:block;width:19px;height:19px;flex:none}
+#app .aps-user-role-management .user-role-hero{
+ position:relative;isolation:isolate;overflow:hidden;
+ display:flex;align-items:center;justify-content:space-between;gap:24px;
+ min-height:167px;margin:0 0 19px;padding:29px clamp(25px,3.2vw,46px);
+ border:1px solid #293274;border-radius:22px;
+ background:radial-gradient(ellipse 65% 150% at 100% 100%,#56529bbb,transparent 81%),
+ radial-gradient(ellipse 80% 112% at 13% 0%,#3a4882,transparent 75%),
+ linear-gradient(125deg,#151e44 0%,#222b5c 60%,#423c84 100%);
+ box-shadow:0 20px 42px #1d2d6c20,0 2px 6px #1b245918
+}
+#app .aps-user-role-management .user-role-hero:after{
+ content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
+ background-image:linear-gradient(#ffffff05 1px,transparent 1px),
+ linear-gradient(90deg,#ffffff05 1px,transparent 1px);background-size:40px 40px;
+ mask-image:linear-gradient(90deg,transparent 20%,#0006 100%)
+}
+#app .aps-user-role-management .user-role-hero-copy,
+#app .aps-user-role-management .user-role-refresh{position:relative;z-index:1}
+#app .aps-user-role-management .user-role-hero-copy{min-width:0}
+#app .aps-user-role-management .user-role-hero .label-top{
+ display:inline-flex;align-items:center;gap:9px;color:#becbff;
+ font-size:10px;letter-spacing:1.6px;font-weight:850
+}
+#app .aps-user-role-management .user-role-hero-dot{
+ display:block;flex:none;width:6px;height:6px;border-radius:50%;
+ background:#9bc5ff;box-shadow:0 0 0 4px #a5b9ff22
+}
+#app .aps-user-role-management .user-role-hero h1{
+ color:#fff;font-size:clamp(26px,3vw,42px);font-weight:850;
+ letter-spacing:-1.4px;line-height:1.15;margin:13px 0 9px;text-wrap:balance
+}
+#app .aps-user-role-management .user-role-heading-stop{color:#adbaff}
+#app .aps-user-role-management .user-role-hero p{
+ color:#cad4f0;font-size:13px;line-height:1.65;max-width:580px;margin:0
+}
+#app .aps-user-role-management .user-role-hero-decoration{
+ position:absolute;z-index:0;top:-30px;right:-13px;width:min(45%,420px);
+ height:auto;color:#edf2ff;opacity:.9;pointer-events:none
+}
+#app .aps-user-role-management .user-role-refresh{
+ display:inline-flex;gap:9px;align-items:center;justify-content:center;flex:none;
+ min-height:43px;padding:10px 16px;border:1px solid #cbd4ff64;border-radius:11px;
+ color:#f5f6ff;background:#ffffff18;font-size:12px;font-weight:800;
+ backdrop-filter:blur(5px);
+ transition:transform .17s,background .17s,border-color .17s
+}
+#app .aps-user-role-management .user-role-refresh .role-icon{width:16px;height:16px}
+#app .aps-user-role-management .user-role-refresh:hover:not(:disabled){
+ transform:translateY(-2px);background:#ffffff2b;border-color:#dce1ff98
+}
+#app .aps-user-role-management .user-role-refresh:disabled{opacity:.62;cursor:not-allowed}
+#app .aps-user-role-management .user-role-refresh:focus-visible{
+ outline:2px solid #fff;outline-offset:3px
+}
+#app .aps-user-role-management .user-role-warning{
+ display:flex;gap:13px;align-items:flex-start;
+ border:1px solid #f1dcb5;border-left:3px solid #dfa95b;border-radius:13px;
+ padding:16px 19px;margin:0 0 19px;
+ background:linear-gradient(110deg,#fffaf2,#fff5eb);
+ color:#865f36;font-size:11.5px;line-height:1.75;overflow-wrap:anywhere
+}
+#app .aps-user-role-management .user-role-warning-icon{
+ display:grid;place-items:center;flex:none;width:35px;height:35px;
+ border-radius:10px;background:#ffedd1;color:#ad7728
+}
+#app .aps-user-role-management .user-role-warning>div{min-width:0;flex:1}
+#app .aps-user-role-management .user-role-stat-grid{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:14px;margin:0 0 23px
+}
+#app .aps-user-role-management .user-role-stat-card{
+ isolation:isolate;position:relative;min-height:136px;
+ overflow:hidden;border:1px solid #e3e9f4;border-radius:16px;
+ padding:21px 19px;background:linear-gradient(150deg,#fff,#fcfdff);
+ box-shadow:0 8px 25px #1e2f6711,0 1px 3px #1b265108;
+ transition:transform .19s,box-shadow .19s,border-color .19s
+}
+#app .aps-user-role-management .user-role-stat-card:before{
+ content:"";position:absolute;top:0;left:0;width:100%;height:3px;
+ background:linear-gradient(90deg,#aba9fd,transparent 94%);opacity:.9
+}
+#app .aps-user-role-management .user-role-stat-roles:before{
+ background:linear-gradient(90deg,#83cfb6,transparent 94%)
+}
+#app .aps-user-role-management .user-role-stat-boards:before{
+ background:linear-gradient(90deg,#9ac5ec,transparent 94%)
+}
+#app .aps-user-role-management .user-role-stat-proposals:before{
+ background:linear-gradient(90deg,#edb87c,transparent 94%)
+}
+@media(hover:hover) and (pointer:fine){
+ #app .aps-user-role-management .user-role-stat-card:hover{
+  transform:translateY(-3px);border-color:#cdd6f3;
+  box-shadow:0 15px 31px #22356619
+ }
+}
+#app .aps-user-role-management .user-role-stat-icon{
+ display:grid;place-items:center;float:right;width:38px;height:38px;
+ border-radius:11px;background:#eceeff;color:#6469e5
+}
+#app .aps-user-role-management .user-role-stat-roles .user-role-stat-icon{background:#e5f8f1;color:#249b83}
+#app .aps-user-role-management .user-role-stat-boards .user-role-stat-icon{background:#e6f3ff;color:#438bc5}
+#app .aps-user-role-management .user-role-stat-proposals .user-role-stat-icon{background:#fff0e2;color:#d38d48}
+#app .aps-user-role-management .user-role-stat-card .stat-label{
+ display:block;color:#7e8ba4;font-size:11px;font-weight:785;line-height:1.45;
+ padding-right:37px
+}
+#app .aps-user-role-management .user-role-stat-card .stat-value{
+ display:block;color:#24304d;font-size:32px;line-height:1.2;
+ letter-spacing:-1.3px;font-weight:870;margin-top:18px;
+ font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+#app .aps-user-role-management .user-role-selection-panel,
+#app .aps-user-role-management .user-role-selected-panel,
+#app .aps-user-role-management .user-role-platform-panel,
+#app .aps-user-role-management .user-role-table-panel,
+#app .aps-user-role-management .user-role-loading{
+ overflow:hidden;border:1px solid #e4e9f4;border-radius:16px;
+ background:#fff;box-shadow:0 9px 28px #2433690f;
+ margin:0 0 18px
+}
+#app .aps-user-role-management .panel-header{
+ display:flex;justify-content:space-between;align-items:center;gap:12px;
+ padding:17px 20px;background:linear-gradient(90deg,#f5f6ff,#fafbff);
+ border-bottom:1px solid #e7ebf5
+}
+#app .aps-user-role-management .panel-header h3{
+ margin:0;color:#2f3b55;font-size:13px;font-weight:850;overflow-wrap:anywhere
+}
+#app .aps-user-role-management .panel-header span{
+ color:#8591a9;font-size:10.5px;overflow-wrap:anywhere
+}
+#app .aps-user-role-management .panel-body{padding:20px}
+#app .aps-user-role-management .user-role-selection-panel label{
+ display:block;margin:0 0 10px;font-size:11px;
+ color:#586780;font-weight:800
+}
+#app .aps-user-role-management .user-role-account-select{
+ width:100%;min-height:47px;padding:11px 15px;
+ color:#30405f;border:1px solid #dfe5f2;border-radius:11px;
+ background:#fff;font-size:12px;
+ box-shadow:0 3px 12px #24315f08;
+ transition:border-color .17s,box-shadow .17s
+}
+#app .aps-user-role-management .user-role-account-select:focus-visible{
+ outline:0;border-color:#656aea;box-shadow:0 0 0 4px #626be91b
+}
+#app .aps-user-role-management .user-role-protected{
+ border:1px solid #f1dcb5;border-left:3px solid #dda963;
+ border-radius:11px;padding:15px 17px;margin:0;
+ background:#fff8ef;color:#805c33;font-size:11.5px;line-height:1.6
+}
+#app .aps-user-role-management .user-role-helper{
+ background:#f3f6ff;color:#647491;border:1px solid #e1e7fa;
+ border-radius:11px;padding:15px 17px;margin:0;
+ font-size:11.5px;line-height:1.6
+}
+#app .aps-user-role-management .user-role-section-header{
+ display:flex;gap:14px;align-items:center;justify-content:space-between;
+ margin:30px 0 14px;min-width:0
+}
+#app .aps-user-role-management .user-role-section-header strong{
+ color:#263550;font-size:18px;font-weight:850;
+ letter-spacing:-.45px;line-height:1.3
+}
+#app .aps-user-role-management .user-role-ceiling-note{
+ background:linear-gradient(110deg,#fffaf2,#fff6ed);
+ color:#876036;border:1px solid #f2dfbd;border-left:3px solid #dca65d;
+ border-radius:12px;padding:16px 18px;margin:0 0 17px;
+ font-size:11.5px;line-height:1.75;overflow-wrap:anywhere
+}
+#app .aps-user-role-management .user-role-platform-panel .panel-body{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ column-gap:18px;row-gap:14px;padding:23px
+}
+#app .aps-user-role-management .user-role-platform-panel .settings-detail{
+ display:flex;flex-direction:column;justify-content:center;gap:9px;
+ padding:16px 19px;margin:0;
+ min-height:91px;border:1px solid #e7ebf5;border-radius:12px;
+ background:#fafbff;min-width:0
+}
+#app .aps-user-role-management .user-role-platform-panel .settings-detail label{
+ color:#818da5;font-size:9px;font-weight:840;letter-spacing:1px;
+ text-transform:uppercase
+}
+#app .aps-user-role-management .user-role-platform-panel .settings-detail strong{
+ color:#263751;font-size:14px;font-weight:820;overflow-wrap:anywhere
+}
+#app .aps-user-role-management .user-role-platform-panel .panel-body>button{
+ justify-self:start;align-self:start;min-height:41px;
+ margin:1px 8px 0 0;padding:10px 15px;
+ border:1px solid #dbe2f1;border-radius:10px;
+ color:#4b57a1;background:#fff;font-size:11.5px;font-weight:800;
+ transition:background .17s,transform .17s
+}
+#app .aps-user-role-management .user-role-platform-panel .panel-body>button:hover:not(:disabled){
+ background:#eef0ff;transform:translateY(-1px)
+}
+#app .aps-user-role-management .user-role-platform-panel .panel-body>button:disabled{
+ color:#9ba5b8;background:#f6f7fb;cursor:not-allowed;opacity:.85
+}
+#app .aps-user-role-management .user-role-table-panel{max-width:100%}
+#app .aps-user-role-management .user-role-table-scroll{
+ overflow-x:auto;width:100%;max-width:100%;
+ overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;scrollbar-color:#cbd3eb transparent
+}
+#app .aps-user-role-management .user-role-table{
+ min-width:670px;width:100%;border-collapse:separate;border-spacing:0;margin:0
+}
+#app .aps-user-role-management .user-role-table thead{
+ background:linear-gradient(90deg,#f2f4ff,#f7f8ff)
+}
+#app .aps-user-role-management .user-role-table th{
+ padding:17px 18px;white-space:nowrap;color:#7987a3;
+ font-size:9px;font-weight:850;letter-spacing:1.05px;text-align:left;
+ border-bottom:1px solid #e5e9f5
+}
+#app .aps-user-role-management .user-role-table td{
+ padding:14px 18px;vertical-align:middle;
+ border-bottom:1px solid #edf1f8;color:#53617f;
+ font-size:11px;line-height:1.65;overflow-wrap:anywhere
+}
+#app .aps-user-role-management .user-role-table tbody tr:nth-child(even){background:#fcfdff}
+#app .aps-user-role-management .user-role-table tbody tr:hover{background:#f5f6ff}
+#app .aps-user-role-management .user-role-table tbody tr:last-child td{border-bottom:none}
+#app .aps-user-role-management .user-role-table td strong{color:#2c3855;font-size:11.5px;font-weight:825}
+#app .aps-user-role-management .user-role-table td button{
+ min-height:34px;padding:7px 12px;margin:3px 5px 3px 0;
+ border:1px solid #dbe2f1;border-radius:9px;background:#fff;
+ color:#4a5a9c;font-size:10.5px;font-weight:780;
+ transition:background .17s,transform .17s
+}
+#app .aps-user-role-management .user-role-table td button:hover:not(:disabled){
+ background:#eef0ff;transform:translateY(-1px)
+}
+#app .aps-user-role-management .user-role-table td button:disabled{
+ background:#f5f7fb;color:#99a3b8;opacity:.83;cursor:not-allowed
+}
+#app .aps-user-role-management .user-role-platform-panel button:focus-visible,
+#app .aps-user-role-management .user-role-table button:focus-visible{
+ outline:2px solid #6068e7;outline-offset:3px
+}
+#app .aps-user-role-management .user-role-board-note{
+ padding:15px 18px;margin:0 0 16px;border-radius:11px;
+ border:1px solid #dde6fc;border-left:3px solid #8397ec;
+ color:#647491;background:linear-gradient(110deg,#f1f4ff,#f9faff);
+ font-size:11.5px;line-height:1.75
+}
+#app .aps-user-role-management .user-role-boundary-note{
+ display:flex;align-items:flex-start;gap:12px;margin:24px 0 0;
+ padding:18px 19px;background:#f1f4fc;border:1px solid #e0e6f5;
+ border-radius:12px;color:#5f6f8b;font-size:11.5px;line-height:1.7
+}
+#app .aps-user-role-management .user-role-boundary-note .role-icon{
+ width:19px;height:19px;color:#626adb;flex:none
+}
+#app .aps-user-role-management .user-role-boundary-note span{flex:1;min-width:0}
+#app .aps-user-role-management .user-role-loading{padding:20px}
+#app .aps-user-role-management .error-banner:focus-visible{
+ outline:2px solid #d33f5c;outline-offset:3px
+}
+@media(max-width:1250px){
+ #app .aps-user-role-management .user-role-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .aps-user-role-management .user-role-stat-card{min-height:124px}
+}
+@media(max-width:820px){
+ #app .aps-user-role-management .user-role-hero{
+  align-items:flex-start;flex-wrap:wrap;gap:19px;padding:25px 29px
+ }
+ #app .aps-user-role-management .user-role-hero-decoration{right:-65px;width:70%}
+ #app .aps-user-role-management .user-role-platform-panel .panel-body{grid-template-columns:1fr}
+}
+@media(max-width:650px){
+ #app .aps-user-roles-shell>.main-content{padding:20px 15px 65px}
+ #app .aps-user-roles-shell>.topbar{min-height:64px}
+ #app .aps-user-roles-shell .topbar .top-pill{display:none}
+ #app .aps-user-role-management .user-role-hero{
+  padding:23px 21px;border-radius:17px
+ }
+ #app .aps-user-role-management .user-role-hero h1{font-size:27px;letter-spacing:-.9px}
+ #app .aps-user-role-management .user-role-hero p{font-size:12px}
+ #app .aps-user-role-management .user-role-refresh{width:100%}
+ #app .aps-user-role-management .user-role-warning{
+  gap:10px;padding:14px;font-size:10.5px
+ }
+ #app .aps-user-role-management .user-role-stat-grid{gap:10px}
+ #app .aps-user-role-management .user-role-stat-card{
+  padding:16px 13px;min-height:112px;border-radius:14px
+ }
+ #app .aps-user-role-management .user-role-stat-icon{width:30px;height:30px}
+ #app .aps-user-role-management .user-role-stat-icon .role-icon{width:16px;height:16px}
+ #app .aps-user-role-management .user-role-stat-card .stat-label{
+  font-size:10px;padding-right:22px
+ }
+ #app .aps-user-role-management .user-role-stat-card .stat-value{font-size:25px;margin-top:15px}
+ #app .aps-user-role-management .panel-header{padding:15px}
+ #app .aps-user-role-management .panel-body{padding:15px}
+ #app .aps-user-role-management .user-role-section-header strong{font-size:16px}
+ #app .aps-user-role-management .user-role-ceiling-note,
+ #app .aps-user-role-management .user-role-board-note{font-size:10.5px}
+ #app .aps-user-role-management .user-role-platform-panel .panel-body{padding:15px}
+ #app .aps-user-role-management .user-role-platform-panel .panel-body>button{width:100%}
+}
+@media(max-width:395px){
+ #app .aps-user-role-management .user-role-stat-grid{grid-template-columns:1fr}
+ #app .aps-user-role-management .user-role-stat-card{min-height:100px}
+}
+@media(prefers-reduced-motion:reduce){
+ #app .aps-user-role-management *,
+ #app .aps-user-role-management *:before,
+ #app .aps-user-role-management *:after,
+ #app .aps-user-roles-shell .topbar *,
+ #app .aps-user-roles-shell .topbar *:before,
+ #app .aps-user-roles-shell .topbar *:after{
+  animation:none!important;transition:none!important
+ }
+ #app .aps-user-role-management .user-role-stat-card:hover,
+ #app .aps-user-role-management .user-role-refresh:hover,
+ #app .aps-user-role-management .user-role-table button:hover{transform:none}
+}
+@media(prefers-contrast:more){
+ #app .aps-user-role-management .user-role-hero{background:#18244e;border-color:#abb6e9}
+ #app .aps-user-role-management .user-role-hero p{color:#fff}
+ #app .aps-user-role-management .user-role-warning{color:#624116;border-color:#ab7d36}
+ #app .aps-user-role-management .user-role-stat-card,
+ #app .aps-user-role-management .user-role-table-panel{border-color:#748097}
+ #app .aps-user-role-management .user-role-board-note{color:#405372;border-color:#6673a8}
+}
+
+
+/* CP-URM-QOL-01 — contextual action labels, readable tables, keyboard scroll. */
+#app .aps-user-role-management .user-role-refresh,
+#app .aps-user-role-management .user-role-platform-panel .panel-body>button,
+#app .aps-user-role-management .user-role-table td button{
+ min-height:44px
+}
+#app .aps-user-role-management .user-role-table td button{
+ padding:10px 12px;font-size:12px
+}
+#app .aps-user-role-management .user-role-table th{
+ font-size:11px;color:#53627f
+}
+#app .aps-user-role-management .user-role-table td{
+ font-size:12px;color:#4e5e78
+}
+#app .aps-user-role-management .user-role-table td strong{font-size:12px}
+#app .aps-user-role-management .user-role-table-scroll:focus-visible{
+ outline:3px solid #626bf0;outline-offset:-3px;border-radius:10px
+}
+#app .aps-user-role-management .user-role-helper,
+#app .aps-user-role-management .user-role-ceiling-note,
+#app .aps-user-role-management .user-role-board-note,
+#app .aps-user-role-management .user-role-warning{font-size:12px}
+#app .aps-user-role-management .user-role-table-scroll{
+ overscroll-behavior-x:contain
+}
+@media(max-width:650px){
+ #app .aps-user-role-management .user-role-table-scroll{
+  max-width:100%;-webkit-overflow-scrolling:touch
+ }
+ #app .aps-user-role-management .user-role-section-header{min-width:0}
+}
+
+
+/* CP-URM-FLOW-01: same-page application and board access, no nested routing. */
+#app .aps-user-role-management .user-role-access-nav{
+ display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+ padding:6px;margin:22px 0 19px;border:1px solid #e2e7f4;
+ background:#f2f4fa;border-radius:13px
+}
+#app .aps-user-role-management .user-role-access-nav button{
+ flex:1 1 170px;min-height:44px;padding:10px 14px;
+ border-radius:9px;border:1px solid transparent;
+ font-size:12px;font-weight:760;color:#53627d;
+ background:transparent;cursor:pointer
+}
+#app .aps-user-role-management .user-role-access-nav button[aria-pressed="true"]{
+ color:#37439a;border-color:#c9d0fa;background:#fff;
+ box-shadow:0 2px 8px #24336913
+}
+#app .aps-user-role-management .user-role-access-nav button:focus-visible{
+ outline:3px solid #5d63dd;outline-offset:2px
+}
+#app .aps-user-role-management .user-role-access-section[hidden]{display:none!important}
+#app .aps-user-role-management .user-role-access-section{min-width:0}
+@media(max-width:650px){
+ #app .aps-user-role-management .user-role-access-nav{
+  gap:4px;padding:4px
+ }
+ #app .aps-user-role-management .user-role-access-nav button{
+  flex:1 1 115px;padding:11px 7px;font-size:11px
+ }
+}
+#app .aps-user-role-management .user-role-board-filter-wrap{
+ display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;
+ gap:8px 14px;padding:14px 16px;margin:0 0 12px;
+ border:1px solid #e2e8f4;border-radius:12px;background:#fff
+}
+#app .aps-user-role-management .user-role-board-filter-wrap label{
+ font-size:12px;font-weight:750;color:#445573;flex:0 0 100%
+}
+#app .aps-user-role-management .user-role-board-filter{
+ flex:1 1 230px;min-width:0;min-height:44px;
+ padding:10px 12px;border:1px solid #cdd6e8;border-radius:9px;
+ font-size:13px;color:#253452;background:#fff
+}
+#app .aps-user-role-management .user-role-board-filter:focus-visible{
+ outline:3px solid #626bf0;outline-offset:2px
+}
+#app .aps-user-role-management .user-role-board-filter-wrap p{
+ margin:0;min-height:24px;font-size:12px;line-height:1.5;
+ color:#586782;font-variant-numeric:tabular-nums
+}
+#app .aps-user-role-management .user-role-table tr[hidden]{display:none!important}
+
+/* CP-URM-BATCH-01 — multi-user configuration using existing scoped RPCs. */
+#app .aps-user-role-management .user-role-mode-nav{
+ display:flex;flex-wrap:wrap;gap:6px;margin:18px 0;
+ padding:6px;border:1px solid #e2e7f4;border-radius:13px;background:#eef1f9
+}
+#app .aps-user-role-management .user-role-mode-nav button{
+ flex:1 1 170px;min-height:44px;padding:11px 13px;border-radius:9px;
+ border:1px solid transparent;background:transparent;color:#53637f;
+ font:inherit;font-size:12px;font-weight:770;cursor:pointer
+}
+#app .aps-user-role-management .user-role-mode-nav button[aria-pressed="true"]{
+ background:#fff;border-color:#ccd4f4;color:#3e48a2;
+ box-shadow:0 2px 9px #27325b14
+}
+#app .aps-user-role-management .user-role-mode-nav button:focus-visible,
+#app .aps-user-role-management .user-role-batch-panel input:focus-visible,
+#app .aps-user-role-management .user-role-batch-panel select:focus-visible,
+#app .aps-user-role-management .user-role-batch-review:focus-visible{
+ outline:3px solid #626bf0;outline-offset:2px
+}
+#app .aps-user-role-management .user-role-batch-panel{
+ border:1px solid #e1e7f3;border-radius:16px;background:#fff;
+ box-shadow:0 9px 28px #2433690f;margin:0 0 20px;overflow:hidden
+}
+#app .aps-user-role-management .user-role-batch-panel .panel-body{
+ display:grid;gap:17px;padding:20px;min-width:0
+}
+#app .aps-user-role-management .user-role-batch-panel .user-role-helper{
+ margin:0;font-size:12px
+}
+#app .aps-user-role-management .user-role-batch-users,
+#app .aps-user-role-management .user-role-batch-scope{
+ border:1px solid #e1e7f4;border-radius:12px;padding:13px;min-width:0
+}
+#app .aps-user-role-management .user-role-batch-users legend,
+#app .aps-user-role-management .user-role-batch-scope legend{
+ padding:0 6px;color:#32415f;font-weight:790;font-size:12px
+}
+#app .aps-user-role-management .user-role-batch-user-list{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ max-height:270px;overflow-y:auto;gap:4px;overscroll-behavior:contain
+}
+#app .aps-user-role-management .user-role-batch-user-list label{
+ display:flex;align-items:center;gap:10px;min-width:0;
+ min-height:44px;padding:8px 10px;border-radius:8px;
+ color:#31405c;font-size:12px;cursor:pointer
+}
+#app .aps-user-role-management .user-role-batch-user-list label:hover{
+ background:#f2f4ff
+}
+#app .aps-user-role-management .user-role-batch-user-list input{
+ flex:none;width:17px;height:17px;accent-color:#5e64d8
+}
+#app .aps-user-role-management .user-role-batch-user-list span{
+ min-width:0;overflow-wrap:anywhere
+}
+#app .aps-user-role-management .user-role-batch-user-list small{
+ display:block;color:#63738e;font-size:11px
+}
+#app .aps-user-role-management .user-role-batch-count{
+ margin:9px 0 0;font-size:12px;color:#536583
+}
+#app .aps-user-role-management .user-role-batch-fields{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px
+}
+#app .aps-user-role-management .user-role-batch-fields>label{
+ display:flex;flex-direction:column;gap:7px;min-width:0;
+ font-size:12px;color:#41516e;font-weight:750
+}
+#app .aps-user-role-management .user-role-batch-fields select{
+ width:100%;min-width:0;min-height:44px;border:1px solid #cbd4e6;
+ border-radius:9px;background:#fff;color:#283753;
+ font-size:12px;padding:9px
+}
+#app .aps-user-role-management .user-role-batch-scope{
+ grid-column:1/-1;display:flex;gap:13px;flex-wrap:wrap
+}
+#app .aps-user-role-management .user-role-batch-scope label{
+ display:inline-flex;align-items:center;gap:7px;min-height:38px;
+ font-size:12px;color:#42516e
+}
+#app .aps-user-role-management .user-role-batch-hint{
+ margin:0;color:#596a86;font-size:12px;line-height:1.6
+}
+#app .aps-user-role-management .user-role-batch-review{
+ justify-self:start;min-height:44px;padding:10px 18px;border-radius:9px
+}
+#app .aps-user-role-management .user-role-batch-review:disabled{opacity:.56;cursor:not-allowed}
+.user-role-batch-confirm-targets{
+ max-height:220px;overflow-y:auto;border:1px solid #e3e7f2;
+ padding:12px 15px;border-radius:10px
+}
+.user-role-batch-confirm-targets ul{margin:8px 0 0;padding-left:20px;overflow-wrap:anywhere}
+@media(max-width:750px){
+ #app .aps-user-role-management .user-role-batch-fields{grid-template-columns:1fr}
+ #app .aps-user-role-management .user-role-batch-user-list{grid-template-columns:1fr}
+ #app .aps-user-role-management .user-role-batch-review{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ #app .aps-user-role-management .user-role-mode-nav *,
+ #app .aps-user-role-management .user-role-batch-panel *{transition:none!important}
+}
+#app .aps-user-role-management .user-role-batch-selection-actions{
+ display:flex;flex-wrap:wrap;gap:8px;margin-top:12px
+}
+#app .aps-user-role-management .user-role-batch-selection-actions button{
+ min-height:44px;padding:9px 13px;border:1px solid #d8deed;
+ border-radius:9px;background:#fff;color:#425485;font-size:12px;font-weight:740
+}
+#app .aps-user-role-management .user-role-batch-selection-actions button:focus-visible{
+ outline:3px solid #626bf0;outline-offset:2px
+}
+
+/* CP-URM-BATCH-VIS02 — progressive, responsive batch configuration workspace. */
+#app .aps-user-role-management .user-role-batch-panel{
+ border:1px solid #e1e6f2;border-radius:19px;
+ box-shadow:0 12px 35px #1b2d6312;overflow:hidden
+}
+#app .aps-user-role-management .user-role-batch-heading{
+ padding:24px clamp(18px,2.5vw,32px);
+ background:linear-gradient(112deg,#f2f5ff,#fbfcff 70%);
+ border-bottom:1px solid #e4e9f5
+}
+#app .aps-user-role-management .user-role-batch-eyebrow{
+ color:#5362b3;font-size:10px;letter-spacing:1.2px;
+ font-weight:850;margin-bottom:11px
+}
+#app .aps-user-role-management .user-role-batch-title-row{
+ display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap
+}
+#app .aps-user-role-management .user-role-batch-title-row h2{
+ font-size:clamp(19px,2vw,25px);line-height:1.24;letter-spacing:-.6px;
+ font-weight:830;color:#223251;margin:0 0 6px
+}
+#app .aps-user-role-management .user-role-batch-title-row p{
+ margin:0;font-size:12px;line-height:1.6;color:#61708d
+}
+#app .aps-user-role-management .user-role-batch-workspace{
+ padding:9px 12px;border:1px solid #d7dff2;border-radius:30px;
+ color:#4a5984;background:#fff;white-space:nowrap;
+ font-size:11px;font-weight:770
+}
+#app .aps-user-role-management .user-role-batch-panel .user-role-batch-layout{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);
+ gap:22px;align-items:start;padding:clamp(17px,2.5vw,29px)
+}
+#app .aps-user-role-management .user-role-batch-main{
+ display:grid;gap:22px;min-width:0
+}
+#app .aps-user-role-management .user-role-batch-step{
+ display:inline-flex;align-items:center;justify-content:center;
+ width:30px;height:30px;margin-right:7px;flex:none;
+ border-radius:10px;background:#e9ecff;color:#4d55bf;
+ font-size:11px;font-weight:880;font-variant-numeric:tabular-nums
+}
+#app .aps-user-role-management .user-role-batch-users,
+#app .aps-user-role-management .user-role-batch-scope{
+ border-color:#e0e6f2;background:#fff
+}
+#app .aps-user-role-management .user-role-batch-users{
+ padding:17px 17px 14px
+}
+#app .aps-user-role-management .user-role-batch-users legend{
+ padding:0 8px;font-size:14px;font-weight:850;color:#273856
+}
+#app .aps-user-role-management .user-role-batch-toolbar{
+ display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:13px
+}
+#app .aps-user-role-management .user-role-batch-toolbar label{
+ flex:0 0 100%;color:#65728b;font-size:11px;font-weight:760
+}
+#app .aps-user-role-management .user-role-batch-toolbar input{
+ flex:1 1 170px;min-width:0;min-height:44px;
+ border:1px solid #cfd8ea;border-radius:10px;background:#f9faff;
+ color:#2c3c5e;padding:10px 13px;font-size:12px
+}
+#app .aps-user-role-management .user-role-batch-toolbar span{
+ font-size:11px;font-weight:750;color:#607092;white-space:nowrap
+}
+#app .aps-user-role-management .user-role-batch-user-list{
+ padding:6px;border:1px solid #e4e9f3;border-radius:11px;background:#fafbfe;
+ grid-template-columns:repeat(2,minmax(0,1fr));max-height:300px;gap:5px
+}
+#app .aps-user-role-management .user-role-batch-user-list label{
+ border:1px solid transparent;background:#fff;border-radius:9px;
+ padding:10px 9px;min-height:58px;line-height:1.35
+}
+#app .aps-user-role-management .user-role-batch-user-list label:has(input:checked){
+ border-color:#aeb9f0;background:#eff2ff
+}
+#app .aps-user-role-management .user-role-batch-user-list label:focus-within{
+ outline:2px solid #656fe3;outline-offset:1px
+}
+#app .aps-user-role-management .user-role-batch-user-list label[hidden]{
+ display:none!important
+}
+#app .aps-user-role-management .user-role-batch-count{
+ font-weight:800;font-size:12px;color:#435491
+}
+#app .aps-user-role-management .user-role-batch-selection-actions button{
+ border-radius:10px;background:#f9faff
+}
+#app .aps-user-role-management .user-role-batch-fields{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:15px;padding:16px 18px;border:1px solid #e1e6f2;
+ border-radius:12px;background:#fff
+}
+#app .aps-user-role-management .user-role-batch-scope{
+ padding:0 0 14px;border:0;border-bottom:1px solid #e8ecf5;
+ border-radius:0;gap:9px
+}
+#app .aps-user-role-management .user-role-batch-scope legend{
+ color:#273856;font-size:14px;font-weight:850;margin-bottom:8px
+}
+#app .aps-user-role-management .user-role-batch-scope label{
+ padding:8px 13px;border:1px solid #dce2f0;border-radius:9px;
+ background:#f8faff;font-weight:750;min-height:44px
+}
+#app .aps-user-role-management .user-role-batch-scope label:has(input:checked){
+ border-color:#aab7ee;background:#eff2ff;color:#3d4c9d
+}
+#app .aps-user-role-management .user-role-batch-scope input{
+ accent-color:#5b65d8
+}
+#app .aps-user-role-management .user-role-batch-fields>label{
+ font-size:12px;gap:9px;color:#344566
+}
+#app .aps-user-role-management .user-role-batch-fields>label:nth-last-child(1){
+ grid-column:1/-1
+}
+#app .aps-user-role-management .user-role-batch-fields select{
+ border-radius:10px;background:#fbfcff;padding:10px 12px
+}
+#app .aps-user-role-management .user-role-batch-summary{
+ position:sticky;top:18px;display:grid;gap:16px;min-width:0;
+ border:1px solid #d9e0f0;border-radius:15px;
+ padding:20px;background:linear-gradient(160deg,#f8faff 0%,#fff 75%);
+ box-shadow:0 8px 24px #26366e0c
+}
+#app .aps-user-role-management .user-role-batch-summary-top{
+ display:flex;align-items:center;gap:4px;color:#2d3c5c;font-size:15px
+}
+#app .aps-user-role-management .user-role-batch-summary-intro{
+ margin:0;color:#67758c;font-size:12px
+}
+#app .aps-user-role-management .user-role-batch-summary dl{
+ margin:0;display:grid;gap:0
+}
+#app .aps-user-role-management .user-role-batch-summary dl>div{
+ display:grid;grid-template-columns:minmax(70px,1fr) minmax(0,1.4fr);
+ gap:10px;padding:12px 0;border-bottom:1px solid #e6eaf3;
+ align-items:start
+}
+#app .aps-user-role-management .user-role-batch-summary dt{
+ font-size:11px;font-weight:760;color:#72809b
+}
+#app .aps-user-role-management .user-role-batch-summary dd{
+ margin:0;overflow-wrap:anywhere;text-align:right;
+ color:#2a3b62;font-size:12px;font-weight:800
+}
+#app .aps-user-role-management .user-role-batch-summary .user-role-batch-hint{
+ font-size:11px;line-height:1.6
+}
+#app .aps-user-role-management .user-role-batch-summary .user-role-batch-review{
+ justify-self:stretch;width:100%;min-height:47px;font-weight:800
+}
+@media(max-width:1040px){
+ #app .aps-user-role-management .user-role-batch-panel .user-role-batch-layout{
+  grid-template-columns:minmax(0,1fr)
+ }
+ #app .aps-user-role-management .user-role-batch-summary{
+  position:static
+ }
+}
+@media(max-width:650px){
+ #app .aps-user-role-management .user-role-batch-heading{padding:20px 17px}
+ #app .aps-user-role-management .user-role-batch-panel .user-role-batch-layout{
+  padding:14px;gap:15px
+ }
+ #app .aps-user-role-management .user-role-batch-user-list{
+  grid-template-columns:minmax(0,1fr)
+ }
+ #app .aps-user-role-management .user-role-batch-fields{
+  grid-template-columns:minmax(0,1fr);padding:14px
+ }
+ #app .aps-user-role-management .user-role-batch-fields>label:nth-last-child(1){
+  grid-column:auto
+ }
+ #app .aps-user-role-management .user-role-batch-scope{
+  grid-column:auto
+ }
+ #app .aps-user-role-management .user-role-batch-summary{padding:17px}
+}
+@media(prefers-contrast:more){
+ #app .aps-user-role-management .user-role-batch-summary,
+ #app .aps-user-role-management .user-role-batch-users,
+ #app .aps-user-role-management .user-role-batch-fields{border-color:#65748e}
+}
+
+/* CP-URM-MATERIAL-03 — Overview-aligned User Role Management presentation.
+   All rules are route-scoped; authorization, proposals, RPCs and UI actions unchanged. */
+#app .aps-user-roles-shell{
+ --ur-ink:var(--sm-ink);
+ --ur-muted:var(--sm-sub);
+ --ur-line:var(--sm-border);
+ --ur-indigo:var(--sm-accent);
+ background:var(--sm-bg);
+ color:var(--sm-ink)
+}
+#app .aps-user-roles-shell>.topbar{
+ min-height:72px;background:var(--sm-surface);
+ border-bottom:1px solid var(--sm-border)
+}
+#app .aps-user-roles-shell>.main-content{
+ max-width:1570px;padding:clamp(18px,3vw,36px) clamp(15px,3vw,42px) 80px
+}
+#app .aps-user-role-management{color:var(--sm-ink)}
+#app .aps-user-role-management .user-role-hero{
+ min-height:151px;margin-bottom:18px;padding:clamp(22px,3vw,33px);
+ border:1px solid var(--sm-border);border-radius:var(--sm-radius-panel);
+ background:var(--sm-surface);box-shadow:var(--sm-shadow-card)
+}
+#app .aps-user-role-management .user-role-hero:after{content:none}
+#app .aps-user-role-management .user-role-hero-decoration{
+ color:var(--sm-accent);opacity:.12
+}
+#app .aps-user-role-management .user-role-hero .label-top{
+ color:var(--sm-accent-hover);font-weight:760;letter-spacing:1.2px
+}
+#app .aps-user-role-management .user-role-hero-dot{
+ background:var(--sm-accent);box-shadow:0 0 0 3px var(--sm-accent-soft)
+}
+#app .aps-user-role-management .user-role-hero h1{
+ color:var(--sm-ink);font-size:clamp(25px,2.5vw,34px);
+ font-weight:760;letter-spacing:-.035em;margin:11px 0 8px
+}
+#app .aps-user-role-management .user-role-heading-stop{color:var(--sm-accent)}
+#app .aps-user-role-management .user-role-hero p{
+ color:var(--sm-sub);font-size:12.5px;line-height:1.6
+}
+#app .aps-user-role-management .user-role-refresh{
+ min-height:44px;padding:10px 15px;
+ color:var(--sm-text);background:var(--sm-surface-raised);
+ border:1px solid var(--sm-border);
+ border-radius:var(--sm-radius-control);
+ box-shadow:none;backdrop-filter:none;
+ transition:background-color var(--sm-fast),border-color var(--sm-fast)
+}
+#app .aps-user-role-management .user-role-refresh:hover:not(:disabled){
+ transform:none;background:var(--sm-surface-soft);
+ color:var(--sm-ink);border-color:var(--sm-border-strong)
+}
+#app .aps-user-role-management .user-role-refresh:focus-visible{
+ outline:2px solid var(--sm-accent);outline-offset:3px
+}
+#app .aps-user-role-management .user-role-warning{
+ padding:15px 18px;margin-bottom:20px;
+ border:1px solid #e7d6b6;border-left:3px solid var(--sm-warning);
+ border-radius:var(--sm-radius-card);
+ background:var(--sm-warning-soft);
+ color:#715222;font-size:12px;line-height:1.6
+}
+#app .aps-user-role-management .user-role-warning-icon{
+ border-radius:var(--sm-radius-control);
+ color:var(--sm-warning);background:#f6e8cf
+}
+#app .aps-user-role-management .user-role-stat-grid{
+ gap:14px;margin-bottom:25px
+}
+#app .aps-user-role-management .user-role-stat-card{
+ min-height:126px;padding:19px;
+ border:1px solid var(--sm-border);
+ border-radius:var(--sm-radius-card);
+ background:var(--sm-surface);
+ box-shadow:var(--sm-shadow-sm);
+ transition:background-color var(--sm-fast),border-color var(--sm-fast),box-shadow var(--sm-fast)
+}
+#app .aps-user-role-management .user-role-stat-card:before{content:none}
+#app .aps-user-role-management .user-role-stat-card:hover{
+ transform:none;background:var(--sm-surface-raised);
+ border-color:var(--sm-border-strong);
+ box-shadow:var(--sm-shadow-card)
+}
+#app .aps-user-role-management .user-role-stat-icon{
+ width:36px;height:36px;border-radius:var(--sm-radius-control);
+ background:var(--sm-accent-soft);color:var(--sm-accent)
+}
+#app .aps-user-role-management .user-role-stat-roles .user-role-stat-icon{
+ color:var(--sm-success);background:var(--sm-success-soft)
+}
+#app .aps-user-role-management .user-role-stat-boards .user-role-stat-icon{
+ color:#476f9a;background:#edf3f9
+}
+#app .aps-user-role-management .user-role-stat-proposals .user-role-stat-icon{
+ color:var(--sm-warning);background:var(--sm-warning-soft)
+}
+#app .aps-user-role-management .user-role-stat-card .stat-label{
+ color:var(--sm-sub);font-size:12px;font-weight:680
+}
+#app .aps-user-role-management .user-role-stat-card .stat-value{
+ color:var(--sm-ink);font-size:clamp(25px,2.5vw,32px);
+ font-weight:760;letter-spacing:-.035em;margin-top:17px
+}
+#app .aps-user-role-management .user-role-mode-nav,
+#app .aps-user-role-management .user-role-access-nav{
+ gap:5px;padding:5px;margin:18px 0 21px;
+ background:var(--sm-surface-soft);
+ border:1px solid var(--sm-border);
+ border-radius:var(--sm-radius-card);
+ box-shadow:none
+}
+#app .aps-user-role-management .user-role-mode-nav button,
+#app .aps-user-role-management .user-role-access-nav button{
+ min-height:44px;padding:10px 15px;
+ border-radius:var(--sm-radius-control);
+ color:var(--sm-text);
+ background:transparent;border:1px solid transparent;
+ font-size:12px;font-weight:720;
+ transition:background-color var(--sm-fast),border-color var(--sm-fast),color var(--sm-fast)
+}
+#app .aps-user-role-management .user-role-mode-nav button:hover,
+#app .aps-user-role-management .user-role-access-nav button:hover{
+ color:var(--sm-ink);background:var(--sm-surface)
+}
+#app .aps-user-role-management .user-role-mode-nav button[aria-pressed="true"],
+#app .aps-user-role-management .user-role-access-nav button[aria-pressed="true"]{
+ color:var(--sm-accent-hover);background:var(--sm-surface);
+ border:1px solid var(--sm-border-strong);
+ box-shadow:var(--sm-shadow-sm)
+}
+#app .aps-user-role-management :is(.user-role-selection-panel,.user-role-selected-panel,.user-role-platform-panel,.user-role-table-panel,.user-role-loading,.user-role-batch-panel){
+ background:var(--sm-surface);
+ border:1px solid var(--sm-border);
+ border-radius:var(--sm-radius-card);
+ box-shadow:var(--sm-shadow-sm);
+ overflow:hidden
+}
+#app .aps-user-role-management .panel-header{
+ padding:17px 20px;background:var(--sm-surface-raised);
+ border-bottom:1px solid var(--sm-border)
+}
+#app .aps-user-role-management .panel-header h3{
+ color:var(--sm-ink);font-size:14px;font-weight:750
+}
+#app .aps-user-role-management .panel-header span{
+ color:var(--sm-sub);font-size:11px
+}
+#app .aps-user-role-management .panel-body{padding:20px}
+#app .aps-user-role-management .user-role-selection-panel label{
+ color:var(--sm-text);font-size:12px;font-weight:720
+}
+#app .aps-user-role-management .user-role-account-select,
+#app .aps-user-role-management :is(.user-role-board-filter,.user-role-batch-toolbar input,.user-role-batch-fields select){
+ min-height:44px;padding:10px 13px;
+ background:var(--sm-surface);
+ color:var(--sm-ink);
+ border:1px solid var(--sm-border-strong);
+ border-radius:var(--sm-radius-control);
+ box-shadow:none;font-size:13px
+}
+#app .aps-user-role-management :is(.user-role-account-select,.user-role-board-filter,.user-role-batch-toolbar input,.user-role-batch-fields select):focus-visible{
+ outline:2px solid var(--sm-accent);outline-offset:2px;
+ box-shadow:var(--sm-focus)
+}
+#app .aps-user-role-management :is(.user-role-helper,.user-role-protected,.user-role-ceiling-note,.user-role-board-note,.user-role-warning,.user-role-workspace-scope,.user-role-mrh-scope-unavailable){
+ line-height:1.65;font-size:12px
+}
+#app .aps-user-role-management .user-role-helper{
+ background:var(--sm-surface-raised);color:var(--sm-text);
+ border:1px solid var(--sm-border);
+ border-radius:var(--sm-radius-control);
+ padding:14px 16px
+}
+#app .aps-user-role-management .user-role-protected,
+#app .aps-user-role-management .user-role-ceiling-note{
+ background:var(--sm-warning-soft);color:#715222;
+ border-color:#e7d6b6;border-left-color:var(--sm-warning)
+}
+#app .aps-user-role-management .user-role-section-header{
+ margin:24px 0 13px;gap:12px
+}
+#app .aps-user-role-management .user-role-section-header strong{
+ color:var(--sm-ink);
+ font-size:clamp(15px,1.4vw,18px);
+ font-weight:750;letter-spacing:-.02em
+}
+#app .aps-user-role-management .user-role-platform-panel .settings-detail{
+ min-height:84px;padding:15px 18px;
+ border:1px solid var(--sm-border);
+ border-radius:var(--sm-radius-control);
+ background:var(--sm-surface-raised)
+}
+#app .aps-user-role-management .user-role-platform-panel .settings-detail label{
+ color:var(--sm-sub);font-size:11px;font-weight:720;letter-spacing:.04em
+}
+#app .aps-user-role-management .user-role-platform-panel .settings-detail strong{
+ color:var(--sm-ink);font-size:13px;font-weight:740
+}
+#app .aps-user-role-management .user-role-platform-panel .panel-body>button,
+#app .aps-user-role-management .user-role-table td button,
+#app .aps-user-role-management .user-role-batch-selection-actions button{
+ min-height:44px;
+ background:var(--sm-surface-raised);
+ color:var(--sm-accent-hover);
+ border:1px solid var(--sm-border);
+ border-radius:var(--sm-radius-control);
+ box-shadow:none;
+ font-size:12px;font-weight:710;
+ transition:background-color var(--sm-fast),border-color var(--sm-fast)
+}
+#app .aps-user-role-management .user-role-platform-panel .panel-body>button:hover:not(:disabled),
+#app .aps-user-role-management .user-role-table td button:hover:not(:disabled),
+#app .aps-user-role-management .user-role-batch-selection-actions button:hover:not(:disabled){
+ background:var(--sm-accent-soft);
+ border-color:var(--sm-border-strong);
+ transform:none
+}
+#app .aps-user-role-management .user-role-table thead{
+ background:var(--sm-surface-raised)
+}
+#app .aps-user-role-management .user-role-table th{
+ color:var(--sm-sub);font-size:11px;font-weight:720;
+ letter-spacing:.04em;
+ padding:14px 16px;border-bottom:1px solid var(--sm-border)
+}
+#app .aps-user-role-management .user-role-table td{
+ color:var(--sm-text);font-size:12px;
+ line-height:1.6;padding:14px 16px;
+ border-bottom:1px solid var(--sm-border)
+}
+#app .aps-user-role-management .user-role-table td strong{
+ color:var(--sm-ink);font-size:12px;font-weight:740
+}
+#app .aps-user-role-management .user-role-table tbody tr:nth-child(even){
+ background:var(--sm-surface)
+}
+#app .aps-user-role-management .user-role-table tbody tr:hover{
+ background:var(--sm-surface-raised)
+}
+#app .aps-user-role-management .user-role-table-scroll:focus-visible{
+ outline:2px solid var(--sm-accent);outline-offset:-2px
+}
+#app .aps-user-role-management .user-role-batch-heading{
+ padding:23px clamp(18px,2.5vw,31px);
+ background:var(--sm-surface-raised);
+ border-bottom:1px solid var(--sm-border)
+}
+#app .aps-user-role-management .user-role-batch-eyebrow{
+ color:var(--sm-accent-hover);font-size:11px;
+ letter-spacing:1px;font-weight:720
+}
+#app .aps-user-role-management .user-role-batch-title-row h2{
+ color:var(--sm-ink);
+ font-size:clamp(19px,2vw,25px);
+ font-weight:760;letter-spacing:-.025em
+}
+#app .aps-user-role-management .user-role-batch-title-row p,
+#app .aps-user-role-management .user-role-batch-summary-intro{
+ color:var(--sm-sub)
+}
+#app .aps-user-role-management .user-role-batch-workspace{
+ background:var(--sm-surface);
+ border:1px solid var(--sm-border);
+ color:var(--sm-text)
+}
+#app .aps-user-role-management .user-role-batch-users,
+#app .aps-user-role-management .user-role-batch-fields,
+#app .aps-user-role-management .user-role-batch-summary{
+ background:var(--sm-surface);
+ border:1px solid var(--sm-border);
+ border-radius:var(--sm-radius-card);
+ box-shadow:var(--sm-shadow-sm)
+}
+#app .aps-user-role-management .user-role-batch-user-list{
+ border:1px solid var(--sm-border);
+ background:var(--sm-surface-raised)
+}
+#app .aps-user-role-management .user-role-batch-user-list label{
+ background:var(--sm-surface);
+ color:var(--sm-text);
+ border-radius:var(--sm-radius-control)
+}
+#app .aps-user-role-management .user-role-batch-user-list label:has(input:checked),
+#app .aps-user-role-management .user-role-batch-scope label:has(input:checked){
+ background:var(--sm-accent-soft);
+ border-color:var(--sm-border-strong);
+ color:var(--sm-accent-hover)
+}
+#app .aps-user-role-management .user-role-batch-user-list label:focus-within{
+ outline:2px solid var(--sm-accent);outline-offset:2px
+}
+#app .aps-user-role-management .user-role-batch-user-list input,
+#app .aps-user-role-management .user-role-batch-scope input{
+ accent-color:var(--sm-accent)
+}
+#app .aps-user-role-management .user-role-batch-step{
+ background:var(--sm-accent-soft);
+ color:var(--sm-accent-hover)
+}
+#app .aps-user-role-management .user-role-batch-users legend,
+#app .aps-user-role-management .user-role-batch-scope legend,
+#app .aps-user-role-management .user-role-batch-summary-top{
+ color:var(--sm-ink);font-weight:760
+}
+#app .aps-user-role-management .user-role-batch-scope{
+ border:0;border-bottom:1px solid var(--sm-border);
+ background:transparent
+}
+#app .aps-user-role-management .user-role-batch-scope label{
+ background:var(--sm-surface-raised);
+ border:1px solid var(--sm-border);
+ color:var(--sm-text);
+ border-radius:var(--sm-radius-control)
+}
+#app .aps-user-role-management .user-role-batch-summary dl>div{
+ border-bottom:1px solid var(--sm-border)
+}
+#app .aps-user-role-management .user-role-batch-summary dt{
+ color:var(--sm-sub)
+}
+#app .aps-user-role-management .user-role-batch-summary dd{
+ color:var(--sm-ink);font-weight:740
+}
+#app .aps-user-role-management .user-role-batch-summary .user-role-batch-review{
+ min-height:47px;background:var(--sm-accent);
+ border-color:var(--sm-accent);
+ color:#fff;border-radius:var(--sm-radius-control);
+ box-shadow:none;font-weight:730
+}
+#app .aps-user-role-management .user-role-batch-summary .user-role-batch-review:hover:not(:disabled){
+ background:var(--sm-accent-hover);border-color:var(--sm-accent-hover);
+ transform:none
+}
+@media(max-width:650px){
+ #app .aps-user-roles-shell>.main-content{padding:20px 15px 65px}
+ #app .aps-user-role-management .user-role-hero{padding:22px 19px}
+ #app .aps-user-role-management .user-role-stat-card{min-height:112px;padding:16px}
+ #app .aps-user-role-management .user-role-stat-card .stat-value{margin-top:13px}
+ #app .aps-user-role-management .user-role-mode-nav button,
+ #app .aps-user-role-management .user-role-access-nav button{
+  padding:10px 9px;font-size:12px
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ #app .aps-user-role-management .user-role-stat-card:hover{transform:none}
+}
+@media(prefers-contrast:more){
+ #app .aps-user-role-management :is(.user-role-hero,.user-role-stat-card,.user-role-table-panel,.user-role-batch-summary){
+  border-color:var(--sm-border-strong)
+ }
+}
+
+
+/* CP-ROLE-NATIVE-APPLICATION-ACCESS-01 — application access inside Role Configuration. */
+#app .aps-role-configuration .native-application-access{display:grid;gap:16px;min-width:0}
+#app .aps-role-configuration .native-application-access .user-role-hero{display:none}
+#app .aps-role-configuration .native-application-access .user-role-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app .aps-role-configuration .native-application-access .user-role-stat-card{min-height:108px}
+#app .aps-role-configuration .native-application-access .user-role-mode-nav{margin:0}
+#app .aps-role-configuration .native-application-access .user-role-batch-panel{margin-top:0}
+#app .aps-role-configuration .user-role-native-app-picker{display:grid;gap:12px;min-width:0;margin:0;padding:16px;border:1px solid var(--sm-border);border-radius:var(--sm-radius-card);background:var(--sm-surface)}
+#app .aps-role-configuration .user-role-native-app-picker legend{padding:0 5px;font-size:13px;font-weight:750;color:var(--sm-ink)}
+#app .aps-role-configuration .user-role-native-app-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#app .aps-role-configuration .user-role-native-app-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.55fr);align-items:center;gap:12px;min-width:0;padding:12px;border:1px solid var(--sm-border);border-radius:var(--sm-radius-control);background:var(--sm-surface-raised)}
+#app .aps-role-configuration .user-role-native-app-choice{display:flex;align-items:flex-start;gap:9px;min-width:0;font-size:12px;color:var(--sm-ink)}
+#app .aps-role-configuration .user-role-native-app-choice input{flex:0 0 auto;margin-top:3px}
+#app .aps-role-configuration .user-role-native-app-choice span{display:grid;gap:3px;min-width:0}
+#app .aps-role-configuration .user-role-native-app-choice strong{overflow-wrap:anywhere;font-size:12px;font-weight:730}
+#app .aps-role-configuration .user-role-native-app-choice small{font-size:10px;color:var(--sm-sub)}
+#app .aps-role-configuration .user-role-native-app-role{display:grid;gap:5px;min-width:0;font-size:11px;font-weight:650;color:var(--sm-sub)}
+#app .aps-role-configuration .user-role-native-app-role select{width:100%;min-height:38px;padding:7px 9px;border:1px solid var(--sm-border);border-radius:8px;background:var(--sm-surface);color:var(--sm-ink);font:inherit}
+#app .aps-role-configuration .user-role-native-batch-action{display:grid;gap:6px;max-width:320px;font-size:12px;font-weight:650;color:var(--sm-sub)}
+#app .aps-role-configuration .user-role-native-batch-action select{min-height:42px;padding:8px 10px;border:1px solid var(--sm-border);border-radius:9px;background:var(--sm-surface);color:var(--sm-ink);font:inherit}
+#app .aps-role-configuration .user-role-native-results{min-width:0}
+#app .aps-role-configuration .user-role-native-app-picker :is(input,select):focus-visible,#app .aps-role-configuration .user-role-native-batch-action select:focus-visible{outline:2px solid var(--sm-accent);outline-offset:2px}
+@media(max-width:850px){#app .aps-role-configuration .user-role-native-app-list{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){#app .aps-role-configuration .native-application-access .user-role-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#app .aps-role-configuration .user-role-native-app-row{grid-template-columns:minmax(0,1fr)}#app .aps-role-configuration .user-role-native-batch-action{max-width:none}}
+
+/* CP-CRM-APP-ACCESS-03A: author grid styles must not override search hiding. */
+#app .aps-role-configuration .user-role-native-app-row[hidden]{display:none!important}

@@ -1,0 +1,317 @@
+name: Employee Evaluation foundation
+on:
+  pull_request:
+    paths:
+      - 'frontend/apps/EmployeeEvaluation/**'
+      - 'frontend/employee-evaluation-*.js'
+      - 'frontend/tests/employee-evaluation-*.test.mjs'
+      - 'frontend/tests/fixtures/employee-evaluation-preview*'
+      - 'scripts/cp-ee-crm-01-browser.mjs'
+      - 'scripts/employee-evaluation-editor-layout-browser.mjs'
+      - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
+      - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
+      - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
+      - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-03-*.sql'
+      - 'sql/cp-ee-crm-04-organization-*.sql'
+      - 'sql/tests/cp-ee-crm-04-organization-*.sql'
+      - 'sql/cp-ee-crm-04b-framework-*.sql'
+      - 'sql/tests/cp-ee-crm-04b-framework-*.sql'
+      - 'frontend/organization/department-directory.js'
+      - 'scripts/cp-ee-crm-03-concurrency.sh'
+      - 'scripts/cp-ee-crm-04b-framework-activation.sh'
+      - 'scripts/cp-ee-crm-02a2-concurrency.sh'
+      - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
+      - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
+      - '.github/workflows/cp-ee-crm-01.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/apps/EmployeeEvaluation/**'
+      - 'frontend/employee-evaluation-*.js'
+      - 'frontend/tests/employee-evaluation-*.test.mjs'
+      - 'frontend/tests/fixtures/employee-evaluation-preview*'
+      - 'scripts/cp-ee-crm-01-browser.mjs'
+      - 'scripts/employee-evaluation-editor-layout-browser.mjs'
+      - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
+      - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
+      - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
+      - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-03-*.sql'
+      - 'sql/cp-ee-crm-04-organization-*.sql'
+      - 'sql/tests/cp-ee-crm-04-organization-*.sql'
+      - 'sql/cp-ee-crm-04b-framework-*.sql'
+      - 'sql/tests/cp-ee-crm-04b-framework-*.sql'
+      - 'frontend/organization/department-directory.js'
+      - 'scripts/cp-ee-crm-03-concurrency.sh'
+      - 'scripts/cp-ee-crm-04b-framework-activation.sh'
+      - 'scripts/cp-ee-crm-02a2-concurrency.sh'
+      - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
+      - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
+      - '.github/workflows/cp-ee-crm-01.yml'
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Foundation and existing global search regression
+        run: |
+          for file in frontend/apps/EmployeeEvaluation/*/*.js; do node --check "$file"; done
+          node --check frontend/employee-evaluation-host.js
+          node --check frontend/employee-evaluation-application.js
+          node --test frontend/tests/employee-evaluation-*.test.mjs frontend/tests/global-search-native-apps.test.mjs frontend/tests/workspace-application-routing.test.mjs
+          node scripts/verify-migration-source-manifest.mjs
+      - name: Isolated Chromium acceptance
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          node scripts/cp-ee-crm-01-browser.mjs
+          node scripts/employee-evaluation-editor-layout-browser.mjs
+      - name: Cloudflare package
+        run: npm run build:cloudflare:production
+
+  provisioning-rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify provisioning atomicity using original schema and trigger
+        run: |
+          {
+            printf '%s\n' 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY); CREATE TABLE public.workspaces(id uuid PRIMARY KEY); CREATE TABLE public.workspace_members(workspace_id uuid, user_id uuid, active boolean, PRIMARY KEY(workspace_id,user_id));'
+            cat supabase/migrations/20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql
+            cat supabase/migrations/20261020074855_m19629_employee_eval_identity_link_guard.sql
+            cat sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -d employee_evaluation_disposable -v ON_ERROR_STOP=1
+
+  role-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_role_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_role_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reproduce independent role persistence against existing database contracts
+        run: |
+          {
+            cat sql/tests/cp-urm-scoped02b-setup.sql
+            cat sql/tests/cp-urm-scoped02b-live-role-baseline.sql
+            cat supabase/migrations/20261118062000_cp_urm_scoped02b_six_modules.sql
+            cat supabase/migrations/20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql
+            cat supabase/migrations/20261020074855_m19629_employee_eval_identity_link_guard.sql
+            cat supabase/migrations/20261020074915_m19629_employee_eval_self_read_default_deny.sql
+            cat supabase/migrations/20261020075544_m19632_employee_eval_authenticated_self_read_grant.sql
+            cat supabase/migrations/20261021061125_employee_evaluation_management_read_role_scoped_20261021.sql
+            cat sql/tests/cp-ee-crm-01b3-role-compatibility.sql
+            cat sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_role_disposable -v ON_ERROR_STOP=1
+
+  directory-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_directory_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_directory_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Existing employee directory write contracts
+        run: |
+          {
+            cat sql/tests/cp-urm-scoped02b-setup.sql
+            cat sql/tests/cp-urm-scoped02b-live-role-baseline.sql
+            cat supabase/migrations/20261118062000_cp_urm_scoped02b_six_modules.sql
+            cat supabase/migrations/20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql
+            cat supabase/migrations/20261020074855_m19629_employee_eval_identity_link_guard.sql
+            cat supabase/migrations/20261021063130_employee_eval_create_employee_default_deny_20261021.sql
+            cat supabase/migrations/20261021063631_employee_eval_update_employee_function_default_deny_20261021.sql
+            cat sql/tests/cp-ee-crm-02-directory-acceptance.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_directory_disposable -v ON_ERROR_STOP=1
+
+  personnel-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_personnel_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_personnel_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Canonical personnel selection and linking against disposable original contracts
+        run: |
+          {
+            cat sql/tests/cp-urm-scoped02b-setup.sql
+            cat sql/tests/cp-urm-scoped02b-live-role-baseline.sql
+            cat supabase/migrations/20261118062000_cp_urm_scoped02b_six_modules.sql
+            cat supabase/migrations/20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql
+            cat supabase/migrations/20261020074855_m19629_employee_eval_identity_link_guard.sql
+            cat supabase/migrations/20261021063130_employee_eval_create_employee_default_deny_20261021.sql
+            cat supabase/migrations/20261021063631_employee_eval_update_employee_function_default_deny_20261021.sql
+            printf '%s\n' 'CREATE ROLE service_role NOLOGIN; CREATE SCHEMA agt; CREATE TABLE agt.workspace(id uuid PRIMARY KEY); INSERT INTO agt.workspace SELECT id FROM public.workspaces; CREATE TABLE agt.department(code text PRIMARY KEY,name text,parent_code text); CREATE TABLE agt.person(workspace_id uuid,user_id uuid,display_name text,department_code text); CREATE FUNCTION private.wm_board_config_session_active() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT auth.uid() IS NOT NULL $$;'
+            cat supabase/migrations/20261126075745_cp_dda_fe_03a_prod_persistence_rpc.sql
+            cat sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql
+            cat sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_personnel_disposable -v ON_ERROR_STOP=1
+      - name: Simultaneous personnel and role transaction acceptance
+        run: bash scripts/cp-ee-crm-02a2-concurrency.sh "${{ job.services.postgres.id }}"
+      - name: Candidate exact fingerprint
+        run: sha256sum sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql
+
+  versioned-scoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_v3_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_v3_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Original V3 catalog and closed first-period PostgreSQL acceptance
+        run: |
+          {
+            printf '%s\n' 'CREATE ROLE anon; CREATE ROLE authenticated;'
+            cat sql/cp-ee-crm-03-scoring-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-03-scoring-acceptance.sql
+            cat sql/tests/cp-ee-crm-03-period-bootstrap-acceptance.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
+      - name: Transactional V3 persistence and legacy weighted regression
+        run: |
+          {
+            printf '%s\n' 'BEGIN;'
+            cat sql/tests/cp-ee-crm-03-disposable-fixture.sql
+            sed -e 's/public\.employee_evaluation_/pg_temp.employee_evaluation_/g' \
+                -e 's/public\.workspace_members/pg_temp.workspace_members/g' \
+                -e 's/public\.current_workspace_id/pg_temp.current_workspace_id/g' \
+                -e 's/public\.has_module_access/pg_temp.has_module_access/g' \
+                -e 's/auth\.uid()/pg_temp.ee_test_uid()/g' \
+                sql/cp-ee-crm-03-scoring-CANDIDATE-NOT-APPLIED.sql \
+                sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql \
+                supabase/migrations/20261021062620_employee_eval_review_transition_default_deny_20261021.sql
+            cat sql/tests/cp-ee-crm-03-versioned-persistence-acceptance.sql
+            cat sql/tests/cp-ee-crm-04b-framework-before.sql
+            sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-04b-framework-acceptance.sql
+            sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-rollback.sql
+            cat sql/tests/cp-ee-crm-04b-framework-after.sql
+            cat sql/tests/cp-ee-crm-04b-framework-catalog-before.sql
+            sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-CANDIDATE-NOT-APPLIED.sql
+            sed -e 's/public\.employee_evaluation_/pg_temp.employee_evaluation_/g' \
+                -e 's/public\.workspace_members/pg_temp.workspace_members/g' \
+                -e 's/public\.current_workspace_id/pg_temp.current_workspace_id/g' \
+                -e 's/public\.has_module_access/pg_temp.has_module_access/g' \
+                -e 's/auth\.uid()/pg_temp.ee_test_uid()/g' \
+                sql/cp-ee-crm-04b-framework-catalog-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-04b-framework-catalog-acceptance.sql
+            printf '%s\n' "SELECT 'V3 persistence acceptance passed' AS result;" 'ROLLBACK;'
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
+      - name: Real simultaneous V3 evaluation revision and uniqueness races
+        run: |
+          {
+            cat sql/tests/cp-ee-crm-03-concurrency-setup.sql
+            cat supabase/migrations/20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql
+            cat supabase/migrations/20261021063536_employee_eval_save_function_default_deny_20261021.sql
+            printf '%s\n' 'GRANT EXECUTE ON FUNCTION public.employee_evaluation_save(jsonb) TO authenticated;'
+            printf '%s\n' 'ALTER TABLE public.employee_evaluation_employees ADD COLUMN dda_department_id text;'
+            cat sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
+          bash scripts/cp-ee-crm-03-concurrency.sh "${{ job.services.postgres.id }}"
+      - name: Coordinated exact-baseline framework activation and rollback rehearsal
+        run: bash scripts/cp-ee-crm-04b-framework-activation.sh "${{ job.services.postgres.id }}"
+
+
+  organizational-context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_org_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_org_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact scoped organization snapshot candidate and rollback
+        run: |
+          set -euo pipefail
+          {
+            cat sql/tests/cp-ee-crm-04-organization-setup.sql
+            cat sql/cp-ee-crm-04-organization-baseline.sql
+            cat sql/tests/cp-ee-crm-04-organization-before.sql
+            cat sql/cp-ee-crm-04-organization-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-04-organization-acceptance.sql
+            cat sql/cp-ee-crm-04-organization-baseline.sql
+            cat sql/tests/cp-ee-crm-04-organization-rollback.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_org_disposable -v ON_ERROR_STOP=1

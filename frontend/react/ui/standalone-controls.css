@@ -1,0 +1,47 @@
+[data-slot="input"]:not(
+  [type="checkbox"],
+  [type="radio"],
+  [type="range"],
+  [type="hidden"],
+  [type="file"]
+),
+[data-slot="select"],
+[data-slot="textarea"] {
+  min-height: 42px;
+  border-radius: 10px;
+  transition: border-color 120ms ease;
+}
+:is(
+  [data-slot="input"],
+  [data-slot="select"],
+  [data-slot="textarea"]
+):focus-visible {
+  outline: 2px solid var(--color-primary, #0756d8);
+  outline-offset: 2px;
+}
+:is(
+  [data-slot="input"],
+  [data-slot="select"],
+  [data-slot="textarea"]
+):user-invalid {
+  border-color: var(--color-destructive, #b02543);
+}
+@media (max-width: 720px) {
+  [data-slot="input"]:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="hidden"],
+    [type="file"]
+  ),
+  [data-slot="select"],
+  [data-slot="textarea"] {
+    font-size: 16px;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot] {
+    transition: none;
+  }
+}

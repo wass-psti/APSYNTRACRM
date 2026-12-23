@@ -1,0 +1,51 @@
+import type { ReactNode } from "react";
+import { normalizeBoardUpdateDocument, type BoardUpdateNode, type BoardUpdateMark } from "./board-update-document";
+
+function markContent(content: ReactNode, mark: BoardUpdateMark): ReactNode {
+  switch (mark.type) {
+    case "bold": return <strong>{content}</strong>;
+    case "italic": return <em>{content}</em>;
+    case "underline": return <u>{content}</u>;
+    case "strike": return <s>{content}</s>;
+    case "code": return <code>{content}</code>;
+    case "textColor": return <span data-bu-color={String(mark.attrs?.color)}>{content}</span>;
+    case "link": return <a href={String(mark.attrs?.href)} target="_blank" rel="noopener noreferrer">{content}</a>;
+    default: return content;
+  }
+}
+type ToggleTask = (path: number[], checked: boolean) => void;
+function displayNode(node: BoardUpdateNode, key: number, path: number[], toggle?: ToggleTask): ReactNode {
+  const content = node.content?.map((child, index) => displayNode(child, index, [...path, index], toggle));
+  const align = typeof node.attrs?.textAlign === "string" ? node.attrs.textAlign : undefined;
+  switch (node.type) {
+    case "text": return <span key={key}>{(node.marks ?? []).reduce<ReactNode>(markContent, node.text ?? "")}</span>;
+    case "hardBreak": return <br key={key}/>;
+    case "horizontalRule": return <hr key={key}/>;
+    case "paragraph": return <p key={key} data-bu-align={align}>{content}</p>;
+    case "heading": {
+      const Tag = node.attrs?.level === 1 ? "h3" : node.attrs?.level === 2 ? "h4" : "h5";
+      return <Tag key={key} data-bu-align={align}>{content}</Tag>;
+    }
+    case "blockquote": return <blockquote key={key}>{content}</blockquote>;
+    case "codeBlock": return <pre key={key}><code>{content}</code></pre>;
+    case "bulletList": return <ul key={key}>{content}</ul>;
+    case "orderedList": return <ol key={key} start={Number(node.attrs?.start ?? 1)}>{content}</ol>;
+    case "taskList": return <ul key={key} className="bu-rich-checklist">{content}</ul>;
+    case "listItem": return <li key={key}>{content}</li>;
+    case "taskItem": {
+      const checked = node.attrs?.checked === true;
+      return <li key={key} className="bu-rich-task"><input type="checkbox" checked={checked} disabled={!toggle} onChange={event=>toggle?.(path,event.target.checked)} aria-label={checked ? "Completed task" : "Incomplete task"}/><div>{content}</div></li>;
+    }
+    default: return <div key={key}>{content}</div>;
+  }
+}
+/** Untrusted rich data is validated before rendering; plain text is the reliable fallback. */
+export function BoardUpdateRichContent({ document, body, toggle }: { document: unknown; body: string; toggle?: ToggleTask }) {
+  try {
+    const value = normalizeBoardUpdateDocument(document);
+    if (value.plainText !== body) throw new Error("Rich update and plain fallback differ.");
+    return <div className="bu-rich-content">{value.document.content?.map((node,index)=>displayNode(node,index,[index],toggle))}</div>;
+  } catch {
+    return <p className="bu-body">{body}</p>;
+  }
+}

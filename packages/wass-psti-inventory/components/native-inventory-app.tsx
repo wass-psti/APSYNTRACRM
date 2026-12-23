@@ -1,0 +1,221 @@
+"use client";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {INVENTORY_VIEWS} from "../../../frontend/inventory-route.js";
+import {Activity,BookOpen,ChartNoAxesColumnIncreasing,ClipboardList,LayoutDashboard,MapPin,Package,ShoppingCart,Truck,type LucideIcon} from "lucide-react";
+import {Button} from "@/components/ui/button";
+import {Dialog} from "@/components/ui/dialog";
+import {Select} from "@/components/ui/select";
+import {DataTable} from "@/components/ui/table";
+import {Card} from "@/components/ui/card";
+import {csvCell} from "@/lib/inventory";
+import {inventoryErrorMessage,referencePath,type CompanyFilter,type Item,type ReferenceKind,type ReferenceRecord,type Snapshot,type NativeInventoryRepository,type InventoryMetrics,type StockOverview,type ItemLabel,type PurchaseMetrics} from "@/lib/native-inventory";
+import {IdentifierScanner} from "@/components/identifier-scanner";
+import {ReplenishmentEditor} from "@/components/replenishment-editor";
+import {OperationalDashboard} from "@/components/operational-dashboard";
+import {NativeReports} from "@/components/native-reports";
+import {NativePurchasing} from "@/components/native-purchasing";
+import {NativeInventoryOperations,MovementHistory,type OperationState} from "@/components/native-inventory-operations";
+import {ItemEditor,ReferenceEditor,referenceLabels} from "@/components/native-inventory-editors";
+export type InventoryView=(typeof INVENTORY_VIEWS)[number]["id"];
+type Page=(typeof INVENTORY_VIEWS)[number]["label"];
+export type InventoryNavigation={
+  initialView: InventoryView;
+  onViewChange?: (view:InventoryView)=>void;
+  register: (navigation:{select:(view:InventoryView)=>boolean}|null)=>void;
+};
+type Editor={kind:"item";record?:Item}|{kind:ReferenceKind;record?:ReferenceRecord};
+const currency=new Intl.NumberFormat("en-PH",{style:"currency",currency:"PHP",maximumFractionDigits:4});
+const pageIcons:Record<Page,LucideIcon>={
+  Dashboard:LayoutDashboard,
+  Inventory:Package,
+  Locations:MapPin,
+  "Reference directories":BookOpen,
+  "Stock Movements":Activity,
+  Transfers:Truck,
+  Requisitions:ClipboardList,
+  Purchasing:ShoppingCart,
+  Reports:ChartNoAxesColumnIncreasing,
+};
+function NavIcon({page}:{page:Page}) {
+  const Icon=pageIcons[page];
+  return <Icon aria-hidden="true" size={20} strokeWidth={1.8} className="shrink-0"/>;
+}
+function Status({item}:{item:Item}){return <span className="status status-neutral">{item.archived_at?"Archived":"Active"}</span>;}
+function nameOf(rows:ReferenceRecord[],id:string|null){return rows.find(r=>r.id===id)?.name??(id?"Unavailable reference":"Not assigned");}
+function exportItems(items:Item[],snapshot:Snapshot) {
+  const rows=[["SKU","Item","Company","Category","Unit","Default location","Minimum","Unit cost (PHP)","Selling price (PHP)","Status"],
+    ...items.map(i=>[i.sku,i.name,i.company_code,referencePath(snapshot.categories,i.category_id),nameOf(snapshot.units,i.unit_id),referencePath(snapshot.locations,i.default_location_id),i.minimum_quantity,i.unit_cost??"",i.selling_price??"",i.archived_at?"Archived":"Active"])];
+  const url=URL.createObjectURL(new Blob([rows.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");link.href=url;link.download="inventory-master-data.csv";link.click();URL.revokeObjectURL(url);
+}
+export function NativeInventoryApp({repository,hostTheme,navigation}:{repository:NativeInventoryRepository;hostTheme:"light"|"dark";navigation?:InventoryNavigation}) {
+  const [view,setView]=useState<InventoryView>(navigation?.initialView??"dashboard");
+  const page=INVENTORY_VIEWS.find(item=>item.id===view)?.label??"Dashboard";
+  const selectedView=useRef(view);
+  const [company,setCompany]=useState<CompanyFilter>("ALL"),[search,setSearch]=useState("");
+  const [scannerOpen,setScannerOpen]=useState(false);
+  const [includeArchived,setIncludeArchived]=useState(false),[snapshot,setSnapshot]=useState<Snapshot|null>(null);
+  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
+  const [editor,setEditor]=useState<Editor|null>(null),[selected,setSelected]=useState<Item|null>(null),[confirmArchive,setConfirmArchive]=useState(false);
+  const [busy,setBusy]=useState(false),[writeError,setWriteError]=useState("");
+  const generation=useRef(0),writing=useRef(false);
+  const [metrics,setMetrics]=useState<InventoryMetrics|null>(null),[metricsError,setMetricsError]=useState("");
+  const [metricRevision,setMetricRevision]=useState(0),[operation,setOperation]=useState<OperationState>({pending:null,busy:false});
+  const transactionPage=page==="Stock Movements"||page==="Transfers"||page==="Requisitions";
+  const locked=busy||operation.busy||!!operation.pending;
+  const editedForms=useRef(new Set<HTMLFormElement>());
+  function canLeave(){
+    if(writing.current||locked)return false;
+    const edited=[...editedForms.current].some(form=>form.isConnected);
+    return !edited||window.confirm("Leave this Inventory view and discard unsaved changes?");
+  }
+  function selectView(next:InventoryView,fromHost=false){
+    if(!INVENTORY_VIEWS.some(item=>item.id===next))return false;
+    if(selectedView.current===next)return true;
+    if(!canLeave())return false;
+    editedForms.current.clear();
+    selectedView.current=next;
+    setView(next);closeEditor();setScannerOpen(false);
+    if(!fromHost)navigation?.onViewChange?.(next);
+    return true;
+  }
+  useLayoutEffect(()=>{
+    navigation?.register({select:next=>selectView(next,true)});
+    return()=>navigation?.register(null);
+  });
+  useEffect(()=>{
+    let active=true;setMetricsError("");
+    if(!snapshot){setMetrics(null);return;}
+    void repository.metrics(company).then(result=>{if(active)setMetrics(result);}).catch(e=>{
+      if(!active)return;setMetrics(null);const code=(e as {code?:string;status?:number}|null);
+      if(code?.code!=="PGRST202"&&code?.status!==404)setMetricsError(inventoryErrorMessage(e));
+    });
+    return()=>{active=false;};
+  },[repository,company,snapshot,metricRevision]);
+  const [purchaseMetrics,setPurchaseMetrics]=useState<PurchaseMetrics|null>(null);
+  useEffect(()=>{
+    let active=true;setPurchaseMetrics(null);
+    if(metrics&&page==="Dashboard")void repository.purchaseMetrics(company).then(result=>{if(active)setPurchaseMetrics(result);}).catch(()=>{});
+    return()=>{active=false;};
+  },[repository,company,metrics,page,metricRevision]);
+  const [historyLabels,setHistoryLabels]=useState<ItemLabel[]>([]);
+  useEffect(()=>{
+    let active=true;setHistoryLabels([]);
+    if(!metrics||!snapshot||page!=="Dashboard")return;
+    const ids=[...new Set(metrics.recent.map(m=>m.item_id))].filter(id=>!snapshot.items.some(i=>i.id===id));
+    if(ids.length)void repository.itemLabels(ids).then(rows=>{if(active)setHistoryLabels(rows);}).catch(()=>{});
+    return()=>{active=false;};
+  },[repository,metrics,snapshot,page]);
+  const [overview,setOverview]=useState<StockOverview[]>([]),[overviewError,setOverviewError]=useState("");
+  useEffect(()=>{
+    let active=true;setOverview([]);setOverviewError("");
+    if(!metrics||!snapshot||page!=="Inventory")return;
+    async function loadOverview(){
+      const result:StockOverview[]=[];const items=snapshot!.items;
+      for(let i=0;i<items.length;i+=100){result.push(...await repository.stockOverview(items.slice(i,i+100),company));if(!active)return;}
+      if(active)setOverview(result);
+    }
+    void loadOverview().catch(e=>{if(active)setOverviewError(inventoryErrorMessage(e));});
+    return()=>{active=false;};
+  },[repository,company,snapshot,page,metrics]);
+  function stockText(id:string){const row=overview.find(x=>x.item_id===id);return row?row.on_hand+" on hand · "+row.reserved+" reserved · "+row.available+" available · "+row.inbound_in_transit+" inbound · "+row.outbound_in_transit+" outbound":metrics?"Loading stock…":"Not yet available";}
+  function refreshMetrics(){editedForms.current.clear();setMetricRevision(v=>v+1);}
+  async function load(more=false) {
+    const request=++generation.current;
+    setLoading(true);setError("");
+    if(!more)setSnapshot(null);
+    try {
+      const result=await repository.snapshot(company,more?snapshot?.nextCursor??null:null,includeArchived);
+      if(generation.current!==request)return;
+      if(more&&snapshot){
+        const existing=new Set(snapshot.items.map(i=>i.id));
+        if(result.items.some(i=>existing.has(i.id)))throw Error("Duplicate page");
+        setSnapshot({...result,items:[...snapshot.items,...result.items]});
+      }else setSnapshot(result);
+    }catch(e){if(generation.current===request)setError(inventoryErrorMessage(e));}
+    finally{if(generation.current===request)setLoading(false);}
+  }
+  useEffect(()=>{void load();return()=>{generation.current++;};},[repository,company,includeArchived]);
+  function closeEditor(){if(writing.current)return;setEditor(null);setSelected(null);setConfirmArchive(false);setWriteError("");}
+  function openEditor(next:Editor){setWriteError("");setSelected(null);setEditor(next);}
+  async function mutate(operation:()=>Promise<unknown>) {
+    if(writing.current||loading)return;
+    writing.current=true;setBusy(true);setWriteError("");setNotice("");
+    const request=generation.current;
+    try{
+      await operation();
+      if(generation.current!==request)return;
+      setEditor(null);setSelected(null);setConfirmArchive(false);
+      setNotice("Saved to the native Inventory database.");
+      await load();
+    }catch(e){if(generation.current===request)setWriteError(inventoryErrorMessage(e));}
+    finally{writing.current=false;setBusy(false);}
+  }
+  const rows=snapshot?.items.filter(i=>[i.sku,i.name,i.company_code,referencePath(snapshot.categories,i.category_id),...i.identifiers.map(x=>x.value)].some(v=>v.toLowerCase().includes(search.trim().toLowerCase())))??[];
+  function directory(kind:ReferenceKind,records:ReferenceRecord[]){
+    return <Card key={kind} className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{referenceLabels[kind]} directory</h2><Button disabled={busy||loading} onClick={()=>openEditor({kind})}>New {referenceLabels[kind].toLowerCase()}</Button></div>
+      {records.length===0?<p className="py-3 text-sm text-muted-foreground">No records yet.</p>:records.map(r=><div key={r.id} className="flex items-center justify-between gap-2 border-b border-border py-3 last:border-0"><div className="min-w-0 break-words"><p className="font-medium">{kind==="location"?r.company_code+" · ":""}{kind==="category"||kind==="location"?referencePath(records,r.id):r.name}</p>{kind==="supplier"&&<p className="text-sm text-muted-foreground">{[r.contact_email,r.contact_phone].filter(Boolean).join(" · ")}</p>}</div><Button variant="outline" disabled={busy||loading} onClick={()=>openEditor({kind,record:r})}>Edit</Button></div>)}
+    </Card>;
+  }
+  return <div data-theme={hostTheme} className="inventory-root min-h-screen bg-background text-foreground">
+    <div className="inventory-layout mx-auto flex min-h-screen max-w-[1920px] flex-col md:flex-row">
+      <aside className="inventory-sidebar inventory-local-nav border-b border-border bg-card p-4 md:w-64 md:shrink-0 md:border-r md:border-b-0 md:p-6">
+        <div className="mb-5 flex items-center gap-3 md:mb-10"><div className="grid size-10 place-items-center rounded-xl bg-primary font-bold text-primary-foreground">W</div><div><p className="font-bold tracking-tight">WASS/PSTI</p><p className="text-xs tracking-[0.15em] text-muted-foreground">INVENTORY</p></div></div>
+        <nav aria-label="Inventory navigation" className="flex flex-wrap gap-2 md:flex-col">{INVENTORY_VIEWS.map(({id,label})=><Button key={id} disabled={locked} variant="ghost" aria-current={view===id?"page":undefined} className="justify-start inventory-nav" onClick={()=>selectView(id)}><NavIcon page={label}/>{label}</Button>)}</nav>
+        <div className="mt-8 hidden border-t border-border pt-4 text-xs leading-6 text-muted-foreground md:block">Native workspace<br/>Persistent master data</div>
+      </aside>
+      <main className="min-w-0 flex-1" onChangeCapture={event=>{
+        if(event.target instanceof HTMLElement&&(transactionPage||page==="Purchasing"||event.target.closest("dialog"))){
+          const form=event.target.closest("form");
+          if(form)editedForms.current.add(form);
+        }
+      }}>
+        <header className="inventory-header flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-5 md:px-8">
+          <div className="mr-auto"><p className="text-xs font-medium text-muted-foreground">Work Management / Inventory</p><h1 className="text-2xl font-bold tracking-tight">{page}</h1></div>
+          <label className="text-sm"><span className="sr-only">Company</span><Select value={company} disabled={locked||loading} onChange={e=>{generation.current++;setSnapshot(null);setLoading(true);setCompany(e.target.value as CompanyFilter);closeEditor();setNotice("");}}><option value="ALL">WASS + PSTI</option>{(snapshot?.companies??[]).map(c=><option key={c.id} value={c.code}>{c.code} — {c.name}</option>)}</Select></label>
+          <Button variant="outline" disabled={locked||loading} onClick={()=>{closeEditor();setNotice("");void load();}}>Refresh</Button>
+        </header>
+        <div className="inventory-content space-y-6 p-4 md:p-8">
+          <div role="note" className="rounded-xl border border-border bg-muted px-4 py-3 text-sm"><strong>Native Inventory · persistent master data.</strong> {metrics?"Native stock transactions are available.":"Stock transactions and quantity-based metrics are not yet available."}</div>
+          {metricsError&&<p role="alert" className="text-sm">{metricsError}</p>}
+          {loading&&<p role="status" className="text-sm">Loading Inventory records…</p>}
+          {error&&<div role="alert" className="rounded-lg border border-border p-3 text-sm"><p>{error}</p><Button className="mt-2" variant="outline" disabled={loading||busy} onClick={()=>void load()}>Retry read</Button></div>}
+          {notice&&<p role="status" className="text-sm">{notice}</p>}
+          {snapshot&&page==="Dashboard"&&<>
+            <div className="inventory-kpis grid grid-cols-2 gap-3 xl:grid-cols-4">{[["Company SKUs",metrics?.activeItems??snapshot.activeItemCount],["In stock",metrics?.inStock??"Not yet available"],["Low / out of stock",metrics?metrics.lowStock+metrics.outOfStock:"Not yet available"],["Open transfers",metrics?.openTransfers??"Not yet available"]].map(([label,count])=><Card key={label}><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{count}</p></Card>)}</div>
+            <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]"><Card><h2 className="text-lg font-semibold">Inventory value by company</h2><p className="mt-3 text-sm text-muted-foreground">Financial valuation is not yet implemented. Physical stock quantities are tracked by the native transaction engine.</p></Card><Card><h2 className="text-lg font-semibold">Reorder alerts</h2><p className="mt-3 text-sm text-muted-foreground">{metrics?metrics.outOfStock+" out of stock · "+metrics.lowStock+" low stock · "+metrics.reservedItems+" reserved SKUs":"Not yet available until quantity balances are implemented."}</p></Card></div>
+            <Card><h2 className="text-lg font-semibold">Purchasing and incoming stock</h2>{purchaseMetrics?<div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{[["Open orders",purchaseMetrics.openOrders],["Awaiting confirmation",purchaseMetrics.awaitingConfirmation],["Incoming SKUs",purchaseMetrics.incomingItems],["Overdue orders",purchaseMetrics.overdueOrders]].map(([label,count])=><div key={label}><p className="text-muted-foreground">{label}</p><p className="font-semibold text-lg">{count}</p></div>)}</div>:<p className="text-sm text-muted-foreground">Native purchasing metrics are not yet available.</p>}<Button variant="outline" className="mt-3" onClick={()=>selectView("purchasing")}>Manage purchasing</Button></Card>
+            <OperationalDashboard repository={repository} company={company} revision={metricRevision}/>
+            <Card><h2 className="text-lg font-semibold">Reference directories</h2><p className="mt-3 text-sm">{snapshot.categories.length} categories · {snapshot.units.length} units · {snapshot.suppliers.length} suppliers · {snapshot.locations.length} locations</p><Button className="mt-3" variant="outline" onClick={()=>selectView("references")}>Manage references</Button></Card>
+            <Card><h2 className="text-lg font-semibold">Recent stock movements</h2>{metrics?<MovementHistory movements={metrics.recent} items={[...snapshot.items,...historyLabels]} locations={snapshot.locations}/>:<p className="mt-3 text-sm text-muted-foreground">Not yet available.</p>}</Card>
+          </>}
+          {snapshot&&page==="Inventory"&&<Card className="space-y-4">
+            {overviewError&&<p role="alert" className="text-sm">{overviewError}</p>}
+            <div className="flex flex-wrap items-center gap-3"><label className="min-w-48 flex-1"><span className="sr-only">Search loaded items</span><input className="control" placeholder="Search loaded SKU, name, category or identifier" value={search} onChange={e=>{setSearch(e.target.value);setSelected(null);}}/></label><Button variant="outline" disabled={busy||loading} onClick={()=>setScannerOpen(true)}>Scan barcode / QR</Button><Button variant="outline" disabled={busy||loading} onClick={()=>exportItems(rows,snapshot)}>Export loaded CSV</Button><Button disabled={busy||loading} onClick={()=>openEditor({kind:"item"})}>New item</Button></div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={includeArchived} disabled={busy||loading} onChange={e=>{generation.current++;setSnapshot(null);setLoading(true);setIncludeArchived(e.target.checked);closeEditor();}}/>Include archived items</label>
+            <div className="inventory-table-layout hidden overflow-x-auto md:block"><DataTable className="min-w-[780px]"><thead className="bg-muted text-xs uppercase text-muted-foreground"><tr>{["SKU / item","Company / location","Category","On hand","Minimum","Status","Details"].map(name=><th scope="col" className="p-3" key={name}>{name}</th>)}</tr></thead><tbody>{rows.map(i=><tr key={i.id} className="border-b border-border"><td className="p-3"><p className="font-semibold">{i.name}</p><p className="text-xs text-muted-foreground">{i.sku}</p></td><td className="p-3">{i.company_code} · {referencePath(snapshot.locations,i.default_location_id)}</td><td className="p-3">{referencePath(snapshot.categories,i.category_id)}</td><td className="p-3 text-sm">{stockText(i.id)}</td><td className="p-3">{i.minimum_quantity} {nameOf(snapshot.units,i.unit_id)}</td><td className="p-3"><Status item={i}/></td><td className="p-3"><Button variant="ghost" disabled={busy||loading} onClick={()=>{setWriteError("");setSelected(i);}}>View</Button></td></tr>)}</tbody></DataTable>{!rows.length&&<p className="p-5 text-center text-muted-foreground">No matching item records.</p>}</div>
+            <div className="inventory-mobile-layout space-y-3 md:hidden" aria-label="Mobile inventory records">{rows.map(i=><article key={i.id} className="rounded-xl border border-border p-3" data-mobile-stock={i.id}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-xs text-muted-foreground">{i.sku}</p><h3 className="mt-1 font-semibold">{i.name}</h3></div><Status item={i}/></div><p className="mt-2 text-sm text-muted-foreground">{i.company_code} · {referencePath(snapshot.locations,i.default_location_id)}</p><p className="text-xs text-muted-foreground">{referencePath(snapshot.categories,i.category_id)}</p><div className="mt-3 flex items-center justify-between gap-2"><div className="text-xs">{stockText(i.id)}<br/>Minimum: {i.minimum_quantity} {nameOf(snapshot.units,i.unit_id)}</div><Button variant="outline" disabled={busy||loading} onClick={()=>{setWriteError("");setSelected(i);}}>View</Button></div></article>)}{!rows.length&&<p className="p-5 text-center text-muted-foreground">No matching item records.</p>}</div>
+            <p className="text-xs text-muted-foreground">{rows.length} matching loaded records · {snapshot.items.length} loaded · {snapshot.activeItemCount} active items in selected company scope. Search and CSV apply to loaded records.</p>
+            {snapshot.nextCursor&&<Button variant="outline" disabled={busy||loading} onClick={()=>void load(true)}>Load more</Button>}
+          </Card>}
+          {snapshot&&page==="Locations"&&directory("location",snapshot.locations)}
+          {snapshot&&page==="Reference directories"&&<div className="space-y-5">{directory("category",snapshot.categories)}{directory("unit",snapshot.units)}{directory("supplier",snapshot.suppliers)}</div>}
+          {snapshot&&metrics&&transactionPage&&<NativeInventoryOperations key={page+":"+company} repository={repository} page={page} company={company} operation={operation} onOperation={setOperation} onCommitted={refreshMetrics}/>}
+          {snapshot&&metrics&&page==="Purchasing"&&<NativePurchasing key={company} repository={repository} company={company} operation={operation} onOperation={setOperation} onCommitted={refreshMetrics}/>}
+          {snapshot&&page==="Reports"&&<NativeReports key={company} repository={repository} company={company}/>}
+          {((transactionPage&&!metrics)||(page==="Purchasing"&&!metrics))&&<Card><h2 className="text-lg font-semibold">{page} — not yet available</h2><p className="mt-3 text-sm text-muted-foreground">This feature requires the native {page==="Purchasing"?"procurement":"Inventory transaction"} engine. No synthetic operational records or actions are used.</p></Card>}
+          {snapshot&&selected&&!editor&&<Dialog title={selected.name} variant="sheet" onClose={()=>{if(!operation.busy&&!operation.pending)closeEditor();}}>
+            <div className="space-y-3 text-sm"><p>{selected.company_code} · {selected.sku}</p><p>{selected.description}</p><p>Category: {referencePath(snapshot.categories,selected.category_id)}</p><p>Location: {referencePath(snapshot.locations,selected.default_location_id)}</p><p>Supplier: {nameOf(snapshot.suppliers,selected.supplier_id)}</p><p>Unit cost: {selected.unit_cost===null?"Not assigned":currency.format(selected.unit_cost)}</p><p>Selling price: {selected.selling_price===null?"Not assigned":currency.format(selected.selling_price)}</p>{selected.identifiers.map(i=><p key={i.kind} className="break-all">{i.kind}: {i.value}</p>)}<Status item={selected}/></div>
+            <ReplenishmentEditor key={selected.id} repository={repository} item={selected} operation={operation} onOperation={setOperation} onSaved={refreshMetrics}/>
+            {!selected.archived_at&&<div className="mt-4 flex flex-wrap gap-2"><Button disabled={locked} onClick={()=>openEditor({kind:"item",record:selected})}>Edit item</Button><Button variant="outline" disabled={locked} onClick={()=>setConfirmArchive(true)}>Archive item</Button></div>}
+            {confirmArchive&&<div className="mt-4 space-y-2"><p>Archive this item? Its identifiers and history will be preserved.</p><Button disabled={locked} onClick={()=>void mutate(()=>repository.archiveItem(selected.id,selected.version))}>{busy?"Archiving…":"Confirm archive"}</Button><Button variant="ghost" disabled={busy} onClick={()=>setConfirmArchive(false)}>Cancel</Button></div>}
+            {writeError&&<p role="alert" className="mt-3 text-sm">{writeError}</p>}
+          </Dialog>}
+          {snapshot&&scannerOpen&&<IdentifierScanner open={scannerOpen} company={company} repository={repository} onClose={()=>setScannerOpen(false)} onSelect={item=>{setWriteError("");setSelected(item);setScannerOpen(false);}}/>}
+          {snapshot&&editor?.kind==="item"&&<ItemEditor key={editor.record?.id??"new"} snapshot={snapshot} company={company} existing={editor.record} busy={busy} error={writeError} onClose={closeEditor} onSave={(id,version,record)=>void mutate(()=>repository.saveItem(id,version,record))}/>}
+          {snapshot&&editor&&editor.kind!=="item"&&<ReferenceEditor key={editor.kind+":"+(editor.record?.id??"new")} kind={editor.kind} snapshot={snapshot} company={company} existing={editor.record} busy={busy} error={writeError} onClose={closeEditor} onSave={(id,version,record)=>void mutate(()=>repository.saveReference(editor.kind,id,version,record))}/>}
+        </div>
+      </main>
+    </div>
+  </div>;
+}

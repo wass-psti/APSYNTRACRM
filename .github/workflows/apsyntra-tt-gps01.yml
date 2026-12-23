@@ -1,0 +1,104 @@
+name: APSYNTRA CP-TT-GPS01 — Disposable Atomic GPS Projection
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+on:
+  pull_request:
+    paths:
+      - "sql/cp-tt-gps01-*.sql"
+      - "sql/tests/cp-tt-gps01-*.sql"
+      - "scripts/cp-tt-attendance-concurrency.sh"
+      - "supabase/migrations/20261116084228_cp_tt_attendance_admin_record_management_01.sql"
+      - "supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql"
+      - "supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql"
+      - "supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql"
+      - "scripts/cp-tt-attendance-stale-prelock.sh"
+      - "frontend/time-tracker-native.js"
+      - "frontend/app.js"
+      - "frontend/data.js"
+      - "frontend/tests/board-cache-channel.test.mjs"
+      - "frontend/tests/board-session-cache.test.mjs"
+      - "frontend/tests/time-tracker-admin-client.test.mjs"
+      - "frontend/tests/time-tracker-admin-migration.test.mjs"
+      - "index.html"
+      - "sql/tests/cp-tt-admin-record-management-disposable-setup.sql"
+      - "sql/tests/cp-tt-admin-record-management-disposable-acceptance.sql"
+      - ".github/workflows/apsyntra-tt-gps01.yml"
+  push:
+    branches: [main]
+    paths:
+      - "sql/cp-tt-gps01-*.sql"
+      - "sql/tests/cp-tt-gps01-*.sql"
+      - "scripts/cp-tt-attendance-concurrency.sh"
+      - "supabase/migrations/20261116084228_cp_tt_attendance_admin_record_management_01.sql"
+      - "supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql"
+      - "supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql"
+      - "supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql"
+      - "scripts/cp-tt-attendance-stale-prelock.sh"
+      - "frontend/time-tracker-native.js"
+      - "frontend/app.js"
+      - "frontend/data.js"
+      - "frontend/tests/board-cache-channel.test.mjs"
+      - "frontend/tests/board-session-cache.test.mjs"
+      - "frontend/tests/time-tracker-admin-client.test.mjs"
+      - "frontend/tests/time-tracker-admin-migration.test.mjs"
+      - "index.html"
+      - "sql/tests/cp-tt-admin-record-management-disposable-setup.sql"
+      - "sql/tests/cp-tt-admin-record-management-disposable-acceptance.sql"
+      - ".github/workflows/apsyntra-tt-gps01.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  atomic-gps-projection:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authoritative commit integration and fail-closed recovery
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-board-collab01-disposable-setup.sql \
+            -f sql/tests/cp-tt-gps01-disposable-setup.sql \
+            -f sql/tests/cp-tt-gps01-live-commit-baseline.sql \
+            -f sql/cp-tt-gps01-atomic-board-projection.sql \
+            -f sql/tests/cp-tt-gps01-disposable-acceptance.sql
+          scripts/cp-tt-attendance-concurrency.sh
+          psql -v ON_ERROR_STOP=1 \
+            -f sql/cp-tt-gps01-fail-closed-rollback.sql \
+            -f sql/tests/cp-tt-gps01-disposable-rollback.sql
+          psql -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-tt-admin-record-management-disposable-setup.sql \
+            -f supabase/migrations/20261116084228_cp_tt_attendance_admin_record_management_01.sql \
+            -f supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql \
+            -f supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql \
+            -f supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql \
+            -f sql/tests/cp-tt-admin-record-management-disposable-acceptance.sql
+          bash scripts/cp-tt-attendance-stale-prelock.sh
+          node --check frontend/time-tracker-native.js
+          node --check frontend/app.js
+          node --check frontend/data.js
+          node --test frontend/tests/time-tracker-admin-client.test.mjs frontend/tests/time-tracker-admin-migration.test.mjs frontend/tests/board-cache-channel.test.mjs frontend/tests/board-session-cache.test.mjs
+          node scripts/verify-migration-source-manifest.mjs

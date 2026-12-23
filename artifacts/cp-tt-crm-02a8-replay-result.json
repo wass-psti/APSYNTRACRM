@@ -1,0 +1,23 @@
+{
+  "checkpoint": "CP-TT-CRM-02A.8",
+  "status": "FAILED",
+  "generated_at": "2026-12-08T01:44:27.186Z",
+  "error": "Error: Verify pinned Supabase CLI failed with exit code 1\nnpm error code ENOTFOUND\nnpm error syscall getaddrinfo\nnpm error errno ENOTFOUND\nnpm error network request to https://registry.npmjs.org/supabase failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\nnpm error network This is a problem related to network connectivity.\nnpm error network In most cases you are behind a proxy or have bad network settings.\nnpm error network\nnpm error network If you are behind a proxy, please make sure that the\nnpm error network 'proxy' config is set properly.  See: 'npm help config'\nnpm error A complete log of this run can be found in: /home/claude/.npm/_logs/2026-12-08T01_44_24_499Z-debug-0.log\n\n    at fail (file:///home/claude/apsyntracrm/scripts/run-stage-g-m45-migration-replay.mjs:72:9)\n    at run (file:///home/claude/apsyntracrm/scripts/run-stage-g-m45-migration-replay.mjs:91:5)\n    at file:///home/claude/apsyntracrm/scripts/run-stage-g-m45-migration-replay.mjs:671:3\n    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)",
+  "source": {
+    "m45_baseline_sha256": "495b5e70a4cdc4128822da08f160b12e1bdd25ce16c466a86eba17442aa835ad",
+    "production_migration_count": 402,
+    "replayable_production_migration_count": 399,
+    "production_applied_only_archive_count": 2,
+    "production_applied_only_versions_not_replayed": [
+      "20261203031632"
+    ]
+  },
+  "safety": {
+    "production_database_modified": false,
+    "production_rows_exported": false,
+    "production_credentials_used": false,
+    "secrets_exported": false,
+    "existing_local_worktree_modified": false,
+    "model_training_or_gradient_descent_introduced": false
+  }
+}

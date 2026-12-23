@@ -1,0 +1,3840 @@
+{
+  "schema_version": 1,
+  "project_ref": "jtlusodorfnyzgyuewkz",
+  "source": "supabase_migrations.schema_migrations.statements",
+  "recovery_method": "Supabase CLI 2.121.0 migration fetch --project-ref into isolated temporary workdir",
+  "recovered_at": "2026-11-15",
+  "remote_ledger": {
+    "migration_count": 222,
+    "distinct_versions": 222,
+    "sql_statement_count": 290,
+    "empty_statement_sets": 0,
+    "first_version": "20260917142647",
+    "last_version": "20261115132051"
+  },
+  "files": [
+    {
+      "version": "20260917142647",
+      "name": "stage_g_m46_boards_backend_data_contract_recovery",
+      "file": "20260917142647_stage_g_m46_boards_backend_data_contract_recovery.sql",
+      "bytes": 34735,
+      "sha256": "2ccef4ad4bfa4d5a9f4e7d3353f1a251f2cd96afaa97700fb4858b45803365ba"
+    },
+    {
+      "version": "20260919165239",
+      "name": "stage_g_m47_boards_table_group_item_recovery",
+      "file": "20260919165239_stage_g_m47_boards_table_group_item_recovery.sql",
+      "bytes": 44729,
+      "sha256": "09362dfacc2402f99a140071b53462af48e261bf4c18622da1e8ea6f6a45fd99"
+    },
+    {
+      "version": "20260922141400",
+      "name": "stage_g_m50_rich_item_workspace_file_recovery",
+      "file": "20260922141400_stage_g_m50_rich_item_workspace_file_recovery.sql",
+      "bytes": 49576,
+      "sha256": "98d7befbbe0d7e3094df213ccb34927ca26a0b83b1b1b3e98e5327bffeefa8ce"
+    },
+    {
+      "version": "20260924173000",
+      "name": "stage_g_m39_auth_session_access_context_corrective",
+      "file": "20260924173000_stage_g_m39_auth_session_access_context_corrective.sql",
+      "bytes": 1913,
+      "sha256": "5cfd9c8bd35a8583e68d227a69b86a1626c0e6081201627d1bf23f3cb802ae66"
+    },
+    {
+      "version": "20260924180000",
+      "name": "stage_g_m54_runtime_capability_m51_parity_corrective",
+      "file": "20260924180000_stage_g_m54_runtime_capability_m51_parity_corrective.sql",
+      "bytes": 6061,
+      "sha256": "7fbb13dbc5c9a46f3b9f1f9b0067035d97e48d2448daa5e345f4a1d29fc1adc1"
+    },
+    {
+      "version": "20260924190000",
+      "name": "stage_g_m54_production_required_rpc_parity_corrective",
+      "file": "20260924190000_stage_g_m54_production_required_rpc_parity_corrective.sql",
+      "bytes": 4176,
+      "sha256": "94b0710a2a5d5f732c2a92ce4a5dbd9bc0a1c15bb80c3bbad1271276c94d1431"
+    },
+    {
+      "version": "20260928034824",
+      "name": "fueltrans_workspace_integration",
+      "file": "20260928034824_fueltrans_workspace_integration.sql",
+      "bytes": 11736,
+      "sha256": "1ba122c128984e5c3ab38c91708e2bf206ba7ece7eddd9ec3c2a37ec52e79060"
+    },
+    {
+      "version": "20260928035728",
+      "name": "fueltrans_membership_identity",
+      "file": "20260928035728_fueltrans_membership_identity.sql",
+      "bytes": 531,
+      "sha256": "80e3e7ec34b3680971a0a49e96dcffa63787d421db5bbae0a83e0b5752283560"
+    },
+    {
+      "version": "20260928035850",
+      "name": "fueltrans_notifications",
+      "file": "20260928035850_fueltrans_notifications.sql",
+      "bytes": 1928,
+      "sha256": "4a75fda7baeec0c836c963025920dc37abac41587a0dbf3434a132d92c3b2774"
+    },
+    {
+      "version": "20260928040345",
+      "name": "fueltrans_admin_state_and_hardening",
+      "file": "20260928040345_fueltrans_admin_state_and_hardening.sql",
+      "bytes": 7900,
+      "sha256": "808540a2569d87bec259081ea180ffce63f2c6dc89c6425ca418d94b6cfaa1d5"
+    },
+    {
+      "version": "20260928041154",
+      "name": "fueltrans_performance_indexes",
+      "file": "20260928041154_fueltrans_performance_indexes.sql",
+      "bytes": 1418,
+      "sha256": "0ab846fdc9d5253b8789bc61e4aa2ca0e49838b0cc20f9b87c2aeb08bfde5caf"
+    },
+    {
+      "version": "20260928041218",
+      "name": "fueltrans_created_by_index",
+      "file": "20260928041218_fueltrans_created_by_index.sql",
+      "bytes": 134,
+      "sha256": "f4f54a51e16d3143c0bc5b8e593ab96e82d17217a55b406790fa77093042832d"
+    },
+    {
+      "version": "20260928041601",
+      "name": "fueltrans_policy_hardening",
+      "file": "20260928041601_fueltrans_policy_hardening.sql",
+      "bytes": 5521,
+      "sha256": "3f9fe455a628a81376324c2081f4122e5b00b3e4b7418120e40fbdb29321e6f6"
+    },
+    {
+      "version": "20260929005600",
+      "name": "fueltrans_workspace_contract_guard",
+      "file": "20260929005600_fueltrans_workspace_contract_guard.sql",
+      "bytes": 5997,
+      "sha256": "92e0390b771c2d9c31cbc89237e613a0a4941fc3510cb6d7d6ea878f4b5103e8"
+    },
+    {
+      "version": "20260929015312",
+      "name": "frt_workspace_integration",
+      "file": "20260929015312_frt_workspace_integration.sql",
+      "bytes": 38577,
+      "sha256": "6cd5f27191e97b022c29ecfe3669930c6b4591dfdccb02b4a28ef3ccdc7878af"
+    },
+    {
+      "version": "20260929015419",
+      "name": "frt_voucher_counter_guard",
+      "file": "20260929015419_frt_voucher_counter_guard.sql",
+      "bytes": 159,
+      "sha256": "8653d14d5bbeb5a84f56192e964ba0fdeb36a404d5a7648dd56d505fd81afc6f"
+    },
+    {
+      "version": "20260929015945",
+      "name": "frt_membership_visibility_guard",
+      "file": "20260929015945_frt_membership_visibility_guard.sql",
+      "bytes": 1046,
+      "sha256": "5181129b7f3d28b3fbf5c3dfa18d1a783a660b8c21fed4785fbe8d98a268bb95"
+    },
+    {
+      "version": "20260929020035",
+      "name": "frt_membership_policy_recursion_fix",
+      "file": "20260929020035_frt_membership_policy_recursion_fix.sql",
+      "bytes": 323,
+      "sha256": "6e9c8cc6e8199d3765725a9d3022507eafd87577273b14f9c60c9ecaa92f4a67"
+    },
+    {
+      "version": "20261003061912",
+      "name": "material_tracker_workspace_integration",
+      "file": "20261003061912_material_tracker_workspace_integration.sql",
+      "bytes": 42417,
+      "sha256": "6e36875459eab7b8ebd01f62e56145cd637e98dbd87f73702fbb61d3df1780b9"
+    },
+    {
+      "version": "20261003063134",
+      "name": "material_tracker_viewer_comment_guard",
+      "file": "20261003063134_material_tracker_viewer_comment_guard.sql",
+      "bytes": 3626,
+      "sha256": "e68666412be4b0955a0fcb4c769b76c4dd065ed99637ff6ff0c5a26784368eea"
+    },
+    {
+      "version": "20261003063657",
+      "name": "material_tracker_private_helper_guard",
+      "file": "20261003063657_material_tracker_private_helper_guard.sql",
+      "bytes": 584,
+      "sha256": "110b93cd85666e86d56c74cb2266080709de6e8694ec68ead2a8e090b8d6c59d"
+    },
+    {
+      "version": "20261003080739",
+      "name": "material_tracker_notification_write_guard",
+      "file": "20261003080739_material_tracker_notification_write_guard.sql",
+      "bytes": 1181,
+      "sha256": "600a3b9014d085fe973fb6d6226a09e7193554065c5d066daab73b46ec1a20d0"
+    },
+    {
+      "version": "20261003100132",
+      "name": "material_tracker_atomic_import",
+      "file": "20261003100132_material_tracker_atomic_import.sql",
+      "bytes": 15072,
+      "sha256": "3d658f74eb05db664841c37ab57c38116071cd00a8ee37011854a6445898b920"
+    },
+    {
+      "version": "20261003110755",
+      "name": "material_tracker_atomic_import",
+      "file": "20261003110755_material_tracker_atomic_import.sql",
+      "bytes": 11583,
+      "sha256": "f3efa022636da50e25155ef4851ef74d63945f20f0ca3fb4a7ceb5343bb3f029"
+    },
+    {
+      "version": "20261003112351",
+      "name": "material_tracker_import_forex_defaults",
+      "file": "20261003112351_material_tracker_import_forex_defaults.sql",
+      "bytes": 6415,
+      "sha256": "a18747ba382d36ff889653e291248868b21adeab719dba45e78e3587d2575399"
+    },
+    {
+      "version": "20261003115017",
+      "name": "material_tracker_atomic_file_import",
+      "file": "20261003115017_material_tracker_atomic_file_import.sql",
+      "bytes": 14311,
+      "sha256": "3aadc5caa591ea324984aed016c271a68ba222fc2419245ced85cbd841e0c801"
+    },
+    {
+      "version": "20261003115954",
+      "name": "material_tracker_import_payload_bounds",
+      "file": "20261003115954_material_tracker_import_payload_bounds.sql",
+      "bytes": 4160,
+      "sha256": "6ce9aec22dce773cf42bf24d7774498732432a2a8899c5c10f16164bf99c7b6d"
+    },
+    {
+      "version": "20261005003141",
+      "name": "material_request_hub_workspace_integration",
+      "file": "20261005003141_material_request_hub_workspace_integration.sql",
+      "bytes": 36936,
+      "sha256": "694d90241671a88a543c20183d503d4737ef791b4f92918d87a6088dc64cdb3e"
+    },
+    {
+      "version": "20261005003714",
+      "name": "material_request_hub_admin_bootstrap_fix",
+      "file": "20261005003714_material_request_hub_admin_bootstrap_fix.sql",
+      "bytes": 454,
+      "sha256": "6b36301d59278199a5761e888e2b45cab149db003e6f801e9d1703066fe51ff4"
+    },
+    {
+      "version": "20261005003916",
+      "name": "material_request_hub_aggregate_fix",
+      "file": "20261005003916_material_request_hub_aggregate_fix.sql",
+      "bytes": 1852,
+      "sha256": "99c7c232d675f1d54c85ad674dc9ed0ea5d6981d010b745bd90f2b56c56caa23"
+    },
+    {
+      "version": "20261005004113",
+      "name": "material_request_hub_list_pagination_fix",
+      "file": "20261005004113_material_request_hub_list_pagination_fix.sql",
+      "bytes": 2535,
+      "sha256": "84532cfdc3776864fba285b6999f6c5358a6c2dcdad42d59cf11e38ecc872b1e"
+    },
+    {
+      "version": "20261005004728",
+      "name": "material_request_hub_capability_alignment_fix",
+      "file": "20261005004728_material_request_hub_capability_alignment_fix.sql",
+      "bytes": 4698,
+      "sha256": "24bcd277481de09ac5edb9281686606159e8cd3d975d3e9d16172ef91a172e61"
+    },
+    {
+      "version": "20261005022740",
+      "name": "tool_traceability_workspace_integration",
+      "file": "20261005022740_tool_traceability_workspace_integration.sql",
+      "bytes": 238,
+      "sha256": "f9d04ec5655fbea8a773d09e5200320695dd97e47c7ce98143a7967a47a76c21"
+    },
+    {
+      "version": "20261005023007",
+      "name": "tool_traceability_schema_and_memberships",
+      "file": "20261005023007_tool_traceability_schema_and_memberships.sql",
+      "bytes": 6283,
+      "sha256": "4091df6924b8ffa99c1c1ffc5127993c8c6d63a9187de96d57e60b2305e4b36a"
+    },
+    {
+      "version": "20261005023113",
+      "name": "tool_traceability_helpers_and_core_rpcs",
+      "file": "20261005023113_tool_traceability_helpers_and_core_rpcs.sql",
+      "bytes": 17248,
+      "sha256": "369f069ebdb4ba5c3866bec7433b7942ce455bdd8a16a2fd570137a368a284d1"
+    },
+    {
+      "version": "20261005023150",
+      "name": "tool_traceability_request_transition_hardening",
+      "file": "20261005023150_tool_traceability_request_transition_hardening.sql",
+      "bytes": 8654,
+      "sha256": "9dad81c8927cc20eb3512759cbdda65ee6a5e66a4459e639303f5d7c76676976"
+    },
+    {
+      "version": "20261005030406",
+      "name": "tool_traceability_runtime_contract_completion",
+      "file": "20261005030406_tool_traceability_runtime_contract_completion.sql",
+      "bytes": 25510,
+      "sha256": "7d6b602c70ea72c1ba7f03b86fe96f1b1820513b0a6010595b1799d53e55b552"
+    },
+    {
+      "version": "20261005044500",
+      "name": "toolbox_issues_schema",
+      "file": "20261005044500_toolbox_issues_schema.sql",
+      "bytes": 4584,
+      "sha256": "87ebd0bef01b56d71179791a55071248b8746db1c2321d635cf2d257587b31bd"
+    },
+    {
+      "version": "20261005044554",
+      "name": "toolbox_issues_helpers",
+      "file": "20261005044554_toolbox_issues_helpers.sql",
+      "bytes": 4038,
+      "sha256": "db97db7b5d28baac5d8af46dd8a16bd34c0545aaa83ee2876f9936f03cf89c1e"
+    },
+    {
+      "version": "20261005044633",
+      "name": "toolbox_issues_bootstrap_rpc",
+      "file": "20261005044633_toolbox_issues_bootstrap_rpc.sql",
+      "bytes": 1873,
+      "sha256": "4e8ada3d63e115cd3cc85509c539165b06a6f6bd3dd409151b24092bbf0fa11e"
+    },
+    {
+      "version": "20261005044651",
+      "name": "toolbox_issues_user_role_rpcs",
+      "file": "20261005044651_toolbox_issues_user_role_rpcs.sql",
+      "bytes": 2827,
+      "sha256": "4c855effdfff1c04f84366393ec86f0ad6b52ba39c72bb6ae84a1d5f00030d99"
+    },
+    {
+      "version": "20261005044709",
+      "name": "toolbox_issues_state_rpcs",
+      "file": "20261005044709_toolbox_issues_state_rpcs.sql",
+      "bytes": 2579,
+      "sha256": "8bc42b18bbe5f8229bac52f5f38958d9ace50b7eb14b22a062fe7dd1b0018d57"
+    },
+    {
+      "version": "20261005044742",
+      "name": "toolbox_issues_issue_rpcs",
+      "file": "20261005044742_toolbox_issues_issue_rpcs.sql",
+      "bytes": 8497,
+      "sha256": "eed08875247e4d18f4bac7454dfdf4278758b06ae6dde8511a8b4324db4c8228"
+    },
+    {
+      "version": "20261005044817",
+      "name": "toolbox_issues_update_rpcs",
+      "file": "20261005044817_toolbox_issues_update_rpcs.sql",
+      "bytes": 2015,
+      "sha256": "41d10e0af41e2dfb2d7819b1a37e3dcbf1ee01d71dd51e8d7909e3fe0f411927"
+    },
+    {
+      "version": "20261005044837",
+      "name": "toolbox_issues_subitem_rpcs",
+      "file": "20261005044837_toolbox_issues_subitem_rpcs.sql",
+      "bytes": 4071,
+      "sha256": "02567cfe0365d2cdeca595ee31c6faf22d2921aabe9ffd1eaae050929f37cb09"
+    },
+    {
+      "version": "20261005044855",
+      "name": "toolbox_issues_attachment_storage",
+      "file": "20261005044855_toolbox_issues_attachment_storage.sql",
+      "bytes": 3077,
+      "sha256": "d75198192bef046ad240d8f605c4f22cb8c48145aaed8ecacbe544d2bd57b5e1"
+    },
+    {
+      "version": "20261006041529",
+      "name": "stage_i_m105_production_board_import_contract_parity",
+      "file": "20261006041529_stage_i_m105_production_board_import_contract_parity.sql",
+      "bytes": 8615,
+      "sha256": "c785809d58bba54e3d47fcdf4103ef188c38e0a2d076ca48141ca1880979dc8c"
+    },
+    {
+      "version": "20261007024207",
+      "name": "stage_i_m106_m54_runtime_capability_m105_parity_corrective",
+      "file": "20261007024207_stage_i_m106_m54_runtime_capability_m105_parity_corrective.sql",
+      "bytes": 5892,
+      "sha256": "aff7016a2f63758135daf3769c04676f43337ff49eb8ebe6108f0bc7951b1cfe"
+    },
+    {
+      "version": "20261007083936",
+      "name": "material_tracker_host_access_context_integration",
+      "file": "20261007083936_material_tracker_host_access_context_integration.sql",
+      "bytes": 2821,
+      "sha256": "48eb3d863a849707b237135f49dcb6314436f57b05795c4ba22b77ec4cb5fc22"
+    },
+    {
+      "version": "20261009072722",
+      "name": "fueltrans_issue_queue_checkpoint09",
+      "file": "20261009072722_fueltrans_issue_queue_checkpoint09.sql",
+      "bytes": 3153,
+      "sha256": "db7bef54aecbfcafc4c5dba931f2a8f1e81d15762a5a4e210279841aa56cdc0f"
+    },
+    {
+      "version": "20261009073702",
+      "name": "fueltrans_ticket_history_checkpoint10",
+      "file": "20261009073702_fueltrans_ticket_history_checkpoint10.sql",
+      "bytes": 2969,
+      "sha256": "2863e0abfaaec23d1014e4eff3ce866c3baaaaf8ba347cfdb365f23575db2e13"
+    },
+    {
+      "version": "20261009164842",
+      "name": "fueltrans_soft_delete_v1_checkpoint23",
+      "file": "20261009164842_fueltrans_soft_delete_v1_checkpoint23.sql",
+      "bytes": 5523,
+      "sha256": "42abcab8a62768c81903312e154a7c2054d1b68e3750d730476b7309ba62d016"
+    },
+    {
+      "version": "20261009170405",
+      "name": "fueltrans_deleted_ticket_page_checkpoint24",
+      "file": "20261009170405_fueltrans_deleted_ticket_page_checkpoint24.sql",
+      "bytes": 2241,
+      "sha256": "f48e83fc3ebb1ceb678e6c1acab1a3bc09eea12f65ae67f1333d4ede53ae605e"
+    },
+    {
+      "version": "20261009170412",
+      "name": "fueltrans_bulk_delete_recovery_checkpoint24",
+      "file": "20261009170412_fueltrans_bulk_delete_recovery_checkpoint24.sql",
+      "bytes": 4842,
+      "sha256": "00849b2bb4912d817f430f179c4f887a0cb3d0d979b633fb362be2bb44ef9555"
+    },
+    {
+      "version": "20261009172428",
+      "name": "fueltrans_permanent_delete_and_station_recovery_checkpoint25",
+      "file": "20261009172428_fueltrans_permanent_delete_and_station_recovery_checkpoint25.sql",
+      "bytes": 3641,
+      "sha256": "7d54bad918cf624e30da11ed3de668aef4dc3409986e822f405fd4c72bec3af8"
+    },
+    {
+      "version": "20261010004227",
+      "name": "tool_traceability_my_requests_native_cp02",
+      "file": "20261010004227_tool_traceability_my_requests_native_cp02.sql",
+      "bytes": 2499,
+      "sha256": "ad7bea1b1c2d223d76a34e04e9ac046ef732a6a9e5911236e0b8f80c967cde79"
+    },
+    {
+      "version": "20261010004732",
+      "name": "tool_traceability_get_item_overload_disambiguate_cp02",
+      "file": "20261010004732_tool_traceability_get_item_overload_disambiguate_cp02.sql",
+      "bytes": 1276,
+      "sha256": "d6c936d7e91313390b18e47fcfce43b3228d6ff27a2bcf2342c315fd8b882213"
+    },
+    {
+      "version": "20261010010519",
+      "name": "tool_traceability_partial_return_native_cp04",
+      "file": "20261010010519_tool_traceability_partial_return_native_cp04.sql",
+      "bytes": 6641,
+      "sha256": "b4e6d513e0abd5896c409ff9d4f2a2f2756a75f9d3fe5d00e76ea4db6d6c0b9d"
+    },
+    {
+      "version": "20261010011903",
+      "name": "tool_traceability_source_roster_team_assignment_native_cp05",
+      "file": "20261010011903_tool_traceability_source_roster_team_assignment_native_cp05.sql",
+      "bytes": 5682,
+      "sha256": "6685cb2eb21af4479895c5cd0000c85a483b79898f2ddf3040158cdebc5c5cac"
+    },
+    {
+      "version": "20261010013908",
+      "name": "tool_traceability_corrected_workspace_personnel_directory_cp06",
+      "file": "20261010013908_tool_traceability_corrected_workspace_personnel_directory_cp06.sql",
+      "bytes": 10039,
+      "sha256": "2dac6b342aee6e450125cccefd192fa92b70361e390b4f1f9421ef3dc6a039d7"
+    },
+    {
+      "version": "20261010014117",
+      "name": "tool_traceability_request_roster_authority_native_cp06",
+      "file": "20261010014117_tool_traceability_request_roster_authority_native_cp06.sql",
+      "bytes": 2717,
+      "sha256": "24e77680cd93391f7ec05135686f6377a4b8d3c5546906dab302d6599281418c"
+    },
+    {
+      "version": "20261010015657",
+      "name": "tool_traceability_defects_quarantine_inspection_cp07",
+      "file": "20261010015657_tool_traceability_defects_quarantine_inspection_cp07.sql",
+      "bytes": 10492,
+      "sha256": "cebffa8de5c875f0e8119a462b58f9a27e2a3c3770e945354469fe11d26b8d34"
+    },
+    {
+      "version": "20261010020916",
+      "name": "tool_traceability_two_named_module_bootstrap_admins_cp08",
+      "file": "20261010020916_tool_traceability_two_named_module_bootstrap_admins_cp08.sql",
+      "bytes": 1048,
+      "sha256": "6ea61bb5fe72cec19bb94a815231f2936616d7910df2c744a4dcb5739b5c95d1"
+    },
+    {
+      "version": "20261010021022",
+      "name": "tool_traceability_verified_private_attachments_cp08",
+      "file": "20261010021022_tool_traceability_verified_private_attachments_cp08.sql",
+      "bytes": 4959,
+      "sha256": "e84ef567a53a16f961c29e09d18034eae896599d598ec40be0d2890c609af327"
+    },
+    {
+      "version": "20261010024411",
+      "name": "tool_traceability_roles_list_and_cas_update09",
+      "file": "20261010024411_tool_traceability_roles_list_and_cas_update09.sql",
+      "bytes": 6857,
+      "sha256": "56094d19a3994b724df59131c4c2bc6b53ed4f17014526ff470529d2890d1281"
+    },
+    {
+      "version": "20261010024422",
+      "name": "tool_traceability_legacy_role_bootstrap_protection09",
+      "file": "20261010024422_tool_traceability_legacy_role_bootstrap_protection09.sql",
+      "bytes": 2732,
+      "sha256": "8f69593be18dd7fcd505efe73e0cb7031f61e7fd80eab89793ae5915793e88d7"
+    },
+    {
+      "version": "20261010024915",
+      "name": "tool_traceability_bootstrap_auth_id_guard_cp09",
+      "file": "20261010024915_tool_traceability_bootstrap_auth_id_guard_cp09.sql",
+      "bytes": 2833,
+      "sha256": "1535ed56ef09eeffce2958eac92022bf427f528453398b3b47680850c9a3daf7"
+    },
+    {
+      "version": "20261010025044",
+      "name": "tool_traceability_serialized_roles_and_legacy_audit_cp09",
+      "file": "20261010025044_tool_traceability_serialized_roles_and_legacy_audit_cp09.sql",
+      "bytes": 1790,
+      "sha256": "ab405e9ec84a13a4bf6cafe65931c7ea09e90f2090e44b94c6efd6e2a383e4c7"
+    },
+    {
+      "version": "20261010030331",
+      "name": "tool_traceability_bulk_role_atomic_compare_swap_cp10",
+      "file": "20261010030331_tool_traceability_bulk_role_atomic_compare_swap_cp10.sql",
+      "bytes": 3381,
+      "sha256": "c4362855dcfc1d98a380fbe0d51817fe5949ec382803dd4a3ba69235542c7ec8"
+    },
+    {
+      "version": "20261010143548",
+      "name": "tool_traceability_bounded_snapshot_export_cp12",
+      "file": "20261010143548_tool_traceability_bounded_snapshot_export_cp12.sql",
+      "bytes": 3034,
+      "sha256": "6d4ecaeb9bc44a241ce8ea5c79a99a934058139c38643fd267b5906eef5dc32f"
+    },
+    {
+      "version": "20261010144152",
+      "name": "tool_traceability_readonly_evidence_audit_cp13",
+      "file": "20261010144152_tool_traceability_readonly_evidence_audit_cp13.sql",
+      "bytes": 3077,
+      "sha256": "8c2119a339d88f5abbdddfc7a166622e4091d72a5598620a4e80ba892c862222"
+    },
+    {
+      "version": "20261010150638",
+      "name": "tool_traceability_activity_history_keyset_cp15",
+      "file": "20261010150638_tool_traceability_activity_history_keyset_cp15.sql",
+      "bytes": 2941,
+      "sha256": "506987c4b18e0a983d1e2579cff02893005b29b985ee8257576c09017d70a885"
+    },
+    {
+      "version": "20261010151145",
+      "name": "tool_traceability_private_notification_inbox_preferences_harden_sender_cp15",
+      "file": "20261010151145_tool_traceability_private_notification_inbox_preferences_harden_sender_cp15.sql",
+      "bytes": 6724,
+      "sha256": "e90c71d95b2e17732abc9afc3f2c7dbda680bff69151808d608828f4422b230d"
+    },
+    {
+      "version": "20261010151336",
+      "name": "tool_traceability_notification_viewer_readonly_fix_cp15",
+      "file": "20261010151336_tool_traceability_notification_viewer_readonly_fix_cp15.sql",
+      "bytes": 1007,
+      "sha256": "d229886cf899ef555e9287cf65fadf3b2d9e03f72e6e95ac94221dbbecdc0c18"
+    },
+    {
+      "version": "20261010152327",
+      "name": "tool_traceability_activity_complete_snapshot_cp16",
+      "file": "20261010152327_tool_traceability_activity_complete_snapshot_cp16.sql",
+      "bytes": 3295,
+      "sha256": "6af0360da3ff4f08e79a5fea8d03617e6e6dac89055eac5a9a37bad7cec10f3a"
+    },
+    {
+      "version": "20261010152420",
+      "name": "tool_traceability_workflow_notification_delivery_cp16",
+      "file": "20261010152420_tool_traceability_workflow_notification_delivery_cp16.sql",
+      "bytes": 6079,
+      "sha256": "404db31fad6acdb68e63be13daa98ed8db3e69d6dfcf1537f7e6e530bed0556a"
+    },
+    {
+      "version": "20261014091131",
+      "name": "cp42_toolbox_host_module_assignment_constraints",
+      "file": "20261014091131_cp42_toolbox_host_module_assignment_constraints.sql",
+      "bytes": 3526,
+      "sha256": "92f2da5660e6eadc0551ae4592624a0438971a539e89dcb76416965716f5a0ff"
+    },
+    {
+      "version": "20261015034424",
+      "name": "m14417_grouped_board_import_rpc_activation_20261015",
+      "file": "20261015034424_m14417_grouped_board_import_rpc_activation_20261015.sql",
+      "bytes": 9199,
+      "sha256": "8506cb57b9ca5cc105f831ff6fa5aa76c9913cfdd5379f5baef560a5b1030bfa"
+    },
+    {
+      "version": "20261015040211",
+      "name": "m14417_hf3_grouped_import_id_ambiguity_correction_20261015",
+      "file": "20261015040211_m14417_hf3_grouped_import_id_ambiguity_correction_20261015.sql",
+      "bytes": 9285,
+      "sha256": "894156d0ca364af177bb9a6c9a5a7feceaa94408e8cc0986728d46d8ee805fec"
+    },
+    {
+      "version": "20261019112718",
+      "name": "m195_order_intake_readonly_foundation",
+      "file": "20261019112718_m195_order_intake_readonly_foundation.sql",
+      "bytes": 4577,
+      "sha256": "f515c43b909e97e6a37a17b457c513685e698a86cb7844e99b97813924c75a5c"
+    },
+    {
+      "version": "20261020022044",
+      "name": "m19511_order_intake_create_rpc_permission_disabled",
+      "file": "20261020022044_m19511_order_intake_create_rpc_permission_disabled.sql",
+      "bytes": 5597,
+      "sha256": "5a5d02d50b9e5180723adcc176d6a0224089b27e1f23bb6b738a9a6026098628"
+    },
+    {
+      "version": "20261020031226",
+      "name": "m19514_one_time_qa_only_create_archive_rpc",
+      "file": "20261020031226_m19514_one_time_qa_only_create_archive_rpc.sql",
+      "bytes": 4269,
+      "sha256": "b49ce21d3cc9017934b836811634f9fdbdd7afaec4949d9c05e14715c4bb6815"
+    },
+    {
+      "version": "20261020035846",
+      "name": "m19515_revoke_one_time_order_intake_qa_access",
+      "file": "20261020035846_m19515_revoke_one_time_order_intake_qa_access.sql",
+      "bytes": 213,
+      "sha256": "de92b4d60a2202a8e6eb1dc4064e77f95c4785201cf233c5e7ec720f27cc343f"
+    },
+    {
+      "version": "20261020074713",
+      "name": "m19629_charter_schema_only_default_deny",
+      "file": "20261020074713_m19629_charter_schema_only_default_deny.sql",
+      "bytes": 23872,
+      "sha256": "ce70afe7e4fe9b081c1cb5af3a5356cbc7183a194110efe96e0d415117ab43eb"
+    },
+    {
+      "version": "20261020074835",
+      "name": "m19629_employee_eval_workspace_foundation_default_deny",
+      "file": "20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql",
+      "bytes": 5176,
+      "sha256": "41a59fd17b67d3fcef03032bf59848cc17783c2588ff59d9f9ba8ed081fa48fb"
+    },
+    {
+      "version": "20261020074855",
+      "name": "m19629_employee_eval_identity_link_guard",
+      "file": "20261020074855_m19629_employee_eval_identity_link_guard.sql",
+      "bytes": 1257,
+      "sha256": "0744babb67472de5d4bccc18d224ac09e4bf8ad9b6b8d549f10a4c09129c96ac"
+    },
+    {
+      "version": "20261020074915",
+      "name": "m19629_employee_eval_self_read_default_deny",
+      "file": "20261020074915_m19629_employee_eval_self_read_default_deny.sql",
+      "bytes": 1865,
+      "sha256": "4fb49ed077f6197358331a7f72e1cfce1c31ae2d5cc583b69717122076dc8391"
+    },
+    {
+      "version": "20261020075544",
+      "name": "m19632_employee_eval_authenticated_self_read_grant",
+      "file": "20261020075544_m19632_employee_eval_authenticated_self_read_grant.sql",
+      "bytes": 184,
+      "sha256": "f925eb7a3ab0c644ee2c184e13f665e86449450669700158bab4f7139e44df0a"
+    },
+    {
+      "version": "20261021061125",
+      "name": "employee_evaluation_management_read_role_scoped_20261021",
+      "file": "20261021061125_employee_evaluation_management_read_role_scoped_20261021.sql",
+      "bytes": 2747,
+      "sha256": "2d71d64ec7030202ae35b6141fb3cd68f21632860eeb245a2e8f9c64f5e4467f"
+    },
+    {
+      "version": "20261021062142",
+      "name": "charter_aggregate_scope_fix_and_authenticated_rpc_20261021",
+      "file": "20261021062142_charter_aggregate_scope_fix_and_authenticated_rpc_20261021.sql",
+      "bytes": 993,
+      "sha256": "c63e4e5a4e01491a4dd47b00d2fd051f6eba6ee30b0d40077235a85343f807d2"
+    },
+    {
+      "version": "20261021062620",
+      "name": "employee_eval_review_transition_default_deny_20261021",
+      "file": "20261021062620_employee_eval_review_transition_default_deny_20261021.sql",
+      "bytes": 3975,
+      "sha256": "1a5f59e7834caab69e41a18a0ff560c2a7f4bdba64d60393b87e8b96c68fbc99"
+    },
+    {
+      "version": "20261021063036",
+      "name": "employee_eval_settings_update_default_deny_20261021",
+      "file": "20261021063036_employee_eval_settings_update_default_deny_20261021.sql",
+      "bytes": 4734,
+      "sha256": "ffcaec310c24af85ddf45fed77415bba4425978365e6b6dab64aeaadb5b19a9a"
+    },
+    {
+      "version": "20261021063130",
+      "name": "employee_eval_create_employee_default_deny_20261021",
+      "file": "20261021063130_employee_eval_create_employee_default_deny_20261021.sql",
+      "bytes": 4088,
+      "sha256": "c5316ba522001665268b01903fbb467024cbdadb927ed488bc1773e1c27c1599"
+    },
+    {
+      "version": "20261021063536",
+      "name": "employee_eval_save_function_default_deny_20261021",
+      "file": "20261021063536_employee_eval_save_function_default_deny_20261021.sql",
+      "bytes": 6468,
+      "sha256": "4c01b766f02b6307b3d7c9c771060f7bcdac19f268f82886ef8d4302eaab0090"
+    },
+    {
+      "version": "20261021063553",
+      "name": "employee_eval_save_assignment_disambiguation_20261021",
+      "file": "20261021063553_employee_eval_save_assignment_disambiguation_20261021.sql",
+      "bytes": 589,
+      "sha256": "9190b87d3909d1dd6ddc50e2260a5f094fe5b817633a274535f651ba83d6762e"
+    },
+    {
+      "version": "20261021063631",
+      "name": "employee_eval_update_employee_function_default_deny_20261021",
+      "file": "20261021063631_employee_eval_update_employee_function_default_deny_20261021.sql",
+      "bytes": 6881,
+      "sha256": "5bb6433e1ef0fb62a129f3a9a40535f53cb81b09e5fb1f4270940bf934f31198"
+    },
+    {
+      "version": "20261021063827",
+      "name": "order_intake_admin_create_rpc_activation_20261021",
+      "file": "20261021063827_order_intake_admin_create_rpc_activation_20261021.sql",
+      "bytes": 359,
+      "sha256": "9a1c258a99a90426c10f7e8b5b3396b64260789af7c9fe7ead7c27421a9a74d0"
+    },
+    {
+      "version": "20261021064145",
+      "name": "employee_evaluation_write_rpc_authenticated_activation_20261021",
+      "file": "20261021064145_employee_evaluation_write_rpc_authenticated_activation_20261021.sql",
+      "bytes": 1030,
+      "sha256": "9b89c0c4fffb010ba97822d76777a167801f9f233f7ee58ba7d57461b8d05feb"
+    },
+    {
+      "version": "20261021064459",
+      "name": "order_intake_status_and_archive_lifecycle_default_deny_20261021",
+      "file": "20261021064459_order_intake_status_and_archive_lifecycle_default_deny_20261021.sql",
+      "bytes": 4441,
+      "sha256": "63519203101485ba268a7b63f0041b6d63a5d6dfd146d93771c8c47d1fae668a"
+    },
+    {
+      "version": "20261021064529",
+      "name": "order_intake_lifecycle_audit_contract_correction_20261021",
+      "file": "20261021064529_order_intake_lifecycle_audit_contract_correction_20261021.sql",
+      "bytes": 1803,
+      "sha256": "1771533d882fcd9e8d88843d3a93ea27414db589b625e8adcad9a44b85f9d8b6"
+    },
+    {
+      "version": "20261021064556",
+      "name": "order_intake_status_archive_authenticated_activation_20261021",
+      "file": "20261021064556_order_intake_status_archive_authenticated_activation_20261021.sql",
+      "bytes": 361,
+      "sha256": "d35c670bab67bcc71ff5e13bc4c018b097290ce15cfaf4359407279aed1bfad3"
+    },
+    {
+      "version": "20261021090124",
+      "name": "aps_aims_supabase_foundation",
+      "file": "20261021090124_aps_aims_supabase_foundation.sql",
+      "bytes": 3149,
+      "sha256": "db20ef5b6e806b98026844e3d39735cd268ae888c1862585973e03179fe9a8f9"
+    },
+    {
+      "version": "20261021091150",
+      "name": "aps_aims_admin_write_audit_guard",
+      "file": "20261021091150_aps_aims_admin_write_audit_guard.sql",
+      "bytes": 3875,
+      "sha256": "e9f6a9b69fa35fb56b20a5631b3488588cf999738aad91beebad786ea8a59bd0"
+    },
+    {
+      "version": "20261021091300",
+      "name": "aps_aims_server_resolved_workspace_default",
+      "file": "20261021091300_aps_aims_server_resolved_workspace_default.sql",
+      "bytes": 117,
+      "sha256": "9c1abce9fe00314efab3db5a880d6b6045f35df4070858011ac5eab52331f6c5"
+    },
+    {
+      "version": "20261021092832",
+      "name": "aps_aims_custody_lifecycle",
+      "file": "20261021092832_aps_aims_custody_lifecycle.sql",
+      "bytes": 4517,
+      "sha256": "25b24206a03611c243c835aa16ed51d84849bb4a5307498bb0776ddceaf3bcde"
+    },
+    {
+      "version": "20261021093326",
+      "name": "aps_aims_asset_transfer_lifecycle",
+      "file": "20261021093326_aps_aims_asset_transfer_lifecycle.sql",
+      "bytes": 2337,
+      "sha256": "d821f985829de7715e399d087351bcfa17553e5c22e3b432886960594f4e51f6"
+    },
+    {
+      "version": "20261021093814",
+      "name": "aps_aims_service_lifecycle",
+      "file": "20261021093814_aps_aims_service_lifecycle.sql",
+      "bytes": 4571,
+      "sha256": "66215c853be1420b20e9dc3ed2187a08932db6f9e74b09d1428e9a6bc40cbd9b"
+    },
+    {
+      "version": "20261021094111",
+      "name": "aps_aims_service_lifecycle_variable_fix",
+      "file": "20261021094111_aps_aims_service_lifecycle_variable_fix.sql",
+      "bytes": 4575,
+      "sha256": "3b24be4e433e9928bd1050bd20f7ed4d9e0bfbbe6a3ecb992e32996f9b69d68c"
+    },
+    {
+      "version": "20261021094934",
+      "name": "aps_aims_inventory_incident_transitions",
+      "file": "20261021094934_aps_aims_inventory_incident_transitions.sql",
+      "bytes": 2594,
+      "sha256": "e539f2e31095a09a1c3e864390fc70db45f5e5e1aebfe6577a6c1275380459d5"
+    },
+    {
+      "version": "20261021125109",
+      "name": "aps_aims_workspace_reference_guards",
+      "file": "20261021125109_aps_aims_workspace_reference_guards.sql",
+      "bytes": 2929,
+      "sha256": "14695dee2564f50ae6063bb43c5e3f9c5d20023fbd9ebb51c5d2929a50c58a03"
+    },
+    {
+      "version": "20261021152724",
+      "name": "aps_aims_admin_audit_reader",
+      "file": "20261021152724_aps_aims_admin_audit_reader.sql",
+      "bytes": 343,
+      "sha256": "c0cba07a431e1bdfbf4de10a109ecf0047073dccec84b6ee704071c810f98524"
+    },
+    {
+      "version": "20261022032750",
+      "name": "tool_traceability_self_scoped_membership_read_20261022",
+      "file": "20261022032750_tool_traceability_self_scoped_membership_read_20261022.sql",
+      "bytes": 431,
+      "sha256": "21fc25228aef48cbf66292483d1d0c9584ec5853ad81a250222fcf7ede9d0dd0"
+    },
+    {
+      "version": "20261022080839",
+      "name": "tt_partial_return_numeric_catalog_identifiers_20261022",
+      "file": "20261022080839_tt_partial_return_numeric_catalog_identifiers_20261022.sql",
+      "bytes": 885,
+      "sha256": "d59c31aa965e3af268b22ff07c6d61e66960f40d71e7d6d9b5d3447017246827"
+    },
+    {
+      "version": "20261022082426",
+      "name": "tt_inventory_versioned_stock_adjustment_20261022",
+      "file": "20261022082426_tt_inventory_versioned_stock_adjustment_20261022.sql",
+      "bytes": 2042,
+      "sha256": "ac167741095d5a045eacdecadb6424d298d1fafdba123b3d2c5225db7d9a2d5d"
+    },
+    {
+      "version": "20261022083846",
+      "name": "tt_inspection_release_numeric_ids_20261022",
+      "file": "20261022083846_tt_inspection_release_numeric_ids_20261022.sql",
+      "bytes": 558,
+      "sha256": "4fa559661b652e3b26c6cba7be96a94713a3806675f5cad5a950ef3829703694"
+    },
+    {
+      "version": "20261022084204",
+      "name": "tt_defect_report_numeric_ids_20261022",
+      "file": "20261022084204_tt_defect_report_numeric_ids_20261022.sql",
+      "bytes": 638,
+      "sha256": "6ae10947bd7308626664721ba19b059a159d810f46ce5ccf25702a7a0df3dfd2"
+    },
+    {
+      "version": "20261022093333",
+      "name": "order_intake_restore_authorized_revision_20261022",
+      "file": "20261022093333_order_intake_restore_authorized_revision_20261022.sql",
+      "bytes": 2011,
+      "sha256": "ac88fd8f59090c06430177f0f5262904f14ec4cfaef57c8d37a2677a1bedafd2"
+    },
+    {
+      "version": "20261022093930",
+      "name": "order_intake_update_details_authorized_20261022",
+      "file": "20261022093930_order_intake_update_details_authorized_20261022.sql",
+      "bytes": 5970,
+      "sha256": "6ab567d8656fdd4c05efa12ddedd4b4ac3d3e7d4edcf5828c3d857e02e3875b1"
+    },
+    {
+      "version": "20261022135010",
+      "name": "tradelink_vendor_assets_host_rpc_20261022",
+      "file": "20261022135010_tradelink_vendor_assets_host_rpc_20261022.sql",
+      "bytes": 4000,
+      "sha256": "8bccbedd5fbf27b5b70a4a46084e50570002bfe52ef2d84df98978b4d9f218a0"
+    },
+    {
+      "version": "20261023013112",
+      "name": "tradelink_attachment_reconciliation_registry",
+      "file": "20261023013112_tradelink_attachment_reconciliation_registry.sql",
+      "bytes": 4529,
+      "sha256": "e6cd7c4cfe3e712c12d6ba8244f989286c93b9d7618d545f5e52fc406895f8ef"
+    },
+    {
+      "version": "20261023013908",
+      "name": "tradelink_reconciliation_nested_reference_detection",
+      "file": "20261023013908_tradelink_reconciliation_nested_reference_detection.sql",
+      "bytes": 2304,
+      "sha256": "76b093f4dd431c6d0acbc5268416f45b05ed9ab7092ba5b6da32fb0fefe73f3b"
+    },
+    {
+      "version": "20261023014726",
+      "name": "tradelink_reconciliation_admin_readonly_list",
+      "file": "20261023014726_tradelink_reconciliation_admin_readonly_list.sql",
+      "bytes": 1383,
+      "sha256": "5074f828d7c13131199929bd839e093d11e7e72195d0b8d5a57eb8e6a9bb118b"
+    },
+    {
+      "version": "20261023015513",
+      "name": "tradelink_reconciliation_manifest_validation",
+      "file": "20261023015513_tradelink_reconciliation_manifest_validation.sql",
+      "bytes": 2751,
+      "sha256": "e4c9b260a3ab492f8897bfc60c61d9b6873fd1ec84ed617bd2968176979592f1"
+    },
+    {
+      "version": "20261023020449",
+      "name": "tradelink_reconciliation_ledger_consistency",
+      "file": "20261023020449_tradelink_reconciliation_ledger_consistency.sql",
+      "bytes": 3036,
+      "sha256": "d0fc67b77684e133f86c82b0f79e11ebb51757cf9b4bd32aa1d663992f689eb2"
+    },
+    {
+      "version": "20261023020810",
+      "name": "tradelink_reconciliation_revision_fence",
+      "file": "20261023020810_tradelink_reconciliation_revision_fence.sql",
+      "bytes": 3140,
+      "sha256": "9fe556e858851dd7412da816180ecf2fa3ad15dc1152c22d408b0e63c0059524"
+    },
+    {
+      "version": "20261023021525",
+      "name": "tradelink_attachment_cleanup_audit_gate",
+      "file": "20261023021525_tradelink_attachment_cleanup_audit_gate.sql",
+      "bytes": 2650,
+      "sha256": "4b707235e6810c6f0ed8692d18689c4e16eba5ae0a4a757e1ec266acc01228fe"
+    },
+    {
+      "version": "20261023021912",
+      "name": "tradelink_cleanup_audit_append_only_admin_read",
+      "file": "20261023021912_tradelink_cleanup_audit_append_only_admin_read.sql",
+      "bytes": 2028,
+      "sha256": "3fdd7dc25ecc1f6874a83d2cfa5477b6c12129ac6884bc5d52507a0c3b877908"
+    },
+    {
+      "version": "20261023022352",
+      "name": "tradelink_cleanup_preflight_review_only",
+      "file": "20261023022352_tradelink_cleanup_preflight_review_only.sql",
+      "bytes": 2282,
+      "sha256": "6509fef04a4eb404dba6137f3c53af2058baef0b486f569f6cdbec517351a7f1"
+    },
+    {
+      "version": "20261023022816",
+      "name": "tradelink_cleanup_reference_fence_guard",
+      "file": "20261023022816_tradelink_cleanup_reference_fence_guard.sql",
+      "bytes": 1615,
+      "sha256": "54febfdef34524fd1b1f6ea7fed020fe48d387912079fc47298e66913d61938b"
+    },
+    {
+      "version": "20261023023456",
+      "name": "tradelink_cleanup_fence_activation_release",
+      "file": "20261023023456_tradelink_cleanup_fence_activation_release.sql",
+      "bytes": 3839,
+      "sha256": "130589f67898697e1d2975f92b1bc15882962b91fe8d1fbcedae7e0a219a9234"
+    },
+    {
+      "version": "20261023032352",
+      "name": "order_intake_idempotent_create",
+      "file": "20261023032352_order_intake_idempotent_create.sql",
+      "bytes": 2319,
+      "sha256": "d9fe238c4dbd26858c78c7a04b6cc0f45d09511c05634f2f448a6059d8105510"
+    },
+    {
+      "version": "20261023053519",
+      "name": "tool_traceability_extension_deadline_server_guard_20261023",
+      "file": "20261023053519_tool_traceability_extension_deadline_server_guard_20261023.sql",
+      "bytes": 2171,
+      "sha256": "4d07b300d7d1fd29fd78a1f477c0a966a6dc99704e520862758e144a6e7b42d1"
+    },
+    {
+      "version": "20261023053533",
+      "name": "tool_traceability_generic_request_extension_guard_20261023",
+      "file": "20261023053533_tool_traceability_generic_request_extension_guard_20261023.sql",
+      "bytes": 1353,
+      "sha256": "aeb0476d8cae5dcc80cabcb7c9caf22c6adf4c5ac195cb1666cd76f718f335e0"
+    },
+    {
+      "version": "20261023053905",
+      "name": "tool_traceability_private_trigger_execute_hardening_20261023",
+      "file": "20261023053905_tool_traceability_private_trigger_execute_hardening_20261023.sql",
+      "bytes": 114,
+      "sha256": "b3dabbec0725fd6c967b5c98a18af44b6a8e93dc766701a92fd5cfd6e17a58b4"
+    },
+    {
+      "version": "20261025072441",
+      "name": "cp115_charter_admin_permission_management",
+      "file": "20261025072441_cp115_charter_admin_permission_management.sql",
+      "bytes": 4078,
+      "sha256": "187bc80c9a977e7e7b738239552cd84c433f6873786c1c982066e70f58bb7a98"
+    },
+    {
+      "version": "20261026014630",
+      "name": "cp133_central_application_roles",
+      "file": "20261026014630_cp133_central_application_roles.sql",
+      "bytes": 5280,
+      "sha256": "658298b65eafc36709472357089f2dd455747d75e0892a2021c7e61402719d0b"
+    },
+    {
+      "version": "20261026014636",
+      "name": "cp133_protect_two_bootstrap_admins",
+      "file": "20261026014636_cp133_protect_two_bootstrap_admins.sql",
+      "bytes": 2425,
+      "sha256": "43e172884945b9236bd96ab81aa1d6364ed2f87f62129484a71b9fad0cc90339"
+    },
+    {
+      "version": "20261026014641",
+      "name": "cp134_delegate_operational_roles",
+      "file": "20261026014641_cp134_delegate_operational_roles.sql",
+      "bytes": 4815,
+      "sha256": "17fc47027c5c4ffd492a733c18cc2f5e4f509105d911f0cdda90b33e1280f4a8"
+    },
+    {
+      "version": "20261026014647",
+      "name": "cp135_toolbox_revocation",
+      "file": "20261026014647_cp135_toolbox_revocation.sql",
+      "bytes": 5650,
+      "sha256": "096cfb4e74900c9fa797c8c0c8892e540b2d483bf6317c6c55164ccd5cffe403"
+    },
+    {
+      "version": "20261030014401",
+      "name": "cp_huly_sb02_isolated_supabase",
+      "file": "20261030014401_cp_huly_sb02_isolated_supabase.sql",
+      "bytes": 3190,
+      "sha256": "655ac7451b438eb3766206fcd272b0ffbeb4feeb00ce68551d19a8d70bf2eedc"
+    },
+    {
+      "version": "20261030014508",
+      "name": "cp_huly_sb02_rls_workspace_scope_fix",
+      "file": "20261030014508_cp_huly_sb02_rls_workspace_scope_fix.sql",
+      "bytes": 934,
+      "sha256": "77bf0bd3c19b49475d15b2a2a8c3232b913aba72b56146766387838ca0d616e3"
+    },
+    {
+      "version": "20261030014606",
+      "name": "cp_huly_sb02_auth_schema_privilege_fix",
+      "file": "20261030014606_cp_huly_sb02_auth_schema_privilege_fix.sql",
+      "bytes": 618,
+      "sha256": "d05e250565d0042ad4cf21efc13c1fde72bd53daedf95ecc0eb482c3b0a3d8f1"
+    },
+    {
+      "version": "20261030020355",
+      "name": "cp_huly_sb04_atomic_transactions",
+      "file": "20261030020355_cp_huly_sb04_atomic_transactions.sql",
+      "bytes": 3421,
+      "sha256": "d6d7b9592c45ce0b55048f7821180ec637b666e58868f7e4ae1bcc70c09560a2"
+    },
+    {
+      "version": "20261030023549",
+      "name": "cp_huly_sb06_domain_persistence",
+      "file": "20261030023549_cp_huly_sb06_domain_persistence.sql",
+      "bytes": 8989,
+      "sha256": "b86330c16bccab8b68f8c3e8922c6f8926b68e1b53eb817daaa45be6e3c54e05"
+    },
+    {
+      "version": "20261030025940",
+      "name": "cp_huly_sb07_event_integrity_hardening",
+      "file": "20261030025940_cp_huly_sb07_event_integrity_hardening.sql",
+      "bytes": 1649,
+      "sha256": "90a4b5b74d661014e50b88572a0d12fd6814cdff2e7edf0d39f408e998b5bbfb"
+    },
+    {
+      "version": "20261030070403",
+      "name": "cp_rc011_install_bootstrap_role_configuration",
+      "file": "20261030070403_cp_rc011_install_bootstrap_role_configuration.sql",
+      "bytes": 13459,
+      "sha256": "9984a5bca1741915888504467a66896792cba29a3742d8b81fdfd3f47ab564f7"
+    },
+    {
+      "version": "20261030080046",
+      "name": "cp_rc02_bootstrap_user_role_management",
+      "file": "20261030080046_cp_rc02_bootstrap_user_role_management.sql",
+      "bytes": 14090,
+      "sha256": "ff131bd4a19314c1a456911652563d028c01a81e3d49376394933735e507fb4d"
+    },
+    {
+      "version": "20261030080703",
+      "name": "cp_rc02_preserve_explicit_user_role_assignments",
+      "file": "20261030080703_cp_rc02_preserve_explicit_user_role_assignments.sql",
+      "bytes": 1733,
+      "sha256": "18df642e90649da4ce2cf0c00352ac73d8a1ae43607e6f753d3a432ff644bcd3"
+    },
+    {
+      "version": "20261030084905",
+      "name": "cp_frt_sec01_bootstrap_only_admin_authority",
+      "file": "20261030084905_cp_frt_sec01_bootstrap_only_admin_authority.sql",
+      "bytes": 9527,
+      "sha256": "1f8208fbfd7d5f35550290387a73bc667f78cd0027baad3f5c182b69e42b1c8a"
+    },
+    {
+      "version": "20261030085336",
+      "name": "cp_frt_sec01b_revoke_direct_legacy_role_rpc",
+      "file": "20261030085336_cp_frt_sec01b_revoke_direct_legacy_role_rpc.sql",
+      "bytes": 587,
+      "sha256": "ad8112e306b58c56972a550d857f4f5fa0e0091b9fbe22db99e11d893b5d7f5e"
+    },
+    {
+      "version": "20261030085703",
+      "name": "cp_frt_sec02_qa_only_membership_configuration_retirement",
+      "file": "20261030085703_cp_frt_sec02_qa_only_membership_configuration_retirement.sql",
+      "bytes": 3003,
+      "sha256": "9bdb249c6010ed7e7caa967702d9a89345d160e844e4da055e9a4f9cf7854a8b"
+    },
+    {
+      "version": "20261031012212",
+      "name": "cp_frt_sec08_crm_platform_role_activation",
+      "file": "20261031012212_cp_frt_sec08_crm_platform_role_activation.sql",
+      "bytes": 16653,
+      "sha256": "5e2fed221db807baf1363cd28aae1478240fb63bb5b41fc27031955a155792a9"
+    },
+    {
+      "version": "20261031012226",
+      "name": "cp_frt_sec08_frt_domain_role_ceiling",
+      "file": "20261031012226_cp_frt_sec08_frt_domain_role_ceiling.sql",
+      "bytes": 1630,
+      "sha256": "7cfd65ad9ab8ff72cef380a61d846a471edd9d34d798a1b84092c754372ab50e"
+    },
+    {
+      "version": "20261031050725",
+      "name": "cp_frt_sec11_signed_effective_access_activation",
+      "file": "20261031050725_cp_frt_sec11_signed_effective_access_activation.sql",
+      "bytes": 2540,
+      "sha256": "628c6062c3ef2d0e134d61332ea533eee72a0f31190e5856d0be549fb1438fbc"
+    },
+    {
+      "version": "20261031123241",
+      "name": "cp_frt_sec10_ci07_production_session_guard_activation",
+      "file": "20261031123241_cp_frt_sec10_ci07_production_session_guard_activation.sql",
+      "bytes": 4888,
+      "sha256": "7d86df2d9010a3165ba7c9aef69730a0a5d49c3ad42c26f1731d77634dbf3d88"
+    },
+    {
+      "version": "20261102001945",
+      "name": "cp_frt_sec14_additive_restricted_board_reads",
+      "file": "20261102001945_cp_frt_sec14_additive_restricted_board_reads.sql",
+      "bytes": 7350,
+      "sha256": "15161cfc4e7721fe1b2cb32a49934bfa8e74b1c10d1cc13d78f047f178184a16"
+    },
+    {
+      "version": "20261102125614",
+      "name": "cp_tt_gps02_server_read_redaction",
+      "file": "20261102125614_cp_tt_gps02_server_read_redaction.sql",
+      "bytes": 3089,
+      "sha256": "1e79fb485ab35390719200e05b5cf9b4c3f419088d9996f2ed82b941c472fe0c"
+    },
+    {
+      "version": "20261103024034",
+      "name": "cp_board_config01_protected_columns_views_v2",
+      "file": "20261103024034_cp_board_config01_protected_columns_views_v2.sql",
+      "bytes": 35270,
+      "sha256": "41f25fc0347d40768fbf42d1ccaa3f4c4e22d5d9d32dcddbf377350b4a1413a0"
+    },
+    {
+      "version": "20261103040912",
+      "name": "cp_board_menu01_protected_card_lifecycle",
+      "file": "20261103040912_cp_board_menu01_protected_card_lifecycle.sql",
+      "bytes": 10125,
+      "sha256": "94d31422a4dbbaaf47bc490179b62cb58d717df501fe2d4fafa355281912cb2d"
+    },
+    {
+      "version": "20261103040953",
+      "name": "cp_tt_gps01_atomic_attendance_board_projection",
+      "file": "20261103040953_cp_tt_gps01_atomic_attendance_board_projection.sql",
+      "bytes": 20768,
+      "sha256": "f14bde60e7cffc40856eb8497f178ccf7a7d8b61cfa78dc1303bf6f6ee87ecdb"
+    },
+    {
+      "version": "20261103052752",
+      "name": "cp_board_bulk02_atomic_items_and_group_cas",
+      "file": "20261103052752_cp_board_bulk02_atomic_items_and_group_cas.sql",
+      "bytes": 11766,
+      "sha256": "837294d9dfa03fedf4948d2506c3d73d8501918a969a0e48c551d6309f1a3036"
+    },
+    {
+      "version": "20261105011611",
+      "name": "cp_tl03c_stage_a_readonly_domain_activation",
+      "file": "20261105011611_cp_tl03c_stage_a_readonly_domain_activation.sql",
+      "bytes": 20816,
+      "sha256": "ff4a78ec651911ff6059c73ab05b9918ba99f3af17f3f2fe980a73828d6768de"
+    },
+    {
+      "version": "20261105043155",
+      "name": "cp_ws01c_b1_additive_private_workspace_schema",
+      "file": "20261105043155_cp_ws01c_b1_additive_private_workspace_schema.sql",
+      "bytes": 4877,
+      "sha256": "97d2af9c78a9279505ad2c5d9863c8321ff5d71035ca8a1e074aed9411db9b36"
+    },
+    {
+      "version": "20261105044441",
+      "name": "cp_ws01c_b2_signed_member_workspace_discovery",
+      "file": "20261105044441_cp_ws01c_b2_signed_member_workspace_discovery.sql",
+      "bytes": 1841,
+      "sha256": "c3591858924ec9cdec559d96cb3efed6d2de7a46411aefe81552ff8159e41685"
+    },
+    {
+      "version": "20261106002107",
+      "name": "cp_board_col_delete_phase_a_dark_launch_20261106",
+      "file": "20261106002107_cp_board_col_delete_phase_a_dark_launch_20261106.sql",
+      "bytes": 18623,
+      "sha256": "7f393ae0094ff886a8e1540c756ab2d6f07f2ae5a83dc611f5989ecdb30449a3"
+    },
+    {
+      "version": "20261106005756",
+      "name": "cp_board_col_delete_phase_b1_scoped_qa_guard_20261106",
+      "file": "20261106005756_cp_board_col_delete_phase_b1_scoped_qa_guard_20261106.sql",
+      "bytes": 8108,
+      "sha256": "14892631ca1f990e7aa9f834f993d98bec362fb92fadcd78a7b3fc53607ea961"
+    },
+    {
+      "version": "20261106090007",
+      "name": "cp_ws01c_b3_dormant_signed_create_contract_20261106",
+      "file": "20261106090007_cp_ws01c_b3_dormant_signed_create_contract_20261106.sql",
+      "bytes": 7446,
+      "sha256": "ac6a51d5e404fe66c20ca6b5e449539690c70561c412a5f45083badf18c327b0"
+    },
+    {
+      "version": "20261106092625",
+      "name": "cp_ws01c_b3_controlled_authenticated_create_activation_20261106",
+      "file": "20261106092625_cp_ws01c_b3_controlled_authenticated_create_activation_20261106.sql",
+      "bytes": 6864,
+      "sha256": "fd7d8c55cd5bffbb0797bdadfe1f5db8ffd81e94513f6e998c5d3b2fc763b9e9"
+    },
+    {
+      "version": "20261108031747",
+      "name": "ws02b_atomic_auth_trigger_provisioning_default_off",
+      "file": "20261108031747_ws02b_atomic_auth_trigger_provisioning_default_off.sql",
+      "bytes": 15242,
+      "sha256": "40203706ee9873520b589235353c3d531bf8376336bec1bf2ac63113a14ffdf1"
+    },
+    {
+      "version": "20261108065354",
+      "name": "tradelink_document_lifecycle_timestamp",
+      "file": "20261108065354_tradelink_document_lifecycle_timestamp.sql",
+      "bytes": 8867,
+      "sha256": "9e1c73268552bdb354e16033c1bbd92304e60b1ec514776d0afb766059866f06"
+    },
+    {
+      "version": "20261108065903",
+      "name": "tradelink_document_conflict_response",
+      "file": "20261108065903_tradelink_document_conflict_response.sql",
+      "bytes": 8860,
+      "sha256": "3bb5901793b4f5198443645f98f1125decb783ff556c7ea66f9b5c69ad925e3a"
+    },
+    {
+      "version": "20261108104051",
+      "name": "cp_ws_admin02_approved_only_provisioning",
+      "file": "20261108104051_cp_ws_admin02_approved_only_provisioning.sql",
+      "bytes": 6140,
+      "sha256": "930f46cb1e4712b8791064c9b1472f05e49bc46c191b5fcc6c8eb19d673a10b7"
+    },
+    {
+      "version": "20261108110839",
+      "name": "cp_ws_admin05_fix_stage_email_regex",
+      "file": "20261108110839_cp_ws_admin05_fix_stage_email_regex.sql",
+      "bytes": 1535,
+      "sha256": "e490dfab8de7e6b6ea5e497471493f44554216444812576b74e5d80ca67b8ef4"
+    },
+    {
+      "version": "20261108111446",
+      "name": "cp_ws_admin06_direct_admin_creation_trigger",
+      "file": "20261108111446_cp_ws_admin06_direct_admin_creation_trigger.sql",
+      "bytes": 1060,
+      "sha256": "fd2724bcb1a7f839e5b415b757aca041a71ba23e02ed70f5da1e737906ff4e88"
+    },
+    {
+      "version": "20261108114850",
+      "name": "cp_ws_admin07_remove_extra_provision_marker",
+      "file": "20261108114850_cp_ws_admin07_remove_extra_provision_marker.sql",
+      "bytes": 987,
+      "sha256": "0d8d65d0ffa7ac4e93719f917b71e10bb5ba5dc362d492b0d438d80cafcc415a"
+    },
+    {
+      "version": "20261108115013",
+      "name": "cp_ws_admin08_defer_email_confirmation_check",
+      "file": "20261108115013_cp_ws_admin08_defer_email_confirmation_check.sql",
+      "bytes": 894,
+      "sha256": "8ed5e63ff5008fad9008629afe79b9802165416896b56b6a662cca9561a71c3d"
+    },
+    {
+      "version": "20261108115314",
+      "name": "cp_ws_admin09_deferred_workspace_on_verification",
+      "file": "20261108115314_cp_ws_admin09_deferred_workspace_on_verification.sql",
+      "bytes": 1980,
+      "sha256": "508083285103de6034a7cb21e3cc89918a24018491b9784724853c9995422132"
+    },
+    {
+      "version": "20261108185116",
+      "name": "fueltrans_crm_board_boundary",
+      "file": "20261108185116_fueltrans_crm_board_boundary.sql",
+      "bytes": 6743,
+      "sha256": "208994c391517d295a4a10c6b49e4fb72db216664369a21bb71934854a63db8c"
+    },
+    {
+      "version": "20261109011346",
+      "name": "cp_profile_avatar_storage_activation_20261109",
+      "file": "20261109011346_cp_profile_avatar_storage_activation_20261109.sql",
+      "bytes": 8455,
+      "sha256": "a308d7cadb5b38fa2c52cb2cc46951ec68a1ceeda7377355d01352335c49ec1d"
+    },
+    {
+      "version": "20261109013033",
+      "name": "cp_profile_avatar_active_upload_guard_20261109",
+      "file": "20261109013033_cp_profile_avatar_active_upload_guard_20261109.sql",
+      "bytes": 719,
+      "sha256": "49896527f63a8c29549dbc71ceeb2b3e72b073051a844008e05521746b04d5f8"
+    },
+    {
+      "version": "20261109031057",
+      "name": "cp_profile_avatar_signed_url_read_activation_20261109",
+      "file": "20261109031057_cp_profile_avatar_signed_url_read_activation_20261109.sql",
+      "bytes": 852,
+      "sha256": "14f7cfece1c5a50db31263bcc3f3cb8e39c3561eb0bcb71e77a0a49ea4e40583"
+    },
+    {
+      "version": "20261110013556",
+      "name": "mrh_secure_sourcing_private_vault_admin_only_activation",
+      "file": "20261110013556_mrh_secure_sourcing_private_vault_admin_only_activation.sql",
+      "bytes": 7098,
+      "sha256": "4f5e98a894811c89d2c21e41cdc2a24e569c4cf336a55e3f52c68432d72dc110"
+    },
+    {
+      "version": "20261110021141",
+      "name": "fueltrack_v3_backend_core",
+      "file": "20261110021141_fueltrack_v3_backend_core.sql",
+      "bytes": 21926,
+      "sha256": "156dff2c0a8900e724677f5abc37c0be298dd93a4bee106273505718687e035a"
+    },
+    {
+      "version": "20261110021200",
+      "name": "fueltrack_v3_board_receipts",
+      "file": "20261110021200_fueltrack_v3_board_receipts.sql",
+      "bytes": 14420,
+      "sha256": "1771a7b36fb45878457f5db8b31c42c331d6425ea3d44867c7fd16a3380e9806"
+    },
+    {
+      "version": "20261110062757",
+      "name": "mrh_board_item_tasks_activation_20261110",
+      "file": "20261110062757_mrh_board_item_tasks_activation_20261110.sql",
+      "bytes": 7216,
+      "sha256": "171e51c1c9003298f484d14fccaf0229a6477512252796333167d7601e33b615"
+    },
+    {
+      "version": "20261110101331",
+      "name": "cp_rc03_workspace_scoped_mrh_role_management",
+      "file": "20261110101331_cp_rc03_workspace_scoped_mrh_role_management.sql",
+      "bytes": 14156,
+      "sha256": "8518589fb3bf8c291184acce431516fee62c98ab16f11c08c66225a54ac68346"
+    },
+    {
+      "version": "20261110155627",
+      "name": "cp_ws01_atomic_signed_workspace_selection_activation",
+      "file": "20261110155627_cp_ws01_atomic_signed_workspace_selection_activation.sql",
+      "bytes": 10952,
+      "sha256": "a580a5309aec78ed307b0fd69ee0318641450ec7ba8e47ad4e151cddc0c5a7a1"
+    },
+    {
+      "version": "20261110163848",
+      "name": "fueltrack_v3_module_scoped_workflows",
+      "file": "20261110163848_fueltrack_v3_module_scoped_workflows.sql",
+      "bytes": 17839,
+      "sha256": "ce300cdd207d3daad288be8069efbdab15625550438151e99630d495039a3f47"
+    },
+    {
+      "version": "20261110173953",
+      "name": "mrh_material_atomic_create_20261111",
+      "file": "20261110173953_mrh_material_atomic_create_20261111.sql",
+      "bytes": 7730,
+      "sha256": "5ffd771b47b1ea097f7126fb48fcd04e6d1391e061cb0fa4eeed237d3e3aa8bb"
+    },
+    {
+      "version": "20261111041157",
+      "name": "mrh_board_viewer_commercial_read_20261111",
+      "file": "20261111041157_mrh_board_viewer_commercial_read_20261111.sql",
+      "bytes": 2834,
+      "sha256": "df9598fe55a93121c7bb3a2af3126012429a4813a6eb99468deface94948f181"
+    },
+    {
+      "version": "20261112033743",
+      "name": "cp_bimp18_extended_reference_storage_activation",
+      "file": "20261112033743_cp_bimp18_extended_reference_storage_activation.sql",
+      "bytes": 21697,
+      "sha256": "6e6e2fdc4a38edf43b159f5287afe32ad247b9aaa7ce4e43c6f69ef9366ffd23"
+    },
+    {
+      "version": "20261112042602",
+      "name": "cp_tl_func_02_signed_documents_page_activation",
+      "file": "20261112042602_cp_tl_func_02_signed_documents_page_activation.sql",
+      "bytes": 4808,
+      "sha256": "b9e22d73d20f81c2924e4591d33ad76b82351b36c7bd162617c3476a30d8ca73"
+    },
+    {
+      "version": "20261112045007",
+      "name": "cp_board_col_operational_recovery_activation_20261112",
+      "file": "20261112045007_cp_board_col_operational_recovery_activation_20261112.sql",
+      "bytes": 8386,
+      "sha256": "140c1ee06196cd177880a632a3b7851dc7e143ac24d30759c07f889afb8c192d"
+    },
+    {
+      "version": "20261112065035",
+      "name": "cp_frt_board03b_atomic_date_cas_activation_20261112",
+      "file": "20261112065035_cp_frt_board03b_atomic_date_cas_activation_20261112.sql",
+      "bytes": 1732,
+      "sha256": "5bf63bade58c5a8b88d80f1fa678c848497ab8f2d3719fbbf3fb3443bf973bef"
+    },
+    {
+      "version": "20261112070117",
+      "name": "cp_frt_board03b_workspace_person_assignment_activation_verified_20261112",
+      "file": "20261112070117_cp_frt_board03b_workspace_person_assignment_activation_verified_20261112.sql",
+      "bytes": 5087,
+      "sha256": "6d04413b5603e29b99ad0ca99eb7b54a1092bb0114df48111b338dbfc6c2d085"
+    },
+    {
+      "version": "20261112091535",
+      "name": "tradelink_for_approval_dual_review",
+      "file": "20261112091535_tradelink_for_approval_dual_review.sql",
+      "bytes": 41382,
+      "sha256": "f0a7830b38eca66570cecc1f0ed153765025a04c57396daed253055779ca3864"
+    },
+    {
+      "version": "20261112091926",
+      "name": "cp_frt_filing01_signed_default_and_atomic_update_20261112",
+      "file": "20261112091926_cp_frt_filing01_signed_default_and_atomic_update_20261112.sql",
+      "bytes": 4913,
+      "sha256": "d8c5c4ebe37d65457c35af76a0425871ef8f16e464eac093344e04c43d882f26"
+    },
+    {
+      "version": "20261112093727",
+      "name": "tradelink_revision_required_edit_compat",
+      "file": "20261112093727_tradelink_revision_required_edit_compat.sql",
+      "bytes": 9604,
+      "sha256": "ecc618e4355f60a411d09cb226735253451ba8a23b5d3779b75d30d0241ebd83"
+    },
+    {
+      "version": "20261112104707",
+      "name": "cp_frt_recipient02_creator_scoped_saved_accounts_private_qr_20261112",
+      "file": "20261112104707_cp_frt_recipient02_creator_scoped_saved_accounts_private_qr_20261112.sql",
+      "bytes": 6858,
+      "sha256": "3a9c61ae2aa17dcfc7bb85026621b1a0de2790b755a20ef9ccae0d9d5e56070f"
+    },
+    {
+      "version": "20261112121235",
+      "name": "cp_urm04b_crm_admin_capability_parity_20261112",
+      "file": "20261112121235_cp_urm04b_crm_admin_capability_parity_20261112.sql",
+      "bytes": 11421,
+      "sha256": "b7e08c8e2cb2c784f6bd4098ebf4b54aae251e89bb7d3e93cc3be2406e4e6ca6"
+    },
+    {
+      "version": "20261113011934",
+      "name": "frt_exec02_signed_company_financial_analytics",
+      "file": "20261113011934_frt_exec02_signed_company_financial_analytics.sql",
+      "bytes": 6168,
+      "sha256": "99dda47ab91b423c8e00b0b35f0feb98fbd079f91a737b959809d35c64baf12a"
+    },
+    {
+      "version": "20261113031952",
+      "name": "main_workspace_owner_crm_admin_20261113",
+      "file": "20261113031952_main_workspace_owner_crm_admin_20261113.sql",
+      "bytes": 1587,
+      "sha256": "a47c48a4f0e18be0d1ae459ff40519e227dd58e46f999a73047be8e2e7ad43cf"
+    },
+    {
+      "version": "20261113042607",
+      "name": "cp_urm_app_toolbox_01_source_membership_role_assignment",
+      "file": "20261113042607_cp_urm_app_toolbox_01_source_membership_role_assignment.sql",
+      "bytes": 13490,
+      "sha256": "89f3bf6535afa5f65a887df8de2af07442ffe95c861949e328ffeb3c9d369e2d"
+    },
+    {
+      "version": "20261113060749",
+      "name": "cp_frt_ic_01_intercompany_ledger",
+      "file": "20261113060749_cp_frt_ic_01_intercompany_ledger.sql",
+      "bytes": 22070,
+      "sha256": "9642b0e6ea93522585dc6a8585bfdadd8c0a25f4ee23171c5d06f7d573c827fa"
+    },
+    {
+      "version": "20261113065300",
+      "name": "tradelink_retry_safe_revision_bound_updates",
+      "file": "20261113065300_tradelink_retry_safe_revision_bound_updates.sql",
+      "bytes": 10771,
+      "sha256": "2af02c874c927ce1908794fae73538cd000137c29df47ea39975975f5e16b57b"
+    },
+    {
+      "version": "20261113085038",
+      "name": "frt_wf02_signed_multi_receipt_liquidation",
+      "file": "20261113085038_frt_wf02_signed_multi_receipt_liquidation.sql",
+      "bytes": 8401,
+      "sha256": "38d5a637b9eb289df9268c811f3c25e53f7e6bfddced21366c77c4f4f77e8e07"
+    },
+    {
+      "version": "20261113091401",
+      "name": "frt_wf03_authoritative_bank_execution",
+      "file": "20261113091401_frt_wf03_authoritative_bank_execution.sql",
+      "bytes": 6389,
+      "sha256": "22f6ea21cd4ced88ae07d3121a3d92c5b79c3c41768a13a2307d87ae77e5ac5d"
+    },
+    {
+      "version": "20261113092816",
+      "name": "frt_wf04_signed_aging_summary",
+      "file": "20261113092816_frt_wf04_signed_aging_summary.sql",
+      "bytes": 2494,
+      "sha256": "601a4f633a0f0eac96809379beec2d36e5f762bd1d961757d329d03fedcdb495"
+    },
+    {
+      "version": "20261113100034",
+      "name": "cp_db_perf01_active_board_item_count",
+      "file": "20261113100034_cp_db_perf01_active_board_item_count.sql",
+      "bytes": 201,
+      "sha256": "2d60c227990f47b29df0fdb040dc3ceb113dc136d6d5f9f341ea93708fbfb9b4"
+    },
+    {
+      "version": "20261113112926",
+      "name": "optimize_work_board_items_board_id_lookup",
+      "file": "20261113112926_optimize_work_board_items_board_id_lookup.sql",
+      "bytes": 109,
+      "sha256": "6cd2ebf4e0b4f01da23a9199c2aadc49cc334818e5331e8fba137e9a0b60366a"
+    },
+    {
+      "version": "20261114013849",
+      "name": "cp_db_cpu_04_grouped_board_counts",
+      "file": "20261114013849_cp_db_cpu_04_grouped_board_counts.sql",
+      "bytes": 1868,
+      "sha256": "be31eeaf9a31c5764490efd62328e9170c7ff2b2538e5860b4a2e80df3c477e5"
+    },
+    {
+      "version": "20261114015343",
+      "name": "cp_db_cpu_04_lifecycle_prelock_cas",
+      "file": "20261114015343_cp_db_cpu_04_lifecycle_prelock_cas.sql",
+      "bytes": 5192,
+      "sha256": "9d57acdda6044cda64228b37bfbc24f75f3a8657a3141cd5ce0e7df4abb8f211"
+    },
+    {
+      "version": "20261114015931",
+      "name": "cp_db_cpu_04_import_cell_write_coalescing",
+      "file": "20261114015931_cp_db_cpu_04_import_cell_write_coalescing.sql",
+      "bytes": 4940,
+      "sha256": "c30aca7b39ffa1193e0ecce21784c35dab63718525fe19dea82a8df385af2828"
+    },
+    {
+      "version": "20261114021710",
+      "name": "cp_db_cpu_04_temporary_stale_attribution",
+      "file": "20261114021710_cp_db_cpu_04_temporary_stale_attribution.sql",
+      "bytes": 1530,
+      "sha256": "d2d9dd822f032e8603ca791b9b849477f3f95dc815befd55a3d012417e44f01d"
+    },
+    {
+      "version": "20261114022032",
+      "name": "cp_db_cpu_04_remove_temporary_attribution",
+      "file": "20261114022032_cp_db_cpu_04_remove_temporary_attribution.sql",
+      "bytes": 1130,
+      "sha256": "1f054946920977fd2c408008ecdee2d4b69f081fec777c8eaa591ef612d83339"
+    },
+    {
+      "version": "20261114024119",
+      "name": "cp_db_cpu_04_nonaborting_lifecycle_conflicts",
+      "file": "20261114024119_cp_db_cpu_04_nonaborting_lifecycle_conflicts.sql",
+      "bytes": 1665,
+      "sha256": "0dfbefaca0e9147091972e99c0729994e77bc9d80fee2f6fd79110dd09e1b766"
+    },
+    {
+      "version": "20261114025451",
+      "name": "cp_db_cpu_04_batch_import_realtime_broadcasts",
+      "file": "20261114025451_cp_db_cpu_04_batch_import_realtime_broadcasts.sql",
+      "bytes": 5885,
+      "sha256": "e068099852709ec37d0c372d05fdfcdab3ab1d36314e87b174ed568607d8c530"
+    },
+    {
+      "version": "20261114032119",
+      "name": "cp_db_cpu_05_import_cell_read_elision",
+      "file": "20261114032119_cp_db_cpu_05_import_cell_read_elision.sql",
+      "bytes": 10955,
+      "sha256": "524b6ec526595aadc1b27b4fc8877322d4ed19a5043423a0407f8fdcbd7df807"
+    },
+    {
+      "version": "20261114040731",
+      "name": "cp_db_cpu_07_effective_access_read_path",
+      "file": "20261114040731_cp_db_cpu_07_effective_access_read_path.sql",
+      "bytes": 6526,
+      "sha256": "35ec68afad7029ffd6d0f15cd7aef7658c9bf10829aff61261b568e2931a9edb"
+    },
+    {
+      "version": "20261114151934",
+      "name": "cp_db_cpu_12_rls_initplan_optimization",
+      "file": "20261114151934_cp_db_cpu_12_rls_initplan_optimization.sql",
+      "bytes": 5615,
+      "sha256": "d9052ec095f195ac92141a97376f3fc599160ef63a11bc22c96e18e0fa014773"
+    },
+    {
+      "version": "20261114154136",
+      "name": "cp_db_cpu_13_stable_rls_helper_initplan_optimization",
+      "file": "20261114154136_cp_db_cpu_13_stable_rls_helper_initplan_optimization.sql",
+      "bytes": 3988,
+      "sha256": "e983778503efdb3b0aae68844b9a80c09d3af57729a7858698f880e635c6885d"
+    },
+    {
+      "version": "20261115132051",
+      "name": "cp_board_import_sync_01_authoritative_counts",
+      "file": "20261115132051_cp_board_import_sync_01_authoritative_counts.sql",
+      "bytes": 4568,
+      "sha256": "4ac73bd08175d7075132f8fe0ca3bdf9990d1329b825a0453f6f8ade9c6aaf5d"
+    }
+  ],
+  "forward_migrations": [
+    {
+      "version": "20261116005252",
+      "name": "cp_board_trash_permanent_delete_01",
+      "file": "20261116005252_cp_board_trash_permanent_delete_01.sql",
+      "bytes": 5056,
+      "sha256": "83d62543c416f287029a1e47e286b1010af4b7096d65fae9bda2d18afbdc355d"
+    },
+    {
+      "version": "20261116055059",
+      "name": "cp_crm_global_search_02_indexed_workspace_search",
+      "file": "20261116055059_cp_crm_global_search_02_indexed_workspace_search.sql",
+      "bytes": 8982,
+      "sha256": "ae9a034c9782b7959fd8486b1dcde30cd3e4a43f204123788ecc4d05a7f758e6"
+    },
+    {
+      "version": "20261116055815",
+      "name": "cp_fm1_core_02_server_incident_sla",
+      "file": "20261116055815_cp_fm1_core_02_server_incident_sla.sql",
+      "bytes": 86552,
+      "sha256": "8cfb3b3662a96a4e50409f131d6a7096557653c37ca9d4a8a34db63df36c0a2a"
+    },
+    {
+      "version": "20261116062331",
+      "name": "cp_crm_global_search_02b_prefix_index_lookup",
+      "file": "20261116062331_cp_crm_global_search_02b_prefix_index_lookup.sql",
+      "bytes": 9429,
+      "sha256": "ad401e64ea164f9f9cecec9d28ba7ae8a31fa5849712b8db98ebabdc22ae105b"
+    },
+    {
+      "version": "20261116062500",
+      "name": "cp_tl_legacy_analytics_summary",
+      "file": "20261116062500_cp_tl_legacy_analytics_summary.sql",
+      "bytes": 6014,
+      "sha256": "e459d8efe50055f29b3ae210a13a378c7637e950fb2456106b0c8dec35b78e63"
+    },
+    {
+      "version": "20261116070000",
+      "name": "cp_tl_legacy_numbering_dates_aging",
+      "file": "20261116070000_cp_tl_legacy_numbering_dates_aging.sql",
+      "bytes": 27146,
+      "sha256": "9b790874f123d5617d0465ff9b892c9a847e3a66c79975e88da238c388a96cf8"
+    },
+    {
+      "version": "20261116082518",
+      "name": "cp_fm1_core_03_operational_workflows",
+      "file": "20261116082518_cp_fm1_core_03_operational_workflows.sql",
+      "bytes": 30496,
+      "sha256": "974db2bed05576f47a52a63d7690bff283825aabec8e9bc986018f346f4d81da"
+    },
+    {
+      "version": "20261116084228",
+      "name": "cp_tt_attendance_admin_record_management_01",
+      "file": "20261116084228_cp_tt_attendance_admin_record_management_01.sql",
+      "bytes": 31458,
+      "sha256": "dc6c9585947e0f35dfe135f293d0ee7c66d48d3749a1b08810cffed803748dbf"
+    },
+    {
+      "version": "20261116092055",
+      "name": "cp_fm1_core_04_operational_ui_reporting_warnings",
+      "file": "20261116092055_cp_fm1_core_04_operational_ui_reporting_warnings.sql",
+      "bytes": 33587,
+      "sha256": "0c96df198566b6047ce181e6ec56a4eb29b204e0b2405c2937a4ca7abf362161"
+    },
+    {
+      "version": "20261116104500",
+      "name": "frt_wf05a_archive_recovery",
+      "file": "20261116104500_frt_wf05a_archive_recovery.sql",
+      "bytes": 3449,
+      "sha256": "2a4c8ee392d55b5717c9f566e99f5da261b0cb2a897acf143caa546ae81de9b7"
+    },
+    {
+      "version": "20261116172414",
+      "name": "frt_restricted_voucher_projection",
+      "file": "20261116172414_frt_restricted_voucher_projection.sql",
+      "bytes": 5612,
+      "sha256": "3429782eb63e42c9539557486737c868b5d35e1c0779592babdedc09610e3a5e"
+    },
+    {
+      "version": "20261117010000",
+      "name": "frt_wf05b_monthly_voucher_and_duplicate_guard",
+      "file": "20261117010000_frt_wf05b_monthly_voucher_and_duplicate_guard.sql",
+      "bytes": 7481,
+      "sha256": "4348dc5d935fc1080cb1dfa1d43fe1e4339c98590a308e999758ed6a07cd0187"
+    },
+    {
+      "version": "20261117020000",
+      "name": "tradelink_immutable_revision_snapshots",
+      "file": "20261117020000_tradelink_immutable_revision_snapshots.sql",
+      "bytes": 11962,
+      "sha256": "2aa1381dd3d55a9a2e60100e4e04f76c5b2a0bedf8d865c26fb4b6daca48ba27"
+    },
+    {
+      "version": "20261117045417",
+      "name": "tradelink_approved_revision_flow",
+      "file": "20261117045417_tradelink_approved_revision_flow.sql",
+      "bytes": 13251,
+      "sha256": "422af0979e3978f6f8cbadebcc71dc7a5f6488f1070070cd9b1df5eb25958f3b"
+    },
+    {
+      "version": "20261117051021",
+      "name": "frt_company_profile_metadata",
+      "file": "20261117051021_frt_company_profile_metadata.sql",
+      "bytes": 10367,
+      "sha256": "ae6791220dceeb7d29dee372776f986b062e174954dcf4448fa85319a715393a"
+    },
+    {
+      "version": "20261117051040",
+      "name": "frt_flow03c_request_accounting_lines",
+      "file": "20261117051040_frt_flow03c_request_accounting_lines.sql",
+      "bytes": 14009,
+      "sha256": "e5fd260501cc1ad5f1c177041a54444a409c55d215569dcd1112e17b40a42eef"
+    },
+    {
+      "version": "20261117060000",
+      "name": "frt_company_profile_tax_id",
+      "file": "20261117060000_frt_company_profile_tax_id.sql",
+      "bytes": 4305,
+      "sha256": "65e845d810db5e07454fa42cccd7f4b83ca3a62b10219a57e6307acc50b2f8ff"
+    },
+    {
+      "version": "20261117060100",
+      "name": "tradelink_submitted_workflow_activation",
+      "file": "20261117060100_tradelink_submitted_workflow_activation.sql",
+      "bytes": 11254,
+      "sha256": "9ec29133aa7cc9f78716643e23ac6c72a75ca23b6216b7a106dbad3e17e36f97"
+    },
+    {
+      "version": "20261117063614",
+      "name": "frt_company_profile_tax_id",
+      "file": "20261117063614_frt_company_profile_tax_id.sql",
+      "bytes": 4304,
+      "sha256": "170792387a3367a8370370edd200d592f1b93c27ce051b5aa7dbcec08e24a5c6"
+    },
+    {
+      "version": "20261117160134",
+      "name": "cp_urm_fueltrans_activate01_workspace_role_rpcs",
+      "file": "20261117160134_cp_urm_fueltrans_activate01_workspace_role_rpcs.sql",
+      "bytes": 5749,
+      "sha256": "608c7d4b7a8a3e78e02d8f5e2fa4ea48dbd673dd796eb3f22c862b9868c96f7d"
+    },
+    {
+      "version": "20261118020130",
+      "name": "cp_urm_effective_access_source_parity_20261118",
+      "file": "20261118020130_cp_urm_effective_access_source_parity_20261118.sql",
+      "bytes": 8152,
+      "sha256": "91350dd8354c05422e906e1d5f81bce8b1e538e1c2433f5e83e42b9c30d549e6"
+    },
+    {
+      "version": "20261118032000",
+      "name": "cp_urm_tooltrace_workspace_role_sync",
+      "file": "20261118032000_cp_urm_tooltrace_workspace_role_sync.sql",
+      "bytes": 5128,
+      "sha256": "36b6ffb3f074bf3b68b516a924bcde994f67c2f8d6a31889c4385971a9f92d83"
+    },
+    {
+      "version": "20261118040000",
+      "name": "cp_urm_fueltrans_nonbootstrap_admin_target",
+      "file": "20261118040000_cp_urm_fueltrans_nonbootstrap_admin_target.sql",
+      "bytes": 1367,
+      "sha256": "b5b80660b7b0854388fffdc911979e5052d35f987711d6931fcd75da29b48254"
+    },
+    {
+      "version": "20261118052000",
+      "name": "cp_urm_scoped02a_frt_roles",
+      "file": "20261118052000_cp_urm_scoped02a_frt_roles.sql",
+      "bytes": 8631,
+      "sha256": "cf2333fda4537d281c8358bcb803f5fdc57dbedb1b1ddd286e14fd5ad849981b"
+    },
+    {
+      "version": "20261118062000",
+      "name": "cp_urm_scoped02b_six_modules",
+      "file": "20261118062000_cp_urm_scoped02b_six_modules.sql",
+      "bytes": 12055,
+      "sha256": "8907ab405175da47cb02d26bd0897ab315c6588a30dc8bcd4c0b3cc023c61aa7"
+    },
+    {
+      "version": "20261118063000",
+      "name": "cp_urm_scoped02c_charter_timetracker",
+      "file": "20261118063000_cp_urm_scoped02c_charter_timetracker.sql",
+      "bytes": 16556,
+      "sha256": "f8fc48c6c3eacb6c8f0d29026fc10b7494c699fcc234c91ac101978c0a72a031"
+    },
+    {
+      "version": "20261118102219",
+      "name": "cp_bimp_atomic_mapping_capacity_31",
+      "file": "20261118102219_cp_bimp_atomic_mapping_capacity_31.sql",
+      "bytes": 2844,
+      "sha256": "3eedae4bbd5ca88a7a225a8ed8438e1a559ca121ced8943891c35b34d636cb29"
+    },
+    {
+      "version": "20261118105649",
+      "name": "cp_bimp_source_cell_capacity_131072",
+      "file": "20261118105649_cp_bimp_source_cell_capacity_131072.sql",
+      "bytes": 3047,
+      "sha256": "1e5d460fc0187240aefb2c12121433a17b4f614fab0462b8b97983081490ed72"
+    },
+    {
+      "version": "20261119024303",
+      "name": "cp_native_app_access_01",
+      "file": "20261119024303_cp_native_app_access_01.sql",
+      "bytes": 20977,
+      "sha256": "c52e7f4466edd7f0291f1ef784150647606a81a209b76405c4e3c4300a927c21"
+    },
+    {
+      "version": "20261119025306",
+      "name": "cp_crm_conn03a_native_board_membership_provision",
+      "file": "20261119025306_cp_crm_conn03a_native_board_membership_provision.sql",
+      "bytes": 9406,
+      "sha256": "abc5fc555d2a9bc7ded52b7e0167a6ad583db8cc1337c21dcd261211079a66ed"
+    },
+    {
+      "version": "20261119030243",
+      "name": "cp_crm_conn02f_native_application_contract",
+      "file": "20261119030243_cp_crm_conn02f_native_application_contract.sql",
+      "bytes": 11980,
+      "sha256": "037dbe6c08b9f41a7be3293ceb6c3825d9c0dda89a3c36a64db9730e2b3b65c3"
+    },
+    {
+      "version": "20261119033532",
+      "name": "cp_crm_conn02f_native_context_compatibility",
+      "file": "20261119033532_cp_crm_conn02f_native_context_compatibility.sql",
+      "bytes": 6501,
+      "sha256": "bc17a920a07724ab1220bc0b2fb4f1be6d49a6f25bb6ff0ed5e9565ae4c30b1c"
+    },
+    {
+      "version": "20261119073346",
+      "name": "tradelink_user_draft_creation",
+      "file": "20261119073346_tradelink_user_draft_creation.sql",
+      "bytes": 23270,
+      "sha256": "70a1b896a8503b5eb4706c5d1c170012c1e971eea2d8312d6c0f258a46f7413a"
+    },
+    {
+      "version": "20261119073608",
+      "name": "tradelink_document_read_policy_consolidation",
+      "file": "20261119073608_tradelink_document_read_policy_consolidation.sql",
+      "bytes": 2865,
+      "sha256": "c615e1e51ac9f568b9e9859692a1a5409e0a6204da56cb23f715df7217473003"
+    },
+    {
+      "version": "20261119080635",
+      "name": "cp_tl_create_new_02_user_board_projection_insert",
+      "file": "20261119080635_cp_tl_create_new_02_user_board_projection_insert.sql",
+      "bytes": 8369,
+      "sha256": "503155e3a5c0377d451b436575933e4973c79d1a521a9deb4a6b4c97f2fee0ec"
+    },
+    {
+      "version": "20261119085430",
+      "name": "cp_tl_create_new_02_user_board_projection_insert",
+      "file": "20261119085430_cp_tl_create_new_02_user_board_projection_insert.sql",
+      "bytes": 8362,
+      "sha256": "8240869b806ed92de374fad0f2855335378e00fdd7d7f6cc91de2da65ae1517b"
+    },
+    {
+      "version": "20261119090447",
+      "name": "cp_frt_flow03l_payee_correction_activation",
+      "file": "20261119090447_cp_frt_flow03l_payee_correction_activation.sql",
+      "bytes": 2642,
+      "sha256": "693ce9e6a0afd377f14c16c1347e32ec1ae96a2b5b7bbdeea528f201b29c30d7"
+    },
+    {
+      "version": "20261119200735",
+      "name": "cp_tt_auto_clockout_01_conditional_session_expiration",
+      "file": "20261119200735_cp_tt_auto_clockout_01_conditional_session_expiration.sql",
+      "bytes": 31642,
+      "sha256": "f93de675ba172852adc0830185b15f915a22e49d86783be3eccaf1c5e022d4b0"
+    },
+    {
+      "version": "20261119203503",
+      "name": "cp_tt_auto_clockout_01_snapshot_overtime_cutoff",
+      "file": "20261119203503_cp_tt_auto_clockout_01_snapshot_overtime_cutoff.sql",
+      "bytes": 134,
+      "sha256": "675799e8b2a4a8031d566db69e5579dceeb14746f6827edac75c9c423b2dbc1c"
+    },
+    {
+      "version": "20261119203633",
+      "name": "cp_tt_auto_clockout_01_snapshot_overtime_cutoff_fix",
+      "file": "20261119203633_cp_tt_auto_clockout_01_snapshot_overtime_cutoff_fix.sql",
+      "bytes": 2425,
+      "sha256": "0ef5529b78b89fc95bd7ce94fbe7a0c3607deb9137a5547bfc388dc55abe58f8"
+    },
+    {
+      "version": "20261119204157",
+      "name": "cp_tt_auto_clockout_01_grace_overtime_boundary",
+      "file": "20261119204157_cp_tt_auto_clockout_01_grace_overtime_boundary.sql",
+      "bytes": 11494,
+      "sha256": "da8629f5bdb69cc33e279a968baab60608234e01c614f3ada23ecfc17ab56e6e"
+    },
+    {
+      "version": "20261120095020",
+      "name": "pdl_guest_booking_shared_backend_foundation",
+      "file": "20261120095020_pdl_guest_booking_shared_backend_foundation.sql",
+      "bytes": 18525,
+      "sha256": "acaf9d332ef6f8d9ef1a22412792ee28690f16ff683ed45749391878adff190f"
+    },
+    {
+      "version": "20261120095242",
+      "name": "pdl_guest_api_admin_media_support",
+      "file": "20261120095242_pdl_guest_api_admin_media_support.sql",
+      "bytes": 4886,
+      "sha256": "aa2bd800943cd1ecedb5179140b420f23237d846d05865bb9c4c8e989fca308b"
+    },
+    {
+      "version": "20261120095311",
+      "name": "pdl_guest_api_court_rate_qr_management",
+      "file": "20261120095311_pdl_guest_api_court_rate_qr_management.sql",
+      "bytes": 7085,
+      "sha256": "1b4f236b3f16c80637ac2d865a4beeb566d82d7f0a2b2ea2df55e8eff5e899d2"
+    },
+    {
+      "version": "20261120095505",
+      "name": "pdl_guest_api_postgrest_claim_compatibility",
+      "file": "20261120095505_pdl_guest_api_postgrest_claim_compatibility.sql",
+      "bytes": 6993,
+      "sha256": "8b808390c43331ed3ccf9179c84418cf0b5d39ef8d5c91e1d7fa4053429f0610"
+    },
+    {
+      "version": "20261120095844",
+      "name": "pdl_guest_atomic_idempotency_lock",
+      "file": "20261120095844_pdl_guest_atomic_idempotency_lock.sql",
+      "bytes": 4464,
+      "sha256": "90e444e00288ddc66b0c35e18829b2f05a859cfaf9d78deb01072c5b175ce356"
+    },
+    {
+      "version": "20261120100000",
+      "name": "cp_tt_employee_departments_qol",
+      "file": "20261120100000_cp_tt_employee_departments_qol.sql",
+      "bytes": 11993,
+      "sha256": "8528f5fbdd935a737e1d778bdd28f02c1927acf0016bd0f35451c5da3e4d42ac"
+    },
+    {
+      "version": "20261120100008",
+      "name": "pdl_guest_quote_fk_index",
+      "file": "20261120100008_pdl_guest_quote_fk_index.sql",
+      "bytes": 178,
+      "sha256": "047b5e420dde8bc97bee8f07e6951be20597a498c1f14898737e0c1f59b3a363"
+    },
+    {
+      "version": "20261120100115",
+      "name": "pdl_guest_availability_requires_approved_rate",
+      "file": "20261120100115_pdl_guest_availability_requires_approved_rate.sql",
+      "bytes": 1299,
+      "sha256": "f9cc292a6747d024a388ffa5c4047960762e743e77f0c5aae0997b0aa3defe9d"
+    },
+    {
+      "version": "20261120101751",
+      "name": "cp_tb_native_02d_thread_media_activation",
+      "file": "20261120101751_cp_tb_native_02d_thread_media_activation.sql",
+      "bytes": 9796,
+      "sha256": "4f8a635fdc4e47de3bbad98dd4deafd1d744861e94a889b69beae32850c8e19e"
+    },
+    {
+      "version": "20261120101929",
+      "name": "cp_tb_native_02d_server_timer_activation",
+      "file": "20261120101929_cp_tb_native_02d_server_timer_activation.sql",
+      "bytes": 5972,
+      "sha256": "21578daf9a1875f5779b9411e1d26c89da48ea2618bf9336485b469a7503c694"
+    },
+    {
+      "version": "20261120111000",
+      "name": "cp_tt_department_team_directory_read",
+      "file": "20261120111000_cp_tt_department_team_directory_read.sql",
+      "bytes": 1470,
+      "sha256": "b3e27cc02de03e7e8a81d1b7ed46b53b971545e91b922981158f247fd6d7c79d"
+    },
+    {
+      "version": "20261120120000",
+      "name": "cp_tt_employee_departments_and_time_corrections",
+      "file": "20261120120000_cp_tt_employee_departments_and_time_corrections.sql",
+      "bytes": 16506,
+      "sha256": "97218db089bdb6ef21a4bfc093be72d6210104cbfd3b85f96ee534f6a6c89e23"
+    },
+    {
+      "version": "20261120140000",
+      "name": "cp_tt_department_catalog_management",
+      "file": "20261120140000_cp_tt_department_catalog_management.sql",
+      "bytes": 19721,
+      "sha256": "82e6133f74fb37e94a28959c87d4db3210d2978b8a15c44d9d162a4d0e128343"
+    },
+    {
+      "version": "20261120150000",
+      "name": "cp_crm_urm_integrity_03c_projection_parity",
+      "file": "20261120150000_cp_crm_urm_integrity_03c_projection_parity.sql",
+      "bytes": 1982,
+      "sha256": "9aa027c2f5cc9ed26628f3a165e982752ee90c0f540eff4b76954ae3d8c461fd"
+    },
+    {
+      "version": "20261120170000",
+      "name": "cp_tt_auto_clockout_02c_atomic_board_projection_restore",
+      "file": "20261120170000_cp_tt_auto_clockout_02c_atomic_board_projection_restore.sql",
+      "bytes": 7813,
+      "sha256": "a1d648b53c14b46f48c6a2119d759c2e5bba473a3c1169fda8c5f226bef77ea5"
+    },
+    {
+      "version": "20261120183000",
+      "name": "cp_tt_optional_attendance_correction_note",
+      "file": "20261120183000_cp_tt_optional_attendance_correction_note.sql",
+      "bytes": 10273,
+      "sha256": "ee65b4c40766dc3911eca08ff0fa7080570204f86b4aa26a725daa658216a14c"
+    },
+    {
+      "version": "20261120190000",
+      "name": "cp_frt_native_role_source_parity",
+      "file": "20261120190000_cp_frt_native_role_source_parity.sql",
+      "bytes": 1803,
+      "sha256": "2a9e63992c3a9ae5da173bf2b10aaa9eaf57d28381f5a9be1d7c1e859bf04f75"
+    },
+    {
+      "version": "20261120194000",
+      "name": "cp_board_group_view_01_user_prefs",
+      "file": "20261120194000_cp_board_group_view_01_user_prefs.sql",
+      "bytes": 7239,
+      "sha256": "459193082663cfa1f0d82c9ed0e87e9e0b354e4dca5dbe2d38d17f94726f2263"
+    },
+    {
+      "version": "20261121061831",
+      "name": "cp_tt_offsite_home_note_account_exemptions",
+      "file": "20261121061831_cp_tt_offsite_home_note_account_exemptions.sql",
+      "bytes": 7307,
+      "sha256": "238b4a965ec52a12a573304ec3203dd122f03d25aa2ed3273f3ac3c0ce240667"
+    },
+    {
+      "version": "20261121130052",
+      "name": "cp_crm_invite_prod02_schema",
+      "file": "20261121130052_cp_crm_invite_prod02_schema.sql",
+      "bytes": 3320,
+      "sha256": "91a2032a209d1b88bdf30fafc4ea5ccf10ead6aac1c9e88546a21d9e80c34a16"
+    },
+    {
+      "version": "20261121130111",
+      "name": "cp_crm_invite_prod02_issue",
+      "file": "20261121130111_cp_crm_invite_prod02_issue.sql",
+      "bytes": 6083,
+      "sha256": "6d38191532409838dd74098bb6f24609bfa498453196af81875ceda0e82eae81"
+    },
+    {
+      "version": "20261121130132",
+      "name": "cp_crm_invite_prod02_accept",
+      "file": "20261121130132_cp_crm_invite_prod02_accept.sql",
+      "bytes": 3500,
+      "sha256": "567f7ee391388376d42a1b72bd1f4c556f5a56ae579325133955bbbffe5d67dd"
+    },
+    {
+      "version": "20261121130146",
+      "name": "cp_crm_invite_prod02_revoke",
+      "file": "20261121130146_cp_crm_invite_prod02_revoke.sql",
+      "bytes": 1830,
+      "sha256": "2e5b6913dd504bd433ab91c6b53a5dcbc7493e32acfc8efa81d3e4eceb47d7d2"
+    },
+    {
+      "version": "20261121130229",
+      "name": "cp_crm_invite_prod02_manager",
+      "file": "20261121130229_cp_crm_invite_prod02_manager.sql",
+      "bytes": 3281,
+      "sha256": "0b432d74bab856e055cd0281cc0ac2f29fa0bbb9740827d7e45576a7288f0779"
+    },
+    {
+      "version": "20261121130243",
+      "name": "cp_crm_invite_prod02_delivery",
+      "file": "20261121130243_cp_crm_invite_prod02_delivery.sql",
+      "bytes": 6994,
+      "sha256": "bce79876f73e0d62562557c5246d05c635956ca56d01f5ffeb8e37b05ecba618"
+    },
+    {
+      "version": "20261121130327",
+      "name": "cp_crm_invite_prod02_bootstrap_sender_parity",
+      "file": "20261121130327_cp_crm_invite_prod02_bootstrap_sender_parity.sql",
+      "bytes": 2156,
+      "sha256": "33a6f76e0d455fbf7259806c94c6da8a0480200272efc352a996a5e44ad00807"
+    },
+    {
+      "version": "20261121134322",
+      "name": "pdl_operational_calendar_and_policies",
+      "file": "20261121134322_pdl_operational_calendar_and_policies.sql",
+      "bytes": 19696,
+      "sha256": "5cc408472e15cb51a5864d551ba86840c84c11ce115e6dbb9d5a9e2b16b1a38f"
+    },
+    {
+      "version": "20261121143743",
+      "name": "pdl_dynamic_operating_hour_slots",
+      "file": "20261121143743_pdl_dynamic_operating_hour_slots.sql",
+      "bytes": 2403,
+      "sha256": "7561dc57926c1bfb4f4a411f7543592947cc577c67e549b97580c9258c6d4370"
+    },
+    {
+      "version": "20261121153857",
+      "name": "pdl_admin_paginated_lifecycle",
+      "file": "20261121153857_pdl_admin_paginated_lifecycle.sql",
+      "bytes": 4658,
+      "sha256": "8a9941edaef3df705e1c7bb01b81f7b6600f60e25b7be8539f7d87e670a92370"
+    },
+    {
+      "version": "20261122014311",
+      "name": "pdl_schedule_visibility_and_calendar_readback",
+      "file": "20261122014311_pdl_schedule_visibility_and_calendar_readback.sql",
+      "bytes": 8920,
+      "sha256": "0dd457ee15f5ab9330148fc28b3264b3d6df81f9e257ef03300ec5ca48f9c2e0"
+    },
+    {
+      "version": "20261122142021",
+      "name": "pdl_exclude_past_same_day_slots",
+      "file": "20261122142021_pdl_exclude_past_same_day_slots.sql",
+      "bytes": 4292,
+      "sha256": "06ac4abddab7c9cadbdbb62bcf5854e2147debf436dfda75c769d5a485384e24"
+    },
+    {
+      "version": "20261123072051",
+      "name": "cp_tt_manual_ot_01_manual_submission_and_scoped_review",
+      "file": "20261123072051_cp_tt_manual_ot_01_manual_submission_and_scoped_review.sql",
+      "bytes": 12776,
+      "sha256": "2d000968bdb2f5476ceda735dfbe6c9f8b76f16639b0d96ab3b5e2a9d1ca5ba9"
+    },
+    {
+      "version": "20261123080322",
+      "name": "cp_tl_document_identity_order_01",
+      "file": "20261123080322_cp_tl_document_identity_order_01.sql",
+      "bytes": 14387,
+      "sha256": "45444ad9e15f67d7b4cd0d007966a8d5edf760fe9610eda94cf338a49ac265b1"
+    },
+    {
+      "version": "20261123081039",
+      "name": "cp_fueltrans_m7_ticket_number_allocator",
+      "file": "20261123081039_cp_fueltrans_m7_ticket_number_allocator.sql",
+      "bytes": 6759,
+      "sha256": "e5afa7ba82dd927ea71061b861c35c2595169afaf09c14d54a760238b5230db9"
+    },
+    {
+      "version": "20261123084003",
+      "name": "cp_tt_hr_ot_all_user_log_01",
+      "file": "20261123084003_cp_tt_hr_ot_all_user_log_01.sql",
+      "bytes": 4525,
+      "sha256": "c80d3fe5bfddc446cbe959d8909f6c1973c4e46930434dff42e1144ebd33b025"
+    },
+    {
+      "version": "20261123100000",
+      "name": "cp_tt_ojt_shared_identities",
+      "file": "20261123100000_cp_tt_ojt_shared_identities.sql",
+      "bytes": 24567,
+      "sha256": "4fb0df7d5746cf9d222c8c569e8a5824d6b1b86477d2728e842e5955bbb178fc"
+    },
+    {
+      "version": "20261123103806",
+      "name": "cp_tl_document_bulk_actions",
+      "file": "20261123103806_cp_tl_document_bulk_actions.sql",
+      "bytes": 28220,
+      "sha256": "86c1141f04b0a0aedd23238fd407a6666caaa8efd401577ac68bd67dcc53dd0c"
+    },
+    {
+      "version": "20261123130000",
+      "name": "cp_tt_ojt_employee_department_identity",
+      "file": "20261123130000_cp_tt_ojt_employee_department_identity.sql",
+      "bytes": 6925,
+      "sha256": "ede421f8f471d0af0952c467e72bc39e5e2584348d79641c79939885f3d0a68b"
+    },
+    {
+      "version": "20261123140000",
+      "name": "cp_tt_ojt_dropdown_identity",
+      "file": "20261123140000_cp_tt_ojt_dropdown_identity.sql",
+      "bytes": 13072,
+      "sha256": "eaaa76bbd2174a8f883667e22ffb8468444fcac00e022097104a0bae27bdfcf6"
+    },
+    {
+      "version": "20261123150000",
+      "name": "cp_tt_ojt_admin_record_management",
+      "file": "20261123150000_cp_tt_ojt_admin_record_management.sql",
+      "bytes": 8323,
+      "sha256": "94ed1c8509c89923b0dfe3ec2c80e3e7ed45b2f2e6c7ac2931d3e233683750a7"
+    },
+    {
+      "version": "20261123160000",
+      "name": "cp_tt_manual_ot_01_manual_submission_and_scoped_review",
+      "file": "20261123160000_cp_tt_manual_ot_01_manual_submission_and_scoped_review.sql",
+      "bytes": 12775,
+      "sha256": "edc0ff382fac12551ab5add4570477bf06103aae62babb31b035cb1a5765c251"
+    },
+    {
+      "version": "20261123170000",
+      "name": "cp_tt_hr_ot_all_user_log_01",
+      "file": "20261123170000_cp_tt_hr_ot_all_user_log_01.sql",
+      "bytes": 4523,
+      "sha256": "786a67b307af56eaa40c12e38dcf5b6ea170d918aa63601e381a3d16ff0741ee"
+    },
+    {
+      "version": "20261123180000",
+      "name": "cp_tt_bootstrap_ot_self_review_01",
+      "file": "20261123180000_cp_tt_bootstrap_ot_self_review_01.sql",
+      "bytes": 5439,
+      "sha256": "4d8d0c8244d9b93f1c78bab486d1ca2e005712ec76689941601a0102411b1a6a"
+    },
+    {
+      "version": "20261124050317",
+      "name": "cp_tt_deferred_foreground_clockout_01",
+      "file": "20261124050317_cp_tt_deferred_foreground_clockout_01.sql",
+      "bytes": 17056,
+      "sha256": "e020f12107219bb76a1049e3419202c213f1f149b7c11d6b227f510bb9502008"
+    },
+    {
+      "version": "20261124075640",
+      "name": "cp_oi_native_02f_legacy_read",
+      "file": "20261124075640_cp_oi_native_02f_legacy_read.sql",
+      "bytes": 4730,
+      "sha256": "abe091c68c9f2272637b498f9f3c13b7df5237e6d105c30532b27720fc36db36"
+    },
+    {
+      "version": "20261124100000",
+      "name": "cp_tt_ojt_auto_clockout_9h",
+      "file": "20261124100000_cp_tt_ojt_auto_clockout_9h.sql",
+      "bytes": 4708,
+      "sha256": "3e8e2ebf2f526a70dfe047a55dd3a5c0034c3d41c30856c8fcdd8ebcd4085a33"
+    },
+    {
+      "version": "20261124110118",
+      "name": "cp_oi_native_05a_operational_lifecycle",
+      "file": "20261124110118_cp_oi_native_05a_operational_lifecycle.sql",
+      "bytes": 15391,
+      "sha256": "d11e986eeebe7e5b57bf8b6f889e8f1bf10bac97268ec3d5be9a6b5f96605f9d"
+    },
+    {
+      "version": "20261124115432",
+      "name": "cp_agt_18b_workforce_capture_v1",
+      "file": "20261124115432_cp_agt_18b_workforce_capture_v1.sql",
+      "bytes": 3988,
+      "sha256": "b7da34085cc66d654eea393b318de5de4c5da1fc033d8bc98944935943ebc38f"
+    },
+    {
+      "version": "20261124121228",
+      "name": "cp_oi_native_07_confirmation_audit",
+      "file": "20261124121228_cp_oi_native_07_confirmation_audit.sql",
+      "bytes": 3809,
+      "sha256": "4003157dcb1cecb0697d19f23d6ba6b24cd88113c9b55d569349cead8df7ddaf"
+    },
+    {
+      "version": "20261124123100",
+      "name": "cp_agt_19a_operational_workforce",
+      "file": "20261124123100_cp_agt_19a_operational_workforce.sql",
+      "bytes": 133590,
+      "sha256": "d48bef037f8017c66b36d096219b85899e8c6163c08375c32cd111d8b179e465"
+    },
+    {
+      "version": "20261124124430",
+      "name": "cp_agt_19b_commercial_inventory",
+      "file": "20261124124430_cp_agt_19b_commercial_inventory.sql",
+      "bytes": 4425,
+      "sha256": "83fa07d6bb613e883f4c690fb81cd517c5f92160eae768a7c484c9e6331c35cd"
+    },
+    {
+      "version": "20261124124633",
+      "name": "cp_agt_19b_company_scope_binding",
+      "file": "20261124124633_cp_agt_19b_company_scope_binding.sql",
+      "bytes": 5863,
+      "sha256": "7a17013d74362bf6219a5d8814601b29a3e092e11c692a303e3322da01a730b5"
+    },
+    {
+      "version": "20261124125556",
+      "name": "cp_agt_19b_commercial_relationship_binding",
+      "file": "20261124125556_cp_agt_19b_commercial_relationship_binding.sql",
+      "bytes": 15657,
+      "sha256": "580b46a8f3596ac71612f6983aea09fa386324aff584ae2468dc4edf1f95ca82"
+    },
+    {
+      "version": "20261124130920",
+      "name": "cp_agt_19b_final_workforce_archive_parity",
+      "file": "20261124130920_cp_agt_19b_final_workforce_archive_parity.sql",
+      "bytes": 9170,
+      "sha256": "03529f3c108bf9076402909df56c0d06a176645a90d17bb9403a301b7fa8ab41"
+    },
+    {
+      "version": "20261124170000",
+      "name": "cp_tt_ot_creator_withdrawal",
+      "file": "20261124170000_cp_tt_ot_creator_withdrawal.sql",
+      "bytes": 5115,
+      "sha256": "678b8e85c41785015f0e190ea35b8c125a0334622b743efede83f3355e0f0456"
+    },
+    {
+      "version": "20261124180000",
+      "name": "cp_app_load_02_lightweight_timetracker_retrieval",
+      "file": "20261124180000_cp_app_load_02_lightweight_timetracker_retrieval.sql",
+      "bytes": 3704,
+      "sha256": "dbfec304389ff21ad1093ca09969b397d94b9eb9c4e5de07bf3e59bf466a1fe0"
+    },
+    {
+      "version": "20261124193000",
+      "name": "cp_tt_default_server_auto_clockout_9h",
+      "file": "20261124193000_cp_tt_default_server_auto_clockout_9h.sql",
+      "bytes": 15724,
+      "sha256": "8a6e303beee9eba4a06e06f5d5af3e612407d883b297e2022b74f210d0717fa4"
+    },
+    {
+      "version": "20261124203000",
+      "name": "cp_tt_admin_manual_clockout",
+      "file": "20261124203000_cp_tt_admin_manual_clockout.sql",
+      "bytes": 7703,
+      "sha256": "0a341757b8f1ddb345b712a5a9f00c4bc0f07365aa270bb2dfd404ab47746c51"
+    },
+    {
+      "version": "20261125004655",
+      "name": "cp_oi_native_08_documents",
+      "file": "20261125004655_cp_oi_native_08_documents.sql",
+      "bytes": 9340,
+      "sha256": "b3a002cef11928bf14f7d484e03c3fd897176b298ef71bcb838b07a286d3a2c5"
+    },
+    {
+      "version": "20261125005115",
+      "name": "cp_agt_19b5_authoritative_sources",
+      "file": "20261125005115_cp_agt_19b5_authoritative_sources.sql",
+      "bytes": 24511,
+      "sha256": "d6d5fc7c5a9cab8b5db0e2de30c43ccf2652a564ac2b5dd163d3aadd5a757e61"
+    },
+    {
+      "version": "20261125012603",
+      "name": "cp_tl_gm_approval_exemption",
+      "file": "20261125012603_cp_tl_gm_approval_exemption.sql",
+      "bytes": 53289,
+      "sha256": "d2417020aae9aa021386daba47966e94f923bfa57203cd7aba35f9476bfb93c7"
+    },
+    {
+      "version": "20261125014338",
+      "name": "cp_tl_large_save_02_capacity",
+      "file": "20261125014338_cp_tl_large_save_02_capacity.sql",
+      "bytes": 23963,
+      "sha256": "c1f66056a5c6770ebb4d977f37a677baf6eca1f3647853e3d4a2d11889d3d5ed"
+    },
+    {
+      "version": "20261125020000",
+      "name": "cp_tl_quotation_email_validation_01",
+      "file": "20261125020000_cp_tl_quotation_email_validation_01.sql",
+      "bytes": 14141,
+      "sha256": "799f8bd2e3542d861b892db4420b89adeddda2283efd24ed21f98336bc643c70"
+    },
+    {
+      "version": "20261125071129",
+      "name": "cp_tl_document_creator_identification_01",
+      "file": "20261125071129_cp_tl_document_creator_identification_01.sql",
+      "bytes": 15808,
+      "sha256": "c326a57e05a857ff6e03c893aee296706376dd2e81c529dfcbc527e9a9e42be8"
+    },
+    {
+      "version": "20261125090000",
+      "name": "cp_tt_admin_manual_clockin",
+      "file": "20261125090000_cp_tt_admin_manual_clockin.sql",
+      "bytes": 12772,
+      "sha256": "023ab99c826f18bc1f66861a924ff04975f16388f1df3069c1a58dd3c39988ec"
+    },
+    {
+      "version": "20261125100000",
+      "name": "cp_tt_auto_clockout_isolation",
+      "file": "20261125100000_cp_tt_auto_clockout_isolation.sql",
+      "bytes": 19694,
+      "sha256": "3340ba61dc49c1b8e342357b97d6b9e41ef5971703c620869d2982d59f7f6075"
+    },
+    {
+      "version": "20261125120000",
+      "name": "cp_tt_company_provisioning_workspace_scope",
+      "file": "20261125120000_cp_tt_company_provisioning_workspace_scope.sql",
+      "bytes": 10194,
+      "sha256": "55e2f246c0e0c27485dc992ba23f91abf5c04f1dd73ae8838458ffde5755316e"
+    },
+    {
+      "version": "20261125130000",
+      "name": "cp_tt_auto_clockout_reactivation",
+      "file": "20261125130000_cp_tt_auto_clockout_reactivation.sql",
+      "bytes": 12504,
+      "sha256": "ab6cec8983b5dd92ebae2c4850e431f818e615be1be972b588eaee3c8f7bc0ea"
+    },
+    {
+      "version": "20261125151922",
+      "name": "cp_tt_manual_ot_workspace_resolution_03a",
+      "file": "20261125151922_cp_tt_manual_ot_workspace_resolution_03a.sql",
+      "bytes": 3651,
+      "sha256": "de2bfd4a8b8c5ea533a22781670609f3cb1199a930c31116828aa9ade367825e"
+    },
+    {
+      "version": "20261126044952",
+      "name": "retire_apsyntra_timetracker_qa_account",
+      "file": "20261126044952_retire_apsyntra_timetracker_qa_account.sql",
+      "bytes": 7717,
+      "sha256": "daf8d57a7ae874ed7d65122cbae744aef82da7c8d400a6d31ac7a0eaa452722c"
+    },
+    {
+      "version": "20261126045855",
+      "name": "cp_tl_gm_direct_executive_approval",
+      "file": "20261126045855_cp_tl_gm_direct_executive_approval.sql",
+      "bytes": 31138,
+      "sha256": "a2c489ef884efcd1859de11a137d66249976acac7d1db9806b2f7963da682ea1"
+    },
+    {
+      "version": "20261126060708",
+      "name": "cp_tl_gm_06e_creator_approval_free",
+      "file": "20261126060708_cp_tl_gm_06e_creator_approval_free.sql",
+      "bytes": 34165,
+      "sha256": "183c67bbba12de00684fb51e1e1625791e053120cf1027aff5152b9d8bcc570f"
+    },
+    {
+      "version": "20261126072856",
+      "name": "tradelink_universal_edit_shared_save",
+      "file": "20261126072856_tradelink_universal_edit_shared_save.sql",
+      "bytes": 21959,
+      "sha256": "e7eaf299c7f252058fba63412e0984810b53d2832caf92c9221f54070a632ab5"
+    },
+    {
+      "version": "20261126075745",
+      "name": "cp_dda_fe_03a_prod_persistence_rpc",
+      "file": "20261126075745_cp_dda_fe_03a_prod_persistence_rpc.sql",
+      "bytes": 21263,
+      "sha256": "0f12ccd2384714311773a4fa1abef3e550596eabdade9a3746f5c9b215f6ebd5"
+    },
+    {
+      "version": "20261126082753",
+      "name": "tradelink_shared_projection_verification",
+      "file": "20261126082753_tradelink_shared_projection_verification.sql",
+      "bytes": 2289,
+      "sha256": "5bd1821bd47adb94db9ea6aeb7f9c94620dbc6265352abf65b51a1cd5c875898"
+    },
+    {
+      "version": "20261126090000",
+      "name": "cp_tt_active_clockin_scheduler_correction",
+      "file": "20261126090000_cp_tt_active_clockin_scheduler_correction.sql",
+      "bytes": 16376,
+      "sha256": "224a30059b898348a61bf06f381326233673b841fa09d68d1ac5f73277cb3bc4"
+    },
+    {
+      "version": "20261126093000",
+      "name": "cp_tl_shared_document_visibility_01",
+      "file": "20261126093000_cp_tl_shared_document_visibility_01.sql",
+      "bytes": 12577,
+      "sha256": "95d5e05e4db43dcec62bf069c85362e97f3f1918d4cb67f8634c468afbec29ea"
+    },
+    {
+      "version": "20261126093001",
+      "name": "cp_tl_gm_ar_reconciliation",
+      "file": "20261126093001_cp_tl_gm_ar_reconciliation.sql",
+      "bytes": 17097,
+      "sha256": "bd3786d469ddf5637b711c666e5d70fa5c6ba59f905b268198a1bf0a6f5ac133"
+    },
+    {
+      "version": "20261126100000",
+      "name": "cp_tt_admin_manual_clockin_scheduler_gate",
+      "file": "20261126100000_cp_tt_admin_manual_clockin_scheduler_gate.sql",
+      "bytes": 5696,
+      "sha256": "9a93b74fa270210d39486af089669b61f6a97572fb58b1fe8823b8b9cb9a5e57"
+    },
+    {
+      "version": "20261126110000",
+      "name": "cp_tt_admin_manual_attendance_hybrid",
+      "file": "20261126110000_cp_tt_admin_manual_attendance_hybrid.sql",
+      "bytes": 19256,
+      "sha256": "7e6a51f76f731551fc1d3ce802898e44511fb9119a2f642cf76583492069dbc9"
+    },
+    {
+      "version": "20261126120000",
+      "name": "cp_tt_duration_overtime",
+      "file": "20261126120000_cp_tt_duration_overtime.sql",
+      "bytes": 23735,
+      "sha256": "86b101e067dc443dec188b7607e015dd58d90ddb1d0fb0e95d5704a131dd79d9"
+    },
+    {
+      "version": "20261127013157",
+      "name": "cp_tl_opt_01_unified_server_document_repository",
+      "file": "20261127013157_cp_tl_opt_01_unified_server_document_repository.sql",
+      "bytes": 18000,
+      "sha256": "a512fc41377a5b6593e134a2e9c9a2d5c7cae1daaa7133b8e484a4b196d22d16"
+    },
+    {
+      "version": "20261127024948",
+      "name": "cp_tl_opt_01_cursor_validation_fix",
+      "file": "20261127024948_cp_tl_opt_01_cursor_validation_fix.sql",
+      "bytes": 13152,
+      "sha256": "70a1e91638ccae634ce77623096a8422582df194682f173791323310a25d9a09"
+    },
+    {
+      "version": "20261127100000",
+      "name": "cp_tt_ot_duration_approver_scope_and_manual_duration",
+      "file": "20261127100000_cp_tt_ot_duration_approver_scope_and_manual_duration.sql",
+      "bytes": 17608,
+      "sha256": "3ee8826ab7e6c1a226ddea81759e4a7d946ff4be9de6ae40afc4ee119eb1c607"
+    },
+    {
+      "version": "20261127110000",
+      "name": "cp_tt_ot_self_review_parity_02",
+      "file": "20261127110000_cp_tt_ot_self_review_parity_02.sql",
+      "bytes": 6762,
+      "sha256": "aa0b5e89102e79fa89a031ce00cfb702d7fcf5bc1a982c07aabcc08dcd62499e"
+    },
+    {
+      "version": "20261127113859",
+      "name": "cp_ms_crm_04a4_atomic_crud_recovery",
+      "file": "20261127113859_cp_ms_crm_04a4_atomic_crud_recovery.sql",
+      "bytes": 6734,
+      "sha256": "05b084a5a970375d976ae58609da7f2cd8555d3d2ae4982cc06ff214cc323154"
+    },
+    {
+      "version": "20261127120000",
+      "name": "cp_tl_opt_04_document_template_render_snapshots",
+      "file": "20261127120000_cp_tl_opt_04_document_template_render_snapshots.sql",
+      "bytes": 46214,
+      "sha256": "f983a56d01202aa8d0dc1bb18b682999e76e202216c1fb978bcf96f4f5aee15a"
+    },
+    {
+      "version": "20261127130720",
+      "name": "cp_board_group_view_coalesce_fix",
+      "file": "20261127130720_cp_board_group_view_coalesce_fix.sql",
+      "bytes": 5137,
+      "sha256": "d50d56ef9691bad1879c26decc9df30d50c4b23964d2317050aad6cd75ed54e4"
+    },
+    {
+      "version": "20261127151620",
+      "name": "cp_ms_crm_04c1_mrh_fx_http_extension",
+      "file": "20261127151620_cp_ms_crm_04c1_mrh_fx_http_extension.sql",
+      "bytes": 565,
+      "sha256": "3d785034504666dee17e8b5e9356f0626a151c51464821d4be3dfb1b6d79fc6f"
+    },
+    {
+      "version": "20261127152748",
+      "name": "cp_ms_crm_04c1_mrh_pricing_v1",
+      "file": "20261127152748_cp_ms_crm_04c1_mrh_pricing_v1.sql",
+      "bytes": 4097,
+      "sha256": "ac2b69d3809301b388e1cd6b85ff4ac523e7c979ceccccde73bef38a3ac64d09"
+    },
+    {
+      "version": "20261127152803",
+      "name": "cp_ms_crm_04c1_mrh_fx_snapshots",
+      "file": "20261127152803_cp_ms_crm_04c1_mrh_fx_snapshots.sql",
+      "bytes": 9155,
+      "sha256": "c38c2253df673d919fac68e68499d5bb2c163b6109a27759fcaf0811df3134ea"
+    },
+    {
+      "version": "20261127152809",
+      "name": "cp_ms_crm_04c1_mrh_pricing_persistence",
+      "file": "20261127152809_cp_ms_crm_04c1_mrh_pricing_persistence.sql",
+      "bytes": 10652,
+      "sha256": "6c249257d265fceb853f7f4a4510ac050cb006911678c8b146e460ee468aebd8"
+    },
+    {
+      "version": "20261127152815",
+      "name": "cp_ms_crm_04c1_mrh_pricing_interface",
+      "file": "20261127152815_cp_ms_crm_04c1_mrh_pricing_interface.sql",
+      "bytes": 8935,
+      "sha256": "8bde77124d2cc292a4bcfaf3b8663c0a725eec2119c713b1d43be30fe2d97848"
+    },
+    {
+      "version": "20261127160000",
+      "name": "cp_tt_shared_read_visibility",
+      "file": "20261127160000_cp_tt_shared_read_visibility.sql",
+      "bytes": 5199,
+      "sha256": "4439c4a6c4b6320a4da5e4313fa89c48ea1952b713e8497479c3bfbeed48858c"
+    },
+    {
+      "version": "20261127170000",
+      "name": "cp_tt_log_location_01a_hr_admin_gps_read",
+      "file": "20261127170000_cp_tt_log_location_01a_hr_admin_gps_read.sql",
+      "bytes": 5323,
+      "sha256": "f2b1081c08cdf7909332527e04daf70d75de8bf2b145e737d378c34f4fbdd94f"
+    },
+    {
+      "version": "20261127180000",
+      "name": "cp_tt_ot_edit_decision",
+      "file": "20261127180000_cp_tt_ot_edit_decision.sql",
+      "bytes": 6605,
+      "sha256": "420838e000b7931240211e66831dec57c1792d86463b5c29d369fd2a4a3728a4"
+    },
+    {
+      "version": "20261128121317",
+      "name": "cp_ms_crm_04c1b_mrh_fx_acquisition",
+      "file": "20261128121317_cp_ms_crm_04c1b_mrh_fx_acquisition.sql",
+      "bytes": 7278,
+      "sha256": "25dea15a668a2eb7691cd716ab750f618db8a3489367142d7b81492df6bc397f"
+    },
+    {
+      "version": "20261128130403",
+      "name": "cp_ms_crm_05a_mrh_pricing_board_projection",
+      "file": "20261128130403_cp_ms_crm_05a_mrh_pricing_board_projection.sql",
+      "bytes": 4295,
+      "sha256": "5af07c8f5cccefadd996e55304556997fbf9dd26594bf15ddbdf7f3e2a319650"
+    },
+    {
+      "version": "20261128151659",
+      "name": "cp_ms_crm_05d2a_mrh_procurement",
+      "file": "20261128151659_cp_ms_crm_05d2a_mrh_procurement.sql",
+      "bytes": 17768,
+      "sha256": "fd6727fa1ccdba4bd4a23c28c4beac3524b229f489d624a7f27571f37806c52b"
+    },
+    {
+      "version": "20261128154448",
+      "name": "cp_ms_crm_05d2c_mrh_procurement_client_po",
+      "file": "20261128154448_cp_ms_crm_05d2c_mrh_procurement_client_po.sql",
+      "bytes": 747,
+      "sha256": "9133aaa89875d7022744c112d2d9baec8618568c713518a7ca6088b3e4603a92"
+    },
+    {
+      "version": "20261128173413",
+      "name": "cp_ms_crm_06a_forex_board",
+      "file": "20261128173413_cp_ms_crm_06a_forex_board.sql",
+      "bytes": 7119,
+      "sha256": "8abf4a8a76a72af3365d06247102309da586c75d9688d9af0d94d82c792cfdd8"
+    },
+    {
+      "version": "20261128183855",
+      "name": "cp_ms_crm_07a_mrh_quote_pricing",
+      "file": "20261128183855_cp_ms_crm_07a_mrh_quote_pricing.sql",
+      "bytes": 11097,
+      "sha256": "7b4ab37612850b93597b2fa646bcb30e0e557027500ead96a07ba9974e7246cf"
+    },
+    {
+      "version": "20261129110000",
+      "name": "cp_ms_crm_10b_legacy_formula_parity",
+      "file": "20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql",
+      "bytes": 8405,
+      "sha256": "79e789ba32deb1d2bd43b61fec5518be267dcac347b691d720695a575e834f6c"
+    },
+    {
+      "version": "20261129121409",
+      "name": "cp_ms_crm_10b_legacy_formula_parity",
+      "file": "20261129121409_cp_ms_crm_10b_legacy_formula_parity.sql",
+      "bytes": 8405,
+      "sha256": "79e789ba32deb1d2bd43b61fec5518be267dcac347b691d720695a575e834f6c"
+    },
+    {
+      "version": "20261129124430",
+      "name": "cp_tt_crm_01a2_atomic_custody",
+      "file": "20261129124430_cp_tt_crm_01a2_atomic_custody.sql",
+      "bytes": 16086,
+      "sha256": "b15eb5816ec845eba2b71107333461eb8db98dea78e5de75c311ceb7c703d7df"
+    },
+    {
+      "version": "20261129131650",
+      "name": "cp_ms_crm_10c_live_pricing_projection",
+      "file": "20261129131650_cp_ms_crm_10c_live_pricing_projection.sql",
+      "bytes": 6708,
+      "sha256": "7c8cc3f030d6fc4b94e8bff18e312dbdde6af649bbf8bc91ec62e46ef0417e1e"
+    },
+    {
+      "version": "20261130020604",
+      "name": "cp_tt_crm_01a4_terminal_conflict",
+      "file": "20261130020604_cp_tt_crm_01a4_terminal_conflict.sql",
+      "bytes": 4193,
+      "sha256": "e10f8d65277ab44919ac9a5a580e8236c6ccdff6d569b5c3689859b63deefa3f"
+    },
+    {
+      "version": "20261130040758",
+      "name": "cp_tt_crm_03a_role_policy",
+      "file": "20261130040758_cp_tt_crm_03a_role_policy.sql",
+      "bytes": 40040,
+      "sha256": "08414659be7c5c12e86fd8252fd657419c255c039104455922d8667c2a1d8989"
+    },
+    {
+      "version": "20261130082218",
+      "name": "cp_native_access_split_02d_domain_contract",
+      "file": "20261130082218_cp_native_access_split_02d_domain_contract.sql",
+      "bytes": 11678,
+      "sha256": "2d5e6ceb223b37bca5a85289bc34a467e2b6ecd6206e86ce4f7674cd89c363bb"
+    },
+    {
+      "version": "20261130093737",
+      "name": "cp_native_access_split_02d2_effective_entry",
+      "file": "20261130093737_cp_native_access_split_02d2_effective_entry.sql",
+      "bytes": 23973,
+      "sha256": "f0fe62150dea4da2cc83480bad89ff0d2c80742886878abdaf07aee7a14f8637"
+    },
+    {
+      "version": "20261130102031",
+      "name": "cp_native_access_split_02d4_additional_canonical_boards",
+      "file": "20261130102031_cp_native_access_split_02d4_additional_canonical_boards.sql",
+      "bytes": 11494,
+      "sha256": "d84934b2f5488bb1aa48c3012fc07129927719f0bec214f5518c8a8c5218719a"
+    },
+    {
+      "version": "20261130110431",
+      "name": "cp_native_access_split_02d6_material_ordinary_entry",
+      "file": "20261130110431_cp_native_access_split_02d6_material_ordinary_entry.sql",
+      "bytes": 7282,
+      "sha256": "b368f3444377abc9b22a0c6e96f2824f1354d4e7d303a5923eab66679063c73f"
+    },
+    {
+      "version": "20261201032022",
+      "name": "cp_ee_crm_01b4_scoped_role_sync",
+      "file": "20261201032022_cp_ee_crm_01b4_scoped_role_sync.sql",
+      "bytes": 2882,
+      "sha256": "ee110de9f890aa3633e3745b275c8af5eadf9ef5aefdba507d511af5760c86f0"
+    },
+    {
+      "version": "20261201051446",
+      "name": "cp_ee_crm_02a3_canonical_directory",
+      "file": "20261201051446_cp_ee_crm_02a3_canonical_directory.sql",
+      "bytes": 16533,
+      "sha256": "b9b1abe4b39155692ec7eac16a0f6174cdd9b306e612ca2a64d8622fe9b756a0"
+    },
+    {
+      "version": "20261201174302",
+      "name": "cp_ee_crm_03_scoring",
+      "file": "20261201174302_cp_ee_crm_03_scoring.sql",
+      "bytes": 2709,
+      "sha256": "c1c7fba58943acee3288675ded4a711c9264a2d7e83deda6a89a0cc342600a6b"
+    },
+    {
+      "version": "20261201174314",
+      "name": "cp_ee_crm_03_versioned_persistence",
+      "file": "20261201174314_cp_ee_crm_03_versioned_persistence.sql",
+      "bytes": 29028,
+      "sha256": "9454c19288694722a53e082468460d97445f4393a38f0147ac0bf4c6853cbdac"
+    },
+    {
+      "version": "20261201174323",
+      "name": "cp_ee_crm_03_period_seed",
+      "file": "20261201174323_cp_ee_crm_03_period_seed.sql",
+      "bytes": 726,
+      "sha256": "3c0fbc1bdca0b799947e26cc4a8824e97cd34b774f9e949adc4c2142b43b0fdf"
+    },
+    {
+      "version": "20261201210000",
+      "name": "cp_lrm_01_native_leave_foundation",
+      "file": "20261201210000_cp_lrm_01_native_leave_foundation.sql",
+      "bytes": 21856,
+      "sha256": "04c0c76e1b97cf89e8f70010a89b51acb15cd303e715155226d4a51971c7f8ef"
+    },
+    {
+      "version": "20261201230000",
+      "name": "cp_lrm_02_system_admin_delegated_filing",
+      "file": "20261201230000_cp_lrm_02_system_admin_delegated_filing.sql",
+      "bytes": 5116,
+      "sha256": "f0b9e39692ebec5b9aacead5b6b6c84156779aa58cb5d6d672a083138eb8f3e3"
+    },
+    {
+      "version": "20261202000000",
+      "name": "cp_tt_ot_separate_actor_attribution",
+      "file": "20261202000000_cp_tt_ot_separate_actor_attribution.sql",
+      "bytes": 1287,
+      "sha256": "f76c3924a3cdb9a317a5cd630c068e673e540138cc6e7e57ab2360a9bf561f51"
+    },
+    {
+      "version": "20261202010000",
+      "name": "cp_tt_admin_department_catalog_validation",
+      "file": "20261202010000_cp_tt_admin_department_catalog_validation.sql",
+      "bytes": 10974,
+      "sha256": "b763663077dfda1fc19f5efccef21d7b73ddbad1ee727035ff9cdfc1197aa2e1"
+    },
+    {
+      "version": "20261202110000",
+      "name": "cp_tl_account_approval_01",
+      "file": "20261202110000_cp_tl_account_approval_01.sql",
+      "bytes": 37873,
+      "sha256": "25df4c5069867facaedbeb35416b9481407690bf65a15a769ed5be18ebda8ba8"
+    },
+    {
+      "version": "20261202183000",
+      "name": "cp_tt_ojt_attendance_parity",
+      "file": "20261202183000_cp_tt_ojt_attendance_parity.sql",
+      "bytes": 20720,
+      "sha256": "b27c8d13985558344085b85bd555b83d0dba790476885169f9fb49546b9afd3b"
+    },
+    {
+      "version": "20261203031632",
+      "name": "cp_tt_ot_bootstrap_self_review_recovery",
+      "file": "20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql",
+      "bytes": 2394,
+      "sha256": "0b20a8ff4356a42bb22ffc11c16a900cb62fd50cae8e7f457c43092f8a79a1f0"
+    },
+    {
+      "version": "20261203090000",
+      "name": "cp_tt_ot_overnight_01",
+      "file": "20261203090000_cp_tt_ot_overnight_01.sql",
+      "bytes": 16428,
+      "sha256": "7c1f11b46472ce7baa7bdc79585be29ccc00301dd8f289077af8c90371250ae6"
+    },
+    {
+      "version": "20261203091000",
+      "name": "cp_tt_ot_bootstrap_self_review_recovery",
+      "file": "20261203091000_cp_tt_ot_bootstrap_self_review_recovery.sql",
+      "bytes": 1463,
+      "sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5"
+    },
+    {
+      "version": "20261203100000",
+      "name": "cp_tt_ot_overnight_01a_admin_current_day",
+      "file": "20261203100000_cp_tt_ot_overnight_01a_admin_current_day.sql",
+      "bytes": 3509,
+      "sha256": "73b1795d9e778b1b6ed69855c55b4e6694c83c3557694d118c511eefc52f441d"
+    },
+    {
+      "version": "20261203120000",
+      "name": "cp_tt_ot_overnight_01b_multiple_intervals",
+      "file": "20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql",
+      "bytes": 10090,
+      "sha256": "83af4527631533d835bc2ba242f9ea4319da98c388cb7f44b40da74d7711bd48"
+    },
+    {
+      "version": "20261203130000",
+      "name": "cp_tt_ot_no_cutoff_attendance_sync",
+      "file": "20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql",
+      "bytes": 39795,
+      "sha256": "7b0624ac1ab5e2ee86d3b71718938bba37027349cbfc2561f808749ad0c9d8f5"
+    },
+    {
+      "version": "20261203140000",
+      "name": "cp_tt_hr_attendance_admin_and_corrections",
+      "file": "20261203140000_cp_tt_hr_attendance_admin_and_corrections.sql",
+      "bytes": 21176,
+      "sha256": "5fff6f37ba95e0ff6aead8c2797c919020cfec8c3d669f0c0d506b8c2926c97c"
+    },
+    {
+      "version": "20261203150000",
+      "name": "cp_tt_admin_ot_no_cutoff",
+      "file": "20261203150000_cp_tt_admin_ot_no_cutoff.sql",
+      "bytes": 6996,
+      "sha256": "8650da1bedf73595bf26dcf206b75220c5f08648d4edb89748ce746435fe9f5e"
+    },
+    {
+      "version": "20261203150800",
+      "name": "cp_ft_dropdown_01b_shared_saved_account_catalog",
+      "file": "20261203150800_cp_ft_dropdown_01b_shared_saved_account_catalog.sql",
+      "bytes": 4997,
+      "sha256": "beb73a2c1053db141bb6268e102546df9f9d51fcc805d20708ebb807a69d029a"
+    },
+    {
+      "version": "20261203160000",
+      "name": "cp_tt_ot_edit_delete_exact_minutes",
+      "file": "20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql",
+      "bytes": 23940,
+      "sha256": "41c94613a3279142c11673479152ae1b00d227aaffaf9d70b591604475c647fc"
+    },
+    {
+      "version": "20261203170000",
+      "name": "cp_tt_ot_interns_hr_notifications",
+      "file": "20261203170000_cp_tt_ot_interns_hr_notifications.sql",
+      "bytes": 19366,
+      "sha256": "ef145a97ba7b42ff10d9b3510258964c7e9f369fa00424c63c4dbf1ca9a26932"
+    },
+    {
+      "version": "20261203180000",
+      "name": "cp_tt_ojt_ot_edit_delete",
+      "file": "20261203180000_cp_tt_ojt_ot_edit_delete.sql",
+      "bytes": 9733,
+      "sha256": "e026a4eae37ff09a2f364b65097797e2ab3c0ae0b5f0111574066a4e2cf03ca2"
+    },
+    {
+      "version": "20261204042120",
+      "name": "cp_oi_ui_01b2_historical_details",
+      "file": "20261204042120_cp_oi_ui_01b2_historical_details.sql",
+      "bytes": 8014,
+      "sha256": "59eaf2bea9b7322d72bf0594435deb0c4479f6528efcb0c5d57ef2c8f58862de"
+    },
+    {
+      "version": "20261204105716",
+      "name": "cp_crm_teams_03a1_organizational_persistence",
+      "file": "20261204105716_cp_crm_teams_03a1_organizational_persistence.sql",
+      "bytes": 10130,
+      "sha256": "c5e04721d5464a5af7a6945643b2babed07405a091f32af452772749bcf41d56"
+    },
+    {
+      "version": "20261204143830",
+      "name": "cp_ee_crm_04a_scoped_organization",
+      "file": "20261204143830_cp_ee_crm_04a_scoped_organization.sql",
+      "bytes": 6899,
+      "sha256": "15f14a0fbabb7f80f676a98970839a1ffafbe499243a0d6ad33c33feb9300ff8"
+    },
+    {
+      "version": "20261205090000",
+      "name": "cp_tt_avatars_01_workspace_member_avatars",
+      "file": "20261205090000_cp_tt_avatars_01_workspace_member_avatars.sql",
+      "bytes": 2407,
+      "sha256": "17d9c985a21347539813245b1cb913ad0788e8325d85b43492a67aac5ccb6b7d"
+    },
+    {
+      "version": "20261205093000",
+      "name": "cp_ft_stations_01_station_manager",
+      "file": "20261205093000_cp_ft_stations_01_station_manager.sql",
+      "bytes": 20571,
+      "sha256": "dad0e4a54c061f9827ae3e5af5ef23e5a5c6f5255ce02bd00d7b22d073f3bd1f"
+    },
+    {
+      "version": "20261205110000",
+      "name": "cp_ft_analytics_01_analytics_audit",
+      "file": "20261205110000_cp_ft_analytics_01_analytics_audit.sql",
+      "bytes": 11335,
+      "sha256": "e36d4135a41a6b09a1d80f6008228a783f885642b459f6e05eff775430ef46cc"
+    },
+    {
+      "version": "20261205153336",
+      "name": "cp_tt_ot_cumulative_exact_minutes",
+      "file": "20261205153336_cp_tt_ot_cumulative_exact_minutes.sql",
+      "bytes": 41079,
+      "sha256": "3a100d5b09526ca8101339e7306ce44ffe7ee21ba4b3c7db67dcfebaaad57d44"
+    },
+    {
+      "version": "20261206053624",
+      "name": "cp_inv_crm_02a_inventory_foundation",
+      "file": "20261206053624_cp_inv_crm_02a_inventory_foundation.sql",
+      "bytes": 18328,
+      "sha256": "9b1be8b5348f03137225146e44434d3f8941e40876d5ae748e3545aadebfe9bc"
+    },
+    {
+      "version": "20261206095414",
+      "name": "cp_inv_crm_03a_transaction_engine",
+      "file": "20261206095414_cp_inv_crm_03a_transaction_engine.sql",
+      "bytes": 58367,
+      "sha256": "d0afc6d08b4e05a9868132ee7f4b11763082c65db8372dc659e58aa9f264b4cd"
+    },
+    {
+      "version": "20261206120037",
+      "name": "cp_inv_crm_04a_purchasing",
+      "file": "20261206120037_cp_inv_crm_04a_purchasing.sql",
+      "bytes": 35313,
+      "sha256": "024c60c292be38aef9c7728716e0996cd6675363dfdc33d3c46f7b60d2e5258c"
+    },
+    {
+      "version": "20261206154412",
+      "name": "cp_inv_crm_05a_native_reporting_stocktake",
+      "file": "20261206154412_cp_inv_crm_05a_native_reporting_stocktake.sql",
+      "bytes": 33507,
+      "sha256": "0138f2f7e8f392025c2d1344091f7ac7fd326b8984874943e3120a97a7aa8a04"
+    },
+    {
+      "version": "20261207100000",
+      "name": "cp_crm_teams_07_ojt_identities",
+      "file": "20261207100000_cp_crm_teams_07_ojt_identities.sql",
+      "bytes": 7504,
+      "sha256": "a921b65f44867439425cc1f0d6d8b5e48a4e585aa3ebd97c1a8e33b15b5f101b"
+    },
+    {
+      "version": "20261207110000",
+      "name": "cp_chatroom_01b_persistent_messaging",
+      "file": "20261207110000_cp_chatroom_01b_persistent_messaging.sql",
+      "bytes": 17537,
+      "sha256": "e3e4e693b651d721d7efa43aa71004e913529405b46c649b087b7341f711c270"
+    },
+    {
+      "version": "20261207120000",
+      "name": "cp_tt_late_policy_01",
+      "file": "20261207120000_cp_tt_late_policy_01.sql",
+      "bytes": 11500,
+      "sha256": "b80905f6856ad34e082cc55c9975001b3fb103918103231de3b768353fa69938"
+    },
+    {
+      "version": "20261207130000",
+      "name": "cp_ft_roles_01_role_configuration",
+      "file": "20261207130000_cp_ft_roles_01_role_configuration.sql",
+      "bytes": 14257,
+      "sha256": "226a6bed9f51186c94bfc0cd62b066a6f4d0d125116ce664b0e8c8ab89a3ac49"
+    },
+    {
+      "version": "20261207140000",
+      "name": "cp_tt_visibility_01_workspace_wide",
+      "file": "20261207140000_cp_tt_visibility_01_workspace_wide.sql",
+      "bytes": 8920,
+      "sha256": "57aed01e8d5e063dd56b2527e375204f9338a4a3e453d4d6299b26371dd8b5c9"
+    },
+    {
+      "version": "20261207150000",
+      "name": "cp_chatroom_01c_management",
+      "file": "20261207150000_cp_chatroom_01c_management.sql",
+      "bytes": 21242,
+      "sha256": "44ce4474d2f3a0eb58e28fabd60ef1a1cd50dc8fe04584cd5aff31b69be25c9f"
+    },
+    {
+      "version": "20261207160000",
+      "name": "cp_chatroom_01d_batch_participants",
+      "file": "20261207160000_cp_chatroom_01d_batch_participants.sql",
+      "bytes": 4685,
+      "sha256": "9546113757c81b37604901769ebf74d0700c3a708bca9c92430be73f4c0ff55c"
+    },
+    {
+      "version": "20261207170000",
+      "name": "cp_chatroom_01e_media",
+      "file": "20261207170000_cp_chatroom_01e_media.sql",
+      "bytes": 12082,
+      "sha256": "c55a42117f86f2da68d16024296e2390907dc1154703272d95fa297cfd7e7578"
+    },
+    {
+      "version": "20261208000000",
+      "name": "cp_tt_late_policy_02_stored_threshold",
+      "file": "20261208000000_cp_tt_late_policy_02_stored_threshold.sql",
+      "bytes": 4863,
+      "sha256": "d6793a309daa88d6ad043d9e4215fc12ea6e09a0a3fb212ea10dd298c9805cc0"
+    },
+    {
+      "version": "20261208010000",
+      "name": "cp_tt_late_policy_03_ot_after_shift",
+      "file": "20261208010000_cp_tt_late_policy_03_ot_after_shift.sql",
+      "bytes": 7152,
+      "sha256": "e4ff7c0c49552d88b27cba1f96a8e1b6552201df2e78599c9a00a4b638b44747"
+    },
+    {
+      "version": "20261208020000",
+      "name": "cp_tt_late_policy_04_ot_start",
+      "file": "20261208020000_cp_tt_late_policy_04_ot_start.sql",
+      "bytes": 11838,
+      "sha256": "9534659e3c2623f841468de0a902d5d1991a155ae9eae42664121f6c90252bc7"
+    },
+    {
+      "version": "20261208021027",
+      "name": "intracom_core_persistence_cp_intracom_native_01a",
+      "file": "20261208021027_intracom_core_persistence_cp_intracom_native_01a.sql",
+      "bytes": 19779,
+      "sha256": "8d1f8d4d44768ceb7c5c7fef9c23b72a44403038c64845cfeb704d701f40e663"
+    },
+    {
+      "version": "20261208021107",
+      "name": "intracom_core_read_cp_intracom_native_01a",
+      "file": "20261208021107_intracom_core_read_cp_intracom_native_01a.sql",
+      "bytes": 14260,
+      "sha256": "0cdbf192de7d6341316953e20230118a86566754e30ac9ecce4796cd2f55e23e"
+    },
+    {
+      "version": "20261208024009",
+      "name": "intracom_signed_rpc_cp_intracom_native_01a",
+      "file": "20261208024009_intracom_signed_rpc_cp_intracom_native_01a.sql",
+      "bytes": 14828,
+      "sha256": "7caea266ff5481b40688e08a4543ed74eef0a10147a52b942cba86e3d946b4bd"
+    },
+    {
+      "version": "20261208024100",
+      "name": "cp_shell_04_workspace_app_order",
+      "file": "20261208024100_cp_shell_04_workspace_app_order.sql",
+      "bytes": 4214,
+      "sha256": "d58a87b4e00b1cf7c3c77e87793d9c5c39b7bf75ca48cc2c3fe4d017e86e9b56"
+    },
+    {
+      "version": "20261208024123",
+      "name": "intracom_directory_reconciliation_cp_intracom_native_01a",
+      "file": "20261208024123_intracom_directory_reconciliation_cp_intracom_native_01a.sql",
+      "bytes": 6351,
+      "sha256": "30f735c3938d9b2bc761ab3deef193a992580a22bd990233db528c54b81c9082"
+    },
+    {
+      "version": "20261208024930",
+      "name": "intracom_ga_canonical_identity_cp_intracom_native_01a",
+      "file": "20261208024930_intracom_ga_canonical_identity_cp_intracom_native_01a.sql",
+      "bytes": 2701,
+      "sha256": "b58936e98329dfc6d315dfe2f7a6237f67138f96e55f0b56ef62f7dbbef5d42c"
+    },
+    {
+      "version": "20261208040000",
+      "name": "cp_tt_ot_max_20_hours",
+      "file": "20261208040000_cp_tt_ot_max_20_hours.sql",
+      "bytes": 5410,
+      "sha256": "d41f534c445a44245b6bf75ee7268bb40d052db32f7435e3bf90032baaf2dfa1"
+    },
+    {
+      "version": "20261208072142",
+      "name": "cp_pl_pde_01h_uat_2b_foundation",
+      "file": "20261208072142_cp_pl_pde_01h_uat_2b_foundation.sql",
+      "bytes": 70699,
+      "sha256": "238f77d146b8a4dcee7fd6d9bda38654cf41a3c837db40682bd0be4ffd69309b"
+    },
+    {
+      "version": "20261208072209",
+      "name": "cp_pl_pde_01h_uat_2b_signed_registry",
+      "file": "20261208072209_cp_pl_pde_01h_uat_2b_signed_registry.sql",
+      "bytes": 44824,
+      "sha256": "e5507e251f3fba17088c54ec1915fba8fcf5ce9f94a431f174bbee693b71d474"
+    },
+    {
+      "version": "20261208072227",
+      "name": "cp_pl_pde_01h_uat_2b_access_management",
+      "file": "20261208072227_cp_pl_pde_01h_uat_2b_access_management.sql",
+      "bytes": 9799,
+      "sha256": "acbebd95e38ac46a9d9f90612a79d7edbcbfff01542af739967879dfbdee273f"
+    },
+    {
+      "version": "20261208072246",
+      "name": "cp_pl_pde_01h_uat_2b_launch_configuration",
+      "file": "20261208072246_cp_pl_pde_01h_uat_2b_launch_configuration.sql",
+      "bytes": 15521,
+      "sha256": "471c1dde98a5e62d49bc2952a98cac536a63120e4674a9211ebf7894e2cc876e"
+    },
+    {
+      "version": "20261208132343",
+      "name": "cp_pl_pde_01h_uat_2c1_native_intake",
+      "file": "20261208132343_cp_pl_pde_01h_uat_2c1_native_intake.sql",
+      "bytes": 14297,
+      "sha256": "67d723ef976df55cab3df28cdecafe27031ad49bf0d65f4ee8c2135cbe950541"
+    },
+    {
+      "version": "20261208132404",
+      "name": "cp_pl_pde_01h_uat_2c1_native_lifecycle",
+      "file": "20261208132404_cp_pl_pde_01h_uat_2c1_native_lifecycle.sql",
+      "bytes": 18600,
+      "sha256": "ebb9ef94d7867c479fe72adb886fa6a787fb2f263da51c4a8e7937cc4aa59ee6"
+    },
+    {
+      "version": "20261208135043",
+      "name": "cp_intracom_native_01a1_ordinary_posting_roster",
+      "file": "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+      "bytes": 375,
+      "sha256": "95837bea42cee2146bdef3936a2cfb73f0527ffc2a0e5c8fa807629776b67694"
+    },
+    {
+      "version": "20261209000000",
+      "name": "intracom_command_receipt_recovery_cp_intracom_native_01b",
+      "file": "20261209000000_intracom_command_receipt_recovery_cp_intracom_native_01b.sql",
+      "bytes": 2620,
+      "sha256": "56204213bb8da8e5728d355785dc4951ecde0e06e318046d7424aa7cf7c6cdc3"
+    },
+    {
+      "version": "20261209021002",
+      "name": "cp_pl_pde_01h_uat_2c3_client_detail_projection",
+      "file": "20261209021002_cp_pl_pde_01h_uat_2c3_client_detail_projection.sql",
+      "bytes": 8380,
+      "sha256": "83e304d5b2852eb11f80059c180499c45c5349dcc9ec681eea2d5392d2dd354e"
+    },
+    {
+      "version": "20261209051711",
+      "name": "cp_pl_pde_01h_uat_2c5a_engineering_foundation",
+      "file": "20261209051711_cp_pl_pde_01h_uat_2c5a_engineering_foundation.sql",
+      "bytes": 14141,
+      "sha256": "d4671119abae94e8d6d609381b01817cbdf321a53fc6c67ce02c24a695a140f0"
+    },
+    {
+      "version": "20261209060152",
+      "name": "cp_pl_pde_01h_uat_2c5b_engineering_lifecycle",
+      "file": "20261209060152_cp_pl_pde_01h_uat_2c5b_engineering_lifecycle.sql",
+      "bytes": 20660,
+      "sha256": "9a849255a764dba08dbcfc276f3c375a3fdead7a51f29e5f23c40b74a2f4c9bf"
+    },
+    {
+      "version": "20261209071044",
+      "name": "cp_chatroom_01g_voice_calls",
+      "file": "20261209071044_cp_chatroom_01g_voice_calls.sql",
+      "bytes": 13545,
+      "sha256": "baa5156ec205ed5ec96975a2f6a7ce72cc7996785feafb42687c03628b6e4180"
+    },
+    {
+      "version": "20261209071108",
+      "name": "cp_chatroom_01g_voice_signaling",
+      "file": "20261209071108_cp_chatroom_01g_voice_signaling.sql",
+      "bytes": 7496,
+      "sha256": "368822e2fb31827d4d9f29a9e30e82151cfb1ba2a87f43c41d060c8c3040b099"
+    },
+    {
+      "version": "20261209072939",
+      "name": "cp_pl_pde_01h_uat_2c6a_boq_read",
+      "file": "20261209072939_cp_pl_pde_01h_uat_2c6a_boq_read.sql",
+      "bytes": 16297,
+      "sha256": "34567d86baf6a8af96137d4ee48fe024ddf7d481c73435b59cdb66567c645636"
+    },
+    {
+      "version": "20261209083929",
+      "name": "cp_pl_pde_01h_uat_2c6b_boq_line_lifecycle",
+      "file": "20261209083929_cp_pl_pde_01h_uat_2c6b_boq_line_lifecycle.sql",
+      "bytes": 20601,
+      "sha256": "cffc0c8a99a15f0075ab4d25d8bdfc46af409b07c76ad825ef5aa7a54c3fd962"
+    },
+    {
+      "version": "20261209085646",
+      "name": "cp_db_cpu_19a_attendance_revision_conflict_prelock",
+      "file": "20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql",
+      "bytes": 5208,
+      "sha256": "3748fee815c382163821926cfe601e559773cbea0133b2fbe8a4fa79303729ca"
+    },
+    {
+      "version": "20261209093908",
+      "name": "cp_db_cpu_20a_workspace_context_single_resolution",
+      "file": "20261209093908_cp_db_cpu_20a_workspace_context_single_resolution.sql",
+      "bytes": 6003,
+      "sha256": "929bbb78be329858664621455bb620b7b8947219e7d68c86eebf39523fa14b74"
+    },
+    {
+      "version": "20261209094020",
+      "name": "cp_pl_pde_01h_uat_2c6c_boq_commercial",
+      "file": "20261209094020_cp_pl_pde_01h_uat_2c6c_boq_commercial.sql",
+      "bytes": 12501,
+      "sha256": "dbc10246307075b5eef49e31e08d73198dbcaa5cf6313c0e7168263e49197af5"
+    },
+    {
+      "version": "20261209094615",
+      "name": "cp_frt_request_optional_payee",
+      "file": "20261209094615_cp_frt_request_optional_payee.sql",
+      "bytes": 8519,
+      "sha256": "5c030a568a0afc7534006bb67cec32f12bf742520d9d8b57b5f7e6136ff1b920"
+    },
+    {
+      "version": "20261209140100",
+      "name": "cp_chatroom_01h_retire_calls",
+      "file": "20261209140100_cp_chatroom_01h_retire_calls.sql",
+      "bytes": 1734,
+      "sha256": "a6b185bcb6adca391a2b3c471006b629c947c0d2ec3855bb3b4ddd2c437d654c"
+    },
+    {
+      "version": "20261209152708",
+      "name": "cp_pl_pde_01h_uat_2c6d_boq_bulk",
+      "file": "20261209152708_cp_pl_pde_01h_uat_2c6d_boq_bulk.sql",
+      "bytes": 18837,
+      "sha256": "d2daccf7025cdd8902fd24baf25aaf35d5613f0779c28acff656153d53500f0c"
+    },
+    {
+      "version": "20261210020838",
+      "name": "cp_pl_pde_completion_01_catalog",
+      "file": "20261210020838_cp_pl_pde_completion_01_catalog.sql",
+      "bytes": 42646,
+      "sha256": "90046978e08d3776ade9588d9e3b810deb58a5a3364f4f302ab0cf147e8b9a50"
+    },
+    {
+      "version": "20261210023703",
+      "name": "cp_intracom_06a1_follow_read_notification",
+      "file": "20261210023703_cp_intracom_06a1_follow_read_notification.sql",
+      "bytes": 15393,
+      "sha256": "832357cbe53d37a893e1b62b70103e937959b4bda713ee731caffd13533c4bbf"
+    },
+    {
+      "version": "20261210040000",
+      "name": "cp_intracom_06a2_notification_inbox",
+      "file": "20261210040000_cp_intracom_06a2_notification_inbox.sql",
+      "bytes": 17391,
+      "sha256": "b67cb42e39df26fc91887f88464934dcfffc2d3f8b3d7456a081a981f33bcd20"
+    },
+    {
+      "version": "20261210041500",
+      "name": "cp_tl_shared_visibility_02",
+      "file": "20261210041500_cp_tl_shared_visibility_02.sql",
+      "bytes": 7613,
+      "sha256": "27b78779b19fe1b252e68423f03043ad967d89a20f7534b76dbabf7f5c53bb6e"
+    },
+    {
+      "version": "20261210075059",
+      "name": "cp_wt_cert_01a_task_management",
+      "file": "20261210075059_cp_wt_cert_01a_task_management.sql",
+      "bytes": 11339,
+      "sha256": "550550df3450246eadcf4f20da16a753add3ee8ab60edf7a085f8c381ee78e50"
+    },
+    {
+      "version": "20261210075217",
+      "name": "cp_pl_pde_nav_01b_team",
+      "file": "20261210075217_cp_pl_pde_nav_01b_team.sql",
+      "bytes": 4848,
+      "sha256": "1fd3187c94aa7ad9279f1572c983944be713692de8a5efdb1defce8960730e09"
+    },
+    {
+      "version": "20261210080000",
+      "name": "cp_tt_shift_ot_pay_policy",
+      "file": "20261210080000_cp_tt_shift_ot_pay_policy.sql",
+      "bytes": 29332,
+      "sha256": "39b4487a683b1dec0b485a942aa75e9b4de539edd597e41d7a97cb0dbe2336ca"
+    },
+    {
+      "version": "20261210090000",
+      "name": "cp_tt_ot_permanent_delete",
+      "file": "20261210090000_cp_tt_ot_permanent_delete.sql",
+      "bytes": 5827,
+      "sha256": "d2c7761e95647a36b7b6a84ef540953e7e2b47f5bf525f416d434242c3a8b96b"
+    },
+    {
+      "version": "20261210090213",
+      "name": "cp_pl_pde_rfq_act_02_core",
+      "file": "20261210090213_cp_pl_pde_rfq_act_02_core.sql",
+      "bytes": 13013,
+      "sha256": "b609ed4310e1079b0448f01e95acd8b23680fb291ef4c8c9262aade086232ae5"
+    },
+    {
+      "version": "20261210090242",
+      "name": "cp_pl_pde_rfq_act_02_reply",
+      "file": "20261210090242_cp_pl_pde_rfq_act_02_reply.sql",
+      "bytes": 7052,
+      "sha256": "963d69dbcdd5bd62aa22ab8ce67384c9b7798aa71811c99f68cf72b0d6dc75de"
+    },
+    {
+      "version": "20261210090247",
+      "name": "cp_pl_pde_rfq_act_02_finalize",
+      "file": "20261210090247_cp_pl_pde_rfq_act_02_finalize.sql",
+      "bytes": 3462,
+      "sha256": "49ae0cb69183409826ccefdb78364531a8801dc9b62395c3da731c30d400d76a"
+    },
+    {
+      "version": "20261210090253",
+      "name": "cp_pl_pde_rfq_act_02_compare",
+      "file": "20261210090253_cp_pl_pde_rfq_act_02_compare.sql",
+      "bytes": 7286,
+      "sha256": "c0fc834a8d06509192b7a23d8547e1cffd0f55d68ac8fd8c9b6a8247c0384b18"
+    },
+    {
+      "version": "20261210100000",
+      "name": "cp_tt_manual_entry_attribution_and_ot",
+      "file": "20261210100000_cp_tt_manual_entry_attribution_and_ot.sql",
+      "bytes": 13451,
+      "sha256": "b6b2373976558e4bcacd9631dea7546ad6ac8e06bca5c3e1da9a147d808979aa"
+    },
+    {
+      "version": "20261210110000",
+      "name": "cp_tt_log_offsite_note",
+      "file": "20261210110000_cp_tt_log_offsite_note.sql",
+      "bytes": 7813,
+      "sha256": "73780337d39485b3a36e04aaf250fa5f1a33ccc3fe3ae65fa6ceec66cd80db3d"
+    },
+    {
+      "version": "20261210133505",
+      "name": "cp_pl_pde_act_01_native_progress",
+      "file": "20261210133505_cp_pl_pde_act_01_native_progress.sql",
+      "bytes": 9577,
+      "sha256": "c223276b3b750e8c6120a063834584fa20684a88e6265540d689158e36386f85"
+    },
+    {
+      "version": "20261210133613",
+      "name": "cp_tl_use_time_03a_repeat_validation",
+      "file": "20261210133613_cp_tl_use_time_03a_repeat_validation.sql",
+      "bytes": 10050,
+      "sha256": "dd048e6a2ef2cacedf3ed59bf380a7c80bc7700e95fddde8b15d9db05abb97ab"
+    },
+    {
+      "version": "20261210142219",
+      "name": "cp_pl_pde_act_02_native_collaboration",
+      "file": "20261210142219_cp_pl_pde_act_02_native_collaboration.sql",
+      "bytes": 18583,
+      "sha256": "6dcf3689e452735f620b45d48f579ed38cd94cbb27396f4b2701d7f21fd2a46d"
+    },
+    {
+      "version": "20261210150000",
+      "name": "cp_intracom_attachments_01a",
+      "file": "20261210150000_cp_intracom_attachments_01a.sql",
+      "bytes": 23178,
+      "sha256": "4a012f322d0cda96c85c9ce5fc82f7d7d78a3d180b9f85285e1e8fcb009a6c51"
+    },
+    {
+      "version": "20261211005026",
+      "name": "cp_pl_pde_act_03_native_quotes",
+      "file": "20261211005026_cp_pl_pde_act_03_native_quotes.sql",
+      "bytes": 63329,
+      "sha256": "f4e8974d5146601ce78e86addc5cc6ca73fd8517171af3bb25920f0debcb1cd0"
+    },
+    {
+      "version": "20261211020506",
+      "name": "cp_pl_pde_act_03_9_native_tender_documents",
+      "file": "20261211020506_cp_pl_pde_act_03_9_native_tender_documents.sql",
+      "bytes": 11341,
+      "sha256": "18f9a6dacbf8c868e0956f6744701869b7d72bb62b4221bfc4b15e74c06466c1"
+    },
+    {
+      "version": "20261211023747",
+      "name": "cp_intracom_thread_mgmt_01a",
+      "file": "20261211023747_cp_intracom_thread_mgmt_01a.sql",
+      "bytes": 42414,
+      "sha256": "376d62a6a42bd2683409af8f2e0815f4424577a9f0d4132722d46518e141ce26"
+    },
+    {
+      "version": "20261211031820",
+      "name": "cp_frt_reference_02g_collaboration_read",
+      "file": "20261211031820_cp_frt_reference_02g_collaboration_read.sql",
+      "bytes": 5037,
+      "sha256": "df03ec4930f7930deb4caea2c593c02de9e65b36e4072dd3138827db78a1cf1c"
+    },
+    {
+      "version": "20261211032617",
+      "name": "cp_wt_enh_02a_multiple_task_owners",
+      "file": "20261211032617_cp_wt_enh_02a_multiple_task_owners.sql",
+      "bytes": 13268,
+      "sha256": "5ff1e5d1b920391fa26a5a31c4c7d1ea3aca777b5f4cb57a746ea9bd676ab986"
+    },
+    {
+      "version": "20261211043850",
+      "name": "cp_frt_reference_02l_atomic_edit",
+      "file": "20261211043850_cp_frt_reference_02l_atomic_edit.sql",
+      "bytes": 10538,
+      "sha256": "973b6d646f28315b16821a5d8cf62d7704f6bae039686b8ccab2dfd0bb36bc71"
+    },
+    {
+      "version": "20261211054353",
+      "name": "cp_pl_pde_act_04_native_lead_documents",
+      "file": "20261211054353_cp_pl_pde_act_04_native_lead_documents.sql",
+      "bytes": 14906,
+      "sha256": "a2cb3715f0cba8816948c167e609d39d55c3c9b1f56fae9c84a11605044d6dd8"
+    },
+    {
+      "version": "20261211054422",
+      "name": "cp_pl_pde_act_04_handover_preparation",
+      "file": "20261211054422_cp_pl_pde_act_04_handover_preparation.sql",
+      "bytes": 54866,
+      "sha256": "cad613370ac4950b6c8c51c4bc1c59a96a24bfaa7bc8a5a4d923f9a5a70bfac5"
+    },
+    {
+      "version": "20261211054440",
+      "name": "cp_pl_pde_act_04_native_procurement",
+      "file": "20261211054440_cp_pl_pde_act_04_native_procurement.sql",
+      "bytes": 44946,
+      "sha256": "1094737550c2eff87f0f4668de6d51f8456f6a8dd8e38650ec6b4a92f488ac4f"
+    },
+    {
+      "version": "20261211083040",
+      "name": "cp_tl_quotation_approval_01e_atomic",
+      "file": "20261211083040_cp_tl_quotation_approval_01e_atomic.sql",
+      "bytes": 54486,
+      "sha256": "4375ed8227ab5bb55c1034c508d7ee6cfab168cdf5df486cd0bfbc500eb6e41a"
+    },
+    {
+      "version": "20261211101500",
+      "name": "cp_intracom_07a1_toolbox_briefing",
+      "file": "20261211101500_cp_intracom_07a1_toolbox_briefing.sql",
+      "bytes": 23791,
+      "sha256": "79fc9da6f9203504a5a1fc8da3a65fe814f4f2fc3c2654084df13951f4b67ccb"
+    },
+    {
+      "version": "20261211105626",
+      "name": "cp_bootstrap_admin_protection_and_hr_lrm_control",
+      "file": "20261211105626_cp_bootstrap_admin_protection_and_hr_lrm_control.sql",
+      "bytes": 27593,
+      "sha256": "6d3f253a564ba15991ee11d93e48b4d35c99556b5b1d4964b89978d75429d452"
+    },
+    {
+      "version": "20261211111644",
+      "name": "cp_tt_lrm_hr_only_filing_on_behalf",
+      "file": "20261211111644_cp_tt_lrm_hr_only_filing_on_behalf.sql",
+      "bytes": 5211,
+      "sha256": "5029e1a114bca8ed5dd77a7854d14ae12aff5caf2527294fce6661fdfcc5881b"
+    },
+    {
+      "version": "20261211112609",
+      "name": "cp_tt_lrm_admin_read_visibility",
+      "file": "20261211112609_cp_tt_lrm_admin_read_visibility.sql",
+      "bytes": 3336,
+      "sha256": "de256350d18f2e07f12586b32b02d0a9971cd2c3dd9491aa142479092482492a"
+    },
+    {
+      "version": "20261211114230",
+      "name": "cp_tt_lrm_hr_only_rpc",
+      "file": "20261211114230_cp_tt_lrm_hr_only_rpc.sql",
+      "bytes": 3154,
+      "sha256": "e806ec8db5a3bcfe246228b6a0db5025941a01df929858a6f17b6737e82c61d1"
+    },
+    {
+      "version": "20261211115956",
+      "name": "cp_frt_requestor_edit_01a_activation",
+      "file": "20261211115956_cp_frt_requestor_edit_01a_activation.sql",
+      "bytes": 12875,
+      "sha256": "24110ae6a56e580a2689a5038b1200e676db19a0b0db4d7ee81440d24b56d138"
+    },
+    {
+      "version": "20261211120003",
+      "name": "cp_intracom_bootstrap_full_control",
+      "file": "20261211120003_cp_intracom_bootstrap_full_control.sql",
+      "bytes": 4431,
+      "sha256": "219a886ab9f19f6c0b0a11d3f74a12dd0caa8ac373fa171f7dde2368e405b7af"
+    },
+    {
+      "version": "20261211130000",
+      "name": "cp_crm_app_access_03b_unified_entry_access",
+      "file": "20261211130000_cp_crm_app_access_03b_unified_entry_access.sql",
+      "bytes": 15136,
+      "sha256": "01816416ad219af9387a87989ed78e8befab2bea81aa5ad66f90c133e1d164a0"
+    },
+    {
+      "version": "20261212045200",
+      "name": "cp_tl_gm_approval_recovery_01a",
+      "file": "20261212045200_cp_tl_gm_approval_recovery_01a.sql",
+      "bytes": 7291,
+      "sha256": "6871c986bd0131de6517d280589b7ce4cb400a3083dc20c9043b341f79cf5342"
+    },
+    {
+      "version": "20261212190000",
+      "name": "cp_board_group_operations_v1",
+      "file": "20261212190000_cp_board_group_operations_v1.sql",
+      "bytes": 21061,
+      "sha256": "684c07e9f8ccdb6cada421b3ba8cad226acdd57bf2d6e4ca8bc914f87e428860"
+    },
+    {
+      "version": "20261213101123",
+      "name": "cp_crm_unified_visibility_vis01_fueltrack_shared_summary",
+      "file": "20261213101123_cp_crm_unified_visibility_vis01_fueltrack_shared_summary.sql",
+      "bytes": 5643,
+      "sha256": "537e09185e48e8343f804892aa0a1bf617741840c43add265e4f3b1c44c940a5"
+    },
+    {
+      "version": "20261214042825",
+      "name": "cp_ms_register_requestor_create",
+      "file": "20261214042825_cp_ms_register_requestor_create.sql",
+      "bytes": 9716,
+      "sha256": "7bed57cbb0d1d666c555d753a5c12e9eea6114cffe815f7d629e025d967b1443"
+    },
+    {
+      "version": "20261215073808",
+      "name": "cp_frt_liquidation_01a2_persistent_expense_details",
+      "file": "20261215073808_cp_frt_liquidation_01a2_persistent_expense_details.sql",
+      "bytes": 13085,
+      "sha256": "9bae9f24daaf76324b030224894c34f4942ca027b243224a577e8dd1837a9829"
+    },
+    {
+      "version": "20261215083000",
+      "name": "cp_tt_unified_ojt_policy_01_foundation",
+      "file": "20261215083000_cp_tt_unified_ojt_policy_01_foundation.sql",
+      "bytes": 7417,
+      "sha256": "5ce4e23de22e81d5c6b2e951e259dcfb9efacf4cc2267647334e64c5be4a45ca"
+    },
+    {
+      "version": "20261215084000",
+      "name": "cp_tt_unified_ojt_scheduler_lifecycle",
+      "file": "20261215084000_cp_tt_unified_ojt_scheduler_lifecycle.sql",
+      "bytes": 10955,
+      "sha256": "e3d7af703fba9c9400a2ba319d5850e5bd8007773b2de354814515d1ddb338c9"
+    },
+    {
+      "version": "20261215085000",
+      "name": "cp_tt_unified_ojt_signed_active_policy",
+      "file": "20261215085000_cp_tt_unified_ojt_signed_active_policy.sql",
+      "bytes": 1788,
+      "sha256": "bb5ca4170b77998b07a38998bb3185cdfaf2d01b349c56bae7bc9e2df09a0c8e"
+    },
+    {
+      "version": "20261215090000",
+      "name": "cp_tt_unified_ojt_persistent_credit",
+      "file": "20261215090000_cp_tt_unified_ojt_persistent_credit.sql",
+      "bytes": 15389,
+      "sha256": "8ec06a6f4579e900f94ed2fec45f2683b47a99cb4cd352756ec5f8ca3d11fe19"
+    },
+    {
+      "version": "20261215100000",
+      "name": "cp_tt_unified_ojt_admin_parity",
+      "file": "20261215100000_cp_tt_unified_ojt_admin_parity.sql",
+      "bytes": 7190,
+      "sha256": "ef0d35ac43ab4bdb78cc67bc8f1ef0896e6a6f9b924d41ecaa6466e7763ef80a"
+    },
+    {
+      "version": "20261215104946",
+      "name": "cp_frt_oi_po_vat_01b_linkage",
+      "file": "20261215104946_cp_frt_oi_po_vat_01b_linkage.sql",
+      "bytes": 25787,
+      "sha256": "7b8861ff1db12f4b4e63a606a73977b46e23ea31075c0e6083463f85e1903ca3"
+    },
+    {
+      "version": "20261215105000",
+      "name": "cp_frt_oi_po_vat_01b_vat_classification",
+      "file": "20261215105000_cp_frt_oi_po_vat_01b_vat_classification.sql",
+      "bytes": 22979,
+      "sha256": "5c62eea9874309f4fa31f712ea3df437aa8e368651f88b97b0722253e78c9caa"
+    },
+    {
+      "version": "20261215110000",
+      "name": "cp_tt_unified_ojt_hr_parity",
+      "file": "20261215110000_cp_tt_unified_ojt_hr_parity.sql",
+      "bytes": 9840,
+      "sha256": "0e8fa55af6ae9acc52561d32570a36619faffcd54290a07f6753e03fd993b545"
+    },
+    {
+      "version": "20261215120000",
+      "name": "cp_tt_ot_department_approval_authority",
+      "file": "20261215120000_cp_tt_ot_department_approval_authority.sql",
+      "bytes": 31092,
+      "sha256": "09fcb24c87da576ff138152ddd910dad8d7bc5e2640a2ac1aacbb8317b8f6638"
+    },
+    {
+      "version": "20261215140000",
+      "name": "cp_tt_ot_shared_read_filed_at",
+      "file": "20261215140000_cp_tt_ot_shared_read_filed_at.sql",
+      "bytes": 3115,
+      "sha256": "a520c1ac0556156db8d69e4bbe7bbe7aa79986c519817bc27bbd1247bcaf008b"
+    },
+    {
+      "version": "20261215150000",
+      "name": "cp_tt_geofence_01_sites_and_enforcement",
+      "file": "20261215150000_cp_tt_geofence_01_sites_and_enforcement.sql",
+      "bytes": 28287,
+      "sha256": "99b59598532c10655fdbe7e82a2806dc0e46a0ac7ce5fd2c9c905795dece55ca"
+    },
+    {
+      "version": "20261215160000",
+      "name": "cp_tt_log_time_correction_attribution",
+      "file": "20261215160000_cp_tt_log_time_correction_attribution.sql",
+      "bytes": 11233,
+      "sha256": "9a8297a065f07a9014771bd4190007c631b35c79b28b2805b8d7981d9262b36e"
+    },
+    {
+      "version": "20261215170000",
+      "name": "cp_tt_ot_strict_approval_authority",
+      "file": "20261215170000_cp_tt_ot_strict_approval_authority.sql",
+      "bytes": 17307,
+      "sha256": "2b11320601d8aed9d98e5d6d2b97d1a8c6f456c2dc73fb7b86c483b9dc84c4e7"
+    },
+    {
+      "version": "20261216010000",
+      "name": "cp_wm_r143d1_group_recovery",
+      "file": "20261216010000_cp_wm_r143d1_group_recovery.sql",
+      "bytes": 132767,
+      "sha256": "f1d283b1e57f56b81972ed8d57762b00a5304dd6b2b884ec81122bf565212a3e"
+    },
+    {
+      "version": "20261216020000",
+      "name": "cp_frt_company_management_short_name",
+      "file": "20261216020000_cp_frt_company_management_short_name.sql",
+      "bytes": 2780,
+      "sha256": "81c8c1ca134a8433f98b9606fdd594c327c315bdd32e1b967e0b5d7d58ff4797"
+    },
+    {
+      "version": "20261216090000",
+      "name": "cp_ft_audit_01_unified_activity_view",
+      "file": "20261216090000_cp_ft_audit_01_unified_activity_view.sql",
+      "bytes": 4719,
+      "sha256": "069aa29801cfbe5e9ff4c9512df0adcba2ae4bd3254ae3355b33c8e948ada285"
+    },
+    {
+      "version": "20261216103324",
+      "name": "cp_frt_liquidation_01c_cumulative_partial_submissions",
+      "file": "20261216103324_cp_frt_liquidation_01c_cumulative_partial_submissions.sql",
+      "bytes": 42051,
+      "sha256": "e0aa1a8076d294a9084cf5fd0c5bac4bc0f0427eaad1dafde537018a9762d77f"
+    },
+    {
+      "version": "20261216145215",
+      "name": "cp_frt_approval_workflow_01a",
+      "file": "20261216145215_cp_frt_approval_workflow_01a.sql",
+      "bytes": 22762,
+      "sha256": "2cedbe37d50857e81cbc63ea299f86cfeec518ca00b8e2dd77f827f7964773ff"
+    },
+    {
+      "version": "20261216180001",
+      "name": "cp_frt_approval_workflow_01a6_finance_manager_parity",
+      "file": "20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
+      "bytes": 16352,
+      "sha256": "f60d0d9f0456aab7e2fef09f6b1b7e2bcb566a381f985c6a2535b6d42b23f151"
+    },
+    {
+      "version": "20261216180002",
+      "name": "cp_frt_approval_workflow_02a",
+      "file": "20261216180002_cp_frt_approval_workflow_02a.sql",
+      "bytes": 27815,
+      "sha256": "832c9bf80a3f90dd7315c3f64ce665351778ccd38eaee1cca4dbf4f7b81151a5"
+    },
+    {
+      "version": "20261216190000",
+      "name": "cp_ft_global_ticket_notifications",
+      "file": "20261216190000_cp_ft_global_ticket_notifications.sql",
+      "bytes": 4579,
+      "sha256": "3e0ecf3107046cdf38ab3330ca4dbf860b9d8e56a3b31b2b3658444bed9de0ef"
+    },
+    {
+      "version": "20261216234255",
+      "name": "cp_native_fund_tracker_context_01b",
+      "file": "20261216234255_cp_native_fund_tracker_context_01b.sql",
+      "bytes": 2171,
+      "sha256": "424ebb7015184b3f955e0f989becd13707f0b8e637935ecb83cdb29ba9b8665e"
+    },
+    {
+      "version": "20261217064138",
+      "name": "cp_frt_transfer_confirmation_plain_text_01a",
+      "file": "20261217064138_cp_frt_transfer_confirmation_plain_text_01a.sql",
+      "bytes": 4588,
+      "sha256": "c0a66f99833c023f4163471c97a20dc81c21ecf30baa3692b7002ef4bb53e249"
+    },
+    {
+      "version": "20261217120000",
+      "name": "cp_ft_shift_attendance",
+      "file": "20261217120000_cp_ft_shift_attendance.sql",
+      "bytes": 6052,
+      "sha256": "52ef1b1feb8fda20b51dcc387f24e3fb265471d403aa8321a6241455de8a408f"
+    },
+    {
+      "version": "20261217150000",
+      "name": "cp_ft_delete_01a",
+      "file": "20261217150000_cp_ft_delete_01a.sql",
+      "bytes": 8879,
+      "sha256": "3b026f0f2cd68177727276cefa56c173988f9115571f4917857705d07c04b96d"
+    },
+    {
+      "version": "20261217170000",
+      "name": "cp_frt_vis_02_stable_cursor_pagination",
+      "file": "20261217170000_cp_frt_vis_02_stable_cursor_pagination.sql",
+      "bytes": 10866,
+      "sha256": "41abe58ccb1172806974ca28a51112c6622ac1d81d622eaee64f71b5285be44c"
+    },
+    {
+      "version": "20261217174500",
+      "name": "cp_tl_description_capacity_01a",
+      "file": "20261217174500_cp_tl_description_capacity_01a.sql",
+      "bytes": 10949,
+      "sha256": "9a3231612885fb18aa83b79f354910a2c948b16acf416b5395f9f1f910a95c76"
+    },
+    {
+      "version": "20261217200000",
+      "name": "cp_frt_request_controls_02a",
+      "file": "20261217200000_cp_frt_request_controls_02a.sql",
+      "bytes": 27960,
+      "sha256": "0417a7d400bf1ccf181271a8e48eebf3ee3da43e044e428d4a3dc54836e56c3f"
+    },
+    {
+      "version": "20261217210000",
+      "name": "cp_tt_clockout_confirm_01",
+      "file": "20261217210000_cp_tt_clockout_confirm_01.sql",
+      "bytes": 16901,
+      "sha256": "0d46c79f07ab097b3f267dc2b3ea162118e4ddcf383e9edf72cb89c9438096a8"
+    },
+    {
+      "version": "20261216180000",
+      "name": "cp_tt_change_shift",
+      "file": "20261216180000_cp_tt_change_shift.sql",
+      "bytes": 6418,
+      "sha256": "770521dfacde88ae394e88058ff372a3d6e20d15069e73c1497c7eb95ee44e73"
+    },
+    {
+      "version": "20261220120000",
+      "name": "cp_tt_change_shift_upgrade_1719",
+      "file": "20261220120000_cp_tt_change_shift_upgrade_1719.sql",
+      "bytes": 19615,
+      "sha256": "10b4abd4904649c0205c1fc07cd60178cf48b602fca0f2a3d41707c965a506a0"
+    },
+    {
+      "version": "20261219100000",
+      "name": "cp_fueltrack_visibility_04_2_5_1_shared_reference",
+      "file": "20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql",
+      "bytes": 5372,
+      "sha256": "7388057ee98524e69b9967ee9d8f842239edea7beb53b9b90fae132856604fdd"
+    },
+    {
+      "version": "20261219125321",
+      "name": "cp_fueltrack_user_owned_refueling_receipts_01a",
+      "file": "20261219125321_cp_fueltrack_user_owned_refueling_receipts_01a.sql",
+      "bytes": 16405,
+      "sha256": "43dea8b7d040a6c5410b8aedb67d2b76c4d101f377e8b47af78a70951a6bf101"
+    },
+    {
+      "version": "20261219154335",
+      "name": "cp_oi_native_monetary_precision_01a",
+      "file": "20261219154335_cp_oi_native_monetary_precision_01a.sql",
+      "bytes": 6094,
+      "sha256": "c2fa0e48c8f0b7003adc9f0491546471efb52608cd8bf00bd501be693adf8289"
+    },
+    {
+      "version": "20261220090000",
+      "name": "cp_tl_historical_import_evidence",
+      "file": "20261220090000_cp_tl_historical_import_evidence.sql",
+      "bytes": 16057,
+      "sha256": "3a3e94ce6dad4960b3364607e02ece39aefda24ff4f84d4d9d58a5f0883f46f0"
+    },
+    {
+      "version": "20261220123602",
+      "name": "tradelink_esi_payment_bank_accounts",
+      "file": "20261220123602_tradelink_esi_payment_bank_accounts.sql",
+      "bytes": 10371,
+      "sha256": "acc2ae67cb4e53323afe429b848bba4ef74a1d01da676c9a34d78132da09e37f"
+    },
+    {
+      "version": "20261221090000",
+      "name": "cp_frt_liquidation_followup_01a",
+      "file": "20261221090000_cp_frt_liquidation_followup_01a.sql",
+      "bytes": 7712,
+      "sha256": "9d8c999d5efe66aba5569db94aae4ac72e53dd7b29b161bf6686cf008a86057a"
+    },
+    {
+      "version": "20261221100000",
+      "name": "cp_frt_requestor_identity_01a",
+      "file": "20261221100000_cp_frt_requestor_identity_01a.sql",
+      "bytes": 17969,
+      "sha256": "23edd7f1a207e7428377c6ad80eac8f9cdbd8c5f107c43a401eb3234031dd029"
+    },
+    {
+      "version": "20261221141000",
+      "name": "cp_tt_arrival_policy_read_parity",
+      "file": "20261221141000_cp_tt_arrival_policy_read_parity.sql",
+      "bytes": 3581,
+      "sha256": "2eb611ffa0f7bb1d561c866809f966c8b0daea56aa1d1640b615edbb12275f54"
+    },
+    {
+      "version": "20261221150000",
+      "name": "cp_frt_requestor_avatar_01a",
+      "file": "20261221150000_cp_frt_requestor_avatar_01a.sql",
+      "bytes": 6616,
+      "sha256": "c58d2720cb640fe0c70ed0965486df19739848e00a021a98939b13dbad97f7f4"
+    },
+    {
+      "version": "20261223080000",
+      "name": "cp_tt_field_location_note",
+      "file": "20261223080000_cp_tt_field_location_note.sql",
+      "bytes": 6764,
+      "sha256": "29830e422a21409a3e20275d9767c9d9e1ca619889b9175e67b254754a435809"
+    },
+    {
+      "version": "20261223120000",
+      "name": "cp_ft_avatars_01_person_ids",
+      "file": "20261223120000_cp_ft_avatars_01_person_ids.sql",
+      "bytes": 9036,
+      "sha256": "b969f7826fb3a982387b92750c343ae46a1449b69c1aa4c7b20363736bb94dd3"
+    },
+    {
+      "version": "20261223140004",
+      "name": "cp_ft_required_receipt_01a",
+      "file": "20261223140004_cp_ft_required_receipt_01a.sql",
+      "bytes": 4505,
+      "sha256": "801d9fc0321eee9ad5ff52e957c9a4e7d2ca33d4c3ab8c2c8200e3bcef7582ba"
+    },
+    {
+      "version": "20261223155457",
+      "name": "cp_board_updates_01b",
+      "file": "20261223155457_cp_board_updates_01b.sql",
+      "bytes": 3615,
+      "sha256": "8f1957705da9043a18cc3b900004846b37a200ad3bb8777da4172503b818ee91"
+    },
+    {
+      "version": "20261223171535",
+      "name": "cp_board_updates_02a",
+      "file": "20261223171535_cp_board_updates_02a.sql",
+      "bytes": 17649,
+      "sha256": "0054dd1c3ae7b54e7485b10bd3a6115c54f7b65ec5bfb6d00f731bfbf42741d5"
+    },
+    {
+      "version": "20261223180958",
+      "name": "cp_board_updates_02b",
+      "file": "20261223180958_cp_board_updates_02b.sql",
+      "bytes": 12989,
+      "sha256": "9145fc4ae0b31bf8d29657a684154f0fb57b264b8a7ccb9756bca982848b7f1d"
+    },
+    {
+      "version": "20261223203107",
+      "name": "cp_board_updates_03a",
+      "file": "20261223203107_cp_board_updates_03a.sql",
+      "bytes": 16969,
+      "sha256": "46b0f65db846f3bb506414b1b83e3da10442cf44d53904074a3fd848132d1232"
+    },
+    {
+      "version": "20261223203151",
+      "name": "cp_board_updates_03b",
+      "file": "20261223203151_cp_board_updates_03b.sql",
+      "bytes": 18439,
+      "sha256": "f342bc365248bee70c9cf0133a591fe381015a5dd9fc8a031f4660ff916af1b7"
+    },
+    {
+      "version": "20261223214134",
+      "name": "cp_board_updates_04",
+      "file": "20261223214134_cp_board_updates_04.sql",
+      "bytes": 13048,
+      "sha256": "e4e598d9f98c56412a7c8f1a2594015f9b7c7e508317aba54a44da32358a895c"
+    }
+  ],
+  "applied_only": [
+    {
+      "version": "20261126044952",
+      "name": "retire_apsyntra_timetracker_qa_account",
+      "file": "20261126044952_retire_apsyntra_timetracker_qa_account.sql",
+      "bytes": 5658,
+      "sha256": "26f2050fdbb2c74147545ec9c35c525b20647d6cd7ea69b7a73f0b9c2160939c",
+      "reason": "Original production-specific QA fixture retirement SQL, preserved byte-for-byte as an applied-only archive. A separately registered replay-compatible source shares this version."
+    },
+    {
+      "version": "20261203031632",
+      "name": "cp_tt_ot_bootstrap_self_review_recovery",
+      "file": "20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql",
+      "bytes": 1463,
+      "sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5",
+      "reason": "The Supabase connector recorded an additional timestamped application of the idempotent Bootstrap OT self-review recovery after the canonical 20261203091000 forward migration. Preserve the exact applied SQL as an applied-only archive; do not replay it."
+    },
+    {
+      "version": "20261208135043",
+      "name": "cp_intracom_native_01a1_ordinary_posting_roster",
+      "file": "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+      "bytes": 8842,
+      "sha256": "d6a546388ac0c3ffae3f59eaa182d53c8fc4bdcd47489fc9a603dd918b1eaa7f",
+      "reason": "Production-specific approved 35-user INTRACOM ordinary posting roster. Exact active Work Management UUIDs and department assignments are tied to the production TimeTracker-first directory; preserve as applied-only so this roster is not replayed into unrelated or disposable environments."
+    }
+  ],
+  "compatibility_pairs": [
+    {
+      "version": "20261126044952",
+      "name": "retire_apsyntra_timetracker_qa_account",
+      "replayable_file": "20261126044952_retire_apsyntra_timetracker_qa_account.sql",
+      "replayable_sha256": "daf8d57a7ae874ed7d65122cbae744aef82da7c8d400a6d31ac7a0eaa452722c",
+      "applied_only_file": "20261126044952_retire_apsyntra_timetracker_qa_account.sql",
+      "applied_only_sha256": "26f2050fdbb2c74147545ec9c35c525b20647d6cd7ea69b7a73f0b9c2160939c",
+      "reason": "The archive preserves the production-applied SQL unchanged. The replayable source skips only when the complete production QA fixture is absent and aborts on partial or mismatched fixture data."
+    },
+    {
+      "version": "20261203031632",
+      "name": "cp_tt_ot_bootstrap_self_review_recovery",
+      "replayable_file": "20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql",
+      "replayable_sha256": "0b20a8ff4356a42bb22ffc11c16a900cb62fd50cae8e7f457c43092f8a79a1f0",
+      "applied_only_file": "20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql",
+      "applied_only_sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5",
+      "reason": "The exact production-applied SQL remains byte-preserved in applied-only. This same-version replayable marker validates the historical duration clause or exact overnight precondition/postcondition without executing archived SQL or changing the function; canonical migration 20261203091000 performs the actual change once on a fresh Preview replay."
+    },
+    {
+      "version": "20261208135043",
+      "name": "cp_intracom_native_01a1_ordinary_posting_roster",
+      "replayable_file": "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+      "replayable_sha256": "95837bea42cee2146bdef3936a2cfb73f0527ffc2a0e5c8fa807629776b67694",
+      "applied_only_file": "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+      "applied_only_sha256": "d6a546388ac0c3ffae3f59eaa182d53c8fc4bdcd47489fc9a603dd918b1eaa7f",
+      "reason": "The applied-only archive preserves the exact production-approved 35-user UUID roster. The same-version replayable counterpart is deliberately a no-op: this production-specific membership data must not be seeded in historical, disposable, Preview, or unrelated environments. Cumulative historical replay verifies the mapping and explicitly excludes this post-baseline version."
+    }
+  ]
+}

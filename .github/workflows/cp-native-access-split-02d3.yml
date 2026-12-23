@@ -1,0 +1,46 @@
+name: CP-NATIVE-ACCESS-SPLIT-02D.3 Additional Canonical Boards
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sql/cp-native-access-split-02d3-canonical-board-candidate.sql"
+      - "sql/tests/cp-native-access-split-02d3-*.sql"
+      - ".github/workflows/cp-native-access-split-02d3.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  canonical-entry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify additional canonical entry on disposable database
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f scripts/cp-crm-conn03a-disposable-fixture.sql \
+            -f supabase/migrations/20261119025306_cp_crm_conn03a_native_board_membership_provision.sql \
+            -f sql/tests/cp-native-access-split-02d2-fixture.sql \
+            -f sql/cp-native-access-split-02d2-effective-entry-candidate.sql \
+            -f sql/tests/cp-native-access-split-02d3-fixture.sql \
+            -f sql/cp-native-access-split-02d3-canonical-board-candidate.sql \
+            -f sql/tests/cp-native-access-split-02d3-acceptance.sql

@@ -1,0 +1,7 @@
+# CP-CRM-APP-SIDEBAR-01B | Disclosure polish and Fund Tracker
+
+- The sidebar now uses its existing, pinned Lucide right chevron. It faces down when expanded. Section links are denser on desktop, retain 44-pixel touch targets on narrow screens, and use a stronger selected indicator. Reduced-motion preferences remain respected.
+- Fund Tracker joins Order Intake and TimeTracker. Fund Tracker’s four existing views are described once and shared by the sidebar and in-app navigation. The sidebar reuses canonical route builders, keeps the current company and filters, resets pagination when moving between views, and does not turn action flags, deep-linked records or local workflows into sidebar items.
+- Company selection, request editing, approvals, vouchers and liquidation stay in their current interfaces. The pilot neither reads extra financial data for navigation nor adds a database, role, permission or access change.
+- The in-app fallback remains visible while the desktop group is closed, while sidebar search is active, at narrow widths, and if the current financial route has not loaded its signed snapshot.
+- Acceptance: one current sidebar link; four canonical Fund Tracker views; company and filters round-trip; old history restores list pagination; sidebar scope and no-record / no-action navigation are covered; desktop and mobile fallback, dark mode, and four-width browsing pass. Final hosted acceptance should use navigation only and must not modify genuinely filed records.

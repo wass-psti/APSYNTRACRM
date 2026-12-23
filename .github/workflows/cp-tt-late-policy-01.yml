@@ -1,0 +1,41 @@
+name: CP-TT-LATE-POLICY-01 late rule and auto clock-out
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261207120000_cp_tt_late_policy_01.sql'
+      - 'sql/cp-tt-late-policy-01-test.sql'
+      - '.github/workflows/cp-tt-late-policy-01.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261207120000_cp_tt_late_policy_01.sql'
+      - 'sql/cp-tt-late-policy-01-test.sql'
+      - '.github/workflows/cp-tt-late-policy-01.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: late_policy_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d late_policy_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify late rules, auto clock-out cutoffs and access control
+        env:
+          PGPASSWORD: fixture-only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d late_policy_disposable -v ON_ERROR_STOP=1 -f sql/cp-tt-late-policy-01-test.sql | grep -F 'CP-TT-LATE-POLICY-01: PASS'

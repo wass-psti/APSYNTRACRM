@@ -1,0 +1,75 @@
+name: CP-INV-CRM inventory frontend and native host
+on:
+  pull_request:
+    paths:
+      - 'packages/wass-psti-inventory/**'
+      - '.github/workflows/cp-inv-crm-01a.yml'
+      - 'frontend/inventory-host.js'
+      - 'scripts/build-inventory-host.mjs'
+      - 'scripts/package-cloudflare-assets.mjs'
+      - 'scripts/inventory-release-evidence.mjs'
+      - 'scripts/cp-inv-crm-01b-host-browser.mjs'
+      - 'frontend/tests/inventory-release-evidence.test.mjs'
+  workflow_dispatch:
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: packages/wass-psti-inventory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Check static export
+        run: |
+          test -f out/index.html
+          test -d out/_next
+          grep -q '/APSYNTRACRM/inventory-preview/_next/' out/index.html
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - name: Install root locked dependencies
+        working-directory: .
+        run: npm ci --no-audit --no-fund
+      - name: Verify shared host factory formatting and dependency-free contracts
+        working-directory: .
+        run: |
+          node --test frontend/tests/react-host-contract.test.mjs
+          if ! npx --no-install prettier --check frontend/react/host/create-react-host-adapter.js frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs; then
+            npx --no-install prettier frontend/tests/react-host-contract.test.mjs
+            exit 1
+          fi
+      - name: Build packaged native and exported inventory assets
+        working-directory: .
+        run: npm run build:cloudflare:production
+      - name: Verify navigation, CSP and packaged assets
+        working-directory: .
+        run: node --test frontend/tests/workspace-application-ownership.test.mjs frontend/tests/workspace-application-routing.test.mjs frontend/tests/sidebar-active-route.test.mjs frontend/tests/cloudflare-production-build.test.mjs frontend/tests/csp-styles.test.mjs
+      - name: Verify release evidence manifest
+        working-directory: .
+        run: node --test frontend/tests/inventory-release-evidence.test.mjs
+      - name: Verify signed workspace handoff and display scope contracts
+        working-directory: .
+        run: node --test frontend/tests/cp-urm03-workspace-role-consistency.test.mjs frontend/tests/workspace-switch-handoff.test.mjs frontend/tests/workspace-switch-controlled-activation.test.mjs frontend/tests/platform-sync.test.mjs frontend/tests/dda-native-host.test.mjs
+      - name: Verify bounded signed context recovery and multi-tab invalidation
+        working-directory: .
+        run: node --test frontend/tests/inventory-signed-context-recovery.test.mjs frontend/tests/cp-crm-session-cpu-04.test.mjs frontend/tests/workspace-lifecycle-client.test.mjs frontend/tests/board-cache-channel.test.mjs frontend/tests/performance-critical-path.test.mjs frontend/tests/workspace-startup-read.test.mjs
+      - name: Verify native host in Chromium
+        working-directory: .
+        run: node scripts/cp-inv-crm-01b-host-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inventory-browser-evidence
+          path: packages/wass-psti-inventory/browser-evidence/

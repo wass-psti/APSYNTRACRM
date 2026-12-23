@@ -1,0 +1,55 @@
+/* CP-FT-MOTION-32: page entrance animations, as in the Monday original.
+ *
+ * Navigating to a menu item plays the new page in. Most pages rise into place;
+ * Ticket Queue arrives from the left. The easing is the original's own curve,
+ * from src/generated/theme-tokens.css:
+ *
+ *   @keyframes fade-up-in { from { opacity:0; transform:translateY(6px) } ... }
+ *   .animate-fade-up-in { animation: fade-up-in 220ms cubic-bezier(0.25,1,0.5,1) both }
+ *
+ * The original has no page-level wrapper; what the recording shows is a whole
+ * view mounting with that curve. These tokens reproduce it at page scale, with
+ * the amplitude and duration measured off the recording (see view-motion32.js).
+ *
+ * Tune here — distance and duration are deliberately exposed, because they were
+ * read from a compressed video and are estimates. The axis per route is not.
+ */
+
+:host {
+ --ft-view-enter-duration: 300ms;
+ /* Separate axes: the original's rise travels further than its sideways entry
+  * (measured ~27px vertical against ~14px horizontal). */
+ --ft-view-enter-distance-y: 22px;
+ --ft-view-enter-distance-x: 14px;
+ /* The original's curve: a fast start that settles gently. */
+ --ft-view-enter-ease: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@keyframes ft-view-enter-up {
+ from { opacity: 0; transform: translate3d(0, var(--ft-view-enter-distance-y), 0); }
+ to   { opacity: 1; transform: none; }
+}
+
+@keyframes ft-view-enter-left {
+ from { opacity: 0; transform: translate3d(calc(-1 * var(--ft-view-enter-distance-x)), 0, 0); }
+ to   { opacity: 1; transform: none; }
+}
+
+/* The class lands on the top-level blocks of #main-content, which are new nodes
+ * on every render, so the animation runs once per navigation. `both` holds the
+ * opening frame during the animation's own start delay, so nothing flashes at
+ * full opacity first. */
+#main-content > .ft-view-enter {
+ animation: ft-view-enter-up var(--ft-view-enter-duration) var(--ft-view-enter-ease) both;
+}
+
+#main-content > .ft-view-enter-x {
+ animation-name: ft-view-enter-left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+ #main-content > .ft-view-enter,
+ #main-content > .ft-view-enter-x {
+  animation: none;
+ }
+}

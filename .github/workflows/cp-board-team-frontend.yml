@@ -1,0 +1,176 @@
+name: Team ordinary Boards frontend acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/app.js'
+      - 'frontend/data.js'
+      - 'frontend/board/presentation/team-*.js'
+      - 'frontend/board/presentation/board-options.js'
+      - 'frontend/board/inline/**'
+      - 'frontend/board/collaboration/**'
+      - 'supabase/migrations/*_cp_board_updates_01b.sql'
+      - 'supabase/migrations/*_cp_board_updates_02a.sql'
+      - 'supabase/migrations/*_cp_board_updates_02b.sql'
+      - 'supabase/migrations/*_cp_board_updates_03a.sql'
+      - 'supabase/migrations/*_cp_board_updates_03b.sql'
+      - 'supabase/migrations/*_cp_board_updates_04.sql'
+      - 'sql/tests/board-team-update-files-disposable.sql'
+      - 'sql/tests/board-team-rich-updates-disposable.sql'
+      - 'scripts/build-board-update-rich-host.mjs'
+      - 'scripts/board-inline-autosave-browser.mjs'
+      - 'scripts/board-inline-title-geometry.mjs'
+      - 'frontend/board/presentation/monday-board.css'
+      - 'frontend/board/presentation/presentation.js'
+      - 'frontend/board/presentation/toolbar-*.js'
+      - 'frontend/board/services/team-group-*.js'
+      - 'frontend/tests/board-r143e6-*.test.mjs'
+      - 'frontend/tests/board-r143e7-*.test.mjs'
+      - 'release/boards-r143e6/**'
+      - 'frontend/tests/board-team-*.test.mjs'
+      - 'scripts/board-team-*-browser.mjs'
+      - 'scripts/board-team-recovery-signed-disposable.mjs'
+      - 'sql/tests/board-team-recovery-disposable.sql'
+      - 'sql/tests/board-team-item-id-disposable.sql'
+      - 'sql/tests/board-team-updates-disposable.sql'
+      - '.github/workflows/cp-board-team-frontend.yml'
+  pull_request:
+    paths:
+      - 'frontend/app.js'
+      - 'frontend/data.js'
+      - 'frontend/board/presentation/team-*.js'
+      - 'frontend/board/presentation/board-options.js'
+      - 'frontend/board/inline/**'
+      - 'frontend/board/collaboration/**'
+      - 'supabase/migrations/*_cp_board_updates_01b.sql'
+      - 'supabase/migrations/*_cp_board_updates_02a.sql'
+      - 'supabase/migrations/*_cp_board_updates_02b.sql'
+      - 'supabase/migrations/*_cp_board_updates_03a.sql'
+      - 'supabase/migrations/*_cp_board_updates_03b.sql'
+      - 'supabase/migrations/*_cp_board_updates_04.sql'
+      - 'sql/tests/board-team-update-files-disposable.sql'
+      - 'sql/tests/board-team-rich-updates-disposable.sql'
+      - 'scripts/build-board-update-rich-host.mjs'
+      - 'scripts/board-inline-autosave-browser.mjs'
+      - 'scripts/board-inline-title-geometry.mjs'
+      - 'frontend/board/presentation/monday-board.css'
+      - 'frontend/board/presentation/presentation.js'
+      - 'frontend/board/presentation/toolbar-*.js'
+      - 'frontend/board/services/team-group-*.js'
+      - 'frontend/tests/board-r143e6-*.test.mjs'
+      - 'frontend/tests/board-r143e7-*.test.mjs'
+      - 'release/boards-r143e6/**'
+      - 'frontend/tests/board-team-*.test.mjs'
+      - 'scripts/board-team-*-browser.mjs'
+      - 'scripts/board-team-recovery-signed-disposable.mjs'
+      - 'sql/tests/board-team-recovery-disposable.sql'
+      - 'sql/tests/board-team-item-id-disposable.sql'
+      - 'sql/tests/board-team-updates-disposable.sql'
+      - '.github/workflows/cp-board-team-frontend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-board-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify Board scope, rendering, and recovery contracts
+        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs frontend/tests/board-team-update-history.test.mjs frontend/tests/board-r143e6-*.test.mjs frontend/tests/board-r143e7-*.test.mjs
+      - name: Verify the team layout and scoped recovery UI with synthetic data
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME_BIN" || { echo 'Chrome or Chromium is unavailable'; exit 1; }
+          BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/board-team-theme-browser.mjs
+          node scripts/board-team-query-browser.mjs
+          node scripts/board-team-group-recovery-browser.mjs
+          node scripts/board-team-options-recovery-browser.mjs
+          npm run build:board-inline-react
+          node scripts/board-inline-autosave-browser.mjs
+          BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/board-team-updates-browser.mjs
+          node --experimental-strip-types --test frontend/tests/board-team-rich-document.test.mjs frontend/tests/board-team-rich-service.test.mjs
+          node scripts/board-team-rich-editor-browser.mjs
+          node --test frontend/tests/board-team-update-attachments.test.mjs frontend/tests/board-team-update-files-service.test.mjs frontend/tests/board-team-update-social.test.mjs frontend/tests/board-team-update-mentions.test.mjs frontend/tests/board-team-update-management.test.mjs frontend/tests/board-team-item-workspace.test.mjs
+          node scripts/board-team-update-attachments-browser.mjs
+
+      - name: Upload synthetic R143E5 visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: board-r143e5-visual-evidence
+          path: ${{ runner.temp }}/board-parity/*.png
+          if-no-files-found: warn
+
+  signed-disposable-recovery:
+    name: Signed group recovery against disposable PostgreSQL and Storage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.121.0'
+      - name: Install locked browser-test dependencies
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:board-inline-react
+      - name: Start isolated loopback Auth, PostgREST and Storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL
+          stack="$RUNNER_TEMP/team-board-recovery"
+          mkdir -p "$stack"
+          cd "$stack"
+          supabase init
+          startup_log="$RUNNER_TEMP/team-board-recovery-start.log"
+          if ! supabase start --exclude realtime,functions,studio,mail,analytics,pooler > "$startup_log" 2>&1; then
+            echo "::error::Disposable Supabase failed to start; signed Board checks did not run."
+            grep -Ei 'error|fail|timeout|unhealthy|denied|rate limit' "$startup_log" |
+              sed -E 's#https?://[^[:space:]]+#[redacted-url]#g;s#eyJ[A-Za-z0-9_.-]+#[redacted-jwt]#g;s#sb_(secret|publishable)_[A-Za-z0-9_-]+#[redacted-key]#g' |
+              tail -n 30 || true
+            exit 1
+          fi
+          supabase status -o env > "$RUNNER_TEMP/team-board-recovery.env"
+      - name: Verify signed Board entry and Archive, Trash and Restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/team-board-recovery.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          [[ "$DB_URL" =~ ^postgresql://[^/]+@127\.0\.0\.1:54322/postgres$ ]]
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME_BIN"
+          PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-recovery-disposable.sql
+          PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-item-id-disposable.sql
+          PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-updates-disposable.sql
+          PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f release/boards-r143e6/backend-source/qualification/r143e7_item_id_candidate.sql
+          node scripts/board-team-recovery-signed-disposable.mjs
+      - name: Remove the disposable stack
+        if: always()
+        shell: bash
+        run: |
+          test -d "$RUNNER_TEMP/team-board-recovery" || exit 0
+          cd "$RUNNER_TEMP/team-board-recovery"
+          supabase stop --no-backup

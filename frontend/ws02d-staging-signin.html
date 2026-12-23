@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>APSYNTRA · Isolated Staging Invitation Acceptance</title>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color-scheme:light dark}
+body{max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.55}
+main{display:grid;gap:1rem}section{border:1px solid #8886;border-radius:10px;padding:1rem}
+label{display:block;margin:.7rem 0 .25rem}input{box-sizing:border-box;width:100%;padding:.6rem;font:inherit}
+button{padding:.6rem .85rem;margin:.6rem .4rem .2rem 0;font:inherit;cursor:pointer}
+output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:.7rem}
+small{display:block;color:inherit;opacity:.8}h1{font-size:1.5rem}h2{font-size:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>APSYNTRA · Staging-only invitation acceptance</h1>
+<p>This tool uses <strong>only</strong> the isolated staging Supabase project. It is not the production CRM sign-in. The inviter signs in and sends from their own tab; the recipient signs in and accepts from their own tab. Never share credentials, OTPs or session tokens between accounts. Signed tokens remain only in the current tab's memory and are cleared when that tab closes.</p>
+</header>
+<section>
+<h2>1. Sign in as inviter</h2>
+<label for="inviter-email">Verified inviter</label><input id="inviter-email" type="email" autocomplete="username" readonly value="lmsenagan@watchdogautomation.com.ph">
+<label for="inviter-password">Staging account password</label><input id="inviter-password" type="password" autocomplete="off">
+<button type="button" data-login="inviter">Sign in inviter (password; no email sent)</button>
+<button type="button" data-otp="inviter">Request numeric email code</button>
+<label for="inviter-code">Numeric email OTP code</label><input id="inviter-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}">
+<button type="button" data-verify="inviter">Verify inviter code</button>
+<output id="inviter-status" role="status">Not signed in</output>
+</section>
+<section>
+<h2>2. Sign in as recipient</h2>
+<label for="recipient-email">Verified recipient</label><input id="recipient-email" type="email" autocomplete="username" readonly value="jspagsuguiron@watchdogautomation.com.ph">
+<label for="recipient-password">Staging account password</label><input id="recipient-password" type="password" autocomplete="off">
+<button type="button" data-login="recipient">Sign in recipient (password; no email sent)</button>
+<button type="button" data-otp="recipient">Request numeric email code</button>
+<label for="recipient-code">Numeric email OTP code</label><input id="recipient-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}">
+<button type="button" data-verify="recipient">Verify recipient code</button>
+<output id="recipient-status" role="status">Not signed in</output>
+</section>
+<section>
+<h2>3. Signed pairing and invitation</h2>
+<button type="button" id="pair">Verify both signed users in this tab (optional diagnostic)</button>
+<label for="workspace">Inviter's isolated staging workspace ID (available after onboarding)</label>
+<input id="workspace" type="text" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off">
+<button type="button" id="readiness">Check signed invitation readiness</button>
+<button type="button" id="send">Send one staging invitation</button>
+<button type="button" id="list">Read invitation statuses</button>
+<label for="invitation-token">One-time token from the recipient's invitation email</label>
+<input id="invitation-token" type="password" autocomplete="off">
+<button type="button" id="accept">Accept as recipient</button>
+<output id="result" role="status">Inviter: sign in here and check readiness before sending. Recipient: sign in on your own device and accept your invitation. Cross-account invitation status must be verified by the inviter separately. Signing in changes neither email delivery nor workspace permissions.</output>
+<small>Use password sign-in when the account holder has their staging password; it does not send email. OTP email requests are shared across both account slots and have a persistent client-side cooldown to prevent duplicate sends. A provider HTTP 429 increases the cooldown; the page never retries automatically and honors Retry-After when supplied. Numeric OTP requires the staging Supabase Authentication → Email Templates → Magic Link template to include {{ .Token }} instead of {{ .ConfirmationURL }}. Never paste passwords, verification codes, access tokens, or invitation tokens into chat. No production endpoint is used. Email submission does not prove inbox receipt.</small>
+</section>
+</main>
+<script type="module">
+import {createOtpRequestControl} from './ws02d-otp-request-control.js';
+const BASE='https://jeqwjlxubntsddeauvqa.supabase.co';
+// Explicit staging redirect fallback; GoTrue still formats the email from its Magic Link template.
+const OTP_REDIRECT='https://wass-psti.github.io/APSYNTRACRM/frontend/ws02d-staging-signin.html';
+const KEY='sb_publishable_i7UQfD8eqxNadP8mhmxy3g_w4gbyWco';
+let otpStorage=null;try{otpStorage=globalThis.localStorage}catch{}
+const otpRequestControl=createOtpRequestControl({storage:otpStorage});
+const otpButtons=Array.from(document.querySelectorAll('[data-otp]'));
+const otpButtonLabels=new Map(otpButtons.map(button=>[button,button.textContent||'Request numeric email code']));
+let otpRequestBusy=false,otpCooldownTimer=null;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const INVITE_TOKEN=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$/;
+const slots={inviter:null,recipient:null};
+let pendingRequestId=null,pendingRequestScope='';
+const $=id=>document.getElementById(id);
+const workspaceParam=new URLSearchParams(location.search).get('workspaceId');
+if(UUID.test(workspaceParam||''))$('workspace').value=workspaceParam;
+const status=(id,message)=>{$(id).textContent=message};
+const formatWait=milliseconds=>{const seconds=Math.max(1,Math.ceil(milliseconds/1000));return seconds<60?seconds+' seconds':Math.ceil(seconds/60)+' minutes'};
+function refreshOtpButtons(){
+ const remaining=otpRequestControl.remaining();
+ for(const button of otpButtons){
+  const label=otpButtonLabels.get(button);
+  button.disabled=otpRequestBusy||remaining>0;
+  button.textContent=otpRequestBusy?'Requesting…':remaining>0?label+' · wait '+formatWait(remaining):label;
+ }
+ if(remaining>0&&otpCooldownTimer===null){
+  otpCooldownTimer=setTimeout(()=>{otpCooldownTimer=null;refreshOtpButtons()},Math.min(1000,remaining));
+ }else if(remaining===0){otpCooldownTimer=null}
+}
+refreshOtpButtons();
+if(typeof globalThis.addEventListener==='function')globalThis.addEventListener('storage',event=>{
+ if(event.key==='apsyntra:ws02d:otp-send-cooldown:v1')refreshOtpButtons();
+});
+async function api(path,body,token){
+ const r=await fetch(BASE+path,{method:'POST',headers:{apikey:KEY,'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store',referrerPolicy:'no-referrer'});
+ const payload=await r.json().catch(()=>({}));
+ if(!r.ok){
+  const message=typeof payload?.error_description==='string'?payload.error_description:
+   typeof payload?.msg==='string'?payload.msg:typeof payload?.message==='string'?payload.message:'Request failed';
+  if(r.status===429){const error=new Error('Too many requests. Wait until the provider permits another request.');error.status=429;error.retryAfter=r.headers?.get?.('Retry-After')??null;throw error;}
+  if(path.startsWith('/auth/v1/verify')&&[400,401,403,422].includes(r.status)){
+   const error=new Error('Invalid, expired, or already-used email code. Request a fresh code after the provider cooldown.');error.status=r.status;throw error;
+  }
+  if(r.status===422||r.status===400){const error=new Error('Verification rejected: '+message);error.status=r.status;throw error;}
+  const error=new Error('Request denied ('+r.status+'): '+message);error.status=r.status;throw error;
+ }
+ return payload;
+}
+async function identity(which){
+ const jwt=slots[which]?.access_token;
+ if(!jwt)throw Error('Sign in '+which+' first');
+ const r=await fetch(BASE+'/auth/v1/user',{headers:{apikey:KEY,authorization:'Bearer '+jwt},cache:'no-store'});
+ if(!r.ok)throw Error('Signed '+which+' session rejected ('+r.status+')');
+ const user=await r.json();
+ if(!UUID.test(user.id)||!user.email_confirmed_at||user.is_anonymous===true||
+  user.email?.toLowerCase()!==$(which+'-email').value)throw Error('Verified staging identity mismatch');
+ return {id:user.id,email:user.email.toLowerCase()};
+}
+async function pair(){
+ const [a,b]=await Promise.all([identity('inviter'),identity('recipient')]);
+ if(a.id===b.id)throw Error('Two independent users required');
+ status('result','Verified two independent signed staging accounts. Workspace onboarding is now eligible for server-side inspection.');
+ return {a,b};
+}
+function showError(where,e){status(where,'Action not completed: '+(e instanceof Error?e.message:'Unexpected error'))}
+async function save(which,result){
+ if(typeof result?.access_token!=='string'||result.access_token.length<50)throw Error('No authenticated session returned');
+ slots[which]={access_token:result.access_token}; // memory only; never persist or print
+ await identity(which);
+ status(which+'-status','Authenticated with confirmed staging GoTrue session');
+}
+document.querySelectorAll('[data-login]').forEach(b=>b.addEventListener('click',async()=>{
+ const which=b.dataset.login,field=$(which+'-password'),password=field.value;
+ field.value='';if(!password){status(which+'-status','Enter the staging account password');return}
+ try{await save(which,await api('/auth/v1/token?grant_type=password',{email:$(which+'-email').value,password}))}
+ catch(e){slots[which]=null;showError(which+'-status',e)}
+}));
+otpButtons.forEach(b=>b.addEventListener('click',async()=>{
+ const which=b.dataset.otp;
+ if(!otpRequestControl.begin()){
+  const remaining=otpRequestControl.remaining();
+  status(which+'-status',otpRequestControl.isInFlight()?
+   'Another staging email request is already in progress. Wait for its result; no duplicate request was sent.':
+   'Staging email requests are cooling down for '+formatWait(remaining)+'. No new email was requested. Password sign-in remains available.');
+  refreshOtpButtons();return;
+ }
+ otpRequestBusy=true;refreshOtpButtons();
+ try{
+  await api('/auth/v1/otp?redirect_to='+encodeURIComponent(OTP_REDIRECT),{email:$(which+'-email').value,create_user:false});
+  otpRequestControl.recordSuccess();
+  status(which+'-status','Email request accepted by GoTrue. Check inbox for a numeric code. A shared one-minute cooldown now prevents duplicate email sends. If it still contains a Sign in link, the staging Magic Link email template must be changed to {{ .Token }}; requesting another email will not fix the template.');
+ }catch(e){
+  if(e?.status===429){
+   const delay=otpRequestControl.recordRateLimit(e.retryAfter);
+   const message='Provider email rate limit reached. No automatic retry was made. Wait '+formatWait(delay)+' before requesting another code. Password sign-in remains available.';
+   status(which+'-status',message);status('result',message+' This cooldown applies to both staging accounts.');
+  }else if(!Number.isInteger(e?.status)||e.status===408||e.status>=500){
+   const delay=otpRequestControl.recordUncertain();
+   status(which+'-status','The email request outcome is uncertain. No automatic retry was made. Wait '+formatWait(delay)+' and check the inbox before trying again.');
+  }else showError(which+'-status',e);
+ }finally{
+  otpRequestBusy=false;otpRequestControl.finish();refreshOtpButtons();
+ }
+}));
+document.querySelectorAll('[data-verify]').forEach(b=>b.addEventListener('click',async()=>{
+ const which=b.dataset.verify,field=$(which+'-code'),token=field.value.trim();field.value='';
+ if(!/^\d{8}$/.test(token)){status(which+'-status','Enter the eight-digit staging OTP code, not an authentication link.');return}
+ try{await save(which,await api('/auth/v1/verify',{email:$(which+'-email').value,token,type:'email'}))}
+ catch(e){slots[which]=null;showError(which+'-status',e)}
+}));
+$('pair').addEventListener('click',async()=>{try{await pair()}catch(e){showError('result',e)}});
+function workspace(){const id=$('workspace').value.trim();if(!UUID.test(id))throw Error('Valid isolated staging workspace ID required');return id}
+async function edge(route,body,which){
+ const token=slots[which]?.access_token;if(!token)throw Error('Sign in '+which+' first');
+ return api('/functions/v1/ws02d-'+route,body,token);
+}
+async function readiness(){
+ const workspaceId=workspace();
+ await identity('inviter');
+ const result=await edge('manage',{operation:'readiness',workspaceId},'inviter');
+ const reasons=['ready','invitation_feature_disabled','delivery_configuration_missing'];
+ if(result?.schemaVersion!==1||result.workspaceId!==workspaceId||result.authorized!==true||
+  typeof result.ready!=='boolean'||!reasons.includes(result.reason)||
+  result.ready!==(result.reason==='ready'))throw Error('Signed invitation readiness response is invalid');
+ status('result',result.ready?'Signed readiness confirmed. Invitation email transport and staging issuance are ready.':
+  'Invitation is not ready ('+result.reason+'). No invitation email was submitted.');
+ return result.ready;
+}
+$('readiness').addEventListener('click',async()=>{try{await readiness()}catch(e){showError('result',e)}});
+$('send').addEventListener('click',async()=>{
+ let sendAttempted=false;
+ try{
+  const inviter=await identity('inviter');
+  const recipientEmail=$('recipient-email').value.trim().toLowerCase();
+  if(!recipientEmail||recipientEmail===inviter.email)throw Error('A distinct recipient email is required');
+  const workspaceId=workspace();
+  if(!await readiness())return;
+  const scope=workspaceId+':'+recipientEmail;
+  if(pendingRequestScope!==scope){pendingRequestScope=scope;pendingRequestId=crypto.randomUUID()}
+  sendAttempted=true;
+  const result=await edge('invite',{workspaceId,requestId:pendingRequestId,email:recipientEmail,role:'member',message:''},'inviter');
+  if(!UUID.test(result?.invitationId)||!['delivery-submitted','already-issued'].includes(result?.state))
+   throw Error('Invitation delivery receipt was not confirmed');
+  const manager=await edge('manage',{operation:'list',workspaceId},'inviter');
+  const persisted=manager?.authorized===true&&manager.workspaceId===workspaceId&&
+   manager.invitations?.some(item=>item.id===result.invitationId&&item.state==='pending')&&
+   manager.delivery?.some(item=>item.invitationId===result.invitationId&&item.deliveryState==='submitted');
+  if(!persisted){
+   status('result','Provider accepted the invitation request, but pending-state persistence could not be confirmed. Do not retry; reconcile the invitation ledger.');
+   return;
+  }
+  status('result',result.state==='delivery-submitted'?
+   'Provider accepted the invitation; manager readback confirms pending invitation and submitted delivery ledger. Inbox receipt and recipient acceptance are still pending. Invitation: '+result.invitationId:
+   'The existing pending invitation was confirmed. No new email was sent. Check the recipient inbox before any further action. Invitation: '+result.invitationId);
+ }catch(e){
+  if(sendAttempted)status('result','Invitation request outcome or readback is uncertain. Do not retry; reconcile the invitation and delivery ledgers first.');
+  else showError('result',e);
+ }
+});
+$('list').addEventListener('click',async()=>{
+ try{await identity('inviter');const result=await edge('manage',{operation:'list',workspaceId:workspace()},'inviter');
+  if(result?.authorized!==true||!Array.isArray(result.invitations))throw Error('Manager readback was not verified');
+  const states=result.invitations.map(x=>String(x.id)+': '+String(x.state)).join('\n')||'No invitations recorded';
+  const delivery=result.delivery.map(x=>String(x.invitationId)+': '+String(x.deliveryState)).join('\n')||'No delivery records';
+  status('result','Signed invitation status readback:\n'+states+'\nDelivery ledger:\n'+delivery)}
+ catch(e){showError('result',e)}
+});
+$('accept').addEventListener('click',async()=>{
+ const input=$('invitation-token'),token=input.value.trim();input.value='';
+ let acceptanceAttempted=false,acceptedReceipt=false;
+ try{
+  await identity('recipient');
+  if(!INVITE_TOKEN.test(token))throw Error('Valid one-time inbox invitation token required');
+  const invitationId=token.slice(0,token.indexOf('.'));
+  const workspaceId=workspace();
+  acceptanceAttempted=true;
+  const result=await edge('accept',{token},'recipient');
+  if(result?.state!=='accepted'||result?.role!=='member'||result?.switched!==false||result?.workspaceId!==workspaceId)
+   throw Error('Signed recipient acceptance receipt was invalid');
+  acceptedReceipt=true;
+  if(!slots.inviter?.access_token){
+   status('result','Recipient signed acceptance receipt confirmed. Ask the inviter to use Read invitation statuses on their own device; persistence and cross-account visibility are not yet independently verified.');
+   return;
+  }
+  const manager=await edge('manage',{operation:'list',workspaceId},'inviter');
+  const accepted=manager?.invitations?.some(item=>item.id===invitationId&&item.state==='accepted');
+  if(!accepted){
+   status('result','Recipient acceptance receipt is confirmed, but inviter status readback is not yet accepted. Do not retry; reconcile the invitation record.');
+   return;
+  }
+  status('result','Recipient acceptance receipt and independent inviter status readback both confirm accepted. Verify persisted membership in the staging database.');
+ }catch(e){
+  if(acceptedReceipt)status('result','Recipient acceptance receipt is confirmed, but cross-account status readback failed. Do not retry; reconcile the invitation record.');
+  else if(acceptanceAttempted)status('result','Invitation acceptance outcome is uncertain. Do not retry; reconcile the invitation record and membership before another attempt.');
+  else showError('result',e);
+ }
+});
+</script>
+</body>
+</html>

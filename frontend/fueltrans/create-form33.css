@@ -1,0 +1,175 @@
+/* CP-FT-CREATE-33: Create Ticket — Station Location panel, submission hint and
+ * the Submit button's ready state.
+ *
+ * The panel reproduces the original's station indicator: a tinted card carrying
+ * the station name, its site ID and its network, keyed to the client's colour.
+ * The palette is here rather than in the renderer, so markup stays data-only.
+ */
+
+.ft-main .ft-station-location[hidden] { display: none; }
+
+.ft-main .ft-station-location-card {
+ display: flex;
+ align-items: center;
+ gap: 14px;
+ margin: 4px 0 18px;
+ padding: 16px 18px;
+ border: 1px solid var(--ft-loc-line, #cbd5e5);
+ border-radius: 12px;
+ background: var(--ft-loc-bg, #f3f6fc);
+}
+
+.ft-main .ft-station-location-icon {
+ display: grid;
+ place-items: center;
+ flex: none;
+ width: 46px;
+ height: 46px;
+ border-radius: 10px;
+ color: var(--ft-loc-ink, #44597c);
+ background: var(--ft-loc-chip, #e2e9f6);
+}
+
+.ft-main .ft-station-location-body { min-width: 0; }
+
+.ft-main .ft-station-location-eyebrow {
+ margin: 0 0 2px;
+ font-size: 10px;
+ font-weight: 800;
+ letter-spacing: 0.12em;
+ text-transform: uppercase;
+ color: var(--ft-loc-ink, #44597c);
+}
+
+.ft-main .ft-station-location-name {
+ display: block;
+ font-size: 18px;
+ font-weight: 700;
+ line-height: 1.25;
+ color: #16243c;
+ overflow-wrap: anywhere;
+}
+
+.ft-main .ft-station-location-meta {
+ display: flex;
+ align-items: center;
+ flex-wrap: wrap;
+ gap: 6px 10px;
+ margin: 6px 0 0;
+ font-size: 12px;
+}
+
+.ft-main .ft-station-location-tag {
+ padding: 2px 9px;
+ border-radius: 100px;
+ font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace);
+ font-weight: 600;
+ color: var(--ft-loc-ink, #44597c);
+ background: var(--ft-loc-chip, #e2e9f6);
+}
+
+.ft-main .ft-station-location-network {
+ font-weight: 700;
+ color: var(--ft-loc-ink, #44597c);
+}
+
+/* Client palettes, matching the client cards above the panel. */
+.ft-main .ft-station-location-card[data-network="UNIOIL"] {
+ --ft-loc-bg: #fff4ec; --ft-loc-line: #f6c9a8; --ft-loc-chip: #fbe0cd; --ft-loc-ink: #9c4812;
+}
+.ft-main .ft-station-location-card[data-network="ARAMCO"] {
+ --ft-loc-bg: #ecfaf2; --ft-loc-line: #a6ddc0; --ft-loc-chip: #d2f0e0; --ft-loc-ink: #0a6b3c;
+}
+.ft-main .ft-station-location-card[data-network="REPHIL"] {
+ --ft-loc-bg: #fdf0f1; --ft-loc-line: #f2b9bf; --ft-loc-chip: #fbd9dc; --ft-loc-ink: #9c1f2c;
+}
+.ft-main .ft-station-location-card[data-network="PETRON"] {
+ --ft-loc-bg: #eef3fd; --ft-loc-line: #b4c7ec; --ft-loc-chip: #dae4f8; --ft-loc-ink: #1b4287;
+}
+
+/* The submission hint is visible now, not only announced to screen readers. */
+.ft-main .ft-submit-hint {
+ margin: 18px 0 0;
+ padding: 11px 14px;
+ border: 1px solid #e0d6b4;
+ border-radius: 8px;
+ background: #fdf8e9;
+ color: #6d5a1d;
+ font-size: 12px;
+ line-height: 1.5;
+}
+
+.ft-main .ft-submit-hint.is-ready {
+ border-color: #a9ddbe;
+ background: #effaf3;
+ color: #146c40;
+}
+
+/* Submit's green/grey states already exist in operational-design02.css
+ * (#create-submit:disabled and :not(:disabled) at #15803d), and the dropdown
+ * acceptance asserts that exact colour. Nothing is added here. */
+
+/* CP-FT-CREATE-35: `.source-create-stage label {display:grid}` beats the hidden
+ * attribute, so the derived Station Name row needs an explicit rule. */
+.ft-main [data-station-name-field][hidden] { display: none; }
+
+/* CP-FT-CREATE-36: stepper states and stage entrance, as in the original.
+ * Completed: the circle fills blue and the number gives way to a check; the
+ * connector to the next step fills from left to right. Clearing a required
+ * field reverts both. Easing is the original's fade-up-in curve. */
+.ft-main {
+ --ft-step-ease: cubic-bezier(0.25, 1, 0.5, 1);
+}
+.ft-main .source-step-number {
+ position: relative;
+ transition: background-color 220ms var(--ft-step-ease), border-color 220ms var(--ft-step-ease),
+  color 220ms var(--ft-step-ease), box-shadow 220ms var(--ft-step-ease);
+}
+.ft-main .source-step-check {
+ position: absolute;
+ opacity: 0;
+ transform: scale(0.5);
+ transition: opacity 180ms var(--ft-step-ease), transform 260ms var(--ft-step-ease);
+}
+.ft-main .source-step-digit { transition: opacity 140ms ease; }
+#source-step-progress button { transition: color 220ms var(--ft-step-ease); }
+
+/* Neutralise the older completed styles (tinted pill, teal connector, dot). */
+.ft-main .source-step-progress li.completed { background: transparent; border: 0; }
+.ft-main .source-step-progress li.completed::before { display: none; }
+.ft-main #source-step-progress li.completed button { color: var(--create-text, #16243c); }
+
+.ft-main .source-step-progress li.completed .source-step-number {
+ background: var(--create-accent, #125ff0);
+ border-color: var(--create-accent, #125ff0);
+ color: #fff;
+}
+.ft-main .source-step-progress li.completed .source-step-digit { opacity: 0; }
+.ft-main .source-step-progress li.completed .source-step-check { opacity: 1; transform: none; }
+
+/* The connector fills from the left once the step before it is complete. */
+.ft-main .source-step-progress li:not(:last-child)::after,
+.ft-main .source-step-progress li.completed:not(:last-child)::after {
+ background:
+  linear-gradient(var(--create-accent, #125ff0), var(--create-accent, #125ff0)) left center / 0% 100% no-repeat,
+  var(--create-border, #dbe2ee);
+ transition: background-size 360ms var(--ft-step-ease);
+}
+.ft-main .source-step-progress li.completed:not(:last-child)::after {
+ background-size: 100% 100%, auto;
+}
+
+/* Stage entrance: the original's fade-up-in, 6px over 220ms. */
+@keyframes ft-stage-in {
+ from { opacity: 0; transform: translate3d(0, 6px, 0); }
+ to { opacity: 1; transform: none; }
+}
+.ft-main .source-create-stage.is-entering {
+ animation: ft-stage-in 220ms var(--ft-step-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+ .ft-main .source-step-number, .ft-main .source-step-check, .ft-main .source-step-digit,
+ .ft-main .source-step-progress li::after, #source-step-progress button { transition: none; }
+ .ft-main .source-create-stage.is-entering { animation: none; }
+}

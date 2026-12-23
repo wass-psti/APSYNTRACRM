@@ -1,0 +1,392 @@
+/* Shared dialog chrome for creating groups and managing existing conversations. */
+.chatroom-root .chatroom-group-dialog-backdrop {
+  background: rgb(4 18 48 / 48%);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: clamp(6px, 2vw, 20px);
+  z-index: 20;
+}
+
+.chatroom-root .chatroom-group-dialog {
+  --dialog-tone: var(--chatroom-accent);
+  min-width: 0;
+  width: min(510px, 100%);
+  max-height: 100%;
+  padding: 0;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  box-shadow: 0 16px 62px rgb(2 15 47 / 22%);
+  color: var(--chatroom-ink);
+}
+
+/* Wide participant workspaces, without enlarging simple confirmations. */
+.chatroom-root .chatroom-group-dialog:has(.chatroom-group-contact-list) {
+  width: min(44rem, 100%);
+}
+
+@media (min-width: 720px) {
+  .chatroom-root .chatroom-group-dialog:has(.chatroom-group-contact-list)
+    .chatroom-group-dialog-actions button {
+    white-space: nowrap;
+  }
+}
+
+.chatroom-group-dialog[data-destructive="true"] {
+  --dialog-tone: var(--chatroom-danger);
+}
+
+.chatroom-root .chatroom-group-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--chatroom-line);
+  padding: 16px 20px;
+}
+
+.chatroom-root .chatroom-group-dialog-header h2 {
+  flex: 1;
+  color: var(--chatroom-ink);
+  line-height: 1.3;
+  margin: 0;
+  letter-spacing: -0.02em;
+  font-size: 1.06rem;
+}
+
+.chatroom-root :is(.chatroom-dialog-icon, .chatroom-dialog-close) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+}
+
+.chatroom-root .chatroom-dialog-icon {
+  color: var(--dialog-tone);
+  background: color-mix(in srgb, var(--dialog-tone) 12%, var(--chatroom-panel));
+}
+
+.chatroom-root .chatroom-dialog-close {
+  color: var(--chatroom-muted);
+  background: var(--chatroom-soft);
+  cursor: pointer;
+}
+
+.chatroom-root .chatroom-group-dialog form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px 20px 0;
+}
+
+.chatroom-group-dialog .chatroom-management-description {
+  font-size: 0.89rem;
+  color: var(--chatroom-muted);
+}
+
+.chatroom-group-dialog .chatroom-group-name-input {
+  background: var(--chatroom-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+}
+.chatroom-group-dialog .chatroom-group-name-input:focus-visible {
+  outline: 2px solid var(--chatroom-accent);
+  outline-offset: 1px;
+}
+
+.chatroom-member-query {
+  display: grid;
+  align-items: center;
+  position: relative;
+}
+.chatroom-member-query svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+  color: var(--chatroom-muted);
+}
+.chatroom-member-query .chatroom-group-name-input {
+  padding-left: 38px;
+}
+
+.chatroom-group-dialog .chatroom-group-selection-heading {
+  flex-wrap: wrap;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.chatroom-group-selection-heading [role="status"] {
+  color: var(--chatroom-muted);
+  margin-right: auto;
+}
+
+.chatroom-root .chatroom-group-selection-heading button {
+  border: 0;
+  color: var(--chatroom-accent);
+  border-radius: 8px;
+  background: transparent;
+  min-height: 36px;
+  padding: 6px;
+  font-size: 0.8rem;
+}
+
+.chatroom-group-dialog .chatroom-group-contact-list {
+  max-height: min(32dvh, 310px);
+  border-radius: 12px;
+  overscroll-behavior: contain;
+}
+.chatroom-group-contact-list .chatroom-management-description {
+  padding: 16px;
+  text-align: center;
+}
+.chatroom-group-dialog .chatroom-group-contact-option {
+  padding: 12px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.chatroom-group-contact-option + .chatroom-group-contact-option {
+  border-top: 1px solid var(--chatroom-line);
+}
+.chatroom-group-contact-option:has(input:checked) {
+  background: color-mix(
+    in srgb,
+    var(--chatroom-accent) 10%,
+    var(--chatroom-panel)
+  );
+}
+.chatroom-group-dialog .chatroom-group-contact-option input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--chatroom-accent);
+}
+.chatroom-root .chatroom-group-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -20px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--chatroom-line);
+  background: var(--chatroom-panel);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.chatroom-root .chatroom-group-dialog-actions button {
+  min-height: 40px;
+  white-space: normal;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.chatroom-root
+  .chatroom-group-dialog[data-destructive="true"]
+  button[type="submit"] {
+  background: #b42641;
+  border-color: #b42641;
+  color: white;
+}
+.chatroom-group-dialog .chatroom-inline-error {
+  padding: 12px;
+  border-radius: 10px;
+  background: color-mix(
+    in srgb,
+    var(--chatroom-danger) 9%,
+    var(--chatroom-panel)
+  );
+}
+
+/* Keep recording feedback visible without moving the text input for each tick. */
+.chatroom-root .chatroom-media-composer {
+  padding: 6px 12px;
+}
+.chatroom-root .chatroom-media-actions {
+  gap: 4px;
+  font-size: 0.8rem;
+}
+.chatroom-root .chatroom-media-actions button {
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  min-height: 36px;
+  font-weight: 550;
+  color: var(--chatroom-muted);
+  padding: 6px 9px;
+}
+.chatroom-root .chatroom-media-actions > [role="status"] {
+  color: var(--chatroom-danger);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  padding: 5px;
+}
+.chatroom-root
+  .chatroom-media-composer:not([data-recording="idle"])
+  .chatroom-media-actions
+  button[aria-label] {
+  display: none;
+}
+.chatroom-root .chatroom-media-actions button:has(svg):not([aria-label]) {
+  color: white;
+  background: #b42641;
+}
+.chatroom-root :is(.chatroom-media-content, .chatroom-media-draft) {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--chatroom-ink);
+  background: var(--chatroom-soft);
+  border: 1px solid var(--chatroom-line);
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 0.84rem;
+}
+
+.chatroom-root .chatroom-media-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.chatroom-media-content
+  > :is(.chatroom-attachment-label, [role="alert"], [role="status"]) {
+  flex: 1 0 100%;
+}
+.chatroom-attachment-label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chatroom-attachment-label svg {
+  color: var(--chatroom-accent);
+  flex: none;
+}
+.chatroom-attachment-label small {
+  display: block;
+  color: var(--chatroom-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chatroom-root
+  :is(
+    .chatroom-media-draft,
+    .chatroom-media-content,
+    .chatroom-preview-toolbar,
+    .chatroom-preview-header
+  )
+  > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  background: var(--chatroom-panel);
+  color: var(--chatroom-ink);
+  border: 1px solid var(--chatroom-line);
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.chatroom-root .chatroom-media-content [role="alert"] {
+  color: var(--chatroom-danger);
+}
+.chatroom-root .chatroom-preview-dialog {
+  font: inherit;
+  font-size: 0.89rem;
+  box-shadow: 0 24px 70px rgb(2 15 47 / 32%);
+}
+.chatroom-root .chatroom-preview-dialog::backdrop {
+  background: rgb(3 16 43 / 68%);
+}
+.chatroom-root .chatroom-preview-header {
+  background: var(--chatroom-panel);
+  color: var(--chatroom-ink);
+}
+.chatroom-root .chatroom-preview-toolbar {
+  background: var(--chatroom-soft);
+  max-height: 34dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chatroom-root .chatroom-preview-toolbar a[download] {
+  background: #135be2;
+  color: white;
+}
+.chatroom-root
+  :is(
+    .chatroom-group-dialog,
+    .chatroom-media-actions,
+    .chatroom-media-draft,
+    .chatroom-media-content,
+    .chatroom-preview-dialog
+  )
+  :is(button, a):focus-visible {
+  outline: 2px solid var(--chatroom-accent);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .chatroom-root
+    :is(
+      .chatroom-group-selection-heading,
+      .chatroom-media-actions,
+      .chatroom-media-draft,
+      .chatroom-media-content,
+      .chatroom-preview-toolbar,
+      .chatroom-preview-header
+    )
+    > :is(button:enabled, a):hover,
+  .chatroom-root .chatroom-dialog-close:hover {
+    background: var(--chatroom-hover);
+    color: var(--chatroom-ink);
+    cursor: pointer;
+  }
+}
+@media (max-width: 680px) {
+  .chatroom-root .chatroom-group-dialog-header {
+    padding: 12px;
+    gap: 8px;
+  }
+  .chatroom-root .chatroom-group-dialog form {
+    padding: 12px 12px 0;
+  }
+  .chatroom-root .chatroom-group-dialog-actions {
+    margin-inline: -12px;
+    padding: 10px 12px;
+  }
+  .chatroom-group-dialog .chatroom-group-name-input {
+    font-size: 16px;
+  }
+  .chatroom-root .chatroom-media-actions button[aria-label] span {
+    display: none;
+  }
+  .chatroom-root .chatroom-media-actions button[aria-label] {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .chatroom-root .chatroom-preview-toolbar {
+    gap: 5px;
+    padding: 7px;
+  }
+  .chatroom-root .chatroom-preview-header strong {
+    max-height: 3.5em;
+    overflow: auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chatroom-root
+    :is(
+      .chatroom-group-dialog,
+      .chatroom-media-composer,
+      .chatroom-preview-toolbar
+    )
+    button {
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      color 120ms;
+  }
+}

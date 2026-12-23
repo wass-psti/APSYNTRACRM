@@ -1,0 +1,354 @@
+name: CP-WS-01B Disposable Workspace Lifecycle Acceptance
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
+
+on:
+  push:
+    branches: [main, feature/ws01c-b3-controlled-workspace-creation, feat/ws01-signed-workspace-switch-20261110]
+    paths:
+      - '.github/workflows/cp-ws01b-disposable-postgres.yml'
+      - 'sql/cp-ws01-discovery-activation-candidate.sql'
+      - 'sql/cp-ws01b-*.sql'
+      - 'sql/cp-ws01-switch-*.sql'
+      - 'sql/cp-ws01-atomic-*.sql'
+      - 'sql/tests/cp-ws01-atomic-*.sql'
+      - 'scripts/ws01-atomic-*.sh'
+      - 'sql/tests/cp-ws01-switch-*.sql'
+      - 'sql/cp-ws01c-*.sql'
+      - 'sql/cp-ws01-config-update-dormant-candidate.sql'
+      - 'sql/tests/cp-ws01c-b3-controlled-activation-disposable.sql'
+      - 'sql/cp-ws01-config-update-dormant-candidate.sql'
+      - 'sql/tests/cp-ws01-config-disposable-acceptance.sql'
+      - 'sql/tests/cp-ws01-phase-h-cross-contract-hardening-disposable.sql'
+      - 'sql/tests/cp-ws01-phase-h2-scoped-delegation-disposable.sql'
+      - 'sql/cp-ws02*.sql'
+      - 'sql/tests/cp-ws01b-*.sql'
+      - 'sql/tests/cp-ws01c-*.sql'
+      - 'sql/tests/cp-ws02*.sql'
+      - 'sql/tests/cp-crm-workspace-invite-01-*.sql'
+      - 'frontend/workspace-ui.js'
+      - 'frontend/app.js'
+      - 'frontend/workspace-lifecycle-client.js'
+      - 'frontend/workspace-b2-signed-acceptance.js'
+      - 'frontend/tests/workspace-ui.test.mjs'
+      - 'frontend/workspace-ui.css'
+      - 'frontend/tests/workspace-lifecycle-client.test.mjs'
+      - 'frontend/tests/workspace-b2-signed-acceptance.test.mjs'
+      - 'frontend/workspace-b3-signed-read-preflight.js'
+      - 'frontend/tests/workspace-b3-signed-read-preflight.test.mjs'
+      - 'scripts/ws02d-b3-*'
+      - 'server/ws02d-*.mjs'
+      - 'server/tests/ws02d-*.test.mjs'
+  pull_request:
+    paths:
+      - 'sql/cp-ws01-switch-*.sql'
+      - 'sql/cp-ws01-atomic-*.sql'
+      - 'sql/tests/cp-ws01-atomic-*.sql'
+      - 'scripts/ws01-atomic-*.sh'
+      - 'sql/tests/cp-ws01-switch-*.sql'
+      - '.github/workflows/cp-ws01b-disposable-postgres.yml'
+      - 'sql/tests/cp-ws01c-b3-dormant-production-postinstall-readonly.sql'
+      - 'sql/cp-ws01c-b3-reviewed-production-activation-20261106.sql'
+      - 'sql/tests/cp-ws01c-b3-controlled-activation-disposable.sql'
+      - 'sql/tests/cp-ws01c-b3-disposable-isolated-acceptance.sql'
+      - 'sql/tests/cp-ws01c-g3-disposable-lookup-candidate.sql'
+      - 'sql/tests/cp-ws01c-g4-delegated-compatibility-disposable.sql'
+      - 'sql/tests/cp-ws01c-g4b-source-fingerprint-inventory.json'
+      - 'scripts/ws01c-g4b-verify-inventory.mjs'
+      - 'sql/tests/cp-ws01c-g4c-role-dependent-fingerprints.json'
+      - 'scripts/ws01c-g4c-verify-dependents.mjs'
+      - 'scripts/ws01-h3-private-source-guard.mjs'
+      - 'scripts/ws01-h3-private-source-guard.test.mjs'
+      - 'scripts/ws01-activate04-owner-source-signed-replay.sh'
+      - 'scripts/ws01-activate04-owner-source-signed-replay.test.mjs'
+      - 'scripts/ws01-activate04-original-domain-role-subset.test.mjs'
+      - 'scripts/ws01-activate04-disjoint-role-denial-canary.test.mjs'
+      - 'scripts/ws01-activate04-actor-boundary.test.mjs'
+      - 'sql/tests/cp-ws-activate04-disposable-actor-boundary-candidate.sql'
+      - 'sql/tests/cp-ws-activate04-private-delegation-boundary.sql'
+      - 'sql/tests/cp-ws-activate04-disjoint-role-denial-canary.sql'
+      - 'sql/tests/cp-ws-activate04-original-domain-role-subset.sql'
+      - 'scripts/ws01-activate04-synthetic-dependencies.test.mjs'
+      - 'sql/tests/cp-ws-activate04-74-caller-synthetic-dependencies.sql'
+      - 'scripts/ws01-activate04-concurrent-cas-disposable.sh'
+      - 'sql/tests/cp-ws01-h3-private-core-source-manifest.json'
+      - 'sql/tests/cp-ws01-phase-h2-scoped-delegation-disposable.sql'
+      - 'sql/tests/cp-ws01c-b3-production-activated-readonly.sql'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workspace-contracts:
+    name: Isolated session, privacy, idempotency and workspace denial (PG17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_ws01_ci_only
+          POSTGRES_DB: workspace_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d workspace_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: workspace_disposable
+      PGUSER: postgres
+      PGPASSWORD: disposable_ws01_ci_only
+      PGCONNECT_TIMEOUT: '5'
+      PGOPTIONS: '-c statement_timeout=30000'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Install PostgreSQL client in disposable runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-client
+      - name: Verify isolated PostgreSQL 17 environment
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = workspace_disposable
+          psql -X -v ON_ERROR_STOP=1 -Atqc "SELECT current_database(), current_setting('server_version_num')::integer >= 170000" | grep -Fx 'workspace_disposable|t'
+      - name: Run workspace UI and staged-contract regression tests
+        run: node --test frontend/tests/workspace-ui.test.mjs frontend/tests/workspace-lifecycle-client.test.mjs frontend/tests/workspace-b2-signed-acceptance.test.mjs frontend/tests/workspace-b3-signed-read-preflight.test.mjs
+      - name: Verify backend-only invitation, GoTrue HTTP/session read adapters and provider mocks
+        run: node --test server/tests/ws02d-trusted-delivery.test.mjs server/tests/ws02d-resend-transport.test.mjs server/tests/ws02d-invitation-http-boundary.test.mjs server/tests/ws02d-invitation-accept-http-boundary.test.mjs server/tests/ws02d-gotrue-actor-verifier.test.mjs server/tests/ws02d-gotrue-live-read-adapters.test.mjs server/tests/ws02d-b3-signed-read-staging.test.mjs server/tests/ws02d-b3-user-scoped-rpc.test.mjs
+      - name: Verify complete G4B production source-fingerprint manifest structure
+        run: node scripts/ws01c-g4b-verify-inventory.mjs
+      - name: Verify G4C direct role-dependent fingerprints and shared workspace call graph
+        run: node scripts/ws01c-g4c-verify-dependents.mjs
+      - name: Guard H3 protected source fingerprints and deny unsafe private bundles (no SQL replay)
+        run: |
+          node scripts/ws01-h3-private-source-guard.mjs --manifest-only
+          node --test scripts/ws01-h3-private-source-guard.test.mjs
+          node --test scripts/ws01-activate04-acquire-protected-sources.test.mjs
+          node --test scripts/ws01-activate04-synthetic-dependencies.test.mjs
+          node --test scripts/ws01-activate04-owner-source-signed-replay.test.mjs
+          node --test scripts/ws01-activate04-original-domain-role-subset.test.mjs
+          node --test scripts/ws01-activate04-disjoint-role-denial-canary.test.mjs
+          node --test scripts/ws01-activate04-actor-boundary.test.mjs
+      - name: Install synthetic users, sessions and workspace fixture
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01b-disposable-setup.sql
+      - name: Execute real disposable Auth/session SQL with synthetic identity and mocked GoTrue user
+        run: node scripts/ws02d-b3-trusted-backend-fixture.mjs
+      - name: Install private B1-only schema (no lifecycle RPCs)
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws01b-lifecycle-contract-candidate.sql
+      - name: Verify isolated B1 schema, zero RPCs, disabled flags
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01c-b1-schema-acceptance.sql
+      - name: Install signed member discovery contract
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws01-discovery-activation-candidate.sql
+      - name: Verify B2-only authenticated discovery and anon denial
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01c-b2-readonly-acceptance.sql
+      - name: Verify B2-only synthetic cross-identity, foreign, revoked and expired denial
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01c-b2-cross-identity-denial-disposable.sql
+      - name: Preview G3 caller-bound lookup with authenticated/foreign/revoked denial and rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01c-g3-disposable-lookup-candidate.sql
+      - name: Verify B3 production-safe schema preactivation gate (no writes)
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -At -f sql/tests/cp-ws01c-b3-production-readonly-preflight.sql |
+            grep -F 'B3_PREACTIVATION_SCHEMA_READY__ROLE_CEILING_AND_PRODUCTION_APPROVAL_PENDING'
+      - name: Stage dormant B3 creation RPC (no authenticated write grants)
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws01c-b3-create-contract-candidate.sql
+      - name: Assert B3 dormant no-client-EXECUTE and creation-off postinstallation
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -At -f sql/tests/cp-ws01c-b3-dormant-production-postinstall-readonly.sql |
+            grep -F 'B3_DORMANT_SIGNED_CREATE_CONTRACT_INSTALLED__NO_CLIENT_EXECUTE_NO_CREATION'
+          echo 'CP_WS01C_B3_DORMANT_FUNCTION_SECURITY_PASS'
+      - name: Verify B3-only atomic creation, idempotency and rollback without B4
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01c-b3-disposable-isolated-acceptance.sql
+      - name: Prove controlled B3 activation/grant and fail-closed rollback in disposable PG17
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01c-b3-controlled-activation-disposable.sql
+      - name: Stage private new-account Main Workspace provisioning without signup trigger
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02b-main-provisioning-candidate.sql
+      - name: Verify one Main per new verified account, no legacy backfill, rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02b-disposable-provisioning-acceptance.sql
+      - name: Simulate legacy signup triggers on disposable synthetic accounts
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02b-disposable-legacy-auth-fixture.sql
+      - name: Stage approved-policy signup trigger replacement (disposable only)
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02b-self-service-auth-trigger-candidate.sql
+      - name: Verify confirmed Main provisioning, legacy preservation and no email admin promotion
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02b-disposable-auth-trigger-acceptance.sql
+      - name: Stage dormant private workspace invitation schema
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-invitation-schema-candidate.sql
+      - name: Verify default-off invitation role, token and RLS constraints
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-disposable-schema-acceptance.sql
+      - name: Stage private signed invitation issuance (no client grants)
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-invitation-issue-candidate.sql
+      - name: Stage private verified-recipient one-time acceptance
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-invitation-accept-candidate.sql
+      - name: Stage private owner-authorized invitation revocation
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-invitation-revoke-candidate.sql
+      - name: Stage private verified-recipient invitation decline
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-d-invitation-decline-candidate.sql
+      - name: Verify decline email binding, replay denial and rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-d-disposable-decline.sql
+      - name: Stage backend-only durable invitation expiry
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-d-expiry-maintenance-candidate.sql
+      - name: Verify expiry idempotency, no membership and system audit
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-d-expiry-maintenance.sql
+      - name: Verify invitation issue, email binding, replay and atomic acceptance
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-disposable-issue-accept.sql
+      - name: Verify denied foreign send, revoked tokens and expired sessions
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-disposable-revoke-denial.sql
+      - name: Test no-login trusted backend private issuer role, signed scope and full rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-trusted-inviter-no-send-disposable.sql
+      - name: Verify bounded invitation sends, recipient quota and retry suppression
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-disposable-rate-limits.sql
+      - name: Stage private default-deny provider receipt and audit contract
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-b3-delivery-receipt-candidate.sql
+      - name: Verify provider accepted, uncertain, replay, foreign actor and expired session
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-delivery-receipt-acceptance.sql
+      - name: Stage signed-provider event ledger with no browser grants
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-d-provider-event-ledger-candidate.sql
+      - name: Verify provider webhook correlation, monotonic delivery and replay denial
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-d-provider-event-ledger-disposable.sql
+      - name: Stage owner-scoped invitation history and revocation (disposable only)
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/ws11-invitation-management-CANDIDATE-NOT-APPLIED.sql
+      - name: Stage token-free trusted delivery ledger (disposable only)
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/ws02d-invitation-delivery-ledger-STAGING-CANDIDATE.sql
+      - name: Verify combined invitation issuance, delivery receipt, recipient acceptance and manager revocation
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-crm-workspace-invite-01-integrated-lifecycle.sql
+      - name: Stage private additive workspace permission ceiling
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-permission-ceiling-candidate.sql
+      - name: Verify viewer-write denial, admin gating and workspace scope
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-disposable-role-ceiling.sql
+      - name: Install inactive workspace-selection cutover
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws01b-session-cutover-candidate.sql
+      - name: Verify default-deny grants and preactivation signed reads
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01b-disposable-preactivation.sql
+      - name: Verify reversible signed workspace switch activation in isolated PostgreSQL
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01-switch-activation-disposable.sql
+      - name: Accept disposable owner creation, privacy, CAS, revocation and isolation
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01b-disposable-acceptance.sql
+      - name: Prove real simultaneous signed selection CAS under GoTrue row contention (disposable only)
+        run: bash scripts/ws01-activate04-concurrent-cas-disposable.sh
+      - name: Reproduce deployed board ACL in synthetic workspace fixture
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b2-board-acl-fixture.sql
+      - name: Stage minimal AND-integrated board role ceiling (disposable only)
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-b2-board-acl-integration-candidate.sql
+      - name: Prove platform ceiling, Viewer denial, resource ACL and revoked-session integration
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b2-board-acl-integration-acceptance.sql
+      - name: Reproduce existing standard and configured board creation functions
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b2-board-create-fixture.sql
+      - name: Stage signed edit ceiling for both board creation functions
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-b2-board-create-ceiling-candidate.sql
+      - name: Verify Member/Admin creation, Viewer denial, scope, audit and rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b2-board-create-acceptance.sql
+      - name: Reproduce four shared module state and lock mutation contracts
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-module-mutation-fixture.sql
+      - name: Stage edit ceiling for module state and operation locks
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-b3-shared-module-mutation-ceiling-candidate.sql
+      - name: Verify Member CAS/lock, Viewer denial, revoked session and isolated rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-module-mutation-acceptance.sql
+      - name: Reproduce FuelTrack Admin import with synthetic domain-role and activity dependencies
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-fueltrack-import-fixture.sql
+      - name: Stage workspace edit ceiling on FuelTrack privileged activity import
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-b3-fueltrack-import-ceiling-candidate.sql
+      - name: Verify FuelTrack Admin role, Viewer write denial and import rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-fueltrack-import-acceptance.sql
+      - name: Verify independent domain RBAC AND workspace ceiling without real records
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-independent-domain-ceiling-disposable.sql
+      - name: Validate all 24 remaining deployed domain source fingerprints and ceiling-only changes
+        run: node scripts/ws02d-b3-source-check.mjs --check
+      - name: Verify WS02D production ceiling composition preserves the dedicated FuelTrack rewrite
+        run: node scripts/ws02d-d-compose-production-ceilings.mjs --check
+      - name: Reproduce 24 remaining domain sources in disposable PG17
+        run: |
+          set -euo pipefail
+          node scripts/ws02d-b3-source-check.mjs --emit-fixture > /tmp/ws02d-b3-original.sql
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/ws02d-b3-original.sql
+      - name: Stage 24 remaining source-preserving edit and manage ceilings
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws02d-b3-remaining-domain-ceiling-candidate.sql
+      - name: Check Viewer edit, Member manage, signed expiry denial and rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-remaining-domain-acceptance.sql
+      - name: Exercise all 24 source-preserved entrypoints under Viewer, Member and expired session
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-all-24-entrypoint-denial.sql
+      - name: Preserve allowed FuelTrack module-Admin import after aggregate 24-function ceiling
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-import-role-preservation.sql
+      - name: Stage isolated TimeTracker domain authorization and GPS read test doubles
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-timetracker-positive-fixture.sql
+      - name: Verify TimeTracker signed clock-in and clock-out, GPS, CAS, workspace and expiry denial
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-timetracker-valid-write-acceptance.sql
+      - name: Stage synthetic Employee Evaluation domain schema, audit and role fixtures
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-employee-eval-positive-fixture.sql
+      - name: Verify Employee Evaluation authorized transactions, CAS, review, scope and Viewer denial
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-employee-eval-valid-write-acceptance.sql
+      - name: Stage synthetic Order Intake currency, financial, audit and idempotency schema
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-order-intake-positive-fixture.sql
+      - name: Verify Order Intake authorized create/update/status/archive/restore and denied writes
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-order-intake-valid-write-acceptance.sql
+      - name: Stage remaining FuelTrack activity and request-state test dependencies
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-fueltrack-two-positive-fixture.sql
+      - name: Accept FuelTrack event append, atomic request CAS and signed authorization denials
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-fueltrack-two-valid-write.sql
+      - name: Stage TradeLink asset and reconciliation verifier with synthetic storage
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-tradelink-positive-fixture.sql
+      - name: Accept six TradeLink asset, reconciliation, fence and cleanup audit workflows
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-tradelink-six-valid-write.sql
+      - name: Reproduce original bootstrap guard with synthetic roles and identities
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-admin-role-positive-fixture.sql
+      - name: Accept Charter and application role grant, revision, revoke and denied actors
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-admin-two-valid-write.sql
+      - name: Verify actual two-session advisory asset and FuelTrack request CAS races
+        run: node scripts/ws02d-b3-disposable-concurrency.mjs
+      - name: Stage dormant owner configuration revision and audit contract (disposable only)
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/cp-ws01-config-update-dormant-candidate.sql
+      - name: Verify owner CAS, foreign/member/session denials and full rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01-config-disposable-acceptance.sql
+      - name: Accept cross-contract signed session selection, workspace configuration, invitation and board isolation under hardened scope
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws01-phase-h-cross-contract-hardening-disposable.sql
+
+
+  atomic-signed-switch:
+    name: Atomic signed workspace switch and rollback (PG17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_ws01_atomic_ci_only
+          POSTGRES_DB: workspace_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d workspace_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: workspace_disposable
+      PGUSER: postgres
+      PGPASSWORD: disposable_ws01_atomic_ci_only
+      PGCONNECT_TIMEOUT: '5'
+      PGOPTIONS: '-c statement_timeout=30000'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-client
+      - name: Accept exact atomic SQL, signed switch, denial, return and emergency rollback
+        run: bash scripts/ws01-atomic-functional-disposable.sh

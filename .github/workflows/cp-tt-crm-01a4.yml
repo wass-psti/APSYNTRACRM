@@ -1,0 +1,43 @@
+name: Tool Traceability terminal reservation conflict
+on:
+  push:
+    branches: [main, cp-tt-crm-01a4-terminal-conflict]
+    paths: ['supabase/migration-candidates/cp-tt-crm-01a4-*.sql','scripts/cp-tt-crm-01a4-*','sql/tests/cp-tt-crm-01a4-*','.github/workflows/cp-tt-crm-01a4.yml']
+  pull_request:
+    paths: ['supabase/migration-candidates/cp-tt-crm-01a4-*.sql','scripts/cp-tt-crm-01a4-*','sql/tests/cp-tt-crm-01a4-*','.github/workflows/cp-tt-crm-01a4.yml']
+permissions:
+  contents: read
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_only
+      PGDATABASE: postgres
+      TT_FIXTURE_JWT_SECRET: disposable-only-gateway-jwt-secret-01a4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
+      - run: node scripts/cp-tt-crm-01a-reservation.mjs --candidate --lifecycle --revised
+      - run: psql -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-crm-01a4-postgrest-setup.sql
+      - run: bash scripts/cp-tt-crm-01a4-start-gateway.sh
+      - run: node scripts/cp-tt-crm-01a4-postgrest.mjs
+      - if: always()
+        run: docker rm -f tt-conflict-gateway || true

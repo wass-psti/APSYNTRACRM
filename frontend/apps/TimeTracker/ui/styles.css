@@ -1,0 +1,13 @@
+/*
+ * React is an application ownership boundary in this first migration step.
+ * Keep both wrappers layout-neutral so the existing TimeTracker design,
+ * responsive rules, focus styles, and light/dark themes remain authoritative.
+ */
+#timetracker-react-host,
+.tt-react-host {
+  display: contents;
+}
+
+.tt-react-host > [data-tt-application-root] {
+  min-width: 0;
+}

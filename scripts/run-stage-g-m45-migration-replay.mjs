@@ -1,0 +1,1265 @@
+
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { describeDumpDifference } from './project-leads-replay-diagnostics.mjs';
+import { isCatalogFixtureOrderValid } from './m45-replay-catalog-order.mjs';
+import {legacyInventoryPorts,validateReplayPorts,allocateReplayPorts} from './disposable-replay-ports.mjs';
+
+const cliVersion = '2.121.0';
+const baselineVersion = '20260916100000';
+const defaultPrivilegesFixtureVersion = '20260916095959';
+const preconditionFixtureVersion = '20261010020914';
+const fixtureVersion = '20261010020915';
+const frtFixtureVersion = '20261030085702';
+const frtAclFixtureVersion = '20261031123240';
+const boardConfigFixtureVersion = '20261103024033';
+const ot01FixtureVersion = '20261103040950';
+const gps03FixtureVersion = '20261103040951';
+const live01FixtureVersion = '20261103040952';
+const boardFixtureVersion = '20261103040911';
+const historicalAuthFixtureVersion = '20261108031746';
+const boardTimestampFixtureVersion = '20261108065353';
+const mrhBoardFixtureVersion = '20261110062756';
+const dbCpu12FixtureVersion = '20261114151933';
+const nativeBoardFixtureVersion = '20261119024302';
+const tl03SharedHelperResetVersion = '20261126092959';
+const toolTraceabilityPersonnelPre03aVersion = '20261130040757';
+const frtMembershipCatalogDeltaVersion = '20261203100001';
+const productionRoutineCatalogFixtureVersion = '20261203100002';
+// Inventory uses an explicitly separate disposable stack. Historical callers
+// retain the original project ID and configuration.
+const inventoryReplay = process.env.CP_INV_CRM_02A1_REPLAY === '1';
+const inventoryPorts=inventoryReplay?validateReplayPorts(process.env.CP_INV_CRM_REPLAY_PORTS?JSON.parse(process.env.CP_INV_CRM_REPLAY_PORTS):legacyInventoryPorts):null;
+const projectLeadsReplay=process.env.CP_PL_PDE_NATIVE_REPLAY==='1';
+const scopedPorts=inventoryReplay?inventoryPorts:projectLeadsReplay?await allocateReplayPorts():null;
+const projectId = inventoryReplay ? 'cp-inv-crm-02a1-replay' : 'cp-tt-crm-02a8-replay';
+const root = process.cwd();
+const migrationsDir = join(root, 'supabase', 'migrations');
+const baselinePath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-bootstrap.sql');
+const defaultPrivilegesFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', defaultPrivilegesFixtureVersion + '_cp_tt_replay_public_default_acl_alignment.sql');
+const baselineManifestPath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-manifest.json');
+// This opt-in mode certifies the exact applied baseline before the cumulative
+// candidate. The historical replay mode remains unchanged.
+const cumulativeReplay = process.env.CP_TT_OT_CUMULATIVE_REPLAY === '1';
+const cumulativeContextPath = join(root, 'supabase', 'baselines', 'cp-tt-ot-01d4-production-baseline-20261205.json');
+const ledgerPath = cumulativeReplay ? cumulativeContextPath : join(root, 'supabase', 'baselines', 'production-migration-ledger-20261202.json');
+const migrationSourceManifestPath = join(root, 'supabase', 'migration-source-manifest.json');
+const fingerprintPath = cumulativeReplay ? cumulativeContextPath : join(root, 'supabase', 'baselines', 'production-schema-fingerprint-20261202.json');
+const objectIdentityPath = cumulativeReplay ? cumulativeContextPath : join(root, 'supabase', 'baselines', 'production-schema-object-identities-20261202.json');
+const fingerprintSqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-fingerprint.sql');
+const objectIdentitySqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-object-identities.sql');
+const objectInventorySqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-object-inventory.sql');
+const preconditionFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', preconditionFixtureVersion + '_cp_tt_replay_m45_precondition_alignment.sql');
+const fixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', fixtureVersion + '_cp_tt_replay_named_bootstrap_accounts.sql');
+const frtFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtFixtureVersion + '_cp_tt_replay_frt_qa_cleanup_fixture.sql');
+const frtAclFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtAclFixtureVersion + '_cp_tt_replay_frt_acl_precondition.sql');
+const boardConfigFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', boardConfigFixtureVersion + '_cp_tt_replay_board_config_legacy_functions.sql');
+const ot01FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', ot01FixtureVersion + '_cp_tt_replay_ot01_bootstrap.sql');
+const gps03FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', gps03FixtureVersion + '_cp_tt_replay_gps03_read_path_redaction.sql');
+const live01FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', live01FixtureVersion + '_cp_tt_replay_live01_atomic_attendance.sql');
+const boardFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', boardFixtureVersion + '_cp_tt_replay_canonical_tradelink_board.sql');
+const historicalAuthFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', historicalAuthFixtureVersion + '_cp_tt_replay_ws02b_historical_auth_baseline.sql');
+const boardTimestampFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', boardTimestampFixtureVersion + '_cp_tt_replay_tl03_board_timestamp_baseline.sql');
+const mrhBoardFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', mrhBoardFixtureVersion + '_cp_tt_replay_mrh_original_board_shell.sql');
+const dbCpu12FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', dbCpu12FixtureVersion + '_cp_tt_replay_db_cpu_12_policy_baseline.sql');
+const nativeBoardFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', nativeBoardFixtureVersion + '_cp_tt_replay_native_application_board_shells.sql');
+const tl03SharedHelperResetPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', tl03SharedHelperResetVersion + '_cp_tt_replay_tl03_shared_helper_reset.sql');
+const toolTraceabilityPersonnelPre03aPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql');
+const frtMembershipCatalogDeltaPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtMembershipCatalogDeltaVersion + '_cp_tt_replay_frt_membership_catalog_delta.sql');
+const productionRoutineCatalogFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', productionRoutineCatalogFixtureVersion + '_cp_tt_replay_production_routine_catalog_delta.sql');
+const lrmLifecycleFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', 'cp_tt_lrm_lifecycle_disposable_acceptance.sql');
+const lrmLifecycleAcceptance = process.env.CP_TT_LRM_LIFECYCLE_ACCEPTANCE === '1';
+const lrmBootstrapMigrationPath = join(migrationsDir, '20261211105626_cp_bootstrap_admin_protection_and_hr_lrm_control.sql');
+const lrmHrFilingMigrationPath = join(migrationsDir, '20261211111644_cp_tt_lrm_hr_only_filing_on_behalf.sql');
+const lrmAdminReadMigrationPath = join(migrationsDir, '20261211112609_cp_tt_lrm_admin_read_visibility.sql');
+const lrmHrRpcMigrationPath = join(migrationsDir, '20261211114230_cp_tt_lrm_hr_only_rpc.sql');
+const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
+const keepStack = process.env.CP_TT_CRM_02A8_KEEP_STACK === '1';
+
+function fail(message) {
+  throw new Error(message);
+}
+
+function run(command, args, label, options = {}) {
+  console.log('\n================ ' + label + ' ================');
+  const result = spawnSync(command, args, {
+    cwd: options.cwd || root,
+    encoding: 'utf8',
+    shell: false,
+    stdio: options.stdio || 'inherit',
+    input: options.input,
+    maxBuffer: options.maxBuffer || 64 * 1024 * 1024,
+  });
+  if (result.error) {
+    if (result.error.code === 'ENOENT') fail(command + ' is required for CP-TT-CRM-02A.8.');
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    const detail = [result.stdout, result.stderr].filter(Boolean).join('\n');
+    fail(label + ' failed with exit code ' + (result.status ?? 'unknown') + '\n' + detail);
+  }
+  return result;
+}
+
+function cli(workdir, args, label) {
+  return run('npx', ['--yes', 'supabase@' + cliVersion, '--workdir', workdir, ...args], label);
+}
+
+function stableJson(value) {
+  if (Array.isArray(value)) return value.map(stableJson);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableJson(value[key])]));
+  }
+  return value;
+}
+
+function sha256(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function buildLrmLifecycleOverlay() {
+  const bootstrapBytes = readFileSync(lrmBootstrapMigrationPath);
+  const bootstrapSql = bootstrapBytes.toString('utf8');
+  const startMarker = 'CREATE OR REPLACE FUNCTION private.tt_lrm_is_hr(p_workspace uuid, p_user uuid)';
+  const endMarker = 'REVOKE ALL ON FUNCTION private.apsyntra_bootstrap_profile_guard()';
+  const start = bootstrapSql.indexOf(startMarker);
+  const end = bootstrapSql.indexOf(endMarker);
+
+  if (start < 0 || end <= start || bootstrapSql.indexOf(startMarker, start + startMarker.length) >= 0)
+    fail('Could not isolate the LRM-only helper and trigger section from the production Bootstrap migration.');
+
+  const lrmFunctions = bootstrapSql.slice(start, end).trimEnd();
+  const lrmRevokes = bootstrapSql.split(/\r?\n/)
+    .filter((line) => line.startsWith('REVOKE ALL ON FUNCTION private.tt_lrm_'));
+
+  if (lrmRevokes.length !== 4)
+    fail('Expected exactly four existing private Leave Manager helper revokes.');
+
+  for (const marker of [
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_is_hr',
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_request_hr_guard',
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_balance_hr_guard',
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_ledger_hr_insert_guard',
+    'CREATE OR REPLACE FUNCTION private.tt_lrm_notify_reviewers',
+    'CREATE OR REPLACE FUNCTION public.timetracker_lrm_snapshot',
+  ]) {
+    if (!lrmFunctions.includes(marker))
+      fail('The production Bootstrap migration no longer contains the expected LRM contract: ' + marker);
+  }
+
+  const migrationSources = [
+    { version: '20261211111644', path: lrmHrFilingMigrationPath },
+    { version: '20261211112609', path: lrmAdminReadMigrationPath },
+    { version: '20261211114230', path: lrmHrRpcMigrationPath },
+  ];
+  const chunks = [
+    Buffer.from('-- LRM-only section extracted from production migration 20261211105626; unrelated Bootstrap Admin guards are intentionally excluded from this disposable replay.\n', 'utf8'),
+    Buffer.from(lrmFunctions + '\n' + lrmRevokes.join('\n') + '\n', 'utf8'),
+  ];
+  const sourceMigrations = [{
+    version: '20261211105626',
+    file: 'supabase/migrations/20261211105626_cp_bootstrap_admin_protection_and_hr_lrm_control.sql',
+    sha256: sha256(bootstrapBytes),
+    bytes: bootstrapBytes.length,
+    applied_scope: 'LRM helper, trigger, reviewer-notification and initial snapshot definitions only',
+  }];
+
+  for (const migration of migrationSources) {
+    const bytes = readFileSync(migration.path);
+    chunks.push(Buffer.from('\n-- Exact production migration ' + migration.version + ', applied only to the disposable M45 replay.\n', 'utf8'));
+    chunks.push(bytes);
+    chunks.push(Buffer.from('\n', 'utf8'));
+    sourceMigrations.push({
+      version: migration.version,
+      file: migration.path.replace(root + '/', ''),
+      sha256: sha256(bytes),
+      bytes: bytes.length,
+      applied_scope: 'full migration, disposable replay only',
+    });
+  }
+
+  const sql = Buffer.concat(chunks);
+  return {
+    sql,
+    sha256: sha256(sql),
+    source_migrations: sourceMigrations,
+  };
+}
+
+function readJson(path) {
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+function validateSource() {
+  const required = [baselinePath, baselineManifestPath, ledgerPath, migrationSourceManifestPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath, frtMembershipCatalogDeltaPath, productionRoutineCatalogFixturePath, ...(lrmLifecycleAcceptance ? [lrmLifecycleFixturePath, lrmBootstrapMigrationPath, lrmHrFilingMigrationPath, lrmAdminReadMigrationPath, lrmHrRpcMigrationPath] : [])];
+  for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
+
+  const baseline = readFileSync(baselinePath);
+  const baselineHash = sha256(baseline);
+  const baselineManifest = readJson(baselineManifestPath);
+  const ledger = readJson(ledgerPath);
+  const migrationSourceManifest = readJson(migrationSourceManifestPath);
+  const production = readJson(fingerprintPath);
+  const productionObjectInventory = readJson(objectIdentityPath);
+  const allMigrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
+  const appliedVersions = new Set(ledger.migrations.map(entry => entry.version));
+  const migrationFiles = cumulativeReplay
+    ? allMigrationFiles.filter(file => appliedVersions.has(file.split('_')[0]))
+    : allMigrationFiles;
+  const sourceMigrationEntries = [...(migrationSourceManifest.files || []), ...(migrationSourceManifest.forward_migrations || [])];
+  const sourceMigrationByVersion = new Map();
+  for (const entry of sourceMigrationEntries) {
+    if (sourceMigrationByVersion.has(entry.version)) fail('Duplicate replayable migration in source manifest: ' + entry.version);
+    sourceMigrationByVersion.set(entry.version, entry);
+  }
+
+  if (sourceMigrationEntries.length !== allMigrationFiles.length) fail('Migration source manifest file count differs from repository migration files.');
+  const ledgerOnlyVersions = cumulativeReplay ? (ledger.ledger_only_versions || []).map(entry => entry.version).sort() : [];
+  if (cumulativeReplay) {
+    if (JSON.stringify(ledgerOnlyVersions) !== JSON.stringify(['20261205093000','20261205110000']))
+      fail('Observed ledger-only versions require explicit reconciliation.');
+    for (const observed of ledger.ledger_only_versions) {
+      const registered = sourceMigrationByVersion.get(observed.version);
+      if (!appliedVersions.has(observed.version) || observed.observed_statements !== 'NULL'
+        || !registered || registered.name !== observed.name || registered.sha256 !== observed.source_sha256)
+        fail('Ledger-only source evidence mismatch: ' + observed.version);
+    }
+    const fixture = ledger.observed_catalog_fixture;
+    if (!fixture || fixture.file !== 'supabase/tests/m45-replay/fixtures/cp-tt-ot-01d4-observed-catalog-reconciliation.sql')
+      fail('Observed catalog fixture missing.');
+    const bytes = readFileSync(join(root, fixture.file));
+    if (bytes.length !== fixture.bytes || sha256(bytes) !== fixture.sha256)
+      fail('Observed catalog fixture checksum mismatch.');
+    // A repository-only migration is not silently substituted for an applied
+    // production version. Each excluded file must still match its manifest.
+    if (!Array.isArray(ledger.unapplied_repository_versions)
+      || !ledger.candidate || ledger.candidate.version <= ledger.latest_version
+      || appliedVersions.has(ledger.candidate.version)) fail('Invalid cumulative replay context.');
+    const excluded = allMigrationFiles.filter(file => !appliedVersions.has(file.split('_')[0]));
+    const postBaselineAppliedOnlyVersions = (migrationSourceManifest.applied_only || [])
+      .filter(entry => !appliedVersions.has(entry.version))
+      .map(entry => entry.version);
+    const expectedExcluded = [
+      ...ledger.unapplied_repository_versions,
+      ledger.candidate.version,
+      ...postBaselineAppliedOnlyVersions,
+      // Explicitly excluded from the frozen 2026-12-05 production-ledger replay.
+      // The source-manifest digest is still verified below before exclusion.
+      '20261212190000', // Recovered applied Boards group operations; postdates the frozen production ledger.
+      '20261216010000', // Recovered applied R143D1 group recovery; postdates the frozen production ledger.
+      '20261215104946', // CP-FRT-OI PO linkage; already applied and independently rehearsed
+      '20261215105000', // CP-FRT-OI VAT classification; already applied and independently rehearsed
+      '20261215120000', // CP-TT-OT department approval authority (PR #1550)
+      '20261215160000', // CP-TT-LOG-EDIT-01 correction attribution (PR #1556)
+      '20261215170000', // Strict OT authority (PR #1566); not in the frozen production ledger
+      '20261216020000', // FRT company short name (PR #1581); not in the frozen production ledger
+      '20261216090000', // FuelTrans unified audit activity view (PR #1597); not in the frozen production ledger
+      '20261216103324', // CP-FRT-LIQUIDATION-01C; applied after the frozen 2026-12-05 baseline, excluded from historical replay
+      '20261216145215', // CP-FRT-APPROVAL-WORKFLOW-01A; registered after the frozen 2026-12-05 baseline, not yet production-applied
+      '20261216180000', // Applied TimeTracker Change Shift baseline; after the frozen ledger.
+      '20261220120000', // Applied TimeTracker in-place Change Shift upgrade; after the frozen ledger.
+      '20261216180001', // CP-FRT-APPROVAL-WORKFLOW-01A.6 Finance Manager parity; postdates the frozen production ledger
+      '20261216180002', // CP-FRT-APPROVAL-WORKFLOW-02A; registered forward candidate outside the frozen historical baseline
+      '20261216190000', // FuelTrans ticket notifications (PR #1633) postdate the frozen production ledger
+      '20261216234255', // Fund Tracker native resolver was applied after the frozen 2026-12-05 ledger
+      '20261217120000', // FuelTrans shift attendance (PR #1652) postdates the frozen 2026-12-05 ledger
+      '20261217200000', // CP-FRT request controls 02A postdates the frozen 2026-12-05 ledger
+      '20261217210000', // CP-TT-CLOCKOUT-CONFIRM-01; additive clock-out evidence postdates the frozen 2026-12-05 ledger
+      '20261217064138', // CP-FRT transfer confirmation plain-text RPC; applied after the frozen 2026-12-05 baseline
+      '20261217150000', // CP-FT-DELETE-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
+      '20261217170000', // CP-FRT-VIS-02; additive cursor pagination registered after the frozen 2026-12-05 baseline
+      '20261219100000', // FuelTrack versioned shared summary candidate, outside frozen historical replay
+      '20261219154335', // Native Order Intake monetary precision; outside frozen historical replay
+      '20261219125321', // FuelTrack owner refueling and receipt workflow; applied after the frozen 2026-12-05 baseline
+      '20261217174500', // CP-TL-DESCRIPTION-CAPACITY-01A; registered after the frozen 2026-12-05 baseline, excluded from historical replay
+      '20261220090000', // TradeLink historical evidence candidate; outside frozen production ledger
+      '20261220123602', // Applied TradeLink Electronic SI bank directory; verified in dedicated PostgreSQL replay.
+      '20261221090000', // Fund Tracker liquidation follow-up candidate, outside the frozen 2026-12-05 ledger.
+      '20261221100000', // Fund Tracker requestor identity correction, outside the frozen 2026-12-05 ledger.
+      '20261221141000', // TimeTracker arrival policy read parity, outside the frozen 2026-12-05 ledger.
+      '20261221150000', // Fund Tracker requestor avatar migration; applied after the frozen 2026-12-05 ledger.
+      '20261223080000', // TimeTracker field location note candidate, outside the frozen 2026-12-05 ledger.
+      '20261223120000', // CP-FT-AVATARS-01 FuelTrack person ids for profile pictures; outside the frozen 2026-12-05 ledger.
+      '20261223140004', // FuelTrack required receipt candidate; dedicated PostgreSQL acceptance, outside frozen 2026-12-05 ledger.
+      '20261223155457', // Board update counts/history; dedicated signed PostgreSQL acceptance.
+      '20261223171535', // Board rich updates and checklist CAS; dedicated signed PostgreSQL acceptance.
+      '20261223180958', // Board update attachments; dedicated signed Storage and PostgreSQL acceptance.
+      '20261223203107', // Board update collaboration; dedicated signed PostgreSQL acceptance.
+      '20261223203151', // Board update mentions; dedicated signed PostgreSQL and notification acceptance.
+      '20261223214134', // Board update management; dedicated signed PostgreSQL and browser acceptance.
+    ].sort();
+    if (new Set(expectedExcluded).size !== expectedExcluded.length
+      || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
+      fail('Explicit repository-only migration set changed; refresh the production baseline.');
+    for (const file of excluded) {
+      const entry = sourceMigrationByVersion.get(file.split('_')[0]);
+      const bytes = readFileSync(join(migrationsDir, file));
+      if (!entry || entry.file !== file || entry.bytes !== bytes.length || entry.sha256 !== sha256(bytes))
+        fail('Excluded migration source checksum mismatch: ' + file);
+    }
+    const candidateEntry = sourceMigrationByVersion.get(ledger.candidate.version);
+    if (!candidateEntry || candidateEntry.file !== ledger.candidate.file
+      || candidateEntry.bytes !== ledger.candidate.bytes || candidateEntry.sha256 !== ledger.candidate.sha256)
+      fail('Cumulative candidate differs from the captured source manifest.');
+  }
+  if (baselineHash !== baselineManifest.publication.artifact_sha256) fail('M45 baseline checksum mismatch.');
+  if (baseline.includes(Buffer.from('lmsenagan@watchdogautomation.com.ph'))) fail('M45 privacy redaction missing.');
+  if (ledger.version_set_parity !== 'verified_exact') fail('Production ledger is not certified exact.');
+  if (ledger.migrations.length !== ledger.production_migration_count) fail('Ledger version list count mismatch.');
+
+  const actualVersions = [];
+  const sourceHash = createHash('sha256');
+  for (const fileName of migrationFiles) {
+    const parts = fileName.split('_');
+    const version = parts[0];
+    const migrationName = parts.slice(1).join('_').replace(/\.sql$/, '');
+    if (version.length !== 14 || !/^[0-9]+$/.test(version)) fail('Invalid migration filename: ' + fileName);
+    const contents = readFileSync(join(migrationsDir, fileName));
+    if (contents.length === 0) fail('Empty migration: ' + fileName);
+    const sourceEntry = sourceMigrationByVersion.get(version);
+    if (!sourceEntry || sourceEntry.file !== fileName || sourceEntry.name !== migrationName) fail('Migration source manifest mismatch: ' + fileName);
+    if (sourceEntry.bytes !== contents.length || sourceEntry.sha256 !== sha256(contents)) fail('Migration source manifest checksum mismatch: ' + fileName);
+    actualVersions.push(version);
+    sourceHash.update(version + ':' + sha256(contents) + '\n');
+    const registered = ledger.migrations.find((entry) => entry.version === version);
+    if (!registered || registered.name !== migrationName) fail('Production ledger mismatch: ' + fileName);
+  }
+
+  for (let index = 1; index < actualVersions.length; index += 1) {
+    if (actualVersions[index] === actualVersions[index - 1]) fail('Duplicate migration version: ' + actualVersions[index]);
+  }
+
+  const appliedOnlyEntries = migrationSourceManifest.applied_only || [];
+  const compatibilityPairs = migrationSourceManifest.compatibility_pairs || [];
+  if (compatibilityPairs.length !== appliedOnlyEntries.length) fail('Every applied-only migration archive must have one explicit replay compatibility mapping.');
+  const excludedAppliedOnlyVersions = [];
+  for (const appliedOnly of appliedOnlyEntries) {
+    const archivePath = join(root, 'supabase', 'applied-only', appliedOnly.file);
+    if (!existsSync(archivePath)) fail('Missing applied-only migration archive: ' + appliedOnly.file);
+    const archiveContents = readFileSync(archivePath);
+    const archiveHash = sha256(archiveContents);
+    if (archiveContents.length !== appliedOnly.bytes || archiveHash !== appliedOnly.sha256) fail('Applied-only migration archive checksum mismatch: ' + appliedOnly.version);
+
+    const pair = compatibilityPairs.find((entry) => entry.version === appliedOnly.version);
+    if (!pair || pair.name !== appliedOnly.name || pair.applied_only_file !== appliedOnly.file
+        || pair.applied_only_sha256 !== appliedOnly.sha256) {
+      fail('Applied-only migration compatibility mapping mismatch: ' + appliedOnly.version);
+    }
+    if (!pair.replayable_file || pair.replayable_file.includes('/')) fail('Invalid replayable migration path in compatibility mapping: ' + appliedOnly.version);
+    const replayableVersion = pair.replayable_file.split('_')[0];
+    const replayablePath = join(migrationsDir, pair.replayable_file);
+    if (!existsSync(replayablePath)) fail('Missing canonical replayable migration for applied-only archive: ' + appliedOnly.version);
+    const replayableContents = readFileSync(replayablePath);
+    const replayableHash = sha256(replayableContents);
+    const replayableEntry = sourceMigrationByVersion.get(replayableVersion);
+    if (!replayableEntry || replayableEntry.file !== pair.replayable_file
+        || replayableEntry.sha256 !== pair.replayable_sha256 || replayableHash !== pair.replayable_sha256) {
+      fail('Canonical replayable migration checksum mismatch: ' + pair.replayable_file);
+    }
+
+    const ledgerEntry = ledger.migrations.find((entry) => entry.version === appliedOnly.version);
+    if (!appliedVersions.has(appliedOnly.version)) {
+      if (!cumulativeReplay
+          || appliedOnly.version <= ledger.latest_version
+          || replayableVersion !== appliedOnly.version
+          || actualVersions.includes(appliedOnly.version)) {
+        fail('Post-baseline applied-only migration must be explicitly excluded from historical replay: ' + appliedOnly.version);
+      }
+      continue;
+    }
+    if (!ledgerEntry || ledgerEntry.name !== appliedOnly.name || !actualVersions.includes(replayableVersion)) {
+      fail('Applied-only migration is not represented in the production ledger and replay source: ' + appliedOnly.version);
+    }
+    if (actualVersions.includes(appliedOnly.version)) {
+      if (replayableVersion !== appliedOnly.version) fail('Applied-only version collides with a different replayable migration: ' + appliedOnly.version);
+    } else {
+      if (replayableVersion === appliedOnly.version || archiveHash !== replayableHash) {
+        fail('Unreplayed applied-only version is not an exact duplicate of its canonical migration: ' + appliedOnly.version);
+      }
+      excludedAppliedOnlyVersions.push(appliedOnly.version);
+    }
+  }
+
+  const expectedVersions = ledger.migrations.map((entry) => entry.version).sort();
+  if (new Set(expectedVersions).size !== expectedVersions.length) fail('Production migration ledger contains duplicate versions.');
+  const replayExpectedVersions = expectedVersions.filter((version) => !excludedAppliedOnlyVersions.includes(version));
+  if (migrationFiles.length + excludedAppliedOnlyVersions.length !== ledger.production_migration_count) {
+    fail('Replayable migration count plus verified applied-only duplicates differs from the production ledger.');
+  }
+  if (JSON.stringify(actualVersions) !== JSON.stringify(replayExpectedVersions)) {
+    fail('Production and repository migration version sets differ after applied-only reconciliation.');
+  }
+  if (actualVersions.includes(preconditionFixtureVersion)
+      || actualVersions.includes(fixtureVersion)
+      || actualVersions.includes(frtFixtureVersion)
+      || actualVersions.includes(frtAclFixtureVersion)
+      || actualVersions.includes(boardConfigFixtureVersion)
+      || actualVersions.includes(ot01FixtureVersion)
+      || actualVersions.includes(gps03FixtureVersion)
+      || actualVersions.includes(live01FixtureVersion)
+      || actualVersions.includes(boardFixtureVersion)
+      || actualVersions.includes(historicalAuthFixtureVersion)
+      || actualVersions.includes(boardTimestampFixtureVersion)
+      || actualVersions.includes(defaultPrivilegesFixtureVersion)
+      || actualVersions.includes(mrhBoardFixtureVersion)
+      || actualVersions.includes(dbCpu12FixtureVersion)
+      || actualVersions.includes(nativeBoardFixtureVersion)
+      || actualVersions.includes(tl03SharedHelperResetVersion)
+      || actualVersions.includes(toolTraceabilityPersonnelPre03aVersion)
+      || actualVersions.includes(frtMembershipCatalogDeltaVersion)
+      || actualVersions.includes(productionRoutineCatalogFixtureVersion)) {
+    fail('Replay fixture version collides with a registered production migration.');
+  }
+  if (actualVersions[0] <= baselineVersion
+      || defaultPrivilegesFixtureVersion >= baselineVersion
+      || defaultPrivilegesFixtureVersion >= actualVersions[0]
+      || preconditionFixtureVersion <= defaultPrivilegesFixtureVersion
+      || preconditionFixtureVersion <= baselineVersion
+      || fixtureVersion <= preconditionFixtureVersion
+      || fixtureVersion >= '20261010020916'
+      || frtFixtureVersion <= fixtureVersion
+      || frtFixtureVersion >= '20261030085703'
+      || frtAclFixtureVersion <= frtFixtureVersion
+      || frtAclFixtureVersion >= '20261031123241'
+      || boardConfigFixtureVersion <= frtAclFixtureVersion
+      || boardConfigFixtureVersion >= '20261103024034'
+      || ot01FixtureVersion <= boardConfigFixtureVersion
+      || ot01FixtureVersion >= '20261103040951'
+      || gps03FixtureVersion <= ot01FixtureVersion
+      || gps03FixtureVersion >= '20261103040953'
+      || live01FixtureVersion <= gps03FixtureVersion
+      || live01FixtureVersion >= '20261103040953'
+      || boardFixtureVersion <= boardConfigFixtureVersion
+      || boardFixtureVersion >= '20261103040912'
+      || ot01FixtureVersion <= boardFixtureVersion
+      || historicalAuthFixtureVersion <= boardFixtureVersion
+      || historicalAuthFixtureVersion >= '20261108031747'
+      || boardTimestampFixtureVersion <= historicalAuthFixtureVersion
+      || boardTimestampFixtureVersion >= '20261108065354'
+      || mrhBoardFixtureVersion <= boardTimestampFixtureVersion
+      || mrhBoardFixtureVersion >= '20261110062757'
+      || dbCpu12FixtureVersion <= mrhBoardFixtureVersion
+      || dbCpu12FixtureVersion >= '20261114151934'
+      || nativeBoardFixtureVersion <= dbCpu12FixtureVersion
+      || nativeBoardFixtureVersion >= '20261119024303'
+      || tl03SharedHelperResetVersion <= '20261126082753'
+      || tl03SharedHelperResetVersion >= '20261126093000'
+      || toolTraceabilityPersonnelPre03aVersion <= tl03SharedHelperResetVersion
+      || toolTraceabilityPersonnelPre03aVersion >= '20261130040758'
+      || !isCatalogFixtureOrderValid(actualVersions, frtMembershipCatalogDeltaVersion, productionRoutineCatalogFixtureVersion)) {
+    fail('Synthetic baseline/fixture versions are not correctly ordered around the dependent production migrations.');
+  }
+  if (production.migration_ledger.count !== ledger.production_migration_count
+      || production.migration_ledger.latest !== ledger.latest_version) fail('Production fingerprint and ledger are from different states.');
+  if (JSON.stringify(productionObjectInventory.schemas) !== JSON.stringify(production.fingerprint.schemas))
+    fail('Production object-identity baseline uses a different application-schema scope.');
+  if (cumulativeReplay) {
+    if (!Number.isSafeInteger(productionObjectInventory.object_count) || productionObjectInventory.object_count < 1
+      || !/^[0-9a-f]{64}$/.test(productionObjectInventory.object_sha256))
+      fail('Production compact object-identity baseline is incomplete.');
+  } else {
+    if (!Array.isArray(productionObjectInventory.objects)
+      || productionObjectInventory.object_count !== productionObjectInventory.objects.length)
+      fail('Production object-identity baseline is incomplete.');
+    const expectedIdentityKeys = productionObjectInventory.objects.map((item) => item.category + '/' + item.schema + '/' + item.object_name);
+    if (new Set(expectedIdentityKeys).size !== expectedIdentityKeys.length)
+      fail('Production object-identity baseline contains duplicate identities.');
+  }
+
+  const productionRoutineCatalogFixtureBytes = readFileSync(productionRoutineCatalogFixturePath);
+  const productionRoutineCatalogFixtureRoutineCount = (productionRoutineCatalogFixtureBytes.toString('utf8').match(/CREATE OR REPLACE FUNCTION /g) || []).length;
+  if (productionRoutineCatalogFixtureRoutineCount !== 27) fail('Production routine catalog fixture must contain exactly 27 routines.');
+
+  return {
+    baselineHash,
+    baselineBytes: baseline.length,
+    baselineLines: baseline.toString('utf8').split('\n').length,
+    migrationCount: migrationFiles.length - ledgerOnlyVersions.length,
+    ledgerOnlyVersions,
+    observedCatalogFixture: cumulativeReplay ? ledger.observed_catalog_fixture : null,
+    productionMigrationCount: ledger.production_migration_count,
+    appliedOnlyArchiveCount: appliedOnlyEntries.length,
+    excludedAppliedOnlyVersions,
+    migrationSourceManifestHash: sha256(readFileSync(migrationSourceManifestPath)),
+    migrationVersions: actualVersions,
+    preconditionFixtureVersion,
+    preconditionFixtureHash: sha256(readFileSync(preconditionFixturePath)),
+    fixtureVersion,
+    fixtureHash: sha256(readFileSync(fixturePath)),
+    frtFixtureVersion,
+    frtFixtureHash: sha256(readFileSync(frtFixturePath)),
+    frtAclFixtureVersion,
+    frtAclFixtureHash: sha256(readFileSync(frtAclFixturePath)),
+    boardConfigFixtureVersion,
+    boardConfigFixtureHash: sha256(readFileSync(boardConfigFixturePath)),
+    ot01FixtureVersion,
+    ot01FixtureHash: sha256(readFileSync(ot01FixturePath)),
+    gps03FixtureVersion,
+    gps03FixtureHash: sha256(readFileSync(gps03FixturePath)),
+    live01FixtureVersion,
+    live01FixtureHash: sha256(readFileSync(live01FixturePath)),
+    boardFixtureVersion,
+    boardFixtureHash: sha256(readFileSync(boardFixturePath)),
+    historicalAuthFixtureVersion,
+    historicalAuthFixtureHash: sha256(readFileSync(historicalAuthFixturePath)),
+    historicalAuthFunctionMd5: {
+      handle_new_user: '89efd34397c75bb0a823d19c2dbeed75',
+      ensure_default_workspace_membership: 'a8b4fff0e5bd27acbb16e3aab3768a25',
+      sync_profile_email_verification: '51a5b28aa039e72a1485726071d465fe',
+    },
+    defaultPrivilegesFixtureVersion,
+    defaultPrivilegesFixtureHash: sha256(readFileSync(defaultPrivilegesFixturePath)),
+    boardTimestampFixtureVersion,
+    boardTimestampFixtureHash: sha256(readFileSync(boardTimestampFixturePath)),
+    boardTimestampFunctionMd5Before: '661e491750fbc9eeb0f619d701496306',
+    boardTimestampFunctionMd5After: '5cea3b91eeb7711f4247daa8f93f6ab2',
+    mrhBoardFixtureVersion,
+    mrhBoardFixtureHash: sha256(readFileSync(mrhBoardFixturePath)),
+    dbCpu12FixtureVersion,
+    dbCpu12FixtureHash: sha256(readFileSync(dbCpu12FixturePath)),
+    nativeBoardFixtureVersion,
+    nativeBoardFixtureHash: sha256(readFileSync(nativeBoardFixturePath)),
+    tl03SharedHelperResetVersion,
+    tl03SharedHelperResetHash: sha256(readFileSync(tl03SharedHelperResetPath)),
+    toolTraceabilityPersonnelPre03aVersion,
+    toolTraceabilityPersonnelPre03aHash: sha256(readFileSync(toolTraceabilityPersonnelPre03aPath)),
+    frtMembershipCatalogDeltaVersion,
+    frtMembershipCatalogDeltaHash: sha256(readFileSync(frtMembershipCatalogDeltaPath)),
+    productionRoutineCatalogFixtureVersion,
+    productionRoutineCatalogFixtureHash: sha256(productionRoutineCatalogFixtureBytes),
+    productionRoutineCatalogFixtureRoutineCount,
+    firstVersion: actualVersions[0],
+    latestVersion: actualVersions[actualVersions.length - 1],
+    migrationSetSha256: sourceHash.digest('hex'),
+    productionFingerprint: production.fingerprint,
+    productionFingerprintSha256: sha256(JSON.stringify(stableJson(production.fingerprint))),
+    productionObjectInventory,
+    cumulativeCandidate: cumulativeReplay ? ledger.candidate : null,
+    unappliedRepositoryVersions: cumulativeReplay ? ledger.unapplied_repository_versions : [],
+    objectIdentityHash: sha256(readFileSync(objectIdentityPath)),
+    objectIdentitySqlHash: sha256(readFileSync(objectIdentitySqlPath)),
+    objectIdentityCount: productionObjectInventory.object_count,
+  };
+}
+
+function createWorkdir(source) {
+  const workdir = mkdtempSync(join(tmpdir(), 'cp-tt-crm-02a8-'));
+  const supabaseDir = join(workdir, 'supabase');
+  const migrationDir = join(supabaseDir, 'migrations');
+  mkdirSync(migrationDir, { recursive: true });
+  writeFileSync(join(supabaseDir, 'config.toml'), [
+    'project_id = "' + projectId + '"',
+    '',
+    '[db]',
+    'major_version = 17',
+    'port = ' + (scopedPorts ? scopedPorts.db : 55432),
+    ...(scopedPorts ? ['shadow_port = '+scopedPorts.shadow] : []),
+    '',
+    '[db.migrations]',
+    'enabled = true',
+    'schema_paths = []',
+    '',
+    '[db.seed]',
+    'enabled = false',
+    'sql_paths = []',
+    '',
+    ...(scopedPorts ? [
+      '[api]', 'port = '+scopedPorts.api, '',
+      '[studio]', 'port = '+scopedPorts.studio, '',
+      '[inbucket]', 'port = '+scopedPorts.inbucket, '',
+      '[db.pooler]', 'port = '+scopedPorts.pooler, '',
+      '[analytics]', 'port = '+scopedPorts.analytics, 'vector_port = '+scopedPorts.vector, '',
+      '[edge_runtime]', 'inspector_port = '+scopedPorts.inspector, '',
+    ] : []),
+  ].join('\n'), 'utf8');
+
+  copyFileSync(baselinePath, join(migrationDir, baselineVersion + '_stage_g_m45_pre_m46_bootstrap.sql'));
+  copyFileSync(defaultPrivilegesFixturePath, join(migrationDir, defaultPrivilegesFixtureVersion + '_cp_tt_replay_public_default_acl_alignment.sql'));
+  copyFileSync(preconditionFixturePath, join(migrationDir, preconditionFixtureVersion + '_cp_tt_replay_m45_precondition_alignment.sql'));
+  copyFileSync(fixturePath, join(migrationDir, fixtureVersion + '_cp_tt_replay_named_bootstrap_accounts.sql'));
+  copyFileSync(frtFixturePath, join(migrationDir, frtFixtureVersion + '_cp_tt_replay_frt_qa_cleanup_fixture.sql'));
+  copyFileSync(frtAclFixturePath, join(migrationDir, frtAclFixtureVersion + '_cp_tt_replay_frt_acl_precondition.sql'));
+  copyFileSync(boardConfigFixturePath, join(migrationDir, boardConfigFixtureVersion + '_cp_tt_replay_board_config_legacy_functions.sql'));
+  copyFileSync(ot01FixturePath, join(migrationDir, ot01FixtureVersion + '_cp_tt_replay_ot01_bootstrap.sql'));
+  copyFileSync(gps03FixturePath, join(migrationDir, gps03FixtureVersion + '_cp_tt_replay_gps03_read_path_redaction.sql'));
+  copyFileSync(live01FixturePath, join(migrationDir, live01FixtureVersion + '_cp_tt_replay_live01_atomic_attendance.sql'));
+  copyFileSync(boardFixturePath, join(migrationDir, boardFixtureVersion + '_cp_tt_replay_canonical_tradelink_board.sql'));
+  copyFileSync(historicalAuthFixturePath, join(migrationDir, historicalAuthFixtureVersion + '_cp_tt_replay_ws02b_historical_auth_baseline.sql'));
+  copyFileSync(boardTimestampFixturePath, join(migrationDir, boardTimestampFixtureVersion + '_cp_tt_replay_tl03_board_timestamp_baseline.sql'));
+  copyFileSync(mrhBoardFixturePath, join(migrationDir, mrhBoardFixtureVersion + '_cp_tt_replay_mrh_original_board_shell.sql'));
+  copyFileSync(dbCpu12FixturePath, join(migrationDir, dbCpu12FixtureVersion + '_cp_tt_replay_db_cpu_12_policy_baseline.sql'));
+  copyFileSync(nativeBoardFixturePath, join(migrationDir, nativeBoardFixtureVersion + '_cp_tt_replay_native_application_board_shells.sql'));
+  copyFileSync(tl03SharedHelperResetPath, join(migrationDir, tl03SharedHelperResetVersion + '_cp_tt_replay_tl03_shared_helper_reset.sql'));
+  copyFileSync(toolTraceabilityPersonnelPre03aPath, join(migrationDir, toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql'));
+  copyFileSync(frtMembershipCatalogDeltaPath, join(migrationDir, frtMembershipCatalogDeltaVersion + '_cp_tt_replay_frt_membership_catalog_delta.sql'));
+  copyFileSync(productionRoutineCatalogFixturePath, join(migrationDir, productionRoutineCatalogFixtureVersion + '_cp_tt_replay_production_routine_catalog_delta.sql'));
+  const selectedVersions = new Set(source.migrationVersions.filter(version => !source.ledgerOnlyVersions.includes(version)));
+  for (const fileName of readdirSync(migrationsDir).filter(name => name.endsWith('.sql') && selectedVersions.has(name.split('_')[0])).sort()) {
+    copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
+  }
+  return workdir;
+}
+
+function readPsql(container, query, label) {
+  const result = run('docker', [
+    'exec', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
+    '-v', 'ON_ERROR_STOP=1', '-Atqc', query,
+  ], label, { stdio: 'pipe' });
+  return result.stdout.trim();
+}
+
+function readObjectInventory(container) {
+  // Hash definitions in PostgreSQL and transfer stable object identities only.
+  const sql = readFileSync(objectIdentitySqlPath, 'utf8');
+  const result = run('docker', [
+    'exec', '-i', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
+    '-v', 'ON_ERROR_STOP=1', '-At',
+  ], 'Capture replay schema object inventory', { stdio: 'pipe', input: sql });
+  return JSON.parse(result.stdout.trim()).objects;
+}
+
+function readFingerprint(container) {
+  const sql = readFileSync(fingerprintSqlPath, 'utf8');
+  const result = run('docker', [
+    'exec', '-i', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
+    '-v', 'ON_ERROR_STOP=1', '-At',
+  ], 'Calculate replay schema fingerprint', { stdio: 'pipe', input: sql });
+  return JSON.parse(result.stdout.trim());
+}
+
+function compareObjectInventories(expected, actual) {
+  const expectedMap = new Map();
+  const actualMap = new Map();
+  const expectedDuplicates = [];
+  const actualDuplicates = [];
+
+  for (const item of expected.objects) {
+    const key = item.category + '/' + item.schema + '/' + item.object_name;
+    if (expectedMap.has(key)) expectedDuplicates.push(key);
+    expectedMap.set(key, item.definition_md5);
+  }
+  for (const item of actual) {
+    const key = item.category + '/' + item.schema + '/' + item.object_name;
+    if (actualMap.has(key)) actualDuplicates.push(key);
+    actualMap.set(key, item.definition_md5 || createHash('md5').update(item.definition).digest('hex'));
+  }
+
+  const missing = [...expectedMap.keys()].filter((key) => !actualMap.has(key)).sort();
+  const extra = [...actualMap.keys()].filter((key) => !expectedMap.has(key)).sort();
+  const changed = [...expectedMap.keys()]
+    .filter((key) => actualMap.has(key) && expectedMap.get(key) !== actualMap.get(key))
+    .sort()
+    .map((key) => ({ key, production_md5: expectedMap.get(key), replay_md5: actualMap.get(key) }));
+
+  return {
+    passed: missing.length === 0 && extra.length === 0 && changed.length === 0
+      && expectedDuplicates.length === 0 && actualDuplicates.length === 0
+      && expected.object_count === actual.length,
+    expected_count: expected.object_count,
+    actual_count: actual.length,
+    missing,
+    extra,
+    changed,
+    duplicate_expected: expectedDuplicates,
+    duplicate_replay: actualDuplicates,
+  };
+}
+
+// Hash the same ordered JSONB identity catalog in both environments. This
+// captures names and definition hashes without exporting another large list
+// of production catalog objects into the public repository.
+function readCompactObjectDigest(container) {
+  const sql = readFileSync(objectIdentitySqlPath, 'utf8').trim().replace(/;$/, '');
+  return readPsql(container,
+    "select encode(sha256(convert_to(object_identities::text,'UTF8')),'hex') from (" + sql + ") as catalog",
+    'Verify complete ordered schema identity SHA-256');
+}
+function compareCompactObjectInventory(expected, actual, digest) {
+  const keys = actual.map(item => item.category + '/' + item.schema + '/' + item.object_name);
+  return {
+    passed: expected.object_count === actual.length && expected.object_sha256 === digest
+      && new Set(keys).size === keys.length,
+    expected_count: expected.object_count,
+    actual_count: actual.length,
+    expected_sha256: expected.object_sha256,
+    actual_sha256: digest,
+    comparison_method: 'ordered JSONB object identity SHA-256',
+  };
+}
+
+// Only the approved OT routines, the policy constraint and attendance lookup
+// index may change. All other application schema identities must stay exact.
+function applyCumulativeCandidate(workdir, container, source, baselineObjects, expectedLedger) {
+  const candidate = source.cumulativeCandidate;
+  const candidatePath = join(migrationsDir, candidate.file);
+  const data = readFileSync(candidatePath);
+  if (data.length !== candidate.bytes || sha256(data) !== candidate.sha256)
+    fail('Cumulative candidate checksum changed before replay.');
+  const stateHashQuery = `SELECT jsonb_build_object(
+    'requests',(SELECT md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.timetracker_ot_requests t),
+    'audit',(SELECT md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.timetracker_ot_audit t),
+    'attendance',(SELECT md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.module_state_entries t WHERE module_id='time-tracker')
+  )::text`;
+  const beforeState = readPsql(container, stateHashQuery, 'Hash disposable attendance and OT fixture state before candidate');
+  copyFileSync(candidatePath, join(workdir, 'supabase', 'migrations', candidate.file));
+  cli(workdir, ['migration', 'up', '--help'], 'Verify migration-up command contract');
+  cli(workdir, ['migration', 'up', '--local'], 'Replay only the registered cumulative OT migration');
+  const candidateLedger = readPsql(container,
+    "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
+    'Verify exact baseline plus candidate migration ledger');
+  if (candidateLedger !== expectedLedger + ',' + candidate.version) fail('Cumulative forward replay ledger differs from baseline plus one version.');
+  const afterState = readPsql(container, stateHashQuery, 'Hash disposable attendance and OT fixture state after candidate');
+  if (beforeState !== afterState) fail('Forward migration changed existing attendance or overtime records.');
+  const afterObjects = readObjectInventory(container);
+  const delta = compareObjectInventories({objects: baselineObjects, object_count: baselineObjects.length}, afterObjects);
+  const identityName = key => key.split('(')[0];
+  const allowedChanged = new Set([
+    'routine/public/timetracker_ot_submit_interval',
+    'routine/public/timetracker_ot_submit_manual_interval',
+    'routine/public/timetracker_ot_submit_duration',
+    'routine/public/timetracker_ot_submit_manual_duration',
+    'routine/public/timetracker_ot_edit_request',
+    'routine/public/timetracker_ot_decide_duration',
+    'routine/public/timetracker_ot_decide_manual_duration',
+    'routine/private/tt_duration_ot_cutoff',
+    'routine/private/tt_duration_ot_worker_minutes',
+    'routine/private/tt_ot_attendance_adjust',
+    'routine/private/tt_process_auto_clockouts',
+    'routine/public/timetracker_auto_clockout_complete',
+    'routine/public/timetracker_ot_snapshot',
+    'constraint/public/timetracker_ot_requests.tt_ot_policy_shape',
+    'index/public/tt_ot_duration_record',
+  ]);
+  const expectedNew = [
+    'routine/private/tt_ot_auto_record_ledger',
+    'routine/private/tt_ot_bound_entitlements',
+    'routine/private/tt_ot_reconcile_completed_record',
+    'routine/private/tt_ot_request_completed_credit',
+    'routine/public/timetracker_ot_place_request',
+  ].sort();
+  const changed = delta.changed.map(item => identityName(item.key));
+  if (delta.missing.length || delta.duplicate_expected.length || delta.duplicate_replay.length
+    || changed.some(name => !allowedChanged.has(name))
+    || JSON.stringify(delta.extra.map(identityName).sort()) !== JSON.stringify(expectedNew))
+    fail('Unexpected cumulative schema delta: ' + JSON.stringify(delta));
+  const privileges = JSON.parse(readPsql(container, `SELECT jsonb_build_object(
+    'placement_authenticated',has_function_privilege('authenticated','public.timetracker_ot_place_request(uuid,uuid,text,integer,time)','EXECUTE'),
+    'placement_anon',has_function_privilege('anon','public.timetracker_ot_place_request(uuid,uuid,text,integer,time)','EXECUTE'),
+    'placement_service',has_function_privilege('service_role','public.timetracker_ot_place_request(uuid,uuid,text,integer,time)','EXECUTE'),
+    'private_helpers_exposed',(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='private' AND p.proname IN ('tt_ot_auto_record_ledger','tt_ot_bound_entitlements','tt_ot_reconcile_completed_record','tt_ot_request_completed_credit')
+      AND (has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('authenticated',p.oid,'EXECUTE') OR has_function_privilege('service_role',p.oid,'EXECUTE'))),
+    'binding_unique',(SELECT indisunique FROM pg_index WHERE indexrelid='public.tt_ot_duration_record'::regclass),
+    'exact_contract',strpos(pg_get_functiondef('public.timetracker_ot_snapshot(uuid)'::regprocedure),'tt-ot-exact-placement-1')>0
+  )::text`, 'Verify cumulative migration RPC and attendance-binding catalog'));
+  if (!privileges.placement_authenticated || privileges.placement_anon || privileges.placement_service
+    || privileges.private_helpers_exposed !== 0 || privileges.binding_unique !== false || !privileges.exact_contract)
+    fail('Cumulative migration catalog mismatch: ' + JSON.stringify(privileges));
+  return {
+    status: 'PASS',
+    version: candidate.version,
+    sha256: candidate.sha256,
+    state_unchanged: true,
+    unapplied_repository_versions: source.unappliedRepositoryVersions,
+    catalog_delta: {added: delta.extra, changed: delta.changed, removed: delta.missing},
+    catalog_contract: privileges,
+    expected_post_migration_fingerprint: readFingerprint(container),
+    expected_post_migration_identity_sha256: readCompactObjectDigest(container),
+    expected_post_migration_object_count: afterObjects.length,
+  };
+}
+
+function compareFingerprints(expected, actual) {
+  const before = new Map(expected.fingerprints.map((row) => [row.category + '/' + row.schema, row]));
+  const after = new Map(actual.fingerprints.map((row) => [row.category + '/' + row.schema, row]));
+  const keys = [...new Set([...before.keys(), ...after.keys()])].sort();
+  const differences = [];
+  for (const key of keys) {
+    const left = before.get(key);
+    const right = after.get(key);
+    if (!left || !right || left.count !== right.count || left.md5 !== right.md5) {
+      differences.push({ key, production: left || null, replay: right || null });
+    }
+  }
+  const schemaScopeMatch = JSON.stringify(expected.schemas) === JSON.stringify(actual.schemas);
+  const totalsMatch = JSON.stringify(stableJson(expected.totals)) === JSON.stringify(stableJson(actual.totals));
+  const excludedExtensionsMatch = JSON.stringify(expected.environment_extensions_excluded || []) === JSON.stringify(actual.environment_extensions_excluded || []);
+  const noApplicationDependencies = expected.environment_extension_application_dependency_count === 0
+    && actual.environment_extension_application_dependency_count === 0;
+  return {
+    passed: schemaScopeMatch && differences.length === 0 && totalsMatch && excludedExtensionsMatch && noApplicationDependencies,
+    schemaScopeMatch,
+    totalsMatch,
+    excludedExtensionsMatch,
+    noApplicationDependencies,
+    differences,
+  };
+}
+
+let source;
+let workdir;
+const container = 'supabase_db_' + projectId;
+let stackStarted = false;
+let resultArtifact;
+let lrmLifecycleEvidence = null;
+
+try {
+  source = validateSource();
+  workdir = createWorkdir(source);
+  run('npx', ['--yes', 'supabase@' + cliVersion, '--version'], 'Verify pinned Supabase CLI', { stdio: 'pipe' });
+  run('docker', ['info', '--format', '{{.ServerVersion}}'], 'Verify disposable Docker runtime', { stdio: 'pipe' });
+  // Mark the stack as potentially started before invoking the CLI. A migration
+  // failure can occur after Docker services are created but before "start"
+  // returns successfully; finally must still attempt an explicit stop.
+  stackStarted = true;
+  cli(workdir, ['start'], 'Start disposable Supabase PostgreSQL 17 stack and replay M45, historical Auth fixture, other test fixtures, and registered migrations');
+
+  const localLedger = readPsql(container,
+    "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
+    'Verify complete replay migration ledger');
+  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperResetVersion, toolTraceabilityPersonnelPre03aVersion, frtMembershipCatalogDeltaVersion, productionRoutineCatalogFixtureVersion, ...source.migrationVersions.filter(version => !source.ledgerOnlyVersions.includes(version))].sort();
+  const expectedLedger = expectedVersions.join(',');
+  if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
+
+  const postgresVersion = readPsql(container, "select current_setting('server_version')", 'Verify PostgreSQL version');
+  if (!postgresVersion.startsWith('17.')) fail('Replay runtime is not PostgreSQL 17: ' + postgresVersion);
+
+  if (cumulativeReplay) {
+    // These are observed catalog differences, not invented production migration
+    // statements. Reconstruct them only on the isolated historical replay.
+    const fixture = readFileSync(join(root, source.observedCatalogFixture.file));
+    run('docker', ['exec', '-i', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
+      'Reconcile observed live catalog definitions in disposable replay', { stdio: 'pipe', input: fixture });
+  }
+  const actualFingerprint = readFingerprint(container);
+  const actualObjects = readObjectInventory(container);
+  const objectInventoryPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-objects.json');
+  mkdirSync(join(root, 'artifacts'), { recursive: true });
+  writeFileSync(objectInventoryPath, JSON.stringify(actualObjects, null, 2) + '\n', 'utf8');
+  const objectInventoryHash = sha256(readFileSync(objectInventoryPath));
+  const comparison = compareFingerprints(source.productionFingerprint, actualFingerprint);
+  const objectInventoryComparison = cumulativeReplay
+    ? compareCompactObjectInventory(source.productionObjectInventory, actualObjects, readCompactObjectDigest(container))
+    : compareObjectInventories(source.productionObjectInventory, actualObjects);
+  let candidateEvidence = null;
+  if (cumulativeReplay) {
+    if (!comparison.passed || !objectInventoryComparison.passed) {
+      candidateEvidence = {status: 'BLOCKED', reason: 'Pre-candidate production baseline parity failed.'};
+    } else {
+      try {
+        candidateEvidence = applyCumulativeCandidate(workdir, container, source, actualObjects, expectedLedger);
+      } catch (error) {
+        candidateEvidence = {status: 'FAIL', error: String(error && (error.stack || error))};
+      }
+    }
+  }
+  resultArtifact = {
+    checkpoint: 'CP-TT-CRM-02A.8',
+    status: comparison.passed && objectInventoryComparison.passed && (!cumulativeReplay || candidateEvidence.status === 'PASS') ? 'PASS' : 'FAIL',
+    generated_at: new Date().toISOString(),
+    runtime: { supabase_cli: cliVersion, postgres: postgresVersion, project_id: projectId, migration_ledger: localLedger },
+    source: {
+      m45_baseline_sha256: source.baselineHash,
+      m45_baseline_bytes: source.baselineBytes,
+      m45_baseline_lines: source.baselineLines,
+      synthetic_baseline_version: baselineVersion,
+      synthetic_precondition_fixture_version: preconditionFixtureVersion,
+      synthetic_precondition_fixture_sha256: source.preconditionFixtureHash,
+      synthetic_identity_fixture_version: fixtureVersion,
+      synthetic_identity_fixture_sha256: source.fixtureHash,
+      synthetic_frt_cleanup_fixture_version: frtFixtureVersion,
+      synthetic_frt_cleanup_fixture_sha256: source.frtFixtureHash,
+      synthetic_frt_acl_fixture_version: frtAclFixtureVersion,
+      synthetic_frt_acl_fixture_sha256: source.frtAclFixtureHash,
+      synthetic_board_config_fixture_version: boardConfigFixtureVersion,
+      synthetic_board_config_fixture_sha256: source.boardConfigFixtureHash,
+      synthetic_ot01_fixture_version: ot01FixtureVersion,
+      synthetic_ot01_fixture_sha256: source.ot01FixtureHash,
+      synthetic_gps03_fixture_version: gps03FixtureVersion,
+      synthetic_gps03_fixture_sha256: source.gps03FixtureHash,
+      synthetic_live01_fixture_version: live01FixtureVersion,
+      synthetic_live01_fixture_sha256: source.live01FixtureHash,
+      synthetic_canonical_tradelink_board_fixture_version: boardFixtureVersion,
+      synthetic_canonical_tradelink_board_fixture_sha256: source.boardFixtureHash,
+      synthetic_historical_auth_fixture_version: source.historicalAuthFixtureVersion,
+      synthetic_historical_auth_fixture_sha256: source.historicalAuthFixtureHash,
+      historical_auth_function_md5: source.historicalAuthFunctionMd5,
+      synthetic_default_privileges_fixture_version: source.defaultPrivilegesFixtureVersion,
+      synthetic_default_privileges_fixture_sha256: source.defaultPrivilegesFixtureHash,
+      synthetic_board_timestamp_fixture_version: source.boardTimestampFixtureVersion,
+      synthetic_board_timestamp_fixture_sha256: source.boardTimestampFixtureHash,
+      board_timestamp_function_md5_before: source.boardTimestampFunctionMd5Before,
+      board_timestamp_function_md5_after: source.boardTimestampFunctionMd5After,
+      synthetic_mrh_board_fixture_version: source.mrhBoardFixtureVersion,
+      synthetic_mrh_board_fixture_sha256: source.mrhBoardFixtureHash,
+      synthetic_db_cpu_12_fixture_version: source.dbCpu12FixtureVersion,
+      synthetic_db_cpu_12_fixture_sha256: source.dbCpu12FixtureHash,
+      synthetic_native_board_fixture_version: source.nativeBoardFixtureVersion,
+      synthetic_native_board_fixture_sha256: source.nativeBoardFixtureHash,
+      synthetic_tl03_shared_helper_reset_version: source.tl03SharedHelperResetVersion,
+      synthetic_tl03_shared_helper_reset_sha256: source.tl03SharedHelperResetHash,
+      synthetic_tool_traceability_personnel_pre03a_version: source.toolTraceabilityPersonnelPre03aVersion,
+      synthetic_tool_traceability_personnel_pre03a_sha256: source.toolTraceabilityPersonnelPre03aHash,
+      synthetic_frt_membership_catalog_delta_fixture_version: source.frtMembershipCatalogDeltaVersion,
+      synthetic_frt_membership_catalog_delta_fixture_sha256: source.frtMembershipCatalogDeltaHash,
+      synthetic_production_routine_catalog_fixture_version: source.productionRoutineCatalogFixtureVersion,
+      synthetic_production_routine_catalog_fixture_sha256: source.productionRoutineCatalogFixtureHash,
+      synthetic_production_routine_catalog_fixture_routine_count: source.productionRoutineCatalogFixtureRoutineCount,
+      replayed_version_count: source.migrationCount + 20,
+      production_migration_count: source.productionMigrationCount,
+      replayable_production_migration_count: source.migrationCount,
+      production_applied_only_archive_count: source.appliedOnlyArchiveCount,
+      production_applied_only_versions_not_replayed: source.excludedAppliedOnlyVersions,
+      production_ledger_only_versions_not_replayed: source.ledgerOnlyVersions,
+      observed_catalog_fixture: source.observedCatalogFixture,
+      migration_source_manifest_sha256: source.migrationSourceManifestHash,
+      first_production_migration: source.firstVersion,
+      latest_production_migration: source.latestVersion,
+      migration_set_sha256: source.migrationSetSha256,
+      production_object_identity_count: source.objectIdentityCount,
+      production_object_identity_sha256: source.objectIdentityHash,
+      object_identity_sql_sha256: source.objectIdentitySqlHash,
+    },
+    production_fingerprint_sha256: source.productionFingerprintSha256,
+    replay_fingerprint: actualFingerprint,
+    replay_object_inventory: {
+      path: 'artifacts/cp-tt-crm-02a8-replay-objects.json',
+      object_count: actualObjects.length,
+      sha256: objectInventoryHash,
+    },
+    fingerprint_comparison: comparison,
+    object_inventory_comparison: objectInventoryComparison,
+    ...(cumulativeReplay ? { cumulative_candidate: candidateEvidence } : {}),
+    safety: {
+      production_database_modified: false,
+      production_rows_exported: false,
+      production_credentials_used: false,
+      secrets_exported: false,
+      existing_local_worktree_modified: false,
+      model_training_or_gradient_descent_introduced: false,
+    },
+  };
+
+  mkdirSync(join(root, 'artifacts'), { recursive: true });
+  writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const rows = Object.entries(source.productionFingerprint.totals).sort()
+      .map(([name, count]) => '| ' + name + ' | ' + count + ' |');
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+      '## CP-TT-CRM-02A.8 replay result',
+      '',
+      '- **Status:** ' + resultArtifact.status,
+      '- **PostgreSQL:** ' + postgresVersion,
+      '- **M45 baseline SHA-256:** ' + source.baselineHash,
+      '- **Production migrations replayed:** ' + source.migrationCount + ' replayable SQL files (' + source.productionMigrationCount + ' production ledger versions)',
+      '- **Applied-only reconciliation:** ' + source.appliedOnlyArchiveCount + ' archives verified; unreplayed duplicate versions: ' + (source.excludedAppliedOnlyVersions.join(', ') || 'none'),
+      '- **Recorded ledger-only versions (no executable SQL evidence):** ' + (source.ledgerOnlyVersions.join(', ') || 'none'),
+      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 19 disposable fixtures + replayable production migrations)',
+      '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
+      '- **Production/replay object identity parity:** ' + (objectInventoryComparison.passed ? 'PASS' : 'FAIL'),
+      '- **Object identities:** ' + objectInventoryComparison.actual_count + ' replayed / ' + objectInventoryComparison.expected_count + ' production; ' +
+        (cumulativeReplay ? 'ordered identity SHA-256 ' + (objectInventoryComparison.passed ? 'matches' : 'differs')
+          : 'missing ' + objectInventoryComparison.missing.length + ', extra ' + objectInventoryComparison.extra.length + ', changed definitions ' + objectInventoryComparison.changed.length),
+      ...(cumulativeReplay ? [
+        '- **Cumulative candidate:** ' + candidateEvidence.status,
+        '- **Unapplied repository migrations excluded:** ' + source.unappliedRepositoryVersions.join(', ')
+      ] : []),
+      '- **Production database modified:** No',
+      '',
+      '| Schema object | Count |',
+      '|---|---:|',
+      ...rows,
+      '',
+      comparison.differences.length === 0
+        ? 'No fingerprint differences.'
+        : comparison.differences.map((item) => '- ' + item.key + ' differs').join('\n'),
+      '',
+    ].join('\n') + '\n');
+  }
+
+  if (!comparison.passed || !objectInventoryComparison.passed) fail('Production/replay schema parity mismatch. Fingerprints: ' + JSON.stringify(comparison.differences) + '; object identities: ' + JSON.stringify(objectInventoryComparison));
+  if (cumulativeReplay && candidateEvidence.status !== 'PASS') fail('Cumulative forward migration not certified: ' + JSON.stringify(candidateEvidence));
+  if (lrmLifecycleAcceptance) {
+    if (!cumulativeReplay || inventoryReplay || container !== 'supabase_db_cp-tt-crm-02a8-replay')
+      fail('CP-TT-LRM lifecycle acceptance requires the isolated cumulative TimeTracker M45 replay.');
+
+    // The Dec 5 M45 baseline intentionally predates the Dec 11 Leave Manager
+    // role migrations. Apply the exact LRM production contract only after
+    // M45/production schema parity has already been measured and passed.
+    const overlay = buildLrmLifecycleOverlay();
+    run(
+      'docker',
+      ['exec', '-i', container, 'psql', '-X', '-q', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
+      'Apply current Leave Manager production contract to disposable replay only',
+      { stdio: 'pipe', input: overlay.sql }
+    );
+
+    const fixture = readFileSync(lrmLifecycleFixturePath);
+    const fixtureResult = run(
+      'docker',
+      ['exec', '-i', container, 'psql', '-X', '-qAt', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
+      'Run synthetic Leave Manager filing, approval, rejection and balance acceptance (disposable replay only)',
+      { stdio: 'pipe', input: fixture }
+    );
+    const fixtureOutput = (fixtureResult.stdout || '').trim();
+    if (!fixtureOutput.includes('CP_TT_LRM_LIFECYCLE_PASS'))
+      fail('CP-TT-LRM lifecycle fixture did not emit its pass marker. Output: ' + fixtureOutput);
+
+    lrmLifecycleEvidence = {
+      status: 'PASS',
+      fixture_path: 'supabase/tests/m45-replay/fixtures/cp_tt_lrm_lifecycle_disposable_acceptance.sql',
+      fixture_sha256: sha256(fixture),
+      production_overlay_sha256: overlay.sha256,
+      production_overlay_migrations: overlay.source_migrations,
+      synthetic_only: true,
+      synthetic_accounts_created: 2,
+      transaction_rollback_verified: true,
+      production_database_modified: false,
+      production_credentials_used: false,
+      session_tokens_used: false,
+      scenarios: [
+        'Employee self-filing and retry idempotency',
+        'HR delegated filing and retry idempotency',
+        'HR balance allocation and retry idempotency',
+        'HR paid approval and exactly one credit deduction',
+        'HR rejection with required feedback and no additional deduction',
+        'Decision idempotency, history, ledger and employee notifications',
+        'Employee and HR snapshot contracts',
+        'Post-rollback fixture residue check'
+      ],
+      model_training_or_gradient_descent_introduced: false
+    };
+    resultArtifact.lrm_lifecycle_acceptance = lrmLifecycleEvidence;
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+        '## CP-TT-LRM-ACCEPTANCE-01A.3 synthetic lifecycle result',
+        '',
+        '- **Status:** PASS',
+        '- **Runtime:** disposable PostgreSQL 17 M45 replay only',
+        '- **Production LRM contract overlay:** exact LRM helper/trigger section from 20261211105626 plus full 20261211111644, 20261211112609 and 20261211114230 migrations',
+        '- **Overlay timing:** after the historical M45 production schema parity comparison',
+        '- **Scenarios:** employee self-filing, HR delegated filing, paid approval, rejection feedback, balance accounting, idempotency, notifications and snapshots',
+        '- **Rollback:** verified; synthetic users/workspace/requests/balances/history/ledger/notifications did not persist',
+        '- **Production database modified:** No',
+        '- **Production credentials or session tokens used:** No',
+        ''
+      ].join('\n') + '\n');
+    }
+    console.log(fixtureOutput);
+  }
+
+  if (process.env.CP_PL_PDE_NATIVE_REPLAY === '1') {
+    if (process.env.CI !== 'true' || process.env.GITHUB_ACTIONS !== 'true') fail('Native replay requires disposable GitHub CI.');
+    const sql = readFileSync(join(root, 'supabase/migration-candidates/project-leads-foundation.sql'));
+    if (sha256(sql) !== '238f77d146b8a4dcee7fd6d9bda38654cf41a3c837db40682bd0be4ffd69309b') fail('Project Leads foundation digest mismatch.');
+    // Background cron launches advance cron.runid_seq independently of the
+    // candidates. Quiesce only the disposable CI stack, preserving all records,
+    // schedules and sequence values in the strict before/after comparison.
+    if (inventoryReplay || keepStack || container !== 'supabase_db_cp-tt-crm-02a8-replay')
+      fail('Project Leads replay requires an isolated, automatically removed stack.');
+    const cronAdmin = ['exec', container, 'psql', '-X', '-U', 'supabase_admin', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atqc'];
+    run('docker', [...cronAdmin, "ALTER SYSTEM SET cron.launch_active_jobs = 'off'"], 'Pause disposable cron job launches', { stdio: 'pipe' });
+    run('docker', [...cronAdmin, 'SELECT pg_reload_conf()'], 'Reload disposable cron configuration', { stdio: 'pipe' });
+    let cronStable = false;
+    const cronState = "SELECT current_setting('cron.launch_active_jobs') || ':' || last_value::text || ':' || is_called::text FROM cron.runid_seq";
+    const cronRuns = "SELECT count(*) FROM cron.job_run_details WHERE status IN ('starting','connecting','sending','running')";
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const first = readPsql(container, cronState, 'Read disposable cron state');
+      readPsql(container, 'SELECT pg_sleep(2)', 'Allow disposable cron launcher and running jobs to settle');
+      const second = readPsql(container, cronState, 'Confirm disposable cron state');
+      const running = readPsql(container, cronRuns, 'Verify no active disposable cron runs');
+      if (first.startsWith('off:') && first === second && running === '0') {
+        cronStable = true;
+        break;
+      }
+    }
+    if (!cronStable) fail('Disposable cron jobs did not quiesce before strict CRM comparison.');
+    console.log('PROJECT_LEADS_DISPOSABLE_CRON_QUIESCENT');
+    const args = ['exec', container, 'pg_dump', '-U', 'postgres', '-d', 'postgres', '--exclude-schema=project_leads'];
+    const before = run('docker', args, 'Capture disposable CRM schema and records', { stdio: 'pipe' }).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
+    run('docker', ['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'], 'Apply qualified private foundation on replay only', { stdio:'pipe', input:sql });
+    const after = run('docker', args, 'Verify unchanged disposable CRM schema and records', { stdio:'pipe' }).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
+    if (before !== after) fail('Project Leads candidate altered existing CRM schema or records.');
+    const tables=readPsql(container,"select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='project_leads' and c.relkind='r' and c.relrowsecurity",'Verify private Project Leads tables');
+    if(tables!=='55') fail('Project Leads private table count mismatch.');
+    // Install both signed candidates against real retained CRM helper definitions.
+    for (const file of ['project-leads-signed-registry.sql','project-leads-access-management.sql']) {
+      run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Apply '+file+' in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates',file))});
+    }
+    const functions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify fifteen new signed RPCs');
+    if(functions!=='15') fail('Expected fifteen Project Leads RPCs.');
+    // Certified launch configuration: run twice to prove idempotence, then assert exact source values.
+    for (const file of ['supabase/migration-candidates/project-leads-launch-configuration.sql','supabase/migration-candidates/project-leads-launch-configuration.sql','supabase/tests/project-leads/launch-configuration-acceptance.sql']) {
+      run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify '+file+' in disposable replay',{stdio:'pipe',input:readFileSync(join(root,file))});
+    }
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify native intake candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-native-intake.sql'))});
+    const intakeFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify eighteen candidate RPCs');
+    if(intakeFunctions!=='18') fail('Expected eighteen Project Leads RPCs after inactive intake candidate.');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify native lifecycle candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-native-lifecycle.sql'))});
+    const lifecycleFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify twenty-one candidate RPCs');
+    if(lifecycleFunctions!=='21') fail('Expected twenty-one Project Leads RPCs after inactive lifecycle candidate.');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify client detail projection candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-client-detail-projection.sql'))});
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify engineering foundation candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-engineering-foundation.sql'))});
+    const engineeringFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify twenty-four candidate RPCs');
+    if(engineeringFunctions!=='24') fail('Expected twenty-four Project Leads RPCs after inactive engineering candidate.');
+    console.log('PROJECT_LEADS_ENGINEERING_REPLAY_INSTALLED');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify engineering lifecycle candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-engineering-lifecycle.sql'))});
+    const engineeringLifecycleFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify thirty-one candidate RPCs');
+    if(engineeringLifecycleFunctions!=='31') fail('Expected thirty-one Project Leads RPCs after inactive engineering lifecycle candidate.');
+    console.log('PROJECT_LEADS_ENGINEERING_LIFECYCLE_REPLAY_INSTALLED');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify BOQ read candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-boq-read.sql'))});
+    const boqFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify thirty-three candidate RPCs');
+    if(boqFunctions!=='33') fail('Expected thirty-three Project Leads RPCs after inactive BOQ read candidate.');
+    console.log('PROJECT_LEADS_BOQ_READ_REPLAY_INSTALLED');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify BOQ lifecycle candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-boq-line-lifecycle.sql'))});
+    const boqWriteFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify thirty-four candidate RPCs');
+    if(boqWriteFunctions!=='34') fail('Expected thirty-four Project Leads RPCs after inactive BOQ lifecycle candidate.');
+    console.log('PROJECT_LEADS_BOQ_WRITE_REPLAY_INSTALLED');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify BOQ commercial candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-boq-commercial.sql'))});
+    const boqCommercialFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify thirty-five candidate RPCs');
+    if(boqCommercialFunctions!=='35') fail('Expected thirty-five Project Leads RPCs after inactive BOQ commercial candidate.');
+    console.log('PROJECT_LEADS_BOQ_COMMERCIAL_REPLAY_INSTALLED');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify BOQ bulk candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-boq-bulk.sql'))});
+    const boqBulkFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify thirty-seven candidate RPCs');
+    if(boqBulkFunctions!=='37') fail('Expected thirty-seven Project Leads RPCs after inactive BOQ bulk candidate.');
+    console.log('PROJECT_LEADS_BOQ_BULK_REPLAY_INSTALLED');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify catalog candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-catalog.sql'))});
+    const catalogFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify forty-one candidate RPCs');
+    if(catalogFunctions!=='41') fail('Expected forty-one Project Leads RPCs after inactive catalog candidate.');
+    console.log('PROJECT_LEADS_CATALOG_REPLAY_INSTALLED');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify RFQ M2 candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-rfq.sql'))});
+    const rfqFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify forty-three candidate RPCs');
+    if(rfqFunctions!=='43') fail('Expected forty-three Project Leads RPCs after inactive RFQ candidate.');
+    console.log('PROJECT_LEADS_RFQ_M2_REPLAY_INSTALLED');
+    const priorRfqFingerprintQuery="select md5(string_agg(p.oid::regprocedure::text||pg_get_functiondef(p.oid)||coalesce(p.proacl::text,''),'' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1' and p.proname<>'project_leads_rfq_reply_v1'";
+    const priorRfqFingerprint=readPsql(container,priorRfqFingerprintQuery,'Fingerprint previous 43 candidate RPC definitions and grants');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify RFQ M4 reply candidate in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-rfq-reply.sql'))});
+    const replyFunctions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify forty-four candidate RPCs');
+    if(replyFunctions!=='44'||readPsql(container,priorRfqFingerprintQuery,'Verify previous 43 candidate RPC definitions and grants')!==priorRfqFingerprint)fail('RFQ reply candidate changed existing public RPCs.');
+    console.log('PROJECT_LEADS_RFQ_M4_REPLY_REPLAY_INSTALLED');
+    const documentRpcFingerprintQuery="select md5(string_agg(p.oid::regprocedure::text||pg_get_functiondef(p.oid)||coalesce(p.proacl::text,''),'' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'";
+    const documentRpcFingerprint=readPsql(container,documentRpcFingerprintQuery,'Fingerprint all 44 public RPCs before private RFQ documents');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify private RFQ document candidate',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-rfq-documents.sql'))});
+    if(readPsql(container,documentRpcFingerprintQuery,'Verify all 44 public RPC definitions and grants')!==documentRpcFingerprint)fail('Private RFQ documents altered existing RPCs.');
+    console.log('PROJECT_LEADS_RFQ_M4_DOCUMENT_REPLAY_INSTALLED');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify RFQ finalization candidate',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-rfq-finalize.sql'))});
+    const finalizationCount=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify forty-five candidate RPCs');
+    if(finalizationCount!=='45'||readPsql(container,documentRpcFingerprintQuery.replace("like 'project_leads_%_v1'","like 'project_leads_%_v1' and p.proname<>'project_leads_rfq_finalize_v1'"),'Verify previous 44 RPC definitions and grants')!==documentRpcFingerprint)fail('RFQ finalization altered existing RPCs.');
+    console.log('PROJECT_LEADS_RFQ_M4_FINALIZATION_REPLAY_INSTALLED');
+    const comparePrior=readPsql(container,documentRpcFingerprintQuery,'Fingerprint previous 45 RPC definitions and grants');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify RFQ comparison candidate',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-rfq-compare.sql'))});
+    const compareCount=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify forty-six candidate RPCs');
+    if(compareCount!=='46'||readPsql(container,documentRpcFingerprintQuery.replace("like 'project_leads_%_v1'","like 'project_leads_%_v1' and p.proname<>'project_leads_rfq_compare_v1'"),'Verify previous 45 RPC definitions and grants')!==comparePrior)fail('RFQ comparison altered existing RPCs.');
+    console.log('PROJECT_LEADS_RFQ_M5_COMPARISON_REPLAY_INSTALLED');
+    const teamPrior=readPsql(container,documentRpcFingerprintQuery,'Fingerprint preceding 46 RPC definitions and grants');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify native team candidate',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-team.sql'))});
+    const teamCount=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify forty-seven candidate RPCs');
+    if(teamCount!=='47'||readPsql(container,documentRpcFingerprintQuery.replace("like 'project_leads_%_v1'","like 'project_leads_%_v1' and p.proname<>'project_leads_team_v1'"),'Verify previous 46 RPC definitions and grants')!==teamPrior)fail('Team candidate altered existing RPCs.');
+    console.log('PROJECT_LEADS_TEAM_REPLAY_INSTALLED');
+    const applyPrior=readPsql(container,documentRpcFingerprintQuery,'Fingerprint preceding 47 RPC definitions and grants');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify inactive atomic RFQ application',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-rfq-apply.sql'))});
+    const applyCount=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify forty-eight candidate RPCs');
+    if(applyCount!=='48'||readPsql(container,documentRpcFingerprintQuery.replace("like 'project_leads_%_v1'","like 'project_leads_%_v1' and p.proname<>'project_leads_rfq_apply_v1'"),'Verify previous 47 RPC definitions and grants')!==applyPrior)fail('RFQ application altered existing RPCs.');
+    console.log('PROJECT_LEADS_RFQ_M6_APPLICATION_REPLAY_INSTALLED');
+    const progressPrior=readPsql(container,documentRpcFingerprintQuery,'Fingerprint preceding 48 RPC definitions and grants');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify inactive ACT-01 progress candidate',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-act-01.sql'))});
+    const progressCount=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify fifty candidate RPCs');
+    if(progressCount!=='50'||readPsql(container,documentRpcFingerprintQuery.replace("like 'project_leads_%_v1'","like 'project_leads_%_v1' and p.proname not in ('project_leads_progress_v1','project_leads_checklist_update_v1')"),'Verify previous 48 RPC definitions and grants')!==progressPrior)fail('ACT-01 changed existing RPCs.');
+    console.log('PROJECT_LEADS_ACT_01_REPLAY_INSTALLED');
+    const collaborationPrior=readPsql(container,documentRpcFingerprintQuery,'Fingerprint preceding 50 RPC definitions and grants');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify inactive ACT-02 collaboration candidate',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-act-02.sql'))});
+    const collaborationCount=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify fifty-two candidate RPCs');
+    if(collaborationCount!=='52'||readPsql(container,documentRpcFingerprintQuery.replace("like 'project_leads_%_v1'","like 'project_leads_%_v1' and p.proname not in ('project_leads_collaboration_v1','project_leads_collaboration_write_v1')"),'Verify previous 50 RPC definitions and grants')!==collaborationPrior)fail('ACT-02 changed existing RPCs.');
+    console.log('PROJECT_LEADS_ACT_02_REPLAY_INSTALLED');
+    const quotesPrior=readPsql(container,documentRpcFingerprintQuery,'Fingerprint preceding 52 RPC definitions and grants');
+    run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify inactive ACT-03 quotation candidate',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates/project-leads-act-03.sql'))});
+    const quotesCount=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify fifty-nine candidate RPCs');
+    if(quotesCount!=='59'||readPsql(container,documentRpcFingerprintQuery.replace("like 'project_leads_%_v1'","like 'project_leads_%_v1' and p.proname not in ('project_leads_quotes_v1','project_leads_quote_preview_v1','project_leads_quote_write_v1','project_leads_quote_config_v1','project_leads_quote_draft_document_v1','project_leads_tenders_v1','project_leads_tender_write_v1')"),'Verify previous 52 RPC definitions and grants')!==quotesPrior)fail('ACT-03 changed existing RPCs.');
+    console.log('PROJECT_LEADS_ACT_03_REPLAY_INSTALLED');
+
+
+    // Compare the existing database after removing only the fifty-nine candidate-created
+    // public wrappers in this disposable stack. The private schema is excluded.
+    const remove="DROP FUNCTION "+"public.project_leads_context_v1(uuid), public.project_leads_registry_v1(uuid,integer,timestamptz,uuid,text,text), public.project_leads_clients_v1(uuid,integer,uuid,text,text), public.project_leads_configuration_v1(uuid), public.project_leads_access_snapshot_v1(uuid), public.project_leads_set_access_v1(uuid,uuid,boolean,integer), public.project_leads_role_snapshot_v1(uuid), public.project_leads_set_role_v1(uuid,uuid,text,integer), public.project_leads_registry_filtered_v1(uuid,integer,timestamptz,uuid,text,text,jsonb), public.project_leads_client_detail_v1(uuid,uuid), public.project_leads_client_records_v1(uuid,uuid,text,integer,uuid), public.project_leads_client_duplicates_v1(uuid,text,uuid), public.project_leads_write_client_v1(uuid,text,uuid,integer,jsonb), public.project_leads_write_client_child_v1(uuid,uuid,text,text,uuid,integer,jsonb), public.project_leads_merge_clients_v1(uuid,uuid,uuid,integer,integer), public.project_leads_lead_overview_v1(uuid,uuid), public.project_leads_lead_duplicates_v1(uuid,uuid,text,uuid), public.project_leads_create_lead_v1(uuid,jsonb), public.project_leads_update_lead_v1(uuid,uuid,integer,jsonb), public.project_leads_replace_assignees_v1(uuid,uuid,integer,jsonb,text), public.project_leads_change_stage_v1(uuid,uuid,integer,jsonb), public.project_leads_engineering_v1(uuid,uuid,integer,integer), public.project_leads_save_engineering_brief_v1(uuid,uuid,integer,jsonb), public.project_leads_apply_engineering_template_v1(uuid,uuid,integer,uuid), public.project_leads_create_engineering_register_v1(uuid,uuid,jsonb), public.project_leads_update_engineering_register_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_create_engineering_visit_v1(uuid,uuid,jsonb), public.project_leads_update_engineering_visit_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_create_engineering_deliverable_v1(uuid,uuid,jsonb), public.project_leads_update_engineering_deliverable_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_save_engineering_review_policy_v1(uuid,uuid,integer,boolean), public.project_leads_boq_v1(uuid,uuid,integer,integer), public.project_leads_boq_history_v1(uuid,uuid,integer,integer,uuid), public.project_leads_write_boq_v1(uuid,uuid,integer,text,uuid,integer,jsonb,uuid[]), public.project_leads_write_boq_commercial_v1(uuid,uuid,text,jsonb,integer), public.project_leads_boq_import_preview_v1(uuid,uuid,text,jsonb,boolean), public.project_leads_write_boq_bulk_v1(uuid,uuid,integer,text,text,jsonb,boolean,uuid,boolean), public.project_leads_catalog_v1(uuid,text,uuid,uuid,text,integer,integer), public.project_leads_catalog_write_v1(uuid,text,uuid,integer,jsonb), public.project_leads_catalog_import_v1(uuid,text,jsonb,boolean,boolean), public.project_leads_boq_catalog_v1(uuid,uuid,integer,uuid,boolean), public.project_leads_rfq_v1(uuid,uuid,uuid,integer,integer), public.project_leads_rfq_write_v1(uuid,text,uuid,integer,uuid,integer,uuid[],uuid[],date,text,text,uuid), public.project_leads_rfq_reply_v1(uuid,uuid,uuid,integer,jsonb), public.project_leads_rfq_finalize_v1(uuid,uuid,uuid,integer), public.project_leads_rfq_compare_v1(uuid,uuid,uuid[],uuid[]), public.project_leads_team_v1(uuid,integer,integer,text,text), public.project_leads_rfq_apply_v1(uuid,uuid,integer,text,jsonb,text), public.project_leads_progress_v1(uuid,uuid,text,integer,integer), public.project_leads_checklist_update_v1(uuid,uuid,uuid,integer,text), public.project_leads_collaboration_v1(uuid,uuid,text,text), public.project_leads_collaboration_write_v1(uuid,uuid,text,uuid,integer,jsonb), public.project_leads_quotes_v1(uuid,uuid,uuid,integer,integer,text), public.project_leads_quote_preview_v1(uuid,uuid,integer,jsonb), public.project_leads_quote_write_v1(uuid,uuid,integer,text,uuid,integer,jsonb), public.project_leads_quote_config_v1(uuid,uuid,text,jsonb), public.project_leads_quote_draft_document_v1(uuid,uuid,uuid,integer), public.project_leads_tenders_v1(uuid,uuid), public.project_leads_tender_write_v1(uuid,uuid,uuid,integer,jsonb)";;
+    readPsql(container,remove,'Remove only candidate wrappers for existing-object comparison');
+    const afterSigned=run('docker',args,'Compare existing CRM after signed candidates',{stdio:'pipe'}).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
+    const signedComparison = describeDumpDifference(before, afterSigned);
+    writeFileSync(join(root, 'artifacts', 'project-leads-signed-replay-comparison.json'),
+      JSON.stringify(signedComparison, null, 2) + '\n', 'utf8');
+    if(before!==afterSigned) fail('Signed candidates altered existing CRM schema or records.');
+    resultArtifact.project_leads_signed_replay = { status: 'PASS', comparison: signedComparison };
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+    console.log('PROJECT_LEADS_FULL_SIGNED_REPLAY_PASS');
+    console.log('PROJECT_LEADS_FULL_CRM_REPLAY_PASS');
+  }
+  console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
+  console.log('M45 baseline, 19 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
+  console.log('Production and replay application-schema fingerprints and object identities match.');
+} catch (error) {
+  if (resultArtifact && lrmLifecycleAcceptance) {
+    resultArtifact.status = 'FAILED';
+    resultArtifact.lrm_lifecycle_acceptance = {
+      status: 'FAILED',
+      fixture_path: 'supabase/tests/m45-replay/fixtures/cp_tt_lrm_lifecycle_disposable_acceptance.sql',
+      error: String(error && (error.stack || error)),
+      production_database_modified: false,
+      production_credentials_used: false,
+    };
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+  }
+  if (resultArtifact && process.env.CP_PL_PDE_NATIVE_REPLAY === '1') {
+    resultArtifact.project_leads_signed_replay = { status: 'FAILED', error: String(error.message || error) };
+    resultArtifact.status = 'FAILED';
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+  }
+  if (!resultArtifact) {
+    resultArtifact = {
+      checkpoint: 'CP-TT-CRM-02A.8',
+      status: 'FAILED',
+      generated_at: new Date().toISOString(),
+      error: String(error && (error.stack || error)),
+      source: source ? {
+        m45_baseline_sha256: source.baselineHash,
+        production_migration_count: source.productionMigrationCount,
+        replayable_production_migration_count: source.migrationCount,
+        production_applied_only_archive_count: source.appliedOnlyArchiveCount,
+        production_applied_only_versions_not_replayed: source.excludedAppliedOnlyVersions,
+      } : { validation: 'Source preflight did not complete.' },
+      safety: {
+        production_database_modified: false,
+        production_rows_exported: false,
+        production_credentials_used: false,
+        secrets_exported: false,
+        existing_local_worktree_modified: false,
+        model_training_or_gradient_descent_introduced: false,
+      },
+    };
+    mkdirSync(join(root, 'artifacts'), { recursive: true });
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+      '## CP-TT-CRM-02A.8 replay result',
+      '',
+      '- **Status:** FAILED',
+      '- **Failure:** ' + String(error && error.message || error),
+      '- **Production database modified:** No',
+      '',
+    ].join('\n') + '\n');
+  }
+  throw error;
+} finally {
+  if (workdir && stackStarted && !keepStack) {
+    try {
+      cli(workdir, ['stop', '--project-id', projectId, '--no-backup'], 'Remove disposable Supabase stack');
+    } catch (cleanupError) {
+      console.error('Disposable stack cleanup warning:', cleanupError);
+    }
+  }
+  if (workdir && !keepStack) rmSync(workdir, { recursive: true, force: true });
+}

@@ -1,0 +1,42 @@
+name: Tool Traceability foundation
+on:
+  push:
+    branches: [main, cp-tt-crm-01-native-foundation]
+    paths:
+      - 'frontend/apps/ToolTraceability/**'
+      - 'frontend/tool-traceability-application.js'
+      - 'frontend/tests/tool-traceability-foundation.test.mjs'
+      - 'frontend/tests/fixtures/tool-traceability-preview*'
+      - 'scripts/cp-tt-crm-01-browser.mjs'
+      - '.github/workflows/cp-tt-crm-01.yml'
+  pull_request:
+    paths:
+      - 'frontend/apps/ToolTraceability/**'
+      - 'frontend/tool-traceability-application.js'
+      - 'frontend/tests/tool-traceability-foundation.test.mjs'
+      - 'frontend/tests/fixtures/tool-traceability-preview*'
+      - 'scripts/cp-tt-crm-01-browser.mjs'
+      - '.github/workflows/cp-tt-crm-01.yml'
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Syntax and domain contract
+        run: |
+          for file in frontend/apps/ToolTraceability/*.js frontend/tool-traceability-application.js; do node --check "$file"; done
+          node --test frontend/tests/tool-traceability-foundation.test.mjs
+      - name: Isolated Chromium reference acceptance
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          node scripts/cp-tt-crm-01-browser.mjs
+      - name: CRM build regression
+        run: npm run build

@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {renderColumnHeaderMenu,renderColumnHeaderSort} from '../presentation/column-header-menu.js';
+import {boardTable} from '../presentation/presentation.js';
+import {readFileSync} from 'node:fs';
+const render=(options={})=>renderColumnHeaderMenu({name:'Working hours',type:'formula',sortable:true,filterable:true,groupable:true,manageable:true,editableCustom:true,hideable:true,...options});
+test('column menu includes four cascading menus and disabled extension tooltip',()=>{const html=render();for(const id of ['settings','sort','duplicate','add']){assert.match(html,new RegExp(`data-mb109-sub="${id}"`));assert.match(html,new RegExp(`data-mb109-menu="${id}" hidden`));}assert.match(html,/No available extensions for this column/);assert.match(html,/Sort by this column to activate/);assert.match(html,/Customize Formula column/);assert.match(html,/data-mb109-action="configure">/);});
+test('column menu exposes supported controls and disables unauthorized mutations',()=>{const html=render({editableCustom:false,manageable:false,hideable:false,sortable:false,filterable:false,groupable:false});for(const action of ['rename','delete','hide','sort','filter','group','collapse','summary','configure'])assert.match(html,new RegExp(`data-mb109-action="${action}" aria-disabled="true"`));assert.match(html,/Column and cell values/);assert.match(html,/aria-disabled="true"[^>]*><span>Column only/);});
+test('header sort controls reflect active direction, clear and unavailable shared save',()=>{assert.doesNotMatch(renderColumnHeaderSort('record'),/data-mb109-sort="clear"/);assert.match(renderColumnHeaderSort('record','asc'),/data-mb109-sort="clear"/);assert.match(renderColumnHeaderSort('record','desc'),/aria-disabled="true"/);assert.match(renderColumnHeaderSort('record','desc'),/Save for everyone/);});
+test('header sort, collapsed cells and hidden summaries do not alter supplied values',()=>{const rows=[{itemId:'1',cells:{record:'name','col:2':'private value'}}];const cols=[{key:'record',title:'Name'},{key:'col:2',title:'Date'}];const html=boardTable({columns:cols,rows,virtualize:false,layout:{headerSort:{key:'col:2',direction:'asc',keys:['col:2']},displayOptions:{collapsedColumns:['col:2'],hiddenSummaries:['col:2']}},summaries:{'col:2':'summary value'}});assert.match(html,/data-mb109-collapsed/);assert.match(html,/mb109-sort-tools is-sorted/);assert.doesNotMatch(html,/private value|summary value/);assert.equal(rows[0].cells['col:2'],'private value');});
+test('host uses existing signed action paths and applies ordinary-board guard',()=>{const app=readFileSync(new URL('../../app.js',import.meta.url),'utf8');assert.match(app,/if\(enhancedBoardSearch\(\)&&state\.tab==='items'\)\{/);assert.match(app,/contextualColumnDelete\(key\)\.catch\(notice\)/);assert.match(app,/createBoardQuickColumn\(action\.slice\(4\),key\)/);assert.match(app,/moveBoardPresentation\('column',newKey,rightOf,true\)/);});
+
+test('header sort and save prefer tooltips above the header line',()=>{
+ assert.match(renderColumnHeaderSort('record'),/data-aps-board-tip="Sort" data-aps-board-tip-side="top"/);
+ assert.match(renderColumnHeaderSort('record','asc'),/data-aps-board-tip="Save for everyone — shared order saving unavailable" data-aps-board-tip-side="top"/);
+});

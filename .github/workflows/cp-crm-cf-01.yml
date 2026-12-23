@@ -1,0 +1,55 @@
+name: CP-CRM-CF-01 Read-only Cloudflare production acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      hosted_smoke:
+        description: Run read-only hosted production and browser verification
+        type: boolean
+        default: false
+      release_sha:
+        description: Optional exact main-history commit to compare against production
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  hosted-smoke:
+    if: ${{ inputs.hosted_smoke }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.release_sha || github.sha }}
+          fetch-depth: 0
+      - name: Verify selected revision belongs to main history
+        env:
+          REQUESTED_SHA: ${{ inputs.release_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$REQUESTED_SHA"
+          git merge-base --is-ancestor "$REQUESTED_SHA" origin/main
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked browser acceptance dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Compare hosted production against the selected main revision
+        run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
+      - name: Verify desktop and mobile production browser access
+        shell: bash
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs https://apsyntracrm.watchdog-521.workers.dev
+      - name: Verify former Pages service-worker retirement in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/verify-pages-service-worker-retirement.mjs

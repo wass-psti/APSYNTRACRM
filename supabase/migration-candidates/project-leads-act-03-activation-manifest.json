@@ -1,0 +1,110 @@
+{
+  "checkpoint": "CP-PL-PDE-ACT-03.6",
+  "qualified_candidate": "328db8e6159455132089a13850b2d79bdd9e4ed7",
+  "reconciled_candidate": "3409f6f7d08f0c72c2482ed68d74e93ef7341d6b",
+  "qualified_merge": "42f504c48b7d39f30467ac16bc4968daa563278b",
+  "qualification": {
+    "original_workflows": 12,
+    "reconciled_workflows": 12,
+    "regression_tests": 92,
+    "registry_run": 48683372938,
+    "gateway_run": 48683372978,
+    "full_replay_job": 149639748054,
+    "signed_browser_job": 149639748670,
+    "disposable_roles": 4,
+    "tender_viewports": 12,
+    "tender_formats": 3,
+    "tender_versions": 4
+  },
+  "post_merge_workflows": [
+    48683943692,
+    48683943838,
+    48683943741,
+    48683943883,
+    48683943835,
+    48683943832,
+    48683943742,
+    48683943780
+  ],
+  "activation": {
+    "version": "20261211005026",
+    "name": "cp_pl_pde_act_03_native_quotes",
+    "path": "supabase/migration-candidates/project-leads-act-03.sql",
+    "file": "20261211005026_cp_pl_pde_act_03_native_quotes.sql",
+    "git_blob_sha": "d140ac27451e4529ef8429d0856b11b6f00897f1",
+    "bytes": 63329,
+    "sha256": "f4e8974d5146601ce78e86addc5cc6ca73fd8517171af3bb25920f0debcb1cd0",
+    "production_registered": true,
+    "ledger_statement_sha256": "f4e8974d5146601ce78e86addc5cc6ca73fd8517171af3bb25920f0debcb1cd0",
+    "statements": 1,
+    "applications": 1
+  },
+  "production_readback": {
+    "ledger_before": 463,
+    "ledger_after": 464,
+    "public_rpcs_before": 51,
+    "public_rpcs_after": 58,
+    "new_public_functions": 7,
+    "new_internal_functions": 19,
+    "existing_public_definitions_and_grants_md5": "c87d133056bd21ab6ba9ce540f162c27",
+    "existing_combined_definitions_and_grants_md5": "eeb42f9d95ce32fdae80cc4776d3e68c",
+    "existing_functions_preserved": true,
+    "rfq_application_activated": false
+  },
+  "hosted_acceptance": {
+    "status": "partial",
+    "worker_version": "9932f4dd-f546-41f7-8267-dbdd4d95af1c",
+    "release_artifact": 16473402699,
+    "role": "admin",
+    "enabled_roles": 1,
+    "uat_lead": "LD-2026-0004",
+    "quote": {
+      "reference": "QT-2026-0001-R1",
+      "status": "DRAFT",
+      "version": 2,
+      "subtotal": "486.00",
+      "tax": "58.32",
+      "grand_total": "544.32",
+      "currency": "PHP",
+      "created": true,
+      "edited": true,
+      "registry_search": true,
+      "below_threshold_policy": true,
+      "sent": false,
+      "pdf": {
+        "bytes": 23846,
+        "sha256": "02d994ae9bae293a66fdcc4c9a342d429ba01b16e44c09d236e0642f1d7bebed",
+        "extraction": true
+      },
+      "docx": {
+        "bytes": 1782,
+        "sha256": "eb079ff57edfb65b4e94c244a1c712b82ae5275589da49ac959f3d063ef36222",
+        "extraction": true
+      }
+    },
+    "tender": {
+      "status": "PREPARING",
+      "version": 2,
+      "deadline_pht": "2026-12-18T17:00:00+08:00",
+      "created": true,
+      "edited": true,
+      "actual_submission": false,
+      "documents": "blocked: private document service is not configured"
+    },
+    "responsive_viewports": [
+      1082,
+      768,
+      390
+    ],
+    "responsive_presentations": 9,
+    "panel_overflow": 0,
+    "application_alerts": 0,
+    "limitations": [
+      "Only Admin enabled in production; four roles verified in disposable environment.",
+      "Below-threshold UAT quote is correctly not eligible for approval; positive approval and issued revision paths qualified in disposable environment, no production issuance.",
+      "Production document gateway binding absent; versioned tender upload/retrieval remains hosted blocker.",
+      "Actual customer email and scheduler configuration remain deferred; UAT records retained and explicitly labeled."
+    ]
+  },
+  "registration_qualification": "pending"
+}

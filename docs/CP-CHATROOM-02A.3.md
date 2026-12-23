@@ -1,0 +1,3 @@
+# Native mention indicators and Realtime
+
+Use the existing signed paginated per-conversation list endpoint. A single scoped queue refreshes new conversations, targeted invalidation hints, and existing full recovery events. No new timer, notification engine or database migration. The Mentions filter and counts activate only following a positive response. Selecting a mention opens the exact message using the existing paginated message window and acknowledges its introduction revision after rendering; ordinary receipts remain separate. Rejoined private channel and online recovery request fresh authoritative state. Production activation remains separate.

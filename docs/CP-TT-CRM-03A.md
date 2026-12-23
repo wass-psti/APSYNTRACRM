@@ -1,0 +1,11 @@
+# CP-TT-CRM-03A — configurable role capabilities and section visibility
+
+Status: staged implementation, no production SQL activation or policy changes.
+
+Baseline: 6e75b570c39c17155ee4356e897e0f000583c466. Production project jtlusodorfnyzgyuewkz. Candidate in supabase/migration-candidates/cp-tt-crm-03a-role-policy.sql; no applied migration version allocated. Ten live function source hashes must match before application. Candidate preserves existing signatures and ACLs and adds no initial policy overrides. Private workspace+role policy table, versioned administrative save and signed current-role readback, audit events, authenticated-only RPC grants. Existing membership assignments and bootstrap/last-admin rules unchanged.
+
+Scope: eight presentation sections and nine currently exposed actions (submit, add/edit personnel, add catalog, approve/reject/return/resubmit and release inspection). Existing role/ownership guards remain authoritative; the policy can disable/re-enable operations already permitted by the role, not grant new permissions beyond that role. Admin recovery and refresh are always available. Legacy VIEWER is not editable. Section visibility is presentation, not a claim that underlying shared read APIs are access-controlled by section. Catalog and personnel must remain visible when the new-request form and creation are both enabled. Existing defaults preserved. No changes to unrelated lifecycle, future reference parity, or CRM permissions. New capability expansion across role boundaries and granular data-access rules require separate design and approval. Generic update operations outside the listed transitions are not represented as new configurable actions.
+
+Frontend activates the editor only if bootstrap advertises rolePolicy. Existing production backend works unchanged until migration activation. No local setup, model training, or Monday.com integration.
+
+Acceptance: disposable real SQL role tests, browser simulator role switch/save/refresh/reload and default regression. After test evidence and exact migration approval, verify live definitions/ACLs, activate the exact blob, reconcile migration ledger and main manifest, then signed controlled role configuration mutation/readback/restore and all original inventory and audit history. No production policy changes before explicit approval.
