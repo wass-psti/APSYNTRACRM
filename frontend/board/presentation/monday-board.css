@@ -3962,7 +3962,7 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
 .board-updates-drawer .bu-history-filter button[aria-pressed=true]{color:var(--bu-accent);background:var(--bu-hover)}
 .board-updates-drawer .bu-composer{padding:12px;border-radius:8px;display:grid;gap:4px}
 .board-updates-drawer .bu-composer textarea{min-height:70px;padding:10px 8px;border:1px solid var(--bu-line);border-radius:6px;cursor:text;resize:vertical}
-.board-updates-drawer .bu-composer .bu-secondary.bu-attach-button,.board-updates-drawer .bu-composer>.bu-secondary,.board-updates-drawer .bu-mentions>.bu-secondary{min-height:36px;border-color:transparent;justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;font-weight:500}
+.board-updates-drawer .bu-composer .bu-secondary.bu-attach-button,.board-updates-drawer .bu-composer-tools>.bu-secondary,.board-updates-drawer .bu-mentions>.bu-secondary{min-height:36px;border-color:transparent;justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;font-weight:500}
 .board-updates-drawer .bu-composer-footer{padding-top:8px;border-top:1px solid var(--bu-line);margin-top:6px}
 .board-updates-drawer .bu-primary{min-height:36px;font-weight:550;padding:7px 14px;border-radius:5px}
 .board-updates-drawer .bu-card{padding:16px 16px 4px;border-radius:8px;box-shadow:0 1px 3px #00000009}
@@ -4004,3 +4004,8 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
  .board-updates-drawer .bu-card{padding:12px 12px 4px}
  .board-updates-drawer .bu-workspace-panel{padding:12px}
 }
+
+.board-updates-drawer .bu-composer-tools{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;min-width:0}
+.board-updates-drawer .bu-composer-tools>.bu-mentions,.board-updates-drawer .bu-composer-tools>.bu-attachment-picker{flex:0 1 auto;margin:0;min-width:0}
+.board-updates-drawer .bu-composer-tools>.bu-mentions:has(.bu-mention-picker,.bu-mention-labels),.board-updates-drawer .bu-composer-tools>.bu-attachment-picker:has(.bu-attachment-list,.bu-attachment-progress){flex:1 1 100%}
+@media(max-width:720px){.board-updates-drawer .bu-composer-tools{gap:2px}.board-updates-drawer .bu-composer-tools>.bu-secondary,.board-updates-drawer .bu-composer-tools .bu-attach-button,.board-updates-drawer .bu-composer-tools .bu-mentions>.bu-secondary{min-height:44px;padding:5px 6px;font-size:12px}}
