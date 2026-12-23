@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {warmNavigationCandidate} from './crm-warm-navigation-pilot.mjs';
 
 // Exact, disposable source transformations. Raw main modules stay untouched.
 // The prior MRH overlap is re-tested together with a transactional startup read,
@@ -61,7 +62,7 @@ export function criticalPathCandidate(path,source){
   assert.equal(source.split(before).length,2,'Stale pilot boundary: '+path);
   source=source.replace(before,after);
  }
- return source;
+ return warmNavigationCandidate(path,source);
 }
 
 /** Never a production migration. Call existing signed contracts with caller

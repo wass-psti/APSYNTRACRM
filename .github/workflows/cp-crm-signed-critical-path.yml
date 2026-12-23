@@ -1,12 +1,12 @@
-name: Signed CRM startup critical-path pilot
+name: Signed CRM warm-navigation pilot
 on:
   push:
-    branches: ['diagnostics/crm-signed-critical-path-20261223']
+    branches: ['diagnostics/crm-warm-navigation-20261223']
 permissions:
   contents: read
 jobs:
   signed:
-    if: github.ref == 'refs/heads/diagnostics/crm-signed-critical-path-20261223'
+    if: github.ref == 'refs/heads/diagnostics/crm-warm-navigation-20261223'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
@@ -30,7 +30,7 @@ jobs:
           npm install --prefix "$MRH_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
       - name: Prepare exact control and candidate application hosts
         run: |
-          node --test scripts/lib/crm-startup-critical-path-pilot.test.mjs scripts/lib/crm-startup-bundle.test.mjs scripts/lib/crm-startup-timing.test.mjs scripts/lib/crm-route-loading-replay.test.mjs frontend/tests/board-session-cache.test.mjs frontend/tests/material-sourcing-native-entry.test.mjs frontend/tests/material-sourcing-native-integration.test.mjs frontend/tests/notification-host.test.mjs frontend/tests/notification-navigation.test.mjs frontend/tests/notification-inbox-ui.test.mjs
+          node --test scripts/lib/crm-warm-navigation-pilot.test.mjs scripts/lib/crm-startup-critical-path-pilot.test.mjs scripts/lib/crm-startup-bundle.test.mjs scripts/lib/crm-startup-timing.test.mjs scripts/lib/crm-route-loading-replay.test.mjs frontend/tests/board-session-cache.test.mjs frontend/tests/material-sourcing-native-entry.test.mjs frontend/tests/material-sourcing-native-integration.test.mjs frontend/tests/notification-host.test.mjs frontend/tests/notification-navigation.test.mjs frontend/tests/notification-inbox-ui.test.mjs
           node --check scripts/crm-startup-paired-acceptance.mjs
           node --check scripts/lib/material-save-probe.mjs
           npm run pretest
