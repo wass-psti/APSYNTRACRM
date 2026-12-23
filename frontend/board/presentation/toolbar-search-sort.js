@@ -54,6 +54,11 @@ export function positionToolbarPanel(panel,anchor,offset=0){
  const t=trigger?.getBoundingClientRect();
  const desired=t?t.left+(t.width-width)/2:r.left+offset;
  panel.style.setProperty('--mb71-pop-left',Math.round(Math.max(8,Math.min(desired,w-width-8))-r.left)+'px');
+ // On wrapped toolbars (especially mobile), later rows must remain clickable
+ // while a panel is open. Keep the panel below the entire toolbar.
+ const toolbar=anchor.closest?.('.board-customize-toolbar');
+ const clearance=toolbar?Math.max(0,Math.ceil(toolbar.getBoundingClientRect().bottom-r.bottom)):0;
+ panel.style.setProperty('--mb71-pop-row-clearance',clearance+'px');
 }
 export function setSearchPanel(host,open){if(!host)return;const panel=host.querySelector('.mb71-search-panel');panel.hidden=!open;host.classList.toggle('options-open',open);host.querySelector('[data-mb71-options]').setAttribute('aria-expanded',String(open));const input=host.querySelector('#search-board-items');input.placeholder=open||host.classList.contains('has-query')||host.matches(':focus-within')?'Search this board':'Search';if(open)positionToolbarPanel(panel,host);}
 export function filterColumnChoices(host,query){const q=String(query).trim().toLocaleLowerCase();let n=0;for(const row of host.querySelectorAll('[data-mb71-column-row]')){row.hidden=!row.dataset.mb71ColumnRow.includes(q);if(!row.hidden)n++;}for(const row of host.querySelectorAll('.mb71-all,.mb71-subitems'))row.hidden=!!q;host.querySelector('.mb71-find-empty').hidden=n>0||!q;host.querySelector('[data-mb71-find-clear]').hidden=!query;}

@@ -175,6 +175,13 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  await page.getByRole('heading',{name:'Fixture Group',exact:true}).waitFor();
  const filter=page.locator('.mb90-filter');
  await filter.locator('.split-caret').click();
+ // At narrow widths the toolbar wraps; the open filter must not mask later
+ // rows of controls (including More board actions).
+ await page.waitForFunction(()=>{
+  const panel=document.querySelector('.mb90-filter[open] .mb90-panel');
+  const toolbar=panel?.closest('.board-customize-toolbar');
+  return !!toolbar&&panel.getBoundingClientRect().top>=toolbar.getBoundingClientRect().bottom-1;
+ });
  await filter.locator('[data-kind="key"] .mb91-trigger').first().click();
  await filter.locator('[data-kind="key"] [data-mb91-value="record"]').first().click();
  await filter.locator('[data-kind="op"] .mb91-trigger').first().click();
@@ -182,10 +189,6 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  await row.waitFor({state:'hidden'});
  await filter.locator('[data-mb90-action="clear"]').click();
  await row.waitFor({state:'visible'});
- // Advanced filters remain open after clearing. Dismiss the panel through
- // its real toggle before reaching the adjacent More control on mobile.
- if(await filter.evaluate(el=>el.open))await filter.locator('.split-caret').click();
- await filter.locator('.mb90-panel').waitFor({state:'hidden'});
  const overflow=page.locator('.mb81-overflow');
  async function height(kind,n){
   if(!await overflow.evaluate(el=>el.open))await overflow.locator('summary').click();
