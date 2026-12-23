@@ -836,7 +836,7 @@ const deleteStart=deleteSource.indexOf('create or replace function public.wm_del
 const deleteEnd=deleteSource.indexOf('create or replace function public.wm_register_board_item_file(',deleteStart);
 assert.ok(deleteStart>=0&&deleteEnd>deleteStart);
 psql(deleteSource.slice(deleteStart,deleteEnd));
-const manageMigration=await readFile('sql/candidates/cp-board-updates-04.sql','utf8');
+const manageMigration=await readFile('supabase/migrations/20261223214134_cp_board_updates_04.sql','utf8');
 psql(manageMigration+"\nNOTIFY pgrst, 'reload schema';");
 const {loadManagedUpdateHistory,loadManagedUpdateTarget,manageBoardUpdate,boardUpdateLinkHash}=await import('../frontend/board/collaboration/board-update-management.js');
 let managementReady=false;

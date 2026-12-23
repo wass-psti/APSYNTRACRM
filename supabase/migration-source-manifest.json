@@ -3773,6 +3773,13 @@
       "file": "20261223203151_cp_board_updates_03b.sql",
       "bytes": 18439,
       "sha256": "f342bc365248bee70c9cf0133a591fe381015a5dd9fc8a031f4660ff916af1b7"
+    },
+    {
+      "version": "20261223214134",
+      "name": "cp_board_updates_04",
+      "file": "20261223214134_cp_board_updates_04.sql",
+      "bytes": 13048,
+      "sha256": "e4e598d9f98c56412a7c8f1a2594015f9b7c7e508317aba54a44da32358a895c"
     }
   ],
   "applied_only": [

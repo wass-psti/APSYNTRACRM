@@ -32,3 +32,7 @@ dependencies are introduced.
 - Signed owner/editor/viewer tests, desktop/mobile and light/dark browser
   operation, older link across sign-in, existing M1–M3 regressions, all 11 hosted
   checks and exact deployment hashes required before certification.
+
+## Production migration receipt
+
+The exact tested SQL was recorded once as `20261223214134_cp_board_updates_04.sql`. The source hash is `e4e598d9f98c56412a7c8f1a2594015f9b7c7e508317aba54a44da32358a895c`. All five function bodies matched production, the two original update rows and two file rows matched their preflight hashes, and the three Storage objects and existing policy/ACL hashes were unchanged. No production operational records were written during acceptance.

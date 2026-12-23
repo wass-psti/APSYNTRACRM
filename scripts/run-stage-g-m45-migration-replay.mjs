@@ -289,6 +289,7 @@ function validateSource() {
       '20261223180958', // Board update attachments; dedicated signed Storage and PostgreSQL acceptance.
       '20261223203107', // Board update collaboration; dedicated signed PostgreSQL acceptance.
       '20261223203151', // Board update mentions; dedicated signed PostgreSQL and notification acceptance.
+      '20261223214134', // Board update management; dedicated signed PostgreSQL and browser acceptance.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
