@@ -87,6 +87,43 @@ export async function verifyFuelTrackReceiptSignature(file){
  if(!valid)throw new TypeError('Receipt image content does not match its declared file type.');
  return {mimeType,sizeBytes};
 }
+/** A completion is allowed only after a real private receipt has been verified.
+ * The existing immutable bootstrap check is obtained from the signed server;
+ * a local module role, receipt number, or client file name is not an exemption.
+ */
+export async function ensureFuelTrackCompletionReceipt({
+ storage,requestId,receiptFile=null,bootstrapVerified=false,
+ stillCurrent=()=>true,decodeImage=globalThis.createImageBitmap?.bind(globalThis)
+}={}){
+ const checkScope=()=>{if(!stillCurrent())throw new Error('FuelTrack request context changed. Reopen the request.');};
+ checkScope();
+ if(bootstrapVerified===true&&!receiptFile)return {status:'BOOTSTRAP_EXEMPT'};
+ if(!storage)throw new TypeError('Signed receipt Storage session required.');
+ const existing=await storage.read(requestId);
+ checkScope();
+ if(existing.status==='NO_RECEIPT'){
+  if(!receiptFile)throw new Error('Upload a valid Receipt / Photo before completing refueling.');
+  await verifyFuelTrackReceiptSignature(receiptFile);
+  // Reject a corrupt image before registration; it must not leave an unusable
+  // attachment on the request which would obstruct safe retry.
+  if(typeof decodeImage!=='function')throw new Error('Receipt image decoding is unavailable.');
+  let image;
+  try{
+   image=await decodeImage(receiptFile);
+   if(!image||!Number.isSafeInteger(image.width)||!Number.isSafeInteger(image.height)||
+    image.width<1||image.height<1||image.width*image.height>50000000)
+    throw new Error('Receipt image dimensions are invalid.');
+  }finally{image?.close?.();}
+  checkScope();
+  await storage.uploadAndRegister(requestId,receiptFile);
+ }else if(existing.status!=='VERIFIED_RECEIPT')throw new Error('Receipt registration could not be verified.');
+ checkScope();
+ const verified=await storage.verifyPrivateReceiptBinary(requestId);
+ checkScope();
+ if(verified?.status!=='VERIFIED_PRIVATE_RECEIPT_BINARY')
+  throw new Error('Private receipt image could not be verified.');
+ return {status:'VERIFIED_RECEIPT',retained:existing.status==='VERIFIED_RECEIPT'};
+}
 export class FuelTrackV3ReceiptStorageClient {
  constructor({auth,api,boardId,workspaceId,fetchImpl=globalThis.fetch?.bind(globalThis),
   decodeImage=globalThis.createImageBitmap?.bind(globalThis),

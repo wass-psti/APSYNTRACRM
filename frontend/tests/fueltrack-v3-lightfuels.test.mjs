@@ -225,3 +225,23 @@ test('queue and confirmation preserve the verified purpose as escaped text',()=>
  const queue=renderFuelTrackLightFuels({...args(snap),actionEnabled:true});
  assert.match(queue,/data-action="ft3-mark-refueled"/);
 });
+
+test('Receipt / Photo is required unless the signed dialog reports bootstrap or retained receipt',()=>{
+ const opts={snapshot:{...baseline,activeCount:1,queue:[{id:'r1',requestor:'Test User',reference:'ABC-123',type:'vehicle',status:'Refueling Done',createdAt:'2026-11-09T10:20:00Z',revision:3,actionable:true}]},boardId:board,workspaceId:workspace};
+ const id=opts.snapshot.queue[0].id;
+ const required=renderFuelTrackRefuelingDialog({...opts,dialog:{id,stage:'details'}});
+ assert.match(required,/name="receiptPhoto"[^>]* required>/);
+ assert.match(required,/Required to complete/);
+ const exempt=renderFuelTrackRefuelingDialog({...opts,dialog:{id,stage:'details',receiptRequired:false}});
+ assert.doesNotMatch(exempt,/name="receiptPhoto"[^>]* required>/);
+ const retained=renderFuelTrackRefuelingDialog({...opts,dialog:{id,stage:'details',receiptRegistered:true}});
+ assert.match(retained,/Existing receipt retained/);
+ assert.doesNotMatch(retained,/name="receiptPhoto"[^>]* required>/);
+ const draft=renderFuelTrackRefuelingDialog({...opts,dialog:{id,stage:'details',draft:{amount:123,liters:4.5,receiptNumber:'A&B',receiptFile:{}}}});
+ assert.match(draft,/Selected image retained for retry/);
+ assert.match(draft,/value="123" required/);
+ assert.match(draft,/value="4.5" required/);
+ assert.match(draft,/value="A&amp;B"/);
+ assert.doesNotMatch(draft,/name="receiptPhoto"[^>]* required>/);
+
+});

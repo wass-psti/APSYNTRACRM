@@ -259,7 +259,7 @@ export type FuelTrackLightFuelsModel = {
   recent:Array<{id:string;requestor:string;reference:string;completedAt:string;actionable?:boolean}>;
 };
 export type FuelTrackReceiptLink = {requestId:string;href:string;expiresAt:number};
-export type FuelTrackRefuelingDialog = {id:string;stage:"confirm"|"details"};
+export type FuelTrackRefuelingDialog = {id:string;stage:"confirm"|"details"|"loading";receiptRequired?:boolean;receiptRegistered?:boolean;draft?:{amount:number;liters:number;receiptNumber:string;receiptFile?:File|null}};
 export type FuelTrackActivityEvent = {id:string;type:string;eventType:string;actor:string;title:string;message:string;requestId:string;at:string};
 export type FuelTrackActivityModel = {
   events:FuelTrackActivityEvent[];visible:FuelTrackActivityEvent[];
