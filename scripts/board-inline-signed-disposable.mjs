@@ -59,7 +59,7 @@ try{
  const startAudit=await audit();
  browser=await chromium.launch({headless:true});
  for(const width of [1440,390]){
-  const signed=await openSignedTeamBoard(browser,{apiUrl,anon,account:owner,boardId,width});
+  const signed=await openSignedTeamBoard(browser,{apiUrl,anon,account:owner,boardId,width,workspaceId});
   const {page}=signed;
   const trigger=key=>page.locator('[data-action="inline-cell-start"][data-item-id="'+itemId+'"][data-column-key="'+key+'"]');
   const editor=page.locator('[data-inline-cell-form]');
@@ -94,7 +94,7 @@ try{
   await signed.context.close();
  }
  assert.equal(await audit(),startAudit+6,'Exactly one audited change per successful save');
- const stale=await openSignedTeamBoard(browser,{apiUrl,anon,account:owner,boardId,width:1440});
+ const stale=await openSignedTeamBoard(browser,{apiUrl,anon,account:owner,boardId,width:1440,workspaceId});
  const trigger=stale.page.locator('[data-action="inline-cell-start"][data-item-id="'+itemId+'"][data-column-key="record"]');
  await trigger.click();const input=stale.page.locator('[data-inline-cell-form] input');await input.fill('Stale local draft');
  // A genuine competing signed CAS changes this cell before the first user's save.
@@ -103,7 +103,7 @@ try{
  await stale.page.getByText(/This cell changed/).first().waitFor();
  assert.equal(await readTitle(),'Remote winner');assert.equal(await input.inputValue(),'Stale local draft');
  await stale.context.close();
- const readOnly=await openSignedTeamBoard(browser,{apiUrl,anon,account:viewer,boardId,width:390});
+ const readOnly=await openSignedTeamBoard(browser,{apiUrl,anon,account:viewer,boardId,width:390,workspaceId});
  assert.equal(await readOnly.page.locator('[data-action="inline-cell-start"]').count(),0);
  const denied=await request('/rest/v1/rpc/wm_set_board_cell_if_current',{token:viewer.token,data:{p_item_id:itemId,p_column_id:null,p_value:'Forbidden',p_expected_value:'Remote winner'}});
  assert.ok([401,403].includes(denied.status));assert.equal(await readTitle(),'Remote winner');assert.equal(await audit(),startAudit+7);

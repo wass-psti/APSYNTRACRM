@@ -12,7 +12,7 @@ const mime={
  '.webp':'image/webp','.png':'image/png'
 };
 const mediaPath=/^frontend\/[a-zA-Z0-9/._-]+$/;
-export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width}) {
+export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null}) {
  assert.equal(apiUrl.origin,'http://127.0.0.1:54321');
  const context=await browser.newContext({viewport:{width,height:780},serviceWorkers:'block'});
  const page=await context.newPage();
@@ -56,9 +56,32 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
   await page.locator('#email').fill(account.email);
   await page.locator('#password').fill(account.password);
   const contextReply=page.waitForResponse(r=>r.url().startsWith(proxy+'/rest/v1/rpc/wm_auth_access_context')&&r.ok());
+  const tokenReply=workspaceId?page.waitForResponse(r=>new URL(r.url()).pathname===new URL(proxy+'/auth/v1/token').pathname&&r.ok()):null;
   await page.getByRole('button',{name:'Sign in to workspace'}).click();
-  assert.equal((await (await contextReply).json()).user_id,account.id);
+  const initial=await (await contextReply).json();
+  assert.equal(initial.user_id,account.id);
   await page.locator('#email').waitFor({state:'hidden',timeout:12000});
+  if(workspaceId){
+   const session=await (await tokenReply).json();
+   assert.equal(session.user.id,account.id);
+   const headers={apikey:anon,Authorization:'Bearer '+session.access_token};
+   if(initial.workspace_id!==workspaceId){
+    const selected=await context.request.post(new URL('/rest/v1/rpc/wm_ws01_select',apiUrl).href,
+     {headers,data:{p_workspace_id:workspaceId,p_expected_workspace_id:initial.workspace_id}});
+    assert.equal(selected.status(),200,'Real signed workspace selection failed');
+    const restored=page.waitForResponse(r=>r.url().startsWith(proxy+'/rest/v1/rpc/wm_auth_access_context')&&r.ok());
+    await page.reload({waitUntil:'domcontentloaded'});
+    const verified=await (await restored).json();
+    assert.equal(verified.user_id,account.id);
+    assert.equal(verified.workspace_id,workspaceId,'Browser did not restore the selected signed workspace');
+    await page.getByText('Secure session',{exact:true}).waitFor();
+   }
+   const verify=await context.request.post(new URL('/rest/v1/rpc/wm_auth_access_context',apiUrl).href,{headers,data:{}});
+   assert.equal(verify.status(),200);
+   const verified=await verify.json();
+   assert.equal(verified.user_id,account.id);
+   assert.equal(verified.workspace_id,workspaceId);
+  }
   await page.evaluate(id=>{location.hash='#/boards/'+id;},boardId);
   await page.getByRole('button',{name:'Board information: Disposable Board'}).waitFor({timeout:15000});
   await page.waitForFunction(()=>document.head.querySelector('link[data-aps-board-team-theme]')?.sheet);
