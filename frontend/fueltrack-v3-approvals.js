@@ -89,7 +89,10 @@ export function fuelTrackApprovalModel({snapshot=null,boardId=null,workspaceId=n
   decisionsToday:snapshot.decisionsToday,pendingCount:snapshot.pendingCount,
   pending:Object.freeze(snapshot.pending.map(r=>Object.freeze({
    id:r.id,title:r.title,createdAt:r.createdAt,revision:r.revision,
-   requestorName:r.requestorName??null,requestType:r.requestType??null,
+   requestorName:r.requestorName??null,
+   // CP-FT-MONDAY-PARITY-02: account id for the requestor's profile picture.
+   requestorId:typeof r.requestorId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(r.requestorId)?r.requestorId.toLowerCase():null,
+   requestType:r.requestType??null,
    reference:r.reference??null,purpose:r.purpose??null,vehicleOwner:r.vehicleOwner??null,
    origin:r.origin??null,destination:r.destination??null,
    odometer:r.odometer??null,distance:r.distance??null,

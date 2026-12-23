@@ -260,7 +260,14 @@ try{
    assert.deepEqual(updateRequests,{reads:0,writes:0},'No eager item-update requests on Board entry');
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
-   const rowBounds=await row.boundingBox();
+   // Playwright scrolls an offscreen mobile row into view before clicking.
+   // Compare the actual cell slot relative to its row, not viewport scroll position.
+   await row.scrollIntoViewIfNeeded();
+   const geometry=()=>row.evaluate(button=>{
+    const box=button.getBoundingClientRect(),tr=button.closest('tr').getBoundingClientRect();
+    return {x:box.x-tr.x,y:box.y-tr.y,width:box.width,height:box.height,rowHeight:tr.height};
+   });
+   const rowBounds=await geometry();
    let reads=0,writes=0;
    page.on('request',req=>{
     const path=new URL(req.url()).pathname;
@@ -307,7 +314,7 @@ try{
    }
    await drawer.getByRole('button',{name:'Close item updates'}).click();
    await drawer.waitFor({state:'hidden'});
-   assert.deepEqual(await row.boundingBox(),rowBounds,'Updates changed the message slot geometry');
+   assert.deepEqual(await geometry(),rowBounds,'Updates changed the message slot geometry relative to its row');
    console.log('BOARD_UPDATES_SIGNED_PASS '+JSON.stringify({role,width,theme,activationMs:timing[0].ms,reads,writes,count:expectedUpdates}));
   }finally{await signed.context.close();}
  }

@@ -57,7 +57,7 @@ try{
    checks++;
   }
   if(section==="new-request"){
-   const steps=page.locator(".ft3-new-progress li");
+   const steps=page.locator(".ftx-progress li");
    assert.equal(await steps.count(),3);
    for(const {width,sidebar} of [
     {width:834,sidebar:280},
@@ -75,7 +75,7 @@ try{
       await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
       for(const largerText of [false,true]){
        const sizeOverride=largerText
-        ? await page.addStyleTag({content:"#app .ft3-new-progress li{font-size:12px!important}"})
+        ? await page.addStyleTag({content:"#app .ftx-progress li{font-size:12px!important}"})
         : null;
        try{
         const layout=await steps.evaluateAll(items=>items.map(item=>{
@@ -100,7 +100,7 @@ try{
    }
    await page.evaluate(()=>delete document.documentElement.dataset.apsMondayTheme);
   }
-  const iconSelector={dashboard:".ft3-dashboard-financial-label",analytics:".ft3-analytics-section-nav",requests:".ft3-request-stat-icon","new-request":".ft3-new-option-icon",approvals:".ft3-approval-metric-icon",lightfuels:".ft3-light-card-icon",activity:".ft3-activity-pulse-icon"}[section];
+  const iconSelector={dashboard:".ftx-kpi-icon",analytics:".ftx-viewtabs",requests:".ftx-stat-icon","new-request":".ftx-mode-icon",approvals:".ftx-stat-icon",lightfuels:".ftx-lf-grid",activity:".ftx-pulse-cell"}[section];
   assert.ok(await page.locator(iconSelector+" svg.ft3-lucide").count()>0,section+" renders native Lucide icons");checks++;
   assert.ok(await page.locator(iconSelector+" svg.ft3-lucide[data-app-icon]").count()>0,section+" uses shared AppIcon");
   assert.equal(await page.locator(".ft3-app-tab svg.ft3-lucide[data-app-icon]").count(),7);
@@ -110,7 +110,7 @@ try{
    await mount("approvals",false,true);
    assert.equal(await page.locator('[data-action="ft3-approve"]').count(),0);
    assert.equal(await page.locator('[data-action="ft3-reject"]').count(),0);
-   assert.match(await page.locator(".ft3-approvals-queue").innerText(),/Saving decision/);
+   assert.match(await page.locator(".ftx-approvals").innerText(),/Saving decision/);
    checks+=3;
    await mount("approvals");
    assert.equal(await page.locator('[data-action="ft3-approve"]').count(),1);
@@ -120,9 +120,9 @@ try{
    checks+=3;
   }
   if(section==="lightfuels"){
-   const historyRows=page.locator(".ft3-light-history-row");
-   const loadHistory=page.getByRole("button",{name:"Load history",exact:true});
-   const hideHistory=page.getByRole("button",{name:"Hide history",exact:true});
+   const historyRows=page.locator(".ftx-page-lightfuels .ftx-table tbody tr");
+   const loadHistory=page.getByRole("button",{name:"Load History",exact:true});
+   const hideHistory=page.getByRole("button",{name:"Hide History",exact:true});
    const ensureHistoryOpen=async()=>{if(await loadHistory.count())await loadHistory.click();await hideHistory.waitFor();};
    assert.equal(await historyRows.count(),0,"Completed history initially stays collapsed");
    assert.equal(await loadHistory.getAttribute("aria-expanded"),"false");
@@ -135,19 +135,23 @@ try{
    await ensureHistoryOpen();
    checks+=5;
    // CP-FT3-LIGHTFUELS-APPROVE-42: Admins approve submitted requests from LightFuels.
-   assert.match(await page.locator(".ft3-light-pending").innerText(),/Pending approval[\s\S]*Approval Requestor/);
-   assert.equal(await page.locator('.ft3-light-pending [data-action="ft3-approve"][data-id="'+ids[0]+'"]').count(),1);
-   assert.equal(await page.locator('.ft3-light-pending [data-action="ft3-reject"][data-id="'+ids[0]+'"]').count(),1);
-   assert.equal(await page.locator('.ft3-light-pending #ft3-reason-'+ids[0]).count(),1);
+   assert.match(await page.locator(".ftx-approval-list").innerText(),/Approval Requestor[\s\S]*Pending approval/);
+   await page.locator(".ftx-approval-toggle").click();
+   assert.equal(await page.locator('.ftx-approval-list [data-action="ft3-approve"][data-id="'+ids[0]+'"]').count(),1);
+   assert.equal(await page.locator('.ftx-approval-list [data-action="ft3-reject"][data-id="'+ids[0]+'"]').count(),1);
+   assert.equal(await page.locator('.ftx-approval-list #ft3-reason-'+ids[0]).count(),1);
    if(process.env.FT02A_SHOT)await page.screenshot({path:process.env.FT02A_SHOT,fullPage:true});
    checks+=4;
    assert.equal(await page.locator('[data-action="ft3-mark-refueled"]').count(),1);
    assert.equal(await page.locator('[data-action="ft3-open-receipt"]').count(),1);
-   assert.equal(await page.locator(".ft3-light-action-note").count(),0,"Admin can process every full queue row");
-   assert.equal(await page.locator(".ft3-light-history-unavailable").count(),0,"Admin can access every full receipt row");
+   assert.equal(await page.locator(".ftx-lf-note").count(),0,"Admin can process every full queue row");
+   assert.equal(await page.locator(".ftx-page-lightfuels .ftx-table tbody").getByText("Owner or Admin only",{exact:true}).count(),0,"Admin can access every full receipt row");
    assert.equal(await page.locator('[data-action="ft3-attach-receipt"]').count(),1);
-   assert.equal(await page.locator(".ft3-light-card .ft3-light-purpose").count(),2);
-   assert.match(await page.locator(".ft3-light-queue").innerText(),/Site delivery/);checks+=2;
+   assert.equal(await page.locator(".ftx-lf-card").count(),2);
+   await page.locator("#ft3-light-search").fill("Site delivery");
+   assert.equal(await page.locator(".ftx-lf-card").count(),1);
+   await page.locator("#ft3-light-search").clear();
+   assert.equal(await page.locator(".ftx-lf-card").count(),2);checks+=2;
    await page.locator('[data-action="ft3-mark-refueled"]').first().click();
    assert.ok(await page.evaluate(()=>window.__ft02aActions.includes("ft3-mark-refueled")));
    checks+=3;
@@ -158,7 +162,7 @@ try{
     for(const theme of ["light","dark"]) {
      await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
      for(const [selector,count,min] of [
-       [".ft3-refuel-dialog-footer button",2,44],
+       [".ftx-dialog-foot button",2,44],
        ["[data-action=ft3-refuel-amount]",6,width<=520?44:36],
        ["[data-action=ft3-refuel-liters]",6,width<=520?44:36],
      ]) {
@@ -172,7 +176,7 @@ try{
    }
    await page.evaluate(()=>delete document.documentElement.dataset.apsMondayTheme);
 
-   assert.match(await page.locator(".ft3-refuel-dialog .ft3-light-purpose").innerText(),/Container test purpose/);checks++;
+   assert.match(await page.locator(".ft3-refuel-dialog .ftx-purpose").innerText(),/Container test purpose/);checks++;
    assert.equal(await page.locator('[data-ft3-receipt="'+ids[2]+'"]').count(),1);
    assert.equal(await page.locator("#ft3-refuel-amount").count(),1);
    assert.equal(await page.locator("#ft3-refuel-liters").count(),1);
@@ -196,7 +200,7 @@ try{
    deleteConfirm=null;await mount("lightfuels",false,false,[],deleteConfirm);
    assert.equal(await page.locator('[role="alertdialog"]').count(),0);
    deleteConfirm={ids:[ids[1],ids[3]]};await mount("lightfuels",false,false,[],deleteConfirm);
-   assert.match(await page.locator('[role="alertdialog"]').innerText(),/Permanently delete selected requests/);
+   assert.match(await page.locator('[role="alertdialog"]').innerText(),/Permanently delete 2 requests/);
    await page.locator('[data-action="ft3-delete-cancel"]').click();
    assert.ok(await page.evaluate(()=>window.__ft02aActions.filter(name=>name==="ft3-delete-cancel").length>=2));
    deleteConfirm=null;await mount("lightfuels",false,false,[],deleteConfirm);
@@ -205,13 +209,14 @@ try{
    let selectedIds=[];
    const takeSelectionEvents=()=>page.evaluate(()=>window.__ft02aSelectionEvents.splice(0));
    await mount("lightfuels",false,false,selectedIds);
+   await page.getByRole("button",{name:"Select",exact:true}).click();
    const queueSelection=page.locator('input[data-ft3-delete-select][data-id="'+ids[1]+'"]');
    await queueSelection.click();
    assert.deepEqual(await takeSelectionEvents(),[{requestId:ids[1],checked:true}]);
    selectedIds=[ids[1]];
    await mount("lightfuels",false,false,selectedIds);
    assert.equal(await queueSelection.isChecked(),true);
-   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \(1\)/);
+   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete \(1\)/);
    await ensureHistoryOpen();
    const completedSelection=page.locator('input[data-ft3-delete-select][data-id="'+ids[3]+'"]');
    await completedSelection.click();
@@ -219,24 +224,27 @@ try{
    selectedIds=[ids[1],ids[3]];
    await mount("lightfuels",false,false,selectedIds);
    assert.equal(await completedSelection.isChecked(),true);
-   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \(2\)/);
+   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete \(2\)/);
    await queueSelection.click();
    assert.deepEqual(await takeSelectionEvents(),[{requestId:ids[1],checked:false}]);
    selectedIds=[ids[3]];
    await mount("lightfuels",false,false,selectedIds);
    assert.equal(await queueSelection.isChecked(),false);
-   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete Selected \(1\)/);
+   assert.match(await page.locator('[data-action="ft3-delete-selected"]').innerText(),/Delete \(1\)/);
    checks+=12;
    // Request-owner acceptance: actions are visible only on personal rows; Admin deletion controls stay absent.
    await mount("lightfuels",false,false,[],null,"User");
-   assert.match(await page.locator(".ft3-light-queue-head").innerText(),/Refueling queue/);
-   assert.equal(await page.locator(".ft3-light-card").count(),3,"owner retains shared active rows");
+   assert.equal(await page.getByRole("list",{name:"Refueling queue"}).count(),1);
+   assert.equal(await page.locator(".ftx-lf-card").count(),3,"owner retains shared active rows");
    await ensureHistoryOpen();
-   assert.equal(await page.locator(".ft3-light-history-row").count(),2,"owner retains shared completed rows");
+   assert.equal(await page.locator(".ftx-page-lightfuels .ftx-table tbody tr").count(),2,"owner retains shared completed rows");
    assert.equal(await page.locator('[data-action="ft3-mark-refueled"]').count(),1);
    assert.equal(await page.locator('[data-action="ft3-open-receipt"]').count(),1);
-   assert.equal(await page.locator(".ft3-light-action-note").count(),1,"peer request remains visible but cannot be processed");
-   assert.equal(await page.locator(".ft3-light-history-unavailable").count(),1,"peer receipt remains visible but cannot be accessed");
+   assert.equal(await page.locator(".ftx-lf-note").count(),1,"peer request remains visible but cannot be processed");
+   assert.equal(await page.locator(".ftx-page-lightfuels .ftx-table tbody").getByText("Owner or Admin only",{exact:true}).count(),1,"peer receipt remains visible but cannot be accessed");
+   const peerReceiptRow=page.locator(".ftx-page-lightfuels .ftx-table tbody tr").filter({hasText:"Approval Requestor"});
+   assert.equal(await peerReceiptRow.count(),1);
+   assert.equal(await peerReceiptRow.locator("[data-action],a").count(),0,"peer receipt cannot be opened, attached, verified or deleted");
    assert.equal(await page.locator('[data-action="ft3-attach-receipt"]').count(),1,"owner receipt actions remain available");
    assert.equal(await page.locator('[data-action="ft3-approve"],[data-action="ft3-reject"]').count(),0);
    assert.equal(await page.locator('[data-action="ft3-delete-one"],[data-action="ft3-delete-selected"],[data-ft3-delete-select]').count(),0);
@@ -245,12 +253,12 @@ try{
    await mount("lightfuels",true,false,[],null,"User");
    assert.equal(await page.locator("#ft3-refuel-details-form").count(),1,"owner can enter own refueling and receipt details");
    await mount("lightfuels",true,false,[],null,"User",ids[0]);
-   assert.equal(await page.locator(".ft3-refuel-overlay").count(),0,"peer request cannot open the refueling dialog");
+   assert.equal(await page.locator("[data-ft3-refuel-overlay]").count(),0,"peer request cannot open the refueling dialog");
    await mount("lightfuels",true,false,[],null,"User",ids[2]);
    assert.equal(await page.locator('[data-ft3-receipt="'+ids[2]+'"]').count(),1);
    assert.equal(await page.locator('[data-action="ft3-delete-one"],[data-action="ft3-delete-selected"]').count(),0);
    await mount("new-request",false,false,[],null,"User");
-   assert.equal(await page.locator(".ft3-receipt-action:visible").count(),1,"owner sees receipt workflow link in active request form");
+   assert.equal(await page.locator(".ftx-receipt-link:visible").count(),1,"owner sees receipt workflow link in active request form");
    await mount("lightfuels",false,false,[],null,"User");
    await ensureHistoryOpen();
    await responsive("lightfuels-user");
@@ -267,20 +275,20 @@ try{
      try{
       host.classList.add("aps-app-reference");
       Object.assign(app.style,{marginLeft:"280px",width:"calc(100% - 280px)",padding,boxSizing:"border-box"});
-      const analytics=document.querySelector(".ft3-analytics-v2"),hero=analytics.querySelector(".ft3-analytics-hero"),toolbar=analytics.querySelector(".ft3-analytics-toolbar");
+      const analytics=document.querySelector(".ftx-page-analytics"),hero=analytics.querySelector(".ftx-head"),toolbar=analytics.querySelector(".ftx-head-actions");
       const bounds=hero.getBoundingClientRect();
       const controls=[...hero.querySelectorAll("button")].map(button=>{
        const rect=button.getBoundingClientRect();
        return rect.width>0&&rect.left>=bounds.left&&rect.right<=bounds.right&&button.scrollWidth<=button.clientWidth+1;
       });
-      return {viewport:innerWidth,document:document.documentElement.scrollWidth,content:analytics.clientWidth,track:parseFloat(getComputedStyle(analytics).gridTemplateColumns),hero:[hero.clientWidth,hero.scrollWidth],toolbar:[toolbar.clientWidth,toolbar.scrollWidth],decoration:getComputedStyle(hero,"::after").content,controls};
+      return {viewport:innerWidth,document:document.documentElement.scrollWidth,content:analytics.clientWidth,track:analytics.getBoundingClientRect().width,hero:[hero.clientWidth,hero.scrollWidth],toolbar:[toolbar.clientWidth,toolbar.scrollWidth],decoration:getComputedStyle(hero,"::after").content,controls};
      }finally{
       if(previous===null)app.removeAttribute("style");else app.setAttribute("style",previous);
       if(hostClass===null)host.removeAttribute("class");else host.setAttribute("class",hostClass);
      }
     },padding);
     assert.ok(fit.content>=450&&fit.content<=575,JSON.stringify(fit));
-    assert.equal(fit.decoration,"none",JSON.stringify(fit));
+    assert.ok(["none","normal"].includes(fit.decoration),JSON.stringify(fit));
     assert.ok(fit.track<=fit.content+1,JSON.stringify(fit));
     assert.equal(fit.document,fit.viewport,JSON.stringify(fit));
     assert.equal(fit.hero[1],fit.hero[0],JSON.stringify(fit));

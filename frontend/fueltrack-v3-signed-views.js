@@ -117,6 +117,11 @@ export function renderFuelTrackSignedDashboardRich(snapshot){
   dashboardRecent(snapshot,sharedAvailable,snapshot.role)+'</div>';
 }
 const statuses=[['all','All'],['submitted','Pending'],['approved','Approved'],['refueling_done','Refueling Done'],['completed','Completed'],['rejected','Rejected']];
+const validFuelTrackDate=value=>{
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const [y,m,d]=value.split('-').map(Number),dt=new Date(Date.UTC(y,m-1,d));
+ return dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===d;
+};
 function safeFilter(f={}){
  f=f||{};
  return {search:typeof f.search==='string'?f.search.slice(0,120):'',
@@ -124,8 +129,15 @@ function safeFilter(f={}){
   scope:f.scope==='mine'?'mine':'all',
   sort:f.sort==='oldest'?'oldest':'newest',
   limit:Number.isSafeInteger(f.limit)?Math.max(25,Math.min(200,f.limit)):25,
+  from:validFuelTrackDate(f.from)?f.from:'',to:validFuelTrackDate(f.to)?f.to:'',
   expandedId:typeof f.expandedId==='string'?f.expandedId:null};
 }
+// CP-FT-MONDAY-PARITY-02: submitted-date range, compared as Manila calendar days.
+const manilaDayOf=value=>{
+ const t=Date.parse(value);
+ if(!Number.isFinite(t))return null;
+ return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
+};
 export function modelFuelTrackSignedRequests(snapshot,filters={}){
  if(!snapshot)return null;
  const requested=safeFilter(filters);
@@ -139,6 +151,10 @@ export function modelFuelTrackSignedRequests(snapshot,filters={}){
  const summary=f.scope==='mine'?(snapshot.mySummary||snapshot.summary):snapshot.summary;
  const rows=sourceRows.filter(r=>{
   if(f.status!=='all'&&r.state!==f.status)return false;
+  if(f.from||f.to){
+   const day=manilaDayOf(r.created_at);
+   if(!day||(f.from&&day<f.from)||(f.to&&day>f.to))return false;
+  }
   if(!needle)return true;
   const fields=f.scope==='mine'||!r.summary_only?
    [r.requestor_name,ref(r),r.kind,labels[r.state],r.details?.purpose,

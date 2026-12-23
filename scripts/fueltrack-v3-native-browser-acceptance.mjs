@@ -214,12 +214,12 @@ try {
  },{screen:initialReactScreen,userId:reactUserId,workspaceId});
  assert.equal(await page.locator('[data-fueltrack-react-root]').count(),1);
  for(const [section,pattern] of [
-  ['dashboard',/Request pipeline/],
+  ['dashboard',/Status Overview/],
   ['analytics',/Consumption Trend/],
   ['requests',/Request Log/],
   ['new-request',/Select Refuel Type/],
   ['approvals',/Approvals/],
-  ['lightfuels',/LightFuels/],
+  ['lightfuels',/Light\s*Fuels/],
   ['activity',/Activity/]
  ]){
   const reactScreen=fuelTrackV3ApplicationView({

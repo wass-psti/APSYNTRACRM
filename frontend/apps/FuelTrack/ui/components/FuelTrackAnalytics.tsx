@@ -1,6 +1,8 @@
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
 import type { ReactNode } from "react";
+import { TopVehicles } from "./FuelTrackDashboard";
+import { Card, Empty, MetaCount, PageHead, formatPeso, type Tone } from "./FuelTrackKit";
 import type {
   FuelTrackBoardAnalyticsModel,
   FuelTrackSignedAnalyticsDaily,
@@ -828,144 +830,223 @@ function SignedAnalyticsDetail({
   );
 }
 
-function SignedAnalytics({
-  model,
-  snapshot,
-}: {
-  model: FuelTrackSignedAnalyticsModel;
-  snapshot: FuelTrackSignedSnapshot;
-}) {
-  const effectiveCost = model.totals.liters > 0
-    ? formatCurrency(model.totals.amount / model.totals.liters)
-    : "—";
-  const averageTransaction = model.totals.count > 0
-    ? formatCurrency(model.totals.amount / model.totals.count)
-    : "—";
+/**
+ * CP-FT-MONDAY-PARITY-02 — Analytics, 1:1 with the reference: range chips,
+ * four headline figures with sparklines, a period comparison, the
+ * Consumption Trend, Top Vehicles beside Anomalies, then the view tabs.
+ * Every figure is the signed analytics series or the loaded completed rows in
+ * the same window; nothing is projected.
+ */
+const signedRangeLabels: Record<string, string> = { all: "1 Year", "six-months": "6 Months", month: "30 Days", week: "7 Days" };
+
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2 || !values.some((value) => value > 0)) return <span className="ftx-spark is-empty" aria-hidden="true" />;
+  const max = Math.max(...values), w = 100, h = 24;
+  const points = values.map((value, index) => (index / (values.length - 1)) * w + "," + (h - (value / max) * (h - 2) - 1)).join(" ");
+  return (
+    <svg className="ftx-spark" viewBox={"0 0 " + w + " " + h} preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function TrendChart({ rows, metric }: { rows: FuelTrackSignedAnalyticsDaily[]; metric: string }) {
+  const series = [...rows].sort((a, b) => a.day.localeCompare(b.day));
+  if (series.length < 2) {
+    return <Empty icon="trending-up" title="Not enough data for a trend">A trend appears once two or more days have completed refuelings.</Empty>;
+  }
+  const W = 1040, H = 250, L = 56, R = metric === "both" ? 48 : 12, T = 10, B = 26;
+  const iw = W - L - R, ih = H - T - B;
+  const maxSpend = Math.max(...series.map((row) => row.amount), 1);
+  const maxVolume = Math.max(...series.map((row) => row.liters), 1);
+  const x = (index: number) => L + (index / (series.length - 1)) * iw;
+  const line = (key: "amount" | "liters", max: number) =>
+    series.map((row, index) => (index ? "L" : "M") + x(index).toFixed(1) + " " + (T + ih - (row[key] / max) * ih).toFixed(1)).join(" ");
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const labelEvery = Math.max(1, Math.ceil(series.length / 6));
+  const showSpend = metric !== "volume", showVolume = metric !== "spend";
+  const compact = (value: number) => (value >= 1000 ? Math.round(value / 100) / 10 + "k" : String(Math.round(value)));
+  return (
+    <figure className="ftx-trend">
+      <svg viewBox={"0 0 " + W + " " + H} role="img"
+        aria-label={"Daily " + (metric === "both" ? "spend and volume" : metric) + " from " + series[0].day + " to " + series[series.length - 1].day}>
+        {ticks.map((tick) => (
+          <g key={tick}>
+            <line x1={L} x2={W - R} y1={T + ih - tick * ih} y2={T + ih - tick * ih} className="ftx-grid" />
+            {showSpend ? <text x={L - 6} y={T + ih - tick * ih} className="ftx-axis is-start">₱{compact(maxSpend * tick)}</text>
+              : <text x={L - 6} y={T + ih - tick * ih} className="ftx-axis is-start">{compact(maxVolume * tick)}L</text>}
+            {metric === "both" ? <text x={W - R + 6} y={T + ih - tick * ih} className="ftx-axis">{compact(maxVolume * tick)}L</text> : null}
+          </g>
+        ))}
+        {series.map((row, index) => index % labelEvery === 0 || (index === series.length - 1 && (series.length - 1) % labelEvery >= labelEvery / 2) ? (
+          <text key={row.day} x={x(index)} y={H - 6} className="ftx-axis is-middle">{row.day.slice(5)}</text>
+        ) : null)}
+        {showVolume ? <path d={line("liters", maxVolume)} className="ftx-line is-volume" /> : null}
+        {showSpend ? <path d={line("amount", maxSpend)} className="ftx-line is-spend" /> : null}
+      </svg>
+      <figcaption className="ftx-legend-inline">
+        {showSpend ? <span><i className="ftx-dot is-teal" aria-hidden="true" />Spend</span> : null}
+        {showVolume ? <span><i className="ftx-dot is-red" aria-hidden="true" />Volume</span> : null}
+      </figcaption>
+    </figure>
+  );
+}
+
+function SignedAnalytics({ model, snapshot }: { model: FuelTrackSignedAnalyticsModel; snapshot: FuelTrackSignedSnapshot }) {
+  const series = [...model.daily].sort((a, b) => a.day.localeCompare(b.day));
+  const inWindow = (value: string | null | undefined) => {
+    if (!value) return false;
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.parse(value)));
+    return day >= model.dateFloor && day <= model.dateCeiling;
+  };
+  const windowRows = snapshot.rows.filter((row) => row.state === "completed" && inWindow(row.completed_at || row.updated_at));
+  const plates = new Set(windowRows.filter((row) => row.kind === "vehicle").map((row) => String(row.reference || row.details?.plate || "")).filter(Boolean));
+  const perVehicle = plates.size ? model.totals.amount / plates.size : null;
+
+  // Period comparison: the earlier half of the window against the recent half.
+  const middle = Math.floor(series.length / 2);
+  const halves = [series.slice(0, middle), series.slice(middle)].map((part) => ({
+    amount: part.reduce((sum, row) => sum + row.amount, 0),
+    liters: part.reduce((sum, row) => sum + row.liters, 0),
+    count: part.reduce((sum, row) => sum + row.transactions, 0),
+  }));
+  const delta = (before: number, after: number) => (before > 0 ? Math.round((after - before) / before * 100) : null);
+  const comparisons = series.length >= 4 ? [
+    { key: "spend", label: "Spend", before: formatPeso(halves[0].amount), after: formatPeso(halves[1].amount), change: delta(halves[0].amount, halves[1].amount) },
+    { key: "volume", label: "Volume", before: formatNumber(halves[0].liters) + " L", after: formatNumber(halves[1].liters) + " L", change: delta(halves[0].liters, halves[1].liters) },
+    { key: "count", label: "Requests", before: formatNumber(halves[0].count), after: formatNumber(halves[1].count), change: delta(halves[0].count, halves[1].count) },
+    { key: "rate", label: "Cost per liter",
+      before: halves[0].liters ? formatPeso(halves[0].amount / halves[0].liters) : "—",
+      after: halves[1].liters ? formatPeso(halves[1].amount / halves[1].liters) : "—",
+      change: halves[0].liters && halves[1].liters ? delta(halves[0].amount / halves[0].liters, halves[1].amount / halves[1].liters) : null },
+  ] : [];
+
+  // Anomalies: vehicles refuelled far more often than the fleet's average.
+  const trips = new Map<string, number>();
+  for (const row of windowRows) {
+    if (row.kind !== "vehicle") continue;
+    const plate = String(row.reference || row.details?.plate || "");
+    if (plate) trips.set(plate, (trips.get(plate) || 0) + 1);
+  }
+  const average = trips.size ? [...trips.values()].reduce((a, b) => a + b, 0) / trips.size : 0;
+  const anomalies = [...trips.entries()].filter(([, count]) => count >= 3 && count >= average * 1.5)
+    .sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const topTrips = anomalies[0]?.[1] || 1;
+
+  const kpis: { key: string; label: string; value: string; icon: FuelTrackIconName; tone: Tone; spark: number[] }[] = [
+    { key: "spent", label: "Total Spent", value: formatPeso(model.totals.amount), icon: "dollar-sign", tone: "green", spark: series.map((row) => row.amount) },
+    { key: "volume", label: "Fuel Volume", value: formatNumber(model.totals.liters) + " L", icon: "droplet", tone: "red", spark: series.map((row) => row.liters) },
+    { key: "count", label: "Completed Requests", value: formatNumber(model.totals.count), icon: "trending-up", tone: "blue", spark: series.map((row) => row.transactions) },
+    { key: "vehicle", label: "Avg / Vehicle", value: perVehicle === null ? "—" : formatPeso(perVehicle), icon: "truck", tone: "amber", spark: [] },
+  ];
 
   return (
-    <section className="ft3-analytics ft3-signed-rich ft3-analytics-v2">
-      <header className="ft3-analytics-hero">
-        <div className="ft3-analytics-hero-copy">
-          <span className="ft3-analytics-kicker">FUEL INTELLIGENCE / ANALYTICS</span>
-          <h2>Fuel Analytics</h2>
-          <p>Completed refueling performance · Manila-local calendar</p>
-        </div>
-        <div className="ft3-analytics-hero-actions">
-          <span className="ft3-analytics-live">
-            <span aria-hidden="true" />
-            Verified signed data
-          </span>
-          <Button variant="outline" size="sm"
-            type="button"
-            className="ft3-soft-action ft3-analytics-export"
-            data-action="ft3-analytics-export"
-            aria-label="Export verified analytics as CSV"
-            disabled={model.daily.length === 0}
-          >
-            <FuelTrackIcon name="download" /> Export CSV
-          </Button>
-          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="refresh-board">
-            <FuelTrackIcon name="refresh-cw" /> Refresh
-          </Button>
-        </div>
-      </header>
+    <div className="ftx-page ftx-page-analytics">
+      <PageHead
+        icon="chart-no-axes-column"
+        title="Analytics"
+        meta={[
+          <MetaCount key="v" value={formatNumber(plates.size)} label="vehicles" />,
+          <span key="r"><b>{formatNumber(model.totals.count)}</b>&nbsp;requests</span>,
+          <span key="w">{model.dateFloor} – {model.dateCeiling}</span>,
+        ]}
+        actions={
+          <>
+            <Button variant="outline" size="sm" type="button" className="ft3-analytics-export" data-action="ft3-analytics-export"
+              aria-label="Export verified analytics as CSV" disabled={model.daily.length === 0}>
+              <FuelTrackIcon name="download" /> Export CSV
+            </Button>
+            <Button variant="outline" size="sm" type="button" data-action="refresh-board">
+              <FuelTrackIcon name="refresh-cw" /> Refresh
+            </Button>
+          </>
+        }
+      />
 
-      <div className="ft3-analytics-toolbar">
-        <div className="ft3-analytics-control-group">
-          <span className="ft3-analytics-control-label">Reporting window</span>
-          <div className="ft3-analytics-range" aria-label="Date filters">
-            {signedRanges.map((item) => (
-              <a
-                key={item.key}
-                className={
-                  model.selected === item.key
-                    ? "ft3-analytics-chip is-active"
-                    : "ft3-analytics-chip"
-                }
-                href={fuelTrackAnalyticsHref(model.chosen, item.key, model.trendMetric)}
-                aria-current={model.selected === item.key ? "true" : undefined}
-              >
-                {item.label}
-              </a>
+      <nav className="ftx-chips" aria-label="Reporting window">
+        {signedRanges.map((item) => (
+          <a key={item.key} className={"ftx-chip" + (model.selected === item.key ? " is-active" : "")}
+            href={fuelTrackAnalyticsHref(model.chosen, item.key, model.trendMetric)}
+            aria-current={model.selected === item.key ? "true" : undefined} title={item.label}>
+            {signedRangeLabels[item.key] ?? item.label}
+          </a>
+        ))}
+      </nav>
+
+      <div className="ftx-kpis" role="list" aria-label="Headline figures">
+        {kpis.map((kpi) => (
+          <div className={"ftx-kpi is-" + kpi.tone} role="listitem" key={kpi.key}>
+            <span className="ftx-kpi-label">{kpi.label}</span>
+            <span className="ftx-kpi-icon" aria-hidden="true"><FuelTrackIcon name={kpi.icon} /></span>
+            <strong>{kpi.value}</strong>
+            {kpi.spark.length ? <Sparkline values={kpi.spark} /> : <small>{plates.size ? "Across " + plates.size + " vehicles" : "No completed vehicle spend"}</small>}
+          </div>
+        ))}
+      </div>
+
+      {comparisons.length ? (
+        <section className="ftx-compare" aria-label="Period comparison">
+          <span className="ftx-label">Period comparison <span className="ftx-muted">· earlier half → recent half</span></span>
+          <div>
+            {comparisons.map((item) => (
+              <div key={item.key}>
+                <small>{item.label}</small>
+                <span>{item.before} <span className="ftx-muted">→</span> <b>{item.after}</b></span>
+                {item.change !== null ? (
+                  <em className={item.change > 0 ? "is-up" : item.change < 0 ? "is-down" : ""}>
+                    {item.change > 0 ? "↑" : item.change < 0 ? "↓" : ""} {Math.abs(item.change)}%
+                  </em>
+                ) : <em>—</em>}
+              </div>
             ))}
           </div>
-        </div>
-        <div className="ft3-analytics-control-group ft3-analytics-metric-group">
-          <span className="ft3-analytics-control-label">Trend metric</span>
-          <MetricControls
-            metric={model.trendMetric}
-            view={model.chosen}
-            range={model.selected}
-          />
-        </div>
+        </section>
+      ) : null}
+
+      <Card title="Consumption Trend" subtitle={"Daily completed refueling · last " + model.days + " days · Manila dates"}
+        actions={
+          <nav className="ftx-segmented" aria-label="Trend metric">
+            {[{ key: "spend", label: "Spend" }, { key: "volume", label: "Volume" }, { key: "both", label: "Both" }].map((item) => (
+              <a key={item.key} className={model.trendMetric === item.key ? "is-active" : undefined}
+                href={fuelTrackAnalyticsHref(model.chosen, model.selected, item.key)}
+                aria-current={model.trendMetric === item.key ? "true" : undefined}>{item.label}</a>
+            ))}
+          </nav>
+        }>
+        <TrendChart rows={model.daily} metric={model.trendMetric} />
+      </Card>
+
+      <div className="ftx-split">
+        <TopVehicles rows={windowRows} filterable
+          subtitle={plates.size ? formatNumber(plates.size) + " vehicles · completed in this window" : "No completed vehicle refuelings in this window"} />
+        <Card icon="triangle-alert" title="Anomalies" subtitle="Refuelled at least 1.5× the fleet average">
+          {anomalies.length ? (
+            <ul className="ftx-anomalies">
+              {anomalies.map(([plate, count]) => (
+                <li key={plate}>
+                  <span><strong>{plate}</strong><small>High usage</small></span>
+                  <b>{count} trips</b>
+                  <span className="ftx-anomaly-bar" aria-hidden="true"><span style={{ width: Math.round(count / topTrips * 100) + "%" }} /></span>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty icon="circle-check" title="No anomalies detected">No vehicle stands out from the fleet in this window.</Empty>}
+        </Card>
       </div>
 
-      <div className="ft3-metric-grid ft3-analytics-summary">
-        <article className="ft3-analytics-kpi ft3-analytics-kpi-spend">
-          <div className="ft3-analytics-kpi-top"><span>Total spent</span><FuelTrackIcon name="wallet" /></div>
-          <strong>{formatCurrency(model.totals.amount)}</strong>
-          <small>Completed transactions in period</small>
-        </article>
-        <article className="ft3-analytics-kpi ft3-analytics-kpi-volume">
-          <div className="ft3-analytics-kpi-top"><span>Fuel volume</span><FuelTrackIcon name="fuel" /></div>
-          <strong>{formatNumber(model.totals.liters)} L</strong>
-          <small>Verified dispensed liters</small>
-        </article>
-        <article className="ft3-analytics-kpi ft3-analytics-kpi-count">
-          <div className="ft3-analytics-kpi-top"><span>Transactions</span><FuelTrackIcon name="activity" /></div>
-          <strong>{formatNumber(model.totals.count)}</strong>
-          <small>Completed refueling events</small>
-        </article>
-        <article className="ft3-analytics-kpi ft3-analytics-kpi-rate">
-          <div className="ft3-analytics-kpi-top"><span>Effective cost / L</span><FuelTrackIcon name="sliders-horizontal" /></div>
-          <strong>{effectiveCost}</strong>
-          <small>
-            Weighted amount ÷ liters · avg / transaction {averageTransaction}
-          </small>
-        </article>
-      </div>
-
-      <p className="ft3-analytics-data-note">
-        <strong>Verified data only.</strong> Figures include completed refueling
-        transactions returned by the signed FuelTrack analytics service.
-        Showing last {model.days} days ({model.dateFloor} to {model.dateCeiling})
-        · dates use Asia/Manila.
-      </p>
-
-      <AnalyticsPanel
-        title="Consumption Trend"
-        subtitle="Daily spending and dispensed volume · latest 14 active days"
-      >
-        <DailyBars rows={model.daily} metric={model.trendMetric} />
-      </AnalyticsPanel>
-
-      <div className="ft3-analytics-grid">
-        <AnalyticsPanel
-          title="Daily Summary"
-          subtitle="Completed transaction totals for the selected period"
-        >
-          <DailyTable rows={model.daily} />
-        </AnalyticsPanel>
-        <AnalyticsPanel title="Request Status" subtitle="Current signed workflow totals">
-          <SignedRequestStatus snapshot={snapshot} />
-        </AnalyticsPanel>
-      </div>
-
-      <AnalyticsTabs
-        view={model.chosen}
-        range={model.selected}
-        metric={model.trendMetric}
-      />
-      <div className="ft3-analytics-detail">
+      <nav className="ftx-viewtabs" aria-label="Analytics categories">
+        {FUELTRACK_ANALYTICS_VIEWS.map((item) => (
+          <a key={item.key} className={model.chosen === item.key ? "is-active" : undefined}
+            href={fuelTrackAnalyticsHref(item.key, model.selected, model.trendMetric)}
+            aria-current={model.chosen === item.key ? "page" : undefined}>
+            <FuelTrackIcon name={analyticsIcons[item.key] ?? "chart-no-axes-column"} />{item.label}
+          </a>
+        ))}
+      </nav>
+      <div className="ftx-analytics-detail">
         <SignedAnalyticsDetail model={model} />
       </div>
-
-      <p className="ft3-analytics-footnote">
-        Effective cost per liter is a weighted calculation from recorded amount
-        and dispensed volume. It is not a station-listed pump price. Older
-        trends require a signed backend query beyond the available 365-day window.
-      </p>
-    </section>
+    </div>
   );
 }
 

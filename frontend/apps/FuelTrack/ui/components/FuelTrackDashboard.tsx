@@ -2,6 +2,11 @@ import { useMemo, useState } from "react";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
 import { cn } from "../../../../react/ui/utils";
+import { FuelTrackAvatar } from "./FuelTrackAvatar";
+import {
+  Card, Chips, Empty, MetaCount, PageHead, Segmented, StatePill,
+  countFormat, formatDay, formatPeso, literFormat, pesoFormat, timeAgo, toNumber, type Tone,
+} from "./FuelTrackKit";
 import type {
   FuelTrackDashboardModel,
   FuelTrackSignedSnapshot,
@@ -270,383 +275,337 @@ function BoardDashboard({ model }: { model: FuelTrackDashboardModel }) {
   );
 }
 
-function SignedStatusPanel({
-  snapshot,
-  sharedSummaryAvailable,
-}: {
+/**
+ * CP-FT-MONDAY-PARITY-02 — the reference dashboard, 1:1: a greeting and title,
+ * four headline figures, Top Vehicles beside Status Overview (with Top
+ * Requestors), then Recent Transactions. Every figure comes from the signed
+ * read; values a viewer is not authorised to see stay "—", never estimated.
+ */
+type Row = FuelTrackSignedSnapshot["rows"][number];
+
+const DASH_GROUPS = [
+  { key: "done", label: "Done", tone: "green" as Tone, states: ["completed"] },
+  { key: "approved", label: "Approved", tone: "teal" as Tone, states: ["approved", "refueling_done"] },
+  { key: "pending", label: "Pending", tone: "amber" as Tone, states: ["submitted"] },
+  { key: "rejected", label: "Rejected", tone: "red" as Tone, states: ["rejected"] },
+];
+
+function manilaGreeting() {
+  const hour = Number(new Intl.DateTimeFormat("en-PH", {
+    timeZone: "Asia/Manila", hour: "numeric", hour12: false,
+  }).format(new Date()));
+  if (!Number.isFinite(hour)) return "Welcome";
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function firstName(name: string | undefined) {
+  const first = String(name || "").trim().split(/\s+/)[0];
+  return first && !first.includes("@") ? first : "";
+}
+
+const displayReference = (row: Row) =>
+  row.kind === "container"
+    ? "Container × " + (row.details?.containerCount ?? "1")
+    : String(row.reference || row.details?.plate || "Vehicle");
+const requestorId = (row: Row) => row.requestor_id ?? row.requested_by ?? null;
+
+type VehicleMetric = "cost" | "volume" | "trips";
+
+export function TopVehicles({ rows, filterable = false, subtitle }: { rows: Row[]; filterable?: boolean; subtitle?: string }) {
+  const vehicles = useMemo(() => {
+    const byPlate = new Map<string, { plate: string; cost: number; volume: number; trips: number }>();
+    for (const row of rows) {
+      if (row.kind !== "vehicle") continue;
+      const plate = String(row.reference || row.details?.plate || "").trim();
+      if (!plate) continue;
+      const entry = byPlate.get(plate) || { plate, cost: 0, volume: 0, trips: 0 };
+      entry.trips += 1;
+      entry.cost += toNumber(row.actual_amount) ?? 0;
+      entry.volume += toNumber(row.fuel_liters) ?? 0;
+      byPlate.set(plate, entry);
+    }
+    return [...byPlate.values()];
+  }, [rows]);
+  const hasCost = vehicles.some((vehicle) => vehicle.cost > 0);
+  const [metric, setMetric] = useState<VehicleMetric>(hasCost ? "cost" : "trips");
+  const [filter, setFilter] = useState("");
+  const needle = filter.trim().toLocaleLowerCase();
+  const ranked = [...vehicles]
+    .filter((vehicle) => !needle || vehicle.plate.toLocaleLowerCase().includes(needle))
+    .sort((a, b) => b[metric] - a[metric] || a.plate.localeCompare(b.plate)).slice(0, filterable ? 12 : 8);
+  const top = ranked[0]?.[metric] || 0;
+  const valueLabel = (value: number) =>
+    metric === "cost" ? formatPeso(value) : metric === "volume" ? literFormat.format(value) + " L" : countFormat.format(value) + (value === 1 ? " trip" : " trips");
+
+  return (
+    <Card
+      icon="chart-no-axes-column"
+      title="Top Vehicles"
+      subtitle={subtitle ?? (vehicles.length ? countFormat.format(vehicles.length) + " vehicles in loaded records" : "No vehicle requests yet")}
+      actions={
+        <>
+        {filterable ? (
+          <label className="ftx-search is-mini" aria-label="Filter vehicles">
+            <FuelTrackIcon name="search" />
+            <input type="search" value={filter} maxLength={40} placeholder="Filter…" onChange={(event) => setFilter(event.currentTarget.value)} />
+          </label>
+        ) : null}
+        <Segmented
+          label="Rank vehicles by"
+          value={metric}
+          onChange={setMetric}
+          options={[{ key: "cost", label: "Cost" }, { key: "volume", label: "Volume" }, { key: "trips", label: "Trips" }] as const}
+        />
+        </>
+      }
+    >
+      {ranked.length && top > 0 ? (
+        <ol className="ftx-bars">
+          {ranked.map((vehicle) => (
+            <li key={vehicle.plate}>
+              <span className="ftx-bars-label">{vehicle.plate}</span>
+              <span className="ftx-bars-track" aria-hidden="true">
+                <span style={{ width: Math.max(2, Math.round(vehicle[metric] / top * 100)) + "%" }} />
+              </span>
+              <span className="ftx-bars-value">{valueLabel(vehicle[metric])}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <Empty icon="truck" title={needle && vehicles.length ? "No vehicles match “" + filter.trim() + "”" : vehicles.length ? "Nothing to rank yet" : "No vehicles yet"}>
+          {vehicles.length
+            ? "Cost and volume appear once refueling details are recorded."
+            : "Vehicle requests will be ranked here."}
+        </Empty>
+      )}
+    </Card>
+  );
+}
+
+function StatusOverview({ snapshot, sharedSummaryAvailable }: {
   snapshot: FuelTrackSignedSnapshot;
   sharedSummaryAvailable: boolean;
 }) {
-  const parts = signedStatuses.map((status) => ({
-    ...status,
-    count: Number(snapshot.summary[
-      status.key === "refueling_done" ? "refuelingDone" : status.key
-    ] || 0),
-  }));
-  const total = parts.reduce((sum, part) => sum + part.count, 0);
-  let offset = 0;
-
-  return (
-    <section className="ft3-panel ft3-dashboard-pipeline">
-      <header className="ft3-panel-head">
-        <div>
-          <h3>Request pipeline</h3>
-          <p>{sharedSummaryAvailable
-            ? "Shared workspace request status"
-            : snapshot.role === "Admin" ? "Existing administrator request status" : "Your request status"}</p>
-        </div>
-        <span className="ft3-dashboard-pipeline-total">
-          {numberFormat.format(total)} classified
-        </span>
-      </header>
-      <div className="ft3-dashboard-pipeline-body">
-        <svg
-          className="ft3-dashboard-status-track"
-          role="img"
-          aria-label={"Request status distribution: " + parts.map((part) =>
-            part.label + ": " + part.count
-          ).join(", ")}
-          viewBox="0 0 1000 14"
-          preserveAspectRatio="none"
-        >
-          <rect
-            className="ft3-dashboard-status-track-base"
-            x="0"
-            y="0"
-            width="1000"
-            height="14"
-            rx="7"
-          />
-          {parts.map((part) => {
-            const width = total ? 1000 * part.count / total : 0;
-            const x = offset;
-            offset += width;
-
-            return (
-              <rect
-                key={part.key}
-                className={"ft3-dashboard-status-segment ft3-dashboard-status-" + part.key}
-                x={x}
-                y="0"
-                width={width}
-                height="14"
-              >
-                <title>{part.label + ": " + part.count}</title>
-              </rect>
-            );
-          })}
-        </svg>
-        <div className="ft3-dashboard-stage-grid" role="list">
-          {parts.map((part) => {
-            const percent = total ? Math.round(part.count * 100 / total) : 0;
-
-            return (
-              <article
-                className={"ft3-dashboard-stage ft3-dashboard-stage-" + part.key}
-                role="listitem"
-                data-status={part.key}
-                key={part.key}
-              >
-                <span className="ft3-dashboard-stage-dot" aria-hidden="true" />
-                <div className="ft3-dashboard-stage-copy">
-                  <span className="ft3-dashboard-stage-label">{part.label}</span>
-                  <strong className="ft3-dashboard-stage-count">
-                    {numberFormat.format(part.count)}
-                  </strong>
-                </div>
-                <small className="ft3-dashboard-stage-percent">{percent}%</small>
-              </article>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function SignedDashboard({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
-  const summary = snapshot.summary;
-  const sharedSummaryAvailable = snapshot.sharedSummaryStatus === "VERIFIED_SHARED_SUMMARY_READ";
-  const financialSummary = snapshot.role === "Admin" ? summary : snapshot.personalSummary || summary;
-  const spendLabel = snapshot.role === "Admin" ? "Total spent" : "My completed spend";
-  const spendNote = snapshot.role === "Admin"
-    ? "Completed workspace fuel transactions"
-    : "Your completed fuel transactions";
-  const volumeLabel = snapshot.role === "Admin" ? "Fuel volume" : "My completed fuel volume";
-  const volumeNote = snapshot.role === "Admin"
-    ? "Completed workspace refueling volume"
-    : "Your completed refueling volume";
+  const summary = snapshot.summary as Record<string, unknown>;
   const total = Number(summary.total || 0);
-  const completed = Number(summary.completed || 0);
-  const active = Number(summary.submitted || 0)
-    + Number(summary.approved || 0)
-    + Number(summary.refuelingDone || 0);
-  const rejected = Number(summary.rejected || 0);
-  const completion = total ? Math.min(100, Math.round(completed / total * 100)) : 0;
-  const progress = 251.2 * completion / 100;
-  const volume = financialSummary.totalLiters != null && Number.isFinite(Number(financialSummary.totalLiters))
-    ? numberFormat.format(Number(financialSummary.totalLiters)) + " L"
-    : "—";
-
-  // CP-FT-MONDAY-PARITY-01 — the reference dashboard filters the recent list in
-  // place. Purely a view filter over the rows the signed read already returned.
-  const [recentFilter, setRecentFilter] = useState<string>("all");
-  const recentChips = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of snapshot.rows) {
-      counts.set(row.state, (counts.get(row.state) || 0) + 1);
-    }
-    return [
-      { key: "all", label: "All", count: snapshot.rows.length },
-      ...signedStatuses
-        .filter((status) => (counts.get(status.key) || 0) > 0)
-        .map((status) => ({
-          key: status.key as string,
-          label: status.label as string,
-          count: counts.get(status.key) || 0,
-        })),
-    ];
-  }, [snapshot]);
-  const recentRows = useMemo(
-    () => (recentFilter === "all"
-      ? snapshot.rows
-      : snapshot.rows.filter((row) => row.state === recentFilter)
-    ).slice(0, 8),
-    [snapshot, recentFilter],
-  );
-
-  return (
-    <div className="ft3-dashboard ft3-signed-rich ft3-dashboard-view">
-      <section className="ft3-dashboard-hero" aria-label="Fuel operations summary">
-        <div className="ft3-dashboard-hero-top">
-          <div>
-            <span className="ft3-dashboard-kicker">
-              <FuelTrackIcon name="layout-dashboard" /> {manilaGreeting()}
-            </span>
-            <h2>Fuel operations at a glance</h2>
-            <p>{sharedSummaryAvailable
-              ? "Shared workspace request status and authorized financial totals"
-              : snapshot.role === "Admin"
-                ? "Existing administrator request status and authorized financial totals"
-                : "Your request status and authorized financial totals"}</p>
-          </div>
-          <span className="ft3-dashboard-live">
-            <span aria-hidden="true" />
-            Verified signed data
-          </span>
-        </div>
-
-        <div className="ft3-dashboard-hero-main">
-          <div className="ft3-dashboard-financials">
-            <article className="ft3-dashboard-financial-card">
-              <span className="ft3-dashboard-financial-label"><FuelTrackIcon name="wallet" /> {spendLabel}</span>
-              <strong className="ft3-dashboard-financial-value">
-                {formatCurrency(financialSummary.totalAmount)}
-              </strong>
-              <small className="ft3-dashboard-financial-note">{spendNote}</small>
-            </article>
-            <article className="ft3-dashboard-financial-card">
-              <span className="ft3-dashboard-financial-label"><FuelTrackIcon name="fuel" /> {volumeLabel}</span>
-              <strong className="ft3-dashboard-financial-value">{volume}</strong>
-              <small className="ft3-dashboard-financial-note">{volumeNote}</small>
-            </article>
-          </div>
-
-          <aside className="ft3-dashboard-completion" aria-label="Request completion">
-            <div className="ft3-dashboard-progress-wrap">
-              <svg
-                className="ft3-dashboard-progress"
-                viewBox="0 0 96 96"
-                role="img"
-                aria-label={"Completion rate " + completion + " percent"}
-              >
-                <circle className="ft3-dashboard-progress-track" cx="48" cy="48" r="40" />
-                <circle
-                  className="ft3-dashboard-progress-value"
-                  cx="48"
-                  cy="48"
-                  r="40"
-                  strokeDasharray={progress + " 251.2"}
-                  transform="rotate(-90 48 48)"
-                />
-              </svg>
-              <div className="ft3-dashboard-progress-copy">
-                <strong>{completion}%</strong>
-                <span>Completed</span>
-              </div>
-            </div>
-            <p>
-              {numberFormat.format(completed)} of {numberFormat.format(total)} requests completed
-            </p>
-          </aside>
-        </div>
-
-        <div className="ft3-dashboard-hero-footer">
-          <div><span>Total requests</span><strong>{numberFormat.format(total)}</strong></div>
-          <div><span>In workflow</span><strong>{numberFormat.format(active)}</strong></div>
-          <div><span>Rejected</span><strong>{numberFormat.format(rejected)}</strong></div>
-        </div>
-      </section>
-
-      {!sharedSummaryAvailable ? (
-        <p className="ft3-analytics-footnote" role="status">
-          Shared workspace summary unavailable. The figures below reflect only the existing authorized view.
-        </p>
-      ) : null}
-      <div className="ft3-dashboard-insight-grid">
-        <SignedStatusPanel snapshot={snapshot} sharedSummaryAvailable={sharedSummaryAvailable} />
-        <section className="ft3-panel ft3-dashboard-leaderboard" aria-label="Requestor leaderboard">
-          <header className="ft3-panel-head">
-            <div>
-              <h3>Requestor activity</h3>
-              <p>Who is submitting the fuel requests in this response</p>
-            </div>
-          </header>
-          <TopRequestors snapshot={snapshot} />
-        </section>
-      </div>
-
-      <section className="ft3-panel ft3-dashboard-recent">
-        <header className="ft3-panel-head">
-          <div>
-            <h3>Recent Fuel Requests</h3>
-            <p>{sharedSummaryAvailable
-              ? "Latest shared requests · up to 8 shown"
-              : snapshot.role === "Admin"
-                ? "Latest administrator-visible requests · up to 8 shown"
-                : "Your latest requests · up to 8 shown"}</p>
-          </div>
-          <Button asChild variant="ghost" size="sm" className="ft3-text-link tw:h-auto tw:p-0"><a href="#/fueltrack/requests">View all requests <FuelTrackIcon name="arrow-right" /></a></Button>
-        </header>
-        {snapshot.rows.length > 0 ? (
-          <div className="ft3-dashboard-recent-filters" role="group" aria-label="Filter recent fuel requests by status">
-            {recentChips.map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                className={cn("ft3-dashboard-recent-chip", "is-" + chip.key, recentFilter === chip.key && "is-active")}
-                aria-pressed={recentFilter === chip.key}
-                onClick={() => setRecentFilter(chip.key)}
-              >
-                <span>{chip.label}</span>
-                <strong>{numberFormat.format(chip.count)}</strong>
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {recentRows.length > 0 ? (
-          <div className="ft3-recent-scroll">
-            <table className="ft3-recent-table ft3-signed-table">
-              <thead>
-                <tr>
-                  <th scope="col">Requestor</th>
-                  <th scope="col">Reference</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Submitted</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentRows.map((row) => (
-                  <tr key={row.id}>
-                    <td><strong className="ft3-request-title">{row.requestor_name}</strong></td>
-                    <td>
-                      <strong>{signedReference(row)}</strong>
-                      {!row.summary_only && row.kind === "vehicle" && row.details?.plate ? (
-                        <small>{String(row.details.plate)}</small>
-                      ) : null}
-                      {!row.summary_only && row.kind === "container" && row.details?.containerCount ? (
-                        <small>Container × {Number(row.details.containerCount)}</small>
-                      ) : null}
-                    </td>
-                    <td>
-                      <span className={"ft3-status-pill ft3-signed-status-" + row.state}>
-                        {signedStatuses.find((status) => status.key === row.state)?.label || row.state}
-                      </span>
-                    </td>
-                    <td>
-                      <time dateTime={row.created_at}>{formatRequestDate(row.created_at)}</time>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="ft3-empty">
-            <strong>{snapshot.rows.length ? "No requests with this status" : "No fuel requests in this signed response"}</strong>
-            <p>{snapshot.rows.length
-              ? "Choose another status to see the loaded requests."
-              : "Submitted requests will appear after they are saved."}</p>
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-
-/** CP-FT-MONDAY-PARITY-01 — the reference dashboard opens with a greeting, so
- * the operator sees whose workspace this is before the figures. Manila-local,
- * matching every other date on this screen. */
-function manilaGreeting() {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-PH", {
-      timeZone: "Asia/Manila",
-      hour: "numeric",
-      hour12: false,
-    }).format(new Date()),
-  );
-  if (!Number.isFinite(hour)) return "WELCOME";
-  if (hour < 12) return "GOOD MORNING";
-  if (hour < 18) return "GOOD AFTERNOON";
-  return "GOOD EVENING";
-}
-
-function requestorInitials(name: string) {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2)
-    .map((part) => Array.from(part)[0] || "").join("").toUpperCase() || "A";
-}
-
-/** Counts only the verified rows already returned by the signed read. No
- * request totals are inferred for requestors outside that response. */
-function TopRequestors({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
+  const value = (key: string) => {
+    if (key === "done") return Number(summary.completed || 0);
+    if (key === "approved") return Number(summary.approved || 0) + Number(summary.refuelingDone || 0);
+    if (key === "pending") return Number(summary.submitted || 0);
+    return Number(summary.rejected || 0);
+  };
   const leaders = useMemo(() => {
-    const tally = new Map<string, number>();
+    const tally = new Map<string, { name: string; id: string | null; count: number }>();
     for (const row of snapshot.rows) {
       const name = String(row.requestor_name || "").trim();
       if (!name) continue;
-      tally.set(name, (tally.get(name) || 0) + 1);
+      const entry = tally.get(name) || { name, id: requestorId(row), count: 0 };
+      entry.count += 1;
+      entry.id = entry.id || requestorId(row);
+      tally.set(name, entry);
     }
-    return [...tally.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 5);
+    return [...tally.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 4);
   }, [snapshot]);
 
-  if (!leaders.length) return null;
-  const top = leaders[0][1] || 1;
+  return (
+    <Card
+      icon="circle-dot"
+      title="Status Overview"
+      subtitle={countFormat.format(total) + " total requests" + (sharedSummaryAvailable ? "" : " · your requests")}
+    >
+      <div className="ftx-stack" aria-hidden="true">
+        {DASH_GROUPS.map((group) => {
+          const count = value(group.key);
+          return count > 0 ? <span key={group.key} className={"is-" + group.tone} style={{ flexGrow: count }} /> : null;
+        })}
+      </div>
+      <ul className="ftx-legend">
+        {DASH_GROUPS.map((group) => {
+          const count = value(group.key);
+          return (
+            <li key={group.key}>
+              <i className={"ftx-dot is-" + group.tone} aria-hidden="true" />
+              <span>{group.label}</span>
+              <b>{countFormat.format(count)}</b>
+              <small>{total ? Math.round(count / total * 100) : 0}%</small>
+            </li>
+          );
+        })}
+      </ul>
+      {leaders.length ? (
+        <div className="ftx-leaders">
+          <span className="ftx-label"><FuelTrackIcon name="users" /> Top requestors</span>
+          <ol>
+            {leaders.map((leader) => (
+              <li key={leader.name}>
+                <FuelTrackAvatar name={leader.name} userId={leader.id} size="sm" />
+                <span>{leader.name}</span>
+                <b>{countFormat.format(leader.count)}</b>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function RecentTransactions({ rows }: { rows: Row[] }) {
+  const [filter, setFilter] = useState("all");
+  const [shown, setShown] = useState(10);
+  const counts = useMemo(() => {
+    const map: Record<string, number> = { all: rows.length };
+    for (const group of DASH_GROUPS) map[group.key] = rows.filter((row) => group.states.includes(row.state)).length;
+    return map;
+  }, [rows]);
+  const group = DASH_GROUPS.find((item) => item.key === filter);
+  const visible = group ? rows.filter((row) => group.states.includes(row.state)) : rows;
+  const page = visible.slice(0, shown);
+  const remaining = visible.length - page.length;
 
   return (
-    <div className="ft3-dashboard-requestors" aria-label="Top requestors">
-      <span className="ft3-dashboard-requestors-label">
-        <FuelTrackIcon name="users" /> TOP REQUESTORS
-      </span>
-      <ol className="ft3-dashboard-requestor-list">
-        {leaders.map(([name, count]) => (
-          <li className="ft3-dashboard-requestor" key={name}>
-            <span className="ft3-dashboard-requestor-avatar" aria-hidden="true">
-              {requestorInitials(name)}
-            </span>
-            <span className="ft3-dashboard-requestor-name">{name}</span>
-            <span className="ft3-dashboard-requestor-bar" aria-hidden="true">
-              <span style={{ width: Math.round(count / top * 100) + "%" }} />
-            </span>
-            <strong className="ft3-dashboard-requestor-count">{count}</strong>
-          </li>
+    <Card
+      icon="receipt"
+      title="Recent Transactions"
+      subtitle={(group ? "Showing " + group.label : "Latest " + countFormat.format(rows.length)) + " · newest first"}
+      actions={<Button asChild variant="ghost" size="sm" className="ftx-link"><a href="#/fueltrack/requests">View all <FuelTrackIcon name="arrow-right" /></a></Button>}
+      bodyClassName="ftx-flush"
+    >
+      <div className="ftx-toolbar">
+        <Chips
+          label="Filter recent transactions by status"
+          value={filter}
+          onSelect={(key) => { setFilter(key); setShown(10); }}
+          options={[{ key: "all", label: "All", count: counts.all }, ...DASH_GROUPS.map((item) => ({ key: item.key, label: item.label, count: counts[item.key], tone: item.tone }))]}
+        />
+      </div>
+      {page.length ? (
+        <div className="ftx-table-wrap">
+          <table className="ftx-table">
+            <thead>
+              <tr>
+                <th scope="col">Requestor</th>
+                <th scope="col" className="is-num">Amount</th>
+                <th scope="col">Status</th>
+                <th scope="col">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.map((row) => {
+                const liters = toNumber(row.fuel_liters);
+                return (
+                  <tr key={row.id}>
+                    <td data-label="Requestor">
+                      <span className="ftx-person">
+                        <FuelTrackAvatar name={row.requestor_name} userId={requestorId(row)} />
+                        <span>
+                          <strong>{row.requestor_name}</strong>
+                          <small>{displayReference(row)} · FT-{row.id.replace(/-/g, "").slice(0, 12).toUpperCase()}</small>
+                        </span>
+                      </span>
+                    </td>
+                    <td data-label="Amount" className="is-num">
+                      <strong>{formatPeso(row.actual_amount)}</strong>
+                      {liters !== null ? <small>{literFormat.format(liters)} L</small> : null}
+                    </td>
+                    <td data-label="Status"><StatePill state={row.state} /></td>
+                    <td data-label="Date">
+                      <time dateTime={row.created_at}>{formatDay(row.created_at)}</time>
+                      <small>{timeAgo(row.created_at)}</small>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty icon="receipt" title={rows.length ? "No " + (group?.label.toLowerCase() || "") + " transactions" : "No fuel requests yet"}>
+          {rows.length ? (
+            <button type="button" className="ftx-text-button" onClick={() => setFilter("all")}>Clear filter to show all</button>
+          ) : "Submitted requests will appear here."}
+        </Empty>
+      )}
+      {remaining > 0 ? (
+        <button type="button" className="ftx-more" onClick={() => setShown((value) => value + 10)}>
+          Show more ({countFormat.format(remaining)} remaining)
+        </button>
+      ) : null}
+    </Card>
+  );
+}
+
+function SignedDashboard({ snapshot, actorName }: { snapshot: FuelTrackSignedSnapshot; actorName?: string }) {
+  const summary = snapshot.summary as Record<string, unknown>;
+  const sharedSummaryAvailable = snapshot.sharedSummaryStatus === "VERIFIED_SHARED_SUMMARY_READ";
+  const admin = snapshot.role === "Admin";
+  // An Admin sees workspace money; a User sees only their own completed spend.
+  const financialSummary = (admin ? summary : snapshot.personalSummary || summary) as Record<string, unknown>;
+  const total = Number(summary.total || 0);
+  const completed = Number(summary.completed || 0);
+  const completion = total ? Math.round(completed / total * 100) : 0;
+  const spend = toNumber(financialSummary.totalAmount);
+  const liters = toNumber(financialSummary.totalLiters);
+  const vehiclesWithSpend = new Set(
+    snapshot.rows
+      .filter((row) => row.kind === "vehicle" && row.state === "completed" && (toNumber(row.actual_amount) ?? 0) > 0)
+      .map((row) => String(row.reference || row.details?.plate || "")),
+  );
+  vehiclesWithSpend.delete("");
+  const perVehicle = spend !== null && vehiclesWithSpend.size ? spend / vehiclesWithSpend.size : null;
+  const name = firstName(actorName);
+
+  const kpis: { key: string; label: string; value: string; note: string; icon: FuelTrackIconName; tone: Tone; bar?: number }[] = [
+    { key: "spent", label: admin ? "Total Spent" : "My Spend", value: spend === null ? "—" : pesoFormat.format(spend), note: "Completed transactions", icon: "dollar-sign", tone: "green" },
+    { key: "volume", label: admin ? "Fuel Volume" : "My Fuel Volume", value: liters === null ? "—" : literFormat.format(liters) + " L", note: "Completed refueling", icon: "droplet", tone: "red" },
+    { key: "requests", label: "Requests", value: countFormat.format(total), note: completion + "% completed", icon: "trending-up", tone: "blue", bar: completion },
+    { key: "vehicle", label: "Avg / Vehicle", value: perVehicle === null ? "—" : pesoFormat.format(perVehicle), note: vehiclesWithSpend.size ? "Across " + vehiclesWithSpend.size + " vehicles" : "No completed vehicle spend", icon: "truck", tone: "amber" },
+  ];
+
+  return (
+    <div className="ftx-page ftx-page-dashboard">
+      <span className="ftx-eyebrow">{manilaGreeting()}{name ? ", " + name : ""}</span>
+      <PageHead
+        icon="layout-dashboard"
+        title="Dashboard"
+        meta={[
+          <MetaCount key="total" value={countFormat.format(total)} label="total requests tracked" />,
+          sharedSummaryAvailable ? null : "Showing your requests",
+        ]}
+        actions={
+          <Button variant="outline" size="sm" type="button" data-action="refresh-board">
+            <FuelTrackIcon name="refresh-cw" /> Refresh
+          </Button>
+        }
+      />
+
+      <div className="ftx-kpis" role="list" aria-label="Headline figures">
+        {kpis.map((kpi) => (
+          <div className={"ftx-kpi is-" + kpi.tone} role="listitem" key={kpi.key}>
+            <span className="ftx-kpi-label">{kpi.label}</span>
+            <span className="ftx-kpi-icon" aria-hidden="true"><FuelTrackIcon name={kpi.icon} /></span>
+            <strong>{kpi.value}</strong>
+            {kpi.bar !== undefined ? (
+              <span className="ftx-kpi-bar" aria-hidden="true"><span style={{ width: kpi.bar + "%" }} /></span>
+            ) : null}
+            <small>{kpi.note}</small>
+          </div>
         ))}
-      </ol>
-      <small className="ft3-dashboard-requestors-note">
-        Counted from the {snapshot.rows.length} records in this signed response.
-      </small>
+      </div>
+
+      <nav className="ftx-quicklinks" aria-label="Quick links">
+        <a href="#/fueltrack/requests"><i className="ftx-dot is-green" aria-hidden="true" />View all requests</a>
+        <a href="#/fueltrack/new-request"><i className="ftx-dot is-amber" aria-hidden="true" />New fuel request</a>
+      </nav>
+
+      <div className="ftx-split">
+        <TopVehicles rows={snapshot.rows} />
+        <StatusOverview snapshot={snapshot} sharedSummaryAvailable={sharedSummaryAvailable} />
+      </div>
+
+      <RecentTransactions rows={snapshot.rows} />
     </div>
   );
 }
@@ -654,12 +613,14 @@ function TopRequestors({ snapshot }: { snapshot: FuelTrackSignedSnapshot }) {
 export function FuelTrackDashboard({
   model,
   snapshot,
+  actorName,
 }: {
   model: FuelTrackDashboardModel | null;
   snapshot: FuelTrackSignedSnapshot | null;
+  actorName?: string;
 }) {
   if (snapshot) {
-    return <SignedDashboard snapshot={snapshot} />;
+    return <SignedDashboard snapshot={snapshot} actorName={actorName} />;
   }
 
   if (!model) {

@@ -1,4 +1,4 @@
-import {verifyFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219';
+import {verifyFuelTrackSharedSummary} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-monday-parity-02-20261223';
 
 /** FuelTrack+ v3 authoritative backend boundary.
  * Uses the existing signed DomainApi RPC transport; no duplicate authentication,

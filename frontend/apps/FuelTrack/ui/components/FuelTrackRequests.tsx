@@ -2,7 +2,12 @@ import { Input } from "../../../../react/ui/Input";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
 import { cn } from "../../../../react/ui/utils";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
+import { FuelTrackAvatar } from "./FuelTrackAvatar";
+import {
+  Card, Empty, MetaCount, PageHead, StatePill, StatStrip, TypeTag,
+  countFormat, formatDay, formatPeso, literFormat, timeAgo, toNumber,
+} from "./FuelTrackKit";
 import type {
   FuelTrackBoardRequestsModel,
   FuelTrackRequestFilterPatch,
@@ -438,11 +443,8 @@ function BoardRequests({
   );
 }
 
-/** CP-FT-MONDAY-PARITY-01 — the reference register shows each request's progress
- * through the existing signed workflow: a request is submitted, an Admin
- * approves it, it waits for refueling, and it closes once the receipt and
- * refueling details are recorded. Stage dates come only from the verified row;
- * nothing is inferred for a stage the record has not reached. */
+/** CP-FT-MONDAY-PARITY-02 — submitted → approved → refueling done → completed,
+ * as the reference register draws it. Dates only from the verified row. */
 const LIFECYCLE_STAGES = [
   { key: "submitted", label: "Submitted" },
   { key: "approved", label: "Approved" },
@@ -450,127 +452,130 @@ const LIFECYCLE_STAGES = [
   { key: "completed", label: "Completed" },
 ] as const;
 
+function stageDate(row: FuelTrackSignedRequest, key: string) {
+  if (key === "submitted") return row.created_at;
+  if (key === "approved") return row.decided_at || null;
+  if (key === "refueling_done") return row.refueled_at || null;
+  return row.completed_at || null;
+}
+
 function RequestLifecycle({ row }: { row: FuelTrackSignedRequest }) {
   const rejected = row.state === "rejected";
-  const reachedIndex = rejected
-    ? 0
-    : LIFECYCLE_STAGES.findIndex((stage) => stage.key === row.state);
-  const updated = row.updated_at || row.created_at;
-
+  const reached = rejected ? 0 : LIFECYCLE_STAGES.findIndex((stage) => stage.key === row.state);
   return (
-    <div className="ft3-request-lifecycle" aria-label="Request lifecycle">
-      <span className="ft3-request-lifecycle-label">REQUEST LIFECYCLE</span>
-      <ol className={cn("ft3-request-lifecycle-track", rejected && "is-rejected")}>
+    <div className="ftx-lifecycle" aria-label="Request lifecycle">
+      <span className="ftx-label">Request lifecycle</span>
+      <ol className={cn(rejected && "is-rejected")}>
         {LIFECYCLE_STAGES.map((stage, index) => {
-          const done = reachedIndex >= 0 && index < reachedIndex;
-          const current = index === reachedIndex;
-          const at = index === 0
-            ? row.created_at
-            : current
-              ? updated
-              : null;
+          const done = reached >= 0 && index < reached;
+          const current = index === reached;
+          const at = done || current ? stageDate(row, stage.key) : null;
           return (
-            <li
-              key={stage.key}
-              className={cn(
-                "ft3-request-lifecycle-stage",
-                done && "is-done",
-                current && "is-current",
-              )}
-              aria-current={current ? "step" : undefined}
-            >
-              <span className="ft3-request-lifecycle-dot" aria-hidden="true" />
-              <span className="ft3-request-lifecycle-copy">
-                <strong>{stage.label}</strong>
-                <small>{at ? formatSignedDate(at) : "\u2014"}</small>
-              </span>
+            <li key={stage.key} className={cn(done && "is-done", current && "is-current")} aria-current={current ? "step" : undefined}>
+              <i aria-hidden="true" />
+              <strong>{rejected && current ? "Rejected" : stage.label}</strong>
+              <small>{at ? formatSignedDate(at) : "—"}</small>
             </li>
           );
         })}
       </ol>
-      {rejected ? (
-        <p className="ft3-request-lifecycle-note" role="status">
-          This request was rejected on {formatSignedDate(updated)} and did not enter the refueling queue.
-        </p>
-      ) : null}
+    </div>
+  );
+}
+
+function DetailTile({ icon, label, value }: { icon: FuelTrackIconName; label: string; value: ReactNode }) {
+  return (
+    <div className="ftx-tile">
+      <span aria-hidden="true"><FuelTrackIcon name={icon} /></span>
+      <div><small>{label}</small><strong>{value}</strong></div>
     </div>
   );
 }
 
 function SignedRequestDetails({ row }: { row: FuelTrackSignedRequest }) {
-  const summaryOnly = row.summary_only === true;
-  const reference = signedReference(row);
-  const type = row.kind === "vehicle" ? "Vehicle" : "Container";
   const details = row.details || {};
-  const fields: Array<[string, unknown]> = summaryOnly
-    ? [
-        ["Request ID", reference],
-        ["Requestor", row.requestor_name],
-        ["Request type", type],
-        ["Status", signedStateLabels[row.state] || "Unknown"],
-        ["Revision", row.revision],
-        ["Created", formatSignedDate(row.created_at)],
-        ["Updated", formatSignedDate(row.updated_at || row.created_at)],
-        ["Is mine", row.is_mine ? "Yes" : "No"],
-      ]
-    : [
-        ["Requestor", row.requestor_name],
-        ["Reference", reference],
-        ["Request type", type],
-        ["Status", signedStateLabels[row.state] || "Unknown"],
-        ["Submitted", formatSignedDate(row.created_at)],
-        ["Purpose", details.purpose],
-        ...(row.kind === "vehicle"
-          ? [
-              ["Vehicle plate", details.plate],
-              ["Vehicle owner", details.owner],
-              ["Origin", details.origin],
-              ["Destination", details.destination],
-              ["Odometer", details.odometer],
-              ["Distance", details.distance],
-            ] as Array<[string, unknown]>
-          : [
-              ["Responsible person", details.responsiblePerson],
-              ["Container count", details.containerCount],
-            ] as Array<[string, unknown]>),
-      ];
-
-  const visibleFields = fields.filter(([, value]) =>
-    value !== undefined && value !== null && String(value).trim() !== ""
-  );
-
-  return (
-    <section
-      className="ft3-request-detail"
-      aria-label={summaryOnly ? "Shared request summary" : "Verified request details"}
-    >
-      <header className="ft3-request-detail-heading">
-        <div>
-          <span>{summaryOnly ? "SHARED SUMMARY" : "VERIFIED RECORD"}</span>
-          <h4>{summaryOnly ? "Shared request summary" : "Verified request details"}</h4>
-        </div>
-        <span className="ft3-request-detail-reference">
-          {summaryOnly ? "Summary only" : reference}
-        </span>
-      </header>
-      <RequestLifecycle row={row} />
-      <div className="ft3-request-detail-grid">
-        {visibleFields.map(([label, value]) => (
-          <div className="ft3-request-detail-field" key={label}>
-            <small>{label}</small>
-            <strong>{textValue(value)}</strong>
-          </div>
-        ))}
+  const reference = "FT-" + row.id.replace(/-/g, "").slice(0, 12).toUpperCase();
+  if (row.summary_only) {
+    // Another member's request: only the shared summary fields are shown.
+    const summaryFields: [string, ReactNode][] = [
+      ["Request type", row.kind === "container" ? "Container refill" : "Vehicle fuel"],
+      ["Revision", row.revision],
+      ["Created", formatSignedDate(row.created_at)],
+      ["Updated", row.updated_at ? formatSignedDate(row.updated_at) : "—"],
+      ["Is mine", row.is_mine ? "Yes" : "No"],
+    ];
+    return (
+      <div className="ftx-detail">
+        <span className="ftx-label">Shared request summary · {reference}</span>
+        <dl className="ftx-facts">
+          {summaryFields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
+        <p className="ftx-note">Detailed request fields and receipts remain subject to existing permissions.</p>
+        <RequestLifecycle row={row} />
       </div>
-      {summaryOnly ? (
-        <p className="ft3-analytics-footnote">
-          Detailed request fields and receipts remain subject to their existing permissions.
-        </p>
+    );
+  }
+  const vehicle = row.kind !== "container";
+  return (
+    <div className="ftx-detail">
+      <span className="ftx-label">Request information · {reference}</span>
+      <div className="ftx-tiles">
+        <DetailTile icon="user" label="Requestor" value={row.requestor_name} />
+        <DetailTile icon={vehicle ? "truck" : "box"} label={vehicle ? "Vehicle / Plate" : "Containers"} value={vehicle ? textValue(details.plate) : textValue(details.containerCount)} />
+        <DetailTile icon="fuel" label="Type" value={vehicle ? "Vehicle Fuel" : "Container Refill"} />
+        <DetailTile icon="calendar" label="Submitted" value={formatSignedDate(row.created_at)} />
+      </div>
+      <div className="ftx-purpose">
+        <span className="ftx-label">Purpose / Justification</span>
+        <p>{textValue(details.purpose)}</p>
+      </div>
+      {vehicle ? (
+        <>
+          <span className="ftx-label">Trip details</span>
+          <div className="ftx-tiles">
+            <DetailTile icon="map-pin" label="Origin" value={textValue(details.origin)} />
+            <DetailTile icon="navigation" label="Destination" value={textValue(details.destination)} />
+            <DetailTile icon="ruler" label="Distance" value={details.distance != null ? numberFormat.format(Number(details.distance)) + " km" : "—"} />
+            <DetailTile icon="gauge" label="Odometer reading" value={details.odometer != null ? numberFormat.format(Number(details.odometer)) + " km" : "—"} />
+          </div>
+          <span className="ftx-label">Vehicle owner</span>
+          <div className="ftx-tiles"><DetailTile icon="user" label="Owner" value={textValue(details.owner)} /></div>
+        </>
+      ) : (
+        <>
+          <span className="ftx-label">Responsibility</span>
+          <div className="ftx-tiles"><DetailTile icon="user" label="Responsible person" value={textValue(details.responsiblePerson)} /></div>
+        </>
+      )}
+      {row.state === "completed" || row.receipt_number ? (
+        <>
+          <span className="ftx-label">Refueling</span>
+          <div className="ftx-tiles">
+            <DetailTile icon="dollar-sign" label="Actual amount" value={formatPeso(row.actual_amount)} />
+            <DetailTile icon="droplet" label="Fuel quantity" value={toNumber(row.fuel_liters) !== null ? literFormat.format(Number(row.fuel_liters)) + " L" : "—"} />
+            <DetailTile icon="receipt" label="Receipt number" value={textValue(row.receipt_number)} />
+          </div>
+        </>
       ) : null}
-    </section>
+      <RequestLifecycle row={row} />
+    </div>
   );
 }
 
+/** Manila calendar day for "today" / "this week" counts. */
+const manilaDay = (value: string | Date) => {
+  const date = typeof value === "string" ? new Date(Date.parse(value)) : value;
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(date)
+    : "";
+};
+
+const PERIODS = [
+  { key: "today", label: "Today" },
+  { key: "week", label: "This Week" },
+  { key: "month", label: "This Month" },
+  { key: "last-month", label: "Last Month" },
+] as const;
 
 function SignedRequests({
   model,
@@ -591,30 +596,6 @@ function SignedRequests({
     completed: Number(summary.completed || 0),
     rejected: Number(summary.rejected || 0),
   };
-  const scopeTitle = model.filters.scope === "mine" ? "My Requests" : "All Requests";
-  const scopeDescription = model.filters.scope === "mine"
-    ? "Review the requests you submitted."
-    : sharedSummaryAvailable
-      ? "Review shared request summaries and your authorized request details."
-      : "Review the existing administrator request view; shared summary is temporarily unavailable.";
-  const emptyTitle = Number(summary.total || 0) === 0
-    ? model.filters.scope === "mine" ? "No requests created by you yet" : "No requests yet"
-    : "No matching requests";
-  const emptyDescription = Number(summary.total || 0) === 0
-    ? model.filters.scope === "mine"
-      ? "Your submitted fuel requests will appear here."
-      : "Shared fuel requests will appear here after they are submitted."
-    : "Try another search term or select a different status.";
-
-  const metrics = [
-    { label: "Total requests", key: "all", note: model.filters.scope === "mine" ? "Your requests" : "Shared workspace records", tone: "total", icon: "clipboard-list" },
-    { label: "Pending approval", key: "submitted", note: "Awaiting review", tone: "pending", icon: "clock" },
-    { label: "Approved", key: "approved", note: "Awaiting refueling", tone: "approved", icon: "check" },
-    { label: "Refueling done", key: "refueling_done", note: "Awaiting final receipt", tone: "refueling", icon: "fuel" },
-    { label: "Completed", key: "completed", note: "Finalized transactions", tone: "completed", icon: "circle-check" },
-    { label: "Rejected", key: "rejected", note: "Declined requests", tone: "rejected", icon: "x" },
-  ] as const;
-
   const mineCount = Number(snapshot.mySummary?.total ?? (
     snapshot.role === "User"
       ? snapshot.summary.total
@@ -630,223 +611,207 @@ function SignedRequests({
     { key: "mine", label: "My Requests", count: mineCount, disabled: !sharedSummaryAvailable && snapshot.role === "Admin" && !snapshot.rows.some((row) => row.is_mine === true) },
   ] as const;
 
-  return (
-    <section className="ft3-requests ft3-signed-rich">
-      <header className="ft3-requests-hero">
-        <div className="ft3-requests-hero-copy">
-          <span className="ft3-requests-kicker">FUEL CONTROL / REQUEST REGISTER</span>
-          <h2>{scopeTitle}</h2>
-          <p>{scopeDescription}</p>
-        </div>
-        <div className="ft3-requests-hero-actions">
-          <span className="ft3-requests-verified">
-            <span aria-hidden="true" />Verified signed data
-          </span>
-          <div className="ft3-requests-total">
-            <strong>{numberFormat.format(counts.all)}</strong>
-            <span>Total requests</span>
-          </div>
-          <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="refresh-board">
-            <FuelTrackIcon name="refresh-cw" /> Refresh
-          </Button>
-        </div>
-      </header>
+  // Stat strip: counted from the loaded signed records.
+  const today = manilaDay(new Date());
+  const weekAgo = manilaDay(new Date(Date.now() - 6 * 86400000));
+  const source = model.filters.scope === "mine" ? (snapshot.myRows ?? snapshot.rows.filter((row) => row.is_mine)) : snapshot.rows;
+  const createdToday = source.filter((row) => manilaDay(row.created_at) === today).length;
+  const createdWeek = source.filter((row) => manilaDay(row.created_at) >= weekAgo).length;
+  const decided = counts.all - counts.submitted;
+  const percent = (value: number) => (counts.all ? Math.round(value / counts.all * 100) : 0) + "%";
+  const datesActive = Boolean(model.filters.from || model.filters.to);
+  const emptyTitle = counts.all === 0
+    ? model.filters.scope === "mine" ? "No requests created by you yet" : "No requests yet"
+    : "No matching requests";
 
-      <div className="ft3-request-stats">
-        {metrics.map((metric) => (
-          <SignedMetric
-            key={metric.key}
-            label={metric.label}
-            value={counts[metric.key]}
-            note={metric.note}
-            tone={metric.tone}
-            icon={metric.icon}
-          />
+  const statusChips = [
+    { key: "all", label: "All", tone: null },
+    { key: "completed", label: "Done", tone: "green" },
+    { key: "submitted", label: "Pending", tone: "amber" },
+    { key: "approved", label: "Approved", tone: "teal" },
+    { key: "refueling_done", label: "Refueling Done", tone: "blue" },
+    { key: "rejected", label: "Rejected", tone: "red" },
+  ] as const;
+
+  return (
+    <div className="ftx-page ftx-page-requests">
+      <PageHead
+        icon="layers"
+        title={model.filters.scope === "mine" ? "My Requests" : "All Requests"}
+        meta={[
+          <MetaCount key="t" value={countFormat.format(counts.all)} label="total" />,
+          <MetaCount key="p" value={countFormat.format(counts.submitted)} label="pending" tone="amber" />,
+          scopeWarning || null,
+        ]}
+        actions={
+          <>
+            <div className="ftx-segmented" role="group" aria-label="Request ownership view">
+              {scopes.map((scope) => (
+                <button
+                  type="button"
+                  key={scope.key}
+                  disabled={scope.disabled}
+                  className={cn(model.filters.scope === scope.key && "is-active")}
+                  data-action="ft3-signed-request-scope"
+                  data-scope={scope.key}
+                  aria-pressed={model.filters.scope === scope.key}
+                >
+                  {scope.label} <span className="ftx-segmented-count">{countFormat.format(scope.count)}</span>
+                </button>
+              ))}
+            </div>
+            <Button variant="outline" size="sm" type="button" data-action="refresh-board">
+              <FuelTrackIcon name="refresh-cw" /> Refresh
+            </Button>
+          </>
+        }
+      />
+
+      <StatStrip
+        label="Request activity"
+        items={[
+          { key: "today", label: "Today", value: countFormat.format(createdToday), icon: "calendar", tone: "blue" },
+          { key: "week", label: "This Week", value: countFormat.format(createdWeek), icon: "trending-up", tone: "red" },
+          { key: "completion", label: "Completion", value: percent(counts.completed), icon: "circle-check", tone: "green" },
+          { key: "processed", label: "Processed", value: percent(decided), icon: "clock", tone: "teal" },
+        ]}
+      />
+
+      <div className="ftx-chips" role="group" aria-label="Request status filters">
+        {statusChips.map((chip) => (
+          <button
+            type="button"
+            key={chip.key}
+            className={cn("ftx-chip", chip.tone && "is-" + chip.tone, model.filters.status === chip.key && "is-active")}
+            data-action="ft3-signed-request-status"
+            data-status={chip.key}
+            aria-pressed={model.filters.status === chip.key}
+          >
+            {chip.tone ? <i aria-hidden="true" /> : null}
+            {chip.label}
+            <b>{countFormat.format(counts[chip.key] || 0)}</b>
+          </button>
         ))}
       </div>
 
-      <section className="ft3-request-workspace" aria-label="Request filters and register">
-        <div className="ft3-request-workspace-head">
-          <div>
-            <span>REQUEST WORKSPACE</span>
-            <h3>Find a request</h3>
-            <p>Filter the verified ledger without changing request records.</p>
+      <div className="ftx-filters">
+        <label className="ftx-search" htmlFor="ft3-signed-request-search">
+          <FuelTrackIcon name="search" />
+          <Input
+            id="ft3-signed-request-search"
+            type="search"
+            aria-label="Search verified fuel requests"
+            maxLength={120}
+            value={model.filters.search}
+            placeholder={model.filters.scope === "mine" ? "Search your requests, plate or purpose…" : "Search by name or vehicle…"}
+            onChange={(event) => onFilterChange?.({
+              search: event.currentTarget.value,
+              limit: 25,
+              expandedId: null,
+            })}
+          />
+        </label>
+        <div className="ftx-dates">
+          <div className="ftx-date-range">
+            <FuelTrackIcon name="calendar" />
+            <Input type="date" aria-label="Submitted from" value={model.filters.from || ""} max={model.filters.to || undefined}
+              onChange={(event) => onFilterChange?.({ from: event.currentTarget.value, limit: 25, expandedId: null })} />
+            <span>to</span>
+            <Input type="date" aria-label="Submitted to" value={model.filters.to || ""} min={model.filters.from || undefined}
+              onChange={(event) => onFilterChange?.({ to: event.currentTarget.value, limit: 25, expandedId: null })} />
           </div>
-          <span className="ft3-request-workspace-count" aria-live="polite">
-            {numberFormat.format(model.count)} matching in loaded records
-          </span>
-        </div>
-
-        <div className="ft3-request-filters ft3-request-scope" role="group" aria-label="Request ownership view">
-          {scopes.map((scope) => (
-            <button
-              type="button"
-              disabled={scope.disabled}
-              className={cn("ft3-request-filter", model.filters.scope === scope.key && "is-active")}
-              data-action="ft3-signed-request-scope"
-              data-scope={scope.key}
-              aria-pressed={model.filters.scope === scope.key}
-              key={scope.key}
-            >
-              <span>{scope.label}</span>
-              <strong className="ft3-request-filter-count">{numberFormat.format(scope.count)}</strong>
-            </button>
-          ))}
-        </div>
-        {scopeWarning ? <p className="ft3-analytics-footnote" role="status">{scopeWarning}</p> : null}
-
-        <div className="ft3-request-filters" aria-label="Request status filters">
-          {signedStatuses.map((status) => (
-            <button
-              type="button"
-              className={cn("ft3-request-filter", model.filters.status === status.key && "is-active")}
-              data-action="ft3-signed-request-status"
-              data-status={status.key}
-              aria-pressed={model.filters.status === status.key}
-              key={status.key}
-            >
-              <span>{status.label}</span>
-              <strong className="ft3-request-filter-count">
-                {numberFormat.format(counts[status.key] || 0)}
-              </strong>
-            </button>
-          ))}
-        </div>
-
-        <div className="ft3-requests-toolbar">
-          <label className="ft3-request-search" htmlFor="ft3-signed-request-search">
-            <FuelTrackIcon name="search" />
-            <Input
-              id="ft3-signed-request-search"
-              type="search"
-              aria-label="Search verified fuel requests"
-              maxLength={120}
-              value={model.filters.search}
-              placeholder={model.filters.scope === "mine"
-                ? "Search your requests, plate, purpose or ID"
-                : "Search requestor, type, status, ID or authorized details"}
-              onChange={(event) => onFilterChange?.({
-                search: event.currentTarget.value,
-                limit: 25,
-                expandedId: null,
-              })}
-            />
-          </label>
-          <div className="ft3-request-toolbar-actions">
-            <Button variant="outline" size="sm"
-              type="button"
-              className="ft3-soft-action"
-              data-action="ft3-signed-request-sort"
-              aria-label={"Sort requests " + (model.filters.sort === "newest" ? "oldest first" : "newest first")}
-            >
-              {model.filters.sort === "newest" ? "↓ Newest first" : "↑ Oldest first"}
-            </Button>
-            <Button variant="outline" size="sm" type="button" className="ft3-soft-action" data-action="ft3-signed-request-clear">
-              Clear filters
-            </Button>
+          <div className="ftx-periods" role="group" aria-label="Quick date ranges">
+            {PERIODS.map((period) => (
+              <button type="button" key={period.key} data-action="ft3-signed-request-period" data-period={period.key}>{period.label}</button>
+            ))}
           </div>
         </div>
-      </section>
+        <div className="ftx-filter-actions">
+          <Button variant="outline" size="sm"
+            type="button"
+            data-action="ft3-signed-request-sort"
+            aria-label={"Sort requests " + (model.filters.sort === "newest" ? "oldest first" : "newest first")}
+          >
+            <FuelTrackIcon name="arrow-up-down" /> {model.filters.sort === "newest" ? "Newest First" : "Oldest First"}
+          </Button>
+          {model.filters.search || model.filters.status !== "all" || datesActive ? (
+            <Button variant="ghost" size="sm" type="button" data-action="ft3-signed-request-clear">Clear</Button>
+          ) : null}
+        </div>
+      </div>
 
-      <section className="ft3-panel ft3-request-register">
-        <header className="ft3-panel-head">
-          <div>
-            <h3>Request Log</h3>
-            <p>{numberFormat.format(model.count)} matching · {numberFormat.format(model.rows.length)} shown</p>
-          </div>
-          <span className="ft3-request-register-tag">READ ONLY</span>
-        </header>
-
+      <Card
+        title="Request Log"
+        subtitle="Select a row for full details"
+        actions={<span className="ftx-card-count" aria-live="polite">{countFormat.format(model.rows.length)} of {countFormat.format(model.count)} shown</span>}
+        bodyClassName="ftx-flush"
+      >
         {model.rows.length > 0 ? (
-          <div className="ft3-request-table-scroll" role="region" aria-label="Fuel request records" tabIndex={0}>
-            <table className="ft3-request-table">
+          <div className="ftx-table-wrap">
+            <table className="ftx-table ftx-log">
               <thead>
                 <tr>
-                  <th scope="col">Request</th>
+                  <th scope="col">Requestor</th>
+                  <th scope="col">Vehicle</th>
                   <th scope="col">Type</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Refueled at</th>
-                  <th scope="col">Submitted</th>
-                  <th scope="col"><span className="ft3-visually-hidden">Details</span></th>
+                  <th scope="col">Refueled by / at</th>
+                  <th scope="col">Date</th>
+                  <th scope="col"><span className="ftx-visually-hidden">Details</span></th>
                 </tr>
               </thead>
               <tbody>
                 {model.rows.map((row) => {
-                  const expanded = row.id === model.filters.expandedId;
-                  const summaryOnly = row.summary_only === true;
-                  const name = textValue(row.requestor_name, "Member").trim();
-                  const reference = signedReference(row);
-                  const type = row.kind === "vehicle" ? "Vehicle" : "Container";
-                  const purpose = !summaryOnly ? textValue(row.details?.purpose, "") : "";
-                  const authorizedReference = !summaryOnly
-                    ? row.kind === "vehicle"
-                      ? textValue(row.details?.plate, "")
-                      : row.details?.containerCount != null
-                        ? "Container × " + Number(row.details.containerCount)
-                        : ""
-                    : "";
-
+                  const expanded = model.filters.expandedId === row.id;
+                  const refuelAt = row.refueled_at || (row.state === "completed" ? row.completed_at : null);
                   return (
                     <Fragment key={row.id}>
-                      <tr className={expanded ? "ft3-request-row is-expanded" : "ft3-request-row"}>
-                        <td data-label="Request">
-                          <div className="ft3-request-identity">
-                            <span className="ft3-request-avatar" aria-hidden="true">
-                              {signedInitials(name)}
-                            </span>
-                            <span className="ft3-request-person-copy">
-                              <strong>{name}</strong>
-                              <small>{reference}</small>
-                              {authorizedReference ? <small>{authorizedReference}</small> : null}
-                              {purpose ? <small className="ft3-request-purpose">{purpose}</small> : null}
-                            </span>
-                          </div>
-                        </td>
-                        <td data-label="Type">
-                          <span className="ft3-request-type-badge">
-                            <FuelTrackIcon name={row.kind === "vehicle" ? "truck" : "package-search"} />
-                            {type}
-                          </span>
-                        </td>
-                        <td data-label="Status">
-                          <span className={"ft3-status-pill ft3-signed-status-" + row.state}>
-                            {signedStateLabels[row.state] || "Unknown"}
-                          </span>
-                        </td>
-                        <td data-label="Refueled at">
-                          {row.state === "completed" || row.state === "refueling_done" ? (
-                            <span className="ft3-request-refueled">
-                              <FuelTrackIcon name="fuel" />
-                              <time dateTime={row.completed_at || row.updated_at || row.created_at}>
-                                {formatSignedDate(row.completed_at || row.updated_at || row.created_at)}
-                              </time>
-                            </span>
-                          ) : (
-                            <span className="ft3-request-refueled is-pending" aria-label="Not refueled yet">{"\u2014"}</span>
-                          )}
-                        </td>
-                        <td data-label="Submitted">
-                          <time dateTime={row.created_at}>{formatSignedDate(row.created_at)}</time>
-                        </td>
-                        <td data-label="Details">
+                      <tr className={cn("ftx-log-row", expanded && "is-open")}>
+                        <td data-label="Requestor">
                           <button
-                            className="ft3-request-view"
                             type="button"
+                            className="ftx-row-button"
                             data-action="ft3-signed-request-expand"
                             data-id={row.id}
                             aria-expanded={expanded}
-                            aria-label={(expanded ? "Collapse" : summaryOnly ? "View summary" : "View details") + " for " + name}
+                            aria-controls={"ftx-detail-" + row.id}
                           >
-                            <span>{expanded ? "Hide details" : summaryOnly ? "View summary" : "View details"}</span>
-                            <span className="ft3-request-view-icon" aria-hidden="true">
-                              <FuelTrackIcon name={expanded ? "chevron-left" : "chevron-right"} />
+                            <span className="ftx-person">
+                              <FuelTrackAvatar name={row.requestor_name} userId={row.requestor_id ?? row.requested_by ?? null} size="sm" />
+                              <span><strong>{row.requestor_name}</strong></span>
                             </span>
+                          </button>
+                        </td>
+                        <td data-label="Vehicle">{row.kind === "container" ? "Container × " + textValue(row.details?.containerCount, "1") : textValue(row.reference || row.details?.plate)}</td>
+                        <td data-label="Type"><TypeTag kind={row.kind} /></td>
+                        <td data-label="Status">
+                          <StatePill state={row.state} />
+                          {row.summary_only ? <span className="ftx-lock" title="Shared summary — details follow existing permissions"><FuelTrackIcon name="shield-check" /></span> : null}
+                        </td>
+                        <td data-label="Refueled by / at">
+                          {row.refueler_name ? (
+                            <span className="ftx-person ftx-person-compact">
+                              <FuelTrackAvatar name={row.refueler_name} userId={row.refueler_id ?? null} size="sm" />
+                              <span><strong>{row.refueler_name}</strong>{refuelAt ? <small>{formatSignedDate(refuelAt)}</small> : null}</span>
+                            </span>
+                          ) : refuelAt ? (
+                            <span className="ftx-muted">{formatSignedDate(refuelAt)}</span>
+                          ) : <span className="ftx-muted" aria-label="Not refueled yet">—</span>}
+                        </td>
+                        <td data-label="Date">
+                          <time dateTime={row.created_at}>{formatDay(row.created_at)}</time>
+                          <small>{timeAgo(row.created_at)}</small>
+                        </td>
+                        <td data-label="Details" className="ftx-chevron-cell">
+                          <button type="button" className="ftx-chevron" data-action="ft3-signed-request-expand" data-id={row.id}
+                            aria-expanded={expanded} aria-label={(expanded ? "Hide" : "Show") + " details for " + row.requestor_name}>
+                            <FuelTrackIcon name={expanded ? "chevron-down" : "chevron-right"} />
                           </button>
                         </td>
                       </tr>
                       {expanded ? (
-                        <tr className="ft3-request-detail-row" key={row.id + "-detail"}>
-                          <td colSpan={6}><SignedRequestDetails row={row} /></td>
+                        <tr className="ftx-detail-row" id={"ftx-detail-" + row.id}>
+                          <td colSpan={7} className="is-full"><SignedRequestDetails row={row} /></td>
                         </tr>
                       ) : null}
                     </Fragment>
@@ -856,36 +821,21 @@ function SignedRequests({
             </table>
           </div>
         ) : (
-          <div className="ft3-empty ft3-request-empty">
-            <strong>{emptyTitle}</strong>
-            <p>{emptyDescription}</p>
-          </div>
+          <Empty icon="search" title={emptyTitle}>
+            {counts.all === 0
+              ? model.filters.scope === "mine" ? "Your submitted fuel requests will appear here." : "Fuel requests will appear here after they are submitted."
+              : "Try another search, status or date range."}
+          </Empty>
         )}
-
         {model.hasMore ? (
-          <div className="ft3-request-load-more">
-            <button
-              type="button"
-              className="ft3-soft-action"
-              data-action="ft3-signed-request-more"
-            >
-              Load more · {numberFormat.format(model.count - model.rows.length)} remaining
-            </button>
-          </div>
+          <button type="button" className="ftx-more" data-action="ft3-signed-request-more">Load more</button>
+        ) : model.serverHasMore ? (
+          <p className="ftx-note ftx-note-center">The newest 200 records are loaded.</p>
         ) : null}
-
-        {model.serverHasMore ? (
-          <p className="ft3-analytics-footnote ft3-request-limit-note">
-            {model.filters.scope === "mine"
-              ? "Showing your latest 200 requests. Older records require server pagination."
-              : "Showing the latest 200 shared request summaries. Older records require server pagination."}
-          </p>
-        ) : null}
-      </section>
-    </section>
+      </Card>
+    </div>
   );
 }
-
 
 export function FuelTrackRequests({
   boardModel,
