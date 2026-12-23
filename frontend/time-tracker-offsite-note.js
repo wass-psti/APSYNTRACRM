@@ -1,5 +1,7 @@
 /** Work-location note rule; identity must come from the verified signed account. */
 const HOME_LOCATION='Offsite (Home)';
+/** The one work location whose note is a work plan rather than a place. */
+export const TT_HOME_LOCATION=HOME_LOCATION;
 const HOME_NOTE_EXEMPT_EMAILS=new Set([
  'asenagan@watchdogautomation.com.ph',
  'mvasquez@watchdogautomation.com.ph'

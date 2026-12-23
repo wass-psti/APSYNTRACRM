@@ -181,3 +181,62 @@ sessions, and one real field clock-in on a phone.
 Geofence enforcement, OT approval and paid-OT policy, the late policy and shift
 rules, auto clock-out, attendance corrections and the audit ledger, Leave
 Manager approval, and the Offsite (Home) work plan with its two exemptions.
+
+---
+
+# CP-TT-FIELD-LOCATION-02 — the place is shown in the log details
+
+Follow-up to CP-TT-FIELD-LOCATION-01, 2026-12-23.
+
+CP-TT-FIELD-LOCATION-01 made employees name the place for field work and
+labelled it on the legacy Log surfaces, but the **React log detail panel**
+(`TimeTrackerLogDetails.js`) still decided whether to show the note by testing
+`row.location === "Offsite (Home)"`. A field-work log therefore recorded a place
+that was never shown in its details.
+
+The place now appears in the log details exactly the way the Offsite (Home) work
+plan does — in the detail modal as its own card, and in the inline expanded
+audit details as a line under the fields.
+
+## One rule for every surface
+
+`timeTrackerLogNoteView(row)` in `frontend/time-tracker-log.js` decides, from
+the record's work location, what the stored note is and how it is headed:
+
+| Work location | Card heading | Inline label |
+|---|---|---|
+| Local Field Works, Out of Town Assignment, International Field Assignments | `Specific Field Works Location` | `Specific Field Works Location` |
+| Offsite (Home) | `Offsite work note` | `Offsite Work Note` |
+| Office-Base Duty | no note shown | no note shown |
+
+Every surface that shows or edits the note reads it, so they cannot drift apart
+again:
+
+- the legacy detail card and inline detail (`time-tracker-log.js`)
+- the React detail modal and inline detail (`TimeTrackerLogDetails.js`)
+- the HR / System Admin note correction section and the OJT editor
+  (`TimeTrackerLogCorrectionEditors.js`)
+- the React manual-entry dialog (`TimeTrackerLogAdminDialogs.js`), which now
+  also requires the note for field work, matching the legacy dialog
+
+The read-only disclaimer names the note it is talking about rather than always
+saying "Offsite note".
+
+### Preserved
+
+- **Offsite (Home) wording is unchanged** everywhere, including the capitalised
+  inline `Offsite Work Note`.
+- A note left on a record whose location later changed still shows, through the
+  existing `noteHistory` case.
+- A field log recorded before CP-TT-FIELD-LOCATION-01 simply has no place yet
+  and shows no note section; HR can add one through the existing correction.
+
+**Frontend only — no database change.**
+
+## Tests
+
+`frontend/tests/cp-tt-field-location-02-log-details.test.mjs` — the note view
+across all five work locations, the empty and `noteHistory` cases, a `null` row,
+both detail layouts for field work and for Offsite (Home), office work showing
+no note, HTML escaping of the typed place, and source checks that no surface
+re-introduces a hard-coded `Offsite (Home)` test or heading.

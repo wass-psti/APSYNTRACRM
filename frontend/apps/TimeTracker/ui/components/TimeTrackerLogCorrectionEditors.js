@@ -1,3 +1,4 @@
+import { timeTrackerLogNoteView } from "../../../../time-tracker-log.js";
 import {
   h, Fragment, AdminForm, grid, section, inputField, selectField,
   textField, recordContext, locations
@@ -25,10 +26,12 @@ function GpsFields({ record, kind, bulk, reference }) {
     h("div", { className: "tt-admin-grid tt-admin-grid-three" }, number("Latitude", "latitude", -90, 90), number("Longitude", "longitude", -180, 180), number("Accuracy (m)", "accuracy", 0, 100000)),
     !reference && h("p", null, "Changed coordinates are stored as administrative corrections, not browser-captured GPS."));
 }
-/** CP-TT-LOG-03: offsite note correction (HR / System Admin); changes appear in the log's Activity. */
+/** CP-TT-LOG-03: note correction (HR / System Admin); changes appear in the log's Activity.
+ *  CP-TT-FIELD-LOCATION-02: headed by what the note is for this work location. */
 function WorkNoteSection({ record }) {
-  return section("Offsite note",
-    textField("Work note shown on the log (leave empty to remove)", "workNote", String(record?.clockIn?.workNote ?? ""), { rows: 2, "data-tt-admin-work-note": "" }),
+  const note = timeTrackerLogNoteView({ location: record?.clockIn?.location });
+  return section(note.label,
+    textField("Note shown on the log (leave empty to remove)", "workNote", String(record?.clockIn?.workNote ?? ""), { rows: 2, "data-tt-admin-work-note": "" }),
     h("p", null, "Only HR and System Admin can change this note. The previous note and who changed it appear in the log's Activity."));
 }
 function TimeCorrection({ editor, busy, error }) {
@@ -153,6 +156,6 @@ export function OjtAttendanceEditor({ editor, busy, error }) {
       h(Fragment, null,
         section("Employee and attendance", grid(display("Employee", record.name), selectField("Work location", "location", locations(TT_LOCATIONS), record.location, { required: false }), display("Department", "OJT"), display("Attendance status", active ? "Active" : "Completed")), h("p", null, "OJT identity and department are fixed. Adding a Clock-Out time completes an active session; completed sessions cannot be reopened through this editor.")),
         section("Clock-In correction", grid(clockIn)), section("Clock-Out correction", grid(clockOut), h("p", null, "Original browser GPS is retained unchanged; an administrator-entered Clock-Out never fabricates GPS evidence.")),
-        section("Work details", textField("Work note", "workNote", record.workNote || "", { rows: 3 }))),
+        section("Work details", textField(timeTrackerLogNoteView(record).label, "workNote", record.workNote || "", { rows: 3 }))),
     section("Correction reason", textField("Reason for the change", "reason", "", { rows: 3, required: true, placeholder: "Why are these values being corrected?" })));
 }
