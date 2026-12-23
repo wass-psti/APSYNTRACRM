@@ -1,0 +1,82 @@
+/** Board tooltip coverage.
+ * The board markup carries `data-aps-board-tip` on dozens of controls, but the
+ * attribute is inert without the shared engine in collaboration/people.js.
+ * These checks keep the engine installed and keep the anchors that the engine
+ * has no other way to reach from silently losing their labels again.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {renderBoardCollapsedRollup} from '../presentation/group-rollups.js';
+import {renderTeamBoardQuickActions} from '../presentation/team-board-header.js';
+
+const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+
+test('the shared tooltip engine is exported and self-installs on import',()=>{
+ const source=read('../collaboration/people.js');
+ assert.match(source,/export function installBoardHeaderQuickActions/);
+ assert.match(source,/\ninstallBoardHeaderQuickActions\(\);\s*$/);
+ // Hover, keyboard focus and dismissal must all be wired, or the tooltip
+ // becomes mouse-only and fails keyboard access.
+ for(const event of ['pointerover','pointerout','focusin','focusout','scroll','keydown']){
+  assert.ok(source.includes("addEventListener('"+event+"'"),event);
+ }
+ assert.match(source,/doc\.__apsBoardQuickActionsInstalled/,'install must stay idempotent');
+});
+
+test('touch pointers do not raise a tooltip over the control being tapped',()=>{
+ assert.match(read('../collaboration/people.js'),/if\(e\.pointerType==='touch'\)return;/);
+});
+
+test('board header quick actions are labelled and the discussion surface is reachable',()=>{
+ const html=renderTeamBoardQuickActions('Clive Owen N. Delima','CD');
+ assert.ok(html.includes('data-aps-board-tip="Add to board discussion"'));
+ assert.ok(html.includes('data-aps-board-tip="View activity log"'));
+ assert.ok(html.includes('data-aps-board-local="discussion"'),'engine hook for the discussion drawer');
+ assert.doesNotMatch(html,/disabled/,'the local discussion preview is reachable');
+});
+
+test('invite rows explain ownership and why removal is unavailable',()=>{
+ const source=read('../collaboration/invite.js');
+ assert.match(source,/is an owner of this board/);
+ assert.match(source,/Board owners cannot be removed here/);
+ assert.match(source,/Your own access cannot be removed here/);
+ assert.ok(source.includes('data-aps-board-tip="Remove board access"'));
+ // The blocked control stays focusable so the reason is reachable by keyboard.
+ assert.match(source,/aps-invite-remove-placeholder" tabindex="0"/);
+});
+
+test('collapsed group rollups offer Expand group only on ordinary boards',()=>{
+ const columns=[{key:'record',title:'Item'},{key:'status',title:'Status'}];
+ const args={detail:{board:{}},items:[],columns,layout:{visible:['record','status']},
+  complete:true,groupId:'g1',groupTitle:'Test Group 4',itemCount:4};
+ assert.ok(renderBoardCollapsedRollup({...args,showColumnLabels:true})
+  .includes('data-aps-board-tip="Expand group"'));
+ assert.doesNotMatch(renderBoardCollapsedRollup({...args,showColumnLabels:false}),
+  /data-aps-board-tip/,'application-managed boards keep their own presentation');
+});
+
+test('the add-column control is labelled and uses a drawn icon, not a glyph',()=>{
+ const source=read('../presentation/presentation.js');
+ assert.ok(source.includes('data-aps-board-tip="Add column"'));
+ assert.match(source,/class="mb111-add-icon"/);
+});
+
+test('group headings and subitem toggles carry their board tooltips',()=>{
+ const source=read('../../app.js');
+ assert.match(source,/data-aps-board-tip="'\+\(collapsed\?'Expand group':'Collapse group'\)\+'"/);
+ assert.ok(source.includes('data-aps-board-tip="Expand subitems"'));
+});
+
+test('the board info panel can open the signed creator profile',()=>{
+ const source=read('../../app.js');
+ assert.ok(read('../presentation/board-title-info.js').includes('data-action="board-creator-profile"'));
+ assert.ok(source.includes("case 'board-creator-profile':"),'the panel action is handled');
+ const handler=source.slice(source.indexOf("case 'board-creator-profile':"),
+  source.indexOf("case 'board-share-preview':"));
+ // Access is re-authorized against the live signed board before the dialog opens.
+ assert.match(handler,/await db\.allowed\(boardId,'view'\)!==true/);
+ assert.match(handler,/state\.board\.board\.created_by===creatorId/);
+ assert.match(handler,/mb101Profile/,'a revoked viewer must lose the open dialog');
+ assert.doesNotMatch(handler,/db\.(update|insert|delete|rpc)\(/,'the profile dialog is read-only');
+});

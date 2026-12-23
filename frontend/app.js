@@ -575,6 +575,8 @@ function timeTrackerWorkNoteScope(internId=''){
   boardId:state.boardId,internId};
 }
 let teamsController=null;
+// Where to return when Teams is opened from a board creator profile.
+let teamsReturnRoute=null;
 // Demand-load a read-only organizational reference for eligible module views.
 // The two existing RPCs independently enforce CRM and TimeTracker authority.
 async function loadOrganizationalReference(){
@@ -620,7 +622,8 @@ async function ensureTeamsController(){
      throw Error('Canonical department editor unavailable in this workspace.');
     return timeTracker.assignEmployeeDepartment(boardId,userId,department);
    },
-   onClose:()=>{location.hash='#/overview';},
+   onClose:()=>{const back=teamsReturnRoute;teamsReturnRoute=null;
+   location.hash=back?.userId===auth.userId&&back?.workspaceId===state.context?.workspace_id?back.hash:'#/overview';},
    onToast:(message,failed=false)=>toast(message,failed)});
  return teamsController;
 }
@@ -2697,7 +2700,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   };
   cell.record='<button class="board-item-open" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+(teamDesign?' updates':' details')+'"'+(teamDesign&&boardUpdateCount(detail,item.id)?' aria-description="'+e(boardUpdateCount(detail,item.id))+' updates"':'')+'>'+(teamDesign?teamBoardRowDetailIcon()+'<span class="bu-row-count" data-board-update-count="'+e(item.id)+'" '+(!boardUpdateCount(detail,item.id)||boardUpdateCount(detail,item.id)==='0'?'hidden':'')+' aria-label="'+e(boardUpdateCount(detail,item.id)||'')+' updates">'+e(boardUpdateCount(detail,item.id)==='0'?'':boardUpdateCount(detail,item.id))+'</span>':'▥')+'</button> '+
    display('record','<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>');
-  if(teamDesign&&!item.archived_at)cell.record+='<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" title="Expand subitems">'+teamBoardIcon('chevron-down')+'</button>';
+  if(teamDesign&&!item.archived_at)cell.record+='<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" data-aps-board-tip="Expand subitems" data-aps-board-tip-side="top">'+teamBoardIcon('chevron-down')+'</button>';
   cell.status=display('status','<span class="status '+statusClass(item.status)+'">'+e(item.status||'Planned')+'</span>');
   cell.owner=display('owner',boardReadableCell(item.assignee_id,{data_type:'people'},detail));
   cell.due=display('due',boardReadableCell(item.due_date,{data_type:'date'},detail));
@@ -3034,7 +3037,7 @@ function groupHeading(group,count){
  }
  return '<div class="group-heading'+(collapsed?' is-collapsed':'')+(showOrdinaryCounts?' r143e5-group-heading mb122-group-heading mb123-group-heading'+(!hoverOnly||state.board?.pagination?.has_more===true?'':' r143e5-hover-count'):'')+'" data-group-id="'+id+
   '" data-group-collapsed="'+collapsed+'"'+(showOrdinaryCounts?' data-board-reference-tone="'+tone+'"':'')+accent+'>'+
-  localMenu+'<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(showOrdinaryCounts?teamBoardIcon(collapsed?'chevron-right':'chevron-down'):(collapsed?'▸':'▾'))+'</button><h3>'+displayTitle+'</h3>'+
+  localMenu+'<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group"'+(showOrdinaryCounts?' data-aps-board-tip="'+(collapsed?'Expand group':'Collapse group')+'" data-aps-board-tip-side="top"':'')+'>'+(showOrdinaryCounts?teamBoardIcon(collapsed?'chevron-right':'chevron-down'):(collapsed?'▸':'▾'))+'</button><h3>'+displayTitle+'</h3>'+
   (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">✎ <span>Edit name</span></button>':'')+
   (state.board?.pagination?.loaded===true?'<small>'+e(groupCountLabel)+'</small>':'')+
   (!showOrdinaryCounts&&state.edit?'<details class="board-group-actions"><summary aria-label="Actions for '+displayTitle+
@@ -4333,6 +4336,7 @@ let disposeTeamPins=null;
 function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(root);}
 function render(){
  refreshNotificationScope();
+ if(modal?.dataset.mb101Profile&&!modal.mb101Authorized?.())hideModal();
  if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();
  closeTeamSubitems();
  if(!PROJECT_LEADS_ENABLED||!auth.isSignedIn||state.view!==PROJECT_LEADS_SECTION||state.workspaceTransitionPending||state.context?.user_id!==auth.userId||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID)syncProjectLeads();
@@ -9940,7 +9944,7 @@ async function onRoute(){
  }
  if(parts[0]!==DDA_ROUTE_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncDda();
  if(parts[0]!=='order-intake')clearOrderIntake();
- if(parts[0]!=='user-role-management')teamsController?.unmount();
+ if(parts[0]!=='user-role-management'){teamsController?.unmount();teamsReturnRoute=null;}
  state.ttStandalone=false;state.frtStandalone=false;state.tlStandalone=false;state.fuelTrackStandalone=false;state.fuelTransStandalone=false;
  if(parts[0]!=='tradelink'){
   state.tradeLinkModuleRole='';
@@ -14779,6 +14783,40 @@ async function action(name,button){
    toast('Board link copied. Existing permissions still apply.');
   }catch{toast('Board link could not be copied.',true);}
   break;
+ }
+ /* Board Info panel -> "Created by" opens the signed creator profile.
+  * Everything is re-checked against the live signed board detail: the actor,
+  * the workspace, the board and the recorded creator must still match, and
+  * `view` access is re-authorized before the module is loaded. The dialog is
+  * read-only; it performs no writes and requests no extra user records.
+  */
+ case 'board-creator-profile':{
+  if(!auth.isSignedIn||state.view!=='board'||state.context?.user_id!==auth.userId||state.board?.board?.id!==state.boardId)break;
+  const boardId=state.boardId,workspaceId=state.context.workspace_id,userId=auth.userId,creatorId=state.board.board.created_by;
+  const current=()=>auth.isSignedIn&&auth.userId===userId&&state.context?.user_id===userId&&
+   state.context?.workspace_id===workspaceId&&state.view==='board'&&state.boardId===boardId&&
+   state.board?.board?.id===boardId&&state.board.board.workspace_id===workspaceId&&
+   state.board.board.created_by===creatorId;
+  if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
+  const {creatorProfileModel,renderCreatorProfile,bindCreatorProfile}=await import('./board/presentation/creator-profile.js');
+  if(!current())break;
+  const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
+  const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
+  root.querySelector('#mb-board-info')?.hidePopover?.();hideModal();
+  modal=document.createElement('div');modal.className='mb101-backdrop';modal.dataset.mb101Profile='true';
+  const view=modal;
+  view.mb101Authorized=()=>current()&&normalizeBoardPeople(state.board,{boardId,workspaceId}).people.some(p=>p.id===creatorId);
+  view.innerHTML=renderCreatorProfile(profile);document.body.append(view);
+  bindCreatorProfile(view,{
+   authorized:()=>modal===view&&view.mb101Authorized(),
+   exploreTeams:()=>{
+    if(modal!==view||!view.mb101Authorized())return;
+    teamsReturnRoute={hash:location.hash,userId,workspaceId};
+    hideModal();location.hash='#/user-role-management';
+   },
+   close:()=>{if(modal===view){hideModal();root.querySelector('.mb-title-trigger')?.focus();}}
+  });
+  void mountAvatarImages(view,profileAvatarClient,null,null);break;
  }
  case 'board-share-preview':{
   if(!auth.isSignedIn||!state.context||!state.board?.board||!state.boardId)break;

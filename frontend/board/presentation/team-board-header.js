@@ -28,11 +28,17 @@ export function renderTeamBoardHeader(board) {
     '<p class="mb-info-description">' + description + '</p></section></div>';
 }
 
-/** The local discussion surface was a preview. Do not advertise a live inbox. */
+/** The discussion surface is still a LOCAL PREVIEW: opening it composes and
+ * renders drafts in the browser only. It does not publish, send or persist
+ * anything, and the drawer states that inline. No live inbox is advertised.
+ * The button is handled by installBoardHeaderQuickActions in
+ * ../collaboration/people.js via data-aps-board-local="discussion".
+ */
 export function renderTeamBoardQuickActions(actorName,initials) {
  return '<div class="aps-board-quick-actions" role="group" aria-label="Board quick actions">'+
-  '<button type="button" class="aps-board-quick-action" disabled aria-label="Board discussion not connected" title="Board discussion is not connected to a signed service">'+
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'+lucideMarkup('message-circle')+'</svg></button>'+
-  '<button type="button" class="aps-board-quick-action aps-board-activity-avatar" data-action="board-activity" aria-label="View activity log" title="View activity log for '+escape(actorName)+'">'+
+  '<button type="button" class="aps-board-quick-action" data-aps-board-local="discussion" data-aps-board-tip="Add to board discussion" aria-label="Add to board discussion">'+
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'+lucideMarkup('message-circle')+'</svg>'+
+  '<span class="aps-board-quick-dot" aria-hidden="true"></span></button>'+
+  '<button type="button" class="aps-board-quick-action aps-board-activity-avatar" data-action="board-activity" data-aps-board-tip="View activity log" aria-label="View activity log for '+escape(actorName)+'">'+
   '<span class="aps-board-self-avatar r143e5-activity-initials" aria-hidden="true">'+escape(initials)+'</span></button></div>';
 }

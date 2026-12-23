@@ -38,21 +38,29 @@ function avatar(person){
  return '<span class="aps-invite-avatar" aria-hidden="true">'+
   avatarImageMarkup(initials(person.name),{path,userId:path?person.id:null})+'</span>';
 }
+const xIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+const crownIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m3 7 5 4 4-6 4 6 5-4-2 12H5z"/></svg>';
 function personLine(person,{canRemove=false,highlight=false,currentUserId=null}={}){
  const role=person.role;
+ const removable=canRemove&&person.id!==currentUserId&&(role==='viewer'||role==='editor');
+ // Why removal is unavailable, shown on the disabled control so the rule is
+ // discoverable. Presentation only: the server still authorizes every revoke.
+ const reason=role==='owner'?'Board owners cannot be removed here':
+  person.id===currentUserId?'Your own access cannot be removed here':
+  'Only authorized board managers can remove eligible members';
  return '<div class="aps-invite-person'+(highlight?' is-new':'')+'">'+
   avatar(person)+
   '<div class="aps-invite-person-copy"><strong>'+esc(person.name)+'</strong>'+
   '<small>'+esc(role==='owner'?'Board owner':'Board '+cap(role))+'</small></div>'+
   '<span class="aps-invite-role" title="Role changes require a separately authorized server operation">'+cap(role)+'</span>'+
-  '<span class="aps-invite-crown'+(role==='owner'?' is-owner':'')+'" aria-label="'+
-  (role==='owner'?'Board owner':'Member')+'" title="'+
-  (role==='owner'?'Board owner':'Owner promotion is not available')+'">♛</span>'+
-  (canRemove&&person.id!==currentUserId&&(role==='viewer'||role==='editor')?
+  (role==='owner'?
+   '<span class="aps-invite-crown is-owner" tabindex="0" aria-label="Board owner" data-aps-board-tip-side="top" data-aps-board-tip="'+esc(person.name+' is an owner of this board')+'">'+crownIcon+'</span>':
+   '<span class="aps-invite-crown" aria-hidden="true"></span>')+
+  (removable?
    '<button type="button" class="aps-invite-remove" data-aps-invite-revoke="'+esc(person.id)+
-   '" aria-label="Remove '+esc(person.name)+' from this board" title="'+
-   (person.id===currentUserId?'Remove your own access':'Remove viewer access')+'">×</button>':
-   '<span class="aps-invite-remove-placeholder" aria-hidden="true"></span>')+'</div>';
+   '" aria-label="Remove '+esc(person.name)+' from this board" data-aps-board-tip-side="top" data-aps-board-tip="Remove board access">'+xIcon+'</button>':
+   '<span class="aps-invite-remove-placeholder" tabindex="0" aria-label="'+esc(reason)+'" data-aps-board-tip-side="top" data-aps-board-tip="'+esc(reason)+'">'+
+   '<button type="button" class="aps-invite-remove" disabled aria-label="Remove unavailable">'+xIcon+'</button></span>')+'</div>';
 }
 function highlight(value,q){
  const name=String(value||''),i=name.toLocaleLowerCase().indexOf(q.toLocaleLowerCase());

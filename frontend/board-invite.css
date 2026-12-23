@@ -71,7 +71,13 @@ html[data-aps-monday-theme="dark"] .aps-invite-overlay{--invite-bg:#292a2e;--inv
 .aps-invite-crown.is-owner{color:#147deb;opacity:1}
 .aps-invite-remove,.aps-invite-remove-placeholder{width:27px;height:27px;flex:none;display:grid;place-items:center}
 .aps-invite-remove{border:0;background:transparent;color:var(--invite-muted);border-radius:5px;cursor:pointer;font-size:20px}
-.aps-invite-remove:hover{background:var(--invite-hover);color:var(--invite-text)}
+.aps-invite-remove:not(:disabled):hover{background:var(--invite-hover);color:var(--invite-text)}
+/* Removal is blocked for owners, for your own row, and without manage rights.
+   The control stays visible so the board tooltip can explain why. */
+.aps-invite-remove:disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
+.aps-invite-remove-placeholder{cursor:not-allowed}
+/* Fixed box so owner and non-owner rows keep the same column alignment. */
+.aps-invite-crown{display:grid;place-items:center;flex:none;width:26px;height:26px}
 .aps-invite-footer{padding:11px 30px 22px;flex:none;border-top:1px solid var(--invite-border)}
 .aps-invite-request{width:100%;min-height:36px;margin:5px 0;padding:8px 10px;border:1px solid var(--invite-border);color:var(--invite-text);border-radius:5px;background:transparent;font-size:12px;cursor:pointer}
 .aps-invite-request:hover{background:var(--invite-hover)}

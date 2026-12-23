@@ -6,6 +6,7 @@
  */
 import {validUuid} from '../../data.js';
 import {avatarImageMarkup} from '../../profile-avatar.js';
+import {openBoardDiscussion} from '../presentation/board-discussion.js';
 
 const MAX_PEOPLE=300,
   MAX_NAME=180;
@@ -139,9 +140,34 @@ export function boardInviteControl(people){
   '<button type="button" class="aps-board-invite-open" data-action="board-share-preview"'+
   ' aria-label="Invite people to this board. '+(count===null?'Member count unavailable':count+' directly assigned members')+'">'+
   'Invite <span aria-hidden="true">/</span> <span data-board-invite-count>'+ (count===null?'—':count)+'</span></button>'+
-  '<button type="button" class="aps-board-invite-link" data-action="board-copy-link"'+
-  ' aria-label="Copy current board link (does not grant access)" title="Copy board link — existing permissions still apply">'+
+  '<button type="button" class="aps-board-invite-link" data-action="board-copy-link" data-aps-board-tip="Copy Link"'+
+  ' aria-label="Copy current board link (does not grant access)">'+
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'+
   '<path d="M10 13a5 5 0 0 0 7 .5l2.5-2.5a5 5 0 0 0-7-7L11 5.5"/>'+
   '<path d="M14 11a5 5 0 0 0-7-.5L4.5 13a5 5 0 0 0 7 7L13 18.5"/></svg></button></div>';
 }
+
+
+/* Shared board tooltip engine.
+ * Renders the single `.aps-board-quick-tooltip` node used by every
+ * `data-aps-board-tip` anchor on the board (toolbar, column headers, group
+ * headings, invite dialog, quick actions). Hover and keyboard focus both open
+ * it; touch pointers are ignored so taps are not shadowed by a tooltip.
+ * `data-aps-board-tip-side` may request top/left/right placement; the engine
+ * still flips or clamps to stay inside the viewport. No network access and no
+ * authorization decisions are made here.
+ */
+export function installBoardHeaderQuickActions(doc=globalThis.document){
+ if(!doc||doc.__apsBoardQuickActionsInstalled)return;doc.__apsBoardQuickActionsInstalled=true;
+ const win=doc.defaultView;let tip=null,anchor=null,descriptionObserver=null;
+ const ensure=()=>{if(tip||!doc.body)return tip;tip=doc.createElement('div');tip.className='aps-board-quick-tooltip';tip.hidden=true;tip.setAttribute('role','tooltip');doc.body.append(tip);return tip;};
+ const hide=()=>{descriptionObserver?.disconnect();descriptionObserver=null;if(tip){tip.removeAttribute('data-column-description');if(tip.matches(':popover-open'))tip.hidePopover();tip.removeAttribute('popover');tip.hidden=true;tip.removeAttribute('data-visible');}anchor=null;};
+ const show=el=>{const text=el?.dataset?.apsBoardTip;if(!text||!doc.body)return;anchor=el;const node=ensure();descriptionObserver?.disconnect();descriptionObserver=null;const isDescription=el.classList.contains('mb118-column-info');node.toggleAttribute('data-column-description',isDescription);if(isDescription&&win?.MutationObserver){descriptionObserver=new win.MutationObserver(()=>{if(anchor===el&&!el.isConnected)hide();});descriptionObserver.observe(doc.body,{childList:true,subtree:true});}node.textContent=text;node.hidden=false;node.setAttribute('data-visible','');if(el.closest('.mb91-list:popover-open,.mb126-group-submenu:popover-open')){node.setAttribute('popover','manual');if(!node.matches(':popover-open'))node.showPopover();}else if(node.hasAttribute('popover')){if(node.matches(':popover-open'))node.hidePopover();node.removeAttribute('popover');}const r=el.getBoundingClientRect();const tr=node.getBoundingClientRect();const margin=8,gap=10;let x=r.left+(r.width-tr.width)/2;let y=r.bottom+gap;let side='bottom';if((el.dataset.apsBoardTipSide==='top'||el.classList.contains('mb-board-options-trigger')||el.closest('.board-customize-toolbar')||y+tr.height+margin>win.innerHeight)&&r.top-tr.height-gap>=margin){y=r.top-tr.height-gap;side='top';}if(el.dataset.apsBoardTipSide==='right'&&r.right+tr.width+gap<=win.innerWidth-margin){x=r.right+gap;y=Math.max(margin,Math.min(r.top+(r.height-tr.height)/2,win.innerHeight-tr.height-margin));side='right';}if(el.dataset.apsBoardTipSide==='left'&&r.left-tr.width-gap>=margin){x=r.left-tr.width-gap;y=Math.max(margin,Math.min(r.top+(r.height-tr.height)/2,win.innerHeight-tr.height-margin));side='left';}x=Math.max(margin,Math.min(x,win.innerWidth-tr.width-margin));node.style.left=`${Math.round(x)}px`;node.style.top=`${Math.round(y)}px`;node.dataset.side=side;node.style.setProperty('--quick-tip-arrow',Math.max(8,Math.min(tr.width-8,r.left+r.width/2-x))+'px');};
+ doc.addEventListener('pointerover',e=>{if(e.pointerType==='touch')return;const el=e.target.closest?.('[data-aps-board-tip]');if(el){if(anchor!==el||tip?.hidden||tip?.textContent!==el.dataset.apsBoardTip)show(el);}else if(anchor&&!e.target.closest?.('.aps-board-quick-tooltip'))hide();},true);
+ doc.addEventListener('pointerout',e=>{const el=e.target.closest?.('[data-aps-board-tip]');if(el&&(!e.relatedTarget||(!el.contains(e.relatedTarget)&&!e.relatedTarget.closest?.('.aps-board-quick-tooltip'))))hide();},true);
+ doc.addEventListener('focusin',e=>{const el=e.target.closest?.('[data-aps-board-tip]');if(el)show(el);},true);
+ doc.addEventListener('focusout',e=>{if(e.target.closest?.('[data-aps-board-tip]'))hide();},true);
+ doc.addEventListener('scroll',hide,true);doc.addEventListener('keydown',e=>{if(e.key==='Escape'){hide();if(e.target.closest?.('.mb91-select.is-open'))return;for(const menu of doc.querySelectorAll('details[name="mb-board-toolbar"][open]'))menu.open=false;}},true);win?.addEventListener('resize',()=>{if(anchor)show(anchor);});
+ doc.addEventListener('click',e=>{for(const menu of doc.querySelectorAll('details[name="mb-board-toolbar"][open]'))if(!menu.contains(e.target)||e.target.closest?.('[data-action]'))menu.open=false;const description=e.target.closest?.('.mb118-column-info');if(description){show(description);return;}if(e.target.closest?.('[data-aps-board-tip]'))hide();else if(anchor?.classList.contains('mb118-column-info'))hide();const btn=e.target.closest?.('[data-aps-board-local="discussion"]');if(!btn)return;openBoardDiscussion(doc);},true);
+}
+installBoardHeaderQuickActions();
