@@ -497,14 +497,17 @@ try {
   await disposeScreen();
 
   await mountScreen(signedRequests);
-  assert.match(await page.locator(".ft3-app-body").innerText(), /Verified signed data/);
+  assert.match(await page.locator(".ft3-app-body").innerText(), /existing administrator read/);
   assert.match(await page.locator(".ft3-app-body").innerText(), /React Requestor/);
-  assert.equal(await page.locator(".ft3-request-stat").count(), 6);
-  assert.equal(await page.locator(".ft3-request-scope .ft3-request-filter").count(), 2);
-  assert.equal(await page.locator('.ft3-request-filters[aria-label="Request status filters"] .ft3-request-filter').count(), 6);
-  assert.equal(await page.locator(".ft3-request-row").count(), 25);
-  assert.match(await page.locator(".ft3-request-detail").innerText(), /Cebu City/);
+  assert.equal(await page.locator(".ftx-stat").count(), 4);
+  assert.equal(await page.locator('[data-action="ft3-signed-request-scope"]').count(), 2);
+  assert.equal(await page.locator('[aria-label="Request status filters"] button').count(), 6);
+  assert.equal(await page.locator(".ftx-log-row").count(), 25);
+  assert.match(await page.locator(".ftx-detail").innerText(), /Cebu City/);
   assert.equal(await page.locator("#ft3-signed-request-search").count(), 1);
+  assert.equal(await page.getByLabel("Submitted from").count(), 1);
+  assert.equal(await page.getByLabel("Submitted to").count(), 1);
+  assert.equal(await page.locator('[data-action="ft3-signed-request-period"]').count(), 4);
   assert.equal(await page.locator('[data-action="ft3-signed-request-more"]').count(), 1);
   await page.locator("#ft3-signed-request-search").fill("React Requestor");
   await page.waitForFunction(
@@ -516,8 +519,8 @@ try {
     search: "React Requestor",
     expandedId: null,
   }));
-  assert.equal(await page.locator(".ft3-request-row").count(), 1);
-  assert.match(await page.locator(".ft3-request-row").innerText(), /React Requestor/);
+  assert.equal(await page.locator(".ftx-log-row").count(), 1);
+  assert.match(await page.locator(".ftx-log-row").innerText(), /React Requestor/);
 
   await page.locator('[data-action="ft3-signed-request-status"][data-status="submitted"]').click();
   await page.waitForFunction(
@@ -530,9 +533,10 @@ try {
     expandedId: null,
   };
   await mountScreen(makeScreen("requests", true, signedSubmittedFilters));
-  assert.equal(await page.locator(".ft3-request-row").count(), 12);
+  assert.equal(await page.locator(".ftx-log-row").count(), 12);
+  assert.equal(await page.locator(".ftx-log-row .ftx-pill").count(), 12);
   assert.ok(
-    (await page.locator(".ft3-signed-status-submitted").allTextContents())
+    (await page.locator(".ftx-log-row .ftx-pill").allTextContents())
       .every((value) => value === "Pending Approval"),
   );
 
@@ -548,22 +552,22 @@ try {
     expandedId: null,
   };
   await mountScreen(makeScreen("requests", true, signedOldestFilters));
-  assert.match(await page.locator(".ft3-request-row").first().innerText(), /FuelTrack Requestor 30/);
+  assert.match(await page.locator(".ftx-log-row").first().innerText(), /FuelTrack Requestor 30/);
 
-  await page.locator('.ft3-request-view[data-id="' + oldestRequestId + '"]').click();
+  await page.locator('.ftx-chevron[data-id="' + oldestRequestId + '"]').click();
   await page.waitForFunction(
     () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-signed-request-expand"),
   );
   const signedExpandedFilters = { ...signedOldestFilters, expandedId: oldestRequestId };
   await mountScreen(makeScreen("requests", true, signedExpandedFilters));
-  assert.match(await page.locator(".ft3-request-detail").innerText(), /Fuel Attendant/);
+  assert.match(await page.locator(".ftx-detail").innerText(), /Fuel Attendant/);
 
   await page.locator('[data-action="ft3-signed-request-more"]').click();
   await page.waitForFunction(
     () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-signed-request-more"),
   );
   await mountScreen(makeScreen("requests", true, { ...signedExpandedFilters, limit: 50 }));
-  assert.equal(await page.locator(".ft3-request-row").count(), 30);
+  assert.equal(await page.locator(".ftx-log-row").count(), 30);
   assert.equal(await page.locator('[data-action="ft3-signed-request-more"]').count(), 0);
   await assertResponsive("Signed request registry");
   checks += 18;
@@ -614,9 +618,9 @@ try {
   assert.equal(vehiclePayload.details.odometer, 12000);
   assert.equal(vehiclePayload.details.distance, 18.5);
 
-  assert.equal(await page.locator(".ft3-new-submit").isDisabled(), false);
-  assert.equal(await page.locator(".ft3-new-next-steps li").count(), 3);
-  await page.locator("#ft3-mode-container").check();
+  assert.equal(await page.locator(".ftx-submit").isDisabled(), false);
+  assert.equal(await page.locator(".ftx-progress li").count(), 3);
+  await page.locator('label[for="ft3-mode-container"]').click();
   assert.equal(await page.locator("#ft3-quantity option").count(), 12);
   assert.equal(await page.locator("#ft3-quantity").getAttribute("name"), "ft3-quantity");
   assert.equal(await page.locator("#ft3-custom-count").getAttribute("name"), "customCount");
@@ -633,7 +637,7 @@ try {
   assert.equal(await page.locator("#ft3-container-purpose").count(), 1);
   assert.equal(await page.locator("#ft3-custom-count").count(), 1);
   await page.locator("#ft3-quantity").selectOption("custom");
-  assert.equal(await page.locator(".ft3-new-custom-count").isVisible(), true);
+  assert.equal(await page.locator("#ft3-custom-count").isVisible(), true);
   await page.locator("#ft3-custom-count").fill("12");
   await page.locator("#ft3-responsible").selectOption({ index: 1 });
   await page.locator("#ft3-container-purpose").fill("Controlled React container request acceptance");
@@ -651,7 +655,7 @@ try {
   assert.equal(containerPayload.details.responsiblePerson, containerValues["ft3-responsible"]);
   assert.equal(containerPayload.details.purpose, "Controlled React container request acceptance");
 
-  await page.locator("#ft3-mode-vehicle").check();
+  await page.locator('label[for="ft3-mode-vehicle"]').click();
   assert.equal(await page.locator("#ft3-custom-count").inputValue(), "12");
   assert.equal(await page.locator("#ft3-quantity").inputValue(), "custom");
   assert.equal(await page.locator("#ft3-responsible").inputValue(), containerValues["ft3-responsible"]);
@@ -661,9 +665,9 @@ try {
   assert.equal(await page.locator("#ft3-plate").inputValue(), selectedPlate);
   assert.equal(await page.locator("#ft3-quantity").count(), 1);
   assert.equal(await page.locator("#ft3-quantity").isVisible(), false);
-  assert.equal(await page.locator(".ft3-receipt-action").count(), 2);
+  assert.equal(await page.locator(".ftx-receipt-link").count(), 2);
   assert.deepEqual(
-    await page.locator(".ft3-receipt-action").evaluateAll((links) =>
+    await page.locator(".ftx-receipt-link").evaluateAll((links) =>
       links.map((link) => link.getAttribute("href")),
     ),
     ["#/fueltrack/lightfuels", "#/fueltrack/lightfuels"],
@@ -686,8 +690,8 @@ try {
 
   await mountScreen(boardNewRequest);
   assert.equal(await page.locator("#ft3-new-request-form").count(), 0);
-  assert.equal(await page.locator(".ft3-new-submit").isDisabled(), true);
-  assert.match(await page.locator(".ft3-new-submit").innerText(), /connect signed service first/);
+  assert.equal(await page.locator(".ftx-submit").isDisabled(), true);
+  assert.match(await page.locator(".ftx-page-new-request").innerText(), /Requests cannot be saved until the connection succeeds/);
   assert.equal(await page.locator('[data-action="ft3-retry-backend"]').count(), 1);
   await assertResponsive("Board-only New Fuel Request");
   checks += 4;

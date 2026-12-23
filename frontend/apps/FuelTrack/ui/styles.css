@@ -2745,3 +2745,11 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ftx-detail-row > td { 
 #fueltrack-react-host .ft3-react-app .ft3-app-header.ft3-app-bar { flex-wrap: nowrap; }
 #fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-identity { margin-inline-start: auto; flex-wrap: nowrap; }
 #fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-brand { flex: 0 0 auto; }
+
+/* Preserve equal-sized, accessible refueling controls across viewports. */
+#fueltrack-react-host .ftx-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#fueltrack-react-host .ftx-quick button { min-height: 36px; padding-inline: 4px; }
+#fueltrack-react-host .ftx-dialog-foot button { flex: 1 1 0; min-height: 44px; }
+@media (max-width: 640px) {
+  #fueltrack-react-host .ftx-quick button { min-height: 44px; }
+}

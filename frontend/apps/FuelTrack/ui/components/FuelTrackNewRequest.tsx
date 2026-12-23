@@ -17,8 +17,8 @@ import {
  *
  * The form keeps the existing IDs, names and native submit event: the CRM's
  * delegated submit handler still owns validation, idempotency and the signed
- * RPC. Only the selected mode's fields are rendered, and the handler reads
- * fields by id for the checked mode, so the payload is unchanged.
+ * RPC. Inactive fields stay mounted but disabled to preserve drafts without
+ * participating in native validation or submission.
  */
 const PURPOSE_MIN = 10;
 const PURPOSE_MAX = 500;
@@ -147,7 +147,7 @@ function ReceiptRow() {
       <span className="ftx-field-label">Receipt Photo (Optional)</span>
       <div className="ftx-receipt-row" role="note">
         <FuelTrackIcon name="camera" />
-        <span>Capture the receipt after refueling — open the approved request in LightFuels.</span>
+        <span>Capture the receipt after refueling — open the approved request in <a className="ftx-receipt-link" href="#/fueltrack/lightfuels">LightFuels</a>.</span>
       </div>
     </div>
   );
@@ -155,11 +155,15 @@ function ReceiptRow() {
 
 export function FuelTrackNewRequest({ model }: { model: FuelTrackNewRequestModel | null }) {
   const [kind, setKind] = useState<Kind>("vehicle");
-  const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
+  const [draftProgress, setDraftProgress] = useState<Record<Kind, Progress>>({ vehicle: EMPTY_PROGRESS, container: EMPTY_PROGRESS });
+  const progress = draftProgress[kind];
+  const clearProgress = () => setDraftProgress({ vehicle: EMPTY_PROGRESS, container: EMPTY_PROGRESS });
   const [formKey, setFormKey] = useState(0);
 
   const refresh = useCallback((event: FormEvent<HTMLElement>) => {
-    setProgress(readProgress(event.currentTarget, kind));
+    if ((event.target as HTMLElement).matches('[name="ft3-fuel-mode"]')) return;
+    const next = readProgress(event.currentTarget, kind);
+    setDraftProgress((previous) => ({ ...previous, [kind]: next }));
   }, [kind]);
 
   if (!model) {
@@ -170,8 +174,8 @@ export function FuelTrackNewRequest({ model }: { model: FuelTrackNewRequestModel
     );
   }
 
-  const switchKind = (next: Kind) => { setKind(next); setProgress(EMPTY_PROGRESS); };
-  const reset = () => { setKind("vehicle"); setProgress(EMPTY_PROGRESS); setFormKey((key) => key + 1); };
+  const switchKind = (next: Kind) => setKind(next);
+  const reset = () => { setKind("vehicle"); clearProgress(); setFormKey((key) => key + 1); };
   const steps = kind === "vehicle"
     ? [{ key: "details", label: "Vehicle Details", done: progress.details },
        { key: "trip", label: "Trip Information", done: progress.trip },
@@ -219,7 +223,7 @@ export function FuelTrackNewRequest({ model }: { model: FuelTrackNewRequestModel
         className="ftx-form"
         onInput={refresh}
         onChange={refresh}
-        onReset={() => { setKind("vehicle"); setProgress(EMPTY_PROGRESS); }}
+        onReset={() => { setKind("vehicle"); clearProgress(); }}
       >
         <section className="ftx-form-section" role="group" aria-label="Select Refuel Type">
           <h3>Select Refuel Type</h3>
@@ -231,8 +235,7 @@ export function FuelTrackNewRequest({ model }: { model: FuelTrackNewRequestModel
           </div>
         </section>
 
-        {kind === "vehicle" ? (
-          <>
+        <fieldset disabled={kind !== "vehicle"} hidden={kind !== "vehicle"} style={{ display: kind === "vehicle" ? "contents" : "none" }}>
             <Section number={1} title="Vehicle Details">
               <SelectField id="ft3-plate" label="Plate Number" icon="gauge" placeholder="Select plate number" options={FUELTRACK_PLATE_OPTIONS} />
               <SelectField id="ft3-owner" label="Vehicle Owner" icon="user" placeholder="Select owner" options={FUELTRACK_PERSON_OPTIONS} />
@@ -244,28 +247,24 @@ export function FuelTrackNewRequest({ model }: { model: FuelTrackNewRequestModel
               <TextField id="ft3-distance" label="Distance (km)" icon="ruler" type="number" min={0} step="any" placeholder="0" wide />
             </Section>
             <Section number={3} title="Justification">
-              <PurposeField id="ft3-purpose" name="purpose" length={progress.purposeLength} />
+              <PurposeField id="ft3-purpose" name="purpose" length={draftProgress.vehicle.purposeLength} />
               <ReceiptRow />
             </Section>
-          </>
-        ) : (
-          <>
+        </fieldset>
+        <fieldset disabled={kind !== "container"} hidden={kind !== "container"} style={{ display: kind === "container" ? "contents" : "none" }}>
             <Section number={1} title="Container Details">
               <SelectField id="ft3-quantity" label="Number of Containers" icon="box" placeholder="Select quantity" options={FUELTRACK_CONTAINER_OPTIONS} customCount />
               <SelectField id="ft3-responsible" label="Responsible Person" icon="users" placeholder="Select person" options={FUELTRACK_PERSON_OPTIONS} />
-              {progress.custom ? (
-                <div className="ftx-field is-wide">
+                <div className="ftx-field is-wide" hidden={!draftProgress.container.custom} style={{ display: draftProgress.container.custom ? undefined : "none" }}>
                   <FieldLabel htmlFor="ft3-custom-count" label="Custom number of containers" required />
-                  <Input id="ft3-custom-count" name="customCount" type="number" min={1} max={10000} step={1} inputMode="numeric" placeholder="Enter quantity" aria-required="true" />
+                  <Input id="ft3-custom-count" name="customCount" disabled={!draftProgress.container.custom} type="number" min={1} max={10000} step={1} inputMode="numeric" placeholder="Enter quantity" aria-required="true" />
                 </div>
-              ) : null}
             </Section>
             <Section number={2} title="Justification">
-              <PurposeField id="ft3-container-purpose" name="containerPurpose" length={progress.purposeLength} />
+              <PurposeField id="ft3-container-purpose" name="containerPurpose" length={draftProgress.container.purposeLength} />
               <ReceiptRow />
             </Section>
-          </>
-        )}
+        </fieldset>
 
         <Button variant="default" type="submit" className="ftx-submit"
           disabled={!model.enabled || model.busy}>

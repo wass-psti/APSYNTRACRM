@@ -309,12 +309,15 @@ try {
   await disposeScreen();
 
   await mountScreen(signedDashboard);
-  assert.match(await page.locator(".ft3-app-body").innerText(), /Fuel operations at a glance/);
-  assert.match(await page.locator(".ft3-app-body").innerText(), /Request pipeline/);
-  assert.equal(await page.locator(".ft3-dashboard-financial-card").count(), 2);
-  assert.equal(await page.locator(".ft3-dashboard-stage").count(), 5);
-  assert.equal(await page.locator(".ft3-dashboard-progress").count(), 1);
-  assert.equal(await page.locator(".ft3-dashboard-recent tbody tr").count(), 1);
+  assert.match(await page.locator(".ft3-app-body").innerText(), /Status Overview/);
+  assert.match(await page.locator(".ftx-page-dashboard").innerText(), /Top Vehicles/);
+  assert.equal(await page.locator(".ftx-kpi").count(), 4);
+  assert.match(await page.locator(".ftx-kpi").first().innerText(), /500/);
+  assert.match(await page.locator(".ftx-kpi").nth(1).innerText(), /20/);
+  assert.equal(await page.locator(".ftx-legend li").count(), 4);
+  assert.equal(await page.locator(".ftx-kpi-bar").count(), 1);
+  assert.equal(await page.locator(".ftx-table tbody tr").count(), 1);
+  assert.match(await page.locator(".ftx-table tbody").innerText(), /FT-01B/);
   await assertResponsive("Signed dashboard");
   checks += 6;
   await disposeScreen();
@@ -335,15 +338,19 @@ try {
   await disposeScreen();
 
   await mountScreen(signedAnalytics);
-  assert.match(await page.locator(".ft3-app-body").innerText(), /Fuel Analytics/);
-  assert.match(await page.locator(".ft3-app-body").innerText(), /Effective cost \/ L/);
-  assert.equal(await page.locator(".ft3-analytics-kpi").count(), 4);
-  assert.equal(await page.locator(".ft3-analytics-section-tab").count(), 5);
+  assert.match(await page.locator(".ftx-page-analytics").innerText(), /Consumption Trend/);
+  assert.ok(await page.locator(".ftx-trend").count() === 1 || /Not enough data for a trend/.test(await page.locator(".ftx-page-analytics").innerText()));
+  assert.equal(await page.locator(".ftx-kpi").count(), 4);
+  assert.match(await page.locator(".ftx-kpi").first().innerText(), /500/);
+  assert.match(await page.locator(".ftx-kpi").nth(1).innerText(), /20/);
+  assert.equal(await page.locator(".ftx-viewtabs a").count(), 5);
+  assert.equal(await page.locator('[aria-label="Reporting window"] a').count(), 4);
+  assert.equal(await page.locator('[aria-label="Trend metric"] a').count(), 3);
   assert.equal(await page.locator('[data-action="ft3-analytics-export"]').count(), 1);
   assert.equal(await page.locator('[data-action="ft3-analytics-export"]').isDisabled(), false);
   assert.equal(
     await page.locator(
-      '.ft3-analytics-section-tab[href="#/fueltrack/analytics/odometer/all/both"]',
+      '.ftx-viewtabs a[href="#/fueltrack/analytics/odometer/all/both"]',
     ).count(),
     1,
   );
