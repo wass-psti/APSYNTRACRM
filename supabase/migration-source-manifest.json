@@ -3738,6 +3738,13 @@
       "file": "20261223140004_cp_ft_required_receipt_01a.sql",
       "bytes": 4505,
       "sha256": "801d9fc0321eee9ad5ff52e957c9a4e7d2ca33d4c3ab8c2c8200e3bcef7582ba"
+    },
+    {
+      "version": "20261223154042",
+      "name": "cp_board_updates_01b",
+      "file": "20261223154042_cp_board_updates_01b.sql",
+      "bytes": 3615,
+      "sha256": "8f1957705da9043a18cc3b900004846b37a200ad3bb8777da4172503b818ee91"
     }
   ],
   "applied_only": [

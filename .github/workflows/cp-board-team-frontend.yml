@@ -8,7 +8,8 @@ on:
       - 'frontend/board/presentation/team-*.js'
       - 'frontend/board/presentation/board-options.js'
       - 'frontend/board/inline/**'
-      - 'frontend/board/collaboration/ui/**'
+      - 'frontend/board/collaboration/**'
+      - 'supabase/migrations/*_cp_board_updates_01b.sql'
       - 'scripts/board-inline-autosave-browser.mjs'
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
@@ -32,7 +33,8 @@ on:
       - 'frontend/board/presentation/team-*.js'
       - 'frontend/board/presentation/board-options.js'
       - 'frontend/board/inline/**'
-      - 'frontend/board/collaboration/ui/**'
+      - 'frontend/board/collaboration/**'
+      - 'supabase/migrations/*_cp_board_updates_01b.sql'
       - 'scripts/board-inline-autosave-browser.mjs'
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
@@ -68,7 +70,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Verify Board scope, rendering, and recovery contracts
-        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs frontend/tests/board-r143e6-*.test.mjs frontend/tests/board-r143e7-*.test.mjs
+        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs frontend/tests/board-team-update-history.test.mjs frontend/tests/board-r143e6-*.test.mjs frontend/tests/board-r143e7-*.test.mjs
       - name: Verify the team layout and scoped recovery UI with synthetic data
         shell: bash
         run: |

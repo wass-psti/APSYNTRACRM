@@ -16,22 +16,33 @@ const root=document.querySelector('#app');
 const auth={userId:actorId,isSignedIn:true};
 const state={boardId,tab:'items',view:'board',context:{workspace_id:'fixture',user_id:actorId},edit:true,
  board:{board:{id:boardId,workspace_id:'fixture'},items:[{id:itemId,title:'Original item',status:'Planned',notes:'Existing notes'}],groups:[],members:[{user_id:actorId,display_name:'Fixture Owner'}]}};
-let modal=null;
+let modal=null,routeSerial=0;
 function hideModal(){if(modal){modal.dispatchEvent(new Event(FORM_DISMISS_EVENT));modal.remove();modal=null;}}
 function activeBoardLayout(){return state.view==='board'?{}:null;}
 function usesTeamBoardDesign(){return true;}
 function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===s.boardId&&auth.userId===s.userId;}
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
-let reads=0,writes=0,allowed=true,failRead=false,failWrite=false;
+let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false;
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
- rpc:async(name,args)=>{if(name==='wm_r142_item_updates_read_v1'){reads++;if(failRead)throw Error('read');await new Promise(r=>setTimeout(r,150));return {boardId,itemId,canPost:state.edit,hasMore:false,updates:history};}
+ rpc:async(name,args)=>{if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
+ if(name==='wm_board_item_updates_page_v1'){
+  if(!paged)throw Object.assign(Error('rolling migration'),{code:'PGRST202'});
+  reads++;if(args.p_before_id&&failEarlier)throw Error('history network failure');
+  const bound=args.p_before_id?Number(args.p_before_id):Infinity;
+  const eligible=history.filter(row=>Number(row.id)<bound);
+  return {boardId,itemId,canPost:state.edit,hasMore:eligible.length>50,totalCount:String(history.length),updates:eligible.slice(0,50)};
+ }
+ if(name==='wm_r142_item_updates_read_v1'){reads++;if(failRead)throw Error('read');await new Promise(r=>setTimeout(r,150));return {boardId,itemId,canPost:state.edit,hasMore:false,updates:history};}
  if(name==='wm_r142_item_update_post_v1'){writes++;if(failWrite)throw Error('uncertain');const result={boardId,itemId,id:String(writes+1),authorId:actorId,body:args.p_body,createdAt:'2026-12-23T02:00:00Z'};history=[result,...history];return result;}
  throw Error('Unexpected RPC '+name);}};
 ${countSource}
 ${drawerSource}
-window.fixture={state,counts:()=>({reads,writes}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+window.fixture={state,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
+ paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
+ allowEarlier:()=>{failEarlier=false;},empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;});
 `;
 const html=`<!doctype html><html data-aps-monday-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><link rel="stylesheet" href="/frontend/board/presentation/monday-board.css"></head><body><div id="app"><div class="aps-board-shell"><div class="board-draggable-tabs"></div><table class="board-table-custom"><tbody><tr><td class="board-frozen-column"><button class="board-item-open" type="button" data-action="board-item-detail" data-id="${item}" aria-label="Open Original item updates">✉<span class="bu-row-count" data-board-update-count="${item}" hidden></span></button><span class="board-wrap-cell">Original item</span></td></tr></tbody></table></div></div><script type="module" src="/frontend/updates-fixture.js"></script></body></html>`;
@@ -51,6 +62,9 @@ try{
   await page.goto(root+'/');await page.waitForFunction(()=>window.fixture);
   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
   const trigger=page.getByRole('button',{name:'Open Original item updates'}),badge=page.locator('[data-board-update-count]');
+  await page.waitForFunction(()=>document.querySelector('[data-board-update-count]').textContent==='1');
+  await page.evaluate(()=>{window.fixture.refreshCounts();window.fixture.refreshCounts();});
+  assert.equal(await page.evaluate(()=>window.fixture.batchCount()),1);
   const before=await trigger.boundingBox();
   assert.deepEqual(await page.evaluate(()=>window.fixture.counts()),{reads:0,writes:0});
   await trigger.click();
@@ -106,7 +120,27 @@ try{
   assert.equal(await dialog.getByText('Original item',{exact:true}).count(),0);
   assert.deepEqual(await page.evaluate(()=>window.fixture.counts()),{reads:5,writes:2});
   await page.evaluate(()=>window.fixture.leave());await dialog.waitFor({state:'hidden'});
+  await page.evaluate(()=>window.fixture.paged());
+  await page.waitForFunction(()=>document.querySelector('[data-board-update-count]').textContent==='102');
+  await trigger.click();await dialog.locator('.bu-card').first().waitFor();
+  assert.equal(await dialog.locator('.bu-card').count(),50);
+  await editor.fill('Keep this draft while paging');
+  await dialog.getByRole('button',{name:'Load earlier updates',exact:true}).click();
+  await dialog.getByText(/Earlier updates could not be loaded/).waitFor();
+  assert.equal(await editor.inputValue(),'Keep this draft while paging');
+  assert.equal(await dialog.locator('.bu-card').count(),50);
+  await page.evaluate(()=>window.fixture.allowEarlier());
+  await dialog.getByRole('button',{name:'Retry earlier updates',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('.bu-card').length===100);
+  await dialog.getByRole('button',{name:'Load earlier updates',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('.bu-card').length===102);
+  assert.equal(await dialog.getByRole('button',{name:'Load earlier updates',exact:true}).count(),0);
+  assert.equal(await editor.inputValue(),'Keep this draft while paging');
+  assert.equal(new Set(await dialog.locator('.bu-body').allTextContents()).size,102);
+  assert.equal(await badge.innerText(),'102');
+  await editor.press('Escape');await dialog.waitFor({state:'hidden'});
   assert.deepEqual(errors,[]);
+  console.log('BOARD_UPDATES_PAGINATION_BROWSER_PASS '+JSON.stringify({width,theme,history:102,retainedDraft:true,failedReadRecovered:true}));
   console.log('BOARD_UPDATES_BROWSER_PASS '+JSON.stringify({width,theme,activationMs:activation,reads:5,writes:2}));
   await page.close();
  }
