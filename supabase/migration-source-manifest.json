@@ -3724,6 +3724,13 @@
       "file": "20261223080000_cp_tt_field_location_note.sql",
       "bytes": 6764,
       "sha256": "29830e422a21409a3e20275d9767c9d9e1ca619889b9175e67b254754a435809"
+    },
+    {
+      "version": "20261223120000",
+      "name": "cp_ft_avatars_01_person_ids",
+      "file": "20261223120000_cp_ft_avatars_01_person_ids.sql",
+      "bytes": 9036,
+      "sha256": "b969f7826fb3a982387b92750c343ae46a1449b69c1aa4c7b20363736bb94dd3"
     }
   ],
   "applied_only": [
