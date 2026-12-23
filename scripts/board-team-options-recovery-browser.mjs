@@ -25,12 +25,13 @@ try{
    const panel=page.locator('#mb-board-options-panel');await panel.waitFor({state:'visible'});
    const branch=panel.getByRole('button',{name:'View archive / trash',exact:true});
    await branch.click();
-   const group=panel.getByRole('button',{name:'Group recovery',exact:true});
-   const geom=await page.evaluate(()=>Object.fromEntries(['.mb-board-options-trigger','#mb-board-options-panel','#mb-options-archive','.mb-option-branch:has(#mb-options-archive)','[data-action="team-group-recovery"]'].map(s=>{const n=document.querySelector(s),r=n.getBoundingClientRect(),c=getComputedStyle(n);return [s,{x:r.x,y:r.y,width:r.width,height:r.height,position:c.position,left:c.left,right:c.right,top:c.top,overflow:c.overflow}]})));
-   const box=geom['[data-action="team-group-recovery"]'];
+   assert.equal(await panel.getByRole('button',{name:'Group recovery',exact:true}).count(),0);
+   const group=panel.getByRole('button',{name:'Archive',exact:true});
+   const geom=await page.evaluate(()=>Object.fromEntries(['.mb-board-options-trigger','#mb-board-options-panel','#mb-options-archive','.mb-option-branch:has(#mb-options-archive)','[data-action="team-board-archive"]'].map(s=>{const n=document.querySelector(s),r=n.getBoundingClientRect(),c=getComputedStyle(n);return [s,{x:r.x,y:r.y,width:r.width,height:r.height,position:c.position,left:c.left,right:c.right,top:c.top,overflow:c.overflow}]})));
+   const box=geom['[data-action="team-board-archive"]'];
    assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=781,JSON.stringify(geom));
    await group.click({timeout:2000});
-   assert.deepEqual(await page.evaluate(()=>window.picked),['team-group-recovery']);
+   assert.deepEqual(await page.evaluate(()=>window.picked),['team-board-archive']);
    console.log('BOARD_OPTIONS_RECOVERY_PASS',width,anchor,top,theme);
   }finally{await page.close();}
  }

@@ -175,7 +175,7 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  assert.deepEqual(rpcWrites,[]);
 }
 
-export async function verifyBoardRecoveryRead({page,rpcWrites},owner) {
+export async function verifyBoardRecoveryRead({page,rpcWrites},owner,tab="archive") {
  // Match the actual Board options menu introduced by the existing main layout.
  const options=page.getByRole('button',{name:'Board options',exact:true});
  await options.click();
@@ -184,9 +184,21 @@ export async function verifyBoardRecoveryRead({page,rpcWrites},owner) {
  const recovery=panel.getByRole('button',{name:'View archive / trash',exact:true});
  await recovery.click();
  assert.equal(await recovery.getAttribute('aria-expanded'),'true');
- await panel.getByRole('button',{name:'Group recovery',exact:true}).click({timeout:5000});
- const dialog=page.getByRole('dialog',{name:'Group recovery'});
- await dialog.getByText('Fixture Group (1 item)').waitFor();
- assert.equal(await dialog.getByRole('button',{name:'Restore',exact:true}).count(),owner?1:0);
+ assert.equal(await panel.getByRole('button',{name:'Group recovery',exact:true}).count(),0);
+ const boardUrl=page.url();
+ const label=tab==='trash'?'Trash':'Archive';
+ await panel.getByRole('button',{name:label,exact:true}).click({timeout:5000});
+ const dialog=page.getByRole('dialog',{name:label});
+ await dialog.getByText('Fixture Group',{exact:true}).waitFor();
+ if(tab==='trash'){
+  const actions=dialog.getByRole('button',{name:'Actions for Fixture Group',exact:true});
+  assert.equal(await actions.count(),owner?1:0);
+  if(owner){await actions.click();assert.equal(await dialog.getByRole('button',{name:'Restore',exact:true}).isEnabled(),true);}
+ }else assert.equal(await dialog.getByRole('button',{name:'Restore',exact:true}).count(),owner?1:0);
+ assert.equal(page.url(),boardUrl);
+ const other=tab==='trash'?'Archive':'Trash';
+ await dialog.getByRole('tab',{name:other}).click();
+ await dialog.getByRole('heading',{name:other,exact:true}).waitFor();
+ assert.equal(page.url(),boardUrl);
  assert.deepEqual(rpcWrites,[]);
 }

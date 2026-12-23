@@ -373,7 +373,8 @@
       "path": "frontend/board/presentation/board-archive-history.js",
       "source": "frontend/board/presentation/board-archive-history.js",
       "sha256": "e085aa46a742b6766085ffa66085d056e8528863919e32f93f787d3fb09b45b3",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "2a7e7dd8335a3b6bb8117a564f2a330ae608fa65cb51ce6e2c8ea464e604d193"
     },
     {
       "path": "frontend/board/presentation/board-discussion.js",
@@ -398,7 +399,7 @@
       "source": "frontend/board/presentation/board-options.js",
       "sha256": "5b8c11ed367186dafc72cc44f9af95d69b6c239da449806d484f7b1fabe7f02d",
       "status": "imported candidate module",
-      "runtimeSha256": "5734698692e0b0cc73d49f2f6129207471d00430439ac35c8eb1bbff3c9ce4b0"
+      "runtimeSha256": "909ee771b5129a8d5e5806e566b7cec129e44ff10d42c237eb5b8560eedb5d1f"
     },
     {
       "path": "frontend/board/presentation/board-permissions.js",

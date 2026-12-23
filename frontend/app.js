@@ -243,7 +243,7 @@ import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7';
 import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01';
-import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-options-parity-01-mobile-clamp';
+import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10';
@@ -257,7 +257,7 @@ import {boardActivityXlsx} from './board/presentation/activity-export.js';
 import {observePinOffsets,pinChoices} from './board/presentation/toolbar-pin-columns.js?v=cp-board-inline-mobile-pins';
 import {isItemId,itemIdCandidate,itemIdSettings,formatItemId,itemIdHref,saveItemId,readItemIdOrdinals,normalizeItemIdSettings} from './board/columns/item-id.js';
 import {readColumnDescriptions,columnDescriptionRequest} from './board/presentation/column-description.js';
-import {openTeamGroupRecoveryDialog} from './board/presentation/team-group-recovery-dialog.js?v=team-boards-r143e4c';
+import {openBoardArchiveHistory,closeInvalidArchiveHistory} from './board/presentation/board-archive-history.js?v=cp-board-archive-trash-parity-01';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
 import {mountSecurityMotion,stopSecurityMotion} from './security-experience.js';
@@ -2323,7 +2323,7 @@ function shell(body){
  const useTeamBoard=state.view==='board'&&usesTeamBoardDesign(designBoard,state.tab);
  root.querySelector('.main')?.classList.toggle('aps-board-reference-design',useTeamBoard);
  syncTeamBoardTheme(useTeamBoard);
- teamGroupRecoveryDialog?.closeIfInactive();
+ closeInvalidArchiveHistory(document);
  root.querySelector('.main')?.classList.toggle('aps-time-tracker-shell',state.ttStandalone===true);
   root.querySelector('.main')?.classList.toggle('aps-fund-tracker-shell',state.frtStandalone===true||
    (state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance'));
@@ -3845,7 +3845,7 @@ function boardPage(){
  const toolbarLabel=(kind,fallback)=>teamDesign?teamBoardToolbarLabel(kind):fallback;
  const canEditTitle=teamDesign&&BOARD_CARD_LIFECYCLE_ENABLED&&state.boardManage===true&&!isProtectedBoard(b);
  const boardToolbarMore = teamDesign?renderBoardOptions({
-  catalog:true,canTrash:BOARD_CARD_LIFECYCLE_ENABLED,items:true,engineering:engineeringUi,
+  catalog:true,canTrash:true,items:true,engineering:engineeringUi,
   canImport:state.edit&&canManuallyEditBoard(b,true),canRename:canEditTitle,
   canFavorite:!!state.context?.user_id,canExport:canExportCompleteBoard()
  }):`<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
@@ -11191,7 +11191,6 @@ function persistBoardLayout(transform){
  const changed=normalizeLayout(transform(a.pref,a),a.tabs,a.columns);
  return saveBoardLayout(state.context,state.boardId,changed,boardPreferences);
 }
-let teamGroupRecoveryDialog=null;
 let teamRecoveryBusyScope=null;
 const teamGroupRestore=createGroupRestoreReconciler();
 function teamGroupScope(){
@@ -11229,23 +11228,24 @@ function publishTeamGroupBoard(scope,snapshot){
  state.boards=state.boards.map(board=>board.id===scope.boardId?{...board,...snapshot.board}:board);
  deferVisibleBoardContent();
 }
-function showTeamGroupRecovery(){
+function showTeamGroupRecovery(tab='archive'){
  const scope=teamGroupScope();
  if(!scope.current())return;
- teamGroupRecoveryDialog?.close();
+
  const loadRawHistory=async filter=>{
   await scope.verify();
-  const rows=await readBoardGroupRecovery(db,filter,scope.workspaceId);
+  const rows=await readBoardGroupRecovery(db,filter,scope.workspaceId,workspaceName());
   scope.assertCurrent();
   return rows.filter(row=>row.board_id===scope.boardId);
  };
  const load=async filter=>teamGroupRestore.reconcileHistory({...scope,history:await loadRawHistory(filter),
   readBoard:()=>readTeamGroupBoard(scope)});
- teamGroupRecoveryDialog=openTeamGroupRecoveryDialog({doc:document,current:scope.current,load,
-  status:row=>teamGroupRestore.status({...scope,row}),
-  restore:async(row,filter)=>{
+ openBoardArchiveHistory(document,{tab,groupOnly:true,authorized:scope.current,loadRecords:load,
+  initialBoard:{id:scope.boardId,name:state.board.board.name},
+  restoreStatus:row=>teamGroupRestore.status({...scope,row}),
+  restoreRecord:async(row,filter)=>{
    await scope.verify();
-   if(row.board_id!==scope.boardId||!state.boardManage||!await db.allowed(scope.boardId,'manage'))
+   if(row.type!=='Groups'||row.can_restore!==true||row.workspace_id!==scope.workspaceId||row.board_id!==scope.boardId||!state.boardManage||!await db.allowed(scope.boardId,'manage'))
     throw new ApiError('Board management is required to restore a group.',403);
    scope.assertCurrent();
    if(teamRecoveryBusyScope?.current())throw new ApiError('Group recovery already in progress.',409);
@@ -13229,16 +13229,11 @@ async function action(name,button){
  }
  case 'team-board-archive':
  case 'team-board-trash':{
-  if(!teamGroupScope().current()||(name==='team-board-trash'&&!BOARD_CARD_LIFECYCLE_ENABLED))break;
-  trashBoardSelection.clear();
-  state.showArchived=name==='team-board-archive';
-  state.showTrash=!state.showArchived;
-  location.hash='#/boards';
+  showTeamGroupRecovery(name==='team-board-trash'?'trash':'archive');
   break;
  }
  case 'board-export-excel':{if(canExportCompleteBoard())await exportTeamGroup(null);break;}
  case 'team-group-excel':{button.closest('details')?.removeAttribute('open');await exportTeamGroup(button.dataset.id);break;}
- case 'team-group-recovery':{button.closest('details')?.removeAttribute('open');showTeamGroupRecovery();break;}
  case 'team-group-archive':
  case 'team-group-trash':{
   button.closest('details')?.removeAttribute('open');
