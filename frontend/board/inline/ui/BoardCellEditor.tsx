@@ -201,9 +201,53 @@ function LongTextEditor(props: CellEditorProps) {
     </div>
   );
 }
+function TimelineEditor({ name, required, start, end }: CellEditorProps) {
+  const picker = useRef<HTMLDivElement>(null);
+  const startInput = useRef<HTMLInputElement>(null);
+  useAnchoredPicker(picker);
+  useLayoutEffect(() => {
+    startInput.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div className="board-cell-choice-anchor">
+      <span className="board-cell-choice-current">
+        {start && end ? start + " → " + end : "—"}
+      </span>
+      <div
+        ref={picker}
+        popover="manual"
+        className="board-cell-picker"
+        aria-label={name}
+      >
+        <div className="board-inline-range">
+          <label>
+            Start{" "}
+            <input
+              ref={startInput}
+              name="start"
+              type="date"
+              aria-label={name + " start"}
+              defaultValue={start}
+              required={required}
+            />
+          </label>
+          <label>
+            End{" "}
+            <input
+              name="end"
+              type="date"
+              aria-label={name + " end"}
+              defaultValue={end}
+              required={required}
+            />
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}
 export function BoardCellEditor(props: CellEditorProps) {
-  const { name, type, required, value, checked, start, end, maxLength, step } =
-    props;
+  const { name, type, required, value, checked, maxLength, step } = props;
   if (["status", "dropdown", "people", "rating"].includes(type))
     return <ChoiceEditor {...props} />;
   if (type === "long_text") return <LongTextEditor {...props} />;
@@ -220,32 +264,7 @@ export function BoardCellEditor(props: CellEditorProps) {
         Yes
       </label>
     );
-  if (type === "timeline")
-    return (
-      <div className="board-inline-range">
-        <label>
-          Start{" "}
-          <input
-            autoFocus
-            name="start"
-            type="date"
-            aria-label={name + " start"}
-            defaultValue={start}
-            required={required}
-          />
-        </label>
-        <label>
-          End{" "}
-          <input
-            name="end"
-            type="date"
-            aria-label={name + " end"}
-            defaultValue={end}
-            required={required}
-          />
-        </label>
-      </div>
-    );
+  if (type === "timeline") return <TimelineEditor {...props} />;
   const inputType =
     (
       {

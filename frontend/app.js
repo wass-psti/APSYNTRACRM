@@ -4451,8 +4451,8 @@ function render(){
   applyBoardItemFilter(state.boardItemSearch);
   syncBoardSelectionUi();
   mountTeamColumnMetadata();mountTeamItemOrdinals();
-  mountBoardPaginationUi();
   mountRetainedInlineEditor();
+  mountBoardPaginationUi();
  }
  mountBoardHorizontalRail(root);
  mountTeamPins();
@@ -4821,6 +4821,12 @@ root.addEventListener('focusout',event=>{
 document.addEventListener('pointerdown',event=>{
  const cell=state.inlineCell,form=inlineCellView?.form;
  if(!inlineFormCell(form)||form.contains(event.target))return;
+ // Keep the next cell's pointer target stable through pointerup/click. Closing
+ // an editor on pointerdown can move the neighboring cell before its click.
+ if(event.target.closest?.('[data-action="inline-cell-start"]')){
+  if(event.button===0)event.preventDefault();
+  return;
+ }
  cell.leaveFocus=true;form.requestSubmit();
 },true);
 async function startBoardInlineEdit(itemId,key){
@@ -4830,6 +4836,7 @@ async function startBoardInlineEdit(itemId,key){
  if(!item||item.archived_at||!col||isItemId(col)||col.virtual&&!canBulkEditBoard(state.board.board))return;
  if(state.inlineCell){
   if(state.inlineCell.itemId===itemId&&state.inlineCell.key===key){inlineCellView?.form?.querySelector('input:not([type=hidden]),select,textarea,button')?.focus();return;}
+  state.inlineCell.leaveFocus=true;
   if(inlineCellView?.form)saveBoardInlineCell(inlineCellView.form);
   if(state.inlineCell)return; // Invalid draft is still visible.
  }
@@ -4930,7 +4937,7 @@ async function persistBoardInlineCell(entry){
   // An ambiguous connection failure may have committed the write. Read back
   // once before retaining a retryable draft; never blindly replay a mutation.
   let confirmed=false;
-  if(attempted&&inlineScopeCurrent(stateCell)&&(!error?.status||Number(error.status)>=500)){
+  if(attempted&&inlineScopeCurrent(stateCell)&&(error?.bulkOutcomeUncertain===true||!error?.status||Number(error.status)>=500)){
    try{
     const fresh=await verifyBoardInlineWrite(stateCell);
     const item=fresh.items?.find(x=>x.id===stateCell.itemId);
@@ -5890,6 +5897,8 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   pendingBoardContent=null;return false;
  }
  const focused=document.activeElement;
+ const inlineFocus=focused?.matches?.('[data-action="inline-cell-start"]')?
+  {itemId:focused.dataset.itemId,key:focused.dataset.columnKey}:null;
  const focusedEditor=focused?.closest?.('[data-board-live-content] input,'+
   '[data-board-live-content] textarea,[data-board-live-content] select,'+
   '[data-board-live-content] [contenteditable="true"]');
@@ -5930,6 +5939,10 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
  });
  pendingBoardContent=null;
  if(!updated)renderBackground();
+ // Keep the keyboard-selected cell when an idle signed refresh replaces its row.
+ if(inlineFocus&&!focused.isConnected&&!state.inlineCell&&
+    (!document.activeElement||document.activeElement===document.body))
+  inlineCellTrigger(inlineFocus.itemId,inlineFocus.key)?.focus({preventScroll:true});
  return true;
 }
 /** Routine same-board updates never replace the signed board with a loader.

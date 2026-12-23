@@ -92,12 +92,12 @@ try{
   const form=page.locator('[data-inline-cell-form]');
   const field=form.locator('input[name=value]:not([type=hidden]),textarea[name=value]');
   const idle=()=>page.waitForFunction(()=>!window.fixture.stats().pending);
-  async function open(key){await trigger(key).click();await form.waitFor();assert.equal((await stats()).react,true,'React host was not used');}
+  async function open(key){await trigger(key).click();await form.waitFor();assert.equal((await stats()).react,true,'React host was not used');assert.equal(await form.getByRole('button',{name:/^(Save|Cancel)$/}).count(),0);}
   async function commit(key,edit){let before=await stats();await open(key);await edit();await idle();let after=await stats();assert.equal(after.writes,before.writes+1,'single write '+key+' '+after.lastMessage);assert.equal(after.audits,before.audits+1);return after;}
   async function type(key,value){return commit(key,async()=>{await field.fill(value);await field.press('Enter')})}
   async function select(key,label){return commit(key,async()=>{await form.getByRole('option',{name:label,exact:true}).click()})}
   // Untouched null checkbox, historical whitespace, and reversed timeline object order.
-  for(const key of [keys.checkbox,keys.long_text,keys.timeline]){
+  for(const key of Object.values(keys)){
    const before=await stats();await open(key);await trigger('record').click();assert.equal((await stats()).active,'record');
    await field.press('Escape');await idle();assert.equal((await stats()).writes,before.writes);assert.equal((await stats()).audits,before.audits);
   }
@@ -106,7 +106,8 @@ try{
    samples.push({width,round:n,titleOpen:a.openMs,titleFeedback:a.feedbackMs,numberOpen:b.openMs,numberFeedback:b.feedbackMs});
    assert.ok(a.openMs<=50&&b.openMs<=50&&a.feedbackMs<=50&&b.feedbackMs<=50,JSON.stringify(samples.at(-1)));
   }
-  await type(keys.text,'Edited');await type(keys.long_text,'Line 1\nLine 2');
+  await type(keys.text,'Edited');
+  await commit(keys.long_text,async()=>{await field.fill('Line 1');await field.press('Shift+Enter');assert.equal(await field.inputValue(),'Line 1\n');await field.type('Line 2');await field.press('Enter')});
   await commit(keys.date,async()=>{await field.fill('2026-12-02')});
   await select(keys.status,'Done');await select(keys.dropdown,'two');await select(keys.people,'Second');
   await commit(keys.checkbox,async()=>{await field.click()});
@@ -131,6 +132,17 @@ try{
   assert.equal((await stats()).stored.items[0].title,'Queued title');
   await open('record');assert.equal(await field.inputValue(),'Conflict draft');await field.press('Escape');
   await page.evaluate(()=>window.fixture.setStale(false));
+  // Native validity rejects invalid values with zero writes; Escape discards.
+  let priorInvalid=await stats();await open(keys.email);await field.fill('invalid-email');await field.press('Enter');
+  assert.equal((await stats()).active,keys.email);assert.equal((await stats()).writes,priorInvalid.writes);await field.press('Escape');
+  // Genuine connection failure retains the draft and leaves other cells editable.
+  await page.evaluate(()=>window.fixture.setFail(true));const beforeFailure=await stats();
+  await open(keys.text);await field.fill('Retry draft');await field.press('Enter');await idle();
+  assert.equal(await trigger(keys.text).getAttribute('data-inline-save'),'failed');
+  assert.equal((await stats()).writes,beforeFailure.writes+1);assert.equal((await stats()).audits,beforeFailure.audits);
+  await open(keys.number);await field.press('Escape');
+  await open(keys.text);assert.equal(await field.inputValue(),'Retry draft');await field.press('Escape');
+  await page.evaluate(()=>window.fixture.setFail(false));
   // Ambiguous transport failure after commit: read back, never replay.
   await page.evaluate(()=>window.fixture.setAmbiguous(true));
   const prior=await stats();await open(keys.text);await field.fill('Ambiguous persisted');await field.press('Enter');await idle();

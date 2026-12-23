@@ -109,14 +109,20 @@ try{
    document.addEventListener('focusin',e=>{if(start&&e.target.closest('[data-inline-cell-form]')){window.inlineOpenTimes.push(performance.now()-start);start=0}},true);
   });
   async function open(key){
-   await trigger(key).click();await editor.waitFor();
+   await trigger(key).click();
+   try{await editor.waitFor({timeout:8000});}catch(error){
+    const visible=await page.locator('[data-inline-cell-form]').evaluateAll(forms=>forms.map(form=>({key:form.dataset.columnKey,react:form.dataset.boardInlineReactReady,visible:form.getClientRects().length})));
+    throw new Error('Could not open signed editor '+key+' at '+width+'px; active forms '+JSON.stringify(visible),{cause:error});
+   }
    assert.equal(await editor.getByRole('button',{name:/^(Save|Cancel)$/}).count(),0);
   }
   const committed=key=>page.locator('[data-action="inline-cell-start"][data-item-id="'+itemId+'"][data-column-key="'+key+'"]:not([data-inline-save])').waitFor({timeout:12000});
   // Merely leaving an unchecked/null, newline, or equal-date-range editor must not write.
   for(const type of ['checkbox','long_text','timeline']){
    const before=await audit(),n=writes;
-   await open('col:'+cols.get(type));await trigger('record').click();await editor.waitFor();
+   await open('col:'+cols.get(type));
+   console.log('BOARD_AUTOSAVE_SIGNED_UNCHANGED_OPEN '+JSON.stringify({width,type}));
+   await open('record');
    await field.press('Escape');await committed('record');
    assert.equal(writes,n);assert.equal(await audit(),before);
   }
