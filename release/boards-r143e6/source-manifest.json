@@ -397,7 +397,8 @@
       "path": "frontend/board/presentation/board-options.js",
       "source": "frontend/board/presentation/board-options.js",
       "sha256": "5b8c11ed367186dafc72cc44f9af95d69b6c239da449806d484f7b1fabe7f02d",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "7a74bbdabc2f6106425b7a54a8576241b3608f46674543f934e4e5a3e01cddd9"
     },
     {
       "path": "frontend/board/presentation/board-permissions.js",
