@@ -216,7 +216,7 @@ import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
 import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
 import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
 import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
-import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,parseCellForm,configuredStatus,statusColorClass} from './board/inline/inline-items.js';
+import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-autosave-01';
 import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
 import {probeBulk02SignedSession} from './board/acceptance/bulk02-signed-acceptance.js';
 import {createItemOnlyBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js';
@@ -242,7 +242,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7';
-import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins';
+import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-options-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -2664,10 +2664,8 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   const editable=writable&&!item.archived_at,cell={};
   const display=(key,content)=>{
    if(state.inlineCell?.itemId===item.id&&state.inlineCell?.key===key)
-    return renderInlineCellEditor({item,key,detail,members:detail?.members||[]});
-   return editableCellButton({key,item,detail,
-    writable:editable&&(!cellColumn(detail,key)?.virtual||canBulkEditBoard(detail?.board)),
-    cellContent:content});
+    return renderInlineCellEditor({item,key,detail,members:detail?.members||[],draft:state.inlineCell.draft});
+   return inlineCellMarkup(item,key,detail,editable,content);
   };
   cell.record='<button class="board-item-open" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+' details">'+(teamDesign?teamBoardRowDetailIcon():'▥')+'</button> '+
    display('record','<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>');
@@ -2719,12 +2717,12 @@ function clearBulkActivation(){
  state.bulk02Access=null;state.bulk02Result=null;state.bulk02Busy=false;
  boardBulkClient.enabled=false;
 }
-async function ensureSignedBulkReady(board,{notify=true}={}){
+async function ensureSignedBulkReady(board,{notify=true,presentation=true}={}){
  if(bulkReadyFor(board))return true;
  if(state.bulk02Busy||!auth.isSignedIn||!state.edit||
     !canBulkEditBoard(board)||!activeBoardLayout())return false;
  const user=state.context?.user_id,workspace=state.context?.workspace_id;
- clearBulkActivation();state.bulk02Busy=true;render();
+ clearBulkActivation();state.bulk02Busy=true;if(presentation)render();
  try{
   const result=await probeBulk02SignedSession({auth,api:db,board});
   if(!auth.isSignedIn||state.context?.user_id!==user||
@@ -2745,7 +2743,7 @@ async function ensureSignedBulkReady(board,{notify=true}={}){
   clearBulkActivation();
   toast('Signed bulk check unavailable; no mutations were enabled.',true);
  }finally{
-  state.bulk02Busy=false;render();
+  state.bulk02Busy=false;if(presentation)render();
  }
  return bulkReadyFor(board);
 }
@@ -4453,6 +4451,7 @@ function render(){
   applyBoardItemFilter(state.boardItemSearch);
   syncBoardSelectionUi();
   mountTeamColumnMetadata();mountTeamItemOrdinals();
+  mountRetainedInlineEditor();
   mountBoardPaginationUi();
  }
  mountBoardHorizontalRail(root);
@@ -4678,13 +4677,24 @@ async function addBoardRowInline(form){
   if(button?.isConnected){button.disabled=false;button.textContent='Add item';}
  }
 }
-// An editor is local UI, not authorization to mutate the board.
-let inlineCellView=null,inlineWriteOwner=null;
-const inlineScopeCurrent=cell=>!!cell&&state.inlineCell===cell&&
- auth.isSignedIn&&auth.userId===cell.userId&&state.context?.user_id===cell.userId&&
- state.context?.workspace_id===cell.workspaceId&&state.boardId===cell.boardId&&
- state.view==='board'&&state.tab==='items'&&routeSerial===cell.route&&
- !state.workspaceTransitionPending;
+// The active editor is independent of the serial, scope-bound save queue.
+let inlineCellView=null,inlineReactHost=null,inlineReactLoad=null;
+const inlineSaves=new Map();
+let inlineSaveTail=Promise.resolve();
+const inlineScopeCurrent=cell=>!!cell&&auth.isSignedIn&&auth.userId===cell.userId&&
+ state.context?.user_id===cell.userId&&state.context?.workspace_id===cell.workspaceId&&
+ state.boardId===cell.boardId&&state.view==='board'&&state.tab==='items'&&
+ routeSerial===cell.route&&!state.workspaceTransitionPending;
+function inlineSaveKey(cell){return JSON.stringify([cell.userId,cell.workspaceId,cell.boardId,cell.itemId,cell.key]);}
+function currentInlineKey(itemId,key){
+ return inlineSaveKey({userId:auth.userId,workspaceId:state.context?.workspace_id,boardId:state.boardId,itemId,key});
+}
+function prepareBoardInlineReact(){
+ if(inlineReactHost)return Promise.resolve(inlineReactHost);
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-autosave-01')
+  .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
+ return inlineReactLoad;
+}
 function inlineCellTrigger(itemId,key){
  return root.querySelector('[data-action="inline-cell-start"][data-item-id="'+CSS.escape(itemId)+'"][data-column-key="'+CSS.escape(key)+'"]');
 }
@@ -4702,87 +4712,166 @@ function nextInlineTarget(form,backwards=false){
  const next=ordered[ordered.indexOf(form)+(backwards?-1:1)];
  return next?.dataset.itemId?{itemId:next.dataset.itemId,key:next.dataset.columnKey}:null;
 }
-function closeBoardInlineEdit(cell=state.inlineCell,{focus=true,next=false}={}){
+function inlineCellValueMarkup(item,key,detail,value){
+ const col=cellColumn(detail,key);
+ if(key==='record')return '<span class="board-wrap-cell" title="'+e(value||'Untitled')+'">'+e(value||'Untitled')+'</span>';
+ if(key==='status')return '<span class="status '+statusClass(value)+'">'+e(value||'Planned')+'</span>';
+ if(key==='owner')return boardReadableCell(value,{data_type:'people'},detail);
+ if(key==='due')return boardReadableCell(value,{data_type:'date'},detail);
+ if(col?.data_type==='status'){
+  const status=configuredStatus(value,col.config);
+  return usesTeamBoardDesign(detail?.board,state.tab)?renderTeamBoardStatus(value,col.config):
+   '<span class="board-configured-status '+statusColorClass(status.color)+'">'+e(status.label)+'</span>';
+ }
+ return boardReadableCell(value,col,detail);
+}
+function inlineCellMarkup(item,key,detail,editable,content){
+ const entry=inlineSaves.get(currentInlineKey(item.id,key));
+ return editableCellButton({key,item,detail,writable:editable&&(!cellColumn(detail,key)?.virtual||canBulkEditBoard(detail?.board)),
+  cellContent:entry?inlineCellValueMarkup(item,key,detail,entry.value):content,
+  saveStatus:entry?.status||null,saveMessage:entry?.message||''});
+}
+function newInlineTrigger(cell){
+ const item=state.board?.items?.find(x=>x.id===cell.itemId);
+ if(!item)return null;
+ const template=document.createElement('template');
+ template.innerHTML=inlineCellMarkup(item,cell.key,state.board,
+  canManuallyEditBoard(state.board.board,state.edit)&&!item.archived_at,
+  inlineCellValueMarkup(item,cell.key,state.board,expectedCellValue(state.board,item,cell.key)));
+ return template.content.firstElementChild;
+}
+function repaintInlineCell(cell){
+ if(!inlineScopeCurrent(cell)||state.inlineCell?.itemId===cell.itemId&&state.inlineCell?.key===cell.key)return;
+ const trigger=inlineCellTrigger(cell.itemId,cell.key),next=newInlineTrigger(cell);
+ if(trigger?.isConnected&&next)trigger.replaceWith(next);
+}
+function closeBoardInlineEdit(cell=state.inlineCell,{focus=true,next=false,discard=false}={}){
  if(!cell||state.inlineCell!==cell)return;
  state.inlineCell=null;
  const view=inlineCellView;
  inlineCellView=null;
+ if(discard&&cell.recovering)inlineSaves.delete(inlineSaveKey(cell));
  if(view?.cell===cell&&view.form.isConnected){
-  view.form.replaceWith(view.trigger);
- }else preserveInlineScroll();
+  view.dispose?.();
+  const trigger=newInlineTrigger(cell)||view.trigger;
+  view.form.replaceWith(trigger);
+ }else {view?.dispose?.();preserveInlineScroll();}
  if(focus)focusInlineTarget(next&&cell.nextFocus?cell.nextFocus:cell);
+ refreshInlineBoardWhenIdle(cell);
 }
-// Delegate to the board root so a retained or re-rendered editor keeps the
-// same keyboard behavior. No ordinary form outside Boards is intercepted.
+function attachBoardInlineReact(cell,form,col,value){
+ if(!inlineReactHost||!form?.isConnected)return null;
+ try{return inlineReactHost.mountBoardInlineReact(form,inlineEditorProps(col,value,state.board?.members||[]));}
+ catch(error){console.warn('Board inline React editor unavailable',error?.message);return null;}
+}
+function mountRetainedInlineEditor(){
+ if(state.view!=='board'||state.tab!=='items')return;
+ if(canManuallyEditBoard(state.board?.board,state.edit))void prepareBoardInlineReact();
+ const cell=state.inlineCell,form=root.querySelector('[data-inline-cell-form]');
+ if(!cell||!form||inlineCellView?.form===form||!inlineScopeCurrent(cell))return;
+ inlineCellView?.dispose?.();
+ const col=cellColumn(state.board,cell.key),trigger=newInlineTrigger(cell);
+ const value=cell.draft?inlineDraftValue(col,cell.draft):cell.expected;
+ const dispose=attachBoardInlineReact(cell,form,col,value);
+ inlineCellView={cell,form,trigger,dispose};
+}
+function inlineFormCell(form){
+ const cell=state.inlineCell;
+ return form&&inlineScopeCurrent(cell)&&state.inlineCell===cell&&
+  form.dataset.inlineCellForm===cell.itemId&&form.dataset.columnKey===cell.key?cell:null;
+}
+// The only commit boundary is the active form. Overlapping change, blur and
+// keyboard events cannot enqueue it twice because completion detaches it first.
 root.addEventListener('keydown',event=>{
- const cell=state.inlineCell,form=event.target.closest?.('[data-inline-cell-form]');
- if(!form||event.defaultPrevented||event.isComposing||!inlineScopeCurrent(cell)||
-    state.inlineCellBusy||form.dataset.inlineCellForm!==cell.itemId||form.dataset.columnKey!==cell.key)return;
+ const form=event.target.closest?.('[data-inline-cell-form]'),cell=inlineFormCell(form);
+ if(!cell||event.defaultPrevented||event.isComposing)return;
  const col=cellColumn(state.board,cell.key);
  if(event.key==='Escape'){
-  event.preventDefault();event.stopPropagation();closeBoardInlineEdit(cell);return;
+  event.preventDefault();event.stopPropagation();closeBoardInlineEdit(cell,{discard:true});return;
+ }
+ if(event.key==='Enter'&&event.target.getAttribute('role')!=='combobox'&&event.target.tagName!=='BUTTON'&&
+    !(col?.data_type==='long_text'&&event.shiftKey)){
+  event.preventDefault();event.stopPropagation();form.requestSubmit();return;
  }
  if(event.key==='Tab'&&col?.data_type!=='timeline'&&event.target.matches('input,select,textarea')){
   const next=nextInlineTarget(form,event.shiftKey);
   if(next){
-   event.preventDefault();event.stopPropagation();cell.nextFocus=next;form.requestSubmit();
+   event.preventDefault();event.stopPropagation();cell.nextFocus=next;
+   form.requestSubmit();
   }
  }
 });
-root.addEventListener('change',event=>{
- const cell=state.inlineCell,form=event.target.closest?.('[data-inline-cell-form]');
- if(!form||!inlineScopeCurrent(cell)||state.inlineCellBusy||
-    form.dataset.inlineCellForm!==cell.itemId||form.dataset.columnKey!==cell.key)return;
- const col=cellColumn(state.board,cell.key);
- // Selecting a single option is an explicit edit; ranges and free text keep
- // their existing validation and explicit Save/Cancel.
- if(col&&!col.virtual&&event.target.matches('select,input[type="checkbox"]'))form.requestSubmit();
+root.addEventListener('input',event=>{
+ const form=event.target.closest?.('[data-inline-cell-form]'),cell=inlineFormCell(form);
+ if(cell)cell.draft=readInlineDraft(cellColumn(state.board,cell.key),form);
 });
-async function startBoardInlineEdit(itemId,key){
- if(!validUuid(itemId)||state.inlineCellBusy||state.tab!=='items'||!activeBoardLayout()||
-  !canManuallyEditBoard(state.board?.board,state.edit))return;
- const boardId=state.boardId,item=state.board.items?.find(x=>x.id===itemId);
- const initialScope={actor:auth.userId,workspace:state.context?.workspace_id,route:routeSerial};
- const col=cellColumn(state.board,key);
- if(!item||item.archived_at||!col||isItemId(col))return;
- if(state.inlineCell){
-  // Never silently discard a draft when another cell is clicked.
-  if(state.inlineCell.itemId===itemId&&state.inlineCell.key===key){
-   root.querySelector('[data-inline-cell-form] input,[data-inline-cell-form] select,[data-inline-cell-form] textarea')?.focus();
-  }else toast('Save or cancel the current cell first.');
+root.addEventListener('change',event=>{
+ const form=event.target.closest?.('[data-inline-cell-form]'),cell=inlineFormCell(form);
+ if(!cell)return;
+ const col=cellColumn(state.board,cell.key);
+ cell.draft=readInlineDraft(col,form);
+ if(event.target.matches('select,input[type="checkbox"]')||col.data_type==='date')form.requestSubmit();
+});
+root.addEventListener('focusout',event=>{
+ const form=event.target.closest?.('[data-inline-cell-form]'),cell=inlineFormCell(form);
+ if(!cell||!event.relatedTarget||form.contains(event.relatedTarget))return;
+ // A pointer click may already have committed this form; identity check dedupes.
+ cell.leaveFocus=true;form.requestSubmit();
+});
+document.addEventListener('pointerdown',event=>{
+ const cell=state.inlineCell,form=inlineCellView?.form;
+ if(!inlineFormCell(form)||form.contains(event.target))return;
+ // Keep the next cell's pointer target stable through pointerup/click. Closing
+ // an editor on pointerdown can move the neighboring cell before its click.
+ if(event.target.closest?.('[data-action="inline-cell-start"]')){
+  if(event.button===0)event.preventDefault();
   return;
  }
- // Virtual status retains its separately signed bulk authorization. Physical
- // cells open immediately from the already displayed snapshot; every save
- // still requires the fresh signed preflight and CAS below.
- if(col.virtual&&!await ensureSignedBulkReady(state.board.board))return;
- if(state.boardId!==boardId||state.tab!=='items'||!auth.isSignedIn||
-    state.workspaceTransitionPending||state.inlineCell||state.inlineCellBusy||
-    auth.userId!==initialScope.actor||state.context?.workspace_id!==initialScope.workspace||routeSerial!==initialScope.route)return;
- const cell={boardId,itemId,key,expected:expectedCellValue(state.board,item,key),
-  userId:auth.userId,workspaceId:state.context?.workspace_id,route:routeSerial};
+ cell.leaveFocus=true;form.requestSubmit();
+},true);
+async function startBoardInlineEdit(itemId,key){
+ if(!validUuid(itemId)||state.tab!=='items'||!activeBoardLayout()||
+  !canManuallyEditBoard(state.board?.board,state.edit))return;
+ const boardId=state.boardId,item=state.board.items?.find(x=>x.id===itemId),col=cellColumn(state.board,key);
+ if(!item||item.archived_at||!col||isItemId(col)||col.virtual&&!canBulkEditBoard(state.board.board))return;
+ if(state.inlineCell){
+  if(state.inlineCell.itemId===itemId&&state.inlineCell.key===key){inlineCellView?.form?.querySelector('input:not([type=hidden]),select,textarea,button')?.focus();return;}
+  state.inlineCell.leaveFocus=true;
+  if(inlineCellView?.form)saveBoardInlineCell(inlineCellView.form);
+  if(state.inlineCell)return; // Invalid draft is still visible.
+ }
+ const existing=inlineSaves.get(currentInlineKey(itemId,key));
+ if(existing?.status==='pending'){toast('This cell is saving. You can edit another cell.');return;}
+ if(!auth.isSignedIn||state.workspaceTransitionPending)return;
+ const expected=existing?existing.expected:expectedCellValue(state.board,item,key);
+ const cell={boardId,itemId,key,expected,userId:auth.userId,workspaceId:state.context?.workspace_id,
+  route:routeSerial,recovering:existing?.status==='failed',draft:existing?.raw||null};
  state.inlineCell=cell;
  const trigger=inlineCellTrigger(itemId,key);
- let form;
- if(trigger?.isConnected){
-  const template=document.createElement('template');
-  template.innerHTML=renderInlineCellEditor({item,key,detail:state.board,members:state.board.members||[]});
-  form=template.content.firstElementChild;
-  if(form){trigger.replaceWith(form);inlineCellView={cell,trigger,form};}
- }
- if(!form){preserveInlineScroll();form=root.querySelector('[data-inline-cell-form]');}
+ if(!trigger?.isConnected){state.inlineCell=null;return;}
+ const template=document.createElement('template');
+ template.innerHTML=renderInlineCellEditor({item,key,detail:state.board,members:state.board.members||[]});
+ let form=template.content.firstElementChild;
  if(!form){state.inlineCell=null;return;}
- const editor=form.querySelector('input,select,textarea');
- editor?.focus();
- if(col.data_type==='status'&&editor?.tagName==='SELECT'){
-  try{editor.showPicker?.();}catch{/* Native picker may require a fresh gesture. */}
+ cell.initialDraft=readInlineDraft(col,form);
+ if(cell.draft){
+  template.innerHTML=renderInlineCellEditor({item,key,detail:state.board,members:state.board.members||[],draft:cell.draft});
+  form=template.content.firstElementChild;
  }
+ trigger.replaceWith(form);
+ const value=cell.draft?inlineDraftValue(col,cell.draft):expected;
+ const dispose=attachBoardInlineReact(cell,form,col,value);
+ inlineCellView={cell,trigger,form,dispose};
+ if(!dispose){
+  const editor=form.querySelector('input,select,textarea');
+  editor?.focus();
+  if(editor?.tagName==='SELECT'){try{editor.showPicker?.();}catch{/* Native picker requires a gesture. */}}
+ }
+ if(existing?.status==='failed')toast(existing.message,true);
 }
 async function verifyBoardInlineWrite(cell){
  if(!inlineScopeCurrent(cell))throw new ApiError('Board editing scope changed.',403);
  const token=auth.accessToken;
- // The same four signed checks previously ran serially. The independent
- // server-authorized reads can overlap without changing the write contract.
  const [actor,ctx,fresh,allowed]=await Promise.all([
   auth.getVerifiedUser(),db.context(),db.board(cell.boardId,{freshRead:true}),db.allowed(cell.boardId,'edit')
  ]);
@@ -4793,58 +4882,100 @@ async function verifyBoardInlineWrite(cell){
   throw new ApiError('Verified signed board editing is required.',403);
  return fresh;
 }
-async function saveBoardInlineCell(form){
- const stateCell=state.inlineCell,boardId=state.boardId;
- if(!stateCell||state.inlineCellBusy||!form.isConnected||!activeBoardLayout()||
-  !inlineScopeCurrent(stateCell)||form.dataset.inlineCellForm!==stateCell.itemId||
-  form.dataset.columnKey!==stateCell.key)return;
- const col=cellColumn(state.board,stateCell.key),value=parseCellForm(col,new FormData(form));
- if(JSON.stringify(value)===JSON.stringify(stateCell.expected)){
-  closeBoardInlineEdit(stateCell,{next:true});return;
+function refreshInlineBusy(){
+ state.inlineCellBusy=[...inlineSaves.values()].some(entry=>entry.status==='pending'&&inlineScopeCurrent(entry.cell));
+}
+let inlineReconcileScope=null;
+function refreshInlineBoardWhenIdle(cell){
+ if(!inlineScopeCurrent(cell)||state.inlineCell||state.inlineCellBusy||!inlineReconcileScope)return;
+ if(!inlineScopeCurrent(inlineReconcileScope)){inlineReconcileScope=null;return;}
+ inlineReconcileScope=null;
+ // The normal retained-board refresh checks authorization and defers DOM
+ // replacement whenever the next editor is already active.
+ void loadBoard(cell.boardId,'items').then(refreshed=>{
+  if(refreshed===false&&inlineScopeCurrent(cell))toast('Saved; refresh to confirm the latest board value.',true);
+ }).catch(notice);
+}
+function projectConfirmedInlineValue(cell,value){
+ if(!inlineScopeCurrent(cell))return;
+ const item=state.board?.items?.find(x=>x.id===cell.itemId);
+ if(!item||!inlineValuesEqual(expectedCellValue(state.board,item,cell.key),cell.expected))return;
+ const field={record:'title',status:'status',owner:'assignee_id',due:'due_date'}[cell.key];
+ if(field)state.board={...state.board,items:state.board.items.map(row=>row.id===item.id?{...row,[field]:value}:row)};
+ else if(cell.key.startsWith('col:')){
+  const columnId=cell.key.slice(4),values=state.board.values||[];
+  const entry=values.find(v=>v.item_id===cell.itemId&&v.column_id===columnId);
+  state.board={...state.board,values:entry?values.map(v=>v===entry?{...v,value}:v):
+   [...values,{item_id:cell.itemId,column_id:columnId,value}]};
  }
- state.inlineCellBusy=true;inlineWriteOwner=stateCell;
- const button=form.querySelector('button[type=submit]');
- const controls=[...form.querySelectorAll('input,select,textarea,button')].filter(control=>!control.disabled);
- form.setAttribute('aria-busy','true');
- controls.forEach(control=>control.disabled=true);
- if(button)button.textContent='Saving…';
+ // An older refresh must not overwrite this confirmed local value.
+ visibleBoardRefreshSerial++;
+}
+async function persistBoardInlineCell(entry){
+ const stateCell=entry.cell,boardId=stateCell.boardId,col=entry.column,value=entry.value;
+ let attempted=false;
  try{
   const fresh=col.virtual?await verifyOrdinaryItemWrite(boardId):await verifyBoardInlineWrite(stateCell);
   if(!inlineScopeCurrent(stateCell))throw new ApiError('Board editing scope changed.',403);
-  const item=fresh.items?.find(x=>x.id===stateCell.itemId),
-   column=cellColumn(fresh,stateCell.key);
+  const item=fresh.items?.find(x=>x.id===stateCell.itemId),column=cellColumn(fresh,stateCell.key);
   if(!item||item.archived_at||!column||isItemId(column)||column.id!==col.id||
    column.data_type!==col.data_type||
-   JSON.stringify(expectedCellValue(fresh,item,stateCell.key))!==JSON.stringify(stateCell.expected))
-   throw new ApiError('This cell changed. Reload it before saving.',409);
+   !inlineValuesEqual(expectedCellValue(fresh,item,stateCell.key),stateCell.expected))
+   throw new ApiError('This cell changed. Reload before saving your draft.',409);
   if(col.virtual){
-   if(!bulkReadyFor(fresh.board))throw new ApiError('Verify signed bulk access before editing status.',403);
-   await boardBulkClient.apply(fresh.board,'status',[item],{status:value});
-  }else await db.setBoardCellCas(item.id,col.id,value,stateCell.expected);
-  if(!inlineScopeCurrent(stateCell))return;
-  state.inlineCell=null;inlineCellView=null;
-  const refreshed=await loadBoard(boardId,'items');
-  if(state.boardId===boardId&&state.context?.user_id===stateCell.userId&&
-     state.context?.workspace_id===stateCell.workspaceId){
-   toast(refreshed===false?'Cell saved; refresh to confirm the latest board value.':'Cell saved.',refreshed===false);
+   if(!bulkReadyFor(fresh.board)&&!await ensureSignedBulkReady(fresh.board,{notify:false,presentation:false}))
+    throw new ApiError('Verify signed bulk access before editing status.',403);
+   if(!inlineScopeCurrent(stateCell)||!bulkReadyFor(fresh.board))throw new ApiError('Board editing scope changed.',403);
+   attempted=true;await boardBulkClient.apply(fresh.board,'status',[item],{status:value});
+  }else{
+   attempted=true;await db.setBoardCellCas(item.id,col.id,value,stateCell.expected);
+  }
+  inlineSaves.delete(inlineSaveKey(stateCell));
+  projectConfirmedInlineValue(stateCell,value);
+  if(inlineScopeCurrent(stateCell)){inlineReconcileScope=stateCell;toast('Cell saved.');}
+ }catch(error){
+  // An ambiguous connection failure may have committed the write. Read back
+  // once before retaining a retryable draft; never blindly replay a mutation.
+  let confirmed=false;
+  if(attempted&&inlineScopeCurrent(stateCell)&&(error?.bulkOutcomeUncertain===true||!error?.status||Number(error.status)>=500)){
+   try{
+    const fresh=await verifyBoardInlineWrite(stateCell);
+    const item=fresh.items?.find(x=>x.id===stateCell.itemId);
+    confirmed=!!item&&inlineValuesEqual(expectedCellValue(fresh,item,stateCell.key),value);
+   }catch{/* Keep the draft if the authoritative read is unavailable. */}
+  }
+  if(confirmed){
+   inlineSaves.delete(inlineSaveKey(stateCell));projectConfirmedInlineValue(stateCell,value);
+   inlineReconcileScope=stateCell;toast('Saved value confirmed.');
+  }else{
+   entry.status='failed';entry.message=errorMessage(error)+' Draft retained; click the cell to review.';
+   if(inlineScopeCurrent(stateCell)){inlineReconcileScope=stateCell;toast(entry.message,true);}
   }
  }finally{
-  // A write finishing after navigation must never unlock a newer editor.
-  if(inlineWriteOwner===stateCell){
-   inlineWriteOwner=null;state.inlineCellBusy=false;
-   flushVisibleBoardContent({afterLocalSave:true});
-   if(form.isConnected){
-    if(state.inlineCell===stateCell){
-     form.removeAttribute('aria-busy');controls.forEach(control=>control.disabled=false);
-     if(button)button.textContent='Save';
-     if(inlineScopeCurrent(stateCell))form.querySelector('input,select,textarea')?.focus({preventScroll:true});
-    }else if(state.boardId===boardId&&state.context?.user_id===stateCell.userId&&
-       state.context?.workspace_id===stateCell.workspaceId)preserveInlineScroll();
-   }
-   if(!state.inlineCell&&state.boardId===boardId&&state.context?.user_id===stateCell.userId&&
-     state.context?.workspace_id===stateCell.workspaceId)focusInlineTarget(stateCell.nextFocus||stateCell);
-  }
+  repaintInlineCell(stateCell);refreshInlineBusy();refreshInlineBoardWhenIdle(stateCell);
  }
+}
+function saveBoardInlineCell(form){
+ const stateCell=inlineFormCell(form);
+ if(!stateCell||!form.isConnected||!activeBoardLayout())return false;
+ const col=cellColumn(state.board,stateCell.key);
+ const raw=readInlineDraft(col,form);
+ if(!stateCell.recovering&&inlineValuesEqual(raw,stateCell.initialDraft)){
+  closeBoardInlineEdit(stateCell,{focus:!stateCell.leaveFocus,next:true});return true;
+ }
+ let value;
+ try{
+  if(!form.checkValidity()){form.reportValidity();return false;}
+  value=parseCellForm(col,new FormData(form));
+ }catch(error){toast(errorMessage(error),true);return false;}
+ if(inlineValuesEqual(value,stateCell.expected)){
+  closeBoardInlineEdit(stateCell,{focus:!stateCell.leaveFocus,next:true,discard:true});return true;
+ }
+ const entry={cell:stateCell,column:col,expected:stateCell.expected,raw,value,status:'pending',message:'Saving cell…'};
+ inlineSaves.set(inlineSaveKey(stateCell),entry);refreshInlineBusy();
+ closeBoardInlineEdit(stateCell,{focus:!stateCell.leaveFocus,next:true});
+ inlineSaveTail=inlineSaveTail.then(()=>persistBoardInlineCell(entry)).catch(notice);
+ return true;
 }
 async function saveGroupInline(form){
  if(state.groupEditBusy||state.groupEditId!==form.dataset.groupInlineForm||
@@ -5509,7 +5640,7 @@ async function refreshVerifiedWorkspace(request){
    boardPreferences.clearMemory();
    state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;
    state.tradeLinkDraft=initialTradeLinkDraftView();
-   state.inlineCell=null;inlineCellView=null;inlineWriteOwner=null;state.inlineAddBusy=false;state.inlineCellBusy=false;
+   state.inlineCell=null;inlineCellView?.dispose?.();inlineCellView=null;state.inlineAddBusy=false;state.inlineCellBusy=false;
    clearBulkActivation();state.row01Busy=false;state.row01Result=null;
    state.boardTtSignedResult=null;state.boardTtSignedBusy=false;
    state.roleData=null;state.userRoleData=null;state.userRoleSelected=null;
@@ -5766,6 +5897,8 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   pendingBoardContent=null;return false;
  }
  const focused=document.activeElement;
+ const inlineFocus=focused?.matches?.('[data-action="inline-cell-start"]')?
+  {itemId:focused.dataset.itemId,key:focused.dataset.columnKey}:null;
  const focusedEditor=focused?.closest?.('[data-board-live-content] input,'+
   '[data-board-live-content] textarea,[data-board-live-content] select,'+
   '[data-board-live-content] [contenteditable="true"]');
@@ -5806,6 +5939,10 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
  });
  pendingBoardContent=null;
  if(!updated)renderBackground();
+ // Keep the keyboard-selected cell when an idle signed refresh replaces its row.
+ if(inlineFocus&&!focused.isConnected&&!state.inlineCell&&
+    (!document.activeElement||document.activeElement===document.body))
+  inlineCellTrigger(inlineFocus.itemId,inlineFocus.key)?.focus({preventScroll:true});
  return true;
 }
 /** Routine same-board updates never replace the signed board with a loader.
@@ -5962,7 +6099,7 @@ function resetBoardBackedRouteState(boardId,tab,draftType=null,draftEditId=null)
  if(state.mrhTrackerScope!==mrhScope){state.mrhTrackerScope=mrhScope;
   state.mrhTrackerFilters={...MATERIAL_TRACKER_DEFAULT_FILTERS};state.mrhAddView=false;state.mrhAddBusy=false;}
  const seq=++routeSerial;
- state.groupEditId=null;state.groupEditBusy=false;state.inlineCell=null;inlineCellView=null;inlineWriteOwner=null;state.inlineCellBusy=false;state.ttBoardGpsEligible=false;state.ttBoardAttendance=tab==='items'?{status:'LOADING'}:null;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';
+ state.groupEditId=null;state.groupEditBusy=false;state.inlineCell=null;inlineCellView?.dispose?.();inlineCellView=null;state.inlineCellBusy=false;state.ttBoardGpsEligible=false;state.ttBoardAttendance=tab==='items'?{status:'LOADING'}:null;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';
  if(state.boardId!==boardId||state.tab!=='attendance'){
   state.ttAutoClockoutRunId++;state.ttAutoClockoutBusy=false;
   state.ttView='clock';state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';
@@ -6198,6 +6335,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    if(seq!==routeSerial||!auth.isSignedIn||auth.userId!==state.context?.user_id||
       detail.board.workspace_id!==state.context?.workspace_id)return;
    state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
+   if(tab==='items'&&!nativeModuleId&&canManuallyEditBoard(detail.board,edit))void prepareBoardInlineReact();
    if(tab==='items'&&!nativeModuleId)
     void readBoardGroupPreferences({userId:state.context.user_id,
      workspaceId:state.context.workspace_id,boardId});
@@ -12918,7 +13056,7 @@ async function action(name,button){
       state.ws02dB3HandoffPending=true;
       await auth.signOut({scope:'local'});
     }
-    clearOrderIntake();paseoReadRunId++;state.paseoManagement=null;    state.row01Busy=false;state.row01Result=null;state.inlineCell=null;inlineCellView=null;inlineWriteOwner=null;state.inlineAddBusy=false;state.inlineCellBusy=false;if(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff)await auth.signOut({scope:'local'});ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtExpandedRequestIds=[];state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';boardCacheChannel.stop();db.invalidateBoardCache();state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.tl03ReadRunId++;state.tl03ReadBusy=false;state.tl03ReadResult=null;state.context=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.ws02dB3RevokeArmed=false;state.ws02dB3RevokedReport=revoked;state.b2QaRunId++;state.b2QaBusy=false;state.b2QaReport=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];state.board=null;state.securityResult=null;state.securityProgress=[];state.securityWriteResult=null;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;location.hash='#/login';state.tl03RevokeArmed=false;state.tl03RevokedReport=isTl03LocalRevoke?state.tl03RevokedReport:null;renderLogin();toast(isB3RlsHandoff?'Local sign-out complete. Sign in as another existing user in another workspace; then click B3 Step 2 without refreshing.':
+    clearOrderIntake();paseoReadRunId++;state.paseoManagement=null;    state.row01Busy=false;state.row01Result=null;inlineSaves.clear();state.inlineCell=null;inlineCellView?.dispose?.();inlineCellView=null;state.inlineAddBusy=false;state.inlineCellBusy=false;if(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff)await auth.signOut({scope:'local'});ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtExpandedRequestIds=[];state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';boardCacheChannel.stop();db.invalidateBoardCache();state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.tl03ReadRunId++;state.tl03ReadBusy=false;state.tl03ReadResult=null;state.context=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.ws02dB3RevokeArmed=false;state.ws02dB3RevokedReport=revoked;state.b2QaRunId++;state.b2QaBusy=false;state.b2QaReport=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];state.board=null;state.securityResult=null;state.securityProgress=[];state.securityWriteResult=null;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;location.hash='#/login';state.tl03RevokeArmed=false;state.tl03RevokedReport=isTl03LocalRevoke?state.tl03RevokedReport:null;renderLogin();toast(isB3RlsHandoff?'Local sign-out complete. Sign in as another existing user in another workspace; then click B3 Step 2 without refreshing.':
      isTl03LocalRevoke?'Signed out of this session only. TradeLink revocation: '+(state.tl03RevokedReport?.status||'BLOCKED')+'.':
      isB3LocalRevoke?'Signed out of this session only. B3 revocation: '+(revoked?.status||'BLOCKED')+'.':isMobileSwitch?'Sign in to the existing account to continue.':'Signed out successfully.');break;}
  case 'ws01-open':{
@@ -18508,7 +18646,7 @@ case 'new-group':{
   await startBoardInlineEdit(button.dataset.itemId,button.dataset.columnKey);break;
  }
  case 'inline-cell-cancel':{
-  if(!state.inlineCellBusy)closeBoardInlineEdit();
+  closeBoardInlineEdit(state.inlineCell,{discard:true});
   break;
  }
  case 'native-new-issue':{
@@ -20875,12 +21013,12 @@ window.addEventListener('keydown',event=>{
  if(event.key==='Escape'){
  closeBoardCardMenus();hideModal();
   for(const menu of root.querySelectorAll('.board-group-actions[open]'))menu.open=false;
-  if(state.inlineCell&&!state.inlineCellBusy)closeBoardInlineEdit();
+  if(state.inlineCell)closeBoardInlineEdit(state.inlineCell,{discard:true});
   if(state.groupEditId&&!state.groupEditBusy){state.groupEditId=null;render();}
   if(state.ttOtModalOpen){state.ttOtModalOpen=false;render();}
 }});
 auth.onExpired=()=>{boardCacheChannel.stop();db.invalidateBoardCache();boardPreferences.clearMemory();ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();mobileAccountChoices.clear();clearOrderIntake();mobileAccountEmail='';mobileClockRead=null;paseoReadRunId++;state.paseoManagement=null;timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;globalSearchController?.close({restoreFocus:false});pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;startupCriticalPath.clear();performanceProfileAbort?.abort();performanceProfileAbort=null;state.performanceBusy=false;state.performanceReport=null;invitationAcceptanceStatus='';// Keep an open invitation through session expiry so the user can sign in again.
- startupRecoveryActive=false;clearWs02dB3ForeignRlsFixture();state.ws02dB3RevokeArmed=false;closeWorkspacePanels();state.context=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.frtSecurityResult=null;state.sec07Result=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];platformSync.stop();stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';state.inlineCell=null;inlineCellView=null;inlineWriteOwner=null;state.inlineAddBusy=false;state.inlineCellBusy=false;clearBulkActivation();renderLogin('Session expired. Please sign in again.');};
+ startupRecoveryActive=false;clearWs02dB3ForeignRlsFixture();state.ws02dB3RevokeArmed=false;closeWorkspacePanels();state.context=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.frtSecurityResult=null;state.sec07Result=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];platformSync.stop();stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';state.inlineCell=null;inlineCellView?.dispose?.();inlineCellView=null;state.inlineAddBusy=false;state.inlineCellBusy=false;inlineSaves.clear();clearBulkActivation();renderLogin('Session expired. Please sign in again.');};
 let workspacePreferenceSyncPending=false;
 let workspacePreferenceSyncQueued=null;
 let pendingExternalSignIn=false;

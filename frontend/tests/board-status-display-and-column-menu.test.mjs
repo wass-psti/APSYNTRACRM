@@ -149,17 +149,18 @@ test('physical editor opens locally during the user gesture; signed checks remai
  const start=app.indexOf('async function startBoardInlineEdit(');
  const end=app.indexOf('async function verifyBoardInlineWrite(',start);
  const handler=app.slice(start,end);
- assert.match(handler,/if\(col\.virtual&&!await ensureSignedBulkReady/);
+ assert.match(handler,/col\.virtual&&!canBulkEditBoard/);
  assert.match(handler,/editor\.showPicker\?\.\(\)/);
  assert.match(handler,/editor\?\.focus\(\)/);
  assert.match(handler,/trigger\.replaceWith\(form\)/);
  assert.doesNotMatch(handler,/await verifyOrdinaryItemWrite|await db\./);
- const preflight=app.slice(end,app.indexOf('async function saveBoardInlineCell(',end));
+ const preflight=app.slice(end,app.indexOf('async function persistBoardInlineCell(',end));
  assert.match(preflight,/Promise\.all\(\[/);
  for(const check of ['auth.getVerifiedUser()','db.context()','db.board(cell.boardId,{freshRead:true})',"db.allowed(cell.boardId,'edit')"])
   assert.ok(preflight.includes(check),check);
- const save=app.slice(app.indexOf('async function saveBoardInlineCell(',end),app.indexOf('async function saveGroupInline(',end));
+ const save=app.slice(app.indexOf('async function persistBoardInlineCell(',end),app.indexOf('async function saveGroupInline(',end));
  assert.match(save,/await verifyOrdinaryItemWrite\(boardId\):await verifyBoardInlineWrite\(stateCell\)/);
  assert.match(save,/await db\.setBoardCellCas\(item\.id,col\.id,value,stateCell\.expected\)/);
  assert.match(save,/expectedCellValue\(fresh,item,stateCell.key\)/);
+ assert.match(save,/await ensureSignedBulkReady\(fresh.board,\{notify:false,presentation:false\}\)/);
 });
