@@ -656,6 +656,7 @@ await assert.rejects(setBoardUpdateReaction(viewer,lifecycleTarget,lifecycleItem
 assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,'like')).reactions.like,1);
 assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,'like')).reactions.like,1);
 assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,'love')).reactions.like,undefined);
+assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,null)).myReaction,null);
 assert.equal((await markBoardUpdatesSeen(viewer,lifecycleTarget,lifecycleItem,[socialPost]))[0].social.seenCount,1);
 assert.equal((await markBoardUpdatesSeen(viewer,lifecycleTarget,lifecycleItem,[socialPost]))[0].social.seenCount,1);
 await assert.rejects(markBoardUpdatesSeen(viewer,lifecycleTarget,lifecycleItem,[socialPost,attachedPost.id]),e=>e.code==='42501');
@@ -703,9 +704,12 @@ try{
     await card.getByRole('button',{name:'Reply',exact:true}).click();
     await card.getByText(body,{exact:true}).waitFor();
     await card.getByLabel('Choose reaction').click();
-    await card.getByRole('button',{name:'Celebrate',exact:true}).click();
+    const celebrate=card.getByRole('button',{name:'Celebrate',exact:true});
+    const desired=await celebrate.getAttribute('aria-pressed')==='true'?'love':'celebrate';
+    await card.getByRole('button',{name:desired==='love'?'Love':'Celebrate',exact:true}).click();
     await card.getByRole('group',{name:'Choose an update reaction'}).waitFor({state:'hidden'});
     await card.locator('.bu-reaction-summary').waitFor();
+    assert.equal((await loadBoardUpdateSocialHistory(owner,boardId,itemId)).updates[0].social.myReaction,desired);
     assert.equal(replies,1);assert.equal(reactions,1);
    }else{
     assert.equal(await card.getByRole('textbox',{name:'Write a reply'}).count(),0);
