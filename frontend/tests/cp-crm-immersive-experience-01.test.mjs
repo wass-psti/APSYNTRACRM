@@ -18,7 +18,10 @@ test("immersive CSS is last in manifest and present in deterministic bundle",()=
  assert.ok(bundle.endsWith(css.trimEnd()+"\n"));
  assert.ok(!css.includes("position:fixed"));
 });
-test("immersive hero welcome actions retain 44px touch targets",()=>{\n assert.ok(css.includes('#app .aps-overview[data-immersive="true"] .overview-hero .head-actions button{min-height:44px;'));\n});\ntest("motion is finite, responsive, dark-theme aware and reduced-motion safe",()=>{
+test("immersive hero welcome actions retain 44px touch targets",()=>{
+ assert.ok(css.includes('#app .aps-overview[data-immersive="true"] .overview-hero .head-actions button{min-height:44px;'));
+});
+test("motion is finite, responsive, dark-theme aware and reduced-motion safe",()=>{
  for(const token of ["apsyntra-rise-in","apsyntra-orbit-reveal","prefers-reduced-motion:reduce","max-width:640px",'data-aps-monday-theme="dark"']) assert.ok(css.includes(token),token);
  assert.ok(!css.includes("infinite"));
 });
