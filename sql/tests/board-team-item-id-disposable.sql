@@ -27,7 +27,7 @@ CREATE OR REPLACE FUNCTION private.wm_r142_ordinary_board_v1(bid uuid,capability
  AND b.workspace_id=public.current_workspace_id(auth.uid())
  AND coalesce(b.description,'') NOT ILIKE '[APSYNTRA:MODULE:%'
  AND lower(b.name) NOT IN ('timetracker attendance','apsyntra qa')
- AND (capability='view' OR (capability IN ('manage','edit') AND m.role='owner')))
+ AND (capability='view' OR (capability='edit' AND m.role IN ('owner','editor')) OR (capability='manage' AND m.role='owner')))
 $$;
 -- Model the existing signed schema RPC for create; the Item ID candidate itself
 -- runs verbatim, not a mock. Full production schema replay is a separate gate.
