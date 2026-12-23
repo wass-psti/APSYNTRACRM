@@ -118,7 +118,7 @@ window.fixture={state,workspaceReads:()=>workspaceReads,counts:()=>({reads,write
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
  allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
-document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;});
+document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;window.activationTitle=document.querySelector('#board-updates-title')?.textContent;window.activationLoading=document.querySelector('.board-updates-drawer [role=status]')?.textContent;});
 `;
 const html=`<!doctype html><html data-aps-monday-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><link rel="stylesheet" href="/frontend/board/presentation/monday-board.css"></head><body><div id="app"><div class="aps-board-shell"><div class="board-draggable-tabs"></div><table class="board-table-custom"><tbody><tr><td class="board-frozen-column"><button class="board-item-open" type="button" data-action="board-item-detail" data-id="${item}" aria-label="Open Original item updates">✉<span class="bu-row-count" data-board-update-count="${item}" hidden></span></button><span class="board-wrap-cell">Original item</span></td></tr></tbody></table></div></div><script type="module" src="/frontend/updates-fixture.js"></script></body></html>`;
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined});
@@ -152,10 +152,10 @@ try{
   assert.deepEqual(await page.evaluate(()=>window.fixture.counts()),{reads:0,writes:0});
   await trigger.click();
   const dialog=page.getByRole('dialog');
-  await dialog.getByText('Checking signed item access…').waitFor();
+  assert.match(await page.evaluate(()=>window.activationLoading),/Checking signed item access/);
   const activation=await page.evaluate(()=>window.activationMs);
   assert.ok(activation<=50,'Drawer activation '+activation+'ms');
-  assert.equal(await dialog.getByText('Original item',{exact:true}).count(),0,'Title exposed before signed view verification');
+  assert.equal(await page.evaluate(()=>window.activationTitle),'Updates','Item title exposed before signed view verification');
   await dialog.getByText('Existing <b>literal</b> update',{exact:true}).waitFor();
   assert.equal(await dialog.locator('.bu-body b').count(),0);
   assert.equal(await dialog.getByText('Fixture Owner',{exact:true}).count(),1);
