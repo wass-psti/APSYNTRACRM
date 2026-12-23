@@ -59,7 +59,7 @@ psql(updatesMigration.slice(start,end)+
  'REVOKE ALL ON FUNCTION public.wm_r142_item_updates_read_v1(uuid,uuid),public.wm_r142_item_update_post_v1(uuid,uuid,text) FROM PUBLIC,anon,authenticated;'+
  'GRANT EXECUTE ON FUNCTION public.wm_r142_item_updates_read_v1(uuid,uuid),public.wm_r142_item_update_post_v1(uuid,uuid,text) TO authenticated;'+
  "NOTIFY pgrst, 'reload schema';");
-const pagedMigration=await readFile('supabase/migrations/20261223154042_cp_board_updates_01b.sql','utf8');
+const pagedMigration=await readFile('supabase/migrations/20261223155457_cp_board_updates_01b.sql','utf8');
 psql(pagedMigration+"\nNOTIFY pgrst, 'reload schema';");
 
 psql([
