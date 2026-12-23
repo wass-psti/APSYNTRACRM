@@ -243,7 +243,7 @@ import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7';
 import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins';
-import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-options-parity-01';
+import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-options-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10';
