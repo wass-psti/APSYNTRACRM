@@ -5,7 +5,7 @@ import {boardTable} from '../board/presentation/presentation.js';
 import {
  canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,
  visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,
- groupColumnSummaries,parseCellForm,inputForColumn
+ groupColumnSummaries,parseCellForm,inputForColumn,inlineValuesEqual,inlineEditorProps
 } from '../board/inline/inline-items.js';
 
 const b='11111111-1111-4111-8111-111111111111',
@@ -150,4 +150,20 @@ test('the primary column, selection, independent group scrolling, and accessibil
  assert.match(html,/board-group-scroll/);
  assert.match(html,/data-board-select-item/);
  assert.match(html,/aria-label="Horizontally scrollable board group"/);
+});
+
+test('buttonless autosave keeps all supported editor contracts and semantic date equality',()=>{
+ const types=['text','long_text','number','date','status','dropdown','people','checkbox','email','url','timeline','phone','rating','percentage'];
+ for(const [index,type] of types.entries()){
+  const id='99999999-9999-4999-8999-'+String(index+1).padStart(12,'0');
+  const column={id,name:type,data_type:type,visible:true,config:{labels:[{id:'done',name:'Done'}],options:['one']}};
+  const fixture={...detail,columns:[column],values:[]};
+  const markup=renderInlineCellEditor({item,key:'col:'+id,detail:fixture});
+  assert.match(markup,/data-inline-cell-form/);
+  assert.doesNotMatch(markup,/<button[^>]+(?:type="submit"|inline-cell-cancel)/);
+  assert.equal(inlineEditorProps(column,null).type,type);
+ }
+ assert.equal(inlineValuesEqual({start:'2026-12-01',end:'2026-12-02'},{end:'2026-12-02',start:'2026-12-01'}),true);
+ assert.equal(inlineValuesEqual(null,false),false);
+ assert.equal(inlineValuesEqual('line\n','line'),false);
 });

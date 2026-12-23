@@ -12,7 +12,7 @@ const mime={
  '.webp':'image/webp','.png':'image/png'
 };
 const mediaPath=/^frontend\/[a-zA-Z0-9/._-]+$/;
-export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null}) {
+export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null,delayCellResponseMs=0}) {
  assert.equal(apiUrl.origin,'http://127.0.0.1:54321');
  const context=await browser.newContext({viewport:{width,height:780},serviceWorkers:'block'});
  const page=await context.newPage();
@@ -46,6 +46,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
     method:request.method(),headers,body:request.postDataBuffer()??undefined,redirect:'error'
    });
    const body=Buffer.from(await response.arrayBuffer());
+   if(delayCellResponseMs&&path.endsWith('/wm_set_board_cell_if_current'))await new Promise(ok=>setTimeout(ok,delayCellResponseMs));
    if(response.ok&&(path==='/auth/v1/token'||path==='/rest/v1/rpc/wm_auth_access_context'))
     signedReplies.set(request,body);
    return route.fulfill({status:response.status,contentType:response.headers.get('content-type')||'application/json',body});

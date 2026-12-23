@@ -20,6 +20,7 @@
     "frontend/apps/FuelTrack/ui/**/*.ts",
     "frontend/apps/FuelTrack/ui/**/*.tsx",
     "frontend/react/**/*.tsx",
+    "frontend/board/inline/ui/**/*.tsx",
     "frontend/apps/TradeLink/ui/**/*.tsx",
     "frontend/apps/MaterialSourcing/ui/**/*.tsx",
     "frontend/apps/CrmShell/ui/**/*.tsx",

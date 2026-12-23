@@ -106,21 +106,23 @@ export function visibleValue(value,type,config={}){
  if(typeof value==='object')return '—';
  return String(value);
 }
-export function editableCellButton({key,item,detail,writable,editing=false,cellContent}){
+export function editableCellButton({key,item,detail,writable,editing=false,cellContent,saveStatus=null,saveMessage=""}){
  const col=cellColumn(detail,key);
  if(!writable||!col||editing||isItemId(col))return cellContent;
  return '<button type="button" class="board-inline-cell-trigger'+
   (col.data_type==='status'?' board-full-status-trigger':'')+'" data-action="inline-cell-start" '+
   'data-item-id="'+esc(item.id)+'" data-column-key="'+esc(key)+'" '+
-  'aria-label="Edit '+esc(col.name||key)+' for '+esc(item.title)+'">'+cellContent+
+  'aria-label="Edit '+esc(col.name||key)+' for '+esc(item.title)+'"'+
+  (saveStatus?' data-inline-save="'+esc(saveStatus)+'" title="'+esc(saveMessage)+'"':'')+'>'+cellContent+
+  (saveStatus?'<span class="board-inline-save-mark" role="status" aria-label="'+esc(saveMessage)+'">'+(saveStatus==='pending'?'…':'!')+'</span>':'')+
   '<span class="board-inline-pencil" aria-hidden="true"> ✎</span></button>';
 }
-function optionsOf(col,members=[]){
+export function optionsOf(col,members=[]){
  if(col.data_type==='people')return members
   .filter(m=>validUuid(m.user_id)).map(m=>({id:m.user_id,label:m.display_name||m.email||'Member'}));
  if(col.data_type==='status')return Array.isArray(col.config?.labels)?
   col.config.labels.filter(o=>o?.active!==false).map(o=>({
-   id:String(o.id),label:String(o.label||o.title||o.name||o.id)})):[];
+   id:String(o.id),label:String(o.label||o.title||o.name||o.id),color:typeof o.color==='string'?o.color:null})):[];
  if(col.data_type==='dropdown')return Array.isArray(col.config?.options)?
   col.config.options.filter(o=>typeof o==='string').map(o=>({id:o,label:o})):[];
  return [];
@@ -211,14 +213,39 @@ export function parseCellForm(col,formData){
  }
  return raw;
 }
-export function renderInlineCellEditor({item,key,detail,members=[]}){
+/** Capture user input before normalization so simply leaving a cell never writes. */
+export function readInlineDraft(col,form){
+ const data=new FormData(form);
+ if(col.data_type==='checkbox')return {checked:data.has('value')};
+ if(col.data_type==='timeline')return {start:String(data.get('start')||''),end:String(data.get('end')||'')};
+ return {value:String(data.get('value')??'')};
+}
+export function inlineDraftValue(col,draft){
+ if(col.data_type==='checkbox')return draft.checked;
+ if(col.data_type==='timeline')return {start:draft.start,end:draft.end};
+ return draft.value;
+}
+/** JSON objects compare by value, not incidental key order. */
+export function inlineValuesEqual(a,b){
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+ const keys=Object.keys(a);
+ return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&inlineValuesEqual(a[k],b[k]));
+}
+export function inlineEditorProps(col,value,members=[]){
+ const type=col.data_type;
+ const options=type==='rating'?Array.from({length:cmp02RatingMax(col.config)},(_,i)=>({id:String(i+1),label:(i+1)+' / '+cmp02RatingMax(col.config)})):optionsOf(col,members);
+ return {type,name:col.name,required:!!col.required,value:typeof value==='object'?'':String(value??''),checked:value===true,
+  start:value?.start||'',end:value?.end||'',options,
+  maxLength:{text:col.system_key==='title'?240:1000,email:320,url:2000,phone:16}[type],
+  step:type==='number'?'any':type==='percentage'?String(10**(-cmp02PercentageDecimals(col.config))):undefined};
+}
+export function renderInlineCellEditor({item,key,detail,members=[],draft=null}){
  const col=cellColumn(detail,key);
  if(!col||isItemId(col))return '';
  return '<form class="board-inline-cell-form" data-inline-cell-form="'+esc(item.id)+'" '+
   'data-column-key="'+esc(key)+'" aria-label="Edit '+esc(col.name||key)+'">'+
-  inputForColumn(col,expectedCellValue(detail,item,key),members)+
-  '<div class="board-inline-controls"><button type="submit" class="primary">Save</button>'+
-  '<button type="button" class="secondary" data-action="inline-cell-cancel">Cancel</button></div></form>';
+  inputForColumn(col,draft?inlineDraftValue(col,draft):expectedCellValue(detail,item,key),members)+'</form>';
 }
 export function renderGroupAddRow({groupId,enabled=false,busy=false,domain=false}={}){
  if(!enabled)return ''; // Do not surface implementation details on protected boards.
