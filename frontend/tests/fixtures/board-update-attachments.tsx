@@ -1,3 +1,4 @@
+import "../../board/collaboration/ui/board-update-attachments.css";
 import {createRoot} from "react-dom/client";
 import {useState} from "react";
 import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile} from "../../board/collaboration/ui/BoardUpdateAttachments";

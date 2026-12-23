@@ -1,6 +1,5 @@
 import {useRef, useState} from "react";
 import {Download, FileText, Paperclip, X} from "lucide-react";
-import "./board-update-attachments.css";
 export type SelectedUpdateFile = { id: string; file: File; fileName: string; mimeType: string; sizeBytes: number };
 export type SignedUpdateAttachment = {id:string; storagePath:string; fileName:string; mimeType:string; sizeBytes:number; sha256:string};
 function formattedSize(bytes:number) {

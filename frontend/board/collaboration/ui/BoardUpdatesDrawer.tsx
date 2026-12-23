@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Maximize2, Minimize2, MessageCircle, Send, X } from "lucide-react";
+import { ArrowUpRight, Maximize2, Minimize2, MessageCircle, Send, TextCursorInput, X } from "lucide-react";
 
-export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string };
+import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
+import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
+import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
+import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
+type RichHost = {setDisabled(disabled: boolean): void; dispose(): void};
+export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[] };
 export type UpdateSnapshot = {
   status: "VERIFIED_READ" | "LOCKED";
   updates: UpdateEntry[];
@@ -9,6 +14,8 @@ export type UpdateSnapshot = {
   hasMore?: boolean;
   totalCount?: string;
   paged?: boolean;
+  richEnabled?: boolean;
+  attachmentsEnabled?: boolean;
 };
 
 export type BoardUpdatesProps = {
@@ -20,6 +27,15 @@ export type BoardUpdatesProps = {
   load: () => Promise<UpdateSnapshot>;
   loadMore: (before: UpdateEntry) => Promise<UpdateSnapshot>;
   post: (body: string) => Promise<UpdateEntry>;
+  postRich: (draft: BoardUpdateDocument) => Promise<UpdateEntry>;
+  toggleChecklist: (entry: UpdateEntry, path: number[], checked: boolean) => Promise<UpdateEntry>;
+  prepareRichStyle: () => void;
+  prepareAttachmentStyle: () => void;
+  selectAttachments: (files: File[]) => SelectedUpdateFile[];
+  postFiles: (body:string,draft:BoardUpdateDocument|null,requestId:string,files:SelectedUpdateFile[],progress:(done:number,total:number)=>void)=>Promise<UpdateEntry>;
+  cleanupAttachments: (requestId:string,ids?:string[]|null)=>Promise<void>;
+  downloadAttachment: (file:SignedUpdateAttachment)=>Promise<void>;
+  loadRichEditor: () => Promise<{mountBoardUpdateRichEditor(container: HTMLElement, options: BoardUpdateRichEditorProps): RichHost}>;
   current: () => boolean;
   canEdit: () => boolean;
   onCount: (count: string) => void;
@@ -44,6 +60,27 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [readError, setReadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState("");
+  const [formatMode, setFormatMode] = useState(false);
+  const [richDraft, setRichDraft] = useState<BoardUpdateDocument | null>(null);
+  const [selectedFiles,setSelectedFiles]=useState<SelectedUpdateFile[]>([]);
+  const [attachmentError,setAttachmentError]=useState("");
+  const [attachmentCleanupBusy,setAttachmentCleanupBusy]=useState(false);
+  const [uploadProgress,setUploadProgress]=useState<{done:number;total:number}|undefined>(undefined);
+  const requestId=useRef<string|null>(null);
+  const stagedMayExist=useRef(false);
+  const safeToClean=useRef(false);
+  const [richError, setRichError] = useState("");
+  const [richLoading, setRichLoading] = useState(false);
+  const [checkBusy, setCheckBusy] = useState<string | null>(null);
+  const [checkFeedback, setCheckFeedback] = useState<{id:string;message:string}|null>(null);
+  const [checkUncertain,setCheckUncertain]=useState<Set<string>>(()=>new Set());
+  const [linkApply, setLinkApply] = useState<((href: string) => boolean) | null>(null);
+  const [linkUrl, setLinkUrl] = useState("");
+  const richContainer = useRef<HTMLDivElement>(null);
+  const richHost = useRef<RichHost | null>(null);
+  const initialRichDocument = useRef<BoardUpdateNode | undefined>(undefined);
+  const checkInFlight = useRef(false);
+  const composerLocked = useRef(false);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -57,6 +94,78 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const draftLength = Array.from(draft).length;
   const verified = snapshot?.status === "VERIFIED_READ";
   const canPost = verified && snapshot.canPost && props.canEdit();
+  composerLocked.current = busy || uncertain || !canPost;
+  const validDraft = formatMode ? !!richDraft && !richError && !richLoading : !!draft.trim() && draftLength <= 5000;
+  const validAttachmentOnly=selectedFiles.length>0&&(formatMode?!richDraft&&!richError&&!richLoading:!draft.trim());
+  const canSubmit=validDraft||validAttachmentOnly;
+  useEffect(()=>{if(snapshot?.attachmentsEnabled)props.prepareAttachmentStyle();},[snapshot?.attachmentsEnabled,props]);
+  useEffect(()=>()=>{if(requestId.current&&stagedMayExist.current&&safeToClean.current&&!inFlight.current)
+    void props.cleanupAttachments(requestId.current).catch(()=>{/* Pending objects remain scoped for later reconciliation. */});
+  },[props]);
+  function chooseAttachments(chosen:File[]){
+    if(!canPost||busy||uncertain||attachmentCleanupBusy)return;
+    setAttachmentError("");
+    try {
+      const combined=[...selectedFiles,...props.selectAttachments(chosen)];
+      if(combined.length>20)throw new Error("Choose up to 20 files for this update.");
+      if(!requestId.current)requestId.current=crypto.randomUUID();
+      setSelectedFiles(combined);
+    }catch(error){setAttachmentError(error instanceof Error?error.message:"Files could not be selected.");}
+  }
+  async function removeAttachment(id:string){
+    if(busy||uncertain||attachmentCleanupBusy)return;
+    setAttachmentError("");
+    if(requestId.current&&stagedMayExist.current){
+      if(!safeToClean.current)return;
+      setAttachmentCleanupBusy(true);
+      try{await props.cleanupAttachments(requestId.current,[id]);}
+      catch{if(props.current())setAttachmentError("Pending upload could not be removed. Retry before changing the draft.");return;}
+      finally{if(props.current())setAttachmentCleanupBusy(false);}
+    }
+    if(props.current())setSelectedFiles(current=>current.filter(file=>file.id!==id));
+  }
+  useEffect(()=>{
+    if (snapshot?.richEnabled) props.prepareRichStyle();
+  },[snapshot?.richEnabled,props]);
+  useEffect(()=>{
+    if (!formatMode || !canPost) return;
+    let current = true;
+    setRichLoading(true);
+    void props.loadRichEditor().then(module=>{
+      if (!current || !props.current() || !richContainer.current) return;
+      richHost.current=module.mountBoardUpdateRichEditor(richContainer.current,{
+        initialDocument: initialRichDocument.current,
+        disabled: composerLocked.current,
+        onChange: (value,reason)=>{if (!current || !props.current())return;setRichDraft(value);setRichError(reason);if(value||!reason)setDraft(value?.plainText??"");},
+        onRequestLink: apply=>{setLinkUrl("");setLinkApply(()=>apply);}
+      });
+      setRichLoading(false);
+    }).catch(()=>{if(current&&props.current()){setRichLoading(false);setFormatMode(false);setFeedback("The formatting editor could not load. Your text is still here.");}});
+    return ()=>{current=false;richHost.current?.dispose();richHost.current=null;};
+  },[formatMode,canPost,props]);
+  useEffect(()=>richHost.current?.setDisabled(busy||uncertain||!canPost),[busy,uncertain,canPost]);
+
+  function enableFormatting(){
+    if (!canPost || busy || uncertain || formatMode || !snapshot?.richEnabled) return;
+    const document:BoardUpdateNode={type:"doc",content:draft.split(/\r?\n/).map(text=>({type:"paragraph",content:text?[{type:"text",text}]:[]}))};
+    initialRichDocument.current=document;
+    try{setRichDraft(normalizeBoardUpdateDocument(document));setRichError("");}
+    catch{setRichDraft(null);setRichError(draft.trim()?"Update must contain 1–5000 characters.":"");}
+    setFormatMode(true);
+  }
+
+  async function toggle(entry:UpdateEntry,path:number[],checked:boolean){
+    if (!canPost||!props.current()||checkInFlight.current||inFlight.current||historyInFlight.current||checkUncertain.has(entry.id)||!entry.updatedAt) return;
+    checkInFlight.current=true;setCheckBusy(entry.id);setCheckFeedback(null);
+    try {
+      const receipt=await props.toggleChecklist(entry,path,checked);
+      if (!props.current()) return;
+      setSnapshot(current=>current?{...current,updates:current.updates.map(row=>row.id===receipt.id?{...receipt,attachments:row.attachments}:row)}:current);
+      setCheckFeedback({id:entry.id,message:"Checklist updated."});
+    } catch {
+      if (props.current()) {setCheckUncertain(current=>new Set(current).add(entry.id));setCheckFeedback({id:entry.id,message:"Checklist change not confirmed. Reopen the item to verify the saved state."});}
+    } finally { checkInFlight.current=false;if(props.current())setCheckBusy(null); }
+  }
 
   useEffect(() => {
     if (!props.current()) return;
@@ -80,13 +189,20 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     event.stopPropagation();
-    if (!canPost || !props.current() || inFlight.current || historyInFlight.current || uncertain ||
-        !draft.trim() || draftLength > 5000) return;
+    if (!canPost || !props.current() || inFlight.current || historyInFlight.current || (uncertain&&!selectedFiles.length) || attachmentCleanupBusy ||
+        !canSubmit || checkInFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setFeedback("Posting update…");
     try {
-      const receipt = await props.post(draft);
+      let receipt:UpdateEntry;
+      if(selectedFiles.length&&requestId.current){
+        stagedMayExist.current=true;safeToClean.current=false;
+        setUploadProgress({done:0,total:selectedFiles.length});
+        receipt=await props.postFiles(draft,formatMode?richDraft:null,requestId.current,selectedFiles,(done,total)=>{
+          if(props.current())setUploadProgress({done,total});
+        });
+      }else receipt=await (formatMode && richDraft ? props.postRich(richDraft) : props.post(draft));
       if (!props.current()) return;
       if (receipt.authorId !== props.actorId) throw new Error("Unexpected update author");
       const entries = [receipt, ...snapshot.updates.filter(entry => entry.id !== receipt.id)];
@@ -94,7 +210,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
         ...snapshot, updates: entries, totalCount: undefined
       };
       setSnapshot(next);
-      setDraft("");
+      setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setLinkApply(null);setSelectedFiles([]);setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setUncertain(false);
       setFeedback("Update posted.");
       // A write receipt proves the new update, not the total under concurrency.
       // Refresh the count from a signed read, without discarding loaded history.
@@ -113,10 +229,15 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       } else {
         props.onCount(countLabel(next));
       }
-    } catch {
+    } catch (error) {
       if (props.current()) {
-        setUncertain(true);
-        setFeedback("Update not confirmed. Your draft is still here. Reopen this item and review the signed updates before trying again.");
+        if(selectedFiles.length&&(error as {attachmentStage?:boolean})?.attachmentStage===true){
+          safeToClean.current=true;setUncertain(false);
+          setFeedback("Files could not be verified. Your draft and selected files are retained; retry to continue.");
+        }else{
+          setUncertain(true);
+          setFeedback(selectedFiles.length?"Update not confirmed. Retry the same request safely or reopen the item to verify. Your draft is retained.":"Update not confirmed. Your draft is still here. Reopen this item and review the signed updates before trying again.");
+        }
       }
     } finally {
       inFlight.current = false;
@@ -126,7 +247,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
 
   async function loadEarlier() {
     if (!snapshot?.paged || !snapshot.hasMore || !snapshot.updates.length ||
-        !props.current() || historyInFlight.current || inFlight.current) return;
+        !props.current() || historyInFlight.current || inFlight.current || checkInFlight.current) return;
     historyInFlight.current = true;
     setHistoryBusy(true);
     setHistoryError(false);
@@ -170,11 +291,24 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
           : !verified ? <div className="bu-state"><h3>Updates unavailable</h3><p>Signed updates are not available for this item.</p></div>
           : <>
             {canPost ? <form className="bu-composer" onSubmit={submit} aria-label="New update">
-              <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
-              <textarea id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain} onChange={event => setDraft(event.target.value)} maxLength={10000}/>
+              {formatMode ? <>
+                {richLoading && <p role="status">Loading formatting editor…</p>}
+                <div ref={richContainer}/>
+                {richError && <p role="alert" className="bu-feedback">{richError}</p>}
+                {linkApply && <div className="bu-rich-link"><label>Link address <input type="url" value={linkUrl} onChange={event=>setLinkUrl(event.target.value)}/></label>
+                  <button type="button" className="bu-secondary" disabled={!linkUrl.trim()} onClick={()=>{
+                    if(linkApply(linkUrl.trim())){setLinkApply(null);setLinkUrl("");}else setFeedback("Enter a valid http, https or mailto link.");
+                  }}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel</button></div>}
+              </>:<>
+                <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
+                <textarea id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain} onChange={event => setDraft(event.target.value)} maxLength={10000}/>
+                {snapshot.richEnabled && <button type="button" className="bu-secondary" onClick={enableFormatting} disabled={busy||uncertain}><TextCursorInput size={16} aria-hidden="true"/> Format update</button>}
+              </>}
+              {snapshot.attachmentsEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={busy||uncertain||attachmentCleanupBusy} progress={uploadProgress} onChoose={chooseAttachments} onRemove={id=>void removeAttachment(id)}/>}
+              {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
               <div className="bu-composer-footer">
                 <span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>
-                <button className="bu-primary" type="submit" disabled={busy || historyBusy || uncertain || !draft.trim() || draftLength > 5000}><Send size={16} aria-hidden="true"/> {busy ? "Posting…" : "Post update"}</button>
+                <button className="bu-primary" type="submit" disabled={busy || historyBusy || (uncertain&&!selectedFiles.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}><Send size={16} aria-hidden="true"/> {busy ? "Posting…" : uncertain&&selectedFiles.length ? "Retry same post" : "Post update"}</button>
               </div>
               {feedback && <p className="bu-feedback" role="status" aria-live="polite">{feedback}</p>}
             </form> : <p className="bu-view-only">You can view updates in this board.</p>}
@@ -185,11 +319,15 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                 const when = new Date(entry.createdAt);
                 return <li className="bu-card" key={entry.id}>
                   <div className="bu-card-header"><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time></div></div>
-                  <p className="bu-body">{entry.body}</p>
+                  {entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body}
+                    toggle={canPost&&!busy&&!historyBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
+                    : <p className="bu-body">{entry.body}</p>}
+                  {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
+                  {checkFeedback?.id===entry.id&&<p role="status" className="bu-feedback">{checkFeedback.message}</p>}
                 </li>;
               })}</ol>}
             {snapshot.paged && snapshot.hasMore && <div className="bu-state">
-              <button className="bu-secondary" type="button" disabled={historyBusy || busy} onClick={loadEarlier}>{historyBusy ? "Loading earlier updates…" : historyError ? "Retry earlier updates" : "Load earlier updates"}</button>
+              <button className="bu-secondary" type="button" disabled={historyBusy || busy || !!checkBusy} onClick={loadEarlier}>{historyBusy ? "Loading earlier updates…" : historyError ? "Retry earlier updates" : "Load earlier updates"}</button>
               {historyError && <p role="status">Earlier updates could not be loaded. Your current history and draft are unchanged.</p>}
             </div>}
           </>}

@@ -29,6 +29,9 @@ same_asset /APSYNTRACRM/ index.html 200
 same_asset /APSYNTRACRM/__cf_missing_root_route 404.html 404
 same_asset /APSYNTRACRM/frontend/app.js frontend/app.js 200
 same_asset /APSYNTRACRM/frontend/board/inline/ui/generated/board-inline-react-host.js frontend/board/inline/ui/generated/board-inline-react-host.js 200
+same_asset /APSYNTRACRM/frontend/board/collaboration/ui/generated/board-update-rich-host.js frontend/board/collaboration/ui/generated/board-update-rich-host.js 200
+same_asset /APSYNTRACRM/frontend/board/collaboration/ui/generated/board-update-rich-host.css frontend/board/collaboration/ui/generated/board-update-rich-host.css 200
+same_asset /APSYNTRACRM/frontend/board/collaboration/ui/board-update-attachments.css frontend/board/collaboration/ui/board-update-attachments.css 200
 same_asset /APSYNTRACRM/frontend/board/inline/inline-items.js frontend/board/inline/inline-items.js 200
 same_asset /APSYNTRACRM/frontend/board/presentation/monday-board.css frontend/board/presentation/monday-board.css 200
 same_asset /APSYNTRACRM/frontend/board/presentation/team-board-theme.js frontend/board/presentation/team-board-theme.js 200

@@ -6,14 +6,14 @@ const root='http://127.0.0.1:9780';
 const board='11111111-1111-4111-8111-111111111111',item='22222222-2222-4222-8222-222222222222',actor='33333333-3333-4333-8333-333333333333';
 const app=await readFile('frontend/app.js','utf8');
 const countSource=app.slice(app.indexOf('const boardUpdateCounts=new WeakMap()'),app.indexOf('function groupRows('));
-const drawerSource=app.slice(app.indexOf('let boardUpdatesScope=null;'),app.indexOf('async function openBoardItemDetails('));
+const drawerSource=app.slice(app.indexOf('let boardUpdatesScope=null;'),app.indexOf('async function openBoardItemDetails(')).replace("throw Object.assign(new Error(error?.message||'Attachment upload could not be verified.')","window.stageError=error?.message;throw Object.assign(new Error(error?.message||'Attachment upload could not be verified.')");
 const fixture=`
 import {validUuid} from './data.js';
 import {FORM_DISMISS_EVENT} from './form-dismissal.js';
 import {ApiError} from './session.js';
 const boardId='${board}',itemId='${item}',actorId='${actor}';
 const root=document.querySelector('#app');
-const auth={userId:actorId,isSignedIn:true};
+const auth={userId:actorId,isSignedIn:true,token:async()=> 'fixture-token'};
 const state={boardId,tab:'items',view:'board',context:{workspace_id:'fixture',user_id:actorId},edit:true,
  board:{board:{id:boardId,workspace_id:'fixture'},items:[{id:itemId,title:'Original item',status:'Planned',notes:'Existing notes'}],groups:[],members:[{user_id:actorId,display_name:'Fixture Owner'}]}};
 let modal=null,routeSerial=0;
@@ -23,10 +23,39 @@ function usesTeamBoardDesign(){return true;}
 function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===s.boardId&&auth.userId===s.userId;}
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
-let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false;
+let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
  rpc:async(name,args)=>{if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
+ if(name==='wm_board_item_updates_page_v3'){
+  if(!filesMode)throw Object.assign(Error('rolling M2B migration'),{code:'PGRST202'});
+  reads++;const eligible=history.filter(row=>!args.p_before_id||Number(row.id)<Number(args.p_before_id));
+  return {boardId,itemId,richEnabled:true,attachmentsEnabled:true,canPost:state.edit,hasMore:eligible.length>50,totalCount:String(history.length),updates:eligible.slice(0,50)};
+ }
+ if(name==='wm_board_item_update_post_files_v1'){
+  filePostWrites++;
+  if(requestReceipt){if(args.p_request_id!==requestReceipt.requestId)throw Error('Request identity changed');return requestReceipt.result;}
+  const result={boardId,itemId,id:'104',authorId:actorId,body:args.p_body||'Attached files ('+args.p_files.length+')',richContent:args.p_rich_content,
+   createdAt:'2026-12-23T04:00:00Z',updatedAt:'2026-12-23T04:00:00Z',
+   attachments:args.p_files.map((file,index)=>({...file,id:'55555555-5555-4555-8555-55555555555'+index}))};
+  history=[result,...history];filePostCommits++;requestReceipt={requestId:args.p_request_id,result};throw Error('fixture committed response lost');
+ }
+ if(name==='wm_board_item_updates_page_v2'){
+  if(!richMode)throw Object.assign(Error('rolling M2 migration'),{code:'PGRST202'});
+  reads++;
+  const eligible=history.filter(row=>!args.p_before_id||Number(row.id)<Number(args.p_before_id));
+  return {boardId,itemId,richEnabled:true,canPost:state.edit,hasMore:eligible.length>50,totalCount:String(history.length),updates:eligible.slice(0,50)};
+ }
+ if(name==='wm_board_item_rich_update_post_v1'){
+  richWrites++;if(failWrite)throw Error('uncertain');
+  const result={boardId,itemId,id:'103',authorId:actorId,body:args.p_body,richContent:args.p_rich_content,createdAt:'2026-12-23T02:00:00Z',updatedAt:'2026-12-23T02:00:00Z'};
+  history=[result,...history];return result;
+ }
+ if(name==='wm_board_item_update_checklist_v1'){
+  toggles++;const original=history.find(row=>row.id===args.p_update_id);
+  const next=structuredClone(original);let task=next.richContent.document;for(const index of args.p_path)task=task.content[index];task.attrs.checked=args.p_checked;next.updatedAt='2026-12-23T03:00:00Z';
+  history=history.map(row=>row.id===next.id?next:row);return next;
+ }
  if(name==='wm_board_item_updates_page_v1'){
   if(!paged)throw Object.assign(Error('rolling migration'),{code:'PGRST202'});
   reads++;if(args.p_before_id&&failEarlier)throw Error('history network failure');
@@ -41,7 +70,7 @@ ${countSource}
 ${drawerSource}
 window.fixture={state,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
- allowEarlier:()=>{failEarlier=false;},empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+ allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;});
 `;
@@ -49,12 +78,19 @@ const html=`<!doctype html><html data-aps-monday-theme="light"><head><meta chars
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined});
 try{
  for(const width of [1440,768,390,320])for(const theme of ['light','dark']){
-  const page=await browser.newPage({viewport:{width,height:800}}),errors=[];
+  const page=await browser.newPage({viewport:{width,height:800}}),errors=[],objects=new Map();
   page.on('pageerror',error=>errors.push(error.message));
   await page.route(root+'/**',async route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/')return route.fulfill({contentType:'text/html',body:html});
    if(path==='/frontend/updates-fixture.js')return route.fulfill({contentType:'text/javascript',body:fixture});
+   if(path==='/frontend/config.js')return route.fulfill({contentType:'text/javascript',body:'export const SUPABASE_URL='+JSON.stringify(root)+';export const SUPABASE_PUBLISHABLE_KEY="fixture";export const APP_NAME="APSYNTRA CRM";'});
+   if(path.startsWith('/storage/v1/object/')){
+    const key=path.replace('/storage/v1/object/authenticated/','/storage/v1/object/');
+    if(route.request().method()==='POST'){if(objects.has(key))return route.fulfill({status:409,contentType:'application/json',body:'{"message":"Resource already exists"}'});
+     objects.set(key,route.request().postDataBuffer());return route.fulfill({status:200,contentType:'application/json',body:'{}'});}
+    if(route.request().method()==='GET'){const bytes=objects.get(key);return bytes?route.fulfill({status:200,body:bytes,contentType:'application/octet-stream'}):route.fulfill({status:404,body:'missing'});}
+   }
    if(!path.startsWith('/frontend/')||path.includes('..'))return route.abort();
    const bytes=await readFile(path.slice(1)).catch(()=>null);
    return bytes?route.fulfill({contentType:path.endsWith('.css')?'text/css':path.endsWith('.js')?'text/javascript':'application/octet-stream',body:bytes}):route.fulfill({status:404});
@@ -139,7 +175,46 @@ try{
   assert.equal(new Set(await dialog.locator('.bu-body').allTextContents()).size,102);
   assert.equal(await badge.innerText(),'102');
   await editor.press('Escape');await dialog.waitFor({state:'hidden'});
+  await page.evaluate(()=>window.fixture.rich());
+  await trigger.click();await dialog.getByRole('button',{name:'Format update'}).waitFor();
+  const loads=[];page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/board-update-rich-host.js'))loads.push(request.url());});
+  await editor.fill('Rich draft');
+  await dialog.getByRole('button',{name:'Format update'}).click();
+  const richEditor=dialog.getByRole('textbox',{name:'Write a formatted update'});
+  await richEditor.waitFor();assert.equal(await richEditor.innerText(),'Rich draft');
+  await richEditor.press('Control+a');await dialog.getByRole('button',{name:'Bold',exact:true}).click();
+  await richEditor.press('End');await richEditor.press('Enter');
+  await dialog.getByRole('button',{name:'Checklist',exact:true}).click();await richEditor.pressSequentially('Check task');
+  await post.click();
+  const richCard=dialog.locator('.bu-card').first();
+  await richCard.locator('.bu-rich-content strong').getByText('Rich draft',{exact:true}).waitFor();
+  assert.equal(loads.length,1);assert.deepEqual(await page.evaluate(()=>window.fixture.richStats()),{richWrites:1,toggles:0});
+  await richCard.getByRole('checkbox',{name:'Incomplete task'}).click();
+  await richCard.getByRole('checkbox',{name:'Completed task'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixture.richStats()),{richWrites:1,toggles:1});
+  await dialog.getByRole('button',{name:'Format update'}).click();await richEditor.waitFor();
+  await richEditor.fill('Preserve rich draft after failure');
+  await page.evaluate(()=>window.fixture.failWrite(true));
+  await post.click();await dialog.getByText(/Update not confirmed/).waitFor();
+  assert.equal(await richEditor.innerText(),'Preserve rich draft after failure');
+  assert.equal(await post.isDisabled(),true);
+  await dialog.getByRole('button',{name:'Close item updates'}).click();await dialog.waitFor({state:'hidden'});
+  await page.evaluate(()=>window.fixture.files());
+  await trigger.click();await dialog.getByRole('button',{name:'Attach files'}).waitFor();
+  const proof=Buffer.from('Byte exact attachment test');
+  await dialog.getByLabel('Choose update attachments').setInputFiles({name:'proof.txt',mimeType:'text/plain',buffer:proof});
+  await dialog.getByRole('button',{name:'Remove proof.txt'}).waitFor();
+  await post.click();
+  try{await dialog.getByText(/Retry the same request safely/).waitFor({timeout:8000});}catch(error){throw new Error('File retry feedback missing: '+JSON.stringify({text:(await dialog.innerText()).slice(0,2500),errors,objects:[...objects.keys()],fileStats:await page.evaluate(()=>window.fixture.fileStats()),stageError:await page.evaluate(()=>window.stageError)}),{cause:error});}
+  await dialog.getByRole('button',{name:'Retry same post'}).click();
+  const fileCard=dialog.locator('.bu-card').first();
+  await fileCard.getByRole('button',{name:'Download proof.txt'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixture.fileStats()),{filePostWrites:2,filePostCommits:1});
+  const download=page.waitForEvent('download');await fileCard.getByRole('button',{name:'Download proof.txt'}).click();
+  const downloaded=await download;assert.equal(downloaded.suggestedFilename(),'proof.txt');assert.deepEqual(await readFile(await downloaded.path()),proof);
   assert.deepEqual(errors,[]);
+  console.log('BOARD_FILE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,attachmentOnly:true,oneCommitOnReplay:true,byteExact:true}));
+  console.log('BOARD_RICH_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneLazyModule:true,checklist:true,failedDraft:true}));
   console.log('BOARD_UPDATES_PAGINATION_BROWSER_PASS '+JSON.stringify({width,theme,history:102,retainedDraft:true,failedReadRecovered:true}));
   console.log('BOARD_UPDATES_BROWSER_PASS '+JSON.stringify({width,theme,activationMs:activation,reads:5,writes:2}));
   await page.close();

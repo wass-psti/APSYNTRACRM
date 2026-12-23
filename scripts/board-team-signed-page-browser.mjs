@@ -13,7 +13,7 @@ const mime={
  '.webp':'image/webp','.png':'image/png'
 };
 const mediaPath=/^frontend\/[a-zA-Z0-9/._-]+$/;
-export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null,delayCellResponseMs=0,delayUpdateReadMs=0}) {
+export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null,delayCellResponseMs=0,delayUpdateReadMs=0,dropAttachmentReceipt=false}) {
  assert.equal(apiUrl.origin,'http://127.0.0.1:54321');
  const context=await browser.newContext({viewport:{width,height:780},serviceWorkers:'block'});
  const page=await context.newPage();
@@ -38,21 +38,22 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
   const url=new URL(route.request().url());
   if(url.origin===origin&&url.pathname.startsWith('/__boards_fixture_api/')){
    const path=url.pathname.slice('/__boards_fixture_api'.length);
-   if(!/^\/(?:auth|rest)\/v1\//.test(path))return route.abort();
+   if(!/^\/(?:auth|rest|storage)\/v1\//.test(path))return route.abort();
    if(/\/rpc\/(?:wm_r143_group_lifecycle_v2|wm_set_board_cell_if_current)$/.test(path))rpcWrites.push(path);
-   if(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1'))updateRequests.reads++;
+   if(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1')||path.endsWith('/wm_board_item_updates_page_v2')||path.endsWith('/wm_board_item_updates_page_v3'))updateRequests.reads++;
    if(path.endsWith('/wm_board_item_update_counts_v1'))updateRequests.batches.push(route.request().postDataJSON().p_item_ids);
    if(path.endsWith('/wm_r142_item_update_post_v1'))updateRequests.writes++;
    const request=route.request();
    const incoming=await request.allHeaders();
-   const headers=Object.fromEntries(['authorization','apikey','content-type','accept','x-client-info','x-supabase-api-version']
+   const headers=Object.fromEntries(['authorization','apikey','content-type','accept','x-client-info','x-supabase-api-version','x-upsert']
     .filter(key=>incoming[key]).map(key=>[key,incoming[key]]));
    const response=await fetch(new URL(path+url.search,apiUrl),{
     method:request.method(),headers,body:request.postDataBuffer()??undefined,redirect:'error'
    });
    const body=Buffer.from(await response.arrayBuffer());
+   if(dropAttachmentReceipt&&response.ok&&path.endsWith('/wm_board_item_update_post_files_v1')){dropAttachmentReceipt=false;return route.abort();}
    if(delayCellResponseMs&&path.endsWith('/wm_set_board_cell_if_current'))await new Promise(ok=>setTimeout(ok,delayCellResponseMs));
-   if(delayUpdateReadMs&&(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1')))await new Promise(ok=>setTimeout(ok,delayUpdateReadMs));
+   if(delayUpdateReadMs&&(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1')||path.endsWith('/wm_board_item_updates_page_v2')))await new Promise(ok=>setTimeout(ok,delayUpdateReadMs));
    if(response.ok&&(path==='/auth/v1/token'||path==='/rest/v1/rpc/wm_auth_access_context'))
     signedReplies.set(request,body);
    return route.fulfill({status:response.status,contentType:response.headers.get('content-type')||'application/json',body});

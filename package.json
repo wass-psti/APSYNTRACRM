@@ -68,7 +68,7 @@
     "build:fueltrack-react": "node scripts/build-fueltrack-react-host.mjs",
     "build:tradelink-react": "node scripts/build-tradelink-react-host.mjs",
     "build:global-search-react": "node scripts/build-global-search-react-host.mjs",
-    "build:board-inline-react": "node scripts/build-board-inline-react-host.mjs",
+    "build:board-inline-react": "node scripts/build-board-inline-react-host.mjs && node scripts/build-board-update-rich-host.mjs",
     "build:overview-three": "node scripts/build-overview-three-host.mjs",
     "test:global-search:browser": "node scripts/cp-crm-global-search-02a-browser.mjs",
     "build:fund-tracker-solid": "node scripts/build-fund-tracker-solid-host.mjs",

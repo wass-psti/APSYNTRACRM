@@ -25,7 +25,7 @@ export function boardUpdateFilePath(boardId,itemId,requestId,fileId){
  if(![boardId,itemId,requestId,fileId].every(validUuid))throw Error('Invalid Board attachment scope.');
  return boardId+'/'+itemId+'/update-'+requestId+'-'+fileId;
 }
-const validPath=(path,boardId,itemId)=>{
+export const validBoardUpdateAttachmentPath=(path,boardId,itemId)=>{
  if(typeof path!=='string'||!validUuid(boardId)||!validUuid(itemId))return false;
  const parts=path.split('/');
  if(parts.length!==3||parts[0]!==boardId||parts[1]!==itemId||!parts[2].startsWith('update-'))return false;
@@ -33,7 +33,7 @@ const validPath=(path,boardId,itemId)=>{
  return tail[36]==='-'&&[requestId,fileId].every(validUuid)&&tail.length===73;
 };
 export function normalizeBoardUpdateAttachment(raw,boardId,itemId){
- if(!raw||!validUuid(raw.id)||!validPath(raw.storagePath,boardId,itemId)
+ if(!raw||!validUuid(raw.id)||!validBoardUpdateAttachmentPath(raw.storagePath,boardId,itemId)
   ||typeof raw.fileName!=='string'||!raw.fileName.trim()||Array.from(raw.fileName).length>240
   ||/[\u0000-\u001f\u007f]/.test(raw.fileName)||!validMime(raw.mimeType)
   ||!Number.isSafeInteger(raw.sizeBytes)||raw.sizeBytes<0||raw.sizeBytes>BOARD_UPDATE_FILE_LIMIT
@@ -47,7 +47,7 @@ function requireCurrent(auth,actor,current){
  if(!auth.isSignedIn||auth.userId!==actor||!current())throw Error('Signed Board attachment context changed.');
 }
 export class BoardUpdateAttachmentStorage {
- constructor(auth,boardId,itemId,{baseUrl=SUPABASE_URL,apiKey=SUPABASE_PUBLISHABLE_KEY,fetchImpl=globalThis.fetch,current=()=>true}={}){
+ constructor(auth,boardId,itemId,{baseUrl=SUPABASE_URL,apiKey=SUPABASE_PUBLISHABLE_KEY,fetchImpl=globalThis.fetch.bind(globalThis),current=()=>true}={}){
   if(!validUuid(boardId)||!validUuid(itemId)||!validUuid(auth?.userId)||typeof auth.token!=='function'||typeof fetchImpl!=='function')throw Error('Signed Board attachment scope required.');
   this.auth=auth;this.actor=auth.userId;this.boardId=boardId;this.itemId=itemId;this.baseUrl=baseUrl.replace(/\/$/,'');this.apiKey=apiKey;this.fetchImpl=fetchImpl;this.current=current;
  }
@@ -58,7 +58,8 @@ export class BoardUpdateAttachmentStorage {
   if(!token)throw Error('Signed attachment session required.');
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
   try{
-   const result=await this.fetchImpl(this.baseUrl+'/storage/v1/'+resource,{...options,credentials:'omit',
+   const {expectedBytes,...fetchOptions}=options;
+   const result=await this.fetchImpl(this.baseUrl+'/storage/v1/'+resource,{...fetchOptions,credentials:'omit',
     mode:'cors',redirect:'error',cache:'no-store',signal:controller.signal,headers:{apikey:this.apiKey,Authorization:'Bearer '+token,...options.headers}});
    this.check();
    if(!result.ok){
@@ -66,7 +67,7 @@ export class BoardUpdateAttachmentStorage {
     throw Object.assign(Error(detail.message||'Private file request failed ('+result.status+').'),{status:result.status,code:detail.code});
    }
    if(options.method==='GET'){
-    const expected=options.expectedBytes,declared=result.headers?.get('content-length');
+    const expected=expectedBytes,declared=result.headers?.get('content-length');
     if(declared!=null&&(!/^\d+$/.test(declared)||Number(declared)!==expected))throw Error('Private file size differs.');
     const reader=result.body?.getReader();if(!reader)throw Error('Private file stream unavailable.');
     const bytes=new Uint8Array(expected);let offset=0;
@@ -81,7 +82,7 @@ export class BoardUpdateAttachmentStorage {
   }finally{clearTimeout(timer);}
  }
  async readPath(path,sizeBytes){
-  if(!validPath(path,this.boardId,this.itemId)||!Number.isSafeInteger(sizeBytes)||sizeBytes<0||sizeBytes>BOARD_UPDATE_FILE_LIMIT)throw Error('Invalid private attachment path.');
+  if(!validBoardUpdateAttachmentPath(path,this.boardId,this.itemId)||!Number.isSafeInteger(sizeBytes)||sizeBytes<0||sizeBytes>BOARD_UPDATE_FILE_LIMIT)throw Error('Invalid private attachment path.');
   return this.request('object/authenticated/'+bucket+'/'+encode(path),{method:'GET',expectedBytes:sizeBytes});
  }
  async stage(requestId,selected,onProgress=()=>{}){
@@ -108,6 +109,12 @@ export class BoardUpdateAttachmentStorage {
    onProgress(receipts.length,selected.length);
   }
   return receipts;
+ }
+ async removePending(paths,requestId){
+  if(!validUuid(requestId)||!Array.isArray(paths)||paths.length>BOARD_UPDATE_FILE_COUNT||
+    !paths.every(path=>validBoardUpdateAttachmentPath(path,this.boardId,this.itemId)&&path.split('/')[2].startsWith('update-'+requestId+'-')))
+   throw Error('Invalid pending attachment cleanup scope.');
+  if(paths.length)await this.request('object/'+bucket,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:paths})});
  }
  async download(attachment){
   const verified=normalizeBoardUpdateAttachment(attachment,this.boardId,this.itemId);
