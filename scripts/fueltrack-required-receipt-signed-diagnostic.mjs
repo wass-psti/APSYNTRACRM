@@ -14,7 +14,7 @@ const anon=status.ANON_KEY,service=status.SERVICE_ROLE_KEY;
 assert.ok(anon&&service);
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e',workspace='11111111-1111-4111-8111-111111111111';
 function sql(input){
- const r=spawnSync('psql',['-X','-q','-At','-v','ON_ERROR_STOP=1',db.href],{input,encoding:'utf8',maxBuffer:2*1024*1024});
+ const r=spawnSync('docker',['exec','-i','supabase_db_ft-required-receipt','psql','-X','-q','-At','-v','ON_ERROR_STOP=1','-U','supabase_admin','-d','postgres'],{input,encoding:'utf8',maxBuffer:2*1024*1024});
  if(r.status!==0)throw Error('Disposable SQL failed: '+String(r.stderr||'').slice(-1800));
  return r.stdout.trim();
 }
