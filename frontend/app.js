@@ -216,7 +216,7 @@ import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
 import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
 import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
 import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
-import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-autosave-01';
+import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-autosave-01a';
 import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
 import {probeBulk02SignedSession} from './board/acceptance/bulk02-signed-acceptance.js';
 import {createItemOnlyBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js';
@@ -240,15 +240,20 @@ import {createStartupCriticalPath} from './performance-critical-path.js';
 import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
-import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7';
+import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
+ normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
 import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10';
 import {renderTeamBoardStatus} from './board/presentation/team-board-colors.js?v=team-boards-r143e5';
-import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e7';
+import {defaultFilters,filterColumns,filterCount,matchesFilters,updateFilters,renderFilterPanel,installFilterMenu,restoreFilterPanel} from './board/presentation/toolbar-filter.js';
+import {defaultDisplay,updateDisplay,installDisplayMenu,showDisplayPanel} from './board/presentation/toolbar-display-options.js';
+import {nextPinThrough,renderPinMenu,showPinPanel,installPinMenu} from './board/presentation/toolbar-pin-columns.js';
+import {groupingColumns,projectGroups,groupRowsWithinTable,renderGroupPanel,installGroupingPanel,renderGroupedProjection} from './board/presentation/toolbar-group-by.js';
+import {installSortRuleDragging} from './board/presentation/toolbar-sort-drag.js';
+import {toolbarIcon as toolbar71Icon,searchColumns,createSearchIndex,matchesBoardColumns,sortBoardRows,renderColumnSearch,renderSortPanel,renderSearchEmpty,setSearchPanel,filterColumnChoices,syncSearchChecks,positionToolbarPanel,installSortDropdowns} from './board/presentation/toolbar-search-sort.js';
 import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler,compareRecoveryRevisions} from './board/services/team-group-recovery.js?v=team-boards-r143e4c';
 import {signedGroupDestinations,signedGroupOperation,signedGroupAppearance,assertGroupOperationReadback} from './board/services/team-group-operations.js';
 import {GROUP_COLORS,normalizeGroupAccent} from './board/presentation/group-color.js';
@@ -2783,6 +2788,25 @@ function canRequestBulk(board){
 const boardViewFilter={person:'',status:'',sort:'board'};
 const teamBoardQueryView={searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:'',sortSecond:'',sortSecondDirection:'asc',filterField1:'',filterOperator1:'contains',filterValue1:'',filterField2:'',filterOperator2:'contains',filterValue2:'',filterMode:'all',pinThrough:'',headerHeight:'1',itemHeight:'1'};
 let boardViewFilterScope='';
+let boardFilters=defaultFilters(),boardFilterMode='quick',boardFilterColumns=[];
+let boardQuickPanelView=null;
+let boardPinThrough='',boardPinKeys=[],boardDisplay=defaultDisplay();
+let boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'},boardGroupingColumns=[];
+let boardSearchKeys=null,boardSortKey='',boardSortDirection='asc',boardSearchColumns=[],boardSortRules=[],boardSortRuleSeq=1;
+function enhancedBoardSearch(){return state.view==='board'&&usesTeamBoardDesign(state.board?.board,state.tab);}
+function makeBoardSortRule(key='',direction='asc'){return {id:'sr'+boardSortRuleSeq++,key,direction:direction==='desc'?'desc':'asc'};}
+function ensureBoardSortRules(){if(!Array.isArray(boardSortRules)||!boardSortRules.length)boardSortRules=[makeBoardSortRule(boardSortKey||'',boardSortDirection||'asc')];for(const rule of boardSortRules){rule.key=rule.key||'';rule.direction=rule.direction==='desc'?'desc':'asc';if(!rule.id)rule.id='sr'+boardSortRuleSeq++;}return boardSortRules;}
+function syncBoardSortFromRules(){ensureBoardSortRules();const active=boardSortRules.find(r=>r.key)||boardSortRules[0]||{key:'',direction:'asc'};boardSortKey=active.key||'';boardSortDirection=active.direction==='desc'?'desc':'asc';boardViewFilter.sort='board';}
+function openBoardSortMenu(focusSelector=''){const details=root?.querySelector?.('details[name="mb-board-toolbar"]:has(.mb71-sort-panel)');if(details){details.open=true;if(focusSelector){const el=details.querySelector(focusSelector);el?.focus?.({preventScroll:true});}}return details;}
+function reorderBoardSortRules(ids){const lookup=new Map(ensureBoardSortRules().map(r=>[r.id,r]));boardSortRules=ids.map(id=>lookup.get(id)).filter(Boolean);for(const rule of lookup.values())if(!boardSortRules.includes(rule))boardSortRules.push(rule);syncBoardSortFromRules();}
+function restoreBoardSearch({panel=false,find='',focus='search',caret=null}={}){
+ const host=root.querySelector('.mb71-search');if(!host)return;setSearchPanel(host,panel);syncSearchChecks(host);
+ if(panel){host.querySelector('[data-mb71-find]').value=find;filterColumnChoices(host,find);}
+ const input=focus==='find'?host.querySelector('[data-mb71-find]'):host.querySelector('#search-board-items');
+ input?.focus({preventScroll:true});if(input&&caret!==null)input.setSelectionRange(caret,caret);
+}
+
+
 function applyBoardViewFilter(rows){
  const filtered=rows.filter(item=>
   (!boardViewFilter.person||String(item.assignee_id||'')===boardViewFilter.person)&&
@@ -2840,6 +2864,7 @@ async function readBoardGroupPreferences(snapshot){
 function boardGroupCollapsed(groupId,count){
  const search=String(state.boardItemSearch||'').trim().toLowerCase();
  const viewFiltered=!!(boardViewFilter.person||boardViewFilter.status);
+ if(enhancedBoardSearch()&&(search||viewFiltered||filterCount(boardFilters)>0)&&count>0)return false;
  if((search||viewFiltered)&&(state.board?.items||[]).some(i=>
    i.group_id===groupId&&(!search||String(i.title||'').toLowerCase().includes(search))&&
    (!boardViewFilter.person||i.assignee_id===boardViewFilter.person)&&
@@ -3743,7 +3768,7 @@ function boardPage(){
   boardViewFilterScope=viewFilterScope;
   state.boardItemSearch='';
   Object.assign(teamBoardQueryView,{searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:'',sortSecond:'',sortSecondDirection:'asc',filterField1:'',filterOperator1:'contains',filterValue1:'',filterField2:'',filterOperator2:'contains',filterValue2:'',filterMode:'all',pinThrough:'',headerHeight:'1',itemHeight:'1'});
-  boardViewFilter.person='';boardViewFilter.status='';boardViewFilter.sort='board';
+  boardViewFilter.person='';boardViewFilter.status='';boardViewFilter.sort='board';boardSearchKeys=null;boardSortKey='';boardSortDirection='asc';boardSortRules=[];boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'};boardGroupingColumns=[];boardPinThrough='';boardPinKeys=[];boardDisplay=defaultDisplay();boardFilters=defaultFilters();boardFilterMode='quick';boardQuickPanelView=null;
  }
  // TradeLink Draft archives retain signed Board/audit records, but are not
  // active Board items. Other boards keep their established archive presentation.
@@ -3801,38 +3826,46 @@ function boardPage(){
  const layout=loadBoardLayout(state.context,b.id,tabSpecs.map(t=>t.key),columns.map(c=>c.key),boardPreferences);
  if(minimal)layout.columns=itemOnlyColumnKeys(columns,state.boardUi);
  const teamDesign=usesTeamBoardDesign(b,state.tab);
- const queryFields=teamDesign?teamBoardQueryFields(state.board,columns,layout):[];
- const query=teamDesign?createTeamBoardQuery(state.board,queryFields):null;
- const validQueryField=key=>queryFields.some(field=>field.key===key);
- if(!validQueryField(teamBoardQueryView.searchField))teamBoardQueryView.searchField='';
- if(!validQueryField(teamBoardQueryView.sortField))teamBoardQueryView.sortField='';
- if(!validQueryField(teamBoardQueryView.groupField))teamBoardQueryView.groupField='';
- for(const key of ['searchSecond','sortSecond','filterField1','filterField2'])
-  if(!validQueryField(teamBoardQueryView[key]))teamBoardQueryView[key]='';
- const searchFields=teamBoardQueryView.searchField?[teamBoardQueryView.searchField,teamBoardQueryView.searchSecond].filter(Boolean):'';
- const queryText=query?item=>query.searchText(item,searchFields):null;
- const filteredRows=rows=>query.rules(rows,[1,2].map(n=>({field:teamBoardQueryView['filterField'+n],operator:teamBoardQueryView['filterOperator'+n],value:teamBoardQueryView['filterValue'+n]})),teamBoardQueryView.filterMode);
- if(query){
-  for(const [id,rows] of groupedItems)groupedItems.set(id,filteredRows(rows));
-  ungroupedItems.splice(0,ungroupedItems.length,...filteredRows(ungroupedItems));
+ const enhancedSearch=teamDesign;
+ const searchable=enhancedSearch?searchColumns(state.board,columns):[];
+ boardSearchColumns=searchable;
+ const groupingIndex=enhancedSearch?createSearchIndex(state.board,searchable):null;
+ const filterGroupMap=new Map(groups.map(g=>[g.id,g]));
+ boardFilterColumns=enhancedSearch?filterColumns(searchable):[];
+ if(enhancedSearch){const allowed=new Set(boardFilterColumns.map(c=>c.key));boardFilters.quick=boardFilters.quick.filter(f=>allowed.has(f.key));for(const g of boardFilters.groups)for(const r of g.rules)if(r.key&&!allowed.has(r.key)){r.key='';r.op='';r.value='';}}
+ const filtering=enhancedSearch&&filterCount(boardFilters)>0;
+ if(enhancedSearch){
+  const allowed=searchable.map(c=>c.key);
+  if(boardSearchKeys!==null)boardSearchKeys=boardSearchKeys.filter(k=>allowed.includes(k));
+  for(const rule of ensureBoardSortRules())if(!allowed.includes(rule.key))rule.key='';syncBoardSortFromRules();
+  if(state.boardItemSearch.trim()||boardSortKey||filtering){
+   const index=groupingIndex,keys=boardSearchKeys??allowed;
+   const project=rows=>ensureBoardSortRules().filter(r=>r.key).slice().reverse().reduce((rs,rule)=>sortBoardRows(rs,index,rule.key,rule.direction),rows.filter(i=>matchesBoardColumns(index,i.id,keys,state.boardItemSearch)&&matchesFilters(i,boardFilters,boardFilterColumns,index,filterGroupMap)));
+   for(const [id,rows] of groupedItems)groupedItems.set(id,project(rows));
+   ungroupedItems.splice(0,ungroupedItems.length,...project(ungroupedItems));
+  }
  }
- if(query&&(teamBoardQueryView.sortField||teamBoardQueryView.sortSecond)){
-  const sortRows=rows=>query.sort(rows,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection,teamBoardQueryView.sortSecond,teamBoardQueryView.sortSecondDirection);
-  for(const [id,rows] of groupedItems)groupedItems.set(id,sortRows(rows));
-  ungroupedItems.splice(0,ungroupedItems.length,...sortRows(ungroupedItems));
+ boardGroupingColumns=enhancedSearch?groupingColumns(state.board,searchable,groupingIndex):[];
+ const groupingColumn=boardGroupingColumns.find(c=>c.key===boardGrouping.key);
+ if(enhancedSearch&&!groupingColumn)boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'};
+ const groupingActive=!!groupingColumn;
+ const groupingWithinTables=groupingActive&&boardGrouping.scope==='column';
+ const boardWideGrouping=groupingActive&&!groupingWithinTables;
+ if(groupingWithinTables){
+  const cluster=rows=>groupRowsWithinTable({detail:state.board,rows,index:groupingIndex,column:groupingColumn,direction:boardGrouping.direction});
+  for(const [id,rows] of groupedItems)groupedItems.set(id,cluster(rows));
+  ungroupedItems.splice(0,ungroupedItems.length,...cluster(ungroupedItems));
  }
- const projectionSource=query&&teamBoardQueryView.groupField?
-  query.filter([...shownGroups.flatMap(group=>groupedItems.get(group.id)||[]),...ungroupedItems],
-   searchFields,state.boardItemSearch):[];
- const projectedRows=query&&(teamBoardQueryView.sortField||teamBoardQueryView.sortSecond)?
-  query.sort(projectionSource,teamBoardQueryView.sortField,teamBoardQueryView.sortDirection,teamBoardQueryView.sortSecond,teamBoardQueryView.sortSecondDirection):projectionSource;
- const projectedGroups=query?.group(projectedRows,teamBoardQueryView.groupField)??null;
- const fieldOptions=(selected)=>queryFields.map(field=>'<option value="'+e(field.key)+'"'+
-  (field.key===selected?' selected':'')+'>'+e(field.title||field.key)+'</option>').join('');
- const pinOptions=teamDesign?pinChoices(columns,layout).slice(1,6):[];
- if(!pinOptions.some(col=>col.key===teamBoardQueryView.pinThrough))teamBoardQueryView.pinThrough='';
- const queryOptions=(values,selected)=>values.map(([value,label])=>'<option value="'+e(value)+'"'+(selected===value?' selected':'')+'>'+e(label)+'</option>').join('');
- const queryRule=n=>'<label for="team-board-filter-field-'+n+'">Rule '+n+'</label><select data-aps-select-native id="team-board-filter-field-'+n+'"><option value="">No rule</option>'+fieldOptions(teamBoardQueryView['filterField'+n])+'</select><select data-aps-select-native aria-label="Rule '+n+' condition" id="team-board-filter-operator-'+n+'">'+queryOptions([['contains','Contains'],['equals','Equals'],['empty','Is empty'],['not-empty','Is not empty']],teamBoardQueryView['filterOperator'+n])+'</select><input aria-label="Rule '+n+' value" id="team-board-filter-value-'+n+'" maxlength="160" value="'+e(teamBoardQueryView['filterValue'+n])+'" placeholder="Value">';
+ const projectedGroups=boardWideGrouping?projectGroups({detail:state.board,allRows:items,rows:[...groupedItems.values()].flat().concat(ungroupedItems),index:groupingIndex,column:groupingColumn,direction:boardGrouping.direction,showEmpty:boardGrouping.showEmpty}).map(g=>({...g,title:g.label})):null;
+ const searching=enhancedSearch&&!!state.boardItemSearch.trim();
+ const displayGroups=(searching||filtering)?shownGroups.filter(g=>groupedItems.get(g.id)?.length):shownGroups;
+ const noSearchResults=(searching||filtering)&&!displayGroups.length&&!ungroupedItems.length;
+
+ const queryText=teamDesign?item=>(boardSearchKeys??searchable.map(c=>c.key)).map(k=>groupingIndex.get(item.id)?.get(k)?.display||'').join(' ').toLowerCase():null;
+ const pinColumns=columns.map(c=>({...c,type:searchable.find(x=>x.key===c.key)?.type}));
+ boardPinKeys=teamDesign?pinChoices(pinColumns,layout).slice(0,6).map(c=>c.key):[];
+ if(!boardPinKeys.includes(boardPinThrough))boardPinThrough='';
+ Object.assign(teamBoardQueryView,{pinThrough:boardPinThrough,headerHeight:boardDisplay.header,itemHeight:boardDisplay.item,groupField:boardGrouping.key,displayRules:boardDisplay.rules,colorIndex:groupingIndex});
  const tabLookup=new Map(tabSpecs.map(t=>[t.key,t]));
  const tabOrder=applyBoardViewSettings(moduleKey==='timetracker'?tabSpecs:
   layout.tabs.map(k=>tabLookup.get(k)).filter(Boolean),state.boardUi);
@@ -3842,6 +3875,30 @@ function boardPage(){
  const preparedGrid=moduleKey&&state.tab==='items'?
   prepareBoardGrid(state.board,{primaryTitle,columnLabels,allowCustom}):null;
 
+ const boardToolbarIcon=(kind)=>({
+  plus:'<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4.25v11.5M4.25 10h11.5"/></svg>',
+  chevron:'<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5.75 7.5 4.25 4.25 4.25-4.25"/></svg>',
+  search:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.4" cy="8.4" r="6"/><path d="m12.8 12.8 4.3 4.3"/></svg>',
+  person:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="7.2" r="2.6"/><path d="M4.8 15.8a5.8 5.8 0 0 1 10.4 0"/></svg>',
+  filter:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h16l-6 7v5l-4 2v-7z"/></svg>',
+  sort:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V3m-3 3 3-3 3 3m5-3v14m-3-3 3 3 3-3"/></svg>',
+  hide:'<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 10s2.9-5 8.25-5 8.25 5 8.25 5-2.9 5-8.25 5-8.25-5-8.25-5Z"/><circle cx="10" cy="10" r="2.4"/></svg>',
+  group:'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="1"/><path d="M6 4v12"/><rect x="9" y="7" width="5.5" height="6" rx=".4" fill="currentColor" stroke="none"/></svg>',
+  more:'<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true"><circle cx="4.2" cy="10" r="1.35"/><circle cx="10" cy="10" r="1.35"/><circle cx="15.8" cy="10" r="1.35"/></svg>'
+ }[kind]||'');
+ const noun=String(primaryTitle||'item').trim().toLowerCase();
+ const plural=noun.endsWith('s')?noun:/[^aeiou]y$/.test(noun)?noun.slice(0,-1)+'ies':noun+'s';
+ const toolbarPrimaryLabel='New '+noun;
+ const toolbarPersonOptions=(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('');
+ const toolbarStatusOptions=boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('');
+ const toolbarSortOptions=[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('');
+ const toolbarMarkup=''+
+  (state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)&&boardWideGrouping?'<button type="button" class="primary" disabled>'+e(toolbarPrimaryLabel)+' '+boardToolbarIcon('chevron')+'</button>':state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<div class="board-toolbar-split board-toolbar-primary-split"><button class="primary board-toolbar-primary-main" data-action="new-item"><span>'+e(toolbarPrimaryLabel)+'</span></button><details class="board-tool-menu board-new-menu" name="mb-board-toolbar"><summary class="board-toolbar-primary-caret" aria-label="New item options">'+boardToolbarIcon('chevron')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="new-group">'+toolbar71Icon('group')+'<span>New group of '+e(plural)+'</span></button><button type="button" data-action="board-import">'+toolbar71Icon('import')+'<span>Import '+e(plural)+'</span></button></div></details></div>':'')+
+  (enhancedSearch?renderColumnSearch(searchable,boardSearchKeys??searchable.map(c=>c.key),state.boardItemSearch):'<label class="search-wrap board-toolbar-search" data-aps-search-native><span class="board-toolbar-search-icon">'+boardToolbarIcon('search')+'</span><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="'+e(state.boardItemSearch)+'" /></label>')+
+  '<details class="board-tool-menu" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by person"><span class="board-tool-summary-inner"><span class="board-tool-icon">'+boardToolbarIcon('person')+'</span><span>Person</span></span></summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>'+toolbarPersonOptions+'</select></div></details>'+
+  (enhancedSearch?'<details class="board-tool-menu board-tool-menu-split mb90-filter'+(filtering?' mb90-active':'')+'" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter'+(filtering?' / '+filterCount(boardFilters):'')+'</span></span><span class="split-caret" role="button" tabindex="0" aria-label="Advanced filters">'+boardToolbarIcon('chevron')+'</span></span></summary>'+renderFilterPanel({columns:boardFilterColumns,all:items,visible:[...groupedItems.values()].flat().concat(ungroupedItems),index:groupingIndex,groups:filterGroupMap,cfg:boardFilters,noun,plural,partial:state.board.pagination?.has_more===true||state.board.pagination?.loaded!==true,mode:boardFilterMode})+'</details>':'<details class="board-tool-menu board-tool-menu-split" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter</span></span><span class="split-caret">'+boardToolbarIcon('chevron')+'</span></span></summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>'+toolbarStatusOptions+'</select></div></details>')+
+  '<details class="board-tool-menu" name="mb-board-toolbar"><summary data-aps-board-tip="Sort board by any column"><span class="board-tool-summary-inner"><span class="board-tool-icon">'+boardToolbarIcon('sort')+'</span><span>Sort</span></span></summary>'+(enhancedSearch?renderSortPanel(searchable,ensureBoardSortRules()):'<div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">'+toolbarSortOptions+'</select></div>')+'</details>'+
+  '';
  const toolbarLabel=(kind,fallback)=>teamDesign?teamBoardToolbarLabel(kind):fallback;
  const canEditTitle=teamDesign&&BOARD_CARD_LIFECYCLE_ENABLED&&state.boardManage===true&&!isProtectedBoard(b);
  const boardToolbarMore = teamDesign?renderBoardOptions({
@@ -3872,15 +3929,17 @@ function boardPage(){
 ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,deleteSelectedIds:state.fuelTrackDeleteSelectedIds,deleteConfirm:state.fuelTrackDeleteConfirm,deleteCleanupPaths:state.fuelTrackDeleteCleanupPaths,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy},onDeleteSelectionChange:changeFuelTrackDeleteSelection}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:ttLogFiltersSorted(),reportFilters:ttReportFiltersSorted(),reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerLogGpsEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerMapEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
  gpsEligible:timeTrackerGpsEvidenceEligible(),gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,geofence:state.ttGeofence,geofenceDraft:state.ttGeofenceDraft,geofenceAssignDraft:state.ttGeofenceAssignDraft,geofenceBusy:state.ttGeofenceBusy,geofenceError:state.ttGeofenceError,geofenceSuccess:state.ttGeofenceSuccess,gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError}):state.tab==='tradelink'&&moduleKey==='tradelink'?renderTradeLinkApplication({detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,canCreate:tradeLinkCanCreate(),actorId:state.context?.user_id||'',actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole}):state.tab==='issues'?issuesPage():`
  <div class="toolbar board-customize-toolbar">
- ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?(teamDesign?teamBoardNewItemControl({disabled:projectedGroups!==null}):'<button class="primary" data-action="new-item">＋ New item</button>'):''}
+ ${teamDesign?`${toolbarMarkup}${ordinaryBoardColumnMenu(pinColumns,layout,{canReorder:!minimal||state.boardManage===true})}
+ <details class="board-tool-menu mb80-group-menu${groupingActive?' mb80-group-active':''}" name="mb-board-toolbar"><summary data-aps-board-tip="Group items by column"><span class="board-tool-summary-inner"><span class="board-tool-icon">${boardToolbarIcon('group')}</span><span>Group by${groupingActive?' / 1':''}</span></span></summary>${enhancedSearch?renderGroupPanel(boardGroupingColumns,boardGrouping):'<div class="board-tool-menu-panel" role="note"><strong>Saved board groups</strong><p>Column grouping is unavailable on application-managed boards.</p></div>'}</details>
+ <details class="board-tool-menu board-toolbar-overflow${enhancedSearch?' mb81-overflow':''}" name="mb-board-toolbar"><summary class="board-toolbar-more-button" aria-label="More board actions">${boardToolbarIcon('more')}</summary>${enhancedSearch?renderPinMenu(pinColumns.filter(c=>boardPinKeys.includes(c.key)),layout,boardPinThrough,{available:!boardWideGrouping,display:boardDisplay,colorColumns:searchable,index:groupingIndex}):`<div class="board-tool-menu-panel"><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}</div>`}</details>`:` ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?(teamDesign?teamBoardNewItemControl({disabled:projectedGroups!==null}):'<button class="primary" data-action="new-item">＋ New item</button>'):''}
  <div class="search-wrap board-toolbar-search"><svg class="board-toolbar-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="${e(state.boardItemSearch)}" /></div>
  <details class="board-tool-menu"><summary>${toolbarLabel('person','♙ Person')}</summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>${(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('')}</select></div></details>
- <details class="board-tool-menu"><summary>${toolbarLabel('filter','▽ Filter')}</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select>${teamDesign?'<label for="team-board-search-field">Search in loaded fields</label><select id="team-board-search-field" data-aps-select-native><option value="">All visible fields</option>'+fieldOptions(teamBoardQueryView.searchField)+'</select><label for="team-board-search-second">Also search in</label><select data-aps-select-native id="team-board-search-second"><option value="">None</option>'+fieldOptions(teamBoardQueryView.searchSecond)+'</select><label for="team-board-filter-mode">Match rules</label><select data-aps-select-native id="team-board-filter-mode">'+queryOptions([['all','All rules'],['any','Any rule']],teamBoardQueryView.filterMode)+'</select>'+queryRule(1)+queryRule(2):''}</div></details>
- <details class="board-tool-menu"><summary>${toolbarLabel('sort','⇅ Sort')}</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select>${teamDesign?'<label for="team-board-sort-field">Sort by visible field</label><select id="team-board-sort-field" data-aps-select-native><option value="">Use board sort</option>'+fieldOptions(teamBoardQueryView.sortField)+'</select><label for="team-board-sort-direction">Field sort order</label><select id="team-board-sort-direction" data-aps-select-native><option value="asc"'+(teamBoardQueryView.sortDirection==='asc'?' selected':'')+'>Ascending</option><option value="desc"'+(teamBoardQueryView.sortDirection==='desc'?' selected':'')+'>Descending</option></select><label for="team-board-sort-second">Then sort by</label><select data-aps-select-native id="team-board-sort-second"><option value="">None</option>'+fieldOptions(teamBoardQueryView.sortSecond)+'</select><label for="team-board-sort-second-direction">Second sort order</label><select data-aps-select-native id="team-board-sort-second-direction">'+queryOptions([['asc','Ascending'],['desc','Descending']],teamBoardQueryView.sortSecondDirection)+'</select>':''}</div></details>
+ <details class="board-tool-menu"><summary>${toolbarLabel('filter','▽ Filter')}</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select></div></details>
+ <details class="board-tool-menu"><summary>${toolbarLabel('sort','⇅ Sort')}</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select></div></details>
  ${boardColumnMenu(columns,layout,teamDesign?{summaryMarkup:teamBoardToolbarLabel('hide')}:undefined)}
- <details class="board-tool-menu"><summary>${toolbarLabel('group','▣ Group by')}</summary><div class="board-tool-menu-panel">${teamDesign?'<label for="team-board-group-field">Group loaded items by</label><select id="team-board-group-field" data-aps-select-native><option value="">Saved board groups</option>'+fieldOptions(teamBoardQueryView.groupField)+'</select><p class="muted">This view does not move items between saved groups.</p>':'<strong>Saved board groups</strong><p>Items remain in their authorized group.</p>'}</div></details>
+ <details class="board-tool-menu"><summary>${toolbarLabel('group','▣ Group by')}</summary><div class="board-tool-menu-panel"><span>Saved board groups</span></div></details>
 
- ${teamDesign?'<details class="board-tool-menu r143e5-toolbar-more"><summary aria-label="More view options">'+teamBoardIcon('ellipsis-vertical')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button><label for="team-board-pin-through">Pin through column</label><select data-aps-select-native id="team-board-pin-through"><option value="">Item only</option>'+queryOptions(pinOptions.map(col=>[col.key,col.title]),teamBoardQueryView.pinThrough)+'</select><label for="team-board-header-height">Header height</label><select data-aps-select-native id="team-board-header-height">'+queryOptions([['1','Single'],['2','Double'],['3','Triple']],teamBoardQueryView.headerHeight)+'</select><label for="team-board-item-height">Item height</label><select data-aps-select-native id="team-board-item-height">'+queryOptions([['1','Single'],['2','Double'],['3','Triple']],teamBoardQueryView.itemHeight)+'</select><button type="button" data-action="board-layout-reset">Reset board layout</button></div></details>':''}
+`}
  ${moduleKey==='tradelink'&&state.boardManage&&!tradeLinkSetupStatus(state.board).ready?'<button type="button" class="secondary" data-action="tradelink-configure" '+(state.tradeLinkSetupBusy?'disabled':'')+'>'+(state.tradeLinkSetupBusy?'Configuring TradeLink…':'Configure TradeLink columns')+'</button>':''}
   ${moduleKey==='timetracker'&&TT_BOARD_GPS_PROJECTION_ENABLED&&(state.roleVerified===true||state.ttBoardGpsEligible===true)?'<button type="button" class="secondary" data-action="tt-board-gps">Restricted attendance GPS</button>':''}
   ${engineeringUi&&state.edit&&canBulkEditBoard(b)?'<button type="button" class="secondary" data-action="bulk02-verify" '+(state.bulk02Busy?'disabled':'')+'>'+(
@@ -3911,7 +3970,7 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
  ${projectedGroups!==null?(projectedGroups.length?projectedGroups.map(group=>
    '<div class="group-heading"><h3>'+e(group.title)+'</h3><small>'+group.rows.length+
    ' loaded</small></div>'+groupRows(group.rows,false,layout,group.id,primaryTitle,
-    state.board,columnLabels,false,queryText)).join(''):'<p role="status">No loaded items match these filters.</p>'):` ${shownGroups.length?shownGroups.map(g=>`${groupHeading(g,groupedItems.get(g.id)?.length||0,{columns,layout,items:groupedItems.get(g.id)||[]})}
+    state.board,columnLabels,false,queryText)).join(''):'<p role="status">No loaded items match these filters.</p>'):` ${noSearchResults?'<p role="status">No loaded items match these filters.</p>':displayGroups.length?displayGroups.map(g=>`${groupHeading(g,groupedItems.get(g.id)?.length||0,{columns,layout,items:groupedItems.get(g.id)||[]})}
  ${boardGroupCollapsed(g.id,groupedItems.get(g.id)?.length||0)?'':(moduleKey==='timetracker'&&String(g.title||'').trim().toLowerCase()==='main group'?
   renderTimeTrackerMainGroup({groupId:g.id,groupItems:groupedItems.get(g.id)||[],
    boardColumns:state.board.columns||[],boardValues:state.board.values||[],
@@ -4569,7 +4628,113 @@ root.addEventListener('click',event=>{
  if(!trigger)return;
  event.preventDefault();event.stopImmediatePropagation();void toggleTeamSubitems(trigger);
 },true);
+// Revision 71: delegated controls survive board rerenders without attaching per-row listeners.
+installSortDropdowns(root,document);
+installPinMenu(root,(key,checked)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items'||(boardGrouping.key&&boardGrouping.scope!=='column')||!boardPinKeys.includes(key))return;boardPinThrough=nextPinThrough(boardPinKeys,boardPinThrough,key,checked);const prior=root.querySelector('.mb81-list')?.scrollTop||0;render();const menu=root.querySelector('.mb81-overflow');if(menu){menu.open=true;showPinPanel(menu);positionToolbarPanel(menu.querySelector('.mb81-panel'),menu);menu.querySelector('.mb81-list').scrollTop=prior;[...menu.querySelectorAll('[data-mb81-key]')].find(b=>b.dataset.mb81Key===key)?.focus({preventScroll:true});}},menu=>positionToolbarPanel(menu.querySelector('.mb81-panel'),menu));
+function reopenBoardFilter(view){const menu=root.querySelector('.mb90-filter');if(!menu)return;menu.open=true;positionToolbarPanel(menu.querySelector('.mb90-panel'),menu);restoreFilterPanel(menu,view);}
+installFilterMenu(root,(action,view)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items')return;if(boardFilterMode==='quick')boardQuickPanelView=view;boardFilters=updateFilters(boardFilters,action,boardFilterColumns);render();reopenBoardFilter(boardFilterMode==='quick'?boardQuickPanelView:null);},(mode,view)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items')return;if(boardFilterMode==='quick'&&root.querySelector('.mb90-filter')?.open)boardQuickPanelView=view;boardFilterMode=mode;render();reopenBoardFilter(mode==='quick'?boardQuickPanelView:null);},positionToolbarPanel);
+installDisplayMenu(root,(action,mode)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items'||(boardGrouping.key&&boardGrouping.scope!=='column'))return;boardDisplay=updateDisplay(boardDisplay,action,boardSearchColumns);render();const menu=root.querySelector('.mb81-overflow');if(menu){menu.open=true;showDisplayPanel(menu,mode,d=>positionToolbarPanel(d.querySelector('.mb81-panel'),d));}},menu=>positionToolbarPanel(menu.querySelector('.mb81-panel'),menu));
+installGroupingPanel(root,patch=>{if(!enhancedBoardSearch()||!activeBoardLayout())return;if(patch.key&&!boardGroupingColumns.some(c=>c.key===patch.key))return;boardGrouping={...boardGrouping,...patch,...(Object.hasOwn(patch,'key')?{scope:'board'}:{})};itemSelection.clear();state.inlineCell=null;render();const menu=root.querySelector('.mb80-group-menu');if(menu)menu.open=true;});
+function filterHidePanel(panel,value=''){
+ if(!panel)return;const q=String(value).trim().toLocaleLowerCase();let n=0;
+ for(const row of panel.querySelectorAll('[data-board-hide-option]')){row.hidden=!row.dataset.boardHideOption.includes(q);if(!row.hidden)n++;}
+ for(const row of panel.querySelectorAll('.mb77-all,.mb77-item-all,.mb77-subitems'))row.hidden=!!q;
+ const empty=panel.querySelector('.mb77-empty');empty.hidden=n>0;empty.textContent=q?'No results found':'No configurable item columns';
+ panel.querySelector('[data-mb77-clear]').hidden=!value;
+}
+function syncHidePanel(panel){if(!panel)return;const boxes=[...panel.querySelectorAll('[data-board-column-toggle]')],n=boxes.filter(x=>x.checked).length;for(const b of panel.querySelectorAll('[data-mb77-all]')){b.checked=boxes.length>0&&n===boxes.length;b.indeterminate=n>0&&n<boxes.length;}panel.querySelector('.mb77-count').textContent=n+' selected';}
+function captureHidePanel(){const panel=root.querySelector('.mb77-panel');return {query:panel?.querySelector('#board-hide-search')?.value||'',scroll:panel?.querySelector('.mb77-list')?.scrollTop||0,focus:document.activeElement?.id||'',boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};}
+function restoreHidePanel(view){if(!view||view.boardId!==state.boardId||view.userId!==auth.userId||view.workspaceId!==state.context?.workspace_id||!activeBoardLayout())return;const details=root.querySelector('.mb77-hide'),panel=details?.querySelector('.mb77-panel');if(!panel)return;details.open=true;const input=panel.querySelector('#board-hide-search');input.value=view.query;filterHidePanel(panel,view.query);syncHidePanel(panel);panel.querySelector('.mb77-list').scrollTop=view.scroll;const focused=view.focus&&document.getElementById(view.focus);if(focused&&panel.contains(focused))focused.focus({preventScroll:true});positionToolbarPanel(panel,details);}
+root.addEventListener('toggle',event=>{const d=event.target;if(d.matches?.('.mb77-hide')&&d.open){const p=d.querySelector('.mb77-panel');syncHidePanel(p);positionToolbarPanel(p,d);}},true);
+root.addEventListener('click',event=>{
+ const sortButton=event.target.closest?.('[data-mb74-clear-column],[data-mb74-remove-sort],.mb74-save-view,.mb74-new-sort');
+ if(sortButton&&enhancedBoardSearch()&&activeBoardLayout()){
+  ensureBoardSortRules();
+  const rowId=sortButton.dataset.mb76RowId||sortButton.closest?.('[data-mb76-row-id]')?.dataset.mb76RowId||'';
+  if(sortButton.matches('[data-mb74-clear-column]')){
+   event.preventDefault();event.stopPropagation();
+   const rule=boardSortRules.find(r=>r.id===rowId);if(rule){rule.key='';rule.direction='asc';}
+   syncBoardSortFromRules();render();openBoardSortMenu();return;
+  }
+  if(sortButton.matches('[data-mb74-remove-sort]')){
+   event.preventDefault();event.stopPropagation();
+   boardSortRules=boardSortRules.filter(r=>r.id!==rowId);
+   if(!boardSortRules.length)boardSortRules=[makeBoardSortRule('', 'asc')];
+   syncBoardSortFromRules();render();openBoardSortMenu();return;
+  }
+  if(sortButton.matches('.mb74-new-sort')){event.preventDefault();boardSortRules.push(makeBoardSortRule('', 'asc'));syncBoardSortFromRules();render();openBoardSortMenu();return;}
+  if(sortButton.matches('.mb74-save-view')){event.preventDefault();return;}
+ }
+ const b=event.target.closest?.('[data-mb71-clear],[data-mb71-options],[data-mb71-find-clear],[data-mb71-open-options],[data-mb71-global]');
+ if(!b||!enhancedBoardSearch()||!activeBoardLayout())return;
+ const host=root.querySelector('.mb71-search');if(!host)return;
+ if(b.hasAttribute('data-mb71-global')){void globalSearchController?.open(state.boardItemSearch);return;}
+ if(b.hasAttribute('data-mb71-clear')){state.boardItemSearch='';render();restoreBoardSearch();return;}
+ if(b.hasAttribute('data-mb71-find-clear')){const input=host.querySelector('[data-mb71-find]');input.value='';filterColumnChoices(host,'');input.focus();return;}
+ const open=b.hasAttribute('data-mb71-open-options')||!host.classList.contains('options-open');
+ if(open)for(const menu of root.querySelectorAll('details[name="mb-board-toolbar"][open]'))menu.open=false;
+ setSearchPanel(host,open);if(open)host.querySelector('[data-mb71-find]').focus({preventScroll:true});else host.querySelector('#search-board-items').focus({preventScroll:true});
+});
+root.addEventListener('input',event=>{const input=event.target.closest?.('[data-mb71-find]');if(input)filterColumnChoices(input.closest('.mb71-search'),input.value);});
+root.addEventListener('change',event=>{
+ const el=event.target;if(!enhancedBoardSearch()||!activeBoardLayout())return;
+ if(el.matches('[data-mb71-key],[data-mb71-all]')){
+  const host=el.closest('.mb71-search'),find=host.querySelector('[data-mb71-find]').value;
+  if(el.hasAttribute('data-mb71-all'))boardSearchKeys=el.checked?boardSearchColumns.map(c=>c.key):[];
+  else boardSearchKeys=[...host.querySelectorAll('[data-mb71-key]:checked')].map(b=>b.dataset.mb71Key);
+  const scroll=host.querySelector('.mb71-columns').scrollTop;render();restoreBoardSearch({panel:true,find,focus:'find'});const list=root.querySelector('.mb71-columns');if(list)list.scrollTop=scroll;
+  return;
+ }
+ if(el.id?.startsWith('mb71-sort-column-')||el.id?.startsWith('mb71-sort-direction-')){
+  ensureBoardSortRules();
+  const rowId=el.dataset.mb76RowId||el.id.replace(/^mb71-sort-(?:column|direction)-/,'');
+  const rule=boardSortRules.find(r=>r.id===rowId);
+  if(rule){
+   if(el.id.startsWith('mb71-sort-column-')){const key=el.value;if(key&&!boardSearchColumns.some(c=>c.key===key))return;rule.key=key;}
+   else rule.direction=el.value==='desc'?'desc':'asc';
+  }
+  syncBoardSortFromRules();
+  const id=el.id;render();const control=root.querySelector('#'+CSS.escape(id));if(control){control.closest('details').open=true;control.closest('.mb73-dropdown')?.querySelector('.mb73-trigger')?.focus({preventScroll:true});}
+ }
+});
+installSortRuleDragging(root,{
+ canDrag:()=>enhancedBoardSearch()&&!!activeBoardLayout(),
+ onReorder:ids=>{reorderBoardSortRules(ids);render();openBoardSortMenu();}
+});
+document.addEventListener('pointerdown',event=>{const host=root.querySelector('.mb71-search.options-open');if(host&&!host.contains(event.target)&&!event.target.closest?.('[data-mb71-open-options]'))setSearchPanel(host,false);},true);
+root.addEventListener('focusin',event=>{const host=event.target.closest?.('.mb71-search');if(host)host.querySelector('#search-board-items').placeholder='Search this board';});
+root.addEventListener('focusout',event=>{const host=event.target.closest?.('.mb71-search');if(host&&!host.contains(event.relatedTarget)){if(host.classList.contains('options-open'))setSearchPanel(host,false);if(!host.classList.contains('has-query'))host.querySelector('#search-board-items').placeholder='Search';}});
+root.addEventListener('toggle',event=>{const el=event.target;if(!el?.open)return;const panel=el.querySelector?.('.mb71-sort-panel,.mb80-group-panel,.board-new-menu > .board-tool-menu-panel');if(panel)positionToolbarPanel(panel,el,panel.classList.contains('mb71-sort-panel')?-240:0);},true);
+root.addEventListener('pointermove',event=>{const el=event.target.closest?.('.mb71-select');if(el){const r=el.getBoundingClientRect();el.classList.toggle('arrow-hover',event.clientX>=r.right-28);}});
+root.addEventListener('pointerout',event=>{const el=event.target.closest?.('.mb71-select');if(el&&!el.contains(event.relatedTarget))el.classList.remove('arrow-hover');});
+root.addEventListener('keydown',event=>{const host=event.target.closest?.('.mb71-search.options-open');if(host&&event.key==='Escape'){event.preventDefault();setSearchPanel(host,false);host.querySelector('#search-board-items').focus();}});
+
+root.addEventListener('click',event=>{const clear=event.target.closest?.('[data-mb77-clear]');if(clear){const panel=clear.closest('.mb77-panel'),input=panel.querySelector('#board-hide-search');input.value='';filterHidePanel(panel,'');input.focus();}});
+
+let hideDrag=null;
+function clearHideDrag(){if(!hideDrag)return;hideDrag.row.classList.remove('mb77-dragging');hideDrag.panel.querySelectorAll('.mb77-drop-before,.mb77-drop-after').forEach(r=>r.classList.remove('mb77-drop-before','mb77-drop-after'));hideDrag=null;}
+async function moveHideRow(from,to,after,view){if(view.boardId!==state.boardId||view.userId!==auth.userId||view.workspaceId!==state.context?.workspace_id||!activeBoardLayout()||state.tab!=='items')return;try{await moveBoardPresentation('column',from,to);restoreHidePanel(view);}catch(err){notice(err);}}
+root.addEventListener('dragstart',event=>{const grip=event.target.closest?.('.mb77-grip[draggable="true"]');if(!grip||!activeBoardLayout()||state.tab!=='items')return;const row=grip.closest('.mb77-choice'),panel=row.closest('.mb77-panel');if(!event.dataTransfer)return;clearHideDrag();hideDrag={row,panel,view:captureHidePanel()};row.classList.add('mb77-dragging');event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain','APSYNTRA display column');event.dataTransfer.setDragImage(row,8,16);});
+root.addEventListener('dragover',event=>{if(!hideDrag)return;const row=event.target.closest?.('.mb77-choice');hideDrag.panel.querySelectorAll('.mb77-drop-before,.mb77-drop-after').forEach(r=>r.classList.remove('mb77-drop-before','mb77-drop-after'));if(!row||row===hideDrag.row||!hideDrag.panel.contains(row))return;event.preventDefault();const r=row.getBoundingClientRect();row.classList.add(event.clientY>r.top+r.height/2?'mb77-drop-after':'mb77-drop-before');if(event.dataTransfer)event.dataTransfer.dropEffect='move';});
+root.addEventListener('drop',event=>{if(!hideDrag)return;const row=event.target.closest?.('.mb77-choice'),drag=hideDrag;if(!row||row===drag.row||!drag.panel.contains(row)){clearHideDrag();return;}event.preventDefault();const r=row.getBoundingClientRect(),after=event.clientY>r.top+r.height/2;clearHideDrag();void moveHideRow(drag.row.dataset.mb77Key,row.dataset.mb77Key,after,drag.view);});
+root.addEventListener('dragend',clearHideDrag);
+root.addEventListener('keydown',event=>{const grip=event.target.closest?.('.mb77-grip');if(!grip||!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key)||!activeBoardLayout()||state.tab!=='items')return;event.preventDefault();const row=grip.closest('.mb77-choice'),rows=[...row.parentElement.querySelectorAll('.mb77-choice:not([hidden])')],i=rows.indexOf(row),after=event.key==='ArrowDown',target=rows[i+(after?1:-1)];if(target)void moveHideRow(row.dataset.mb77Key,target.dataset.mb77Key,after,captureHidePanel());});
+
+
+const interactiveToolbarMenus='.mb90-filter,.mb80-group-menu,.mb81-overflow,.mb77-hide,details:has(.mb71-sort-panel)';
+document.addEventListener('pointerdown',event=>{
+ if(!enhancedBoardSearch())return;
+ for(const menu of root.querySelectorAll('.board-customize-toolbar details[open]')){
+  if(menu.matches(interactiveToolbarMenus)&&!menu.contains(event.target))menu.open=false;
+ }
+},true);
+root.addEventListener('keydown',event=>{
+ if(event.key!=='Escape'||event.defaultPrevented||!enhancedBoardSearch())return;
+ const menu=event.target.closest?.('details[open]');
+ if(menu?.matches(interactiveToolbarMenus)){menu.open=false;menu.querySelector('summary')?.focus({preventScroll:true});}
+});
 function applyBoardItemFilter(query){
+ if(enhancedBoardSearch())return;
  const needle=String(query||'').toLocaleLowerCase().trim();
  filterBoardWindows(needle);
  for(const table of root.querySelectorAll('table[data-group-id]:not([data-board-virtual])')){
@@ -14913,7 +15078,7 @@ async function action(name,button){
  case 'board-layout-reset':{
   const current=activeBoardLayout();if(!current)return;
   resetBoardLayout(state.context,state.boardId,boardPreferences);
-  if(usesTeamBoardDesign(state.board?.board,state.tab))Object.assign(teamBoardQueryView,{pinThrough:'',headerHeight:'1',itemHeight:'1'});
+  if(usesTeamBoardDesign(state.board?.board,state.tab)){Object.assign(teamBoardQueryView,{pinThrough:'',headerHeight:'1',itemHeight:'1'});boardPinThrough='';boardDisplay=defaultDisplay();}
   render();break;
  }
  case 'board-primary-label-edit':{beginPrimaryHeaderEdit(button);break;}
@@ -19237,7 +19402,7 @@ root.addEventListener('toggle',event=>{
 let boardToolbarPopoverPromise=null;
 function ensureBoardToolbarPopoverBehavior(){
  if(boardToolbarPopoverPromise)return boardToolbarPopoverPromise;
- boardToolbarPopoverPromise=import('./board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a2-20261205-r143e5')
+ boardToolbarPopoverPromise=import('./board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a2-20261205-r143e5-cp-board-toolbar-parity-01')
   .then(({installBoardToolbarPopoverBehavior})=>
    installBoardToolbarPopoverBehavior(root,document))
   .catch(error=>{
@@ -19848,12 +20013,15 @@ root.addEventListener('change',event=>{
   const visible=visibleGroupSelectionIds(input.dataset.boardSelectAll);
   itemSelection.selectVisible(visible,{checked:input.checked});syncBoardSelectionUi();return;
  }
+ if(event.target.matches('[data-mb77-all]')&&enhancedBoardSearch()){
+ const c=activeBoardLayout();if(!c)return;const keys=[...root.querySelectorAll('.mb77-panel [data-board-column-toggle]')].map(x=>x.dataset.boardColumnToggle);const view=captureHidePanel();persistBoardLayout(p=>({...p,hidden:event.target.checked?p.hidden.filter(k=>!keys.includes(k)):[...new Set([...p.hidden,...keys])]}));render();restoreHidePanel(view);return;
+ }
  if(event.target.matches('[data-board-column-toggle]')){
   const c=activeBoardLayout(),key=event.target.dataset.boardColumnToggle;
   if(!c||!c.columns.includes(key)||BOARD_REQUIRED_COLUMNS.includes(key))return;
   persistBoardLayout(p=>({...p,hidden:event.target.checked?
    p.hidden.filter(x=>x!==key):[...p.hidden,key]}));
-  render();root.querySelector('.board-hide-columns')?.setAttribute('open','');return;
+  const view=enhancedBoardSearch()?captureHidePanel():null;render();if(view)restoreHidePanel(view);else root.querySelector('.board-hide-columns')?.setAttribute('open','');return;
  }
 
  if(['tt-overview-location','tt-overview-department','tt-overview-status','tt-overview-sort'].includes(event.target.id)&&
@@ -20628,6 +20796,7 @@ root.addEventListener('input',event=>{
   return;
  }
  if(event.target.matches('[data-board-hide-search]')){
+  if(enhancedBoardSearch()){filterHidePanel(event.target.closest('.mb77-panel'),event.target.value);return;}
   const query=String(event.target.value||'').trim().toLocaleLowerCase();
   for(const row of root.querySelectorAll('[data-board-hide-option]'))
    row.hidden=!row.dataset.boardHideOption.includes(query);
@@ -20785,8 +20954,8 @@ root.addEventListener('input',event=>{
   state.boardItemSearch=String(event.target.value).slice(0,160);
   // Matching groups may open temporarily; this never changes the saved preference.
   // The grouped projection must also recompute bucket counts and remove empty buckets.
-  const groupedSearch=usesTeamBoardDesign(state.board?.board,state.tab)&&!!teamBoardQueryView.groupField;
-  const requiresGroupUpdate=groupedSearch||[...root.querySelectorAll('.board-collapsed-group,.group-heading[data-group-collapsed]')]
+  if(enhancedBoardSearch()){const caret=event.target.selectionStart;render();restoreBoardSearch({caret});return;}
+  const requiresGroupUpdate=[...root.querySelectorAll('.board-collapsed-group,.group-heading[data-group-collapsed]')]
    .some(node=>{
     const id=node.dataset.groupId;
     if(!id||!(state.board.groups||[]).some(g=>g.id===id))return false;

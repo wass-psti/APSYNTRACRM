@@ -150,41 +150,35 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  await search.fill('Original Item');
  await row.waitFor({state:'visible'});
  await search.fill('');
- async function groupBy(value){
-  const group=page.locator('#team-board-group-field');
-  const menu=group.locator('xpath=ancestor::details');
-  if(!await menu.evaluate(details=>details.open)){
-   const summary=menu.locator('summary');
-   await summary.click();
-  }
-  await page.waitForFunction(()=>document.querySelector('#team-board-group-field')?.closest('details')?.open,
-   null,{timeout:4000});
-  assert.equal(await group.getAttribute('data-aps-select-native'),'');
-  await group.selectOption(value,{timeout:5000});
- }
- await groupBy('status');
+ const groupMenu=page.locator('.mb80-group-menu');
+ await groupMenu.locator('summary').click();
+ await groupMenu.locator('[data-mb80-dropdown="column"] [data-mb80-trigger]').click();
+ await groupMenu.locator('[data-mb80-dropdown="column"] [data-mb80-value="status"]').click();
  await page.getByRole('heading',{name:'Planned',exact:true}).waitFor();
  assert.equal(await row.count(),1);
- await groupBy('');
+ await groupMenu.locator('[data-mb80-clear]').click();
  await page.getByRole('heading',{name:'Fixture Group',exact:true}).waitFor();
-
- // Exercise real view controls in signed owner/viewer sessions without any writes.
- async function choose(selector,value){
-  const select=page.locator(selector),menu=select.locator('xpath=ancestor::details');
-  if(!await menu.evaluate(details=>details.open))await menu.locator('summary').click();
-  await select.selectOption(value,{timeout:5000});
- }
- await choose('#team-board-filter-field-1','record');
- await choose('#team-board-filter-operator-1','empty');
+ const filter=page.locator('.mb90-filter');
+ await filter.locator('.split-caret').click();
+ await filter.locator('[data-kind="key"] .mb91-trigger').first().click();
+ await filter.locator('[data-kind="key"] [data-mb91-value="record"]').first().click();
+ await filter.locator('[data-kind="op"] .mb91-trigger').first().click();
+ await filter.locator('[data-kind="op"] [data-mb91-value="empty"]').first().click();
  await row.waitFor({state:'hidden'});
- await choose('#team-board-filter-field-1','');
+ await filter.locator('[data-mb90-action="clear"]').click();
  await row.waitFor({state:'visible'});
- await choose('#team-board-header-height','2');
+ const overflow=page.locator('.mb81-overflow');
+ async function height(kind,n){
+  if(!await overflow.evaluate(el=>el.open))await overflow.locator('summary').click();
+  await overflow.locator('[data-mb82-open="'+kind+'"]').click();
+  await overflow.locator('[data-mb82-kind="'+kind+'"][data-mb82-height="'+n+'"]').click();
+ }
+ await height('header',2);
  await page.locator('table[data-mb82-header="2"]').first().waitFor();
- await choose('#team-board-item-height','2');
+ await height('item',2);
  await page.locator('table[data-mb82-item="2"]').first().waitFor();
- await choose('#team-board-item-height','1');
- await choose('#team-board-header-height','1');
+ await height('item',1);
+ await height('header',1);
  assert.equal(await page.locator('[data-action="group-inline-edit"][data-id]').count()>0,owner);
  assert.deepEqual(rpcWrites,[]);
 }
