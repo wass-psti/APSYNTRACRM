@@ -80,5 +80,5 @@ test('UI CSS is scoped, responsive, dark mode and reduced-motion aware', () => {
  const boardLayer='/* frontend/board-overhaul-experience.css */\n'+readFileSync('frontend/board-overhaul-experience.css','utf8');
  const fuelLayer='/* frontend/fueltrack-v3-all-requests-redesign.css */\n'+readFileSync('frontend/fueltrack-v3-all-requests-redesign.css','utf8');
  const newRequestLayer='/* frontend/fueltrack-v3-new-request-redesign.css */\n'+readFileSync('frontend/fueltrack-v3-new-request-redesign.css','utf8');
- assert.ok(styles.endsWith(boardLayer+'\n'+fuelLayer+'\n'+newRequestLayer.trimEnd()+'\n'), 'approved board presentation remains intact before both final FuelTrack layers');
+ assert.ok(styles.endsWith(boardLayer+'\n'+fuelLayer+'\n'+newRequestLayer.trimEnd()+'\n\n/* frontend/immersive-overview.css */\n'+readFileSync('frontend/immersive-overview.css','utf8').trimEnd()+'\n'), 'approved board and both FuelTrack layers precede the scoped Overview layer');
 });

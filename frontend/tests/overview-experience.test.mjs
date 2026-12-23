@@ -18,7 +18,7 @@ const card=app.slice(app.indexOf('function boardCard(board,index,catalog){'),app
 
 test('overview is isolated from signed sidebar and other board views',()=>{
  assert.ok(start>0&&end>start);
- assert.match(view,/return \`<div class="aps-overview" data-overview-design>/);
+ assert.match(view,/return \`<div class="aps-overview" data-overview-design data-immersive="true">/);
  assert.match(app,/root\.querySelector\('\.main'\)\?\.classList\.toggle\('aps-overview-shell',state\.view==='overview'\)/);
  assert.match(app,/mountOverviewMotion\(root\.querySelector\('\.aps-overview'\),state\.view\)/);
  assert.match(app,/stopOverviewMotion\(\)/);
