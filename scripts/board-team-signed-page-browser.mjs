@@ -170,8 +170,12 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  assert.equal(await row.count(),1);
  // Group selection rebuilds the signed board toolbar, so reopen its menu
  // before selecting Clear, as a user would after this render.
- if(!await groupMenu.evaluate(el=>el.open))await groupMenu.locator('summary').click();
- await groupMenu.locator('[data-mb80-clear]').click();
+ const clearGrouping=groupMenu.locator('[data-mb80-clear]');
+ if(!await clearGrouping.isVisible()){
+  if(await groupMenu.evaluate(el=>el.open))await groupMenu.locator('summary').click();
+  await groupMenu.locator('summary').click();
+ }
+ await clearGrouping.click();
  await page.getByRole('heading',{name:'Fixture Group',exact:true}).waitFor();
  const filter=page.locator('.mb90-filter');
  await filter.locator('.split-caret').click();
