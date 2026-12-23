@@ -627,3 +627,97 @@ try{
  assert.equal(digest(await download()),digest(file));
  console.log('BOARD_FILE_SIGNED_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,originalAttachmentPreserved:true,exactDownload:true}));
 }finally{await fileBrowser.close();}
+
+// M3A: replace fixture-only group helpers with the exact current definitions.
+// This reproduces the M2B global FK guard regression before the repair.
+const dependencyStart=updatesMigration.indexOf('CREATE OR REPLACE FUNCTION private.wm_group_ops_dependencies_v1(');
+const dependencyEnd=updatesMigration.indexOf('END $$;',dependencyStart)+'END $$;'.length;
+const limitStart=updatesMigration.indexOf('CREATE OR REPLACE FUNCTION private.wm_r142_group_limit_reason_v1(');
+const limitEnd=updatesMigration.indexOf('END $$;',limitStart)+'END $$;'.length;
+assert.ok(dependencyStart>=0&&limitStart>=0);
+psql(updatesMigration.slice(dependencyStart,dependencyEnd)+updatesMigration.slice(limitStart,limitEnd));
+const socialCopyArgs={p_board_id:lifecycleTarget,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null};
+await assert.rejects(owner.rpc('wm_group_operation_v1',socialCopyArgs,{retryUnauthorized:false}),e=>e.code==='0A000'&&String(e.message).includes('Unreviewed collaboration dependency'));
+const socialMigration=await readFile('supabase/migrations/20261223193135_cp_board_updates_03a.sql','utf8');
+psql(socialMigration+"\nNOTIFY pgrst, 'reload schema';");
+const {loadBoardUpdateSocialHistory,loadBoardUpdateThread,postBoardUpdateReply,setBoardUpdateReaction,markBoardUpdatesSeen}=await import('../frontend/board/collaboration/board-updates-social.js');
+let socialReady=false;
+for(let attempt=0;attempt<40;attempt++){
+ try{const raw=await request('/rest/v1/rpc/wm_board_item_updates_page_v4',{token:signs.viewer.token,data:{p_board_id:boardId,p_item_id:itemId,p_before_at:null,p_before_id:null}});assert.equal(raw.socialEnabled,true);socialReady=true;break;}
+ catch(error){if(error.code!=='PGRST202')throw error;await new Promise(r=>setTimeout(r,250));}
+}
+assert.equal(socialReady,true);
+const socialPost=richToggled.id,replyRequest=randomUUID();
+const firstReply=await postBoardUpdateReply(owner,lifecycleTarget,lifecycleItem,socialPost,replyRequest,'Reply lifecycle proof',signs.owner.id);
+assert.deepEqual(await postBoardUpdateReply(owner,lifecycleTarget,lifecycleItem,socialPost,replyRequest,'Reply lifecycle proof',signs.owner.id),firstReply);
+await assert.rejects(postBoardUpdateReply(owner,lifecycleTarget,lifecycleItem,socialPost,replyRequest,'Changed reply',signs.owner.id),e=>e.code==='40001');
+await assert.rejects(postBoardUpdateReply(viewer,lifecycleTarget,lifecycleItem,socialPost,randomUUID(),'Denied',signs.viewer.id),e=>e.code==='42501');
+await assert.rejects(setBoardUpdateReaction(viewer,lifecycleTarget,lifecycleItem,socialPost,'like'),e=>e.code==='42501');
+assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,'like')).reactions.like,1);
+assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,'like')).reactions.like,1);
+assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,'love')).reactions.like,undefined);
+assert.equal((await markBoardUpdatesSeen(viewer,lifecycleTarget,lifecycleItem,[socialPost]))[0].social.seenCount,1);
+assert.equal((await markBoardUpdatesSeen(viewer,lifecycleTarget,lifecycleItem,[socialPost]))[0].social.seenCount,1);
+await assert.rejects(markBoardUpdatesSeen(viewer,lifecycleTarget,lifecycleItem,[socialPost,attachedPost.id]),e=>e.code==='42501');
+assert.equal((await loadBoardUpdateThread(viewer,lifecycleTarget,lifecycleItem,socialPost)).replies[0].body,'Reply lifecycle proof');
+// Group copy must succeed despite the reviewed M2B FK. Replies copy, personal
+// reactions/read receipts do not. Moves preserve original thread identity.
+const socialCopy=await owner.rpc('wm_group_operation_v1',{...socialCopyArgs,p_expected_updated_at:await groupRevision(lifecycleGroup)},{retryUnauthorized:false});
+const socialCopiedItems=JSON.parse(sqlValue("SELECT json_agg(id) FROM public.work_board_items WHERE group_id="+uuid(socialCopy.groupId)+";"));
+const socialCopied=await loadBoardUpdateSocialHistory(viewer,lifecycleTarget,socialCopiedItems[0]);
+const socialCopiedParent=socialCopied.updates.find(row=>row.body===richDraft.plainText);
+assert.equal(socialCopiedParent.social.replyCount,1);assert.equal(socialCopiedParent.social.seenCount,0);assert.deepEqual(socialCopiedParent.social.reactions,{});
+assert.equal((await loadBoardUpdateThread(viewer,lifecycleTarget,socialCopiedItems[0],socialCopiedParent.id)).replies[0].body,'Reply lifecycle proof');
+await owner.rpc('wm_group_operation_v1',{p_board_id:lifecycleTarget,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'move',p_destination_id:lifecycleBoard},{retryUnauthorized:false});
+assert.equal((await loadBoardUpdateThread(viewer,lifecycleBoard,lifecycleItem,socialPost)).replies[0].id,firstReply.reply.id);
+await assert.rejects(loadBoardUpdateThread(viewer,lifecycleTarget,lifecycleItem,socialPost),e=>e.code==='42501');
+for(const action of ['archive','trash']){
+ await changeBoardGroupRecovery(owner,{workspaceId,boardId:lifecycleBoard,groupId:lifecycleGroup,revision:await groupRevision(lifecycleGroup),action,expectedItemCount:1});
+ await assert.rejects(loadBoardUpdateThread(viewer,lifecycleBoard,lifecycleItem,socialPost),e=>e.code==='42501');
+ await changeBoardGroupRecovery(owner,{workspaceId,boardId:lifecycleBoard,groupId:lifecycleGroup,revision:await groupRevision(lifecycleGroup),action:'restore'});
+ assert.equal((await loadBoardUpdateThread(viewer,lifecycleBoard,lifecycleItem,socialPost)).replies[0].id,firstReply.reply.id);
+}
+console.log('BOARD_SOCIAL_SQL_PASS '+JSON.stringify({replyReplay:true,viewerDenied:true,visibleReceipt:true,foreignBatchDenied:true,copy:true,move:true,archiveRestore:true,trashRestore:true,rootCountUnchanged:true}));
+const socialBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const role of ['owner','viewer'])for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(socialBrowser,{apiUrl,anon,account:signs[role],boardId,width});
+  try{
+   const {page,updateRequests}=signed;
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   await page.waitForFunction(({id,total})=>document.querySelector('[data-board-update-count="'+id+'"]').textContent===total,{id:itemId,total:String(expectedUpdates)});
+   assert.equal(updateRequests.reads,0);
+   let threads=0,replies=0,reactions=0,seenBatches=0;
+   page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_thread_page_v1'))threads++;if(path.endsWith('/wm_board_update_reply_post_v1'))replies++;if(path.endsWith('/wm_board_update_reaction_set_v1'))reactions++;if(path.endsWith('/wm_board_update_seen_batch_v1'))seenBatches++;});
+   await row.click();
+   const drawer=page.locator('.board-updates-drawer'),card=drawer.locator('.bu-card').first();
+   await card.getByLabel('Show replies').waitFor();
+   assert.equal(threads,0);
+   await card.getByLabel('Show replies').click();
+   await card.getByLabel('Update replies').waitFor();
+   await page.waitForFunction(()=>!document.querySelector('.bu-thread [role="status"]')||document.querySelector('.bu-thread .bu-reply-list'));
+   if(role==='owner'){
+    const body='M3 signed '+width+' '+theme;
+    await card.getByRole('textbox',{name:'Write a reply'}).fill(body);
+    await card.getByRole('button',{name:'Reply',exact:true}).click();
+    await card.getByText(body,{exact:true}).waitFor();
+    await card.getByLabel('Choose reaction').click();
+    await card.getByRole('button',{name:'Celebrate',exact:true}).click();
+    await card.getByRole('group',{name:'Choose an update reaction'}).waitFor({state:'hidden'});
+    await card.locator('.bu-reaction-summary').waitFor();
+    assert.equal(replies,1);assert.equal(reactions,1);
+   }else{
+    assert.equal(await card.getByRole('textbox',{name:'Write a reply'}).count(),0);
+    assert.equal(await card.getByLabel('Choose reaction').count(),0);
+    assert.equal(replies,0);assert.equal(reactions,0);
+   }
+   assert.equal(threads,1);
+   assert.ok(await card.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+   console.log('BOARD_SOCIAL_SIGNED_PASS '+JSON.stringify({role,width,theme,threads,replies,reactions,seenBatches}));
+  }finally{await signed.context.close();}
+ }
+ const final=await loadBoardUpdateSocialHistory(owner,boardId,itemId);
+ assert.equal(final.totalCount,String(expectedUpdates));assert.equal(final.updates[0].social.replyCount,4);assert.equal(digest(await download()),digest(file));
+ console.log('BOARD_SOCIAL_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,replies:4,legacyBytes:true}));
+}finally{await socialBrowser.close();}

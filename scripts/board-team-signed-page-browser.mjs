@@ -40,7 +40,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
    const path=url.pathname.slice('/__boards_fixture_api'.length);
    if(!/^\/(?:auth|rest|storage)\/v1\//.test(path))return route.abort();
    if(/\/rpc\/(?:wm_r143_group_lifecycle_v2|wm_set_board_cell_if_current)$/.test(path))rpcWrites.push(path);
-   if(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1')||path.endsWith('/wm_board_item_updates_page_v2')||path.endsWith('/wm_board_item_updates_page_v3'))updateRequests.reads++;
+   if(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1')||path.endsWith('/wm_board_item_updates_page_v2')||path.endsWith('/wm_board_item_updates_page_v3')||path.endsWith('/wm_board_item_updates_page_v4'))updateRequests.reads++;
    if(path.endsWith('/wm_board_item_update_counts_v1'))updateRequests.batches.push(route.request().postDataJSON().p_item_ids);
    if(path.endsWith('/wm_r142_item_update_post_v1'))updateRequests.writes++;
    const request=route.request();

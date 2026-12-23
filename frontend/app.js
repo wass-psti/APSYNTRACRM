@@ -11981,12 +11981,13 @@ function openOrdinaryBoardUpdates(itemId){
   const loading=host.querySelector('.bu-scroll');
   loading.innerHTML='<div class="bu-state" role="status"><span class="bu-skeleton" aria-hidden="true"></span><p>Checking signed item access…</p></div>';
   try{
-   const [allowed,react,updates,rich,files,fileStorage]=await Promise.all([
+   const [allowed,react,updates,rich,files,fileStorage,social]=await Promise.all([
     db.allowed(snapshot.boardId,'view'),prepareBoardInlineReact(),
     import('./board/collaboration/board-updates-history.js'),
     import('./board/collaboration/board-updates-rich.js'),
     import('./board/collaboration/board-updates-files.js'),
-    import('./board/collaboration/board-update-attachments.js')
+    import('./board/collaboration/board-update-attachments.js'),
+    import('./board/collaboration/board-updates-social.js')
    ]);
    if(!current())return;
    if(allowed!==true){loading.textContent='This item is unavailable in the current signed Board session.';return;}
@@ -12019,8 +12020,14 @@ function openOrdinaryBoardUpdates(itemId){
     ],notes:String(selected.notes||''),
     current,canEdit,close,
     expand:expanded=>{if(current())overlay.classList.toggle('bu-expanded',expanded);},
-    load:()=>files.loadBoardUpdateFilesHistory(db,snapshot.boardId,itemId),
-    loadMore:before=>files.loadBoardUpdateFilesHistory(db,snapshot.boardId,itemId,before),
+    load:()=>social.loadBoardUpdateSocialHistory(db,snapshot.boardId,itemId),
+    loadMore:before=>social.loadBoardUpdateSocialHistory(db,snapshot.boardId,itemId,before),
+    social:{
+     loadThread:(id,after)=>social.loadBoardUpdateThread(db,snapshot.boardId,itemId,id,after),
+     reply:(id,request,body)=>canEdit()?social.postBoardUpdateReply(db,snapshot.boardId,itemId,id,request,body,snapshot.userId):Promise.reject(new ApiError("Board edit access changed.",403)),
+     react:(id,reaction)=>canEdit()?social.setBoardUpdateReaction(db,snapshot.boardId,itemId,id,reaction):Promise.reject(new ApiError("Board edit access changed.",403)),
+     markSeen:ids=>current()?social.markBoardUpdatesSeen(db,snapshot.boardId,itemId,ids):Promise.reject(new ApiError("Board view access changed.",403))
+    },
     selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen),
     cleanupAttachments,
     prepareAttachmentStyle:()=>{

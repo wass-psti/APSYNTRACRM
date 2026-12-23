@@ -24,9 +24,22 @@ function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
+let socialMode=false,threadReads=0,replyWrites=0,replyCommits=0,replyReceipt=null,reactWrites=0,seenBatches=[];
+const summary={replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false};
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
  rpc:async(name,args)=>{if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
+ if(name==='wm_board_item_updates_page_v4'){
+  if(!socialMode)throw Object.assign(Error('rolling M3 migration'),{code:'PGRST202'});
+  reads++;return {boardId,itemId,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,canPost:state.edit,hasMore:history.length>50,totalCount:String(history.length),updates:history.slice(0,50).map(row=>({...row,social:row.id===history[0].id?summary:{replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false}}))};
+ }
+ if(name==='wm_board_update_thread_page_v1'){threadReads++;return {boardId,itemId,updateId:args.p_update_id,replies:replyReceipt?[replyReceipt.reply]:[],hasMore:false,social:summary};}
+ if(name==='wm_board_update_reply_post_v1'){
+  replyWrites++;if(replyReceipt){if(replyReceipt.request!==args.p_request_id)throw Error('Reply identity changed');return {boardId,itemId,updateId:args.p_update_id,reply:replyReceipt.reply,social:summary};}
+  replyReceipt={request:args.p_request_id,reply:{id:'77777777-7777-4777-8777-777777777777',authorId:actorId,body:args.p_body,createdAt:'2026-12-23T05:00:00Z'}};replyCommits++;summary.replyCount=1;throw Error('Lost reply response');
+ }
+ if(name==='wm_board_update_reaction_set_v1'){reactWrites++;summary.myReaction=args.p_reaction;summary.reactions=args.p_reaction?{[args.p_reaction]:1}:{};return {boardId,itemId,updateId:args.p_update_id,social:summary};}
+ if(name==='wm_board_update_seen_batch_v1'){seenBatches.push(args.p_update_ids);summary.seenByMe=true;summary.seenCount=1;return {boardId,itemId,updates:args.p_update_ids.map(id=>({id,social:{...summary}}))};}
  if(name==='wm_board_item_updates_page_v3'){
   if(!filesMode)throw Object.assign(Error('rolling M2B migration'),{code:'PGRST202'});
   reads++;const eligible=history.filter(row=>!args.p_before_id||Number(row.id)<Number(args.p_before_id));
@@ -70,7 +83,7 @@ ${countSource}
 ${drawerSource}
 window.fixture={state,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
- allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+ allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;});
 `;
@@ -212,6 +225,27 @@ try{
   assert.deepEqual(await page.evaluate(()=>window.fixture.fileStats()),{filePostWrites:2,filePostCommits:1});
   const download=page.waitForEvent('download');await fileCard.getByRole('button',{name:'Download proof.txt'}).click();
   const downloaded=await download;assert.equal(downloaded.suggestedFilename(),'proof.txt');assert.deepEqual(await readFile(await downloaded.path()),proof);
+  await dialog.getByRole('button',{name:'Close item updates'}).click();
+  await page.evaluate(()=>window.fixture.social());
+  await trigger.click();const socialCard=dialog.locator('.bu-card').first();
+  await socialCard.getByLabel('Show replies').waitFor();
+  assert.equal((await page.evaluate(()=>window.fixture.socialStats())).threadReads,0);
+  await socialCard.getByLabel('Show replies').click();await socialCard.getByText('No replies yet.').waitFor();
+  const replyEditor=socialCard.getByRole('textbox',{name:'Write a reply'});
+  await replyEditor.fill('Retain reply draft');
+  await socialCard.getByRole('button',{name:'Reply',exact:true}).click();
+  await socialCard.getByText(/Reply not confirmed/).waitFor();
+  assert.equal(await replyEditor.inputValue(),'Retain reply draft');
+  await socialCard.getByRole('button',{name:'Retry same reply'}).click();
+  await socialCard.getByText('Retain reply draft',{exact:true}).waitFor();
+  await socialCard.getByLabel('Choose reaction').click();
+  await socialCard.getByRole('button',{name:'Love',exact:true}).click();
+  await socialCard.getByRole('group',{name:'Choose an update reaction'}).waitFor({state:'hidden'});
+  const socialStats=await page.evaluate(()=>window.fixture.socialStats());
+  assert.equal(socialStats.replyWrites,2);assert.equal(socialStats.replyCommits,1);assert.equal(socialStats.reactWrites,1);
+  assert.ok(socialStats.seenBatches.length>0&&socialStats.seenBatches.every(batch=>batch.length<50));
+  assert.ok(await socialCard.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+  console.log('BOARD_SOCIAL_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneReplyOnReplay:true,reaction:true,seenBatched:true}));
   assert.deepEqual(errors,[]);
   console.log('BOARD_FILE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,attachmentOnly:true,oneCommitOnReplay:true,byteExact:true}));
   console.log('BOARD_RICH_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneLazyModule:true,checklist:true,failedDraft:true}));
