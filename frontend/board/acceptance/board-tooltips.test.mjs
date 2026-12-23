@@ -83,3 +83,23 @@ test('the board info panel can open the signed creator profile',()=>{
  assert.match(handler,/mb101Profile/,'a revoked viewer must lose the open dialog');
  assert.doesNotMatch(handler,/db\.(update|insert|delete|rpc)\(/,'the profile dialog is read-only');
 });
+
+test('people.js keeps a narrow static graph so restricted harnesses can serve it',()=>{
+ // scripts/cp-tt-bootstrap-ot03-browser.mjs serves board/collaboration/people.js
+ // from a fixed allowlist and 404s anything else, so a new static import there
+ // stalls that TimeTracker browser acceptance run rather than failing loudly.
+ const harness=readFileSync(new URL('../../../scripts/cp-tt-bootstrap-ot03-browser.mjs',import.meta.url),'utf8');
+ const block=harness.slice(harness.indexOf('const allowedModules=new Set(['),harness.indexOf(']);'));
+ const allowed=new Set([...block.matchAll(/'([^']+)'/g)].map(m=>m[1]));
+ assert.ok(allowed.has('/frontend/board/collaboration/people.js'));
+ const source=read('../collaboration/people.js');
+ const statics=[...source.matchAll(/^import\s[^'"]*?from\s*['"]([^'"]+)['"]/gm)].map(m=>m[1]);
+ for(const spec of statics){
+  const served='/frontend/board/collaboration/'+spec;
+  const resolved=new URL(spec,'file:///frontend/board/collaboration/').pathname;
+  assert.ok(allowed.has(resolved),served+' must be on the harness allowlist or be a dynamic import');
+ }
+ // The discussion drawer is deliberately loaded on demand, not statically.
+ assert.doesNotMatch(source,/^import[^\n]*board-discussion\.js/m);
+ assert.match(source,/import\('\.\.\/presentation\/board-discussion\.js'\)/);
+});

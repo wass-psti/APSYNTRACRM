@@ -6,7 +6,6 @@
  */
 import {validUuid} from '../../data.js';
 import {avatarImageMarkup} from '../../profile-avatar.js';
-import {openBoardDiscussion} from '../presentation/board-discussion.js';
 
 const MAX_PEOPLE=300,
   MAX_NAME=180;
@@ -168,6 +167,11 @@ export function installBoardHeaderQuickActions(doc=globalThis.document){
  doc.addEventListener('focusin',e=>{const el=e.target.closest?.('[data-aps-board-tip]');if(el)show(el);},true);
  doc.addEventListener('focusout',e=>{if(e.target.closest?.('[data-aps-board-tip]'))hide();},true);
  doc.addEventListener('scroll',hide,true);doc.addEventListener('keydown',e=>{if(e.key==='Escape'){hide();if(e.target.closest?.('.mb91-select.is-open'))return;for(const menu of doc.querySelectorAll('details[name="mb-board-toolbar"][open]'))menu.open=false;}},true);win?.addEventListener('resize',()=>{if(anchor)show(anchor);});
- doc.addEventListener('click',e=>{for(const menu of doc.querySelectorAll('details[name="mb-board-toolbar"][open]'))if(!menu.contains(e.target)||e.target.closest?.('[data-action]'))menu.open=false;const description=e.target.closest?.('.mb118-column-info');if(description){show(description);return;}if(e.target.closest?.('[data-aps-board-tip]'))hide();else if(anchor?.classList.contains('mb118-column-info'))hide();const btn=e.target.closest?.('[data-aps-board-local="discussion"]');if(!btn)return;openBoardDiscussion(doc);},true);
+ doc.addEventListener('click',e=>{for(const menu of doc.querySelectorAll('details[name="mb-board-toolbar"][open]'))if(!menu.contains(e.target)||e.target.closest?.('[data-action]'))menu.open=false;const description=e.target.closest?.('.mb118-column-info');if(description){show(description);return;}if(e.target.closest?.('[data-aps-board-tip]'))hide();else if(anchor?.classList.contains('mb118-column-info'))hide();const btn=e.target.closest?.('[data-aps-board-local="discussion"]');if(!btn)return;
+  // Loaded on demand: a static import would pull the discussion drawer and its
+  // emoji table into every module graph that only needs board people, and it
+  // would make people.js and board-discussion.js import each other.
+  void import('../presentation/board-discussion.js')
+   .then(({openBoardDiscussion})=>openBoardDiscussion(doc)).catch(()=>{});},true);
 }
 installBoardHeaderQuickActions();
