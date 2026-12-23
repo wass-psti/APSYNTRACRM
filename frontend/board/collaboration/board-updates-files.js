@@ -48,7 +48,7 @@ export async function postBoardUpdateFiles(api,boardId,itemId,body,draft,request
  return receipt;
 }
 /** Only validate the server's list; actual removal uses the ordinary private
- * Storage API. Never clean up a possibly committed request on an uncertain write. */
+ * Storage API. Server serializes with posting and returns no paths for a committed request. */
 export async function pendingBoardUpdateFiles(api,boardId,itemId,requestId){
  scope(boardId,itemId);if(!validUuid(requestId))throw new ApiError('Invalid pending attachment request.',400);
  const paths=await api.rpc('wm_board_update_pending_files_v1',{p_board_id:boardId,p_item_id:itemId,p_request_id:requestId},{freshRead:true});

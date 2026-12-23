@@ -12040,9 +12040,11 @@ function openOrdinaryBoardUpdates(itemId){
       if(!current()&&attachmentScope())try{await cleanupAttachments(requestId);}catch{/* No speculative deletion or claim of cleanup. */}
       throw Object.assign(new Error(error?.message||'Attachment upload could not be verified.'),{attachmentStage:true});
      }
-     // Once this signed write is initiated, an uncertain response must never
-     // cause object cleanup. The immutable request ID reconciles an exact retry.
-     return files.postBoardUpdateFiles(db,snapshot.boardId,itemId,body,draft,requestId,staged);
+     // Exact request identity reconciles an uncertain response. If the user
+     // closes mid-flight, the server waits on the post lock and returns only
+     // unregistered paths for an abandoned request with no committed update.
+     try{return await files.postBoardUpdateFiles(db,snapshot.boardId,itemId,body,draft,requestId,staged);}
+     catch(error){if(!current()&&attachmentScope())try{await cleanupAttachments(requestId);}catch{/* Retain uncertain objects. */}throw error;}
     },
     downloadAttachment:async file=>{
      if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);

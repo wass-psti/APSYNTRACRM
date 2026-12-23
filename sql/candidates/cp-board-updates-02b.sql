@@ -104,11 +104,18 @@ END $$;
 -- Only lists owned, unregistered paths for a specific abandoned request. No
 -- destructive cleanup is performed by this RPC; existing Storage policy applies.
 CREATE FUNCTION public.wm_board_update_pending_files_v1(p_board_id uuid,p_item_id uuid,p_request_id uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF p_request_id IS NULL OR private.wm_r142_ordinary_board_v1(p_board_id,'edit') IS DISTINCT FROM TRUE
+   THEN RAISE EXCEPTION 'Pending attachment scope denied' USING ERRCODE='42501'; END IF;
+ -- Serialize this read with the post transaction. An uncertain network response
+ -- is never grounds to remove an object that may already be linked.
+ PERFORM pg_advisory_xact_lock(hashtextextended(p_board_id::text,0));
+ IF private.wm_r142_ordinary_board_v1(p_board_id,'edit') IS DISTINCT FROM TRUE
    OR NOT EXISTS(SELECT 1 FROM public.work_board_items i WHERE id=p_item_id AND board_id=p_board_id AND archived_at IS NULL AND NOT private.wm_r143c_hidden_v1(i.group_id))
    THEN RAISE EXCEPTION 'Pending attachment scope denied' USING ERRCODE='42501'; END IF;
+ IF EXISTS(SELECT 1 FROM public.work_board_item_updates WHERE board_id=p_board_id AND item_id=p_item_id AND created_by=auth.uid() AND client_request_id=p_request_id)
+   THEN RETURN '[]'::jsonb; END IF;
  RETURN coalesce((SELECT jsonb_agg(o.name ORDER BY o.name) FROM storage.objects o
  WHERE o.bucket_id='work-board-files' AND o.owner_id=auth.uid()::text
  AND o.name ~ ('^'||p_board_id::text||'/'||p_item_id::text||'/update-'||p_request_id::text||'-[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')

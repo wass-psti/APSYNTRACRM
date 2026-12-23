@@ -99,7 +99,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const validAttachmentOnly=selectedFiles.length>0&&(formatMode?!richDraft&&!richError&&!richLoading:!draft.trim());
   const canSubmit=validDraft||validAttachmentOnly;
   useEffect(()=>{if(snapshot?.attachmentsEnabled)props.prepareAttachmentStyle();},[snapshot?.attachmentsEnabled,props]);
-  useEffect(()=>()=>{if(requestId.current&&stagedMayExist.current&&safeToClean.current&&!inFlight.current)
+  useEffect(()=>()=>{if(requestId.current&&stagedMayExist.current&&!inFlight.current)
     void props.cleanupAttachments(requestId.current).catch(()=>{/* Pending objects remain scoped for later reconciliation. */});
   },[props]);
   function chooseAttachments(chosen:File[]){
