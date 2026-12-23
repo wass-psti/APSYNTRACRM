@@ -21,7 +21,10 @@ test("immersive CSS is last in manifest and present in deterministic bundle",()=
 test("immersive hero welcome actions retain 44px touch targets",()=>{
  assert.ok(css.includes('#app .aps-overview[data-immersive="true"] .overview-hero .head-actions button{min-height:44px;'));
 });
-test("motion is finite, responsive, dark-theme aware and reduced-motion safe",()=>{
- for(const token of ["apsyntra-rise-in","apsyntra-orbit-reveal","prefers-reduced-motion:reduce","max-width:640px",'data-aps-monday-theme="dark"']) assert.ok(css.includes(token),token);
- assert.ok(!css.includes("infinite"));
+test("Overview first paint is stable while responsive styling and reduced-motion support remain",()=>{
+ for(const token of ["prefers-reduced-motion:reduce","max-width:640px",'data-aps-monday-theme="dark"']) assert.ok(css.includes(token),token);
+ assert.ok(!css.includes("apsyntra-rise-in"),"staggered section entrance animation is removed");
+ assert.ok(!css.includes("apsyntra-orbit-reveal"),"hero artwork entrance animation is removed");
+ assert.ok(css.includes(".overview-hero-art{display:block"),"hero artwork remains visible in the first frame");
+ assert.ok(css.includes("transition:transform 240ms"),"interactive hover transitions remain available");
 });
