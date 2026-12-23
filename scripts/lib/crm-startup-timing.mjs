@@ -23,6 +23,29 @@ export function addStartupProbe(path, source) {
   return source;
 }
 
+
+/** Distinguish the existing signed TradeLink shell dispatcher from the legacy
+ * generic Board-loading path. Only instrument disposable served source. The
+ * production authorization guard below remains unchanged. */
+export function addNativeLoaderProbe(source) {
+  const entry='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
+  const snapshot='async function readVisibleBoardSnapshot(boardId,tab,{itemCount=BOARD_ITEM_PAGE_SIZE}={}){';
+  assert.equal(source.split(entry).length,2,'Expected exactly one Board shell entry');
+  assert.equal(source.split(snapshot).length,2,'Expected exactly one generic Board snapshot reader');
+  const classify=`
+ const probeSignedTradeLink=boardId===TRADELINK_BOARD_ID&&tab==='tradelink'&&
+  nativeApplicationModuleForBoardRoute(boardId,tab)==='tradelink'&&
+  auth.isSignedIn&&auth.userId===state.context?.user_id&&
+  nativeContext?.moduleId==='tradelink'&&nativeContext.userId===state.context?.user_id&&
+  nativeContext.workspaceId===state.context?.workspace_id&&
+  nativeContext.board?.id===boardId&&nativeContext.detail?.board?.workspace_id===state.context?.workspace_id;
+ if(probeSignedTradeLink)(globalThis.__crmSignedTradeLinkShellEntries??=[]).push({boardId,tab});
+ else globalThis.mrhLegacyEntryCalls.push({boardId,tab});
+ `;
+  return source.replace(entry,entry+classify).replace(snapshot,snapshot+
+    '\n (globalThis.__crmGenericBoardSnapshotReads??=[]).push({boardId,tab});');
+}
+
 export function readStartupProfile(raw, cdpScriptMs, {catalogDeferred=false}={}) {
   const { navigation, startup, readyMs, scripts } = raw;
   const { responseStart, responseEnd } = navigation;

@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
-import {addStartupProbe} from './lib/crm-startup-timing.mjs';
+import {addStartupProbe,addNativeLoaderProbe} from './lib/crm-startup-timing.mjs';
 import {profileSharedStartupPairs} from './lib/crm-startup-signed-browser.mjs';
 import {replayRouteLoadingMigrations} from './lib/crm-route-loading-replay.mjs';
 import {seedRouteLoadingTargets,verifyRouteLoadingTargets} from './lib/crm-route-loading-targets.mjs';
@@ -48,7 +48,6 @@ const basePath='/APSYNTRACRM';
 assert.ok(changed.includes('frontend/app.js'),'Candidate must contain the route-loading change');
 assert.ok(changed.every(path=>path==='index.html'||path==='frontend/app.js'||path.startsWith('frontend/tests/')||/^(frontend\/(?:frt-|fund-tracker-|time-tracker-|global-search|tradelink|apps\/(?:TimeTracker|TradeLink)\/))/.test(path)), 'Only the isolated route-loading candidates may differ from control');
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
-const loader='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
 let origin,browser;
 let releaseArm="candidate";
 // CDN-shaped, loopback-only HTTPS/HTTP2 delivery. Cache the encoded public assets
@@ -99,9 +98,7 @@ const server=createSecureServer({
     if(path==='/frontend/app.js'){
       const original=await readSource(file);
       const source=startupProfile?addMaterialSaveProbe(path,addStartupProbe(path,original)):original;
-      assert.equal(source.split(loader).length,2);
-      return sendAsset(req,res,'text/javascript',
-        source.replace(loader,loader+'\n globalThis.mrhLegacyEntryCalls.push({boardId,tab});'));
+      return sendAsset(req,res,'text/javascript',addNativeLoaderProbe(source));
     }
     if(startupProfile&&path==='/frontend/performance-critical-path.js'){
       return sendAsset(req,res,'text/javascript',addStartupProbe(path,await readSource(file)));
@@ -128,7 +125,7 @@ async function actor(label, role) {
 
 async function signIn(user,arm='candidate') {
   const context=await browser.newContext({serviceWorkers:'block',ignoreHTTPSErrors:true});
-  await context.addInitScript(()=>{globalThis.mrhLegacyEntryCalls=[];globalThis.__mrhSaveTrace=[];});
+  await context.addInitScript(()=>{globalThis.mrhLegacyEntryCalls=[];globalThis.__crmSignedTradeLinkShellEntries=[];globalThis.__crmGenericBoardSnapshotReads=[];globalThis.__mrhSaveTrace=[];});
   await context.route('**/*',route=>{
     const host=new URL(route.request().url()).origin;
     if(host===origin)return route.continue({headers:{...route.request().headers(),[pilotHeader]:arm}});
@@ -304,6 +301,7 @@ async function verifyTradeLinkSignedAndCache(){
   const verifyEditors=async(signed,types)=>{
     const page=signed.page;
     for(const type of types){
+      const before=await page.evaluate(()=>globalThis.__crmSignedTradeLinkShellEntries.length);
       await page.evaluate(type=>{location.hash='#/tradelink/drafts/'+type;},type);
       await page.waitForFunction(({type,draftTarget})=>{
         const form=document.querySelector(draftTarget);
@@ -318,7 +316,11 @@ async function verifyTradeLinkSignedAndCache(){
       await page.locator('[data-tl-react-root]').waitFor({state:'visible'});
       await page.locator('link[data-tl-react-styles="ready"]').waitFor({state:'attached'});
       if(type!=='payment')await form.locator('.tl-rich-surface').first().waitFor({state:'visible'});
-      assert.equal(await page.evaluate(()=>globalThis.mrhLegacyEntryCalls.length),0);
+      const routeProof=await page.evaluate(()=>({legacy:globalThis.mrhLegacyEntryCalls.length,native:globalThis.__crmSignedTradeLinkShellEntries.length,generic:globalThis.__crmGenericBoardSnapshotReads.length}));
+      assert.equal(routeProof.legacy,0,type+' cannot enter generic Board path');
+      assert.equal(routeProof.generic,0,type+' cannot read generic Board snapshot');
+      assert.ok(routeProof.native>before,type+' must use verified TradeLink native context');
+      console.log('CRM_TRADELINK_NATIVE_ROUTE_PASS '+JSON.stringify({type,...routeProof}));
     }
   };
   const old=await signIn(user,'control');
@@ -359,7 +361,7 @@ async function verifyTradeLinkSignedAndCache(){
   assert.deepEqual(freshWatch.errors,[]);
   console.log('CRM_TRADELINK_FRESH_SIGNED_PASS '+JSON.stringify({editors:modules.length,assets:freshWatch.responses}));
   const overview={hash:'#/overview',target:'[data-overview-design] #dashboard-search'};
-  const editor=type=>({name:type,hash:'#/tradelink/drafts/'+type,target:'form[data-tradelink-draft-form][data-tl-react-form] '+(type==='payment'?saveTarget:'.tl-rich-surface')});
+  const editor=type=>({name:type,hash:'#/tradelink/drafts/'+type,target:'[data-tl-editor-module="'+type+'"] form[data-tradelink-draft-form][data-tl-react-form] '+(type==='payment'?'[name="documentNumber"]':'.tl-rich-surface')});
   return [
     {role:'TradeLink User',signed:fresh,name:'Overview → ESI → Packing List',route:overview,warmRoute:[editor('esi'),editor('packing')],requireThirtyPercent:true},
     {role:'TradeLink User',signed:fresh,name:'TradeLink direct ESI → Quotation',route:editor('esi'),warmRoute:editor('quotation'),requireThirtyPercent:false}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {addStartupProbe, readStartupProfile, summarizeStartupProfiles} from './crm-startup-timing.mjs';
+import {addStartupProbe, addNativeLoaderProbe, readStartupProfile, summarizeStartupProfiles} from './crm-startup-timing.mjs';
 
 test('startup tracing fails closed on a missing or repeated hook',()=>{
   const hook="startupCriticalPath.end({authenticated:outcome==='AUTHENTICATED'});";
@@ -52,4 +52,29 @@ test('a faster first destination cannot hide a slower subsequent Log or Reports'
  assert.deepEqual(evaluateFollowOn(pairs).map(x=>x.pass),[true,false]);
  pairs[0].candidate.followOn.pop();
  assert.throws(()=>evaluateFollowOn(pairs));
+});
+
+test('TradeLink signed shell dispatch is distinct from generic Board loading',async()=>{
+  const boardId='tradelink-test',userId='actor',workspaceId='workspace';
+  const entry='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){ return true; }';
+  const snapshot='async function readVisibleBoardSnapshot(boardId,tab,{itemCount=BOARD_ITEM_PAGE_SIZE}={}){ return true; }';
+  const state={context:{user_id:userId,workspace_id:workspaceId}};
+  const auth={isSignedIn:true,userId};
+  const valid={moduleId:'tradelink',userId,workspaceId,board:{id:boardId},detail:{board:{workspace_id:workspaceId}}};
+  const observed={mrhLegacyEntryCalls:[]};
+  const probe=new Function('globalThis','TRADELINK_BOARD_ID','BOARD_ITEM_PAGE_SIZE','state','auth','nativeApplicationModuleForBoardRoute',
+    addNativeLoaderProbe(entry+'\n'+snapshot)+'\nreturn {loadBoard,readVisibleBoardSnapshot};')(
+    observed,boardId,25,state,auth,(id,tab)=>id===boardId&&tab==='tradelink'?'tradelink':null);
+  await probe.loadBoard(boardId,'tradelink',null,null,valid);
+  assert.equal(observed.__crmSignedTradeLinkShellEntries.length,1);
+  assert.deepEqual(observed.mrhLegacyEntryCalls,[]);
+  for(const invalid of [null,{...valid,userId:'other'},{...valid,workspaceId:'other'},{...valid,detail:{board:{workspace_id:'other'}}}]){
+    await probe.loadBoard(boardId,'tradelink',null,null,invalid);
+  }
+  await probe.loadBoard(boardId,'items',null,null,valid);
+  assert.equal(observed.mrhLegacyEntryCalls.length,5);
+  await probe.readVisibleBoardSnapshot(boardId,'tradelink');
+  assert.equal(observed.__crmGenericBoardSnapshotReads.length,1);
+  assert.throws(()=>addNativeLoaderProbe(entry));
+  assert.throws(()=>addNativeLoaderProbe(entry+entry+snapshot));
 });

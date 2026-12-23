@@ -18,6 +18,8 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,dela
     await context.addInitScript(()=>{
       performance.setResourceTimingBufferSize(4000);
       globalThis.mrhLegacyEntryCalls=[];
+      globalThis.__crmSignedTradeLinkShellEntries=[];
+      globalThis.__crmGenericBoardSnapshotReads=[];
     });
     const page=await context.newPage();
     const errors=[];
@@ -52,9 +54,14 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,dela
         return url.origin===origin && /\.m?js$/.test(url.pathname);
       }).map(({responseEnd,transferSize,encodedBodySize,decodedBodySize,nextHopProtocol,name})=>({responseEnd,transferSize,encodedBodySize,decodedBodySize,nextHopProtocol,url:new URL(name).pathname+new URL(name).search}));
       return {readyMs,navigation:{responseStart,responseEnd,nextHopProtocol},scripts,
-        startup:globalThis.__crmSignedStartupTimings,legacyCalls:globalThis.mrhLegacyEntryCalls.length};
+        startup:globalThis.__crmSignedStartupTimings,legacyCalls:globalThis.mrhLegacyEntryCalls.length,
+        nativeTradeLinkEntries:globalThis.__crmSignedTradeLinkShellEntries.length,genericBoardSnapshots:globalThis.__crmGenericBoardSnapshotReads.length};
     },{readyMs,origin});
-    assert.equal(snapshot.legacyCalls,0,'Standalone and saved routes must not invoke the Board loader');
+    assert.equal(snapshot.legacyCalls,0,'Standalone and saved routes must not invoke the generic Board loader');
+    if(/^#\/tradelink(?:[/?]|$)/.test(route.hash)){
+      assert.ok(snapshot.nativeTradeLinkEntries>0,'Direct TradeLink route must resolve native context');
+      assert.equal(snapshot.genericBoardSnapshots,0,'Direct TradeLink route must not read generic Board snapshot');
+    }
     assert.equal(snapshot.navigation.nextHopProtocol,'h2','Disposable CDN-shaped document must use HTTP/2');
     assert.ok(snapshot.scripts.some(s=>s.nextHopProtocol==='h2'&&s.encodedBodySize>0&&s.encodedBodySize<s.decodedBodySize),'Browser observed compressed HTTP/2 JavaScript');
     const result=readStartupProfile(snapshot,cpuMs,{catalogDeferred:/^#\/fund-tracker(?:[/?]|$)/.test(route.hash)});
@@ -72,6 +79,7 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,dela
     const followOn=[];
     for(const destination of warmRoute ? (Array.isArray(warmRoute)?warmRoute:[warmRoute]) : []){
       const cpuBefore=await scriptDuration(cdp);
+      const priorNative=await page.evaluate(()=>globalThis.__crmSignedTradeLinkShellEntries.length);
       let transitionStart;
       if(destination.search){
         transitionStart=await page.evaluate(()=>performance.now());
@@ -96,6 +104,11 @@ async function measureEntry({browser,storageState,origin,basePath,api,route,dela
       }
       const end=await waitUsable(page,{...destination,requireHash:!destination.closeSaved&&!destination.click&&!destination.search&&!destination.searchResult,drawerClosed:destination.drawerClosed??true});
       warmMs=end-transitionStart;
+      if(destination.hash&&/^#\/tradelink(?:[/?]|$)/.test(destination.hash)){
+        const proof=await page.evaluate(()=>({native:globalThis.__crmSignedTradeLinkShellEntries.length,generic:globalThis.__crmGenericBoardSnapshotReads.length}));
+        assert.ok(proof.native>priorNative,'TradeLink navigation must resolve signed native context');
+        assert.equal(proof.generic,0,'TradeLink navigation must not read generic Board snapshot');
+      }
       assert.ok(Number.isFinite(warmMs)&&warmMs>=0,'Invalid warm navigation duration');
       const resources=await page.evaluate(({start,end,api,origin})=>{
         const rows=performance.getEntriesByType('resource')
