@@ -540,7 +540,8 @@
       "path": "frontend/board/presentation/toolbar-search-sort.js",
       "source": "frontend/board/presentation/toolbar-search-sort.js",
       "sha256": "e43411d3d26693883a30bebb0ac9f0a8fbd0ec6c2b70b887e87e1374f9c9620c",
-      "status": "imported candidate module"
+      "status": "imported candidate module: CP-BOARD-TOOLBAR-PARITY-02B wrapped-toolbar popup clearance",
+      "runtimeSha256": "18b8f5f13cdf65fbe870f1ff8626063fbf8e8d4bf91ac04b75a913d5dbba0fe9"
     },
     {
       "path": "frontend/board/presentation/toolbar-sort-drag.js",

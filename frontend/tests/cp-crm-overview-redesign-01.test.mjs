@@ -16,7 +16,7 @@ const renderer = app.slice(start, end);
 test("Overview has a search-first launch header and separate app and board panels", () => {
   assert.ok(start >= 0 && end > start);
   assert.match(renderer, /class="aps-overview" data-overview-design/);
-  assert.match(renderer, /class="overview-hero-art"/);
+  assert.match(renderer, /class="[^"]*\boverview-hero-art\b[^"]*"/);
   assert.match(renderer, /class="dash-board-icon"/);
   assert.match(renderer, /boardIcon\(board\)/);
   assert.match(renderer, /Welcome to APSYNTRA CRM, /);

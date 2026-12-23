@@ -54,8 +54,8 @@ test('field sort is numeric, stable for ties, non-mutating and leaves blanks las
 test('ordinary-board query options are reset when signed board scope changes',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/boardViewFilterScope=viewFilterScope;\s*state\.boardItemSearch='';\s*Object.assign\(teamBoardQueryView,\{searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:''[^}]*\}\)/);
- assert.match(app,/queryKey&&state\.view==='board'&&usesTeamBoardDesign/);
- assert.match(app,/teamDesign\?teamBoardQueryFields\(state.board,columns,layout\):\[\]/);
+ assert.match(app,/boardSearchKeys=null;boardSortKey='';boardSortDirection='asc';boardSortRules=\[\]/);
+ assert.match(app,/const searchable=enhancedSearch\?searchColumns\(state.board,columns\):\[\]/);
 });
 
 test('Group by creates only a temporary projection of loaded data',()=>{
@@ -79,15 +79,16 @@ test('search limits temporary group headings and counts before rendering',()=>{
  assert.deepEqual(query.group(query.filter(fixture.items,'record','no matching item'),'status'),[]);
  assert.equal(query.filter(fixture.items,'record',' '),fixture.items);
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/projectionSource=query&&teamBoardQueryView.groupField\?\s*query.filter\(/);
- assert.match(app,/requiresGroupUpdate=groupedSearch\|\|/);
+ assert.match(app,/rows:\[\.\.\.groupedItems.values\(\)\].flat\(\).concat\(ungroupedItems\)/);
+ assert.match(app,/if\(enhancedBoardSearch\(\)\)\{const caret=event.target.selectionStart;render\(\);restoreBoardSearch/);
 });
 
-test('team query dropdowns use native selects inside their toolbar disclosure',()=>{
+test('ordinary Board uses the ZIP toolbar renderers and delegates interactive controls',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- for(const suffix of ['search-field','sort-field','sort-direction','group-field']){
-  assert.ok(app.includes('<select id="team-board-'+suffix+'" data-aps-select-native>'));
+ for(const name of ['renderColumnSearch','renderSortPanel','renderFilterPanel','renderGroupPanel','ordinaryBoardColumnMenu','installFilterMenu','installGroupingPanel','installSortDropdowns']){
+  assert.match(app,new RegExp(name+'\\('));
  }
+ assert.match(app,/teamDesign\?searchColumns|enhancedSearch\?searchColumns/);
 });
 
 test('multi-field search, two-rule AND/OR and secondary stable sorting are limited to visible fields',()=>{

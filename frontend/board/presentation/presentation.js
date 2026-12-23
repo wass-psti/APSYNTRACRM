@@ -1,3 +1,4 @@
+import {cellColor} from './toolbar-display-options.js';
 import {renderColumnDescriptionIndicator} from './column-description.js';
 import {registerBoardWindow} from './window.js';
 /**
@@ -82,6 +83,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
  const pinIndex=teamDesign?visible.indexOf(viewOptions?.pinThrough):-1;
  const pinCount=pinIndex>0&&pinIndex<6&&visible[pinIndex]!=='actions'?pinIndex+1:0;
  const pinAttr=i=>i>0&&i<pinCount?' data-mb81-pin="'+i+'"':'';
+ const colorAttr=(row,key)=>{const color=teamDesign&&row.itemId&&key!=='actions'?cellColor(viewOptions?.displayRules||[],viewOptions?.colorIndex?.get(row.itemId),key):'';return color?' data-mb82-color="'+esc(color)+'"':'';};
  const headerHeight=teamDesign&&[1,2,3].includes(Number(viewOptions?.headerHeight))?Number(viewOptions.headerHeight):1;
  const itemHeight=teamDesign&&[1,2,3].includes(Number(viewOptions?.itemHeight))?Number(viewOptions.itemHeight):1;
  const tableWidth=visible.reduce((total,k)=>total+pref.widths[k],0)+(addColumn?56:0);
@@ -89,7 +91,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
    (selection?.enabled&&row.itemId&&selection.selected?.has(row.itemId)?' class="board-row-selected" aria-selected="true"':'')+
    (selection?.enabled&&row.itemId?' data-bulk-row="'+esc(row.itemId)+'"':'')+
    ' aria-rowindex="'+(offset+index+2)+'">'+
-   visible.map((k,i)=>'<td'+(i===0?' class="board-frozen-column"':row.statusKeys?.includes(k)?' class="board-status-click-cell"':'')+pinAttr(i)+'>'+
+   visible.map((k,i)=>'<td'+(i===0?' class="board-frozen-column"':row.statusKeys?.includes(k)?' class="board-status-click-cell"':'')+pinAttr(i)+colorAttr(row,k)+'>'+
     (i===0&&selection?.enabled&&row.itemId?'<input id="board-row-select-'+esc(row.itemId)+'" name="board-row-select-'+esc(row.itemId)+'" type="checkbox" class="board-row-select" data-board-select-item="'+esc(row.itemId)+'" aria-label="Select this record"'+(selection.selected?.has(row.itemId)?' checked':'')+' />':'')+
     String(row.cells?.[k]??'<span class="board-empty-cell" aria-label="Empty cell"></span>')+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>').join('');
  const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(addColumn?1:0),36*itemHeight):null;
@@ -142,4 +144,37 @@ export function boardColumnMenu(columns,layout,{summaryMarkup='◉ Hide'}={}){
   '<div class="board-hide-columns-actions"><button type="button" data-action="board-columns-hide-all">Hide all</button>'+
   '<button type="button" data-action="board-columns-show-all">Show all</button></div>'+
   '</div></details>';
+}
+
+export function hideColumnKeys(columns){return columns.map(c=>typeof c==='string'?c:c.key).filter(k=>k!=='actions'&&!BOARD_REQUIRED_COLUMNS.includes(k));}
+export function reorderHideColumns(keys,from,to,after=false){
+ if(from===to||!keys.includes(from)||!keys.includes(to))return [...keys];
+ const next=keys.filter(k=>k!==from);next.splice(next.indexOf(to)+(after?1:0),0,from);return next;
+}
+const hideGlyph=c=>{
+ const type=c.type||({owner:'people',due:'date'})[c.key]||'text';
+ const clock=['time','date','timeline'].includes(type);
+ const formula=['formula','number','percentage'].includes(type);
+ const kind=clock?'clock':formula?'formula':type==='status'?'status':type==='people'?'people':'text';
+ const icon=clock?'<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="white"/><path d="M8 4.6V8l2.5 1.5" fill="none" stroke="#9958d2" stroke-linecap="round" stroke-width="1.2"/></svg>':({formula:'ƒₓ',status:'≡',people:'♙',text:'Tᴛ'})[kind];
+ return '<span aria-hidden="true" class="mb77-glyph mb77-'+kind+'">'+icon+'</span>';
+};
+export function ordinaryBoardColumnMenu(columns,layout,{canReorder=true}={}){
+ const pref=normalizeLayout(layout||{},[],columns.map(c=>c.key));
+ const lookup=new Map(columns.map(c=>[c.key,c]));
+ const choices=pref.columns.filter(k=>hideColumnKeys(columns).includes(k)).map(k=>lookup.get(k));
+ const selected=choices.filter(c=>!pref.hidden.includes(c.key)).length;
+ const all=choices.length>0&&selected===choices.length;
+ const checkbox=(name)=>'<input type="checkbox" data-mb77-all="'+name+'" '+(all?'checked ':'')+(choices.length?'':'disabled ')+'aria-label="'+(name==='all'?'All columns':'Item columns')+'" />';
+ const hideIcon='<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 10s2.9-5 8.25-5 8.25 5 8.25 5-2.9 5-8.25 5-8.25-5-8.25-5Z"/><circle cx="10" cy="10" r="2.4"/><path d="M3 17 17 3"/></svg>';
+ const searchIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>';
+ const clearIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
+ const grip='<svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor" aria-hidden="true">'+[4,8,12,16].map(y=>'<circle cx="4" cy="'+y+'" r="1.25"/><circle cx="8" cy="'+y+'" r="1.25"/>').join('')+'</svg>';
+ return '<details class="board-column-menu board-hide-columns mb77-hide" name="mb-board-toolbar"><summary aria-label="Hide or show columns" data-aps-board-tip="Hidden columns"><span class="board-tool-summary-inner"><span class="board-tool-icon">'+hideIcon+'</span><span>Hide</span></span></summary>'+
+ '<div class="board-column-menu-content mb77-panel" role="group" aria-label="Column visibility">'+
+ '<header class="mb77-heading"><span>Display columns</span><button type="button" disabled title="Saving a new shared view is not supported">Save as new view</button></header>'+
+ '<div class="mb77-search" data-aps-search-native data-aps-input-native>'+searchIcon+'<input type="search" id="board-hide-search" data-board-hide-search aria-label="Find columns to show or hide" placeholder="Find columns to show/hide" autocomplete="off" /><button type="button" data-mb77-clear aria-label="Clear column search" hidden>'+clearIcon+'</button></div>'+
+ '<div class="board-hide-columns-list mb77-list"><label class="mb77-all">'+checkbox('all')+'<strong>All columns</strong><span class="mb77-count">'+selected+' selected</span></label><label class="mb77-item-all">'+checkbox('items')+'<span>Item columns</span></label>'+
+ choices.map(c=>'<div class="board-hide-columns-choice mb77-choice" data-board-hide-option="'+esc(c.title.toLocaleLowerCase())+'" data-mb77-key="'+esc(c.key)+'">'+(canReorder?'<button type="button" class="mb77-grip" draggable="true" aria-label="Reorder '+esc(c.title)+'" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">'+grip+'</button>':'<span class="mb77-grip-spacer"></span>')+'<label><input id="board-column-'+esc(c.key)+'" type="checkbox" data-board-column-toggle="'+esc(c.key)+'" '+(!pref.hidden.includes(c.key)?'checked ':'')+'aria-label="Show '+esc(c.title)+'" />'+hideGlyph(c)+'<span>'+esc(c.title)+'</span></label></div>').join('')+
+ '<div class="mb77-subitems"><input type="checkbox" disabled aria-label="Subitem columns unavailable"/><span>Subitem columns</span><small>Not available</small></div><div class="mb77-empty"'+(choices.length?' hidden':'')+'>'+(choices.length?'No results found':'No configurable item columns')+'</div></div></div></details>';
 }
