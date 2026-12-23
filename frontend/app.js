@@ -242,7 +242,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
-import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a';
+import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -4703,6 +4703,16 @@ installSortRuleDragging(root,{
 });
 document.addEventListener('pointerdown',event=>{const host=root.querySelector('.mb71-search.options-open');if(host&&!host.contains(event.target)&&!event.target.closest?.('[data-mb71-open-options]'))setSearchPanel(host,false);},true);
 root.addEventListener('focusin',event=>{const host=event.target.closest?.('.mb71-search');if(host)host.querySelector('#search-board-items').placeholder='Search this board';});
+// Keep the expanded search hit geometry through the next pointer click, so
+// focus loss cannot move Person/Filter/Sort out from under the mouse.
+root.addEventListener('pointerdown',event=>{
+ const toolbar=event.target.closest?.('.board-customize-toolbar');
+ const host=toolbar?.querySelector('.mb71-search:focus-within');
+ if(host&&!host.contains(event.target))host.classList.add('mb71-pointer-hold');
+},true);
+const releaseBoardSearchPointer=()=>setTimeout(()=>root.querySelectorAll('.mb71-pointer-hold').forEach(host=>host.classList.remove('mb71-pointer-hold')),0);
+document.addEventListener('pointerup',releaseBoardSearchPointer,true);
+document.addEventListener('pointercancel',releaseBoardSearchPointer,true);
 root.addEventListener('focusout',event=>{const host=event.target.closest?.('.mb71-search');if(host&&!host.contains(event.relatedTarget)){if(host.classList.contains('options-open'))setSearchPanel(host,false);if(!host.classList.contains('has-query'))host.querySelector('#search-board-items').placeholder='Search';}});
 root.addEventListener('toggle',event=>{const el=event.target;if(!el?.open)return;const panel=el.querySelector?.('.mb71-sort-panel,.mb80-group-panel,.board-new-menu > .board-tool-menu-panel');if(panel)positionToolbarPanel(panel,el,panel.classList.contains('mb71-sort-panel')?-240:0);},true);
 root.addEventListener('pointermove',event=>{const el=event.target.closest?.('.mb71-select');if(el){const r=el.getBoundingClientRect();el.classList.toggle('arrow-hover',event.clientX>=r.right-28);}});
