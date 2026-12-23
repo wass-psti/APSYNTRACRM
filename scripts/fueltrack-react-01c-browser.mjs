@@ -554,7 +554,7 @@ try {
   await mountScreen(makeScreen("requests", true, signedOldestFilters));
   assert.match(await page.locator(".ftx-log-row").first().innerText(), /FuelTrack Requestor 30/);
 
-  await page.locator('.ftx-chevron[data-id="' + oldestRequestId + '"]').click();
+  await page.locator('.ftx-row-button[data-id="' + oldestRequestId + '"]').click();
   await page.waitForFunction(
     () => window.__fuelTrackActionEvents.some((entry) => entry.action === "ft3-signed-request-expand"),
   );
