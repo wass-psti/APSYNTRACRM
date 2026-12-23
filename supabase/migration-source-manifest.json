@@ -3747,9 +3747,9 @@
       "sha256": "8f1957705da9043a18cc3b900004846b37a200ad3bb8777da4172503b818ee91"
     },
     {
-      "version": "20261223164109",
+      "version": "20261223171535",
       "name": "cp_board_updates_02a",
-      "file": "20261223164109_cp_board_updates_02a.sql",
+      "file": "20261223171535_cp_board_updates_02a.sql",
       "bytes": 17649,
       "sha256": "0054dd1c3ae7b54e7485b10bd3a6115c54f7b65ec5bfb6d00f731bfbf42741d5"
     }
