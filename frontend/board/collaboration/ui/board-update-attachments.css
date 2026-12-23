@@ -1,0 +1,10 @@
+.bu-attachment-picker {display:grid;gap:8px}
+.bu-attach-button {justify-self:start;display:inline-flex;align-items:center;gap:6px}
+.bu-attachment-list {display:grid;gap:6px;list-style:none;margin:6px 0;padding:0}
+.bu-attachment-list>li {display:flex;align-items:center;gap:10px;border:1px solid var(--bu-line,#dce1eb);background:var(--bu-surface,#f7f8fc);color:var(--bu-ink,#253047);border-radius:7px;padding:6px 8px;min-width:0}
+.bu-attachment-list>li>svg {flex:none;color:var(--bu-accent,#4055b4)}
+.bu-attachment-meta {display:grid;gap:3px;flex:1;min-width:0}
+.bu-attachment-meta strong {font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.bu-attachment-meta small,.bu-attachment-progress {font-size:12px;color:var(--bu-muted,#5b6579)}
+.bu-attachment-list .bu-attach-action {flex:none;width:36px;height:36px}
+@media(max-width:600px){.bu-attachment-list .bu-attach-action{width:44px;height:44px}}

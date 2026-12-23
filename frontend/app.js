@@ -4966,7 +4966,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-autosave-01-cp-board-updates-02a')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-autosave-01-cp-board-updates-02b')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -11981,10 +11981,12 @@ function openOrdinaryBoardUpdates(itemId){
   const loading=host.querySelector('.bu-scroll');
   loading.innerHTML='<div class="bu-state" role="status"><span class="bu-skeleton" aria-hidden="true"></span><p>Checking signed item access…</p></div>';
   try{
-   const [allowed,react,updates,rich]=await Promise.all([
+   const [allowed,react,updates,rich,files,fileStorage]=await Promise.all([
     db.allowed(snapshot.boardId,'view'),prepareBoardInlineReact(),
     import('./board/collaboration/board-updates-history.js'),
-    import('./board/collaboration/board-updates-rich.js')
+    import('./board/collaboration/board-updates-rich.js'),
+    import('./board/collaboration/board-updates-files.js'),
+    import('./board/collaboration/board-update-attachments.js')
    ]);
    if(!current())return;
    if(allowed!==true){loading.textContent='This item is unavailable in the current signed Board session.';return;}
@@ -11997,6 +11999,16 @@ function openOrdinaryBoardUpdates(itemId){
    if(!names[snapshot.userId]&&state.context.profile?.display_name)names[snapshot.userId]=String(state.context.profile.display_name);
    const group=detail.groups?.find(row=>row.id===selected.group_id);
    const canEdit=()=>current()&&canManuallyEditBoard(state.board.board,state.edit);
+   const attachmentScope=()=>auth.isSignedIn&&auth.userId===snapshot.userId&&state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId;
+   const cleanupAttachments=async(requestId,ids=null)=>{
+    if(!attachmentScope())return;
+    const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current:attachmentScope});
+    const pending=await files.pendingBoardUpdateFiles(db,snapshot.boardId,itemId,requestId);
+    const paths=ids?pending.filter(path=>ids.some(id=>path===fileStorage.boardUpdateFilePath(snapshot.boardId,itemId,requestId,id))):pending;
+    await storage.removePending(paths,requestId);
+    if(paths.length){const remaining=await files.pendingBoardUpdateFiles(db,snapshot.boardId,itemId,requestId);
+     if(paths.some(path=>remaining.includes(path)))throw Error('Pending attachment cleanup could not be verified.');}
+   };
    unmount=react.mountBoardUpdatesReact(host,{
     title:selected.title||'Untitled',actorId:snapshot.userId,authorNames:names,
     details:[
@@ -12007,8 +12019,42 @@ function openOrdinaryBoardUpdates(itemId){
     ],notes:String(selected.notes||''),
     current,canEdit,close,
     expand:expanded=>{if(current())overlay.classList.toggle('bu-expanded',expanded);},
-    load:()=>rich.loadBoardUpdateRichHistory(db,snapshot.boardId,itemId),
-    loadMore:before=>rich.loadBoardUpdateRichHistory(db,snapshot.boardId,itemId,before),
+    load:()=>files.loadBoardUpdateFilesHistory(db,snapshot.boardId,itemId),
+    loadMore:before=>files.loadBoardUpdateFilesHistory(db,snapshot.boardId,itemId,before),
+    selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen),
+    cleanupAttachments,
+    prepareAttachmentStyle:()=>{
+     if(document.head.querySelector('link[data-board-attachment-style]'))return;
+     const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardAttachmentStyle='true';
+     style.href=new URL('./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b',import.meta.url).href;
+     document.head.append(style);
+    },
+    postFiles:async(body,draft,requestId,selected,onProgress)=>{
+     if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
+     const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current:()=>current()&&canEdit()});
+     let staged;
+     try{
+      staged=await storage.stage(requestId,selected,onProgress);
+      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
+     }catch(error){
+      if(!current()&&attachmentScope())try{await cleanupAttachments(requestId);}catch{/* No speculative deletion or claim of cleanup. */}
+      throw Object.assign(new Error(error?.message||'Attachment upload could not be verified.'),{attachmentStage:true});
+     }
+     // Exact request identity reconciles an uncertain response. If the user
+     // closes mid-flight, the server waits on the post lock and returns only
+     // unregistered paths for an abandoned request with no committed update.
+     try{return await files.postBoardUpdateFiles(db,snapshot.boardId,itemId,body,draft,requestId,staged);}
+     catch(error){if(!current()&&attachmentScope())try{await cleanupAttachments(requestId);}catch{/* Retain uncertain objects. */}throw error;}
+    },
+    downloadAttachment:async file=>{
+     if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);
+     const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current});
+     const result=await storage.download(file);
+     if(!current())return;
+     const url=URL.createObjectURL(result.blob);
+     const link=document.createElement('a');link.href=url;link.download=result.fileName;link.rel='noopener';document.body.append(link);link.click();link.remove();
+     setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },
     prepareRichStyle:()=>{
      if(document.head.querySelector('link[data-board-rich-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';

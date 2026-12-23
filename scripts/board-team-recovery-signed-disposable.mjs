@@ -7,6 +7,7 @@ import {chromium} from 'playwright';
 import {DomainApi} from '../frontend/data.js';
 import {loadBoardUpdateCounts,loadBoardUpdateHistory} from '../frontend/board/collaboration/board-updates-history.js';
 import {loadBoardUpdateRichHistory,postBoardUpdateRich,toggleBoardUpdateChecklist} from '../frontend/board/collaboration/board-updates-rich.js';
+import {loadBoardUpdateFilesHistory,postBoardUpdateFiles,pendingBoardUpdateFiles} from '../frontend/board/collaboration/board-updates-files.js';
 import {openSignedTeamBoard,verifyBoardPageRead,verifyBoardRecoveryRead} from './board-team-signed-page-browser.mjs';
 import {changeBoardGroupRecovery,createGroupRestoreReconciler,readBoardGroupRecovery}
  from '../frontend/board/services/team-group-recovery.js';
@@ -528,3 +529,101 @@ try{
  assert.equal(final.totalCount,String(expectedUpdates));assert.equal(digest(await download()),digest(file));
  console.log('BOARD_RICH_SIGNED_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,originalAttachmentPreserved:true}));
 }finally{await richBrowser.close();}
+
+// M2B: install exact legacy item-file registration, then additive attachment RPCs.
+const fileExtension=await readFile('sql/tests/board-team-update-files-disposable.sql','utf8');
+psql("SET apsyntra.fixture='team-board-recovery-local';"+fileExtension);
+const registry=await readFile('supabase/migrations/20260922141400_stage_g_m50_rich_item_workspace_file_recovery.sql','utf8');
+const registerStart=registry.indexOf('create or replace function public.wm_register_board_item_file(');
+const registerEnd=registry.indexOf('-- Metadata finalization',registerStart);
+assert.ok(registerStart>=0&&registerEnd>registerStart);
+psql(registry.slice(registerStart,registerEnd)+'REVOKE ALL ON FUNCTION public.wm_register_board_item_file(uuid,text,text,text,bigint) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.wm_register_board_item_file(uuid,text,text,text,bigint) TO authenticated;');
+const filesMigration=await readFile('supabase/migrations/20261223180958_cp_board_updates_02b.sql','utf8');
+psql(filesMigration+"\nNOTIFY pgrst, 'reload schema';");
+let filesReady=false;
+for(let attempt=0;attempt<40;attempt++){
+ try{
+  const page=await request('/rest/v1/rpc/wm_board_item_updates_page_v3',{token:signs.viewer.token,data:{p_board_id:boardId,p_item_id:itemId,p_before_at:null,p_before_id:null}});
+  assert.equal(page.attachmentsEnabled,true);filesReady=true;break;
+ }catch(error){if(error.code!=='PGRST202')throw error;await new Promise(resolve=>setTimeout(resolve,250));}
+}
+assert.equal(filesReady,true,'PostgREST did not load the update attachments schema');
+const fileRequest=randomUUID(),objectId=randomUUID(),attachPath=boardId+'/'+itemId+'/update-'+fileRequest+'-'+objectId;
+const attachBytes=Buffer.from('Signed attachment acceptance: exact bytes.\n','utf8');
+const receiptFile={storagePath:attachPath,fileName:'signed-proof.txt',mimeType:'text/plain',sizeBytes:attachBytes.length,sha256:digest(attachBytes)};
+await request('/storage/v1/object/work-board-files/'+attachPath,{token:signs.owner.token,data:attachBytes,headers:{'Content-Type':'text/plain','x-upsert':'false'}});
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+attachPath,{token:signs.viewer.token,raw:true})),receiptFile.sha256);
+assert.deepEqual(await pendingBoardUpdateFiles(owner,boardId,itemId,fileRequest),[attachPath]);
+await assert.rejects(postBoardUpdateFiles(viewer,boardId,itemId,'Denied',null,fileRequest,[receiptFile]),e=>e.code==='42501');
+await assert.rejects(postBoardUpdateFiles(owner,boardId,itemId,'Wrong metadata',null,fileRequest,[{...receiptFile,sizeBytes:receiptFile.sizeBytes+1}]),e=>e.code==='42501');
+const beforeFileCount=(await loadBoardUpdateFilesHistory(owner,boardId,itemId)).totalCount;
+assert.equal(beforeFileCount,String(expectedUpdates));
+const attachedPost=await postBoardUpdateFiles(owner,boardId,itemId,'Signed file note',null,fileRequest,[receiptFile]);
+expectedUpdates++;
+assert.equal(attachedPost.attachments.length,1);
+assert.equal(attachedPost.attachments[0].sha256,receiptFile.sha256);
+const replay=await postBoardUpdateFiles(owner,boardId,itemId,'Signed file note',null,fileRequest,[receiptFile]);
+assert.deepEqual(replay,attachedPost);
+assert.equal((await loadBoardUpdateFilesHistory(owner,boardId,itemId)).totalCount,String(expectedUpdates));
+assert.deepEqual(await pendingBoardUpdateFiles(owner,boardId,itemId,fileRequest),[]);
+await assert.rejects(postBoardUpdateFiles(owner,boardId,itemId,'Different note',null,fileRequest,[receiptFile]),e=>e.code==='40001');
+await assert.rejects(loadBoardUpdateFilesHistory(viewer,lifecycleBoard,itemId),e=>e.code==='42501');
+// Verify a failed metadata write leaves only its owned pending object and no post.
+const abandonedRequest=randomUUID(),abandonedPath=boardId+'/'+itemId+'/update-'+abandonedRequest+'-'+randomUUID();
+await request('/storage/v1/object/work-board-files/'+abandonedPath,{token:signs.owner.token,data:attachBytes,headers:{'Content-Type':'text/plain','x-upsert':'false'}});
+assert.deepEqual(await pendingBoardUpdateFiles(owner,boardId,itemId,abandonedRequest),[abandonedPath]);
+await request('/storage/v1/object/work-board-files',{token:signs.owner.token,method:'DELETE',data:{prefixes:[abandonedPath]}});
+assert.deepEqual(await pendingBoardUpdateFiles(owner,boardId,itemId,abandonedRequest),[]);
+console.log('BOARD_FILE_SQL_PASS '+JSON.stringify({atomicLink:true,onePostOnReplay:true,viewerWriteDenied:true,wrongSizeDenied:true,cleanupVerified:true,sha256:receiptFile.sha256}));
+const fileBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+let latestFileName='';
+try{
+ for(const role of ['owner','viewer'])for(const width of [1440,390])for(const theme of ['light','dark']){
+  // One genuine committed response is intentionally lost; replay same request.
+  const loseReceipt=role==='owner'&&width===1440&&theme==='light';
+  const signed=await openSignedTeamBoard(fileBrowser,{apiUrl,anon,account:signs[role],boardId,width,dropAttachmentReceipt:loseReceipt});
+  try{
+   const {page,updateRequests}=signed;
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.waitForFunction(({id,total})=>document.querySelector('[data-board-update-count="'+id+'"]').textContent===total,{id:itemId,total:String(expectedUpdates)});
+   assert.equal(updateRequests.reads,0);
+   let writes=0,attemptIds=[];
+   page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_board_item_update_post_files_v1')){writes++;attemptIds.push(req.postDataJSON().p_request_id);}});
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer');await drawer.locator('.bu-card').first().waitFor();
+   if(role==='owner'){
+    latestFileName='Signed '+width+' '+theme+'.txt';
+    await drawer.getByLabel('Choose update attachments').setInputFiles({name:latestFileName,mimeType:'text/plain',buffer:attachBytes});
+    await drawer.getByRole('button',{name:'Remove '+latestFileName}).waitFor();
+    if(theme==='light'){
+     await drawer.getByRole('textbox',{name:'Write an update'}).fill('Signed attachment with rich note');
+     await drawer.getByRole('button',{name:'Format update'}).click();
+     const edit=drawer.getByRole('textbox',{name:'Write a formatted update'});await edit.waitFor();await edit.press('Control+a');
+     await drawer.getByRole('button',{name:'Bold',exact:true}).click();
+    }
+    await drawer.getByRole('button',{name:'Post update'}).click();
+    if(loseReceipt){
+     await drawer.getByText(/Update not confirmed/).waitFor();
+     await drawer.getByRole('button',{name:'Retry same post'}).click();
+    }
+    await drawer.locator('.bu-card').first().getByRole('button',{name:'Download '+latestFileName}).waitFor({timeout:25000});
+    expectedUpdates++;
+    assert.equal(writes,loseReceipt?2:1);
+    assert.equal(new Set(attemptIds).size,1);
+    assert.equal((await loadBoardUpdateFilesHistory(owner,boardId,itemId)).totalCount,String(expectedUpdates));
+   }else{
+    assert.equal(await drawer.getByRole('button',{name:'Attach files'}).count(),0);
+    assert.equal(writes,0);
+   }
+   const download=page.waitForEvent('download');
+   await drawer.locator('.bu-card').first().getByRole('button',{name:'Download '+latestFileName}).click();
+   const downloaded=await download;
+   assert.equal(downloaded.suggestedFilename(),latestFileName);
+   assert.equal(digest(await readFile(await downloaded.path())),receiptFile.sha256);
+   console.log('BOARD_FILE_SIGNED_PASS '+JSON.stringify({role,width,theme,writes,loseReceipt,oneRequestIdentity:true,downloadSHA:receiptFile.sha256,count:expectedUpdates}));
+  }finally{await signed.context.close();}
+ }
+ assert.equal((await loadBoardUpdateFilesHistory(owner,boardId,itemId)).totalCount,String(expectedUpdates));
+ assert.equal(digest(await download()),digest(file));
+ console.log('BOARD_FILE_SIGNED_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,originalAttachmentPreserved:true,exactDownload:true}));
+}finally{await fileBrowser.close();}

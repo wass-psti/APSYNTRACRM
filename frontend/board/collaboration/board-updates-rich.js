@@ -6,7 +6,7 @@ const validId=value=>typeof value==='string'&&/^[1-9][0-9]{0,18}$/.test(value);
 const validTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
 const invalid=()=>new ApiError('Invalid signed formatted update receipt.',409);
 function scope(boardId,itemId){if(!validUuid(boardId)||!validUuid(itemId))throw new ApiError('Invalid update scope.',400);}
-function row(raw,boardId,itemId){
+export function normalizeRichUpdateRow(raw,boardId,itemId){
  if(raw?.boardId!==boardId||raw?.itemId!==itemId||!validId(raw.id)||!validUuid(raw.authorId)
   ||typeof raw.body!=='string'||!raw.body.trim()||Array.from(raw.body).length>5000||!validTime(raw.createdAt)||!validTime(raw.updatedAt))throw invalid();
  if(raw.richContent!==null&&(raw.richContent?.version!==1||raw.richContent?.document?.type!=='doc'
@@ -27,7 +27,7 @@ export async function loadBoardUpdateRichHistory(api,boardId,itemId,before=null)
   ||!Array.isArray(raw.updates)||raw.updates.length>50||(raw.hasMore&&raw.updates.length!==50)
   ||typeof raw.totalCount!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(raw.totalCount)
   ||BigInt(raw.totalCount)<BigInt(raw.updates.length))throw invalid();
- const updates=raw.updates.map(value=>row(value,boardId,itemId));
+ const updates=raw.updates.map(value=>normalizeRichUpdateRow(value,boardId,itemId));
  if(new Set(updates.map(value=>value.id)).size!==updates.length)throw invalid();
  return {status:'VERIFIED_READ',updates,canPost:raw.canPost,hasMore:raw.hasMore,totalCount:raw.totalCount,paged:true,richEnabled:true};
 }
@@ -36,13 +36,13 @@ export async function postBoardUpdateRich(api,boardId,itemId,draft){
  if(draft?.version!==1||draft.document?.type!=='doc'||typeof draft.plainText!=='string'||!draft.plainText
   ||Array.from(draft.plainText).length>5000)throw new ApiError('Invalid formatted update.',400);
  const content={version:1,document:draft.document};
- const receipt=row(await api.rpc('wm_board_item_rich_update_post_v1',{p_board_id:boardId,p_item_id:itemId,
+ const receipt=normalizeRichUpdateRow(await api.rpc('wm_board_item_rich_update_post_v1',{p_board_id:boardId,p_item_id:itemId,
   p_body:draft.plainText,p_rich_content:content},{retryUnauthorized:false}),boardId,itemId);
  if(receipt.body!==draft.plainText||!equalJson(receipt.richContent,content))throw invalid();
  return receipt;
 }
 // JSONB may reorder property keys. Compare canonical structures without string-order dependence.
-function equalJson(left,right){
+export function equalJson(left,right){
  if(left===right)return true;
  if(!left||!right||typeof left!=='object'||typeof right!=='object'||Array.isArray(left)!==Array.isArray(right))return false;
  const keys=Object.keys(left);
@@ -57,7 +57,7 @@ export async function toggleBoardUpdateChecklist(api,boardId,itemId,entry,path,c
  for(const index of path)node=node?.content?.[index];
  if(node?.type!=='taskItem'||typeof node.attrs?.checked!=='boolean')throw new ApiError('Invalid checklist target.',400);
  node.attrs.checked=checked;
- const receipt=row(await api.rpc('wm_board_item_update_checklist_v1',{p_board_id:boardId,p_item_id:itemId,p_update_id:entry.id,
+ const receipt=normalizeRichUpdateRow(await api.rpc('wm_board_item_update_checklist_v1',{p_board_id:boardId,p_item_id:itemId,p_update_id:entry.id,
   p_expected_updated_at:entry.updatedAt,p_path:path,p_checked:checked},{retryUnauthorized:false}),boardId,itemId);
  if(receipt.id!==entry.id||receipt.body!==entry.body||receipt.authorId!==entry.authorId||receipt.createdAt!==entry.createdAt||!equalJson(receipt.richContent,expected))throw invalid();
  return receipt;
