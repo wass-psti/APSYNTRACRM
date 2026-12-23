@@ -274,17 +274,19 @@ try{
     },true);
     document.addEventListener('focusin',event=>{
      if(began&&event.target.closest('.board-updates-drawer')){
-      window.updatesActivation.push(performance.now()-began);began=0;
+      window.updatesActivation.push({ms:performance.now()-began,loading:!!event.target.closest('.board-updates-drawer').querySelector('[role="status"]')&&event.target.closest('.board-updates-drawer').textContent.includes('Checking signed item access')});began=0;
      }
     },true);
    });
    await row.click();
    const drawer=page.locator('.board-updates-drawer');
-   await drawer.getByText('Checking signed item access…').waitFor();
-   await drawer.getByText('Original text update',{exact:true}).waitFor();
+   // The authorized React host can replace the initial loading shell before Playwright's next poll.
+   // Capture that first synchronous focus/loader in the actual click handler instead.
+   try{await drawer.getByText('Original text update',{exact:true}).waitFor({timeout:12000});}
+   catch(error){throw new Error('Signed Updates did not load: '+JSON.stringify({role,width,theme,activation:await page.evaluate(()=>window.updatesActivation),text:(await page.locator('body').innerText()).slice(-700),reads,writes}),{cause:error});}
    assert.equal(await page.locator('[data-board-update-count="'+itemId+'"]').innerText(),String(expectedUpdates));
    const timing=await page.evaluate(()=>window.updatesActivation);
-   assert.ok(timing.length===1&&timing[0]<=50,'Signed drawer activation '+JSON.stringify(timing));
+   assert.ok(timing.length===1&&timing[0].loading&&timing[0].ms<=50,'Signed drawer activation and initial loading feedback '+JSON.stringify(timing));
    assert.equal(reads,1);assert.equal(writes,0);
    assert.equal(await drawer.getByRole('textbox',{name:'Write an update'}).count(),role==='owner'?1:0);
    if(role==='owner'){
@@ -306,7 +308,7 @@ try{
    await drawer.getByRole('button',{name:'Close item updates'}).click();
    await drawer.waitFor({state:'hidden'});
    assert.deepEqual(await row.boundingBox(),rowBounds,'Updates changed the message slot geometry');
-   console.log('BOARD_UPDATES_SIGNED_PASS '+JSON.stringify({role,width,theme,activationMs:timing[0],reads,writes,count:expectedUpdates}));
+   console.log('BOARD_UPDATES_SIGNED_PASS '+JSON.stringify({role,width,theme,activationMs:timing[0].ms,reads,writes,count:expectedUpdates}));
   }finally{await signed.context.close();}
  }
  await assert.rejects(viewer.rpc('wm_r142_item_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:'Denied'}),e=>e.code==='42501');
