@@ -9,6 +9,7 @@ export const BOARD_UPDATE_FILE_COUNT=20;
 const bucket='work-board-files';
 const validMime=value=>typeof value==='string'&&value.length<=160&&/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(value);
 const encode=path=>path.split('/').map(encodeURIComponent).join('/');
+const hashBytes=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 export function selectBoardUpdateFiles(files){
  if(!Array.isArray(files)||files.length>BOARD_UPDATE_FILE_COUNT)throw Error('Choose up to 20 files for this update.');
  return files.map(file=>{
@@ -35,8 +36,9 @@ export function normalizeBoardUpdateAttachment(raw,boardId,itemId){
  if(!raw||!validUuid(raw.id)||!validPath(raw.storagePath,boardId,itemId)
   ||typeof raw.fileName!=='string'||!raw.fileName.trim()||Array.from(raw.fileName).length>240
   ||/[\u0000-\u001f\u007f]/.test(raw.fileName)||!validMime(raw.mimeType)
-  ||!Number.isSafeInteger(raw.sizeBytes)||raw.sizeBytes<0||raw.sizeBytes>BOARD_UPDATE_FILE_LIMIT)throw Error('Invalid signed attachment receipt.');
- return {id:raw.id,storagePath:raw.storagePath,fileName:raw.fileName,mimeType:raw.mimeType,sizeBytes:raw.sizeBytes};
+  ||!Number.isSafeInteger(raw.sizeBytes)||raw.sizeBytes<0||raw.sizeBytes>BOARD_UPDATE_FILE_LIMIT
+  ||typeof raw.sha256!=='string'||!/^[a-f0-9]{64}$/.test(raw.sha256))throw Error('Invalid signed attachment receipt.');
+ return {id:raw.id,storagePath:raw.storagePath,fileName:raw.fileName,mimeType:raw.mimeType,sizeBytes:raw.sizeBytes,sha256:raw.sha256};
 }
 function duplicate(error){
  return error?.status===409||(error?.status===400&&/already.?exists/i.test(error?.code+' '+error?.message));
@@ -101,7 +103,8 @@ export class BoardUpdateAttachmentStorage {
    }
    const stored=await this.readPath(storagePath,file.sizeBytes);
    if(expected.some((byte,index)=>byte!==stored[index]))throw Error('Uploaded file differs from the selected bytes.');
-   receipts.push({storagePath,fileName:file.fileName,mimeType:file.mimeType,sizeBytes:file.sizeBytes});
+   const sha256=await hashBytes(stored);this.check();
+   receipts.push({storagePath,fileName:file.fileName,mimeType:file.mimeType,sizeBytes:file.sizeBytes,sha256});
    onProgress(receipts.length,selected.length);
   }
   return receipts;
@@ -109,6 +112,8 @@ export class BoardUpdateAttachmentStorage {
  async download(attachment){
   const verified=normalizeBoardUpdateAttachment(attachment,this.boardId,this.itemId);
   const bytes=await this.readPath(verified.storagePath,verified.sizeBytes);this.check();
+  if(await hashBytes(bytes)!==verified.sha256)throw Error('Downloaded attachment fingerprint differs.');
+  this.check();
   return {fileName:verified.fileName,blob:new Blob([bytes],{type:'application/octet-stream'})};
  }
 }
