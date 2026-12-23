@@ -282,6 +282,7 @@ function validateSource() {
       '20261221141000', // TimeTracker arrival policy read parity, outside the frozen 2026-12-05 ledger.
       '20261221150000', // Fund Tracker requestor avatar migration; applied after the frozen 2026-12-05 ledger.
       '20261223080000', // TimeTracker field location note candidate, outside the frozen 2026-12-05 ledger.
+      '20261223120000', // CP-FT-AVATARS-01 FuelTrack person ids for profile pictures; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
