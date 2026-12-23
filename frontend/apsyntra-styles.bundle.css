@@ -6210,7 +6210,12 @@ html #app#app .shell .aps-overview[data-overview-design] .dash-hero .head-action
 }
 html #app#app .shell .aps-overview[data-overview-design] .head-actions button {
   flex: 0 0 auto;
-  min-height: 44px;
+  /* 46px, not 44px: the welcome actions are pinned by this minimum, so a box
+     sized at exactly 44px reports 43.99... from getBoundingClientRect() once
+     the hero lands on a fractional vertical offset, which is what the tablet
+     touch-target acceptance measures. Two extra pixels keep the target above
+     the 44px floor at every viewport. */
+  min-height: 46px;
   border-radius: 8px;
 }
 html #app#app .shell .aps-overview[data-overview-design] .head-actions .overview-create {
