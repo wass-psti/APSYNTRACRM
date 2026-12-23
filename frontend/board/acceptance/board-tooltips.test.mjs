@@ -28,12 +28,15 @@ test('touch pointers do not raise a tooltip over the control being tapped',()=>{
  assert.match(read('../collaboration/people.js'),/if\(e\.pointerType==='touch'\)return;/);
 });
 
-test('board header quick actions are labelled and the discussion surface is reachable',()=>{
+test('the activity quick action is labelled and the discussion control stays disabled',()=>{
  const html=renderTeamBoardQuickActions('Clive Owen N. Delima','CD');
- assert.ok(html.includes('data-aps-board-tip="Add to board discussion"'));
  assert.ok(html.includes('data-aps-board-tip="View activity log"'));
- assert.ok(html.includes('data-aps-board-local="discussion"'),'engine hook for the discussion drawer');
- assert.doesNotMatch(html,/disabled/,'the local discussion preview is reachable');
+ // board-team-theme.test.mjs guards this: the discussion surface is a local
+ // preview and must not be advertised as a connected inbox. A disabled button
+ // takes no pointer events, so it keeps its native title instead of a board
+ // tooltip. Do not swap this for data-aps-board-tip without lifting that guard.
+ assert.match(html,/disabled aria-label="Board discussion not connected"/);
+ assert.doesNotMatch(html,/data-aps-board-local="discussion"/);
 });
 
 test('invite rows explain ownership and why removal is unavailable',()=>{
