@@ -45,14 +45,17 @@ const stylesheet = readFileSync(stylesheetPath, "utf8");
 assert.match(bundle, /mountFuelTrackReactHost/);
 assert.match(bundle, /ft3-react-app/);
 assert.match(bundle, /ft3-dashboard-view/);
-assert.match(bundle, /ft3-analytics-v2/);
-assert.match(bundle, /ft3-request-workspace/);
+assert.match(bundle, /ftx-page-analytics/);
+// CP-FT-MONDAY-PARITY-02: the signed register is now the ftx- reference layout.
+assert.match(bundle, /ftx-page-requests/);
+assert.match(bundle, /ftx-page-dashboard/);
+assert.match(bundle, /ftx-page-new-request/);
 assert.match(bundle, /ft3-new-request-form/);
 assert.match(bundle, /ft3-mode-/);
-assert.match(bundle, /ft3-approval-card/);
-assert.match(bundle, /ft3-light-card/);
-assert.match(bundle, /ft3-activity-command/);
-assert.match(bundle, /ft3-activity-hour-bars/);
+assert.match(bundle, /ftx-page-approvals/);
+assert.match(bundle, /ftx-page-lightfuels/);
+assert.match(bundle, /ftx-page-activity/);
+assert.match(bundle, /ft3-activity-entry/);
 assert.match(bundle, /data-ft3-receipt/);
 assert.match(bundle, /data-fueltrack-react-root/);
 assert.doesNotMatch(

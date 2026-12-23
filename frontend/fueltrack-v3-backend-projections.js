@@ -23,6 +23,9 @@ const uniqueRows=rows=>Array.isArray(rows)&&rows.length<=200&&rows.every(validRo
  new Set(rows.map(r=>r.id)).size===rows.length;
 const legacySharedRowKeys=['created_at','id','is_mine','kind','requestor_name','revision','state','updated_at'];
 const sharedRowKeys=['completed_at','created_at','id','is_mine','kind','reference','requestor_name','revision','state','updated_at'];
+// CP-FT-REQUESTOR-AVATAR-01: the same row plus the requestor's account id, used
+// only to look up a profile picture. Older shapes stay valid.
+const avatarSharedRowKeys=['completed_at','created_at','id','is_mine','kind','reference','refueled_at','refueler_id','refueler_name','requestor_id','requestor_name','revision','state','updated_at'];
 const newestFirst=rows=>rows.every((row,index)=>{
  if(index===0)return true;
  const previous=rows[index-1];
@@ -33,7 +36,14 @@ const validSharedRow=r=>{
  if(!r||typeof r!=='object')return false;
  const keys=Object.keys(r).sort().join('|');
  const legacy=keys===legacySharedRowKeys.join('|');
- const current=keys===sharedRowKeys.join('|');
+ const withId=keys===avatarSharedRowKeys.join('|');
+ const current=withId||keys===sharedRowKeys.join('|');
+ if(withId&&(
+   (r.requestor_id!==null&&!uuid.test(String(r.requestor_id)))||
+   (r.refueler_id!==null&&!uuid.test(String(r.refueler_id)))||
+   (r.refueler_name!==null&&(typeof r.refueler_name!=='string'||!r.refueler_name||r.refueler_name.length>200||r.refueler_name.includes('@')))||
+   (r.refueled_at!==null&&(typeof r.refueled_at!=='string'||!Number.isFinite(Date.parse(r.refueled_at))))
+  ))return false;
  return (legacy||current)&&uuid.test(r.id||'')&&allowed.has(r.state)&&
   ['vehicle','container'].includes(r.kind)&&Number.isSafeInteger(Number(r.revision))&&
   Number(r.revision)>0&&typeof r.is_mine==='boolean'&&
@@ -50,6 +60,11 @@ const reference=r=>typeof r.reference==='string'&&r.reference.trim()?r.reference
   r.summary_only?'Shared summary':r.kind==='vehicle'?
   String(r.details.plate||'').slice(0,100):
   'Container × '+String(Number(r.details.containerCount)||0);
+/** The requestor's account id when the signed read supplied one, else null. */
+export const requestorIdOf=r=>{
+ const id=typeof r?.requestor_id==='string'?r.requestor_id:typeof r?.requested_by==='string'?r.requested_by:null;
+ return id&&uuid.test(id)?id.toLowerCase():null;
+};
 export function verifyFuelTrackSharedSummary(snapshot,boardId,workspaceId){
  if(!snapshot||snapshot.status!=='VERIFIED_SHARED_SUMMARY_READ'||
    snapshot.boardId!==boardId||snapshot.workspaceId!==workspaceId||
@@ -100,6 +115,9 @@ export function mergeFuelTrackSharedSummary(personal,shared){
     Number(full.revision)!==Number(summaryRow.revision)||full.created_at!==summaryRow.created_at||
     (full.is_mine!==undefined&&full.is_mine!==summaryRow.is_mine)))return null;
   if(full)return {...full,requestor_name:summaryRow.requestor_name,
+   ...(summaryRow.requestor_id!==undefined?{requestor_id:summaryRow.requestor_id,
+     refueler_id:summaryRow.refueler_id,refueler_name:summaryRow.refueler_name,
+     refueled_at:full.refueled_at??summaryRow.refueled_at}:{}),
    is_mine:summaryRow.is_mine,reference:summaryRow.reference,
    completed_at:full.completed_at??summaryRow.completed_at,
    summary_only:false,updated_at:full.updated_at??summaryRow.updated_at};
@@ -140,6 +158,7 @@ export function projectFuelTrackApprovals(snapshot){
   id:r.id,title:(reference(r)+' — '+r.requestor_name).slice(0,240),
   createdAt:r.created_at,revision:Number(r.revision),
   requestorName:text(r.requestor_name,200)||'Unknown requester',
+  requestorId:requestorIdOf(r),
   requestType:r.kind,reference:reference(r).slice(0,120),
   purpose:text(r.details.purpose,500),
   vehicleOwner:r.kind==='vehicle'?text(r.details.owner,150):null,
@@ -163,14 +182,20 @@ export function projectFuelTrackLightFuels(snapshot){
  if(isAdmin&&!['activeQueue','completedToday','overdueCount'].every(k=>validCount(summary[k])))return null;
  const visibleRows=isAdmin?snapshot.rows.filter(r=>!r.summary_only):snapshot.rows;
  const queue=visibleRows.filter(r=>['approved','refueling_done'].includes(r.state)).map(r=>({
-   id:r.id,requestor:r.requestor_name.slice(0,120),type:r.kind,revision:Number(r.revision),
+   id:r.id,requestor:r.requestor_name.slice(0,120),requestorId:requestorIdOf(r),type:r.kind,revision:Number(r.revision),
    actionable:isAdmin||(!r.summary_only&&r.is_mine===true),
    status:r.state==='approved'?'Awaiting Refueling':'Refueling Done',
    reference:reference(r).slice(0,120),createdAt:r.created_at,
-   ...(typeof r.details?.purpose==='string'&&r.details.purpose.trim()?{purpose:r.details.purpose.slice(0,500)}:{})
+   ...(typeof r.details?.purpose==='string'&&r.details.purpose.trim()?{purpose:r.details.purpose.slice(0,500)}:{}),
+   // CP-FT-MONDAY-PARITY-02: the route the reference card shows, from the
+   // same authorized details; absent for shared-summary rows.
+   ...(typeof r.details?.origin==='string'&&r.details.origin.trim()?{origin:r.details.origin.slice(0,240)}:{}),
+   ...(typeof r.details?.destination==='string'&&r.details.destination.trim()?{destination:r.details.destination.slice(0,240)}:{}),
+   ...(Number.isFinite(Number(r.details?.distance))&&r.details?.distance!==null&&r.details?.distance!==''?{distance:Number(r.details.distance)}:{}),
+   ...(Number.isFinite(Number(r.details?.odometer))&&r.details?.odometer!==null&&r.details?.odometer!==''?{odometer:Number(r.details.odometer)}:{})
  }));
  const recent=visibleRows.filter(r=>r.state==='completed').slice(0,100).map(r=>({
-   id:r.id,requestor:r.requestor_name.slice(0,120),actionable:isAdmin||(!r.summary_only&&r.is_mine===true),
+   id:r.id,requestor:r.requestor_name.slice(0,120),requestorId:requestorIdOf(r),actionable:isAdmin||(!r.summary_only&&r.is_mine===true),
    reference:reference(r).slice(0,120),completedAt:r.completed_at||r.updated_at
  }));
  return {status:'VERIFIED_READ',boardId:snapshot.boardId,workspaceId:snapshot.workspaceId,

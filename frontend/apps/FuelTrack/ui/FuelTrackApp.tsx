@@ -8,6 +8,7 @@ import { FuelTrackApprovals } from "./components/FuelTrackApprovals";
 import { FuelTrackLightFuels } from "./components/FuelTrackLightFuels";
 import { FuelTrackActivity } from "./components/FuelTrackActivity";
 import { FuelTrackIcon, type FuelTrackIconName } from "./components/FuelTrackIcon";
+import { FuelTrackAvatarProvider } from "./components/FuelTrackAvatar";
 import { Button } from "../../../react/ui/Button";
 import { cn } from "../../../react/ui/utils";
 import "./styles.css";
@@ -45,6 +46,15 @@ function PreflightStatus({ screen }: { screen: FuelTrackReactScreen }) {
   return null;
 }
 
+/** The access check result, shown only once it has been run. */
+function PreflightNotice({ screen }: { screen: FuelTrackReactScreen }) {
+  const active = screen.preflightBusy ||
+    screen.preflight?.status === "READ_ONLY_PREFLIGHT_PASS" ||
+    screen.preflight?.status === "PREFLIGHT_BLOCKED";
+  if (!active) return null;
+  return <div className="ft3-preflight"><PreflightStatus screen={screen} /></div>;
+}
+
 const tabIcons: Record<string, FuelTrackIconName> = {
   dashboard: "layout-dashboard", analytics: "chart-no-axes-column",
   requests: "clipboard-list", "new-request": "plus", approvals: "clipboard-check",
@@ -75,6 +85,7 @@ function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
       <FuelTrackDashboard
         model={screen.dashboardModel}
         snapshot={screen.signedSnapshot}
+        actorName={screen.actorName}
       />
     );
   }
@@ -150,30 +161,32 @@ export function FuelTrackApp({ screen, onReady }: Props) {
   return (
     <div className="ft3-react-host" data-fueltrack-react-root="">
       <section className="ft3-app ft3-react-app" aria-label="FuelTrack+ v3 application">
-        <header className="ft3-app-header">
+        {/* CP-FT-MONDAY-PARITY-02 — the reference keeps one quiet bar: the app
+            name on the left, who is signed in and their role on the right. The
+            read-only access check stays available as a small action there. */}
+        <header className="ft3-app-header ft3-app-bar">
           <div className="ft3-app-brand">
             <span className="ft3-app-logo" aria-hidden="true"><FuelTrackIcon name="fuel" /></span>
-            <div>
-              <strong>FuelTrack+</strong>
-              <small>Fuel Control · APSYNTRA CRM</small>
-            </div>
+            <strong>FuelTrack+</strong>
           </div>
           <div className="ft3-app-identity">
-            <span>{screen.actorName}</span>
-            <span className="ft3-app-mode" role="status">{screen.modeLabel}</span>
+            <Button variant="ghost" size="sm"
+              type="button"
+              className="ft3-app-verify"
+              data-action="ft3-signed-preflight"
+              disabled={screen.preflightBusy || screen.backendBusy}
+              title="Verify signed FuelTrack access (read-only)"
+            >
+              <FuelTrackIcon name="shield-check" /> <span>Verify access</span>
+            </Button>
+            <span className="ft3-app-user">{screen.actorName}</span>
+            <span className="ft3-app-mode" role="status" title={screen.modeLabel}>
+              {screen.preflight?.role || (/Admin/.test(screen.modeLabel) ? "Admin" : /User/.test(screen.modeLabel) ? "User" : "Member")}
+            </span>
           </div>
         </header>
 
-        <div className="ft3-preflight">
-          <Button variant="outline" size="sm"
-            type="button"
-            data-action="ft3-signed-preflight"
-            disabled={screen.preflightBusy || screen.backendBusy}
-          >
-            <FuelTrackIcon name="shield-check" /> Verify signed FuelTrack access (read-only)
-          </Button>
-          <PreflightStatus screen={screen} />
-        </div>
+        <PreflightNotice screen={screen} />
 
         <FuelTrackNavigation tabs={screen.tabs} />
 
@@ -185,7 +198,9 @@ export function FuelTrackApp({ screen, onReady }: Props) {
           className="ft3-app-body"
           data-fueltrack-renderer={nativeSection ? "react" : "legacy-bridge"}
         >
-          <FuelTrackSectionContent screen={screen} />
+          <FuelTrackAvatarProvider paths={screen.requestorAvatars}>
+            <FuelTrackSectionContent screen={screen} />
+          </FuelTrackAvatarProvider>
         </div>
       </section>
     </div>
