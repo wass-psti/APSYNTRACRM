@@ -20,3 +20,6 @@ frontend/apps/TradeLink/ui/generated/
 frontend/apps/CrmShell/ui/overview-scene/generated/
 
 frontend/board/inline/ui/generated/
+
+# Lazy Board rich composer build output
+frontend/board/collaboration/ui/generated/

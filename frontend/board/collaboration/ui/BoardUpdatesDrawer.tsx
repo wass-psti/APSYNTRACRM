@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Maximize2, Minimize2, MessageCircle, Send, X } from "lucide-react";
+import { ArrowUpRight, Maximize2, Minimize2, MessageCircle, Send, TextCursorInput, X } from "lucide-react";
 
-export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string };
+import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
+import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
+import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
+type RichHost = {setDisabled(disabled: boolean): void; dispose(): void};
+export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null };
 export type UpdateSnapshot = {
   status: "VERIFIED_READ" | "LOCKED";
   updates: UpdateEntry[];
@@ -9,6 +13,7 @@ export type UpdateSnapshot = {
   hasMore?: boolean;
   totalCount?: string;
   paged?: boolean;
+  richEnabled?: boolean;
 };
 
 export type BoardUpdatesProps = {
@@ -20,6 +25,10 @@ export type BoardUpdatesProps = {
   load: () => Promise<UpdateSnapshot>;
   loadMore: (before: UpdateEntry) => Promise<UpdateSnapshot>;
   post: (body: string) => Promise<UpdateEntry>;
+  postRich: (draft: BoardUpdateDocument) => Promise<UpdateEntry>;
+  toggleChecklist: (entry: UpdateEntry, path: number[], checked: boolean) => Promise<UpdateEntry>;
+  prepareRichStyle: () => void;
+  loadRichEditor: () => Promise<{mountBoardUpdateRichEditor(container: HTMLElement, options: BoardUpdateRichEditorProps): RichHost}>;
   current: () => boolean;
   canEdit: () => boolean;
   onCount: (count: string) => void;
@@ -44,6 +53,20 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [readError, setReadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState("");
+  const [formatMode, setFormatMode] = useState(false);
+  const [richDraft, setRichDraft] = useState<BoardUpdateDocument | null>(null);
+  const [richError, setRichError] = useState("");
+  const [richLoading, setRichLoading] = useState(false);
+  const [checkBusy, setCheckBusy] = useState<string | null>(null);
+  const [checkFeedback, setCheckFeedback] = useState<{id:string;message:string}|null>(null);
+  const [checkUncertain,setCheckUncertain]=useState<Set<string>>(()=>new Set());
+  const [linkApply, setLinkApply] = useState<((href: string) => boolean) | null>(null);
+  const [linkUrl, setLinkUrl] = useState("");
+  const richContainer = useRef<HTMLDivElement>(null);
+  const richHost = useRef<RichHost | null>(null);
+  const initialRichDocument = useRef<BoardUpdateNode | undefined>(undefined);
+  const checkInFlight = useRef(false);
+  const composerLocked = useRef(false);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -57,6 +80,50 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const draftLength = Array.from(draft).length;
   const verified = snapshot?.status === "VERIFIED_READ";
   const canPost = verified && snapshot.canPost && props.canEdit();
+  composerLocked.current = busy || uncertain || !canPost;
+  const validDraft = formatMode ? !!richDraft && !richError && !richLoading : !!draft.trim() && draftLength <= 5000;
+  useEffect(()=>{
+    if (snapshot?.richEnabled) props.prepareRichStyle();
+  },[snapshot?.richEnabled,props]);
+  useEffect(()=>{
+    if (!formatMode || !canPost) return;
+    let current = true;
+    setRichLoading(true);
+    void props.loadRichEditor().then(module=>{
+      if (!current || !props.current() || !richContainer.current) return;
+      richHost.current=module.mountBoardUpdateRichEditor(richContainer.current,{
+        initialDocument: initialRichDocument.current,
+        disabled: composerLocked.current,
+        onChange: (value,reason)=>{if (!current || !props.current())return;setRichDraft(value);setRichError(reason);if(value||!reason)setDraft(value?.plainText??"");},
+        onRequestLink: apply=>{setLinkUrl("");setLinkApply(()=>apply);}
+      });
+      setRichLoading(false);
+    }).catch(()=>{if(current&&props.current()){setRichLoading(false);setFormatMode(false);setFeedback("The formatting editor could not load. Your text is still here.");}});
+    return ()=>{current=false;richHost.current?.dispose();richHost.current=null;};
+  },[formatMode,canPost,props]);
+  useEffect(()=>richHost.current?.setDisabled(busy||uncertain||!canPost),[busy,uncertain,canPost]);
+
+  function enableFormatting(){
+    if (!canPost || busy || uncertain || formatMode || !snapshot?.richEnabled) return;
+    const document:BoardUpdateNode={type:"doc",content:draft.split(/\r?\n/).map(text=>({type:"paragraph",content:text?[{type:"text",text}]:[]}))};
+    initialRichDocument.current=document;
+    try{setRichDraft(normalizeBoardUpdateDocument(document));setRichError("");}
+    catch{setRichDraft(null);setRichError(draft.trim()?"Update must contain 1–5000 characters.":"");}
+    setFormatMode(true);
+  }
+
+  async function toggle(entry:UpdateEntry,path:number[],checked:boolean){
+    if (!canPost||!props.current()||checkInFlight.current||inFlight.current||historyInFlight.current||checkUncertain.has(entry.id)||!entry.updatedAt) return;
+    checkInFlight.current=true;setCheckBusy(entry.id);setCheckFeedback(null);
+    try {
+      const receipt=await props.toggleChecklist(entry,path,checked);
+      if (!props.current()) return;
+      setSnapshot(current=>current?{...current,updates:current.updates.map(row=>row.id===receipt.id?receipt:row)}:current);
+      setCheckFeedback({id:entry.id,message:"Checklist updated."});
+    } catch {
+      if (props.current()) {setCheckUncertain(current=>new Set(current).add(entry.id));setCheckFeedback({id:entry.id,message:"Checklist change not confirmed. Reopen the item to verify the saved state."});}
+    } finally { checkInFlight.current=false;if(props.current())setCheckBusy(null); }
+  }
 
   useEffect(() => {
     if (!props.current()) return;
@@ -81,12 +148,12 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     event.preventDefault();
     event.stopPropagation();
     if (!canPost || !props.current() || inFlight.current || historyInFlight.current || uncertain ||
-        !draft.trim() || draftLength > 5000) return;
+        !validDraft || checkInFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setFeedback("Posting update…");
     try {
-      const receipt = await props.post(draft);
+      const receipt = await (formatMode && richDraft ? props.postRich(richDraft) : props.post(draft));
       if (!props.current()) return;
       if (receipt.authorId !== props.actorId) throw new Error("Unexpected update author");
       const entries = [receipt, ...snapshot.updates.filter(entry => entry.id !== receipt.id)];
@@ -94,7 +161,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
         ...snapshot, updates: entries, totalCount: undefined
       };
       setSnapshot(next);
-      setDraft("");
+      setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setLinkApply(null);
       setFeedback("Update posted.");
       // A write receipt proves the new update, not the total under concurrency.
       // Refresh the count from a signed read, without discarding loaded history.
@@ -126,7 +193,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
 
   async function loadEarlier() {
     if (!snapshot?.paged || !snapshot.hasMore || !snapshot.updates.length ||
-        !props.current() || historyInFlight.current || inFlight.current) return;
+        !props.current() || historyInFlight.current || inFlight.current || checkInFlight.current) return;
     historyInFlight.current = true;
     setHistoryBusy(true);
     setHistoryError(false);
@@ -170,11 +237,22 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
           : !verified ? <div className="bu-state"><h3>Updates unavailable</h3><p>Signed updates are not available for this item.</p></div>
           : <>
             {canPost ? <form className="bu-composer" onSubmit={submit} aria-label="New update">
-              <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
-              <textarea id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain} onChange={event => setDraft(event.target.value)} maxLength={10000}/>
+              {formatMode ? <>
+                {richLoading && <p role="status">Loading formatting editor…</p>}
+                <div ref={richContainer}/>
+                {richError && <p role="alert" className="bu-feedback">{richError}</p>}
+                {linkApply && <div className="bu-rich-link"><label>Link address <input type="url" value={linkUrl} onChange={event=>setLinkUrl(event.target.value)}/></label>
+                  <button type="button" className="bu-secondary" disabled={!linkUrl.trim()} onClick={()=>{
+                    if(linkApply(linkUrl.trim())){setLinkApply(null);setLinkUrl("");}else setFeedback("Enter a valid http, https or mailto link.");
+                  }}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel</button></div>}
+              </>:<>
+                <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
+                <textarea id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain} onChange={event => setDraft(event.target.value)} maxLength={10000}/>
+                {snapshot.richEnabled && <button type="button" className="bu-secondary" onClick={enableFormatting} disabled={busy||uncertain}><TextCursorInput size={16} aria-hidden="true"/> Format update</button>}
+              </>}
               <div className="bu-composer-footer">
                 <span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>
-                <button className="bu-primary" type="submit" disabled={busy || historyBusy || uncertain || !draft.trim() || draftLength > 5000}><Send size={16} aria-hidden="true"/> {busy ? "Posting…" : "Post update"}</button>
+                <button className="bu-primary" type="submit" disabled={busy || historyBusy || uncertain || !!checkBusy || !validDraft}><Send size={16} aria-hidden="true"/> {busy ? "Posting…" : "Post update"}</button>
               </div>
               {feedback && <p className="bu-feedback" role="status" aria-live="polite">{feedback}</p>}
             </form> : <p className="bu-view-only">You can view updates in this board.</p>}
@@ -185,11 +263,14 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                 const when = new Date(entry.createdAt);
                 return <li className="bu-card" key={entry.id}>
                   <div className="bu-card-header"><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time></div></div>
-                  <p className="bu-body">{entry.body}</p>
+                  {entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body}
+                    toggle={canPost&&!busy&&!historyBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
+                    : <p className="bu-body">{entry.body}</p>}
+                  {checkFeedback?.id===entry.id&&<p role="status" className="bu-feedback">{checkFeedback.message}</p>}
                 </li>;
               })}</ol>}
             {snapshot.paged && snapshot.hasMore && <div className="bu-state">
-              <button className="bu-secondary" type="button" disabled={historyBusy || busy} onClick={loadEarlier}>{historyBusy ? "Loading earlier updates…" : historyError ? "Retry earlier updates" : "Load earlier updates"}</button>
+              <button className="bu-secondary" type="button" disabled={historyBusy || busy || !!checkBusy} onClick={loadEarlier}>{historyBusy ? "Loading earlier updates…" : historyError ? "Retry earlier updates" : "Load earlier updates"}</button>
               {historyError && <p role="status">Earlier updates could not be loaded. Your current history and draft are unchanged.</p>}
             </div>}
           </>}

@@ -16,6 +16,8 @@ const inventoryRoot = resolve(root, 'packages/wass-psti-inventory');
 const inventoryAssets = new Map();
 const generatedPaths = [
   "frontend/board/inline/ui/generated/board-inline-react-host.js",
+  "frontend/board/collaboration/ui/generated/board-update-rich-host.js",
+  "frontend/board/collaboration/ui/generated/board-update-rich-host.css",
   "frontend/apps/Intracom/ui/generated/intracom-react-host.js",
   "frontend/apps/Intracom/ui/generated/intracom-react-host.css",
   "frontend/apps/TimeTracker/ui/generated/timetracker-react-host.js",
@@ -91,6 +93,7 @@ execFileSync(process.execPath,[join(root,'scripts/build-tradelink-react-host.mjs
 execFileSync(process.execPath,[join(root,'scripts/build-global-search-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-overview-three-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-board-inline-react-host.mjs')],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[join(root,'scripts/build-board-update-rich-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-tradelink-use-time-now.mjs'),'--check'],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-inventory-host.mjs')],{cwd:root,stdio:'inherit'});
 // Include only the PDF assets produced by the pinned Chatroom build.
