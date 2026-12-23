@@ -187,6 +187,12 @@ try{
     return overlaps(label,arrow);
    }).length;
    const actions=Array.from(overview.querySelectorAll('.dash-hero .head-actions button'));
+   // A translated ancestor can introduce Float32 subtraction noise in DOMRect.
+   // Keep the 44px layout requirement and reject any rendered shrink beyond
+   // 0.0001 CSS pixels (the observed translation error was 0.000015px).
+   const actionGeometry=actions.map(button=>({
+    layoutHeight:button.offsetHeight,renderedHeight:button.getBoundingClientRect().height
+   }));
    const choices=Array.from(overview.querySelectorAll('.directory-layout button')).map(button=>button.getBoundingClientRect().width);
    return {
     space: field.top-copy.bottom,
@@ -201,7 +207,8 @@ try{
     cueVisible: cue.display!=='none'&&Number(cue.opacity)===1,
     coveredLabels,
     choicesFit: choices.length===2 && Math.abs(choices[0]-choices[1])<=1,
-    actionsFit: actions.length>0&&actions.every(button=>button.getBoundingClientRect().height>=44),
+    actionGeometry,
+    actionsFit: actionGeometry.length>0&&actionGeometry.every(({layoutHeight,renderedHeight})=>layoutHeight>=44&&renderedHeight>=44-0.0001),
     overflow: document.documentElement.scrollWidth-innerWidth
    };
   });
@@ -229,7 +236,7 @@ try{
   console.log('DASHBOARD_LAYOUT',label,JSON.stringify({...layout,focus}));
   if(shots && width!==320)await page.screenshot({path:shots+'/overview-'+theme+'-'+width+'.png',fullPage:true});
   assert.equal(layout.choicesFit,true,label+' Grid and List use equal widths');
-  assert.equal(layout.actionsFit,true,label+' welcome actions have 44px targets');
+  assert.equal(layout.actionsFit,true,label+' welcome actions have 44px targets '+JSON.stringify(layout.actionGeometry));
   assert.ok(layout.overflow<=1,label+' overview has no horizontal page overflow');
   await search.fill('inventory');
   assert.deepEqual(await visibleBoards(),['Inventory Material Requests']);
