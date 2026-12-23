@@ -38,3 +38,16 @@ test('dedicated TimeTracker entry preserves signed scope and the warm OT-to-Log 
  assert.doesNotMatch(loader,/\bloadBoard\(|readVisibleBoardSnapshot|\bboardStructureClient\./);
  assert.match(index,/<script type="module" src="\.\/frontend\/app\.js\?v=[^"]*cp-tt-native-route-01-20261219(?:-[^"]+)?"><\/script>/);
 });
+
+test('TimeTracker presentation is not eager and loads alongside signed entry',()=>{
+ const native=between(" if(parts[0]==='time-tracker'){"," if(parts[0]==='material-sourcing'){");
+ assert.doesNotMatch(app,/^import .*from .*time-tracker-(ui|leave|monitor|calendar|my-hours)\.js/m);
+ assert.ok(native.indexOf('timeTrackerUi.prepare()')>=0);
+ assert.ok(native.indexOf('timeTrackerUi.prepare()')<native.indexOf("db.nativeApplicationBoardContext('time-tracker')"));
+ const loader=between('async function loadTimeTracker(seq=', 'async function openTimeTrackerAdminEditor(');
+ assert.match(loader,/timeTracker\.snapshot\(state\.boardId/);
+ assert.match(loader,/const \[snapshot\]=await Promise\.all\(\[snapshotRead,presentation\]\)/);
+ assert.match(loader,/if\(run===state\.ttRunId&&seq===routeSerial&&auth\.isSignedIn&&/);
+ const leave=between('function mountTimeTrackerLeaveManagerIfNeeded()', 'function renderTimeTrackerApplication()');
+ assert.match(leave,/if\(leaveHost\.isConnected&&isCurrent\(\)\)return mountLeaveManager/);
+});

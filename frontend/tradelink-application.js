@@ -3,13 +3,14 @@
  * src/domain/types.ts, src/domain/workflow.ts and src/domain/constants.ts.
  * No standalone auth, browser persistence, synthetic documents or writes.
  */
-import {isTradeLinkBoard,tradeLinkSetupStatus} from './tradelink-board-items.js';
+import {isTradeLinkBoard} from './tradelink-board-items.js';
 import {renderTradeLinkActivity} from './tradelink-activity.js';
 import {renderTradeLinkFinancePreview} from './tradelink-finance.js';
 import {renderTradeLinkWorkflowReference} from './tradelink-workflow-reference.js';
 import {renderTradeLinkAnalytics} from './tradelink-analytics.js';
-import {renderTradeLinkDraftWorkspace,renderTradeLinkDocumentRepository,
- initialTradeLinkDraftView,tradeLinkDraftEditHref} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-tl-rich-desc-all-01-20261223';
+import {renderTradeLinkDraftWorkspace,renderTradeLinkDocumentRepository} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-tl-rich-desc-all-01-20261223-cp-crm-route-loading-tl-20261223';
+import {initialTradeLinkDraftView,tradeLinkBoardSummary,searchTradeLinkBoardItems} from './tradelink-draft-state.js?v=cp-crm-route-loading-tl-20261223';
+export {tradeLinkBoardSummary,searchTradeLinkBoardItems};
 import {TL03_DOMAIN_READS_ENABLED,TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
 import {TRADELINK_APPLICATION_ROUTE,TRADELINK_NAV,tradeLinkApplicationHref} from './tradelink-application-route.js';
 
@@ -109,23 +110,6 @@ export function filterTradeLinkManualSections(container,query=''){
 
 export function normalizeTradeLinkSection(value){
  return value==='documents'||value==='activity'||value==='analytics'||value==='manual'||value==='drafts'||modules.has(value)?value:'drafts';
-}
-export function tradeLinkBoardSummary(detail){
- if(!isTradeLinkBoard(detail?.board))return null;
- const items=Array.isArray(detail?.items)?detail.items:[];
- const active=items.filter(i=>!i?.archived_at);
- const groups=Array.isArray(detail?.groups)?detail.groups:[];
- const setup=tradeLinkSetupStatus(detail);
- return Object.freeze({boardItems:items.length,activeBoardItems:active.length,
-  groups:groups.length,operationalColumns:5-setup.missing.length,
-  setupReady:setup.ready});
-}
-export function searchTradeLinkBoardItems(detail,query=''){
- if(!tradeLinkBoardSummary(detail))return [];
- const term=String(query).trim().toLocaleLowerCase().slice(0,120);
- const items=(Array.isArray(detail.items)?detail.items:[])
-  .filter(i=>i&&!i.archived_at&&typeof i.id==='string');
- return term?items.filter(i=>String(i.title||'').toLocaleLowerCase().includes(term)):items;
 }
 function summaryCard(label,value,help){
  return '<div class="tl-stat"><span class="tl-stat-label">'+esc(label)+'</span>'+

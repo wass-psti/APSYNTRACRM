@@ -226,7 +226,7 @@ test("native renderer keeps semantic application structure and existing FRT dele
 
 test("Fund Tracker route uses native context with the existing adapter, renderer and delegated event state", () => {
   for (const fragment of [
-    "import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217'",
+    "import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217-cp-frt-profile-identity-01-20261223'",
     "readFundTrackerRouteContext({auth,api:db,currentContext:()=>state.context})",
     "if(parts[0]==='fund-tracker'){",
     "state.view='fund-tracker'",
@@ -244,10 +244,11 @@ test("Fund Tracker route uses native context with the existing adapter, renderer
     ":renderFundTrackerApplication());",
   ])
     assert.ok(app.includes(fragment), fragment);
-  assert.match(
-    app,
-    /import \{renderFundTrackerNative\} from '\.\/fund-tracker-ui\.js\?v=[^']+'/,
-  );
+  const presentation = readFileSync(new URL("../fund-tracker-presentation.js", import.meta.url), "utf8");
+  assert.match(app, /import\('\.\/fund-tracker-presentation\.js\?v=cp-frt-profile-identity-01-20261223'\)/);
+  assert.match(presentation, /export \{renderFundTrackerNative\} from '\.\/fund-tracker-ui\.js\?v=[^']+'/);
+  assert.match(app, /Promise\.all\(\[prepareFundTrackerPresentation\(\),fundTracker\.snapshot\(/);
+  assert.doesNotMatch(app, /from '\.\/fund-tracker-(?:ui|presentation)\.js/);
   const fundTracker = workspaceApplicationsForNavigation(
     WORK_MANAGEMENT_WORKSPACE_ID,
     [],

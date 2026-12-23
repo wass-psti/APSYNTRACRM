@@ -1,6 +1,5 @@
 import {renderGroupMenu} from './board/presentation/group-menu.js';
 const pinnedGroupCounts=new Set();
-import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
 import {FORM_DISMISS_EVENT,isOverlayDismissClick} from './form-dismissal.js';
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tradelink-activity-request.js';
@@ -20,7 +19,7 @@ import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d-cp-ic-feed-latest-01';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217';
+import {createTimeTrackerUiLoader,syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-field-location-02-20261223-cp-tt-route-ui-01';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -70,7 +69,7 @@ import {avatarImageMarkup,mountAvatarImages} from './profile-avatar.js';
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-form-dismissal-01a';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-native-application-discovery-01a';
-import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01';
+import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-crm-sidebar-controls-01-cp-platform-initial-render-01b';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
@@ -143,28 +142,18 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
-import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01';
+
 import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01-cp-tl-rich-desc-01-cp-crm-button-align-01-cp-tl-rich-desc-all-01-20261223';
 import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01-cp-tl-rich-desc-01';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
  from './tradelink-attachments.js';
-import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftForm,parseTradeLinkDraftForm,
- prepareTradeLinkRepeatDraft,tradeLinkCanRepeatDocument,
- tradeLinkDraftValidationMessage,tradeLinkDraftReady,tradeLinkDraftSaveFailureMessage,
- tradeLinkDraftHasUnsavedChanges,reconcileTradeLinkSavedListing,
- tradeLinkSaveDefinitelyRejected,
- serializeTradeLinkDocumentCsv,
- prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
- renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
- updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,updateTradeLinkPaymentInstrumentFields,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-tl-rich-desc-all-01-20261223';
+import {initialTradeLinkDraftView,resetTradeLinkDraftForm,tradeLinkDraftHasUnsavedChanges,searchTradeLinkBoardItems} from './tradelink-draft-state.js?v=cp-crm-route-loading-tl-20261223';
 import {withoutQuotationManualApprovers,quotationDecisionAvailable} from './tradelink/quotation-approval-projection.js';
 import {reviewStageOriginalAt,reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
-import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
+import {TradeLinkNativeClient,TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
  tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches,tradeLinkQuotationReceiptMatchesBundle} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
@@ -268,55 +257,37 @@ import {runFRTCI07SignedRoleProbe,sanitizeFRTCI07Report} from './frt-sec10-ci07-
 import {runSEC14SignedRead,sanitizeSEC14SignedRead} from './frt-sec14-signed-acceptance.js';
 import {runSEC14SignedDenials,sanitizeSEC14SignedDenials} from './frt-sec14-signed-denials.js';
 
-import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,restoreFRTWizardDraft,buildFRTRepeatDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-frt-wizard-navigation-03a-20261217';
-import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-form-dismissal-01a-cp-frt-wizard-navigation-03a-20261217';
-import {mountFRTRecipientUI} from './frt-recipient-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
 import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityTable,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {loadFRTAttachmentCounts,loadFRTAttachmentPage,resolveFRTAttachmentRequest,hydrateFRTAttachmentCounts} from './frt-attachment-metadata.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js?v=cp-frt-cross-company-attachments-01a-20261216';
-import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {canEditFRTRequest,canDeleteFRTRequest,needsDeadline,resolveFRTRequestActionScope} from './apps/FundTracker/registry-model.js?v=cp-frt-wizard-navigation-03a-20261217';
-import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
-import {renderFRTBatchSelection,renderFRTBatchLiquidationForm,enhanceFRTBatchLiquidationForm,collectFRTBatchLiquidationForm,updateFRTBatchRequestStatus,setFRTBatchLiquidationBusy} from './frt-liquidation-batch-ui.js?v=cp-frt-liquidation-01b-20261216';
-import {renderFRTBulkImport,bindFRTBulkImport} from './frt-bulk-import.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {FRT_FINANCE_ROLES,FRT_REGISTER_MAX,FRT_REGISTER_STEP} from './frt-request-controls.js';
-import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
-import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
-import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
-import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
 import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
-import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217';
-import {frtReminderSummary} from './frt-liquidation-followup.js';
+import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217-cp-frt-profile-identity-01-20261223';
 import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-context.js';
-import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-react-dashboard-01a-20261219-cp-crm-button-align-01';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
-import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
-import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft,timeTrackerWorkNoteRule,isTimeTrackerFieldLocation,timeTrackerWorkNoteLabel} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
 import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205-r143e10';
 import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02a2-20261205-r143e10';
-import {startGlobalSearch} from './global-search.js?v=cp-native-application-discovery-01a';
+import {startGlobalSearch} from './global-search.js?v=cp-crm-startup-native-search-01a';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
-import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js?v=cp-native-application-discovery-01a';
+import {createLazyNativeSearchProvider} from './global-search-native-loader.js?v=cp-crm-startup-native-search-01a';
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
 import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
 import {readTimeTrackerSortPreference,saveTimeTrackerSortPreference,toggleTimeTrackerSort} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
-import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
 import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,validateTimeTrackerOtRange,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement} from './time-tracker-overtime.js';
-import {timeTrackerMyHoursWeek} from './time-tracker-my-hours.js';
 import {timeTrackerTeamCsv,TT_TEAM_ROLES} from './time-tracker-team.js';
-import {probeTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {buildTimeTrackerAdminPatch,buildTimeTrackerManualClockOut,syncManualClockOutPreview,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js';
 import {manualAttendancePreviewRoster,syncManualAttendanceForm,validateManualAttendanceForm,manualAttendanceDefinitelyRejected,manualAttendanceOvertimeNote} from './apps/TimeTracker/time-tracker-manual-attendance-ui.js';
 import {manualAttendanceToday} from './apps/TimeTracker/time-tracker-manual-attendance.js';
@@ -391,14 +362,46 @@ const itemSelection=new BoardItemSelection();
 const boardPreferences=new BoardPreferenceStore();
 const boardBulkClient=new BoardBulkClient(db);
 const nativeIssues=new NativeIssueClient(db);
-const tradeLinkDraftWorkspace=new TradeLinkDraftWorkspace({auth,api:db});
+// Load TradeLink presentation only when its signed route is requested.
+const tradeLinkClient=new TradeLinkNativeClient({auth,api:db});
+let tradeLinkDraftWorkspace=null,tradeLinkRouteUiPromise=null;
+let parseTradeLinkDraftForm,prepareTradeLinkRepeatDraft,tradeLinkCanRepeatDocument,tradeLinkDraftValidationMessage,
+ tradeLinkDraftReady,tradeLinkDraftSaveFailureMessage,reconcileTradeLinkSavedListing,tradeLinkSaveDefinitelyRejected,
+ serializeTradeLinkDocumentCsv,prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,renderTradeLinkDraftLineItem,
+ snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,
+ restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,
+ updateTradeLinkDraftLocalSummary,updateTradeLinkPaymentInstrumentFields,normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,
+ mergeTradeLinkDocumentSelection;
+let renderTradeLinkApplication,filterTradeLinkRenderedRows,captureTradeLinkTabMotion,mountTradeLinkTabMotion;
+function prepareTradeLinkRouteUi(){
+ if(tradeLinkDraftWorkspace)return Promise.resolve();
+ if(!tradeLinkRouteUiPromise){
+  tradeLinkRouteUiPromise=Promise.all([
+   import('./tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-tl-rich-desc-all-01-20261223-cp-crm-route-loading-tl-20261223'),
+   import('./tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-crm-route-loading-tl-20261223')
+  ]).then(([workspace,ui])=>{
+   ({parseTradeLinkDraftForm,prepareTradeLinkRepeatDraft,tradeLinkCanRepeatDocument,tradeLinkDraftValidationMessage,
+ tradeLinkDraftReady,tradeLinkDraftSaveFailureMessage,reconcileTradeLinkSavedListing,tradeLinkSaveDefinitelyRejected,
+ serializeTradeLinkDocumentCsv,prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,renderTradeLinkDraftLineItem,
+ snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,
+ restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,
+ updateTradeLinkDraftLocalSummary,updateTradeLinkPaymentInstrumentFields,normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,
+ mergeTradeLinkDocumentSelection}=workspace);
+   ({renderTradeLinkApplication,filterTradeLinkRenderedRows,captureTradeLinkTabMotion,mountTradeLinkTabMotion}=ui);
+   tradeLinkDraftWorkspace=new workspace.TradeLinkDraftWorkspace({auth,api:db,client:tradeLinkClient});
+  }).catch(error=>{tradeLinkRouteUiPromise=null;throw error;});
+ }
+ return tradeLinkRouteUiPromise;
+}
+
 const tradeLinkNativeSearchAdapter=createNativeSearchAdapter({
  id:'tradelink',name:'TradeLink',recordType:'Commercial document',
  read:async(query,{limit=20}={})=>{
   const bounded=Math.max(1,Math.min(20,Number.isInteger(limit)?limit:20));
-  const page=await tradeLinkDraftWorkspace.searchPage({
-   filters:{query,documentType:'all',workflowState:'all',archiveMode:'active',
-    sortBy:'createdAt',sortDirection:'desc'},limit:bounded
+  const page=await tradeLinkClient.searchPage({
+   query:String(typeof query==='string'?query:'').trim().slice(0,120).toLowerCase(),
+   documentType:'all',workflowState:'all',archiveMode:'active',visibilityMode:'visible',
+   updatedFrom:null,updatedTo:null,sortBy:'createdAt',sortDirection:'desc',limit:bounded
   });
   return page.rows;
  },
@@ -530,9 +533,24 @@ const fuelTransNativeSearchAdapter=createNativeSearchAdapter({
   return board?.id?fuelTransApplicationHref('ticket/'+encodeURIComponent(row.id)):'#/boards';}
 });
 
-const remainingNativeSearchAdapters=createRemainingNativeSearchAdapters({auth,api:db,getBoards:()=>state.boards});
-const auxiliaryNativeSearchAdapters=createAuxiliaryNativeSearchAdapters({auth,api:db});
-const nativeSearchRegistry=createNativeSearchRegistry([tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,...remainingNativeSearchAdapters,...auxiliaryNativeSearchAdapters]);
+function globalSearchSignedScope(){
+ const userId=state.context?.user_id,workspaceId=state.context?.workspace_id;
+ return auth.isSignedIn&&auth.userId===userId&&userId&&workspaceId&&!state.workspaceTransitionPending?
+  {userId,workspaceId}:null;
+}
+function globalSearchScopeCurrent(scope){
+ const current=globalSearchSignedScope();
+ return !!current&&current.userId===scope?.userId&&current.workspaceId===scope?.workspaceId;
+}
+const nativeSearchProvider=createLazyNativeSearchProvider({
+ loadModule:()=>import('./global-search-native-apps.js?v=cp-native-application-discovery-01a'),
+ createRegistry:module=>{
+  const remainingNativeSearchAdapters=module.createRemainingNativeSearchAdapters({auth,api:db,getBoards:()=>state.boards});
+  const auxiliaryNativeSearchAdapters=module.createAuxiliaryNativeSearchAdapters({auth,api:db});
+  return createNativeSearchRegistry([tradeLinkNativeSearchAdapter,frtNativeSearchAdapter,timeTrackerAttendanceSearchAdapter,timeTrackerOvertimeSearchAdapter,fuelTrackNativeSearchAdapter,fuelTransNativeSearchAdapter,...remainingNativeSearchAdapters,...auxiliaryNativeSearchAdapters]);
+ },
+ isCurrent:globalSearchScopeCurrent
+});
 const tradeLinkAttachments=new TradeLinkAttachmentClient({auth,api:db});
 const row01BootId=crypto.randomUUID();
 import {changeShiftDialog} from './apps/TimeTracker/change-shift.js';
@@ -1173,7 +1191,7 @@ function maintainTimeTrackerClock(){
   if(state.ttView==='clock'){
    const reactClock=root.querySelector('[data-tt-react-clock]');
    if(reactClock)reactClock.dispatchEvent(new CustomEvent('tt-clock-tick',{detail:Date.now()}));
-   else syncTimeTrackerClock(root);
+   else timeTrackerUi.read()?.syncTimeTrackerClock(root);
   }
   else if(state.ttView==='overview')syncTimeTrackerOverviewClock(root);
  };
@@ -1259,7 +1277,7 @@ async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
    return;
   }
   if(sessionChanged||reconciled||(changed&&!state.ttClockPending)){
-   syncTimeTrackerClockView(root,{
+   timeTrackerUi.read()?.syncTimeTrackerClockView(root,{
     result:fresh,now:new Date(),clockPending:!!state.ttClockPending,
     forceReconcile:sessionChanged||!!reconciled||confirmChanged,clearError:!state.ttError,
     displayName:name(),referenceShell:state.ttStandalone===true,
@@ -1378,7 +1396,7 @@ function syncSidebarLayout(){
   toggle.setAttribute('aria-label',expanded?'Collapse navigation':'Expand navigation');
   toggle.setAttribute('title',expanded?'Collapse navigation':'Expand navigation');
  }
- syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',
+ timeTrackerUi.read()?.syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',
   expanded:!window.matchMedia('(max-width:820px)').matches&&!sidebarManualCollapsed});
 }
 /** Canonical navigation selection shared by initial render and cached-shell updates. */
@@ -2222,7 +2240,7 @@ function shell(body){
  const timeTrackerReactFresh=!preserveTimeTrackerReact||
   timeTrackerReactAppliedMarkup!==timeTrackerReactHtml;
  if(shellElement&&!timeTrackerReactContainer)
-  syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
+  timeTrackerUi.read()?.syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  void syncTimeTrackerReact({
   container:timeTrackerReactContainer,
   auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
@@ -2232,7 +2250,7 @@ function shell(body){
      state.view==='board'&&state.tab==='attendance'&&
      moduleByBoardName(state.board?.board?.name)?.key==='timetracker'&&
      auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending){
-   syncTimeTrackerSidebar(shellElement,{
+   timeTrackerUi.read()?.syncTimeTrackerSidebar(shellElement,{
     enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',
     fresh:timeTrackerReactFresh
    });
@@ -2276,7 +2294,7 @@ function shell(body){
    if(!tradeLinkReactContainer.isConnected)return;
    const fallback=!ready&&tradeLinkReactContainer.dataset.tlRenderer==='legacy-fallback';
    if((ready&&needsPostMount)||fallback){
-    mountTradeLinkTabMotion(root);
+    mountTradeLinkTabMotion?.(root);
     paintTradeLinkRecoveryStatus();
     void refreshTradeLinkRecoveryChoices();
    }
@@ -3136,6 +3154,16 @@ function decideInternOvertime(request,decision){
   p_expected_at:request.decidedAt,p_decision:decision
  });
 }
+const timeTrackerUi=createTimeTrackerUiLoader();
+const loadTimeTrackerLeaveUi=()=>import('./apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217');
+function projectTimeTrackerOjtView(...args){
+ return timeTrackerUi.read()?.projectTimeTrackerOjtView(...args);
+}
+function renderTimeTrackerNative(options){
+ const presentation=timeTrackerUi.read();
+ if(presentation)return presentation.renderTimeTrackerNative(options);
+ return state.ttError?renderBoardLoadingError(state.ttError,{application:'TimeTracker'}):sharedApplicationLoading();
+}
 function timeTrackerDisplaySnapshot(){
  if(!isSharedOjtActor())return state.ttAttendance;
  return projectTimeTrackerOjtView(state.ttAttendance,state.ttOjtSelected,state.ttOjtSnapshot);
@@ -3179,7 +3207,9 @@ function mountTimeTrackerLeaveManagerIfNeeded(){
   (state.ttAttendance?.access?.moduleRole||'')===leaveRole;
  if(!isCurrent())return;
  leaveHost.dataset.lrmMounted='true';
- void mountLeaveManager(leaveHost,{api:db,scope,isCurrent}).catch(error=>{
+ void loadTimeTrackerLeaveUi().then(({mountLeaveManager})=>{
+  if(leaveHost.isConnected&&isCurrent())return mountLeaveManager(leaveHost,{api:db,scope,isCurrent});
+ }).catch(error=>{
   if(leaveHost.isConnected)delete leaveHost.dataset.lrmMounted;
   console.error('[TimeTracker] Leave Manager mount failed',error);
  });
@@ -3369,6 +3399,21 @@ function syncMountedTimeTrackerReactClock(){
  return true;
 }
 let pendingFundTrackerRegistry=null;
+let fundTrackerPresentation=null,fundTrackerPresentationPending=null,fundTrackerPresentationFailed=false;
+function prepareFundTrackerPresentation(){
+ if(fundTrackerPresentation)return Promise.resolve(fundTrackerPresentation);
+ if(!fundTrackerPresentationPending){
+  fundTrackerPresentationFailed=false;
+  fundTrackerPresentationPending=import('./fund-tracker-presentation.js?v=cp-frt-profile-identity-01-20261223').then(module=>{
+   fundTrackerPresentation=module;
+   return module;
+  }).catch(()=>{
+   fundTrackerPresentationFailed=true;
+   return null;
+  }).finally(()=>{fundTrackerPresentationPending=null;});
+ }
+ return fundTrackerPresentationPending;
+}
 // CP-FRT-REQUESTOR-AVATAR-01A: requestors' account profile pictures in the register.
 // Only paths from the signed co-member avatar read are used; otherwise initials stay.
 function withFRTRequestorAvatars(model){
@@ -3393,10 +3438,15 @@ function observeFRTRequestorAvatars(container){
 }
 function renderFundTrackerApplication(){
  pendingFundTrackerRegistry=null;
+ if(!fundTrackerPresentation){
+  if(fundTrackerPresentationFailed)
+   return renderBoardLoadingError('The Fund Tracker interface is unavailable. Reload this page to retry.',{application:'Fund Tracker'});
+  return sharedApplicationLoading();
+ }
  // A background financial read must not replace an already rendered tracker.
  if((state.frtFinanceBusy||state.nativeInitialRead==='finance')&&!state.frtFinance)
   return sharedApplicationLoading();
- return renderFundTrackerNative({
+ return fundTrackerPresentation.renderFundTrackerNative({
    result:state.frtFinance,busy:state.frtFinanceBusy,
    detailResult:state.frtFinanceDetail,detailBusy:state.frtFinanceDetailBusy,
    selectedRequestId:state.frtFinanceDetailId,statusFilter:state.frtStatusFilter,
@@ -3518,7 +3568,7 @@ function mountFundTrackerPresentation(){
   if(ready&&current()&&!interacted&&!interactionScope.contains(document.activeElement))
    mountFundTrackerRegistrySolid({container,...candidate,auth,api:db});
   if(!container.hasAttribute('data-frt-solid-root')&&container.querySelector('[data-frt-archive-search]'))
-   bindFRTArchiveControls(container);
+   fundTrackerPresentation.bindFRTArchiveControls(container);
  }).finally(()=>{
   for(const event of events)interactionScope.removeEventListener(event,retainNative,true);
  });
@@ -4274,7 +4324,7 @@ function render(){
  }
  if(applicationRouteRead){shell(sharedApplicationLoading());return;}
  preserveTimeTrackerLogExpansion();
- captureTradeLinkTabMotion(root);
+ captureTradeLinkTabMotion?.(root);
  if(state.view==='fund-tracker')shell(state.error?renderBoardLoadingError(state.error,{application:'Fund Tracker'}):renderFundTrackerApplication());
  else if(state.view==='board')shell(boardPage());
  else if(state.view==='acceptance'&&state.roleVerified===true)shell(renderPagesAcceptance({qaBoard:state.boards.find(b=>b.name===QA_BOARD_NAME),result:state.pagesAcceptance,running:state.pagesBusy,nativeResult:state.nativeAcceptance,nativeRunning:state.nativeBusy}));
@@ -4395,7 +4445,7 @@ function render(){
  loadTimeTrackerReportLeaveIfNeeded();
  if(state.view==='settings')root.querySelector('.settings-mobile-menu')?.insertAdjacentHTML('afterbegin',mobileAccountMarkup());
  if(state.view==='overview')void readMobileHomeClock();
- mountTradeLinkTabMotion(root);
+ mountTradeLinkTabMotion?.(root);
  paintTradeLinkRecoveryStatus();
  void refreshTradeLinkRecoveryChoices();
  if(state.view==='settings'){
@@ -7907,6 +7957,7 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  void refreshTimeTrackerNotifications().catch(() => {});
  const run=++state.ttRunId,identity=state.context?.user_id,ws=state.context?.workspace_id;
  const clockOnly=timeTrackerClockOnlyForRoute(identity,ws,state.boardId);
+ const presentation=timeTrackerUi.prepare();
  restoreTimeTrackerClockPending();
  // Normal Clock loading never probes browser geolocation.
  state.ttGeoPromptVisible=false;state.ttGeoMessage='';state.ttGeoPermission='unknown';
@@ -7919,9 +7970,10 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  try{
   const prefetched=clockOnly?null:takeTimeTrackerDetailPrefetch();
   if(clockOnly)discardTimeTrackerDetailPrefetch();
-  const snapshot=(prefetched&&await prefetched.catch(()=>null))||await timeTracker.snapshot(state.boardId,{
+  const snapshotRead=(async()=>(prefetched&&await prefetched.catch(()=>null))||timeTracker.snapshot(state.boardId,{
    clockOnly,nativeContext
-  });
+  }))();
+  const [snapshot]=await Promise.all([snapshotRead,presentation]);
   if(run===state.ttRunId&&seq===routeSerial&&auth.isSignedIn&&
     state.context?.user_id===identity&&state.context?.workspace_id===ws)
    {state.ttAttendance=snapshot;
@@ -8529,7 +8581,7 @@ async function loadTimeTrackerMonitor(seq=routeSerial){
   workspace=state.context?.workspace_id,boardId=state.boardId;
  state.ttMonitor=null;state.ttMonitorError='';state.ttMonitorBusy=true;render();
  try{
-  const result=await probeTimeTrackerMonitor({auth,api:db,boardId,
+  const result=await timeTrackerUi.read().probeTimeTrackerMonitor({auth,api:db,boardId,
    bootstrapEligible:state.roleVerified===true});
   if(run===state.ttMonitorRunId&&seq===routeSerial&&
      state.view==='board'&&state.ttView==='monitor'&&state.boardId===boardId&&
@@ -9010,9 +9062,12 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
  }
  if(preserveCurrent)renderBackground();else render();
  try{
-  const result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
+  // This route (or compatible Finance view) has already passed its existing
+  // access gate. Fetch presentation concurrently with the existing signed read.
+  const [presentation,result]=await Promise.all([prepareFundTrackerPresentation(),fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
    includeAllCompanies:state.frtFinanceView==='tracker',includeOpex:state.frtFinanceView==='opex',opexRange:state.frtOpexRange||null,
-   registerLimit:frtRegisterLimit(searchQuery)});
+   registerLimit:frtRegisterLimit(searchQuery)})]);
+  if(!presentation)return;
   if(runId===state.frtFinanceRunId&&seq===routeSerial&&auth.isSignedIn&&
      state.context?.user_id===identity&&state.context?.workspace_id===workspace){
    const detailStillAuthorized=result?.status==='PASS'&&result.role===state.frtFinance?.role;
@@ -9233,23 +9288,26 @@ async function openPendingNativeSearchRecord(boardId){
  const module=auxiliary?{name:auxiliary.name}:
   BOARD_MODULES.find(item=>item.key===pending.applicationId);
  const current=()=>pendingNativeSearchSelection===pending&&serial===routeSerial&&auth.isSignedIn&&auth.userId===userId&&
-  state.context?.user_id===userId&&state.context?.workspace_id===workspaceId&&
+  state.context?.user_id===userId&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending&&
   (auxiliary?state.view===auxiliary.view&&state.boardId===null:
    state.view==='board'&&state.boardId===boardId&&state.board?.board?.id===boardId&&state.board?.board?.name===module?.name);
  if(!current()){if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;return;}
  try{
+  const {readNativeSearchRecordDetail,renderNativeSearchRecordDetail}=await nativeSearchProvider.prepare();
+  if(!current()){if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;return;}
   const record=await readNativeSearchRecordDetail({applicationId:pending.applicationId,
    recordId:pending.recordId,navigationScope:pending.navigationScope,auth,api:db,workspaceId});
   if(!current()){if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;return;}
-  showNativeSearchRecord(record,module?.name);
+  showNativeSearchRecord(record,module?.name,renderNativeSearchRecordDetail);
   if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;
  }catch(error){
+  const stillCurrent=current();
   if(pendingNativeSearchSelection===pending)pendingNativeSearchSelection=null;
-  if(current())notice(error);
+  if(stillCurrent)notice(error);
  }
 }
 
-function showNativeSearchRecord(record,applicationName,{toolTraceability=false,employeeEvaluation=false}={}){
+function showNativeSearchRecord(record,applicationName,renderNativeSearchRecordDetail,{toolTraceability=false,employeeEvaluation=false}={}){
   if(!record||typeof record!=='object'||Array.isArray(record))throw new Error('The native record is unavailable.');
   const title=record.ticket?.ticket_number||record.ticket?.subject||record.displayName||record.title||
    record.name||record.reference||record.po_number||record.payload?.name||record.payload?.assetTag||
@@ -9289,13 +9347,15 @@ async function openSavedApplicationRecord(selection,applicationId){
   if(!current())return;
   if(!board||!await db.allowed(board.id,'view'))throw new ApiError('Board view access changed.',403);
   if(!current())return;
+  const {readNativeSearchRecordDetail,renderNativeSearchRecordDetail}=await nativeSearchProvider.prepare();
+  if(!current())return;
   const record=await readNativeSearchRecordDetail({
    applicationId,recordId,navigationScope:scope,auth,api:db,workspaceId
   });
   if(!current())return;
   state.loading=false;
   render();
-  showNativeSearchRecord(record,applicationName,{toolTraceability:!evaluation,employeeEvaluation:evaluation});
+  showNativeSearchRecord(record,applicationName,renderNativeSearchRecordDetail,{toolTraceability:!evaluation,employeeEvaluation:evaluation});
  }catch(error){
   if(!current())return;
   state.loading=false;
@@ -9629,7 +9689,11 @@ async function onRoute(){
    history.replaceState(null,'',location.pathname+location.search+tradeLinkRoute.canonicalHash);
   const routeRead=beginApplicationRouteRead('TradeLink');
   let tradeLinkContext;
-  try{tradeLinkContext=await db.nativeApplicationBoardContext('tradelink');}
+  try{
+   [tradeLinkContext]=await Promise.all([
+    db.nativeApplicationBoardContext('tradelink'),prepareTradeLinkRouteUi()
+   ]);
+  }
   catch(error){
    if(!finishApplicationRouteRead(routeRead))return;
    routeSerial++;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
@@ -9753,6 +9817,9 @@ async function onRoute(){
  if(parts[0]==='time-tracker'){
   state.ttStandalone=true;state.view='time-tracker';state.ttAttendance=null;
   const routeRead=beginApplicationRouteRead('TimeTracker');
+  // Fetch presentation code alongside the existing signed route reads.
+  void timeTrackerUi.prepare();
+  if(parseTimeTrackerSectionRoute(hash)==='leave')void loadTimeTrackerLeaveUi().catch(()=>{});
   let timeTrackerContext;
   try{timeTrackerContext=await db.nativeApplicationBoardContext('time-tracker');}
   catch(error){
@@ -10527,7 +10594,7 @@ async function openFRTCompanyProfileDialog(initialCompanyCode){
  let companyCode=companies.some(company=>company.code===initialCompanyCode)
   ?initialCompanyCode:companies[0].code;
  const view=openFRTCollabPanel('Manage Companies',
-  renderFRTCompanyManagementTabs(companies,companyCode),{editor:true});
+  fundTrackerPresentation.renderFRTCompanyManagementTabs(companies,companyCode),{editor:true});
  const host=view.querySelector('[data-frt-panel-body]');
  const editorHost=host?.querySelector('[data-frt-company-profile-editor]');
  const current=()=>frtPanelIsCurrent(view,{seq,workspaceId,boardId,userId});
@@ -10574,7 +10641,7 @@ async function openFRTCompanyProfileDialog(initialCompanyCode){
  });
  const bindProfileEditor=()=>{
   const form=editorHost.querySelector('[data-frt-company-profile-form]');
-  hydrateFRTCompanyProfileForm(form,profile);
+  fundTrackerPresentation.hydrateFRTCompanyProfileForm(form,profile);
   const status=editorHost.querySelector('[data-frt-company-profile-status]');
   const submit=editorHost.querySelector('[data-frt-company-profile-save]');
   const logoInput=form.querySelector('[name="companyLogo"]');
@@ -10653,7 +10720,7 @@ async function openFRTCompanyProfileDialog(initialCompanyCode){
    });
    if(!current()||loadSerial!==profileLoadSerial)return;
    profile=loaded;
-   editorHost.innerHTML=renderFRTCompanyProfileEditor(profile);
+   editorHost.innerHTML=fundTrackerPresentation.renderFRTCompanyProfileEditor(profile);
    bindProfileEditor();
   }catch(error){
    if(current()&&loadSerial===profileLoadSerial)
@@ -10696,13 +10763,13 @@ async function openFRTVoucherDialog(requestId,request){
    expectedRole,expectedVoucher:request.voucher,expectedTitle:request.title,allowedRequestIds});
   if(!current())return;
   let voucher=result.voucher;
-  host.innerHTML=renderFRTVoucherDocument(voucher);void enhanceFRTVoucherPresentation(host);
+  host.innerHTML=fundTrackerPresentation.renderFRTVoucherDocument(voucher);void fundTrackerPresentation.enhanceFRTVoucherPresentation(host);
   fundTracker.mountAccountingEditor({host,api:db,workspaceId,requestId,getVoucher:()=>voucher,onSaved:async()=>{
    const fresh=await readVoucher({auth,api:db,workspaceId,requestId,companyCode,expectedRole,
     expectedVoucher:request.voucher,expectedTitle:request.title,
     allowedRequestIds});
    if(!current())return null;
-   voucher=fresh.voucher;revokePreview();host.innerHTML=renderFRTVoucherDocument(voucher);void enhanceFRTVoucherPresentation(host);
+   voucher=fresh.voucher;revokePreview();host.innerHTML=fundTrackerPresentation.renderFRTVoucherDocument(voucher);void fundTrackerPresentation.enhanceFRTVoucherPresentation(host);
    return voucher;
   }});
   const controls=()=>[...host.querySelectorAll('[data-frt-voucher-preview],[data-frt-voucher-download],[data-frt-voucher-print],[data-frt-voucher-reprint]')];
@@ -15508,12 +15575,12 @@ async function action(name,button){
   if(state.view!=='board'||state.tab!=='attendance'||
      state.ttView!=='calendar'||state.ttBusy||
      state.ttAttendance?.status!=='VERIFIED_READ')return;
-  const current=state.ttCalendarMonth||timeTrackerCalendarMonth();
+  const current=state.ttCalendarMonth||timeTrackerUi.read().timeTrackerCalendarMonth();
   if(name==='tt-calendar-today'){
-   state.ttCalendarMonth=timeTrackerCalendarMonth();
+   state.ttCalendarMonth=timeTrackerUi.read().timeTrackerCalendarMonth();
    state.ttCalendarSelectedDay='';
   }else if(name==='tt-calendar-prev'||name==='tt-calendar-next'){
-   state.ttCalendarMonth=shiftTimeTrackerCalendarMonth(current,
+   state.ttCalendarMonth=timeTrackerUi.read().shiftTimeTrackerCalendarMonth(current,
     name==='tt-calendar-prev'?-1:1);
    state.ttCalendarSelectedDay='';
   }else{
@@ -15741,22 +15808,22 @@ async function action(name,button){
    const step=name==='tt-hours-week-prev'?-1:1;
    const candidate=state.ttHoursWeekOffset+step;
    if(Math.abs(candidate)>104)return;
-   timeTrackerMyHoursWeek(candidate);
+   timeTrackerUi.read().timeTrackerMyHoursWeek(candidate);
    state.ttHoursWeekOffset=candidate;
   }
   if(name==='tt-hours-month-current'){
-   state.ttHoursMonth=timeTrackerCalendarMonth();
+   state.ttHoursMonth=timeTrackerUi.read().timeTrackerCalendarMonth();
    state.ttHoursSelectedDay='';
   }
   if(name==='tt-hours-month-prev'||name==='tt-hours-month-next'){
-   const current=state.ttHoursMonth||timeTrackerCalendarMonth();
-   const next=shiftTimeTrackerCalendarMonth(current,
+   const current=state.ttHoursMonth||timeTrackerUi.read().timeTrackerCalendarMonth();
+   const next=timeTrackerUi.read().shiftTimeTrackerCalendarMonth(current,
     name==='tt-hours-month-prev'?-1:1);
    state.ttHoursMonth=next;state.ttHoursSelectedDay='';
   }
   if(name==='tt-hours-day'){
    const day=button.dataset.day||'';
-   const current=state.ttHoursMonth||timeTrackerCalendarMonth();
+   const current=state.ttHoursMonth||timeTrackerUi.read().timeTrackerCalendarMonth();
    if(!/^\d{4}-(0[1-9]|1[0-2])-([0-3]\d)$/.test(day)||
       !day.startsWith(current+'-'))return;
    const date=new Date(day+'T00:00:00.000Z');
@@ -16948,13 +17015,13 @@ async function action(name,button){
       state.frtFinance?.companyCode===target.viewCompanyCode&&state.frtFinance?.role===role&&
       resolveFRTRequestActionScope(state.frtFinance,requestId)?.companyCode===companyCode;
     try{
-     const snapshot={...validateFRTEditSnapshot(await db.rpc('frt_edit_request_snapshot',args),scope),onBehalfOf:selected.onBehalfOf||''};
+     const snapshot={...fundTrackerPresentation.validateFRTEditSnapshot(await db.rpc('frt_edit_request_snapshot',args),scope),onBehalfOf:selected.onBehalfOf||''};
      if(!current()||modal)return;
      if(role==='REQUESTOR'&&!snapshot.canEditFinancial)throw new Error('Request is no longer eligible for editing.');
      const wizardHost=await prepareFundTrackerRequestWizard();
      if(!current()||modal)return;
      const body='<p class="note">Editing '+e(snapshot.voucherNumber)+'. The existing company, request date and voucher number are retained.</p>'+
-      renderFRTRequestWizard({companies:report.companies,requestDate:snapshot.requestDate,editing:true,filingStatus:snapshot.filingStatus});
+      fundTrackerPresentation.renderFRTRequestWizard({companies:report.companies,requestDate:snapshot.requestDate,editing:true,filingStatus:snapshot.filingStatus});
      let uncertain=false;
      openModal('Edit Fund Request',body,async form=>{
       if(!current()||uncertain)throw new ApiError('Request changed or save outcome is uncertain. Reopen the edit form.',409);
@@ -16963,9 +17030,9 @@ async function action(name,button){
         expectedDate:snapshot.dateNeeded,nextDate:String(form.get('dateNeeded')||''),listedRequestIds:target.listedRequestIds});
       }else{
        ensurePoExpenseReferenceReady(modal);
-       const payload=collectFRTEditPayload(form,modal,snapshot);
+       const payload=fundTrackerPresentation.collectFRTEditPayload(form,modal,snapshot);
        uncertain=true;
-       const receipt=validateFRTEditSnapshot(await db.rpc(Object.hasOwn(payload,'onBehalfOf')?'frt_revise_request':'frt_edit_request_cas',{...args,
+       const receipt=fundTrackerPresentation.validateFRTEditSnapshot(await db.rpc(Object.hasOwn(payload,'onBehalfOf')?'frt_revise_request':'frt_edit_request_cas',{...args,
         p_expected_revision:snapshot.revision,p_payload:payload}),scope);
        if(receipt.ok!==true||receipt.dateNeeded!==payload.dateNeeded||receipt.description!==payload.description.trim()||
           (Object.hasOwn(payload,'poExpenseNumber')&&(
@@ -16976,10 +17043,10 @@ async function action(name,button){
       await loadFRTFinance(target.viewCompanyCode);
      },{submitLabel:'Save Changes',successMessage:'Selected fund request updated.'});
      mountPreparedFundTrackerRequestWizard(modal,wizardHost);
-     if(!hydrateFRTEditWizard(modal,snapshot,report.companies)){
+     if(!fundTrackerPresentation.hydrateFRTEditWizard(modal,snapshot,report.companies)){
       modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the selected request.');return;
      }
-     enhanceFRTRequestWizard(modal);
+     fundTrackerPresentation.enhanceFRTRequestWizard(modal);
      const editView=modal;
      void mountFRTPoExpensePicker(editView,{api:db,workspaceId,editable:snapshot.canEditFinancial,isCurrent:()=>modal===editView&&current()});
     }catch(error){notice(error);}
@@ -17010,12 +17077,12 @@ async function action(name,button){
        allowedRequestIds:target.listedRequestIds});
       if(seq!==routeSerial||auth.userId!==actor||state.context?.workspace_id!==workspaceId||
          state.frtFinance!==report||state.tab!=='finance'||modal)return;
-      repeatDraft=buildFRTRepeatDraft(result.voucher,requestDate);
+      repeatDraft=fundTrackerPresentation.buildFRTRepeatDraft(result.voucher,requestDate);
       if(!repeatDraft){toast('Request cannot be repeated from the available voucher details.');return;}
      }catch(error){notice(error);return;}
     }
     body=(repeating?'<p class="note">Review a new request based on the selected voucher. Choose a new date needed and destination account. Your original request and any saved draft are unchanged.</p>':'')+
-     renderFRTRequestWizard({companies:state.frtFinance.companies,
+     fundTrackerPresentation.renderFRTRequestWizard({companies:state.frtFinance.companies,
      selectedCompany:companyCode,requestDate});
    }else if(section==='activity'){
     title='Activity Log';
@@ -17027,10 +17094,10 @@ async function action(name,button){
      const archive=await fundTracker.loadArchive({auth,api:db,
       workspaceId:state.context?.workspace_id,companyCode,
       expectedRole:state.frtFinance.role});
-     body=renderFRTArchive({...archive,
+     body=fundTrackerPresentation.renderFRTArchive({...archive,
       canRestore:archive.requests.some(row=>row.amount!==undefined)?FRT_FINANCE_ROLES.includes(state.frtFinance.role):state.frtFinance.role==='GENERAL_MANAGER'});
     }catch(error){
-     body=renderFRTArchive({companyCode,error:error?.message||'Archive history unavailable.'});
+     body=fundTrackerPresentation.renderFRTArchive({companyCode,error:error?.message||'Archive history unavailable.'});
     }
    }else if(section==='discussion'){
     title='Discussion';
@@ -17042,9 +17109,9 @@ async function action(name,button){
    if(section==='new'||repeating){
     const workspaceId=state.context?.workspace_id,boardId=state.boardId;
     const actor=auth.userId,role=state.frtFinance.role,seq=routeSerial;
-    const draftStorage=getFRTBrowserStorage();
-    const draftStore=createFRTRequestDraftStore({storage:draftStorage,workspaceId,userId:actor});
-    const duplicateGuard=createFRTDuplicateGuard({storage:draftStorage,workspaceId,userId:actor});
+    const draftStorage=fundTrackerPresentation.getFRTBrowserStorage();
+    const draftStore=fundTrackerPresentation.createFRTRequestDraftStore({storage:draftStorage,workspaceId,userId:actor});
+    const duplicateGuard=fundTrackerPresentation.createFRTDuplicateGuard({storage:draftStorage,workspaceId,userId:actor});
     let duplicateConfirmed=false,draftController=null;
     const previousModal=modal;
     const wizardHost=await prepareFundTrackerRequestWizard();
@@ -17057,7 +17124,7 @@ async function action(name,button){
        state.frtFinance?.companyCode!==viewCompanyCode||state.frtFinance.role!==role)
       throw new ApiError('FRT company or session changed. Reopen request creation.',409);
      ensurePoExpenseReferenceReady(modal);
-     const payload=collectFRTWizardRequest(form);
+     const payload=fundTrackerPresentation.collectFRTWizardRequest(form);
      if(!state.frtFinance.companies.some(c=>c.code===payload.companyCode))
       throw new ApiError('Choose an authorized FRT company.',403);
      if(!duplicateConfirmed&&duplicateGuard.isRecentDuplicate(payload)){
@@ -17097,16 +17164,16 @@ async function action(name,button){
     },{submitLabel:'Submit Request',
      successMessage:'Fund request saved with Not Filed status.'});
     mountPreparedFundTrackerRequestWizard(modal,wizardHost);
-    const wizard=enhanceFRTRequestWizard(modal);
+    const wizard=fundTrackerPresentation.enhanceFRTRequestWizard(modal);
     if(repeating){
      // Keep any unrelated autosaved New Fund Request draft intact.
-     if(!restoreFRTWizardDraft(modal,repeatDraft,{companies:state.frtFinance.companies})){
+     if(!fundTrackerPresentation.restoreFRTWizardDraft(modal,repeatDraft,{companies:state.frtFinance.companies})){
       modal.querySelector('[data-dismiss]')?.click();toast('Could not prefill the repeated request.');return;
      }
      const status=modal.querySelector('[data-frt-draft-status]');
      if(status)status.textContent='Repeat request is not autosaved. Review and submit to create a separate voucher.';
     }else{
-     draftController=mountFRTRequestDraft(modal,{store:draftStore,
+     draftController=fundTrackerPresentation.mountFRTRequestDraft(modal,{store:draftStore,
       companies:state.frtFinance.companies,wizard});
     }
     const requestView=modal;
@@ -17120,7 +17187,7 @@ async function action(name,button){
     wizardForm?.addEventListener('input',resetDuplicateConfirmation);
     wizardForm?.addEventListener('change',resetDuplicateConfirmation);
     const recipientClient=fundTracker.recipients;
-    void mountFRTRecipientUI(modal,{client:recipientClient,scope:()=>({
+    void fundTrackerPresentation.mountFRTRecipientUI(modal,{client:recipientClient,scope:()=>({
      workspaceId:state.context?.workspace_id,
      companyCode:modal?.querySelector('[name=companyCode]')?.value||'',
      role:state.frtFinance?.role
@@ -17128,8 +17195,8 @@ async function action(name,button){
    }else if(section==='archive'){
     openModal(title,body,async()=>{},{submitLabel:'Close',successMessage:''});
     const archiveView=modal;
-    bindFRTArchiveControls(archiveView);
-    bindFRTArchiveRestore(archiveView,button=>{
+    fundTrackerPresentation.bindFRTArchiveControls(archiveView);
+    fundTrackerPresentation.bindFRTArchiveRestore(archiveView,button=>{
      if(modal===archiveView)void action(button.dataset.action,button).catch(notice);
     });
    }
@@ -17224,10 +17291,10 @@ async function action(name,button){
     if(!requestIds.length){out.textContent='Select at least one request.';return;}
     running=true;for(const field of form.elements)field.disabled=true;
     try{
-     const outcomes=await runFRTBulkApproval({auth,api:db,workspaceId,companyCode,role,allowedRequestIds,requestIds,requestCompanies,reference:String(fields.get('reference')||''),action:String(fields.get('action')),remarks:String(fields.get('remarks')||''),isCurrent:current});
+     const outcomes=await fundTrackerPresentation.runFRTBulkApproval({auth,api:db,workspaceId,companyCode,role,allowedRequestIds,requestIds,requestCompanies,reference:String(fields.get('reference')||''),action:String(fields.get('action')),remarks:String(fields.get('remarks')||''),isCurrent:current});
      if(!current())return;
      out.innerHTML='<ul>'+outcomes.map(item=>'<li>'+e(rows.find(row=>row.requestId===item.requestId)?.voucher||item.requestId)+': '+e(item.status)+'</li>').join('')+'</ul><p>Uncertain outcomes must be checked, not retried automatically.</p>';
-     const refreshed=await refreshFRTBulkResults(()=>loadFRTFinance(companyCode),()=>state.frtFinance?.status==='PASS'&&state.frtFinance.companyCode===companyCode);
+     const refreshed=await fundTrackerPresentation.refreshFRTBulkResults(()=>loadFRTFinance(companyCode),()=>state.frtFinance?.status==='PASS'&&state.frtFinance.companyCode===companyCode);
      if(current())out.insertAdjacentHTML('beforeend',refreshed?'<p>Register refreshed. Review current stages before another operation.</p>':'<p role="alert">Register refresh unavailable. Financial outcomes above remain unchanged. Refresh manually before another operation.</p>');
     }catch(error){if(current())out.textContent=error.message||'Bulk approval unavailable.';}
    });
@@ -17244,7 +17311,7 @@ async function action(name,button){
    const selectionCurrent=()=>modal===selectionModal&&seq===routeSerial&&
     state.boardId===boardId&&state.tab==='finance'&&auth.userId===actor&&
     state.context?.workspace_id===workspaceId&&state.frtFinance?.companyCode===companyCode;
-   openModal('Select requests for batch liquidation',renderFRTBatchSelection(requests,companyCode),async form=>{
+   openModal('Select requests for batch liquidation',fundTrackerPresentation.renderFRTBatchSelection(requests,companyCode),async form=>{
     if(!selectionCurrent())throw new ApiError('FRT session or company changed. Reopen batch liquidation.',409);
     const selectedIds=[...new Set(form.getAll('requestIds').map(value=>String(value)))];
     if(!selectedIds.length)throw new ApiError('Select at least one request.',400);
@@ -17270,12 +17337,12 @@ async function action(name,button){
 
     const candidatesById=new Map(candidates.map(item=>[item.request.requestId,item]));
     const submissionKeys=new Map(candidates.map(item=>[item.request.requestId,crypto.randomUUID()]));
-    openModal('Batch Liquidate · '+companyCode,renderFRTBatchLiquidationForm(candidates,excluded),async()=>{
+    openModal('Batch Liquidate · '+companyCode,fundTrackerPresentation.renderFRTBatchLiquidationForm(candidates,excluded),async()=>{
      const batchCurrent=()=>modal===batchModal&&seq===routeSerial&&state.boardId===boardId&&
       state.tab==='finance'&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
       state.frtFinance?.companyCode===companyCode;
      if(!batchCurrent())throw new ApiError('FRT session or company changed. Reopen batch liquidation.',409);
-     const fields=collectFRTBatchLiquidationForm(batchModal);
+     const fields=fundTrackerPresentation.collectFRTBatchLiquidationForm(batchModal);
      if(!fields.length)throw new ApiError('Select at least one eligible request to submit.',400);
      const submissions=fields.map(item=>{
       const candidate=candidatesById.get(item.requestId);
@@ -17283,13 +17350,13 @@ async function action(name,button){
        throw new ApiError('A selected request is no longer part of this batch. Refresh and reopen.',409);
       return {...item,snapshot:candidate.snapshot,submissionKey:submissionKeys.get(item.requestId)};
      });
-     setFRTBatchLiquidationBusy(batchModal,true);
+     fundTrackerPresentation.setFRTBatchLiquidationBusy(batchModal,true);
      try{
       const outcome=await fundTracker.submitLiquidationBatch({
        workspaceId,allowedRequestIds,requests:submissions,
        shouldContinue:batchCurrent,
        onResult:result=>{
-        updateFRTBatchRequestStatus(batchModal,result);
+        fundTrackerPresentation.updateFRTBatchRequestStatus(batchModal,result);
        }
       });
       if(batchCurrent())await loadFRTFinance(companyCode);
@@ -17302,11 +17369,11 @@ async function action(name,button){
        );
       }
      }finally{
-      if(modal===batchModal)setFRTBatchLiquidationBusy(batchModal,false);
+      if(modal===batchModal)fundTrackerPresentation.setFRTBatchLiquidationBusy(batchModal,false);
      }
     },{submitLabel:'Submit All ('+candidates.length+')',successMessage:'All selected liquidations were saved and verified.'});
     const batchModal=modal;
-    enhanceFRTBatchLiquidationForm(batchModal,{downloadAttachment:async(requestId,attachmentId)=>{
+    fundTrackerPresentation.enhanceFRTBatchLiquidationForm(batchModal,{downloadAttachment:async(requestId,attachmentId)=>{
      const current=()=>modal===batchModal&&seq===routeSerial&&state.boardId===boardId&&
       state.tab==='finance'&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
       state.frtFinance?.companyCode===companyCode;
@@ -17339,12 +17406,12 @@ async function action(name,button){
       state.context?.workspace_id!==workspaceId)return;
    if(!snapshot.eligible){toast('This request is not eligible for liquidation.');break;}
    const submissionKey=crypto.randomUUID();
-   openModal('Submit fund liquidation',renderFRTLiquidationForm(snapshot),async()=>{
+   openModal('Submit fund liquidation',fundTrackerPresentation.renderFRTLiquidationForm(snapshot),async()=>{
     if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
        auth.userId!==actor||state.context?.workspace_id!==workspaceId||
        state.frtFinance?.companyCode!==companyCode)
      throw new ApiError('FRT session or company changed. Reopen liquidation.',409);
-    const fields=collectFRTLiquidationForm(liquidationModal);
+    const fields=fundTrackerPresentation.collectFRTLiquidationForm(liquidationModal);
     const controls=[...liquidationModal.querySelectorAll('input,textarea,button')].filter(control=>
      !control.disabled&&!control.matches('[type="submit"],[data-dismiss]'));
     controls.forEach(control=>control.disabled=true);
@@ -17355,7 +17422,7 @@ async function action(name,button){
     }finally{if(modal===liquidationModal)controls.forEach(control=>control.disabled=false);}
    },{submitLabel:'Submit liquidation',successMessage:'Liquidation saved and verified by signed readback.'});
    const liquidationModal=modal;
-   enhanceFRTLiquidationForm(liquidationModal,{downloadAttachment:async attachmentId=>{
+   fundTrackerPresentation.enhanceFRTLiquidationForm(liquidationModal,{downloadAttachment:async attachmentId=>{
     const current=()=>modal===liquidationModal&&seq===routeSerial&&state.boardId===boardId&&
      state.tab==='finance'&&auth.userId===actor&&state.context?.workspace_id===workspaceId&&
      state.frtFinance?.companyCode===companyCode;
@@ -17384,7 +17451,7 @@ async function action(name,button){
    const verificationReference=String(approvalCard?.querySelector('#frt-transfer-reference')?.value||'');
    const approvalRemarks=String(approvalCard?.querySelector('[data-frt-approval-remarks]')?.value||'');
    const remarksMarkup=code==='approve'||code==='transfer'?input('Approval notes (optional)','remarks',approvalRemarks,'text',false):'';
-   const fields=renderFRTActionReview({label:spec.label,title:existing.detail.title,
+   const fields=fundTrackerPresentation.renderFRTActionReview({label:spec.label,title:existing.detail.title,
     voucher:existing.detail.voucher,status:existing.detail.status,
     payloadMarkup:(spec.payload==='reason'?input('Reason','reason'):
       spec.payload==='reference'?input('Verification reference (optional)','reference',verificationReference,'text',false):'')+remarksMarkup});
@@ -17444,7 +17511,7 @@ async function action(name,button){
   }
   if(!row){toast('This request is no longer available. Refresh the list.');break;}
   if(!canDeleteFRTRequest(row)){toast('This request cannot be deleted.');break;}
-  openModal(active?'Delete Request':'Permanently Remove',renderFRTActionReview({label:active?'Delete Request':'Permanently remove from Archive Storage',title:row.title,voucher:row.voucher,status:row.status,
+  openModal(active?'Delete Request':'Permanently Remove',fundTrackerPresentation.renderFRTActionReview({label:active?'Delete Request':'Permanently remove from Archive Storage',title:row.title,voucher:row.voucher,status:row.status,
     note:'This permanently erases the request, its attachments and comments, and takes it out of OPEX Analytics. It cannot be undone.'+(active&&FRT_FINANCE_ROLES.includes(role)?' To keep a recoverable copy, use Archive Request instead.':''),
     payloadMarkup:'<div class="field"><label for="frt-delete-reason">Reason</label><input id="frt-delete-reason" name="reason" required minlength="3" maxlength="500" autocomplete="off" placeholder="e.g., Wrong amount entered"></div>'}),async form=>{
    if(seq!==routeSerial||auth.userId!==actor||state.context?.workspace_id!==workspaceId)throw new ApiError('The view changed. Open the request again.',409);
@@ -17461,13 +17528,13 @@ async function action(name,button){
   const workspaceId=state.context?.workspace_id,actor=auth.userId,seq=routeSerial,viewCompanyCode=state.frtFinance.companyCode;
   const now=new Date(),requestDate=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
   let run=null,key='',keyedRows=null;
-  openModal('Bulk Import Fund Requests',renderFRTBulkImport(),async()=>{
+  openModal('Bulk Import Fund Requests',fundTrackerPresentation.renderFRTBulkImport(),async()=>{
    if(seq!==routeSerial||auth.userId!==actor||state.context?.workspace_id!==workspaceId)throw new ApiError('The view changed. Open Bulk Import again.',409);
    const receipt=await run();
    await loadFRTFinance(viewCompanyCode);
    toast(receipt.imported+(receipt.imported===1?' fund request':' fund requests')+' imported and pending approval.');
   },{submitLabel:'Import 0 Requests',submitDisabled:true,successMessage:''});
-  run=bindFRTBulkImport(modal,{companies:state.frtFinance.companies,requestDate,onImport:(rows,allowDuplicates)=>{
+  run=fundTrackerPresentation.bindFRTBulkImport(modal,{companies:state.frtFinance.companies,requestDate,onImport:(rows,allowDuplicates)=>{
    // One key per file: if the reply is lost, sending it again returns the first result.
    if(keyedRows!==rows){key=crypto.randomUUID();keyedRows=rows;}
    return fundTracker.importRequests({workspaceId,importKey:key,rows,allowDuplicates});
@@ -17498,7 +17565,7 @@ async function action(name,button){
   if(!scope||modal||!(scope.row.canArchive===true||scope.role==='GENERAL_MANAGER'))return;
   if(scope.row.canArchive===true){
    const actor=auth.userId,workspace=state.context?.workspace_id,route=routeSerial;
-   openModal('Archive Request',renderFRTActionReview({label:'Archive Request',title:scope.row.title,voucher:scope.row.voucher,status:scope.row.status,
+   openModal('Archive Request',fundTrackerPresentation.renderFRTActionReview({label:'Archive Request',title:scope.row.title,voucher:scope.row.voucher,status:scope.row.status,
      note:'The request moves to Archive Storage with its voucher, liquidation and activity history. It still counts in OPEX Analytics and can be recovered.'}),async()=>{
     if(route!==routeSerial||auth.userId!==actor||state.context?.workspace_id!==workspace)throw new ApiError('The view changed. Open the request again.',409);
     await fundTracker.archiveRequest({workspaceId:workspace,requestId});
@@ -17522,7 +17589,7 @@ async function action(name,button){
    if(!spec||existing.status!=='PASS'||!existing.detail.workflow.some(w=>w.code==='archive'&&w.candidate)){
     toast('Archive is unavailable for this request.');break;
    }
-   const fields=renderFRTActionReview({label:spec.label,title:existing.detail.title,
+   const fields=fundTrackerPresentation.renderFRTActionReview({label:spec.label,title:existing.detail.title,
     voucher:existing.detail.voucher,status:existing.detail.status,
     payloadMarkup:spec.payload==='reason'?input('Reason','reason'):''});
    openModal('Confirm FRT financial action',fields,async form=>{
@@ -17677,7 +17744,7 @@ async function action(name,button){
        state.frtFinance?.companyCode!==companyCode)
      throw new ApiError('FRT session or company changed. Reopen reminders.',409);
     const outcome=await fundTracker.sendLiquidationReminders({workspaceId,companyCode,role,requestIds,allowedRequestIds});
-    toast(frtReminderSummary(outcome));
+    toast(fundTrackerPresentation.frtReminderSummary(outcome));
     await loadFRTFinance(companyCode);
    },{submitLabel:'Send reminders',successMessage:''});
    break;
@@ -20870,9 +20937,9 @@ startSearchExperience(document.body);
 startTimeTrackerLogColumnResize(root);
 globalSearchController=startGlobalSearch({
  root:document.body,
- getScope:()=>auth.isSignedIn&&state.context?{
-  userId:state.context.user_id,workspaceId:state.context.workspace_id
- }:null,
+ getScope:globalSearchSignedScope,
+ // Fetch only code while the opened palette displays its local navigation.
+ onOpen:()=>{void nativeSearchProvider.prepare().catch(()=>{});},
  getNavigation:()=>{
   const registered=navigationApplications();
   const applications=registered.map(application=>({
@@ -20913,11 +20980,13 @@ globalSearchController=startGlobalSearch({
   return [...state.boards,...archived].filter(board=>!nativeIds.has(board.id));
  },
  searchRecords:async(query)=>{
+  const scope=globalSearchSignedScope();
+  if(!scope)return [];
   const [workspace,native]=await Promise.allSettled([
    db.searchWorkspaceContent(query,40),
-   nativeSearchRegistry.search(query,{userId:state.context?.user_id,
-    workspaceId:state.context?.workspace_id})
+   nativeSearchProvider.search(query,scope)
   ]);
+  if(!globalSearchScopeCurrent(scope))return [];
   const rows=workspace.status==='fulfilled'?workspace.value.filter(row=>row.board_id!==WORK_MANAGEMENT_BOARD_IDS.toolbox):[];
   if(native.status==='fulfilled')rows.push(...native.value.results);
   if(workspace.status==='rejected'&&native.status==='rejected')

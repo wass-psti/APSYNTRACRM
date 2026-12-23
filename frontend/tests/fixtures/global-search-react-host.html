@@ -17,6 +17,7 @@
     <button id="other-control" type="button">Other control</button>
     <script type="module">
       import { startGlobalSearch } from "../../global-search.js";
+      import { createLazyNativeSearchProvider } from "../../global-search-native-loader.js";
 
       const boardId = "10000000-0000-4000-8000-000000000001";
       const board = {
@@ -25,32 +26,54 @@
         description: "Pump repair and service",
         status: "active",
       };
+      const scope = { userId: "test-user", workspaceId: "test-workspace" };
+      window.__globalSearchProviderReads = 0;
+      const nativeProvider = createLazyNativeSearchProvider({
+        loadModule: () => import("../../global-search-native-apps.js"),
+        // This browser presentation fixture uses synthetic records, not live RPCs.
+        createRegistry: (module) => {
+          if (typeof module.createAuxiliaryNativeSearchAdapters !== "function")
+            throw new Error("Native search provider did not load");
+          return {
+            search: async (query) => {
+              window.__globalSearchProviderReads += 1;
+              return {
+                results: query.includes("pump")
+                  ? [{
+                      native: true,
+                      id: "intracom:pump-1",
+                      title: "Pump maintenance request",
+                      subtitle: "IntraCom",
+                      href: "#/intracom",
+                      score: 1,
+                      application: "IntraCom",
+                      applicationId: "intracom",
+                      recordType: "Request",
+                      recordId: "pump-1",
+                    }]
+                  : [],
+              };
+            },
+          };
+        },
+        isCurrent: (candidate) =>
+          candidate.userId === scope.userId &&
+          candidate.workspaceId === scope.workspaceId,
+      });
       window.__globalSearchErrorCount = 0;
       window.__globalSearchNavigated = null;
       window.__globalSearchController = startGlobalSearch({
         root: document.body,
-        getScope: () => ({
-          userId: "test-user",
-          workspaceId: "test-workspace",
-        }),
+        getScope: () => scope,
+        onOpen: () => { void nativeProvider.prepare().catch(() => {}); },
         getBoards: async () => [board],
         searchRecords: async (query) => {
           if (query === "error")
             throw new Error("synthetic record search failure");
-          if (!query.includes("pump")) return [];
+          const native = await nativeProvider.search(query, scope);
+          if (!query.includes("pump")) return native.results;
           return [
-            {
-              native: true,
-              id: "intracom:pump-1",
-              title: "Pump maintenance request",
-              subtitle: "IntraCom",
-              href: "#/intracom",
-              score: 1,
-              application: "IntraCom",
-              applicationId: "intracom",
-              recordType: "Request",
-              recordId: "pump-1",
-            },
+            ...native.results,
             {
               board_id: boardId,
               board_name: "Pump Maintenance",

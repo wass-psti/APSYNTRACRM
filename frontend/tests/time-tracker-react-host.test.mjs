@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   createTimeTrackerReactHostSync,
+  createTimeTrackerUiLoader,
   TIMETRACKER_REACT_HOST_MARKUP,
 } from "../time-tracker-react-host.js";
 
@@ -247,4 +248,50 @@ test("failed bundle loads fall back to native TimeTracker markup", async () => {
   } finally {
     console.error = previousError;
   }
+});
+
+test("TimeTracker code loads only when requested and deduplicates in-flight routes", async () => {
+  let count = 0;
+  let finish;
+  const expected = { renderTimeTrackerNative() {} };
+  const loader = createTimeTrackerUiLoader(() => {
+    count++;
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  assert.equal(loader.read(), undefined);
+  assert.equal(count, 0);
+  const first = loader.prepare();
+  assert.equal(loader.prepare(), first);
+  await Promise.resolve();
+  assert.equal(count, 1);
+  assert.equal(loader.read(), undefined);
+  finish(expected);
+  assert.equal(await first, expected);
+  assert.equal(loader.read(), expected);
+  assert.equal(await loader.prepare(), expected);
+  assert.equal(count, 1);
+});
+
+test("a failed or abandoned load does not retain a failed TimeTracker presentation", async () => {
+  let count = 0;
+  const expected = { renderTimeTrackerNative() {} };
+  const loader = createTimeTrackerUiLoader(() => {
+    if (++count === 1) throw new Error("Unavailable code");
+    return expected;
+  });
+  await assert.rejects(loader.prepare(), /Unavailable code/);
+  assert.equal(loader.read(), undefined);
+  assert.equal(await loader.prepare(), expected);
+  assert.equal(count, 2);
+});
+
+test("the route-owned module exposes the actual Clock, Log, OT, Reports and section renderer", async () => {
+  const presentation = await createTimeTrackerUiLoader().prepare();
+  assert.equal(typeof presentation.renderTimeTrackerNative, "function");
+  assert.equal(typeof presentation.syncTimeTrackerClockView, "function");
+  assert.equal(typeof presentation.probeTimeTrackerMonitor, "function");
+  assert.equal(typeof presentation.timeTrackerCalendarMonth, "function");
+  assert.equal(typeof presentation.timeTrackerMyHoursWeek, "function");
 });

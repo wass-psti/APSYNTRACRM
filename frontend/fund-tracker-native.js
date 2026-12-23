@@ -30,14 +30,14 @@ import {
 } from "./frt-collaboration.js";
 import { loadFRTArchive, restoreFRTRequest } from "./frt-archive.js?v=cp-frt-wizard-navigation-03a-20261217";
 import { archiveFRTRequest, deleteFRTRequest, importFRTRequests } from "./frt-request-controls.js";
-import { loadFRTVoucher, runFRTVoucherRead } from "./frt-voucher.js";
+import { loadFRTVoucher, runFRTVoucherRead } from "./frt-voucher.js?v=cp-frt-profile-identity-01-20261223";
 import { loadFRTRequestDetailReadOnly } from "./frt-finance-workflow.js";
 import { createFRTICObligation, recordFRTICSettlement } from "./frt-intercompany-client.js";
 import {
   loadFRTCompanyProfile,
   saveFRTCompanyProfileWithLogo,
   loadFRTCompanyLogoDataUrl,
-} from "./frt-company-profile.js?v=cp-frt-company-management-01a-20261216";
+} from "./frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a-cp-frt-profile-identity-01-20261223";
 import { mountFRTAccountingEditor } from "./frt-accounting.js";
 import { FRTRecipientClient } from "./frt-recipient-client.js";
 
@@ -48,9 +48,9 @@ export {
   projectFRTAccountingSnapshot,
   validateFRTAccountingLines,
 } from "./frt-accounting.js";
-export { projectFRTCompanyProfile } from "./frt-company-profile.js";
+export { projectFRTCompanyProfile } from "./frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a-cp-frt-profile-identity-01-20261223";
 export { projectFRTWorkflowProgress } from "./frt-workflow-progress.js";
-export { projectFRTVoucherSnapshot } from "./frt-voucher.js";
+export { projectFRTVoucherSnapshot } from "./frt-voucher.js?v=cp-frt-profile-identity-01-20261223";
 export { validateFRTReceipts } from "./frt-liquidation.js";
 export { describeFRTBankExecution } from "./frt-bank-execution.js";
 export { projectFRTRequestDetail } from "./frt-finance-workflow.js";

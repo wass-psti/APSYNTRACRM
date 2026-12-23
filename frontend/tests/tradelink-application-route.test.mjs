@@ -54,7 +54,8 @@ test('TradeLink renderer and document actions use canonical standalone URLs',()=
  const draft=readFileSync('frontend/tradelink-draft-workspace.js','utf8');
  assert.ok(renderer.includes("tradeLinkApplicationHref('drafts/'+m.key)"));
  assert.match(renderer,/const base=TRADELINK_APPLICATION_ROUTE/);
- assert.ok(draft.includes("tradeLinkApplicationHref('drafts/edit/'+documentId)"));
+ const draftState=readFileSync('frontend/tradelink-draft-state.js','utf8');
+ assert.ok(draftState.includes("tradeLinkApplicationHref('drafts/edit/'+documentId)"));
  assert.match(draft,/tradeLinkApplicationHref\('documents'\)/);
  assert.match(draft,/tradeLinkApplicationHref\('drafts\/quotation'\)/);
 });

@@ -165,7 +165,8 @@ test('wizard styling and modal integration remain scoped to FRT',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
   const index=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
   assert.match(index,/frontend\/app\.js\?v=[^"]*cp-ft-dropdown-01a-department-restore-20261209/);
-  assert.match(app,/frt-request-wizard\.js\?v=cp-ft-dropdown-01a-department-restore-20261209/);
+  const presentation=readFileSync(new URL('../fund-tracker-presentation.js',import.meta.url),'utf8');
+  assert.match(presentation,/frt-request-wizard\.js\?v=cp-ft-dropdown-01a-department-restore-20261209/);
  assert.match(css,/\.frt-wizard-backdrop \.frt-wizard-modal/);
  assert.match(css,/\.frt-wizard-page\[hidden\]/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);

@@ -14,14 +14,15 @@ test('TradeLink approval-free release uses consistent browser asset identities',
  // CP-TL-RICH-DESC-ALL-01: the shared item description editor reaches browsers
  // only when the importers of its module carry a new address.
  const descriptionRelease='-cp-tl-rich-desc-all-01-20261223';
+ const routeRelease='-cp-crm-route-loading-tl-20261223';
  const imports=[
   ['index.html','./frontend/app.js'],
-  ['frontend/app.js','./tradelink-ui.js',selection+'-'+longRelease],
-  ['frontend/app.js','./tradelink-draft-workspace.js',snapshotRelease+'-'+longRelease+descriptionRelease],
+  ['frontend/app.js','./tradelink-ui.js',selection+'-'+longRelease+routeRelease],
+  ['frontend/app.js','./tradelink-draft-workspace.js',snapshotRelease+'-'+longRelease+descriptionRelease+routeRelease],
   ['frontend/app.js','./tradelink-native.js',snapshotRelease+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01'],
   ['frontend/app.js','./tradelink-saved-document-output.js',snapshotRelease+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01-cp-tl-rich-desc-01'],
-  ['frontend/tradelink-ui.js','./tradelink-application.js',selection+'-'+longRelease],
-  ['frontend/tradelink-application.js','./tradelink-draft-workspace.js',selection+'-'+longRelease+descriptionRelease],
+  ['frontend/tradelink-ui.js','./tradelink-application.js',selection+'-'+longRelease+routeRelease],
+  ['frontend/tradelink-application.js','./tradelink-draft-workspace.js',selection+'-'+longRelease+descriptionRelease+routeRelease],
   ['frontend/tradelink-application.js','./tradelink-domain-client.js',tag+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01'],
   ['frontend/tradelink-draft-workspace.js','./tradelink-native.js',snapshotRelease+'-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01'],
   ['frontend/tradelink-draft-workspace.js','./tradelink/approval-policy.js'],

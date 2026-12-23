@@ -1010,3 +1010,8 @@ export function renderTimeTrackerNative({
  html+=applicationFooter()+'</div></section>';
  return html;
 }
+
+// Section operations share the same lazy presentation boundary as their controls.
+export {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
+export {timeTrackerMyHoursWeek} from './time-tracker-my-hours.js';
+export {probeTimeTrackerMonitor} from './time-tracker-monitor.js';

@@ -1,0 +1,71 @@
+name: Signed CRM combined route-loading paired pilot
+on:
+  push:
+    branches: ['diagnostics/crm-combined-route-loading-20261223']
+permissions:
+  contents: read
+jobs:
+  signed:
+    if: github.ref == 'refs/heads/diagnostics/crm-combined-route-loading-20261223'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      MRH_TEST_TOOLS: /tmp/mrh-signed-tools
+      TMPDIR: /tmp
+      CRM_STARTUP_PROFILE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Pin the exact control revision
+        run: git fetch --depth 1 origin fecad1fe6273c43d13bdf02564b7ebaece6e7da4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --prefix "$MRH_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
+      - name: Prepare exact control and candidate application hosts
+        run: |
+          node --test scripts/lib/crm-startup-timing.test.mjs scripts/lib/crm-route-loading-replay.test.mjs frontend/tests/board-session-cache.test.mjs frontend/tests/material-sourcing-native-entry.test.mjs frontend/tests/material-sourcing-native-integration.test.mjs frontend/tests/notification-host.test.mjs frontend/tests/notification-navigation.test.mjs frontend/tests/notification-inbox-ui.test.mjs
+          node --check scripts/crm-startup-paired-acceptance.mjs
+          node --check scripts/lib/material-save-probe.mjs
+          npm run pretest
+          # pretest builds the Solid host, not the React wizard/dashboard produced by the release package.
+          node scripts/build-material-registry-react-host.mjs
+          node scripts/build-tradelink-react-host.mjs
+          node scripts/build-fund-tracker-react-wizard.mjs
+          node scripts/build-fund-tracker-react-dashboard.mjs
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.css
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js
+      - name: Prepare Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Replay registered migrations on isolated Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        run: node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Verify signed workflows and compare route-loading performance
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/mrh-stack-status.json"
+          export CRM_CDN_PILOT_KEY="$RUNNER_TEMP/crm-cdn-pilot-key.pem"
+          export CRM_CDN_PILOT_CERT="$RUNNER_TEMP/crm-cdn-pilot-cert.pem"
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$CRM_CDN_PILOT_KEY" -out "$CRM_CDN_PILOT_CERT" -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' >/dev/null 2>&1
+          node scripts/crm-startup-paired-acceptance.mjs "$RUNNER_TEMP/mrh-stack-status.json"
+      - name: Remove disposable services and credentials
+        if: always()
+        run: |
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/mrh-stack-status.json" "$RUNNER_TEMP/crm-cdn-pilot-key.pem" "$RUNNER_TEMP/crm-cdn-pilot-cert.pem"

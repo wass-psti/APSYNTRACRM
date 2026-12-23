@@ -115,7 +115,7 @@ test('uses textContent, bounded live queries, stale-response suppression and acc
 });
 
 test('preserves app routing and opens a selected record after loading additional board pages as needed',()=>{
- assert.match(app,/import \{startGlobalSearch\} from '\.\/global-search\.js\?v=cp-native-application-discovery-01a'/);
+ assert.match(app,/import \{startGlobalSearch\} from '\.\/global-search\.js\?v=cp-crm-startup-native-search-01a'/);
  assert.match(app,/globalSearchController=startGlobalSearch\(/);
  assert.match(app,/data-global-search-open/);
  assert.match(app,/navigateGlobalSearchResult/);
@@ -251,7 +251,7 @@ test('wires TradeLink to its existing bounded signed document search and native 
  assert.match(app,/await import\('\.\/fueltrans\/supabase-client\.js'\)/);
  assert.match(app,/searchFuelTransTickets\(context,\{query,limit\}\)/);
  assert.match(app,/fuelTransApplicationHref\('ticket\/'\+encodeURIComponent\(row\.id\)\)/);
- assert.match(app,/nativeSearchRegistry\.search\(query/);
+ assert.match(app,/nativeSearchProvider\.search\(query,scope/);
  assert.match(app,/Promise\.allSettled\(\[/);
  assert.match(tradeLink,/async searchPage\(\{filters=initialTradeLinkDraftListFilters\(\),cursor=null,limit=50\}/);
  assert.match(tradeLink,/limit must be 1–50/);

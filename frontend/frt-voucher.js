@@ -1,7 +1,7 @@
 /** CP-FRT-FLOW-03 — signed, narrow projection of persisted voucher source records. */
 import {ApiError} from './session.js';
 import {loadFRTBankExecution} from './frt-bank-execution.js';
-import {loadFRTCompanyLogoDataUrl} from './frt-company-profile.js';
+import {loadFRTCompanyLogoDataUrl} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a-cp-frt-profile-identity-01-20261223';
 import {projectFRTAccountingSnapshot,parseFRTAccountingCents} from './frt-accounting.js';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

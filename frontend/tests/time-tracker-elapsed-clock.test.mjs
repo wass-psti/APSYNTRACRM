@@ -68,7 +68,7 @@ function harness(){
  const context={state,root,document,window,Date:ClockDate,
   setInterval:callback=>{const id=++nextId;intervals.set(id,callback);return id;},
   clearInterval:id=>intervals.delete(id),isSharedOjtActor:()=>false,
-  syncTimeTrackerClock:root=>syncTimeTrackerClock(root,new Date(now)),
+  timeTrackerUi:{read:()=>({syncTimeTrackerClock:root=>syncTimeTrackerClock(root,new Date(now))})},
   syncTimeTrackerOverviewClock:()=>{},
   refreshCorrectedTimeTrackerClock:()=>{reads++;return new Promise(()=>{});},
   refreshTimeTrackerEmployeeDirectory:()=>{},checkpointTradeLinkRecovery:()=>{},

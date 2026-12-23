@@ -40,8 +40,8 @@ test('Solid wizard mounts before signed recipient and draft binding and shares v
  assert.match(wizard,/solid\.restoreExpenses/);
  assert.match(wizard,/solid\.appendExpense/);
  assert.match(wizard,/solid\.removeExpense/);
- assert.match(app,/mountPreparedFundTrackerRequestWizard\(modal,wizardHost\);\s*const wizard=enhanceFRTRequestWizard\(modal\)/);
- assert.match(app,/mountPreparedFundTrackerRequestWizard\(modal,wizardHost\);\s*if\(!hydrateFRTEditWizard/);
+ assert.match(app,/mountPreparedFundTrackerRequestWizard\(modal,wizardHost\);\s*const wizard=fundTrackerPresentation\.enhanceFRTRequestWizard\(modal\)/);
+ assert.match(app,/mountPreparedFundTrackerRequestWizard\(modal,wizardHost\);\s*if\(!fundTrackerPresentation\.hydrateFRTEditWizard/);
 });
 
 test('React wizard activates before native services and keeps SolidJS as a fallback',()=>{

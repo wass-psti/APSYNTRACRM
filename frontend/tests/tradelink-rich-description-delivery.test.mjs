@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { renderTradeLinkDraftLineItem } from '../tradelink-draft-workspace.js';
 
 const RELEASE = 'cp-tl-rich-desc-all-01-20261223';
+const ROUTE_RELEASE = RELEASE + '-cp-crm-route-loading-tl-20261223';
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 const tagFor = (source, module) =>
   source.split(module + '.js?v=')[1]?.split(/['"]/)[0] ?? '';
@@ -40,7 +41,7 @@ test('the module graph cache-busts the shared description editor', () => {
   ]) {
     const tag = tagFor(source, 'tradelink-draft-workspace');
     assert.ok(tag, name + ' imports tradelink-draft-workspace.js with a version tag');
-    assert.ok(tag.endsWith(RELEASE), name + ' carries this release: ' + tag.slice(-80));
+    assert.ok(tag.endsWith(ROUTE_RELEASE), name + ' carries this release: ' + tag.slice(-80));
   }
 });
 

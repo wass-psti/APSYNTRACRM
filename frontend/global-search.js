@@ -168,7 +168,7 @@ function globalSearchFallbackIconName(item){
 
 export function startGlobalSearch({root=globalThis.document?.body,
  getScope=()=>null,getBoards=async()=>[],searchRecords=async()=>[],
- getNavigation=()=>[],navigate=()=>{},onError=()=>{}}={}){
+ getNavigation=()=>[],navigate=()=>{},onError=()=>{},onOpen=()=>{}}={}){
  const doc=root?.ownerDocument||globalThis.document;
  if(!doc?.createElement||!doc.body)return {open:()=>false,close:()=>{},syncScope:()=>{},destroy:()=>{}};
  const win=doc.defaultView||globalThis.window;
@@ -369,6 +369,8 @@ export function startGlobalSearch({root=globalThis.document?.body,
   render();setStatus('Loading workspace content…',true);
   if(!reactActive)input.focus({preventScroll:true});
   const scopeAtStart=currentScopeKey;
+  // Opening the palette is the first intent signal; local results need not wait.
+  onOpen();
   try{
    const found=await getBoards();
    if(!scopeStillCurrent()||scopeAtStart!==currentScopeKey)return true;

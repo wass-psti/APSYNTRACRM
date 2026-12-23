@@ -28,6 +28,11 @@ try {
     viewport: { width: 1440, height: 1000 },
   });
   const errors = [];
+  const nativeModuleRequests = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/global-search-native-apps.js"))
+      nativeModuleRequests.push(request.url());
+  });
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -61,14 +66,25 @@ try {
   assert.equal(initial.reactReady, true);
   assert.equal(initial.fallbackRemoved, true);
   assert.equal(initial.closeButton, "Close search");
+  assert.equal(nativeModuleRequests.length, 0, "native provider must not load at startup");
+  assert.equal(await page.evaluate(() => window.__globalSearchProviderReads), 0);
 
+  const providerResponse = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/global-search-native-apps.js") &&
+    response.ok(),
+  );
   await page.locator("#trigger").click();
   await page.locator(".aps-global-search-dialog").waitFor({ state: "visible" });
+  await providerResponse;
+  assert.equal(nativeModuleRequests.length, 1, "palette open must begin provider loading once");
+  assert.equal(await page.evaluate(() => window.__globalSearchProviderReads), 0,
+    "palette open must not read native records before a query");
   await page.locator(".aps-global-search-input").fill("pump");
   await page.waitForFunction(
     () => document.querySelectorAll(".aps-global-search-option").length === 5,
   );
 
+  assert.equal(await page.evaluate(() => window.__globalSearchProviderReads), 1);
   const resultTypes = await page
     .locator(".aps-global-search-option")
     .evaluateAll((nodes) => nodes.map((node) => node.dataset.resultType));
@@ -156,6 +172,7 @@ try {
       ?.textContent.includes("Record search is temporarily unavailable"),
   );
   assert.equal(await page.evaluate(() => window.__globalSearchErrorCount), 1);
+  assert.equal(nativeModuleRequests.length, 1, "reopening search must reuse loaded provider code");
 
   await page.locator(".aps-global-search-input").fill("zzzz");
   await page.waitForFunction(() =>

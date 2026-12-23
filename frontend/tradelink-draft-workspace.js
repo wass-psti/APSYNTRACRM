@@ -1,3 +1,5 @@
+import {typeLabels,initialTradeLinkDraftView,resetTradeLinkDraftForm,tradeLinkDraftHasUnsavedChanges,initialTradeLinkDraftListFilters,tradeLinkDraftEditHref} from './tradelink-draft-state.js?v=cp-crm-route-loading-tl-20261223';
+export {initialTradeLinkDraftView,resetTradeLinkDraftForm,tradeLinkDraftHasUnsavedChanges,initialTradeLinkDraftListFilters,tradeLinkDraftEditHref};
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 /** Signed TradeLink Draft operations using the existing DomainClient.
  * No local persistence, fabricated records, second login, or write bypass.
@@ -28,10 +30,6 @@ import {TradeLinkNativeClient,TL03_DOMAIN_READS_ENABLED,
  normalizeTradeLinkDomainRow} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
 
 export const TL03_DRAFT_INTERFACE_ENABLED=true; // presentation only
-const typeLabels=Object.freeze([
- ['esi','Electronic SI'],['packing','Packing List'],['delivery','Delivery Receipt'],
- ['payment','Payment AR'],['quotation','Quotation'],['po','PO to Suppliers']
-]);
 const currencies=TRADELINK_CURRENCIES;
 export const TRADELINK_DOCUMENT_STATUS_OPTIONS=Object.freeze([
  ['for-approval','For Approval'],['approved','Approved'],['submitted','Submitted'],
@@ -49,12 +47,6 @@ const disabled=()=>{throw new ApiError(
  'TradeLink Draft API is in dark launch; production persistence is disabled.',503);
 };
 export const tradeLinkDraftReady=()=>TL03_DOMAIN_READS_ENABLED&&TL03_DOMAIN_WRITES_ENABLED;
-// A deep link carries an identifier only. The editor ALWAYS re-fetches the
-// signed list and exact record before enabling a revisioned write.
-export function tradeLinkDraftEditHref(documentId){
- return validUuid(documentId)?tradeLinkApplicationHref('drafts/edit/'+documentId):'';
-}
-
 /** Merge the current actor's own document page with the independently
  * authorized reviewer assignment list. Preserve assignment metadata when a
  * creator is also an assigned reviewer; never merge by mutable document number.
@@ -177,37 +169,6 @@ export function prepareTradeLinkRepeatDraft(record,{
  };
 }
 
-export function initialTradeLinkDraftView(documentType=null){
- // The route may request only one of the existing six source document types.
- // This is transient UI state, never browser or server persistence.
- const selected=typeLabels.some(([key])=>key===documentType)?documentType:null;
- return {status:'READ_PENDING',rows:[],selected:null,documentPreview:null,busy:false,error:'',
-  message:'',draftNotice:'',mode:'create',editRequestId:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,
-  draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,unsavedChanges:false,
-  listFilters:initialTradeLinkDraftListFilters(),listPage:null,selectedDocumentIds:[],selectedDocuments:[],
-  assignedOnly:false,sharedVisibility:false,
-  formValues:selected?{documentType:selected}:null};
-}
-/**
- * Discard ALL prior module inputs, including sensitive financial and reviewer
- * fields. This is in-memory UI state only; no browser or server persistence.
- */
-export function resetTradeLinkDraftForm(view=initialTradeLinkDraftView(),documentType=null){
- const requested=documentType??view?.formValues?.documentType??'quotation';
- const safeType=typeLabels.some(([id])=>id===requested)?requested:'quotation';
- return {...view,mode:'create',selected:null,documentPreview:null,pendingCreateId:null,pendingCreateDraft:null,pendingSave:null,
-  draftLineId:globalThis.crypto.randomUUID(),lineDrafts:null,error:'',message:'',
-  draftNotice:'Unsaved local fields cleared. Nothing saved or transmitted.',unsavedChanges:false,
-  formValues:{documentType:safeType}};
-}
-/** A visible authorized Draft editor has local changes not yet committed.
- * Conservatively warn even when the user reverts a field; there is no
- * persisted dirty flag, client cache or additional backend operation.
- */
-export function tradeLinkDraftHasUnsavedChanges(view){
- return view?.unsavedChanges===true&&
-  (view.mode==='create'||(view.mode==='edit'&&validUuid(view.selected?.documentId)));
-}
 export function tradeLinkDraftFieldForError(error){
  const message=typeof error==='string'?error:error?.message;
  return typeof message==='string'&&message.startsWith('Invalid Quotation contact email.')?
@@ -647,9 +608,9 @@ export function reconcileTradeLinkSavedListing(list,record,receipt){
 }
 
 export class TradeLinkDraftWorkspace{
- constructor({auth,api,automaticNumberingEnabled=TL03_AUTOMATIC_NUMBERING_ENABLED}={}){
+ constructor({auth,api,client=null,automaticNumberingEnabled=TL03_AUTOMATIC_NUMBERING_ENABLED}={}){
   this.automaticNumberingEnabled=automaticNumberingEnabled===true;
-  this.client=new TradeLinkNativeClient({auth,api,
+  this.client=client||new TradeLinkNativeClient({auth,api,
    automaticNumberingEnabled:this.automaticNumberingEnabled});
  }
  async quotationConfiguration(documentId=null){return this.client.quotationConfiguration(documentId);}
@@ -1958,10 +1919,6 @@ const normalizeTradeLinkDate=value=>{
  const parsed=new Date(date+'T00:00:00.000Z');
  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===date?date:null;
 };
-export function initialTradeLinkDraftListFilters(){
- return {query:'',documentType:'all',workflowState:'all',archiveMode:'active',
-  visibilityMode:'visible',sortBy:'createdAt',sortDirection:'desc',updatedFrom:null,updatedTo:null};
-}
 export function normalizeTradeLinkDraftListFilters(input={}){
  const f=input&&typeof input==='object'&&!Array.isArray(input)?input:{};
  return {
