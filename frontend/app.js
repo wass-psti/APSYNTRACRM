@@ -243,7 +243,9 @@ import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7';
 import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7';
-import {renderTeamBoardHeader,renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
+import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-options-parity-01';
+import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
+import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10';
 import {renderTeamBoardStatus} from './board/presentation/team-board-colors.js?v=team-boards-r143e5';
 import {teamBoardQueryFields,createTeamBoardQuery} from './board/presentation/team-board-query.js?v=team-boards-r143e7';
@@ -3843,9 +3845,17 @@ function boardPage(){
   prepareBoardGrid(state.board,{primaryTitle,columnLabels,allowCustom}):null;
 
  const toolbarLabel=(kind,fallback)=>teamDesign?teamBoardToolbarLabel(kind):fallback;
- const boardToolbarMore = `<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button>${teamDesign?'<button type="button" data-action="team-group-recovery">Group recovery</button>':''}<button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
+ const canEditTitle=teamDesign&&BOARD_CARD_LIFECYCLE_ENABLED&&state.boardManage===true&&!isProtectedBoard(b);
+ const boardToolbarMore = teamDesign?renderBoardOptions({
+  catalog:true,canTrash:BOARD_CARD_LIFECYCLE_ENABLED,items:true,engineering:engineeringUi,
+  canImport:state.edit&&canManuallyEditBoard(b,true),canRename:canEditTitle,
+  canFavorite:!!state.context?.user_id,canExport:canExportCompleteBoard()
+ }):`<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button>${teamDesign?'<button type="button" data-action="team-group-recovery">Group recovery</button>':''}<button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
- ${teamDesign?renderTeamBoardHeader(b):'<h1>'+e(b.name)+'</h1><p>'+e(publicBoardDescription(b))+'</p>'}</div>
+ ${teamDesign?renderBoardTitleInfo(state.board,{
+  people:normalizeBoardPeople(state.board,{boardId:b.id,workspaceId:b.workspace_id}),
+  context:state.context,canEdit:canEditTitle,onSave:boardTitleInlineWriter(b,state.context)
+ }):'<h1>'+e(b.name)+'</h1><p>'+e(publicBoardDescription(b))+'</p>'}</div>
  <div class="head-actions">
  ${isMaterialSourcingBoard(b)&&state.edit&&['items','sourcing'].includes(state.tab)?'<button class="primary" data-action="mrh-new-part">＋ New part number</button>':''}
  ${teamDesign?renderTeamBoardQuickActions(name(),initials(name())).replace('aria-hidden="true">'+e(initials(name()))+'</span>','aria-hidden="true">'+avatarImageMarkup(initials(name()),{path:state.context?.profile?.avatar_path,userId:state.context?.user_id})+'</span>'):''}
@@ -4476,6 +4486,26 @@ function closeBoardCardMenus(except=null){
  for(const menu of root.querySelectorAll('.board-card-actions[open]')){
   if(menu!==except)menu.open=false;
  }
+}
+function boardTitleInlineWriter(board,context){
+ const snapshot={...board},actor=context?.user_id,workspace=context?.workspace_id,route=routeSerial;
+ const current=()=>auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspace&&state.view==='board'&&state.boardId===snapshot.id&&state.board?.board?.id===snapshot.id&&routeSerial===route;
+ return async ({name,description})=>{
+  if(!current()||!BOARD_CARD_LIFECYCLE_ENABLED||!state.boardManage||isProtectedBoard(snapshot)||state.boardLifecycleBusy)
+   throw new ApiError('Board management is unavailable. Refresh and retry.',403);
+  state.boardLifecycleBusy=true;
+  try{
+   const receipt=await boardCardLifecycle.edit(snapshot,{name,description});
+   if(!current())return;
+   // Only update the verified board after a validated mutation receipt.
+   state.board={...state.board,board:{...state.board.board,name,description,updated_at:receipt.updatedAt}};
+   try{await refreshBoardCardLists();}catch{if(current())toast('Board saved. The board list could not refresh; reload to reconcile.',true);}
+   if(!current())return;
+   const reopen=Boolean(root.querySelector('#mb-board-info:popover-open'));
+   render();
+   if(reopen)root.querySelector('#mb-board-info')?.showPopover();
+  }finally{state.boardLifecycleBusy=false;}
+ };
 }
 async function authorizeBoardCardAction(id){
  if(!BOARD_CARD_LIFECYCLE_ENABLED||state.boardLifecycleBusy)
@@ -11128,16 +11158,21 @@ async function openTeamGroupOperation(groupId,action){
   }finally{if(teamOperationBusy===scope)teamOperationBusy=null;}
  },{submitLabel:action==='move'?'Move group':'Duplicate group',successMessage:'Group operation verified.',disableOnConflict:true});
 }
+function canExportCompleteBoard(){
+ const page=state.board?.pagination;
+ return page?.loaded===true&&page.has_more===false&&usesTeamBoardDesign(state.board?.board,state.tab)&&canManuallyEditBoard(state.board.board,true);
+}
 async function exportTeamGroup(groupId){
  const scope=teamGroupScope();if(!scope.current())return;
  await scope.verify();if(!await db.allowed(scope.boardId,'view'))return;
  scope.assertCurrent();
  const detail=state.board,group=detail.groups.find(row=>row.id===groupId);
- if(!group)return;
- const data=boardExcelXlsx({...detail,items:detail.items.filter(row=>row.group_id===groupId)},{primaryTitle:state.boardUi?.primaryLabel||'Item',columnLabels:state.boardUi?.columnLabels||{},minimal:isItemOnlyBoard(detail,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual||[]});
+ const wholeBoard=groupId===null;
+ if(wholeBoard?!canExportCompleteBoard():!group)return;
+ const data=boardExcelXlsx(wholeBoard?detail:{...detail,items:detail.items.filter(row=>row.group_id===groupId)},{primaryTitle:state.boardUi?.primaryLabel||'Item',columnLabels:state.boardUi?.columnLabels||{},minimal:isItemOnlyBoard(detail,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual||[]});
  scope.assertCurrent();
  const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
- const link=document.createElement('a');link.href=url;link.download='board-group-'+groupId+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const link=document.createElement('a');link.href=url;link.download=(wholeBoard?'board-'+scope.boardId:'board-group-'+groupId)+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function confirmTeamGroupRecoveryChange(groupId,action){
  const scope=teamGroupScope();
@@ -12947,6 +12982,16 @@ async function action(name,button){
   button.closest('details')?.removeAttribute('open');
   await openTeamGroupOperation(button.dataset.id,(button.dataset.action==='group-move-board'||button.dataset.action==='team-group-move')?'move':button.dataset.action==='team-group-duplicate-updates'?'updates':'items');break;
  }
+ case 'team-board-archive':
+ case 'team-board-trash':{
+  if(!teamGroupScope().current()||(name==='team-board-trash'&&!BOARD_CARD_LIFECYCLE_ENABLED))break;
+  trashBoardSelection.clear();
+  state.showArchived=name==='team-board-archive';
+  state.showTrash=!state.showArchived;
+  location.hash='#/boards';
+  break;
+ }
+ case 'board-export-excel':{if(canExportCompleteBoard())await exportTeamGroup(null);break;}
  case 'team-group-excel':{button.closest('details')?.removeAttribute('open');await exportTeamGroup(button.dataset.id);break;}
  case 'team-group-recovery':{button.closest('details')?.removeAttribute('open');showTeamGroupRecovery();break;}
  case 'team-group-archive':
