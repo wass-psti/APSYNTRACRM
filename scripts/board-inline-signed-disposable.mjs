@@ -50,63 +50,144 @@ try{
  await db.query("insert into public.work_board_members(board_id,user_id,role) values($1,$2,'owner'),($1,$3,'viewer')",[boardId,owner.id,viewer.id]);
  await db.query("insert into public.work_board_groups(id,board_id,title,position) values($1,$2,'Inline fixture group',0)",[groupId,boardId]);
  await db.query("insert into public.work_board_items(id,board_id,group_id,title,position,created_by,updated_by) values($1,$2,$3,'Original Item',0,$4,$4)",[itemId,boardId,groupId,owner.id]);
+ const protectedId=randomUUID();
+ await db.query("insert into public.work_boards(id,workspace_id,name,description,status,created_by,updated_by) values($1,$2,'Protected fixture','[APSYNTRA:MODULE:autosave-fixture:v1]','active',$3,$3)",[protectedId,workspaceId,owner.id]);
+ await db.query("insert into public.work_board_members(board_id,user_id,role) values($1,$2,'owner')",[protectedId,owner.id]);
  const labels={labels:[{id:'todo',name:'To do',color:'#7f8a9a',active:true,position:0},{id:'done',name:'Done',color:'#22c55e',active:true,position:1}]};
- await db.query("insert into public.work_board_columns(id,board_id,column_key,name,data_type,position,visible,required,config,created_by,updated_by) values($1,$3,'col_inline_quantity','Quantity','number',0,true,false,'{}',$4,$4),($2,$3,'col_inline_progress','Progress','status',1,true,false,$5,$4,$4)",[numberId,statusId,boardId,owner.id,JSON.stringify(labels)]);
- await db.query("insert into public.work_board_item_values(item_id,column_id,value,updated_by) values($1,$2,'10'::jsonb,$4),($1,$3,'\"todo\"'::jsonb,$4)",[itemId,numberId,statusId,owner.id]);
+ const cases=[
+  ['text','Original text','Edited desktop','Edited mobile',{}],
+  ['long_text','Original text\n','Desktop\nline','Mobile\nline',{}],
+  ['number',10,1440,390,{}],
+  ['date','2026-12-01','2026-12-02','2026-12-03',{}],
+  ['status','todo','done','todo',labels],
+  ['dropdown','one','two','one',{options:['one','two']}],
+  ['people',owner.id,viewer.id,owner.id,{}],
+  ['checkbox',null,true,false,{}],
+  ['email','old@example.invalid','desktop@example.invalid','mobile@example.invalid',{}],
+  ['url','https://example.invalid/old','https://example.invalid/desktop','https://example.invalid/mobile',{}],
+  ['timeline',{end:'2026-12-03',start:'2026-12-01'},{start:'2026-12-04',end:'2026-12-05'},{start:'2026-12-06',end:'2026-12-07'},{}]
+ ];
+ const constraint=(await db.query("select pg_get_constraintdef(oid) as definition from pg_constraint where conrelid='public.work_board_columns'::regclass and conname='work_board_columns_data_type_check'")).rows[0]?.definition||'';
+ // Never activate the separately staged types in this registered-schema test.
+ // If already supported by the replayed schema, exercise them too.
+ const extraTypes=['phone','rating','percentage'];
+ const activeExtra=extraTypes.filter(type=>constraint.includes("'"+type+"'"));
+ assert.ok(activeExtra.length===0||activeExtra.length===3,'Unexpected partial staged schema');
+ if(activeExtra.length===3)cases.push(
+  ['phone','+639123456789','+639987654321','+639876543210',{}],
+  ['rating',1,3,4,{max:5}],
+  ['percentage',10,25,35,{decimals:2}]);
+ const cols=new Map();
+ for(const [type,initial,,,config] of cases){
+  const colId=randomUUID();cols.set(type,colId);
+  await db.query("insert into public.work_board_columns(id,board_id,column_key,name,data_type,position,visible,required,config,created_by,updated_by) values($1,$2,$3,$4,$4,$5,true,false,$6,$7,$7)",[colId,boardId,'custom_'+type,type,cases.findIndex(row=>row[0]===type),JSON.stringify(config),owner.id]);
+  await db.query("insert into public.work_board_item_values(item_id,column_id,value,updated_by) values($1,$2,$3::jsonb,$4)",[itemId,colId,JSON.stringify(initial),owner.id]);
+ }
  const readTitle=async()=> (await db.query("select title from public.work_board_items where id=$1",[itemId])).rows[0].title;
- const readValue=async column=> (await db.query("select value from public.work_board_item_values where item_id=$1 and column_id=$2",[itemId,column])).rows[0].value;
- const audit=async()=>Number((await db.query("select count(*) from public.work_board_events where board_id=$1 and entity_id=$2 and event_type='item.cell_updated'",[boardId,itemId])).rows[0].count);
+ const readStatus=async()=> (await db.query("select status from public.work_board_items where id=$1",[itemId])).rows[0].status;
+ const readValue=async type=> (await db.query("select value from public.work_board_item_values where item_id=$1 and column_id=$2",[itemId,cols.get(type)])).rows[0].value;
+ const audit=async()=>Number((await db.query("select count(*) from public.work_board_events where board_id=$1 and (event_type='items.bulk_status' or (entity_id=$2 and event_type='item.cell_updated'))",[boardId,itemId])).rows[0].count);
  const startAudit=await audit();
  browser=await chromium.launch({headless:true});
+ let expectedAudits=startAudit;
  for(const width of [1440,390]){
-  const signed=await openSignedTeamBoard(browser,{apiUrl,anon,account:owner,boardId,width,workspaceId});
+  const signed=await openSignedTeamBoard(browser,{apiUrl,anon,account:owner,boardId,width,workspaceId,delayCellResponseMs:250});
   const {page}=signed;
+  await page.locator('#app[data-board-inline-host-ready="true"]').waitFor({state:'attached'});
   const trigger=key=>page.locator('[data-action="inline-cell-start"][data-item-id="'+itemId+'"][data-column-key="'+key+'"]');
-  const editor=page.locator('[data-inline-cell-form]');
+  const editor=page.locator('[data-inline-cell-form][data-board-inline-react-ready=true]');
+  const field=editor.locator('input[name=value]:not([type=hidden]),textarea[name=value]');
   let writes=0;
-  page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_set_board_cell_if_current'))writes++});
+  page.on('request',req=>{
+   const path=new URL(req.url()).pathname;
+   if(path.endsWith('/wm_set_board_cell_if_current'))writes++;
+   if(path.endsWith('/wm_board_bulk_mutate')&&JSON.parse(req.postData()||'{}').p_rows?.length)writes++;
+  });
   await page.evaluate(()=>{
    window.inlineOpenTimes=[];let start=0;
    document.addEventListener('click',e=>{if(e.target.closest('[data-action="inline-cell-start"]'))start=performance.now()},true);
-   document.addEventListener('focusin',e=>{if(start&&e.target.matches('[data-inline-cell-form] input,[data-inline-cell-form] select,[data-inline-cell-form] textarea')){window.inlineOpenTimes.push(performance.now()-start);start=0}},true);
+   document.addEventListener('focusin',e=>{if(start&&e.target.closest('[data-inline-cell-form]')){window.inlineOpenTimes.push(performance.now()-start);start=0}},true);
   });
-  const title='Signed inline '+width;
-  await trigger('record').click();await editor.locator('input').fill(title);
-  await editor.locator('input').press('Enter');
-  await trigger('record').filter({hasText:title}).waitFor();
-  assert.equal(await readTitle(),title);assert.equal(writes,1);
-  await trigger('col:'+numberId).click();await editor.locator('input').fill(String(width));
-  await editor.locator('input').press('Enter');
-  await trigger('col:'+numberId).filter({hasText:width===1440?'1,440':'390'}).waitFor();
-  assert.equal(await readValue(numberId),width);assert.equal(writes,2);
-  // Direct select changes use the same existing CAS writer, with no second click.
-  const next=width===1440?'done':'todo';
-  await trigger('col:'+statusId).click();
-  await editor.locator('select').selectOption(next,{force:true});
-  await trigger('col:'+statusId).filter({hasText:next==='done'?'Done':'To do'}).waitFor();
-  assert.equal(await readValue(statusId),next);assert.equal(writes,3);
-  // Escape retains exact signed value and produces no writes.
-  await trigger('record').click();await editor.locator('input').fill('Discard me');await editor.locator('input').press('Escape');
-  await trigger('record').filter({hasText:title}).waitFor();assert.equal(writes,3);assert.equal(await readTitle(),title);
+  async function open(key){
+   await trigger(key).click();await editor.waitFor();
+   assert.equal(await editor.getByRole('button',{name:/^(Save|Cancel)$/}).count(),0);
+  }
+  const committed=key=>page.locator('[data-action="inline-cell-start"][data-item-id="'+itemId+'"][data-column-key="'+key+'"]:not([data-inline-save])').waitFor({timeout:12000});
+  // Merely leaving an unchecked/null, newline, or equal-date-range editor must not write.
+  for(const type of ['checkbox','long_text','timeline']){
+   const before=await audit(),n=writes;
+   await open('col:'+cols.get(type));await trigger('record').click();await editor.waitFor();
+   await field.press('Escape');await committed('record');
+   assert.equal(writes,n);assert.equal(await audit(),before);
+  }
+  const title='Signed autosave '+width;
+  await open('record');await field.fill(title);
+  // Real pointer click opens B while A's signed response is held 250ms.
+  await trigger('col:'+cols.get('text')).click();
+  await editor.waitFor();assert.equal(await editor.getAttribute('data-column-key'),'col:'+cols.get('text'));
+  const textValue=cases[0][width===1440?2:3];await field.fill(textValue);
+  await committed('record');assert.equal(await field.inputValue(),textValue);
+  assert.equal(await readTitle(),title);
+  await field.press('Enter');await committed('col:'+cols.get('text'));
+  assert.equal(await readValue('text'),textValue);
+  assert.equal(writes,2);
+  for(const [type,,desktop,mobile] of cases.slice(1)){
+   const next=width===1440?desktop:mobile,key='col:'+cols.get(type),before=writes;
+   await open(key);
+   if(type==='status')await editor.getByRole('option',{name:next==='done'?'Done':'To do',exact:true}).click();
+   else if(type==='dropdown')await editor.getByRole('option',{name:next,exact:true}).click();
+   else if(type==='people')await editor.getByRole('option',{name:next===owner.id?'Inline owner':'Inline viewer',exact:true}).click();
+   else if(type==='rating')await editor.getByRole('option',{name:next+' / 5',exact:true}).click();
+   else if(type==='checkbox')await field.click();
+   else if(type==='timeline'){
+    await editor.locator('input[name=start]').fill(next.start);
+    await editor.locator('input[name=end]').fill(next.end);
+    await editor.locator('input[name=end]').press('Enter');
+   }else{
+    await field.fill(String(next));
+    if(type!=='date')await field.press('Enter');
+   }
+   await committed(key);assert.deepEqual(await readValue(type),next,type);
+   assert.equal(writes,before+1,'Exactly one CAS for '+type);
+   console.log('BOARD_AUTOSAVE_SIGNED_TYPE_PASS '+JSON.stringify({width,type}));
+  }
+  const nextStatus=width===1440?'done':'in_progress',before=writes;
+  await open('status');await editor.getByRole('option',{name:nextStatus==='done'?'Done':'In progress',exact:true}).click();
+  await committed('status');assert.equal(await readStatus(),nextStatus);assert.equal(writes,before+1);
+  expectedAudits+=writes;
+  assert.equal(await audit(),expectedAudits);
+  // Escape must never write, even after a completed previous write.
+  await open('record');await field.fill('Discard me');await field.press('Escape');await committed('record');
+  assert.equal(await readTitle(),title);assert.equal(await audit(),expectedAudits);
   const timings=await page.evaluate(()=>window.inlineOpenTimes);
-  assert.ok(timings.length>=3);assert.ok(timings.every(ms=>ms<150),'Cell activation exceeds 150ms: '+JSON.stringify(timings));
-  console.log('BOARD_INLINE_SIGNED_PASS '+JSON.stringify({width,openTimes:timings,writes,types:3}));
+  assert.ok(timings.length>=cases.length+2);assert.ok(timings.every(ms=>ms<=50),'Signed activation exceeds 50ms: '+JSON.stringify(timings));
+  // Reload the signed Board and verify persisted title and representative values.
+  await page.reload({waitUntil:'domcontentloaded'});
+  await trigger('record').filter({hasText:title}).waitFor({timeout:15000});
+  for(const [type,,desktop,mobile] of cases){
+   const next=width===1440?desktop:mobile;
+   assert.deepEqual(await readValue(type),next);
+   assert.equal(await trigger('col:'+cols.get(type)).count(),1);
+  }
+  console.log('BOARD_AUTOSAVE_SIGNED_PASS '+JSON.stringify({width,types:cases.length,virtualStatus:true,writes,timings,stagedInactive:activeExtra.length===0}));
   await signed.context.close();
  }
- assert.equal(await audit(),startAudit+6,'Exactly one audited change per successful save');
  const stale=await openSignedTeamBoard(browser,{apiUrl,anon,account:owner,boardId,width:1440,workspaceId});
+ await stale.page.locator('#app[data-board-inline-host-ready="true"]').waitFor({state:'attached'});
  const trigger=stale.page.locator('[data-action="inline-cell-start"][data-item-id="'+itemId+'"][data-column-key="record"]');
- await trigger.click();const input=stale.page.locator('[data-inline-cell-form] input');await input.fill('Stale local draft');
- // A genuine competing signed CAS changes this cell before the first user's save.
+ await trigger.click();let input=stale.page.locator('[data-inline-cell-form] input');await input.fill('Stale local draft');
  const expected=await readTitle();await rpc(owner,'wm_set_board_cell_if_current',{p_item_id:itemId,p_column_id:null,p_value:'Remote winner',p_expected_value:expected},[200,204]);
  await input.press('Enter');
- await stale.page.getByText(/This cell changed/).first().waitFor();
- assert.equal(await readTitle(),'Remote winner');assert.equal(await input.inputValue(),'Stale local draft');
+ await trigger.filter({hasText:'Stale local draft'}).waitFor();
+ await stale.page.locator('[data-inline-save=failed][data-column-key=record]').waitFor();
+ assert.equal(await readTitle(),'Remote winner');assert.equal(await audit(),expectedAudits+1);
+ await trigger.click();input=stale.page.locator('[data-inline-cell-form] input');
+ assert.equal(await input.inputValue(),'Stale local draft');
  await stale.context.close();
  const readOnly=await openSignedTeamBoard(browser,{apiUrl,anon,account:viewer,boardId,width:390,workspaceId});
  assert.equal(await readOnly.page.locator('[data-action="inline-cell-start"]').count(),0);
  const denied=await request('/rest/v1/rpc/wm_set_board_cell_if_current',{token:viewer.token,data:{p_item_id:itemId,p_column_id:null,p_value:'Forbidden',p_expected_value:'Remote winner'}});
- assert.ok([401,403].includes(denied.status));assert.equal(await readTitle(),'Remote winner');assert.equal(await audit(),startAudit+7);
+ assert.ok([401,403].includes(denied.status));assert.equal(await readTitle(),'Remote winner');assert.equal(await audit(),expectedAudits+1);
  await readOnly.context.close();
- console.log('BOARD_INLINE_SIGNED_CERTIFIED 6 UI CAS writes, 1 competing write, 7 audit events, stale and viewer denied, no production records');
+ console.log('BOARD_AUTOSAVE_SIGNED_CERTIFIED '+JSON.stringify({activeTypes:cases.length,stagedTypesNotActivated:extraTypes.filter(t=>!activeExtra.includes(t)),expectedAudits:expectedAudits+1-startAudit,staleDraftRetained:true,viewerDenied:true,productionWrites:0}));
 }finally{await browser?.close();await db.end().catch(()=>{});}

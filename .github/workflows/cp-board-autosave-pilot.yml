@@ -1,0 +1,57 @@
+name: Boards buttonless autosave signed pilot
+on:
+  push:
+    branches: ['diagnostics/board-autosave-20261223']
+permissions:
+  contents: read
+jobs:
+  autosave:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      TMPDIR: /tmp
+      BOARD_INLINE_TEST_TOOLS: /tmp/board-inline-tools
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies and isolated database test client
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --prefix "$BOARD_INLINE_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
+      - name: Verify editor and build existing application hosts
+        run: |
+          node --check frontend/app.js
+          npm run typecheck
+          npm run pretest
+          node --test frontend/tests/board-inline-items.test.mjs frontend/tests/board-status-display-and-column-menu.test.mjs frontend/tests/board-window.test.mjs frontend/tests/board-background-update.test.mjs frontend/tests/board-row01-signed-acceptance.test.mjs frontend/tests/board-inline-context.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-r143e6-source.test.mjs
+      - name: Prepare Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Exercise all fourteen React editors and autosave scenarios
+        run: node scripts/board-inline-autosave-browser.mjs
+      - name: Replay registered migrations on disposable loopback Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        run: node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Verify signed browser writes, stale conflicts and audit
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/board-inline-stack.json"
+          node scripts/board-inline-signed-disposable.mjs "$RUNNER_TEMP/board-inline-stack.json"
+      - name: Remove isolated stack and credentials
+        if: always()
+        run: |
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/board-inline-stack.json"
