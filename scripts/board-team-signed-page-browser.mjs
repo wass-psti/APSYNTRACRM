@@ -74,7 +74,10 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
     const verified=await (await restored).json();
     assert.equal(verified.user_id,account.id);
     assert.equal(verified.workspace_id,workspaceId,'Browser did not restore the selected signed workspace');
-    await page.getByText('Secure session',{exact:true}).waitFor();
+    // The signed session pill is intentionally hidden by the mobile shell CSS.
+    // The server-verified actor/workspace above is the authority; require the
+    // actual signed shell to mount, not a desktop-only visual badge.
+    await page.getByText('Secure session',{exact:true}).waitFor({state:'attached'});
    }
    const verify=await context.request.post(new URL('/rest/v1/rpc/wm_auth_access_context',apiUrl).href,{headers,data:{}});
    assert.equal(verify.status(),200);
