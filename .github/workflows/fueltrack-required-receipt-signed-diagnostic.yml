@@ -1,0 +1,48 @@
+name: FuelTrack required receipt signed isolated diagnostic
+on:
+  push:
+    branches: ['diagnostics/fueltrack-required-receipt-20261223']
+permissions:
+  contents: read
+jobs:
+  signed-disposable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - name: Install locked browser test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Start disposable loopback GoTrue, PostgREST and Storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL
+          mkdir -p "$RUNNER_TEMP/ft-required-receipt"
+          cd "$RUNNER_TEMP/ft-required-receipt"
+          supabase init
+          supabase start --exclude realtime,functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/ft-required-receipt-start.log" 2>&1
+          umask 077
+          supabase status -o json > "$RUNNER_TEMP/ft-required-receipt-status.json"
+      - name: Signed real browser upload and completion
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          node scripts/fueltrack-required-receipt-signed-diagnostic.mjs "$RUNNER_TEMP/ft-required-receipt-status.json"
+      - name: Destroy disposable stack
+        if: always()
+        shell: bash
+        run: |
+          test -d "$RUNNER_TEMP/ft-required-receipt" || exit 0
+          cd "$RUNNER_TEMP/ft-required-receipt"
+          supabase stop --no-backup
+          rm -f "$RUNNER_TEMP/ft-required-receipt-status.json"
