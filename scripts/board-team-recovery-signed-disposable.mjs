@@ -800,7 +800,9 @@ try{
    await composer.getByRole('button',{name:'@Fixture Viewer',exact:true}).click();
    await composer.getByRole('group',{name:'Mention Board member'}).waitFor({state:'hidden'});
    await composer.getByRole('button',{name:'Post update'}).click();
-   await drawer.locator('.bu-card').first().getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor();
+   const confirmed=drawer.locator('.bu-card').first();
+   await confirmed.locator('.bu-body').getByText('Mention '+width+' '+theme,{exact:true}).waitFor();
+   await confirmed.getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor();
    expectedUpdates++;assert.equal(posts,1);assert.equal(directories,1);
    assert.equal((await loadBoardMentionHistory(viewer,boardId,itemId)).totalCount,String(expectedUpdates));
    console.log('BOARD_MENTIONS_SIGNED_PASS '+JSON.stringify({width,theme,posts,directories}));
