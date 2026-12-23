@@ -212,7 +212,11 @@ export async function verifyBoardRecoveryRead({page,rpcWrites},owner,tab="archiv
  assert.equal(page.url(),boardUrl);
  const other=tab==='trash'?'Archive':'Trash';
  await dialog.getByRole('tab',{name:other}).click();
- await dialog.getByRole('heading',{name:other,exact:true}).waitFor();
+ // The dialog name follows its heading (aria-labelledby), so reacquire it
+ // using the newly selected history mode instead of the now-stale name.
+ const switched=page.getByRole('dialog',{name:other,exact:true});
+ await switched.getByRole('heading',{name:other,exact:true}).waitFor();
+ assert.equal(await switched.getByRole('tab',{name:other}).getAttribute('aria-selected'),'true');
  assert.equal(page.url(),boardUrl);
  assert.deepEqual(rpcWrites,[]);
 }
