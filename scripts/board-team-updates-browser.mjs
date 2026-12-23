@@ -229,6 +229,8 @@ try{
   await page.evaluate(()=>window.fixture.social());
   await trigger.click();const socialCard=dialog.locator('.bu-card').first();
   await socialCard.getByLabel('Show replies').waitFor();
+  await socialCard.locator('.bu-card-header').scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>window.fixture.socialStats().seenBatches.length>0);
   assert.equal((await page.evaluate(()=>window.fixture.socialStats())).threadReads,0);
   await socialCard.getByLabel('Show replies').click();await socialCard.getByText('No replies yet.').waitFor();
   const replyEditor=socialCard.getByRole('textbox',{name:'Write a reply'});

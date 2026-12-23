@@ -37,9 +37,9 @@ async function request(resource,{key=anon,token=key,data,headers={},method=data=
   Authorization:'Bearer '+token,...(data===undefined?{}:{'Content-Type':'application/json'}),...headers},
   body:data===undefined?undefined:Buffer.isBuffer(data)?data:JSON.stringify(data)});
  if(!response.ok){
-  let code=null;
-  try{code=(await response.json())?.code??null;}catch{}
-  throw Object.assign(new Error('Disposable '+method+' '+resource+' returned '+response.status),{status:response.status,code});
+  let code=null,serverMessage="";
+  try{const failure=await response.json();code=failure?.code??null;serverMessage=String(failure?.message||"");}catch{}
+  throw Object.assign(new Error('Disposable '+method+' '+resource+' returned '+response.status),{status:response.status,code,serverMessage});
  }
  if(raw)return Buffer.from(await response.arrayBuffer());
  return response.status===204?null:response.json();
@@ -635,9 +635,9 @@ const dependencyEnd=updatesMigration.indexOf('END $$;',dependencyStart)+'END $$;
 const limitStart=updatesMigration.indexOf('CREATE OR REPLACE FUNCTION private.wm_r142_group_limit_reason_v1(');
 const limitEnd=updatesMigration.indexOf('END $$;',limitStart)+'END $$;'.length;
 assert.ok(dependencyStart>=0&&limitStart>=0);
-psql(updatesMigration.slice(dependencyStart,dependencyEnd)+updatesMigration.slice(limitStart,limitEnd));
+psql("ALTER TABLE public.work_board_import_extended_refs ALTER COLUMN content TYPE text USING content::text;"+updatesMigration.slice(dependencyStart,dependencyEnd)+updatesMigration.slice(limitStart,limitEnd));
 const socialCopyArgs={p_board_id:lifecycleTarget,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null};
-await assert.rejects(owner.rpc('wm_group_operation_v1',socialCopyArgs,{retryUnauthorized:false}),e=>e.code==='0A000'&&String(e.message).includes('Unreviewed collaboration dependency'));
+await assert.rejects(owner.rpc('wm_group_operation_v1',socialCopyArgs,{retryUnauthorized:false}),e=>e.code==='0A000'&&String(e.serverMessage).includes('Unreviewed collaboration dependency'));
 const socialMigration=await readFile('supabase/migrations/20261223193135_cp_board_updates_03a.sql','utf8');
 psql(socialMigration+"\nNOTIFY pgrst, 'reload schema';");
 const {loadBoardUpdateSocialHistory,loadBoardUpdateThread,postBoardUpdateReply,setBoardUpdateReaction,markBoardUpdatesSeen}=await import('../frontend/board/collaboration/board-updates-social.js');
