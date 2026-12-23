@@ -175,6 +175,13 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  await page.getByRole('heading',{name:'Fixture Group',exact:true}).waitFor();
  const filter=page.locator('.mb90-filter');
  await filter.locator('.split-caret').click();
+ // At narrow widths the toolbar wraps; the open filter must not mask later
+ // rows of controls (including More board actions).
+ await page.waitForFunction(()=>{
+  const panel=document.querySelector('.mb90-filter[open] .mb90-panel');
+  const toolbar=panel?.closest('.board-customize-toolbar');
+  return !!toolbar&&panel.getBoundingClientRect().top>=toolbar.getBoundingClientRect().bottom-1;
+ });
  await filter.locator('[data-kind="key"] .mb91-trigger').first().click();
  await filter.locator('[data-kind="key"] [data-mb91-value="record"]').first().click();
  await filter.locator('[data-kind="op"] .mb91-trigger').first().click();
