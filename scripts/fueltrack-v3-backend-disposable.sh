@@ -65,9 +65,12 @@ if ! grep -qx 'FT3_USER_OWN_REFUELING_ACCEPTANCE_PASS' <<< "$user_refueling_resu
  exit 1
 fi
 echo 'FT3_USER_OWN_REFUELING_ACCEPTANCE_PASS'
-apply "$primary" sql/tests/fueltrack-v3-required-receipt-fixture.sql
-apply "$primary" supabase/migrations/20261223124833_cp_ft_required_receipt_01a.sql
-required_result="$(docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check < sql/tests/fueltrack-v3-required-receipt-acceptance.sql)"
+# Keep the before/after fixture snapshot and new migration in one disposable
+# SQL session, so the session-local historical completion count survives.
+required_result="$(cat sql/tests/fueltrack-v3-required-receipt-fixture.sql \
+ supabase/migrations/20261223124833_cp_ft_required_receipt_01a.sql \
+ sql/tests/fueltrack-v3-required-receipt-acceptance.sql | \
+ docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check)"
 if ! grep -qx 'FT3_REQUIRED_RECEIPT_ACCEPTANCE_PASS' <<< "$required_result"; then
  echo 'FAILED: required receipt and bootstrap exemption acceptance marker missing' >&2
  exit 1
