@@ -194,7 +194,7 @@ test("existing CRM shell publishes notification refresh, open and mark-read even
 
 test("keeps Fund Tracker alerts and board activity separate from recipient unread notifications", () => {
   const html = renderNotificationInbox(fixture());
-  assert.match(html, /Fund Tracker alerts and board activity remain in their existing application views/);
+  assert.match(html, /Fund Tracker alerts and general board activity remain in their existing application views/);
   assert.match(html, /do not contribute to this badge/);
 });
 

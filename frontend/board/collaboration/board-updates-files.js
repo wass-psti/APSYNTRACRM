@@ -7,7 +7,7 @@ const invalid=()=>new ApiError('Invalid signed update attachment receipt.',409);
 const validId=value=>typeof value==='string'&&/^[1-9][0-9]{0,18}$/.test(value);
 const validTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
 function scope(boardId,itemId){if(!validUuid(boardId)||!validUuid(itemId))throw new ApiError('Invalid update scope.',400);}
-function row(raw,boardId,itemId){
+export function normalizeFileUpdateRow(raw,boardId,itemId){
  const entry=normalizeRichUpdateRow(raw,boardId,itemId);
  if(!Array.isArray(raw.attachments)||raw.attachments.length>BOARD_UPDATE_FILE_COUNT)throw invalid();
  const attachments=raw.attachments.map(file=>normalizeBoardUpdateAttachment(file,boardId,itemId));
@@ -27,7 +27,7 @@ export async function loadBoardUpdateFilesHistory(api,boardId,itemId,before=null
   ||typeof raw.canPost!=='boolean'||typeof raw.hasMore!=='boolean'||!Array.isArray(raw.updates)||raw.updates.length>50
   ||(raw.hasMore&&raw.updates.length!==50)||typeof raw.totalCount!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(raw.totalCount)
   ||BigInt(raw.totalCount)<BigInt(raw.updates.length))throw invalid();
- const updates=raw.updates.map(value=>row(value,boardId,itemId));
+ const updates=raw.updates.map(value=>normalizeFileUpdateRow(value,boardId,itemId));
  if(new Set(updates.map(value=>value.id)).size!==updates.length)throw invalid();
  return {status:'VERIFIED_READ',updates,canPost:raw.canPost,hasMore:raw.hasMore,totalCount:raw.totalCount,paged:true,richEnabled:true,attachmentsEnabled:true};
 }
@@ -40,7 +40,7 @@ export async function postBoardUpdateFiles(api,boardId,itemId,body,draft,request
  if(typeof plain!=='string'||Array.from(plain).length>5000)throw new ApiError('Update must contain at most 5000 characters.',400);
  const raw=await api.rpc('wm_board_item_update_post_files_v1',{p_board_id:boardId,p_item_id:itemId,p_body:plain,
   p_rich_content:richContent,p_request_id:requestId,p_files:files},{retryUnauthorized:false});
- const receipt=row(raw,boardId,itemId);
+ const receipt=normalizeFileUpdateRow(raw,boardId,itemId);
  const stripId=({id,...file})=>file;
  const order=values=>[...values].sort((a,b)=>a.storagePath.localeCompare(b.storagePath));
  if(receipt.body!==(plain||'Attached files ('+files.length+')')||!equalJson(receipt.richContent,richContent)

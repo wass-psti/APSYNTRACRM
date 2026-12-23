@@ -35,6 +35,14 @@ function workspaceSwitchButton(workspace, placement) {
     '<span class="apsm-workspace-switch-icon">' + svg('briefcase', 16) + '</span>' +
     '<span class="apsm-workspace-switch-label">Switch</span></button>';
 }
+// The desktop topbar is intentionally hidden on mobile. Reuse the same
+// signed notification surface rather than creating a second inbox or poll.
+function mobileNotificationButton() {
+  return '<button type="button" class="apsm-notification" data-aps-monday-notifications aria-haspopup="dialog" aria-controls="aps-monday-notifications" aria-expanded="false" aria-label="Notifications" title="Notifications">'+svg('bell',20)+'</button>';
+}
+function synchronizeNotificationSurface(){
+  window.dispatchEvent(new CustomEvent('apsyntra:notifications:surface'));
+}
 const safeRoute = href => typeof href === 'string' &&
   /^#\/[a-zA-Z0-9_+.%/?=&-]+$/.test(href) && href.length < 400;
 const path = () => (location.hash || HOME).split('?')[0].replace(/\/$/, '') || HOME;
@@ -183,7 +191,7 @@ function renderHome(shell, items) {
       escapeHtml(monogram) + '</span><div><span class="apsm-eyebrow">APSYNTRA CRM</span>' +
       '<h1>' + (homeSection() === 'favorites' ? 'My favorites' : 'Your workspace') +
       '</h1><p>' + escapeHtml(workspace) + '</p></div></div>' +
-      workspaceSwitchButton(workspace, 'home') +
+      workspaceSwitchButton(workspace, 'home') + mobileNotificationButton() +
       '<a href="#/settings" class="apsm-settings" aria-label="Open account settings">' +
       svg('settings') + '</a></div>' +
     clockCard(items) +
@@ -216,6 +224,7 @@ function renderHome(shell, items) {
         '<p class="apsm-empty">No workspace boards in the current catalog.</p>') + '</section>' +
     '<p class="apsm-no-results" data-apsm-no-results hidden>No matching apps or boards.</p>' +
     bottomNavigation();
+  synchronizeNotificationSurface();
   applyFilter(home);
   startHomeClock(home);
   const search = home.querySelector('[data-apsm-search]');
@@ -308,8 +317,9 @@ function synchronize() {
     header.innerHTML = '<a href="#/overview" aria-label="Back to mobile home" class="apsm-back">' +
       svg('arrow') + '<span>Home</span></a><strong data-apsm-route-title>APSYNTRA CRM</strong>' +
       workspaceSwitchButton(workspace || 'Your workspace', 'header') +
-      '<a href="#/overview" class="apsm-header-home" aria-label="Go to home">' + svg('home', 20) + '</a>';
+      mobileNotificationButton();
     shell.insertBefore(header, shell.querySelector(':scope > .main'));
+    synchronizeNotificationSurface();
   }
   let home = shell.querySelector(':scope > .apsm-home');
   if (!home) {

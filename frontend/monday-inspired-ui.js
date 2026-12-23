@@ -206,7 +206,7 @@ function closeNotifications(restoreFocus = true) {
   if (drawer.hidden) return;
   drawer.hidden = true;
   overlay.hidden = true;
-  app?.querySelector('[data-aps-monday-notifications]')?.setAttribute('aria-expanded', 'false');
+  for(const button of app?.querySelectorAll('[data-aps-monday-notifications]')||[])button.setAttribute('aria-expanded','false');
   if (restoreFocus && trigger?.isConnected) trigger.focus();
   trigger = null;
 }
@@ -288,6 +288,8 @@ function openNotifications(button) {
   void enhanceTools();
   requestRefresh();
 }
+// Mobile surfaces can be recreated by navigation; project the existing signed badge without fetching.
+window.addEventListener('apsyntra:notifications:surface',()=>updateNotificationBadge(notificationSnapshot));
 window.addEventListener('apsyntra:notifications:update', (event) => {
   setRefreshing(false);
   notifyFeedback();

@@ -3759,6 +3759,20 @@
       "file": "20261223180958_cp_board_updates_02b.sql",
       "bytes": 12989,
       "sha256": "9145fc4ae0b31bf8d29657a684154f0fb57b264b8a7ccb9756bca982848b7f1d"
+    },
+    {
+      "version": "20261223203107",
+      "name": "cp_board_updates_03a",
+      "file": "20261223203107_cp_board_updates_03a.sql",
+      "bytes": 16969,
+      "sha256": "46b0f65db846f3bb506414b1b83e3da10442cf44d53904074a3fd848132d1232"
+    },
+    {
+      "version": "20261223203151",
+      "name": "cp_board_updates_03b",
+      "file": "20261223203151_cp_board_updates_03b.sql",
+      "bytes": 18439,
+      "sha256": "f342bc365248bee70c9cf0133a591fe381015a5dd9fc8a031f4660ff916af1b7"
     }
   ],
   "applied_only": [

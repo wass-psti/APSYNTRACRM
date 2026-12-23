@@ -37,9 +37,9 @@ async function request(resource,{key=anon,token=key,data,headers={},method=data=
   Authorization:'Bearer '+token,...(data===undefined?{}:{'Content-Type':'application/json'}),...headers},
   body:data===undefined?undefined:Buffer.isBuffer(data)?data:JSON.stringify(data)});
  if(!response.ok){
-  let code=null;
-  try{code=(await response.json())?.code??null;}catch{}
-  throw Object.assign(new Error('Disposable '+method+' '+resource+' returned '+response.status),{status:response.status,code});
+  let code=null,serverMessage="";
+  try{const failure=await response.json();code=failure?.code??null;serverMessage=String(failure?.message||"");}catch{}
+  throw Object.assign(new Error('Disposable '+method+' '+resource+' returned '+response.status),{status:response.status,code,serverMessage});
  }
  if(raw)return Buffer.from(await response.arrayBuffer());
  return response.status===204?null:response.json();
@@ -627,3 +627,205 @@ try{
  assert.equal(digest(await download()),digest(file));
  console.log('BOARD_FILE_SIGNED_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,originalAttachmentPreserved:true,exactDownload:true}));
 }finally{await fileBrowser.close();}
+
+// M3A: replace fixture-only group helpers with the exact current definitions.
+// This reproduces the M2B global FK guard regression before the repair.
+const dependencyStart=updatesMigration.indexOf('CREATE OR REPLACE FUNCTION private.wm_group_ops_dependencies_v1(');
+const dependencyEnd=updatesMigration.indexOf('END $$;',dependencyStart)+'END $$;'.length;
+const limitStart=updatesMigration.indexOf('CREATE OR REPLACE FUNCTION private.wm_r142_group_limit_reason_v1(');
+const limitEnd=updatesMigration.indexOf('END $$;',limitStart)+'END $$;'.length;
+assert.ok(dependencyStart>=0&&limitStart>=0);
+psql("ALTER TABLE public.work_board_import_extended_refs ALTER COLUMN content TYPE text USING content::text;"+updatesMigration.slice(dependencyStart,dependencyEnd)+updatesMigration.slice(limitStart,limitEnd));
+const socialCopyArgs={p_board_id:lifecycleTarget,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null};
+await assert.rejects(owner.rpc('wm_group_operation_v1',socialCopyArgs,{retryUnauthorized:false}),e=>e.code==='0A000'&&String(e.serverMessage).includes('Unreviewed collaboration dependency'));
+const socialMigration=await readFile('supabase/migrations/20261223203107_cp_board_updates_03a.sql','utf8');
+psql(socialMigration+"\nNOTIFY pgrst, 'reload schema';");
+const {loadBoardUpdateSocialHistory,loadBoardUpdateThread,postBoardUpdateReply,setBoardUpdateReaction,markBoardUpdatesSeen}=await import('../frontend/board/collaboration/board-updates-social.js');
+let socialReady=false;
+for(let attempt=0;attempt<40;attempt++){
+ try{const raw=await request('/rest/v1/rpc/wm_board_item_updates_page_v4',{token:signs.viewer.token,data:{p_board_id:boardId,p_item_id:itemId,p_before_at:null,p_before_id:null}});assert.equal(raw.socialEnabled,true);socialReady=true;break;}
+ catch(error){if(error.code!=='PGRST202')throw error;await new Promise(r=>setTimeout(r,250));}
+}
+assert.equal(socialReady,true);
+const socialPost=richToggled.id,replyRequest=randomUUID();
+const firstReply=await postBoardUpdateReply(owner,lifecycleTarget,lifecycleItem,socialPost,replyRequest,'Reply lifecycle proof',signs.owner.id);
+assert.deepEqual(await postBoardUpdateReply(owner,lifecycleTarget,lifecycleItem,socialPost,replyRequest,'Reply lifecycle proof',signs.owner.id),firstReply);
+await assert.rejects(postBoardUpdateReply(owner,lifecycleTarget,lifecycleItem,socialPost,replyRequest,'Changed reply',signs.owner.id),e=>e.code==='40001');
+await assert.rejects(postBoardUpdateReply(viewer,lifecycleTarget,lifecycleItem,socialPost,randomUUID(),'Denied',signs.viewer.id),e=>e.code==='42501');
+await assert.rejects(setBoardUpdateReaction(viewer,lifecycleTarget,lifecycleItem,socialPost,'like'),e=>e.code==='42501');
+assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,'like')).reactions.like,1);
+assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,'like')).reactions.like,1);
+assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,'love')).reactions.like,undefined);
+assert.equal((await setBoardUpdateReaction(owner,lifecycleTarget,lifecycleItem,socialPost,null)).myReaction,null);
+assert.equal((await markBoardUpdatesSeen(viewer,lifecycleTarget,lifecycleItem,[socialPost]))[0].social.seenCount,1);
+assert.equal((await markBoardUpdatesSeen(viewer,lifecycleTarget,lifecycleItem,[socialPost]))[0].social.seenCount,1);
+await assert.rejects(markBoardUpdatesSeen(viewer,lifecycleTarget,lifecycleItem,[socialPost,attachedPost.id]),e=>e.code==='42501');
+assert.equal((await loadBoardUpdateThread(viewer,lifecycleTarget,lifecycleItem,socialPost)).replies[0].body,'Reply lifecycle proof');
+// Group copy must succeed despite the reviewed M2B FK. Replies copy, personal
+// reactions/read receipts do not. Moves preserve original thread identity.
+const socialCopy=await owner.rpc('wm_group_operation_v1',{...socialCopyArgs,p_expected_updated_at:await groupRevision(lifecycleGroup)},{retryUnauthorized:false});
+const socialCopiedItems=JSON.parse(sqlValue("SELECT json_agg(id) FROM public.work_board_items WHERE group_id="+uuid(socialCopy.groupId)+";"));
+const socialCopied=await loadBoardUpdateSocialHistory(viewer,lifecycleTarget,socialCopiedItems[0]);
+const socialCopiedParent=socialCopied.updates.find(row=>row.body===richDraft.plainText);
+assert.equal(socialCopiedParent.social.replyCount,1);assert.equal(socialCopiedParent.social.seenCount,0);assert.deepEqual(socialCopiedParent.social.reactions,{});
+assert.equal((await loadBoardUpdateThread(viewer,lifecycleTarget,socialCopiedItems[0],socialCopiedParent.id)).replies[0].body,'Reply lifecycle proof');
+await owner.rpc('wm_group_operation_v1',{p_board_id:lifecycleTarget,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'move',p_destination_id:lifecycleBoard},{retryUnauthorized:false});
+assert.equal((await loadBoardUpdateThread(viewer,lifecycleBoard,lifecycleItem,socialPost)).replies[0].id,firstReply.reply.id);
+await assert.rejects(loadBoardUpdateThread(viewer,lifecycleTarget,lifecycleItem,socialPost),e=>e.code==='42501');
+for(const action of ['archive','trash']){
+ await changeBoardGroupRecovery(owner,{workspaceId,boardId:lifecycleBoard,groupId:lifecycleGroup,revision:await groupRevision(lifecycleGroup),action,expectedItemCount:1});
+ await assert.rejects(loadBoardUpdateThread(viewer,lifecycleBoard,lifecycleItem,socialPost),e=>e.code==='42501');
+ await changeBoardGroupRecovery(owner,{workspaceId,boardId:lifecycleBoard,groupId:lifecycleGroup,revision:await groupRevision(lifecycleGroup),action:'restore'});
+ assert.equal((await loadBoardUpdateThread(viewer,lifecycleBoard,lifecycleItem,socialPost)).replies[0].id,firstReply.reply.id);
+}
+console.log('BOARD_SOCIAL_SQL_PASS '+JSON.stringify({replyReplay:true,viewerDenied:true,visibleReceipt:true,foreignBatchDenied:true,copy:true,move:true,archiveRestore:true,trashRestore:true,rootCountUnchanged:true}));
+const socialBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const role of ['owner','viewer'])for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(socialBrowser,{apiUrl,anon,account:signs[role],boardId,width});
+  try{
+   const {page,updateRequests}=signed;
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   await page.waitForFunction(({id,total})=>document.querySelector('[data-board-update-count="'+id+'"]').textContent===total,{id:itemId,total:String(expectedUpdates)});
+   assert.equal(updateRequests.reads,0);
+   let threads=0,replies=0,reactions=0,seenBatches=0;
+   page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_thread_page_v1'))threads++;if(path.endsWith('/wm_board_update_reply_post_v1'))replies++;if(path.endsWith('/wm_board_update_reaction_set_v1'))reactions++;if(path.endsWith('/wm_board_update_seen_batch_v1'))seenBatches++;});
+   await row.click();
+   const drawer=page.locator('.board-updates-drawer'),card=drawer.locator('.bu-card').first();
+   await card.getByLabel('Show replies').waitFor();
+   assert.equal(threads,0);
+   await card.getByLabel('Show replies').click();
+   await card.getByLabel('Update replies').waitFor();
+   await page.waitForFunction(()=>!document.querySelector('.bu-thread [role="status"]')||document.querySelector('.bu-thread .bu-reply-list'));
+   if(role==='owner'){
+    const body='M3 signed '+width+' '+theme;
+    await card.getByRole('textbox',{name:'Write a reply'}).fill(body);
+    await card.getByRole('button',{name:'Reply',exact:true}).click();
+    await card.getByText(body,{exact:true}).waitFor();
+    await card.getByLabel('Choose reaction').click();
+    const celebrate=card.getByRole('button',{name:'Celebrate',exact:true});
+    const desired=await celebrate.getAttribute('aria-pressed')==='true'?'love':'celebrate';
+    await card.getByRole('button',{name:desired==='love'?'Love':'Celebrate',exact:true}).click();
+    await card.getByRole('group',{name:'Choose an update reaction'}).waitFor({state:'hidden'});
+    await card.locator('.bu-reaction-summary').waitFor();
+    assert.equal((await loadBoardUpdateSocialHistory(owner,boardId,itemId)).updates[0].social.myReaction,desired);
+    assert.equal(replies,1);assert.equal(reactions,1);
+   }else{
+    assert.equal(await card.getByRole('textbox',{name:'Write a reply'}).count(),0);
+    assert.equal(await card.getByLabel('Choose reaction').count(),0);
+    assert.equal(replies,0);assert.equal(reactions,0);
+   }
+   assert.equal(threads,1);
+   assert.ok(await card.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+   console.log('BOARD_SOCIAL_SIGNED_PASS '+JSON.stringify({role,width,theme,threads,replies,reactions,seenBatches}));
+  }finally{await signed.context.close();}
+ }
+ const final=await loadBoardUpdateSocialHistory(owner,boardId,itemId);
+ assert.equal(final.totalCount,String(expectedUpdates));assert.equal(final.updates[0].social.replyCount,4);assert.equal(digest(await download()),digest(file));
+ console.log('BOARD_SOCIAL_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,replies:4,legacyBytes:true}));
+}finally{await socialBrowser.close();}
+
+// M3B recipient-directed mentions, staged after the M3A module.
+psql("ALTER TABLE public.profiles ADD COLUMN display_name text; UPDATE public.profiles SET display_name=CASE WHEN id="+uuid(signs.owner.id)+" THEN 'Fixture Owner' ELSE 'Fixture Viewer' END;");
+const mentionsMigration=await readFile('supabase/migrations/20261223203151_cp_board_updates_03b.sql','utf8');
+psql(mentionsMigration+"\nNOTIFY pgrst, 'reload schema';");
+const {findBoardMentionPeople,postBoardMentionUpdate,postBoardMentionReply,loadBoardMentionHistory,loadBoardMentionThread,loadBoardMentionTarget}=await import('../frontend/board/collaboration/board-update-mentions.js');
+let mentionsReady=false;
+for(let attempt=0;attempt<40;attempt++){
+ try{const raw=await request('/rest/v1/rpc/wm_board_item_updates_page_v5',{token:signs.viewer.token,data:{p_board_id:boardId,p_item_id:itemId,p_before_at:null,p_before_id:null}});assert.equal(raw.mentionsEnabled,true);mentionsReady=true;break;}
+ catch(error){if(error.code!=='PGRST202')throw error;await new Promise(r=>setTimeout(r,250));}
+}
+assert.equal(mentionsReady,true);
+const directory=await findBoardMentionPeople(owner,boardId,itemId,'Fixture');
+assert.deepEqual(directory,[{id:signs.viewer.id,label:'Fixture Viewer'}]);
+await assert.rejects(findBoardMentionPeople(viewer,boardId,itemId,''),e=>e.code==='42501');
+const getInbox=api=>api.rpc('wm_board_update_mentions_inbox_v1',{p_workspace_id:workspaceId});
+const rootRequest=randomUUID();
+const mentioned=await postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,rootRequest,'Mention root',null,[],[signs.viewer.id],signs.owner.id);
+assert.deepEqual(await postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,rootRequest,'Mention root',null,[],[signs.viewer.id],signs.owner.id),mentioned);
+await assert.rejects(postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,rootRequest,'Mention root',null,[],[randomUUID()],signs.owner.id),e=>e.code==='40001');
+await assert.rejects(postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,randomUUID(),'Denied recipient',null,[],[randomUUID()],signs.owner.id),e=>e.code==='42501');
+const mr=await postBoardMentionReply(owner,lifecycleBoard,lifecycleItem,mentioned.id,randomUUID(),'Mention reply',[signs.viewer.id],signs.owner.id);
+assert.deepEqual(mr.reply.mentions,[{id:signs.viewer.id,label:'Fixture Viewer'}]);
+assert.equal((await loadBoardMentionThread(viewer,lifecycleBoard,lifecycleItem,mentioned.id)).replies[0].mentions[0].id,signs.viewer.id);
+const inbox=await getInbox(viewer);assert.equal(inbox.unread,2);assert.equal((await getInbox(owner)).unread,0);
+const replyNotification=inbox.items.find(x=>x.replyId===mr.reply.id);
+const target=await loadBoardMentionTarget(viewer,lifecycleBoard,lifecycleItem,mentioned.id,replyNotification.id);
+assert.equal(target.focusReply.id,mr.reply.id);
+await assert.rejects(loadBoardMentionTarget(owner,lifecycleBoard,lifecycleItem,mentioned.id,replyNotification.id),e=>e.code==='42501');
+await assert.rejects(owner.rpc('wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:replyNotification.id},{retryUnauthorized:false}),e=>e.code==='42501');
+assert.equal(await viewer.rpc('wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:replyNotification.id},{retryUnauthorized:false}),replyNotification.id);
+assert.equal((await getInbox(viewer)).unread,1);
+const mc=await owner.rpc('wm_group_operation_v1',{p_board_id:lifecycleBoard,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null},{retryUnauthorized:false});
+const mcItems=JSON.parse(sqlValue("SELECT json_agg(id) FROM public.work_board_items WHERE group_id="+uuid(mc.groupId)+";"));
+const mcUpdate=(await loadBoardMentionHistory(viewer,lifecycleBoard,mcItems[0])).updates.find(x=>x.body==='Mention root');
+assert.equal(mcUpdate.mentions[0].id,signs.viewer.id);
+assert.equal((await loadBoardMentionThread(viewer,lifecycleBoard,mcItems[0],mcUpdate.id)).replies[0].mentions[0].id,signs.viewer.id);
+assert.equal((await getInbox(viewer)).items.length,2,'Copy must not send mention notifications');
+// Revocation and restoration are disposable-only; no stale inbox leakage.
+psql("DELETE FROM public.work_board_members WHERE board_id="+uuid(lifecycleBoard)+" AND user_id="+uuid(signs.viewer.id)+";");
+assert.equal((await getInbox(viewer)).items.length,0);
+psql("INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(lifecycleBoard)+","+uuid(signs.viewer.id)+",'viewer');");
+assert.equal((await getInbox(viewer)).items.length,2);
+// Real rich and attachment mention paths reuse M2 validation and one atomic receipt.
+const richMentionRequest=randomUUID();
+const richMention=await postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,richMentionRequest,richDraft.plainText,richDraft,[],[signs.viewer.id],signs.owner.id);
+assert.deepEqual(richMention.richContent.document,richDraft.document);
+assert.deepEqual(await postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,richMentionRequest,richDraft.plainText,richDraft,[],[signs.viewer.id],signs.owner.id),richMention);
+const mentionFileRequest=randomUUID(),mentionFilePath=boardId+'/'+itemId+'/update-'+mentionFileRequest+'-'+randomUUID();
+const mentionFile={...receiptFile,storagePath:mentionFilePath,fileName:'mention-proof.txt'};
+await request('/storage/v1/object/work-board-files/'+mentionFilePath,{token:signs.owner.token,data:attachBytes,headers:{'Content-Type':'text/plain','x-upsert':'false'}});
+const mentionedFile=await postBoardMentionUpdate(owner,boardId,itemId,mentionFileRequest,'',null,[mentionFile],[signs.viewer.id],signs.owner.id);
+expectedUpdates++;
+assert.equal(mentionedFile.attachments[0].sha256,receiptFile.sha256);
+assert.deepEqual(await postBoardMentionUpdate(owner,boardId,itemId,mentionFileRequest,'',null,[mentionFile],[signs.viewer.id],signs.owner.id),mentionedFile);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+mentionFilePath,{token:signs.viewer.token,raw:true})),receiptFile.sha256);
+assert.equal((await getInbox(viewer)).items.length,4);
+assert.equal((await loadBoardMentionHistory(viewer,boardId,itemId)).totalCount,String(expectedUpdates));
+console.log('BOARD_MENTIONS_SQL_PASS '+JSON.stringify({directory:true,oneRootReplay:true,reply:true,recipientOnly:true,read:true,copyNoNotification:true,revocation:true,rich:true,attachmentBytes:true}));
+const mentionBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(mentionBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   let directories=0,posts=0;
+   page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_mention_directory_v1'))directories++;if(path.endsWith('/wm_board_update_post_mentions_v1'))posts++;});
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer'),composer=drawer.getByRole('form',{name:'New update'});
+   await composer.getByRole('button',{name:'Mention someone'}).waitFor();assert.equal(directories,0);
+   await composer.getByRole('textbox',{name:'Write an update'}).fill('Mention '+width+' '+theme+' @');
+   await composer.getByRole('button',{name:'@Fixture Viewer',exact:true}).click();
+   await composer.getByRole('group',{name:'Mention Board member'}).waitFor({state:'hidden'});
+   await composer.getByRole('button',{name:'Post update'}).click();
+   const confirmed=drawer.locator('.bu-card').first();
+   await confirmed.locator('.bu-body').getByText('Mention '+width+' '+theme,{exact:true}).waitFor();
+   await confirmed.getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor();
+   expectedUpdates++;assert.equal(posts,1);assert.equal(directories,1);
+   assert.equal((await loadBoardMentionHistory(viewer,boardId,itemId)).totalCount,String(expectedUpdates));
+   console.log('BOARD_MENTIONS_SIGNED_PASS '+JSON.stringify({width,theme,posts,directories}));
+  }finally{await signed.context.close();}
+ }
+ const latestNotifications=(await getInbox(viewer)).items.slice(0,2);
+ for(const [index,width] of [1440,390].entries()){
+  const newest=latestNotifications[index];
+  const recipientSession=await openSignedTeamBoard(mentionBrowser,{apiUrl,anon,account:signs.viewer,boardId,width});
+  try{
+   const {page}=recipientSession;
+   const bell=page.locator(width===390?'.apsm-app-header [data-aps-monday-notifications]':'.topbar [data-aps-monday-notifications]');
+   await bell.click();
+   const notification=page.locator('[data-notification-open="boards:'+newest.id+'"]');
+   await notification.waitFor({timeout:15000});await notification.click();
+   const drawer=page.locator('.board-updates-drawer');
+   await drawer.locator('.bu-mention-focus').getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor({timeout:15000});
+   const exact=await loadBoardMentionTarget(viewer,boardId,itemId,newest.updateId,newest.id);
+   await drawer.locator('.bu-mention-focus .bu-body').getByText(exact.body,{exact:true}).waitFor();
+   console.log('BOARD_MENTION_NOTIFICATION_TARGET_PASS '+JSON.stringify({width,exactUpdate:true}));
+  }finally{await recipientSession.context.close();}
+ }
+ assert.equal((await getInbox(viewer)).items.length,8);
+ assert.equal(digest(await download()),digest(file));
+ console.log('BOARD_MENTIONS_PERSISTENCE_PASS '+JSON.stringify({visibleNotifications:8,rootCount:expectedUpdates,legacyBytes:true}));
+}finally{await mentionBrowser.close();}

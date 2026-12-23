@@ -4310,6 +4310,12 @@ function openTimeTrackerView(view){
  location.hash='#/time-tracker/'+view;
 }
 function openUnifiedNotification(item){
+ if(item?.source==='boards'&&validUuid(item.metadata?.boardId)&&validUuid(item.metadata?.itemId)&&validUuid(item.sourceId)&&/^[1-9][0-9]{0,18}$/.test(item.metadata?.updateId||'')){
+  pendingGlobalSearchItem={boardId:item.metadata.boardId,itemId:item.metadata.itemId,userId:auth.userId,workspaceId:state.context?.workspace_id,mention:{updateId:item.metadata.updateId,notificationId:item.sourceId}};
+  const target='#/boards/'+item.metadata.boardId+'/items';
+  if(location.hash===target)void onRoute().catch(error=>notice(error));else location.hash=target;
+  return;
+ }
  if(item?.source==='timetracker'){
   openTimeTrackerView(item.metadata?.view);
   return;
@@ -9780,7 +9786,8 @@ async function openPendingGlobalSearchItem(boardId){
    toast('This record is no longer available in the selected board.',true);return;
   }
   render();
-  await openBoardItemDetails(pending.itemId);
+  if(pending.mention){if(!openOrdinaryBoardUpdates(pending.itemId,pending.mention))toast("This mentioned update is unavailable.",true);}
+  else await openBoardItemDetails(pending.itemId);
  }catch(error){
   if(pendingGlobalSearchItem===pending)pendingGlobalSearchItem=null;
   if(current())notice(error);
@@ -11932,7 +11939,7 @@ function ordinaryUpdatesItem(itemId){
     !usesTeamBoardDesign(state.board?.board,state.tab))return null;
  return state.board.items?.find(item=>item.id===itemId&&!item.archived_at)||null;
 }
-function openOrdinaryBoardUpdates(itemId){
+function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
  const item=ordinaryUpdatesItem(itemId);
  if(!item)return false;
  const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
@@ -11981,12 +11988,14 @@ function openOrdinaryBoardUpdates(itemId){
   const loading=host.querySelector('.bu-scroll');
   loading.innerHTML='<div class="bu-state" role="status"><span class="bu-skeleton" aria-hidden="true"></span><p>Checking signed item access…</p></div>';
   try{
-   const [allowed,react,updates,rich,files,fileStorage]=await Promise.all([
+   const [allowed,react,updates,rich,files,fileStorage,social,mentions]=await Promise.all([
     db.allowed(snapshot.boardId,'view'),prepareBoardInlineReact(),
     import('./board/collaboration/board-updates-history.js'),
     import('./board/collaboration/board-updates-rich.js'),
     import('./board/collaboration/board-updates-files.js'),
-    import('./board/collaboration/board-update-attachments.js')
+    import('./board/collaboration/board-update-attachments.js'),
+    import('./board/collaboration/board-updates-social.js'),
+    import('./board/collaboration/board-update-mentions.js')
    ]);
    if(!current())return;
    if(allowed!==true){loading.textContent='This item is unavailable in the current signed Board session.';return;}
@@ -12019,8 +12028,22 @@ function openOrdinaryBoardUpdates(itemId){
     ],notes:String(selected.notes||''),
     current,canEdit,close,
     expand:expanded=>{if(current())overlay.classList.toggle('bu-expanded',expanded);},
-    load:()=>files.loadBoardUpdateFilesHistory(db,snapshot.boardId,itemId),
-    loadMore:before=>files.loadBoardUpdateFilesHistory(db,snapshot.boardId,itemId,before),
+    load:()=>mentions.loadBoardMentionHistory(db,snapshot.boardId,itemId),
+    loadMore:before=>mentions.loadBoardMentionHistory(db,snapshot.boardId,itemId,before),
+    mentionDirectory:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError("Board edit access changed.",403)),
+    loadMentionTarget:mentionTarget?async()=>{
+     const target=await mentions.loadBoardMentionTarget(db,snapshot.boardId,itemId,mentionTarget.updateId,mentionTarget.notificationId);
+     if(current())void db.rpc("wm_board_update_mention_read_v1",{p_workspace_id:snapshot.workspaceId,p_id:mentionTarget.notificationId},{retryUnauthorized:false}).then(()=>{if(current())void notificationHost.refresh();}).catch(()=>{});
+     return target;
+    }:undefined,
+    postMention:(body,draft,request,ids)=>canEdit()?mentions.postBoardMentionUpdate(db,snapshot.boardId,itemId,request,body,draft,[],ids,snapshot.userId):Promise.reject(new ApiError("Board edit access changed.",403)),
+    social:{
+     loadThread:(id,after)=>mentions.loadBoardMentionThread(db,snapshot.boardId,itemId,id,after),
+     reply:(id,request,body,ids)=>canEdit()?(ids?.length?mentions.postBoardMentionReply(db,snapshot.boardId,itemId,id,request,body,ids,snapshot.userId):social.postBoardUpdateReply(db,snapshot.boardId,itemId,id,request,body,snapshot.userId)):Promise.reject(new ApiError("Board edit access changed.",403)),
+     mentionDirectory:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError("Board edit access changed.",403)),
+     react:(id,reaction)=>canEdit()?social.setBoardUpdateReaction(db,snapshot.boardId,itemId,id,reaction):Promise.reject(new ApiError("Board edit access changed.",403)),
+     markSeen:ids=>current()?social.markBoardUpdatesSeen(db,snapshot.boardId,itemId,ids):Promise.reject(new ApiError("Board view access changed.",403))
+    },
     selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen),
     cleanupAttachments,
     prepareAttachmentStyle:()=>{
@@ -12029,7 +12052,7 @@ function openOrdinaryBoardUpdates(itemId){
      style.href=new URL('./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b',import.meta.url).href;
      document.head.append(style);
     },
-    postFiles:async(body,draft,requestId,selected,onProgress)=>{
+    postFiles:async(body,draft,requestId,selected,onProgress,ids)=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
      const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current:()=>current()&&canEdit()});
      let staged;
@@ -12043,7 +12066,7 @@ function openOrdinaryBoardUpdates(itemId){
      // Exact request identity reconciles an uncertain response. If the user
      // closes mid-flight, the server waits on the post lock and returns only
      // unregistered paths for an abandoned request with no committed update.
-     try{return await files.postBoardUpdateFiles(db,snapshot.boardId,itemId,body,draft,requestId,staged);}
+     try{return await (ids?.length?mentions.postBoardMentionUpdate(db,snapshot.boardId,itemId,requestId,body,draft,staged,ids,snapshot.userId):files.postBoardUpdateFiles(db,snapshot.boardId,itemId,body,draft,requestId,staged));}
      catch(error){if(!current()&&attachmentScope())try{await cleanupAttachments(requestId);}catch{/* Retain uncertain objects. */}throw error;}
     },
     downloadAttachment:async file=>{

@@ -5,8 +5,10 @@ import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
 import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
+import {BoardUpdateSocial,type SocialSummary,type SocialCallbacks,type UpdateReply} from "./BoardUpdateSocial";
+import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 type RichHost = {setDisabled(disabled: boolean): void; dispose(): void};
-export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[] };
+export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[]; social?:SocialSummary;mentions?:MentionPerson[];focusReply?:UpdateReply|null };
 export type UpdateSnapshot = {
   status: "VERIFIED_READ" | "LOCKED";
   updates: UpdateEntry[];
@@ -16,6 +18,8 @@ export type UpdateSnapshot = {
   paged?: boolean;
   richEnabled?: boolean;
   attachmentsEnabled?: boolean;
+  socialEnabled?: boolean;
+  mentionsEnabled?: boolean;
 };
 
 export type BoardUpdatesProps = {
@@ -24,6 +28,10 @@ export type BoardUpdatesProps = {
   notes: string;
   authorNames: Record<string, string>;
   actorId: string;
+  social?:SocialCallbacks;
+  mentionDirectory?:MentionDirectory;
+  loadMentionTarget?:()=>Promise<UpdateEntry>;
+  postMention?:(body:string,draft:BoardUpdateDocument|null,requestId:string,ids:string[])=>Promise<UpdateEntry>;
   load: () => Promise<UpdateSnapshot>;
   loadMore: (before: UpdateEntry) => Promise<UpdateSnapshot>;
   post: (body: string) => Promise<UpdateEntry>;
@@ -32,7 +40,7 @@ export type BoardUpdatesProps = {
   prepareRichStyle: () => void;
   prepareAttachmentStyle: () => void;
   selectAttachments: (files: File[]) => SelectedUpdateFile[];
-  postFiles: (body:string,draft:BoardUpdateDocument|null,requestId:string,files:SelectedUpdateFile[],progress:(done:number,total:number)=>void)=>Promise<UpdateEntry>;
+  postFiles: (body:string,draft:BoardUpdateDocument|null,requestId:string,files:SelectedUpdateFile[],progress:(done:number,total:number)=>void,mentions?:string[])=>Promise<UpdateEntry>;
   cleanupAttachments: (requestId:string,ids?:string[]|null)=>Promise<void>;
   downloadAttachment: (file:SignedUpdateAttachment)=>Promise<void>;
   loadRichEditor: () => Promise<{mountBoardUpdateRichEditor(container: HTMLElement, options: BoardUpdateRichEditorProps): RichHost}>;
@@ -60,6 +68,9 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [readError, setReadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState("");
+  const [mentions,setMentions]=useState<MentionPerson[]>([]),[mentionTrigger,setMentionTrigger]=useState(0);
+  const [focusEntry,setFocusEntry]=useState<UpdateEntry|null>(null);
+  const [focusError,setFocusError]=useState(false);
   const [formatMode, setFormatMode] = useState(false);
   const [richDraft, setRichDraft] = useState<BoardUpdateDocument | null>(null);
   const [selectedFiles,setSelectedFiles]=useState<SelectedUpdateFile[]>([]);
@@ -91,6 +102,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const inFlight = useRef(false);
   const historyInFlight = useRef(false);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const scrollRef=useRef<HTMLDivElement>(null);
+  const seenAttempted=useRef(new Set<string>());
   const draftLength = Array.from(draft).length;
   const verified = snapshot?.status === "VERIFIED_READ";
   const canPost = verified && snapshot.canPost && props.canEdit();
@@ -145,6 +158,49 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   },[formatMode,canPost,props]);
   useEffect(()=>richHost.current?.setDisabled(busy||uncertain||!canPost),[busy,uncertain,canPost]);
 
+  // Only visible update headings are marked seen. Coalesce intersections over
+  // one drawer scroll frame; a failed receipt is retried on reopening, not spun.
+  useEffect(()=>{
+    if(!snapshot?.socialEnabled||!props.social||tab!=="updates"||!scrollRef.current||!props.current())return;
+    const pending=new Set<string>();
+    let timer:ReturnType<typeof setTimeout>|undefined,alive=true;
+    const flush=()=>{
+      if(!alive||!props.current()||document.visibilityState!=="visible")return;
+      const ids=[...pending].filter(id=>!seenAttempted.current.has(id)).slice(0,50);
+      pending.clear();if(!ids.length)return;
+      ids.forEach(id=>seenAttempted.current.add(id));
+      void props.social!.markSeen(ids).then(receipts=>{
+        if(!alive||!props.current())return;
+        const map=new Map(receipts.map(row=>[row.id,row.social]));
+        setFocusEntry(row=>{const result=row&&map.get(row.id);return row?.social&&result?{...row,social:{...row.social,seenCount:result.seenCount,seenByMe:result.seenByMe}}:row;});
+        setSnapshot(current=>current?{...current,updates:current.updates.map(row=>{
+          const result=map.get(row.id);return result&&row.social?{...row,social:{...row.social,seenCount:result.seenCount,seenByMe:result.seenByMe}}:row;
+        })}:current);
+      }).catch(()=>{/* A failed read receipt is never represented as seen. */});
+    };
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.isIntersecting){
+        const id=(entry.target as HTMLElement).dataset.buSeenId;
+        if(id&&!seenAttempted.current.has(id))pending.add(id);
+      }
+      if(pending.size){if(timer)clearTimeout(timer);timer=setTimeout(flush,250);}
+    },{root:scrollRef.current,threshold:0.5});
+    scrollRef.current.querySelectorAll("[data-bu-seen-id]").forEach(node=>observer.observe(node));
+    return()=>{alive=false;observer.disconnect();if(timer)clearTimeout(timer);};
+  },[snapshot?.updates.filter(row=>row.social&&!row.social.seenByMe).map(row=>row.id).join(","),focusEntry?.id,snapshot?.socialEnabled,tab,props]);
+  function mergeSocial(id:string,result:SocialSummary,fields:"reaction"|"reply"){
+    setFocusEntry(row=>row?.id===id&&row.social?{...row,social:fields==="reply"?{...row.social,replyCount:result.replyCount}:{...row.social,reactions:result.reactions,myReaction:result.myReaction}}:row);
+    setSnapshot(current=>current?{...current,updates:current.updates.map(row=>row.id===id&&row.social?
+      {...row,social:fields==="reply"?{...row.social,replyCount:result.replyCount}:{...row.social,reactions:result.reactions,myReaction:result.myReaction}}:row)}:current);
+  }
+
+  useEffect(()=>{
+    if(!props.loadMentionTarget)return;
+    let alive=true;
+    void props.loadMentionTarget().then(row=>{if(alive&&props.current())setFocusEntry(row);}).catch(()=>{if(alive&&props.current())setFocusError(true);});
+    return()=>{alive=false;};
+  },[props]);
+
   function enableFormatting(){
     if (!canPost || busy || uncertain || formatMode || !snapshot?.richEnabled) return;
     const document:BoardUpdateNode={type:"doc",content:draft.split(/\r?\n/).map(text=>({type:"paragraph",content:text?[{type:"text",text}]:[]}))};
@@ -160,7 +216,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     try {
       const receipt=await props.toggleChecklist(entry,path,checked);
       if (!props.current()) return;
-      setSnapshot(current=>current?{...current,updates:current.updates.map(row=>row.id===receipt.id?{...receipt,attachments:row.attachments}:row)}:current);
+      setSnapshot(current=>current?{...current,updates:current.updates.map(row=>row.id===receipt.id?{...receipt,attachments:row.attachments,social:row.social,mentions:row.mentions}:row)}:current);
+      setFocusEntry(row=>row?.id===receipt.id?{...receipt,attachments:row.attachments,social:row.social,mentions:row.mentions,focusReply:row.focusReply}:row);
       setCheckFeedback({id:entry.id,message:"Checklist updated."});
     } catch {
       if (props.current()) {setCheckUncertain(current=>new Set(current).add(entry.id));setCheckFeedback({id:entry.id,message:"Checklist change not confirmed. Reopen the item to verify the saved state."});}
@@ -189,20 +246,23 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     event.stopPropagation();
-    if (!canPost || !props.current() || inFlight.current || historyInFlight.current || (uncertain&&!selectedFiles.length) || attachmentCleanupBusy ||
+    if (!canPost || !props.current() || inFlight.current || historyInFlight.current || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy ||
         !canSubmit || checkInFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setFeedback("Posting update…");
     try {
       let receipt:UpdateEntry;
+      if((selectedFiles.length||mentions.length)&&!requestId.current)requestId.current=crypto.randomUUID();
       if(selectedFiles.length&&requestId.current){
         stagedMayExist.current=true;safeToClean.current=false;
         setUploadProgress({done:0,total:selectedFiles.length});
         receipt=await props.postFiles(draft,formatMode?richDraft:null,requestId.current,selectedFiles,(done,total)=>{
           if(props.current())setUploadProgress({done,total});
-        });
-      }else receipt=await (formatMode && richDraft ? props.postRich(richDraft) : props.post(draft));
+        },mentions.map(person=>person.id));
+      }else if(mentions.length&&requestId.current&&props.postMention)receipt=await props.postMention(draft,formatMode?richDraft:null,requestId.current,mentions.map(person=>person.id));
+      else if(mentions.length)throw Error("Mention posting unavailable");
+      else receipt=await (formatMode && richDraft ? props.postRich(richDraft) : props.post(draft));
       if (!props.current()) return;
       if (receipt.authorId !== props.actorId) throw new Error("Unexpected update author");
       const entries = [receipt, ...snapshot.updates.filter(entry => entry.id !== receipt.id)];
@@ -210,7 +270,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
         ...snapshot, updates: entries, totalCount: undefined
       };
       setSnapshot(next);
-      setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setLinkApply(null);setSelectedFiles([]);setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setUncertain(false);
+      setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setLinkApply(null);setSelectedFiles([]);setMentions([]);setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setUncertain(false);
       setFeedback("Update posted.");
       // A write receipt proves the new update, not the total under concurrency.
       // Refresh the count from a signed read, without discarding loaded history.
@@ -220,7 +280,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
           const fresh = await props.load();
           if (!props.current()) return;
           if (fresh.status === "VERIFIED_READ" && fresh.totalCount !== undefined) {
-            setSnapshot(current => current ? { ...current, totalCount: fresh.totalCount, canPost: fresh.canPost } : current);
+            setSnapshot(current => current ? { ...current, totalCount: fresh.totalCount, canPost: fresh.canPost, updates:current.updates.map(row=>{const newRow=fresh.updates.find(x=>x.id===row.id);return newRow?.social?{...row,social:newRow.social}:row;}) } : current);
             props.onCount(fresh.totalCount);
           }
         } catch {
@@ -236,7 +296,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
           setFeedback("Files could not be verified. Your draft and selected files are retained; retry to continue.");
         }else{
           setUncertain(true);
-          setFeedback(selectedFiles.length?"Update not confirmed. Retry the same request safely or reopen the item to verify. Your draft is retained.":"Update not confirmed. Your draft is still here. Reopen this item and review the signed updates before trying again.");
+          setFeedback(selectedFiles.length||mentions.length?"Update not confirmed. Retry the same request safely or reopen the item to verify. Your draft is retained.":"Update not confirmed. Your draft is still here. Reopen this item and review the signed updates before trying again.");
         }
       }
     } finally {
@@ -280,7 +340,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       <button type="button" aria-pressed={tab === "updates"} onClick={() => setTab("updates")}><MessageCircle size={17} aria-hidden="true" /> Updates{verified && <span className="bu-tab-count">{countLabel(snapshot)}</span>}</button>
       <button type="button" aria-pressed={tab === "details"} onClick={() => setTab("details")}><ArrowUpRight size={17} aria-hidden="true" /> Item details</button>
     </nav>
-    <div className="bu-scroll" data-board-updates-scroll>
+    <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
       <section aria-label="Item details" hidden={tab !== "details"}>
         <dl className="bu-details">{props.details.map(detail => <div key={detail.label}><dt>{detail.label}</dt><dd>{detail.value}</dd></div>)}</dl>
         {props.notes && <div className="bu-notes"><h3>Notes</h3><p>{props.notes}</p></div>}
@@ -301,28 +361,33 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                   }}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel</button></div>}
               </>:<>
                 <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
-                <textarea id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain} onChange={event => setDraft(event.target.value)} maxLength={10000}/>
+                <textarea id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={10000}/>
                 {snapshot.richEnabled && <button type="button" className="bu-secondary" onClick={enableFormatting} disabled={busy||uncertain}><TextCursorInput size={16} aria-hidden="true"/> Format update</button>}
               </>}
+              {snapshot.mentionsEnabled&&props.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={props.mentionDirectory} disabled={busy||uncertain} trigger={mentionTrigger}/>}
               {snapshot.attachmentsEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={busy||uncertain||attachmentCleanupBusy} progress={uploadProgress} onChoose={chooseAttachments} onRemove={id=>void removeAttachment(id)}/>}
               {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
               <div className="bu-composer-footer">
                 <span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>
-                <button className="bu-primary" type="submit" disabled={busy || historyBusy || (uncertain&&!selectedFiles.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}><Send size={16} aria-hidden="true"/> {busy ? "Posting…" : uncertain&&selectedFiles.length ? "Retry same post" : "Post update"}</button>
+                <button className="bu-primary" type="submit" disabled={busy || historyBusy || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}><Send size={16} aria-hidden="true"/> {busy ? "Posting…" : uncertain&&(selectedFiles.length||mentions.length) ? "Retry same post" : "Post update"}</button>
               </div>
               {feedback && <p className="bu-feedback" role="status" aria-live="polite">{feedback}</p>}
             </form> : <p className="bu-view-only">You can view updates in this board.</p>}
             {snapshot.hasMore && !snapshot.paged && <p className="bu-window">Showing the latest 50 updates. Earlier history is not available yet.</p>}
+            {focusError&&<p role="status" className="bu-feedback">Mentioned update could not be opened. The signed item history is available below.</p>}
+            {focusEntry&&<p className="bu-view-only">Mentioned update is highlighted first.</p>}
             {snapshot.updates.length === 0 ? <div className="bu-state bu-empty"><div className="bu-empty-icon"><MessageCircle size={34} aria-hidden="true"/></div><h3>No updates yet</h3><p>{canPost ? "Share progress or leave a note for your team." : "No updates have been posted on this item."}</p></div> :
-              <ol className="bu-feed">{snapshot.updates.map(entry => {
+              <ol className="bu-feed">{(focusEntry?[{...(snapshot.updates.find(row=>row.id===focusEntry.id)||focusEntry),focusReply:focusEntry.focusReply},...snapshot.updates.filter(row=>row.id!==focusEntry.id)]:snapshot.updates).map(entry => {
                 const name = props.authorNames[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
                 const when = new Date(entry.createdAt);
-                return <li className="bu-card" key={entry.id}>
-                  <div className="bu-card-header"><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time></div></div>
+                return <li className={"bu-card"+(focusEntry?.id===entry.id?" bu-mention-focus":"")} key={entry.id}>
+                  <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time></div></div>
                   {entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body}
                     toggle={canPost&&!busy&&!historyBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
                     : <p className="bu-body">{entry.body}</p>}
+                  <MentionLabels people={entry.mentions}/>
                   {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
+                  {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} canPost={canPost} authorNames={props.authorNames} actorId={props.actorId} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
                   {checkFeedback?.id===entry.id&&<p role="status" className="bu-feedback">{checkFeedback.message}</p>}
                 </li>;
               })}</ol>}
