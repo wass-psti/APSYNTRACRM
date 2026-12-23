@@ -89,6 +89,6 @@ test('New Request release preserves single CSS delivery and complete versioned r
  assert.ok(app.match(/fueltrack-v3-ui\.js\?v=([^']+)/)?.[1].includes(version));
  assert.ok(ui.match(/fueltrack-v3-application\.js\?v=([^']+)/)?.[1].includes(version));
  assert.ok(renderer.includes('fueltrack-v3-new-request.js?v='+version));
- assert.ok(bundle.endsWith(css.trimEnd()+'\n'));
+ assert.ok(bundle.endsWith(css.trimEnd()+'\n\n/* frontend/immersive-overview.css */\n'+readFileSync('frontend/immersive-overview.css','utf8').trimEnd()+'\n'));
  assert.equal(bundle.split(css.trim()).length-1,1);
 });
