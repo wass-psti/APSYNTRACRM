@@ -145,7 +145,7 @@ try{
    assert.equal(await page.locator('[data-action="ft3-mark-refueled"]').count(),1);
    assert.equal(await page.locator('[data-action="ft3-open-receipt"]').count(),1);
    assert.equal(await page.locator(".ftx-lf-note").count(),0,"Admin can process every full queue row");
-   assert.equal(await page.locator('.ftx-page-lightfuels .ftx-table tbody td:text-is("Owner or Admin only")').count(),0,"Admin can access every full receipt row");
+   assert.equal(await page.locator(".ftx-page-lightfuels .ftx-table tbody").getByText("Owner or Admin only",{exact:true}).count(),0,"Admin can access every full receipt row");
    assert.equal(await page.locator('[data-action="ft3-attach-receipt"]').count(),1);
    assert.equal(await page.locator(".ftx-lf-card").count(),2);
    await page.locator("#ft3-light-search").fill("Site delivery");
@@ -233,7 +233,10 @@ try{
    assert.equal(await page.locator('[data-action="ft3-mark-refueled"]').count(),1);
    assert.equal(await page.locator('[data-action="ft3-open-receipt"]').count(),1);
    assert.equal(await page.locator(".ftx-lf-note").count(),1,"peer request remains visible but cannot be processed");
-   assert.equal(await page.locator('.ftx-page-lightfuels .ftx-table tbody td:text-is("Owner or Admin only")').count(),1,"peer receipt remains visible but cannot be accessed");
+   assert.equal(await page.locator(".ftx-page-lightfuels .ftx-table tbody").getByText("Owner or Admin only",{exact:true}).count(),1,"peer receipt remains visible but cannot be accessed");
+   const peerReceiptRow=page.locator(".ftx-page-lightfuels .ftx-table tbody tr").filter({hasText:"Approval Requestor"});
+   assert.equal(await peerReceiptRow.count(),1);
+   assert.equal(await peerReceiptRow.locator("[data-action],a").count(),0,"peer receipt cannot be opened, attached, verified or deleted");
    assert.equal(await page.locator('[data-action="ft3-attach-receipt"]').count(),1,"owner receipt actions remain available");
    assert.equal(await page.locator('[data-action="ft3-approve"],[data-action="ft3-reject"]').count(),0);
    assert.equal(await page.locator('[data-action="ft3-delete-one"],[data-action="ft3-delete-selected"],[data-ft3-delete-select]').count(),0);
