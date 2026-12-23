@@ -768,7 +768,22 @@ psql("DELETE FROM public.work_board_members WHERE board_id="+uuid(lifecycleBoard
 assert.equal((await getInbox(viewer)).items.length,0);
 psql("INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(lifecycleBoard)+","+uuid(signs.viewer.id)+",'viewer');");
 assert.equal((await getInbox(viewer)).items.length,2);
-console.log('BOARD_MENTIONS_SQL_PASS '+JSON.stringify({directory:true,oneRootReplay:true,reply:true,recipientOnly:true,read:true,copyNoNotification:true,revocation:true}));
+// Real rich and attachment mention paths reuse M2 validation and one atomic receipt.
+const richMentionRequest=randomUUID();
+const richMention=await postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,richMentionRequest,richDraft.plainText,richDraft,[],[signs.viewer.id],signs.owner.id);
+assert.deepEqual(richMention.richContent.document,richDraft.document);
+assert.deepEqual(await postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,richMentionRequest,richDraft.plainText,richDraft,[],[signs.viewer.id],signs.owner.id),richMention);
+const mentionFileRequest=randomUUID(),mentionFilePath=boardId+'/'+itemId+'/update-'+mentionFileRequest+'-'+randomUUID();
+const mentionFile={...receiptFile,storagePath:mentionFilePath,fileName:'mention-proof.txt'};
+await request('/storage/v1/object/work-board-files/'+mentionFilePath,{token:signs.owner.token,data:attachBytes,headers:{'Content-Type':'text/plain','x-upsert':'false'}});
+const mentionedFile=await postBoardMentionUpdate(owner,boardId,itemId,mentionFileRequest,'',null,[mentionFile],[signs.viewer.id],signs.owner.id);
+expectedUpdates++;
+assert.equal(mentionedFile.attachments[0].sha256,receiptFile.sha256);
+assert.deepEqual(await postBoardMentionUpdate(owner,boardId,itemId,mentionFileRequest,'',null,[mentionFile],[signs.viewer.id],signs.owner.id),mentionedFile);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+mentionFilePath,{token:signs.viewer.token,raw:true})),receiptFile.sha256);
+assert.equal((await getInbox(viewer)).items.length,4);
+assert.equal((await loadBoardMentionHistory(viewer,boardId,itemId)).totalCount,String(expectedUpdates));
+console.log('BOARD_MENTIONS_SQL_PASS '+JSON.stringify({directory:true,oneRootReplay:true,reply:true,recipientOnly:true,read:true,copyNoNotification:true,revocation:true,rich:true,attachmentBytes:true}));
 const mentionBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
 try{
  for(const width of [1440,390])for(const theme of ['light','dark']){
@@ -802,7 +817,7 @@ try{
   await drawer.locator('.bu-mention-focus').getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor({timeout:15000});
   console.log('BOARD_MENTION_NOTIFICATION_TARGET_PASS');
  }finally{await recipientSession.context.close();}
- assert.equal((await getInbox(viewer)).items.length,6);
+ assert.equal((await getInbox(viewer)).items.length,8);
  assert.equal(digest(await download()),digest(file));
- console.log('BOARD_MENTIONS_PERSISTENCE_PASS '+JSON.stringify({visibleNotifications:6,rootCount:expectedUpdates,legacyBytes:true}));
+ console.log('BOARD_MENTIONS_PERSISTENCE_PASS '+JSON.stringify({visibleNotifications:8,rootCount:expectedUpdates,legacyBytes:true}));
 }finally{await mentionBrowser.close();}
