@@ -638,7 +638,7 @@ assert.ok(dependencyStart>=0&&limitStart>=0);
 psql("ALTER TABLE public.work_board_import_extended_refs ALTER COLUMN content TYPE text USING content::text;"+updatesMigration.slice(dependencyStart,dependencyEnd)+updatesMigration.slice(limitStart,limitEnd));
 const socialCopyArgs={p_board_id:lifecycleTarget,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null};
 await assert.rejects(owner.rpc('wm_group_operation_v1',socialCopyArgs,{retryUnauthorized:false}),e=>e.code==='0A000'&&String(e.serverMessage).includes('Unreviewed collaboration dependency'));
-const socialMigration=await readFile('supabase/migrations/20261223193135_cp_board_updates_03a.sql','utf8');
+const socialMigration=await readFile('supabase/migrations/20261223203107_cp_board_updates_03a.sql','utf8');
 psql(socialMigration+"\nNOTIFY pgrst, 'reload schema';");
 const {loadBoardUpdateSocialHistory,loadBoardUpdateThread,postBoardUpdateReply,setBoardUpdateReaction,markBoardUpdatesSeen}=await import('../frontend/board/collaboration/board-updates-social.js');
 let socialReady=false;
@@ -728,7 +728,7 @@ try{
 
 // M3B recipient-directed mentions, staged after the M3A module.
 psql("ALTER TABLE public.profiles ADD COLUMN display_name text; UPDATE public.profiles SET display_name=CASE WHEN id="+uuid(signs.owner.id)+" THEN 'Fixture Owner' ELSE 'Fixture Viewer' END;");
-const mentionsMigration=await readFile('sql/candidates/cp-board-updates-03b.sql','utf8');
+const mentionsMigration=await readFile('supabase/migrations/20261223203151_cp_board_updates_03b.sql','utf8');
 psql(mentionsMigration+"\nNOTIFY pgrst, 'reload schema';");
 const {findBoardMentionPeople,postBoardMentionUpdate,postBoardMentionReply,loadBoardMentionHistory,loadBoardMentionThread,loadBoardMentionTarget}=await import('../frontend/board/collaboration/board-update-mentions.js');
 let mentionsReady=false;
