@@ -499,7 +499,7 @@ try{
   assert.deepEqual(deniedBatch.boards,await rpc(unassigned,'wm_list_boards',{p_status:'active'}));
   assert.equal(deniedBatch.adminVerified,await rpc(unassigned,'apsyntra_role_is_admin',{}));
   // Revoke only this synthetic account after its other acceptance tests.
-  await db.query("update public.profiles set status='inactive' where id=$1",[denied.id]);
+  await db.query("update public.profiles set status='disabled' where id=$1",[denied.id]);
   const revoked=await unassigned.context.request.post(api+'/rest/v1/rpc/crm_startup_batch_pilot_v1',{headers:unassigned.headers,data:{p_include_boards:true}});
   assert.ok([401,403].includes(revoked.status()),'Revoked signed profile must not receive batch data');
   console.log('CRM_STARTUP_BATCH_REVOKED_DENIED');
