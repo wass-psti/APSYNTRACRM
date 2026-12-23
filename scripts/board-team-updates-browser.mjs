@@ -322,7 +322,10 @@ try{
   await page.evaluate(()=>window.fixture.manageMode());
   await trigger.click();
   // Rich mention is now genuinely formatted; choose a distinct plain card for the plain edit/replay case.
-  const managedCard=dialog.locator('.bu-card').filter({has:page.locator('.bu-body')}).first();
+  await dialog.locator('.bu-card .bu-body').first().waitFor();
+  const plainIndex=await dialog.locator('.bu-card').evaluateAll(cards=>cards.findIndex(card=>card.querySelector('.bu-body')));
+  assert.ok(plainIndex>=0);
+  const managedCard=dialog.locator('.bu-card').nth(plainIndex);
   await managedCard.getByLabel('Update actions',{exact:true}).click();
   await managedCard.getByRole('button',{name:'Edit update',exact:true}).click();
   const editBox=managedCard.getByRole('textbox',{name:'Edit update text'});

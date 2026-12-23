@@ -1,2 +1,0 @@
-# Preserve the exact UTF-8 catalog projection, including mixed line endings.
-*.sql.txt -text
