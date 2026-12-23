@@ -168,6 +168,9 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  await groupMenu.locator('[data-mb80-dropdown="column"] [data-mb80-value="status"]').click();
  await page.getByRole('heading',{name:'Planned',exact:true}).waitFor();
  assert.equal(await row.count(),1);
+ // A board readback can replace the toolbar after applying a temporary view.
+ // Reopen the visible Group by control if needed, then exercise the actual Clear action.
+ if(!await groupMenu.evaluate(el=>el.open))await groupMenu.locator('summary').click();
  await groupMenu.locator('[data-mb80-clear]').click();
  await page.getByRole('heading',{name:'Fixture Group',exact:true}).waitFor();
  const filter=page.locator('.mb90-filter');
