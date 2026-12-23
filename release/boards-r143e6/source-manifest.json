@@ -526,7 +526,8 @@
       "path": "frontend/board/presentation/toolbar-pin-columns.js",
       "source": "frontend/board/presentation/toolbar-pin-columns.js",
       "sha256": "865b2683343ed4fbc332c8ef5fcbc7564c333bad600674296b6cd811c9f99823",
-      "status": "imported candidate module"
+      "runtimeSha256": "0f85bf1aa4df7845adcfe05e0fffc586ec0092bfd6d0f56ed3cf4263c759b2ef",
+      "status": "adapted runtime: responsive pin fit preserves editing lane"
     },
     {
       "path": "release/boards-r143e6/source-review/frontend/board/presentation/toolbar-popovers.js",

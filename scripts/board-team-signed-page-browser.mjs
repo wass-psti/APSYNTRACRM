@@ -12,11 +12,20 @@ const mime={
  '.webp':'image/webp','.png':'image/png'
 };
 const mediaPath=/^frontend\/[a-zA-Z0-9/._-]+$/;
-export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width}) {
+export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null}) {
  assert.equal(apiUrl.origin,'http://127.0.0.1:54321');
  const context=await browser.newContext({viewport:{width,height:780},serviceWorkers:'block'});
  const page=await context.newPage();
  const responses=new Map();
+ // Retain the exact upstream bytes delivered to the browser before a reload can
+ // evict their CDP resource. Keep this scoped to the disposable signed session.
+ const signedReplies=new WeakMap();
+ const signedBody=async pending=>{
+  const response=await pending;
+  const bytes=signedReplies.get(response.request());
+  assert.ok(bytes,'Missing captured signed response');
+  return JSON.parse(bytes.toString('utf8'));
+ };
  page.on('response',reply=>{
   const url=new URL(reply.url());
   if(reply.url().startsWith(proxy+'/rest/v1/rpc/'))
@@ -36,8 +45,10 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
    const response=await fetch(new URL(path+url.search,apiUrl),{
     method:request.method(),headers,body:request.postDataBuffer()??undefined,redirect:'error'
    });
-   return route.fulfill({status:response.status,contentType:response.headers.get('content-type')||'application/json',
-    body:Buffer.from(await response.arrayBuffer())});
+   const body=Buffer.from(await response.arrayBuffer());
+   if(response.ok&&(path==='/auth/v1/token'||path==='/rest/v1/rpc/wm_auth_access_context'))
+    signedReplies.set(request,body);
+   return route.fulfill({status:response.status,contentType:response.headers.get('content-type')||'application/json',body});
   }
   if(url.origin!==origin || !url.pathname.startsWith('/APSYNTRACRM/'))return route.abort();
   const path=url.pathname.slice('/APSYNTRACRM/'.length)||'index.html';
@@ -56,9 +67,35 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
   await page.locator('#email').fill(account.email);
   await page.locator('#password').fill(account.password);
   const contextReply=page.waitForResponse(r=>r.url().startsWith(proxy+'/rest/v1/rpc/wm_auth_access_context')&&r.ok());
+  const tokenReply=workspaceId?page.waitForResponse(r=>new URL(r.url()).pathname===new URL(proxy+'/auth/v1/token').pathname&&r.ok()):null;
   await page.getByRole('button',{name:'Sign in to workspace'}).click();
-  assert.equal((await (await contextReply).json()).user_id,account.id);
+  const initial=await signedBody(contextReply);
+  assert.equal(initial.user_id,account.id);
   await page.locator('#email').waitFor({state:'hidden',timeout:12000});
+  if(workspaceId){
+   const session=await signedBody(tokenReply);
+   assert.equal(session.user.id,account.id);
+   const headers={apikey:anon,Authorization:'Bearer '+session.access_token};
+   if(initial.workspace_id!==workspaceId){
+    const selected=await context.request.post(new URL('/rest/v1/rpc/wm_ws01_select',apiUrl).href,
+     {headers,data:{p_workspace_id:workspaceId,p_expected_workspace_id:initial.workspace_id}});
+    assert.equal(selected.status(),200,'Real signed workspace selection failed');
+    const restored=page.waitForResponse(r=>r.url().startsWith(proxy+'/rest/v1/rpc/wm_auth_access_context')&&r.ok());
+    await page.reload({waitUntil:'domcontentloaded'});
+    const verified=await signedBody(restored);
+    assert.equal(verified.user_id,account.id);
+    assert.equal(verified.workspace_id,workspaceId,'Browser did not restore the selected signed workspace');
+    // The signed session pill is intentionally hidden by the mobile shell CSS.
+    // The server-verified actor/workspace above is the authority; require the
+    // actual signed shell to mount, not a desktop-only visual badge.
+    await page.getByText('Secure session',{exact:true}).waitFor({state:'attached'});
+   }
+   const verify=await context.request.post(new URL('/rest/v1/rpc/wm_auth_access_context',apiUrl).href,{headers,data:{}});
+   assert.equal(verify.status(),200);
+   const verified=await verify.json();
+   assert.equal(verified.user_id,account.id);
+   assert.equal(verified.workspace_id,workspaceId);
+  }
   await page.evaluate(id=>{location.hash='#/boards/'+id;},boardId);
   await page.getByRole('button',{name:'Board information: Disposable Board'}).waitFor({timeout:15000});
   await page.waitForFunction(()=>document.head.querySelector('link[data-aps-board-team-theme]')?.sheet);

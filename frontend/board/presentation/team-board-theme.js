@@ -9,7 +9,7 @@ export function syncTeamBoardTheme(enabled, doc = globalThis.document) {
   if (current) return;
   const link = doc.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('./monday-board.css?v=team-boards-r143e7', import.meta.url).href;
+  link.href = new URL('./monday-board.css?v=team-boards-r143e7-cp-board-inline-mobile-pins', import.meta.url).href;
   link.dataset.apsBoardTeamTheme = 'r143e7';
   doc.head.append(link);
 }

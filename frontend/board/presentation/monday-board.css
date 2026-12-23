@@ -3703,3 +3703,13 @@ body>.mb129-backdrop>.mb129-drawer .r142-composer textarea:not([readonly]){curso
 #app table[data-mb81-pin-count] [data-mb81-pin="3"]{--mb81-left:var(--mb81-offset-3,auto);--mb81-layer:var(--mb81-layer-3,3);--mb81-head-layer:var(--mb81-head-layer-3,6);}
 #app table[data-mb81-pin-count] [data-mb81-pin="4"]{--mb81-left:var(--mb81-offset-4,auto);--mb81-layer:var(--mb81-layer-4,3);--mb81-head-layer:var(--mb81-head-layer-4,6);}
 #app table[data-mb81-pin-count] [data-mb81-pin="5"]{--mb81-left:var(--mb81-offset-5,auto);--mb81-layer:var(--mb81-layer-5,3);--mb81-head-layer:var(--mb81-head-layer-5,6);}
+
+/* Keep a usable editing lane when the actual scroller is too narrow for pins.
+   Preserve the table's column widths and personal pin preference; the observer
+   restores sticky columns automatically when the scroller widens. */
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom[data-mb-narrow-scroll] :is(th,td).board-frozen-column,
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom[data-mb-narrow-scroll] :is(th,td)[data-mb81-pin] {
+  position: relative !important;
+  left: auto !important;
+  z-index: auto !important;
+}
