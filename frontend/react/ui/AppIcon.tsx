@@ -7,7 +7,9 @@ import {
   Link, List, ListFilter, MessageSquarePlus, MoreHorizontal, Package, Pencil, Plus,
   Printer, Receipt, RefreshCw, RotateCcw, Save, Search, Send, Settings2,
   ShieldCheck, SlidersHorizontal, Trash2, Truck, Upload, UserCheck, UserRound,
-  Users, Wallet, X, CircleX, CircleDot, Fuel, LayoutDashboard, PackageSearch
+  Users, Wallet, X, CircleX, CircleDot, Fuel, LayoutDashboard, PackageSearch,
+  Inbox, DollarSign, Droplet, TrendingUp, MapPin, Navigation, Gauge, Camera,
+  Keyboard, UserPlus, Box, Layers, History, TriangleAlert, Ruler, ArrowUpDown, Bookmark
 } from "lucide-react";
 
 const icons = {
@@ -35,7 +37,11 @@ const icons = {
   "circle-dot": CircleDot, "clipboard-list": ClipboardList, "file-text": FileText,
   fuel: Fuel, "layout-dashboard": LayoutDashboard, "package-search": PackageSearch,
   receipt: Receipt, "refresh-cw": RefreshCw, "shield-check": ShieldCheck,
-  "sliders-horizontal": SlidersHorizontal, truck: Truck, wallet: Wallet, x: X
+  "sliders-horizontal": SlidersHorizontal, truck: Truck, wallet: Wallet, x: X,
+  inbox: Inbox, "dollar-sign": DollarSign, droplet: Droplet, "trending-up": TrendingUp,
+  "map-pin": MapPin, navigation: Navigation, gauge: Gauge, camera: Camera,
+  keyboard: Keyboard, "user-plus": UserPlus, box: Box, layers: Layers, history: History,
+  "triangle-alert": TriangleAlert, ruler: Ruler, "arrow-up-down": ArrowUpDown, bookmark: Bookmark
 } as const;
 
 export type AppIconName = keyof typeof icons;

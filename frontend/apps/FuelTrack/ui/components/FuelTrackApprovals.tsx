@@ -1,85 +1,107 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "../../../../react/ui/Input";
 import { cn } from "../../../../react/ui/utils";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
+import { FuelTrackAvatar } from "./FuelTrackAvatar";
+import { Empty, MetaCount, PageHead, Pill, StatStrip, TypeTag, countFormat, formatDateTime, timeAgo } from "./FuelTrackKit";
 import type { FuelTrackApprovalModel, FuelTrackApprovalRequest } from "../types";
+
 type Props = { model: FuelTrackApprovalModel | null; actionEnabled: boolean; busy?: boolean };
-const dateFormat = new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Asia/Manila",hour12:true});
-const numberFormat = new Intl.NumberFormat("en-PH",{maximumFractionDigits:2});
-function Fact({label,value}:{label:string;value:string|number|null|undefined}) {
-  return value===null||value===undefined||value===""?null:<div><span>{label}</span><strong>{value}</strong></div>;
-}
-function RequestFacts({request:r}:{request:FuelTrackApprovalRequest}) {
-  const vehicle=r.requestType==="vehicle";
-  return <>
-    <div className="ft3-approval-card-details ft3-approval-request-facts" aria-label="Fuel request details">
-      <Fact label="Request type" value={vehicle?"Vehicle fuel":r.requestType==="container"?"Container refill":null}/>
-      <Fact label="Requested by" value={r.requestorName}/>
-      <Fact label={vehicle?"Vehicle plate":"Asset reference"} value={r.reference}/>
-      <Fact label="Vehicle owner" value={r.vehicleOwner}/>
-      <Fact label="Trip route" value={r.origin&&r.destination?r.origin+" → "+r.destination:null}/>
-      <Fact label="Odometer" value={r.odometer==null?null:numberFormat.format(r.odometer)+" km"}/>
-      <Fact label="Distance" value={r.distance==null?null:numberFormat.format(r.distance)+" km"}/>
-      <Fact label="Container quantity" value={r.containerCount==null?null:r.containerCount+" container"+(r.containerCount===1?"":"s")}/>
-      <Fact label="Responsible person" value={r.responsiblePerson}/>
+const numberFormat = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 2 });
+
+function Fact({ icon, label, value, wide = false }: { icon: FuelTrackIconName; label: string; value: string | number | null | undefined; wide?: boolean }) {
+  if (value === null || value === undefined || value === "") return null;
+  return (
+    <div className={cn("ftx-tile", wide && "is-wide")}>
+      <span aria-hidden="true"><FuelTrackIcon name={icon} /></span>
+      <div><small>{label}</small><strong>{value}</strong></div>
     </div>
-    {r.purpose?<div className="ft3-approval-card-details ft3-approval-purpose" aria-label="Request purpose"><Fact label="Purpose" value={r.purpose}/></div>:null}
-  </>;
-}
-export function ApprovalCard({request:r,index,actionEnabled}:{request:FuelTrackApprovalRequest;index:number;actionEnabled:boolean}) {
-  const canAct=actionEnabled&&Number.isSafeInteger(r.revision)&&(r.revision??0)>0;
-  const reasonId="ft3-reason-"+r.id;
-  return <li className="ft3-approval-card"><article aria-label="Fuel request awaiting approval">
-    <div className="ft3-approval-card-top">
-      <div className="ft3-approval-identity"><span className="ft3-approval-card-index" aria-hidden="true">{String(index+1).padStart(2,"0")}</span>
-        <div className="ft3-approval-card-title"><span className="ft3-approval-eyebrow">FUEL REQUEST / REVIEW REQUIRED</span><h4>{r.title}</h4></div>
-      </div><span className="ft3-approval-status"><span aria-hidden="true">●</span> Pending approval</span>
-    </div>
-    <div className="ft3-approval-card-details"><Fact label="Submitted" value={dateFormat.format(new Date(r.createdAt))}/><Fact label="Next step" value="Approval decision"/></div>
-    <RequestFacts request={r}/>
-    {canAct?<div className="ft3-approval-decision">
-      <div className="ft3-approval-decision-copy"><span>REVIEW ACTION</span><strong>Record your decision</strong><p>Approve the request or provide a reason to reject it.</p></div>
-      <div className="ft3-approval-controls">
-        <label className="ft3-approval-reason" htmlFor={reasonId}><span>Rejection reason <b>Required to reject</b></span>
-          <Input id={reasonId} maxLength={1000} placeholder="Enter the reason for rejection" autoComplete="off" aria-describedby={reasonId+"-hint"}/>
-          <small id={reasonId+"-hint"}>Up to 1,000 characters. Required before rejecting.</small>
-        </label>
-        <div className="ft3-approval-buttons">
-          <Button variant="default" className="ft3-approval-accept" type="button" data-action="ft3-approve" data-id={r.id}><FuelTrackIcon name="check" /> Approve request</Button>
-          <Button variant="destructive" className="ft3-approval-reject" type="button" data-action="ft3-reject" data-id={r.id}><FuelTrackIcon name="x" /> Reject request</Button>
-        </div>
-      </div>
-    </div>:<p className="ft3-approval-readonly" role="note">Decision actions are unavailable for this request.</p>}
-  </article></li>;
-}
-function Metric({value,label,icon,tone}:{value:string|number;label:string;icon: FuelTrackIconName;tone:string}) {
-  return <article className={"ft3-approval-metric ft3-approval-metric-"+tone}><span className="ft3-approval-metric-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span><div><small>{label}</small><strong>{value}</strong></div></article>;
+  );
 }
 
-/** CP-FT-MONDAY-PARITY-01 — the reference decision centre lists its keyboard
- * path next to the queue, so a reviewer can work a long queue without the
- * mouse. These mirror the shortcuts the existing approval screen already
- * handles; nothing new is bound here. */
-function KeyboardShortcuts() {
-  const shortcuts = [
-    { keys: "\u2191 \u2193", action: "Navigate requests" },
-    { keys: "Enter", action: "Expand or collapse" },
-    { keys: "A", action: "Approve focused" },
-    { keys: "R", action: "Reject focused" },
-  ];
+/**
+ * One request awaiting a decision. The approve and reject buttons keep the
+ * existing signed `data-action` contract; the rejection reason is read by the
+ * shell from `#ft3-reason-<id>`. Also used by LightFuels' pending list.
+ */
+export function ApprovalCard({
+  request: r,
+  index,
+  actionEnabled,
+  open = true,
+  onToggle,
+}: {
+  request: FuelTrackApprovalRequest;
+  index: number;
+  actionEnabled: boolean;
+  open?: boolean;
+  onToggle?: () => void;
+}) {
+  const canAct = actionEnabled && Number.isSafeInteger(r.revision) && (r.revision ?? 0) > 0;
+  const reasonId = "ft3-reason-" + r.id;
+  const vehicle = r.requestType === "vehicle";
+  const bodyId = "ftx-approval-" + r.id;
   return (
-    <section className="ft3-approvals-shortcuts" aria-label="Keyboard shortcuts">
-      <span className="ft3-approvals-shortcuts-label">Keyboard shortcuts</span>
-      <dl>
-        {shortcuts.map((shortcut) => (
-          <div key={shortcut.action}>
-            <dt><kbd>{shortcut.keys}</kbd></dt>
-            <dd>{shortcut.action}</dd>
+    <li className={cn("ftx-approval", open && "is-open")} data-approval-index={index}>
+      <article aria-label={"Fuel request from " + (r.requestorName || "requester") + " awaiting approval"}>
+        <div className="ftx-approval-head">
+          <button
+            type="button"
+            className="ftx-approval-toggle"
+            data-approval-card=""
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={onToggle}
+          >
+            <FuelTrackAvatar name={r.requestorName} userId={r.requestorId ?? null} />
+            <span className="ftx-approval-who">
+              <strong>{r.requestorName || "Unknown requester"}</strong>
+              <small>{r.reference || (vehicle ? "Vehicle request" : "Container request")} · {timeAgo(r.createdAt)}</small>
+            </span>
+          </button>
+          <span className="ftx-approval-tags">
+            <TypeTag kind={r.requestType || "vehicle"} />
+            <Pill tone="amber">Pending approval</Pill>
+            <FuelTrackIcon name={open ? "chevron-down" : "chevron-right"} />
+          </span>
+        </div>
+        {open ? (
+          <div className="ftx-approval-body" id={bodyId}>
+            <div className="ftx-tiles">
+              <Fact icon="calendar" label="Submitted" value={formatDateTime(r.createdAt)} />
+              <Fact icon="user" label="Vehicle owner" value={r.vehicleOwner} />
+              <Fact icon="map-pin" label="Trip route" value={r.origin && r.destination ? r.origin + " → " + r.destination : null} />
+              <Fact icon="gauge" label="Odometer" value={r.odometer == null ? null : numberFormat.format(r.odometer) + " km"} />
+              <Fact icon="ruler" label="Distance" value={r.distance == null ? null : numberFormat.format(r.distance) + " km"} />
+              <Fact icon="box" label="Containers" value={r.containerCount == null ? null : r.containerCount + " container" + (r.containerCount === 1 ? "" : "s")} />
+              <Fact icon="users" label="Responsible person" value={r.responsiblePerson} />
+            </div>
+            {r.purpose ? (
+              <div className="ftx-purpose"><span className="ftx-label">Purpose / Justification</span><p>{r.purpose}</p></div>
+            ) : null}
+            {canAct ? (
+              <div className="ftx-decision">
+                <label className="ftx-field" htmlFor={reasonId}>
+                  <span className="ftx-field-label">Rejection reason <small className="ftx-hint">· required to reject</small></span>
+                  <Input id={reasonId} maxLength={1000} placeholder="Enter the reason for rejection" autoComplete="off" />
+                </label>
+                <div className="ftx-decision-buttons">
+                  <Button variant="outline" className="ftx-reject" type="button" data-action="ft3-reject" data-id={r.id}>
+                    <FuelTrackIcon name="x" /> Reject
+                  </Button>
+                  <Button variant="default" className="ftx-approve" type="button" data-action="ft3-approve" data-id={r.id}>
+                    <FuelTrackIcon name="check" /> Approve
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <p className="ftx-note" role="note">Decision actions are unavailable for this request.</p>
+            )}
           </div>
-        ))}
-      </dl>
-    </section>
+        ) : null}
+      </article>
+    </li>
   );
 }
 
@@ -89,7 +111,6 @@ const QUEUE_ORDERS = [
   { key: "urgency", label: "Urgency" },
   { key: "name", label: "Name" },
 ] as const;
-
 type QueueOrder = (typeof QUEUE_ORDERS)[number]["key"];
 
 function sortPending(pending: FuelTrackApprovalRequest[], order: QueueOrder) {
@@ -98,50 +119,143 @@ function sortPending(pending: FuelTrackApprovalRequest[], order: QueueOrder) {
     const parsed = Date.parse(value);
     return Number.isFinite(parsed) ? parsed : 0;
   };
-  if (order === "oldest") return rows.sort((a, b) => at(a.createdAt) - at(b.createdAt));
-  // Urgency is simply how long a request has been waiting for a decision.
-  if (order === "urgency") return rows.sort((a, b) => at(a.createdAt) - at(b.createdAt));
+  // Urgency is how long a request has waited for a decision, longest first.
+  if (order === "oldest" || order === "urgency") return rows.sort((a, b) => at(a.createdAt) - at(b.createdAt));
   if (order === "name") {
     return rows.sort((a, b) =>
-      String(a.requestorName || "").localeCompare(String(b.requestorName || "")) ||
-      at(b.createdAt) - at(a.createdAt));
+      String(a.requestorName || "").localeCompare(String(b.requestorName || "")) || at(b.createdAt) - at(a.createdAt));
   }
   return rows.sort((a, b) => at(b.createdAt) - at(a.createdAt));
 }
 
-export function FuelTrackApprovals({model,actionEnabled,busy=false}:Props) {
-  const rate=model&&model.decisionsToday>0?Math.round(model.approvedToday/model.decisionsToday*100)+"%":"—";
-  const [order,setOrder]=useState<QueueOrder>("newest");
-  const pending=useMemo(()=>sortPending(model?.pending??[],order),[model,order]);
-  return <section className="ft3-approvals ft3-react-section" aria-labelledby="ft3-approvals-heading">
-    <header className="ft3-approvals-heading"><div className="ft3-approvals-heading-main">
-      <span className="ft3-approval-eyebrow">FUEL OPERATIONS / DECISION CENTER</span>
-      <div className="ft3-approvals-title-row"><h2 id="ft3-approvals-heading">Approvals</h2>
-        <span className={"ft3-approvals-data-state "+(model?"is-verified":"is-unavailable")}><span aria-hidden="true">{model?"●":"○"}</span> {model?"Verified approval data":"Data unavailable"}</span>
+const SHORTCUTS = [
+  { keys: "↑ ↓", action: "Move between requests" },
+  { keys: "Enter", action: "Expand or collapse" },
+  { keys: "A", action: "Approve the focused request" },
+  { keys: "R", action: "Reject (asks for a reason first)" },
+];
+
+/**
+ * CP-FT-MONDAY-PARITY-02 — the reference decision centre. Keyboard shortcuts
+ * are handled here, on the queue: they move focus and press the same signed
+ * approve/reject buttons a mouse would, so no new decision path exists.
+ */
+export function FuelTrackApprovals({ model, actionEnabled, busy = false }: Props) {
+  const rate = model && model.decisionsToday > 0 ? Math.round(model.approvedToday / model.decisionsToday * 100) + "%" : "—";
+  const [order, setOrder] = useState<QueueOrder>("newest");
+  const [showKeys, setShowKeys] = useState(false);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [hint, setHint] = useState("");
+  const queueRef = useRef<HTMLUListElement>(null);
+  const pending = useMemo(() => sortPending(model?.pending ?? [], order), [model, order]);
+  // The first request starts open; the rest start collapsed.
+  const isOpen = (id: string, index: number) => closed[id] === undefined ? index === 0 : !closed[id];
+  const toggle = (id: string, index: number) => setClosed((state) => ({ ...state, [id]: isOpen(id, index) }));
+
+  const onQueueKey = (event: KeyboardEvent<HTMLUListElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea, select") || event.altKey || event.ctrlKey || event.metaKey) return;
+    const cards = [...(queueRef.current?.querySelectorAll<HTMLButtonElement>("[data-approval-card]") ?? [])];
+    const current = target.closest("li")?.querySelector<HTMLButtonElement>("[data-approval-card]") ?? null;
+    const index = current ? cards.indexOf(current) : -1;
+    const card = index >= 0 ? pending[index] : null;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = cards[Math.max(0, Math.min(cards.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))];
+      next?.focus();
+      return;
+    }
+    if (!card) return;
+    const key = event.key.toLowerCase();
+    if (key === "a" || key === "r") {
+      event.preventDefault();
+      if (!isOpen(card.id, index)) toggle(card.id, index);
+      if (key === "a") {
+        queueRef.current?.querySelector<HTMLButtonElement>('[data-action="ft3-approve"][data-id="' + card.id + '"]')?.click();
+        return;
+      }
+      // Reject needs a reason: focus the field, and reject only once it is filled.
+      requestAnimationFrame(() => {
+        const reason = document.getElementById("ft3-reason-" + card.id) as HTMLInputElement | null;
+        if (reason && !reason.value.trim()) {
+          reason.focus();
+          setHint("Enter a rejection reason, then press Reject.");
+          return;
+        }
+        queueRef.current?.querySelector<HTMLButtonElement>('[data-action="ft3-reject"][data-id="' + card.id + '"]')?.click();
+      });
+    }
+  };
+
+  return (
+    <div className="ftx-page ftx-page-approvals">
+      <PageHead
+        icon="clipboard-check"
+        title="Approvals"
+        meta={[<MetaCount key="p" value={model ? countFormat.format(model.pendingCount) : "—"} label="pending review" tone="amber" />]}
+        actions={
+          <>
+            <Button variant="outline" size="sm" type="button" aria-pressed={showKeys} aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts" onClick={() => setShowKeys((value) => !value)}>
+              <FuelTrackIcon name="keyboard" />
+            </Button>
+            <Button variant="outline" size="sm" type="button" data-action="refresh-board">
+              <FuelTrackIcon name="refresh-cw" /> Refresh
+            </Button>
+          </>
+        }
+      />
+
+      {showKeys ? (
+        <section className="ftx-shortcuts" aria-label="Keyboard shortcuts">
+          <span className="ftx-label">Keyboard shortcuts</span>
+          <dl>
+            {SHORTCUTS.map((shortcut) => (
+              <div key={shortcut.action}><dt><kbd>{shortcut.keys}</kbd></dt><dd>{shortcut.action}</dd></div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+
+      <StatStrip
+        tinted
+        label="Verified approval statistics"
+        items={[
+          { key: "approved", label: "Approved today", value: model ? model.approvedToday : "—", icon: "circle-check", tone: "green" },
+          { key: "rejected", label: "Rejected today", value: model ? model.rejectedToday : "—", icon: "x", tone: "red" },
+          { key: "decisions", label: "Decisions today", value: model ? model.decisionsToday : "—", icon: "trending-up", tone: "neutral" },
+          { key: "rate", label: "Approval rate", value: rate, icon: "clock", tone: "blue" },
+        ]}
+      />
+
+      <div className="ftx-sortbar" role="group" aria-label="Queue ordering">
+        <FuelTrackIcon name="arrow-up-down" />
+        {QUEUE_ORDERS.map((option) => (
+          <button key={option.key} type="button" className={cn("ftx-sort", order === option.key && "is-active")}
+            aria-pressed={order === option.key} onClick={() => setOrder(option.key)}>{option.label}</button>
+        ))}
       </div>
-      <p>Review submitted fuel requests and record decisions through the existing approval workflow.</p>
-      <span className="ft3-approvals-pending-summary">{model?model.pendingCount+" pending review":"Pending review unavailable"}</span>
-    </div><div className="ft3-approvals-actions"><Button variant="outline" size="sm" type="button" data-action="refresh-board"><FuelTrackIcon name="refresh-cw" /> Refresh queue</Button></div></header>
-    <div className="ft3-approvals-metrics" aria-label="Verified approval statistics">
-      <Metric value={model?model.approvedToday:"—"} label="Approved today" icon="circle-check" tone="approved"/>
-      <Metric value={model?model.rejectedToday:"—"} label="Rejected today" icon="x" tone="rejected"/>
-      <Metric value={model?model.decisionsToday:"—"} label="Decisions today" icon="activity" tone="decisions"/>
-      <Metric value={rate} label="Approval rate" icon="clock" tone="rate"/>
+
+      {!model ? (
+        <Empty icon="shield-check" title="Approval queue unavailable">
+          Pending requests appear once the signed FuelTrack approval service is connected. No decision was attempted.
+        </Empty>
+      ) : model.pendingCount === 0 ? (
+        <Empty icon="inbox" title="All clear!">No pending requests to review.</Empty>
+      ) : (
+        <div className="ftx-approvals" role="region" aria-label="Pending approval requests">
+          {busy ? <p className="ftx-note" role="status">Saving decision…</p>
+            : !actionEnabled ? <p className="ftx-note">Review actions are unavailable until the signed decision workflow is ready.</p> : null}
+          {hint ? <p className="ftx-note" role="status">{hint}</p> : null}
+          <ul ref={queueRef} className="ftx-approval-list" onKeyDown={onQueueKey}>
+            {pending.map((request, index) => (
+              <ApprovalCard key={request.id} request={request} index={index} actionEnabled={actionEnabled}
+                open={isOpen(request.id, index)} onToggle={() => toggle(request.id, index)} />
+            ))}
+          </ul>
+          {model.pendingCount > pending.length ? <p className="ftx-note">Additional requests require a signed paginated response.</p> : null}
+        </div>
+      )}
     </div>
-    <KeyboardShortcuts/>
-    <div className="ft3-approvals-sort" role="group" aria-label="Queue ordering"><span>Queue order</span>
-      {QUEUE_ORDERS.map(option=>
-        <button key={option.key} type="button" className={cn("ft3-approvals-sort-option",order===option.key&&"is-active")} aria-pressed={order===option.key} onClick={()=>setOrder(option.key)}>{option.label}</button>)}
-    </div>
-    {!model?<div className="ft3-approval-unavailable" role="status"><span className="ft3-approval-unavailable-icon" aria-hidden="true"><FuelTrackIcon name="clock" /></span><div>
-      <span className="ft3-approval-eyebrow">SIGNED DATA NOT VERIFIED</span><h3>Approval queue unavailable</h3>
-      <p>Approval statistics and pending requests are unavailable until the signed FuelTrack approval service is connected. No decision or delegation was attempted.</p>
-    </div></div>:model.pendingCount===0?<div className="ft3-approvals-empty"><span className="ft3-approvals-empty-icon" aria-hidden="true"><FuelTrackIcon name="circle-check" /></span><span className="ft3-approval-eyebrow">QUEUE STATUS</span><h3>All clear!</h3><p>No pending requests to review. New submissions will appear here.</p></div>:
-    <div className="ft3-approvals-queue" role="region" aria-label="Pending approval requests">
-      <div className="ft3-approvals-queue-heading"><div><span className="ft3-approval-queue-label">REVIEW QUEUE</span><h3>Awaiting your decision</h3><p>{model.pendingCount} request{model.pendingCount===1?"":"s"} waiting for an approval decision</p></div><span className="ft3-approval-queue-count">{model.pendingCount} pending</span></div>
-      {busy?<p className="ft3-approval-readonly" role="status">Saving decision…</p>:!actionEnabled?<p className="ft3-approval-readonly">Review actions are unavailable until the existing signed decision workflow is ready.</p>:null}
-      <ul className="ft3-approval-cards">{pending.map((request,index)=><ApprovalCard key={request.id} request={request} index={index} actionEnabled={actionEnabled}/>)}</ul>
-      {model.pendingCount>pending.length?<p className="ft3-approval-pagination-note">Additional requests require a signed paginated response.</p>:null}
-    </div>}
-  </section>;
+  );
 }

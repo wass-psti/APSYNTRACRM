@@ -1,5 +1,5 @@
 /* Tailwind v4 only; no global Preflight. */
-@layer theme, utilities;
+@layer theme, base, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
 @source "../../../react/ui";
@@ -1059,3 +1059,1689 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-react-app :is(.ft3
   #fueltrack-react-host .ft3-light-card-person { flex: 1 1 auto; }
   #fueltrack-react-host .ft3-light-card-tags { flex: 0 0 auto; justify-content: flex-end; }
 }
+
+/* ===========================================================================
+   CP-FT-MONDAY-PARITY-02 — 1:1 reference layout, 12px minimum text, minimal.
+
+   Principles: one quiet app bar, underlined tabs, a centred content column,
+   white cards with one hairline border and no shadow stack, colour used only
+   to carry state. No text below 12px. New screens use the `ftx-` namespace,
+   which nothing in the shared CRM bundle styles, so legacy `#app .ft3-*`
+   rules cannot leak in.
+   =========================================================================== */
+
+#fueltrack-react-host .ft3-react-app {
+  --ftx-bg: #f7faf9;
+  --ftx-surface: #ffffff;
+  --ftx-line: #e4ebe9;
+  --ftx-line-soft: #eef3f1;
+  --ftx-text: #1d2a2e;
+  --ftx-muted: #66767c;
+  --ftx-faint: #8f9da2;
+  --ftx-accent: #23977f;
+  --ftx-accent-soft: #e7f4f0;
+  --ftx-green: #1f9d68;   --ftx-green-soft: #e6f5ee;
+  --ftx-teal: #23977f;    --ftx-teal-soft: #e5f3ef;
+  --ftx-blue: #2b8fc7;    --ftx-blue-soft: #e6f2fa;
+  --ftx-amber: #c98a0b;   --ftx-amber-soft: #fcf3dd;
+  --ftx-red: #d9474f;     --ftx-red-soft: #fcebec;
+  --ftx-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ftx-text);
+  background: var(--ftx-bg);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+  overflow: visible;
+}
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-react-app {
+  --ftx-bg: #0f1a1d;
+  --ftx-surface: #152327;
+  --ftx-line: #24363b;
+  --ftx-line-soft: #1c2c31;
+  --ftx-text: #e4eef0;
+  --ftx-muted: #9fb2b7;
+  --ftx-faint: #7d9196;
+  --ftx-accent-soft: #173a33;
+  --ftx-green-soft: #173527; --ftx-teal-soft: #163631; --ftx-blue-soft: #16303f;
+  --ftx-amber-soft: #3a2e12; --ftx-red-soft: #3b1d20;
+}
+
+/* --- App bar and tabs ---------------------------------------------------- */
+#fueltrack-react-host .ft3-react-app .ft3-app-header.ft3-app-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  margin: 0;
+  padding: 8px 18px;
+  border: 0;
+  background: var(--ftx-surface);
+  text-align: left;
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-brand {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-logo {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 8px;
+  background: var(--ftx-accent-soft);
+  color: var(--ftx-accent);
+  box-shadow: none;
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-logo .ft3-lucide { inline-size: 16px; block-size: 16px; }
+#fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-brand strong {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--ftx-text);
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--ftx-muted);
+  font-size: 12px;
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-mode {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 999px;
+  background: var(--ftx-surface);
+  color: var(--ftx-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-verify {
+  min-height: 28px;
+  padding: 4px 8px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-verify .ft3-lucide { inline-size: 14px; block-size: 14px; }
+#fueltrack-react-host .ft3-react-app .ft3-preflight {
+  margin: 0;
+  padding: 6px 18px;
+  border: 0;
+  border-block-start: 1px solid var(--ftx-line-soft);
+  background: var(--ftx-surface);
+  color: var(--ftx-muted);
+  font-size: 12px;
+}
+
+#fueltrack-react-host .ft3-react-app .ft3-app-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-block-end: 1px solid var(--ftx-line);
+  background: var(--ftx-surface);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-tabs::-webkit-scrollbar { display: none; }
+#fueltrack-react-host .ft3-react-app .ft3-app-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ftx-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-tab .ft3-lucide { inline-size: 14px; block-size: 14px; }
+#fueltrack-react-host .ft3-react-app .ft3-app-tab:hover { color: var(--ftx-text); background: none; }
+#fueltrack-react-host .ft3-react-app .ft3-app-tab.is-active {
+  border-block-end-color: var(--ftx-accent);
+  background: var(--ftx-accent-soft);
+  color: var(--ftx-accent);
+  font-weight: 600;
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-body {
+  padding: 22px 20px 40px;
+  background: var(--ftx-bg);
+}
+
+/* --- Page --------------------------------------------------------------- */
+#fueltrack-react-host .ftx-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  inline-size: 100%;
+  max-inline-size: 1120px;
+  margin-inline: auto;
+  font-size: 12px;
+}
+#fueltrack-react-host .ftx-page.is-narrow { max-inline-size: 760px; }
+#fueltrack-react-host .ftx-page :is(h2, h3, p) { margin: 0; }
+#fueltrack-react-host .ftx-page .ft3-lucide { inline-size: 15px; block-size: 15px; }
+
+#fueltrack-react-host .ftx-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-block-end: -10px;
+  color: var(--ftx-accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+#fueltrack-react-host .ftx-eyebrow .ft3-lucide { inline-size: 13px; block-size: 13px; }
+
+#fueltrack-react-host .ftx-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+#fueltrack-react-host .ftx-head-copy { display: flex; flex-direction: column; gap: 3px; min-inline-size: 0; }
+#fueltrack-react-host .ftx-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ftx-text);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+}
+#fueltrack-react-host .ftx-title .ft3-lucide { inline-size: 18px; block-size: 18px; color: var(--ftx-accent); }
+#fueltrack-react-host .ftx-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+}
+#fueltrack-react-host .ftx-meta > span { display: inline-flex; align-items: center; gap: 5px; }
+#fueltrack-react-host .ftx-meta b { color: var(--ftx-text); font-weight: 600; }
+#fueltrack-react-host .ftx-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#fueltrack-react-host .ftx-head-actions button,
+#fueltrack-react-host .ftx-head-actions a {
+  min-height: 32px;
+  font-size: 12px;
+}
+
+#fueltrack-react-host .ftx-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--ftx-faint);
+}
+#fueltrack-react-host .ftx-dot.is-green { background: var(--ftx-green); }
+#fueltrack-react-host .ftx-dot.is-teal { background: var(--ftx-teal); }
+#fueltrack-react-host .ftx-dot.is-blue { background: var(--ftx-blue); }
+#fueltrack-react-host .ftx-dot.is-amber { background: var(--ftx-amber); }
+#fueltrack-react-host .ftx-dot.is-red { background: var(--ftx-red); }
+
+#fueltrack-react-host .ftx-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+#fueltrack-react-host .ftx-label .ft3-lucide { inline-size: 13px; block-size: 13px; }
+
+/* --- Card --------------------------------------------------------------- */
+#fueltrack-react-host .ftx-card {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px 10px;
+}
+#fueltrack-react-host .ftx-card-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 8px;
+  background: var(--ftx-accent-soft);
+  color: var(--ftx-accent);
+}
+#fueltrack-react-host .ftx-card-icon .ft3-lucide { inline-size: 14px; block-size: 14px; }
+#fueltrack-react-host .ftx-card-copy { flex: 1 1 auto; min-inline-size: 0; }
+#fueltrack-react-host .ftx-card-copy h3 { color: var(--ftx-text); font-size: 13px; font-weight: 600; }
+#fueltrack-react-host .ftx-card-copy p { color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-card-actions { display: flex; align-items: center; gap: 8px; }
+#fueltrack-react-host .ftx-card-body { padding: 4px 16px 16px; min-inline-size: 0; }
+#fueltrack-react-host .ftx-card-body.ftx-flush { padding: 0; }
+
+/* --- Pills, tags, chips, segmented ------------------------------------- */
+#fueltrack-react-host .ftx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #eef2f3;
+  color: var(--ftx-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#fueltrack-react-host .ftx-pill > i { inline-size: 6px; block-size: 6px; border-radius: 50%; background: currentColor; }
+#fueltrack-react-host .ftx-pill.is-green { background: var(--ftx-green-soft); color: var(--ftx-green); }
+#fueltrack-react-host .ftx-pill.is-teal { background: var(--ftx-teal-soft); color: var(--ftx-teal); }
+#fueltrack-react-host .ftx-pill.is-blue { background: var(--ftx-blue-soft); color: var(--ftx-blue); }
+#fueltrack-react-host .ftx-pill.is-amber { background: var(--ftx-amber-soft); color: var(--ftx-amber); }
+#fueltrack-react-host .ftx-pill.is-red { background: var(--ftx-red-soft); color: var(--ftx-red); }
+
+#fueltrack-react-host .ftx-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--ftx-accent-soft);
+  color: var(--ftx-accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#fueltrack-react-host .ftx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#fueltrack-react-host .ftx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 999px;
+  background: var(--ftx-surface);
+  color: var(--ftx-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-chip > i { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--ftx-faint); }
+#fueltrack-react-host .ftx-chip.is-green > i { background: var(--ftx-green); }
+#fueltrack-react-host .ftx-chip.is-teal > i { background: var(--ftx-teal); }
+#fueltrack-react-host .ftx-chip.is-blue > i { background: var(--ftx-blue); }
+#fueltrack-react-host .ftx-chip.is-amber > i { background: var(--ftx-amber); }
+#fueltrack-react-host .ftx-chip.is-red > i { background: var(--ftx-red); }
+#fueltrack-react-host .ftx-chip > b { color: var(--ftx-faint); font-weight: 600; }
+#fueltrack-react-host .ftx-chip:hover { border-color: #c9dcd6; color: var(--ftx-text); }
+#fueltrack-react-host .ftx-chip.is-active {
+  border-color: var(--ftx-accent);
+  background: var(--ftx-accent-soft);
+  color: var(--ftx-accent);
+}
+#fueltrack-react-host .ftx-chip.is-active > b { color: var(--ftx-accent); }
+#fueltrack-react-host .ftx-chip:focus-visible,
+#fueltrack-react-host .ftx-segmented button:focus-visible,
+#fueltrack-react-host .ftx-row-button:focus-visible {
+  outline: 2px solid var(--ftx-accent);
+  outline-offset: 2px;
+}
+
+#fueltrack-react-host .ftx-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 8px;
+  background: var(--ftx-bg);
+}
+#fueltrack-react-host .ftx-segmented button {
+  min-height: 26px;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ftx-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-segmented button.is-active {
+  background: var(--ftx-surface);
+  color: var(--ftx-text);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--ftx-line);
+}
+
+/* --- Avatars ------------------------------------------------------------ */
+#fueltrack-react-host .ft3-avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--ftx-accent-soft);
+  color: var(--ftx-accent);
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+#fueltrack-react-host .ft3-avatar-sm { inline-size: 26px; block-size: 26px; font-size: 12px; letter-spacing: 0; }
+#fueltrack-react-host .ft3-avatar-md { inline-size: 30px; block-size: 30px; font-size: 12px; }
+#fueltrack-react-host .ft3-avatar-lg { inline-size: 38px; block-size: 38px; font-size: 13px; }
+#fueltrack-react-host .ft3-avatar > img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+#fueltrack-react-host .ft3-avatar > img[hidden],
+#fueltrack-react-host .ft3-avatar > [data-avatar-initials][hidden] { display: none; }
+
+#fueltrack-react-host .ftx-person { display: flex; align-items: center; gap: 10px; min-inline-size: 0; }
+#fueltrack-react-host .ftx-person > span:last-child { display: flex; flex-direction: column; min-inline-size: 0; }
+#fueltrack-react-host .ftx-person strong {
+  overflow: hidden;
+  color: var(--ftx-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#fueltrack-react-host .ftx-person small { color: var(--ftx-faint); font-size: 12px; }
+
+/* --- Stat strip and KPI cards ------------------------------------------- */
+#fueltrack-react-host .ftx-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+  overflow: hidden;
+}
+#fueltrack-react-host .ftx-stat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-inline-start: 1px solid var(--ftx-line-soft);
+}
+#fueltrack-react-host .ftx-stat:first-child { border-inline-start: 0; }
+#fueltrack-react-host .ftx-stat-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 8px;
+  background: #eef3f4;
+  color: var(--ftx-muted);
+}
+#fueltrack-react-host .ftx-stat-icon .ft3-lucide { inline-size: 14px; block-size: 14px; }
+#fueltrack-react-host .ftx-stat.is-green .ftx-stat-icon { background: var(--ftx-green-soft); color: var(--ftx-green); }
+#fueltrack-react-host .ftx-stat.is-teal .ftx-stat-icon { background: var(--ftx-teal-soft); color: var(--ftx-teal); }
+#fueltrack-react-host .ftx-stat.is-blue .ftx-stat-icon { background: var(--ftx-blue-soft); color: var(--ftx-blue); }
+#fueltrack-react-host .ftx-stat.is-amber .ftx-stat-icon { background: var(--ftx-amber-soft); color: var(--ftx-amber); }
+#fueltrack-react-host .ftx-stat.is-red .ftx-stat-icon { background: var(--ftx-red-soft); color: var(--ftx-red); }
+#fueltrack-react-host .ftx-stat-copy { display: flex; flex-direction: column; min-inline-size: 0; }
+#fueltrack-react-host .ftx-stat-copy strong { color: var(--ftx-text); font-size: 16px; font-weight: 700; line-height: 1.2; }
+#fueltrack-react-host .ftx-stat-copy small { color: var(--ftx-muted); font-size: 12px; }
+/* Tinted strips — Approvals uses separate soft tiles. */
+#fueltrack-react-host .ftx-stats.is-tinted { gap: 10px; border: 0; background: none; overflow: visible; }
+#fueltrack-react-host .ftx-stats.is-tinted .ftx-stat { border: 1px solid var(--ftx-line); border-radius: var(--ftx-radius); background: var(--ftx-surface); }
+#fueltrack-react-host .ftx-stats.is-tinted .ftx-stat.is-green { border-color: #cfe9dc; background: var(--ftx-green-soft); }
+#fueltrack-react-host .ftx-stats.is-tinted .ftx-stat.is-red { border-color: #f3d3d5; background: var(--ftx-red-soft); }
+#fueltrack-react-host .ftx-stats.is-tinted .ftx-stat.is-blue { border-color: #cfe3f1; background: var(--ftx-blue-soft); }
+
+#fueltrack-react-host .ftx-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+#fueltrack-react-host .ftx-kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-kpi-label {
+  padding-inline-end: 36px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+#fueltrack-react-host .ftx-kpi-icon {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 8px;
+}
+#fueltrack-react-host .ftx-kpi-icon .ft3-lucide { inline-size: 14px; block-size: 14px; }
+#fueltrack-react-host .ftx-kpi strong {
+  color: var(--ftx-text);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+}
+#fueltrack-react-host .ftx-kpi small { color: var(--ftx-faint); font-size: 12px; }
+#fueltrack-react-host .ftx-kpi::after {
+  content: "";
+  position: absolute;
+  inset-inline: 16px;
+  inset-block-end: 0;
+  block-size: 2px;
+  border-radius: 2px 2px 0 0;
+  background: currentColor;
+  opacity: .55;
+}
+#fueltrack-react-host .ftx-kpi.is-green { color: var(--ftx-green); }
+#fueltrack-react-host .ftx-kpi.is-red { color: var(--ftx-red); }
+#fueltrack-react-host .ftx-kpi.is-blue { color: var(--ftx-blue); }
+#fueltrack-react-host .ftx-kpi.is-amber { color: var(--ftx-amber); }
+#fueltrack-react-host .ftx-kpi.is-green .ftx-kpi-icon { background: var(--ftx-green-soft); }
+#fueltrack-react-host .ftx-kpi.is-red .ftx-kpi-icon { background: var(--ftx-red-soft); }
+#fueltrack-react-host .ftx-kpi.is-blue .ftx-kpi-icon { background: var(--ftx-blue-soft); }
+#fueltrack-react-host .ftx-kpi.is-amber .ftx-kpi-icon { background: var(--ftx-amber-soft); }
+#fueltrack-react-host .ftx-kpi-bar { display: block; block-size: 4px; border-radius: 4px; background: var(--ftx-line-soft); overflow: hidden; }
+#fueltrack-react-host .ftx-kpi-bar > span { display: block; block-size: 100%; border-radius: 4px; background: currentColor; }
+
+#fueltrack-react-host .ftx-quicklinks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-block: -4px 2px; }
+#fueltrack-react-host .ftx-quicklinks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+#fueltrack-react-host .ftx-quicklinks a:hover { color: var(--ftx-accent); }
+
+#fueltrack-react-host .ftx-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+/* --- Horizontal bars, stacked bar, legend, leaders ---------------------- */
+#fueltrack-react-host .ftx-bars { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 4px 0 0; list-style: none; }
+#fueltrack-react-host .ftx-bars li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+#fueltrack-react-host .ftx-bars-label { color: var(--ftx-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fueltrack-react-host .ftx-bars-track { block-size: 14px; border-radius: 4px; background: var(--ftx-line-soft); overflow: hidden; }
+#fueltrack-react-host .ftx-bars-track > span { display: block; block-size: 100%; border-radius: 4px; background: #38a9d6; }
+#fueltrack-react-host .ftx-bars-value { min-inline-size: 64px; color: var(--ftx-text); font-size: 12px; font-weight: 600; text-align: end; }
+
+#fueltrack-react-host .ftx-stack {
+  display: flex;
+  gap: 2px;
+  block-size: 8px;
+  margin-block: 4px 12px;
+  border-radius: 999px;
+  background: var(--ftx-line-soft);
+  overflow: hidden;
+}
+#fueltrack-react-host .ftx-stack > span { flex-basis: 0; min-inline-size: 3px; }
+#fueltrack-react-host .ftx-stack > .is-green { background: var(--ftx-green); }
+#fueltrack-react-host .ftx-stack > .is-teal { background: var(--ftx-teal); opacity: .55; }
+#fueltrack-react-host .ftx-stack > .is-amber { background: var(--ftx-amber); }
+#fueltrack-react-host .ftx-stack > .is-red { background: var(--ftx-red); }
+#fueltrack-react-host .ftx-legend { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+#fueltrack-react-host .ftx-legend li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto 40px;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--ftx-muted);
+}
+#fueltrack-react-host .ftx-legend b { color: var(--ftx-text); font-weight: 600; }
+#fueltrack-react-host .ftx-legend small { color: var(--ftx-faint); font-size: 12px; text-align: end; }
+#fueltrack-react-host .ftx-leaders { display: flex; flex-direction: column; gap: 8px; margin-block-start: 12px; padding-block-start: 12px; border-block-start: 1px solid var(--ftx-line-soft); }
+#fueltrack-react-host .ftx-leaders ol { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#fueltrack-react-host .ftx-leaders li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+#fueltrack-react-host .ftx-leaders li > span:nth-child(2) { overflow: hidden; color: var(--ftx-text); text-overflow: ellipsis; white-space: nowrap; }
+#fueltrack-react-host .ftx-leaders b { color: var(--ftx-text); font-weight: 600; }
+
+/* --- Tables ------------------------------------------------------------- */
+#fueltrack-react-host .ftx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+#fueltrack-react-host .ftx-table-wrap { overflow-x: auto; }
+#fueltrack-react-host .ftx-table { inline-size: 100%; border-collapse: collapse; font-size: 12px; }
+#fueltrack-react-host .ftx-table th {
+  padding: 8px 12px;
+  border-block: 1px solid var(--ftx-line-soft);
+  background: #fafcfb;
+  color: var(--ftx-faint);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-align: start;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ftx-table th { background: var(--ftx-line-soft); }
+#fueltrack-react-host .ftx-table td {
+  padding: 9px 12px;
+  border-block-end: 1px solid var(--ftx-line-soft);
+  color: var(--ftx-text);
+  vertical-align: middle;
+}
+#fueltrack-react-host .ftx-table :is(th, td):first-child { padding-inline-start: 16px; }
+#fueltrack-react-host .ftx-table :is(th, td):last-child { padding-inline-end: 16px; }
+#fueltrack-react-host .ftx-table td small { display: block; color: var(--ftx-faint); font-size: 12px; }
+#fueltrack-react-host .ftx-table .is-num { text-align: end; white-space: nowrap; }
+#fueltrack-react-host .ftx-table tbody tr:hover > td { background: #fbfdfc; }
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ftx-table tbody tr:hover > td { background: var(--ftx-line-soft); }
+#fueltrack-react-host .ftx-table tbody tr:last-child > td { border-block-end: 0; }
+
+#fueltrack-react-host .ftx-more,
+#fueltrack-react-host .ftx-text-button {
+  border: 0;
+  background: none;
+  color: var(--ftx-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-more {
+  inline-size: 100%;
+  min-height: 40px;
+  border-block-start: 1px solid var(--ftx-line-soft);
+  color: var(--ftx-muted);
+}
+#fueltrack-react-host .ftx-more:hover { color: var(--ftx-accent); background: #fbfdfc; }
+#fueltrack-react-host .ftx-link { color: var(--ftx-accent); font-size: 12px; }
+
+/* --- Empty state -------------------------------------------------------- */
+#fueltrack-react-host .ftx-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 36px 16px;
+  color: var(--ftx-muted);
+  text-align: center;
+}
+#fueltrack-react-host .ftx-empty > span {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  margin-block-end: 6px;
+  border-radius: 12px;
+  background: var(--ftx-bg);
+  color: var(--ftx-faint);
+}
+#fueltrack-react-host .ftx-empty strong { color: var(--ftx-text); font-size: 13px; font-weight: 600; }
+#fueltrack-react-host .ftx-empty p { max-inline-size: 340px; font-size: 12px; }
+
+/* --- Responsive --------------------------------------------------------- */
+@media (max-width: 1050px) {
+  #fueltrack-react-host .ftx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #fueltrack-react-host .ftx-split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  #fueltrack-react-host .ft3-react-app .ft3-app-body { padding: 16px 12px 28px; }
+  #fueltrack-react-host .ft3-react-app .ft3-app-header.ft3-app-bar { padding: 8px 12px; }
+  #fueltrack-react-host .ft3-react-app .ft3-app-verify > span,
+  #fueltrack-react-host .ft3-react-app .ft3-app-user { display: none; }
+  #fueltrack-react-host .ftx-title { font-size: 19px; }
+  #fueltrack-react-host .ftx-stat { border-inline-start: 0; border-block-start: 1px solid var(--ftx-line-soft); }
+  #fueltrack-react-host .ftx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #fueltrack-react-host .ftx-stats .ftx-stat:nth-child(-n+2) { border-block-start: 0; }
+  #fueltrack-react-host .ftx-stats .ftx-stat:nth-child(even) { border-inline-start: 1px solid var(--ftx-line-soft); }
+  #fueltrack-react-host .ftx-stats.is-tinted .ftx-stat { border: 1px solid var(--ftx-line); }
+  /* Tables become stacked records. */
+  #fueltrack-react-host .ftx-table thead { display: none; }
+  #fueltrack-react-host .ftx-table,
+  #fueltrack-react-host .ftx-table tbody,
+  #fueltrack-react-host .ftx-table tr,
+  #fueltrack-react-host .ftx-table td { display: block; inline-size: 100%; }
+  #fueltrack-react-host .ftx-table tbody > tr { padding: 8px 0; border-block-end: 1px solid var(--ftx-line-soft); }
+  #fueltrack-react-host .ftx-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 14px !important;
+    border: 0;
+    text-align: end;
+  }
+  #fueltrack-react-host .ftx-table td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: var(--ftx-faint);
+    font-size: 12px;
+    text-align: start;
+  }
+  #fueltrack-react-host .ftx-table td[data-label="Requestor"],
+  #fueltrack-react-host .ftx-table td.is-full { justify-content: flex-start; text-align: start; }
+  #fueltrack-react-host .ftx-table td[data-label="Requestor"]::before,
+  #fueltrack-react-host .ftx-table td.is-full::before { content: none; }
+  #fueltrack-react-host .ftx-table td small { display: inline; margin-inline-start: 6px; }
+  #fueltrack-react-host .ftx-person small { display: block; margin: 0; }
+  #fueltrack-react-host .ftx-chip { min-height: 36px; }
+}
+@media (max-width: 520px) {
+  #fueltrack-react-host .ftx-kpis { grid-template-columns: minmax(0, 1fr); }
+  #fueltrack-react-host .ftx-card-head { flex-wrap: wrap; }
+  #fueltrack-react-host .ftx-card-actions { inline-size: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fueltrack-react-host .ftx-page * { transition: none !important; animation: none !important; }
+}
+
+/* --- All Requests ------------------------------------------------------- */
+#fueltrack-react-host .ftx-visually-hidden {
+  position: absolute !important; inline-size: 1px; block-size: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+#fueltrack-react-host .ftx-muted { color: var(--ftx-faint); }
+#fueltrack-react-host .ftx-segmented-count { color: var(--ftx-faint); font-weight: 500; }
+#fueltrack-react-host .ftx-segmented button:disabled { opacity: .45; cursor: not-allowed; }
+#fueltrack-react-host .ftx-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+#fueltrack-react-host .ftx-search {
+  display: flex;
+  flex: 1 1 280px;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 8px;
+  background: var(--ftx-surface);
+  color: var(--ftx-faint);
+}
+#fueltrack-react-host .ftx-search:focus-within { border-color: var(--ftx-accent); box-shadow: 0 0 0 3px var(--ftx-accent-soft); }
+#fueltrack-react-host .ftx-search input,
+#fueltrack-react-host .ftx-date-range input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  block-size: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ftx-text);
+  font: inherit;
+  font-size: 12px;
+}
+#fueltrack-react-host .ftx-search input:focus,
+#fueltrack-react-host .ftx-date-range input:focus { outline: none; box-shadow: none; border: 0; }
+#fueltrack-react-host .ftx-dates { display: flex; flex-direction: column; gap: 4px; }
+#fueltrack-react-host .ftx-date-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 8px;
+  background: var(--ftx-surface);
+  color: var(--ftx-faint);
+}
+#fueltrack-react-host .ftx-date-range input { inline-size: 118px; flex: 0 0 auto; }
+#fueltrack-react-host .ftx-date-range > span { font-size: 12px; }
+#fueltrack-react-host .ftx-periods { display: flex; flex-wrap: wrap; gap: 2px; }
+#fueltrack-react-host .ftx-periods button {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ftx-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-periods button:hover { background: var(--ftx-accent-soft); color: var(--ftx-accent); }
+#fueltrack-react-host .ftx-filter-actions { display: flex; gap: 6px; }
+#fueltrack-react-host .ftx-filter-actions button { min-height: 36px; font-size: 12px; }
+#fueltrack-react-host .ftx-card-count { color: var(--ftx-faint); font-size: 12px; white-space: nowrap; }
+
+#fueltrack-react-host .ftx-log td { padding-block: 8px; }
+#fueltrack-react-host .ftx-row-button {
+  display: block;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-log-row { cursor: pointer; }
+#fueltrack-react-host .ftx-log-row.is-open > td { background: #fafdfc; }
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ftx-log-row.is-open > td { background: var(--ftx-line-soft); }
+#fueltrack-react-host .ftx-person-compact strong { font-weight: 500; }
+#fueltrack-react-host .ftx-lock { display: inline-flex; margin-inline-start: 6px; color: var(--ftx-faint); vertical-align: middle; }
+#fueltrack-react-host .ftx-lock .ft3-lucide { inline-size: 13px; block-size: 13px; }
+#fueltrack-react-host .ftx-chevron-cell { inline-size: 36px; text-align: end; }
+#fueltrack-react-host .ftx-chevron {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ftx-faint);
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-chevron:hover { background: var(--ftx-bg); color: var(--ftx-text); }
+#fueltrack-react-host .ftx-detail-row > td { padding: 0 16px 16px !important; background: #fafdfc; }
+html[data-aps-monday-theme="dark"] #fueltrack-react-host .ftx-detail-row > td { background: var(--ftx-line-soft); }
+
+#fueltrack-react-host .ftx-detail { display: flex; flex-direction: column; gap: 10px; padding-block-start: 4px; }
+#fueltrack-react-host .ftx-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#fueltrack-react-host .ftx-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 8px;
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-tile > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 26px;
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: 7px;
+  background: var(--ftx-accent-soft);
+  color: var(--ftx-accent);
+}
+#fueltrack-react-host .ftx-tile > span .ft3-lucide { inline-size: 13px; block-size: 13px; }
+#fueltrack-react-host .ftx-tile > div { display: flex; flex-direction: column; min-inline-size: 0; }
+#fueltrack-react-host .ftx-tile small { color: var(--ftx-faint); font-size: 12px; }
+#fueltrack-react-host .ftx-tile strong { overflow: hidden; color: var(--ftx-text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; }
+#fueltrack-react-host .ftx-purpose {
+  padding: 10px 12px;
+  border: 1px solid #d5ece5;
+  border-radius: 8px;
+  background: var(--ftx-accent-soft);
+}
+#fueltrack-react-host .ftx-purpose .ftx-label { color: var(--ftx-accent); }
+#fueltrack-react-host .ftx-purpose p { margin: 2px 0 0; color: var(--ftx-text); font-size: 12px; }
+#fueltrack-react-host .ftx-facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; }
+#fueltrack-react-host .ftx-facts div { padding: 8px 10px; border: 1px solid var(--ftx-line); border-radius: 8px; background: var(--ftx-surface); }
+#fueltrack-react-host .ftx-facts dt { color: var(--ftx-faint); font-size: 12px; }
+#fueltrack-react-host .ftx-facts dd { margin: 0; color: var(--ftx-text); font-size: 12px; font-weight: 600; }
+#fueltrack-react-host .ftx-note { color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-note-center { padding: 12px; text-align: center; }
+
+#fueltrack-react-host .ftx-lifecycle { display: flex; flex-direction: column; gap: 10px; padding-block-start: 6px; }
+#fueltrack-react-host .ftx-lifecycle ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#fueltrack-react-host .ftx-lifecycle li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+#fueltrack-react-host .ftx-lifecycle li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline: 50% -50%;
+  block-size: 2px;
+  background: var(--ftx-line);
+}
+#fueltrack-react-host .ftx-lifecycle li:last-child::before { display: none; }
+#fueltrack-react-host .ftx-lifecycle li.is-done::before { background: var(--ftx-amber); }
+#fueltrack-react-host .ftx-lifecycle li > i {
+  position: relative;
+  z-index: 1;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-block-end: 4px;
+  border: 2px solid var(--ftx-line);
+  border-radius: 50%;
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-lifecycle li.is-done > i { border-color: var(--ftx-amber); background: var(--ftx-amber-soft); }
+#fueltrack-react-host .ftx-lifecycle li.is-current > i { border-color: var(--ftx-blue); background: var(--ftx-blue-soft); box-shadow: 0 0 0 4px var(--ftx-blue-soft); }
+#fueltrack-react-host .ftx-lifecycle ol.is-rejected li.is-current > i { border-color: var(--ftx-red); background: var(--ftx-red-soft); box-shadow: 0 0 0 4px var(--ftx-red-soft); }
+#fueltrack-react-host .ftx-lifecycle strong { color: var(--ftx-faint); font-size: 12px; font-weight: 500; }
+#fueltrack-react-host .ftx-lifecycle li:is(.is-done, .is-current) strong { color: var(--ftx-text); font-weight: 600; }
+#fueltrack-react-host .ftx-lifecycle small { color: var(--ftx-faint); font-size: 12px; }
+
+@media (max-width: 900px) {
+  #fueltrack-react-host .ftx-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #fueltrack-react-host .ftx-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  #fueltrack-react-host .ftx-filters { flex-direction: column; align-items: stretch; }
+  #fueltrack-react-host .ftx-search { flex: 0 0 auto; }
+  #fueltrack-react-host .ftx-date-range input { inline-size: auto; flex: 1 1 0; }
+  #fueltrack-react-host .ftx-filter-actions > * { flex: 1 1 0; }
+  #fueltrack-react-host .ftx-head-actions { inline-size: 100%; }
+  #fueltrack-react-host .ftx-head-actions .ftx-segmented { flex: 1 1 auto; }
+  #fueltrack-react-host .ftx-head-actions .ftx-segmented button { flex: 1 1 0; }
+  #fueltrack-react-host .ftx-log td[data-label="Details"] { display: none; }
+  #fueltrack-react-host .ftx-detail-row > td { padding: 4px 12px 14px !important; }
+  #fueltrack-react-host .ftx-lifecycle ol { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #fueltrack-react-host .ftx-lifecycle li { flex-direction: row; gap: 10px; text-align: start; }
+  #fueltrack-react-host .ftx-lifecycle li::before { display: none; }
+  #fueltrack-react-host .ftx-lifecycle li > i { margin: 0; }
+  #fueltrack-react-host .ftx-lifecycle small { margin-inline-start: auto; }
+}
+@media (max-width: 460px) {
+  #fueltrack-react-host .ftx-tiles,
+  #fueltrack-react-host .ftx-facts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* --- New Fuel Request -------------------------------------------------- */
+#fueltrack-react-host .ftx-banner {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 8px;
+  background: var(--ftx-surface);
+  color: var(--ftx-muted);
+  font-size: 12px;
+}
+#fueltrack-react-host .ftx-banner.is-red { border-color: #f3d3d5; background: var(--ftx-red-soft); color: var(--ftx-red); }
+#fueltrack-react-host .ftx-banner.is-blue { border-color: #cfe3f1; background: var(--ftx-blue-soft); color: #1f6f9c; }
+#fueltrack-react-host .ftx-banner.is-amber { border-color: #f0dfb2; background: var(--ftx-amber-soft); color: #8a5d00; }
+
+#fueltrack-react-host .ftx-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-progress-head { display: flex; justify-content: space-between; color: var(--ftx-muted); font-size: 12px; font-weight: 600; }
+#fueltrack-react-host .ftx-progress-bar { display: block; block-size: 4px; border-radius: 4px; background: var(--ftx-line-soft); overflow: hidden; }
+#fueltrack-react-host .ftx-progress-bar > span { display: block; block-size: 100%; border-radius: 4px; background: var(--ftx-accent); transition: width .25s ease; }
+#fueltrack-react-host .ftx-progress ol { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
+#fueltrack-react-host .ftx-progress li { display: inline-flex; align-items: center; gap: 6px; color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-progress li > i {
+  display: grid;
+  place-items: center;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 1.5px solid var(--ftx-line);
+  border-radius: 50%;
+}
+#fueltrack-react-host .ftx-progress li.is-done { color: var(--ftx-text); }
+#fueltrack-react-host .ftx-progress li.is-done > i { border-color: var(--ftx-accent); background: var(--ftx-accent); color: #fff; }
+#fueltrack-react-host .ftx-progress li > i .ft3-lucide { inline-size: 10px; block-size: 10px; }
+
+#fueltrack-react-host .ftx-form { display: flex; flex-direction: column; gap: 14px; }
+#fueltrack-react-host .ftx-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-form-section > h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ftx-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+#fueltrack-react-host .ftx-step-index {
+  display: grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 50%;
+  background: var(--ftx-accent-soft);
+  color: var(--ftx-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+#fueltrack-react-host .ftx-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+#fueltrack-react-host .ftx-field { display: flex; flex-direction: column; gap: 6px; min-inline-size: 0; }
+#fueltrack-react-host .ftx-field.is-wide { grid-column: 1 / -1; }
+#fueltrack-react-host .ftx-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ftx-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+#fueltrack-react-host .ftx-field-label .ft3-lucide { inline-size: 14px; block-size: 14px; color: var(--ftx-muted); }
+#fueltrack-react-host .ftx-field-label b { color: var(--ftx-red); font-weight: 600; }
+#fueltrack-react-host .ftx-field :is(input, select, textarea) {
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: 7px 11px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 8px;
+  background: var(--ftx-surface);
+  box-shadow: none;
+  color: var(--ftx-text);
+  font: inherit;
+  font-size: 12px;
+}
+#fueltrack-react-host .ftx-field textarea { min-block-size: 96px; resize: vertical; }
+#fueltrack-react-host .ftx-field :is(input, select, textarea):focus {
+  border-color: var(--ftx-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ftx-accent-soft);
+}
+#fueltrack-react-host .ftx-field :is(input, textarea)::placeholder { color: var(--ftx-faint); }
+#fueltrack-react-host .ftx-hint { color: var(--ftx-faint); font-size: 12px; }
+
+#fueltrack-react-host .ftx-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#fueltrack-react-host .ftx-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 18px 12px;
+  border: 1.5px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+  color: var(--ftx-text);
+  text-align: center;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-mode:hover { border-color: #bcd9d0; }
+#fueltrack-react-host .ftx-mode:focus-within { outline: 2px solid var(--ftx-accent); outline-offset: 2px; }
+#fueltrack-react-host .ftx-mode-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  margin-block-end: 6px;
+  border-radius: 50%;
+  background: var(--ftx-bg);
+  color: var(--ftx-muted);
+}
+#fueltrack-react-host .ftx-mode-icon .ft3-lucide { inline-size: 18px; block-size: 18px; }
+#fueltrack-react-host .ftx-mode strong { font-size: 13px; font-weight: 600; }
+#fueltrack-react-host .ftx-mode small { color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-mode.is-active { border-color: var(--ftx-accent); background: var(--ftx-accent-soft); }
+#fueltrack-react-host .ftx-mode.is-active .ftx-mode-icon { background: var(--ftx-surface); color: var(--ftx-accent); }
+#fueltrack-react-host .ftx-mode.is-active strong { color: var(--ftx-accent); }
+
+#fueltrack-react-host .ftx-purpose-row { display: flex; align-items: flex-start; gap: 12px; }
+#fueltrack-react-host .ftx-purpose-row textarea { flex: 1 1 auto; }
+#fueltrack-react-host .ftx-ring { flex: 0 0 44px; inline-size: 44px; block-size: 44px; transform: rotate(-90deg); }
+#fueltrack-react-host .ftx-ring circle { fill: none; stroke-width: 2.5; }
+#fueltrack-react-host .ftx-ring circle:first-child { stroke: var(--ftx-line); }
+#fueltrack-react-host .ftx-ring circle:nth-child(2) { stroke: var(--ftx-amber); stroke-linecap: round; transition: stroke-dashoffset .2s ease; }
+#fueltrack-react-host .ftx-ring.is-met circle:nth-child(2) { stroke: var(--ftx-accent); }
+#fueltrack-react-host .ftx-ring text {
+  fill: var(--ftx-muted);
+  font-size: 10px; /* viewBox units: 36 → 44px, renders ≈12px */
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  transform: rotate(90deg);
+  transform-origin: 18px 18px;
+}
+#fueltrack-react-host .ftx-purpose-meta { display: flex; justify-content: space-between; margin-inline-end: 56px; color: var(--ftx-faint); font-size: 12px; }
+#fueltrack-react-host .ftx-purpose-meta .is-warn { color: var(--ftx-red); }
+#fueltrack-react-host .ftx-purpose-meta .is-ok { color: var(--ftx-accent); }
+#fueltrack-react-host .ftx-receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 36px;
+  padding: 6px 12px;
+  border: 1px dashed var(--ftx-line);
+  border-radius: 8px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+  text-align: center;
+}
+#fueltrack-react-host .ftx-receipt-row .ft3-lucide { inline-size: 14px; block-size: 14px; }
+#fueltrack-react-host .ftx-submit {
+  inline-size: 100%;
+  min-block-size: 44px;
+  border-radius: 10px;
+  background: var(--ftx-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 8px;
+}
+#fueltrack-react-host .ftx-submit:hover:not(:disabled) { background: #1c8570; }
+#fueltrack-react-host .ftx-submit:disabled { background: #9fd3c6; opacity: 1; }
+#fueltrack-react-host .ftx-retry { align-self: center; font-size: 12px; }
+@media (max-width: 640px) {
+  #fueltrack-react-host .ftx-form-grid,
+  #fueltrack-react-host .ftx-modes { grid-template-columns: minmax(0, 1fr); }
+  #fueltrack-react-host .ftx-field :is(input, select, textarea) { min-block-size: 44px; font-size: 16px; }
+  #fueltrack-react-host .ftx-purpose-meta { margin-inline-end: 0; }
+  #fueltrack-react-host .ftx-ring { display: none; }
+}
+
+/* Preflight is intentionally omitted repo-wide, so buttons would fall back to
+   the browser's outset border. A zero-specificity reset inside this host only,
+   in the base layer so Tailwind's utilities layer (e.g. tw:border) still wins. */
+@layer base {
+  :where(#fueltrack-react-host) :where(button) {
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--ftx-line, #e4ebe9);
+  }
+}
+#fueltrack-react-host .ft3-react-app .ft3-app-verify { border: 0; background: none; }
+#fueltrack-react-host .ft3-react-app .ft3-app-verify:hover { background: var(--ftx-bg); color: var(--ftx-text); }
+
+/* --- Approvals ---------------------------------------------------------- */
+#fueltrack-react-host .ftx-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-shortcuts dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 16px; margin: 0; }
+#fueltrack-react-host .ftx-shortcuts dl > div { display: flex; align-items: center; gap: 8px; }
+#fueltrack-react-host .ftx-shortcuts dt { margin: 0; }
+#fueltrack-react-host .ftx-shortcuts dd { margin: 0; color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-shortcuts kbd {
+  display: inline-block;
+  min-inline-size: 26px;
+  padding: 2px 7px;
+  border: 1px solid var(--ftx-line);
+  border-block-end-width: 2px;
+  border-radius: 6px;
+  background: var(--ftx-bg);
+  color: var(--ftx-text);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: center;
+}
+#fueltrack-react-host .ftx-sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--ftx-faint); }
+#fueltrack-react-host .ftx-sortbar > .ft3-lucide { inline-size: 14px; block-size: 14px; margin-inline-end: 4px; }
+#fueltrack-react-host .ftx-sort {
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--ftx-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-sort:hover { color: var(--ftx-text); }
+#fueltrack-react-host .ftx-sort.is-active { border-color: #c4e3d9; background: var(--ftx-accent-soft); color: var(--ftx-accent); font-weight: 600; }
+#fueltrack-react-host .ftx-approvals { display: flex; flex-direction: column; gap: 8px; }
+#fueltrack-react-host .ftx-approval-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+#fueltrack-react-host .ftx-approval {
+  border: 1px solid var(--ftx-line);
+  border-inline-start: 3px solid var(--ftx-amber);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-approval-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+#fueltrack-react-host .ftx-approval-toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-approval-toggle:focus-visible { outline: 2px solid var(--ftx-accent); outline-offset: 2px; }
+#fueltrack-react-host .ftx-approval-who { display: flex; flex-direction: column; min-inline-size: 0; }
+#fueltrack-react-host .ftx-approval-who strong { color: var(--ftx-text); font-size: 13px; font-weight: 600; }
+#fueltrack-react-host .ftx-approval-who small { color: var(--ftx-faint); font-size: 12px; }
+#fueltrack-react-host .ftx-approval-tags { display: flex; align-items: center; gap: 8px; color: var(--ftx-faint); }
+#fueltrack-react-host .ftx-approval-tags .ft3-lucide { inline-size: 15px; block-size: 15px; }
+#fueltrack-react-host .ftx-approval-body { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
+#fueltrack-react-host .ftx-tiles .ftx-tile.is-wide { grid-column: span 2; }
+#fueltrack-react-host .ftx-decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--ftx-line-soft);
+}
+#fueltrack-react-host .ftx-decision .ftx-field { flex: 1 1 260px; }
+#fueltrack-react-host .ftx-decision-buttons { display: flex; gap: 8px; }
+#fueltrack-react-host .ftx-decision-buttons button { min-height: 36px; font-size: 12px; gap: 6px; }
+#fueltrack-react-host .ftx-approve,
+#fueltrack-react-host .ftx-primary { background: var(--ftx-accent); color: #fff; }
+#fueltrack-react-host .ftx-approve:hover:not(:disabled),
+#fueltrack-react-host .ftx-primary:hover:not(:disabled) { background: #1c8570; }
+#fueltrack-react-host .ftx-reject { border-color: #efc5c8; color: var(--ftx-red); }
+#fueltrack-react-host .ftx-reject:hover { background: var(--ftx-red-soft); }
+@media (max-width: 760px) {
+  #fueltrack-react-host .ftx-shortcuts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #fueltrack-react-host .ftx-approval-head { flex-wrap: wrap; }
+  #fueltrack-react-host .ftx-approval-tags { inline-size: 100%; padding-inline-start: 42px; }
+  #fueltrack-react-host .ftx-decision-buttons { inline-size: 100%; }
+  #fueltrack-react-host .ftx-decision-buttons button { flex: 1 1 0; min-height: 44px; }
+}
+
+/* --- LightFuels --------------------------------------------------------- */
+#fueltrack-react-host .ftx-reminder { display: flex; align-items: flex-start; gap: 10px; }
+#fueltrack-react-host .ftx-reminder > .ft3-lucide { flex: 0 0 auto; inline-size: 16px; block-size: 16px; margin-block-start: 1px; }
+#fueltrack-react-host .ftx-reminder .ftx-label { display: block; color: inherit; }
+#fueltrack-react-host .ftx-banner { display: flex; align-items: center; gap: 8px; }
+#fueltrack-react-host .ftx-banner > .ft3-lucide { flex: 0 0 auto; inline-size: 15px; block-size: 15px; }
+#fueltrack-react-host .ftx-banner.is-green { border-color: #cfe9dc; background: var(--ftx-green-soft); color: var(--ftx-green); }
+#fueltrack-react-host .ftx-toolbar.is-bare { padding: 0; justify-content: flex-start; }
+#fueltrack-react-host .ftx-search.is-compact { flex: 0 1 260px; }
+
+#fueltrack-react-host .ftx-lf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#fueltrack-react-host .ftx-lf-card {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  border: 1px solid var(--ftx-line);
+  border-inline-start: 3px solid var(--ftx-teal);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+#fueltrack-react-host .ftx-lf-card.is-refueled { border-inline-start-color: var(--ftx-blue); }
+#fueltrack-react-host .ftx-lf-card.is-late { border-color: #f1cfd2; border-inline-start-color: var(--ftx-red); }
+#fueltrack-react-host .ftx-lf-card.is-selected { box-shadow: 0 0 0 2px var(--ftx-accent); }
+#fueltrack-react-host .ftx-lf-card:hover { box-shadow: 0 4px 14px rgba(20, 50, 45, .07); }
+#fueltrack-react-host .ftx-lf-open {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  inline-size: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-lf-open.is-static { cursor: default; }
+#fueltrack-react-host .ftx-lf-open:focus-visible { outline: 2px solid var(--ftx-accent); outline-offset: -2px; }
+#fueltrack-react-host .ftx-lf-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-block-end: 6px; }
+#fueltrack-react-host .ftx-lf-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+#fueltrack-react-host .ftx-age {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#fueltrack-react-host .ftx-age .ft3-lucide { inline-size: 12px; block-size: 12px; }
+#fueltrack-react-host .ftx-age.is-late { background: var(--ftx-red-soft); color: var(--ftx-red); }
+#fueltrack-react-host .ftx-age.is-fresh { background: var(--ftx-green-soft); color: var(--ftx-green); }
+#fueltrack-react-host .ftx-lf-name { color: var(--ftx-text); font-size: 13px; font-weight: 600; }
+#fueltrack-react-host .ftx-lf-ref { color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-lf-route { overflow: hidden; color: var(--ftx-faint); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+#fueltrack-react-host .ftx-lf-state { margin-block: 8px 10px; }
+#fueltrack-react-host .ftx-lf-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: auto;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--ftx-line-soft);
+  color: var(--ftx-faint);
+  font-size: 12px;
+}
+#fueltrack-react-host .ftx-lf-note { margin-block-start: 8px; color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-lf-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 0 14px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+}
+#fueltrack-react-host .ftx-lf-select label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+#fueltrack-react-host .ftx-icon-button {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ftx-faint);
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-icon-button:hover { background: var(--ftx-bg); color: var(--ftx-text); }
+#fueltrack-react-host .ftx-icon-button.is-danger:hover { background: var(--ftx-red-soft); color: var(--ftx-red); }
+#fueltrack-react-host .ftx-icon-button .ft3-lucide { inline-size: 15px; block-size: 15px; }
+#fueltrack-react-host .ftx-row-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+#fueltrack-react-host .ftx-mini {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 9px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 6px;
+  background: var(--ftx-surface);
+  color: var(--ftx-muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-mini:hover { color: var(--ftx-text); border-color: #c9dcd6; }
+#fueltrack-react-host .ftx-mini.is-primary { border-color: #c4e3d9; background: var(--ftx-accent-soft); color: var(--ftx-accent); }
+#fueltrack-react-host .ftx-mini.is-danger { color: var(--ftx-red); }
+#fueltrack-react-host .ftx-table td.is-actions { text-align: end; }
+
+/* --- Dialogs (keeps the shell's .ft3-refuel-dialog hook) ----------------- */
+#fueltrack-react-host .ftx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(18, 32, 30, .42);
+}
+#fueltrack-react-host .ftx-dialog.ft3-refuel-dialog {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(100%, 460px);
+  max-block-size: min(92vh, 860px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 1px solid var(--ftx-line);
+  border-radius: 14px;
+  background: var(--ftx-surface);
+  box-shadow: 0 24px 60px rgba(10, 30, 28, .24);
+  color: var(--ftx-text);
+  font-size: 12px;
+}
+#fueltrack-react-host .ftx-dialog.is-small { inline-size: min(100%, 420px); }
+#fueltrack-react-host .ftx-dialog :is(h2, p) { margin: 0; }
+#fueltrack-react-host .ftx-dialog .ft3-lucide { inline-size: 15px; block-size: 15px; }
+#fueltrack-react-host .ftx-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 16px 16px 8px; }
+#fueltrack-react-host .ftx-dialog-head h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+#fueltrack-react-host .ftx-dialog-head h2 .ft3-lucide { color: var(--ftx-accent); }
+#fueltrack-react-host .ftx-dialog-head p { margin-block-start: 2px; color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-dialog-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; }
+#fueltrack-react-host .ftx-facts-inline { display: flex; flex-wrap: wrap; gap: 6px; }
+#fueltrack-react-host .ftx-facts-inline span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 999px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+}
+#fueltrack-react-host .ftx-facts-inline .ft3-lucide { inline-size: 12px; block-size: 12px; }
+#fueltrack-react-host .ftx-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+#fueltrack-react-host .ftx-steps li {
+  padding-block-start: 7px;
+  border-block-start: 3px solid var(--ftx-line);
+  color: var(--ftx-faint);
+  font-size: 12px;
+  text-align: center;
+}
+#fueltrack-react-host .ftx-steps li.is-done { border-color: var(--ftx-accent); color: var(--ftx-muted); }
+#fueltrack-react-host .ftx-steps li.is-current { border-color: var(--ftx-accent); color: var(--ftx-accent); font-weight: 600; }
+#fueltrack-react-host .ftx-dialog-form { display: flex; flex-direction: column; gap: 14px; }
+#fueltrack-react-host .ftx-affix { position: relative; display: flex; align-items: center; }
+#fueltrack-react-host .ftx-affix > span { position: absolute; inset-inline-start: 11px; color: var(--ftx-faint); font-size: 12px; pointer-events: none; }
+#fueltrack-react-host .ftx-affix.is-end > span { inset-inline: auto 11px; }
+#fueltrack-react-host .ftx-affix input { padding-inline-start: 24px; }
+#fueltrack-react-host .ftx-affix.is-end input { padding-inline: 11px 26px; }
+#fueltrack-react-host .ftx-quick { display: flex; flex-wrap: wrap; gap: 5px; }
+#fueltrack-react-host .ftx-quick button {
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--ftx-line);
+  border-radius: 999px;
+  background: var(--ftx-surface);
+  color: var(--ftx-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-quick button:hover { border-color: var(--ftx-accent); color: var(--ftx-accent); }
+#fueltrack-react-host .ftx-upload {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border: 1px dashed #bfd9d1;
+  border-radius: 8px;
+  background: var(--ftx-accent-soft);
+  color: var(--ftx-accent);
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-upload > span { display: flex; flex-direction: column; }
+#fueltrack-react-host .ftx-upload strong { font-size: 12px; font-weight: 600; }
+#fueltrack-react-host .ftx-upload small { color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-upload input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+#fueltrack-react-host .ftx-upload:focus-within { outline: 2px solid var(--ftx-accent); outline-offset: 2px; }
+#fueltrack-react-host .ftx-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-block-start: 1px solid var(--ftx-line-soft); }
+#fueltrack-react-host .ftx-dialog-body .ftx-dialog-foot,
+#fueltrack-react-host .ftx-dialog-form .ftx-dialog-foot { margin-inline: -16px; margin-block-end: -16px; }
+#fueltrack-react-host .ftx-dialog-foot button { min-height: 36px; font-size: 12px; gap: 6px; }
+
+@media (max-width: 1080px) {
+  #fueltrack-react-host .ftx-lf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  #fueltrack-react-host .ftx-lf-grid { grid-template-columns: minmax(0, 1fr); }
+  #fueltrack-react-host .ftx-search.is-compact { flex: 1 1 100%; }
+  #fueltrack-react-host .ftx-overlay { place-items: end center; padding: 0; }
+  #fueltrack-react-host .ftx-dialog.ft3-refuel-dialog { inline-size: 100%; max-block-size: 94vh; border-radius: 16px 16px 0 0; }
+  #fueltrack-react-host .ftx-dialog-foot button { flex: 1 1 0; min-height: 44px; }
+  #fueltrack-react-host .ftx-steps li { font-size: 12px; }
+  #fueltrack-react-host .ftx-row-actions { justify-content: flex-start; }
+}
+
+/* --- Activity ----------------------------------------------------------- */
+/* The shell filters by toggling [hidden]; never let a display rule win. */
+#fueltrack-react-host .ftx-page [hidden] { display: none !important; }
+#fueltrack-react-host .ftx-pulse {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-pulse > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#fueltrack-react-host .ftx-pulse-cell { display: flex; flex-direction: column; gap: 2px; padding-inline: 12px; border-inline-start: 1px solid var(--ftx-line-soft); }
+#fueltrack-react-host .ftx-pulse-cell:first-child { padding-inline-start: 0; border-inline-start: 0; }
+#fueltrack-react-host .ftx-pulse-cell small { display: inline-flex; align-items: center; gap: 5px; color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-pulse-cell small .ft3-lucide { inline-size: 13px; block-size: 13px; }
+#fueltrack-react-host .ftx-pulse-cell.is-blue small .ft3-lucide { color: var(--ftx-blue); }
+#fueltrack-react-host .ftx-pulse-cell.is-green small .ft3-lucide { color: var(--ftx-green); }
+#fueltrack-react-host .ftx-pulse-cell.is-red small .ft3-lucide { color: var(--ftx-red); }
+#fueltrack-react-host .ftx-pulse-cell.is-teal small .ft3-lucide { color: var(--ftx-teal); }
+#fueltrack-react-host .ftx-pulse-cell strong { color: var(--ftx-text); font-size: 18px; font-weight: 700; }
+#fueltrack-react-host .ftx-search.ftx-search { flex: 0 0 auto; }
+
+#fueltrack-react-host .ftx-timeline { display: flex; flex-direction: column; gap: 18px; }
+#fueltrack-react-host .ftx-group { margin: 0; padding: 0; border: 0; background: none; }
+#fueltrack-react-host .ftx-group > header {
+  display: flex;
+  justify-content: space-between;
+  padding-block-end: 6px;
+  margin-block-end: 4px;
+  border-block-end: 1px solid var(--ftx-line);
+}
+#fueltrack-react-host .ftx-group > ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+#fueltrack-react-host .ftx-event {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#fueltrack-react-host .ftx-event::before {
+  content: "";
+  position: absolute;
+  inset-block: 34px -4px;
+  inset-inline-start: 14px;
+  inline-size: 1px;
+  background: var(--ftx-line);
+}
+#fueltrack-react-host .ftx-event:last-child::before { display: none; }
+#fueltrack-react-host .ftx-event-marker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 29px;
+  inline-size: 29px;
+  block-size: 29px;
+  margin-block-start: 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: var(--ftx-surface);
+  color: var(--ftx-faint);
+}
+#fueltrack-react-host .ftx-event-marker .ft3-lucide { inline-size: 13px; block-size: 13px; }
+#fueltrack-react-host .ftx-event.is-blue .ftx-event-marker { color: var(--ftx-blue); }
+#fueltrack-react-host .ftx-event.is-green .ftx-event-marker { color: var(--ftx-green); }
+#fueltrack-react-host .ftx-event.is-red .ftx-event-marker { color: var(--ftx-red); }
+#fueltrack-react-host .ftx-event.is-teal .ftx-event-marker { color: var(--ftx-teal); }
+#fueltrack-react-host .ftx-event-body { flex: 1 1 auto; min-inline-size: 0; padding-block: 6px; }
+#fueltrack-react-host .ftx-event-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+#fueltrack-react-host .ftx-event-row:hover { background: var(--ftx-surface); }
+#fueltrack-react-host .ftx-event-row:focus-visible { outline: 2px solid var(--ftx-accent); outline-offset: 1px; }
+#fueltrack-react-host .ftx-event-copy { display: flex; flex-direction: column; gap: 2px; min-inline-size: 0; }
+#fueltrack-react-host .ftx-event-who { display: flex; align-items: center; gap: 7px; }
+#fueltrack-react-host .ftx-event-who strong { color: var(--ftx-text); font-size: 12px; font-weight: 600; }
+#fueltrack-react-host .ftx-event-who .ftx-pill { padding-block: 0; text-transform: lowercase; }
+#fueltrack-react-host .ftx-event-what { color: var(--ftx-text); font-size: 12px; }
+#fueltrack-react-host .ftx-event-what b { font-weight: 600; }
+#fueltrack-react-host .ftx-event-copy small { color: var(--ftx-faint); font-size: 12px; }
+#fueltrack-react-host .ftx-event-when { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; color: var(--ftx-faint); font-size: 12px; }
+#fueltrack-react-host .ftx-event-when .ft3-lucide { inline-size: 14px; block-size: 14px; }
+#fueltrack-react-host .ftx-event-detail { margin: 4px 8px 6px; }
+@media (max-width: 640px) {
+  #fueltrack-react-host .ftx-pulse > div { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 0; }
+  #fueltrack-react-host .ftx-pulse-cell:nth-child(3) { padding-inline-start: 0; border-inline-start: 0; }
+}
+#fueltrack-react-host .ftx-group > ol,
+#fueltrack-react-host .ftx-group > ol > li { border: 0; box-shadow: none; }
+#fueltrack-react-host .ftx-group::before,
+#fueltrack-react-host .ftx-group > ol::before { content: none; }
+
+/* --- Analytics ---------------------------------------------------------- */
+#fueltrack-react-host .ftx-chips > a.ftx-chip { text-decoration: none; }
+#fueltrack-react-host .ftx-segmented > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+#fueltrack-react-host .ftx-segmented > a.is-active { background: var(--ftx-surface); color: var(--ftx-text); font-weight: 600; box-shadow: 0 0 0 1px var(--ftx-line); }
+#fueltrack-react-host .ftx-spark { display: block; inline-size: 100%; block-size: 24px; margin-block-start: 2px; }
+#fueltrack-react-host .ftx-spark.is-empty { block-size: 24px; }
+#fueltrack-react-host .ftx-search.is-mini { flex: 0 0 140px; min-block-size: 30px; padding: 0 8px; }
+#fueltrack-react-host .ftx-search.is-mini input { block-size: 28px; border: 0; background: none; font: inherit; font-size: 12px; color: var(--ftx-text); outline: none; min-inline-size: 0; inline-size: 100%; }
+#fueltrack-react-host .ftx-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-compare > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#fueltrack-react-host .ftx-compare > div > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--ftx-line-soft);
+  border-radius: 8px;
+}
+#fueltrack-react-host .ftx-compare small { color: var(--ftx-faint); font-size: 12px; }
+#fueltrack-react-host .ftx-compare span { color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-compare b { color: var(--ftx-text); font-weight: 600; }
+#fueltrack-react-host .ftx-compare em { color: var(--ftx-faint); font-size: 12px; font-style: normal; font-weight: 600; }
+#fueltrack-react-host .ftx-compare em.is-up { color: var(--ftx-red); }
+#fueltrack-react-host .ftx-compare em.is-down { color: var(--ftx-green); }
+#fueltrack-react-host .ftx-trend { margin: 0; }
+#fueltrack-react-host .ftx-trend svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
+#fueltrack-react-host .ftx-grid { stroke: var(--ftx-line-soft); stroke-width: 1; }
+#fueltrack-react-host .ftx-axis { fill: var(--ftx-faint); font-size: 12px; dominant-baseline: middle; }
+#fueltrack-react-host .ftx-axis.is-start { text-anchor: end; }
+#fueltrack-react-host .ftx-axis.is-middle { text-anchor: middle; }
+#fueltrack-react-host .ftx-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#fueltrack-react-host .ftx-line.is-spend { stroke: var(--ftx-teal); }
+#fueltrack-react-host .ftx-line.is-volume { stroke: var(--ftx-red); opacity: .8; }
+#fueltrack-react-host .ftx-legend-inline { display: flex; gap: 14px; margin-block-start: 6px; color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-legend-inline span { display: inline-flex; align-items: center; gap: 6px; }
+#fueltrack-react-host .ftx-anomalies { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#fueltrack-react-host .ftx-anomalies li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid #f0dfb2;
+  border-radius: 8px;
+  background: var(--ftx-amber-soft);
+}
+#fueltrack-react-host .ftx-anomalies li > span:first-child { display: flex; flex-direction: column; }
+#fueltrack-react-host .ftx-anomalies strong { color: var(--ftx-text); font-size: 12px; font-weight: 600; }
+#fueltrack-react-host .ftx-anomalies small { color: var(--ftx-muted); font-size: 12px; }
+#fueltrack-react-host .ftx-anomalies b { color: var(--ftx-amber); font-size: 12px; font-weight: 600; }
+#fueltrack-react-host .ftx-anomaly-bar { grid-column: 1 / -1; display: block; block-size: 3px; border-radius: 3px; background: rgba(201, 138, 11, .15); }
+#fueltrack-react-host .ftx-anomaly-bar > span { display: block; block-size: 100%; border-radius: 3px; background: var(--ftx-amber); }
+#fueltrack-react-host .ftx-viewtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+}
+#fueltrack-react-host .ftx-viewtabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  color: var(--ftx-muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+#fueltrack-react-host .ftx-viewtabs a .ft3-lucide { inline-size: 13px; block-size: 13px; }
+#fueltrack-react-host .ftx-viewtabs a:hover { color: var(--ftx-text); }
+#fueltrack-react-host .ftx-viewtabs a.is-active { background: var(--ftx-accent-soft); color: var(--ftx-accent); font-weight: 600; }
+@media (max-width: 760px) {
+  #fueltrack-react-host .ftx-compare > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #fueltrack-react-host .ftx-search.is-mini { flex: 1 1 100%; }
+}
+/* The view detail panels predate this layout: bring them to the 12px floor
+   and the same quiet card. */
+#fueltrack-react-host .ftx-analytics-detail > * {
+  margin: 0;
+  border: 1px solid var(--ftx-line);
+  border-radius: var(--ftx-radius);
+  background: var(--ftx-surface);
+  box-shadow: none;
+}
+#fueltrack-react-host .ftx-analytics-detail :is(p, span, small, td, th, dt, dd, li, h4) { font-size: 12px; }
+#fueltrack-react-host .ftx-analytics-detail h3 { font-size: 13px; }
+#fueltrack-react-host .ftx-analytics-detail :is(header, thead, th) { background: none; }
+#fueltrack-react-host .ftx-leaders li { grid-template-columns: 26px minmax(0, 1fr) auto; }
+#fueltrack-react-host .ft3-react-app .ft3-app-header.ft3-app-bar { flex-wrap: nowrap; }
+#fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-identity { margin-inline-start: auto; flex-wrap: nowrap; }
+#fueltrack-react-host .ft3-react-app .ft3-app-bar .ft3-app-brand { flex: 0 0 auto; }

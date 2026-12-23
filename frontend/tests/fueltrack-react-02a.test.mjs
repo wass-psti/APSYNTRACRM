@@ -46,7 +46,7 @@ test("React LightFuels selection and delete confirmation state reach the rendere
  assert.ok(app.includes("selectedIds={screen.deleteSelectedIds ?? []} deleteConfirm={screen.deleteConfirm ?? null}"));
  assert.ok(app.includes("cleanupPendingCount={screen.deleteCleanupPaths?.length ?? 0}"));
  assert.equal(component.split("checked={selectedIds.includes(r.id)}").length-1,2);
- assert.equal(component.split("onChange={event=>onSelectionChange?.(r.id,event.currentTarget.checked)}").length-1,2);
+ assert.equal((component.match(/onChange=\{\(?event\)?\s*=>\s*onSelectionChange\?\.\(r\.id,\s*event\.currentTarget\.checked\)\}/g)||[]).length,2);
  assert.equal(component.split("data-ft3-react-delete-select=").length-1,2);
 });
 test("live React screen receives the complete deletion interaction state",()=>{
@@ -115,9 +115,9 @@ test("LightFuels exposes permanent-delete selection, confirmation and cleanup re
  assert.match(component,/This action cannot be undone/);
  assert.match(component,/data-action="ft3-delete-cancel"/);
  assert.match(component,/data-action="ft3-delete-confirm"/);
- assert.match(component,/deleteEnabled\?/);
- assert.match(component,/canAct\?/);
- assert.match(component,/deleteConfirm\?/);
+ assert.match(component,/deleteEnabled\s*\?/);
+ assert.match(component,/canAct\s*\?/);
+ assert.match(component,/deleteConfirm\s*\?/);
 });
 test("React styles cover responsive layouts, dark theme and reduced motion",()=>{
  const css=readFileSync(new URL("../apps/FuelTrack/ui/styles.css",import.meta.url),"utf8");
@@ -125,91 +125,98 @@ test("React styles cover responsive layouts, dark theme and reduced motion",()=>
  assert.match(css,/CP-FT-REACT-02A/);
 });
 
-// Preserve the original ordered action contracts in all seven workspaces and LightFuels fallback.
-test("shared FuelTrack UI preserves all 63 action occurrences",()=>{
+// Preserve the ordered action contracts in all seven workspaces and LightFuels fallback.
+// CP-FT-MONDAY-PARITY-02 re-laid every screen; every earlier action is still present
+// (checked set-wise before this list was regenerated) and ft3-signed-request-period is new.
+test("shared FuelTrack UI preserves all 68 action occurrences",()=>{
  const expected={
-  "../apps/FuelTrack/ui/FuelTrackApp.tsx": [
-    "ft3-signed-preflight"
-  ],
-  "../apps/FuelTrack/ui/components/FuelTrackActivity.tsx": [
-    "ft3-activity-expand",
-    "ft3-activity-filter",
-    "ft3-activity-export",
-    "ft3-activity-refresh"
-  ],
-  "../apps/FuelTrack/ui/components/FuelTrackAnalytics.tsx": [
-    "refresh-board",
-    "ft3-analytics-export",
-    "refresh-board"
-  ],
-  "../apps/FuelTrack/ui/components/FuelTrackApprovals.tsx": [
-    "ft3-approve",
-    "ft3-reject",
-    "refresh-board"
-  ],
-  "../apps/FuelTrack/ui/components/FuelTrackDashboard.tsx": [
-    "refresh-board"
-  ],
-  "../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx": [
-    "ft3-delete-one",
-    "ft3-mark-refueled",
-    "ft3-open-receipt",
-    "ft3-attach-receipt",
-    "ft3-view-receipt",
-    "ft3-verify-receipt",
-    "ft3-delete-one",
-    "ft3-refuel-cancel",
-    "ft3-refuel-amount",
-    "ft3-refuel-liters",
-    "ft3-refuel-cancel",
-    "ft3-refuel-cancel",
-    "ft3-refuel-confirm",
-    "ft3-delete-select-all",
-    "ft3-delete-clear",
-    "ft3-delete-selected",
-    "refresh-board",
-    "ft3-delete-cleanup-retry",
-    "ft3-delete-cancel",
-    "ft3-delete-confirm"
-  ],
-  "../apps/FuelTrack/ui/components/FuelTrackNewRequest.tsx": [
-    "ft3-retry-backend"
-  ],
-  "../apps/FuelTrack/ui/components/FuelTrackRequests.tsx": [
-    "ft3-request-copy",
-    "ft3-request-export",
-    "refresh-board",
-    "ft3-request-status",
-    "ft3-request-sort",
-    "ft3-request-clear",
-    "ft3-request-period",
-    "ft3-request-expand",
-    "ft3-request-expand",
-    "ft3-request-expand",
-    "ft3-request-more",
-    "refresh-board",
-    "ft3-signed-request-scope",
-    "ft3-signed-request-status",
-    "ft3-signed-request-sort",
-    "ft3-signed-request-clear",
-    "ft3-signed-request-expand",
-    "ft3-signed-request-more"
-  ],
-  "../fueltrack-v3-lightfuels.js": [
-    "ft3-mark-refueled",
-    "ft3-open-receipt",
-    "ft3-attach-receipt",
-    "ft3-view-receipt",
-    "ft3-verify-receipt",
-    "refresh-board",
-    "ft3-refuel-cancel",
-    "ft3-refuel-amount",
-    "ft3-refuel-liters",
-    "ft3-refuel-cancel",
-    "ft3-refuel-cancel",
-    "ft3-refuel-confirm"
-  ]
-};
+   "../apps/FuelTrack/ui/FuelTrackApp.tsx": [
+     "ft3-signed-preflight"
+   ],
+   "../apps/FuelTrack/ui/components/FuelTrackActivity.tsx": [
+     "ft3-activity-expand",
+     "ft3-activity-filter",
+     "ft3-activity-export",
+     "ft3-activity-refresh"
+   ],
+   "../apps/FuelTrack/ui/components/FuelTrackAnalytics.tsx": [
+     "refresh-board",
+     "ft3-analytics-export",
+     "refresh-board"
+   ],
+   "../apps/FuelTrack/ui/components/FuelTrackApprovals.tsx": [
+     "ft3-reject",
+     "ft3-approve",
+     "ft3-approve",
+     "ft3-reject",
+     "refresh-board"
+   ],
+   "../apps/FuelTrack/ui/components/FuelTrackDashboard.tsx": [
+     "refresh-board",
+     "refresh-board"
+   ],
+   "../apps/FuelTrack/ui/components/FuelTrackLightFuels.tsx": [
+     "ft3-delete-one",
+     "ft3-mark-refueled",
+     "ft3-open-receipt",
+     "ft3-view-receipt",
+     "ft3-attach-receipt",
+     "ft3-verify-receipt",
+     "ft3-delete-one",
+     "ft3-refuel-cancel",
+     "ft3-refuel-amount",
+     "ft3-refuel-liters",
+     "ft3-refuel-cancel",
+     "ft3-refuel-cancel",
+     "ft3-refuel-confirm",
+     "ft3-delete-select-all",
+     "ft3-delete-clear",
+     "ft3-delete-selected",
+     "refresh-board",
+     "ft3-delete-cleanup-retry",
+     "ft3-delete-cancel",
+     "ft3-delete-confirm"
+   ],
+   "../apps/FuelTrack/ui/components/FuelTrackNewRequest.tsx": [
+     "ft3-retry-backend"
+   ],
+   "../apps/FuelTrack/ui/components/FuelTrackRequests.tsx": [
+     "ft3-request-copy",
+     "ft3-request-export",
+     "refresh-board",
+     "ft3-request-status",
+     "ft3-request-sort",
+     "ft3-request-clear",
+     "ft3-request-period",
+     "ft3-request-expand",
+     "ft3-request-expand",
+     "ft3-request-expand",
+     "ft3-request-more",
+     "ft3-signed-request-scope",
+     "refresh-board",
+     "ft3-signed-request-status",
+     "ft3-signed-request-period",
+     "ft3-signed-request-sort",
+     "ft3-signed-request-clear",
+     "ft3-signed-request-expand",
+     "ft3-signed-request-expand",
+     "ft3-signed-request-more"
+   ],
+   "../fueltrack-v3-lightfuels.js": [
+     "ft3-mark-refueled",
+     "ft3-open-receipt",
+     "ft3-attach-receipt",
+     "ft3-view-receipt",
+     "ft3-verify-receipt",
+     "refresh-board",
+     "ft3-refuel-cancel",
+     "ft3-refuel-amount",
+     "ft3-refuel-liters",
+     "ft3-refuel-cancel",
+     "ft3-refuel-cancel",
+     "ft3-refuel-confirm"
+   ]
+ };
  let total=0;
  for(const [path,actions] of Object.entries(expected)){
   const content=readFileSync(new URL(path,import.meta.url),"utf8");
@@ -217,5 +224,5 @@ test("shared FuelTrack UI preserves all 63 action occurrences",()=>{
   assert.deepEqual(actual,actions,path);
   total+=actual.length;
  }
- assert.equal(total,63);
+ assert.equal(total,68);
 });

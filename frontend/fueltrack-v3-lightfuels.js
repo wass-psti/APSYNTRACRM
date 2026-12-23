@@ -6,6 +6,7 @@
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uint=v=>Number.isSafeInteger(v)&&v>=0;
 const validDate=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function fuelTrackLightFuelsModel({snapshot=null,boardId=null,workspaceId=null}={}){
  if(!snapshot||snapshot.status!=='VERIFIED_READ'||!['Admin','User'].includes(snapshot.role)||snapshot.boardId!==boardId||
     snapshot.workspaceId!==workspaceId||!Array.isArray(snapshot.queue)||
@@ -26,13 +27,20 @@ export function fuelTrackLightFuelsModel({snapshot=null,boardId=null,workspaceId
  if(!snapshot.queue.every(validQueue)||!snapshot.recent.every(validRecent))return null;
  const ids=[...snapshot.queue,...snapshot.recent].map(r=>r.id);
  if(new Set(ids).size!==ids.length)return null;
+ // CP-FT-MONDAY-PARITY-02: requestor id (profile picture) and route (card line).
+ const personId=r=>typeof r.requestorId==='string'&&UUID.test(r.requestorId)?{requestorId:r.requestorId.toLowerCase()}:{};
+ const place=(key,r)=>typeof r[key]==='string'&&r[key].trim()?{[key]:r[key].slice(0,240)}:{};
+ const measure=(key,r,max)=>typeof r[key]==='number'&&Number.isFinite(r[key])&&r[key]>=0&&r[key]<=max?{[key]:r[key]}:{};
  const queue=snapshot.queue.map(r=>Object.freeze({
    id:r.id,requestor:r.requestor,type:r.type,status:r.status,revision:r.revision,actionable:r.actionable!==false,
    reference:r.reference,createdAt:r.createdAt,
-   ...(typeof r.purpose==='string'&&r.purpose.trim()?{purpose:r.purpose.slice(0,500)}:{})
+   ...(typeof r.purpose==='string'&&r.purpose.trim()?{purpose:r.purpose.slice(0,500)}:{}),
+   ...personId(r),...place('origin',r),...place('destination',r),
+   ...measure('distance',r,10000000),...measure('odometer',r,1000000000)
  }));
  const recent=snapshot.recent.map(r=>Object.freeze({
-   id:r.id,requestor:r.requestor,reference:r.reference,completedAt:r.completedAt,actionable:r.actionable!==false
+   id:r.id,requestor:r.requestor,reference:r.reference,completedAt:r.completedAt,actionable:r.actionable!==false,
+   ...personId(r)
  }));
  return Object.freeze({
   role:snapshot.role,activeCount:snapshot.activeCount,processedCount:snapshot.processedCount,

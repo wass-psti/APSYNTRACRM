@@ -2,57 +2,167 @@ import { Input } from "../../../../react/ui/Input";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 import { Button } from "../../../../react/ui/Button";
 import { cn } from "../../../../react/ui/utils";
-import type {FuelTrackActivityEvent,FuelTrackActivityModel} from "../types";
-type Props={model:FuelTrackActivityModel|null;busy:boolean;error:string};
-const dateFormat=new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
-function symbol(type:string){return ({submitted:"file-text",approved:"check",rejected:"x",completed:"circle-check",other:"circle-dot"} as Record<string,FuelTrackIconName>)[type]||"circle-dot";}
-function initials(actor:string){return actor.trim().split(/\s+/).filter(Boolean).slice(0,2).map(p=>Array.from(p)[0]||"").join("").toUpperCase()||"A";}
-function EventCard({event:e,model}:{event:FuelTrackActivityEvent;model:FuelTrackActivityModel}){
- const expanded=model.expandedId===e.id,search=[e.actor,e.title,e.message,e.requestId,e.eventType].join(" ").toLocaleLowerCase();
- const hidden=!!model.query&&!search.includes(model.query),kind=e.type==="other"?e.eventType:e.type;
- const description=e.message||(e.requestId?"Request "+e.requestId:"Open this event to review its audit details");
- return <li className="ft3-activity-entry" data-search-text={search} hidden={hidden}><article className="ft3-activity-card">
-  <button type="button" className="ft3-activity-event" data-action="ft3-activity-expand" data-id={e.id} aria-expanded={expanded} aria-label={(expanded?"Hide":"Show")+" details for "+e.title}>
-   <span className={"ft3-activity-event-marker ft3-activity-marker-"+e.type} aria-hidden="true"><FuelTrackIcon name={symbol(e.type)} /></span><span className="ft3-activity-avatar" aria-hidden="true">{initials(e.actor)}</span>
-   <span className="ft3-activity-summary"><span className="ft3-activity-title-row"><strong>{e.title}</strong><span className={"ft3-activity-kind ft3-activity-kind-"+e.type}>{kind}</span></span><small><b>{e.actor}</b><span aria-hidden="true"> · </span>{description}</small></span>
-   <time dateTime={e.at}>{dateFormat.format(new Date(e.at))}</time><span className="ft3-activity-event-chevron" aria-hidden="true"><FuelTrackIcon name={expanded?"chevron-left":"chevron-right"} /></span>
-  </button>
-  {expanded?<div className="ft3-activity-detail"><div className="ft3-activity-detail-heading"><span>EVENT RECORD</span><strong>Audit details</strong></div><dl>
-   <div><dt>Actor</dt><dd>{e.actor}</dd></div><div><dt>Event type</dt><dd>{e.eventType}</dd></div><div><dt>Details</dt><dd>{e.message||"—"}</dd></div><div><dt>Request reference</dt><dd>{e.requestId||"—"}</dd></div><div><dt>Timestamp</dt><dd>{e.at}</dd></div><div><dt>Event ID</dt><dd><code>{e.id}</code></dd></div>
-  </dl></div>:null}
- </article></li>;
+import { FuelTrackAvatar } from "./FuelTrackAvatar";
+import { MetaCount, PageHead, countFormat, formatDateTime, timeAgo, type Tone } from "./FuelTrackKit";
+import type { FuelTrackActivityEvent, FuelTrackActivityModel } from "../types";
+
+/**
+ * CP-FT-MONDAY-PARITY-02 — Activity, 1:1 with the reference: today's pulse,
+ * search, filter chips with counts, and a timeline grouped by period.
+ * The shell still owns search (it toggles `.ft3-activity-entry` and
+ * `.ft3-activity-group` by `data-search-text`), filters, export and refresh.
+ */
+type Props = { model: FuelTrackActivityModel | null; busy: boolean; error: string };
+
+const TYPE_META: Record<string, { icon: FuelTrackIconName; tone: Tone; verb: string }> = {
+  submitted: { icon: "send", tone: "blue", verb: "submitted a fuel request" },
+  approved: { icon: "circle-check", tone: "green", verb: "approved a fuel request" },
+  rejected: { icon: "x", tone: "red", verb: "rejected a fuel request" },
+  completed: { icon: "receipt", tone: "teal", verb: "completed fueling" },
+  other: { icon: "circle-dot", tone: "neutral", verb: "" },
+};
+const STATE_WORDS: Record<string, string> = {
+  new: "New", submitted: "Pending", approved: "Awaiting Refueling", rejected: "Rejected",
+  refueling_done: "Refueling Done", completed: "Completed",
+};
+const prettyTransition = (message: string) =>
+  message.split("→").map((part) => STATE_WORDS[part.trim()] ?? part.trim()).join(" → ");
+const reference = (id: string) => (id ? "FT-" + id.replace(/-/g, "").slice(0, 12).toUpperCase() : "");
+
+function EventRow({ event: e, model }: { event: FuelTrackActivityEvent; model: FuelTrackActivityModel }) {
+  const expanded = model.expandedId === e.id;
+  const search = [e.actor, e.title, e.message, e.requestId, e.eventType].join(" ").toLocaleLowerCase();
+  const hidden = !!model.query && !search.includes(model.query);
+  // "refuel" is the Refueling Done step; the model files it under "other".
+  const refuel = e.type === "other" && /(^|_)refuel$/.test(e.eventType);
+  const meta = refuel ? { icon: "fuel" as FuelTrackIconName, tone: "blue" as Tone, verb: "marked Refueling Done" } : TYPE_META[e.type] ?? TYPE_META.other;
+  const verb = meta.verb || e.title;
+  const tag = refuel ? "refueled" : e.type === "other" ? e.eventType.replace(/^request_/, "") : e.type;
+  return (
+    <li className={cn("ft3-activity-entry ftx-event", "is-" + meta.tone)} data-search-text={search} hidden={hidden}>
+      <span className="ftx-event-marker" aria-hidden="true"><FuelTrackIcon name={meta.icon} /></span>
+      <div className="ftx-event-body">
+        <button type="button" className="ftx-event-row" data-action="ft3-activity-expand" data-id={e.id}
+          aria-expanded={expanded} aria-label={(expanded ? "Hide" : "Show") + " details for " + e.actor + " " + verb}>
+          <span className="ftx-event-copy">
+            <span className="ftx-event-who">
+              <FuelTrackAvatar name={e.actor} userId={e.actorId ?? null} size="sm" />
+              <strong>{e.actor}</strong>
+              <span className={cn("ftx-pill", "is-" + meta.tone)}>{tag}</span>
+            </span>
+            <span className="ftx-event-what">{verb}{e.requestId ? <> · <b>{reference(e.requestId)}</b></> : null}</span>
+            {e.message ? <small>{prettyTransition(e.message)}</small> : null}
+          </span>
+          <span className="ftx-event-when">
+            <time dateTime={e.at} title={formatDateTime(e.at)}>{timeAgo(e.at)}</time>
+            <FuelTrackIcon name={expanded ? "chevron-down" : "chevron-right"} />
+          </span>
+        </button>
+        {expanded ? (
+          <dl className="ftx-facts ftx-event-detail">
+            <div><dt>Actor</dt><dd>{e.actor}</dd></div>
+            <div><dt>Event type</dt><dd>{e.eventType}</dd></div>
+            <div><dt>Change</dt><dd>{e.message ? prettyTransition(e.message) : "—"}</dd></div>
+            <div><dt>Request</dt><dd>{reference(e.requestId) || "—"}</dd></div>
+            <div><dt>Recorded</dt><dd>{formatDateTime(e.at)}</dd></div>
+          </dl>
+        ) : null}
+      </div>
+    </li>
+  );
 }
-function Group({title,events,model}:{title:string;events:FuelTrackActivityEvent[];model:FuelTrackActivityModel}){
- return !events.length?null:<section className="ft3-activity-group" data-ft3-activity-group=""><header className="ft3-activity-group-head"><h3>{title}</h3><span>{events.length} {events.length===1?"event":"events"}</span></header><ol>{events.map(e=><EventCard key={e.id} event={e} model={model}/>)}</ol></section>;
+
+function Group({ title, events, model }: { title: string; events: FuelTrackActivityEvent[]; model: FuelTrackActivityModel }) {
+  if (!events.length) return null;
+  return (
+    <section className="ft3-activity-group ftx-group" data-ft3-activity-group="">
+      <header><span className="ftx-label">{title}</span><span className="ftx-muted">{events.length}</span></header>
+      <ol>{events.map((e) => <EventRow key={e.id} event={e} model={model} />)}</ol>
+    </section>
+  );
 }
-function HourChart({model}:{model:FuelTrackActivityModel}){
- const max=Math.max(...model.hours,1),label="Hourly activity for today in Manila time: "+model.hours.map((v,h)=>h+":00 "+v+" events").join(", ");
- return <div className="ft3-activity-hour-bars" role="img" aria-label={label}>{model.hours.map((value,hour)=>{const bucket=Math.max(0,Math.min(10,Math.round(value/max*10)));return <span key={hour} title={String(hour).padStart(2,"0")+":00 · "+value+" "+(value===1?"event":"events")} className={"ft3-hour-height-"+bucket}/>;})}</div>;
+
+function Filter({ type, label, count, active, tone }: { type: string; label: string; count: string | number; active: string | undefined; tone?: Tone }) {
+  return (
+    <button type="button" data-action="ft3-activity-filter" data-type={type} aria-pressed={active === type}
+      className={cn("ftx-chip", tone && "is-" + tone, active === type && "is-active")}>
+      {tone ? <i aria-hidden="true" /> : null}{label} <b>{count}</b>
+    </button>
+  );
 }
-function Pulse({label,value,icon}:{label:string;value:string|number;icon: FuelTrackIconName}){return <div className="ft3-activity-pulse-card"><span className="ft3-activity-pulse-icon" aria-hidden="true"><FuelTrackIcon name={icon} /></span><div className="ft3-activity-pulse-copy"><span>{label}</span><strong>{value}</strong><small>Today · Manila time</small></div></div>;}
-function Filter({type,label,count,active}:{type:string;label:string;count:string|number;active:string|undefined}){return <button type="button" data-action="ft3-activity-filter" data-type={type} aria-pressed={active===type} className={cn(active===type && "is-active")}>{label} <span>{count}</span></button>;}
-export function FuelTrackActivity({model,busy,error}:Props){
- const disabled=!model||busy,rows=model?.searchGroups;
- return <section className="ft3-activity ft3-activity-command ft3-react-section" aria-labelledby="ft3-activity-title">
-  <header className="ft3-activity-hero"><div className="ft3-activity-hero-copy"><span className="ft3-activity-eyebrow">FUELTRACK+ / OPERATIONS</span><h2 id="ft3-activity-title">Activity Center</h2><p>Review operational events, decisions and transaction history in one place.</p><div className="ft3-activity-hero-meta"><span className="ft3-activity-live-dot" aria-hidden="true"/>{model?model.events.length+" authorized events loaded":"Authorized audit stream"}<span aria-hidden="true">·</span> Manila time</div></div>
-   <div className="ft3-activity-actions"><Button variant="outline" size="sm" type="button" className="ft3-activity-export" data-action="ft3-activity-export" disabled={disabled} title="Export matching events from the current authorized page"><FuelTrackIcon name="download" /> Audit Export</Button><Button variant="outline" size="sm" type="button" className="ft3-activity-refresh" data-action="ft3-activity-refresh" disabled={busy} aria-label="Refresh activity"><FuelTrackIcon name="refresh-cw" /> Refresh</Button></div>
-  </header>
-  {busy?<p className="ft3-activity-loading" role="status"><span aria-hidden="true">◌</span> Loading authorized activity…</p>:null}
-  {error?<p className="ft3-activity-error" role="alert">{error}</p>:null}
-  <section className="ft3-activity-pulse" aria-labelledby="ft3-activity-pulse-title"><div className="ft3-activity-section-heading"><div><span>DAILY SNAPSHOT</span><h3 id="ft3-activity-pulse-title">Today’s Pulse</h3></div><small>Counts from the loaded authorized event page</small></div>
-   <div className="ft3-activity-pulse-grid"><Pulse label="Submitted" value={model?model.daily.submitted:"—"} icon="file-text"/><Pulse label="Approved" value={model?model.daily.approved:"—"} icon="check"/><Pulse label="Rejected" value={model?model.daily.rejected:"—"} icon="x"/><Pulse label="Completed" value={model?model.daily.completed:"—"} icon="circle-check"/></div>
-  </section>
-  <div className="ft3-activity-layout"><main className="ft3-activity-feed">
-   <section className="ft3-activity-explorer" aria-label="Search and filter audit events"><div className="ft3-activity-section-heading"><div><span>EVENT REGISTER</span><h3>Audit timeline</h3></div><small>{model?model.visible.length+" matching events":"Awaiting event data"}</small></div>
-    <label className="ft3-activity-search-label" htmlFor="ft3-activity-search">Search activity</label><div className="ft3-activity-search-wrap"><FuelTrackIcon name="search" /><Input id="ft3-activity-search" type="search" placeholder="Search actor, event, vehicle or request reference…" maxLength={120} defaultValue={model?.query??""} disabled={!model}/></div>
-    <div className="ft3-activity-filter-heading"><span>FILTER BY EVENT</span><small>Choose a status to narrow the timeline</small></div>
-    <div className="ft3-activity-filters" aria-label="Activity type filters"><Filter type="all" label="All" count={model?model.counts.all:"—"} active={model?.type}/><Filter type="submitted" label="Submitted" count={model?model.counts.submitted:"—"} active={model?.type}/><Filter type="approved" label="Approved" count={model?model.counts.approved:"—"} active={model?.type}/><Filter type="rejected" label="Rejected" count={model?model.counts.rejected:"—"} active={model?.type}/><Filter type="completed" label="Completed" count={model?model.counts.completed:"—"} active={model?.type}/></div>
-   </section>
-   <div className="ft3-activity-results">{model&&rows?<><Group title="Today" events={rows.today} model={model}/><Group title="THIS WEEK" events={rows.week} model={model}/><Group title="Earlier" events={rows.earlier} model={model}/><p className="ft3-activity-unavailable" data-ft3-activity-empty="" role="status" hidden={model.visible.length>0}>No matching events in the loaded authorized history. Try a different search term or event filter.</p></>:<p className="ft3-activity-unavailable" role="status">A signed FuelTrack module Admin session is required to load its authoritative activity stream. No audit records or totals are inferred from Board items.</p>}</div>
-  </main>
-  <aside className="ft3-activity-insights" aria-label="Activity insights"><section className="ft3-activity-hours"><div className="ft3-activity-section-heading"><div><span>DAILY DISTRIBUTION</span><h3>Hourly Activity</h3></div><span className="ft3-activity-today-tag">TODAY</span></div>
-   {model?<HourChart model={model}/>:<div className="ft3-activity-chart-empty">No verified activity data</div>}<div className="ft3-activity-hour-labels"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div><p>Events are grouped by the hour they were recorded in Philippine time.</p>
-  </section><section className="ft3-activity-integrity"><span className="ft3-activity-integrity-icon" aria-hidden="true"><FuelTrackIcon name="shield-check" /></span><div><strong>Audit data integrity</strong><p>Events are read from the signed FuelTrack audit stream. Historical records are not reconstructed from Board items.</p></div></section></aside></div>
-  <footer className="ft3-activity-footnote">This view reflects the latest authorized event page returned by the server. Older events may exist. Audit Export includes only the matching records from the currently loaded page.</footer>
- </section>;
+
+export function FuelTrackActivity({ model, busy, error }: Props) {
+  const disabled = !model || busy, rows = model?.searchGroups;
+  const pulse: { key: keyof FuelTrackActivityModel["daily"]; label: string; icon: FuelTrackIconName; tone: Tone }[] = [
+    { key: "submitted", label: "Submitted", icon: "send", tone: "blue" },
+    { key: "approved", label: "Approved", icon: "circle-check", tone: "green" },
+    { key: "rejected", label: "Rejected", icon: "x", tone: "red" },
+    { key: "completed", label: "Completed", icon: "receipt", tone: "teal" },
+  ];
+  return (
+    <div className="ftx-page ftx-page-activity">
+      <PageHead
+        icon="history"
+        title="Activity"
+        meta={[<MetaCount key="e" value={model ? countFormat.format(model.events.length) : "—"} label="events tracked" />]}
+        actions={
+          <>
+            <Button variant="outline" size="sm" type="button" data-action="ft3-activity-export" disabled={disabled}
+              title="Export matching events from the loaded page"><FuelTrackIcon name="download" /> Audit Export</Button>
+            <Button variant="outline" size="sm" type="button" data-action="ft3-activity-refresh" disabled={busy} aria-label="Refresh activity">
+              <FuelTrackIcon name="refresh-cw" /> Refresh</Button>
+          </>
+        }
+      />
+      {busy ? <p className="ftx-banner" role="status">Loading authorized activity…</p> : null}
+      {error ? <p className="ftx-banner is-red" role="alert">{error}</p> : null}
+
+      <section className="ftx-pulse" aria-label="Today's pulse">
+        <span className="ftx-label"><FuelTrackIcon name="trending-up" /> Today’s pulse</span>
+        <div>
+          {pulse.map((item) => (
+            <div key={item.key} className={"ftx-pulse-cell is-" + item.tone}>
+              <small><FuelTrackIcon name={item.icon} /> {item.label}</small>
+              <strong>{model ? model.daily[item.key] : "—"}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <label className="ftx-search" htmlFor="ft3-activity-search">
+        <FuelTrackIcon name="search" />
+        <Input id="ft3-activity-search" type="search" placeholder="Search by name, vehicle, or detail…" maxLength={120}
+          defaultValue={model?.query ?? ""} disabled={!model} aria-label="Search activity" />
+      </label>
+
+      <div className="ftx-chips" role="group" aria-label="Activity type filters">
+        <Filter type="all" label="All" count={model ? model.counts.all : "—"} active={model?.type} />
+        <Filter type="submitted" label="Submitted" count={model ? model.counts.submitted : "—"} active={model?.type} tone="blue" />
+        <Filter type="approved" label="Approved" count={model ? model.counts.approved : "—"} active={model?.type} tone="green" />
+        <Filter type="rejected" label="Rejected" count={model ? model.counts.rejected : "—"} active={model?.type} tone="red" />
+        <Filter type="completed" label="Completed" count={model ? model.counts.completed : "—"} active={model?.type} tone="teal" />
+      </div>
+
+      <div className="ftx-timeline">
+        {model && rows ? (
+          <>
+            <Group title="Today" events={rows.today} model={model} />
+            <Group title="This week" events={rows.week} model={model} />
+            <Group title="Earlier" events={rows.earlier} model={model} />
+            <div className="ftx-empty" data-ft3-activity-empty="" role="status" hidden={model.visible.length > 0}>
+              <span aria-hidden="true"><FuelTrackIcon name="filter" /></span>
+              <strong>No activities</strong>
+              <p>No matching activities found for this filter.</p>
+            </div>
+          </>
+        ) : (
+          <div className="ftx-empty" role="status">
+            <span aria-hidden="true"><FuelTrackIcon name="shield-check" /></span>
+            <strong>Activity unavailable</strong>
+            <p>A signed FuelTrack Admin session is required to load the activity stream. Nothing is inferred from Board items.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }

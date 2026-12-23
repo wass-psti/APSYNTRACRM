@@ -60,6 +60,15 @@ export type FuelTrackSignedRequest = {
   created_at: string;
   updated_at?: string;
   completed_at?: string | null;
+  requestor_id?: string | null;
+  requested_by?: string | null;
+  refueler_id?: string | null;
+  refueler_name?: string | null;
+  refueled_at?: string | null;
+  decided_at?: string | null;
+  actual_amount?: number | string | null;
+  fuel_liters?: number | string | null;
+  receipt_number?: string | null;
   reference?: string | null;
   is_mine?: boolean;
   summary_only?: boolean;
@@ -139,6 +148,8 @@ export type FuelTrackReactScreen = {
   fallbackHtml: string;
   dashboardModel: FuelTrackDashboardModel | null;
   signedSnapshot: FuelTrackSignedSnapshot | null;
+  /** CP-FT-REQUESTOR-AVATAR-01: requestor id → signed avatar object path. */
+  requestorAvatars?: Record<string, string>;
   boardAnalyticsModel: FuelTrackBoardAnalyticsModel | null;
   signedAnalyticsModel: FuelTrackSignedAnalyticsModel | null;
   analyticsView: string;
@@ -223,6 +234,8 @@ export type FuelTrackSignedRequestsModel = {
     scope: "all" | "mine";
     sort: string;
     limit: number;
+    from?: string;
+    to?: string;
     expandedId: string | null;
   };
   rows: FuelTrackSignedRequest[];
@@ -243,7 +256,7 @@ export type FuelTrackRequestFilterPatch = Partial<FuelTrackRequestFilters>;
 
 export type FuelTrackApprovalRequest = {
   id:string; title:string; createdAt:string; revision?:number;
-  requestorName?:string|null; requestType?:string|null; reference?:string|null;
+  requestorName?:string|null; requestorId?:string|null; requestType?:string|null; reference?:string|null;
   purpose?:string|null; vehicleOwner?:string|null; origin?:string|null;
   destination?:string|null; odometer?:number|null; distance?:number|null;
   containerCount?:number|null; responsiblePerson?:string|null;
@@ -255,12 +268,12 @@ export type FuelTrackApprovalModel = {
 export type FuelTrackLightFuelsModel = {
   role:'Admin'|'User';
   activeCount:number; processedCount:number; completedToday:number|null; overdueCount:number|null;
-  queue:Array<{id:string;requestor:string;type:"vehicle"|"container";status:"Awaiting Refueling"|"Refueling Done";revision?:number;reference:string;createdAt:string;purpose?:string;actionable?:boolean}>;
-  recent:Array<{id:string;requestor:string;reference:string;completedAt:string;actionable?:boolean}>;
+  queue:Array<{id:string;requestor:string;requestorId?:string;type:"vehicle"|"container";status:"Awaiting Refueling"|"Refueling Done";revision?:number;reference:string;createdAt:string;purpose?:string;actionable?:boolean;origin?:string;destination?:string;distance?:number;odometer?:number}>;
+  recent:Array<{id:string;requestor:string;requestorId?:string;reference:string;completedAt:string;actionable?:boolean}>;
 };
 export type FuelTrackReceiptLink = {requestId:string;href:string;expiresAt:number};
 export type FuelTrackRefuelingDialog = {id:string;stage:"confirm"|"details"};
-export type FuelTrackActivityEvent = {id:string;type:string;eventType:string;actor:string;title:string;message:string;requestId:string;at:string};
+export type FuelTrackActivityEvent = {id:string;type:string;eventType:string;actor:string;actorId?:string|null;title:string;message:string;requestId:string;at:string};
 export type FuelTrackActivityModel = {
   events:FuelTrackActivityEvent[];visible:FuelTrackActivityEvent[];
   groups:Record<"today"|"week"|"earlier",FuelTrackActivityEvent[]>;

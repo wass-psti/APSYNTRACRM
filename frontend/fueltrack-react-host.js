@@ -1,5 +1,5 @@
 const REACT_HOST_VERSION =
-  "cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-01-20261223";
+  "cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-01-20261223-cp-ft-monday-parity-02-20261223";
 const REACT_HOST_URL = new URL(
   "./apps/FuelTrack/ui/generated/fueltrack-react-host.js?v=" + REACT_HOST_VERSION,
   import.meta.url,
