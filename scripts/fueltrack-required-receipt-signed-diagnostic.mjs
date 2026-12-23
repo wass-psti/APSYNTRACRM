@@ -112,8 +112,11 @@ try{
    let uploaded=0;
    const storage=new FuelTrackV3ReceiptStorageClient({auth,api,boardId,workspaceId,apiKey,baseUrl,
     fetchImpl:(url,opt)=>{if(opt?.method==='POST'&&String(url).includes('/storage/v1/object/work-board-files/'))uploaded++;return fetch(url,opt);}});
-   const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV7sAAAAASUVORK5CYII='),c=>c.charCodeAt(0));
-   const receiptFile=new File([png],'synthetic.png',{type:'image/png'});
+   const canvas=document.createElement('canvas');canvas.width=48;canvas.height=32;
+   const context=canvas.getContext('2d');context.fillStyle='#eef';context.fillRect(0,0,48,32);context.fillStyle='#111';context.fillText('Receipt',3,15);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+   if(!blob?.size)throw Error('Synthetic PNG generation failed');
+   const receiptFile=new File([blob],'synthetic.png',{type:'image/png'});
    const first=await ensureFuelTrackCompletionReceipt({storage,requestId:id,receiptFile});
    const retained=await ensureFuelTrackCompletionReceipt({storage,requestId:id});
    const client=new FuelTrackV3DomainClient({auth,api,boardId,workspaceId});
