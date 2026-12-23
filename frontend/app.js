@@ -2429,10 +2429,10 @@ function overview(){
  const total=visibleBoards.reduce((a,b)=>a+(Number(b.item_count)||0),0);
  const recent=overviewBoardPreview(visibleBoards);
  const countLabel=value=>Number(value).toLocaleString('en-US');
- return `<div class="aps-overview" data-overview-design>
+ return `<div class="aps-overview" data-overview-design data-immersive="true">
  <section class="page-head overview-hero dash-hero overview-entrance" aria-labelledby="overview-title">
   <div class="overview-hero-copy">
-   <span class="overview-kicker">Workspace / Overview</span>
+   <span class="overview-kicker overview-immersive-kicker"><span class="overview-kicker-mark" aria-hidden="true"></span><span>CONNECTED OPERATIONS</span><span class="overview-kicker-divider" aria-hidden="true">/</span><span>WORKSPACE OVERVIEW</span></span>
    <h1 id="overview-title" class="dash-welcome">Welcome to APSYNTRA CRM, `+e(name().split(' ')[0])+`!</h1>
    <p>Open an app or a board, or search everything you can access.</p>
    `+dashboardSearch()+`
@@ -2441,12 +2441,17 @@ function overview(){
    <button type="button" class="primary overview-create" data-action="new-board">`+overviewIcon('plus')+`<span>New board</span></button>
    </div>
   </div>
-  <svg class="overview-hero-art" viewBox="0 0 430 230" aria-hidden="true" focusable="false" fill="none">
-   <circle cx="358" cy="49" r="112" stroke="currentColor" stroke-opacity=".12"/>
-   <circle cx="358" cy="49" r="163" stroke="currentColor" stroke-opacity=".07"/>
-   <path d="M133 222C190 87 287 73 451 118" stroke="currentColor" stroke-opacity=".13"/>
-   <circle cx="299" cy="73" r="4" fill="#9af2e5" fill-opacity=".75"/>
-   <circle cx="145" cy="185" r="3" fill="#dce0ff" fill-opacity=".7"/>
+  <svg class="overview-hero-art overview-immersive-art" viewBox="0 0 560 360" aria-hidden="true" focusable="false" fill="none">
+   <defs><linearGradient id="overview-orbit-stroke" x1="80" y1="40" x2="470" y2="320"><stop stop-color="#B8F4E8" stop-opacity=".72"/><stop offset="1" stop-color="#A9B9FF" stop-opacity=".12"/></linearGradient></defs>
+   <circle cx="365" cy="177" r="158" stroke="url(#overview-orbit-stroke)" stroke-opacity=".42"/>
+   <circle cx="365" cy="177" r="119" stroke="url(#overview-orbit-stroke)" stroke-opacity=".52" stroke-dasharray="2 8"/>
+   <circle cx="365" cy="177" r="77" stroke="#D9E7FF" stroke-opacity=".2"/>
+   <path d="M75 267C145 168 219 112 365 177S488 222 548 78M143 28C230 112 279 255 453 315M204 345C257 265 316 221 365 177S458 89 515 35" stroke="url(#overview-orbit-stroke)"/>
+   <path d="M365 19V335M207 177H523" stroke="#D9E7FF" stroke-opacity=".12" stroke-dasharray="3 9"/>
+   <circle cx="365" cy="177" r="8" fill="#B9F4E8"/><circle cx="365" cy="19" r="4" fill="#B9F4E8"/><circle cx="207" cy="177" r="4" fill="#B9F4E8"/>
+   <circle cx="453" cy="315" r="4" fill="#B8C5FF"/><circle cx="515" cy="35" r="5" fill="#B9F4E8"/><circle cx="75" cy="267" r="3" fill="#B9F4E8"/>
+   <rect x="396" y="82" width="82" height="30" rx="8" fill="#FFFFFF" fill-opacity=".09" stroke="#FFFFFF" stroke-opacity=".2"/>
+   <path d="M411 97H432M411 103H453" stroke="#D8F4ED" stroke-opacity=".72" stroke-linecap="round"/>
   </svg>
  </section>
  `+(state.boardCatalogError?'<div class="panel boards-empty-state" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Application navigation remains available in the sidebar. Retry workspace refresh to restore board discovery.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':'')+ `
