@@ -145,11 +145,23 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  }
  assert.equal(await page.locator('.group-heading small').filter({hasText:'1 item'}).count(),1);
  const search=page.locator('#search-board-items');
+ const searchHost=page.locator('.mb71-search');
+ const collapsedWidth=await searchHost.evaluate(el=>el.getBoundingClientRect().width);
+ await search.focus();
+ await page.waitForFunction(width=>document.querySelector('.mb71-search').getBoundingClientRect().width>width+40,collapsedWidth);
+ await searchHost.getByRole('button',{name:'Search options',exact:true}).click();
+ const optionsPanel=searchHost.locator('.mb71-search-panel');
+ await optionsPanel.waitFor({state:'visible'});
+ assert.equal(await optionsPanel.getByRole('checkbox',{name:'All columns'}).isChecked(),true);
+ await optionsPanel.getByRole('textbox',{name:'Find a column'}).fill('Item');
+ await optionsPanel.getByRole('textbox',{name:'Find a column'}).press('Escape');
+ await optionsPanel.waitFor({state:'hidden'});
  await search.fill('not present fixture');
  await row.waitFor({state:'hidden'});
  await search.fill('Original Item');
  await row.waitFor({state:'visible'});
  await search.fill('');
+ await search.blur();
  const groupMenu=page.locator('.mb80-group-menu');
  await groupMenu.locator('summary').click();
  await groupMenu.locator('[data-mb80-dropdown="column"] [data-mb80-trigger]').click();

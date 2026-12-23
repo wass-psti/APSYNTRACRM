@@ -161,7 +161,9 @@ test('default suppression is scoped to board view, separate from manual browser 
  assert.match(app,/const redundantGroups=state\.board\?\.pagination\?\.loaded!==true\|\|state\.board\?\.pagination\?\.has_more===true\?\[\]:groups\.filter/);
  assert.match(app,/const hiddenGroups=state\.board\?\.pagination\?\.loaded!==true\|\|state\.board\?\.pagination\?\.has_more===true\?\[\]:groups\.filter/);
  assert.match(app,/const shownGroups=groups\.filter\(g=>\s*!hiddenGroups\.includes\(g\)&&!redundantGroups\.includes\(g\)\)/);
- assert.match(app,/shownGroups\.map\(g=>/);
+ // Toolbar filtering can narrow the already-suppressed groups, never reintroduce them.
+ assert.match(app,/const displayGroups=\(searching\|\|filtering\)\?shownGroups\.filter\(g=>groupedItems\.get\(g\.id\)\?\.length\):shownGroups;/);
+ assert.match(app,/displayGroups\.map\(g=>/);
  assert.match(app,/renderTimeTrackerMainGroup\(/);
  assert.match(app,/const groupedItems=new Map\(groups\.map/);
  assert.match(app,/const ungroupedItems=\[\]/);
