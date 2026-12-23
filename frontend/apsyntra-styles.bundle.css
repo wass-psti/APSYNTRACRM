@@ -52030,6 +52030,7 @@ html[data-aps-monday-theme="dark"] #app .ft3-new-submit:disabled{border-color:#4
 }
 #app#app .aps-app-reference .ft3-app .ft3-request-workspace-head :is(span:first-child:not(:only-child), small:first-child) { display: none; }
 #app#app .aps-app-reference .ft3-app .ft3-request-workspace-head h3 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
+
 /* frontend/immersive-overview.css */
 /* CP-CRM-IMMERSIVE-EXPERIENCE-01A — scoped cinematic hybrid Overview. */
 #app .aps-overview[data-immersive="true"]{--im-ink:#1d2a38;--im-muted:#667586;--im-line:#e2e8eb;--im-surface:#fff;--im-accent:#477f79;--im-accent-strong:#326c66;color:var(--im-ink);min-width:0}
