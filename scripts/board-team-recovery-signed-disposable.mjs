@@ -50,6 +50,15 @@ for(const role of Object.keys(signs)){
 }
 const psql=(text)=>execFileSync('psql',['-X','-v','ON_ERROR_STOP=1',dbUrl],{input:text,stdio:['pipe','pipe','pipe']});
 const quote=x=>"'"+x.replaceAll("'","''")+"'";
+const updatesMigration=await readFile('supabase/migrations/20261216010000_cp_wm_r143d1_group_recovery.sql','utf8');
+const start=updatesMigration.indexOf('CREATE OR REPLACE FUNCTION public.wm_r142_item_updates_read_v1(');
+const end=updatesMigration.indexOf('REVOKE ALL ON FUNCTION public.wm_r142_group_appearance_v1',start);
+assert.ok(start>=0&&end>start,'Locate the exact production update routines');
+psql(updatesMigration.slice(start,end)+
+ 'REVOKE ALL ON FUNCTION public.wm_r142_item_updates_read_v1(uuid,uuid),public.wm_r142_item_update_post_v1(uuid,uuid,text) FROM PUBLIC,anon,authenticated;'+
+ 'GRANT EXECUTE ON FUNCTION public.wm_r142_item_updates_read_v1(uuid,uuid),public.wm_r142_item_update_post_v1(uuid,uuid,text) TO authenticated;'+
+ "NOTIFY pgrst, 'reload schema';");
+
 psql([
  'BEGIN;',
  "INSERT INTO public.profiles(id) VALUES ("+uuid(signs.owner.id)+"),("+uuid(signs.viewer.id)+");",
@@ -61,7 +70,7 @@ psql([
  "INSERT INTO public.work_board_item_files(id,board_id,item_id,storage_path) VALUES ("+uuid(fileId)+","+uuid(boardId)+","+uuid(itemId)+","+quote(path)+");",
  "INSERT INTO public.work_board_columns(id,board_id,name) VALUES ("+uuid(idColumn)+","+uuid(boardId)+",'Item ID');",
  "INSERT INTO public.work_board_item_values(item_id,column_id,value) VALUES ("+uuid(itemId)+","+uuid(idColumn)+",'42'::jsonb);",
- "INSERT INTO public.work_board_item_updates(item_id,board_id,body) VALUES ("+uuid(itemId)+","+uuid(boardId)+",'Original text update');",
+ "INSERT INTO public.work_board_item_updates(item_id,board_id,body,created_by) VALUES ("+uuid(itemId)+","+uuid(boardId)+",'Original text update',"+uuid(signs.owner.id)+");",
  "INSERT INTO private.wm_board_subitems_v1(id,parent_id,title) VALUES ("+uuid(subitemId)+","+uuid(itemId)+",'Original child');",
  "INSERT INTO public.work_boards(id,workspace_id,name,description) VALUES ("+uuid(nativeBoard)+","+uuid(workspaceId)+",'TimeTracker Attendance','[APSYNTRA:MODULE:TIMETRACKER]');",
  "INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(nativeBoard)+","+uuid(signs.owner.id)+",'owner');",
@@ -238,3 +247,70 @@ assert.deepEqual(finalRelated.updates,originalRelated.updates);
 assert.deepEqual(finalRelated.subitems,originalRelated.subitems);
 assert.deepEqual(await download(),file);
 console.log('PASS Item ID allocation after archive/trash restoration, preserved original values, subitem, update and attachment.');
+
+// Actual signed Board page, exact production R142 read/post routines, two real
+// GoTrue actors. Run these mutations only after recovery fidelity is certified.
+const updatesBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+let expectedUpdates=1;
+try{
+ for(const role of ['owner','viewer'])for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(updatesBrowser,{apiUrl,anon,account:signs[role],boardId,width,delayUpdateReadMs:180});
+  try{
+   const {page,updateRequests}=signed;
+   assert.deepEqual(updateRequests,{reads:0,writes:0},'No eager item-update requests on Board entry');
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   const rowBounds=await row.boundingBox();
+   let reads=0,writes=0;
+   page.on('request',req=>{
+    const path=new URL(req.url()).pathname;
+    if(path.endsWith('/wm_r142_item_updates_read_v1'))reads++;
+    if(path.endsWith('/wm_r142_item_update_post_v1'))writes++;
+   });
+   await page.evaluate(()=>{
+    let began=0;window.updatesActivation=[];
+    document.addEventListener('click',event=>{
+     if(event.target.closest('[data-action="board-item-detail"]'))began=performance.now();
+    },true);
+    document.addEventListener('focusin',event=>{
+     if(began&&event.target.closest('.board-updates-drawer')){
+      window.updatesActivation.push(performance.now()-began);began=0;
+     }
+    },true);
+   });
+   await row.click();
+   const drawer=page.locator('.board-updates-drawer');
+   await drawer.getByText('Checking signed item access…').waitFor();
+   await drawer.getByText('Original text update',{exact:true}).waitFor();
+   assert.equal(await page.locator('[data-board-update-count="'+itemId+'"]').innerText(),String(expectedUpdates));
+   const timing=await page.evaluate(()=>window.updatesActivation);
+   assert.ok(timing.length===1&&timing[0]<=50,'Signed drawer activation '+JSON.stringify(timing));
+   assert.equal(reads,1);assert.equal(writes,0);
+   assert.equal(await drawer.getByRole('textbox',{name:'Write an update'}).count(),role==='owner'?1:0);
+   if(role==='owner'){
+    const body='Signed update '+width+' '+theme;
+    await drawer.getByRole('textbox',{name:'Write an update'}).fill(body);
+    await drawer.getByRole('button',{name:'Post update'}).click();
+    await drawer.locator('.bu-card .bu-body').filter({hasText:body}).waitFor();
+    expectedUpdates++;
+    assert.equal(writes,1);
+    assert.equal(await drawer.locator('.bu-card').count(),expectedUpdates);
+    const persisted=await owner.rpc('wm_r142_item_updates_read_v1',{p_board_id:boardId,p_item_id:itemId});
+    assert.equal(persisted.updates.length,expectedUpdates);
+    assert.equal(persisted.updates[0].body,body);
+    assert.equal(persisted.updates[0].authorId,signs.owner.id);
+   }else{
+    assert.equal(await drawer.locator('.bu-card').count(),expectedUpdates);
+    assert.equal(writes,0);
+   }
+   await drawer.getByRole('button',{name:'Close item updates'}).click();
+   await drawer.waitFor({state:'hidden'});
+   assert.deepEqual(await row.boundingBox(),rowBounds,'Updates changed the message slot geometry');
+   console.log('BOARD_UPDATES_SIGNED_PASS '+JSON.stringify({role,width,theme,activationMs:timing[0],reads,writes,count:expectedUpdates}));
+  }finally{await signed.context.close();}
+ }
+ await assert.rejects(viewer.rpc('wm_r142_item_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:'Denied'}),e=>e.code==='42501');
+ assert.equal((await owner.rpc('wm_r142_item_updates_read_v1',{p_board_id:boardId,p_item_id:itemId})).updates.length,expectedUpdates);
+ assert.equal(digest(await download()),digest(file));
+ console.log('BOARD_UPDATES_SIGNED_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,posts:expectedUpdates-1,originalAttachmentPreserved:true}));
+}finally{await updatesBrowser.close();}

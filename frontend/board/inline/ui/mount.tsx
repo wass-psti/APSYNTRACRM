@@ -14,3 +14,12 @@ export function mountBoardInlineReact(
     delete form.dataset.boardInlineReactReady;
   };
 }
+
+import { BoardUpdatesDrawer, type BoardUpdatesProps } from "../../collaboration/ui/BoardUpdatesDrawer";
+
+/** Share the existing lazy Board React runtime instead of adding a second bundle. */
+export function mountBoardUpdatesReact(container: HTMLElement, props: BoardUpdatesProps) {
+  const root = createRoot(container);
+  flushSync(() => root.render(<BoardUpdatesDrawer {...props} />));
+  return () => root.unmount();
+}
