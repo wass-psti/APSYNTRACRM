@@ -411,6 +411,21 @@ psql(updatesMigration.slice(groupStart,groupEnd).replaceAll('\r\n','\n')+
  'GRANT EXECUTE ON FUNCTION public.wm_group_operation_v1(uuid,uuid,timestamptz,text,uuid) TO authenticated;');
 const richMigration=await readFile('supabase/migrations/20261223164109_cp_board_updates_02a.sql','utf8');
 psql(richMigration+"\nNOTIFY pgrst, 'reload schema';");
+// NOTIFY schedules an asynchronous PostgREST schema reload. Wait only on
+// the signed read-only endpoint; never retry or soften a denied write.
+let richSchemaReady=false;
+for(let attempt=0;attempt<40;attempt++){
+ try {
+  const page=await request('/rest/v1/rpc/wm_board_item_updates_page_v2',{token:signs.viewer.token,
+   data:{p_board_id:boardId,p_item_id:itemId,p_before_at:null,p_before_id:null}});
+  assert.equal(page.richEnabled,true);richSchemaReady=true;break;
+ }catch(error){
+  if(error.code!=='PGRST202')throw error;
+  await new Promise(resolve=>setTimeout(resolve,250));
+ }
+}
+assert.equal(richSchemaReady,true,'PostgREST did not load the new signed rich update schema');
+
 const richDraft={version:1,document:{type:'doc',content:[
  {type:'paragraph',content:[{type:'text',text:'Rich lifecycle proof',marks:[{type:'bold'}]}]},
  {type:'taskList',content:[{type:'taskItem',attrs:{checked:false},content:[{type:'paragraph',content:[{type:'text',text:'Check me'}]}]}]}
