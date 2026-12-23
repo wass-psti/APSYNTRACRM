@@ -68,7 +68,7 @@ echo 'FT3_USER_OWN_REFUELING_ACCEPTANCE_PASS'
 # Keep the before/after fixture snapshot and new migration in one disposable
 # SQL session, so the session-local historical completion count survives.
 required_result="$(cat sql/tests/fueltrack-v3-required-receipt-fixture.sql \
- supabase/migrations/20261223124833_cp_ft_required_receipt_01a.sql \
+ supabase/migrations/20261223140004_cp_ft_required_receipt_01a.sql \
  sql/tests/fueltrack-v3-required-receipt-acceptance.sql | \
  docker exec -i "$primary" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d ft3check)"
 if ! grep -qx 'FT3_REQUIRED_RECEIPT_ACCEPTANCE_PASS' <<< "$required_result"; then
@@ -83,7 +83,7 @@ apply "$primary" supabase/migrations/20261217150000_cp_ft_delete_01a.sql
 apply "$primary" supabase/migration-candidates/cp-crm-unified-visibility-vis01-fueltrack-shared-summary.sql
 apply "$primary" supabase/migrations/20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql
 apply "$primary" supabase/migrations/20261219125321_cp_fueltrack_user_owned_refueling_receipts_01a.sql
-apply "$primary" supabase/migrations/20261223124833_cp_ft_required_receipt_01a.sql
+apply "$primary" supabase/migrations/20261223140004_cp_ft_required_receipt_01a.sql
 echo 'PASS: module-scoped workflows, Board links, private receipts, denials and migration reapplication'
 echo '== FUELTRACK: legacy unlinked-row preflight must fail before schema write =='
 start "$legacy"
