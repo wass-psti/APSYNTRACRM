@@ -808,17 +808,23 @@ try{
    console.log('BOARD_MENTIONS_SIGNED_PASS '+JSON.stringify({width,theme,posts,directories}));
   }finally{await signed.context.close();}
  }
- const newest=(await getInbox(viewer)).items[0];
- const recipientSession=await openSignedTeamBoard(mentionBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
- try{
-  const {page}=recipientSession;
-  await page.locator('[data-aps-monday-notifications]').click();
-  const notification=page.locator('[data-notification-open="boards:'+newest.id+'"]');
-  await notification.waitFor({timeout:15000});await notification.click();
-  const drawer=page.locator('.board-updates-drawer');
-  await drawer.locator('.bu-mention-focus').getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor({timeout:15000});
-  console.log('BOARD_MENTION_NOTIFICATION_TARGET_PASS');
- }finally{await recipientSession.context.close();}
+ const latestNotifications=(await getInbox(viewer)).items.slice(0,2);
+ for(const [index,width] of [1440,390].entries()){
+  const newest=latestNotifications[index];
+  const recipientSession=await openSignedTeamBoard(mentionBrowser,{apiUrl,anon,account:signs.viewer,boardId,width});
+  try{
+   const {page}=recipientSession;
+   const bell=page.locator(width===390?'.apsm-app-header [data-aps-monday-notifications]':'.topbar [data-aps-monday-notifications]');
+   await bell.click();
+   const notification=page.locator('[data-notification-open="boards:'+newest.id+'"]');
+   await notification.waitFor({timeout:15000});await notification.click();
+   const drawer=page.locator('.board-updates-drawer');
+   await drawer.locator('.bu-mention-focus').getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor({timeout:15000});
+   const exact=await loadBoardMentionTarget(viewer,boardId,itemId,newest.updateId,newest.id);
+   await drawer.locator('.bu-mention-focus .bu-body').getByText(exact.body,{exact:true}).waitFor();
+   console.log('BOARD_MENTION_NOTIFICATION_TARGET_PASS '+JSON.stringify({width,exactUpdate:true}));
+  }finally{await recipientSession.context.close();}
+ }
  assert.equal((await getInbox(viewer)).items.length,8);
  assert.equal(digest(await download()),digest(file));
  console.log('BOARD_MENTIONS_PERSISTENCE_PASS '+JSON.stringify({visibleNotifications:8,rootCount:expectedUpdates,legacyBytes:true}));

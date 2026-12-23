@@ -2802,7 +2802,7 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
   }
 
   #app .apsm-back,
-  #app .apsm-header-home {
+  #app .apsm-notification {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2814,9 +2814,30 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
   }
 
   #app .apsm-back { gap: 4px; padding: 0 5px; font-size: 12px; font-weight: 680; }
-  #app .apsm-header-home { background: var(--apsm-bg); }
+  #app .apsm-notification {
+    position: relative;
+    border: 1px solid var(--apsm-stroke);
+    background: var(--apsm-panel);
+    padding: 0;
+  }
   #app .apsm-back:hover,
-  #app .apsm-header-home:hover { background: var(--apsm-bg); }
+  #app .apsm-notification:hover,
+  #app .apsm-notification[aria-expanded="true"] { background: var(--apsm-tint); color: var(--apsm-accent); }
+  #app .apsm-notification .tt-notify-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #e2445c;
+    color: #fff;
+    font: 700 11px/18px system-ui, sans-serif;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--apsm-panel);
+    pointer-events: none;
+  }
 
   #app .shell.apsm-home-route > .apsm-home {
     display: block;
