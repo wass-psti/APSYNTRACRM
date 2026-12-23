@@ -373,7 +373,8 @@
       "path": "frontend/board/presentation/board-archive-history.js",
       "source": "frontend/board/presentation/board-archive-history.js",
       "sha256": "e085aa46a742b6766085ffa66085d056e8528863919e32f93f787d3fb09b45b3",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "2a7e7dd8335a3b6bb8117a564f2a330ae608fa65cb51ce6e2c8ea464e604d193"
     },
     {
       "path": "frontend/board/presentation/board-discussion.js",
@@ -397,7 +398,8 @@
       "path": "frontend/board/presentation/board-options.js",
       "source": "frontend/board/presentation/board-options.js",
       "sha256": "5b8c11ed367186dafc72cc44f9af95d69b6c239da449806d484f7b1fabe7f02d",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "909ee771b5129a8d5e5806e566b7cec129e44ff10d42c237eb5b8560eedb5d1f"
     },
     {
       "path": "frontend/board/presentation/board-permissions.js",
@@ -525,7 +527,8 @@
       "path": "frontend/board/presentation/toolbar-pin-columns.js",
       "source": "frontend/board/presentation/toolbar-pin-columns.js",
       "sha256": "865b2683343ed4fbc332c8ef5fcbc7564c333bad600674296b6cd811c9f99823",
-      "status": "imported candidate module"
+      "runtimeSha256": "0f85bf1aa4df7845adcfe05e0fffc586ec0092bfd6d0f56ed3cf4263c759b2ef",
+      "status": "adapted runtime: responsive pin fit preserves editing lane"
     },
     {
       "path": "release/boards-r143e6/source-review/frontend/board/presentation/toolbar-popovers.js",

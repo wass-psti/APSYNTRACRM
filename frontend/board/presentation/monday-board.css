@@ -3703,3 +3703,49 @@ body>.mb129-backdrop>.mb129-drawer .r142-composer textarea:not([readonly]){curso
 #app table[data-mb81-pin-count] [data-mb81-pin="3"]{--mb81-left:var(--mb81-offset-3,auto);--mb81-layer:var(--mb81-layer-3,3);--mb81-head-layer:var(--mb81-head-layer-3,6);}
 #app table[data-mb81-pin-count] [data-mb81-pin="4"]{--mb81-left:var(--mb81-offset-4,auto);--mb81-layer:var(--mb81-layer-4,3);--mb81-head-layer:var(--mb81-head-layer-4,6);}
 #app table[data-mb81-pin-count] [data-mb81-pin="5"]{--mb81-left:var(--mb81-offset-5,auto);--mb81-layer:var(--mb81-layer-5,3);--mb81-head-layer:var(--mb81-head-layer-5,6);}
+
+/* Keep a usable editing lane when the actual scroller is too narrow for pins.
+   Preserve the table's column widths and personal pin preference; the observer
+   restores sticky columns automatically when the scroller widens. */
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom[data-mb-narrow-scroll] :is(th,td).board-frozen-column,
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom[data-mb-narrow-scroll] :is(th,td)[data-mb81-pin] {
+  position: relative !important;
+  left: auto !important;
+  z-index: auto !important;
+}
+
+/* CP-BOARD-AUTOSAVE-01 — compact, buttonless ordinary Board cell editors. */
+#app .board-table-custom .board-inline-cell-form {
+  min-width:0; width:100%; max-width:100%; padding:0; gap:2px; margin:0;
+}
+#app .board-table-custom .board-inline-cell-form :is(input:not([type="hidden"]),textarea,select) {
+  width:100%; min-width:0; border-radius:3px; padding:4px 6px; font:inherit;
+  color:var(--mb-type,#323338);background:var(--mb-menu,#fff);border:1px solid var(--mb-active,#0073ea);
+}
+#app .board-table-custom .board-inline-cell-form input[type="checkbox"]{width:18px;height:18px}
+#app .board-table-custom .board-inline-cell-form .board-cell-choice-current{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#app .board-table-custom .board-inline-cell-form .board-cell-picker:popover-open{
+  position:fixed;inset:auto;margin:0;padding:8px;box-sizing:border-box;max-width:calc(100vw - 16px);
+  max-height:min(320px,calc(100dvh - 16px));overflow:auto;border-radius:6px;border:1px solid var(--mb-grid,#d0d4da);
+  background:var(--mb-menu,#fff);color:var(--mb-type,#323338);box-shadow:0 8px 24px #0003;z-index:100;
+}
+#app .board-cell-choice-search{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+#app .board-cell-choice-options{display:grid;gap:3px}
+#app .board-table-custom .board-cell-picker button.board-cell-choice-option{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;
+  width:100%!important;min-height:32px!important;margin:0!important;padding:6px 8px!important;
+  text-align:left!important;font:inherit!important;color:inherit!important;background:transparent!important;
+  border:0!important;border-radius:4px!important;box-shadow:none!important;
+}
+#app .board-cell-choice-option span:nth-last-child(2){flex:1;min-width:0}
+#app .board-cell-option-color{flex:none;width:16px;height:16px;border-radius:3px}
+#app .board-table-custom .board-cell-picker button.board-cell-choice-option:is(:hover,:focus-visible,.highlighted,[aria-selected=true]){
+  background:var(--mb-cell-hover,#e8eef5)!important;
+}
+#app .board-cell-long-text textarea{resize:vertical;min-height:90px}
+#app .board-cell-character-count{font-size:11px;color:var(--mb-muted,#676879)}
+#app .board-inline-cell-trigger[data-inline-save=pending]{opacity:.8}
+#app .board-inline-save-mark{display:inline-block;flex:none;font-size:12px;font-weight:600;margin-inline-start:4px;color:var(--mb-muted,#676879)}
+#app .board-inline-cell-trigger[data-inline-save=failed] .board-inline-save-mark{color:#e2445c}

@@ -18,7 +18,7 @@ test('ordinary board theme is inserted once and removed on route exit', () => {
  syncTeamBoardTheme(true, doc);
  const first = link;
  assert.equal(first.rel, 'stylesheet');
- assert.match(first.href, /monday-board\.css\?v=team-boards-r143e7$/);
+ assert.match(first.href, /monday-board\.css\?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01$/);
  syncTeamBoardTheme(true, doc);
  assert.equal(link, first);
  syncTeamBoardTheme(false, doc);
@@ -117,4 +117,15 @@ test('R143E5 creation and header quick actions use existing signed entry points'
  assert.match(header,/data-action="board-activity"/);
  assert.match(header,/disabled aria-label="Board discussion not connected"/);
  assert.doesNotMatch(header,/<User>/);
+});
+
+test('narrow ordinary board scrollers temporarily release pins without changing widths or preferences',async()=>{
+ const {pinFit}=await import('../board/presentation/toolbar-pin-columns.js');
+ const widths=[290,185,180],original=[...widths];
+ assert.deepEqual(pinFit(widths,366),{scrollAll:true,offsets:[null,null,null]});
+ assert.deepEqual(pinFit(widths,640),{scrollAll:false,offsets:[0,290,null]});
+ assert.deepEqual(pinFit(widths,1100),{scrollAll:false,offsets:[0,290,475]});
+ assert.deepEqual(widths,original);
+ assert.deepEqual(pinFit([290],296),{scrollAll:true,offsets:[null]});
+ assert.deepEqual(pinFit([160],296),{scrollAll:false,offsets:[0]});
 });

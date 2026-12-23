@@ -21,5 +21,50 @@ export function installPinMenu(root,onChange,position){
  root.addEventListener('pointerover',e=>highlight(e.target));
  root.addEventListener('pointerout',e=>{const list=e.target.closest?.('.mb81-list');if(list&&!e.relatedTarget?.closest?.('.mb81-choice'))for(const r of list.querySelectorAll('.is-range-hover'))r.classList.remove('is-range-hover');});
 }
-/** Actual header widths, not nominal colgroup widths, account for table fill and resizing. */
-export function observePinOffsets(root){const tables=[...root.querySelectorAll('table[data-mb81-pin-count]')];const R=root.ownerDocument.defaultView.ResizeObserver;const observers=[];for(const table of tables){const headers=[...table.querySelectorAll('thead tr:first-child > th')],n=Number(table.dataset.mb81PinCount);const scroll=table.closest('.board-group-scroll');const sync=()=>{let left=0;const limit=scroll?.clientWidth||Infinity;const widths=Array.from({length:n},(_,i)=>headers[i]?.getBoundingClientRect().width||0);const set=(key,value)=>{if(table.style.getPropertyValue(key)!==value)table.style.setProperty(key,value);};for(let i=0;i<n;i++){const width=widths[i],fits=left+width<=limit-48;set('--mb81-offset-'+i,fits?left+'px':'auto');set('--mb81-layer-'+i,fits?'3':'1');set('--mb81-head-layer-'+i,fits?'6':'2');left+=width;}};sync();if(R){const obs=new R(sync);headers.slice(0,n).forEach(h=>obs.observe(h));if(scroll)obs.observe(scroll);observers.push(obs);}}return ()=>observers.forEach(o=>o.disconnect());}
+/** Actual header widths, not nominal colgroup widths, account for table fill and resizing.
+ * Reserve a usable horizontal lane for other cells. On a narrow scroller the
+ * frozen Item may cover all of that lane; temporarily scroll it with the row.
+ * Do not mutate the saved pin-through setting or column widths. */
+export function pinFit(widths,viewport){
+ const limit=Number.isFinite(viewport)&&viewport>0?viewport:Infinity;
+ const free=120;
+ const scrollAll=(widths[0]||0)>limit-free;
+ let left=0;
+ const offsets=widths.map(width=>{
+  const fits=!scrollAll&&left+width<=limit-free;
+  const offset=fits?left:null;
+  left+=width;
+  return offset;
+ });
+ return {scrollAll,offsets};
+}
+export function observePinOffsets(root){
+ const tables=[...root.querySelectorAll('table[data-mb81-pin-count],table[data-mb-selection="true"]')];
+ const R=root.ownerDocument.defaultView.ResizeObserver;
+ const observers=[];
+ for(const table of tables){
+  const headers=[...table.querySelectorAll('thead tr:first-child > th')];
+  const n=Math.max(1,Number(table.dataset.mb81PinCount)||0);
+  const scroll=table.closest('.board-group-scroll');
+  const sync=()=>{
+   const widths=Array.from({length:n},(_,i)=>headers[i]?.getBoundingClientRect().width||0);
+   const {scrollAll,offsets}=pinFit(widths,scroll?.clientWidth||Infinity);
+   table.toggleAttribute('data-mb-narrow-scroll',scrollAll);
+   const set=(key,value)=>{if(table.style.getPropertyValue(key)!==value)table.style.setProperty(key,value);};
+   offsets.forEach((left,i)=>{
+    const fits=left!==null;
+    set('--mb81-offset-'+i,fits?left+'px':'auto');
+    set('--mb81-layer-'+i,fits?'3':'1');
+    set('--mb81-head-layer-'+i,fits?'6':'2');
+   });
+  };
+  sync();
+  if(R){
+   const obs=new R(sync);
+   headers.slice(0,n).forEach(header=>obs.observe(header));
+   if(scroll)obs.observe(scroll);
+   observers.push(obs);
+  }
+ }
+ return ()=>observers.forEach(obs=>obs.disconnect());
+}

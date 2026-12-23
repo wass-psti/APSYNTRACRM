@@ -144,20 +144,23 @@ test('existing status writes keep signed preflight, revision CAS, and backend au
  assert.match(css,/\.board-column-more:focus-visible/);
 });
 
-test('status-cell click invokes the native picker during the user gesture with secure write checks',()=>{
+test('physical editor opens locally during the user gesture; signed checks remain before CAS',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const start=app.indexOf('async function startBoardInlineEdit(');
- const end=app.indexOf('async function saveBoardInlineCell(',start);
- assert.ok(start>=0&&end>start);
+ const end=app.indexOf('async function verifyBoardInlineWrite(',start);
  const handler=app.slice(start,end);
- assert.match(handler,/if\(col\.virtual&&!await ensureSignedBulkReady/);
+ assert.match(handler,/col\.virtual&&!canBulkEditBoard/);
  assert.match(handler,/editor\.showPicker\?\.\(\)/);
  assert.match(handler,/editor\?\.focus\(\)/);
- assert.ok(handler.indexOf('editor.showPicker?.()')<
-  handler.indexOf('if(col.data_type===\'status\'&&!col.virtual)'),
-  'native picker must open before the physical-status read-only preflight await');
- assert.match(handler,/await verifyOrdinaryItemWrite\(boardId\)/);
- const save=app.slice(end,app.indexOf('async function saveGroupInline(',end));
- assert.match(save,/await verifyOrdinaryItemWrite\(boardId\)/);
+ assert.match(handler,/trigger\.replaceWith\(form\)/);
+ assert.doesNotMatch(handler,/await verifyOrdinaryItemWrite|await db\./);
+ const preflight=app.slice(end,app.indexOf('async function persistBoardInlineCell(',end));
+ assert.match(preflight,/Promise\.all\(\[/);
+ for(const check of ['auth.getVerifiedUser()','db.context()','db.board(cell.boardId,{freshRead:true})',"db.allowed(cell.boardId,'edit')"])
+  assert.ok(preflight.includes(check),check);
+ const save=app.slice(app.indexOf('async function persistBoardInlineCell(',end),app.indexOf('async function saveGroupInline(',end));
+ assert.match(save,/await verifyOrdinaryItemWrite\(boardId\):await verifyBoardInlineWrite\(stateCell\)/);
  assert.match(save,/await db\.setBoardCellCas\(item\.id,col\.id,value,stateCell\.expected\)/);
+ assert.match(save,/expectedCellValue\(fresh,item,stateCell.key\)/);
+ assert.match(save,/await ensureSignedBulkReady\(fresh.board,\{notify:false,presentation:false\}\)/);
 });

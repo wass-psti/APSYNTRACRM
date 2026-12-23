@@ -141,11 +141,11 @@ try{
   const row=ownerHistory.find(record=>record.id===groupId);
   assert.ok(row?.can_restore);
   assert.equal(viewerHistory.find(record=>record.id===groupId)?.can_restore,false);
-  if(action==='archive'){
+  {
    for(const role of Object.keys(signs)){
     const signed=await openSignedTeamBoard(browser,{apiUrl,anon,account:signs[role],boardId,
      width:role==='owner'?1440:390});
-    try{await verifyBoardRecoveryRead(signed,role==='owner');}
+    try{await verifyBoardRecoveryRead(signed,role==='owner',action);}
     finally{await signed.context.close();}
     console.log('PASS signed full Board recovery view: '+role+'; no write from the page.');
    }

@@ -5,6 +5,9 @@ on:
       - 'frontend/app.js'
       - 'frontend/data.js'
       - 'frontend/board/presentation/team-*.js'
+      - 'frontend/board/presentation/board-options.js'
+      - 'frontend/board/inline/**'
+      - 'scripts/board-inline-autosave-browser.mjs'
       - 'frontend/board/presentation/monday-board.css'
       - 'frontend/board/presentation/presentation.js'
       - 'frontend/board/services/team-group-*.js'
@@ -46,6 +49,9 @@ jobs:
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/board-team-theme-browser.mjs
           node scripts/board-team-query-browser.mjs
           node scripts/board-team-group-recovery-browser.mjs
+          node scripts/board-team-options-recovery-browser.mjs
+          npm run build:board-inline-react
+          node scripts/board-inline-autosave-browser.mjs
 
       - name: Upload synthetic R143E5 visual evidence
         if: always()
