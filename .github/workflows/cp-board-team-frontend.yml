@@ -8,6 +8,7 @@ on:
       - 'frontend/board/presentation/board-options.js'
       - 'frontend/board/inline/**'
       - 'scripts/board-inline-autosave-browser.mjs'
+      - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
       - 'frontend/board/presentation/presentation.js'
       - 'frontend/board/services/team-group-*.js'
@@ -78,7 +79,9 @@ jobs:
         with:
           version: '2.121.0'
       - name: Install locked browser-test dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:board-inline-react
       - name: Start isolated loopback Auth, PostgREST and Storage
         shell: bash
         run: |

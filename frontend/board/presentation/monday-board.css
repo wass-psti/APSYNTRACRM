@@ -757,8 +757,8 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell:not(.aps-time-tracker-s
 
 /* Prevent inherited cell wrappers from adding a second line or changing fixed row metrics. */
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td .board-wrap-cell {display:inline-block!important;vertical-align:middle!important;max-width:100%!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;line-height:20px!important;}
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .board-item-open + :is(.board-wrap-cell,.board-inline-cell-trigger)) {padding-right:65px!important;}
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column > .board-item-open:has(+ :is(.board-wrap-cell,.board-inline-cell-trigger)) {position:absolute!important;right:0!important;top:0!important;height:35px!important;width:56px!important;margin:0!important;border-left:1px solid var(--mb-grid)!important;border-radius:0!important;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .board-item-open + :is(.board-wrap-cell,.board-inline-cell-trigger,.board-inline-cell-form[data-column-key="record"])) {padding-right:65px!important;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column > .board-item-open:has(+ :is(.board-wrap-cell,.board-inline-cell-trigger,.board-inline-cell-form[data-column-key="record"])) {position:absolute!important;right:0!important;top:0!important;height:35px!important;width:56px!important;margin:0!important;border-left:1px solid var(--mb-grid)!important;border-radius:0!important;}
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column > .board-inline-cell-trigger {width:100%!important;max-width:100%!important;display:inline-flex!important;vertical-align:middle!important;text-align:left!important;min-width:0!important;}
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td:not(.board-frozen-column) > .board-inline-cell-trigger {text-align:center!important;justify-content:center!important;}
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td .board-inline-pencil {flex:none;}
@@ -773,7 +773,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell:not(.aps-time-tracker-s
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom .board-inline-add-form {position:relative!important;}
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom .board-inline-add-form::before {content:'';position:absolute;left:32px;top:0;bottom:0;border-left:1px solid var(--mb-grid);pointer-events:none;}
 
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column > .board-item-open:has(+ :is(.board-wrap-cell,.board-inline-cell-trigger)) {min-width:56px!important;max-width:56px!important;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column > .board-item-open:has(+ :is(.board-wrap-cell,.board-inline-cell-trigger,.board-inline-cell-form[data-column-key="record"])) {min-width:56px!important;max-width:56px!important;}
 
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column .board-inline-cell-trigger {height:30px!important;max-height:30px!important;}
 
@@ -3749,3 +3749,19 @@ body>.mb129-backdrop>.mb129-drawer .r142-composer textarea:not([readonly]){curso
 #app .board-inline-cell-trigger[data-inline-save=pending]{opacity:.8}
 #app .board-inline-save-mark{display:inline-block;flex:none;font-size:12px;font-weight:600;margin-inline-start:4px;color:var(--mb-muted,#676879)}
 #app .board-inline-cell-trigger[data-inline-save=failed] .board-inline-save-mark{color:#e2445c}
+
+/* CP-BOARD-AUTOSAVE-01A: the title editor occupies exactly the trigger's slot.
+   Keep the adjacent comment/details strip and subitem toggle in place. */
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column > .board-inline-cell-form[data-column-key="record"] {
+  display:inline-flex!important; vertical-align:middle!important; box-sizing:border-box!important;
+  width:100%!important; min-width:0!important; max-width:100%!important;
+  height:30px!important; min-height:0!important; max-height:30px!important;
+  margin:0!important; padding:0!important; border:0!important; gap:0!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column > .board-inline-cell-form[data-column-key="record"] > input {
+  box-sizing:border-box!important; width:100%!important; min-width:0!important; max-width:100%!important;
+  height:100%!important; min-height:0!important; max-height:100%!important;
+  margin:0!important; padding:0 4px!important; font:inherit!important; line-height:inherit!important;
+  border:1px solid var(--mb-active,#0073ea)!important; border-radius:3px!important;
+  outline:none!important; box-shadow:none!important; text-align:left!important; transition:none!important;
+}

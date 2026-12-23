@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
+import {readTitleGeometry,assertTitleGeometry} from './board-inline-title-geometry.mjs';
 
 const origin='http://localhost';
 const root=origin+'/APSYNTRACRM/';
@@ -37,7 +38,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
   if(url.origin===origin&&url.pathname.startsWith('/__boards_fixture_api/')){
    const path=url.pathname.slice('/__boards_fixture_api'.length);
    if(!/^\/(?:auth|rest)\/v1\//.test(path))return route.abort();
-   if(/\/rpc\/wm_r143_group_lifecycle_v2$/.test(path))rpcWrites.push(path);
+   if(/\/rpc\/(?:wm_r143_group_lifecycle_v2|wm_set_board_cell_if_current)$/.test(path))rpcWrites.push(path);
    const request=route.request();
    const incoming=await request.allHeaders();
    const headers=Object.fromEntries(['authorization','apikey','content-type','accept','x-client-info','x-supabase-api-version']
@@ -128,6 +129,19 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
   await page.getByRole('button',{name:'New group of items'}).waitFor({state:'visible'});
   await page.getByRole('button',{name:'Import items'}).waitFor({state:'visible'});
   await caret.click();
+  const itemRow=row.locator('xpath=ancestor::tr');
+  const titleTrigger=itemRow.locator('[data-action="inline-cell-start"][data-column-key="record"]');
+  await page.locator('#app[data-board-inline-host-ready="true"]').waitFor({state:'attached'});
+  const before=await readTitleGeometry(itemRow);
+  await titleTrigger.click();
+  const editor=itemRow.locator('[data-inline-cell-form][data-board-inline-react-ready=true] input[name=value]');
+  await editor.waitFor();
+  const during=await readTitleGeometry(itemRow);
+  assertTitleGeometry(before,during);
+  await editor.press('Escape');await titleTrigger.waitFor();
+  assert.deepEqual(await readTitleGeometry(itemRow),before);
+  assert.deepEqual(rpcWrites,[]);
+  console.log('BOARD_SIGNED_TITLE_GEOMETRY_PASS '+JSON.stringify({width:page.viewportSize().width,before,during}));
  }
  assert.equal(await page.locator('.group-heading small').filter({hasText:'1 item'}).count(),1);
  const search=page.locator('#search-board-items');
