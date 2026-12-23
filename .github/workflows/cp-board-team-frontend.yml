@@ -8,6 +8,7 @@ on:
       - 'frontend/board/presentation/team-*.js'
       - 'frontend/board/presentation/board-options.js'
       - 'frontend/board/inline/**'
+      - 'frontend/board/collaboration/ui/**'
       - 'scripts/board-inline-autosave-browser.mjs'
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
@@ -22,6 +23,7 @@ on:
       - 'scripts/board-team-recovery-signed-disposable.mjs'
       - 'sql/tests/board-team-recovery-disposable.sql'
       - 'sql/tests/board-team-item-id-disposable.sql'
+      - 'sql/tests/board-team-updates-disposable.sql'
       - '.github/workflows/cp-board-team-frontend.yml'
   pull_request:
     paths:
@@ -30,6 +32,7 @@ on:
       - 'frontend/board/presentation/team-*.js'
       - 'frontend/board/presentation/board-options.js'
       - 'frontend/board/inline/**'
+      - 'frontend/board/collaboration/ui/**'
       - 'scripts/board-inline-autosave-browser.mjs'
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
@@ -44,6 +47,7 @@ on:
       - 'scripts/board-team-recovery-signed-disposable.mjs'
       - 'sql/tests/board-team-recovery-disposable.sql'
       - 'sql/tests/board-team-item-id-disposable.sql'
+      - 'sql/tests/board-team-updates-disposable.sql'
       - '.github/workflows/cp-board-team-frontend.yml'
   workflow_dispatch:
 
@@ -77,6 +81,7 @@ jobs:
           node scripts/board-team-options-recovery-browser.mjs
           npm run build:board-inline-react
           node scripts/board-inline-autosave-browser.mjs
+          node scripts/board-team-updates-browser.mjs
 
       - name: Upload synthetic R143E5 visual evidence
         if: always()
@@ -137,6 +142,7 @@ jobs:
           test -n "$CHROME_BIN"
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-recovery-disposable.sql
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-item-id-disposable.sql
+          PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-updates-disposable.sql
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f release/boards-r143e6/backend-source/qualification/r143e7_item_id_candidate.sql
           node scripts/board-team-recovery-signed-disposable.mjs
       - name: Remove the disposable stack

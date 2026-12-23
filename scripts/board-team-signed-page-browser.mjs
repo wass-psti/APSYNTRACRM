@@ -13,7 +13,7 @@ const mime={
  '.webp':'image/webp','.png':'image/png'
 };
 const mediaPath=/^frontend\/[a-zA-Z0-9/._-]+$/;
-export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null,delayCellResponseMs=0}) {
+export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null,delayCellResponseMs=0,delayUpdateReadMs=0}) {
  assert.equal(apiUrl.origin,'http://127.0.0.1:54321');
  const context=await browser.newContext({viewport:{width,height:780},serviceWorkers:'block'});
  const page=await context.newPage();
@@ -33,12 +33,15 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
    responses.set(url.pathname.split('/').at(-1),reply.status());
  });
  const rpcWrites=[];
+ const updateRequests={reads:0,writes:0};
  await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.origin===origin&&url.pathname.startsWith('/__boards_fixture_api/')){
    const path=url.pathname.slice('/__boards_fixture_api'.length);
    if(!/^\/(?:auth|rest)\/v1\//.test(path))return route.abort();
    if(/\/rpc\/(?:wm_r143_group_lifecycle_v2|wm_set_board_cell_if_current)$/.test(path))rpcWrites.push(path);
+   if(path.endsWith('/wm_r142_item_updates_read_v1'))updateRequests.reads++;
+   if(path.endsWith('/wm_r142_item_update_post_v1'))updateRequests.writes++;
    const request=route.request();
    const incoming=await request.allHeaders();
    const headers=Object.fromEntries(['authorization','apikey','content-type','accept','x-client-info','x-supabase-api-version']
@@ -48,6 +51,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
    });
    const body=Buffer.from(await response.arrayBuffer());
    if(delayCellResponseMs&&path.endsWith('/wm_set_board_cell_if_current'))await new Promise(ok=>setTimeout(ok,delayCellResponseMs));
+   if(delayUpdateReadMs&&path.endsWith('/wm_r142_item_updates_read_v1'))await new Promise(ok=>setTimeout(ok,delayUpdateReadMs));
    if(response.ok&&(path==='/auth/v1/token'||path==='/rest/v1/rpc/wm_auth_access_context'))
     signedReplies.set(request,body);
    return route.fulfill({status:response.status,contentType:response.headers.get('content-type')||'application/json',body});
@@ -103,7 +107,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
   await page.waitForFunction(()=>document.head.querySelector('link[data-aps-board-team-theme]')?.sheet);
   for(const rpc of ['wm_get_board_shell','wm_get_board_items_page','work_board_access'])
    assert.equal(responses.get(rpc),200,rpc+' did not return a signed response');
-  return {page,context,rpcWrites};
+  return {page,context,rpcWrites,updateRequests};
  }catch(error){
   const failures=[...responses].filter(([,status])=>status>=400).map(([rpc,status])=>rpc+'='+status);
   const observed=await page.locator('body').innerText().catch(()=>'');
