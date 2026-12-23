@@ -6,6 +6,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
 import {chromium} from 'playwright';
+import {readTitleGeometry,assertTitleGeometry} from './board-inline-title-geometry.mjs';
 const root=process.cwd(),source=await readFile('frontend/app.js','utf8');
 const marker='// The active editor is independent';
 const controller=source.slice(source.indexOf(marker),source.indexOf('async function saveGroupInline('))
@@ -22,6 +23,7 @@ import {ApiError} from '/frontend/session.js';
 import {isItemId} from '/frontend/board/columns/item-id.js';
 import {boardTable} from '/frontend/board/presentation/presentation.js';
 import {observePinOffsets} from '/frontend/board/presentation/toolbar-pin-columns.js';
+import {teamBoardRowDetailIcon,teamBoardIcon} from '/frontend/board/presentation/team-board-controls.js';
 const root=document.getElementById('app'),id=n=>'11111111-0000-4000-8000-'+String(n).padStart(12,'0');
 const types=${JSON.stringify(types)},keys=${JSON.stringify(keys)},actor='${actor}',workspace='${workspace}',boardId='${boardId}',member='${member}',row='${row}';
 const initial={text:'original',long_text:'original newline\\n',number:1,date:'2026-12-01',status:'todo',dropdown:'one',people:actor,checkbox:null,email:'a@example.invalid',url:'https://example.invalid/old',timeline:{end:'2026-12-03',start:'2026-12-01'},phone:'+639123456789',rating:1,percentage:12.5};
@@ -50,14 +52,15 @@ const boardBulkClient={apply:async(_b,_action,_items,data)=>{writes++;await wait
 function toast(message){lastMessage=String(message)}function notice(error){toast(error.message)}function errorMessage(error){return error.message}
 function e(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const statusClass=()=>'',usesTeamBoardDesign=()=>false,renderTeamBoardStatus=(value,col)=>e(visibleValue(value,'status',col)),boardReadableCell=(value,col)=>e(visibleValue(value,col?.data_type||'text',col?.config));
-let pins;
+let pins,itemHeight=1;
 function render(){
   pins?.(); const columns=[{key:'record',title:'Item'},{key:'status',title:'Virtual Status'},...types.map(type=>({key:keys[type],title:type}))];
   const item=state.board.items[0];
   const cells=Object.fromEntries(columns.map(c=>[c.key,state.inlineCell?.key===c.key?
     renderInlineCellEditor({item,key:c.key,detail:state.board,members:state.board.members,draft:state.inlineCell.draft}):
     inlineCellMarkup(item,c.key,state.board,state.edit,inlineCellValueMarkup(item,c.key,state.board,expectedCellValue(state.board,item,c.key)))]));
-  const grid=root.querySelector('#grid');grid.innerHTML=boardTable({columns,rows:[{itemId:item.id,cells}],groupId:id(8),selection:{enabled:true},teamDesign:true,virtualize:false});
+  cells.record='<button class="board-item-open" type="button" aria-label="Open item details">'+teamBoardRowDetailIcon()+'</button> '+cells.record+'<button type="button" class="r135-toggle" aria-expanded="false" aria-label="Expand subitems">'+teamBoardIcon('chevron-down')+'</button>';
+  const grid=root.querySelector('#grid');grid.innerHTML=boardTable({columns,rows:[{itemId:item.id,cells}],groupId:id(8),selection:{enabled:true},teamDesign:true,virtualize:false,viewOptions:{itemHeight}});
   pins=observePinOffsets(root);mountRetainedInlineEditor();
 }
 const preserveInlineScroll=()=>render();
@@ -67,7 +70,7 @@ root.addEventListener('click',event=>{const target=event.target.closest('[data-a
 root.addEventListener('submit',event=>{if(!event.target.matches('[data-inline-cell-form]'))return;event.preventDefault();feedbackAt=performance.now();if(saveBoardInlineCell(event.target))feedbackMs=performance.now()-feedbackAt});
 window.fixture={stats:()=>({reads,writes,audits,refreshes,openMs,feedbackMs,lastMessage,active:state.inlineCell?.key||null,pending:state.inlineCellBusy,stored:structuredClone(stored),react:!!root.querySelector('[data-board-inline-react-ready]')}),
  setDelay:n=>delay=n,setDeny:v=>deny=v,setFail:v=>fail=v,setAmbiguous:v=>ambiguous=v,setStale:v=>stale=v,
- reset:()=>{reads=writes=audits=refreshes=0;lastMessage=''},setEdit:v=>{state.edit=v;render()}};
+ reset:()=>{reads=writes=audits=refreshes=0;lastMessage=''},setEdit:v=>{state.edit=v;render()},setRowHeight:v=>{itemHeight=v;render()}};
 await prepareBoardInlineReact();render();window.ready=true;`;
 const mime={'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
 const server=createServer(async(req,res)=>{try{
@@ -96,6 +99,16 @@ try{
   async function commit(key,edit){let before=await stats();await open(key);await edit();await idle();let after=await stats();assert.equal(after.writes,before.writes+1,'single write '+key+' '+after.lastMessage);assert.equal(after.audits,before.audits+1);return after;}
   async function type(key,value){return commit(key,async()=>{await field.fill(value);await field.press('Enter')})}
   async function select(key,label){return commit(key,async()=>{await form.getByRole('option',{name:label,exact:true}).click()})}
+  // Real title-cell geometry includes the comment/details and subitem controls.
+  const layout=()=>readTitleGeometry(page.locator('tbody tr[aria-rowindex]').first());
+  for(const theme of ['light','dark'])for(const rowHeight of [1,2,3]){
+   await page.evaluate(({theme,rowHeight})=>{document.documentElement.dataset.theme=theme;window.fixture.setRowHeight(rowHeight)},{theme,rowHeight});
+   const before=await layout();await open('record');const during=await layout();
+   console.log('BOARD_TITLE_GEOMETRY_PASS '+JSON.stringify({width,theme,rowHeight,before,during}));
+   assertTitleGeometry(before,during);
+   await field.press('Escape');assert.deepEqual(await layout(),before,'Row did not return to original geometry');
+  }
+  await page.evaluate(()=>{document.documentElement.dataset.theme='light';window.fixture.setRowHeight(1)});
   // Untouched null checkbox, historical whitespace, and reversed timeline object order.
   for(const key of Object.values(keys)){
    const before=await stats();await open(key);await trigger('record').click();assert.equal((await stats()).active,'record');
