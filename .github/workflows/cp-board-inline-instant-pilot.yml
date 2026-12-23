@@ -1,0 +1,59 @@
+name: Boards inline editing signed pilot
+on:
+  push:
+    branches: ['diagnostics/board-inline-instant-20261223']
+permissions:
+  contents: read
+jobs:
+  inline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      TMPDIR: /tmp
+      BOARD_INLINE_TEST_TOOLS: /tmp/board-inline-tools
+      BOARD_INLINE_BASELINE: 62fac61833c7f239b545d1e4a93439f4d60fe8d4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pin the control and install dependencies
+        run: |
+          git fetch --depth 1 origin "$BOARD_INLINE_BASELINE"
+          npm ci --no-audit --no-fund
+          npm install --prefix "$BOARD_INLINE_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
+      - name: Verify editor and build existing application hosts
+        run: |
+          node --check frontend/app.js
+          npm run pretest
+          node --test frontend/tests/board-inline-items.test.mjs frontend/tests/board-status-display-and-column-menu.test.mjs frontend/tests/board-window.test.mjs frontend/tests/board-background-update.test.mjs frontend/tests/board-row01-signed-acceptance.test.mjs frontend/tests/board-inline-context.test.mjs
+      - name: Prepare Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Compare 24 matched desktop and mobile pairs
+        run: node scripts/board-inline-instant-browser.mjs
+      - name: Replay registered migrations on disposable loopback Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        run: node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Verify signed browser writes, stale conflicts and audit
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/board-inline-stack.json"
+          node scripts/board-inline-signed-disposable.mjs "$RUNNER_TEMP/board-inline-stack.json"
+      - name: Remove isolated stack and credentials
+        if: always()
+        run: |
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/board-inline-stack.json"
