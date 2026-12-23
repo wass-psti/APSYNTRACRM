@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {DomainApi} from '../frontend/data.js';
 import {loadBoardUpdateCounts,loadBoardUpdateHistory} from '../frontend/board/collaboration/board-updates-history.js';
+import {loadBoardUpdateRichHistory,postBoardUpdateRich,toggleBoardUpdateChecklist} from '../frontend/board/collaboration/board-updates-rich.js';
 import {openSignedTeamBoard,verifyBoardPageRead,verifyBoardRecoveryRead} from './board-team-signed-page-browser.mjs';
 import {changeBoardGroupRecovery,createGroupRestoreReconciler,readBoardGroupRecovery}
  from '../frontend/board/services/team-group-recovery.js';
@@ -398,3 +399,117 @@ try{
  assert.equal(digest(await download()),digest(file));
  console.log('BOARD_UPDATES_SIGNED_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,posts:expectedUpdates-102,originalAttachmentPreserved:true}));
 }finally{await updatesBrowser.close();}
+
+// M2A runs only after proving the complete M1B rolling-upgrade behavior above.
+const extension=await readFile('sql/tests/board-team-rich-updates-disposable.sql','utf8');
+psql("SET apsyntra.fixture='team-board-recovery-local';"+extension);
+const groupStart=updatesMigration.lastIndexOf('CREATE OR REPLACE FUNCTION public.wm_group_operation_v1(');
+const groupEnd=updatesMigration.indexOf('CREATE OR REPLACE FUNCTION public.wm_board_group_view_read(',groupStart);
+assert.ok(groupStart>=0&&groupEnd>groupStart);
+psql(updatesMigration.slice(groupStart,groupEnd).replaceAll('\r\n','\n')+
+ 'REVOKE ALL ON FUNCTION public.wm_group_operation_v1(uuid,uuid,timestamptz,text,uuid) FROM PUBLIC,anon,authenticated;'+
+ 'GRANT EXECUTE ON FUNCTION public.wm_group_operation_v1(uuid,uuid,timestamptz,text,uuid) TO authenticated;');
+const richMigration=await readFile('supabase/migrations/20261223164109_cp_board_updates_02a.sql','utf8');
+psql(richMigration+"\nNOTIFY pgrst, 'reload schema';");
+const richDraft={version:1,document:{type:'doc',content:[
+ {type:'paragraph',content:[{type:'text',text:'Rich lifecycle proof',marks:[{type:'bold'}]}]},
+ {type:'taskList',content:[{type:'taskItem',attrs:{checked:false},content:[{type:'paragraph',content:[{type:'text',text:'Check me'}]}]}]}
+]},plainText:'Rich lifecycle proof\nCheck me'};
+await assert.rejects(postBoardUpdateRich(viewer,boardId,itemId,richDraft),e=>e.code==='42501');
+await assert.rejects(owner.rpc('wm_board_item_rich_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:'mismatched text',p_rich_content:{version:1,document:richDraft.document}}),e=>e.code==='22023');
+await assert.rejects(owner.rpc('wm_board_item_rich_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:'unsafe',p_rich_content:{version:1,document:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'unsafe',marks:[{type:'link',attrs:{href:'javascript:alert(1)'}}]}]}]}}}),e=>e.code==='22023');
+const lifecycleBoard=randomUUID(),lifecycleTarget=randomUUID(),lifecycleGroup=randomUUID(),lifecycleKeep=randomUUID(),targetGroup=randomUUID(),lifecycleItem=randomUUID();
+psql("INSERT INTO public.work_boards(id,workspace_id,name) VALUES ("+uuid(lifecycleBoard)+","+uuid(workspaceId)+",'Rich lifecycle fixture'),("+uuid(lifecycleTarget)+","+uuid(workspaceId)+",'Rich lifecycle target');"+
+ "INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(lifecycleBoard)+","+uuid(signs.owner.id)+",'owner'),("+uuid(lifecycleTarget)+","+uuid(signs.owner.id)+",'owner'),("+uuid(lifecycleBoard)+","+uuid(signs.viewer.id)+",'viewer'),("+uuid(lifecycleTarget)+","+uuid(signs.viewer.id)+",'viewer');"+
+ "INSERT INTO public.work_board_groups(id,board_id,title,accent_color,position) VALUES ("+uuid(lifecycleGroup)+","+uuid(lifecycleBoard)+",'Rich group','#5b7cfa',0),("+uuid(lifecycleKeep)+","+uuid(lifecycleBoard)+",'Keep group','#5b7cfa',1),("+uuid(targetGroup)+","+uuid(lifecycleTarget)+",'Target group','#5b7cfa',0);"+
+ "INSERT INTO public.work_board_items(id,board_id,group_id,title,created_by) VALUES ("+uuid(lifecycleItem)+","+uuid(lifecycleBoard)+","+uuid(lifecycleGroup)+",'Rich fixture item',"+uuid(signs.owner.id)+");");
+const richPost=await postBoardUpdateRich(owner,lifecycleBoard,lifecycleItem,richDraft);
+assert.deepEqual(richPost.richContent.document,richDraft.document);
+await assert.rejects(toggleBoardUpdateChecklist(viewer,lifecycleBoard,lifecycleItem,richPost,[1,0],true),e=>e.code==='42501');
+const richToggled=await toggleBoardUpdateChecklist(owner,lifecycleBoard,lifecycleItem,richPost,[1,0],true);
+assert.equal(richToggled.richContent.document.content[1].content[0].attrs.checked,true);
+await assert.rejects(toggleBoardUpdateChecklist(owner,lifecycleBoard,lifecycleItem,richPost,[1,0],false),e=>e.code==='40001');
+const sqlValue=query=>execFileSync('psql',['-X','-At','-v','ON_ERROR_STOP=1',dbUrl],{input:query,encoding:'utf8'}).trim();
+const groupRevision=id=>JSON.parse(sqlValue("SELECT json_build_object('revision',updated_at,'boardId',board_id) FROM public.work_board_groups WHERE id="+uuid(id)+";")).revision;
+const copy=await owner.rpc('wm_group_operation_v1',{p_board_id:lifecycleBoard,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null},{retryUnauthorized:false});
+const copiedItems=JSON.parse(sqlValue("SELECT json_agg(id) FROM public.work_board_items WHERE group_id="+uuid(copy.groupId)+";"));
+assert.equal(copiedItems.length,1);
+const copiedHistory=await loadBoardUpdateRichHistory(viewer,lifecycleBoard,copiedItems[0]);
+assert.deepEqual(copiedHistory.updates[0].richContent,richToggled.richContent);
+assert.equal(copiedHistory.updates[0].body,richDraft.plainText);
+await owner.rpc('wm_group_operation_v1',{p_board_id:lifecycleBoard,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'move',p_destination_id:lifecycleTarget},{retryUnauthorized:false});
+const moved=await loadBoardUpdateRichHistory(viewer,lifecycleTarget,lifecycleItem);
+assert.deepEqual(moved.updates[0].richContent,richToggled.richContent);
+await assert.rejects(loadBoardUpdateRichHistory(viewer,lifecycleBoard,lifecycleItem),e=>e.code==='42501');
+// Existing lifecycle implementation remains the authority for archive and trash.
+for(const action of ['archive','trash']){
+ await changeBoardGroupRecovery(owner,{workspaceId,boardId:lifecycleTarget,groupId:lifecycleGroup,revision:await groupRevision(lifecycleGroup),action,expectedItemCount:1});
+ await assert.rejects(loadBoardUpdateRichHistory(viewer,lifecycleTarget,lifecycleItem),e=>e.code==='42501');
+ await changeBoardGroupRecovery(owner,{workspaceId,boardId:lifecycleTarget,groupId:lifecycleGroup,revision:await groupRevision(lifecycleGroup),action:'restore'});
+ const restored=await loadBoardUpdateRichHistory(viewer,lifecycleTarget,lifecycleItem);
+ assert.deepEqual(restored.updates[0].richContent,richToggled.richContent);
+}
+const maxText='😀'.repeat(5000),maxDoc={type:'doc',content:[{type:'paragraph',content:[{type:'text',text:maxText}]}]};
+const maxReceipt=await postBoardUpdateRich(owner,lifecycleTarget,lifecycleItem,{version:1,document:maxDoc,plainText:maxText});
+assert.equal(Array.from(maxReceipt.body).length,5000);
+await assert.rejects(owner.rpc('wm_board_item_rich_update_post_v1',{p_board_id:lifecycleTarget,p_item_id:lifecycleItem,p_body:maxText+'😀',p_rich_content:{version:1,document:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:maxText+'😀'}]}]}}}),e=>e.code==='22023');
+console.log('BOARD_RICH_SQL_PASS '+JSON.stringify({copy:true,move:true,archiveRestore:true,trashRestore:true,staleCAS:true,viewerDenied:true,unsafeLinkDenied:true,maxUnicode:5000}));
+
+const richBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+let latestBody='';
+try{
+ for(const role of ['owner','viewer'])for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(richBrowser,{apiUrl,anon,account:signs[role],boardId,width});
+  try{
+   const {page,updateRequests}=signed;
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   await page.waitForFunction(({id,total})=>document.querySelector('[data-board-update-count="'+id+'"]').textContent===total,{id:itemId,total:String(expectedUpdates)});
+   assert.equal(updateRequests.reads,0);
+   let posts=0,toggles=0,richLoads=0;
+   page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_item_rich_update_post_v1'))posts++;if(path.endsWith('/wm_board_item_update_checklist_v1'))toggles++;if(path.endsWith('/board-update-rich-host.js'))richLoads++;});
+   await row.click();
+   const drawer=page.locator('.board-updates-drawer');
+   await drawer.locator('.bu-card').first().waitFor();
+   assert.equal(richLoads,0,'Tiptap loaded before formatting requested');
+   if(role==='owner'){
+    latestBody='Rich signed '+width+' '+theme;
+    await drawer.getByRole('textbox',{name:'Write an update'}).fill(latestBody);
+    await drawer.getByRole('button',{name:'Format update'}).click();
+    const editor=drawer.getByRole('textbox',{name:'Write a formatted update'});
+    await editor.waitFor();
+    assert.equal(await editor.innerText(),latestBody);
+    await editor.press('Control+a');
+    await drawer.getByRole('button',{name:'Bold',exact:true}).click();
+    await editor.press('End');await editor.press('Enter');
+    await drawer.getByRole('button',{name:'Checklist',exact:true}).click();
+    await editor.pressSequentially('Verify item');
+    await drawer.getByRole('button',{name:'Post update'}).click();
+    const card=drawer.locator('.bu-card').first();
+    await card.locator('.bu-rich-content strong').getByText(latestBody,{exact:true}).waitFor();
+    expectedUpdates++;
+    assert.equal(posts,1);assert.equal(richLoads,1);
+    await card.getByRole('checkbox',{name:'Incomplete task'}).click();
+    await card.getByRole('checkbox',{name:'Completed task'}).waitFor();
+    await drawer.getByText('Checklist updated.',{exact:true}).waitFor();
+    assert.equal(toggles,1);
+    const persisted=await loadBoardUpdateRichHistory(owner,boardId,itemId);
+    assert.equal(persisted.totalCount,String(expectedUpdates));
+    assert.equal(persisted.updates[0].richContent.document.content[1].content[0].attrs.checked,true);
+    await drawer.getByRole('button',{name:'Close item updates'}).click();
+    await drawer.waitFor({state:'hidden'});
+    await row.click();await drawer.locator('.bu-card').first().getByRole('checkbox',{name:'Completed task'}).waitFor();
+   }else{
+    const card=drawer.locator('.bu-card').first();
+    await card.locator('.bu-rich-content strong').getByText(latestBody,{exact:true}).waitFor();
+    assert.equal(await card.getByRole('checkbox',{name:'Completed task'}).isDisabled(),true);
+    assert.equal(await drawer.getByRole('button',{name:'Format update'}).count(),0);assert.equal(richLoads,0);
+    assert.equal(posts,0);assert.equal(toggles,0);
+   }
+   console.log('BOARD_RICH_SIGNED_PASS '+JSON.stringify({role,width,theme,posts,toggles,richLoads,count:expectedUpdates}));
+  }finally{await signed.context.close();}
+ }
+ const final=await loadBoardUpdateRichHistory(owner,boardId,itemId);
+ assert.equal(final.totalCount,String(expectedUpdates));assert.equal(digest(await download()),digest(file));
+ console.log('BOARD_RICH_SIGNED_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,originalAttachmentPreserved:true}));
+}finally{await richBrowser.close();}

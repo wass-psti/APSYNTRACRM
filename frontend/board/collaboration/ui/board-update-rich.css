@@ -33,3 +33,6 @@ html[data-aps-monday-theme=dark] :is(.bu-rich-content,.bu-rich-surface) [data-bu
 html[data-aps-monday-theme=dark] :is(.bu-rich-content,.bu-rich-surface) [data-bu-color=green]{color:#76d9a5}
 html[data-aps-monday-theme=dark] :is(.bu-rich-content,.bu-rich-surface) [data-bu-color=blue]{color:#8bafff}
 html[data-aps-monday-theme=dark] :is(.bu-rich-content,.bu-rich-surface) [data-bu-color=purple]{color:#c9a7ff}
+.bu-rich-link{display:flex;flex-wrap:wrap;align-items:end;gap:6px}
+.bu-rich-link label{display:grid;gap:4px;flex:1;min-width:140px;font-size:12px}
+.bu-rich-link input{width:100%;min-width:0;border:1px solid var(--bu-line,#dce1eb);border-radius:5px;padding:8px;background:var(--bu-bg,#fff);color:var(--bu-ink,#253047)}

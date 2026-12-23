@@ -23,10 +23,26 @@ function usesTeamBoardDesign(){return true;}
 function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===s.boardId&&auth.userId===s.userId;}
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
-let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false;
+let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0;
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
  rpc:async(name,args)=>{if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
+ if(name==='wm_board_item_updates_page_v2'){
+  if(!richMode)throw Object.assign(Error('rolling M2 migration'),{code:'PGRST202'});
+  reads++;
+  const eligible=history.filter(row=>!args.p_before_id||Number(row.id)<Number(args.p_before_id));
+  return {boardId,itemId,richEnabled:true,canPost:state.edit,hasMore:eligible.length>50,totalCount:String(history.length),updates:eligible.slice(0,50)};
+ }
+ if(name==='wm_board_item_rich_update_post_v1'){
+  richWrites++;if(failWrite)throw Error('uncertain');
+  const result={boardId,itemId,id:'103',authorId:actorId,body:args.p_body,richContent:args.p_rich_content,createdAt:'2026-12-23T02:00:00Z',updatedAt:'2026-12-23T02:00:00Z'};
+  history=[result,...history];return result;
+ }
+ if(name==='wm_board_item_update_checklist_v1'){
+  toggles++;const original=history.find(row=>row.id===args.p_update_id);
+  const next=structuredClone(original);let task=next.richContent.document;for(const index of args.p_path)task=task.content[index];task.attrs.checked=args.p_checked;next.updatedAt='2026-12-23T03:00:00Z';
+  history=history.map(row=>row.id===next.id?next:row);return next;
+ }
  if(name==='wm_board_item_updates_page_v1'){
   if(!paged)throw Object.assign(Error('rolling migration'),{code:'PGRST202'});
   reads++;if(args.p_before_id&&failEarlier)throw Error('history network failure');
@@ -41,7 +57,7 @@ ${countSource}
 ${drawerSource}
 window.fixture={state,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
- allowEarlier:()=>{failEarlier=false;},empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+ allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;});
 `;
@@ -139,7 +155,31 @@ try{
   assert.equal(new Set(await dialog.locator('.bu-body').allTextContents()).size,102);
   assert.equal(await badge.innerText(),'102');
   await editor.press('Escape');await dialog.waitFor({state:'hidden'});
+  await page.evaluate(()=>window.fixture.rich());
+  await trigger.click();await dialog.getByRole('button',{name:'Format update'}).waitFor();
+  const loads=[];page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/board-update-rich-host.js'))loads.push(request.url());});
+  await editor.fill('Rich draft');
+  await dialog.getByRole('button',{name:'Format update'}).click();
+  const richEditor=dialog.getByRole('textbox',{name:'Write a formatted update'});
+  await richEditor.waitFor();assert.equal(await richEditor.innerText(),'Rich draft');
+  await richEditor.press('Control+a');await dialog.getByRole('button',{name:'Bold',exact:true}).click();
+  await richEditor.press('End');await richEditor.press('Enter');
+  await dialog.getByRole('button',{name:'Checklist',exact:true}).click();await richEditor.pressSequentially('Check task');
+  await post.click();
+  const richCard=dialog.locator('.bu-card').first();
+  await richCard.locator('.bu-rich-content strong').getByText('Rich draft',{exact:true}).waitFor();
+  assert.equal(loads.length,1);assert.deepEqual(await page.evaluate(()=>window.fixture.richStats()),{richWrites:1,toggles:0});
+  await richCard.getByRole('checkbox',{name:'Incomplete task'}).click();
+  await richCard.getByRole('checkbox',{name:'Completed task'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixture.richStats()),{richWrites:1,toggles:1});
+  await dialog.getByRole('button',{name:'Format update'}).click();await richEditor.waitFor();
+  await richEditor.fill('Preserve rich draft after failure');
+  await page.evaluate(()=>window.fixture.failWrite(true));
+  await post.click();await dialog.getByText(/Update not confirmed/).waitFor();
+  assert.equal(await richEditor.innerText(),'Preserve rich draft after failure');
+  assert.equal(await post.isDisabled(),true);
   assert.deepEqual(errors,[]);
+  console.log('BOARD_RICH_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneLazyModule:true,checklist:true,failedDraft:true}));
   console.log('BOARD_UPDATES_PAGINATION_BROWSER_PASS '+JSON.stringify({width,theme,history:102,retainedDraft:true,failedReadRecovered:true}));
   console.log('BOARD_UPDATES_BROWSER_PASS '+JSON.stringify({width,theme,activationMs:activation,reads:5,writes:2}));
   await page.close();

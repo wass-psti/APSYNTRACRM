@@ -10,6 +10,9 @@ on:
       - 'frontend/board/inline/**'
       - 'frontend/board/collaboration/**'
       - 'supabase/migrations/*_cp_board_updates_01b.sql'
+      - 'supabase/migrations/*_cp_board_updates_02a.sql'
+      - 'sql/tests/board-team-rich-updates-disposable.sql'
+      - 'scripts/build-board-update-rich-host.mjs'
       - 'scripts/board-inline-autosave-browser.mjs'
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
@@ -35,6 +38,9 @@ on:
       - 'frontend/board/inline/**'
       - 'frontend/board/collaboration/**'
       - 'supabase/migrations/*_cp_board_updates_01b.sql'
+      - 'supabase/migrations/*_cp_board_updates_02a.sql'
+      - 'sql/tests/board-team-rich-updates-disposable.sql'
+      - 'scripts/build-board-update-rich-host.mjs'
       - 'scripts/board-inline-autosave-browser.mjs'
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
@@ -84,6 +90,8 @@ jobs:
           npm run build:board-inline-react
           node scripts/board-inline-autosave-browser.mjs
           node scripts/board-team-updates-browser.mjs
+          node --experimental-strip-types --test frontend/tests/board-team-rich-document.test.mjs frontend/tests/board-team-rich-service.test.mjs
+          node scripts/board-team-rich-editor-browser.mjs
 
       - name: Upload synthetic R143E5 visual evidence
         if: always()

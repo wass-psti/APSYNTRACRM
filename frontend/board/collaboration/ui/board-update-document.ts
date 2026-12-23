@@ -51,7 +51,7 @@ function normalizeMark(raw: unknown): BoardUpdateMark {
       throw new Error("Invalid link.");
     let url: URL;
     try { url = new URL(href); } catch { throw new Error("Invalid link."); }
-    if (!["https:", "http:", "mailto:"].includes(url.protocol) || url.username || url.password)
+    if (!/^(https?:\/\/[^/?#]+|mailto:.+)/i.test(href) || !["https:", "http:", "mailto:"].includes(url.protocol) || url.username || url.password)
       throw new Error("Unsupported link.");
     return { type: "link", attrs: { href } };
   }

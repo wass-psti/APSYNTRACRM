@@ -13,8 +13,9 @@ function markContent(content: ReactNode, mark: BoardUpdateMark): ReactNode {
     default: return content;
   }
 }
-function displayNode(node: BoardUpdateNode, key: number): ReactNode {
-  const content = node.content?.map((child, index) => displayNode(child, index));
+type ToggleTask = (path: number[], checked: boolean) => void;
+function displayNode(node: BoardUpdateNode, key: number, path: number[], toggle?: ToggleTask): ReactNode {
+  const content = node.content?.map((child, index) => displayNode(child, index, [...path, index], toggle));
   const align = typeof node.attrs?.textAlign === "string" ? node.attrs.textAlign : undefined;
   switch (node.type) {
     case "text": return <span key={key}>{(node.marks ?? []).reduce<ReactNode>(markContent, node.text ?? "")}</span>;
@@ -33,17 +34,17 @@ function displayNode(node: BoardUpdateNode, key: number): ReactNode {
     case "listItem": return <li key={key}>{content}</li>;
     case "taskItem": {
       const checked = node.attrs?.checked === true;
-      return <li key={key} className="bu-rich-task"><input type="checkbox" checked={checked} disabled aria-label={checked ? "Completed task" : "Incomplete task"}/><div>{content}</div></li>;
+      return <li key={key} className="bu-rich-task"><input type="checkbox" checked={checked} disabled={!toggle} onChange={event=>toggle?.(path,event.target.checked)} aria-label={checked ? "Completed task" : "Incomplete task"}/><div>{content}</div></li>;
     }
     default: return <div key={key}>{content}</div>;
   }
 }
 /** Untrusted rich data is validated before rendering; plain text is the reliable fallback. */
-export function BoardUpdateRichContent({ document, body }: { document: unknown; body: string }) {
+export function BoardUpdateRichContent({ document, body, toggle }: { document: unknown; body: string; toggle?: ToggleTask }) {
   try {
     const value = normalizeBoardUpdateDocument(document);
     if (value.plainText !== body) throw new Error("Rich update and plain fallback differ.");
-    return <div className="bu-rich-content">{value.document.content?.map(displayNode)}</div>;
+    return <div className="bu-rich-content">{value.document.content?.map((node,index)=>displayNode(node,index,[index],toggle))}</div>;
   } catch {
     return <p className="bu-body">{body}</p>;
   }

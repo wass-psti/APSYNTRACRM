@@ -40,7 +40,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
    const path=url.pathname.slice('/__boards_fixture_api'.length);
    if(!/^\/(?:auth|rest)\/v1\//.test(path))return route.abort();
    if(/\/rpc\/(?:wm_r143_group_lifecycle_v2|wm_set_board_cell_if_current)$/.test(path))rpcWrites.push(path);
-   if(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1'))updateRequests.reads++;
+   if(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1')||path.endsWith('/wm_board_item_updates_page_v2'))updateRequests.reads++;
    if(path.endsWith('/wm_board_item_update_counts_v1'))updateRequests.batches.push(route.request().postDataJSON().p_item_ids);
    if(path.endsWith('/wm_r142_item_update_post_v1'))updateRequests.writes++;
    const request=route.request();
@@ -52,7 +52,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
    });
    const body=Buffer.from(await response.arrayBuffer());
    if(delayCellResponseMs&&path.endsWith('/wm_set_board_cell_if_current'))await new Promise(ok=>setTimeout(ok,delayCellResponseMs));
-   if(delayUpdateReadMs&&(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1')))await new Promise(ok=>setTimeout(ok,delayUpdateReadMs));
+   if(delayUpdateReadMs&&(path.endsWith('/wm_r142_item_updates_read_v1')||path.endsWith('/wm_board_item_updates_page_v1')||path.endsWith('/wm_board_item_updates_page_v2')))await new Promise(ok=>setTimeout(ok,delayUpdateReadMs));
    if(response.ok&&(path==='/auth/v1/token'||path==='/rest/v1/rpc/wm_auth_access_context'))
     signedReplies.set(request,body);
    return route.fulfill({status:response.status,contentType:response.headers.get('content-type')||'application/json',body});

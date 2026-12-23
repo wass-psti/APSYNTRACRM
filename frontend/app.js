@@ -4966,7 +4966,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-autosave-01-cp-board-updates-01b')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-autosave-01-cp-board-updates-02a')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -11964,7 +11964,7 @@ function openOrdinaryBoardUpdates(itemId){
  overlay.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
   if(event.key!=='Tab')return;
-  const controls=[...host.querySelectorAll('button:not(:disabled),textarea:not(:disabled),[tabindex="0"]')].filter(control=>control.getClientRects().length);
+  const controls=[...host.querySelectorAll('button:not(:disabled),textarea:not(:disabled),input:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(control=>control.getClientRects().length);
   if(!controls.length)return;
   if(event.shiftKey&&document.activeElement===controls[0]){
    event.preventDefault();controls.at(-1).focus();
@@ -11981,9 +11981,10 @@ function openOrdinaryBoardUpdates(itemId){
   const loading=host.querySelector('.bu-scroll');
   loading.innerHTML='<div class="bu-state" role="status"><span class="bu-skeleton" aria-hidden="true"></span><p>Checking signed item access…</p></div>';
   try{
-   const [allowed,react,updates]=await Promise.all([
+   const [allowed,react,updates,rich]=await Promise.all([
     db.allowed(snapshot.boardId,'view'),prepareBoardInlineReact(),
-    import('./board/collaboration/board-updates-history.js')
+    import('./board/collaboration/board-updates-history.js'),
+    import('./board/collaboration/board-updates-rich.js')
    ]);
    if(!current())return;
    if(allowed!==true){loading.textContent='This item is unavailable in the current signed Board session.';return;}
@@ -12006,8 +12007,23 @@ function openOrdinaryBoardUpdates(itemId){
     ],notes:String(selected.notes||''),
     current,canEdit,close,
     expand:expanded=>{if(current())overlay.classList.toggle('bu-expanded',expanded);},
-    load:()=>updates.loadBoardUpdateHistory(db,snapshot.boardId,itemId),
-    loadMore:before=>updates.loadBoardUpdateHistory(db,snapshot.boardId,itemId,before),
+    load:()=>rich.loadBoardUpdateRichHistory(db,snapshot.boardId,itemId),
+    loadMore:before=>rich.loadBoardUpdateRichHistory(db,snapshot.boardId,itemId,before),
+    prepareRichStyle:()=>{
+     if(document.head.querySelector('link[data-board-rich-style]'))return;
+     const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-02a',import.meta.url).href;
+     document.head.append(style);
+    },
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-02a'),
+    postRich:async draft=>{
+     if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
+     return rich.postBoardUpdateRich(db,snapshot.boardId,itemId,draft);
+    },
+    toggleChecklist:async(entry,path,checked)=>{
+     if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
+     return rich.toggleBoardUpdateChecklist(db,snapshot.boardId,itemId,entry,path,checked);
+    },
     post:async body=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())
       throw new ApiError('Board edit access changed.',403);
