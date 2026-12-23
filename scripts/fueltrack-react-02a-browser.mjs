@@ -181,6 +181,14 @@ try{
    assert.equal(await page.locator("#ft3-refuel-amount").count(),1);
    assert.equal(await page.locator("#ft3-refuel-liters").count(),1);
    assert.equal(await page.locator("#ft3-refuel-photo").count(),1);
+   await page.locator("#ft3-refuel-amount").fill("500");
+   await page.locator("#ft3-refuel-liters").fill("10");
+   const photo=page.locator("#ft3-refuel-photo");
+   assert.equal(await photo.evaluate(input=>input.required),true,"nonbootstrap requires receipt image");
+   assert.equal(await page.locator("#ft3-refuel-details-form").evaluate(form=>form.checkValidity()),false,"numeric values and no receipt cannot submit");
+   await photo.setInputFiles({name:"receipt.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2O8e/D/PwAH9wP8e/0iAwAAAABJRU5ErkJggg==","base64")});
+   assert.equal(await page.locator("#ft3-refuel-details-form").evaluate(form=>form.checkValidity()),true,"valid selected file unlocks native submission validation");
+
    checks+=5;
    // CP-FT-DELETE-01A.6: disposable UI-only confirmation coverage; no backend is connected.
    let deleteConfirm={ids:[ids[1]]};

@@ -150,6 +150,14 @@ function RefuelingDialog({ model, dialog, busy }: { model: FuelTrackLightFuelsMo
     (step === 1 && request.status !== "Awaiting Refueling") || (step === 2 && request.status !== "Refueling Done")) return null;
   const receipt = step === 2;
   const reached = receipt ? 3 : 2;
+  // CP-FT-REQUIRED-RECEIPT-01A: completion needs a verified private receipt.
+  // A receipt already registered on the request satisfies it; the signed
+  // bootstrap exemption arrives as receiptRequired === false. The draft keeps
+  // what was typed so a failed completion can be retried without re-entry.
+  const registered = dialog.receiptRegistered === true;
+  const photoRequired = dialog.receiptRequired !== false && !registered;
+  const draft = dialog.draft;
+  const selected = !registered && !!draft?.receiptFile;
   return (
     <div className="ftx-overlay" data-ft3-refuel-overlay="">
       <section className="ftx-dialog ft3-refuel-dialog" role="dialog" aria-modal="true" aria-labelledby="ft3-refuel-title" aria-describedby="ft3-refuel-subtitle" tabIndex={-1}>
@@ -184,28 +192,36 @@ function RefuelingDialog({ model, dialog, busy }: { model: FuelTrackLightFuelsMo
               <form id="ft3-refuel-details-form" className="ftx-dialog-form" data-ft3-receipt={request.id}>
                 <div className="ftx-field">
                   <label className="ftx-field-label" htmlFor="ft3-refuel-amount">Actual Amount <b aria-label="required">*</b></label>
-                  <div className="ftx-affix"><span aria-hidden="true">₱</span><Input id="ft3-refuel-amount" name="amount" type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" required /></div>
+                  <div className="ftx-affix"><span aria-hidden="true">₱</span><Input id="ft3-refuel-amount" name="amount" type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" defaultValue={draft?.amount ?? ""} required /></div>
                   <div className="ftx-quick" aria-label="Suggested amounts">
                     {[500, 1000, 1500, 2000, 2500, 3000].map((n) => <button key={n} type="button" data-action="ft3-refuel-amount" data-value={n}>₱{n.toLocaleString("en-PH")}</button>)}
                   </div>
                 </div>
                 <div className="ftx-field">
                   <label className="ftx-field-label" htmlFor="ft3-refuel-liters">Fuel Quantity <b aria-label="required">*</b></label>
-                  <div className="ftx-affix is-end"><Input id="ft3-refuel-liters" name="liters" type="number" min="0.001" step="0.001" inputMode="decimal" placeholder="0.000" required /><span aria-hidden="true">L</span></div>
+                  <div className="ftx-affix is-end"><Input id="ft3-refuel-liters" name="liters" type="number" min="0.001" step="0.001" inputMode="decimal" placeholder="0.000" defaultValue={draft?.liters ?? ""} required /><span aria-hidden="true">L</span></div>
                   <div className="ftx-quick" aria-label="Suggested quantities">
                     {[5, 10, 15, 20, 25, 50].map((n) => <button key={n} type="button" data-action="ft3-refuel-liters" data-value={n}>{n}L</button>)}
                   </div>
                 </div>
                 <div className="ftx-field">
                   <label className="ftx-field-label" htmlFor="ft3-refuel-receipt-number">Invoice / Receipt Number <small className="ftx-hint">· optional</small></label>
-                  <Input id="ft3-refuel-receipt-number" name="receiptNumber" type="text" maxLength={120} placeholder="e.g. INV-2026-001" autoComplete="off" />
+                  <Input id="ft3-refuel-receipt-number" name="receiptNumber" type="text" maxLength={120} placeholder="e.g. INV-2026-001" autoComplete="off" defaultValue={draft?.receiptNumber ?? ""} />
                 </div>
                 <div className="ftx-field">
-                  <label className="ftx-field-label" htmlFor="ft3-refuel-photo">Receipt / Photo <small className="ftx-hint">· optional · private</small></label>
-                  <label className="ftx-upload" htmlFor="ft3-refuel-photo">
+                  <label className="ftx-field-label" htmlFor="ft3-refuel-photo">
+                    Receipt / Photo{" "}
+                    {photoRequired
+                      ? <b aria-label="required">*</b>
+                      : <small className="ftx-hint">· {registered ? "already attached" : "optional"} · private</small>}
+                  </label>
+                  <label className={cn("ftx-upload", photoRequired && !selected && "is-required")} htmlFor="ft3-refuel-photo">
                     <FuelTrackIcon name="camera" />
-                    <span><strong>Capture Receipt / Photo</strong><small>JPG, PNG or WebP · up to 5 MB</small></span>
-                    <Input id="ft3-refuel-photo" name="receiptPhoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a private receipt image" />
+                    <span>
+                      <strong>{registered ? "Existing receipt retained" : selected ? "Selected image retained for retry" : "Capture Receipt / Photo"}</strong>
+                      <small>{photoRequired ? "Required to complete · " : ""}JPG, PNG or WebP · up to 5 MB</small>
+                    </span>
+                    <Input id="ft3-refuel-photo" name="receiptPhoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a private receipt image" required={photoRequired && !selected} />
                   </label>
                 </div>
                 <footer className="ftx-dialog-foot">
