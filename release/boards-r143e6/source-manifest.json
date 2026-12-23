@@ -398,7 +398,7 @@
       "source": "frontend/board/presentation/board-options.js",
       "sha256": "5b8c11ed367186dafc72cc44f9af95d69b6c239da449806d484f7b1fabe7f02d",
       "status": "imported candidate module",
-      "runtimeSha256": "7a74bbdabc2f6106425b7a54a8576241b3608f46674543f934e4e5a3e01cddd9"
+      "runtimeSha256": "5734698692e0b0cc73d49f2f6129207471d00430439ac35c8eb1bbff3c9ce4b0"
     },
     {
       "path": "frontend/board/presentation/board-permissions.js",
@@ -526,7 +526,8 @@
       "path": "frontend/board/presentation/toolbar-pin-columns.js",
       "source": "frontend/board/presentation/toolbar-pin-columns.js",
       "sha256": "865b2683343ed4fbc332c8ef5fcbc7564c333bad600674296b6cd811c9f99823",
-      "status": "imported candidate module"
+      "runtimeSha256": "0f85bf1aa4df7845adcfe05e0fffc586ec0092bfd6d0f56ed3cf4263c759b2ef",
+      "status": "adapted runtime: responsive pin fit preserves editing lane"
     },
     {
       "path": "release/boards-r143e6/source-review/frontend/board/presentation/toolbar-popovers.js",
