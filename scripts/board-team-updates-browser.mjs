@@ -1,6 +1,6 @@
 /** CP-BOARD-UPDATES-01A actual entry/lazy React host; synthetic transport, no production writes. */
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
 const root='http://127.0.0.1:9780';
 const board='11111111-1111-4111-8111-111111111111',item='22222222-2222-4222-8222-222222222222',actor='33333333-3333-4333-8333-333333333333';
@@ -23,6 +23,7 @@ function usesTeamBoardDesign(){return true;}
 function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===s.boardId&&auth.userId===s.userId;}
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
+let workspaceReads=0;
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
 let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
 const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
@@ -30,7 +31,11 @@ let socialMode=false,threadReads=0,replyWrites=0,replyCommits=0,replyReceipt=nul
 const summary={replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false};
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
- rpc:async(name,args)=>{if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
+ rpc:async(name,args)=>{if(name==='wm_get_board_item_workspace'){
+  if(args.p_item_id!==itemId||!allowed)throw Error('Invalid item workspace');
+  workspaceReads++;return {files:[{id:'99999999-9999-4999-8999-999999999999',file_name:'legacy-proof.txt',storage_path:boardId+'/'+itemId+'/legacy-proof.txt',size_bytes:12,mime_type:'text/plain',author_name:'Fixture Owner',created_at:'2026-12-23T01:00:00Z'}],activity:[{id:1,event_type:'item.changed',message:'Updated fixture status',actor_name:'Fixture Owner',created_at:'2026-12-23T01:00:00Z'}]};
+ }
+ if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
  if(name==='wm_board_item_updates_page_v6'){
   if(!managementMode)throw Object.assign(Error('rolling M4 migration'),{code:'PGRST202'});
   const decorate=row=>({...row,management:{pinned:row.id===pinId,bookmarked:bookmarks.has(row.id),canEdit:state.edit&&row.authorId===actorId,canDelete:state.edit,canPin:state.edit},mentions:row.mentions||[],social:summary});
@@ -54,7 +59,7 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  if(name==='wm_board_update_thread_page_v2')throw Object.assign(Error('rolling mention thread'),{code:'PGRST202'});
  if(name==='wm_board_update_mention_directory_v1'){mentionCalls++;return {boardId,itemId,people:[mentionPerson]};}
  if(name==='wm_board_update_post_mentions_v1'){mentionPosts++;if(args.p_recipients.length!==1||args.p_recipients[0]!==mentionPerson.id)throw Error('Wrong recipient');
-  const row={boardId,itemId,id:'105',authorId:actorId,body:args.p_body,richContent:null,createdAt:'2026-12-23T06:00:00Z',updatedAt:'2026-12-23T06:00:00Z',attachments:[],mentions:[mentionPerson],social:summary};
+  const row={boardId,itemId,id:'105',authorId:actorId,body:args.p_body,richContent:args.p_rich_content,createdAt:'2026-12-23T06:00:00Z',updatedAt:'2026-12-23T06:00:00Z',attachments:[],mentions:[mentionPerson],social:summary};
   history=[row,...history];return row;
  }
  if(name==='wm_board_item_updates_page_v4'){
@@ -109,7 +114,7 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  throw Error('Unexpected RPC '+name);}};
 ${countSource}
 ${drawerSource}
-window.fixture={state,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
+window.fixture={state,workspaceReads:()=>workspaceReads,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
  allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
@@ -120,6 +125,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
 try{
  for(const width of [1440,768,390,320])for(const theme of ['light','dark']){
   const page=await browser.newPage({viewport:{width,height:800}}),errors=[],objects=new Map();
+  objects.set('/storage/v1/object/work-board-files/'+board+'/'+item+'/legacy-proof.txt',Buffer.from('legacy bytes'));
   page.on('pageerror',error=>errors.push(error.message));
   await page.route(root+'/**',async route=>{
    const path=new URL(route.request().url()).pathname;
@@ -154,16 +160,39 @@ try{
   assert.equal(await dialog.locator('.bu-body b').count(),0);
   assert.equal(await dialog.getByText('Fixture Owner',{exact:true}).count(),1);
   assert.equal(await badge.innerText(),'1');
+  if(process.env.BOARD_PARITY_SCREENSHOT_DIR){await mkdir(process.env.BOARD_PARITY_SCREENSHOT_DIR,{recursive:true});await dialog.screenshot({path:process.env.BOARD_PARITY_SCREENSHOT_DIR+'/m4b-updates-'+width+'-'+theme+'.png'});}
   assert.deepEqual(await page.evaluate(()=>window.fixture.counts()),{reads:1,writes:0});
   const layout=await dialog.evaluate(node=>({outer:node.getBoundingClientRect().width,overflow:node.scrollWidth-node.clientWidth,
     background:getComputedStyle(node).backgroundColor}));
   assert.ok(layout.outer<=width&&layout.overflow<=1);
   assert.equal(layout.background,theme==='dark'?'rgb(23, 26, 33)':'rgb(255, 255, 255)');
+  assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),0,'No eager workspace read');
+  const plain=dialog.getByRole('textbox',{name:'Write an update'});
+  await plain.fill('Draft across tabs');
+  await dialog.getByRole('button',{name:'Files',exact:true}).click();
+  await dialog.getByText('legacy-proof.txt',{exact:true}).waitFor();
+  if(process.env.BOARD_PARITY_SCREENSHOT_DIR)await dialog.screenshot({path:process.env.BOARD_PARITY_SCREENSHOT_DIR+'/m4b-files-'+width+'-'+theme+'.png'});
+  assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),1);
+  await dialog.getByRole('searchbox',{name:'Search files'}).fill('not-found');
+  await dialog.getByText('No matching files',{exact:true}).waitFor();
+  await dialog.getByRole('searchbox',{name:'Search files'}).fill('');
+  const legacyDownload=page.waitForEvent('download');
+  await dialog.getByRole('button',{name:'Download legacy-proof.txt'}).click();
+  const legacyResult=await legacyDownload;
+  assert.equal(legacyResult.suggestedFilename(),'legacy-proof.txt');
+  assert.deepEqual(await readFile(await legacyResult.path()),Buffer.from('legacy bytes'));
+  assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),2,'Registered file rechecked before download');
+  await dialog.getByRole('button',{name:'Activity Log',exact:true}).click();
+  await dialog.getByText('Updated fixture status',{exact:true}).waitFor();
+  if(process.env.BOARD_PARITY_SCREENSHOT_DIR)await dialog.screenshot({path:process.env.BOARD_PARITY_SCREENSHOT_DIR+'/m4b-activity-'+width+'-'+theme+'.png'});
+  assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),2,'Shared Files/Activity snapshot');
   await dialog.getByRole('button',{name:'Item details'}).click();
   await dialog.getByText('Existing notes',{exact:true}).waitFor();
   await dialog.getByRole('button',{name:/Updates/}).click();
   if(width===1440){await dialog.getByRole('button',{name:'Expand updates'}).click();assert.equal(await page.locator('.bu-expanded').count(),1);await dialog.getByRole('button',{name:'Restore side panel'}).click();}
   const editor=dialog.getByRole('textbox',{name:'Write an update'});
+  assert.equal(await editor.inputValue(),'Draft across tabs');await editor.fill('');
+  if(width===1440){const edge=dialog.getByRole('separator',{name:'Resize item workspace'});const old=(await dialog.boundingBox()).width;await edge.focus();await edge.press('ArrowLeft');assert.equal((await dialog.boundingBox()).width,old+40);await edge.press('ArrowRight');}
   const post=dialog.getByRole('button',{name:'Post update'});
   assert.equal(await post.isDisabled(),true);
   await editor.fill('Signed draft');await post.click();
@@ -220,7 +249,7 @@ try{
   await trigger.click();await dialog.getByRole('button',{name:'Format update'}).waitFor();
   const loads=[];page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/board-update-rich-host.js'))loads.push(request.url());});
   await editor.fill('Rich draft');
-  await dialog.getByRole('button',{name:'Format update'}).click();
+  await editor.click();
   const richEditor=dialog.getByRole('textbox',{name:'Write a formatted update'});
   await richEditor.waitFor();assert.equal(await richEditor.innerText(),'Rich draft');
   await richEditor.press('Control+a');await dialog.getByRole('button',{name:'Bold',exact:true}).click();
@@ -275,12 +304,14 @@ try{
   assert.equal(socialStats.replyWrites,2);assert.equal(socialStats.replyCommits,1);assert.equal(socialStats.reactWrites,1);
   assert.ok(socialStats.seenBatches.length>0&&socialStats.seenBatches.every(batch=>batch.length<50));
   assert.ok(await socialCard.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+  console.log('BOARD_WORKSPACE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,fileBytes:true,lazyRead:true,sharedSnapshot:true,preservedDraft:true}));
   console.log('BOARD_SOCIAL_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneReplyOnReplay:true,reaction:true,seenBatched:true}));
   await dialog.getByRole('button',{name:'Close item updates'}).click();
   await page.evaluate(()=>window.fixture.mentions());
   await trigger.click();await dialog.getByRole('form',{name:'New update'}).getByRole('button',{name:'Mention someone'}).waitFor();
   assert.equal((await page.evaluate(()=>window.fixture.mentionStats())).mentionCalls,0);
-  await editor.fill('Hello @');
+  await editor.click();
+  await richEditor.waitFor();await richEditor.pressSequentially('Hello @');
   await dialog.getByRole('button',{name:'@Fixture Recipient'}).click();
   await dialog.getByLabel('Selected mentions').getByText('@Fixture Recipient').waitFor();
   await post.click();
