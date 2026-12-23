@@ -410,7 +410,7 @@ assert.ok(groupStart>=0&&groupEnd>groupStart);
 psql(updatesMigration.slice(groupStart,groupEnd).replaceAll('\r\n','\n')+
  'REVOKE ALL ON FUNCTION public.wm_group_operation_v1(uuid,uuid,timestamptz,text,uuid) FROM PUBLIC,anon,authenticated;'+
  'GRANT EXECUTE ON FUNCTION public.wm_group_operation_v1(uuid,uuid,timestamptz,text,uuid) TO authenticated;');
-const richMigration=await readFile('supabase/migrations/20261223164109_cp_board_updates_02a.sql','utf8');
+const richMigration=await readFile('supabase/migrations/20261223171535_cp_board_updates_02a.sql','utf8');
 psql(richMigration+"\nNOTIFY pgrst, 'reload schema';");
 // NOTIFY schedules an asynchronous PostgREST schema reload. Wait only on
 // the signed read-only endpoint; never retry or soften a denied write.
@@ -538,7 +538,7 @@ const registerStart=registry.indexOf('create or replace function public.wm_regis
 const registerEnd=registry.indexOf('-- Metadata finalization',registerStart);
 assert.ok(registerStart>=0&&registerEnd>registerStart);
 psql(registry.slice(registerStart,registerEnd)+'REVOKE ALL ON FUNCTION public.wm_register_board_item_file(uuid,text,text,text,bigint) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.wm_register_board_item_file(uuid,text,text,text,bigint) TO authenticated;');
-const filesMigration=await readFile('sql/candidates/cp-board-updates-02b.sql','utf8');
+const filesMigration=await readFile('supabase/migrations/20261223172003_cp_board_updates_02b.sql','utf8');
 psql(filesMigration+"\nNOTIFY pgrst, 'reload schema';");
 let filesReady=false;
 for(let attempt=0;attempt<40;attempt++){
