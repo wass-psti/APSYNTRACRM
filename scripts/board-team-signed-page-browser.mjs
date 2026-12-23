@@ -182,6 +182,10 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  await row.waitFor({state:'hidden'});
  await filter.locator('[data-mb90-action="clear"]').click();
  await row.waitFor({state:'visible'});
+ // Advanced filters remain open after clearing. Dismiss the panel through
+ // its real toggle before reaching the adjacent More control on mobile.
+ if(await filter.evaluate(el=>el.open))await filter.locator('.split-caret').click();
+ await filter.locator('.mb90-panel').waitFor({state:'hidden'});
  const overflow=page.locator('.mb81-overflow');
  async function height(kind,n){
   if(!await overflow.evaluate(el=>el.open))await overflow.locator('summary').click();
