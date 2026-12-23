@@ -37,9 +37,9 @@ async function request(resource,{key=anon,token=key,data,headers={},method=data=
   Authorization:'Bearer '+token,...(data===undefined?{}:{'Content-Type':'application/json'}),...headers},
   body:data===undefined?undefined:Buffer.isBuffer(data)?data:JSON.stringify(data)});
  if(!response.ok){
-  let code=null;
-  try{code=(await response.json())?.code??null;}catch{}
-  throw Object.assign(new Error('Disposable '+method+' '+resource+' returned '+response.status),{status:response.status,code});
+  let code=null,serverMessage="";
+  try{const failure=await response.json();code=failure?.code??null;serverMessage=String(failure?.message||"");}catch{}
+  throw Object.assign(new Error('Disposable '+method+' '+resource+' returned '+response.status),{status:response.status,code,serverMessage});
  }
  if(raw)return Buffer.from(await response.arrayBuffer());
  return response.status===204?null:response.json();
@@ -635,9 +635,9 @@ const dependencyEnd=updatesMigration.indexOf('END $$;',dependencyStart)+'END $$;
 const limitStart=updatesMigration.indexOf('CREATE OR REPLACE FUNCTION private.wm_r142_group_limit_reason_v1(');
 const limitEnd=updatesMigration.indexOf('END $$;',limitStart)+'END $$;'.length;
 assert.ok(dependencyStart>=0&&limitStart>=0);
-psql(updatesMigration.slice(dependencyStart,dependencyEnd)+updatesMigration.slice(limitStart,limitEnd));
+psql("ALTER TABLE public.work_board_import_extended_refs ALTER COLUMN content TYPE text USING content::text;"+updatesMigration.slice(dependencyStart,dependencyEnd)+updatesMigration.slice(limitStart,limitEnd));
 const socialCopyArgs={p_board_id:lifecycleTarget,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null};
-await assert.rejects(owner.rpc('wm_group_operation_v1',socialCopyArgs,{retryUnauthorized:false}),e=>e.code==='0A000'&&String(e.message).includes('Unreviewed collaboration dependency'));
+await assert.rejects(owner.rpc('wm_group_operation_v1',socialCopyArgs,{retryUnauthorized:false}),e=>e.code==='0A000'&&String(e.serverMessage).includes('Unreviewed collaboration dependency'));
 const socialMigration=await readFile('supabase/migrations/20261223193135_cp_board_updates_03a.sql','utf8');
 psql(socialMigration+"\nNOTIFY pgrst, 'reload schema';");
 const {loadBoardUpdateSocialHistory,loadBoardUpdateThread,postBoardUpdateReply,setBoardUpdateReaction,markBoardUpdatesSeen}=await import('../frontend/board/collaboration/board-updates-social.js');
@@ -721,3 +721,84 @@ try{
  assert.equal(final.totalCount,String(expectedUpdates));assert.equal(final.updates[0].social.replyCount,4);assert.equal(digest(await download()),digest(file));
  console.log('BOARD_SOCIAL_PERSISTENCE_PASS '+JSON.stringify({count:expectedUpdates,replies:4,legacyBytes:true}));
 }finally{await socialBrowser.close();}
+
+// M3B recipient-directed mentions, staged after the M3A module.
+psql("ALTER TABLE public.profiles ADD COLUMN display_name text; UPDATE public.profiles SET display_name=CASE WHEN id="+uuid(signs.owner.id)+" THEN 'Fixture Owner' ELSE 'Fixture Viewer' END;");
+const mentionsMigration=await readFile('sql/candidates/cp-board-updates-03b.sql','utf8');
+psql(mentionsMigration+"\nNOTIFY pgrst, 'reload schema';");
+const {findBoardMentionPeople,postBoardMentionUpdate,postBoardMentionReply,loadBoardMentionHistory,loadBoardMentionThread,loadBoardMentionTarget}=await import('../frontend/board/collaboration/board-update-mentions.js');
+let mentionsReady=false;
+for(let attempt=0;attempt<40;attempt++){
+ try{const raw=await request('/rest/v1/rpc/wm_board_item_updates_page_v5',{token:signs.viewer.token,data:{p_board_id:boardId,p_item_id:itemId,p_before_at:null,p_before_id:null}});assert.equal(raw.mentionsEnabled,true);mentionsReady=true;break;}
+ catch(error){if(error.code!=='PGRST202')throw error;await new Promise(r=>setTimeout(r,250));}
+}
+assert.equal(mentionsReady,true);
+const directory=await findBoardMentionPeople(owner,boardId,itemId,'Fixture');
+assert.deepEqual(directory,[{id:signs.viewer.id,label:'Fixture Viewer'}]);
+await assert.rejects(findBoardMentionPeople(viewer,boardId,itemId,''),e=>e.code==='42501');
+const getInbox=api=>api.rpc('wm_board_update_mentions_inbox_v1',{p_workspace_id:workspaceId});
+const rootRequest=randomUUID();
+const mentioned=await postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,rootRequest,'Mention root',null,[],[signs.viewer.id],signs.owner.id);
+assert.deepEqual(await postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,rootRequest,'Mention root',null,[],[signs.viewer.id],signs.owner.id),mentioned);
+await assert.rejects(postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,rootRequest,'Mention root',null,[],[randomUUID()],signs.owner.id),e=>e.code==='40001');
+await assert.rejects(postBoardMentionUpdate(owner,lifecycleBoard,lifecycleItem,randomUUID(),'Denied recipient',null,[],[randomUUID()],signs.owner.id),e=>e.code==='42501');
+const mr=await postBoardMentionReply(owner,lifecycleBoard,lifecycleItem,mentioned.id,randomUUID(),'Mention reply',[signs.viewer.id],signs.owner.id);
+assert.deepEqual(mr.reply.mentions,[{id:signs.viewer.id,label:'Fixture Viewer'}]);
+assert.equal((await loadBoardMentionThread(viewer,lifecycleBoard,lifecycleItem,mentioned.id)).replies[0].mentions[0].id,signs.viewer.id);
+const inbox=await getInbox(viewer);assert.equal(inbox.unread,2);assert.equal((await getInbox(owner)).unread,0);
+const replyNotification=inbox.items.find(x=>x.replyId===mr.reply.id);
+const target=await loadBoardMentionTarget(viewer,lifecycleBoard,lifecycleItem,mentioned.id,replyNotification.id);
+assert.equal(target.focusReply.id,mr.reply.id);
+await assert.rejects(loadBoardMentionTarget(owner,lifecycleBoard,lifecycleItem,mentioned.id,replyNotification.id),e=>e.code==='42501');
+await assert.rejects(owner.rpc('wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:replyNotification.id},{retryUnauthorized:false}),e=>e.code==='42501');
+assert.equal(await viewer.rpc('wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:replyNotification.id},{retryUnauthorized:false}),replyNotification.id);
+assert.equal((await getInbox(viewer)).unread,1);
+const mc=await owner.rpc('wm_group_operation_v1',{p_board_id:lifecycleBoard,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null},{retryUnauthorized:false});
+const mcItems=JSON.parse(sqlValue("SELECT json_agg(id) FROM public.work_board_items WHERE group_id="+uuid(mc.groupId)+";"));
+const mcUpdate=(await loadBoardMentionHistory(viewer,lifecycleBoard,mcItems[0])).updates.find(x=>x.body==='Mention root');
+assert.equal(mcUpdate.mentions[0].id,signs.viewer.id);
+assert.equal((await loadBoardMentionThread(viewer,lifecycleBoard,mcItems[0],mcUpdate.id)).replies[0].mentions[0].id,signs.viewer.id);
+assert.equal((await getInbox(viewer)).items.length,2,'Copy must not send mention notifications');
+// Revocation and restoration are disposable-only; no stale inbox leakage.
+psql("DELETE FROM public.work_board_members WHERE board_id="+uuid(lifecycleBoard)+" AND user_id="+uuid(signs.viewer.id)+";");
+assert.equal((await getInbox(viewer)).items.length,0);
+psql("INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(lifecycleBoard)+","+uuid(signs.viewer.id)+",'viewer');");
+assert.equal((await getInbox(viewer)).items.length,2);
+console.log('BOARD_MENTIONS_SQL_PASS '+JSON.stringify({directory:true,oneRootReplay:true,reply:true,recipientOnly:true,read:true,copyNoNotification:true,revocation:true}));
+const mentionBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(mentionBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   let directories=0,posts=0;
+   page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_mention_directory_v1'))directories++;if(path.endsWith('/wm_board_update_post_mentions_v1'))posts++;});
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer'),composer=drawer.getByRole('form',{name:'New update'});
+   await composer.getByRole('button',{name:'Mention someone'}).waitFor();assert.equal(directories,0);
+   await composer.getByRole('textbox',{name:'Write an update'}).fill('Mention '+width+' '+theme+' @');
+   await composer.getByRole('button',{name:'@Fixture Viewer',exact:true}).click();
+   await composer.getByRole('group',{name:'Mention Board member'}).waitFor({state:'hidden'});
+   await composer.getByRole('button',{name:'Post update'}).click();
+   await drawer.locator('.bu-card').first().getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor();
+   expectedUpdates++;assert.equal(posts,1);assert.equal(directories,1);
+   assert.equal((await loadBoardMentionHistory(viewer,boardId,itemId)).totalCount,String(expectedUpdates));
+   console.log('BOARD_MENTIONS_SIGNED_PASS '+JSON.stringify({width,theme,posts,directories}));
+  }finally{await signed.context.close();}
+ }
+ const newest=(await getInbox(viewer)).items[0];
+ const recipientSession=await openSignedTeamBoard(mentionBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
+ try{
+  const {page}=recipientSession;
+  await page.locator('[data-aps-monday-notifications]').click();
+  const notification=page.locator('[data-notification-open="boards:'+newest.id+'"]');
+  await notification.waitFor({timeout:15000});await notification.click();
+  const drawer=page.locator('.board-updates-drawer');
+  await drawer.locator('.bu-mention-focus').getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor({timeout:15000});
+  console.log('BOARD_MENTION_NOTIFICATION_TARGET_PASS');
+ }finally{await recipientSession.context.close();}
+ assert.equal((await getInbox(viewer)).items.length,6);
+ assert.equal(digest(await download()),digest(file));
+ console.log('BOARD_MENTIONS_PERSISTENCE_PASS '+JSON.stringify({visibleNotifications:6,rootCount:expectedUpdates,legacyBytes:true}));
+}finally{await mentionBrowser.close();}

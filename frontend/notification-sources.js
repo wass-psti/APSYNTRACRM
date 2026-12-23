@@ -366,6 +366,22 @@ export function createNotificationSources({
     return {items, unreadCount: requireCount(inbox.unread, "FuelTrans unread count"), pendingCount: 0};
   }
 
+  async function loadBoardMentions(){
+    current();let inbox;
+    try{inbox=await api.rpc('wm_board_update_mentions_inbox_v1',{p_workspace_id:workspaceId});}
+    catch(error){if(error?.code==='PGRST202'||error?.status===404)return null;throw error;}
+    current();
+    if(inbox?.workspaceId!==workspaceId||inbox.userId!==userId||!Array.isArray(inbox.items)||inbox.items.length>50)throw Error('Board mention inbox scope is invalid.');
+    const ids=new Set(),items=inbox.items.map(row=>{
+      if(!isWorkspaceId(row?.id)||ids.has(row.id)||!isWorkspaceId(row.boardId)||!isWorkspaceId(row.itemId)||!(/^[1-9][0-9]{0,18}$/.test(row.updateId||''))||
+       !(row.replyId===null||isWorkspaceId(row.replyId))||!validDate(row.createdAt)||!(row.readAt===null||validDate(row.readAt))||typeof row.boardName!=='string'||typeof row.itemTitle!=='string')throw Error('Invalid Board mention.');
+      ids.add(row.id);
+      return notification('boards',row.id,{kind:'mention',title:'Mentioned in a Board update',message:row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
+       href:'#/boards/'+row.boardId+'/items',metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,replyId:row.replyId}});
+    });
+    return {items,unreadCount:requireCount(inbox.unread,'Board mentions unread count'),pendingCount:0};
+  }
+
   async function loadTradeLink(){
     current();
     if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID)return null;
@@ -385,12 +401,13 @@ export function createNotificationSources({
       ["chatroom", loadChatroom],
       ['tradelink',loadTradeLink],
       ['fueltrans',loadFuelTrans],
+      ['boards',loadBoardMentions],
     ];
 
     const results = (await Promise.all(definitions.map(async ([source, load]) => {
       try {
         const value = await load();
-        if((source==='tradelink'||source==='fueltrans')&&value===null)return null;
+        if((source==='tradelink'||source==='fueltrans'||source==='boards')&&value===null)return null;
         const status = value.status === "skipped" ? "skipped" : "success";
         return {
           source,
@@ -473,6 +490,10 @@ export function createNotificationSources({
     } else if (item.source === "fueltrans") {
       receipt = await api.rpc("fueltrans_notification_read_v1", {p_workspace_id: workspaceId, p_id: item.sourceId});
       if (receipt !== item.sourceId) throw new Error("FuelTrans receipt mismatch.");
+    } else if (item.source === 'boards') {
+      if(!isWorkspaceId(item.sourceId))throw Error('Invalid mention receipt reference.');
+      receipt=await api.rpc('wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false});
+      if(receipt!==item.sourceId)throw Error('Board mention receipt mismatch.');
     } else if (item.source === 'tradelink') {
       throw new Error('TradeLink approvals are action-required items and do not have an unread state.');
     } else if (item.source === "timetracker") {

@@ -133,7 +133,7 @@ function stableRequestValue(value){
 // never broadcast invalidations or cache completed permission decisions.
 // Unknown RPCs remain conservative: invalidate locally before execution.
 const BOARD_READ_RPC=new Set([
- 'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_update_thread_page_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_item_id_read',
+ 'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_item_id_read',
  'wm_get_board_shell','wm_get_board_items_page',
  'wm_auth_access_context','work_board_access','wm_list_boards',
  'native_application_board_context','native_fund_tracker_context','tl03_board_projection','tl03_native_activity',
@@ -199,6 +199,7 @@ const BOARD_READ_RPC=new Set([
 // can silently miss full RPC names, preventing successful writes from
 // publishing cross-window invalidation hints.
 const BOARD_MUTATION_RPC=new Set([
+ 'wm_board_update_post_mentions_v1',
  'wm_r142_item_update_post_v1','wm_board_subitems_mutate_v1','wm_group_operation_v1','wm_r142_group_appearance_v1','wm_board_column_description','wm_board_item_id_configure',
  // Core board structure, item and import writes.
  'wm_add_board_group','wm_add_board_item','wm_create_board','wm_create_board_configured',
@@ -250,7 +251,7 @@ const BOARD_MUTATION_RPC=new Set([
 // Domain writes outside the board data model must not flush unrelated board
 // snapshots or publish board mutation broadcasts.
 const DOMAIN_MUTATION_RPC=new Set([
- 'wm_board_update_reply_post_v1','wm_board_update_reaction_set_v1','wm_board_update_seen_batch_v1',
+ 'wm_board_update_reply_post_v1','wm_board_update_reaction_set_v1','wm_board_update_seen_batch_v1','wm_board_update_reply_mentions_v1','wm_board_update_mention_read_v1',
  'apsyntra_org_teams_change','frt_update_company_profile_v2',
  'mrh_capture_forex_board_fx','mrh_capture_latest_fx','mrh_procurement_apply',
  // This catalog RPC lazily initializes the existing department catalog.

@@ -8,6 +8,7 @@ export const SOURCE_LABELS = Object.freeze({
   chatroom: "Chatroom",
   fueltrans: "FuelTrans Support",
   tradelink: 'TradeLink',
+  boards: 'Boards',
 });
 
 function escapeHtml(value) {
@@ -62,6 +63,7 @@ const sourceIcons = {
   chatroom: "message-circle",
   fueltrans: "ticket",
   tradelink: "link",
+  boards: "message-circle",
 };
 function icon(name) {
   return '<svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">' + lucideMarkup(name) + '</svg>';
@@ -156,7 +158,7 @@ export function renderNotificationInbox(snapshot, {
       '</span></div>'
     : "";
   const sourceStatus = renderSourceStatus(snapshot.sources);
-  const separateActivity = '<p class="aps-monday-notification-hint">Fund Tracker alerts and board activity remain in their existing application views. They are not recipient-specific unread notifications and do not contribute to this badge.</p>';
+  const separateActivity = '<p class="aps-monday-notification-hint">Fund Tracker alerts and general board activity remain in their existing application views. They are not recipient-specific unread notifications and do not contribute to this badge.</p>';
 
   const available = Array.isArray(snapshot.sources) ? snapshot.sources.filter(row => row.status === "success").length : 0;
   const health = '<details class="aps-source-health"><summary>Application status' +

@@ -24,11 +24,23 @@ function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
+let mentionMode=false,mentionCalls=0,mentionPosts=0;
+const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
 let socialMode=false,threadReads=0,replyWrites=0,replyCommits=0,replyReceipt=null,reactWrites=0,seenBatches=[];
 const summary={replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false};
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
  rpc:async(name,args)=>{if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
+ if(name==='wm_board_item_updates_page_v5'){
+  if(!mentionMode)throw Object.assign(Error('rolling mentions migration'),{code:'PGRST202'});
+  reads++;return {boardId,itemId,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,mentionsEnabled:true,canPost:state.edit,hasMore:history.length>50,totalCount:String(history.length),updates:history.slice(0,50).map(row=>({...row,mentions:row.mentions||[],social:row.id===history[0].id?summary:{replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false}}))};
+ }
+ if(name==='wm_board_update_thread_page_v2')throw Object.assign(Error('rolling mention thread'),{code:'PGRST202'});
+ if(name==='wm_board_update_mention_directory_v1'){mentionCalls++;return {boardId,itemId,people:[mentionPerson]};}
+ if(name==='wm_board_update_post_mentions_v1'){mentionPosts++;if(args.p_recipients.length!==1||args.p_recipients[0]!==mentionPerson.id)throw Error('Wrong recipient');
+  const row={boardId,itemId,id:'105',authorId:actorId,body:args.p_body,richContent:null,createdAt:'2026-12-23T06:00:00Z',updatedAt:'2026-12-23T06:00:00Z',attachments:[],mentions:[mentionPerson],social:summary};
+  history=[row,...history];return row;
+ }
  if(name==='wm_board_item_updates_page_v4'){
   if(!socialMode)throw Object.assign(Error('rolling M3 migration'),{code:'PGRST202'});
   reads++;return {boardId,itemId,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,canPost:state.edit,hasMore:history.length>50,totalCount:String(history.length),updates:history.slice(0,50).map(row=>({...row,social:row.id===history[0].id?summary:{replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false}}))};
@@ -83,7 +95,7 @@ ${countSource}
 ${drawerSource}
 window.fixture={state,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
- allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+ allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;});
 `;
@@ -229,6 +241,8 @@ try{
   await page.evaluate(()=>window.fixture.social());
   await trigger.click();const socialCard=dialog.locator('.bu-card').first();
   await socialCard.getByLabel('Show replies').waitFor();
+  await socialCard.locator('.bu-card-header').scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>window.fixture.socialStats().seenBatches.length>0);
   assert.equal((await page.evaluate(()=>window.fixture.socialStats())).threadReads,0);
   await socialCard.getByLabel('Show replies').click();await socialCard.getByText('No replies yet.').waitFor();
   const replyEditor=socialCard.getByRole('textbox',{name:'Write a reply'});
@@ -246,6 +260,17 @@ try{
   assert.ok(socialStats.seenBatches.length>0&&socialStats.seenBatches.every(batch=>batch.length<50));
   assert.ok(await socialCard.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
   console.log('BOARD_SOCIAL_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneReplyOnReplay:true,reaction:true,seenBatched:true}));
+  await dialog.getByRole('button',{name:'Close item updates'}).click();
+  await page.evaluate(()=>window.fixture.mentions());
+  await trigger.click();await dialog.getByRole('form',{name:'New update'}).getByRole('button',{name:'Mention someone'}).waitFor();
+  assert.equal((await page.evaluate(()=>window.fixture.mentionStats())).mentionCalls,0);
+  await editor.fill('Hello @');
+  await dialog.getByRole('button',{name:'@Fixture Recipient'}).click();
+  await dialog.getByLabel('Selected mentions').getByText('@Fixture Recipient').waitFor();
+  await post.click();
+  await dialog.locator('.bu-card').first().getByLabel('Mentioned people').getByText('@Fixture Recipient').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixture.mentionStats()),{mentionCalls:1,mentionPosts:1});
+  console.log('BOARD_MENTIONS_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,explicitRecipient:true,oneDirectory:true,onePost:true}));
   assert.deepEqual(errors,[]);
   console.log('BOARD_FILE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,attachmentOnly:true,oneCommitOnReplay:true,byteExact:true}));
   console.log('BOARD_RICH_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneLazyModule:true,checklist:true,failedDraft:true}));

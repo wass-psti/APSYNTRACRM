@@ -20,6 +20,7 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
     async rpc(name, args) {
       calls.push({ name, args });
       if(name==='fueltrans_notification_inbox_v1')return null;
+      if(name==='wm_board_update_mentions_inbox_v1')throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
       if (name === "chatroom_list_conversations_v1") {
         return {
           workspaceId,
@@ -363,4 +364,20 @@ test("FuelTrans bell uses recipient scope, creator, ticket route and signed rece
  assert.equal(await f.sources.markRead(item),ORDER_NOTIFICATION_ID);
  inbox.userId=OTHER_WORKSPACE;
  await assert.rejects(f.sources.loadFuelTrans(),/scope/);
+});
+
+test('Board mentions contribute authoritative unread count and use exact signed recipient receipt',async()=>{
+ const f=fixture(),ws=WORK_MANAGEMENT_WORKSPACE_ID,rpc=f.api.rpc;
+ const inbox={workspaceId:ws,userId:USER,unread:2,items:[{id:ORDER_NOTIFICATION_ID,createdAt:AT,readAt:null,updateId:'9007199254740993',replyId:null,boardId:ORDER_ID,itemId:THREAD_ID,boardName:'IT',itemTitle:'Task'}]};
+ f.api.rpc=async(name,args)=>{
+  if(name==='wm_board_update_mentions_inbox_v1'){assert.deepEqual(args,{p_workspace_id:ws});return inbox;}
+  if(name==='wm_board_update_mention_read_v1'){assert.deepEqual(args,{p_workspace_id:ws,p_id:ORDER_NOTIFICATION_ID});return args.p_id;}
+  return rpc(name,args);
+ };
+ const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}}),item=result.items.find(i=>i.source==='boards');
+ assert.equal(item.href,'#/boards/'+ORDER_ID+'/items');assert.equal(item.metadata.updateId,'9007199254740993');assert.equal(item.isUnread,true);
+ assert.equal(result.sources.find(s=>s.source==='boards').unreadCount,2);
+ assert.equal(await f.sources.markRead(item),ORDER_NOTIFICATION_ID);
+ inbox.userId=OTHER_WORKSPACE;
+ assert.ok((await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}})).failedSources.includes('boards'));
 });
