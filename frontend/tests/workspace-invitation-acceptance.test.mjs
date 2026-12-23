@@ -114,6 +114,6 @@ test('SPA integrates sanitized route and signed acceptance while backend retains
  assert.match(app,/await workspaceInvitationAcceptanceClient\.accept\(pendingInvitation\.token\)/);
  assert.match(app,/invitationAcceptanceStatus='accepted'/);
  assert.match(app,/try\{await refreshWorkspace\(\);\}catch/);
- assert.match(app,/pendingInvitation\?\.status==='ready'\?'#\/invitations\/accept':routeHome/);
+ assert.match(app,/pendingInvitation\?\.status==='ready'\?'#\/invitations\/accept':sharedUpdateHash\|\|routeHome/);
  assert.doesNotMatch(readFileSync('frontend/workspace-invitation-acceptance.js','utf8'),/localStorage|sessionStorage|service_role/);
 });

@@ -3884,3 +3884,31 @@ body>.board-updates-backdrop.bu-expanded>.board-updates-drawer{width:min(1200px,
 .board-updates-drawer .bu-mention-picker p{color:var(--bu-muted);font-size:13px}
 .board-updates-drawer .bu-mention-focus{border:1px solid var(--bu-accent);padding:12px;border-radius:8px}
 @media(max-width:720px){.board-updates-drawer .bu-mention-picker li button,.board-updates-drawer .bu-mention-labels button{min-height:44px}}
+
+/* CP-BOARD-UPDATES-04: compact, accessible per-update action menu. */
+.board-updates-drawer .bu-card{position:relative;}
+.board-updates-drawer .bu-card:has(.bu-management){padding-top:16px;}
+.board-updates-drawer .bu-card:has(.bu-management) .bu-card-header{padding-right:92px;}
+.board-updates-drawer .bu-management{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:4px;z-index:2;}
+.board-updates-drawer .bu-management:has(.bu-management-menu){z-index:5;}
+.board-updates-drawer .bu-card:has(.bu-management-menu){z-index:3;}
+.board-updates-drawer .bu-management-meta{display:flex;align-items:center;gap:5px;color:var(--bu-muted);font-size:11px;}
+.board-updates-drawer .bu-management-meta span{display:inline-flex;align-items:center;gap:3px;}
+.board-updates-drawer .bu-management-trigger{width:36px;height:36px;padding:0;}
+.board-updates-drawer .bu-management-menu{position:absolute;right:0;top:100%;width:195px;max-width:calc(100vw - 48px);padding:5px;display:grid;gap:2px;background:var(--bu-bg);border:1px solid var(--bu-line);border-radius:8px;box-shadow:0 8px 24px #0002;}
+.board-updates-drawer .bu-management-menu button{display:flex;align-items:center;gap:9px;min-height:36px;border:0;background:transparent;text-align:left;padding:7px 9px;border-radius:5px;color:var(--bu-ink);font:inherit;font-size:13px;cursor:pointer;}
+.board-updates-drawer .bu-management-menu button:hover,.board-updates-drawer .bu-management-menu button:focus-visible{background:var(--bu-hover);}
+.board-updates-drawer .bu-management-danger{color:#b42318!important;}
+html[data-aps-monday-theme="dark"] .board-updates-drawer .bu-management-danger{color:#ff9b93!important;}
+.board-updates-drawer .bu-edit-form,.board-updates-drawer .bu-delete-confirm{border:1px solid var(--bu-line);border-radius:8px;padding:10px;margin-top:12px;display:grid;gap:8px;}
+.board-updates-drawer .bu-edit-form textarea,.board-updates-drawer .bu-copy-link{width:100%;box-sizing:border-box;min-width:0;color:var(--bu-ink);background:var(--bu-bg);border:1px solid var(--bu-line);border-radius:6px;padding:8px;font:inherit;}
+.board-updates-drawer .bu-edit-form textarea{min-height:96px;resize:vertical;}
+.board-updates-drawer .bu-management-footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;}
+.board-updates-drawer .bu-delete-confirm p{margin:0;font-size:13px;color:var(--bu-muted);}
+.board-updates-drawer .bu-history-filter{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0;}
+.board-updates-drawer .bu-history-filter button[aria-pressed="true"]{background:var(--bu-hover);font-weight:650;}
+@media(max-width:600px){
+ .board-updates-drawer .bu-management-trigger{width:44px;height:44px;}
+ .board-updates-drawer .bu-management-menu button{min-height:44px;}
+ .board-updates-drawer .bu-card:has(.bu-management) .bu-card-header{padding-right:96px;}
+}

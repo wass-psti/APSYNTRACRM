@@ -24,13 +24,29 @@ function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
-let mentionMode=false,mentionCalls=0,mentionPosts=0;
+let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
 const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
 let socialMode=false,threadReads=0,replyWrites=0,replyCommits=0,replyReceipt=null,reactWrites=0,seenBatches=[];
 const summary={replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false};
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
  rpc:async(name,args)=>{if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
+ if(name==='wm_board_item_updates_page_v6'){
+  if(!managementMode)throw Object.assign(Error('rolling M4 migration'),{code:'PGRST202'});
+  const decorate=row=>({...row,management:{pinned:row.id===pinId,bookmarked:bookmarks.has(row.id),canEdit:state.edit&&row.authorId===actorId,canDelete:state.edit,canPin:state.edit},mentions:row.mentions||[],social:summary});
+  const eligible=history.filter(row=>(!args.p_saved_only||bookmarks.has(row.id))&&(!args.p_before_id||Number(row.id)<Number(args.p_before_id)));
+  return {boardId,itemId,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,mentionsEnabled:true,managementEnabled:true,savedOnly:args.p_saved_only,canPost:state.edit,hasMore:eligible.length>50,totalCount:String(history.length),updates:eligible.slice(0,50).map(decorate),pinnedUpdate:!args.p_saved_only&&!args.p_before_id&&pinId?decorate(history.find(row=>row.id===pinId)):null};
+ }
+ if(name==='wm_board_update_manage_v1'){
+  managementCalls++;const row=history.find(row=>row.id===args.p_update_id);
+  if(!row&&args.p_action==='delete')return {boardId,itemId,id:args.p_update_id,deleted:true};
+  if(args.p_action==='edit'&&row.body!==args.p_body){row.body=args.p_body;row.richContent=args.p_rich_content;row.updatedAt='2026-12-23T08:01:00Z';managementCommits++;}
+  if(args.p_action==='pin'&&((pinId===row.id)!==args.p_desired)){pinId=args.p_desired?row.id:null;managementCommits++;}
+  if(args.p_action==='bookmark'&&(bookmarks.has(row.id)!==args.p_desired)){if(args.p_desired)bookmarks.add(row.id);else bookmarks.delete(row.id);managementCommits++;}
+  if(args.p_action==='delete'){history=history.filter(x=>x!==row);bookmarks.delete(row.id);if(pinId===row.id)pinId=null;managementCommits++;return {boardId,itemId,id:row.id,deleted:true};}
+  if(loseManagement){loseManagement=false;throw Error('Lost management response');}
+  return {...row,mentions:row.mentions||[],social:summary,management:{pinned:pinId===row.id,bookmarked:bookmarks.has(row.id),canEdit:state.edit,canDelete:state.edit,canPin:state.edit}};
+ }
  if(name==='wm_board_item_updates_page_v5'){
   if(!mentionMode)throw Object.assign(Error('rolling mentions migration'),{code:'PGRST202'});
   reads++;return {boardId,itemId,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,mentionsEnabled:true,canPost:state.edit,hasMore:history.length>50,totalCount:String(history.length),updates:history.slice(0,50).map(row=>({...row,mentions:row.mentions||[],social:row.id===history[0].id?summary:{replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false}}))};
@@ -95,7 +111,7 @@ ${countSource}
 ${drawerSource}
 window.fixture={state,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
- allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+ allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;});
 `;
@@ -271,6 +287,37 @@ try{
   await dialog.locator('.bu-card').first().getByLabel('Mentioned people').getByText('@Fixture Recipient').waitFor();
   assert.deepEqual(await page.evaluate(()=>window.fixture.mentionStats()),{mentionCalls:1,mentionPosts:1});
   console.log('BOARD_MENTIONS_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,explicitRecipient:true,oneDirectory:true,onePost:true}));
+  await dialog.getByRole('button',{name:'Close item updates'}).click();
+  await page.evaluate(()=>window.fixture.manageMode());
+  await trigger.click();
+  const managedCard=dialog.locator('.bu-card').first();
+  await managedCard.getByLabel('Update actions',{exact:true}).click();
+  await managedCard.getByRole('button',{name:'Edit update',exact:true}).click();
+  const editBox=managedCard.getByRole('textbox',{name:'Edit update text'});
+  await editBox.fill('Edited in '+width+' '+theme);
+  await page.evaluate(()=>window.fixture.loseManagement());
+  await managedCard.getByRole('button',{name:'Save update'}).click();
+  await managedCard.getByText(/Change not confirmed/).waitFor();
+  assert.equal(await editBox.inputValue(),'Edited in '+width+' '+theme);
+  await managedCard.getByRole('button',{name:'Save update'}).click();
+  const edited=dialog.locator('.bu-card').filter({has:page.getByText('Edited in '+width+' '+theme,{exact:true})});
+  await edited.getByText('Update saved.').waitFor();
+  await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Pin update',exact:true}).click();
+  await edited.getByText('Update pinned.').waitFor();
+  await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Bookmark update',exact:true}).click();
+  await edited.getByText('Update bookmarked.').waitFor();
+  await dialog.getByRole('button',{name:'Bookmarked updates',exact:true}).click();
+  await edited.getByLabel('Update actions',{exact:true}).waitFor();
+  assert.equal(await dialog.locator('.bu-card').count(),1);
+  await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Delete update',exact:true}).click();
+  await edited.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.equal(await edited.count(),1);
+  await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Delete update',exact:true}).click();
+  await edited.getByRole('button',{name:'Delete permanently',exact:true}).click();
+  await dialog.getByText('No bookmarked updates').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixture.managementStats()),{managementCalls:5,managementCommits:4});
+  assert.ok(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  console.log('BOARD_MANAGEMENT_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,editReplay:true,pin:true,bookmark:true,delete:true}));
   assert.deepEqual(errors,[]);
   console.log('BOARD_FILE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,attachmentOnly:true,oneCommitOnReplay:true,byteExact:true}));
   console.log('BOARD_RICH_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneLazyModule:true,checklist:true,failedDraft:true}));

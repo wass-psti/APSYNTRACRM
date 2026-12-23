@@ -829,3 +829,168 @@ try{
  assert.equal(digest(await download()),digest(file));
  console.log('BOARD_MENTIONS_PERSISTENCE_PASS '+JSON.stringify({visibleNotifications:8,rootCount:expectedUpdates,legacyBytes:true}));
 }finally{await mentionBrowser.close();}
+
+// M4 management, on the same disposable signed database after the M3 gates.
+const deleteSource=await readFile('supabase/migrations/20260922141400_stage_g_m50_rich_item_workspace_file_recovery.sql','utf8');
+const deleteStart=deleteSource.indexOf('create or replace function public.wm_delete_board_item_update(');
+const deleteEnd=deleteSource.indexOf('create or replace function public.wm_register_board_item_file(',deleteStart);
+assert.ok(deleteStart>=0&&deleteEnd>deleteStart);
+psql(deleteSource.slice(deleteStart,deleteEnd));
+const manageMigration=await readFile('supabase/migrations/20261223214134_cp_board_updates_04.sql','utf8');
+psql(manageMigration+"\nNOTIFY pgrst, 'reload schema';");
+const {loadManagedUpdateHistory,loadManagedUpdateTarget,manageBoardUpdate,boardUpdateLinkHash}=await import('../frontend/board/collaboration/board-update-management.js');
+let managementReady=false;
+for(let attempt=0;attempt<40;attempt++){
+ try{
+  const raw=await request('/rest/v1/rpc/wm_board_item_updates_page_v6',{token:signs.viewer.token,data:{p_board_id:boardId,p_item_id:itemId,p_before_at:null,p_before_id:null,p_saved_only:false}});
+  assert.equal(raw.managementEnabled,true);managementReady=true;break;
+ }catch(error){if(error.code!=='PGRST202')throw error;await new Promise(r=>setTimeout(r,250));}
+}
+assert.equal(managementReady,true);
+// A genuine third signed editor may edit/delete their own update only;
+// the established Board manager may delete it but not rewrite its author.
+const editorEmail='boards-editor-'+randomUUID()+'@example.com',editorPassword='Fixture!'+randomUUID();
+const editorAccount=await request('/auth/v1/admin/users',{key:admin,data:{email:editorEmail,password:editorPassword,email_confirm:true}});
+const editorAuth=await request('/auth/v1/token?grant_type=password',{data:{email:editorEmail,password:editorPassword}});
+const editorSigner={id:editorAccount.id,token:editorAuth.access_token,email:editorEmail,password:editorPassword};
+psql("INSERT INTO public.profiles(id,display_name) VALUES ("+uuid(editorSigner.id)+",'Fixture Editor'); INSERT INTO public.workspace_members(workspace_id,user_id) VALUES ("+uuid(workspaceId)+","+uuid(editorSigner.id)+"); INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(boardId)+","+uuid(editorSigner.id)+",'editor');");
+const editorApi=apiFor(editorSigner);
+const editorRoot=await editorApi.rpc('wm_r142_item_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:'Editor ownership proof'},{retryUnauthorized:false});
+const ownEditor=await loadManagedUpdateTarget(editorApi,boardId,itemId,editorRoot.id);
+const editorEdited=await manageBoardUpdate(editorApi,boardId,itemId,ownEditor,'edit',{body:'Editor corrected proof'});
+const managerTarget=await loadManagedUpdateTarget(owner,boardId,itemId,editorRoot.id);
+assert.equal(managerTarget.management.canEdit,false);assert.equal(managerTarget.management.canDelete,true);
+await assert.rejects(manageBoardUpdate(owner,boardId,itemId,managerTarget,'edit',{body:'Unauthorized rewrite'}),e=>e.code==='42501');
+await manageBoardUpdate(owner,boardId,itemId,managerTarget,'delete');
+assert.equal(editorEdited.body,'Editor corrected proof');
+
+const oldestId=sqlValue("SELECT id::text FROM public.work_board_item_updates WHERE board_id="+uuid(boardId)+" AND item_id="+uuid(itemId)+" ORDER BY created_at,id LIMIT 1;");
+const old=await loadManagedUpdateTarget(owner,boardId,itemId,oldestId);
+assert.ok(!(await loadManagedUpdateHistory(owner,boardId,itemId)).updates.some(row=>row.id===old.id),'Old update must be outside first page');
+const editCount=()=>Number(sqlValue("SELECT count(*) FROM private.fixture_events WHERE action='item.update_edited';"));
+const editBefore=editCount();
+const editedRoot=await manageBoardUpdate(owner,boardId,itemId,old,'edit',{body:'Old update edited'});
+assert.equal(editedRoot.body,'Old update edited');
+assert.equal((await manageBoardUpdate(owner,boardId,itemId,old,'edit',{body:'Old update edited'})).body,editedRoot.body);
+assert.equal(editCount(),editBefore+1);
+await assert.rejects(manageBoardUpdate(owner,boardId,itemId,old,'edit',{body:'Stale overwrite'}),e=>e.code==='40001');
+await assert.rejects(manageBoardUpdate(viewer,boardId,itemId,editedRoot,'edit',{body:'Denied'}),e=>e.code==='42501');
+await assert.rejects(manageBoardUpdate(viewer,boardId,itemId,editedRoot,'pin',{desired:true}),e=>e.code==='42501');
+await assert.rejects(manageBoardUpdate(viewer,boardId,itemId,editedRoot,'delete'),e=>e.code==='42501');
+await assert.rejects(manageBoardUpdate(editorApi,boardId,itemId,editedRoot,'delete'),e=>e.code==='42501');
+const pinCount=()=>Number(sqlValue("SELECT count(*) FROM private.fixture_events WHERE action='item.update_pin_changed';"));
+const pinBefore=pinCount();
+const pinned=await manageBoardUpdate(owner,boardId,itemId,editedRoot,'pin',{desired:true});
+await manageBoardUpdate(owner,boardId,itemId,pinned,'pin',{desired:true});
+assert.equal(pinCount(),pinBefore+1);
+assert.equal((await loadManagedUpdateHistory(viewer,boardId,itemId)).pinnedUpdate.id,old.id);
+const other=(await loadManagedUpdateHistory(owner,boardId,itemId)).updates[0];
+await manageBoardUpdate(owner,boardId,itemId,other,'pin',{desired:true});
+assert.equal((await loadManagedUpdateTarget(owner,boardId,itemId,old.id)).management.pinned,false);
+await manageBoardUpdate(owner,boardId,itemId,other,'pin',{desired:false});
+assert.equal((await loadManagedUpdateHistory(viewer,boardId,itemId)).pinnedUpdate,null);
+await manageBoardUpdate(viewer,boardId,itemId,editedRoot,'bookmark',{desired:true});
+await manageBoardUpdate(viewer,boardId,itemId,editedRoot,'bookmark',{desired:true});
+assert.equal((await loadManagedUpdateHistory(viewer,boardId,itemId,null,true)).updates[0].id,old.id);
+assert.equal((await loadManagedUpdateHistory(owner,boardId,itemId,null,true)).updates.length,0);
+assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_update_bookmarks_v1 WHERE update_id="+old.id+";")),1);
+await manageBoardUpdate(viewer,boardId,itemId,editedRoot,'bookmark',{desired:false});
+assert.equal((await loadManagedUpdateHistory(viewer,boardId,itemId,null,true)).updates.length,0);
+// Rich edit must retain its document, recipients, replies and exact file bytes.
+const oldRich=await loadManagedUpdateTarget(owner,lifecycleBoard,lifecycleItem,richMention.id);
+const revisedRich={version:1,plainText:'Reformatted proof',document:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Reformatted proof',marks:[{type:'bold'}]}]}]}};
+const revised=await manageBoardUpdate(owner,lifecycleBoard,lifecycleItem,oldRich,'edit',{draft:revisedRich});
+assert.deepEqual(revised.richContent.document,revisedRich.document);assert.deepEqual(revised.mentions,oldRich.mentions);
+const oldFile=await loadManagedUpdateTarget(owner,boardId,itemId,mentionedFile.id);
+const editedFile=await manageBoardUpdate(owner,boardId,itemId,oldFile,'edit',{body:'Attachment proof edited'});
+assert.deepEqual(editedFile.attachments,oldFile.attachments);assert.deepEqual(editedFile.mentions,oldFile.mentions);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+mentionFilePath,{token:signs.viewer.token,raw:true})),receiptFile.sha256);
+const deleteCount=()=>Number(sqlValue("SELECT count(*) FROM private.fixture_events WHERE action='item.update_deleted';"));
+const deleteBefore=deleteCount();
+await manageBoardUpdate(owner,boardId,itemId,editedFile,'delete');
+await manageBoardUpdate(owner,boardId,itemId,editedFile,'delete');
+assert.equal(deleteCount(),deleteBefore+1);
+expectedUpdates--;
+assert.equal((await loadManagedUpdateHistory(viewer,boardId,itemId)).totalCount,String(expectedUpdates));
+await assert.rejects(loadManagedUpdateTarget(viewer,boardId,itemId,editedFile.id),e=>e.code==='42501');
+await assert.rejects(postBoardMentionUpdate(owner,boardId,itemId,mentionFileRequest,'',null,[mentionFile],[signs.viewer.id],signs.owner.id),e=>['40001','23505'].includes(e.code));
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+mentionFilePath,{token:signs.viewer.token,raw:true})),receiptFile.sha256);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_files WHERE storage_path="+quote(mentionFilePath)+" AND update_id IS NULL;")),1);
+const deletedRequest=randomUUID();
+const deletedRoot=await postBoardMentionUpdate(owner,boardId,itemId,deletedRequest,'Plain replay proof',null,[],[signs.viewer.id],signs.owner.id);
+const deletedManaged=await loadManagedUpdateTarget(owner,boardId,itemId,deletedRoot.id);
+await manageBoardUpdate(owner,boardId,itemId,deletedManaged,'delete');
+await assert.rejects(postBoardMentionUpdate(owner,boardId,itemId,deletedRequest,'Plain replay proof',null,[],[signs.viewer.id],signs.owner.id),e=>e.code==='40001');
+assert.equal((await loadManagedUpdateHistory(viewer,boardId,itemId)).totalCount,String(expectedUpdates));
+
+// Bookmarks must not make ordinary group copy or move fail.
+const bookmarkRoot=await loadManagedUpdateTarget(viewer,lifecycleBoard,lifecycleItem,mentioned.id);
+await manageBoardUpdate(viewer,lifecycleBoard,lifecycleItem,bookmarkRoot,'bookmark',{desired:true});
+const m4Copy=await owner.rpc('wm_group_operation_v1',{p_board_id:lifecycleBoard,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null},{retryUnauthorized:false});
+const m4CopyItems=JSON.parse(sqlValue("SELECT json_agg(id) FROM public.work_board_items WHERE group_id="+uuid(m4Copy.groupId)+";"));
+assert.equal((await loadManagedUpdateHistory(viewer,lifecycleBoard,m4CopyItems[0],null,true)).updates.length,0);
+psql("DELETE FROM public.work_board_members WHERE board_id="+uuid(lifecycleBoard)+" AND user_id="+uuid(signs.viewer.id)+";");
+await assert.rejects(loadManagedUpdateTarget(viewer,lifecycleBoard,lifecycleItem,mentioned.id),e=>e.code==='42501');
+await assert.rejects(manageBoardUpdate(viewer,lifecycleBoard,lifecycleItem,bookmarkRoot,'bookmark',{desired:false}),e=>e.code==='42501');
+psql("INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(lifecycleBoard)+","+uuid(signs.viewer.id)+",'viewer');");
+assert.equal((await loadManagedUpdateHistory(viewer,lifecycleBoard,lifecycleItem,null,true)).updates[0].id,mentioned.id);
+console.log('BOARD_MANAGEMENT_SQL_PASS '+JSON.stringify({editorOwnership:true,managerDeletion:true,editReplay:true,staleDenied:true,viewerDenied:true,singlePin:true,privateBookmarks:true,rich:true,exactAttachmentBytes:true,deleteReplay:true,deletedPostReplayDenied:true,copyNoBookmark:true,revocation:true}));
+const managementBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(managementBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;
+   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const body='Management '+width+' '+theme;
+   // Share links resolve the exact old update outside the newest 50.
+   await page.evaluate(hash=>{location.hash=hash;},boardUpdateLinkHash(boardId,itemId,old.id));
+   const drawer=page.locator('.board-updates-drawer'),card=drawer.locator('.bu-mention-focus');
+   await card.getByLabel('Update actions',{exact:true}).waitFor({timeout:15000});
+   let writes=0;page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_board_update_manage_v1'))writes++;});
+   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Edit update',exact:true}).click();
+   await card.getByRole('textbox',{name:'Edit update text'}).fill(body);
+   await card.getByRole('button',{name:'Save update'}).click();await card.getByText(body,{exact:true}).waitFor();
+   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Pin update',exact:true}).click();await card.getByText('Update pinned.').waitFor();
+   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Bookmark update',exact:true}).click();await card.getByText('Update bookmarked.').waitFor();
+   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Copy update link',exact:true}).click();
+   await card.getByText(/Update link copied|Select and copy the link/).waitFor();
+   assert.equal(writes,3);
+   await drawer.getByRole('button',{name:'Close item updates'}).click();
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await drawer.getByRole('button',{name:'Bookmarked updates',exact:true}).click();
+   const current=drawer.locator('.bu-card').filter({has:page.getByText(body,{exact:true})});
+   await current.getByLabel('Update actions',{exact:true}).click();await current.getByRole('button',{name:'Remove bookmark',exact:true}).click();
+   await drawer.getByText('No bookmarked updates').waitFor();
+   await drawer.getByRole('button',{name:'All updates',exact:true}).click();
+   const pinCard=drawer.locator('.bu-card').first();await pinCard.getByText(body,{exact:true}).waitFor();
+   await pinCard.getByLabel('Update actions',{exact:true}).click();await pinCard.getByRole('button',{name:'Unpin update',exact:true}).click();
+   // Posting/deleting one new root demonstrates the actual UI and exact count.
+   await drawer.getByRole('textbox',{name:'Write an update'}).fill('Disposable deletion '+body);
+   await drawer.getByRole('button',{name:'Post update',exact:true}).click();
+   const removable=drawer.locator('.bu-card').filter({has:page.getByText('Disposable deletion '+body,{exact:true})});
+   await removable.getByLabel('Update actions',{exact:true}).click();await removable.getByRole('button',{name:'Delete update',exact:true}).click();
+   await removable.getByRole('button',{name:'Delete permanently',exact:true}).click();await removable.waitFor({state:'hidden'});
+   assert.equal((await loadManagedUpdateHistory(owner,boardId,itemId)).totalCount,String(expectedUpdates));
+   assert.equal((await loadManagedUpdateTarget(owner,boardId,itemId,old.id)).body,body);
+   assert.equal(writes,6);assert.ok(await drawer.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   console.log('BOARD_MANAGEMENT_SIGNED_PASS '+JSON.stringify({width,theme,exactDeepLink:true,writes,delete:true}));
+  }finally{await signed.context.close();}
+ }
+ for(const width of [1440,390]){
+  const signed=await openSignedTeamBoard(managementBrowser,{apiUrl,anon,account:signs.viewer,boardId,width,initialUpdateHash:boardUpdateLinkHash(boardId,itemId,old.id)});
+  try{
+   const {page}=signed;
+   const drawer=page.locator('.board-updates-drawer'),card=drawer.locator('.bu-mention-focus');
+   await card.getByLabel('Update actions',{exact:true}).click();
+   assert.equal(await card.getByRole('button',{name:'Edit update',exact:true}).count(),0);
+   assert.equal(await card.getByRole('button',{name:'Delete update',exact:true}).count(),0);
+   assert.equal(await card.getByRole('button',{name:'Pin update',exact:true}).count(),0);
+   await card.getByRole('button',{name:'Bookmark update',exact:true}).click();await card.getByText('Update bookmarked.').waitFor();
+   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Remove bookmark',exact:true}).click();await card.getByText('Bookmark removed.').waitFor();
+   console.log('BOARD_MANAGEMENT_VIEWER_PASS '+JSON.stringify({width,readOnly:true,privateBookmark:true}));
+  }finally{await signed.context.close();}
+ }
+ assert.equal(digest(await download()),digest(file));
+ console.log('BOARD_MANAGEMENT_PERSISTENCE_PASS '+JSON.stringify({rootCount:expectedUpdates,legacyBytes:true}));
+}finally{await managementBrowser.close();}

@@ -249,9 +249,10 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,102); // Adds one explicit signed root mention update mutation.
+ assert.equal(writes.length,103); // Includes the scoped M4 update management mutation.
+ assert.ok(writes.includes("wm_board_update_manage_v1"));
  assert.ok(writes.includes("wm_board_update_post_mentions_v1"));
- for(const name of ["wm_board_item_updates_page_v5","wm_board_update_thread_page_v2","wm_board_update_mention_directory_v1","wm_board_update_mentions_inbox_v1","wm_board_update_mention_target_v1"])assert.ok(reads.has(name));
+ for(const name of ["wm_board_item_updates_page_v5","wm_board_update_thread_page_v2","wm_board_update_mention_directory_v1","wm_board_update_mentions_inbox_v1","wm_board_update_mention_target_v1","wm_board_item_updates_page_v6","wm_board_update_target_v1"])assert.ok(reads.has(name));
  for(const name of ["wm_board_update_reply_mentions_v1","wm_board_update_mention_read_v1"]){assert.ok(names("DOMAIN_MUTATION_RPC").includes(name));assert.ok(!writes.includes(name)&&!reads.has(name));}
  for(const name of ['wm_r142_item_updates_read_v1','wm_board_subitems_read_v1'])assert.ok(reads.has(name));
  for(const name of ['wm_r142_item_update_post_v1','wm_board_subitems_mutate_v1'])assert.ok(writes.includes(name));

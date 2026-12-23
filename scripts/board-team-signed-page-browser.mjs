@@ -13,7 +13,7 @@ const mime={
  '.webp':'image/webp','.png':'image/png'
 };
 const mediaPath=/^frontend\/[a-zA-Z0-9/._-]+$/;
-export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null,delayCellResponseMs=0,delayUpdateReadMs=0,dropAttachmentReceipt=false}) {
+export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,width,workspaceId=null,delayCellResponseMs=0,delayUpdateReadMs=0,dropAttachmentReceipt=false,initialUpdateHash=null}) {
  assert.equal(apiUrl.origin,'http://127.0.0.1:54321');
  const context=await browser.newContext({viewport:{width,height:780},serviceWorkers:'block'});
  const page=await context.newPage();
@@ -71,7 +71,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
   return route.fulfill({contentType:mime[extname(path)]||'application/octet-stream',body:bytes});
  });
  try {
-  await page.goto(root,{waitUntil:'domcontentloaded'});
+  await page.goto(root+(initialUpdateHash||''),{waitUntil:'domcontentloaded'});
   await page.locator('#email').fill(account.email);
   await page.locator('#password').fill(account.password);
   const contextReply=page.waitForResponse(r=>r.url().startsWith(proxy+'/rest/v1/rpc/wm_auth_access_context')&&r.ok());
@@ -104,7 +104,7 @@ export async function openSignedTeamBoard(browser,{apiUrl,anon,account,boardId,w
    assert.equal(verified.user_id,account.id);
    assert.equal(verified.workspace_id,workspaceId);
   }
-  await page.evaluate(id=>{location.hash='#/boards/'+id;},boardId);
+  if(!initialUpdateHash)await page.evaluate(id=>{location.hash='#/boards/'+id;},boardId);
   await page.getByRole('button',{name:'Board information: Disposable Board'}).waitFor({timeout:15000});
   await page.waitForFunction(()=>document.head.querySelector('link[data-aps-board-team-theme]')?.sheet);
   for(const rpc of ['wm_get_board_shell','wm_get_board_items_page','work_board_access'])

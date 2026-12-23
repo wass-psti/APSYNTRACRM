@@ -6,9 +6,10 @@ import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNo
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
 import {BoardUpdateSocial,type SocialSummary,type SocialCallbacks,type UpdateReply} from "./BoardUpdateSocial";
+import {BoardUpdateManagement,type ManagementCallbacks,type ManagementState,type ManagementReceipt,type ManagementAction} from "./BoardUpdateManagement";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 type RichHost = {setDisabled(disabled: boolean): void; dispose(): void};
-export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[]; social?:SocialSummary;mentions?:MentionPerson[];focusReply?:UpdateReply|null };
+export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[]; social?:SocialSummary;mentions?:MentionPerson[];focusReply?:UpdateReply|null; management?:ManagementState };
 export type UpdateSnapshot = {
   status: "VERIFIED_READ" | "LOCKED";
   updates: UpdateEntry[];
@@ -20,6 +21,8 @@ export type UpdateSnapshot = {
   attachmentsEnabled?: boolean;
   socialEnabled?: boolean;
   mentionsEnabled?: boolean;
+  managementEnabled?: boolean;
+  pinnedUpdate?: UpdateEntry|null;
 };
 
 export type BoardUpdatesProps = {
@@ -32,8 +35,9 @@ export type BoardUpdatesProps = {
   mentionDirectory?:MentionDirectory;
   loadMentionTarget?:()=>Promise<UpdateEntry>;
   postMention?:(body:string,draft:BoardUpdateDocument|null,requestId:string,ids:string[])=>Promise<UpdateEntry>;
-  load: () => Promise<UpdateSnapshot>;
-  loadMore: (before: UpdateEntry) => Promise<UpdateSnapshot>;
+  management?: ManagementCallbacks;
+  load: (savedOnly?:boolean) => Promise<UpdateSnapshot>;
+  loadMore: (before: UpdateEntry,savedOnly?:boolean) => Promise<UpdateSnapshot>;
   post: (body: string) => Promise<UpdateEntry>;
   postRich: (draft: BoardUpdateDocument) => Promise<UpdateEntry>;
   toggleChecklist: (entry: UpdateEntry, path: number[], checked: boolean) => Promise<UpdateEntry>;
@@ -71,6 +75,11 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [mentions,setMentions]=useState<MentionPerson[]>([]),[mentionTrigger,setMentionTrigger]=useState(0);
   const [focusEntry,setFocusEntry]=useState<UpdateEntry|null>(null);
   const [focusError,setFocusError]=useState(false);
+  const [savedOnly,setSavedOnly]=useState(false);
+  const [managementAvailable,setManagementAvailable]=useState(false);
+  const [managementBusy,setManagementBusy]=useState(false);
+  const savedFilterRef=useRef(savedOnly);savedFilterRef.current=savedOnly;
+  const managementInFlight=useRef(false);
   const [formatMode, setFormatMode] = useState(false);
   const [richDraft, setRichDraft] = useState<BoardUpdateDocument | null>(null);
   const [selectedFiles,setSelectedFiles]=useState<SelectedUpdateFile[]>([]);
@@ -111,6 +120,43 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const validDraft = formatMode ? !!richDraft && !richError && !richLoading : !!draft.trim() && draftLength <= 5000;
   const validAttachmentOnly=selectedFiles.length>0&&(formatMode?!richDraft&&!richError&&!richLoading:!draft.trim());
   const canSubmit=validDraft||validAttachmentOnly;
+  const pinnedEntry=snapshot?.pinnedUpdate;
+  const visibleEntries=snapshot?[
+    ...(!savedOnly&&focusEntry?[{...(snapshot.updates.find(row=>row.id===focusEntry.id)||focusEntry),focusReply:focusEntry.focusReply}]:[]),
+    ...(!savedOnly&&pinnedEntry&&pinnedEntry.id!==focusEntry?.id?[snapshot.updates.find(row=>row.id===pinnedEntry.id)||pinnedEntry]:[]),
+    ...snapshot.updates.filter(row=>savedOnly||(row.id!==focusEntry?.id&&row.id!==pinnedEntry?.id))
+  ]:[];
+  async function manage(entry:UpdateEntry,action:ManagementAction,options?:Parameters<ManagementCallbacks["manage"]>[2]){
+    if(!props.management||managementInFlight.current||historyInFlight.current||inFlight.current||checkInFlight.current||!props.current())throw Error("Another update action is in progress.");
+    managementInFlight.current=true;setManagementBusy(true);
+    try{return await props.management.manage(entry,action,options);}
+    finally{managementInFlight.current=false;if(props.current())setManagementBusy(false);}
+  }
+  function applyManagement(result:ManagementReceipt,action:ManagementAction){
+    const deleted="deleted" in result;
+    const patch=(row:UpdateEntry)=>row.id===result.id&&!deleted?{...row,...result,focusReply:row.focusReply}:
+      action==="pin"&&!deleted&&result.management?.pinned&&row.management?{...row,management:{...row.management,pinned:false}}:row;
+    setSnapshot(current=>{
+      if(!current)return current;
+      const updates=current.updates.filter(row=>!(row.id===result.id&&(deleted||savedOnly&&!deleted&&result.management?.bookmarked===false))).map(patch);
+      const pinnedUpdate=action==="pin"&&!deleted&&result.management?.pinned?result:
+        current.pinnedUpdate?.id===result.id?(deleted||(!deleted&&!result.management?.pinned)?null:patch(current.pinnedUpdate)):current.pinnedUpdate;
+      return {...current,updates,pinnedUpdate,totalCount:deleted?undefined:current.totalCount};
+    });
+    setFocusEntry(row=>row?(deleted&&row.id===result.id?null:patch(row)):row);
+    if(deleted){
+      props.onCount("");
+      // A signed page supplies total under concurrent additions/deletions;
+      // keep already loaded rows unless the cursor was exhausted.
+      void props.load(savedOnly).then(fresh=>{
+        if(!props.current()||savedFilterRef.current!==savedOnly||fresh.status!=="VERIFIED_READ")return;
+        setSnapshot(current=>current?{...current,totalCount:fresh.totalCount,pinnedUpdate:fresh.pinnedUpdate,
+          updates:current.updates.length?current.updates:fresh.updates,
+          hasMore:current.updates.length?current.hasMore:fresh.hasMore}:current);
+        props.onCount(countLabel(fresh));
+      }).catch(()=>{if(props.current())setFeedback("Update deleted. The total could not be refreshed.");});
+    }
+  }
   useEffect(()=>{if(snapshot?.attachmentsEnabled)props.prepareAttachmentStyle();},[snapshot?.attachmentsEnabled,props]);
   useEffect(()=>()=>{if(requestId.current&&stagedMayExist.current&&!inFlight.current)
     void props.cleanupAttachments(requestId.current).catch(()=>{/* Pending objects remain scoped for later reconciliation. */});
@@ -141,7 +187,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     if (snapshot?.richEnabled) props.prepareRichStyle();
   },[snapshot?.richEnabled,props]);
   useEffect(()=>{
-    if (!formatMode || !canPost) return;
+    if (!formatMode || !canPost || savedOnly) return;
     let current = true;
     setRichLoading(true);
     void props.loadRichEditor().then(module=>{
@@ -155,7 +201,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       setRichLoading(false);
     }).catch(()=>{if(current&&props.current()){setRichLoading(false);setFormatMode(false);setFeedback("The formatting editor could not load. Your text is still here.");}});
     return ()=>{current=false;richHost.current?.dispose();richHost.current=null;};
-  },[formatMode,canPost,props]);
+  },[formatMode,canPost,savedOnly,props]);
   useEffect(()=>richHost.current?.setDisabled(busy||uncertain||!canPost),[busy,uncertain,canPost]);
 
   // Only visible update headings are marked seen. Coalesce intersections over
@@ -173,9 +219,11 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
         if(!alive||!props.current())return;
         const map=new Map(receipts.map(row=>[row.id,row.social]));
         setFocusEntry(row=>{const result=row&&map.get(row.id);return row?.social&&result?{...row,social:{...row.social,seenCount:result.seenCount,seenByMe:result.seenByMe}}:row;});
-        setSnapshot(current=>current?{...current,updates:current.updates.map(row=>{
+        setSnapshot(current=>{
+          const patch=(row:UpdateEntry)=>{const result=map.get(row.id);return result&&row.social?{...row,social:{...row.social,seenCount:result.seenCount,seenByMe:result.seenByMe}}:row;};
+          return current?{...current,pinnedUpdate:current.pinnedUpdate?patch(current.pinnedUpdate):current.pinnedUpdate,updates:current.updates.map(row=>{
           const result=map.get(row.id);return result&&row.social?{...row,social:{...row.social,seenCount:result.seenCount,seenByMe:result.seenByMe}}:row;
-        })}:current);
+        })}:current;});
       }).catch(()=>{/* A failed read receipt is never represented as seen. */});
     };
     const observer=new IntersectionObserver(entries=>{
@@ -187,10 +235,10 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     },{root:scrollRef.current,threshold:0.5});
     scrollRef.current.querySelectorAll("[data-bu-seen-id]").forEach(node=>observer.observe(node));
     return()=>{alive=false;observer.disconnect();if(timer)clearTimeout(timer);};
-  },[snapshot?.updates.filter(row=>row.social&&!row.social.seenByMe).map(row=>row.id).join(","),focusEntry?.id,snapshot?.socialEnabled,tab,props]);
+  },[snapshot?.updates.filter(row=>row.social&&!row.social.seenByMe).map(row=>row.id).join(","),focusEntry?.id,pinnedEntry?.id,snapshot?.socialEnabled,tab,savedOnly,props]);
   function mergeSocial(id:string,result:SocialSummary,fields:"reaction"|"reply"){
     setFocusEntry(row=>row?.id===id&&row.social?{...row,social:fields==="reply"?{...row.social,replyCount:result.replyCount}:{...row.social,reactions:result.reactions,myReaction:result.myReaction}}:row);
-    setSnapshot(current=>current?{...current,updates:current.updates.map(row=>row.id===id&&row.social?
+    setSnapshot(current=>current?{...current,pinnedUpdate:current.pinnedUpdate?.id===id&&current.pinnedUpdate.social?{...current.pinnedUpdate,social:fields==="reply"?{...current.pinnedUpdate.social,replyCount:result.replyCount}:{...current.pinnedUpdate.social,reactions:result.reactions,myReaction:result.myReaction}}:current.pinnedUpdate,updates:current.updates.map(row=>row.id===id&&row.social?
       {...row,social:fields==="reply"?{...row.social,replyCount:result.replyCount}:{...row.social,reactions:result.reactions,myReaction:result.myReaction}}:row)}:current);
   }
 
@@ -211,13 +259,13 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   }
 
   async function toggle(entry:UpdateEntry,path:number[],checked:boolean){
-    if (!canPost||!props.current()||checkInFlight.current||inFlight.current||historyInFlight.current||checkUncertain.has(entry.id)||!entry.updatedAt) return;
+    if (!canPost||!props.current()||checkInFlight.current||inFlight.current||historyInFlight.current||managementInFlight.current||checkUncertain.has(entry.id)||!entry.updatedAt) return;
     checkInFlight.current=true;setCheckBusy(entry.id);setCheckFeedback(null);
     try {
       const receipt=await props.toggleChecklist(entry,path,checked);
       if (!props.current()) return;
-      setSnapshot(current=>current?{...current,updates:current.updates.map(row=>row.id===receipt.id?{...receipt,attachments:row.attachments,social:row.social,mentions:row.mentions}:row)}:current);
-      setFocusEntry(row=>row?.id===receipt.id?{...receipt,attachments:row.attachments,social:row.social,mentions:row.mentions,focusReply:row.focusReply}:row);
+      setSnapshot(current=>current?{...current,pinnedUpdate:current.pinnedUpdate?.id===receipt.id?{...current.pinnedUpdate,...receipt}:current.pinnedUpdate,updates:current.updates.map(row=>row.id===receipt.id?{...row,...receipt}:row)}:current);
+      setFocusEntry(row=>row?.id===receipt.id?{...row,...receipt}:row);
       setCheckFeedback({id:entry.id,message:"Checklist updated."});
     } catch {
       if (props.current()) {setCheckUncertain(current=>new Set(current).add(entry.id));setCheckFeedback({id:entry.id,message:"Checklist change not confirmed. Reopen the item to verify the saved state."});}
@@ -233,20 +281,21 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     setReadError(false);
     setHistoryError(false);
     setSnapshot(null);
-    void props.load().then(result => {
+    void props.load(savedOnly).then(result => {
       if (!alive || !props.current()) return;
       setSnapshot(result);
+      if(result.managementEnabled)setManagementAvailable(true);
       if (result.status === "VERIFIED_READ") props.onCount(countLabel(result));
     }).catch(() => {
       if (alive && props.current()) setReadError(true);
     });
     return () => { alive = false; };
-  }, [attempt, props]);
+  }, [attempt, savedOnly, props]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     event.stopPropagation();
-    if (!canPost || !props.current() || inFlight.current || historyInFlight.current || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy ||
+    if (!canPost || !props.current() || inFlight.current || historyInFlight.current || managementInFlight.current || savedOnly || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy ||
         !canSubmit || checkInFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -277,10 +326,10 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       if (snapshot.paged) {
         props.onCount("");
         try {
-          const fresh = await props.load();
+          const fresh = await props.load(false);
           if (!props.current()) return;
           if (fresh.status === "VERIFIED_READ" && fresh.totalCount !== undefined) {
-            setSnapshot(current => current ? { ...current, totalCount: fresh.totalCount, canPost: fresh.canPost, updates:current.updates.map(row=>{const newRow=fresh.updates.find(x=>x.id===row.id);return newRow?.social?{...row,social:newRow.social}:row;}) } : current);
+            setSnapshot(current => current ? { ...current, totalCount: fresh.totalCount, canPost: fresh.canPost, pinnedUpdate:fresh.pinnedUpdate, updates:current.updates.map(row=>{const newRow=fresh.updates.find(x=>x.id===row.id);return newRow?{...row,...newRow}:row;}) } : current);
             props.onCount(fresh.totalCount);
           }
         } catch {
@@ -307,17 +356,17 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
 
   async function loadEarlier() {
     if (!snapshot?.paged || !snapshot.hasMore || !snapshot.updates.length ||
-        !props.current() || historyInFlight.current || inFlight.current || checkInFlight.current) return;
+        !props.current() || historyInFlight.current || inFlight.current || checkInFlight.current || managementInFlight.current) return;
     historyInFlight.current = true;
     setHistoryBusy(true);
     setHistoryError(false);
     try {
-      const page = await props.loadMore(snapshot.updates[snapshot.updates.length - 1]);
+      const page = await props.loadMore(snapshot.updates[snapshot.updates.length - 1],savedOnly);
       if (!props.current()) return;
       if (page.status !== "VERIFIED_READ" || !page.paged) throw new Error("History unavailable");
       const seen = new Set(snapshot.updates.map(entry => entry.id));
       if (page.updates.some(entry => seen.has(entry.id))) throw new Error("Overlapping history page");
-      const next = { ...page, updates: [...snapshot.updates, ...page.updates] };
+      const next = { ...page, pinnedUpdate:snapshot.pinnedUpdate, updates: [...snapshot.updates, ...page.updates] };
       setSnapshot(next);
       props.onCount(countLabel(next));
     } catch {
@@ -346,11 +395,15 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
         {props.notes && <div className="bu-notes"><h3>Notes</h3><p>{props.notes}</p></div>}
       </section>
       <section aria-label="Item updates" hidden={tab !== "updates"}>
+        {managementAvailable&&<div className="bu-history-filter" role="group" aria-label="Update history filter">
+          <button className="bu-secondary" type="button" aria-pressed={!savedOnly} disabled={busy||historyBusy||managementBusy||!!checkBusy||uncertain} onClick={()=>setSavedOnly(false)}>All updates</button>
+          <button className="bu-secondary" type="button" aria-pressed={savedOnly} disabled={busy||historyBusy||managementBusy||!!checkBusy||uncertain} onClick={()=>{if(richDraft)initialRichDocument.current=richDraft.document;setSavedOnly(true);}}>Bookmarked updates</button>
+        </div>}
         {readError ? <div className="bu-state" role="status"><h3>Updates could not be loaded</h3><p>Check the connection and retry.</p><button className="bu-secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>
           : !snapshot ? <div className="bu-state" role="status" aria-live="polite"><span className="bu-skeleton" aria-hidden="true"/><p>Loading signed updates…</p></div>
           : !verified ? <div className="bu-state"><h3>Updates unavailable</h3><p>Signed updates are not available for this item.</p></div>
           : <>
-            {canPost ? <form className="bu-composer" onSubmit={submit} aria-label="New update">
+            {canPost && !savedOnly ? <form className="bu-composer" onSubmit={submit} aria-label="New update">
               {formatMode ? <>
                 {richLoading && <p role="status">Loading formatting editor…</p>}
                 <div ref={richContainer}/>
@@ -369,22 +422,23 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
               {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
               <div className="bu-composer-footer">
                 <span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>
-                <button className="bu-primary" type="submit" disabled={busy || historyBusy || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}><Send size={16} aria-hidden="true"/> {busy ? "Posting…" : uncertain&&(selectedFiles.length||mentions.length) ? "Retry same post" : "Post update"}</button>
+                <button className="bu-primary" type="submit" disabled={busy || historyBusy || managementBusy || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}><Send size={16} aria-hidden="true"/> {busy ? "Posting…" : uncertain&&(selectedFiles.length||mentions.length) ? "Retry same post" : "Post update"}</button>
               </div>
               {feedback && <p className="bu-feedback" role="status" aria-live="polite">{feedback}</p>}
-            </form> : <p className="bu-view-only">You can view updates in this board.</p>}
+            </form> : !canPost?<p className="bu-view-only">You can view updates in this board.</p>:null}
             {snapshot.hasMore && !snapshot.paged && <p className="bu-window">Showing the latest 50 updates. Earlier history is not available yet.</p>}
-            {focusError&&<p role="status" className="bu-feedback">Mentioned update could not be opened. The signed item history is available below.</p>}
-            {focusEntry&&<p className="bu-view-only">Mentioned update is highlighted first.</p>}
-            {snapshot.updates.length === 0 ? <div className="bu-state bu-empty"><div className="bu-empty-icon"><MessageCircle size={34} aria-hidden="true"/></div><h3>No updates yet</h3><p>{canPost ? "Share progress or leave a note for your team." : "No updates have been posted on this item."}</p></div> :
-              <ol className="bu-feed">{(focusEntry?[{...(snapshot.updates.find(row=>row.id===focusEntry.id)||focusEntry),focusReply:focusEntry.focusReply},...snapshot.updates.filter(row=>row.id!==focusEntry.id)]:snapshot.updates).map(entry => {
+            {focusError&&!savedOnly&&<p role="status" className="bu-feedback">Linked update could not be opened. The signed item history is available below.</p>}
+            {focusEntry&&!savedOnly&&<p className="bu-view-only">Linked update is highlighted first.</p>}
+            {visibleEntries.length === 0 ? <div className="bu-state bu-empty"><div className="bu-empty-icon"><MessageCircle size={34} aria-hidden="true"/></div><h3>{savedOnly?"No bookmarked updates":"No updates yet"}</h3><p>{savedOnly?"Bookmark an update to find it here.":canPost ? "Share progress or leave a note for your team." : "No updates have been posted on this item."}</p></div> :
+              <ol className="bu-feed">{visibleEntries.map(entry => {
                 const name = props.authorNames[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
                 const when = new Date(entry.createdAt);
+                const content=entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body}
+                    toggle={canPost&&!busy&&!historyBusy&&!managementBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
+                    : <p className="bu-body">{entry.body}</p>;
                 return <li className={"bu-card"+(focusEntry?.id===entry.id?" bu-mention-focus":"")} key={entry.id}>
                   <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time></div></div>
-                  {entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body}
-                    toggle={canPost&&!busy&&!historyBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
-                    : <p className="bu-body">{entry.body}</p>}
+                  {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} onReceipt={applyManagement}>{content}</BoardUpdateManagement>:content}
                   <MentionLabels people={entry.mentions}/>
                   {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
                   {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} canPost={canPost} authorNames={props.authorNames} actorId={props.actorId} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
@@ -392,7 +446,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                 </li>;
               })}</ol>}
             {snapshot.paged && snapshot.hasMore && <div className="bu-state">
-              <button className="bu-secondary" type="button" disabled={historyBusy || busy || !!checkBusy} onClick={loadEarlier}>{historyBusy ? "Loading earlier updates…" : historyError ? "Retry earlier updates" : "Load earlier updates"}</button>
+              <button className="bu-secondary" type="button" disabled={historyBusy || busy || managementBusy || !!checkBusy} onClick={loadEarlier}>{historyBusy ? "Loading earlier updates…" : historyError ? "Retry earlier updates" : "Load earlier updates"}</button>
               {historyError && <p role="status">Earlier updates could not be loaded. Your current history and draft are unchanged.</p>}
             </div>}
           </>}
