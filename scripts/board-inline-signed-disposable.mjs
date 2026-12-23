@@ -88,6 +88,8 @@ try{
  const readValue=async type=> (await db.query("select value from public.work_board_item_values where item_id=$1 and column_id=$2",[itemId,cols.get(type)])).rows[0].value;
  const audit=async()=>Number((await db.query("select count(*) from public.work_board_events where board_id=$1 and (event_type='items.bulk_status' or (entity_id=$2 and event_type='item.cell_updated'))",[boardId,itemId])).rows[0].count);
  const startAudit=await audit();
+ const protectedAudit=async()=>Number((await db.query("select count(*) from public.work_board_events where board_id=$1",[protectedId])).rows[0].count);
+ const protectedAuditBaseline=await protectedAudit();
  browser=await chromium.launch({headless:true});
  let expectedAudits=startAudit;
  for(const width of [1440,390]){
@@ -98,10 +100,30 @@ try{
   const editor=page.locator('[data-inline-cell-form][data-board-inline-react-ready=true]');
   const field=editor.locator('input[name=value]:not([type=hidden]),textarea[name=value]');
   let writes=0;
+  const bulkProbes=new Map(),unexpectedBulk=[];
   page.on('request',req=>{
    const path=new URL(req.url()).pathname;
    if(path.endsWith('/wm_set_board_cell_if_current'))writes++;
-   if(path.endsWith('/wm_board_bulk_mutate')&&JSON.parse(req.postData()||'{}').p_rows?.length)writes++;
+   if(!path.endsWith('/wm_board_bulk_mutate'))return;
+   const {p_board_id,p_action,p_rows}=JSON.parse(req.postData()||'{}');
+   if(p_board_id===boardId&&p_action==='status'&&p_rows?.length===1&&p_rows[0].id===itemId){
+    writes++;return;
+   }
+   // The unchanged production authorization helper deliberately submits an
+   // empty-row validation probe and a protected-board sentinel denial probe.
+   // Neither may mutate a row or masquerade as a changed-value write.
+   if(p_board_id===boardId&&p_action==='status'&&p_rows?.length===0){
+    bulkProbes.set(req,{type:'invalid',http:null});return;
+   }
+   if(p_board_id===protectedId&&p_action==='archive'&&p_rows?.length===1&&
+      p_rows[0].id==='00000000-0000-4000-8000-000000000000'){
+    bulkProbes.set(req,{type:'denied',http:null});return;
+   }
+   unexpectedBulk.push({board:p_board_id,action:p_action,rows:p_rows?.length});
+  });
+  page.on('response',res=>{
+   const probe=bulkProbes.get(res.request());
+   if(probe)probe.http=res.status();
   });
   await page.evaluate(()=>{
    window.inlineOpenTimes=[];let start=0;
@@ -160,6 +182,13 @@ try{
   const nextStatus=width===1440?'done':'in_progress',before=writes;
   await open('status');await editor.getByRole('option',{name:nextStatus==='done'?'Done':'In progress',exact:true}).click();
   await committed('status');assert.equal(await readStatus(),nextStatus);assert.equal(writes,before+1);
+  assert.deepEqual(unexpectedBulk,[],'Unrecognized signed bulk mutation request');
+  assert.deepEqual([...bulkProbes.values()].map(p=>p.type).sort(),['denied','invalid']);
+  for(const probe of bulkProbes.values()){
+   assert.ok(probe.type==='invalid'?probe.http===400:[401,403].includes(probe.http),
+    'Authorization probe returned unexpected status '+JSON.stringify(probe));
+  }
+  assert.equal(await protectedAudit(),protectedAuditBaseline,'Protected authorization probe must not create an audit event');
   expectedAudits+=writes;
   assert.equal(await audit(),expectedAudits);
   // Escape must never write, even after a completed previous write.
