@@ -30,11 +30,13 @@ jobs:
         run: |
           node --check frontend/app.js
           npm run pretest
-          node --test frontend/tests/board-inline-items.test.mjs frontend/tests/board-status-display-and-column-menu.test.mjs frontend/tests/board-window.test.mjs frontend/tests/board-background-update.test.mjs frontend/tests/board-row01-signed-acceptance.test.mjs frontend/tests/board-inline-context.test.mjs
+          node --test frontend/tests/board-inline-items.test.mjs frontend/tests/board-status-display-and-column-menu.test.mjs frontend/tests/board-window.test.mjs frontend/tests/board-background-update.test.mjs frontend/tests/board-row01-signed-acceptance.test.mjs frontend/tests/board-inline-context.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-r143e6-source.test.mjs
       - name: Prepare Chromium
         run: npx playwright install --with-deps chromium
       - name: Compare 24 matched desktop and mobile pairs
-        run: node scripts/board-inline-instant-browser.mjs
+        run: |
+          node scripts/board-inline-instant-browser.mjs
+          node scripts/board-inline-pin-fit-browser.mjs
       - name: Replay registered migrations on disposable loopback Supabase
         env:
           CP_TT_OT_CUMULATIVE_REPLAY: '1'

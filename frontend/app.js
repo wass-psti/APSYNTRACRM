@@ -242,7 +242,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7';
-import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7';
+import {syncTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-options-parity-01';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -254,7 +254,7 @@ import {signedGroupDestinations,signedGroupOperation,signedGroupAppearance,asser
 import {GROUP_COLORS,normalizeGroupAccent} from './board/presentation/group-color.js';
 import {boardExcelXlsx} from './board/presentation/board-excel.js';
 import {boardActivityXlsx} from './board/presentation/activity-export.js';
-import {observePinOffsets,pinChoices} from './board/presentation/toolbar-pin-columns.js';
+import {observePinOffsets,pinChoices} from './board/presentation/toolbar-pin-columns.js?v=cp-board-inline-mobile-pins';
 import {isItemId,itemIdCandidate,itemIdSettings,formatItemId,itemIdHref,saveItemId,readItemIdOrdinals,normalizeItemIdSettings} from './board/columns/item-id.js';
 import {readColumnDescriptions,columnDescriptionRequest} from './board/presentation/column-description.js';
 import {openTeamGroupRecoveryDialog} from './board/presentation/team-group-recovery-dialog.js?v=team-boards-r143e4c';
