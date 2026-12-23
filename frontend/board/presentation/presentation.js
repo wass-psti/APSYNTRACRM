@@ -116,7 +116,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
     'aria-haspopup="menu" aria-expanded="false" title="Column options">⋮</button>'+
    '<button type="button" class="board-column-resize" data-column-key="'+esc(c.key)+'" '+
     'aria-label="Resize '+esc(c.title)+' column" title="Drag to resize">↔</button>'+
-   '</th>').join('')+(addColumn?'<th scope="col" class="board-add-column-header"><button type="button" data-action="board-add-column" aria-label="Add a new board column" title="Add column">＋</button></th>':'')+'</tr></thead>'+
+   '</th>').join('')+(addColumn?'<th scope="col" class="board-add-column-header"><button type="button" data-action="board-add-column" aria-label="Add a new board column" aria-haspopup="dialog" aria-expanded="false" data-aps-board-tip="Add column"><svg class="mb111-add-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></th>':'')+'</tr></thead>'+
   '<tbody>'+(rows.length?(windowed??renderRows(rows)):
    '<tr><td colspan="'+(visible.length+(addColumn?1:0))+'" class="board-empty-row">'+esc(empty)+'</td></tr>')+
   '</tbody>'+

@@ -28,11 +28,15 @@ export function renderTeamBoardHeader(board) {
     '<p class="mb-info-description">' + description + '</p></section></div>';
 }
 
-/** The local discussion surface was a preview. Do not advertise a live inbox. */
+/** The local discussion surface was a preview. Do not advertise a live inbox.
+ * The discussion control stays disabled and keeps its native title: a disabled
+ * button receives no pointer events, so the shared board tooltip could not
+ * surface on it anyway.
+ */
 export function renderTeamBoardQuickActions(actorName,initials) {
  return '<div class="aps-board-quick-actions" role="group" aria-label="Board quick actions">'+
   '<button type="button" class="aps-board-quick-action" disabled aria-label="Board discussion not connected" title="Board discussion is not connected to a signed service">'+
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'+lucideMarkup('message-circle')+'</svg></button>'+
-  '<button type="button" class="aps-board-quick-action aps-board-activity-avatar" data-action="board-activity" aria-label="View activity log" title="View activity log for '+escape(actorName)+'">'+
+  '<button type="button" class="aps-board-quick-action aps-board-activity-avatar" data-action="board-activity" data-aps-board-tip="View activity log" aria-label="View activity log for '+escape(actorName)+'">'+
   '<span class="aps-board-self-avatar r143e5-activity-initials" aria-hidden="true">'+escape(initials)+'</span></button></div>';
 }

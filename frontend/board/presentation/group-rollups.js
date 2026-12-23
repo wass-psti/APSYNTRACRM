@@ -112,7 +112,7 @@ export function renderBoardCollapsedRollup({detail,items,columns,layout,complete
   const label=showColumnLabels&&summary[key]?titles.get(key):'';
   return (label?'<div class="board-rollup-column-label"><small>'+escape(label)+'</small></div>':'')+summary[key];
  };
- return '<div class="board-collapsed-rollup-scroll board-group-summary-trigger" role="button" tabindex="0" data-action="board-group-toggle" data-id="'+escape(groupId)+'" aria-label="Expand '+escape(groupTitle)+' group" data-rollup-group="'+escape(groupId)+'">'+
+ return '<div class="board-collapsed-rollup-scroll board-group-summary-trigger" role="button" tabindex="0" data-action="board-group-toggle" data-id="'+escape(groupId)+'" aria-label="Expand '+escape(groupTitle)+' group"'+(showColumnLabels?' data-aps-board-tip="Expand group" data-aps-board-tip-side="top"':'')+' data-rollup-group="'+escape(groupId)+'">'+
   '<table class="board-collapsed-rollup-table" data-group-id="'+escape(groupId)+'" width="'+total+'">'+
   '<colgroup>'+keys.map(k=>'<col data-column-key="'+escape(k)+'" width="'+widths[k]+'">').join('')+'</colgroup>'+
   '<tbody><tr>'+keys.map(k=>'<td data-rollup-column="'+escape(k)+'"'+
