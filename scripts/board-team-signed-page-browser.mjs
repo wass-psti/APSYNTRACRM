@@ -175,9 +175,15 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
 }
 
 export async function verifyBoardRecoveryRead({page,rpcWrites},owner) {
- const more=page.getByLabel('More board actions');
- await more.click();
- await page.locator('[data-action="team-group-recovery"]').click({timeout:5000});
+ // Match the actual Board options menu introduced by the existing main layout.
+ const options=page.getByRole('button',{name:'Board options',exact:true});
+ await options.click();
+ const panel=page.locator('#mb-board-options-panel');
+ await panel.waitFor({state:'visible'});
+ const recovery=panel.getByRole('button',{name:'View archive / trash',exact:true});
+ await recovery.click();
+ assert.equal(await recovery.getAttribute('aria-expanded'),'true');
+ await panel.getByRole('button',{name:'Group recovery',exact:true}).click({timeout:5000});
  const dialog=page.getByRole('dialog',{name:'Group recovery'});
  await dialog.getByText('Fixture Group (1 item)').waitFor();
  assert.equal(await dialog.getByRole('button',{name:'Restore',exact:true}).count(),owner?1:0);
