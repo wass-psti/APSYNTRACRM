@@ -3,6 +3,7 @@
 import {validUuid} from '../../data.js';
 import {ApiError} from '../../session.js';
 import {equalJson} from './board-updates-rich.js';
+import {normalizeBoardUpdateAttachment,validBoardUpdateAttachmentPath,BOARD_UPDATE_FILE_COUNT,BoardUpdateAttachmentStorage,selectBoardUpdateFiles} from './board-update-attachments.js';
 const validId=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x);
 const date=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
 const invalid=()=>new ApiError('Invalid signed Board schedule or feed receipt.',409);
@@ -29,9 +30,13 @@ function scheduleRow(x,workspaceId,userId){
   ||(x.kind==='post'&&(x.targetUpdateId!==null||typeof x.body!=='string'||!x.body.trim()||Array.from(x.body).length>5000))
   ||(x.kind==='reminder'&&(!validId(x.targetUpdateId)||x.body!==null||x.richContent!==null||x.recipients.length))
   ||!(x.richContent===null||x.richContent?.version===1&&x.richContent?.document?.type==='doc'))throw invalid();
+ const attachments=x.attachments===undefined?undefined:x.attachments;
+ if(attachments!==undefined&&(!Array.isArray(attachments)||attachments.length>BOARD_UPDATE_FILE_COUNT||x.kind==='reminder'&&attachments.length))throw invalid();
+ const files=attachments?.map(f=>normalizeBoardUpdateAttachment(f,x.boardId,x.itemId));
+ if(files&&(new Set(files.map(f=>f.storagePath)).size!==files.length||files.some(f=>!f.storagePath.split('/')[2].startsWith('schedule-'+x.id+'-'))))throw invalid();
  return {id:x.id,workspaceId,userId,boardId:x.boardId,itemId:x.itemId,actorId:x.actorId,kind:x.kind,targetUpdateId:x.targetUpdateId,
   body:x.body,richContent:x.richContent,recipients:x.recipients,dueAt:x.dueAt,status:x.status,revision:x.revision,deliveredAt:x.deliveredAt,
-  postedUpdateId:x.postedUpdateId,readAt:x.readAt,failure:x.failure,boardName:x.boardName,itemTitle:x.itemTitle};
+  postedUpdateId:x.postedUpdateId,readAt:x.readAt,failure:x.failure,boardName:x.boardName,itemTitle:x.itemTitle,...(files!==undefined?{attachments:files}:{}),...(x.cleanupWarning===true?{cleanupWarning:true}:{})};
 }
 export async function loadBoardSchedules(api,workspaceId,userId,boardId=null,itemId=null,before=null){
  scope(workspaceId,userId);
@@ -46,15 +51,28 @@ export async function changeBoardSchedule(api,workspaceId,userId,action,request)
  scope(workspaceId,userId);
  if(!['create','edit','cancel'].includes(action)||!validUuid(request.id)||!validUuid(request.boardId)||!validUuid(request.itemId)||!['post','reminder'].includes(request.kind)
  ||(action!=='create'&&!validId(request.revision)))throw invalid();
- const raw=await api.rpc('wm_board_update_schedule_v1',{p_workspace_id:workspaceId,p_action:action,p_id:request.id,
+ const media=request.attachments;
+ if(media!==undefined&&!Array.isArray(media))throw invalid();
+ const ordered=media?.map(({id,...file})=>file).sort((a,b)=>a.storagePath.localeCompare(b.storagePath));
+ if(ordered&&(!Array.isArray(media)||ordered.length>BOARD_UPDATE_FILE_COUNT||new Set(ordered.map(f=>f.storagePath)).size!==ordered.length
+  ||ordered.some(f=>!validBoardUpdateAttachmentPath(f.storagePath,request.boardId,request.itemId)||!f.storagePath.split('/')[2].startsWith('schedule-'+request.id+'-'))))throw invalid();
+ const raw=await api.rpc(media!==undefined?'wm_board_update_schedule_media_v1':'wm_board_update_schedule_v1',{p_workspace_id:workspaceId,p_action:action,p_id:request.id,
   p_board_id:request.boardId,p_item_id:request.itemId,p_kind:request.kind,p_due_at:request.dueAt??null,p_body:request.body??null,
   p_rich_content:request.richContent??null,p_recipients:request.recipients??[],p_update_id:request.targetUpdateId??null,
-  p_expected_revision:action==='create'?null:request.revision},{retryUnauthorized:false});
+  p_expected_revision:action==='create'?null:request.revision,...(ordered!==undefined?{p_files:ordered}:{})},{retryUnauthorized:false});
  let result;try{result=scheduleRow(raw,workspaceId,userId);}catch{throw Error('Schedule receipt could not be confirmed.');}
  if(result.id!==request.id||result.boardId!==request.boardId||result.itemId!==request.itemId||result.kind!==request.kind||result.targetUpdateId!==(request.targetUpdateId??null)
   ||action==='cancel'&&result.status!=='cancelled'||action==='edit'&&result.status!=='pending'
+  ||action!=='cancel'&&ordered!==undefined&&!equalJson(result.attachments?.map(({id,...file})=>file).sort((a,b)=>a.storagePath.localeCompare(b.storagePath)),ordered)
   ||action!=='cancel'&&(Date.parse(result.dueAt)!==Date.parse(request.dueAt)||result.body!==(request.body??null)||!equalJson(result.richContent,request.richContent??null)||!equalJson([...result.recipients].sort(),[...(request.recipients??[])].sort())))throw Error('Schedule receipt could not be confirmed.');
  return result;
+}
+export async function pendingBoardScheduleFiles(api,boardId,itemId,id){
+ if(![boardId,itemId,id].every(validUuid))throw invalid();
+ const paths=await api.rpc('wm_board_schedule_pending_files_v1',{p_board_id:boardId,p_item_id:itemId,p_request_id:id},{retryUnauthorized:false});
+ if(!Array.isArray(paths)||paths.length>BOARD_UPDATE_FILE_COUNT||new Set(paths).size!==paths.length||
+  paths.some(path=>!validBoardUpdateAttachmentPath(path,boardId,itemId)||!path.split('/')[2].startsWith('schedule-'+id+'-')))throw invalid();
+ return paths;
 }
 export async function loadBoardUpdateFeed(api,workspaceId,userId,filter='all',before=null){
  scope(workspaceId,userId);
@@ -75,4 +93,67 @@ export async function markBoardFeedRead(api,workspaceId,userId,item,read){
  const raw=await api.rpc('wm_board_update_feed_mark_v1',{p_workspace_id:workspaceId,p_board_id:item.boardId,p_item_id:item.itemId,p_update_id:item.id,p_read:read},{retryUnauthorized:false});
  if(raw?.workspaceId!==workspaceId||raw.userId!==userId||raw.id!==item.id||raw.read!==read)throw invalid();
  return raw.read;
+}
+
+/** Reuse the private attachment transport; a schedule gets its own immutable
+ * object names and signed receipt. No browser timer or extra delivery process. */
+export function boardScheduleMediaCallbacks(api,auth,workspaceId,userId,current,{boardId=null,itemId=null,loadRichEditor,prepareRichStyle}={}){
+ const allowed=async(id,capability)=>{
+  if(!current()||await api.allowed(id,capability)!==true||!current())throw new ApiError('Board access changed.',403);
+ };
+ const storage=(request)=>new BoardUpdateAttachmentStorage(auth,request.boardId,request.itemId,{current});
+ async function cleanup(request){
+  if(!current())return false;
+  try{
+   let paths=await pendingBoardScheduleFiles(api,request.boardId,request.itemId,request.id);
+   for(let page=0;paths.length&&page<3;page++){
+    await storage(request).removePending(paths,request.id,'schedule');
+    const remaining=await pendingBoardScheduleFiles(api,request.boardId,request.itemId,request.id);
+    if(paths.some(path=>remaining.includes(path)))return false;
+    paths=remaining;
+   }
+   return paths.length===0;
+  }catch{return false;}
+ }
+ async function preview(entry,file){
+  await allowed(entry.boardId,'view');
+  if(!entry.attachments?.some(x=>x.id===file.id&&x.storagePath===file.storagePath&&x.sha256===file.sha256))throw invalid();
+  return (await storage(entry).download(file)).blob;
+ }
+ return {
+  current,mediaEnabled:true,loadRichEditor,prepareRichStyle,selectAttachments:selectBoardUpdateFiles,preview,cleanup,
+  list:(before)=>current()?loadBoardSchedules(api,workspaceId,userId,boardId,itemId,before):Promise.reject(new ApiError('Board access changed.',403)),
+  async change(action,request){
+   await allowed(request.boardId,action==='cancel'||request.kind==='reminder'?'view':'edit');
+   const newFiles=request.selectedFiles??[];
+   const hasMedia=request.attachments!==undefined||newFiles.length>0;
+   let receipt;
+   try{
+    const existing=request.attachments??[];
+    if(existing.length+newFiles.length>BOARD_UPDATE_FILE_COUNT)throw Object.assign(Error('Choose up to 20 files.'),{status:400});
+    const staged=newFiles.length?await storage(request).stage(request.id,newFiles,()=>{},'schedule'):[];
+    if(!current())throw Error('Schedule request interrupted.');
+    const attachments=hasMedia?[...existing,...staged.map(file=>({...file,id:file.storagePath.slice(-36)}))]:undefined;
+    receipt=await changeBoardSchedule(api,workspaceId,userId,action,{...request,...(hasMedia?{attachments}:{})});
+   }catch(error){
+    if(newFiles.length&&error?.status>=400&&error.status<500&&error.status!==408)await cleanup(request);
+    throw error;
+   }
+   // Never remove a retained or delivered asset. The server returns only
+   // abandoned, actor-owned scheduled paths; retries use the same identity.
+   if(hasMedia&&(action==='cancel'||action==='edit')){
+    const cleaned=await cleanup(request);
+    if(!cleaned)return {...receipt,cleanupWarning:true};
+    return {...receipt,cleanupWarning:false};
+   }
+   return receipt;
+  },
+  async download(entry,file){
+   const blob=await preview(entry,file);
+   if(!current())return;
+   const url=URL.createObjectURL(blob),link=document.createElement('a');
+   link.href=url;link.download=file.fileName;link.rel='noopener';document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+ };
 }

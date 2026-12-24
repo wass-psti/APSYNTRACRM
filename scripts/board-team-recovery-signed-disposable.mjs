@@ -1260,6 +1260,15 @@ assert.deepEqual((await loadRichReplyThread(viewer,boardId,itemId,m6bRootReceipt
 assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+m6bReply.path,{token:signs.viewer.token,raw:true})),m6bReply.file.sha256);
 console.log('BOARD_INLINE_MEDIA_SIGNED_SQL_PASS '+JSON.stringify({root:true,reply:true,exactBytes:true,oneFileEach:true,replay:true,foreignKeyDenied:true,viewerDenied:true}));
 
+// A successful mutation refreshes the signed list and can replace a media node
+// while Playwright is waiting for scroll stability. Re-resolve only that read
+// target; never retry the mutation or relax the persistence assertions.
+async function revealSignedMedia(locator){
+ for(let attempt=0;attempt<3;attempt++){
+  try{await locator.scrollIntoViewIfNeeded();return;}
+  catch(error){if(attempt===2||!String(error.message).includes('not attached to the DOM'))throw error;}
+ }
+}
 const m6bBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
 try{
  for(const width of [1440,390])for(const theme of ['light','dark']){
@@ -1282,8 +1291,9 @@ try{
    await drawer.locator('.bu-inline-image-editor img').waitFor();
    await drawer.getByRole('button',{name:'Enlarge inline image'}).click();
    await drawer.getByRole('button',{name:'Post update',exact:true}).click();
-   const rootCard=drawer.locator('.bu-card').filter({hasText:rootName}).first();await rootCard.waitFor();
-   await rootCard.locator('.bu-rich-content .bu-inline-image').scrollIntoViewIfNeeded();
+   await drawer.getByRole('button',{name:'Post update',exact:true}).waitFor();
+    const rootCard=drawer.locator('.bu-card').filter({hasText:rootName}).first();await rootCard.waitFor();
+   await revealSignedMedia(rootCard.locator('.bu-rich-content .bu-inline-image'));
    const rootImage=rootCard.locator('.bu-rich-content img[alt="'+rootName+'"]');await rootImage.waitFor();
    assert.equal(await rootImage.locator('..').evaluate(el=>el.style.width),'85%');
    assert.equal(await rootImage.locator('..').evaluate(el=>el.previousSibling?.textContent),'Before');
@@ -1303,7 +1313,7 @@ try{
    await card.getByRole('button',{name:'Move image earlier'}).click();
    await card.getByRole('button',{name:'Reply',exact:true}).click();
    await card.getByText('Reply posted.',{exact:true}).waitFor();
-   const image=card.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await card.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]').scrollIntoViewIfNeeded();await image.waitFor();await image.evaluate(img=>img.decode());
+   const image=card.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await revealSignedMedia(card.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]'));await image.waitFor();await image.evaluate(img=>img.decode());
    assert.equal(await image.locator('..').evaluate(el=>el.style.width),'65%');
    const downloadEvent=page.waitForEvent('download');await card.getByRole('button',{name:'Download '+name}).click();
    assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m6bBytes));
@@ -1311,9 +1321,108 @@ try{
    await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
    const reopened=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
    await reopened.getByLabel('Show replies').click();
-   const persisted=reopened.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await reopened.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]').scrollIntoViewIfNeeded();await persisted.waitFor();
+   const persisted=reopened.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await revealSignedMedia(reopened.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]'));await persisted.waitFor();
    assert.equal(await persisted.locator('..').evaluate(el=>el.style.width),'65%');
    console.log('BOARD_INLINE_MEDIA_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,inline:true,resize:true,reposition:true,byteExact:true,reopen:true}));
   }finally{await signed.context.close();}
  }
 }finally{await m6bBrowser.close();}
+
+// M7: the existing M5 worker publishes the scheduled media atomically; the
+// schedule namespace is owner-only until its file rows are actually posted.
+const m7Ledger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_07.sql'));
+psql(await readFile(m7Ledger?'supabase/migrations/'+m7Ledger:'sql/candidates/cp-board-updates-07.sql','utf8')+"\nNOTIFY pgrst, 'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const {pendingBoardScheduleFiles}=await import('../frontend/board/collaboration/board-update-scheduling.js');
+const m7Text=Buffer.from('Scheduled attachment exact bytes.','utf8');
+async function stageM7(scheduleId,bytes,name,mimeType){
+ const id=randomUUID(),storagePath=boardId+'/'+itemId+'/schedule-'+scheduleId+'-'+id;
+ const file={id,storagePath,fileName:name,mimeType,sizeBytes:bytes.length,sha256:digest(bytes)};
+ await request('/storage/v1/object/work-board-files/'+storagePath,{token:signs.owner.token,data:bytes,headers:{'Content-Type':mimeType,'x-upsert':'false'}});
+ assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+storagePath,{token:signs.owner.token,raw:true})),file.sha256);
+ await assert.rejects(request('/storage/v1/object/authenticated/work-board-files/'+storagePath,{token:signs.viewer.token,raw:true}),e=>[400,401,403,404].includes(e.status));
+ return file;
+}
+const m7Id=randomUUID(),m7Img=await stageM7(m7Id,m6bBytes,'scheduled-proof.png','image/png'),m7File=await stageM7(m7Id,m7Text,'scheduled-proof.txt','text/plain');
+const m7Draft=imageDraft(m7Img.id,75);
+const m7Request={id:m7Id,boardId,itemId,kind:'post',targetUpdateId:null,body:m7Draft.plainText,richContent:{version:1,document:m7Draft.document},recipients:[],dueAt:future,attachments:[m7Img,m7File]};
+await assert.rejects(schedule(viewer,signs.viewer.id,'create',m7Request),e=>e.code==='42501');
+const m7Receipt=await schedule(owner,signs.owner.id,'create',m7Request);
+assert.deepEqual(await schedule(owner,signs.owner.id,'create',m7Request),m7Receipt);
+assert.equal(m7Receipt.attachments.length,2);
+assert.deepEqual(await pendingBoardScheduleFiles(owner,boardId,itemId,m7Id),[]);
+assert.ok(!(await loadBoardSchedules(viewer,workspaceId,signs.viewer.id)).items.some(row=>row.id===m7Id));
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m7Id)+";")),0);
+const m7EditedDraft=imageDraft(m7Img.id,55);
+const m7Edit=await schedule(owner,signs.owner.id,'edit',{...m7Receipt,dueAt:later,richContent:{version:1,document:m7EditedDraft.document}});
+assert.deepEqual(m7Edit.richContent.document,m7EditedDraft.document);
+await assert.rejects(schedule(owner,signs.owner.id,'edit',{...m7Receipt,dueAt:future}),e=>e.code==='40001');
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_files WHERE storage_path IN ("+[m7Img.storagePath,m7File.storagePath].map(quote).join(',')+");")),0);
+const m7CancelId=randomUUID(),cancelFile=await stageM7(m7CancelId,m7Text,'cancel-proof.txt','text/plain');
+const m7Cancel=await schedule(owner,signs.owner.id,'create',{...m7Request,id:m7CancelId,body:'Cancel schedule',richContent:null,attachments:[cancelFile]});
+const m7Cancelled=await schedule(owner,signs.owner.id,'cancel',m7Cancel);assert.equal(m7Cancelled.status,'cancelled');
+assert.deepEqual(await pendingBoardScheduleFiles(owner,boardId,itemId,m7CancelId),[cancelFile.storagePath]);
+await request('/storage/v1/object/work-board-files',{token:signs.owner.token,method:'DELETE',data:{prefixes:[cancelFile.storagePath]}});
+assert.deepEqual(await pendingBoardScheduleFiles(owner,boardId,itemId,m7CancelId),[]);
+psql("BEGIN; UPDATE private.wm_board_update_schedules_v1 SET due_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE id="+uuid(m7Id)+"; SELECT private.wm_board_updates_dispatch_due_v1(); SELECT private.wm_board_updates_dispatch_due_v1(); COMMIT;");
+const m7Posted=(await loadBoardSchedules(owner,workspaceId,signs.owner.id)).items.find(row=>row.id===m7Id);
+assert.equal(m7Posted.status,'delivered');
+const m7Target=await loadManagedUpdateTarget(viewer,boardId,itemId,m7Posted.postedUpdateId);
+assert.deepEqual(m7Target.richContent.document,m7EditedDraft.document);
+assert.equal(m7Target.attachments.length,2);
+for(const file of [m7Img,m7File]){
+ assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_files WHERE storage_path="+quote(file.storagePath)+";")),1);
+ assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+file.storagePath,{token:signs.viewer.token,raw:true})),file.sha256);
+}
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m7Id)+";")),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_events WHERE event_type='item.update_added' AND payload->>'schedule_id'="+quote(m7Id)+";")),1);
+console.log('BOARD_SCHEDULE_MEDIA_SIGNED_SQL_PASS '+JSON.stringify({exactBytes:true,privateBeforeDelivery:true,oneUpdate:true,twoFiles:true,replay:true,editLayout:true,cancelCleanup:true,viewerAfterDelivery:true}));
+
+const m7Browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(m7Browser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer');
+   await drawer.getByRole('button',{name:'Format update'}).click();
+   const editor=drawer.getByRole('textbox',{name:'Write a formatted update'});await editor.waitFor();
+   const label='Scheduled media '+width+' '+theme;await editor.fill(label);
+   const filename='schedule-'+width+'-'+theme+'.png';
+   await drawer.getByLabel('Choose inline images').setInputFiles({name:filename,mimeType:'image/png',buffer:m6bBytes});
+   await drawer.locator('.bu-inline-image-editor img').waitFor();
+   await drawer.getByRole('button',{name:'Shrink inline image'}).click();
+   await drawer.getByRole('button',{name:'Schedule update',exact:true}).click();
+   const form=drawer.getByRole('group',{name:'Schedule update',exact:true});
+   await form.getByLabel('Manila date and time (PHT)').fill(manilaScheduleInput(future));
+   await form.getByRole('button',{name:'Schedule update',exact:true}).click();
+   await drawer.getByText('Update scheduled.',{exact:true}).first().waitFor();
+   await drawer.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+   const row=drawer.locator('.bu-schedule-list li').filter({hasText:label}).first();
+   await row.waitFor();
+   await revealSignedMedia(row.locator('.bu-inline-image'));
+   const image=row.locator('img[alt="'+filename+'"]');await image.waitFor();
+   assert.equal(await image.locator('..').evaluate(el=>el.style.width),'65%');
+   const event=page.waitForEvent('download');await row.getByRole('button',{name:'Download '+filename}).click();
+   assert.equal(digest(await readFile(await (await event).path())),digest(m6bBytes));
+   await row.getByRole('button',{name:'Edit schedule'}).click();
+   await row.getByRole('textbox',{name:'Write a formatted update'}).waitFor();
+   await row.getByRole('button',{name:'Enlarge inline image'}).click();
+   await row.getByLabel('Manila date and time (PHT)').fill(manilaScheduleInput(later));
+   await row.getByRole('button',{name:'Save schedule'}).click();
+   await row.getByRole('button',{name:'Edit schedule'}).waitFor();
+   await revealSignedMedia(row.locator('.bu-inline-image'));
+   assert.equal(await row.locator('.bu-inline-image').evaluate(el=>el.style.width),'75%');
+   await drawer.getByRole('button',{name:'Close item updates'}).click();
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await drawer.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+   await row.waitFor();
+   await revealSignedMedia(row.locator('.bu-inline-image'));
+   assert.equal(await row.locator('.bu-inline-image').evaluate(el=>el.style.width),'75%');
+   await row.getByRole('button',{name:'Cancel schedule'}).click();
+   await row.getByText('cancelled',{exact:true}).waitFor();
+   console.log('BOARD_SCHEDULE_MEDIA_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,scheduled:true,byteExact:true,reopen:true,resize:true,rescheduled:true,cancelled:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await m7Browser.close();}

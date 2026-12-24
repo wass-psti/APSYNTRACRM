@@ -5044,7 +5044,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-06b')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-07')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -12050,7 +12050,12 @@ function openWorkspaceUpdateFeed(){
   dispose=react.mountBoardUpdateFeedReact(host,{current,close,open:(board,item,id)=>{if(!current())return;const href=boardUpdateLinkHash(board,item,id);close();if(location.hash===href)void onRoute().catch(notice);else location.hash=href;},
    load:(filter,before)=>{authorized();return client.loadBoardUpdateFeed(db,workspaceId,actor,filter,before);},
    mark:(row,read)=>{authorized();return client.markBoardFeedRead(db,workspaceId,actor,row,read);},
-   schedules:{current,list:before=>{authorized();return client.loadBoardSchedules(db,workspaceId,actor,null,null,before);},change:(action,request)=>{authorized();return client.changeBoardSchedule(db,workspaceId,actor,action,request);}}
+   schedules:client.boardScheduleMediaCallbacks(db,auth,workspaceId,actor,current,{
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-06b'),
+    prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
+     const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-06b',import.meta.url).href;document.head.append(style);}
+   })
   });
  }).catch(()=>{if(current())host.querySelector('.bu-scroll').textContent='The Update Feed could not be loaded. Close and retry.';});
 }
@@ -12163,11 +12168,12 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     ],notes:String(selected.notes||''),
     current,canEdit,close,boardId:snapshot.boardId,itemId,
     openUpdate:(board,id,update)=>{if(current()){close();location.hash=boardUpdateLinkHash(board,id,update);}},
-    scheduling:{
-     current,
-     list:before=>current()?scheduling.loadBoardSchedules(db,snapshot.workspaceId,snapshot.userId,snapshot.boardId,itemId,before):Promise.reject(new ApiError('Board access changed.',403)),
-     change:(action,request)=>current()&&(action==='cancel'||request.kind==='reminder'||canEdit())?scheduling.changeBoardSchedule(db,snapshot.workspaceId,snapshot.userId,action,request):Promise.reject(new ApiError('Board access changed.',403))
-    },
+    scheduling:scheduling.boardScheduleMediaCallbacks(db,auth,snapshot.workspaceId,snapshot.userId,current,{
+     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-06b'),
+     prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
+      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
+      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-06b',import.meta.url).href;document.head.append(style);}
+    }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
     downloadWorkspaceFile:async file=>{
      if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);

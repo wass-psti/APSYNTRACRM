@@ -1,20 +1,33 @@
 import {useEffect,useRef,useState} from "react";
 import {Bell,CalendarClock,Clock,RefreshCw,X} from "lucide-react";
+import type {SelectedUpdateFile,SignedUpdateAttachment} from "./BoardUpdateAttachments";
+import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList} from "./BoardUpdateAttachments";
+import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
+import {resolveSignedImage,inlineMediaDraft} from "./BoardInlineImageDisplay";
+import {inlineImageKeys,normalizeBoardUpdateDocument,type BoardUpdateDocument} from "./board-update-document";
+import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {manilaScheduleInput,parseManilaSchedule} from "../board-update-scheduling.js";
 
 export type ScheduleKind="post"|"reminder";
 export type ScheduleRequest={
  id:string;boardId:string;itemId:string;kind:ScheduleKind;targetUpdateId:string|null;
- dueAt:string;body:string|null;richContent:{version:1;document:unknown}|null;recipients:string[];revision?:string;
+ dueAt:string;body:string|null;richContent:{version:1;document:unknown}|null;recipients:string[];revision?:string;attachments?:SignedUpdateAttachment[];selectedFiles?:SelectedUpdateFile[];
 };
 export type ScheduleEntry=ScheduleRequest&{
  workspaceId:string;actorId:string;revision:string;status:"pending"|"delivered"|"cancelled"|"failed";
- deliveredAt:string|null;postedUpdateId:string|null;readAt:string|null;failure:string|null;boardName:string;itemTitle:string;
+ deliveredAt:string|null;postedUpdateId:string|null;readAt:string|null;failure:string|null;boardName:string;itemTitle:string;cleanupWarning?:boolean;
 };
 export type ScheduleCallbacks={
  list:(before?:ScheduleEntry)=>Promise<{items:ScheduleEntry[];hasMore:boolean}>;
  change:(action:"create"|"edit"|"cancel",request:ScheduleRequest)=>Promise<ScheduleEntry>;
  current:()=>boolean;
+ mediaEnabled?:boolean;
+ selectAttachments?:(files:File[])=>SelectedUpdateFile[];
+ preview?:(entry:ScheduleEntry,file:SignedUpdateAttachment)=>Promise<Blob>;
+ download?:(entry:ScheduleEntry,file:SignedUpdateAttachment)=>Promise<void>;
+ cleanup?:(entry:ScheduleEntry)=>Promise<boolean>;
+ loadRichEditor?:()=>Promise<{mountBoardUpdateRichEditor:(el:HTMLElement,options:BoardUpdateRichEditorProps)=>{setDisabled(v:boolean):void;dispose():void}}>;
+ prepareRichStyle?:()=>void;
 };
 const format=new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"});
 const dateLabel=(value:string)=>format.format(new Date(value))+" PHT";
@@ -56,8 +69,35 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
  const [editing,setEditing]=useState<ScheduleEntry|null>(null),[time,setTime]=useState(""),[body,setBody]=useState(""),[busy,setBusy]=useState(false);
  const operation=useRef(false),mounted=useRef(true),pending=useRef<{action:"edit"|"cancel";request:ScheduleRequest}|null>(null);
  const [uncertain,setUncertain]=useState(false);
+ const [editRich,setEditRich]=useState(false),[rich,setRich]=useState<BoardUpdateDocument|null>(null),[richError,setRichError]=useState(""),[richLoading,setRichLoading]=useState(false);
+ const [existing,setExisting]=useState<SignedUpdateAttachment[]>([]),[selected,setSelected]=useState<SelectedUpdateFile[]>([]);
+ const retained=useRef(existing),chosen=useRef(selected),editorContainer=useRef<HTMLDivElement>(null);
+ retained.current=existing;chosen.current=selected;
+ const richHost=useRef<{setDisabled(v:boolean):void;dispose():void}|null>(null);
+ function choose(files:File[]):SelectedUpdateFile[]{
+  if(operation.current||uncertain||!callbacks.selectAttachments)return [];
+  try{const added=callbacks.selectAttachments(files),next=[...chosen.current,...added];if(retained.current.length+next.length>20)throw Error("Choose up to 20 files.");
+   chosen.current=next;setSelected(next);return added;
+  }catch(e){setError(e instanceof Error?e.message:"File selection failed.");return [];}
+ }
+ useEffect(()=>{
+  if(!editing||!editRich||!callbacks.loadRichEditor)return;
+  let live=true;setRichLoading(true);callbacks.prepareRichStyle?.();
+  const initial=rich?.document??editing.richContent?.document??{type:"doc",content:(body??"").split("\n").map(text=>({type:"paragraph",...(text?{content:[{type:"text",text}]}:{})}))};
+  void callbacks.loadRichEditor().then(module=>{
+   if(!live||!mounted.current||!callbacks.current()||!editorContainer.current)return;
+   richHost.current=module.mountBoardUpdateRichEditor(editorContainer.current,{
+    initialDocument:initial,disabled:operation.current,
+    resolveInlineImage:key=>inlineMediaDraft(chosen.current,key)??resolveSignedImage(retained.current,key,file=>callbacks.preview!(editing,file)),
+    onInsertImages:callbacks.selectAttachments?files=>choose(files).map(file=>({fileKey:file.id,width:75,alt:file.fileName})):undefined,
+    onChange:(value,error)=>{if(live&&mounted.current&&callbacks.current()){setRich(value);setRichError(error);}}
+   });setRichLoading(false);
+  }).catch(()=>{if(live){setRichLoading(false);setRichError("Formatting editor could not load. Original schedule retained.");}});
+  return()=>{live=false;richHost.current?.dispose();richHost.current=null;};
+ },[editing?.id,editRich,callbacks.loadRichEditor]);
+ useEffect(()=>richHost.current?.setDisabled(busy||uncertain),[busy,uncertain]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
- useEffect(()=>{let live=true;setLoading(true);setError("");void callbacks.list().then(page=>{if(live&&callbacks.current()){setItems(page.items);setHasMore(page.hasMore);}}).catch(()=>{if(live&&callbacks.current())setError("Schedules could not be loaded. Retry.");}).finally(()=>{if(live&&callbacks.current())setLoading(false);});return()=>{live=false;};},[callbacks,attempt,refreshKey]);
+ useEffect(()=>{let live=true;setLoading(true);setError("");void callbacks.list().then(page=>{if(live&&callbacks.current()){setItems(page.items);setHasMore(page.hasMore);if(page.items.some(row=>row.attachments?.length))callbacks.prepareRichStyle?.();}}).catch(()=>{if(live&&callbacks.current())setError("Schedules could not be loaded. Retry.");}).finally(()=>{if(live&&callbacks.current())setLoading(false);});return()=>{live=false;};},[callbacks,attempt,refreshKey]);
  async function loadMore(){
   if(operation.current||!callbacks.current()||!hasMore||!items.length)return;
   operation.current=true;setBusy(true);setError("");
@@ -67,19 +107,27 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
   }catch{if(mounted.current&&callbacks.current())setError("Earlier schedules could not be loaded. Retry.");}
   finally{operation.current=false;if(mounted.current&&callbacks.current())setBusy(false);}
  }
- const begin=(entry:ScheduleEntry)=>{setEditing(entry);setTime(manilaScheduleInput(entry.dueAt));setBody(entry.body??"");setError("");pending.current=null;setUncertain(false);};
+ const begin=(entry:ScheduleEntry)=>{setEditing(entry);setTime(manilaScheduleInput(entry.dueAt));setBody(entry.body??"");setError("");pending.current=null;setUncertain(false);
+  setEditRich(!!entry.richContent&&!!callbacks.loadRichEditor);setRich(entry.richContent?normalizeBoardUpdateDocument(entry.richContent.document):null);setRichError("");
+  retained.current=entry.attachments??[];chosen.current=[];setExisting(retained.current);setSelected([]);
+ };
  async function change(action:"edit"|"cancel",entry:ScheduleEntry){
   if(operation.current||!callbacks.current())return;
   let request:ScheduleRequest=entry;
   if(pending.current){action=pending.current.action;request=pending.current.request;}
   else if(action==="edit"){
-   try{const nextBody=entry.kind==="post"?body.trim():null;request={...entry,dueAt:parseManilaSchedule(time),body:nextBody,richContent:nextBody===entry.body?entry.richContent:null};
-    if(entry.kind==="post"&&!nextBody)throw Error("Enter an update.");
+   try{
+    if(editRich&&(richError||richLoading))throw Error("Complete the rich editor before saving.");
+    const total=existing.length+selected.length;
+    const nextBody=entry.kind==="post"?(editRich?rich?.plainText??"":body.trim())|| (total?"Attached files ("+total+")":""):null;
+    const richContent=editRich&&rich?{version:1 as const,document:rich.document}:nextBody===entry.body&&!editRich?entry.richContent:null;
+    request={...entry,dueAt:parseManilaSchedule(time),body:nextBody,richContent,...(entry.attachments!==undefined||selected.length?{attachments:[...existing],selectedFiles:[...selected]}:{})};
+    if(entry.kind==="post"&&!nextBody)throw Error("Enter an update or attach a file.");
    }catch(e){setError(e instanceof Error?e.message:"Invalid schedule.");return;}
   }
   pending.current={action,request};operation.current=true;setBusy(true);setError("");
   try{const receipt=await callbacks.change(action,request);if(!mounted.current||!callbacks.current())return;
-   setItems(rows=>rows.map(row=>row.id===receipt.id?receipt:row));if(action==="edit")setAttempt(n=>n+1);setEditing(null);pending.current=null;setUncertain(false);setError(action==="edit"?"Schedule updated.":"Schedule cancelled.");
+   setItems(rows=>rows.map(row=>row.id===receipt.id?receipt:row));if(action==="edit")setAttempt(n=>n+1);setEditing(null);pending.current=null;setUncertain(false);setError(receipt.cleanupWarning?"Schedule saved; unused private attachments could not be cleaned up.":action==="edit"?"Schedule updated.":"Schedule cancelled.");
   }catch(e){if(mounted.current&&callbacks.current()){const status=(e as {status?:number}).status;
    if(status&&status>=400&&status<500&&status!==408){pending.current=null;setUncertain(false);setError("Schedule changed or access was denied. Refresh before retrying.");}
    else{setUncertain(true);setError("Action not confirmed. Retry the same request.");}
@@ -90,12 +138,18 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
   {loading?<p role="status">Loading signed schedules…</p>:!items.length?<p className="bu-view-only">No scheduled updates or reminders.</p>:<ul>
    {items.map(entry=><li key={entry.id}>
     <div className="bu-schedule-row"><span>{entry.kind==="post"?<CalendarClock size={18}/>:<Bell size={18}/>}</span><div><strong>{entry.kind==="post"?"Scheduled update":"Update reminder"}</strong><small>{entry.boardName} · {entry.itemTitle}</small><time>{dateLabel(entry.dueAt)}</time></div><span className="bu-schedule-status" data-status={entry.status}>{entry.status}</span></div>
-    {entry.body&&<p>{entry.body}</p>}{entry.failure&&<p role="status">{entry.failure}</p>}
-    {entry.status==="delivered"&&openUpdate&&(entry.postedUpdateId||entry.targetUpdateId)&&<button type="button" className="bu-secondary" onClick={()=>openUpdate(entry.boardId,entry.itemId,(entry.postedUpdateId||entry.targetUpdateId)!)}>Open update</button>}
+    {entry.body&&(entry.richContent?<BoardUpdateRichContent body={entry.body} document={entry.richContent.document} resolveImage={key=>resolveSignedImage(entry.attachments,key,callbacks.preview?file=>callbacks.preview!(entry,file):undefined)}/>:<p>{entry.body}</p>)}
+    {!!entry.attachments?.length&&callbacks.download&&entry.status!=="cancelled"&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={file=>callbacks.download!(entry,file)}/>}{entry.failure&&<p role="status">{entry.failure}</p>}
+    {entry.cleanupWarning&&callbacks.cleanup&&<button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>void callbacks.cleanup!(entry).then(ok=>{if(ok)setItems(rows=>rows.map(row=>row.id===entry.id?{...row,cleanupWarning:false}:row));else setError("Private cleanup still pending.");})}>Retry attachment cleanup</button>}{entry.status==="delivered"&&openUpdate&&(entry.postedUpdateId||entry.targetUpdateId)&&<button type="button" className="bu-secondary" onClick={()=>openUpdate(entry.boardId,entry.itemId,(entry.postedUpdateId||entry.targetUpdateId)!)}>Open update</button>}
     {(entry.status==="pending"||entry.status==="failed")&&editing?.id!==entry.id&&<div className="bu-schedule-actions"><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>begin(entry)}>Edit schedule</button><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>{begin(entry);void change("cancel",entry);}}>Cancel schedule</button></div>}
     {editing?.id===entry.id&&<form aria-label="Edit scheduled action" className="bu-schedule-form" onSubmit={e=>{e.preventDefault();void change("edit",entry);}}>
      <label>Manila date and time (PHT)<input type="datetime-local" value={time} onChange={e=>setTime(e.target.value)} disabled={busy||uncertain} required/></label>
-     {entry.kind==="post"&&<><label>Scheduled update<textarea value={body} readOnly={busy||uncertain} onChange={e=>setBody(e.target.value)} maxLength={5000}/></label>{entry.richContent&&<p className="bu-view-only">Changing text removes formatting; changing only the time preserves it.</p>}</>}
+     {entry.kind==="post"&&<>
+      {editRich?<>{richLoading&&<p role="status">Loading formatting editor…</p>}<div ref={editorContainer}/>{richError&&<p role="alert">{richError}</p>}</>:<><label>Scheduled update<textarea value={body} readOnly={busy||uncertain} onChange={e=>setBody(e.target.value)} maxLength={5000}/></label>
+       {callbacks.loadRichEditor&&<button className="bu-secondary" type="button" disabled={busy||uncertain} onClick={()=>{setRich(body.trim()?normalizeBoardUpdateDocument({type:"doc",content:body.split("\n").map(text=>({type:"paragraph",...(text?{content:[{type:"text",text}]}:{})}))}):null);setEditRich(true);}}>Format scheduled update</button>}</>}
+      {!!existing.length&&<ul className="bu-attachment-list" aria-label="Existing scheduled attachments">{existing.map(file=><li key={file.id}><span>{file.fileName}</span><button type="button" className="bu-icon" aria-label={"Remove "+file.fileName} disabled={busy||uncertain} onClick={()=>{if(inlineImageKeys(rich?.document).includes(file.id)){setError("Remove the inline image from the editor first.");return;}setExisting(rows=>rows.filter(x=>x.id!==file.id));}}><X size={16}/></button></li>)}</ul>}
+      {callbacks.mediaEnabled&&<BoardUpdateAttachmentPicker files={selected} busy={busy||uncertain} onChoose={choose} onRemove={id=>{if(inlineImageKeys(rich?.document).includes(id)){setError("Remove the inline image from the editor first.");return;}setSelected(rows=>rows.filter(x=>x.id!==id));}}/>}
+     </>}
      <div className="bu-schedule-actions"><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>setEditing(null)}><X size={16}/> Close</button><button type="submit" className="bu-primary" disabled={busy}>{busy?"Saving…":uncertain?"Retry same action":"Save schedule"}</button></div>
     </form>}
    </li>)}

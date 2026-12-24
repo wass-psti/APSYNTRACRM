@@ -24,7 +24,7 @@ function usesTeamBoardDesign(){return true;}
 function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===s.boardId&&auth.userId===s.userId;}
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
-let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads=0,marked=new Set();
+let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads=0,marked=new Set(),mediaLost=true,cleanedSchedules=new Set();
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
 let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
 const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
@@ -35,16 +35,23 @@ let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
  rpc:async(name,args)=>{
  if(name==='wm_board_update_schedule_list_v1')return {workspaceId,userId:actorId,items:scheduleRows.filter(x=>x.status!=='cancelled'),hasMore:false};
- if(name==='wm_board_update_schedule_v1'){
+ if(name==='wm_board_schedule_pending_files_v1'){
+  const prior=scheduleRows.find(x=>x.id===args.p_request_id);
+  if(!prior||prior.status!=='cancelled'||cleanedSchedules.has(prior.id))return [];
+  cleanedSchedules.add(prior.id);return (prior.attachments||[]).map(x=>x.storagePath);
+ }
+ if(name==='wm_board_update_schedule_v1'||name==='wm_board_update_schedule_media_v1'){
   scheduleCalls++;const prior=scheduleRows.find(x=>x.id===args.p_id);
   if(args.p_action==='create'){
    if(prior)return prior;
    const row={id:args.p_id,workspaceId,actorId,boardId,itemId,kind:args.p_kind,targetUpdateId:args.p_update_id,body:args.p_body,richContent:args.p_rich_content,recipients:args.p_recipients,dueAt:args.p_due_at,status:'pending',revision:'1',deliveredAt:null,postedUpdateId:null,readAt:null,failure:null,boardName:'Fixture board',itemTitle:'Original item'};
-   scheduleRows.push(row);scheduleCommits++;if(scheduleCommits===1)throw Error('Lost schedule response');return row;
+   if(name==='wm_board_update_schedule_media_v1')row.attachments=args.p_files.map(file=>({...file,id:file.storagePath.slice(-36)}));
+   scheduleRows.push(row);scheduleCommits++;if(scheduleCommits===1)throw Error('Lost schedule response');
+   if(name==='wm_board_update_schedule_media_v1'&&mediaLost){mediaLost=false;throw Error('Lost media schedule response');}return row;
   }
   if(!prior)throw Error('Missing schedule');
   if(args.p_action==='cancel'){if(prior.status!=='cancelled'){prior.status='cancelled';prior.revision=String(Number(prior.revision)+1);scheduleCommits++;}return prior;}
-  if(args.p_action==='edit'){prior.dueAt=args.p_due_at;prior.body=args.p_body;prior.richContent=args.p_rich_content;prior.revision=String(Number(prior.revision)+1);scheduleCommits++;return prior;}
+  if(args.p_action==='edit'){prior.dueAt=args.p_due_at;prior.body=args.p_body;prior.richContent=args.p_rich_content;if(name==='wm_board_update_schedule_media_v1')prior.attachments=args.p_files.map(file=>({...file,id:file.storagePath.slice(-36)}));prior.revision=String(Number(prior.revision)+1);scheduleCommits++;return prior;}
  }
  if(name==='wm_board_update_feed_v1'){
   feedReads++;let rows=history.map(x=>({id:x.id,boardId,itemId,authorId:actorId,boardName:'Fixture board',itemTitle:'Original item',body:x.body,authorName:'Fixture Owner',createdAt:x.createdAt,read:marked.has(x.id),mentioned:false,bookmarked:false}));
@@ -163,6 +170,10 @@ try{
    if(path==='/')return route.fulfill({contentType:'text/html',body:html});
    if(path==='/frontend/updates-fixture.js')return route.fulfill({contentType:'text/javascript',body:fixture});
    if(path==='/frontend/config.js')return route.fulfill({contentType:'text/javascript',body:'export const SUPABASE_URL='+JSON.stringify(root)+';export const SUPABASE_PUBLISHABLE_KEY="fixture";export const APP_NAME="APSYNTRA CRM";'});
+   if(path==='/storage/v1/object/work-board-files'&&route.request().method()==='DELETE'){
+    for(const prefix of JSON.parse(route.request().postData()).prefixes)objects.delete('/storage/v1/object/work-board-files/'+prefix);
+    return route.fulfill({status:200,contentType:'application/json',body:'[]'});
+   }
    if(path.startsWith('/storage/v1/object/')){
     const key=path.replace('/storage/v1/object/authenticated/','/storage/v1/object/');
     if(route.request().method()==='POST'){if(objects.has(key))return route.fulfill({status:409,contentType:'application/json',body:'{"message":"Resource already exists"}'});
@@ -456,6 +467,40 @@ try{
   await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
   await feed.getByRole('button',{name:'Close Update Feed'}).click();
   console.log('BOARD_SCHEDULE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneCommitOnReplay:true,edit:true,cancel:true,feed:true}));
+  await trigger.click();
+  await dialog.getByRole('button',{name:'Format update'}).click();
+  const scheduleEditor=dialog.getByRole('textbox',{name:'Write a formatted update'});await scheduleEditor.waitFor();
+  await scheduleEditor.fill('Scheduled rich media fixture');
+  const scheduleBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=','base64');
+  await dialog.getByLabel('Choose inline images').setInputFiles({name:'schedule-fixture.png',mimeType:'image/png',buffer:scheduleBytes});
+  await dialog.locator('.bu-inline-image-editor img').waitFor();
+  await dialog.getByRole('button',{name:'Shrink inline image'}).click();
+  await dialog.getByRole('button',{name:'Schedule update',exact:true}).click();
+  const mediaForm=dialog.getByRole('group',{name:'Schedule update',exact:true});
+  await mediaForm.getByRole('button',{name:'Schedule update',exact:true}).click();
+  await dialog.getByText(/Schedule not confirmed/).waitFor();
+  await mediaForm.getByRole('button',{name:'Retry same schedule'}).click();
+  await dialog.getByText('Update scheduled.',{exact:true}).first().waitFor();
+  assert.equal((await page.evaluate(()=>window.fixture.scheduleStats())).scheduleCommits,5);
+  assert.equal([...objects.keys()].filter(path=>path.includes('/schedule-')).length,1);
+  await dialog.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+  const mediaRow=dialog.locator('.bu-schedule-list > ul > li').filter({hasText:'Scheduled rich media fixture'});
+  await mediaRow.locator('.bu-inline-image').scrollIntoViewIfNeeded();
+  await mediaRow.locator('img[alt="schedule-fixture.png"]').waitFor();
+  assert.equal(await mediaRow.locator('.bu-inline-image').evaluate(el=>el.style.width),'65%');
+  const scheduledDownload=page.waitForEvent('download');await mediaRow.getByRole('button',{name:'Download schedule-fixture.png'}).click();
+  assert.deepEqual(await readFile(await (await scheduledDownload).path()),scheduleBytes);
+  await mediaRow.getByRole('button',{name:'Edit schedule'}).click();
+  await mediaRow.getByRole('textbox',{name:'Write a formatted update'}).waitFor();
+  await mediaRow.getByRole('button',{name:'Enlarge inline image'}).click();
+  await mediaRow.getByRole('button',{name:'Save schedule'}).click();
+  await mediaRow.getByRole('button',{name:'Edit schedule'}).waitFor();
+  assert.equal(await mediaRow.locator('.bu-inline-image').evaluate(el=>el.style.width),'75%');
+  await mediaRow.getByRole('button',{name:'Cancel schedule'}).click();
+  await mediaRow.getByText('cancelled',{exact:true}).waitFor();
+  assert.equal([...objects.keys()].filter(path=>path.includes('/schedule-')).length,0);
+  console.log('BOARD_SCHEDULE_MEDIA_INTEGRATED_PASS '+JSON.stringify({width,theme,oneSchedule:true,exactBytes:true,resize:true,cleanup:true}));
+  await dialog.getByRole('button',{name:'Close item updates'}).click();
   console.log('BOARD_MANAGEMENT_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,editReplay:true,pin:true,bookmark:true,delete:true}));
   assert.deepEqual(errors,[]);
   console.log('BOARD_FILE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,attachmentOnly:true,oneCommitOnReplay:true,byteExact:true}));
