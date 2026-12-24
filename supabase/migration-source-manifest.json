@@ -3943,6 +3943,13 @@
       "sha256": "3a32f0df08e52a850a7d4f5432d774dbaf5a654f40757a172b871b443bddeffa"
     },
     {
+      "version": "20261224223103",
+      "name": "cp_board_updates_10c",
+      "file": "20261224223103_cp_board_updates_10c.sql",
+      "bytes": 11515,
+      "sha256": "2de3d502797b88567968a5e8e58735be34b9b0d1e8f3cb87df794886319d3ff4"
+    },
+    {
       "version": "20261225090000",
       "name": "board_files_column",
       "file": "20261225090000_board_files_column.sql",

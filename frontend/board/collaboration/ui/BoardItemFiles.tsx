@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {Archive,Download,Eye,FileText,Grid2X2,Image,LayoutList,Paperclip,X} from "lucide-react";
+import {BoardFileComments,type FileCommentsCallbacks} from "./BoardFileComments";
 import {BoardUpdateAttachmentPicker,type SelectedUpdateFile} from "./BoardUpdateAttachments";
 import {saveWorkspaceBlob,workspaceFileArchive,workspaceArchiveLimit,type WorkspaceFileBytes} from "./board-item-file-archive";
 export type ItemWorkspaceFile={id:string;storagePath:string;fileName:string;sizeBytes:number;mimeType:string;createdAt:string;authorName:string;sha256?:string;updateId?:string;replyId?:string};
@@ -9,7 +10,7 @@ export type WorkspaceUpload = {
  cleanup:(request:string)=>Promise<void>;
 };
 type Props={files:ItemWorkspaceFile[];query:string;canAttach:boolean;current:()=>boolean;
- read:(files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;upload?:WorkspaceUpload;refresh:()=>void;openUpdate?:(id:string)=>void;};
+ read:(files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;upload?:WorkspaceUpload;comments?:FileCommentsCallbacks;refresh:()=>void;openUpdate?:(id:string)=>void;};
 const dateTime=new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"});
 const size=(bytes:number)=>bytes<1024?bytes+" B":bytes<1048576?(bytes/1024).toFixed(1)+" KB":(bytes/1048576).toFixed(1)+" MB";
 const safeImages=new Set(["image/png","image/jpeg","image/gif","image/webp"]);
@@ -18,7 +19,7 @@ const isPreviewable=(file:ItemWorkspaceFile)=>safeImages.has(file.mimeType)||fil
 const fileMatches=(value:string,query:string)=>value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
 
 /** Preview reads are explicit; switching presentation never fetches file bytes. */
-export function BoardItemFiles({files,query,canAttach,current,read,upload,refresh,openUpdate}:Props){
+export function BoardItemFiles({files,query,canAttach,current,read,upload,comments,refresh,openUpdate}:Props){
  const [view,setView]=useState<"grid"|"list">("grid"),[selected,setSelected]=useState<Set<string>>(()=>new Set());
  const [pending,setPending]=useState("");const [feedback,setFeedback]=useState("");
  const [chosen,setChosen]=useState<SelectedUpdateFile[]>([]),[progress,setProgress]=useState<{done:number;total:number}|undefined>();
@@ -108,7 +109,7 @@ export function BoardItemFiles({files,query,canAttach,current,read,upload,refres
     {file.updateId&&openUpdate&&<button className="bu-secondary" type="button" disabled={!!pending} onClick={()=>openUpdate(file.updateId!)}>Open update</button>}
    </div>
   </li>)}</ul>:<div className="bu-state bu-empty"><FileText size={32}/><h3>{query?"No matching files":"Drag & drop or add files here"}</h3><p>{query?"Try a different search.":"Upload, comment and review all files in this item to easily collaborate in context"}</p></div>}
-  {preview&&<section className="bu-file-preview" aria-label="File preview"><header><strong>{preview.file.fileName}</strong><button className="bu-icon" type="button" aria-label="Close preview" onClick={closePreview}><X size={20}/></button></header>
+  {preview&&comments?<BoardFileComments key={preview.file.id} file={preview.file} url={preview.url} text={preview.text} current={current} close={closePreview} callbacks={comments} canEdit={canAttach}/>:preview&&<section className="bu-file-preview" aria-label="File preview"><header><strong>{preview.file.fileName}</strong><button className="bu-icon" type="button" aria-label="Close preview" onClick={closePreview}><X size={20}/></button></header>
    {preview.text!==undefined?<pre>{preview.text}</pre>:preview.file.mimeType==="application/pdf"?<iframe src={preview.url} title={preview.file.fileName} sandbox=""/>:<img src={preview.url} alt={preview.file.fileName}/>}</section>}
   {!!pending&&pending!=="upload"&&<p className="bu-feedback" role="status">{pending==="archive"?"Preparing ZIP…":pending==="cleanup"?"Removing pending files…":"Reading signed file…"}</p>}
   {feedback&&<p className="bu-feedback" role="status">{feedback}</p>}

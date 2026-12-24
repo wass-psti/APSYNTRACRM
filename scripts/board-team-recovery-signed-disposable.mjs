@@ -1914,3 +1914,58 @@ try{
   }finally{await signed.context.close();}
  }
 }finally{await historyBrowser.close();}
+
+// M10C core: file-only comments, exact immutable bytes, image points and
+// ordinary signed Board access. Test users and Storage remain disposable.
+const fileCommentsLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10c.sql'));
+psql(await readFile(fileCommentsLedger?'supabase/migrations/'+fileCommentsLedger:'sql/candidates/cp-board-updates-10c.sql','utf8')+"\nNOTIFY pgrst,'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const {loadFileComments,mutateFileComment}=await import('../frontend/board/collaboration/board-file-comments.js');
+const annotationImage=await readFile('frontend/tests/fixtures/board-file-comments/qa.png'),annotationRequest=randomUUID(),annotationPath=boardId+'/'+itemId+'/update-'+annotationRequest+'-'+randomUUID();
+const annotationFile={storagePath:annotationPath,fileName:'m10c-qa-annotation.png',mimeType:'image/png',sizeBytes:annotationImage.length,sha256:digest(annotationImage)};
+await request('/storage/v1/object/work-board-files/'+annotationPath,{token:signs.owner.token,data:annotationImage,headers:{'Content-Type':'image/png','x-upsert':'false'}});
+const annotationId=(await registerItemWorkspaceFiles(owner,boardId,itemId,annotationRequest,[annotationFile]))[0].id;
+const readAnnotation=(actor)=>loadFileComments(actor,boardId,itemId,annotationId);
+const actAnnotation=(actor,id,action,data)=>mutateFileComment(actor,boardId,itemId,annotationId,id,action,data);
+assert.equal((await readAnnotation(viewer)).canComment,false);assert.equal((await readAnnotation(owner)).comments.length,0);
+const filePin=randomUUID(),pinData={body:'Reference pin QA',x:.735,y:.22};let annotationState=await actAnnotation(owner,filePin,'post',pinData);
+assert.equal(annotationState.comments.length,1);assert.equal(annotationState.comments[0].pin,1);assert.equal(annotationState.comments[0].x,.735);
+assert.deepEqual(await actAnnotation(owner,filePin,'post',pinData),annotationState);
+await assert.rejects(actAnnotation(owner,filePin,'post',{...pinData,body:'changed content'}),e=>e.code==='40001');
+await assert.rejects(actAnnotation(owner,randomUUID(),'post',{body:'Invalid point',x:1.2,y:.5}),e=>e.code==='22023');
+await assert.rejects(mutateFileComment(owner,boardId,itemId,m10bReceipt[0].id,randomUUID(),'post',pinData),e=>e.code==='22023');
+const fileReply=randomUUID();await actAnnotation(owner,fileReply,'reply',{id:filePin,body:'Signed reply QA'});
+await actAnnotation(owner,randomUUID(),'like',{id:filePin,desired:true});
+annotationState=await actAnnotation(owner,randomUUID(),'resolve',{id:filePin,desired:true});assert.equal(annotationState.comments.find(c=>c.id===filePin).resolved,true);
+annotationState=await readAnnotation(viewer);assert.equal(annotationState.comments.find(c=>c.id===filePin).resolved,true);assert.equal(annotationState.comments.find(c=>c.id===filePin).likes,1);assert.equal(annotationState.comments.find(c=>c.id===fileReply).parentId,filePin);
+await actAnnotation(owner,randomUUID(),'resolve',{id:filePin,desired:false});await actAnnotation(owner,randomUUID(),'edit',{id:filePin,body:'Edited reference pin',revision:1});
+await assert.rejects(actAnnotation(owner,randomUUID(),'edit',{id:filePin,body:'stale',revision:1}),e=>e.code==='40001');
+await assert.rejects(actAnnotation(viewer,randomUUID(),'post',pinData),e=>e.code==='42501');
+await assert.rejects(loadFileComments(owner,boardId,otherHistoryItem,annotationId),e=>e.code==='42501');
+assert.equal(sqlValue("SELECT has_table_privilege('authenticated','private.wm_board_file_comments_v1','SELECT');"),'f');
+assert.equal(sqlValue("SELECT has_function_privilege('anon','public.wm_board_file_comments_read_v1(uuid,uuid,uuid)','EXECUTE');"),'f');
+annotationState=await actAnnotation(owner,randomUUID(),'delete',{id:filePin,revision:2});assert.equal(annotationState.comments.length,0);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+annotationPath,{token:signs.viewer.token,raw:true})),annotationFile.sha256);
+console.log('BOARD_FILE_COMMENTS_SIGNED_SQL_PASS '+JSON.stringify({exactBytes:true,pin:true,reply:true,like:true,resolve:true,reopen:true,edit:true,delete:true,replay:true,conflict:true,viewerReadOnly:true,scopeDenied:true,privateTableDenied:true}));
+const fileCommentBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(fileCommentBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
+   await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});const button=modal.getByRole('button',{name:'Comment',exact:true});await button.waitFor();
+   await button.click();const newBody='M10C signed '+width+' '+theme;await modal.getByRole('textbox',{name:'Write image annotation'}).fill(newBody);const mutationResponse=page.waitForResponse(response=>response.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v1')&&response.request().method()==='POST');
+   await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await mutationResponse).ok(),'Signed file comment mutation must succeed');
+   // Wait for the persisted comment card, not the controlled draft textarea, which can already contain the same text before the network request.
+   const savedComment=modal.locator('.bu-file-comment-list .bu-file-comment-content p').filter({hasText:newBody});await savedComment.waitFor();assert.equal(await savedComment.count(),1);assert.equal(await savedComment.textContent(),newBody);
+   assert.equal(calls.filter(n=>n==='wm_board_file_comment_mutate_v1').length,1,'Exactly one signed file comment mutation');assert.equal(calls.filter(n=>n==='wm_board_file_comments_read_v1').length,1,'Exactly one signed read on initial preview');
+   assert.equal((await readAnnotation(owner)).comments.filter(c=>c.body===newBody&&c.parentId===null).length,1,'Signed backend must persist exactly one root comment');
+   await modal.getByRole('button',{name:'Close preview'}).click();await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();await savedComment.waitFor();assert.equal(await savedComment.count(),1);
+   assert.equal(calls.filter(n=>n==='wm_board_file_comments_read_v1').length,2);assert.ok(await modal.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1;}));
+   console.log('BOARD_FILE_COMMENTS_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,oneReadPerPreview:true,restored:true}));
+  }finally{await signed.context.close();}
+ }
+ const signed=await openSignedTeamBoard(fileCommentBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
+ try{const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});await modal.getByText('M10C signed 390 dark',{exact:true}).waitFor();assert.equal(await modal.getByRole('textbox',{name:'Write a file comment'}).count(),0);assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_COMMENTS_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
+}finally{await fileCommentBrowser.close();}

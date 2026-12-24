@@ -11,6 +11,7 @@ import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
 import {BoardUpdateSocial,type SocialSummary,type SocialCallbacks,type UpdateReply} from "./BoardUpdateSocial";
 import {BoardUpdateManagement,type ManagementCallbacks,type ManagementState,type ManagementReceipt,type ManagementAction} from "./BoardUpdateManagement";
 import {BoardItemWorkspaceTabs,type ItemWorkspaceFile,type ItemWorkspaceSnapshot} from "./BoardItemWorkspaceTabs";
+import type {FileCommentsCallbacks} from "./BoardFileComments";
 import type {WorkspaceUpload} from "./BoardItemFiles";
 import type {WorkspaceFileBytes} from "./board-item-file-archive";
 import {BoardScheduleCreate,BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
@@ -52,6 +53,7 @@ export type BoardUpdatesProps = {
   loadWorkspace: ()=>Promise<ItemWorkspaceSnapshot>;
   readWorkspaceFiles: (files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;
   uploadWorkspaceFiles?: WorkspaceUpload;
+  fileComments?: FileCommentsCallbacks;
   load: (savedOnly?:boolean) => Promise<UpdateSnapshot>;
   loadMore: (before: UpdateEntry,savedOnly?:boolean) => Promise<UpdateSnapshot>;
   post: (body: string) => Promise<UpdateEntry>;
@@ -458,7 +460,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     </div>}
     <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
       {tab==="scheduled"&&props.scheduling&&<BoardScheduleList callbacks={props.scheduling} openUpdate={props.openUpdate} refreshKey={scheduleRevision}/>}
-      {workspaceTab&&<BoardItemWorkspaceTabs tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles}
+      {workspaceTab&&<BoardItemWorkspaceTabs tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles} comments={props.fileComments}
        read={files=>props.readWorkspaceFiles(files.map(file=>{const known=visibleEntries.flatMap(row=>row.attachments??[]).find(row=>row.id===file.id&&row.storagePath===file.storagePath&&row.sizeBytes===file.sizeBytes);return known&&!file.sha256?{...file,sha256:known.sha256}:file;}))}
        current={props.current} canEdit={props.canEdit} openUpdate={props.openUpdate&&props.boardId&&props.itemId?id=>props.openUpdate!(props.boardId!,props.itemId!,id):undefined}/>}
       <section aria-label="Item details" hidden={tab !== "details"}>
