@@ -4,6 +4,7 @@
  */
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from '../../config.js';
 import {validUuid} from '../../data.js';
+import {validWorkspaceFilePath} from './board-item-workspace.js';
 export const BOARD_UPDATE_FILE_LIMIT=20*1024*1024;
 export const BOARD_UPDATE_FILE_COUNT=20;
 const bucket='work-board-files';
@@ -115,6 +116,14 @@ export class BoardUpdateAttachmentStorage {
     !paths.every(path=>validBoardUpdateAttachmentPath(path,this.boardId,this.itemId)&&path.split('/')[2].startsWith('update-'+requestId+'-')))
    throw Error('Invalid pending attachment cleanup scope.');
   if(paths.length)await this.request('object/'+bucket,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:paths})});
+ }
+ async downloadWorkspaceFile(file){
+  if(!validUuid(file?.id)||!validWorkspaceFilePath(file.storagePath,this.boardId,this.itemId)||
+    !Number.isSafeInteger(file.sizeBytes)||file.sizeBytes<0||file.sizeBytes>BOARD_UPDATE_FILE_LIMIT||
+    typeof file.fileName!=='string'||!file.fileName.trim()||/[\u0000-\u001f\u007f]/.test(file.fileName))throw Error('Invalid signed workspace file.');
+  const bytes=await this.request('object/authenticated/'+bucket+'/'+encode(file.storagePath),{method:'GET',expectedBytes:file.sizeBytes});
+  this.check();
+  return {fileName:file.fileName,blob:new Blob([bytes],{type:'application/octet-stream'})};
  }
  async download(attachment){
   const verified=normalizeBoardUpdateAttachment(attachment,this.boardId,this.itemId);

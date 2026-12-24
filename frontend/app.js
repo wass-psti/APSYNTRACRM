@@ -12061,7 +12061,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
   const loading=host.querySelector('.bu-scroll');
   loading.innerHTML='<div class="bu-state" role="status"><span class="bu-skeleton" aria-hidden="true"></span><p>Checking signed item access…</p></div>';
   try{
-   const [allowed,react,updates,rich,files,fileStorage,social,mentions,management]=await Promise.all([
+   const [allowed,react,updates,rich,files,fileStorage,social,mentions,management,workspace]=await Promise.all([
     db.allowed(snapshot.boardId,'view'),prepareBoardInlineReact(),
     import('./board/collaboration/board-updates-history.js'),
     import('./board/collaboration/board-updates-rich.js'),
@@ -12069,7 +12069,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     import('./board/collaboration/board-update-attachments.js'),
     import('./board/collaboration/board-updates-social.js'),
     import('./board/collaboration/board-update-mentions.js'),
-    import('./board/collaboration/board-update-management.js')
+    import('./board/collaboration/board-update-management.js'),
+    import('./board/collaboration/board-item-workspace.js')
    ]);
    if(!current())return;
    if(allowed!==true){loading.textContent='This item is unavailable in the current signed Board session.';return;}
@@ -12101,7 +12102,22 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
      {label:'Due date',value:String(selected.due_date||'Not set')}
     ],notes:String(selected.notes||''),
     current,canEdit,close,
+    loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
+    downloadWorkspaceFile:async file=>{
+     if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);
+     const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current});
+     // Recheck the exact registered file before reading its private Storage object.
+     const fresh=await workspace.loadItemWorkspace(db,snapshot.boardId,itemId);
+     const registered=fresh.files.find(row=>row.id===file.id&&row.storagePath===file.storagePath&&row.sizeBytes===file.sizeBytes);
+     if(!current()||!registered)throw new ApiError('Item file is no longer available.',409);
+     const result=await storage.downloadWorkspaceFile(registered);
+     if(!current())return;
+     const url=URL.createObjectURL(result.blob);
+     const link=document.createElement('a');link.href=url;link.download=result.fileName;link.rel='noopener';document.body.append(link);link.click();link.remove();
+     setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },
     expand:expanded=>{if(current())overlay.classList.toggle('bu-expanded',expanded);},
+    resize:width=>{if(current())host.dataset.buWidth=String(width);},
     load:(savedOnly=false)=>management.loadManagedUpdateHistory(db,snapshot.boardId,itemId,null,savedOnly),
     loadMore:(before,savedOnly=false)=>management.loadManagedUpdateHistory(db,snapshot.boardId,itemId,before,savedOnly),
     management:{
