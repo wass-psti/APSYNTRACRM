@@ -1,5 +1,5 @@
-import { createNotificationSources } from "./notification-sources.js?v=cp-board-updates-09";
-import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-board-updates-09";
+import { createNotificationSources } from "./notification-sources.js?v=cp-notify-02-20261225";
+import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-notify-02-20261225";
 
 function emit(target, name, detail) {
   const EventType = target.CustomEvent || globalThis.CustomEvent;
@@ -185,6 +185,28 @@ export function startNotificationHost({
     }
   }
 
+  /** CP-NOTIFY-02: mark every unread, non-action item read, then refresh once. */
+  async function markAllRead() {
+    if (!snapshot || disposed) return 0;
+    const scope = currentScope();
+    if (!scope || scopeKey !== scope.userId + "|" + scope.workspaceId || !sourceClient) return 0;
+    const expectedGeneration = generation;
+    const targets = snapshot.items.filter((row) => row.isUnread && !row.requiresAction);
+    let done = 0, failed = 0;
+    for (const item of targets) {
+      if (!isCurrent(scope, expectedGeneration)) return done;
+      try { await sourceClient.markRead(item); done += 1; } catch { failed += 1; }
+    }
+    if (!isCurrent(scope, expectedGeneration)) return done;
+    await refresh();
+    if (failed) {
+      emit(eventTarget, "apsyntra:notifications:error", {
+        message: failed + (failed === 1 ? " notification" : " notifications") + " could not be marked read. Try again.",
+      });
+    }
+    return done;
+  }
+
   // While the drawer is closed, reuse the existing poll for FuelTrans and
   // once a minute for signed Board mentions/reminders. Never replay stale source
   // data over a newer full refresh or across a workspace / identity change.
@@ -229,6 +251,10 @@ export function startNotificationHost({
     void markRead(event.detail);
   }
 
+  function handleMarkAllRead() {
+    void markAllRead();
+  }
+
   function handleOpen(event) {
     if (!validItem(event.detail)) return;
     try {
@@ -253,6 +279,7 @@ export function startNotificationHost({
   eventTarget.addEventListener("apsyntra:notifications:refresh", handleRefresh);
   eventTarget.addEventListener("apsyntra:notifications:refresh-data", handleRefresh);
   eventTarget.addEventListener("apsyntra:notifications:mark-read", handleMarkRead);
+  eventTarget.addEventListener("apsyntra:notifications:mark-all-read", handleMarkAllRead);
   eventTarget.addEventListener("apsyntra:notifications:open", handleOpen);
   eventTarget.addEventListener("apsyntra:notifications:reset", handleReset);
   eventTarget.addEventListener("focus", handleVisibility);
@@ -266,6 +293,7 @@ export function startNotificationHost({
     eventTarget.removeEventListener("apsyntra:notifications:refresh", handleRefresh);
     eventTarget.removeEventListener("apsyntra:notifications:refresh-data", handleRefresh);
     eventTarget.removeEventListener("apsyntra:notifications:mark-read", handleMarkRead);
+    eventTarget.removeEventListener("apsyntra:notifications:mark-all-read", handleMarkAllRead);
     eventTarget.removeEventListener("apsyntra:notifications:open", handleOpen);
     eventTarget.removeEventListener("apsyntra:notifications:reset", handleReset);
     eventTarget.removeEventListener("focus", handleVisibility);
@@ -276,6 +304,7 @@ export function startNotificationHost({
   return Object.freeze({
     refresh,
     markRead,
+    markAllRead,
     reset,
     dispose,
     getSnapshot: () => snapshot,

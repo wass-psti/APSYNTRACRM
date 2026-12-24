@@ -7,9 +7,8 @@ import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-n
 import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205';
 import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
 import {lucideMarkup} from './lucide-icons.js?v=cp-chatroom-01a-20261207';
-import {mountNotificationTools} from './global-search-react-host.js';
-import {renderNotificationInbox, SOURCE_LABELS} from './notification-inbox-ui.js?v=cp-crm-notifications-01a6-20261211-ui01a-shell01-ft-bell39';
-import {notificationBadgeCount} from './notification-inbox.js?v=cp-board-updates-09';
+import {renderNotificationInbox, SOURCE_LABELS} from './notification-inbox-ui.js?v=cp-notify-02-20261225';
+import {notificationBadgeCount,notificationTab} from './notification-inbox.js?v=cp-notify-02-20261225';
 import {normalizeFeedBadge,newerFeedBadge,renderFeedBadge} from './board-feed-badge.js';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
@@ -51,6 +50,7 @@ let notificationSnapshot = null;
 let feedBadgeSnapshot = null;
 let feedScopeKey = null;
 let notificationFilter = 'all';
+let notificationUnreadOnly = false;
 const overlay = document.createElement('div');
 overlay.className = 'aps-monday-drawer-backdrop';
 overlay.hidden = true;
@@ -63,22 +63,28 @@ drawer.setAttribute('role', 'dialog');
 drawer.setAttribute('aria-modal', 'true');
 drawer.setAttribute('aria-labelledby', 'aps-monday-notifications-title');
 // The drawer consumes source-owned notification snapshots from the signed app host.
-drawer.innerHTML = '<header class="aps-monday-drawer-head"><span class="aps-notify-heading-icon">' + icons.bell + '</span>' +
-  '<div class="aps-notify-head-copy"><h2 id="aps-monday-notifications-title">Notifications</h2>' +
-  '<p>Application updates, unread messages and approvals.</p></div>' +
-  '<button type="button" class="aps-monday-close" data-aps-monday-close aria-label="Close notifications">' + glyph(lucideMarkup('x')) + '</button></header>' +
+// CP-NOTIFY-02: minimal panel. Title and tools; All / Mentioned / Assigned to me;
+// search with an Unread only switch; grouped cards that open the exact record.
+drawer.innerHTML = '<header class="aps-monday-drawer-head aps-notify-head">' +
+  '<h2 id="aps-monday-notifications-title">Notifications</h2>' +
+  '<div class="aps-notify-head-tools">' +
+  '<button type="button" class="aps-notify-icon" data-notify-refresh aria-label="Refresh notifications" title="Refresh">' + glyph(lucideMarkup('refresh-cw')) + '</button>' +
+  '<details class="aps-notify-more"><summary class="aps-notify-icon" aria-label="More notification options" title="More">' + glyph(lucideMarkup('ellipsis')) + '</summary>' +
+  '<div class="aps-notify-menu" role="group" aria-label="Notification options">' +
+  '<button type="button" data-notify-mark-all>' + glyph(lucideMarkup('check')) + 'Mark all as read</button>' +
+  '<button type="button" data-aps-board-update-feed>' + glyph(lucideMarkup('message-circle')) + 'Open Update Feed</button>' +
+  '<label class="aps-notify-menu-field"><span>Show from</span><select name="aps-inbox-source" data-aps-select-native data-notify-source-filter aria-label="Filter by application">' +
+  '<option value="all">All applications</option>' + Object.entries(SOURCE_LABELS).map(([id,label]) =>
+    '<option value="' + id + '">' + label + '</option>').join('') + '</select></label></div></details>' +
+  '<span class="aps-notify-divider" aria-hidden="true"></span>' +
+  '<button type="button" class="aps-monday-close aps-notify-icon" data-aps-monday-close aria-label="Close notifications">' + glyph(lucideMarkup('x')) + '</button></div></header>' +
   '<div class="aps-monday-notification-tabs" role="tablist" aria-label="Notification filters">' +
   '<button type="button" role="tab" data-aps-monday-filter="all" aria-selected="true">All</button>' +
-  '<button type="button" role="tab" data-aps-monday-filter="unread" aria-selected="false" tabindex="-1">Unread</button>' +
-  '<button type="button" role="tab" data-aps-monday-filter="action" aria-selected="false" tabindex="-1">Action required</button></div>' +
+  '<button type="button" role="tab" data-aps-monday-filter="mentioned" aria-selected="false" tabindex="-1">Mentioned</button>' +
+  '<button type="button" role="tab" data-aps-monday-filter="assigned" aria-selected="false" tabindex="-1" title="Approvals and assignments waiting on you">Assigned to me</button></div>' +
   '<div class="aps-notify-toolbar"><div class="aps-notify-search" role="search">' + glyph(lucideMarkup('search')) +
-  '<input type="search" id="aps-notify-search" name="aps-notify-search" data-aps-notify-search data-aps-search-native placeholder="Search notifications…" aria-label="Search notifications" autocomplete="off"/></div>' +
-  '<div class="aps-notify-tools"><select name="aps-inbox-source" data-aps-select-native data-notify-source-filter aria-label="Filter by application">' +
-  '<option value="all">All applications</option>' + Object.entries(SOURCE_LABELS).map(([id,label]) =>
-    '<option value="' + id + '">' + label + '</option>').join('') + '</select>' +
-  '<button type="button" data-notify-refresh aria-label="Refresh notifications" title="Refresh notifications">' +
-  glyph(lucideMarkup('refresh-cw')) + '</button>'+
-  '<button type="button" data-aps-board-update-feed aria-label="Update Feed" title="Update Feed">'+glyph(lucideMarkup('message-circle'))+'</button></div></div>' +
+  '<input type="search" id="aps-notify-search" name="aps-notify-search" data-aps-notify-search data-aps-search-native placeholder="Search notifications by people, boards, and more…" aria-label="Search notifications" autocomplete="off"/></div>' +
+  '<label class="aps-notify-switch"><input type="checkbox" role="switch" id="aps-notify-unread-only" name="aps-notify-unread-only" data-notify-unread-only/><span aria-hidden="true"></span>Unread only</label></div>' +
   '<div role="status" data-notify-feedback hidden></div>' +
   '<p class="aps-notify-search-empty" data-aps-notify-search-empty role="status" hidden>No notifications match these filters. ' +
   '<button type="button" data-notify-clear>Clear filters</button></p>' +
@@ -95,30 +101,6 @@ for (const tab of drawer.querySelectorAll('[data-aps-monday-filter]')) {
 }
 inboxPanel.setAttribute('aria-labelledby', 'aps-inbox-all');
 
-// Keep the native controls usable during a slow load or a failed chunk request.
-let toolsStarted = false;
-async function enhanceTools() {
-  if (toolsStarted) return;
-  toolsStarted = true;
-  const fallback = drawer.querySelector('.aps-notify-tools');
-  const tools = document.createElement('div');
-  tools.className = fallback.className;
-  try {
-    const host = await mountNotificationTools(tools, {sources: SOURCE_LABELS});
-    if (!await host.ready) return;
-    function install() {
-      if (fallback.contains(document.activeElement)) {
-        fallback.addEventListener('focusout', () => queueMicrotask(install), {once:true});
-        return;
-      }
-      tools.querySelector('select').value = fallback.querySelector('select').value;
-      tools.querySelector('button').disabled = fallback.querySelector('button').disabled;
-      tools.dataset.ready = 'true';
-      fallback.replaceWith(tools);
-    }
-    install();
-  } catch { toolsStarted = false; }
-}
 function notifyFeedback(message = '') {
   feedback.textContent = message;
   feedback.hidden = !message;
@@ -136,9 +118,17 @@ function requestRefresh() {
 }
 drawer.addEventListener('click', event => {
   if (event.target.closest('[data-notify-refresh]')) requestRefresh();
+  const markAll = event.target.closest('[data-notify-mark-all]');
+  if (markAll && !markAll.disabled) {
+    markAll.disabled = true;
+    markAll.closest('details')?.removeAttribute('open');
+    notifyFeedback('Marking all as read…');
+    window.dispatchEvent(new CustomEvent('apsyntra:notifications:mark-all-read'));
+  }
   if (event.target.closest('[data-notify-clear]')) {
     drawer.querySelector('[data-aps-notify-search]').value = '';
     drawer.querySelector('[data-notify-source-filter]').value = 'all';
+    setUnreadOnly(false);
     setFilter('all');
     filterNotifications();
     drawer.querySelector('[data-aps-notify-search]').focus();
@@ -146,6 +136,7 @@ drawer.addEventListener('click', event => {
 });
 drawer.addEventListener('change', event => {
   if (event.target.matches('[data-notify-source-filter]')) filterNotifications();
+  if (event.target.matches('[data-notify-unread-only]')) setUnreadOnly(event.target.checked);
 });
 
 function updateLinks() {
@@ -219,7 +210,7 @@ function closeNotifications(restoreFocus = true) {
 let lastMarkup = '';
 function renderUnifiedNotifications() {
   if (drawer.hidden && notificationSnapshot) return;
-  const html = renderNotificationInbox(notificationSnapshot, {filter: notificationFilter});
+  const html = renderNotificationInbox(notificationSnapshot, {filter: notificationFilter, unreadOnly: notificationUnreadOnly});
   if (html === lastMarkup) return;
   lastMarkup = html;
   const expanded = inboxPanel.querySelector('details')?.open;
@@ -250,11 +241,16 @@ function updateNotificationBadge(snapshot) {
   const label = 'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' + countScope : '') +
     (pendingCount ? ', ' + pendingCount + ' need action' + countScope : '') +
     (failedCount ? ', ' + failedCount + ' source' + (failedCount === 1 ? '' : 's') + ' unavailable' : '');
-  const counts = {all: snapshot?.items?.length, unread: unreadCount, action: pendingCount};
+  const items = Array.isArray(snapshot?.items) ? snapshot.items : [];
+  const counts = {all: items.filter(item => item.isUnread || item.requiresAction).length,
+    mentioned: items.filter(item => notificationTab(item) === 'mentioned' && item.isUnread).length,
+    assigned: items.filter(item => notificationTab(item) === 'assigned' && (item.isUnread || item.requiresAction)).length};
+  const markAll = drawer.querySelector('[data-notify-mark-all]');
+  if (markAll) markAll.disabled = !items.some(item => item.isUnread && !item.requiresAction);
   for (const tab of drawer.querySelectorAll('[data-aps-monday-filter]')) {
     const count = counts[tab.dataset.apsMondayFilter];
-    tab.lastElementChild.textContent = snapshot ? String(count ?? 0) : '';
-    tab.lastElementChild.title = partialCounts ? 'Known in current results' : 'All applications';
+    tab.lastElementChild.textContent = snapshot && count ? String(count) : '';
+    tab.lastElementChild.title = count ? count + ' new' + (partialCounts ? ' in current results' : '') : '';
   }
   for (const button of document.querySelectorAll('[data-aps-monday-notifications]')) {
     let badgeElement = button.querySelector('.tt-notify-badge');
@@ -272,8 +268,15 @@ function updateNotificationBadge(snapshot) {
     button.title = label;
   }
 }
+function setUnreadOnly(value) {
+  notificationUnreadOnly = value === true;
+  const toggle = drawer.querySelector('[data-notify-unread-only]');
+  if (toggle) toggle.checked = notificationUnreadOnly;
+  inboxPanel.scrollTop = 0;
+  renderUnifiedNotifications();
+}
 function setFilter(value) {
-  if (!['all', 'unread', 'action'].includes(value)) return;
+  if (!['all', 'mentioned', 'assigned'].includes(value)) return;
   if (notificationFilter !== value) inboxPanel.scrollTop = 0;
   notificationFilter = value;
   inboxPanel.setAttribute('aria-labelledby', 'aps-inbox-' + value);
@@ -291,7 +294,6 @@ function openNotifications(button) {
   button.setAttribute('aria-expanded', 'true');
   drawer.querySelector('[data-aps-monday-close]')?.focus();
   renderUnifiedNotifications();
-  void enhanceTools();
   requestRefresh();
 }
 // Mobile surfaces can be recreated by navigation; project the existing signed badge without fetching.
@@ -325,6 +327,8 @@ window.addEventListener('apsyntra:notifications:reset', () => {
   notifyFeedback();
   drawer.querySelector('[data-aps-notify-search]').value = '';
   drawer.querySelector('[data-notify-source-filter]').value = 'all';
+  notificationUnreadOnly = false;
+  drawer.querySelector('[data-notify-unread-only]').checked = false;
   notificationSnapshot = null;
   feedScopeKey='';feedBadgeSnapshot = null;renderFeedBadge(document,null);
   setFilter('all');
@@ -350,6 +354,8 @@ document.addEventListener('click', (event) => {
   if (target.hasAttribute('data-notification-open')) {
     const item = notificationSnapshot?.items?.find((row) => row.id === target.dataset.notificationOpen);
     if (item) {
+      // Opening a notification reads it, as in the source application.
+      if (item.isUnread && !item.requiresAction) window.dispatchEvent(new CustomEvent('apsyntra:notifications:mark-read', {detail: item}));
       window.dispatchEvent(new CustomEvent('apsyntra:notifications:open', {detail: item}));
       closeNotifications(false);
     }

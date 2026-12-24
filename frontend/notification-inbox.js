@@ -11,7 +11,7 @@ const SOURCE_ORDER = Object.freeze([
   "chatroom",
 ]);
 const SOURCE_NAMES = new Set([...SOURCE_ORDER,'tradelink','fueltrans','boards']);
-const FILTERS = new Set(["all", "unread", "action"]);
+const FILTERS = new Set(["all", "unread", "action", "mentioned", "assigned"]);
 
 function compareNotifications(left, right) {
   const dateDifference = Date.parse(right.createdAt) - Date.parse(left.createdAt);
@@ -198,6 +198,7 @@ export function aggregateNotificationSources(snapshot) {
 
 export function filterNotificationItems(snapshot, {
   filter = "all",
+  unreadOnly = false,
   source = "all",
   query = "",
 } = {}) {
@@ -205,7 +206,7 @@ export function filterNotificationItems(snapshot, {
     throw new TypeError("A notification snapshot is required.");
   }
   if (!FILTERS.has(filter)) {
-    throw new TypeError("Notification filter must be all, unread or action.");
+    throw new TypeError("Notification filter must be all, unread, action, mentioned or assigned.");
   }
   if (typeof source !== "string" || !source.trim()) {
     throw new TypeError("Notification source filter is invalid.");
@@ -215,6 +216,9 @@ export function filterNotificationItems(snapshot, {
   return snapshot.items.filter((item) => {
     if (filter === "unread" && !item.isUnread) return false;
     if (filter === "action" && !item.requiresAction) return false;
+    if (filter === "mentioned" && notificationTab(item) !== "mentioned") return false;
+    if (filter === "assigned" && notificationTab(item) !== "assigned") return false;
+    if (unreadOnly && !item.isUnread && !item.requiresAction) return false;
     if (source !== "all" && item.source !== source) return false;
     if (!search) return true;
     return [item.title, item.message, item.source, item.kind]
@@ -243,4 +247,50 @@ export function notificationSourceCounts(snapshot) {
     error: source.error,
     reason: source.reason,
   }));
+}
+
+/** CP-NOTIFY-02: which tab an item belongs to besides All. */
+export function notificationTab(item) {
+  if (!object(item)) return "other";
+  if (item.kind === "mention") return "mentioned";
+  if (item.requiresAction === true || item.kind === "assignment") return "assigned";
+  return "other";
+}
+
+const plain = (value) => typeof value === "string" ? value.trim() : "";
+/**
+ * CP-NOTIFY-02: one wording for every application.
+ * headline: who did it (or the application); action: what happened;
+ * context: where (board and item, thread, request); message: the detail.
+ */
+export function describeNotification(item) {
+  const meta = object(item?.metadata) ? item.metadata : {};
+  const actor = plain(meta.actorName);
+  const join = (...parts) => parts.map(plain).filter(Boolean).join(" › ");
+  const base = {actor, headline: actor || plain(item?.title), action: "", context: "", message: plain(item?.message)};
+  switch (item?.source) {
+    case "boards":
+      return {...base, headline: actor || "Board update",
+        action: item.kind === "reminder" ? "Reminder about an update" : actor ? "mentioned you in an update" : "You were mentioned in an update",
+        context: join(meta.boardName, meta.itemTitle)};
+    case "intracom": {
+      const verbs = {mention: "mentioned you", assignment: "assigned you", reply: "replied"};
+      return {...base, action: verbs[item.kind] || plain(meta.eventKind).replaceAll("_", " ") || "updated a discussion",
+        context: plain(meta.threadTitle) || plain(item.title), message: verbs[item.kind] ? "" : base.message};
+    }
+    case "timetracker":
+      return {...base, action: meta.view === "leave" ? "filed leave · needs your approval" : "filed overtime · needs your approval",
+        context: meta.view === "leave" ? "Leave requests" : "Overtime requests",
+        message: base.message.replace(new RegExp("^" + actor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " · "), "")};
+    case "chatroom":
+      return {...base, headline: plain(meta.conversationName) || "Chatroom", action: "sent new messages", context: "Chatroom"};
+    case "tradelink":
+      return {...base, headline: plain(item.title).replace(/^Quotation approval · /, "Quotation "), action: "needs your approval", context: "Quotation approvals"};
+    case "order-intake":
+      return {...base, headline: plain(item.title), action: "was updated", context: "Orders"};
+    case "fueltrans":
+      return {...base, headline: "New ticket", action: "", context: "Tickets"};
+    default:
+      return base;
+  }
 }

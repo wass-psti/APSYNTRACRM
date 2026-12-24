@@ -375,7 +375,7 @@ test('Board mentions contribute authoritative unread count and use exact signed 
   return rpc(name,args);
  };
  const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}}),item=result.items.find(i=>i.source==='boards');
- assert.equal(item.href,'#/boards/'+ORDER_ID+'/items');assert.equal(item.metadata.updateId,'9007199254740993');assert.equal(item.isUnread,true);
+ assert.equal(item.href,'#/boards/'+ORDER_ID+'/items?updateItem='+item.metadata.itemId+'&update=9007199254740993');assert.equal(item.metadata.updateId,'9007199254740993');assert.equal(item.isUnread,true);
  assert.equal(result.sources.find(s=>s.source==='boards').unreadCount,2);
  assert.equal(await f.sources.markRead(item),ORDER_NOTIFICATION_ID);
  inbox.userId=OTHER_WORKSPACE;

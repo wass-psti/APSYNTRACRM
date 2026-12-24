@@ -27,6 +27,25 @@ function requireSession(auth, userId) {
   }
 }
 
+/** Plain one-line preview of a Board update body (text or rich JSON), at most 160 characters. */
+function updateSnippet(body) {
+  let text = "";
+  if (typeof body === "string") text = body;
+  else if (object(body) || Array.isArray(body)) {
+    const parts = [];
+    const walk = (node) => {
+      if (parts.join(" ").length > 400 || node === null || typeof node !== "object") return;
+      if (typeof node.text === "string") parts.push(node.text);
+      if (typeof node.label === "string" && node.type === "mention") parts.push("@" + node.label);
+      for (const child of Array.isArray(node) ? node : Array.isArray(node.content) ? node.content : []) walk(child);
+    };
+    walk(body);
+    text = parts.join(" ");
+  }
+  text = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return text.length > 160 ? text.slice(0, 159).trimEnd() + "…" : text;
+}
+
 function notification(source, id, values) {
   if (!source || !id || !validDate(values.createdAt)) return null;
   return Object.freeze({
@@ -75,6 +94,7 @@ function mapTimeTracker(model) {
       metadata: {
         requestId: item.id,
         view,
+        actorName: item.name.trim(),
       },
     });
     if (!mapped) throw new Error("TimeTracker notification item could not be mapped.");
@@ -182,6 +202,9 @@ function mapIntracom(inbox) {
         eventVersion: row.eventVersion,
         replyId: row.replyId,
         notificationId: row.id,
+        actorId: row.actorId,
+        actorName: actor,
+        threadTitle: row.threadTitle || row.threadReference || "",
       },
     });
     if (!mapped) throw new Error("INTRACOM notification row could not be mapped.");
@@ -230,6 +253,7 @@ function mapChatroom(result, workspaceId) {
         conversationId: row.id,
         lastSequence,
         unreadCount: unread,
+        conversationName: name,
       },
     });
     if (!mapped) throw new Error("Chatroom notification could not be mapped.");
@@ -367,6 +391,21 @@ export function createNotificationSources({
     return {items, unreadCount: requireCount(inbox.unread, "FuelTrans unread count"), pendingCount: 0};
   }
 
+  // CP-NOTIFY-02: who mentioned you and what they wrote. Optional: before its
+  // migration, or on any failure, mentions keep their board and item context.
+  async function addMentionDetails(items){
+    if(!items.length)return;
+    let details;
+    try{details=await api.rpc('wm_board_update_mention_details_v1',{p_workspace_id:workspaceId,p_ids:items.map(item=>item.sourceId)});current();}
+    catch(error){if(error?.message?.includes('signed CRM session'))throw error;return;}
+    if(details?.workspaceId!==workspaceId||details.userId!==userId||!Array.isArray(details.items))return;
+    const byId=new Map(details.items.filter(row=>isWorkspaceId(row?.id)&&typeof row.authorName==='string').map(row=>[row.id,row]));
+    items.forEach((item,index)=>{
+      const row=byId.get(item.sourceId);if(!row)return;
+      items[index]=Object.freeze({...item,message:updateSnippet(row.snippet)||item.message,
+        metadata:Object.freeze({...item.metadata,actorId:isWorkspaceId(row.authorId)?row.authorId:item.metadata.actorId,actorName:row.authorName.trim()||item.metadata.actorName})});
+    });
+  }
   async function loadBoardMentions(){
     current();let inbox,reminders=null,feedBadge=null;
     try{const combined=await api.rpc('wm_board_update_inbox_v2',{p_workspace_id:workspaceId});inbox=combined?.mentions;reminders=combined?.reminders;feedBadge=normalizeFeedBadge(combined?.feedBadge,workspaceId,userId);}
@@ -381,10 +420,14 @@ export function createNotificationSources({
       if(!isWorkspaceId(row?.id)||ids.has(row.id)||!isWorkspaceId(row.boardId)||!isWorkspaceId(row.itemId)||!(/^[1-9][0-9]{0,18}$/.test(row.updateId||''))||
        !(row.replyId===null||isWorkspaceId(row.replyId))||!validDate(row.createdAt)||!(row.readAt===null||validDate(row.readAt))||typeof row.boardName!=='string'||typeof row.itemTitle!=='string')throw Error('Invalid Board mention.');
       ids.add(row.id);
-      return notification('boards',row.id,{kind:'mention',title:'Mentioned in a Board update',message:row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
-       href:'#/boards/'+row.boardId+'/items',metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,replyId:row.replyId}});
+      // CP-NOTIFY-02: the update text is the message; board and item are the context.
+      return notification('boards',row.id,{kind:'mention',title:'Mentioned in a Board update',message:updateSnippet(row.body)||row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
+       href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,
+       metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,replyId:row.replyId,boardName:row.boardName,itemTitle:row.itemTitle,
+        actorId:isWorkspaceId(row.authorId)?row.authorId:null,actorName:typeof row.authorName==='string'&&row.authorName.trim()?row.authorName.trim():null}});
     });
     const unread=requireCount(inbox.unread,'Board mentions unread count');
+    await addMentionDetails(items);
     if(reminders===null)return {items,unreadCount:unread,pendingCount:0};
     current();
     if(reminders?.workspaceId!==workspaceId||reminders.userId!==userId||!Array.isArray(reminders.items)||reminders.items.length>50)throw Error('Board reminder inbox scope is invalid.');
@@ -393,7 +436,7 @@ export function createNotificationSources({
        !validDate(row.createdAt)||!(row.readAt===null||validDate(row.readAt))||typeof row.boardName!=='string'||typeof row.itemTitle!=='string')throw Error('Invalid Board reminder.');
       remindersSeen.add(row.id);
       return notification('boards',row.id,{kind:'reminder',title:'Board update reminder',message:row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
-       href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId}});
+       href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,boardName:row.boardName,itemTitle:row.itemTitle}});
     });
     return {items:[...items,...reminderItems].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,50),
       unreadCount:unread+requireCount(reminders.unread,'Board reminders unread count'),pendingCount:0,...(feedBadge?{feedBadge}:{})};
