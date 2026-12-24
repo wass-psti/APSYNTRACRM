@@ -4,7 +4,7 @@ export type Entry = {
   ticket: string;
   excluded: boolean;
 };
-export type Prize = { title: string; description: string };
+export type Prize = { id?: string; title: string; description: string };
 export type Draw = {
   pool: Entry[];
   winner: Entry;
@@ -30,6 +30,7 @@ export function initial(): Round {
     round: 1,
     people: [],
     prizes: ["Third", "Second", "First"].map((p) => ({
+      id: "default-" + p.toLowerCase(),
       title: p + " Prize",
       description: "",
     })),
@@ -79,7 +80,7 @@ export function commit(r: Round, revision: string, edit: Edit) {
 }
 export function draw(r: Round) {
   const prize = r.prizes[r.history.length];
-  if (!prize) throw Error("All prizes have been drawn.");
+  if (!prize) throw Error("All configured prizes have been drawn.");
   const pool = eligible(r),
     winner = pool[randomIndex(pool.length)],
     start = Date.now();

@@ -32,13 +32,11 @@ try {
   await a.locator("textarea").fill("Ada\n  ADA \n\nBob\nCora");
   await click(a, "Add names");
   await a.getByText("3 added · 2 skipped").waitFor();
-  await a
-    .locator("#file")
-    .setInputFiles({
-      name: "test.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from("Name,Ticket,Excluded\nAda,1,no\nZoë,,yes\nBob,,no"),
-    });
+  await a.locator("#file").setInputFiles({
+    name: "test.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Name,Ticket,Excluded\nAda,1,no\nZoë,,yes\nBob,,no"),
+  });
   await a.getByText("2 added · 1 skipped").waitFor();
   await click(a, "Edit Bob");
   await a.getByPlaceholder("Full name").fill("Ben");
@@ -54,8 +52,10 @@ try {
   await click(a, "Remove Delete me");
   await a.getByText("5 matching entries").waitFor();
   await click(a, "Prizes");
-  await a.getByLabel("Third Prize", { exact: true }).fill("Gift basket");
-  await btn(a, "Save").first().click();
+  await a
+    .getByLabel("Prize description 1", { exact: true })
+    .fill("Gift basket");
+  await btn(a, "Save Prize").first().click();
   await a.getByText("Prize saved").waitFor();
   await s.getByText("Gift basket").waitFor();
   for (const width of [1440, 768, 375]) {
@@ -150,21 +150,31 @@ try {
     assert.equal(csv.match(/Completed/g).length, 3);
     await a.setViewportSize({ width: 320, height: 700 });
     const scrollbar = await a.addStyleTag({
-      content: "html{scrollbar-gutter:stable!important;overflow-y:scroll!important}::-webkit-scrollbar{width:15px}",
+      content:
+        "html{scrollbar-gutter:stable!important;overflow-y:scroll!important}::-webkit-scrollbar{width:15px}",
     });
     const resetGeometry = await btn(a, reset).evaluate((button) => {
-      const text = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      const text = [...button.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+      );
       const range = document.createRange();
       range.selectNode(text);
       const bounds = button.getBoundingClientRect();
-      const lines = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      const lines = [...range.getClientRects()].filter(
+        (rect) => rect.width > 0,
+      );
       return {
         oneLine: lines.length === 1,
-        insideViewport: bounds.left >= 0 && bounds.right <= document.body.clientWidth + 1,
+        insideViewport:
+          bounds.left >= 0 && bounds.right <= document.body.clientWidth + 1,
         classicGutter: innerWidth - document.body.clientWidth >= 14,
       };
     });
-    assert.deepEqual(resetGeometry, { oneLine: true, insideViewport: true, classicGutter: true });
+    assert.deepEqual(resetGeometry, {
+      oneLine: true,
+      insideViewport: true,
+      classicGutter: true,
+    });
     await scrollbar.evaluate((element) => element.remove());
     await click(a, reset);
     await click(a, "Confirm reset");
