@@ -1136,6 +1136,13 @@ const m6Ledger=(await readdir('supabase/migrations')).find(name=>name.endsWith('
 const m6SQL=await readFile(m6Ledger?'supabase/migrations/'+m6Ledger:'sql/candidates/cp-board-updates-06.sql','utf8');
 psql(`CREATE TABLE IF NOT EXISTS private.apsyntra_org_teams(id uuid PRIMARY KEY,workspace_id uuid NOT NULL,name text NOT NULL);
 CREATE TABLE IF NOT EXISTS private.apsyntra_org_team_members(workspace_id uuid NOT NULL,team_id uuid NOT NULL,user_id uuid NOT NULL,PRIMARY KEY(team_id,user_id));
+-- The earlier fixture logger captured only action/entity_id in private.fixture_events.
+-- For M6 use the already-created production-shaped audit table to assert the exact reply identity.
+CREATE OR REPLACE FUNCTION public.work_board_log(bid uuid,event text,label text,kind text,entity_id text,details jsonb) RETURNS void
+ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path='' AS $
+ INSERT INTO public.work_board_events(board_id,actor_id,event_type,message,entity_type,entity_id,payload)
+ VALUES(bid,auth.uid(),event,left(coalesce(label,''),500),kind,entity_id,coalesce(details,'{}'::jsonb))
+$;
 `+m6SQL+"\nNOTIFY pgrst, 'reload schema';");
 await new Promise(resolve=>setTimeout(resolve,500));
 const {postRichReply,loadRichReplyThread,findReplyMentionChoices}=await import('../frontend/board/collaboration/board-update-replies.js');
