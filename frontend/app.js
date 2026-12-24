@@ -14,6 +14,7 @@ import {peopleMembers,personInitials,personColor,dropdownChips,dropdownList} fro
 import {openStatusPicker,newStatusConfig} from './board/presentation/status-picker.js';
 import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,reanchorOpenPicker} from './board/presentation/essential-popup.js';
 import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
+import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeline-picker.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
@@ -2704,6 +2705,8 @@ function boardReadableCell(value,definition,detail){
  // People and Dropdown hold arrays, so emptiness is a length test, not a blank.
  if(type==='people')return boardPeopleCell(value,detail);
  if(type==='dropdown')return boardDropdownCell(value,definition);
+ // Revision 146: Timeline is a pill even when empty, as in the reference boards.
+ if(type==='timeline'&&definition?.id&&definition.system_key==null)return timelineCellMarkup(value);
  if(value===null||value===undefined||value==='')return emptyBoardCell(type);
  const plain=visibleValue(value,type,definition?.config,null,detail?.members||[]);
  if(type==='date'&&definition?.id&&definition.system_key==null)return '<span class="board-custom-date">'+e(plain)+'</span>';
@@ -13070,7 +13073,7 @@ function hydrateEssentialAvatars(node){
  * against the value just stored. */
 function openEssentialCellPicker(itemId,key,trigger,extra={}){
  const col=cellColumn(state.board,key);
- if(!['status','people','date','dropdown'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
+ if(!['status','people','date','dropdown','timeline'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
  if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit))return false;
  const snapshot=inlineColumnSnapshot(),item=state.board.items?.find(x=>x.id===itemId);
  if(!item||item.archived_at||!snapshot||!trigger?.isConnected)return true;
@@ -13090,6 +13093,10 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
  });
  const saveCell=next=>{queueEssentialCell({itemId,key,column:col,value:next});};
  const saveConfig=config=>saveEssentialColumnConfig({snapshot,key,column:col,config});
+ if(col.data_type==='timeline'){
+  openTimelinePicker(trigger,{column:col,value,mountAvatars:hydrateEssentialAvatars,onChoose:next=>saveCell(next)});
+  return true;
+ }
  if(col.data_type==='status'){
   openStatusPicker(trigger,{column:col,value,canManage,
    onChoose:next=>saveCell(next),

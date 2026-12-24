@@ -533,7 +533,7 @@ html[data-aps-monday-theme="dark"] .aps-board-shell,
 #app .mb144-row-wrap > .mb144-row-menu { position: absolute; left: auto; right: -34px; top: calc(100% + 2px); margin: 0; z-index: 3; min-width: 200px; }
 #app .mb144-row-wrap > .mb144-description { margin-top: 6px; }
 /* monday.com Essential cells open on click and show no pencil. */
-#app .aps-board-shell :is(.board-full-status-trigger,.board-full-people-trigger,.board-full-date-trigger,.board-full-dropdown-trigger) .board-inline-pencil { display: none !important; }
+#app .aps-board-shell :is(.board-full-status-trigger,.board-full-people-trigger,.board-full-date-trigger,.board-full-dropdown-trigger,.board-full-timeline-trigger) .board-inline-pencil { display: none !important; }
 
 /* monday.com keeps "+ Add item" under the item column while the board
  * scrolls sideways, so a new row is always one click away. */
@@ -658,3 +658,145 @@ html[data-aps-monday-theme="dark"] .board-header-context-menu .mb145-danger .aps
 /* The page dark adapter re-tags light icon strokes as divider lines; menu
    icons keep following their text colour. */
 html[data-aps-monday-theme="dark"] .board-header-context-menu svg.aps-action-icon :is(path, circle, rect, line, polyline, polygon, ellipse) { stroke: currentColor !important; }
+
+/* ---------------------------------------------------------- Revision 146 ---
+ * Timeline column, as in the reference boards: a pill per cell. Empty, grey
+ * with a dash and "Set dates" on hover; filled, the range with the elapsed
+ * share in the group colour, and the day count on hover. */
+#app .aps-board-shell .mb146-tl-pill {
+  position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  width: calc(100% - 16px); max-width: 220px; height: 24px; margin: 0 auto; border-radius: 12px;
+  background: #333333; color: #fff; font-size: 13px; line-height: 24px; white-space: nowrap; isolation: isolate;
+}
+#app .aps-board-shell .mb146-tl-pill.is-empty { background: #c4c4c4; }
+#app .aps-board-shell .mb146-tl-fill { position: absolute; inset: 0 auto 0 0; z-index: -1; width: 0;
+  background: var(--mb-group-current, #579bfc); }
+#app .aps-board-shell .mb146-tl-text, #app .aps-board-shell .mb146-tl-hover { overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+#app .aps-board-shell .mb146-tl-hover { display: none; }
+#app .aps-board-shell :is(td:hover, td:focus-within, .mb144-cell-active) .mb146-tl-pill .mb146-tl-hover { display: block; }
+#app .aps-board-shell :is(td:hover, td:focus-within, .mb144-cell-active) .mb146-tl-pill .mb146-tl-text { display: none; }
+#app .aps-board-shell :is(td:hover, .mb144-cell-active) .mb146-tl-pill.is-empty { background: #a3a3a3; }
+#app .aps-board-shell tfoot .mb146-tl-pill .mb146-tl-hover { display: none !important; }
+#app .aps-board-shell tfoot .mb146-tl-pill .mb146-tl-text { display: block !important; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .mb146-tl-pill { background: #1c1f3b; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .mb146-tl-pill.is-empty { background: #4b4e69; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell td:hover .mb146-tl-pill.is-empty { background: #676879; }
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="0"]{width:0%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="1"]{width:1%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="2"]{width:2%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="3"]{width:3%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="4"]{width:4%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="5"]{width:5%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="6"]{width:6%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="7"]{width:7%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="8"]{width:8%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="9"]{width:9%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="10"]{width:10%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="11"]{width:11%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="12"]{width:12%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="13"]{width:13%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="14"]{width:14%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="15"]{width:15%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="16"]{width:16%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="17"]{width:17%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="18"]{width:18%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="19"]{width:19%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="20"]{width:20%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="21"]{width:21%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="22"]{width:22%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="23"]{width:23%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="24"]{width:24%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="25"]{width:25%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="26"]{width:26%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="27"]{width:27%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="28"]{width:28%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="29"]{width:29%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="30"]{width:30%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="31"]{width:31%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="32"]{width:32%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="33"]{width:33%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="34"]{width:34%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="35"]{width:35%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="36"]{width:36%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="37"]{width:37%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="38"]{width:38%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="39"]{width:39%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="40"]{width:40%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="41"]{width:41%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="42"]{width:42%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="43"]{width:43%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="44"]{width:44%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="45"]{width:45%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="46"]{width:46%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="47"]{width:47%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="48"]{width:48%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="49"]{width:49%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="50"]{width:50%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="51"]{width:51%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="52"]{width:52%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="53"]{width:53%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="54"]{width:54%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="55"]{width:55%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="56"]{width:56%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="57"]{width:57%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="58"]{width:58%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="59"]{width:59%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="60"]{width:60%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="61"]{width:61%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="62"]{width:62%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="63"]{width:63%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="64"]{width:64%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="65"]{width:65%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="66"]{width:66%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="67"]{width:67%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="68"]{width:68%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="69"]{width:69%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="70"]{width:70%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="71"]{width:71%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="72"]{width:72%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="73"]{width:73%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="74"]{width:74%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="75"]{width:75%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="76"]{width:76%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="77"]{width:77%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="78"]{width:78%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="79"]{width:79%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="80"]{width:80%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="81"]{width:81%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="82"]{width:82%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="83"]{width:83%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="84"]{width:84%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="85"]{width:85%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="86"]{width:86%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="87"]{width:87%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="88"]{width:88%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="89"]{width:89%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="90"]{width:90%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="91"]{width:91%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="92"]{width:92%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="93"]{width:93%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="94"]{width:94%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="95"]{width:95%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="96"]{width:96%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="97"]{width:97%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="98"]{width:98%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="99"]{width:99%}
+#app .aps-board-shell .mb146-tl-fill[data-mb146-progress="100"]{width:100%}
+
+/* Timeline picker. */
+#app .mb146-tl-popup .mb146-tl-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; }
+#app .mb146-tl-popup .mb146-tl-head h4 { margin: 0; font-size: 16px; font-weight: 500; }
+#app .mb146-tl-popup .mb146-tl-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+#app .mb146-tl-popup .mb146-tl-field { display: grid; gap: 4px; font-size: 13px; color: var(--mb144-muted, #676879); }
+#app .mb144-popup.mb146-tl-popup .mb146-tl-field input { box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px;
+  border: 1px solid var(--mb144-border, #c3c6d4) !important; border-radius: 4px; background: transparent; font-size: 14px; }
+#app .mb144-popup.mb146-tl-popup .mb146-tl-field.is-active input { border-color: var(--mb144-primary, #0073ea) !important;
+  box-shadow: inset 0 0 0 1px var(--mb144-primary, #0073ea) !important; }
+#app .mb144-popup.mb146-tl-popup .mb146-tl-grid button[data-in-range] { background: var(--mb146-range, #cce5ff) !important;
+  color: var(--mb144-text, #323338); border-radius: 0; }
+#app .mb144-popup.mb146-tl-popup .mb146-tl-grid button[data-edge] { background: var(--mb144-primary, #0073ea) !important; color: #fff !important; }
+#app .mb144-popup.mb146-tl-popup .mb146-tl-grid button[data-edge="start"] { border-radius: 4px 0 0 4px; }
+#app .mb144-popup.mb146-tl-popup .mb146-tl-grid button[data-edge="end"] { border-radius: 0 4px 4px 0; }
+#app .mb144-popup.mb146-tl-popup .mb146-tl-grid button[data-edge="start"]:not([data-in-range]) { border-radius: 4px; }
+html[data-aps-monday-theme="dark"] #app .mb146-tl-popup { --mb146-range: #133774; }
+html[data-aps-monday-theme="dark"] #app .mb144-popup.mb146-tl-popup .mb146-tl-grid button[data-in-range]:not([data-edge]) { color: #fff; }
