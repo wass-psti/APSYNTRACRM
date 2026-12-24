@@ -5,6 +5,7 @@ import {isItemId} from '../columns/item-id.js';
  */
 import {ApiError} from '../../session.js';
 import {isProtectedBoard} from '../services/card-lifecycle.js';
+import {timelineSummaryMarkup} from '../presentation/timeline-picker.js';
 import {moduleByBoardName} from '../services/manifest.js';
 import {validUuid} from '../../data.js';
 import {cmp02Validate,cmp02VisibleValue,cmp02RatingMax,
@@ -127,7 +128,8 @@ export function editableCellButton({key,item,detail,writable,editing=false,cellC
  if(!writable||!col||editing||isItemId(col))return cellContent;
  // Types with a dedicated popover fill their cell so the whole area opens it.
  const fullCell={status:' board-full-status-trigger',people:' board-full-people-trigger',
-  date:' board-full-date-trigger',dropdown:' board-full-dropdown-trigger'}[col.data_type]||'';
+  date:' board-full-date-trigger',dropdown:' board-full-dropdown-trigger',
+  timeline:' board-full-timeline-trigger'}[col.data_type]||'';
  return '<button type="button" class="board-inline-cell-trigger'+fullCell+
   '" data-action="inline-cell-start" '+
   'data-item-id="'+esc(item.id)+'" data-column-key="'+esc(key)+'" '+
@@ -408,6 +410,9 @@ export function groupColumnSummaryMarkup({items=[],columns=[],detail}={}){
      return '<span class="mb144-status-seg" data-mb140-paint="'+esc(p.color)+'" data-mb144-share="'+
       Math.max(0,Math.min(100,share))+'" title="'+esc(p.name+': '+p.count+'/'+active.length)+'"></span>';
     }).join('')+'</span>';
+  }else if(col.data_type==='timeline'&&col.system_key==null){
+   // Revision 146: the group's overall range, in the same pill as the cells.
+   out[c.key]=timelineSummaryMarkup(active.map(x=>lookup.get(x.id+':'+id)));
   }else if(col.data_type==='number'){
    const vals=active.map(x=>lookup.get(x.id+':'+id)).filter(v=>v!=null);
    const rollup=summarizeNumbers(vals,col.config);
