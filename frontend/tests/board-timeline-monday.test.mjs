@@ -56,7 +56,7 @@ test('the group footer shows the overall range of its items', () => {
 
 test('Timeline cells open the reference picker and save through the inline queue', () => {
   const app = readFileSync('frontend/app.js', 'utf8');
-  assert.match(app, /\['status','people','date','dropdown','timeline'\]\.includes\(col\?\.data_type\)/);
+  assert.match(app, /\['status','people','date','dropdown','timeline','files'\]\.includes\(col\?\.data_type\)/);
   assert.match(app, /openTimelinePicker\(trigger,\{column:col,value,mountAvatars:hydrateEssentialAvatars,onChoose:next=>saveCell\(next\)\}\)/);
   assert.match(app, /if\(type==='timeline'&&definition\?\.id&&definition\.system_key==null\)return timelineCellMarkup\(value\);/);
   const picker = readFileSync('frontend/board/presentation/timeline-picker.js', 'utf8');

@@ -123,7 +123,8 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
   (footer||summaries?'<tfoot class="board-footer">'+
    (footer?'<tr class="board-add-item-row"><td colspan="'+(visible.length+(addColumn?1:0))+'">'+footer+'</td></tr>':'')+
    (summaries?'<tr class="board-column-summaries">'+visible.map((k,i)=>
-    '<td'+(k==='record'?' class="board-frozen-column"':'')+pinAttr(i)+' aria-label="'+esc(lookup.get(k)?.title||k)+' summary">'+(typeof summaryMarkup?.[k]==='string'&&summaryMarkup[k]?summaryMarkup[k]:esc(summaries[k]??'—'))+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>':'')+
+    // The item column and anything before it carry no summary (reference boards).
+    '<td'+(k==='record'?' class="board-frozen-column board-summary-lead"':i<visible.indexOf('record')?' class="board-summary-lead"':'')+pinAttr(i)+' aria-label="'+esc(lookup.get(k)?.title||k)+' summary">'+(typeof summaryMarkup?.[k]==='string'&&summaryMarkup[k]?summaryMarkup[k]:esc(summaries[k]??'—'))+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>':'')+
   '</tfoot>':'')+
   '</table></div></div>';
 }

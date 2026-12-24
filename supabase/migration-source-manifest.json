@@ -3941,6 +3941,13 @@
       "file": "20261224150000_board_people_all_employees.sql",
       "bytes": 10051,
       "sha256": "3a32f0df08e52a850a7d4f5432d774dbaf5a654f40757a172b871b443bddeffa"
+    },
+    {
+      "version": "20261225090000",
+      "name": "board_files_column",
+      "file": "20261225090000_board_files_column.sql",
+      "bytes": 20747,
+      "sha256": "fde98c2cc3f98ef5a83630fe7e61f122dd8c0c1fa91301022f9bab78c32a7eca"
     }
   ],
   "applied_only": [
