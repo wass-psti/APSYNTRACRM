@@ -221,6 +221,9 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "scripts/cp-ft-ui06-gotrue-postgrest.sh"
+      - "scripts/cp-ft-ui06-two-session.mjs"
+      - "scripts/cp-ft-ui07-real-browser.mjs"
       - "frontend/sidebar-experience.css"
       - "scripts/cp-crm-sidebar-controls-browser.mjs"
       - "frontend/crm-global-topbar-responsive.css"
@@ -511,7 +514,7 @@ jobs:
       # CP-CRM-CF-04G: exercise the real FuelTrans module with disposable GoTrue,
       # PostgREST, and PostgreSQL services. No production credentials or data.
       - name: Verify FuelTrans two-session, token-refresh, and browser lifecycle in disposable services
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/cp-ft-release-31' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/feat/cp-frt-route-company-')
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/cp-ft-release-31' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/feat/cp-frt-route-company-') || github.head_ref == 'kelly/m6-release-fueltrans-preview-fixture'
         run: |
           set -euo pipefail
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
