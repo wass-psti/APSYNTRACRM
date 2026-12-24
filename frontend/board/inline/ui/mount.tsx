@@ -23,3 +23,10 @@ export function mountBoardUpdatesReact(container: HTMLElement, props: BoardUpdat
   flushSync(() => root.render(<BoardUpdatesDrawer {...props} />));
   return () => root.unmount();
 }
+
+import {BoardUpdateFeed,type FeedProps} from "../../collaboration/ui/BoardUpdateFeed";
+export function mountBoardUpdateFeedReact(container:HTMLElement,props:FeedProps){
+ const root=createRoot(container);
+ flushSync(()=>root.render(<BoardUpdateFeed {...props}/>));
+ return ()=>root.unmount();
+}

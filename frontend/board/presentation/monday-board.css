@@ -4009,3 +4009,37 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
 .board-updates-drawer .bu-composer-tools>.bu-mentions,.board-updates-drawer .bu-composer-tools>.bu-attachment-picker{flex:0 1 auto;margin:0;min-width:0}
 .board-updates-drawer .bu-composer-tools>.bu-mentions:has(.bu-mention-picker,.bu-mention-labels),.board-updates-drawer .bu-composer-tools>.bu-attachment-picker:has(.bu-attachment-list,.bu-attachment-progress){flex:1 1 100%}
 @media(max-width:720px){.board-updates-drawer .bu-composer-tools{gap:2px}.board-updates-drawer .bu-composer-tools>.bu-secondary,.board-updates-drawer .bu-composer-tools .bu-attach-button,.board-updates-drawer .bu-composer-tools .bu-mentions>.bu-secondary{min-height:44px;padding:5px 6px;font-size:12px}}
+
+/* M5: signed schedule controls and workspace feed. */
+.board-updates-drawer .bu-schedule-strip{display:flex;padding:4px 18px;border-bottom:1px solid var(--bu-line);background:var(--bu-bg);flex:none}
+.board-updates-drawer .bu-schedule-strip button{border-color:transparent;min-height:36px;color:var(--bu-accent)}
+.board-updates-drawer .bu-composer-scheduling{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.board-updates-drawer .bu-composer-scheduling small{color:var(--bu-muted);font-size:12px}
+.board-updates-drawer .bu-schedule-create{min-width:0}
+.board-updates-drawer .bu-schedule-create>button{min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.board-updates-drawer .bu-schedule-form{display:grid;gap:8px;margin:6px 0;padding:12px;border:1px solid var(--bu-line);border-radius:8px;background:var(--bu-surface);min-width:0}
+.board-updates-drawer .bu-schedule-form label{display:grid;gap:4px;font-size:13px;font-weight:550}
+.board-updates-drawer .bu-schedule-form :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:40px;background:var(--bu-bg);color:var(--bu-ink);border:1px solid var(--bu-line);border-radius:5px;padding:8px;font:inherit}
+.board-updates-drawer .bu-schedule-actions,.board-updates-drawer .bu-feed-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+.board-updates-drawer .bu-schedule-actions button,.board-updates-drawer .bu-feed-actions button{display:inline-flex;align-items:center;gap:6px;min-height:36px}
+.board-updates-drawer .bu-schedule-list{background:var(--bu-bg);border:1px solid var(--bu-line);padding:14px;border-radius:8px}
+.board-updates-drawer .bu-schedule-list ul{padding:0;margin:8px 0;list-style:none;display:grid;gap:8px}
+.board-updates-drawer .bu-schedule-list li{padding:12px 0;border-bottom:1px solid var(--bu-line);overflow-wrap:anywhere}
+.board-updates-drawer .bu-schedule-row{display:flex;gap:9px;align-items:flex-start}
+.board-updates-drawer .bu-schedule-row>div{flex:1;min-width:0;display:grid;gap:3px}
+.board-updates-drawer .bu-schedule-row small,.board-updates-drawer .bu-schedule-row time{font-size:12px;color:var(--bu-muted)}
+.board-updates-drawer .bu-schedule-status{font-size:12px;border-radius:4px;border:1px solid var(--bu-line);padding:3px 6px;text-transform:capitalize}
+.board-updates-drawer .bu-schedule-status[data-status=pending]{color:var(--bu-accent);background:var(--bu-hover)}
+.board-updates-drawer .bu-schedule-status[data-status=failed]{color:var(--bu-ink);font-weight:650}
+.board-updates-drawer .bu-card-reminder{margin-top:4px;border-top:1px solid var(--bu-line)}
+.board-updates-drawer .bu-feed-tabs{display:flex;flex-wrap:wrap;gap:5px;padding:12px 16px;border-bottom:1px solid var(--bu-line)}
+.board-updates-drawer .bu-feed-tabs button{border:0;min-height:36px}
+.board-updates-drawer .bu-feed-tabs button[aria-pressed=true]{background:var(--bu-hover);color:var(--bu-accent);font-weight:600}
+.board-updates-drawer .bu-feed-location{display:block;text-align:left;color:var(--bu-accent);margin:10px 0 0;padding:0;background:none;border:none;font:inherit;overflow-wrap:anywhere;cursor:pointer}
+.board-updates-drawer .bu-workspace-feed-card .bu-feed-actions{justify-content:space-between;border-top:1px solid var(--bu-line);margin-top:10px;padding:8px 0}
+.board-updates-drawer .bu-feed-undo{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bu-bg);border:1px solid var(--bu-line);border-radius:6px}
+@media(max-width:720px){
+ .board-updates-drawer .bu-schedule-strip{padding:0 12px}
+ .board-updates-drawer .bu-schedule-strip button,.board-updates-drawer .bu-schedule-create>button,.board-updates-drawer .bu-schedule-actions button,.board-updates-drawer .bu-feed-tabs button,.board-updates-drawer .bu-feed-actions button{min-height:44px}
+ .board-updates-drawer .bu-feed-tabs{padding:8px 12px;gap:3px}
+}

@@ -73,6 +73,7 @@ export function startNotificationHost({
     scopeKey = "";
     sourceClient = null;
     snapshot = null;
+    lastBoardPoll=0;
     refreshQueued = false;
     if (notify) emit(eventTarget, "apsyntra:notifications:reset");
   }
@@ -184,9 +185,11 @@ export function startNotificationHost({
     }
   }
 
-  // While the drawer is closed, poll just FuelTrans. Never replay stale source
+  // While the drawer is closed, reuse the existing poll for FuelTrans and
+  // once a minute for signed Board mentions/reminders. Never replay stale source
   // data over a newer full refresh or across a workspace / identity change.
   let polling = false;
+  let lastBoardPoll=0;
   async function pollFuelTrans() {
     const scope = currentScope(), previous = snapshot, epoch = generation;
     if (!scope || !previous || polling || inFlight || !sourceClient?.loadFuelTrans ||
@@ -194,12 +197,17 @@ export function startNotificationHost({
         previous.workspaceId !== scope.workspaceId || previous.userId !== scope.userId) return;
     polling = true;
     try {
-      const fresh = await sourceClient.loadFuelTrans();
+      const definitions=[["fueltrans",()=>sourceClient.loadFuelTrans()]];
+      if(sourceClient.loadBoardMentions&&Date.now()-lastBoardPoll>=60000){lastBoardPoll=Date.now();definitions.push(["boards",()=>sourceClient.loadBoardMentions()]);}
+      const settled=await Promise.allSettled(definitions.map(([,load])=>load()));
       if (!isCurrent(scope, epoch) || previous !== snapshot || inFlight) return;
-      const sources = previous.sources.filter(s => s.source !== "fueltrans").map(s => ({
-        ...s, items: previous.items.filter(item => item.source === s.source),
-      }));
-      if (fresh) sources.push({source:"fueltrans", status:"success", ...fresh});
+      const sources=previous.sources.map(s=>({...s,items:previous.items.filter(item=>item.source===s.source)}));
+      settled.forEach((result,index)=>{
+        if(result.status!=="fulfilled")return;
+        const source=definitions[index][0],existing=sources.findIndex(s=>s.source===source);
+        if(existing>=0)sources.splice(existing,1);
+        if(result.value)sources.push({source,status:"success",...result.value});
+      });
       const next = aggregate({...previous, sources});
       if (JSON.stringify(next) === JSON.stringify(previous)) return;
       snapshot = next;

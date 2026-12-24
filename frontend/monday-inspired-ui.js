@@ -74,7 +74,8 @@ drawer.innerHTML = '<header class="aps-monday-drawer-head"><span class="aps-noti
   '<option value="all">All applications</option>' + Object.entries(SOURCE_LABELS).map(([id,label]) =>
     '<option value="' + id + '">' + label + '</option>').join('') + '</select>' +
   '<button type="button" data-notify-refresh aria-label="Refresh notifications" title="Refresh notifications">' +
-  glyph(lucideMarkup('refresh-cw')) + '</button></div></div>' +
+  glyph(lucideMarkup('refresh-cw')) + '</button>'+
+  '<button type="button" data-aps-board-update-feed aria-label="Update Feed" title="Update Feed">'+glyph(lucideMarkup('message-circle'))+'</button></div></div>' +
   '<div role="status" data-notify-feedback hidden></div>' +
   '<p class="aps-notify-search-empty" data-aps-notify-search-empty role="status" hidden>No notifications match these filters. ' +
   '<button type="button" data-notify-clear>Clear filters</button></p>' +
@@ -184,6 +185,7 @@ function mountShell() {
     tools.className = 'aps-monday-top-tools';
     tools.innerHTML = '<button type="button" class="aps-monday-top-icon" data-aps-monday-activity title="Board activity history" aria-label="Board activity history">' +
       icons.history + '</button>' +
+      '<button type="button" class="aps-monday-top-icon" data-aps-board-update-feed title="Update Feed" aria-label="Update Feed">'+glyph(lucideMarkup('message-circle'))+'</button>' +
       '<button type="button" class="aps-monday-top-icon" data-aps-monday-notifications aria-haspopup="dialog" aria-controls="aps-monday-notifications" aria-expanded="false" title="Notifications">' +
       icons.bell + '</button>';
     // Theme is changed from the account menu (avatar); no separate top-bar toggle.
@@ -316,8 +318,9 @@ window.addEventListener('apsyntra:notifications:error', (event) => {
     'A notification action could not be completed.');
 });
 document.addEventListener('click', (event) => {
-  const target = event.target.closest('[data-aps-monday-notifications], [data-aps-monday-activity], [data-aps-monday-theme-toggle], [data-aps-monday-close], [data-aps-monday-filter], [data-notification-open], [data-notification-read]');
+  const target = event.target.closest('[data-aps-board-update-feed], [data-aps-monday-notifications], [data-aps-monday-activity], [data-aps-monday-theme-toggle], [data-aps-monday-close], [data-aps-monday-filter], [data-notification-open], [data-notification-read]');
   if (!target) return;
+  if(target.hasAttribute('data-aps-board-update-feed')){closeNotifications(false);document.dispatchEvent(new CustomEvent('apsyntra:boards:feed'));return;}
   if (target.hasAttribute('data-aps-monday-close')) closeNotifications();
   if (target.hasAttribute('data-aps-monday-notifications')) {
     if (drawer.hidden) openNotifications(target); else closeNotifications();

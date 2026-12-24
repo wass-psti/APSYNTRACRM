@@ -1025,3 +1025,108 @@ try{
  assert.equal(digest(await download()),digest(file));
  console.log('BOARD_MANAGEMENT_PERSISTENCE_PASS '+JSON.stringify({rootCount:expectedUpdates,legacyBytes:true}));
 }finally{await managementBrowser.close();}
+
+// M5: extend the isolated Postgres fixture with the existing durable access
+// inputs; never point the worker or these controlled due times at production.
+const {loadBoardSchedules,changeBoardSchedule,loadBoardUpdateFeed,markBoardFeedRead,manilaScheduleInput}=await import('../frontend/board/collaboration/board-update-scheduling.js');
+const {readdir}=await import('node:fs/promises');
+const m5Ledger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_05.sql'));
+const m5SQL=await readFile(m5Ledger?'supabase/migrations/'+m5Ledger:'sql/candidates/cp-board-updates-05.sql','utf8');
+psql(`ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS platform_role text;
+ALTER TABLE public.work_boards ADD COLUMN IF NOT EXISTS archived_at timestamptz, ADD COLUMN IF NOT EXISTS trashed_at timestamptz;
+CREATE TABLE IF NOT EXISTS public.apsyntra_crm_platform_roles(workspace_id uuid,user_id uuid,role text,PRIMARY KEY(workspace_id,user_id));
+CREATE OR REPLACE FUNCTION public.apsyntra_crm_explicit_role(p_user uuid,p_workspace uuid) RETURNS text LANGUAGE sql STABLE AS $$ SELECT role FROM public.apsyntra_crm_platform_roles WHERE user_id=p_user AND workspace_id=p_workspace $$;
+CREATE OR REPLACE FUNCTION public.is_platform_admin(check_user uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM public.profiles WHERE id=check_user AND platform_role='admin_general_manager' AND status='active') $$;
+CREATE OR REPLACE FUNCTION private.wm_board_is_protected(p_board_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM public.work_boards WHERE id=p_board_id AND description LIKE '[APSYNTRA:MODULE:%') $$;
+`+m5SQL+"\nNOTIFY pgrst, 'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const schedule=(api,actor,action,entry)=>changeBoardSchedule(api,workspaceId,actor,action,entry);
+const future=new Date(Date.now()+3600000).toISOString(),later=new Date(Date.now()+7200000).toISOString();
+const scheduled={id:randomUUID(),boardId,itemId,kind:'post',targetUpdateId:null,body:'Scheduled signed proof',richContent:null,recipients:[signs.viewer.id],dueAt:future};
+const scheduledReceipt=await schedule(owner,signs.owner.id,'create',scheduled);
+assert.equal(scheduledReceipt.status,'pending');
+assert.equal((await schedule(owner,signs.owner.id,'create',scheduled)).revision,scheduledReceipt.revision);
+const stale={...scheduledReceipt,body:'Stale content',dueAt:later};
+const changed=await schedule(owner,signs.owner.id,'edit',{...scheduledReceipt,body:'Edited schedule proof',dueAt:later});
+assert.equal(changed.revision,'2');
+await assert.rejects(schedule(owner,signs.owner.id,'edit',stale),e=>e.code==='40001');
+await assert.rejects(schedule(viewer,signs.viewer.id,'create',{...scheduled,id:randomUUID(),recipients:[]}),e=>e.code==='42501');
+await assert.rejects(schedule(viewer,signs.viewer.id,'cancel',changed),e=>e.code==='42501');
+assert.ok(!(await loadBoardSchedules(viewer,workspaceId,signs.viewer.id)).items.some(row=>row.id===scheduled.id));
+assert.ok((await loadBoardSchedules(owner,workspaceId,signs.owner.id,boardId,itemId)).items.some(row=>row.id===scheduled.id));
+const cancelRequest={...scheduled,id:randomUUID(),body:'Cancelled schedule proof',recipients:[]};
+const cancelled=await schedule(owner,signs.owner.id,'create',cancelRequest);
+const cancelReceipt=await schedule(owner,signs.owner.id,'cancel',cancelled);
+assert.equal((await schedule(owner,signs.owner.id,'cancel',cancelled)).status,'cancelled');
+assert.equal(cancelReceipt.status,'cancelled');
+const reminder={id:randomUUID(),boardId,itemId,kind:'reminder',targetUpdateId:old.id,body:null,richContent:null,recipients:[],dueAt:future};
+const reminderReceipt=await schedule(viewer,signs.viewer.id,'create',reminder);
+assert.equal(reminderReceipt.kind,'reminder');
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(scheduled.id)+";")),0);
+const revoked={...scheduled,id:randomUUID(),body:'Revoked schedule proof',recipients:[]};
+const revokedReceipt=await schedule(editorApi,editorSigner.id,'create',revoked);
+psql("DELETE FROM public.work_board_members WHERE board_id="+uuid(boardId)+" AND user_id="+uuid(editorSigner.id)+";");
+psql("BEGIN; UPDATE private.wm_board_update_schedules_v1 SET due_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE id IN ("+[scheduled.id,reminder.id,revoked.id].map(uuid).join(',')+"); SELECT private.wm_board_updates_dispatch_due_v1(); SELECT private.wm_board_updates_dispatch_due_v1(); COMMIT;");
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(scheduled.id)+" AND created_by="+uuid(signs.owner.id)+" AND body='Edited schedule proof';")),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_events WHERE payload->>'schedule_id'="+quote(scheduled.id)+";")),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id IN ("+[cancelRequest.id,revoked.id].map(uuid).join(',')+");")),0);
+assert.equal(sqlValue("SELECT status FROM private.wm_board_update_schedules_v1 WHERE id="+uuid(revoked.id)+";"),'failed');
+const posted=(await loadBoardSchedules(owner,workspaceId,signs.owner.id)).items.find(row=>row.id===scheduled.id);
+assert.ok(posted.postedUpdateId);assert.equal(posted.status,'delivered');
+const signedInboxes=api=>api.rpc('wm_board_update_inbox_v2',{p_workspace_id:workspaceId});
+const inboxM5=await signedInboxes(viewer);assert.equal(inboxM5.reminders.items.filter(row=>row.id===reminder.id).length,1);
+assert.equal((await signedInboxes(owner)).reminders.items.filter(row=>row.id===reminder.id).length,0);
+assert.equal(await viewer.rpc('wm_board_update_reminder_read_v1',{p_workspace_id:workspaceId,p_id:reminder.id}),reminder.id);
+assert.equal((await signedInboxes(viewer)).reminders.items.find(row=>row.id===reminder.id).readAt!==null,true);
+await assert.rejects(owner.rpc('wm_board_update_reminder_read_v1',{p_workspace_id:workspaceId,p_id:reminder.id}),e=>e.code==='42501');
+const feedM5=await loadBoardUpdateFeed(viewer,workspaceId,signs.viewer.id,'all'),feedRow=feedM5.items.find(row=>row.id===posted.postedUpdateId);
+assert.ok(feedRow);assert.equal(feedRow.mentioned,true);assert.equal(feedRow.read,false);
+await markBoardFeedRead(viewer,workspaceId,signs.viewer.id,feedRow,true);
+await markBoardFeedRead(viewer,workspaceId,signs.viewer.id,feedRow,true);
+assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_update_feed_reads_v1 WHERE actor_id="+uuid(signs.viewer.id)+" AND update_id="+posted.postedUpdateId+";")),1);
+assert.ok(!(await loadBoardUpdateFeed(viewer,workspaceId,signs.viewer.id,'unread')).items.some(row=>row.id===posted.postedUpdateId));
+assert.ok((await loadBoardUpdateFeed(owner,workspaceId,signs.owner.id,'unread')).items.some(row=>row.id===posted.postedUpdateId));
+await markBoardFeedRead(viewer,workspaceId,signs.viewer.id,feedRow,false);
+assert.ok((await loadBoardUpdateFeed(viewer,workspaceId,signs.viewer.id,'unread')).items.some(row=>row.id===posted.postedUpdateId));
+assert.equal(sqlValue("SELECT has_function_privilege('authenticated','private.wm_board_updates_dispatch_due_v1()','execute');"),'f');
+await assert.rejects(request('/rest/v1/rpc/wm_board_update_schedule_list_v1',{data:{p_workspace_id:workspaceId}}),e=>[401,403,404].includes(e.status));
+console.log('BOARD_SCHEDULE_SQL_PASS '+JSON.stringify({signedCreate:true,createReplay:true,editCAS:true,cancelReplay:true,exactlyOnePost:true,exactlyOneAudit:true,revocation:true,privateReminders:true,privateFeedRead:true,workerPrivate:true,postedUpdate:posted.postedUpdateId}));
+
+const m5Browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(m5Browser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer');
+   const body='Scheduled browser '+width+' '+theme;
+   await drawer.getByRole('textbox',{name:'Write an update'}).fill(body);
+   await drawer.getByRole('button',{name:'Schedule update',exact:true}).click();
+   const form=drawer.getByRole('group',{name:'Schedule update',exact:true});
+   await form.getByLabel('Manila date and time (PHT)').fill(manilaScheduleInput(future));
+   await form.getByRole('button',{name:'Schedule update',exact:true}).click();
+   await drawer.getByText('Update scheduled.',{exact:true}).first().waitFor();
+   await drawer.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+   const row=drawer.locator('.bu-schedule-list li').filter({hasText:body});await row.waitFor();
+   await row.getByRole('button',{name:'Edit schedule'}).click();
+   await row.getByLabel('Scheduled update').fill(body+' edited');
+   await row.getByLabel('Manila date and time (PHT)').fill(manilaScheduleInput(later));
+   await row.getByRole('button',{name:'Save schedule'}).click();
+   const edited=drawer.locator('.bu-schedule-list li').filter({hasText:body+' edited'});
+   await edited.getByRole('button',{name:'Cancel schedule'}).click();
+   await edited.getByText('cancelled',{exact:true}).waitFor();
+   await drawer.getByRole('button',{name:'Close item updates'}).click();
+   if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
+   else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
+   const feedPanel=page.locator('.bu-feed-overlay');await feedPanel.getByRole('heading',{name:'Update Feed'}).waitFor();
+   const card=feedPanel.locator('.bu-workspace-feed-card').filter({hasText:'Edited schedule proof'});await card.waitFor();
+   await card.getByRole('button',{name:'Mark read',exact:true}).click();await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
+   await card.getByRole('button',{name:'Mark unread',exact:true}).click();await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
+   await card.getByRole('button',{name:'Open update',exact:true}).click();
+   await page.locator('.bu-mention-focus').getByText('Edited schedule proof',{exact:true}).waitFor();
+   assert.ok((await page.locator('.board-updates-drawer').evaluate(n=>n.scrollWidth<=n.clientWidth+1)));
+   console.log('BOARD_SCHEDULE_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,scheduled:true,edited:true,cancelled:true,feed:true,deepLink:true,privateRead:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await m5Browser.close();}
