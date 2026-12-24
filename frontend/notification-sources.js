@@ -367,9 +367,13 @@ export function createNotificationSources({
   }
 
   async function loadBoardMentions(){
-    current();let inbox;
-    try{inbox=await api.rpc('wm_board_update_mentions_inbox_v1',{p_workspace_id:workspaceId});}
-    catch(error){if(error?.code==='PGRST202'||error?.status===404)return null;throw error;}
+    current();let inbox,reminders=null;
+    try{const combined=await api.rpc('wm_board_update_inbox_v2',{p_workspace_id:workspaceId});inbox=combined?.mentions;reminders=combined?.reminders;}
+    catch(error){
+      if(error?.code!=='PGRST202'&&error?.status!==404)throw error;
+      try{inbox=await api.rpc('wm_board_update_mentions_inbox_v1',{p_workspace_id:workspaceId});}
+      catch(fallback){if(fallback?.code==='PGRST202'||fallback?.status===404)return null;throw fallback;}
+    }
     current();
     if(inbox?.workspaceId!==workspaceId||inbox.userId!==userId||!Array.isArray(inbox.items)||inbox.items.length>50)throw Error('Board mention inbox scope is invalid.');
     const ids=new Set(),items=inbox.items.map(row=>{
@@ -379,7 +383,19 @@ export function createNotificationSources({
       return notification('boards',row.id,{kind:'mention',title:'Mentioned in a Board update',message:row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
        href:'#/boards/'+row.boardId+'/items',metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,replyId:row.replyId}});
     });
-    return {items,unreadCount:requireCount(inbox.unread,'Board mentions unread count'),pendingCount:0};
+    const unread=requireCount(inbox.unread,'Board mentions unread count');
+    if(reminders===null)return {items,unreadCount:unread,pendingCount:0};
+    current();
+    if(reminders?.workspaceId!==workspaceId||reminders.userId!==userId||!Array.isArray(reminders.items)||reminders.items.length>50)throw Error('Board reminder inbox scope is invalid.');
+    const remindersSeen=new Set(),reminderItems=reminders.items.map(row=>{
+      if(!isWorkspaceId(row?.id)||remindersSeen.has(row.id)||ids.has(row.id)||!isWorkspaceId(row.boardId)||!isWorkspaceId(row.itemId)||!(/^[1-9][0-9]{0,18}$/.test(row.updateId||''))||
+       !validDate(row.createdAt)||!(row.readAt===null||validDate(row.readAt))||typeof row.boardName!=='string'||typeof row.itemTitle!=='string')throw Error('Invalid Board reminder.');
+      remindersSeen.add(row.id);
+      return notification('boards',row.id,{kind:'reminder',title:'Board update reminder',message:row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
+       href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId}});
+    });
+    return {items:[...items,...reminderItems].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,50),
+      unreadCount:unread+requireCount(reminders.unread,'Board reminders unread count'),pendingCount:0};
   }
 
   async function loadTradeLink(){
@@ -492,7 +508,7 @@ export function createNotificationSources({
       if (receipt !== item.sourceId) throw new Error("FuelTrans receipt mismatch.");
     } else if (item.source === 'boards') {
       if(!isWorkspaceId(item.sourceId))throw Error('Invalid mention receipt reference.');
-      receipt=await api.rpc('wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false});
+      receipt=await api.rpc(item.kind==='reminder'?'wm_board_update_reminder_read_v1':'wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false});
       if(receipt!==item.sourceId)throw Error('Board mention receipt mismatch.');
     } else if (item.source === 'tradelink') {
       throw new Error('TradeLink approvals are action-required items and do not have an unread state.');
@@ -509,6 +525,7 @@ export function createNotificationSources({
   return Object.freeze({
     loadAll,
     loadFuelTrans,
+    loadBoardMentions,
     markRead,
   });
 }

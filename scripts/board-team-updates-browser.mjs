@@ -11,11 +11,12 @@ const fixture=`
 import {validUuid} from './data.js';
 import {FORM_DISMISS_EVENT} from './form-dismissal.js';
 import {ApiError} from './session.js';
-const boardId='${board}',itemId='${item}',actorId='${actor}';
+import {boardUpdateLinkHash} from './board/collaboration/board-update-link.js';
+const boardId='${board}',itemId='${item}',actorId='${actor}',workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const root=document.querySelector('#app');
 const auth={userId:actorId,isSignedIn:true,token:async()=> 'fixture-token'};
-const state={boardId,tab:'items',view:'board',context:{workspace_id:'fixture',user_id:actorId},edit:true,
- board:{board:{id:boardId,workspace_id:'fixture'},items:[{id:itemId,title:'Original item',status:'Planned',notes:'Existing notes'}],groups:[],members:[{user_id:actorId,display_name:'Fixture Owner'}]}};
+const state={boardId,tab:'items',view:'board',context:{workspace_id:workspaceId,user_id:actorId},edit:true,
+ board:{board:{id:boardId,workspace_id:workspaceId},items:[{id:itemId,title:'Original item',status:'Planned',notes:'Existing notes'}],groups:[],members:[{user_id:actorId,display_name:'Fixture Owner'}]}};
 let modal=null,routeSerial=0;
 function hideModal(){if(modal){modal.dispatchEvent(new Event(FORM_DISMISS_EVENT));modal.remove();modal=null;}}
 function activeBoardLayout(){return state.view==='board'?{}:null;}
@@ -23,7 +24,7 @@ function usesTeamBoardDesign(){return true;}
 function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===s.boardId&&auth.userId===s.userId;}
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
-let workspaceReads=0;
+let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads=0,marked=new Set();
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
 let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
 const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
@@ -31,7 +32,25 @@ let socialMode=false,threadReads=0,replyWrites=0,replyCommits=0,replyReceipt=nul
 const summary={replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false};
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
- rpc:async(name,args)=>{if(name==='wm_get_board_item_workspace'){
+ rpc:async(name,args)=>{
+ if(name==='wm_board_update_schedule_list_v1')return {workspaceId,userId:actorId,items:scheduleRows.filter(x=>x.status!=='cancelled'),hasMore:false};
+ if(name==='wm_board_update_schedule_v1'){
+  scheduleCalls++;const prior=scheduleRows.find(x=>x.id===args.p_id);
+  if(args.p_action==='create'){
+   if(prior)return prior;
+   const row={id:args.p_id,workspaceId,actorId,boardId,itemId,kind:args.p_kind,targetUpdateId:args.p_update_id,body:args.p_body,richContent:args.p_rich_content,recipients:args.p_recipients,dueAt:args.p_due_at,status:'pending',revision:'1',deliveredAt:null,postedUpdateId:null,readAt:null,failure:null,boardName:'Fixture board',itemTitle:'Original item'};
+   scheduleRows.push(row);scheduleCommits++;if(scheduleCommits===1)throw Error('Lost schedule response');return row;
+  }
+  if(!prior)throw Error('Missing schedule');
+  if(args.p_action==='cancel'){if(prior.status!=='cancelled'){prior.status='cancelled';prior.revision=String(Number(prior.revision)+1);scheduleCommits++;}return prior;}
+  if(args.p_action==='edit'){prior.dueAt=args.p_due_at;prior.body=args.p_body;prior.richContent=args.p_rich_content;prior.revision=String(Number(prior.revision)+1);scheduleCommits++;return prior;}
+ }
+ if(name==='wm_board_update_feed_v1'){
+  feedReads++;let rows=history.map(x=>({id:x.id,boardId,itemId,authorId:actorId,boardName:'Fixture board',itemTitle:'Original item',body:x.body,authorName:'Fixture Owner',createdAt:x.createdAt,read:marked.has(x.id),mentioned:false,bookmarked:false}));
+  if(args.p_filter==='unread')rows=rows.filter(x=>!x.read);return {workspaceId,userId:actorId,filter:args.p_filter,items:rows.slice(0,50),hasMore:rows.length>50};
+ }
+ if(name==='wm_board_update_feed_mark_v1'){if(args.p_read)marked.add(args.p_update_id);else marked.delete(args.p_update_id);return {workspaceId,userId:actorId,id:args.p_update_id,read:args.p_read};}
+ if(name==='wm_get_board_item_workspace'){
   if(args.p_item_id!==itemId||!allowed)throw Error('Invalid item workspace');
   workspaceReads++;return {files:[{id:'99999999-9999-4999-8999-999999999999',file_name:'legacy-proof.txt',storage_path:boardId+'/'+itemId+'/legacy-proof.txt',size_bytes:12,mime_type:'text/plain',author_name:'Fixture Owner',created_at:'2026-12-23T01:00:00Z'}],activity:[{id:1,event_type:'item.changed',message:'Updated fixture status',actor_name:'Fixture Owner',created_at:'2026-12-23T01:00:00Z'}]};
  }
@@ -114,7 +133,7 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  throw Error('Unexpected RPC '+name);}};
 ${countSource}
 ${drawerSource}
-window.fixture={state,workspaceReads:()=>workspaceReads,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
+window.fixture={state,scheduleStats:()=>({scheduleCalls,scheduleCommits,feedReads}),workspaceReads:()=>workspaceReads,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
  allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
@@ -352,6 +371,40 @@ try{
   await dialog.getByText('No bookmarked updates').waitFor();
   assert.deepEqual(await page.evaluate(()=>window.fixture.managementStats()),{managementCalls:5,managementCommits:4});
   assert.ok(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  await dialog.getByRole('button',{name:'All updates',exact:true}).click();
+  await editor.fill('Scheduled test '+width+' '+theme);
+  await dialog.getByRole('button',{name:'Schedule update',exact:true}).click();
+  const createSchedule=dialog.getByRole('group',{name:'Schedule update',exact:true});
+  await createSchedule.getByRole('button',{name:'Schedule update',exact:true}).click();
+  await dialog.getByText(/Schedule not confirmed/).waitFor();
+  await dialog.getByRole('button',{name:'Retry same schedule',exact:true}).click();
+  await dialog.getByText('Update scheduled.',{exact:true}).first().waitFor();
+  assert.equal((await page.evaluate(()=>window.fixture.scheduleStats())).scheduleCommits,1);
+  await dialog.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+  const scheduled=dialog.locator('.bu-schedule-list li').filter({hasText:'Scheduled test '+width+' '+theme});await scheduled.waitFor();
+  await scheduled.getByRole('button',{name:'Edit schedule'}).click();
+  await scheduled.getByLabel('Scheduled update').fill('Revised schedule proof');
+  await scheduled.getByRole('button',{name:'Save schedule'}).click();
+  const revised=dialog.locator('.bu-schedule-list li').filter({hasText:'Revised schedule proof'});
+  await revised.getByRole('button',{name:'Cancel schedule'}).click();
+  await revised.getByText('cancelled',{exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+  const reminderCard=dialog.locator('.bu-card').first();
+  await reminderCard.getByRole('button',{name:'Remind me',exact:true}).click();
+  await reminderCard.getByRole('group',{name:'Set update reminder'}).getByRole('button',{name:'Set reminder',exact:true}).click();
+  await reminderCard.getByText('Reminder scheduled.',{exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+  await dialog.locator('.bu-schedule-list li').filter({hasText:'Update reminder'}).getByText('pending',{exact:true}).waitFor();
+  assert.equal((await page.evaluate(()=>window.fixture.scheduleStats())).scheduleCommits,4);
+  await dialog.getByRole('button',{name:'Close item updates'}).click();
+  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('apsyntra:boards:feed')));
+  const feed=page.locator('.bu-feed-overlay');await feed.getByRole('heading',{name:'Update Feed'}).waitFor();
+  const card=feed.locator('.bu-workspace-feed-card').first();await card.getByRole('button',{name:'Mark read',exact:true}).click();
+  await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
+  await card.getByRole('button',{name:'Mark unread',exact:true}).click();
+  await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
+  await feed.getByRole('button',{name:'Close Update Feed'}).click();
+  console.log('BOARD_SCHEDULE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneCommitOnReplay:true,edit:true,cancel:true,feed:true}));
   console.log('BOARD_MANAGEMENT_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,editReplay:true,pin:true,bookmark:true,delete:true}));
   assert.deepEqual(errors,[]);
   console.log('BOARD_FILE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,attachmentOnly:true,oneCommitOnReplay:true,byteExact:true}));
