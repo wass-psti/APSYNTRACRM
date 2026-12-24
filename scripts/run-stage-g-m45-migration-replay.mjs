@@ -308,6 +308,9 @@ function validateSource() {
       '20261224104510', // Rich composer parity; dedicated signed PostgreSQL and browser acceptance.
       '20261224120000', // Board dropdown empty-label normalization; outside frozen 2026-12-05 ledger.
       '20261224121500', // FuelTrans shift attendance v2; outside frozen 2026-12-05 ledger.
+      '20261224122254', // Board Files and Activity; dedicated signed PostgreSQL and browser acceptance.
+      '20261224122306', // Board activity edit history capture; dedicated signed PostgreSQL and browser acceptance.
+      '20261224122311', // Board activity history projection; dedicated signed PostgreSQL and browser acceptance.
       '20261224123000', // FuelTrans next ticket number preview; outside frozen 2026-12-05 ledger.
       '20261224150000', // Board People all workspace employees; outside frozen 2026-12-05 ledger.
     ].sort();
