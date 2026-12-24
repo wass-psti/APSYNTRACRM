@@ -3843,6 +3843,13 @@
       "file": "20261224004543_cp_board_updates_05.sql",
       "bytes": 25859,
       "sha256": "2fd4ff6ca6e9cef0b04be96677cf6271422508dc9cfa15b708dcf6b382f925d0"
+    },
+    {
+      "version": "20261224120000",
+      "name": "board_dropdown_allow_empty_labels",
+      "file": "20261224120000_board_dropdown_allow_empty_labels.sql",
+      "bytes": 9567,
+      "sha256": "4513915695e810d92cdc09d1337265333544a37c7319e7b93d2c1b3bf6c8a9cd"
     }
   ],
   "applied_only": [

@@ -1,4 +1,6 @@
-/** Revision 107: ordinary-board Status choices, using stable stored IDs. */
+/** Revision 107: ordinary-board Status choices, using stable stored IDs.
+ * Revision 144: the cell picker follows monday.com's Status popover. */
+import {mountPopup,closeOpenPicker,guardedSave,errorLine,icon,esc as escapeHtml,randomId} from './essential-popup.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const STATUS_PALETTE=[['#037f4c','Grass green'],['#9cd326','Bright green'],['#cab641','Saladish'],['#ffcb00','Egg yolk'],['#ff642e','Orange'],['#ffadad','Peach'],['#ff7575','Sunset'],['#bb3354','Berry'],['#e50073','Lipstick'],['#ff5ac4','Bubblegum'],['#ff99e7','Light pink'],['#a25ddc','Purple'],['#784bd1','Dark purple'],['#7e3b8a','Plum'],['#401694','Deep purple'],['#5559df','Indigo'],['#225091','Navy'],['#579bfc','Sky blue'],['#4ecdc4','Turquoise'],['#66ccff','Light blue'],['#75b7cb','Steel blue'],['#a1b1c3','Blue gray'],['#808080','Gray'],['#333333','Charcoal'],['#805344','Brown'],['#e484b7','Rose'],['#c1a88a','Tan'],['#9de1ed','Ice'],['#d49b8e','Dusty rose'],['#2166c5','Royal blue'],['#195b62','Teal'],['#bda8f5','Lavender'],['#a9bce7','Periwinkle'],['#a6a1bf','Muted purple'],['#594343','Dark brown']];
 export const DEFAULT_STATUS_ID='mb107_default';
@@ -6,9 +8,6 @@ export function newStatusConfig(){return {labels:[{id:'done',name:'Done',color:'
 export const statusLabelName=l=>String(l?.name||l?.label||l?.title||l?.id||'');
 export function statusPaint(color){const hex=String(color||'').toLowerCase();return STATUS_PALETTE.some(x=>x[0]===hex)||['#00c875','#fdab3d','#e2445c','#c4c4c4'].includes(hex)?hex:({'#7f8a9a':'#c4c4c4','#4f7df3':'#579bfc','#e64f70':'#ff5ac4','#22c55e':'#00c875','#23b784':'#4ecdc4','#f59e0b':'#fdab3d','#d9a227':'#fdab3d','#ef4444':'#e2445c','#8b5cf6':'#a25ddc','#6d5bd0':'#a25ddc','#2a9bb8':'#4ecdc4','#d54a9c':'#ff5ac4'})[hex]||'#c4c4c4';}
 export function validateStatusDraft(labels){if(!Array.isArray(labels)||labels.length<1||labels.length>50||!labels.some(l=>l.active!==false))throw Error('Keep 1–50 labels and at least one active label.');const names=new Set(),ids=new Set();return labels.map(l=>{const name=String(l.name??l.label??l.title??'').trim(),id=String(l.id),color=String(l.color||'').toLowerCase();if(!name||name.length>80||names.has(name.toLowerCase())||ids.has(id)||!/^[A-Za-z0-9_:-]{1,96}$/.test(id)||!/^#[0-9a-f]{6}$/.test(color))throw Error('Enter unique label names (1–80 characters) and valid colors.');names.add(name.toLowerCase());ids.add(id);return {id,name,color,active:l.active!==false,description:String(l.description||'').trim().slice(0,240)};});}
-const glyph='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 3 12 12-7 7L2 12 9 5m5 12 5-5M19 16s-3 3-3 5a3 3 0 0 0 6 0c0-2-3-5-3-5Z"/></svg>';
-let opened=null,openedTrigger=null;
-export function closeStatusPicker(){opened?.();}
 export function positionColumnPopup(popup,trigger,{center=false}={}){const r=trigger.getBoundingClientRect(),p=popup.getBoundingClientRect(),win=trigger.ownerDocument.defaultView;let x=center?r.left+r.width/2-p.width/2:r.left-p.width+24; x=Math.max(8,Math.min(x,win.innerWidth-p.width-8));let y=r.bottom+6;if(y+p.height>win.innerHeight-8&&r.top-p.height-6>=8)y=r.top-p.height-6; y=Math.max(8,Math.min(y,win.innerHeight-p.height-8));popup.style.setProperty('left',x+'px');popup.style.setProperty('top',y+'px');popup.style.setProperty('right','auto');}
 /** Align the column catalog beside its header trigger; leave room for the close control. */
 export function positionQuickColumnPicker(popup,trigger){
@@ -32,7 +31,118 @@ export function positionQuickColumnPicker(popup,trigger){
  popup.toggleAttribute('data-mb111-header-close',!!hit);
  if(header&&!hit)popup.toggleAttribute('data-mb108-close-inside',true);
 }
-export function openStatusPicker(trigger,{column,value,canManage=false,onChoose,onApply}={}){if(openedTrigger===trigger){closeStatusPicker();return;}closeStatusPicker();const doc=trigger.ownerDocument,win=doc.defaultView,host=trigger.closest('.aps-board-shell');if(!host)return;const popup=doc.createElement('section');popup.className='mb107-status-popup';popup.setAttribute('role','dialog');popup.setAttribute('aria-label','Status labels');let labels=(column.config?.labels||[]).map(l=>({...l,name:statusLabelName(l)})),editing=false,extra=null,busy=false,err='';const locked=l=>l.id===DEFAULT_STATUS_ID;const place=()=>{if(!trigger.isConnected){close();return;}positionColumnPopup(popup,trigger,{center:true});const sub=popup.querySelector('.mb107-palette,.mb107-label-menu');if(sub&&extra){const b=popup.querySelector('[data-'+(extra.kind==='palette'?'color':'more')+'="'+extra.i+'"]');if(b){const r=b.getBoundingClientRect(),p=sub.getBoundingClientRect();let x=extra.kind==='palette'?r.left:r.right+6,y=extra.kind==='palette'?r.bottom+4:r.top;x=Math.max(8,Math.min(x,win.innerWidth-p.width-8));if(y+p.height>win.innerHeight-8)y=Math.max(8,r.top-p.height-4);sub.style.setProperty('left',x+'px');sub.style.setProperty('top',y+'px');}}};const close=()=>{popup.remove();doc.removeEventListener('pointerdown',outside,true);doc.removeEventListener('keydown',keys,true);win.removeEventListener('resize',place);doc.removeEventListener('scroll',scroll,true);trigger.setAttribute('aria-expanded','false');if(opened===close){opened=null;openedTrigger=null;}};const outside=e=>{if(!busy&&!popup.contains(e.target)&&!trigger.contains(e.target))close();};const keys=e=>{if(e.key==='Escape'&&!busy){e.preventDefault();e.stopPropagation();if(extra){extra=null;draw();}else{close();trigger.focus();}}};const scroll=e=>{if(!popup.contains(e.target))place();};opened=close;openedTrigger=trigger;host.append(popup);trigger.setAttribute('aria-expanded','true');doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',keys,true);win.addEventListener('resize',place);doc.addEventListener('scroll',scroll,true);
-function draw(){const active=labels.filter(l=>l.active!==false);popup.classList.toggle('is-editing',editing);popup.innerHTML=(editing?'<div class="mb107-label-list">'+labels.map((l,i)=>'<div class="mb107-label-row"><button type="button" data-color="'+i+'" data-mb107-paint="'+statusPaint(l.color)+'" aria-label="Change label color" '+(locked(l)?'disabled':'')+'>'+glyph+'</button><input data-name="'+i+'" maxlength="80" aria-label="Label name" placeholder="Add Label" value="'+esc(l.name)+'" '+(locked(l)?'disabled':'')+'><button type="button" data-more="'+i+'" aria-label="Label options" '+(locked(l)?'disabled':'')+'>⋯</button></div>'+(extra?.i===i?extra.kind==='palette'?'<div class="mb107-palette">'+STATUS_PALETTE.map(([c,n])=>'<button type="button" data-pick-color="'+c+'" data-mb107-paint="'+c+'" data-aps-board-tip="'+esc(n)+'" aria-label="'+esc(n)+'"></button>').join('')+'</div>':extra.kind==='menu'?'<div class="mb107-label-menu"><button data-describe="'+i+'">Add label description</button><button data-activate="'+i+'" data-aps-board-tip="'+(l.active===false?'Make this label available again':'This label won’t be available in the column label options')+'">'+(l.active===false?'Activate label':'Deactivate label')+'</button><button data-delete="'+i+'">Delete label</button></div>':'<textarea data-description="'+i+'" maxlength="240" aria-label="Label description" placeholder="Add label description">'+esc(l.description||'')+'</textarea>':'')).join('')+'</div><button type="button" class="mb107-new-label" data-new '+(labels.length>=50?'disabled':'')+'>+ New label</button><button type="button" class="mb107-apply" data-apply>Apply</button>': '<div class="mb107-status-choices">'+active.filter(l=>!locked(l)).map(l=>'<button type="button" data-choice="'+esc(l.id)+'" data-mb107-paint="'+statusPaint(l.color)+'" aria-pressed="'+(String(value??'')===String(l.id))+'" '+(l.description?'data-aps-board-tip="'+esc(l.description)+'"':'')+'>'+esc(l.name)+'</button>').join('')+(!column.required||active.some(locked)?'<button type="button" data-choice="'+(column.required?DEFAULT_STATUS_ID:'')+'" data-mb107-paint="#c4c4c4" aria-label="Clear status"></button>':'')+'</div>'+(canManage?'<button type="button" class="mb107-apply" data-edit>✎ &nbsp; Edit Labels</button>':''))+(err?'<p role="alert" class="mb107-error">'+esc(err)+'</p>':'')+'<div class="mb107-status-footer"><button type="button" disabled title="Not available">✦ &nbsp; Auto-assign labels</button></div>';place();}
-popup.addEventListener('input',e=>{if(e.target.hasAttribute('data-name'))labels[Number(e.target.dataset.name)].name=e.target.value;if(e.target.hasAttribute('data-description'))labels[Number(e.target.dataset.description)].description=e.target.value;});
-popup.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled||busy)return;e.stopPropagation();err='';const d=b.dataset;try{if('choice'in d){busy=true;popup.querySelectorAll('button').forEach(x=>x.disabled=true);await onChoose(d.choice||null);close();return;}if('edit'in d){editing=true;extra=null;}else if('new'in d){labels.push({id:'label_'+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),name:'',color:'#2166c5',active:true,description:''});extra=null;}else if('color'in d||'more'in d){const kind='color'in d?'palette':'menu',i=Number(d.color??d.more);extra=extra?.kind===kind&&extra.i===i?null:{kind,i};}else if('pickColor'in d){labels[extra.i].color=d.pickColor;extra=null;}else if('describe'in d){extra={kind:'description',i:Number(d.describe)};}else if('activate'in d){const l=labels[Number(d.activate)];l.active=l.active===false;extra=null;}else if('delete'in d){labels.splice(Number(d.delete),1);extra=null;}else if('apply'in d){const validated=validateStatusDraft(labels);busy=true;popup.querySelectorAll('button,input,textarea').forEach(x=>x.disabled=true);await onApply(validated,column.config?.default_label_id||null);close();return;}draw();if('new'in d)popup.querySelector('[data-name="'+(labels.length-1)+'"]')?.focus();if('describe'in d)popup.querySelector('[data-description]')?.focus();}catch(error){busy=false;err=error?.message||'Unable to save. Refresh before retrying.';if(!popup.isConnected)return;draw();if(/outcome is uncertain/i.test(err))popup.querySelectorAll('button,input,textarea').forEach(x=>x.disabled=true);}});draw();popup.querySelector('button:not(:disabled)')?.focus({preventScroll:true});}
+
+/** Closes whichever Essential picker is open (they share one shell). */
+export function closeStatusPicker(){closeOpenPicker();}
+
+/**
+ * monday.com Status popover.
+ * View: one full-width coloured button per active label, a grey blank that
+ * clears the cell, then "Edit Labels". Choosing saves and closes.
+ * Edit: a bordered row per label (paint-bucket swatch, name, "..." menu),
+ * "+ New label" and "Apply". The swatch opens the colour grid; the menu holds
+ * Add label description, Deactivate/Activate label and Delete label.
+ * The Default Label row is fixed, as in monday.com.
+ */
+export function openStatusPicker(trigger,{column,value,canManage=false,mountAvatars,onChoose,onApply}={}){
+ let extra=null;
+ const shell=mountPopup(trigger,{className:'mb144-status-popup',label:'Status labels',mountAvatars,
+  onEscape:()=>{if(extra){extra=null;draw();return true;}if(editing){editing=false;draw();return true;}return false;}});
+ if(!shell)return;
+ let labels=(column?.config?.labels||[]).map(l=>({...l,name:statusLabelName(l)}));
+ let editing=false;
+ const locked=l=>l.id===DEFAULT_STATUS_ID;
+ const current=String(value??'');
+
+ function viewMarkup(){
+  const active=labels.filter(l=>l.active!==false&&!locked(l));
+  const clearable=!column?.required||labels.some(l=>locked(l)&&l.active!==false);
+  return '<div class="mb144-status-choices" role="listbox" aria-label="Status">'+
+    active.map(l=>'<button type="button" role="option" class="mb144-status-choice" data-choice="'+escapeHtml(l.id)+
+     '" data-mb140-paint="'+statusPaint(l.color)+'" aria-selected="'+(current===String(l.id))+'"'+
+     (l.description?' title="'+escapeHtml(l.description)+'"':'')+'>'+escapeHtml(l.name)+'</button>').join('')+
+    (clearable?'<button type="button" role="option" class="mb144-status-choice mb144-status-blank" data-choice="'+
+     (column?.required?DEFAULT_STATUS_ID:'')+'" data-mb140-paint="#c4c4c4" aria-label="Clear status" aria-selected="'+
+     (!current||current===DEFAULT_STATUS_ID)+'"></button>':'')+
+   '</div>'+
+   (canManage?'<hr class="mb144-divider"><button type="button" class="mb144-text-action" data-edit>'+
+     icon('pencil',15)+'<span>Edit Labels</span></button>':'')+
+   errorLine(shell.state.error);
+ }
+
+ function rowExtra(l,i){
+  if(extra?.i!==i)return '';
+  if(extra.kind==='palette')return '<div class="mb144-palette" role="group" aria-label="Label colour">'+
+   STATUS_PALETTE.map(([c,n])=>'<button type="button" data-pick-color="'+c+'" data-mb140-paint="'+c+'" '+
+    'aria-label="'+escapeHtml(n)+'" title="'+escapeHtml(n)+'"'+(statusPaint(l.color)===c?' aria-pressed="true"':'')+'></button>').join('')+'</div>';
+  if(extra.kind==='menu')return '<div class="mb144-row-menu" role="menu">'+
+   '<button type="button" role="menuitem" data-describe="'+i+'">'+icon('align-left',15)+'<span>Add label description</span></button>'+
+   '<button type="button" role="menuitem" data-activate="'+i+'" title="'+(l.active===false?'Make this label available again':
+    'This label won\u2019t be available in the column label options')+'">'+icon('ban',15)+'<span>'+
+    (l.active===false?'Activate label':'Deactivate label')+'</span></button>'+
+   '<button type="button" role="menuitem" data-delete="'+i+'"'+
+    (String(l.id)===current?' aria-disabled="true" title="You can\u2019t delete a label while in use"':'')+'>'+
+    icon('trash-2',15)+'<span>Delete label</span></button></div>';
+  return '<textarea class="mb144-description" data-description="'+i+'" maxlength="240" aria-label="Label description" '+
+   'placeholder="Add label description">'+escapeHtml(l.description||'')+'</textarea>';
+ }
+
+ function editMarkup(){
+  return '<div class="mb144-label-list">'+labels.map((l,i)=>
+   '<div class="mb144-row-wrap"><div class="mb144-label-row'+(locked(l)?' is-locked':'')+(l.active===false?' is-inactive':'')+'">'+
+    '<button type="button" class="mb144-swatch" data-color="'+i+'" data-mb140-paint="'+statusPaint(l.color)+'" '+
+     'aria-label="Change label colour"'+(locked(l)?' disabled':'')+'>'+icon('paint-bucket',14)+'</button>'+
+    '<input data-name="'+i+'" maxlength="80" aria-label="Label name" placeholder="Add label" value="'+
+     escapeHtml(l.name)+'"'+(locked(l)?' disabled':'')+'>'+
+    (locked(l)?'':'<button type="button" class="mb144-row-more" data-more="'+i+'" aria-label="Label options" '+
+     'aria-haspopup="menu" aria-expanded="'+(extra?.kind==='menu'&&extra.i===i)+'">'+icon('ellipsis',16)+'</button>')+
+   '</div>'+rowExtra(l,i)+'</div>').join('')+'</div>'+
+   '<button type="button" class="mb144-new-label" data-new'+(labels.length>=50?' disabled':'')+'>'+icon('plus',14)+'<span>New label</span></button>'+
+   errorLine(shell.state.error)+
+   '<button type="button" class="mb144-apply" data-apply>Apply</button>';
+ }
+
+ function draw(){
+  shell.popup.classList.toggle('is-editing',editing);
+  shell.paint(editing?editMarkup():viewMarkup());
+ }
+
+ shell.popup.addEventListener('input',e=>{
+  if(e.target.hasAttribute('data-name'))labels[Number(e.target.dataset.name)].name=e.target.value;
+  if(e.target.hasAttribute('data-description'))labels[Number(e.target.dataset.description)].description=e.target.value;
+ });
+ shell.popup.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.hasAttribute('data-name')){e.preventDefault();shell.popup.querySelector('[data-apply]')?.click();}
+ });
+ shell.popup.addEventListener('click',async e=>{
+  const b=e.target.closest('button');
+  if(!b||b.disabled||b.getAttribute('aria-disabled')==='true'||shell.state.busy)return;
+  e.stopPropagation();shell.state.error='';
+  const d=b.dataset;
+  if('choice' in d){await guardedSave(shell,draw,()=>onChoose(d.choice||null));return;}
+  if('apply' in d){
+   let validated;
+   try{validated=validateStatusDraft(labels);}
+   catch(error){shell.state.error=error.message;draw();return;}
+   await guardedSave(shell,draw,()=>onApply(validated,column?.config?.default_label_id||null));
+   return;
+  }
+  if('edit' in d){editing=true;extra=null;}
+  else if('new' in d){labels.push({id:randomId('label_'),name:'',color:'#2166c5',active:true,description:''});extra=null;}
+  else if('color' in d||'more' in d){
+   const kind='color' in d?'palette':'menu',i=Number(d.color??d.more);
+   extra=extra?.kind===kind&&extra.i===i?null:{kind,i};
+  }
+  else if('pickColor' in d){labels[extra.i].color=d.pickColor;extra=null;}
+  else if('describe' in d){extra={kind:'description',i:Number(d.describe)};}
+  else if('activate' in d){const l=labels[Number(d.activate)];l.active=l.active===false;extra=null;}
+  else if('delete' in d){labels.splice(Number(d.delete),1);extra=null;}
+  draw();
+  if('new' in d)shell.popup.querySelector('[data-name="'+(labels.length-1)+'"]')?.focus();
+  if('describe' in d)shell.popup.querySelector('[data-description]')?.focus();
+  if('edit' in d)shell.popup.querySelector('input[data-name]:not(:disabled)')?.focus();
+ });
+ draw();
+ (shell.popup.querySelector('[aria-selected="true"]')||shell.popup.querySelector('button:not(:disabled)'))
+  ?.focus({preventScroll:true});
+}
