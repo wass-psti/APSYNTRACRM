@@ -35,3 +35,8 @@ mentions, but exact signed visual parity is not claimed.
 - Production migration only after exact candidate CI; reconcile actual ledger,
   rerun CI, merge to public main and verify 11 hosted checks and exact assets.
 - Existing access, M5 scheduler and all production operational records preserved.
+
+## Production migration ledger
+- Applied once to the existing production project as `20261224053014` after all 63/63 candidate workflows passed, including four signed owner and four viewer cases.
+- Exact candidate SHA-256: `a464195e3d4c4c2b8dbb5e77482a50dd97825a4cc73bbcc1cf771772aed0bab3`.
+- Existing Board update, reply, file, Storage, membership and team fingerprints and all eleven scheduled jobs unchanged. No production test records or permission changes.
