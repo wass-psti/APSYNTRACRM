@@ -96,7 +96,11 @@ function App() {
   useEffect(() => {
     if (confirm) dialog.current?.showModal();
   }, [confirm]);
-  async function save(edit: Edit, revision = data!.revision) {
+  async function save(
+    edit: Edit,
+    revision = data!.revision,
+    afterSave?: (round: Round) => void,
+  ) {
     if (saving.current || projector) return false;
     saving.current = true;
     setBusy(true);
@@ -108,6 +112,7 @@ function App() {
       setNow(Date.now());
       setMessage(result.message);
       channel.current?.postMessage("refresh");
+      afterSave?.(result.data);
       return true;
     } catch (e) {
       setError(
@@ -124,6 +129,22 @@ function App() {
   const next = data.prizes[list.length];
   const designated = prizeMethod(next) === "designated";
   const issue = !spin ? recipientIssue(data) : undefined;
+  function prepareDraw() {
+    if (!data || busy || spin || issue || !next || !pool.length) return;
+    if (designated && list.length > 0 && !data.cued) {
+      // Prepare and publish the next award when Reveal is pressed. The usual
+      // confirmation displays only after the new stage state is durable.
+      void save(
+        (round) => {
+          round.cued = true;
+        },
+        data.revision,
+        (round) => setConfirm({ reset: false, revision: round.revision }),
+      );
+      return;
+    }
+    setConfirm({ reset: false, revision: data.revision });
+  }
   const file = mode + "-round-" + data.round;
   const stage = <Stage {...{ data, pool, mode, spin, projector }} />;
   if (projector) return stage;
@@ -171,7 +192,7 @@ function App() {
         <div>
           {stage}
           <div className="panel actions">
-            {list.length > 0 && !data.cued && next && !spin && (
+            {list.length > 0 && !data.cued && next && !spin && !designated && (
               <Button
                 onClick={() =>
                   save((r) => {
@@ -185,9 +206,7 @@ function App() {
             <Button
               className="primary"
               disabled={busy || spin || !pool.length || !next || !!issue}
-              onClick={() =>
-                setConfirm({ reset: false, revision: data.revision })
-              }
+              onClick={prepareDraw}
             >
               <Play />
               {spin

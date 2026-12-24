@@ -1690,9 +1690,15 @@ try{
    const downloadEvent=page.waitForEvent('download');await row.getByRole('button',{name:'Download '+filename}).click();
    assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m7Text));
    await row.getByRole('button',{name:'Edit schedule'}).click();
-   await row.getByLabel('Scheduled reply',{exact:true}).fill(label+' edited');
+   const richReply=row.getByRole('textbox',{name:'Write a formatted reply',exact:true});
+   await richReply.waitFor();
+   await richReply.fill(label+' edited');
    await row.getByRole('button',{name:'Save schedule'}).click();
    const edited=drawer.locator('.bu-schedule-list li').filter({hasText:label+' edited'}).first();
+   await edited.getByRole('button',{name:'Edit schedule'}).waitFor();
+   const editedDownload=page.waitForEvent('download');
+   await edited.getByRole('button',{name:'Download '+filename}).click();
+   assert.equal(digest(await readFile(await (await editedDownload).path())),digest(m7Text));
    await edited.getByRole('button',{name:'Cancel schedule'}).click();
    await drawer.getByText('Schedule cancelled.',{exact:true}).waitFor();
    assert.equal(calls.filter(x=>x==='wm_board_update_reply_schedule_v1').length,3);

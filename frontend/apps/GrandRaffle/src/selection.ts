@@ -95,8 +95,6 @@ export function recipientIssue(r: Round): string | undefined {
   if (!prize?.recipientId) return;
   if (!eligible(r).some((p) => p.id === prize.recipientId))
     return "The designated recipient is no longer eligible. Review award configuration.";
-  if (r.history.length && !r.cued)
-    return "Show the next prize on stage before its designated award reveal.";
 }
 
 // The dialog submits the whole pending prize list against its opening revision.
@@ -130,6 +128,9 @@ export function draw(r: Round) {
   if (!prize) throw Error("All configured prizes have been drawn.");
   const issue = recipientIssue(r);
   if (issue) throw Error(issue);
+  // The control room cues the stage automatically before the confirmation.
+  if (prizeMethod(prize) === "designated" && r.history.length && !r.cued)
+    throw Error("The award reveal has not been prepared.");
   const pool = eligible(r),
     method = prizeMethod(prize),
     winner =

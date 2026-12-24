@@ -78,7 +78,7 @@ try {
   await select("Second Prize").selectOption(initial.people[1].id);
   await click(control, "Save configuration");
   await control.getByRole("dialog").waitFor({ state: "detached" });
-  await stage.getByText("Designated recipient · Not a random draw").waitFor();
+  await stage.getByText("Pre-assigned award").waitFor();
   assert.equal(await stage.locator("strong").count(), 0);
   assert.equal(
     await stage.getByRole("heading", { name: "Award Reveal" }).count(),
@@ -96,7 +96,7 @@ try {
   );
   await control.reload();
   await stage.reload();
-  await stage.getByText("Designated recipient · Not a random draw").waitFor();
+  await stage.getByText("Pre-assigned award").waitFor();
   await config();
   assert.equal(await select("Third Prize").inputValue(), initial.people[0].id);
   assert.equal(await select("Second Prize").inputValue(), initial.people[1].id);
@@ -120,10 +120,7 @@ try {
   assert.equal(await stage.locator("strong").count(), 0);
   await stage.locator("strong").waitFor();
   assert.equal(await stage.locator("strong").textContent(), "Recipient Alpha");
-  assert.equal(
-    await stage.getByText("Designated recipient · Not a random draw").count(),
-    1,
-  );
+  assert.equal(await stage.getByText("Pre-assigned award").count(), 1);
   const draw = saved.history[0];
   const target = landing(
     draw.pool.findIndex((p) => p.id === draw.winner.id),
@@ -136,21 +133,20 @@ try {
   const wrapped = (x) => ((x % 360) + 360) % 360;
   assert(Math.abs(wrapped(landed) - wrapped(target)) < 0.01);
   await button(control, "Reveal Second Prize").waitFor();
-  assert(await button(control, "Reveal Second Prize").isDisabled());
-  await click(control, "Show Second Prize on stage");
+  assert(await button(control, "Reveal Second Prize").isEnabled());
+  assert.equal(await button(control, "Show Second Prize on stage").count(), 0);
+  await click(control, "Reveal Second Prize");
   await stage.getByText("Second Prize", { exact: true }).waitFor();
   assert.equal(await stage.locator("strong").count(), 0);
-  await click(control, "Reveal Second Prize");
+  await stage.getByText("Pre-assigned award").waitFor();
+  assert.equal((await readRound(control)).history.length, 1);
   await click(control, "Confirm draw");
   await stage.getByText("Revealing the recipient…").waitFor();
   await stage.locator("strong").waitFor();
   assert.equal(await stage.locator("strong").textContent(), "Recipient Beta");
   await click(control, "Show First Prize on stage");
   await stage.getByRole("heading", { name: "Grand Raffle" }).waitFor();
-  assert.equal(
-    await stage.getByText("Designated recipient · Not a random draw").count(),
-    0,
-  );
+  assert.equal(await stage.getByText("Pre-assigned award").count(), 0);
   await click(control, "Draw First Prize");
   await click(control, "Confirm draw");
   await stage.getByText("Drawing the winner…").waitFor();
