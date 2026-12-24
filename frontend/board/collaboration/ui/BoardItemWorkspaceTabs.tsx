@@ -1,14 +1,15 @@
 import {useEffect,useRef,useState} from "react";
 import {RefreshCw,Search} from "lucide-react";
+import type {FileCommentsCallbacks} from "./BoardFileComments";
 import {BoardItemFiles,type ItemWorkspaceFile,type WorkspaceUpload} from "./BoardItemFiles";
 import {BoardItemActivityLog,type ItemWorkspaceEvent} from "./BoardItemActivityLog";
 import type {WorkspaceFileBytes} from "./board-item-file-archive";
 export type {ItemWorkspaceFile,ItemWorkspaceEvent};
 export type ItemWorkspaceSnapshot={files:ItemWorkspaceFile[];activity:ItemWorkspaceEvent[];canAttach?:boolean};
-type Props={tab:"files"|"activity";visible:boolean;load:()=>Promise<ItemWorkspaceSnapshot>;read:(files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;upload?:WorkspaceUpload;current:()=>boolean;canEdit:()=>boolean;openUpdate?:(id:string)=>void;};
+type Props={tab:"files"|"activity";visible:boolean;load:()=>Promise<ItemWorkspaceSnapshot>;read:(files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;upload?:WorkspaceUpload;comments?:FileCommentsCallbacks;current:()=>boolean;canEdit:()=>boolean;openUpdate?:(id:string)=>void;};
 
 /** One lazy signed snapshot; both tabs share it. File drafts remain mounted. */
-export function BoardItemWorkspaceTabs({tab,visible,load,read,upload,current,canEdit,openUpdate}:Props){
+export function BoardItemWorkspaceTabs({tab,visible,load,read,upload,comments,current,canEdit,openUpdate}:Props){
  const lastVisible=useRef(visible);
  useEffect(()=>{if(visible&&!lastVisible.current)setAttempt(value=>value+1);lastVisible.current=visible;},[visible]);
  const [snapshot,setSnapshot]=useState<ItemWorkspaceSnapshot|null>(null);
@@ -27,7 +28,7 @@ export function BoardItemWorkspaceTabs({tab,visible,load,read,upload,current,can
   <label className="bu-workspace-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label={isFiles?"Search files":"Search activity"} placeholder={isFiles?"Search files":"Search activity"} value={query} onChange={event=>(isFiles?setFileQuery:setActivityQuery)(event.target.value)} maxLength={160}/></label>
   {loading&&<div className="bu-state" role="status">Loading {isFiles?"signed files":"signed activity"}…</div>}
   {error&&<div className="bu-state" role="status"><p>{isFiles?"Files":"Activity"} could not be loaded.</p><button type="button" className="bu-secondary" onClick={()=>setAttempt(value=>value+1)}>Retry</button></div>}
-  {snapshot&&<><div hidden={error||!isFiles}><BoardItemFiles files={snapshot.files} query={fileQuery} canAttach={!error&&!loading&&snapshot.canAttach===true&&canEdit()} current={current} read={read} upload={upload} refresh={()=>setAttempt(value=>value+1)} openUpdate={openUpdate}/></div>
+  {snapshot&&<><div hidden={error||!isFiles}><BoardItemFiles files={snapshot.files} query={fileQuery} canAttach={!error&&!loading&&snapshot.canAttach===true&&canEdit()} current={current} read={read} upload={upload} comments={comments} refresh={()=>setAttempt(value=>value+1)} openUpdate={openUpdate}/></div>
    <div hidden={error||isFiles}><BoardItemActivityLog events={snapshot.activity} query={activityQuery} current={current}/></div></>}
  </section>;
 }

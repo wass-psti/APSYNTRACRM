@@ -5049,7 +5049,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10b1')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10c')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -12052,7 +12052,7 @@ function openWorkspaceUpdateFeed(){
   const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(node=>node.getClientRects().length);
   if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
  });
- if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-10b1',import.meta.url).href;document.head.append(style);}
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-10c',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
  void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
   if(!current())return;
@@ -12202,6 +12202,10 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
       style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-10a',import.meta.url).href;document.head.append(style);}
     }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
+    fileComments:{
+     load:async fileId=>{if(!current())throw new ApiError('Board view access changed.',403);return (await import('./board/collaboration/board-file-comments.js')).loadFileComments(db,snapshot.boardId,itemId,fileId);},
+     mutate:async(fileId,request,action,data)=>{if(!canEdit())throw new ApiError('Board edit access changed.',403);return (await import('./board/collaboration/board-file-comments.js')).mutateFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);}
+    },
     readWorkspaceFiles:async selectedFiles=>{
      if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);
      const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current});
