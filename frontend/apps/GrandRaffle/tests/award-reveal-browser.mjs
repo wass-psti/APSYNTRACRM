@@ -49,6 +49,10 @@ try {
   const initial = await readRound(control);
   assert.equal(initial.people.length, 3);
   assert.equal(await button(stage, "Award configuration").count(), 0);
+  const roundSummary =
+    /(?:Live|Rehearsal) · Round \d+ · (?:One win per entrant|Repeats allowed)/;
+  assert.equal(await control.getByText(roundSummary).count(), 0);
+  assert.equal(await rehearsal.getByText(roundSummary).count(), 0);
   const config = () => click(control, "Award configuration");
   const select = (prize) => control.getByLabel("Recipient for " + prize);
   await config();
