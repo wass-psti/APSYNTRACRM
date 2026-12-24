@@ -1952,9 +1952,13 @@ try{
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
    await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
    await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});const button=modal.getByRole('button',{name:'Comment',exact:true});await button.waitFor();
-   await button.click();const newBody='M10C signed '+width+' '+theme;await modal.getByRole('textbox',{name:'Write image annotation'}).fill(newBody);await modal.getByRole('button',{name:'Update',exact:true}).click();await modal.getByText(newBody,{exact:true}).waitFor();
-   assert.equal(calls.filter(n=>n==='wm_board_file_comment_mutate_v1').length,1);assert.equal(calls.filter(n=>n==='wm_board_file_comments_read_v1').length,1);
-   await modal.getByRole('button',{name:'Close preview'}).click();await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();await modal.getByText(newBody,{exact:true}).waitFor();
+   await button.click();const newBody='M10C signed '+width+' '+theme;await modal.getByRole('textbox',{name:'Write image annotation'}).fill(newBody);const mutationResponse=page.waitForResponse(response=>response.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v1')&&response.request().method()==='POST');
+   await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await mutationResponse).ok(),'Signed file comment mutation must succeed');
+   // Wait for the persisted comment card, not the controlled draft textarea, which can already contain the same text before the network request.
+   const savedComment=modal.locator('.bu-file-comment-list .bu-file-comment-content p').filter({hasText:newBody});await savedComment.waitFor();assert.equal(await savedComment.count(),1);assert.equal(await savedComment.textContent(),newBody);
+   assert.equal(calls.filter(n=>n==='wm_board_file_comment_mutate_v1').length,1,'Exactly one signed file comment mutation');assert.equal(calls.filter(n=>n==='wm_board_file_comments_read_v1').length,1,'Exactly one signed read on initial preview');
+   assert.equal((await readAnnotation(owner)).comments.filter(c=>c.body===newBody&&c.parentId===null).length,1,'Signed backend must persist exactly one root comment');
+   await modal.getByRole('button',{name:'Close preview'}).click();await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();await savedComment.waitFor();assert.equal(await savedComment.count(),1);
    assert.equal(calls.filter(n=>n==='wm_board_file_comments_read_v1').length,2);assert.ok(await modal.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1;}));
    console.log('BOARD_FILE_COMMENTS_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,oneReadPerPreview:true,restored:true}));
   }finally{await signed.context.close();}
