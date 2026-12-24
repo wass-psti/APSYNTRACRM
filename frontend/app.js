@@ -15,7 +15,7 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
 import {createTradeLinkPaymentBankDirectory} from './tradelink/payment-bank-directory.js?v=cp-tl-payment-banks-01';
-import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-batch-20261219';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-ui-27-20261224';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';

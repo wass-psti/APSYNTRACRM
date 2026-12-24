@@ -41,7 +41,9 @@ test('Shift A runs 06:00–18:00 Manila with a handover countdown and no night c
 test('Shift Handover renders roster from the database with CRM avatar slots', () => {
  const roster=normalizeRoster01(data,WS);
  const html=renderShiftHandover01({roster,shift:shiftState01(new Date('2026-12-07T05:37:14Z')),flaggedCount:0,flaggedHtml:'',queueHref:'#/q/tickets'});
- assert.match(html,/On Shift Now/);assert.match(html,/4 active/);
+ assert.match(html,/On Shift Now/);
+ // CP-FT-UI-27: without TimeTracker nobody is marked Available (clock-in and leave unknown).
+ assert.match(html,/Status unknown/);assert.doesNotMatch(html,/>Available</);
  assert.match(html,/No night shift coverage/);
  assert.match(html,/No tickets flagged for handover\. All clear\./);
  assert.match(html,/data-avatar-path="[^"]+\.webp" data-avatar-user-id="/);
@@ -94,15 +96,15 @@ test('Shift Handover shows live TimeTracker status for L1, L2, call center and S
   member(4,'admin','not_clocked_in'),
   member(5,'global_l1_support','active',{clockInAt:'2026-12-16T01:00:00Z'})]};
  const attendance=normalizeShiftAttendance47(raw,WS);
- const html=renderShiftHandover01({roster,attendance,shift:shiftState01(new Date('2026-12-17T03:00:00Z')),flaggedCount:0,flaggedHtml:'',queueHref:'#/q'});
- assert.match(html,/3 active/);
+ const html=renderShiftHandover01({roster,attendance,shift:shiftState01(new Date('2026-12-17T03:00:00Z')),flaggedCount:0,flaggedHtml:'',queueHref:'#/q',now:Date.parse('2026-12-17T03:00:00Z')});
+ assert.match(html,/3 available/);
  for(const title of ['L1 Support','L2 Escalation','Call Center','System Admins'])assert.match(html,new RegExp(title));
  assert.match(html,/In 07:52 AM/);assert.match(html,/9-hour shift 08:00 AM – 06:00 PM/);assert.match(html,/Approved OT until 09:00 PM \(3h\)/);
  assert.match(html,/Clocked out/);assert.match(html,/Not clocked in/);assert.match(html,/since 2026-12-16/);
- assert.match(html,/Live from TimeTracker/);
+ assert.match(html,/Live from TimeTracker/);assert.match(html,/Leave is not checked yet/);
  assert.doesNotMatch(html,/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u,'no emoji icons');
  assert.throws(()=>normalizeShiftAttendance47({...raw,members:[member(6,'unioil','active')]},WS));
  assert.throws(()=>normalizeShiftAttendance47({...raw,workspaceId:id(9)},WS));
  const fallback=renderShiftHandover01({roster,attendance:null,attendanceError:'The TimeTracker attendance link is not installed yet.',shift:shiftState01(new Date('2026-12-07T05:37:14Z')),flaggedCount:0,flaggedHtml:'',queueHref:'#/q'});
- assert.match(fallback,/not installed yet\. Showing the scheduled shift instead\./);assert.match(fallback,/4 active/);
+ assert.match(fallback,/not installed yet\. Nobody is marked Available/);assert.doesNotMatch(fallback,/>Available</);
 });

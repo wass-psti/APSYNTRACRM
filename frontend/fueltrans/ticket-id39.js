@@ -50,3 +50,21 @@ export async function readNextTicketId(select, client, now = new Date()) {
  const rows = await select('fueltrans_tickets', q.toString());
  return formatTicketId(client, year, highestSequence(rows.map(r => r.ticket_number), client, year) + 1);
 }
+
+/**
+ * CP-FT-UI-27: preferred preview. `readServer(client)` calls
+ * public.fueltrans_next_ticket_number_v1, which reads the database counter and is
+ * exact even for tickets this member cannot see. If that function is not
+ * installed yet, fall back to the visible-ticket estimate above.
+ * Returns {ticketNumber, exact}.
+ */
+export async function previewTicketId(readServer,select,client,now=new Date()){
+ if(!TICKET_PREFIXES[client])return {ticketNumber:'',exact:false};
+ try{
+  const data=await readServer(client);
+  const year=manilaYear(now);
+  const expected=new RegExp(`^${TICKET_PREFIXES[client]}-${year}-\\d{3,}$`);
+  if(expected.test(String(data?.ticketNumber||'')))return {ticketNumber:data.ticketNumber,exact:true};
+ }catch{/* function not installed or unreachable: estimate instead */}
+ return {ticketNumber:await readNextTicketId(select,client,now),exact:false};
+}

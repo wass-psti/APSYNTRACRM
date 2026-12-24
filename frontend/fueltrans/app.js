@@ -2,12 +2,11 @@ import {renderCreateTicketForm,renderStationLocation} from './create-ticket-view
 import {SOURCE_CREATE_STEPS} from './ticket-create16.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
-import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc} from './supabase-client.js';
-import {normalizeRoster01,indexRoleMember01,matchesRoleMember01,renderRoleConfiguration01,renderShiftHandover01,normalizeShiftAttendance47,shiftState01,roleLabel01,avatar01} from './roles01.js?v=cp-ft-shift-attendance-47-20261217';
+import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc,readNextTicketNumber} from './supabase-client.js';
+import {normalizeRoster01,indexRoleMember01,matchesRoleMember01,renderRoleConfiguration01,renderShiftHandover01,normalizeShiftAttendance47,shiftState01,roleLabel01,avatar01} from './roles01.js?v=cp-ft-ui-27-20261224';
 import {canTransition,canClaim,canAcceptAssigned,canHandover,canArchive,canOperate,mayReadAdministration,buildChange} from './workflow-domain.js';
 import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,usesCentralMembershipAccess,membershipFormAccess,canDelegate,buildDelegation} from './membership-domain.js';
 import {listEvidence,uploadEvidence,signedEvidenceUrl} from './storage-client.js';
-import {LOGO_CATALOG} from './support-domain.js';
 import {collectReadOnlySnapshot,snapshotSha256} from './export-domain.js';
 import {projectTicketTimers,formatDuration} from './timer-domain.js';
 import {buildWorkflowQuery} from './queue-domain.js';
@@ -22,8 +21,9 @@ import {validateCreateEvidence,uploadCreatedTicketEvidence,creationEvidenceMessa
 import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchOutcomeMessage} from './batch-create19.js';
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
-import {readNextTicketId,manilaYear} from './ticket-id39.js';
+import {previewTicketId,manilaYear} from './ticket-id39.js?v=cp-ft-ui-27-20261224';
 import {lucideMarkup} from '../lucide-icons.js?v=cp-ft-shell-46-20261217';
+import {renderLogoFiles27,bindLogoFiles27} from './logo-files27.js?v=cp-ft-ui-27-20261224';
 import {callTicketDeletionRpc,callStationRpc,callAnalyticsRpc,readRecentTicketEvents,startSession29,touchSession29} from './supabase-client.js';
 import {isRegistryMissing,unavailableRegistry,parseStationRegistry,mergeStationIntoRegistry,missingStationFields,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
 import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
@@ -174,12 +174,23 @@ function setDrawer39(app,open){
  toggle?.setAttribute('aria-expanded',String(open));
  toggle?.setAttribute('aria-label',open?'Close navigation':'Open navigation');
 }
-// CP-FT-SHELL-46: the sidebar can be collapsed at any width (remembered per
-// browser); a collapsed sidebar opens from the burger button like the narrow
-// layout. Fullscreen shows the whole portal with the browser's Fullscreen API.
+// CP-FT-SHELL-46 / CP-FT-UI-27: the sidebar is shown by default on every load,
+// whether the session is fresh or stale. It collapses only when the user presses
+// "Collapse sidebar", and only for the current page session (never persisted).
+// On a wide portal the burger then expands the sidebar back in place; below the
+// drawer breakpoint (no room for a column) the burger still opens the drawer.
+// Fullscreen shows the whole portal with the browser's Fullscreen API.
 const COLLAPSE_KEY46='apsyntra.fueltrans.sidebarCollapsed';
-function readCollapsed46(){try{return globalThis.localStorage?.getItem(COLLAPSE_KEY46)==='1';}catch{return false;}}
-function writeCollapsed46(value){try{globalThis.localStorage?.setItem(COLLAPSE_KEY46,value?'1':'0');}catch{}}
+let sidebarCollapsed27=false;
+// Forget the collapse that earlier versions remembered across sessions.
+try{globalThis.localStorage?.removeItem(COLLAPSE_KEY46);}catch{}
+function readCollapsed46(){return sidebarCollapsed27;}
+function writeCollapsed46(value){sidebarCollapsed27=value===true;}
+/** True when the portal is wide enough to show the sidebar as a column (not a drawer). */
+function wideLayout27(app){
+ const width=app?.getBoundingClientRect?.().width||0;
+ return width>960&&(globalThis.innerWidth||0)>700;
+}
 function setCollapsed46(app,collapsed){
  if(!app)return;
  app.toggleAttribute('data-nav-collapsed',collapsed);
@@ -188,7 +199,8 @@ function setCollapsed46(app,collapsed){
   b.setAttribute('aria-pressed',String(collapsed));
   b.querySelector('span').textContent=collapsed?'Expand sidebar':'Collapse sidebar';
   b.querySelector('svg').innerHTML=lucideMarkup(collapsed?'panel-left-open':'panel-left-close');
- }
+ } const menu=app.querySelector('[data-ft-menu]');
+ if(menu&&!app.hasAttribute('data-nav-open'))menu.setAttribute('aria-label',collapsed&&wideLayout27(app)?'Expand sidebar':'Open navigation');
 }
 function fullscreenTarget46(app){return app?.getRootNode?.().host||app;}
 function syncFullscreen46(app){
@@ -224,6 +236,11 @@ function bindDrawer39(app){
   }
   const open=app.hasAttribute('data-nav-open');
   if(event.target.closest('[data-ft-menu]')){
+   if(app.hasAttribute('data-nav-collapsed')&&wideLayout27(app)){
+    writeCollapsed46(false);setDrawer39(app,false);setCollapsed46(app,false);
+    app.querySelector('[data-ft-collapse]')?.focus({preventScroll:true});
+    return;
+   }
    setDrawer39(app,!open);
    if(!open)app.querySelector('.ft-sidebar a[aria-current="page"],.ft-sidebar a')?.focus({preventScroll:true});
    return;
@@ -1212,23 +1229,39 @@ function createForm(){
  };
  clientSelect.addEventListener('change',syncClientCards);
  syncClientCards();
- // CP-FT-TICKET-ID-39: preview the next client/year reference. The database
- // assigns the real one on insert, so a stale preview can never duplicate.
+ // CP-FT-TICKET-ID-39 / CP-FT-UI-27: the next CLIENT_TAG-YEAR-INDEX reference pops into
+ // the Ticket ID box as soon as a client is chosen (Philippine-time year; first
+ // ticket of a client in a year is -001). It comes from the database counter the
+ // insert trigger uses, refreshes while the form is open, and the database still
+ // assigns the real ID on insert, so a stale preview can never duplicate.
  const idInput=form.querySelector('[data-ticket-id-preview]'),idHelp=form.querySelector('[data-ticket-id-help]');
- let idRun=0;
- const previewTicketId=async()=>{
-  const client=clientSelect.value,run=++idRun;
-  if(!client){idInput.value='Auto-generated';idHelp.textContent='Format: UNI / ARA / REP / PET-'+manilaYear()+'-001. Generated when a client is selected.';return;}
-  idHelp.textContent='Generating…';
-  try{
-   const next=await readNextTicketId(select,client);
-   if(run!==idRun||!form.isConnected)return;
-   idInput.value=next||'Auto-generated';
-   idHelp.textContent=next?'Next ID for '+client+'. Confirmed on submit.':'Assigned automatically when the ticket is submitted.';
-  }catch{if(run===idRun){idInput.value='Auto-generated';idHelp.textContent='Assigned automatically when the ticket is submitted.';}}
+ const idWorkspace=m.workspace_id;
+ let idRun=0,idTimer=null;
+ const showTicketId=value=>{
+  const changed=idInput.value!==value;
+  idInput.value=value;
+  idInput.classList.toggle('is-generated',/^[A-Z]{3}-\d{4}-\d{3,}$/.test(value));
+  if(changed&&idInput.classList.contains('is-generated')){idInput.classList.remove('is-popped');void idInput.offsetWidth;idInput.classList.add('is-popped');}
  };
- clientSelect.addEventListener('change',previewTicketId);
- previewTicketId();
+ const previewTicketId27=async()=>{
+  const client=clientSelect.value,run=++idRun;
+  if(!client){showTicketId('Auto-generated');idHelp.textContent='Format: UNI / ARA / REP / PET-'+manilaYear()+'-001. Appears as soon as a client is selected.';return;}
+  if(!idInput.classList.contains('is-generated'))idHelp.textContent='Generating…';
+  try{
+   const {ticketNumber,exact}=await previewTicketId(c=>readNextTicketNumber(idWorkspace,c),select,client);
+   if(run!==idRun||!form.isConnected)return;
+   showTicketId(ticketNumber||'Auto-generated');
+   idHelp.textContent=ticketNumber?(exact?'Next '+client+' ticket ID (Philippine time). Reserved when you submit.':'Estimated next '+client+' ticket ID. The database confirms it on submit.'):'Assigned automatically when the ticket is submitted.';
+  }catch{if(run===idRun){showTicketId('Auto-generated');idHelp.textContent='Assigned automatically when the ticket is submitted.';}}
+ };
+ clientSelect.addEventListener('change',previewTicketId27);
+ previewTicketId27();
+ // Someone else may create a ticket while this form is open: keep the preview current.
+ clearInterval(ticketIdTimer27);
+ ticketIdTimer27=idTimer=setInterval(()=>{
+  if(disposed||!form.isConnected){clearInterval(idTimer);return;}
+  if(clientSelect.value&&!document.hidden)previewTicketId27();
+ },30000);
  const stationPicker=bindStationPicker27(form,m,()=>clientSelect.value);
  clientSelect.addEventListener('change',()=>stationPicker.refresh());
  const critical=form.querySelector('#critical-create-fields');const criticalInputs=[...critical.querySelectorAll('input,textarea')];
@@ -1391,11 +1424,15 @@ async function shiftHandover01(r,revision){
  const ws=state.active.workspace_id;
  const q=buildWorkflowQuery({workspaceId:ws,route:r,page:state.workflowPage,limit:25});
  // CP-FT-SHIFT-ATTENDANCE-47: who is on shift comes from TimeTracker clock-ins.
- const readAttendance47=()=>callRoleRpc('fueltrans_shift_attendance_v1',{p_workspace_id:ws})
+ // CP-FT-UI-27: v2 adds approved leave and overtime-aware availability; v1 is the fallback.
+ const missingFn=(error,name)=>new RegExp(name+'|PGRST202|42883|does not exist|Could not find the function','i').test(String(error?.message||error?.code||''));
+ const readAttendance47=()=>callRoleRpc('fueltrans_shift_attendance_v2',{p_workspace_id:ws})
+  .catch(error=>{if(missingFn(error,'fueltrans_shift_attendance_v2'))return callRoleRpc('fueltrans_shift_attendance_v1',{p_workspace_id:ws});throw error;})
   .then(data=>({attendance:normalizeShiftAttendance47(data,ws),attendanceError:''}))
   .catch(error=>{
-   const missing=/fueltrans_shift_attendance_v1|PGRST202|42883|does not exist|Could not find the function/i.test(String(error?.message||error?.code||''));
-   return {attendance:null,attendanceError:missing?'The TimeTracker attendance link is not installed yet.':'TimeTracker attendance could not be read.'};
+   const missing=missingFn(error,'fueltrans_shift_attendance_v1');
+   const detail=String(error?.message||'').slice(0,160);
+   return {attendance:null,attendanceError:missing?'The TimeTracker attendance link is not installed yet.':`TimeTracker attendance could not be read${detail?` (${detail})`:''}.`};
   });
  const [{rows,totalRange},roster,{attendance,attendanceError}]=await Promise.all([listTickets(q),readRoster01(ws).catch(()=>({canManage:false,members:[]})),readAttendance47()]);
  if(revision!==viewRevision)return;
@@ -1890,9 +1927,13 @@ function bindAnalytics01(){
  };
 }
 
+// CP-FT-UI-27: logos render as live previews from repository assets (hover → Preview, click → detail dialog).
+const logoUi27={filter:'all',search:'',view:'grid'};
+let ticketIdTimer27=null;
 function logoFiles(){
  if(!mayReadAdministration(state.active))throw Error('Administrator access required.');
- layout(`${pageHeader('Logo Files','Source v0.5.0 asset catalog (read-only).')}<section class="panel"><p class="muted">External source CDN assets. Availability depends on the original provider; there is no new logo storage or administration API.</p><div class="logo-grid">${LOGO_CATALOG.map(a=>`<article class="logo-card"><strong>${h(a.name)}</strong><span>${h(a.category)} · ${h(a.file)}</span><a href="${h(a.url)}" target="_blank" rel="noopener noreferrer">Open source asset ↗</a></article>`).join('')}</div></section>`);
+ const draw=()=>{layout(renderLogoFiles27(logoUi27));bindLogoFiles27(document,logoUi27,draw);};
+ draw();
 }
 function browserDownload(filename,data,type='application/json'){
  const blob=new Blob([data],{type});const link=document.createElement('a'),url=URL.createObjectURL(blob);

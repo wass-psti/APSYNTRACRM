@@ -76,7 +76,7 @@ async function request(url,{method='GET',token=null,body,extra={},timeout=15000,
  const isCurrent=()=>Boolean(context&&context.isCurrent()&&(!mountedContext||host===context));
  if(!isCurrent())throw Error('FuelTrans view is no longer active.');
  if(parsed.pathname.startsWith('/rest/')){
-  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(/^\/rest\/v1\/rpc\/fueltrans_(station_|technician_analytics_|downtime_rates_|role_roster_v1$)/.test(parsed.pathname)?parsed.searchParams.get('p_workspace_id'):undefined);
+  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(/^\/rest\/v1\/rpc\/fueltrans_(station_|technician_analytics_|downtime_rates_|role_roster_v1$|shift_attendance_v[12]$|next_ticket_number_v1$)/.test(parsed.pathname)?parsed.searchParams.get('p_workspace_id'):undefined);
   if(workspace!==context.workspaceId)throw Error('FuelTrans workspace does not match the active board.');
   if(parsed.pathname==='/rest/v1/rpc/fueltrans_station_save_v1'&&method==='POST'){
    token=await stationAccess01(context,true);
@@ -402,6 +402,7 @@ export async function readRecentTicketEvents(workspaceId,{limit=200}={}){
 const ROLE_RPC01=Object.freeze({
  fueltrans_role_roster_v1:{params:['p_workspace_id'],read:true},
  fueltrans_shift_attendance_v1:{params:['p_workspace_id'],read:true},
+ fueltrans_shift_attendance_v2:{params:['p_workspace_id'],read:true},
  fueltrans_role_assign_v1:{params:['p_workspace_id','p_target_user_id','p_role','p_expected_updated_at'],read:false}
 });
 export async function callRoleRpc(name,payload){
@@ -412,5 +413,16 @@ export async function callRoleRpc(name,payload){
  const url=`${CONFIG.url}/rest/v1/rpc/${name}`+(spec.read?'?'+new URLSearchParams(payload):'');
  const {data}=await request(url,spec.read?{token:s.access_token}:{method:'POST',token:s.access_token,body:payload});
  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Role configuration returned an unexpected response.');
+ return data;
+}
+
+// CP-FT-UI-27: authoritative next ticket ID (reads the same counter the insert trigger uses).
+export async function readNextTicketNumber(workspaceId,client){
+ if(!UUID08.test(String(workspaceId)))throw Error('Invalid workspace.');
+ if(!['UNIOIL','ARAMCO','REPHIL','PETRON'].includes(client))throw Error('Unsupported client.');
+ const s=await currentSession();if(!s)throw Error('Authentication required.');
+ const url=`${CONFIG.url}/rest/v1/rpc/fueltrans_next_ticket_number_v1?`+new URLSearchParams({p_workspace_id:workspaceId,p_client_code:client});
+ const {data}=await request(url,{token:s.access_token});
+ if(!data||data.contract!=='fueltrans-next-ticket-number-v1'||data.client!==client||typeof data.ticketNumber!=='string')throw Error('Ticket ID preview returned an unexpected response.');
  return data;
 }
