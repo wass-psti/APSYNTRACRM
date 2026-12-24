@@ -23,11 +23,12 @@ export function parseManilaSchedule(value,now=Date.now()){
 }
 function scheduleRow(x,workspaceId,userId){
  if(x?.workspaceId!==workspaceId||x.actorId!==userId||!validUuid(x.id)||!validUuid(x.boardId)||!validUuid(x.itemId)
-  ||!['post','reminder'].includes(x.kind)||!['pending','delivered','cancelled','failed'].includes(x.status)||!validId(x.revision)
+  ||!['post','reminder','reply'].includes(x.kind)||!['pending','delivered','cancelled','failed'].includes(x.status)||!validId(x.revision)
   ||!date(x.dueAt)||!(x.deliveredAt===null||date(x.deliveredAt))||!(x.readAt===null||date(x.readAt))
   ||!(x.postedUpdateId===null||validId(x.postedUpdateId))||!(x.failure===null||typeof x.failure==='string')
   ||typeof x.boardName!=='string'||typeof x.itemTitle!=='string'||!Array.isArray(x.recipients)||x.recipients.length>50||!x.recipients.every(validUuid)||new Set(x.recipients).size!==x.recipients.length
-  ||(x.kind==='post'&&(x.targetUpdateId!==null||typeof x.body!=='string'||!x.body.trim()||Array.from(x.body).length>5000))
+  ||((x.kind==='post'||x.kind==='reply')&&((x.kind==='post'?x.targetUpdateId!==null:!validId(x.targetUpdateId))||typeof x.body!=='string'||!x.body.trim()||Array.from(x.body).length>5000))
+  ||(x.kind==='reply'&&(!Array.isArray(x.teamIds)||x.teamIds.length>50||!x.teamIds.every(validUuid)||new Set(x.teamIds).size!==x.teamIds.length||!(x.postedReplyId===null||validUuid(x.postedReplyId))||((x.status==='delivered')!==!!x.postedReplyId)||x.status==='delivered'&&x.postedUpdateId!==x.targetUpdateId))
   ||(x.kind==='reminder'&&(!validId(x.targetUpdateId)||x.body!==null||x.richContent!==null||x.recipients.length))
   ||!(x.richContent===null||x.richContent?.version===1&&x.richContent?.document?.type==='doc'))throw invalid();
  const attachments=x.attachments===undefined?undefined:x.attachments;
@@ -36,12 +37,15 @@ function scheduleRow(x,workspaceId,userId){
  if(files&&(new Set(files.map(f=>f.storagePath)).size!==files.length||files.some(f=>!f.storagePath.split('/')[2].startsWith('schedule-'+x.id+'-'))))throw invalid();
  return {id:x.id,workspaceId,userId,boardId:x.boardId,itemId:x.itemId,actorId:x.actorId,kind:x.kind,targetUpdateId:x.targetUpdateId,
   body:x.body,richContent:x.richContent,recipients:x.recipients,dueAt:x.dueAt,status:x.status,revision:x.revision,deliveredAt:x.deliveredAt,
-  postedUpdateId:x.postedUpdateId,readAt:x.readAt,failure:x.failure,boardName:x.boardName,itemTitle:x.itemTitle,...(files!==undefined?{attachments:files}:{}),...(x.cleanupWarning===true?{cleanupWarning:true}:{})};
+  postedUpdateId:x.postedUpdateId,readAt:x.readAt,failure:x.failure,boardName:x.boardName,itemTitle:x.itemTitle,...(files!==undefined?{attachments:files}:{}),...(x.cleanupWarning===true?{cleanupWarning:true}:{}),...(x.kind==='reply'?{teamIds:x.teamIds,postedReplyId:x.postedReplyId}:{})};
 }
 export async function loadBoardSchedules(api,workspaceId,userId,boardId=null,itemId=null,before=null){
  scope(workspaceId,userId);
  if((boardId===null)!==(itemId===null)||boardId!==null&&(!validUuid(boardId)||!validUuid(itemId))||before&&(!validUuid(before.id)||!date(before.dueAt)))throw invalid();
- const raw=await api.rpc('wm_board_update_schedule_list_v1',{p_workspace_id:workspaceId,p_board_id:boardId,p_item_id:itemId,p_before_at:before?.dueAt??null,p_before_id:before?.id??null});
+ const args={p_workspace_id:workspaceId,p_board_id:boardId,p_item_id:itemId,p_before_at:before?.dueAt??null,p_before_id:before?.id??null};
+ let raw;
+ try{raw=await api.rpc('wm_board_update_schedule_list_v2',args);}
+ catch(e){if(!scheduleUnavailable(e))throw e;raw=await api.rpc('wm_board_update_schedule_list_v1',args);}
  if(raw?.workspaceId!==workspaceId||raw.userId!==userId||!Array.isArray(raw.items)||raw.items.length>50||typeof raw.hasMore!=='boolean'||raw.hasMore&&raw.items.length!==50)throw invalid();
  const items=raw.items.map(x=>scheduleRow(x,workspaceId,userId));
  if(new Set(items.map(x=>x.id)).size!==items.length||boardId&&items.some(x=>x.boardId!==boardId||x.itemId!==itemId))throw invalid();
@@ -49,20 +53,23 @@ export async function loadBoardSchedules(api,workspaceId,userId,boardId=null,ite
 }
 export async function changeBoardSchedule(api,workspaceId,userId,action,request){
  scope(workspaceId,userId);
- if(!['create','edit','cancel'].includes(action)||!validUuid(request.id)||!validUuid(request.boardId)||!validUuid(request.itemId)||!['post','reminder'].includes(request.kind)
+ if(!['create','edit','cancel'].includes(action)||!validUuid(request.id)||!validUuid(request.boardId)||!validUuid(request.itemId)||!['post','reminder','reply'].includes(request.kind)
  ||(action!=='create'&&!validId(request.revision)))throw invalid();
- const media=request.attachments;
+ const reply=request.kind==='reply',teamIds=reply?request.teamIds??[]:[];
+ if(reply&&(!validId(request.targetUpdateId)||!Array.isArray(teamIds)||teamIds.length>50||!teamIds.every(validUuid)||new Set(teamIds).size!==teamIds.length))throw invalid();
+ const media=reply?request.attachments??[]:request.attachments;
  if(media!==undefined&&!Array.isArray(media))throw invalid();
  const ordered=media?.map(({id,...file})=>file).sort((a,b)=>a.storagePath.localeCompare(b.storagePath));
  if(ordered&&(!Array.isArray(media)||ordered.length>BOARD_UPDATE_FILE_COUNT||new Set(ordered.map(f=>f.storagePath)).size!==ordered.length
   ||ordered.some(f=>!validBoardUpdateAttachmentPath(f.storagePath,request.boardId,request.itemId)||!f.storagePath.split('/')[2].startsWith('schedule-'+request.id+'-'))))throw invalid();
- const raw=await api.rpc(media!==undefined?'wm_board_update_schedule_media_v1':'wm_board_update_schedule_v1',{p_workspace_id:workspaceId,p_action:action,p_id:request.id,
+ const raw=await api.rpc(reply?'wm_board_update_reply_schedule_v1':media!==undefined?'wm_board_update_schedule_media_v1':'wm_board_update_schedule_v1',{p_workspace_id:workspaceId,p_action:action,p_id:request.id,
   p_board_id:request.boardId,p_item_id:request.itemId,p_kind:request.kind,p_due_at:request.dueAt??null,p_body:request.body??null,
   p_rich_content:request.richContent??null,p_recipients:request.recipients??[],p_update_id:request.targetUpdateId??null,
-  p_expected_revision:action==='create'?null:request.revision,...(ordered!==undefined?{p_files:ordered}:{})},{retryUnauthorized:false});
+  p_expected_revision:action==='create'?null:request.revision,...(ordered!==undefined?{p_files:ordered}:{}),...(reply?{p_teams:teamIds}:{})},{retryUnauthorized:false});
  let result;try{result=scheduleRow(raw,workspaceId,userId);}catch{throw Error('Schedule receipt could not be confirmed.');}
  if(result.id!==request.id||result.boardId!==request.boardId||result.itemId!==request.itemId||result.kind!==request.kind||result.targetUpdateId!==(request.targetUpdateId??null)
   ||action==='cancel'&&result.status!=='cancelled'||action==='edit'&&result.status!=='pending'
+  ||action!=='cancel'&&reply&&!equalJson([...result.teamIds].sort(),[...teamIds].sort())
   ||action!=='cancel'&&ordered!==undefined&&!equalJson(result.attachments?.map(({id,...file})=>file).sort((a,b)=>a.storagePath.localeCompare(b.storagePath)),ordered)
   ||action!=='cancel'&&(Date.parse(result.dueAt)!==Date.parse(request.dueAt)||result.body!==(request.body??null)||!equalJson(result.richContent,request.richContent??null)||!equalJson([...result.recipients].sort(),[...(request.recipients??[])].sort())))throw Error('Schedule receipt could not be confirmed.');
  return result;
@@ -126,7 +133,7 @@ export function boardScheduleMediaCallbacks(api,auth,workspaceId,userId,current,
   async change(action,request){
    await allowed(request.boardId,action==='cancel'||request.kind==='reminder'?'view':'edit');
    const newFiles=request.selectedFiles??[];
-   const hasMedia=request.attachments!==undefined||newFiles.length>0;
+   const hasMedia=request.kind==='reply'||request.attachments!==undefined||newFiles.length>0;
    let receipt;
    try{
     const existing=request.attachments??[];

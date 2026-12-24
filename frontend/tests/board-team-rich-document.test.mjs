@@ -57,3 +57,34 @@ test('inline image is an ordered private attachment reference, never an external
  assert.throws(()=>normalize(doc(paragraph(image,image))));
  assert.throws(()=>normalize(doc({type:'codeBlock',content:[image]})));
 });
+
+test('font size, text direction and typed rectangular tables preserve fallback and canonical shape',()=>{
+ const header=(name)=>({type:'tableHeader',content:[paragraph(text(name))]});
+ const cell=(...children)=>({type:'tableCell',attrs:{colspan:1,rowspan:1,colwidth:null},content:children});
+ const table={type:'table',content:[
+  {type:'tableRow',content:[header('Task'),header('Owner')]},
+  {type:'tableRow',content:[cell(paragraph(text('Ready',[{type:'textSize',attrs:{size:24}}]))),cell({type:'paragraph',attrs:{direction:'rtl'},content:[text('مرحبا')]})]}
+ ]};
+ const value=normalize(doc(table,paragraph(text('Thank you 🎉'))));
+ assert.equal(value.plainText,'Task\tOwner\nReady\tمرحبا\nThank you 🎉');
+ assert.equal(value.document.content[0].content[1].content[0].attrs,undefined);
+ assert.equal(value.document.content[0].content[1].content[0].content[0].content[0].marks[0].attrs.size,24);
+ assert.equal(value.document.content[0].content[1].content[1].content[0].attrs.direction,'rtl');
+ assert.deepEqual(normalize(value.document),value);
+});
+test('rich tables reject nested, ragged, oversized, merged and nonparagraph cells, unsafe styles and directions',()=>{
+ const c={type:'tableCell',content:[paragraph(text('x'))]};
+ const r={type:'tableRow',content:[c]};
+ const t={type:'table',content:[r]};
+ for(const invalid of [
+  doc(paragraph(text('x',[{type:'textSize',attrs:{size:999}}]))),
+  doc(paragraph(text('x',[{type:'textSize',attrs:{size:'12px'}}]))),
+  doc({type:'paragraph',attrs:{direction:'auto'},content:[text('x')]}),
+  doc({type:'blockquote',content:[t]}),
+  doc({...t,content:[r,{...r,content:[c,c]}]}),
+  doc({...t,content:Array.from({length:11},()=>r)}),
+  doc({...t,content:[{...r,content:Array.from({length:11},()=>c)}]}),
+  doc({...t,content:[{...r,content:[{...c,attrs:{colspan:2}}]}]}),
+  doc({...t,content:[{...r,content:[{...c,content:[t]}]}]})
+ ]) assert.throws(()=>normalize(invalid));
+});

@@ -9,6 +9,7 @@ function markContent(content: ReactNode, mark: BoardUpdateMark): ReactNode {
     case "underline": return <u>{content}</u>;
     case "strike": return <s>{content}</s>;
     case "code": return <code>{content}</code>;
+    case "textSize": return <span data-bu-size={String(mark.attrs?.size)}>{content}</span>;
     case "textColor": return <span data-bu-color={String(mark.attrs?.color)}>{content}</span>;
     case "link": return <a href={String(mark.attrs?.href)} target="_blank" rel="noopener noreferrer">{content}</a>;
     default: return content;
@@ -18,16 +19,21 @@ type ToggleTask = (path: number[], checked: boolean) => void;
 function displayNode(node: BoardUpdateNode, key: number, path: number[], toggle?: ToggleTask, resolveImage?:InlineImageResolver): ReactNode {
   const content = node.content?.map((child, index) => displayNode(child, index, [...path, index], toggle,resolveImage));
   const align = typeof node.attrs?.textAlign === "string" ? node.attrs.textAlign : undefined;
+  const direction = node.attrs?.direction === "ltr" || node.attrs?.direction === "rtl" ? node.attrs.direction : undefined;
   switch (node.type) {
     case "attachmentImage": return <BoardInlineImage key={key} attrs={node.attrs as InlineImageAttrs} resolve={resolveImage}/>;
     case "text": return <span key={key}>{(node.marks ?? []).reduce<ReactNode>(markContent, node.text ?? "")}</span>;
     case "hardBreak": return <br key={key}/>;
     case "horizontalRule": return <hr key={key}/>;
-    case "paragraph": return <p key={key} data-bu-align={align}>{content}</p>;
+    case "paragraph": return <p key={key} data-bu-align={align} dir={direction}>{content}</p>;
     case "heading": {
       const Tag = node.attrs?.level === 1 ? "h3" : node.attrs?.level === 2 ? "h4" : "h5";
-      return <Tag key={key} data-bu-align={align}>{content}</Tag>;
+      return <Tag key={key} data-bu-align={align} dir={direction}>{content}</Tag>;
     }
+    case "table": return <div key={key} className="bu-table-scroll"><table><tbody>{content}</tbody></table></div>;
+    case "tableRow": return <tr key={key}>{content}</tr>;
+    case "tableCell": return <td key={key}>{content}</td>;
+    case "tableHeader": return <th key={key} scope="col">{content}</th>;
     case "blockquote": return <blockquote key={key}>{content}</blockquote>;
     case "codeBlock": return <pre key={key}><code>{content}</code></pre>;
     case "bulletList": return <ul key={key}>{content}</ul>;

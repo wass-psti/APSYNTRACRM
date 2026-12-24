@@ -7,9 +7,12 @@ import {inlineImageKeys} from "./board-update-document";
 import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
+import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
 import {BoardUpdateSocial,type SocialSummary,type SocialCallbacks,type UpdateReply} from "./BoardUpdateSocial";
 import {BoardUpdateManagement,type ManagementCallbacks,type ManagementState,type ManagementReceipt,type ManagementAction} from "./BoardUpdateManagement";
 import {BoardItemWorkspaceTabs,type ItemWorkspaceFile,type ItemWorkspaceSnapshot} from "./BoardItemWorkspaceTabs";
+import type {WorkspaceUpload} from "./BoardItemFiles";
+import type {WorkspaceFileBytes} from "./board-item-file-archive";
 import {BoardScheduleCreate,BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 type RichHost = {setDisabled(disabled: boolean): void; dispose(): void};
@@ -47,7 +50,8 @@ export type BoardUpdatesProps = {
   itemId?:string;
   openUpdate?:(boardId:string,itemId:string,id:string)=>void;
   loadWorkspace: ()=>Promise<ItemWorkspaceSnapshot>;
-  downloadWorkspaceFile: (file:ItemWorkspaceFile)=>Promise<void>;
+  readWorkspaceFiles: (files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;
+  uploadWorkspaceFiles?: WorkspaceUpload;
   load: (savedOnly?:boolean) => Promise<UpdateSnapshot>;
   loadMore: (before: UpdateEntry,savedOnly?:boolean) => Promise<UpdateSnapshot>;
   post: (body: string) => Promise<UpdateEntry>;
@@ -120,6 +124,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [linkApply, setLinkApply] = useState<((href: string) => boolean) | null>(null);
   const [linkUrl, setLinkUrl] = useState("");
   const richContainer = useRef<HTMLDivElement>(null);
+  const plainEditor=useRef<HTMLTextAreaElement>(null);
   const richHost = useRef<RichHost | null>(null);
   const initialRichDocument = useRef<BoardUpdateNode | undefined>(undefined);
   const checkInFlight = useRef(false);
@@ -130,6 +135,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const [tab, setTab] = useState<"updates" | "details" | "files" | "activity" | "scheduled">("updates");
+  const [workspaceTab,setWorkspaceTab]=useState<"files"|"activity"|null>(null);
   const [scheduleLocked,setScheduleLocked]=useState(false),[scheduleRevision,setScheduleRevision]=useState(0);
   const [expanded, setExpanded] = useState(false);
   const [drawerWidth,setDrawerWidth]=useState<number|null>(null);
@@ -430,8 +436,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     </header>
     <nav className="bu-tabs" aria-label="Item views">
       <button type="button" aria-pressed={tab === "updates"} onClick={() => setTab("updates")}><MessageCircle size={17} aria-hidden="true" /> Updates{verified && <span className="bu-tab-count">{countLabel(snapshot)}</span>}</button>
-      <button type="button" aria-pressed={tab === "files"} onClick={() => setTab("files")}><Files size={17} aria-hidden="true"/> Files</button>
-      <button type="button" aria-pressed={tab === "activity"} onClick={() => setTab("activity")}><Activity size={17} aria-hidden="true"/> Activity Log</button>
+      <button type="button" aria-pressed={tab === "files"} onClick={() => {setWorkspaceTab("files");setTab("files");}}><Files size={17} aria-hidden="true"/> Files</button>
+      <button type="button" aria-pressed={tab === "activity"} onClick={() => {setWorkspaceTab("activity");setTab("activity");}}><Activity size={17} aria-hidden="true"/> Activity Log</button>
       <button type="button" aria-pressed={tab === "details"} onClick={() => setTab("details")}><ArrowUpRight size={17} aria-hidden="true" /> Item details</button>
     </nav>
     {(props.scheduling||props.subscribeItem&&typeof snapshot?.itemSubscription==="boolean")&&<div className="bu-schedule-strip">
@@ -441,7 +447,9 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     </div>}
     <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
       {tab==="scheduled"&&props.scheduling&&<BoardScheduleList callbacks={props.scheduling} openUpdate={props.openUpdate} refreshKey={scheduleRevision}/>}
-      {(tab==="files"||tab==="activity")&&<BoardItemWorkspaceTabs tab={tab} load={props.loadWorkspace} download={props.downloadWorkspaceFile} downloadAttachment={props.downloadAttachment} knownAttachments={visibleEntries.flatMap(row=>row.attachments??[])} current={props.current}/>}
+      {workspaceTab&&<BoardItemWorkspaceTabs tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles}
+       read={files=>props.readWorkspaceFiles(files.map(file=>{const known=visibleEntries.flatMap(row=>row.attachments??[]).find(row=>row.id===file.id&&row.storagePath===file.storagePath&&row.sizeBytes===file.sizeBytes);return known&&!file.sha256?{...file,sha256:known.sha256}:file;}))}
+       current={props.current} canEdit={props.canEdit} openUpdate={props.openUpdate&&props.boardId&&props.itemId?id=>props.openUpdate!(props.boardId!,props.itemId!,id):undefined}/>}
       <section aria-label="Item details" hidden={tab !== "details"}>
         <dl className="bu-details">{props.details.map(detail => <div key={detail.label}><dt>{detail.label}</dt><dd>{detail.value}</dd></div>)}</dl>
         {props.notes && <div className="bu-notes"><h3>Notes</h3><p>{props.notes}</p></div>}
@@ -466,10 +474,15 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                   }}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel</button></div>}
               </>:<>
                 <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
-                <textarea onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={10000}/>
+                <textarea ref={plainEditor} onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={10000}/>
               </>}
-              {(snapshot.richEnabled&&!formatMode||snapshot.mentionsEnabled&&props.mentionDirectory||snapshot.attachmentsEnabled)&&<div className="bu-composer-tools" role="group" aria-label="Update composer tools">
+              {(!formatMode||snapshot.mentionsEnabled&&props.mentionDirectory||snapshot.attachmentsEnabled)&&<div className="bu-composer-tools" role="group" aria-label="Update composer tools">
               {!formatMode&&snapshot.richEnabled&&<button type="button" className="bu-secondary" onClick={enableFormatting} disabled={busy||uncertain||scheduleLocked}><TextCursorInput size={16} aria-hidden="true"/> Format update</button>}
+              {!formatMode&&<BoardUpdateEmojiPicker disabled={busy||uncertain||scheduleLocked} label="Update emojis" choose={emoji=>{
+                const start=plainEditor.current?.selectionStart??draft.length,end=plainEditor.current?.selectionEnd??start;
+                setDraft(draft.slice(0,start)+emoji+draft.slice(end));
+                requestAnimationFrame(()=>{plainEditor.current?.focus();plainEditor.current?.setSelectionRange(start+emoji.length,start+emoji.length);});
+              }}/>}
               {snapshot.mentionsEnabled&&props.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={props.mentionDirectory} disabled={busy||uncertain||scheduleLocked} trigger={mentionTrigger}/>}
               {snapshot.attachmentsEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={busy||uncertain||scheduleLocked||attachmentCleanupBusy} progress={uploadProgress} onChoose={chooseAttachments} onRemove={id=>void removeAttachment(id)}/>}
               </div>}
@@ -501,7 +514,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                   {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)} onReceipt={applyManagement}>{content}</BoardUpdateManagement>:content}
                   <MentionLabels people={entry.mentions}/>
                   {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
-                  {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={props.authorNames} actorId={props.actorId} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
+                  {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} scheduling={props.scheduling} boardId={props.boardId} itemId={props.itemId} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={props.authorNames} actorId={props.actorId} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
                   {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-card-reminder"><BoardScheduleCreate kind="reminder" callbacks={props.scheduling} build={(id,dueAt)=>({id,dueAt,boardId:props.boardId!,itemId:props.itemId!,kind:"reminder",targetUpdateId:entry.id,body:null,richContent:null,recipients:[]})} onReceipt={()=>setScheduleRevision(n=>n+1)}/></div>}
                   {checkFeedback?.id===entry.id&&<p role="status" className="bu-feedback">{checkFeedback.message}</p>}
                 </li>;

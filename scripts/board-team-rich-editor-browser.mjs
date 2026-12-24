@@ -44,6 +44,41 @@ try{
    await page.locator('#preview').getByText('Inspect attachment',{exact:true}).waitFor();
    assert.equal(await page.locator('#preview input[type=checkbox]').count(),1);
    assert.equal(await page.locator('#feedback').innerText(),'');
+   // M10A: typed size/direction, root emoji, and rectangular editable tables.
+   await page.reload();await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await editor.fill('Composer parity');
+   await editor.press('Control+a');
+   await page.getByRole('combobox',{name:'Font size'}).selectOption('24');
+   await page.locator('#preview [data-bu-size="24"]').waitFor();
+   assert.equal(await page.locator('#preview [data-bu-size="24"]').evaluate(el=>getComputedStyle(el).fontSize),'24px');
+   await page.getByRole('combobox',{name:'Text direction'}).selectOption('rtl');
+   await page.locator('#preview p[dir=rtl]').waitFor();
+   assert.equal(await page.locator('#preview p[dir=rtl]').evaluate(el=>getComputedStyle(el).direction),'rtl');
+   await editor.press('Control+End');
+   await page.getByRole('button',{name:'Emoji',exact:true}).click();
+   await page.getByRole('group',{name:'Update emojis'}).getByRole('button',{name:'🎉',exact:true}).click();
+   await page.waitForFunction(()=>JSON.parse(document.querySelector('#draft').textContent).plainText==='Composer parity🎉');
+   await editor.press('Control+End');await editor.press('Enter');
+   await page.getByRole('button',{name:'Table',exact:true}).click();
+   await page.getByRole('combobox',{name:'Table rows'}).selectOption('2');
+   await page.getByRole('combobox',{name:'Table columns'}).selectOption('3');
+   await page.getByRole('button',{name:'Insert table',exact:true}).click();
+   const inserted=editor.locator('table');await inserted.waitFor();
+   assert.equal(await inserted.locator('tr').count(),2);
+   assert.equal(await inserted.locator('tr').first().locator('th').count(),3);
+   const firstCell=inserted.locator('th').first();
+   await firstCell.click();await editor.pressSequentially('Header');
+   await page.locator('#preview th').getByText('Header',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Add table row'}).click();
+   assert.equal(await inserted.locator('tr').count(),3);
+   await page.getByRole('button',{name:'Add table column'}).click();
+   assert.equal(await inserted.locator('tr').first().locator('th,td').count(),4);
+   await page.getByRole('button',{name:'Remove table column'}).click();
+   assert.equal(await inserted.locator('tr').first().locator('th,td').count(),3);
+   assert.equal(await page.locator('#preview table tr').count(),3);
+   assert.equal(await page.locator('#feedback').innerText(),'');
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   console.log('BOARD_COMPOSER_PARITY_BROWSER_PASS '+JSON.stringify({width,theme,emoji:true,fontSize:true,direction:true,table:true,editable:true}));
    // Fresh plain paragraph: insert at caret, resize with real pointer input,
    // keep image identity during movement and render the resulting layout.
    await page.reload();await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
