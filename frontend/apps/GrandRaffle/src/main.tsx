@@ -17,11 +17,14 @@ import {
   draw,
   eligible,
   reset,
+  prizeMethod,
+  recipientIssue,
 } from "./selection";
 import { transact } from "./storage";
 import { Stage } from "./Stage";
 import { Participants } from "./Participants";
 import { Prizes } from "./Prizes";
+import { AwardConfiguration } from "./AwardConfiguration";
 import { History, Export } from "./History";
 import "./style.css";
 import "../../../react/ui/standalone-controls.css";
@@ -36,6 +39,7 @@ function App() {
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("Participants");
+  const [awardConfig, setAwardConfig] = useState(false);
   const [confirm, setConfirm] = useState<{
     reset: boolean;
     revision: string;
@@ -118,6 +122,8 @@ function App() {
   if (!data) return <p role="alert">{error || "Opening event storage…"}</p>;
   const list = spin ? data.history.slice(0, -1) : data.history;
   const next = data.prizes[list.length];
+  const designated = prizeMethod(next) === "designated";
+  const issue = !spin ? recipientIssue(data) : undefined;
   const file = mode + "-round-" + data.round;
   const stage = <Stage {...{ data, pool, mode, spin, projector }} />;
   if (projector) return stage;
@@ -131,6 +137,16 @@ function App() {
     <>
       <nav>
         <div className="brand">
+          <button
+            type="button"
+            className="award-config-button"
+            aria-label="Award configuration"
+            title="Award configuration"
+            disabled={busy || spin}
+            onClick={() => setAwardConfig(true)}
+          >
+            <span aria-hidden="true" />
+          </button>
           <Gift /> Grand Raffle <small>Control room</small>
         </div>
         <div className="modes">
@@ -168,7 +184,7 @@ function App() {
             )}
             <Button
               className="primary"
-              disabled={busy || spin || !pool.length || !next}
+              disabled={busy || spin || !pool.length || !next || !!issue}
               onClick={() =>
                 setConfirm({ reset: false, revision: data.revision })
               }
@@ -177,11 +193,12 @@ function App() {
               {spin
                 ? "Drawing…"
                 : next
-                  ? "Draw " + next.title
+                  ? (designated ? "Reveal " : "Draw ") + next.title
                   : data.prizes.length
                     ? "Round complete"
                     : "No prizes configured"}
             </Button>
+            {issue && <p role="alert">{issue}</p>}
             <small>
               {mode} · Round {data.round} ·{" "}
               {data.repeat ? "Repeats allowed" : "One win per entrant"}
@@ -245,6 +262,13 @@ function App() {
           </div>
         </div>
       </main>
+      {awardConfig && (
+        <AwardConfiguration
+          data={data}
+          save={save}
+          close={() => setAwardConfig(false)}
+        />
+      )}
       {confirm && (
         <dialog ref={dialog} onCancel={() => setConfirm(undefined)}>
           <div className="eyebrow">
@@ -262,8 +286,16 @@ function App() {
             </>
           ) : (
             <>
-              <h2>Draw {next?.title}?</h2>
+              <h2>
+                {designated ? "Reveal" : "Draw"} {next?.title}?
+              </h2>
               <p>{next?.description}</p>
+              {designated && (
+                <p>
+                  This is a designated award. The stage identifies it as an
+                  award reveal, not a random draw.
+                </p>
+              )}
               <p>
                 {pool.length} eligible entries ·{" "}
                 {data.repeat ? "Repeat winners allowed" : "No repeats"}. The
@@ -279,7 +311,12 @@ function App() {
               Cancel
             </Button>
             <Button
-              disabled={busy || spin || confirm.revision !== data.revision}
+              disabled={
+                busy ||
+                spin ||
+                confirm.revision !== data.revision ||
+                (!confirm.reset && !!issue)
+              }
               onClick={() => {
                 setConfirm(undefined);
                 save(confirm.reset ? reset : draw, confirm.revision);

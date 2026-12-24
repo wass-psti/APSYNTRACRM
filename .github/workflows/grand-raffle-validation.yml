@@ -1,0 +1,55 @@
+name: GrandRaffle acceptance
+
+on:
+  pull_request:
+    paths:
+      - "frontend/apps/GrandRaffle/**"
+      - ".github/workflows/grand-raffle-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/apps/GrandRaffle/**"
+      - ".github/workflows/grand-raffle-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  grand-raffle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: frontend/apps/GrandRaffle
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/apps/GrandRaffle/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Unit tests and reproducible production bundle
+        run: |
+          npm test
+          npm run build
+          test -z "$(git status --porcelain -- build)"
+      - name: Acceptance through the actual standalone entry point
+        run: |
+          set -euo pipefail
+          export CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME"
+          node serve.mjs > /tmp/grand-raffle-server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl --silent --fail http://127.0.0.1:4327/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:4327/ > /dev/null
+          node tests/prizes-browser.mjs
+          node --experimental-strip-types tests/award-reveal-browser.mjs
+          node tests/browser.mjs
