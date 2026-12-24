@@ -8,6 +8,7 @@ export type ItemWorkspaceEvent = {
   actorId?: string;
   columnName?: string;
   groupName?: string;
+  change?: {before: unknown; after: unknown; beforeJson?: string; afterJson?: string};
 };
 export type ActivityFilters = {
   query: string;
@@ -65,21 +66,138 @@ export function newestActivityFirst(a: ItemWorkspaceEvent,b: ItemWorkspaceEvent)
     || b.id.length - a.id.length
     || b.id.localeCompare(a.id);
 }
+/** Both signed keys must exist. JSON null and empty text are genuine values. */
+export function recordedActivityValues(event: ItemWorkspaceEvent, pretty = false): {before: string; after: string} | null {
+  if (!event.change ||
+      !Object.hasOwn(event.change,"before") || !Object.hasOwn(event.change,"after")) return null;
+  // The signed canonical JSON text preserves numeric precision beyond the JS
+  // Number range. Validate syntax but never reserialize it. An incomplete
+  // canonical pair is unavailable, rather than falling back to rounded values.
+  if(Object.hasOwn(event.change,"beforeJson")||Object.hasOwn(event.change,"afterJson")) {
+    const before=event.change.beforeJson,after=event.change.afterJson;
+    if(typeof before!=="string"||typeof after!=="string") return null;
+    try {JSON.parse(before);JSON.parse(after);} catch {return null;}
+    return {before,after};
+  }
+  try {
+    const encode = (value:unknown) => JSON.stringify(value,(_key,entry:unknown)=>{
+      if (entry === undefined || typeof entry === "function" || typeof entry === "symbol" ||
+          typeof entry === "bigint" || typeof entry === "number" && !Number.isFinite(entry)) {
+        throw Error("Invalid recorded JSON value.");
+      }
+      return entry;
+    },pretty?2:undefined);
+    const before=encode(event.change.before), after=encode(event.change.after);
+    return typeof before === "string" && typeof after === "string" ? {before,after} : null;
+  } catch { return null; }
+}
+/** Keep JSON types distinct in the UI. Only strings are decoded for display;
+ * canonical number and structured text are shown verbatim, without rounding.
+ */
+export function activityDisplayValue(json:string) {
+  const value=json.trim();
+  if(value.startsWith('"')) {
+    const text=JSON.parse(value) as string;
+    return {text:text===""?'""':text,kind:text===""?"Empty text":"Text"};
+  }
+  if(value==="null") return {text:json,kind:"Null"};
+  if(value==="true"||value==="false") return {text:json,kind:"Boolean"};
+  if(value.startsWith("[")) return {text:json,kind:"Array"};
+  if(value.startsWith("{")) return {text:json,kind:"Object"};
+  return {text:json,kind:"Number"};
+}
+type FacetKey = "person" | "eventType" | "column" | "group";
+const facetKeys:FacetKey[] = ["person","eventType","column","group"];
+const facetValue = (event:ItemWorkspaceEvent,key:FacetKey) => {
+  if (key === "person") return personKey(event);
+  if (key === "eventType") return event.eventType;
+  return (key==="column"?event.columnName:event.groupName)??"";
+};
+function matchesQuery(event:ItemWorkspaceEvent,query:string) {
+  if (!query) return true;
+  const recorded=recordedActivityValues(event);
+  return [event.message,event.eventType,event.actorName,event.columnName,event.groupName,recorded?.before,recorded?.after]
+    .join(" ").toLocaleLowerCase().includes(query);
+}
+function dateBounds(filters:Pick<ActivityFilters,"from"|"through">) {
+  return {
+    from:filters.from?activityDayStart(filters.from):-Infinity,
+    through:filters.through?activityDayStart(filters.through)+86400000:Infinity,
+    valid:activityDaysValid(filters),
+  };
+}
+function withinBounds(time:number,bounds:ReturnType<typeof dateBounds>) {
+  return bounds.valid && time>=bounds.from && time<bounds.through;
+}
 export function filteredActivity(events: ItemWorkspaceEvent[], filters: ActivityFilters) {
-  if (!activityDaysValid(filters)) return [];
-  const from = filters.from ? activityDayStart(filters.from) : -Infinity;
-  const through = filters.through ? activityDayStart(filters.through) + 86400000 : Infinity;
-  const query = filters.query.trim().toLocaleLowerCase();
-  return events.filter(event => {
-    const time = Date.parse(event.createdAt);
-    const text = [event.message,event.eventType,event.actorName,event.columnName,event.groupName].join(" ").toLocaleLowerCase();
-    return time >= from && time < through &&
-      (!query || text.includes(query)) &&
-      (!filters.person || personKey(event) === filters.person) &&
-      (!filters.eventType || event.eventType === filters.eventType) &&
-      (!filters.column || event.columnName === filters.column) &&
-      (!filters.group || event.groupName === filters.group);
-  }).sort(newestActivityFirst);
+  const bounds=dateBounds(filters);
+  const query=filters.query.trim().toLocaleLowerCase();
+  return events.filter(event => withinBounds(Date.parse(event.createdAt),bounds) && matchesQuery(event,query) &&
+    facetKeys.every(key=>!filters[key] || facetValue(event,key)===filters[key])).sort(newestActivityFirst);
+}
+export type ActivityFacetOption = {key:string;label:string;count:number};
+export type ActivityFacet = {all:number;options:ActivityFacetOption[]};
+
+function manilaDay(now:number) {
+  return new Date(now+8*3600000).toISOString().slice(0,10);
+}
+/** Presets are inclusive Manila calendar days, exactly like the manual date fields. */
+export function activityDatePresets(now=Date.now()) {
+  const through=manilaDay(now);
+  const from=(days:number)=>manilaDay(now-(days-1)*86400000);
+  return [
+    {key:"all",label:"All dates",from:"",through:""},
+    {key:"today",label:"Today",from:through,through},
+    {key:"week",label:"Last 7 days",from:from(7),through},
+    {key:"month",label:"Last 30 days",from:from(30),through},
+  ];
+}
+export function activityDatePresetKey(filters:Pick<ActivityFilters,"from"|"through">,now=Date.now()) {
+  return activityDatePresets(now).find(range=>range.from===filters.from&&range.through===filters.through)?.key??"custom";
+}
+
+/** Complete-snapshot, disjunctive facets: ignore only the option's own filter.
+ * All zero-count choices stay available, including selected values removed by a refresh.
+ */
+export function activityFacets(events:ItemWorkspaceEvent[],filters:ActivityFilters,now=Date.now()) {
+  const choices:Record<FacetKey,{key:string;label:string}[]> = {
+    person:activityPeople(events),
+    eventType:activityValues(events,"eventType").map(key=>({key,label:key})),
+    column:activityValues(events,"columnName").map(key=>({key,label:key})),
+    group:activityValues(events,"groupName").map(key=>({key,label:key})),
+  };
+  const facets={} as Record<FacetKey,ActivityFacet>;
+  const counters={} as Record<FacetKey,Map<string,ActivityFacetOption>>;
+  for(const key of facetKeys) {
+    const selected=filters[key];
+    if(selected&&!choices[key].some(option=>option.key===selected)) {
+      // A removed identity has no current signed display name. Never show its raw UUID.
+      choices[key].push({key:selected,label:key==="person"?"Selected person (unavailable)":selected});
+    }
+    const options=choices[key].map(option=>({...option,count:0}));
+    facets[key]={all:0,options};
+    counters[key]=new Map(options.map(option=>[option.key,option]));
+  }
+  const periods=activityDatePresets(now).map(option=>({...option,count:0}));
+  const periodBounds=periods.map(dateBounds);
+  const bounds=dateBounds(filters),query=filters.query.trim().toLocaleLowerCase();
+  for(const event of events) {
+    if(!matchesQuery(event,query)) continue;
+    const time=Date.parse(event.createdAt);
+    const values=facetKeys.map(key=>facetValue(event,key));
+    const matches=facetKeys.map((key,index)=>!filters[key]||values[index]===filters[key]);
+    if(matches.every(Boolean)) {
+      periods.forEach((period,index)=>{if(withinBounds(time,periodBounds[index]))period.count++;});
+    }
+    if(!withinBounds(time,bounds)) continue;
+    facetKeys.forEach((key,index)=>{
+      if(!matches.every((match,other)=>other===index||match)) return;
+      facets[key].all++;
+      const option=counters[key].get(values[index]);
+      if(option) option.count++;
+    });
+  }
+  return {...facets,periods};
 }
 export function columnChanges(events: ItemWorkspaceEvent[]) {
   // The signed backend explicitly identifies cell updates. Do not infer them

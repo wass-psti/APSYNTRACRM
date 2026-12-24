@@ -1,0 +1,15 @@
+# M10B.1 — Activity history fidelity (staging)
+
+M10B's signed Monday.com comparison confirmed the item Files controls and the Activity Log's before/after presentation and counted filters. Production metadata inspection found the existing historical cell audit schema contains column ID, key and name, not previous/new values. Do not construct old values from the current board or rewrite its events.
+
+## Scoped implementation
+
+- Ordinary Board inline compare-and-set (including intrinsic title), direct cell writes, full-item edits and atomic bulk status now preserve actual stored previous/validated resulting values in their existing audit event. The previous/resulting values are read while the existing item/bulk locks apply; stale/denied writes cannot create events. Full-item edits contain only changed fields. The board-level bulk status event remains singular, with an item-specific change pair for each affected item; the item projection never returns other items' pairs. Protected/native application workflows and bulk import pipeline keep their existing behavior and audit contract. No additional database tables, triggers, roles, policies, permission grants or scheduled jobs are introduced.
+- Preserve explicit historic recorded pairs; a missing/partial pair remains visibly unrecorded. Group labels are captured at edit time; missing historical group names are not inferred. The current ordinary Board access gate and item-only batched projection are reused. Capture only existing editable cell fields, not user profile data, raw event payloads or emails from identity records.
+- Signed PostgreSQL canonical JSON text travels with recorded pairs; it preserves very large integers, decimals, empty string, false, null and structured values independently of JavaScript numeric precision. Workbook preserves literal text (including formula-like values, never formulas). Counts reflect all matching signed rows, not the visible 50-row page. Each facet excludes its own filter, so conflicting selected zero-count options remain reachable; Manila date presets are local.
+
+## Acceptance
+
+- Local SQL engine probe, without live records, exercises exact candidate routines and registered validators; signed disposable PostgreSQL/Storage/browser workflow must verify title trim, custom values and null clearing, exact large-number readback, stale/denied edits, full-item changes, single bulk audit and scoped projection, unchanged preexisting event digest, viewer isolation and one metadata read during filtering/export.
+- Responsive browser fixture verifies counted facets, zero-match selection, all history beyond page window, exact canonical number/decimal rendering, unrecorded historical rows, and genuine `.xlsx`. Integrated Boards browser retains all prior Updates and Files acceptance.
+- Work is staged on the tested M10B draft. Do not activate the M10B/M10B.1 SQL or deploy the frontend until signed CI and release authorization; no production data changes in this milestone's staging work. Separate bulk-import audit capture or automation-specific activity parity requires its own scope and performance evidence.

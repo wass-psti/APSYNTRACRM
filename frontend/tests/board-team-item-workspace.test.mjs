@@ -40,3 +40,20 @@ test('Standalone upload validates signed receipt and sends one batched request w
  await assert.rejects(registerItemWorkspaceFiles(api,board,item,request,[record,record]));assert.equal(writes,1);
  await assert.rejects(registerItemWorkspaceFiles({rpc:async()=>({boardId:board,itemId:item,files:[{...record,id,sha256:'b'.repeat(64)}]})},board,item,request,[record]));
 });
+
+test('Activity pairs preserve genuine null and false, omit missing or malformed pairs, preserve canonical exact numbers',()=>{
+ const rows=[
+  {...event,id:'1',change:{before:null,after:false,beforeJson:'null',afterJson:'false'}},
+  {...event,id:'2',change:{before:9007199254740992,after:1.2345678901234567,beforeJson:'9007199254740993',afterJson:'1.234567890123456789'}},
+  {...event,id:'3',change:{after:'not a pair'}},
+  {...event,id:'4',change:{before:'',after:null,beforeJson:'""',afterJson:'null'}},
+  {...event,id:'5',change:{before:'a',after:'b',beforeJson:'invalid',afterJson:'"b"'}},
+  {...event,id:'6'},
+  {...event,id:'7',change:{before:1,after:2,beforeJson:'1',afterJson:'3'}}
+ ];
+ const activity=normalizeItemWorkspace({files:[],activity:rows},board,item).activity;
+ assert.deepEqual(activity[0].change,{before:null,after:false,beforeJson:'null',afterJson:'false'});
+ assert.equal(activity[1].change.beforeJson,'9007199254740993');assert.equal(activity[1].change.afterJson,'1.234567890123456789');
+ assert.equal(activity[2].change,undefined);assert.deepEqual(activity[3].change,{before:'',after:null,beforeJson:'""',afterJson:'null'});
+ assert.equal(activity[4].change,undefined);assert.equal(activity[5].change,undefined);assert.equal(activity[6].change,undefined);
+});

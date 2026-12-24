@@ -15,6 +15,33 @@ export function validWorkspaceFilePath(path,boardId,itemId){
 }
 const date=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
 const name=value=>typeof value==='string'&&value.trim()&&Array.from(value).length<=240&&!/[\u0000-\u001f\u007f]/.test(value);
+
+// The signed v2 projection returns explicit pairs only. Canonical JSON text
+// preserves PostgreSQL numeric precision beyond JavaScript Number. A corrupt or
+// partial pair is unavailable, never reconstructed from the current item.
+function validJsonValue(value){
+ if(value===null||typeof value==='string'||typeof value==='boolean')return true;
+ if(typeof value==='number')return Number.isFinite(value);
+ if(Array.isArray(value))return value.every(validJsonValue);
+ return value!==null&&typeof value==='object'&&Object.getPrototypeOf(value)===Object.prototype&&Object.values(value).every(validJsonValue);
+}
+function sameJson(left,right){
+ if(left===right)return true;
+ if(left===null||right===null||typeof left!=='object'||typeof right!=='object'||Array.isArray(left)!==Array.isArray(right))return false;
+ const keys=Object.keys(left);
+ return keys.length===Object.keys(right).length&&keys.every(key=>Object.hasOwn(right,key)&&sameJson(left[key],right[key]));
+}
+function normalizeActivityChange(change){
+ if(!change||typeof change!=='object'||Array.isArray(change)||!Object.hasOwn(change,'before')||!Object.hasOwn(change,'after'))return undefined;
+ if(typeof change.beforeJson==='string'&&typeof change.afterJson==='string'){
+  try{const before=JSON.parse(change.beforeJson),after=JSON.parse(change.afterJson);
+   if(!sameJson(before,change.before)||!sameJson(after,change.after))return undefined;
+   return {before,after,beforeJson:change.beforeJson,afterJson:change.afterJson};
+  }catch{return undefined;}
+ }
+ if(change.beforeJson!==undefined||change.afterJson!==undefined||!validJsonValue(change.before)||!validJsonValue(change.after))return undefined;
+ return {before:change.before,after:change.after};
+}
 export function normalizeItemWorkspace(raw,boardId,itemId){
  if(!validUuid(boardId)||!validUuid(itemId)||!Array.isArray(raw?.files)||!Array.isArray(raw?.activity))throw invalid();
  const modern=raw.boardId!==undefined||raw.itemId!==undefined||raw.canAttach!==undefined;
@@ -34,8 +61,9 @@ export function normalizeItemWorkspace(raw,boardId,itemId){
   const id=String(row?.id??'');
   if(!positiveId(id)||typeof row.id==='number'&&!Number.isSafeInteger(row.id)||events.has(id)||!date(row.created_at))throw invalid();
   events.add(id);
+  const change=normalizeActivityChange(row.change);
   return {id,eventType:String(row.event_type||'Item activity'),message:String(row.message||''),actorName:String(row.actor_name||'Board member'),createdAt:row.created_at,
-   ...(validUuid(row.actor_id)?{actorId:row.actor_id}:{}),...(name(row.column_name)?{columnName:row.column_name}:{}),...(name(row.group_name)?{groupName:row.group_name}:{})};
+   ...(validUuid(row.actor_id)?{actorId:row.actor_id}:{}),...(name(row.column_name)?{columnName:row.column_name}:{}),...(name(row.group_name)?{groupName:row.group_name}:{}),...(change?{change}:{})};
  });
  return {files,activity,...(modern?{canAttach:raw.canAttach}:{})};
 }

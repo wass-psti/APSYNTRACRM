@@ -1822,3 +1822,92 @@ try{
   console.log('BOARD_FILES_ACTIVITY_M10B_VIEWER_PASS '+JSON.stringify({readOnly:true,byteExact:true}));
  }finally{await signed.context.close();}
 }finally{await m10bBrowser.close();}
+
+// M10B.1: replay exact registered validators and the candidate audit-only
+// writer adjustments in the same signed disposable schema. Existing events
+// are untouched; direct, CAS, full-item and atomic bulk writes reuse their RPCs.
+const m10b1Capture=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10b1_capture.sql'));
+const m10b1Projection=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10b1_projection.sql'));
+const typeSource=await readFile('supabase/migrations/20261224150000_board_people_all_employees.sql','utf8');
+const ruleSource=await readFile('supabase/migrations/20261223230500_board_column_validation_enforcement.sql','utf8');
+function definitionFrom(source,start,tag){const from=source.indexOf(start),to=source.indexOf(tag+';',from+start.length);assert.ok(from>=0&&to>from);return source.slice(from,to+tag.length+1);}
+const typeDef=definitionFrom(typeSource,'CREATE OR REPLACE FUNCTION public.work_board_validate_column_type(','$function$');
+const rulesDef=definitionFrom(ruleSource,'create or replace function public.work_board_validate_column_value(','$fn$');
+const beforeHistory=sqlValue("SELECT md5(coalesce(string_agg(id::text||':'||payload::text,',' ORDER BY id),'')) FROM public.work_board_events;");
+// Test-only schema support for the registered bulk function's already-existing
+// active-session check and status-column ordering. No change to fixture roles.
+psql("ALTER TABLE public.work_board_columns ADD COLUMN IF NOT EXISTS position integer NOT NULL DEFAULT 0;\n"+
+ "CREATE OR REPLACE FUNCTION private.wm_board_config_session_active() RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$ SELECT auth.uid() IS NOT NULL AND public.current_workspace_id(auth.uid()) IS NOT NULL $$;\n"+
+ typeDef+'\n'+rulesDef+'\n'+
+ await readFile(m10b1Capture?'supabase/migrations/'+m10b1Capture:'sql/candidates/cp-board-updates-10b1-capture.sql','utf8')+'\n'+
+ await readFile(m10b1Projection?'supabase/migrations/'+m10b1Projection:'sql/candidates/cp-board-updates-10b1-projection.sql','utf8')+'\n'+
+ "REVOKE ALL ON FUNCTION public.wm_set_board_cell(uuid,uuid,jsonb),public.wm_set_board_cell_if_current(uuid,uuid,jsonb,jsonb),public.wm_update_board_item(uuid,text,text,uuid,date,text),public.wm_board_bulk_mutate(uuid,text,jsonb) FROM PUBLIC,anon,authenticated;\n"+
+ "GRANT EXECUTE ON FUNCTION public.wm_set_board_cell(uuid,uuid,jsonb),public.wm_set_board_cell_if_current(uuid,uuid,jsonb,jsonb),public.wm_update_board_item(uuid,text,text,uuid,date,text),public.wm_board_bulk_mutate(uuid,text,jsonb) TO authenticated; NOTIFY pgrst,'reload schema';");
+assert.equal(sqlValue("SELECT md5(coalesce(string_agg(id::text||':'||payload::text,',' ORDER BY id),'')) FROM public.work_board_events;"),beforeHistory);
+await new Promise(resolve=>setTimeout(resolve,500));
+const expectedHistoryGroup=sqlValue('SELECT title FROM public.work_board_groups WHERE id='+uuid(groupId)+';');
+const historyItem=randomUUID(),otherHistoryItem=randomUUID(),textCol=randomUUID(),checkCol=randomUUID(),numCol=randomUUID(),dropCol=randomUUID(),timeCol=randomUUID(),statusCol=randomUUID();
+psql(["INSERT INTO public.work_board_items(id,board_id,group_id,title,status,notes) VALUES ("+uuid(historyItem)+","+uuid(boardId)+","+uuid(groupId)+",'Historical fixture','todo','original notes'),("+uuid(otherHistoryItem)+","+uuid(boardId)+","+uuid(groupId)+",'Other history fixture','done','other notes');",
+ ...[[textCol,'text','Notes test','{}'],[checkCol,'checkbox','Flag test','{}'],[numCol,'number','Precision test','{}'],[dropCol,'dropdown','Labels test','{"options":[{"id":"alpha","label":"Alpha"},{"id":"beta","label":"Beta"}]}'],[timeCol,'timeline','Timeline test','{}'],[statusCol,'status','Status','{"labels":[{"id":"todo","name":"To do","active":true},{"id":"done","name":"Done","active":true}]}']].map(([id,type,label,config])=>"INSERT INTO public.work_board_columns(id,board_id,name,data_type,system_key,column_key,config) VALUES ("+uuid(id)+","+uuid(boardId)+","+quote(label)+","+quote(type)+","+(id===statusCol?"'status'":"NULL")+","+quote('m10b1:'+id)+","+quote(config)+"::jsonb);"),
+ ...[[textCol,'"Original value"'],[checkCol,'false'],[numCol,'9007199254740993'],[dropCol,'["alpha"]'],[timeCol,'{"start":"2026-12-01","end":"2026-12-02"}']].map(([id,value])=>"INSERT INTO public.work_board_item_values(item_id,column_id,value) VALUES("+uuid(historyItem)+","+uuid(id)+","+quote(value)+"::jsonb);"),
+ "INSERT INTO public.work_board_events(board_id,actor_id,event_type,message,entity_type,entity_id,payload) VALUES ("+uuid(boardId)+","+uuid(signs.owner.id)+",'item.cell_updated','Historical metadata only','item',"+quote(historyItem)+",'{\"column_name\":\"Notes test\"}'),("+uuid(boardId)+","+uuid(signs.owner.id)+",'item.cell_updated','Previously recorded pair','item',"+quote(historyItem)+",'{\"column_name\":\"Precision test\",\"activity_change\":{\"before\":null,\"after\":1.12345678901234567890123456789}}'),("+uuid(boardId)+","+uuid(signs.owner.id)+",'item.cell_updated','Partial historical payload','item',"+quote(historyItem)+",'{\"column_name\":\"Notes test\",\"activity_change\":{\"after\":\"one side only\"}}'),("+uuid(boardId)+","+uuid(signs.owner.id)+",'items.bulk_status','Legacy bulk action','board',"+quote(boardId)+",jsonb_build_object('item_ids',jsonb_build_array("+quote(historyItem)+")));"
+].join('\n'));
+const historyStart=Number(sqlValue("SELECT count(*) FROM public.work_board_events WHERE board_id="+uuid(boardId)+";"));
+const casCell=(actor,column,value,expected)=>actor.rpc('wm_set_board_cell_if_current',{p_item_id:historyItem,p_column_id:column,p_value:value,p_expected_value:expected},{retryUnauthorized:false});
+await casCell(owner,null,'  Changed title  ','Historical fixture');
+await assert.rejects(casCell(owner,null,'stale','Historical fixture'),e=>e.code==='PT409');
+await assert.rejects(casCell(viewer,null,'Forbidden','Changed title'),e=>e.code==='42501');
+await casCell(owner,textCol,'  Normalized text  ','Original value');
+await casCell(owner,checkCol,null,false);
+await casCell(owner,dropCol,['Beta','Beta'],['alpha']);
+await casCell(owner,timeCol,{start:'2026-12-03',end:'2026-12-05'},{start:'2026-12-01',end:'2026-12-02'});
+await owner.rpc('wm_set_board_cell',{p_item_id:historyItem,p_column_id:numCol,p_value:3.25},{retryUnauthorized:false});
+await owner.rpc('wm_update_board_item',{p_item_id:historyItem,p_title:'Changed title',p_status:'todo',p_assignee_id:signs.viewer.id,p_due_date:'2026-12-31',p_notes:'new notes'},{retryUnauthorized:false});
+const statusRows=[historyItem,otherHistoryItem].map(id=>({id,expected_updated_at:sqlValue("SELECT updated_at::text FROM public.work_board_items WHERE id="+uuid(id)+";"),status:'done'}));
+const bulkHistory=await owner.rpc('wm_board_bulk_mutate',{p_board_id:boardId,p_action:'status',p_rows:statusRows},{retryUnauthorized:false});
+assert.equal(bulkHistory.applied,2);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_events WHERE board_id="+uuid(boardId)+";"))-historyStart,8,'Six cell writes, one item edit, one atomic bulk audit only');
+const history=await loadItemWorkspace(viewer,boardId,historyItem);
+const changedTitle=history.activity.find(event=>event.change?.after==='Changed title');
+assert.deepEqual({before:changedTitle.change.before,after:changedTitle.change.after},{before:'Historical fixture',after:'Changed title'});
+assert.equal(changedTitle.groupName,expectedHistoryGroup);
+assert.equal(history.activity.find(event=>event.change?.after==='Normalized text').change.before,'Original value');
+const checkboxHistory=history.activity.find(event=>event.columnName==='Flag test');assert.equal(checkboxHistory.change.before,false);assert.equal(checkboxHistory.change.after,null);
+const dropdownHistory=history.activity.find(event=>event.columnName==='Labels test');assert.deepEqual(dropdownHistory.change.after,['beta']);assert.deepEqual(dropdownHistory.change.before,['alpha']);
+const timelineHistory=history.activity.find(event=>event.columnName==='Timeline test');assert.deepEqual(timelineHistory.change.after,{start:'2026-12-03',end:'2026-12-05'});
+const precisionHistory=history.activity.find(event=>event.columnName==='Precision test'&&event.change?.after===3.25);assert.equal(precisionHistory.change.beforeJson,'9007199254740993');
+const fullHistory=history.activity.find(event=>event.eventType==='item.updated');assert.equal(fullHistory.change.before.Notes,'original notes');assert.equal(fullHistory.change.after.Notes,'new notes');assert.equal(Object.hasOwn(fullHistory.change.after,'Item'),false);
+const statusHistory=history.activity.find(event=>event.message==='Bulk status action recorded'&&event.change);assert.deepEqual({before:statusHistory.change.before,after:statusHistory.change.after},{before:'todo',after:'done'});
+const otherHistory=await loadItemWorkspace(viewer,boardId,otherHistoryItem);const otherBulk=otherHistory.activity.find(event=>event.message==='Bulk status action recorded');assert.equal(otherBulk.id,statusHistory.id);assert.equal(otherBulk.change.before,'done');assert.equal(otherBulk.change.after,'done');
+assert.equal(history.activity.find(event=>event.message==='Historical metadata only').change,undefined);
+assert.equal(history.activity.find(event=>event.message==='Partial historical payload').change,undefined);
+assert.equal(history.activity.find(event=>event.message==='Previously recorded pair').change.afterJson,'1.12345678901234567890123456789');
+assert.equal(history.activity.filter(event=>event.message==='Bulk status action recorded'&&!event.change).length,1);
+assert.ok(!JSON.stringify(history).includes(otherHistoryItem));
+await assert.rejects(loadItemWorkspace(viewer,nativeBoard,historyItem),e=>e.code==='42501');
+assert.equal(sqlValue("SELECT has_function_privilege('anon','public.wm_set_board_cell_if_current(uuid,uuid,jsonb,jsonb)','EXECUTE');"),'f');
+console.log('BOARD_ACTIVITY_HISTORY_SQL_PASS '+JSON.stringify({historyUnchanged:true,normalizedValues:true,nullVsFalse:true,exactCanonicalNumber:true,legacyMissing:true,partialMissing:true,bulkOneAudit:true,fullItemChangedOnly:true,viewerReadOnly:true,conflictsNoAudit:true,scopeIsolated:true}));
+const historyBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(historyBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
+   await page.locator('[data-action="board-item-detail"][data-id="'+historyItem+'"]').click();
+   const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Activity Log',exact:true}).click();
+   const event=drawer.getByLabel('Event',{exact:true});await event.waitFor();
+   await event.selectOption('item.cell_updated');await drawer.getByRole('searchbox',{name:'Search activity'}).fill('Precision test');
+   const content=drawer.locator('.bu-activity-list li').filter({hasText:'Item column updated'});await content.getByRole('group',{name:'Recorded value change'}).waitFor();
+   assert.match(await content.locator('code').first().textContent(),/9007199254740993/);
+   await drawer.getByRole('searchbox',{name:'Search activity'}).fill('Historical metadata only');await drawer.getByText('Previous/new value not recorded',{exact:true}).waitFor();
+   assert.match(await drawer.getByLabel('Event',{exact:true}).locator('option:checked').textContent(),/\(1\)/);
+   const historyDownload=page.waitForEvent('download');await drawer.getByRole('button',{name:'Export to Excel'}).click();
+   const xml=strFromU8(unzipSync(new Uint8Array(await readFile(await (await historyDownload).path())))['xl/worksheets/sheet1.xml']);
+   assert.match(xml,/Not recorded/);assert.doesNotMatch(xml,/9007199254740993/);
+   assert.equal(calls.filter(x=>x==='wm_board_item_workspace_v2').length,1,'No per-filter or per-event network requests');
+   assert.ok(await drawer.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+   console.log('BOARD_ACTIVITY_HISTORY_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,exactCanonical:true,unrecorded:true,countedFilter:true,excelMissing:true,oneRead:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await historyBrowser.close();}

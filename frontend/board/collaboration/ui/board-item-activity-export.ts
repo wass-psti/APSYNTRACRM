@@ -2,7 +2,7 @@
  * Uses the project's existing fflate dependency, with all cells inline strings.
  */
 import {strToU8,zipSync} from "fflate";
-import {columnChanges,newestActivityFirst,type ItemWorkspaceEvent} from "./board-item-activity-log.ts";
+import {columnChanges,newestActivityFirst,recordedActivityValues,type ItemWorkspaceEvent} from "./board-item-activity-log.ts";
 
 export const activityXlsxMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const xml = (value:string) => value
@@ -14,10 +14,12 @@ const xml = (value:string) => value
 
 export function activityExportRows(events: ItemWorkspaceEvent[]): string[][] {
   return [
-    ["Timestamp (source)","Person","Column","Change","Event ID"],
-    ...columnChanges(events).sort(newestActivityFirst).map(event => [
-      event.createdAt,event.actorName,event.columnName ?? "",event.message || event.eventType,event.id,
-    ]),
+    ["Timestamp (source)","Person","Column","Change","Event ID","Previous value (JSON)","New value (JSON)","Value recording"],
+    ...columnChanges(events).sort(newestActivityFirst).map(event => {
+      const values=recordedActivityValues(event);
+      return [event.createdAt,event.actorName,event.columnName ?? "",event.message || event.eventType,event.id,
+        values?.before??"",values?.after??"",values?"Recorded":"Not recorded"];
+    }),
   ];
 }
 export function activityWorkbook(events: ItemWorkspaceEvent[]): Uint8Array {
@@ -33,8 +35,8 @@ export function activityWorkbook(events: ItemWorkspaceEvent[]): Uint8Array {
   const header = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const sheet = header+'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+
-    '<cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="3" width="24" customWidth="1"/><col min="4" max="4" width="44" customWidth="1"/><col min="5" max="5" width="24" customWidth="1"/></cols>'+
-    '<sheetData>'+sheetRows+'</sheetData><autoFilter ref="A1:E'+rows.length+'"/></worksheet>';
+    '<cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="3" width="24" customWidth="1"/><col min="4" max="4" width="44" customWidth="1"/><col min="5" max="5" width="24" customWidth="1"/><col min="6" max="7" width="42" customWidth="1"/><col min="8" max="8" width="20" customWidth="1"/></cols>'+
+    '<sheetData>'+sheetRows+'</sheetData><autoFilter ref="A1:H'+rows.length+'"/></worksheet>';
   return zipSync({
     "[Content_Types].xml":strToU8(header+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
     "_rels/.rels":strToU8(header+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
