@@ -1139,10 +1139,10 @@ CREATE TABLE IF NOT EXISTS private.apsyntra_org_team_members(workspace_id uuid N
 -- The earlier fixture logger captured only action/entity_id in private.fixture_events.
 -- For M6 use the already-created production-shaped audit table to assert the exact reply identity.
 CREATE OR REPLACE FUNCTION public.work_board_log(bid uuid,event text,label text,kind text,entity_id text,details jsonb) RETURNS void
- LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path='' AS $
+ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path='' AS $m6_fixture_audit$
  INSERT INTO public.work_board_events(board_id,actor_id,event_type,message,entity_type,entity_id,payload)
  VALUES(bid,auth.uid(),event,left(coalesce(label,''),500),kind,entity_id,coalesce(details,'{}'::jsonb))
-$;
+$m6_fixture_audit$;
 `+m6SQL+"\nNOTIFY pgrst, 'reload schema';");
 await new Promise(resolve=>setTimeout(resolve,500));
 const {postRichReply,loadRichReplyThread,findReplyMentionChoices}=await import('../frontend/board/collaboration/board-update-replies.js');
