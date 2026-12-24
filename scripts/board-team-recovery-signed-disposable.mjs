@@ -1685,16 +1685,30 @@ try{
    await card.getByText('Reply scheduled.',{exact:true}).waitFor();
    assert.equal(calls.filter(x=>x==='wm_board_update_reply_schedule_v1').length,1);
    await drawer.getByRole('button',{name:'Scheduled & reminders'}).click();
-   const row=drawer.locator('.bu-schedule-list li').filter({hasText:label}).first();
+   const row=drawer.locator('.bu-schedule-list > ul > li').filter({hasText:label}).first();
    await row.waitFor();assert.match(await row.innerText(),/Scheduled reply/);
    const downloadEvent=page.waitForEvent('download');await row.getByRole('button',{name:'Download '+filename}).click();
    assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m7Text));
    await row.getByRole('button',{name:'Edit schedule'}).click();
-   const richReply=row.getByRole('textbox',{name:'Write a formatted reply',exact:true});
-   await richReply.waitFor();
-   await richReply.fill(label+' edited');
+   // This reply was scheduled from the plain composer, so the persisted
+   // schedule initially uses a textarea. Explicitly exercise conversion to
+   // the rich reply editor before editing; retain its uploaded attachment.
+   const form=row.getByRole('form',{name:'Edit scheduled action'});
+   try {
+    await form.waitFor({timeout:5000});
+    await form.locator('textarea').waitFor({timeout:5000});
+    assert.equal(await form.locator('textarea').inputValue(),label);
+    await form.getByRole('button',{name:'Format scheduled reply',exact:true}).click();
+    const richReply=form.getByRole('textbox',{name:'Write a formatted reply',exact:true});
+    await richReply.waitFor({timeout:5000});
+    assert.equal((await richReply.innerText()).trim(),label);
+    await richReply.fill(label+' edited');
+   } catch(error) {
+    console.log('BOARD_SCHEDULED_REPLY_EDIT_DIAGNOSTIC '+JSON.stringify(await drawer.evaluate(el=>[...el.querySelectorAll('.bu-schedule-form')].map(form=>({text:form.innerText,fields:[...form.querySelectorAll('textarea,[contenteditable=true],input')].map(field=>({tag:field.tagName,label:field.getAttribute('aria-label'),value:field.value??field.textContent}))})))));
+    throw error;
+   }
    await row.getByRole('button',{name:'Save schedule'}).click();
-   const edited=drawer.locator('.bu-schedule-list li').filter({hasText:label+' edited'}).first();
+   const edited=drawer.locator('.bu-schedule-list > ul > li').filter({hasText:label+' edited'}).first();
    await edited.getByRole('button',{name:'Edit schedule'}).waitFor();
    const editedDownload=page.waitForEvent('download');
    await edited.getByRole('button',{name:'Download '+filename}).click();
