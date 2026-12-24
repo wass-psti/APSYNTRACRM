@@ -65,6 +65,16 @@ function RecordMap({ row, screen, model }) {
     h(LogMap, { available: model.available, enabled: screen.mapEnabled, theme: screen.mapTheme || "map" }) :
     div("tt-map-empty", "Precise GPS maps require a privileged signed session.");
 }
+/** CP-TT-HOLIDAYS-01: the holiday a log falls on. */
+function HolidayCard({ row }) {
+  const holiday = row.holiday;
+  if (!holiday) return null;
+  return h("section", { className: "tt-record-card", "data-tt-holiday": "" },
+    div("tt-record-card-head", h("h4", null, "Holiday"),
+      h("span", { className: "tt-record-chip tt-record-chip-" + (holiday.tone === "regular" ? "red" : holiday.tone === "special" ? "amber" : "neutral") }, holiday.label)),
+    h("p", { className: "tt-record-manual-by" }, h("strong", null, holiday.name)),
+    h("p", { className: "tt-record-disclaimer" }, (holiday.local ? "Local holiday · " + holiday.basis : "National holiday") + ". Shown for HR records; hours and pay are not changed here."));
+}
 /** CP-TT-CLOCKOUT-CONFIRM-01: when the employee really clocked out after an automatic closure. */
 function ClockOutConfirmCard({ row }) {
   const view = clockOutConfirmView(row);
@@ -137,6 +147,7 @@ export function LogRecordDetails({ row, screen, modal = false }) {
         div("tt-record-card-head", h("h4", null, "Shift"), h("span", null, logRowDate(row.clockIn))),
         div("tt-record-timeline", div("", h("small", null, "Clock in"), h("strong", null, phtTime(row.clockIn))), h("div", { className: "tt-record-track", "aria-hidden": true }), div("", h("small", null, "Clock out"), h("strong", null, active ? "Active" : phtTime(row.clockOut)))),
         div("tt-record-metrics", div("", h("small", null, duration), h("strong", null, durationLabel(elapsed))), div("tt-record-credit", h("small", null, "Credited hours"), h("strong", null, credit)))),
+      h(HolidayCard, { row }),
       h(ClockOutConfirmCard, { row }),
       h(HoursCard, { row, otDays }),
       h(OvertimeCard, { day: otDay }),

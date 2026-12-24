@@ -14,6 +14,7 @@ import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js
 import {paidStartCreditedMs,TT_SHIFT_CHANGE_MARK} from './apps/TimeTracker/time-tracker-policy.js';
 import {timeTrackerArrivalCutoffMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {clockOutConfirmPrompt} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
+import {renderTimeTrackerHolidayManager} from './apps/TimeTracker/time-tracker-holidays.js';
 import {renderTimeTrackerOverview,projectTimeTrackerOverview,mergeTimeTrackerOjtOverview} from './time-tracker-overview.js';
 import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave} from './time-tracker-log.js';
 import {renderTimeTrackerReports} from './time-tracker-reports.js';
@@ -873,7 +874,7 @@ export function renderTimeTrackerNative({
  logGpsEligible=false,logGpsData=null,logGpsBusy=false,logGpsError='',logGpsErrorRecordId='',logExpandedRecordIds=[],mapEnabled=false,mapTheme='map',gpsEligible=false,gpsData=null,gpsView='map',gpsFilters={},gpsBusy=false,gpsError='',geofence=null,geofenceDraft={},geofenceAssignDraft={},geofenceBusy=false,geofenceError='',geofenceSuccess='',
  adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminSelectedIds=[],adminEditor=null,adminDeleteConfirm=null,adminBusy=false,adminError='',adminSuccess='',
  ojtSelected=null,ojtAttendance=null,ojtBusy=false,ojtPending=false,ojtError='',ojtSuccess='',
- ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false,reportLeave=null
+ ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false,reportLeave=null,holidayManager=null
 }={}){
  const sharedOjt=result?.status==='VERIFIED_READ'&&['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(result.ojtRoster?.mode);
  const ojtMode=sharedOjt&&result.ojtRoster.mode==='SHARED_LOGIN';
@@ -979,6 +980,8 @@ export function renderTimeTrackerNative({
   scope:result.sharedRead?.log?.scope||result.log?.scope||'OWN_ATTENDANCE_ONLY',
   month:calendarMonth,selectedDay:calendarSelectedDay,now,busy
  });
+  // CP-TT-HOLIDAYS-01: HR keeps the holiday list from the Calendar.
+  if(holidayManager?.open)html+=renderTimeTrackerHolidayManager(result.holidays,holidayManager);
  }
  if(selected==='team')html+=renderTimeTrackerTeam({
   directory:teamDirectory,access:{...result.access,bootstrapTeamEligible:teamEligible===true},

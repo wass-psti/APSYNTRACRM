@@ -3955,6 +3955,13 @@
       "file": "20261225110000_board_mentions_all_employees.sql",
       "bytes": 1439,
       "sha256": "2b5c0fe584ed3c1b0e038063442f0fb117d76f4ffaa485f71ea3d4982b31c361"
+    },
+    {
+      "version": "20261225150000",
+      "name": "cp_tt_holidays_01",
+      "file": "20261225150000_cp_tt_holidays_01.sql",
+      "bytes": 15641,
+      "sha256": "f04cbabda81021c2ec34d9b3ee7a17d451b89ad93ce80890dfe617888ca2076a"
     }
   ],
   "applied_only": [

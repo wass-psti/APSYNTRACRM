@@ -8,6 +8,7 @@ import {formatTimeTrackerClock as clock,formatTimeTrackerDateTime} from './time-
 import {classifyTimeTrackerMonitor,formatMonitorDuration,summarizeTimeTrackerMonitorHistory} from './time-tracker-monitor.js';
 import {memberAvatarContent} from './member-avatars.js';
 import {timeTrackerLogRowsForSnapshot,timeTrackerLogHours,timeTrackerLogOtDays} from './time-tracker-log.js';
+import {TT_HOLIDAY_KINDS,timeTrackerHolidayTitle} from './apps/TimeTracker/time-tracker-holidays.js';
 import {timeTrackerSortHeader,timeTrackerSortIconMarkup} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {timeTrackerReportLeaveRows,timeTrackerReportLeaveHours,timeTrackerReportLeaveLabel} from './apps/TimeTracker/time-tracker-report-leave.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -130,6 +131,23 @@ function reportDateHeader(order){
  return {ariaSort:s.ariaSort,html:'<button type="button" class="tt-sort-header" data-action="tt-report-sort-toggle" title="'+esc(s.title)+'">'+
   '<span>Date</span>'+timeTrackerSortIconMarkup(order)+'<span class="tt-sr-only">, '+esc(s.hint)+'</span></button>'};
 }
+/** CP-TT-HOLIDAYS-01: holiday indicator chip (regular red, special amber, special working grey). */
+const holidayChip=h=>h?' <span class="ttr-chip ttr-holiday-'+h.tone+'" title="'+esc(timeTrackerHolidayTitle(h))+'">'+esc(h.short)+'</span>':'';
+/** Days each employee worked on a holiday, by type, for HR. Indicator only; pay is not computed. */
+function holidayWorkPanel(rows){
+ const people=new Map();
+ for(const r of rows){
+  if(!r.holiday||!r.ownerId)continue;
+  const p=people.get(r.ownerId)||{name:r.name||'Signed member',row:r,regular:new Set(),special:new Set(),working:new Set()};
+  p[r.holiday.tone].add(r.holiday.day);people.set(r.ownerId,p);
+ }
+ if(!people.size)return '';
+ const list=[...people.values()].sort((a,b)=>a.name.localeCompare(b.name));
+ const n=set=>set.size?String(set.size):'—';
+ return panel('Worked on holidays',table(['Employee','Regular holiday','Special non-working','Special working'],
+  list.map(p=>[avatar(p.name,p.row),esc(n(p.regular)),esc(n(p.special)),esc(n(p.working))])),
+  '<span>Days, Philippine calendar · for HR payroll review</span>');
+}
 export function renderReferenceReports(snapshot,now,period,filters={},busy=false,leave=null){
  // CP-TT-REPORTS-LEAVE-41: approved leave joins the attendance rows (9h regular when paid).
  const attendance=rowsOf(snapshot),leaveRows=timeTrackerReportLeaveRows(leave?.data,attendance);
@@ -169,24 +187,26 @@ export function renderReferenceReports(snapshot,now,period,filters={},busy=false
  '<section class="ttr-panel ttr-report-records" aria-label="Attendance records">'+table(['Employee',reportDateHeader(filters.sort),'Clock in','Clock out','Regular','OT','Total','Status'],rs.map(r=>{
   if(r.leave)return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn))),'<span class="ttr-muted">On leave</span>','—',esc(cell(r,'regularMs')),esc(cell(r,'overtimeMs')),'<strong>'+esc(cell(r,'totalMs'))+'</strong>',chip(timeTrackerReportLeaveLabel(r),r.leave.conflict?'warn':r.leave.paid?'leave':'neutral')];
   const status=r.status==='Active'?'Active':r.classification==='On time'?'On time':r.classification==='Late'?'Late':r.status||'Unknown';
-  return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn))),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),esc(cell(r,'regularMs')),esc(cell(r,'overtimeMs')),'<strong>'+esc(cell(r,'totalMs'))+'</strong>',chip(status,status==='On time'?'good':status==='Late'?'warn':'neutral')];
+  return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn)))+holidayChip(r.holiday),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),esc(cell(r,'regularMs')),esc(cell(r,'overtimeMs')),'<strong>'+esc(cell(r,'totalMs'))+'</strong>',chip(status,status==='On time'?'good':status==='Late'?'warn':'neutral')];
  }))+'<p class="ttr-note">'+work.length+' matching sessions'+(leaveShown.length?' · '+leaveShown.length+' leave day'+(leaveShown.length===1?'':'s'):'')+' · Philippine Time</p></section>'+
- '<p class="ttr-note">Regular and OT follow the Log: OT is paid overtime (approved request, minus the 30-minute break at 4 hours or more); Regular is the rest of the day. Active sessions are not counted until they close. Approved leave with pay counts as a 9-hour regular shift per working day; without pay counts 0; a leave day with a clock-in is flagged for HR and counts 0 leave hours.'+(leave&&!leave.data?' <strong>'+esc(leave.error?'Leave could not be loaded; totals exclude leave.':'Loading approved leave…')+'</strong>':'')+' CSV uses the same filters and columns.</p>';
+ holidayWorkPanel(work)+'<p class="ttr-note">Regular and OT follow the Log: OT is paid overtime (approved request, minus the 30-minute break at 4 hours or more); Regular is the rest of the day. Active sessions are not counted until they close. Approved leave with pay counts as a 9-hour regular shift per working day; without pay counts 0; a leave day with a clock-in is flagged for HR and counts 0 leave hours.'+(leave&&!leave.data?' <strong>'+esc(leave.error?'Leave could not be loaded; totals exclude leave.':'Loading approved leave…')+'</strong>':'')+' CSV uses the same filters and columns.</p>';
  return wrap('reports',body);
 }
 export function renderReferenceCalendar(snapshot,now,month,selectedDay){
  const today=manilaDay(now),m=/^\d{4}-(0[1-9]|1[0-2])$/.test(month)?month:today.slice(0,7);
- const data=timeTrackerCalendarData(rowsOf(snapshot),m,now),name=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(dayMs(m+'-01')));
+ const data=timeTrackerCalendarData(rowsOf(snapshot),m,now,snapshot?.holidays),name=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(dayMs(m+'-01')));
  const offset=new Date(dayMs(m+'-01')).getUTCDay(),count=Math.ceil((offset+data.days)/7)*7;
- const holidays=new Map(data.holidays.map(h=>[h.day,h.name]));
+ // CP-TT-HOLIDAYS-01: several entries can share a day (national and an office).
+ const holidays=new Map();
+ for(const h of data.holidays)holidays.set(h.day,(holidays.has(h.day)?holidays.get(h.day)+' · ':'')+h.name+(h.siteName?' ('+h.siteName+')':''));
  const ot=otRows(snapshot,m+'-01',m+'-'+String(data.days).padStart(2,'0'));
  const grid=Array.from({length:count},(_,i)=>{const d=dayAt(m+'-01',i-offset),entry=data.entries.find(x=>x.day===d);if(!entry)return '<div class="ttr-day ttr-day-out">'+Number(d.slice(8))+'</div>';const holiday=holidays.get(d),requests=ot?.filter(r=>r.date===d)||[];return '<button type="button" class="ttr-day'+(d===today?' ttr-day-today':'')+'" data-action="tt-calendar-day" data-day="'+d+'" aria-pressed="'+(d===selectedDay)+'"><span>'+Number(d.slice(8))+'</span>'+(entry.people?chip(entry.people+' present','good'):'')+(holiday?'<span class="ttr-holiday">'+esc(holiday)+'</span>':'')+(requests.length?chip(requests.length+' approved OT','warn'):'')+'</button>';}).join('');
  const selected=data.entries.find(x=>x.day===selectedDay);
  const body=header('Calendar','Attendance, approved overtime and verified holidays.',refresh())+
- metrics([['Day coverage',data.coverage===null?'—':data.coverage+'%','Days with recorded attendance'],['Leave days','—','Leave data unavailable'],['Approved overtime',otText(ot),'This month'],['Holidays',data.holidays.length,'Verified national dates']])+
+ metrics([['Day coverage',data.coverage===null?'—':data.coverage+'%','Days with recorded attendance'],['Leave days','—','Leave data unavailable'],['Approved overtime',otText(ot),'This month'],['Holidays',data.holidays.length,snapshot?.holidays?.source==='server'?'National and office holidays':'Verified national dates']])+
  '<section class="ttr-panel ttr-calendar"><header><div class="ttr-calendar-nav">'+btn('‹','tt-calendar-prev','aria-label="Previous month"')+'<h3>'+esc(name)+'</h3>'+btn('›','tt-calendar-next','aria-label="Next month"')+btn('Today','tt-calendar-today')+'</div><div>'+chip('Attendance','good')+' '+chip('Overtime','warn')+' '+chip('Holiday')+'</div></header><div class="ttr-calendar-scroll"><div class="ttr-weekdays">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<span>'+d+'</span>').join('')+'</div><div class="ttr-calendar-grid">'+grid+'</div></div></section>'+
  (selected?panel('Attendance for '+dayLabel(selected.day),table(['Employee','Clock in','Status'],selected.records.map(r=>[avatar(r.name,r),esc(clock(r.clockIn)),esc(r.status)]))):'');
- return wrap('calendar',body+'<div class="ttr-grid">'+panel('Attendance by weekday',bars(data.byWeekday.map(x=>({label:x.name.slice(0,3),value:x.count}))))+panel('Verified holidays',table(['Date','Holiday'],data.holidays.map(x=>[esc(x.day),esc(x.name)])))+'</div>'+panel('Daily attendance trend',table(['Date','Sessions','Employees'],data.entries.filter(x=>x.count).map(x=>[esc(x.day),esc(x.count),esc(x.people)]))));
+ return wrap('calendar',body+'<div class="ttr-grid">'+panel('Attendance by weekday',bars(data.byWeekday.map(x=>({label:x.name.slice(0,3),value:x.count}))))+panel('Holidays',table(['Date','Holiday','Type','Applies to'],data.holidays.map(x=>[esc(x.day),esc(x.name),holidayChip({tone:TT_HOLIDAY_KINDS[x.kind]?.tone||(x.type==='regular'?'regular':x.type==='working'?'working':'special'),short:TT_HOLIDAY_KINDS[x.kind]?.short||(x.type==='regular'?'Regular holiday':x.type==='working'?'Special working':'Special non-working'),name:x.name,label:'',basis:'',all:[]}),esc(x.siteName||'National')])),snapshot?.holidays?.canManage?btn('Manage holidays','tt-holiday-manage'):'')+'</div>'+panel('Daily attendance trend',table(['Date','Sessions','Employees'],data.entries.filter(x=>x.count).map(x=>[esc(x.day),esc(x.count),esc(x.people)]))));
 }
 export function renderReferenceHours(snapshot,now,weekOffset,month,selectedDay){
  const model=timeTrackerMyHoursData({records:snapshot.records||[],userId:snapshot.access.userId,weekOffset,month,at:now});

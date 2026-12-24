@@ -13,6 +13,7 @@ import { isTimeTrackerFieldLocation } from "../../../../time-tracker-offsite-not
 import { timeTrackerReportLeaveLabel } from "../../time-tracker-report-leave.js";
 import { formatTimeTrackerDurationMs } from "../../../../time-tracker-duration-format.js";
 import { clockOutConfirmView } from "../../time-tracker-clockout-confirm.js";
+import { timeTrackerHolidayTitle } from "../../time-tracker-holidays.js";
 import { timeTrackerSortHeader } from "../../time-tracker-sort-preference.js";
 
 const actionButton = (label, action, props = {}, ...children) =>
@@ -183,7 +184,8 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
         h("summary", { className: "tt-log-row-summary", "data-action": "tt-log-open-detail", "data-record-id": row.id, "aria-haspopup": "dialog", "aria-label": "Open attendance details for " + person },
           h("span", { className: "tt-log-row-clock", title: phtDate(row.clockIn) },
             h("strong", null, logRowTime(row.clockIn)), (row.location === "Offsite (Home)" || isTimeTrackerFieldLocation(row.location)) && row.workNote && h("span", { className: "tt-log-work-plan", title: row.workNote }, row.workNote),
-            row.manualEntry && h("span", { className: "tt-log-manual-badge", title: "Manual entry · " + timeTrackerManualEntryBy(row.manualEntry) + (row.manualEntry.reason ? " · " + row.manualEntry.reason : "") }, "Manual · " + row.manualEntry.addedByName)),
+            row.manualEntry && h("span", { className: "tt-log-manual-badge", title: "Manual entry · " + timeTrackerManualEntryBy(row.manualEntry) + (row.manualEntry.reason ? " · " + row.manualEntry.reason : "") }, "Manual · " + row.manualEntry.addedByName),
+            row.holiday && h("span", { className: "tt-log-manual-badge tt-log-holiday tt-log-holiday-" + row.holiday.tone, title: timeTrackerHolidayTitle(row.holiday) }, row.holiday.short)),
           h("span", { className: "tt-log-row-person" }, h(LogAvatar, { row }), h("strong", { title: person }, person), h("small", { className: "tt-log-row-date" }, logRowDate(row.clockIn))),
           h("span", { className: "tt-log-row-location", title: location }, locationLabel(location)),
           h("span", { className: "tt-log-row-department", title: row.isOjt ? "OJT intern · Shared login" : department }, department),
