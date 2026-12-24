@@ -80,6 +80,13 @@ docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
  -c "do \$\$ begin if (select last_value from private.fueltrans_ticket_number_counters where client_code='UNIOIL' and ticket_year=$CURRENT_PHT_YEAR) <> 37 then raise exception 'UNIOIL high-water seed failed'; end if; if (select last_value from private.fueltrans_ticket_number_counters where client_code='ARAMCO' and ticket_year=$CURRENT_PHT_YEAR) <> 12 then raise exception 'ARAMCO high-water seed failed'; end if; if (select ticket_number from public.fueltrans_tickets where id='cpft06-seed-legacy') <> 'FTS-2026-00001' then raise exception 'legacy ticket number was changed'; end if; if not (select relrowsecurity from pg_class where oid='private.fueltrans_ticket_number_counters'::regclass) then raise exception 'counter RLS is not enabled'; end if; if has_table_privilege('authenticated','private.fueltrans_ticket_number_counters','SELECT') or has_table_privilege('authenticated','private.fueltrans_ticket_number_counters','INSERT') then raise exception 'authenticated role can access private counters'; end if; if has_function_privilege('authenticated','private.fueltrans_assign_ticket_number()','EXECUTE') then raise exception 'authenticated role can execute trigger function directly'; end if; end \$\$"
 echo 'FUELTRANS_M7_NUMBERING_MIGRATION_AND_LEGACY_PRESERVATION PASS'
 
+# Reproduce the existing production ticket-number preview API in the same
+# disposable stack. Keep the allocator, auth and browser regression unchanged.
+docker cp "$ROOT/supabase/migrations/20261224123000_cp_ft_next_ticket_number_preview.sql" "$DB:/tmp/fueltrans-ticket-preview.sql"
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
+ -f /tmp/fueltrans-ticket-preview.sql
+echo 'FUELTRANS_NEXT_TICKET_NUMBER_PREVIEW_MIGRATION PASS'
+
 # CP-FT-STATION-SELECT-27: the browser flow reads the existing Station Manager
 # registry. Apply its already-deployed migration in this isolated disposable DB
 # so PostgREST exposes fueltrans_station_list_v1 during browser acceptance.
