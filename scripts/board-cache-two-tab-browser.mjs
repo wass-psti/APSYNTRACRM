@@ -483,7 +483,7 @@ async function run(){
      };
     })()`);
     assert.deepEqual(summary,{width,count:'Showing 1 of 5 Work Orders',
-     labels:['Status','Verified labor hours for this group'],labelFits:true,total:'7',
+     labels:['Status','Verified labor hours for this group'],labelFits:true,total:'Sum7',
      partialCount:'Showing 1 of 5 Work Orders',partialBlank:true,managedCount:'2 Tasks',
      managedUnchanged:true,longNameFits:true,scrollWorks:true,phoneScrolls:true,separateMenu:true,
      touchTarget:true,menuFits:true,colorsMatch:true,noPageOverflow:true},theme+' '+width+' collapsed group design');

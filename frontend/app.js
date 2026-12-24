@@ -2659,6 +2659,24 @@ function boardDropdownCell(value,definition){
   '<span class="mb140-tag" data-mb140-paint="'+e(chip.color)+'" title="'+e(chip.label)+'">'+
   e(chip.label)+'</span>').join('')+'</span>';
 }
+/* Column-type glyphs for empty cells. main dropped this table with the quick
+ * column picker it also fed; emptyBoardCell needs it, so it comes back here.
+ */
+const boardColumnGlyphs={
+ status:'<rect x="4" y="3" width="16" height="18" rx="2" fill="currentColor" stroke="none"/><path d="M7 8h10M7 12h10M7 16h7" stroke="#00c875" stroke-width="1.7"/>',
+ dropdown:'<rect x="3" y="7" width="18" height="10" rx="2" fill="currentColor" stroke="none"/><path d="M6 12h6m3-1 2 2 2-2" stroke="#00c875" stroke-width="1.5"/>',
+ text:'<path d="M5 5h14M12 5v14M8 19h8"/>',
+ date:'<rect x="4" y="5" width="16" height="15" rx="2" fill="currentColor" stroke="none"/><path d="M4 9h16" stroke="#9954d1"/><path d="M8 3v4m8-4v4"/>',
+ people:'<circle cx="12" cy="7" r="3.5" fill="currentColor" stroke="none"/><path d="M4 20v-2a8 8 0 0 1 16 0v2Z" fill="currentColor" stroke="none"/>',
+ number:'<g fill="currentColor" stroke="none" font-family="Arial,sans-serif" font-size="9" font-weight="600"><text x="3" y="10">1</text><text x="10" y="15">2</text><text x="16" y="21">3</text></g>',
+ files:'<rect x="4" y="4" width="12" height="15" rx="1" fill="currentColor" stroke="none"/><path d="M19 7v14H7"/><path d="M7 8h6M7 11h6" stroke="#ff7575"/>',
+ timeline:'<path d="M4 6h9M10 12h10M4 18h10" stroke-width="3"/>',
+ checkbox:'<rect x="3" y="3" width="18" height="18" rx="3" fill="currentColor" stroke="none"/><path d="m7 12 3 3 7-7" stroke="#fdab3d" stroke-width="2.2"/>',
+ formula:'<path d="M14 4h-2c-2 0-3 2-3 4L7 18c-.3 1-1 2-3 2M5 10h9m1 3 5 6m0-6-5 6"/>',
+ 'connect-boards':'<rect x="3" y="4" width="8" height="7" rx="1" fill="currentColor" stroke="none"/><rect x="13" y="13" width="8" height="7" rx="1" fill="currentColor" stroke="none"/><path d="M11 7h6v6M13 17H7v-6"/>',
+ 'monday-doc':'<rect x="5" y="3" width="14" height="18" rx="2" fill="currentColor" stroke="none"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#ff7575"/>',
+ accounts:'<circle cx="9" cy="12" r="6" fill="#72e1de" stroke="none"/><circle cx="15" cy="12" r="6" fill="#009e9e" stroke="none"/>',
+ contacts:'<circle cx="9" cy="12" r="6" fill="#72e1de" stroke="none"/><circle cx="15" cy="12" r="6" fill="#009e9e" stroke="none"/>'};
 /** monday marks an empty cell with a plus and the column type's own glyph.
  * Rendered always and revealed on hover or focus by CSS, so there is no
  * per-row JavaScript and no layout shift when it appears. */
@@ -15671,6 +15689,14 @@ async function action(name,button){
   break;
  }
  case 'team-item-id-settings':{const key=button.dataset.key;closeBoardColumnContext();await openTeamItemIdEditor(key);break;}
+ // Essential column settings, reached from the column header menu. Each opener
+ // re-reads the signed column and anchors to the header that opened it.
+ case 'board-column-essential-settings':{const key=button.dataset.key;const anchor=boardColumnMenuTrigger;
+  closeBoardColumnContext();openEssentialColumnSettings(key,anchor);break;}
+ case 'board-column-timeline-settings':{const key=button.dataset.key;const anchor=boardColumnMenuTrigger;
+  closeBoardColumnContext();openBoardTimelineSettings(key,anchor);break;}
+ case 'board-column-validation':{const key=button.dataset.key;const anchor=boardColumnMenuTrigger;
+  closeBoardColumnContext();openBoardColumnValidation(key,anchor);break;}
  case 'team-item-id-copy':{
   if(!usesTeamBoardDesign(state.board?.board,state.tab)||!teamGroupScope().current())break;
   const item=state.board.items.find(row=>row.id===button.dataset.id),col=cellColumn(state.board,button.dataset.key);
@@ -19554,55 +19580,7 @@ function openBoardColumnContext(trigger){
  const generated=cellColumn(state.board,key);
  const idSettings=state.boardManage&&usesTeamBoardDesign(state.board?.board,state.tab)&&(isItemId(generated)||itemIdCandidate(generated));
  const manageable=state.boardManage&&(key==='record'||editableCustom)&&!isItemId(generated);
- if(enhancedBoardSearch()&&state.tab==='items'){
-  const sortable=boardSearchColumns.some(c=>c.key===key),filterable=boardFilterColumns.some(c=>c.key===key),groupable=boardGroupingColumns.some(c=>c.key===key);
-  const hideable=!BOARD_REQUIRED_COLUMNS.includes(key)&&key!=='actions';
-  const canAdd=!!(state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,true)&&hideable);
-  const definition=cellColumn(state.board,key);const canDescribe=!!(editableCustom&&definition&&!definition.required&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,true));const type=definition?.data_type||'';const adoptItemId=!!(editableCustom&&itemIdCandidate(definition)&&canManuallyEditBoard(state.board?.board,true));
-  const tiles=['status','text','people','timeline','date','tags','number','item_id'].map(t=>{const entry=BOARD_STANDARD_COLUMN_CATALOG.find(x=>x.type===t);return boardQuickTypeTile(entry||{label:'Tags',icon:'#'},{disabled:!canAdd||!entry});}).join('');
-  const node=document.createElement('div');node.className='mb109-column-menu';node.id='board-header-context-menu';
-  node.innerHTML=renderColumnHeaderMenu({name,type,adoptItemId,canDescribe,sortable,sorted:boardSortKey===key,filterable,groupable,manageable,editableCustom:!!editableCustom,hideable,canAdd,tiles,summaryHidden:boardDisplay.hiddenSummaries?.includes(key),collapsed:boardDisplay.collapsedColumns?.includes(key)});
-  root.append(node);boardColumnMenuNode=node;boardColumnMenuTrigger=trigger;trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',node.id);trigger.classList.add('board-column-anchor-open');
-  boardColumnMenuCleanup=installColumnHeaderMenu(node,trigger,{close:()=>closeBoardColumnContext(),action:action=>{
-   if(!activeBoardLayout()?.columns.includes(key)||!enhancedBoardSearch())return;
-   if(action==='description'&&canDescribe){openBoardColumnDescription(key,trigger);return;}
-   if(action==='sort'&&sortable){applyHeaderSort(key);return;}
-   if(action==='filter'&&filterable){boardFilterMode='advanced';let g=boardFilters.groups[0];let ri=g.rules.findIndex(r=>!r.key);if(ri<0&&g.rules.length<20){boardFilters=updateFilters(boardFilters,{kind:'new',group:0},boardFilterColumns);ri=boardFilters.groups[0].rules.length-1;}if(ri>=0)boardFilters=updateFilters(boardFilters,{kind:'key',group:0,rule:ri,value:key},boardFilterColumns);render();reopenBoardFilter(null);return;}
-   if(action==='group'&&groupable&&!adoptItemId&&type!=='item_id'){boardGrouping={key,direction:'asc',showEmpty:false,scope:'column'};itemSelection.clear();state.inlineCell=null;render();return;}
-   if(action==='collapse'&&hideable){const keys=boardDisplay.collapsedColumns||[];boardDisplay={...boardDisplay,collapsedColumns:keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]};render();return;}
-   if(action==='summary'&&hideable&&!adoptItemId&&type!=='item_id'){const keys=boardDisplay.hiddenSummaries||[];boardDisplay={...boardDisplay,hiddenSummaries:keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]};render();return;}
-   if(action==='hide'&&hideable){persistBoardLayout(p=>({...p,hidden:[...new Set([...p.hidden,key])]}));render();return;}
-   if(action==='rename'&&manageable){if(key==='record')beginPrimaryHeaderEdit(trigger.closest('th')?.querySelector('.board-primary-label-button'));else beginBoardQuickColumnRename(key,trigger.closest('th[data-column-key]'));return;}
-   if((action==='adopt-item-id'&&adoptItemId)||(action==='configure'&&editableCustom&&type==='item_id')){openBoardItemIdSettings(key,trigger,action==='adopt-item-id');return;}
-   if(action==='configure'&&editableCustom&&type==='formula'){closeBoardColumnContext();openFormulaBuilder(key,trigger);return;}
-   // Essential columns open their own settings panel rather than the generic
-   // column modal, so the controls match what the cell picker offers.
-   if(action==='validation'&&editableCustom){
-    closeBoardColumnContext();
-    openBoardColumnValidation(key,trigger);
-    return;
-   }
-   if(action==='configure'&&editableCustom&&type==='timeline'){
-    closeBoardColumnContext();
-    openBoardTimelineSettings(key,trigger);
-    return;
-   }
-   if((action==='duplicate-bare'||action==='duplicate-values')&&editableCustom){
-    closeBoardColumnContext();
-    void duplicateBoardColumn(key,action==='duplicate-values').catch(notice);
-    return;
-   }
-   if(action==='configure'&&editableCustom&&['number','people','date','dropdown'].includes(type)){
-    closeBoardColumnContext();
-    openEssentialColumnSettings(key,trigger);
-    return;
-   }
-   if(action==='configure'&&editableCustom&&type!=='formula'){contextualColumnEditor(key);return;}
-   if(action==='delete'&&editableCustom&&type!=='item_id'){void contextualColumnDelete(key).catch(notice);return;}
-   if(action==='more'&&canAdd){openBoardQuickColumnPicker(trigger,key);return;}
-   if(action.startsWith('add:')&&canAdd){void createBoardQuickColumn(action.slice(4),key).catch(notice);}
-  }});return;
- } const make=(action,label)=>'<button type="button" role="menuitem" data-action="'+action+
+ const make=(action,label)=>'<button type="button" role="menuitem" data-action="'+action+
   '" data-key="'+e(key)+'">'+e(label)+'</button>';
  const node=document.createElement('div');
  node.className='board-header-context-menu';node.id='board-header-context-menu';
@@ -19614,6 +19592,13 @@ function openBoardColumnContext(trigger){
    'Configure column here…'):'')+
   (editableCustom&&usesTeamBoardDesign(state.board?.board,state.tab)?make('team-column-description','Edit column description…'):'')+
   (idSettings?make('team-item-id-settings','Generated Item ID settings…'):'')+
+  // Essential column types carry their own settings panel, matching the
+  // controls their cell picker offers.
+  (editableCustom&&['number','people','date','dropdown'].includes(generated?.data_type)
+   ?make('board-column-essential-settings','Column settings…'):'')+
+  (editableCustom&&generated?.data_type==='timeline'
+   ?make('board-column-timeline-settings','Timeline settings…'):'')+
+  (editableCustom?make('board-column-validation','Validation rules…'):'')+
   (editableCustom&&!isItemId(generated)?make('board-column-delete-custom','Delete column here…'):'');
  root.append(node);
  boardColumnMenuNode=node;boardColumnMenuTrigger=trigger;
