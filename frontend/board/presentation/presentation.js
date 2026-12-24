@@ -74,7 +74,7 @@ export function groupColorAttribute(color) {
 export function teamGroupTone(id) {
  return Array.from(String(id)).reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%6;
 }
-export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false,groupAccent=null,viewOptions=null}={}){
+export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,summaryMarkup=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false,groupAccent=null,viewOptions=null}={}){
  const available=columns.map(c=>c.key);
  const pref=normalizeLayout(layout||{},[],available);
  const visible=pref.columns.filter(k=>!pref.hidden.includes(k));
@@ -123,7 +123,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
   (footer||summaries?'<tfoot class="board-footer">'+
    (footer?'<tr class="board-add-item-row"><td colspan="'+(visible.length+(addColumn?1:0))+'">'+footer+'</td></tr>':'')+
    (summaries?'<tr class="board-column-summaries">'+visible.map((k,i)=>
-    '<td'+(k==='record'?' class="board-frozen-column"':'')+pinAttr(i)+' aria-label="'+esc(lookup.get(k)?.title||k)+' summary">'+esc(summaries[k]??'—')+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>':'')+
+    '<td'+(k==='record'?' class="board-frozen-column"':'')+pinAttr(i)+' aria-label="'+esc(lookup.get(k)?.title||k)+' summary">'+(typeof summaryMarkup?.[k]==='string'&&summaryMarkup[k]?summaryMarkup[k]:esc(summaries[k]??'—'))+'</td>').join('')+(addColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>':'')+
   '</tfoot>':'')+
   '</table></div></div>';
 }

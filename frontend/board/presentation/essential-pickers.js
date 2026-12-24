@@ -1,221 +1,158 @@
-/** Monday-parity cell pickers for the Essential columns: People, Date and
- * Dropdown. Status keeps its own picker in status-picker.js.
+/** Revision 144: monday.com cell pickers for the Essential columns People,
+ * Date and Dropdown. Status lives in status-picker.js; all four share the
+ * popup shell in essential-popup.js.
  *
  * Every picker is CSP-safe (no interpolated CSS, no inline handlers), saves
  * through the caller's signed handler, and leaves concurrency control to the
  * host so a stale board can never overwrite a newer cell.
+ *
+ * Multi-value pickers (People, Dropdown) save each pick at once, as monday.com
+ * does. The host re-renders the board after a save and re-opens the picker on
+ * the fresh cell (options.reopen), so the next pick is compared against the
+ * value that was just stored rather than a stale snapshot.
  */
-import {positionColumnPopup} from './status-picker.js';
+import {mountPopup, closeOpenPicker, guardedSave, errorLine, icon, esc, randomId,
+  refocus} from './essential-popup.js';
 import {
   peopleMembers, peopleSettings, personInitials, personColor,
   dropdownOptions, dropdownSettings, dropdownList,
   dateSettings, splitDate, isValidCalendarDate, isoToday,
-  monthGrid, WEEKDAY_LABELS, MONTH_NAMES, OPTION_PALETTE, paletteColor
+  monthGrid, WEEKDAY_LABELS, paletteColor
 } from '../columns/essential-formats.js';
 
-const esc = value => String(value ?? '').replace(/[&<>"']/g,
-  c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-
-const randomId = prefix => prefix + Array.from(crypto.getRandomValues(new Uint8Array(10)),
-  byte => byte.toString(16).padStart(2, '0')).join('');
-
-let openPopup = null;
-let openTrigger = null;
-
 export function closeEssentialPicker() {
-  openPopup?.();
+  closeOpenPicker();
 }
 
-/** One popup shell for all three pickers: placement, dismissal and focus. */
-function mountPopup(trigger, {className, label, onDraw}) {
-  if (openTrigger === trigger) {
-    closeEssentialPicker();
-    return null;
-  }
-  closeEssentialPicker();
-  const doc = trigger.ownerDocument;
-  const win = doc.defaultView;
-  const host = trigger.closest('.aps-board-shell');
-  if (!host) return null;
-
-  const popup = doc.createElement('section');
-  popup.className = className;
-  popup.setAttribute('role', 'dialog');
-  popup.setAttribute('aria-label', label);
-
-  const place = () => {
-    if (!trigger.isConnected) {
-      close();
-      return;
-    }
-    positionColumnPopup(popup, trigger, {center: true});
-  };
-  const close = () => {
-    popup.remove();
-    doc.removeEventListener('pointerdown', outside, true);
-    doc.removeEventListener('keydown', keys, true);
-    doc.removeEventListener('scroll', scrolled, true);
-    win.removeEventListener('resize', place);
-    trigger.setAttribute('aria-expanded', 'false');
-    if (openPopup === close) {
-      openPopup = null;
-      openTrigger = null;
-    }
-  };
-  const state = {busy: false, error: ''};
-  const outside = event => {
-    if (!state.busy && !popup.contains(event.target) && !trigger.contains(event.target)) close();
-  };
-  const keys = event => {
-    if (event.key !== 'Escape' || state.busy) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (onDraw.onEscape?.()) return;
-    close();
-    trigger.focus();
-  };
-  const scrolled = event => {
-    if (!popup.contains(event.target)) place();
-  };
-
-  openPopup = close;
-  openTrigger = trigger;
-  host.append(popup);
-  trigger.setAttribute('aria-expanded', 'true');
-  doc.addEventListener('pointerdown', outside, true);
-  doc.addEventListener('keydown', keys, true);
-  doc.addEventListener('scroll', scrolled, true);
-  win.addEventListener('resize', place);
-
-  return {popup, place, close, state, doc};
-}
-
-const errorLine = message =>
-  message ? '<p role="alert" class="mb140-error">' + esc(message) + '</p>' : '';
-
-/** Disables the surface while a signed save is in flight. */
-async function guardedSave(shell, draw, run) {
-  shell.state.busy = true;
-  shell.popup.querySelectorAll('button,input,textarea,select').forEach(node => {
-    node.disabled = true;
-  });
-  try {
-    await run();
-    shell.close();
-  } catch (error) {
-    shell.state.busy = false;
-    shell.state.error = error?.message || 'Unable to save. Refresh before retrying.';
-    if (shell.popup.isConnected) draw();
-  }
-}
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ROLE_LABELS = {owner: 'Board owner', editor: 'Editor', viewer: 'Viewer'};
 
 /* ============================================================== People === */
 
+/** Board members are the people invited to the board; nobody else is offered. */
+export function peopleRoster(members = []) {
+  const seen = new Set();
+  return members
+    .filter(member => member?.user_id && !seen.has(String(member.user_id)) && seen.add(String(member.user_id)))
+    .map(member => ({
+      id: String(member.user_id),
+      name: String(member.display_name || member.name || member.email || 'Member').trim(),
+      email: String(member.email || '').trim(),
+      role: ROLE_LABELS[member.role] || ''
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Avatar circle: the member's APSYNTRA profile picture, else tinted initials. */
+export function personAvatar(person, avatarContent, size = 'md') {
+  const initials = personInitials(person);
+  const inner = typeof avatarContent === 'function'
+    ? avatarContent(initials, person.id)
+    : esc(initials);
+  return '<span class="mb144-avatar mb144-avatar-' + size + '" data-mb140-paint="' +
+    esc(personColor(person.id)) + '" aria-hidden="true">' + inner + '</span>';
+}
+
 /**
- * Multi-person assignment with search, avatar chips and the column's
- * "maximum people" limit. onChoose receives the full id array.
+ * monday.com People picker: assigned chips on top, "Search names, roles or
+ * teams", then "Suggested people" from the board's invited members. Each pick
+ * saves at once. When the board owner can invite, the footer offers it, since
+ * only invited members can be assigned.
+ * onChoose receives the full id array.
  */
 export function openPeoplePicker(trigger, {column, value, members = [], canManage = false,
-  settings = false, onChoose, onApply} = {}) {
+  settings = false, avatarContent, mountAvatars, canInvite = false, onInvite,
+  onChoose, onApply, initialQuery = ''} = {}) {
+  let editing = settings && canManage;
   const shell = mountPopup(trigger, {
-    className: 'mb140-people-popup',
-    label: 'People',
-    onDraw: {onEscape: () => false}
+    className: 'mb144-people-popup', label: 'People', mountAvatars,
+    onEscape: () => false
   });
   if (!shell) return;
 
   const {max} = peopleSettings(column?.config);
   let picked = peopleMembers(value, members).map(person => person.id);
-  let query = '';
-  let editing = settings && canManage;
+  let query = initialQuery;
   let draftMax = max;
-
-  const roster = members
-    .filter(member => member?.user_id)
-    .map(member => ({
-      id: String(member.user_id),
-      name: String(member.display_name || member.name || member.email || 'Member').trim(),
-      email: String(member.email || '').trim()
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const roster = peopleRoster(members);
+  const atLimit = () => max !== null && max !== 1 && picked.length >= max;
 
   const chip = person =>
-    '<span class="mb140-person-chip">' +
-      '<span class="mb140-avatar" data-mb140-paint="' + esc(personColor(person.id)) + '" aria-hidden="true">' +
-        esc(personInitials(person)) + '</span>' +
-      '<span class="mb140-person-name">' + esc(person.name || person.email || 'Member') + '</span>' +
-      '<button type="button" data-remove="' + esc(person.id) + '" ' +
-        'aria-label="Remove ' + esc(person.name || person.email || 'member') + '">×</button>' +
+    '<span class="mb144-person-chip">' + personAvatar(person, avatarContent, 'sm') +
+      '<span class="mb144-person-chip-name">' + esc(person.name || person.email || 'Member') + '</span>' +
+      '<button type="button" data-remove="' + esc(person.id) + '" aria-label="Remove ' +
+        esc(person.name || 'member') + '">' + icon('x', 12) + '</button>' +
     '</span>';
 
-  const atLimit = () => max !== null && picked.length >= max;
+  function settingsMarkup() {
+    return '<div class="mb144-settings">' +
+      '<h4>People column settings</h4>' +
+      '<p class="mb144-muted" id="mb144-max-label">Maximum people allowed in this column</p>' +
+      '<div class="mb144-segmented" role="group" aria-labelledby="mb144-max-label">' +
+        [['', 'Unlimited'], ['1', '1'], ['3', '3'], ['5', '5']].map(([key, text]) =>
+          '<button type="button" data-max="' + key + '" aria-pressed="' +
+            ((key === '' ? null : Number(key)) === draftMax) + '">' + text + '</button>').join('') +
+      '</div>' + errorLine(shell.state.error) +
+      '<div class="mb144-settings-actions">' +
+        '<button type="button" data-cancel-settings>Cancel</button>' +
+        '<button type="button" class="mb144-primary" data-apply-settings>Apply</button>' +
+      '</div></div>';
+  }
 
   function draw() {
-    const chosen = picked
-      .map(id => roster.find(person => person.id === id) || {id, name: 'Unknown member', email: ''});
+    if (editing) {
+      shell.paint(settingsMarkup());
+      return;
+    }
+    const chosen = picked.map(id => roster.find(person => person.id === id) ||
+      {id, name: 'Former member', email: '', role: ''});
     const needle = query.trim().toLocaleLowerCase();
-    const matches = roster.filter(person =>
-      !picked.includes(person.id) &&
-      (!needle || (person.name + ' ' + person.email).toLocaleLowerCase().includes(needle)));
-
-    shell.popup.innerHTML = editing
-      ? '<div class="mb140-settings">' +
-          '<h4>People column settings</h4>' +
-          '<label class="mb140-field" for="mb140-max">Maximum people allowed in this column</label>' +
-          '<div class="mb140-max-choice" role="group" aria-labelledby="mb140-max">' +
-            '<button type="button" data-max="" aria-pressed="' + (draftMax === null) + '">Unlimited</button>' +
-            '<button type="button" data-max="1" aria-pressed="' + (draftMax === 1) + '">1</button>' +
-            '<button type="button" data-max="3" aria-pressed="' + (draftMax === 3) + '">3</button>' +
-            '<button type="button" data-max="5" aria-pressed="' + (draftMax === 5) + '">5</button>' +
-          '</div>' +
-          errorLine(shell.state.error) +
-          '<div class="mb140-settings-actions">' +
-            '<button type="button" data-cancel-settings>Cancel</button>' +
-            '<button type="button" class="mb140-primary" data-apply-settings>Apply</button>' +
-          '</div>' +
-        '</div>'
-      : '<div class="mb140-chips">' + (chosen.length
-            ? chosen.map(chip).join('')
-            : '<span class="mb140-empty">No one assigned yet</span>') + '</div>' +
-        '<input class="mb140-search" data-search type="search" autocomplete="off" ' +
-          'placeholder="Search names" aria-label="Search board members" value="' + esc(query) + '" />' +
-        '<div class="mb140-person-list" role="listbox" aria-label="Board members">' +
-          (matches.length
-            ? matches.map(person =>
-                '<button type="button" role="option" aria-selected="false" ' +
-                  'data-add="' + esc(person.id) + '"' + (atLimit() ? ' disabled' : '') + '>' +
-                  '<span class="mb140-avatar" data-mb140-paint="' + esc(personColor(person.id)) + '" ' +
-                    'aria-hidden="true">' + esc(personInitials(person)) + '</span>' +
-                  '<span class="mb140-person-info"><strong>' + esc(person.name) + '</strong>' +
-                    (person.email ? '<small>' + esc(person.email) + '</small>' : '') + '</span>' +
-                '</button>').join('')
-            : '<p class="mb140-empty">' +
-                (!roster.length ? 'No board members to assign.'
-                  : needle ? 'No members match this search.'
-                  : 'Everyone on this board is already assigned.') +
-              '</p>') +
-        '</div>' +
-        (atLimit()
-          ? '<p class="mb140-hint">This column allows ' + max +
-              (max === 1 ? ' person.' : ' people.') + '</p>'
-          : '') +
-        errorLine(shell.state.error) +
-        '<div class="mb140-footer">' +
-          (picked.length ? '<button type="button" data-clear>Clear</button>' : '') +
-          (canManage ? '<button type="button" data-edit>⚙ Settings</button>' : '') +
-        '</div>';
-    shell.place();
+    const matches = roster.filter(person => !picked.includes(person.id) &&
+      (!needle || (person.name + ' ' + person.email + ' ' + person.role).toLocaleLowerCase().includes(needle)));
+    shell.paint(
+      (chosen.length ? '<div class="mb144-chip-row">' + chosen.map(chip).join('') + '</div>' : '') +
+      '<label class="mb144-search">' + icon('search', 16) +
+        '<input data-search type="text" role="searchbox" autocomplete="off" placeholder="Search names, roles or teams" ' +
+        'aria-label="Search board members" value="' + esc(query) + '"></label>' +
+      '<p class="mb144-section-title">Suggested people</p>' +
+      '<div class="mb144-person-list" role="listbox" aria-label="Board members">' +
+        (matches.length
+          ? matches.map(person =>
+              '<button type="button" role="option" aria-selected="false" data-add="' + esc(person.id) + '"' +
+                (atLimit() ? ' disabled' : '') + '>' + personAvatar(person, avatarContent) +
+                '<span class="mb144-person-label">' + esc(person.name) +
+                  (person.role ? ' <span class="mb144-muted">(' + esc(person.role) + ')</span>' : '') +
+                '</span></button>').join('')
+          : '<p class="mb144-empty">' + (!roster.length ? 'No one has been invited to this board yet.'
+              : needle ? 'No board members match this search.'
+              : 'Everyone invited to this board is assigned.') + '</p>') +
+      '</div>' +
+      (atLimit() ? '<p class="mb144-hint">This column allows ' + max + ' people.</p>' : '') +
+      errorLine(shell.state.error) +
+      '<hr class="mb144-divider">' +
+      '<div class="mb144-footer-actions">' +
+        (canInvite && typeof onInvite === 'function'
+          ? '<button type="button" class="mb144-text-action" data-invite>' + icon('user', 15) +
+              '<span>Invite people to this board</span></button>'
+          : '<p class="mb144-muted mb144-footnote">Only people invited to this board can be assigned.</p>') +
+        (canManage ? '<button type="button" class="mb144-icon-action" data-edit aria-label="People column settings" ' +
+          'title="Column settings">' + icon('settings', 15) + '</button>' : '') +
+      '</div>'
+    );
   }
 
   shell.popup.addEventListener('input', event => {
-    if (event.target.hasAttribute('data-search')) {
-      query = event.target.value;
-      const caret = event.target.selectionStart;
-      draw();
-      const field = shell.popup.querySelector('[data-search]');
-      field?.focus();
-      field?.setSelectionRange(caret, caret);
-    }
+    if (!event.target.hasAttribute('data-search')) return;
+    query = event.target.value;
+    const caret = event.target.selectionStart;
+    draw();
+    refocus(shell.popup, '[data-search]', caret);
+  });
+  shell.popup.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !event.target.hasAttribute('data-search')) return;
+    event.preventDefault();
+    shell.popup.querySelector('[data-add]:not(:disabled)')?.click();
   });
 
   shell.popup.addEventListener('click', async event => {
@@ -224,27 +161,22 @@ export function openPeoplePicker(trigger, {column, value, members = [], canManag
     event.stopPropagation();
     shell.state.error = '';
     const data = button.dataset;
-
-    if ('add' in data || 'remove' in data || 'clear' in data) {
-      if ('add' in data) {
-        if (max === 1) picked = [data.add];
-        else if (!atLimit() && !picked.includes(data.add)) picked.push(data.add);
-      } else if ('remove' in data) {
-        picked = picked.filter(id => id !== data.remove);
-      } else {
-        picked = [];
-      }
-      await guardedSave(shell, draw, () => onChoose(picked));
+    if ('add' in data || 'remove' in data) {
+      let next = [...picked];
+      if ('add' in data) next = max === 1 ? [data.add] : [...new Set([...next, data.add])];
+      else next = next.filter(id => id !== data.remove);
+      await guardedSave(shell, draw, async () => { await onChoose(next, {query}); picked = next; }, {keepOpen: true});
       return;
     }
-    if ('edit' in data) {
-      editing = true;
-      draftMax = max;
-    } else if ('cancelSettings' in data) {
-      editing = false;
-    } else if ('max' in data) {
-      draftMax = data.max === '' ? null : Number(data.max);
-    } else if ('applySettings' in data) {
+    if ('invite' in data) {
+      shell.close();
+      onInvite();
+      return;
+    }
+    if ('edit' in data) { editing = true; draftMax = max; }
+    else if ('cancelSettings' in data) editing = false;
+    else if ('max' in data) draftMax = data.max === '' ? null : Number(data.max);
+    else if ('applySettings' in data) {
       await guardedSave(shell, draw, () => onApply({max: draftMax}));
       return;
     }
@@ -252,134 +184,179 @@ export function openPeoplePicker(trigger, {column, value, members = [], canManag
   });
 
   draw();
-  shell.popup.querySelector('[data-search]')?.focus({preventScroll: true});
+  refocus(shell.popup, editing ? 'button' : '[data-search]', editing ? null : query.length);
 }
 
 /* ================================================================ Date === */
 
-/** Month-grid calendar with Today and Clear, plus optional time of day. */
+const usDate = iso => iso ? iso.slice(5, 7) + '/' + iso.slice(8, 10) + '/' + iso.slice(0, 4) : '';
+
+/** Accepts MM/DD/YYYY (what the field shows) or YYYY-MM-DD. */
+export function parseTypedDate(raw) {
+  const value = String(raw ?? '').trim();
+  let iso = '';
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+  if (us) iso = us[3] + '-' + us[1].padStart(2, '0') + '-' + us[2].padStart(2, '0');
+  else if (/^\d{4}-\d{2}-\d{2}$/.test(value)) iso = value;
+  return isValidCalendarDate(iso) ? iso : null;
+}
+
+/**
+ * monday.com Date picker: "Today" and the time toggle on top, the typed date
+ * (selected on open), month and year menus with arrows, and the month grid.
+ * Picking a day saves and closes. The time toggle shows a time field when the
+ * column keeps time of day; a manager can switch that on from here.
+ */
 export function openDatePicker(trigger, {column, value, canManage = false,
-  settings = false, onChoose, onApply} = {}) {
+  settings = false, onChoose, onApply, mountAvatars, showTime = false} = {}) {
+  let editing = settings && canManage;
   const shell = mountPopup(trigger, {
-    className: 'mb140-date-popup',
-    label: 'Date',
-    onDraw: {onEscape: () => false}
+    className: 'mb144-date-popup', label: 'Date', mountAvatars, onEscape: () => false
   });
   if (!shell) return;
 
-  const dateConfig = dateSettings(column?.config);
+  const config = dateSettings(column?.config);
   const initial = splitDate(value);
   let selected = isValidCalendarDate(initial.date) ? initial.date : '';
   let time = initial.time;
-  let editing = settings && canManage;
-  let draft = {...dateConfig};
+  let timeOpen = config.includeTime && (showTime || !!time);
+  let draft = {...config};
+  const today = isoToday();
+  const anchor = selected || today;
+  let year = Number(anchor.slice(0, 4));
+  let month = Number(anchor.slice(5, 7)) - 1;
 
-  const anchor = selected || isoToday();
-  let [cursorYear, cursorMonth] = [Number(anchor.slice(0, 4)), Number(anchor.slice(5, 7)) - 1];
-  // A decade either side of the anchor year covers ordinary planning without
-  // turning the dropdown into a scroll marathon.
-  const baseYear = Number(anchor.slice(0, 4));
-  const years = Array.from({length: 21}, (_, i) => baseYear - 10 + i);
+  const compose = day => (config.includeTime && time ? day + 'T' + time : day);
 
-  const compose = () => {
-    if (!selected) return null;
-    return draftIncludesTime() && time ? selected + 'T' + time : selected;
-  };
-  const draftIncludesTime = () => dateConfig.includeTime;
-
-  function draw() {
-    const today = isoToday();
-    const cells = monthGrid(cursorYear, cursorMonth, dateConfig.firstDay);
-    // Arrow navigation can walk past the prepared range; keep the current year
-    // selectable rather than letting the dropdown fall back to its first entry.
-    const yearList = years.includes(cursorYear)
-      ? years
-      : [...new Set([...years, cursorYear])].sort((x, y) => x - y);
-
-    shell.popup.innerHTML = editing
-      ? '<div class="mb140-settings">' +
-          '<h4>Date column settings</h4>' +
-          '<label class="mb140-toggle"><input type="checkbox" data-include-time' +
-            (draft.includeTime ? ' checked' : '') + ' /> Include time of day</label>' +
-          '<label class="mb140-field" for="mb140-first-day">First day of the week</label>' +
-          '<div class="mb140-max-choice" role="group" aria-labelledby="mb140-first-day">' +
-            '<button type="button" data-first="sunday" aria-pressed="' +
-              (draft.firstDay === 'sunday') + '">Sunday</button>' +
-            '<button type="button" data-first="monday" aria-pressed="' +
-              (draft.firstDay === 'monday') + '">Monday</button>' +
-          '</div>' +
-          errorLine(shell.state.error) +
-          '<div class="mb140-settings-actions">' +
-            '<button type="button" data-cancel-settings>Cancel</button>' +
-            '<button type="button" class="mb140-primary" data-apply-settings>Apply</button>' +
-          '</div>' +
-        '</div>'
-      : '<div class="mb141-cal-entry">' +
-          '<input class="mb141-date-input" data-typed type="text" inputmode="numeric" ' +
-            'placeholder="YYYY-MM-DD" aria-label="Type a date" value="' + esc(selected) + '" />' +
-          (dateConfig.includeTime
-            ? '<input class="mb141-time-input" data-time type="time" value="' + esc(time) +
-              '" aria-label="Time of day" />'
-            : '') +
-        '</div>' +
-        '<div class="mb141-cal-head">' +
-          '<label class="mb141-year"><span class="sr-only">Year</span>' +
-            '<select data-year aria-label="Year">' +
-              yearList.map(year => '<option value="' + year + '"' +
-                (year === cursorYear ? ' selected' : '') + '>' + year + '</option>').join('') +
-            '</select></label>' +
-          '<span class="mb141-month-name">' + esc(MONTH_NAMES[cursorMonth]) + '</span>' +
-          '<span class="mb141-cal-nav">' +
-            '<button type="button" data-step="-1" aria-label="Previous month" ' +
-              'data-aps-board-tip="Previous month" data-aps-board-tip-side="top">\u2039</button>' +
-            '<button type="button" data-step="1" aria-label="Next month" ' +
-              'data-aps-board-tip="Next month" data-aps-board-tip-side="top">\u203a</button>' +
-          '</span>' +
-        '</div>' +
-        '<div class="mb141-cal-weekdays" aria-hidden="true">' +
-          WEEKDAY_LABELS[dateConfig.firstDay].map(day => '<span>' + day + '</span>').join('') +
-        '</div>' +
-        '<div class="mb141-cal-grid" role="grid" aria-label="Choose a date">' +
-          cells.map(cell =>
-            '<button type="button" role="gridcell" data-pick="' + esc(cell.iso) + '"' +
-              (cell.outside ? ' data-outside="true"' : '') +
-              (cell.iso === today ? ' data-today="true"' : '') +
-              ' aria-selected="' + (cell.iso === selected) + '"' +
-              ' aria-label="' + esc(cell.iso) + '">' + cell.day + '</button>').join('') +
-        '</div>' +
-        errorLine(shell.state.error) +
-        '<div class="mb141-cal-footer">' +
-          '<button type="button" data-today-jump>Today</button>' +
-          (selected ? '<button type="button" data-clear>Clear</button>' : '') +
-          (canManage ? '<button type="button" data-edit>Settings</button>' : '') +
-        '</div>';
-    shell.place();
+  function settingsMarkup() {
+    return '<div class="mb144-settings">' +
+      '<h4>Date column settings</h4>' +
+      '<label class="mb144-toggle"><input type="checkbox" data-include-time' +
+        (draft.includeTime ? ' checked' : '') + '> Include time of day</label>' +
+      '<p class="mb144-muted" id="mb144-first-day">First day of the week</p>' +
+      '<div class="mb144-segmented" role="group" aria-labelledby="mb144-first-day">' +
+        ['monday', 'sunday'].map(day => '<button type="button" data-first="' + day + '" aria-pressed="' +
+          (draft.firstDay === day) + '">' + day[0].toUpperCase() + day.slice(1) + '</button>').join('') +
+      '</div>' + errorLine(shell.state.error) +
+      '<div class="mb144-settings-actions">' +
+        '<button type="button" data-cancel-settings>Cancel</button>' +
+        '<button type="button" class="mb144-primary" data-apply-settings>Apply</button>' +
+      '</div></div>';
   }
 
+  function draw() {
+    if (editing) {
+      shell.paint(settingsMarkup());
+      return;
+    }
+    const cells = monthGrid(year, month, config.firstDay);
+    const years = [];
+    for (let y = year - 10; y <= year + 10; y += 1) years.push(y);
+    const highlight = selected || today;
+    shell.paint(
+      '<div class="mb144-date-top">' +
+        '<button type="button" class="mb144-outline" data-today-pick>Today</button>' +
+        (config.includeTime || canManage
+          ? '<button type="button" class="mb144-icon-action" data-time-toggle aria-pressed="' + timeOpen + '" ' +
+              'aria-label="' + (timeOpen ? 'Hide time' : 'Add time') + '" title="' +
+              (config.includeTime ? (timeOpen ? 'Hide time' : 'Add time') : 'Include time of day in this column') +
+              '">' + icon('clock', 18) + '</button>'
+          : '') +
+      '</div>' +
+      '<div class="mb144-date-entry">' +
+        '<input data-typed type="text" inputmode="numeric" autocomplete="off" placeholder="MM/DD/YYYY" ' +
+          'aria-label="Date, month day year" value="' + esc(usDate(selected)) + '">' +
+        (selected ? '<button type="button" class="mb144-clear" data-clear aria-label="Clear date" title="Clear date">' +
+          icon('x', 14) + '</button>' : '') +
+      '</div>' +
+      (timeOpen
+        ? '<label class="mb144-time-row">' + icon('clock', 14) + '<span>Time</span>' +
+            '<input data-time type="time" value="' + esc(time) + '" aria-label="Time of day"></label>'
+        : '') +
+      '<div class="mb144-cal-head">' +
+        '<label class="mb144-select"><span class="sr-only">Month</span><select data-month aria-label="Month">' +
+          MONTH_SHORT.map((name, index) => '<option value="' + index + '"' + (index === month ? ' selected' : '') +
+            '>' + name + '</option>').join('') + '</select>' + icon('chevron-down', 14) + '</label>' +
+        '<label class="mb144-select"><span class="sr-only">Year</span><select data-year aria-label="Year">' +
+          years.map(y => '<option value="' + y + '"' + (y === year ? ' selected' : '') + '>' + y + '</option>').join('') +
+          '</select>' + icon('chevron-down', 14) + '</label>' +
+        '<span class="mb144-cal-nav">' +
+          '<button type="button" data-step="-1" aria-label="Previous month">' + icon('chevron-left', 18) + '</button>' +
+          '<button type="button" data-step="1" aria-label="Next month">' + icon('chevron-right', 18) + '</button>' +
+        '</span>' +
+      '</div>' +
+      '<div class="mb144-cal-weekdays" aria-hidden="true">' +
+        WEEKDAY_LABELS[config.firstDay].map(day => '<span>' + day + '</span>').join('') + '</div>' +
+      '<div class="mb144-cal-grid" role="grid" aria-label="' + MONTH_SHORT[month] + ' ' + year + '">' +
+        cells.map(cell => '<button type="button" role="gridcell" data-pick="' + cell.iso + '"' +
+          (cell.outside ? ' data-outside="true"' : '') +
+          (cell.iso === today ? ' data-today="true"' : '') +
+          ' aria-selected="' + (cell.iso === highlight) + '" aria-label="' + cell.iso + '"' +
+          ' tabindex="' + (cell.iso === highlight ? '0' : '-1') + '">' +
+          '<span>' + cell.day + '</span></button>').join('') +
+      '</div>' + errorLine(shell.state.error)
+    );
+  }
+
+  const jumpTo = iso => {
+    year = Number(iso.slice(0, 4));
+    month = Number(iso.slice(5, 7)) - 1;
+  };
+  const save = day => guardedSave(shell, draw, () => onChoose(day ? compose(day) : null));
+
   shell.popup.addEventListener('change', event => {
-    if (!event.target.hasAttribute('data-year')) return;
-    cursorYear = Number(event.target.value);
+    if (event.target.hasAttribute('data-year')) year = Number(event.target.value);
+    else if (event.target.hasAttribute('data-month')) month = Number(event.target.value);
+    else if (event.target.hasAttribute('data-time')) {
+      time = event.target.value;
+      if (selected) void save(selected);
+      return;
+    } else if (event.target.hasAttribute('data-include-time')) {
+      draft.includeTime = event.target.checked;
+      return;
+    } else return;
     draw();
   });
 
   shell.popup.addEventListener('input', event => {
-    // A typed date only moves the calendar once it is a real day.
-    if (event.target.hasAttribute('data-typed')) {
-      const typed = event.target.value.trim();
-      if (isValidCalendarDate(typed)) {
-        selected = typed;
-        cursorYear = Number(typed.slice(0, 4));
-        cursorMonth = Number(typed.slice(5, 7)) - 1;
-        const caret = event.target.selectionStart;
+    if (!event.target.hasAttribute('data-typed')) return;
+    const iso = parseTypedDate(event.target.value);
+    if (!iso || iso === selected) return;
+    const caret = event.target.selectionStart;
+    const typed = event.target.value;
+    selected = iso;
+    jumpTo(iso);
+    draw();
+    const field = shell.popup.querySelector('[data-typed]');
+    if (field) { field.value = typed; refocus(shell.popup, '[data-typed]', caret); }
+  });
+
+  shell.popup.addEventListener('keydown', event => {
+    const target = event.target;
+    if (target.hasAttribute('data-typed') && event.key === 'Enter') {
+      event.preventDefault();
+      const raw = target.value.trim();
+      if (!raw) { void save(null); return; }
+      const iso = parseTypedDate(raw);
+      if (!iso) {
+        shell.state.error = 'Enter a date as MM/DD/YYYY.';
         draw();
-        const field = shell.popup.querySelector('[data-typed]');
-        field?.focus();
-        field?.setSelectionRange(caret, caret);
+        refocus(shell.popup, '[data-typed]', raw.length);
+        return;
       }
+      void save(iso);
       return;
     }
-    if (event.target.hasAttribute('data-time')) time = event.target.value;    if (event.target.hasAttribute('data-time')) time = event.target.value;
-    if (event.target.hasAttribute('data-include-time')) draft.includeTime = event.target.checked;
+    if (target.hasAttribute('data-pick') &&
+      ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault();
+      const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key];
+      const [y, m, d] = target.dataset.pick.split('-').map(Number);
+      const next = new Date(Date.UTC(y, m - 1, d + step)).toISOString().slice(0, 10);
+      jumpTo(next);
+      draw();
+      shell.popup.querySelector('[data-pick="' + next + '"]')?.focus();
+    }
   });
 
   shell.popup.addEventListener('click', async event => {
@@ -388,146 +365,149 @@ export function openDatePicker(trigger, {column, value, canManage = false,
     event.stopPropagation();
     shell.state.error = '';
     const data = button.dataset;
-
-    if ('pick' in data) {
-      selected = data.pick;
-      await guardedSave(shell, draw, () => onChoose(compose()));
-      return;
-    }
-    if ('clear' in data) {
-      selected = '';
-      time = '';
-      await guardedSave(shell, draw, () => onChoose(null));
-      return;
-    }
-    if ('step' in data) {
-      const next = new Date(Date.UTC(cursorYear, cursorMonth + Number(data.step), 1));
-      cursorYear = next.getUTCFullYear();
-      cursorMonth = next.getUTCMonth();
-    } else if ('todayJump' in data) {
-      const today = isoToday();
-      cursorYear = Number(today.slice(0, 4));
-      cursorMonth = Number(today.slice(5, 7)) - 1;
-    } else if ('edit' in data) {
-      editing = true;
-      draft = {...settings};
-    } else if ('cancelSettings' in data) {
-      editing = false;
-    } else if ('first' in data) {
-      draft.firstDay = data.first;
-    } else if ('applySettings' in data) {
-      await guardedSave(shell, draw, () =>
-        onApply({include_time: draft.includeTime, first_day: draft.firstDay}));
+    if ('pick' in data) { selected = data.pick; await save(selected); return; }
+    if ('todayPick' in data) { selected = today; await save(today); return; }
+    if ('clear' in data) { selected = ''; time = ''; await save(null); return; }
+    if ('timeToggle' in data) {
+      if (!config.includeTime) {
+        if (!canManage) return;
+        await guardedSave(shell, draw, () => onApply({include_time: true, first_day: config.firstDay},
+          {showTime: true}));
+        return;
+      }
+      timeOpen = !timeOpen;
+      if (!timeOpen && time) {
+        time = '';
+        if (selected) { await save(selected); return; }
+      }
+    } else if ('step' in data) {
+      const next = new Date(Date.UTC(year, month + Number(data.step), 1));
+      year = next.getUTCFullYear();
+      month = next.getUTCMonth();
+    } else if ('cancelSettings' in data) editing = false;
+    else if ('first' in data) draft.firstDay = data.first;
+    else if ('applySettings' in data) {
+      await guardedSave(shell, draw, () => onApply({include_time: draft.includeTime, first_day: draft.firstDay}));
       return;
     }
     draw();
+    if ('timeToggle' in data && timeOpen) refocus(shell.popup, '[data-time]');
   });
 
   draw();
-  shell.popup.querySelector('[data-pick][aria-selected="true"],[data-today="true"]')
-    ?.focus({preventScroll: true});
+  const field = shell.popup.querySelector('[data-typed]');
+  if (field) { field.focus({preventScroll: true}); field.select(); }
+  else shell.popup.querySelector('button')?.focus({preventScroll: true});
 }
 
 /* ============================================================ Dropdown === */
 
 /**
- * Tag-style multi-select with inline label creation, a palette editor and the
- * "limit to one" setting. onChoose receives the full id array; onApply receives
- * the complete option list plus the limit flag.
+ * monday.com Dropdown picker: chosen labels as chips, "Create or find labels",
+ * the remaining labels, "+ Create as a new label" when the typed text is new,
+ * and "Edit labels". Picks save at once and the picker stays open.
+ * Edit labels renames and removes labels; a label still used on the board
+ * cannot be deleted. onChoose receives the full id array; onApply receives the
+ * complete option list plus the limit flag; onCreate creates a label and
+ * assigns it to this cell in one step.
  */
 export function openDropdownPicker(trigger, {column, value, canManage = false,
-  settings = false, onChoose, onApply} = {}) {
+  settings = false, usedIds = [], mountAvatars, onChoose, onApply, onCreate,
+  initialQuery = ''} = {}) {
+  let editing = settings && canManage ? 'settings' : '';
+  let menuFor = null;
   const shell = mountPopup(trigger, {
-    className: 'mb140-dropdown-popup',
-    label: 'Dropdown options',
-    onDraw: {onEscape: () => false}
+    className: 'mb144-dropdown-popup', label: 'Dropdown labels', mountAvatars,
+    onEscape: () => {
+      if (menuFor !== null) { menuFor = null; draw(); return true; }
+      if (editing === 'labels') { editing = ''; draw(); return true; }
+      return false;
+    }
   });
   if (!shell) return;
 
   const options = dropdownOptions(column?.config);
   const {limitOne} = dropdownSettings(column?.config);
+  const inUse = new Set(usedIds);
   let picked = dropdownList(value, column?.config);
-  let query = '';
-  let editing = settings && canManage;
+  let query = initialQuery;
   let draftOptions = options.map(option => ({...option}));
   let draftLimitOne = limitOne;
-  let palette = null;
-
   const labelOf = id => options.find(option => option.id === id);
 
-  function draw() {
+  function pickMarkup() {
     const needle = query.trim().toLocaleLowerCase();
-    const matches = options.filter(option =>
-      !needle || option.label.toLocaleLowerCase().includes(needle));
-    const exact = options.some(option =>
-      option.label.toLocaleLowerCase() === needle);
-
-    shell.popup.innerHTML = editing
-      ? '<div class="mb140-settings">' +
-          '<h4>Dropdown column settings</h4>' +
-          '<div class="mb140-label-list">' +
-            draftOptions.map((option, index) =>
-              '<div class="mb140-label-row">' +
-                '<button type="button" data-color="' + index + '" ' +
-                  'data-mb140-paint="' + esc(option.color) + '" aria-label="Change option colour"></button>' +
-                '<input data-label="' + index + '" maxlength="80" aria-label="Option name" ' +
-                  'value="' + esc(option.label) + '" placeholder="Add option" />' +
-                '<button type="button" data-delete="' + index + '" ' +
-                  'aria-label="Delete option">×</button>' +
-              '</div>' +
-              (palette === index
-                ? '<div class="mb140-palette">' + OPTION_PALETTE.map(([hex, name]) =>
-                    '<button type="button" data-pick-color="' + esc(hex) + '" ' +
-                      'data-mb140-paint="' + esc(hex) + '" aria-label="' + esc(name) + '" ' +
-                      'data-aps-board-tip="' + esc(name) + '"></button>').join('') + '</div>'
-                : '')).join('') +
-          '</div>' +
-          '<button type="button" class="mb140-new-label" data-new-option' +
-            (draftOptions.length >= 50 ? ' disabled' : '') + '>+ New option</button>' +
-          '<label class="mb140-toggle"><input type="checkbox" data-limit-one' +
-            (draftLimitOne ? ' checked' : '') + ' /> Limit selection to 1 item</label>' +
-          errorLine(shell.state.error) +
-          '<div class="mb140-settings-actions">' +
-            '<button type="button" data-cancel-settings>Cancel</button>' +
-            '<button type="button" class="mb140-primary" data-apply-settings>Apply</button>' +
-          '</div>' +
-        '</div>'
-      : '<div class="mb140-chips">' + (picked.length
-            ? picked.map(id => {
-                const option = labelOf(id);
-                return '<span class="mb140-tag" data-mb140-paint="' +
-                  esc(option?.color || '#c4c4c4') + '">' +
-                  esc(option?.label || id) +
-                  '<button type="button" data-remove="' + esc(id) + '" ' +
-                    'aria-label="Remove ' + esc(option?.label || id) + '">×</button></span>';
-              }).join('')
-            : '<span class="mb140-empty">Nothing selected</span>') + '</div>' +
-        '<input class="mb140-search" data-search type="search" autocomplete="off" ' +
-          'placeholder="Search or create" aria-label="Search options" value="' + esc(query) + '" />' +
-        '<div class="mb140-option-list" role="listbox" aria-label="Options">' +
-          matches.map(option =>
-            '<button type="button" role="option" data-toggle="' + esc(option.id) + '" ' +
-              'aria-selected="' + picked.includes(option.id) + '">' +
-              '<span class="mb140-tag" data-mb140-paint="' + esc(option.color) + '">' +
-                esc(option.label) + '</span>' +
-              (picked.includes(option.id) ? '<span class="mb140-tick" aria-hidden="true">✓</span>' : '') +
-            '</button>').join('') +
-          (!matches.length && !needle
-            ? '<p class="mb140-empty">No options yet.</p>'
-            : '') +
-        '</div>' +
-        (canManage && needle && !exact
-          ? '<button type="button" class="mb140-create" data-create>+ Create "' +
-              esc(query.trim()) + '"</button>'
-          : '') +
-        (limitOne ? '<p class="mb140-hint">This column allows one option.</p>' : '') +
-        errorLine(shell.state.error) +
-        '<div class="mb140-footer">' +
-          (picked.length ? '<button type="button" data-clear>Clear</button>' : '') +
-          (canManage ? '<button type="button" data-edit>✎ Edit options</button>' : '') +
-        '</div>';
-    shell.place();
+    const remaining = options.filter(option => !picked.includes(option.id) &&
+      (!needle || option.label.toLocaleLowerCase().includes(needle)));
+    const exact = options.some(option => option.label.toLocaleLowerCase() === needle);
+    const canCreate = canManage && needle && !exact && options.length < 50;
+    return (picked.length
+        ? '<div class="mb144-chip-row">' + picked.map(id => {
+            const option = labelOf(id);
+            return '<span class="mb144-dd-chip">' + esc(option?.label || 'Removed label') +
+              '<button type="button" data-remove="' + esc(id) + '" aria-label="Remove ' +
+                esc(option?.label || 'label') + '">' + icon('x', 12) + '</button></span>';
+          }).join('') + '</div>'
+        : '') +
+      '<input class="mb144-field" data-search type="text" autocomplete="off" ' +
+        'placeholder="' + (options.length ? 'Create or find labels' : canManage ? 'Create a label' : 'No labels yet') + '" ' +
+        'aria-label="Create or find labels" value="' + esc(query) + '"' +
+        (!options.length && !canManage ? ' disabled' : '') + '>' +
+      (remaining.length
+        ? '<div class="mb144-option-list" role="listbox" aria-label="Labels"' +
+            (limitOne ? '' : ' aria-multiselectable="true"') + '>' +
+            remaining.map(option => '<button type="button" role="option" aria-selected="false" ' +
+              'data-toggle="' + esc(option.id) + '">' + esc(option.label) + '</button>').join('') +
+          '</div>'
+        : needle && !canCreate ? '<p class="mb144-empty">No labels match this search.</p>' : '') +
+      (canCreate
+        ? '<button type="button" class="mb144-create" data-create>' + icon('plus', 15) +
+            '<span>Create as a new label</span></button>'
+        : '') +
+      (limitOne && picked.length ? '<p class="mb144-hint">This column allows one label.</p>' : '') +
+      errorLine(shell.state.error) +
+      (canManage && options.length
+        ? '<button type="button" class="mb144-text-action mb144-centered" data-edit-labels>Edit labels</button>'
+        : '');
   }
+
+  function labelsMarkup() {
+    return '<div class="mb144-edit-list">' + draftOptions.map((option, index) => {
+      const used = inUse.has(option.id) || picked.includes(option.id);
+      return '<div class="mb144-row-wrap"><div class="mb144-edit-row">' +
+        '<span class="mb144-grip" aria-hidden="true">' + icon('grip-vertical', 14) + '</span>' +
+        '<input data-label="' + index + '" maxlength="80" aria-label="Label name" value="' + esc(option.label) + '">' +
+        '<button type="button" class="mb144-row-more" data-menu="' + index + '" aria-label="Label options" ' +
+          'aria-haspopup="menu" aria-expanded="' + (menuFor === index) + '">' + icon('ellipsis', 16) + '</button>' +
+      '</div>' +
+      (menuFor === index
+        ? '<div class="mb144-row-menu" role="menu"><button type="button" role="menuitem" data-delete="' + index + '"' +
+            (used ? ' aria-disabled="true" title="You can\u2019t delete a label while in use"' : '') + '>' +
+            icon('trash-2', 15) + '<span>Delete label</span></button>' +
+            (used ? '<p class="mb144-tip" role="note">You can\u2019t delete a label while in use</p>' : '') +
+          '</div>'
+        : '') + '</div>';
+    }).join('') + '</div>' +
+      '<button type="button" class="mb144-new-label" data-new-option' + (draftOptions.length >= 50 ? ' disabled' : '') +
+        '>' + icon('plus', 14) + '<span>New label</span></button>' +
+      (editing === 'settings'
+        ? '<label class="mb144-toggle"><input type="checkbox" data-limit-one' + (draftLimitOne ? ' checked' : '') +
+            '> Limit selection to 1 label</label>'
+        : '') +
+      errorLine(shell.state.error) +
+      '<button type="button" class="mb144-apply" data-apply-labels>Apply</button>';
+  }
+
+  function draw() {
+    shell.popup.classList.toggle('is-editing', !!editing);
+    shell.paint(editing ? labelsMarkup() : pickMarkup());
+  }
+
+  const save = next => guardedSave(shell, draw, async () => {
+    await onChoose(next, {query: ''});
+    picked = next;
+    query = '';
+  }, {keepOpen: true});
 
   shell.popup.addEventListener('input', event => {
     const target = event.target;
@@ -535,94 +515,88 @@ export function openDropdownPicker(trigger, {column, value, canManage = false,
       query = target.value;
       const caret = target.selectionStart;
       draw();
-      const field = shell.popup.querySelector('[data-search]');
-      field?.focus();
-      field?.setSelectionRange(caret, caret);
+      refocus(shell.popup, '[data-search]', caret);
       return;
     }
     if (target.hasAttribute('data-label')) draftOptions[Number(target.dataset.label)].label = target.value;
     if (target.hasAttribute('data-limit-one')) draftLimitOne = target.checked;
   });
 
+  shell.popup.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !event.target.hasAttribute('data-search')) return;
+    event.preventDefault();
+    (shell.popup.querySelector('[data-create]') || shell.popup.querySelector('[data-toggle]'))?.click();
+  });
+
   shell.popup.addEventListener('click', async event => {
     const button = event.target.closest('button');
-    if (!button || button.disabled || shell.state.busy) return;
+    if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true' || shell.state.busy) return;
     event.stopPropagation();
     shell.state.error = '';
     const data = button.dataset;
 
-    if ('toggle' in data || 'remove' in data || 'clear' in data) {
-      if ('toggle' in data) {
-        if (picked.includes(data.toggle)) picked = picked.filter(id => id !== data.toggle);
-        else if (limitOne) picked = [data.toggle];
-        else picked.push(data.toggle);
-      } else if ('remove' in data) {
-        picked = picked.filter(id => id !== data.remove);
-      } else {
-        picked = [];
-      }
-      await guardedSave(shell, draw, () => onChoose(picked));
+    if ('toggle' in data) {
+      const next = limitOne ? [data.toggle] : [...new Set([...picked, data.toggle])];
+      await save(next);
+      return;
+    }
+    if ('remove' in data) {
+      const next = picked.filter(id => id !== data.remove);
+      await save(next);
       return;
     }
     if ('create' in data) {
-      // A new label is a column-schema change, so it saves through onApply and
-      // the caller reloads the board before the value is chosen.
       const label = query.trim();
-      const next = [...options.map(option => ({...option})),
-        {id: randomId('dd_'), label, color: paletteColor(options.length)}];
-      await guardedSave(shell, draw, () => onApply({options: next, limit_one: limitOne}));
+      const created = {id: randomId('dd_'), label, color: paletteColor(options.length)};
+      const nextOptions = [...options.map(option => ({...option})), created];
+      const nextValue = limitOne ? [created.id] : [...picked, created.id];
+      await guardedSave(shell, draw, () => onCreate
+        ? onCreate({options: nextOptions, limit_one: limitOne}, nextValue)
+        : onApply({options: nextOptions, limit_one: limitOne}));
       return;
     }
-    if ('edit' in data) {
-      editing = true;
+    if ('editLabels' in data) {
+      editing = 'labels';
       draftOptions = options.map(option => ({...option}));
       draftLimitOne = limitOne;
-      palette = null;
-    } else if ('cancelSettings' in data) {
-      editing = false;
-      palette = null;
-    } else if ('color' in data) {
-      const index = Number(data.color);
-      palette = palette === index ? null : index;
-    } else if ('pickColor' in data) {
-      if (palette !== null) draftOptions[palette].color = data.pickColor;
-      palette = null;
+      menuFor = null;
+    } else if ('menu' in data) {
+      const index = Number(data.menu);
+      menuFor = menuFor === index ? null : index;
     } else if ('delete' in data) {
       draftOptions.splice(Number(data.delete), 1);
-      palette = null;
+      menuFor = null;
     } else if ('newOption' in data) {
       draftOptions.push({id: randomId('dd_'), label: '', color: paletteColor(draftOptions.length)});
-      palette = null;
-    } else if ('applySettings' in data) {
-      const cleaned = draftOptions
-        .map(option => ({...option, label: option.label.trim()}))
+      menuFor = null;
+    } else if ('applyLabels' in data) {
+      const cleaned = draftOptions.map(option => ({...option, label: option.label.trim()}))
         .filter(option => option.label);
       const names = new Set(cleaned.map(option => option.label.toLocaleLowerCase()));
-      if (!cleaned.length) {
-        shell.state.error = 'Keep at least one option.';
+      if (names.size !== cleaned.length) {
+        shell.state.error = 'Label names must be unique.';
         draw();
         return;
       }
-      if (names.size !== cleaned.length) {
-        shell.state.error = 'Option names must be unique.';
+      const kept = new Set(cleaned.map(option => option.id));
+      if ([...inUse, ...picked].some(id => options.some(o => o.id === id) && !kept.has(id))) {
+        shell.state.error = 'You can\u2019t delete a label while in use.';
         draw();
         return;
       }
       if (draftLimitOne && picked.length > 1) {
-        shell.state.error = 'Clear extra selections before limiting this column to one option.';
+        shell.state.error = 'Remove extra labels from this cell before limiting the column to one.';
         draw();
         return;
       }
-      await guardedSave(shell, draw, () =>
-        onApply({options: cleaned, limit_one: draftLimitOne}));
+      await guardedSave(shell, draw, () => onApply({options: cleaned, limit_one: draftLimitOne}));
       return;
     }
     draw();
-    if ('newOption' in data) {
-      shell.popup.querySelector('[data-label="' + (draftOptions.length - 1) + '"]')?.focus();
-    }
+    if ('newOption' in data) shell.popup.querySelector('[data-label="' + (draftOptions.length - 1) + '"]')?.focus();
+    if ('editLabels' in data) shell.popup.querySelector('[data-label]')?.focus();
   });
 
   draw();
-  shell.popup.querySelector('[data-search]')?.focus({preventScroll: true});
+  refocus(shell.popup, editing ? '[data-label]' : '[data-search]', editing ? null : query.length);
 }
