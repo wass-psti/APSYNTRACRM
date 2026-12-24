@@ -156,8 +156,8 @@ export function Stage({
       <div className="show">
         <Wheel pool={last?.pool ?? pool} draw={last} />
         <div className="announcement" aria-live="polite">
-          <h2>{prize.title}</h2>
-          {prize.description && <h3>{prize.description}</h3>}
+          <h2>{prize?.title ?? "No prizes configured"}</h2>
+          {prize?.description && <h3>{prize.description}</h3>}
           {win ? (
             <>
               <div className="eyebrow">Congratulations!</div>

@@ -178,7 +178,9 @@ function App() {
                 ? "Drawing…"
                 : next
                   ? "Draw " + next.title
-                  : "Round complete"}
+                  : data.prizes.length
+                    ? "Round complete"
+                    : "No prizes configured"}
             </Button>
             <small>
               {mode} · Round {data.round} ·{" "}

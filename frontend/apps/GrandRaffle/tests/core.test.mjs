@@ -65,3 +65,53 @@ test("snapshot, lock, stale reset and stale draw", (t) => {
   assert(r.repeat);
   assert.equal(r.history.length, 0);
 });
+
+test("configurable prizes support zero, one, and more than three draws", (t) => {
+  let now = 100;
+  t.mock.method(Date, "now", () => now);
+  const r = initial();
+  assert.deepEqual(
+    r.prizes.map((prize) => prize.title),
+    ["Third Prize", "Second Prize", "First Prize"],
+  );
+  r.people = Array.from({ length: 6 }, (_, i) => ({
+    id: "entrant-" + i,
+    name: "Entrant " + i,
+    ticket: String(i + 1),
+    excluded: false,
+  }));
+  r.repeat = true;
+  const originalFirst = structuredClone(r.prizes[0]);
+  r.prizes.push(
+    { id: "fourth", title: "Fourth Prize", description: "A new prize" },
+    { id: "fifth", title: "Fifth Prize", description: "Another new prize" },
+  );
+  assert.equal(r.prizes.length, 5);
+  for (let i = 0; i < 5; i++) {
+    commit(r, r.revision, draw);
+    assert.equal(r.history.at(-1).prize.title, r.prizes[i].title);
+    assert.equal(r.history.at(-1).sequence, i + 1);
+    now += 9000;
+  }
+  assert.equal(r.history.length, 5);
+  assert.throws(() => draw(r), /configured prizes/);
+  assert.deepEqual(r.history[0].prize, originalFirst);
+  commit(r, r.revision, reset);
+  assert.equal(r.history.length, 0);
+  assert.equal(r.prizes.length, 5);
+  assert.equal(r.prizes[3].title, "Fourth Prize");
+  assert.equal(r.prizes[4].title, "Fifth Prize");
+});
+
+test("empty and single-prize configurations have deterministic draw availability", (t) => {
+  t.mock.method(Date, "now", () => 100);
+  const empty = initial();
+  empty.prizes = [];
+  assert.throws(() => draw(empty), /configured prizes/);
+  const single = initial();
+  single.prizes = [{ id: "only", title: "Only Prize", description: "" }];
+  single.people = [{ id: "one", name: "One", ticket: "", excluded: false }];
+  draw(single);
+  assert.equal(single.history[0].prize.title, "Only Prize");
+  assert.throws(() => draw(single), /configured prizes/);
+});
