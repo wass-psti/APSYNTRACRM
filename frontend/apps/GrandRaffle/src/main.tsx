@@ -218,10 +218,6 @@ function App() {
                     : "No prizes configured"}
             </Button>
             {issue && <p role="alert">{issue}</p>}
-            <small>
-              {mode} · Round {data.round} ·{" "}
-              {data.repeat ? "Repeats allowed" : "One win per entrant"}
-            </small>
           </div>
         </div>
         <div className="panel">
