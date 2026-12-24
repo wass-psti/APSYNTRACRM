@@ -460,10 +460,10 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
               </div>}
               {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
               {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-composer-scheduling">
-                <BoardScheduleCreate kind="post" callbacks={props.scheduling} disabled={busy||uncertain||!!selectedFiles.length||(!validDraft&&!scheduleLocked)}
-                  onLock={setScheduleLocked} build={(id,dueAt)=>({id,dueAt,boardId:props.boardId!,itemId:props.itemId!,kind:"post",targetUpdateId:null,body:formatMode&&richDraft?richDraft.plainText:draft.trim(),richContent:formatMode&&richDraft?{version:1,document:richDraft.document}:null,recipients:mentions.map(person=>person.id)})}
-                  onReceipt={()=>{setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setMentions([]);setLinkApply(null);requestId.current=null;setFeedback("Update scheduled.");setScheduleRevision(n=>n+1);}}/>
-                {!!selectedFiles.length&&<small>Post attachments now; scheduled updates currently support text and formatting.</small>}
+                <BoardScheduleCreate kind="post" callbacks={props.scheduling} disabled={busy||uncertain||attachmentCleanupBusy||(!props.scheduling.mediaEnabled&&!!selectedFiles.length)||(!canSubmit&&!scheduleLocked)}
+                  onLock={setScheduleLocked} build={(id,dueAt)=>({id,dueAt,boardId:props.boardId!,itemId:props.itemId!,kind:"post",targetUpdateId:null,body:formatMode&&richDraft?richDraft.plainText:draft.trim()||"Attached files ("+selectedFiles.length+")",richContent:formatMode&&richDraft?{version:1,document:richDraft.document}:null,recipients:mentions.map(person=>person.id),...(selectedFiles.length?{selectedFiles:[...selectedFiles]}:{})})}
+                  onReceipt={()=>{const abandoned=requestId.current;if(abandoned&&stagedMayExist.current&&safeToClean.current)void props.cleanupAttachments(abandoned).catch(()=>{if(props.current())setFeedback("Update scheduled; previous abandoned upload cleanup could not be verified.");});setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setMentions([]);setLinkApply(null);setSelectedFiles([]);selectedRef.current=[];setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setFeedback("Update scheduled.");setScheduleRevision(n=>n+1);}}/>
+                {!!selectedFiles.length&&!props.scheduling.mediaEnabled&&<small>Post attachments now; scheduled media is not available.</small>}
               </div>}
               <div className="bu-composer-footer">
                 <span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>

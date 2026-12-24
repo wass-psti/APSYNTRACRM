@@ -31,3 +31,15 @@ test('Signed schedules and feed are bounded and reject cross-workspace data',asy
  await assert.rejects(loadBoardUpdateFeed({rpc:async()=>({workspaceId:ws,userId:actor,filter:'all',items:[row,row],hasMore:false})},ws,actor));
  assert.equal(await markBoardFeedRead({rpc:async(name,args)=>{assert.equal(name,'wm_board_update_feed_mark_v1');assert.equal(args.p_read,true);return {workspaceId:ws,userId:actor,id:row.id,read:true};}},ws,actor,row,true),true);
 });
+
+test('Scheduled media uses exact private schedule identities and receipt bytes',async()=>{
+ const fileId='66666666-6666-4666-8666-666666666666';
+ const file={id:fileId,storagePath:board+'/'+item+'/schedule-'+id+'-'+fileId,fileName:'proof.png',mimeType:'image/png',sizeBytes:68,sha256:'a'.repeat(64)};
+ const raw={...entry,attachments:[file]};
+ let args;const api={rpc:async(name,input,options)=>{assert.equal(name,'wm_board_update_schedule_media_v1');assert.equal(options.retryUnauthorized,false);args=input;return raw;}};
+ const result=await changeBoardSchedule(api,ws,actor,'create',raw);
+ assert.deepEqual(result.attachments,[file]);assert.equal(args.p_files[0].id,undefined);assert.equal(args.p_files[0].storagePath,file.storagePath);
+ await assert.rejects(changeBoardSchedule(api,ws,actor,'create',{...raw,attachments:[{...file,storagePath:file.storagePath.replace('schedule-','update-')}]}));
+ await assert.rejects(changeBoardSchedule({rpc:async()=>({...raw,attachments:[]})},ws,actor,'create',raw));
+ await assert.rejects(changeBoardSchedule({rpc:async()=>({...raw,attachments:[{...file,sha256:'b'.repeat(64)}]})},ws,actor,'create',raw));
+});
