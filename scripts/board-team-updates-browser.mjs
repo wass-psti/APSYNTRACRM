@@ -284,7 +284,7 @@ try{
   const editor=dialog.getByRole('textbox',{name:'Write an update'});
   assert.equal(await editor.inputValue(),'Draft across tabs');await editor.fill('');
   if(width===1440){const edge=dialog.getByRole('separator',{name:'Resize item workspace'});const old=(await dialog.boundingBox()).width;await edge.focus();await edge.press('ArrowLeft');assert.equal((await dialog.boundingBox()).width,old+40);await edge.press('ArrowRight');}
-  const post=dialog.getByRole('button',{name:'Post update'});
+  const post=dialog.getByRole('button',{name:'Update',exact:true});
   assert.equal(await post.isDisabled(),true);
   await editor.fill('Signed draft');await post.click();
   await dialog.locator('.bu-card .bu-body').filter({hasText:'Signed draft'}).waitFor();
@@ -361,7 +361,7 @@ try{
   assert.equal(await post.isDisabled(),true);
   await dialog.getByRole('button',{name:'Close item updates'}).click();await dialog.waitFor({state:'hidden'});
   await page.evaluate(()=>window.fixture.files());
-  await trigger.click();await dialog.getByRole('button',{name:'Attach files'}).waitFor();
+  await trigger.click();await dialog.getByRole('button',{name:'Add file',exact:true}).waitFor();
   const proof=Buffer.from('Byte exact attachment test');
   await dialog.getByLabel('Choose update attachments').setInputFiles({name:'proof.txt',mimeType:'text/plain',buffer:proof});
   await dialog.getByRole('button',{name:'Remove proof.txt'}).waitFor();
@@ -405,8 +405,8 @@ try{
   const richReplyInput=richReplyCard.getByRole('textbox',{name:'Write a formatted reply'});
   await richReplyInput.waitFor();await richReplyCard.getByRole('button',{name:'Bold',exact:true}).click();await richReplyInput.pressSequentially('Rich reply proof');
   await richReplyCard.getByRole('button',{name:'Emoji',exact:true}).click();
-  await richReplyCard.getByRole('group',{name:'Reply emojis'}).getByRole('button',{name:'😀',exact:true}).click();
-  await richReplyCard.getByRole('button',{name:'Mention someone'}).click();
+  await richReplyCard.getByRole('dialog',{name:'Reply emojis',exact:true}).getByRole('button',{name:'grinning face',exact:true}).click();
+  await richReplyCard.getByRole('button',{name:'Mention',exact:true}).click();
   await richReplyCard.getByRole('button',{name:'@Fixture Team (team)'}).click();
   const replyProof=Buffer.from('reply proof');
   const replyImage=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=','base64');
@@ -438,7 +438,7 @@ try{
   await dialog.getByRole('button',{name:'Close item updates'}).click();
 
   await page.evaluate(()=>window.fixture.mentions());
-  await trigger.click();await dialog.getByRole('form',{name:'New update'}).getByRole('button',{name:'Mention someone'}).waitFor();
+  await trigger.click();await dialog.getByRole('form',{name:'New update'}).getByRole('button',{name:'Mention',exact:true}).waitFor();
   assert.equal((await page.evaluate(()=>window.fixture.mentionStats())).mentionCalls,0);
   await editor.click();
   await richEditor.waitFor();await richEditor.pressSequentially('Hello @');
@@ -471,7 +471,8 @@ try{
   await edited.getByText('Update pinned.').waitFor();
   await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Bookmark update',exact:true}).click();
   await edited.getByText('Update bookmarked.').waitFor();
-  await dialog.getByRole('button',{name:'Bookmarked updates',exact:true}).click();
+  await dialog.getByRole('button',{name:'Updates view options',exact:true}).click();
+  await dialog.getByRole('menuitemradio',{name:'Bookmarked updates',exact:true}).click();
   await edited.getByLabel('Update actions',{exact:true}).waitFor();
   assert.equal(await dialog.locator('.bu-card').count(),1);
   await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Delete update',exact:true}).click();
@@ -482,7 +483,8 @@ try{
   await dialog.getByText('No bookmarked updates').waitFor();
   assert.deepEqual(await page.evaluate(()=>window.fixture.managementStats()),{managementCalls:5,managementCommits:4});
   assert.ok(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
-  await dialog.getByRole('button',{name:'All updates',exact:true}).click();
+  await dialog.getByRole('button',{name:'Updates view options',exact:true}).click();
+  await dialog.getByRole('menuitemradio',{name:'All updates',exact:true}).click();
   await editor.fill('Scheduled test '+width+' '+theme);
   await dialog.getByRole('button',{name:'Schedule update',exact:true}).click();
   const createSchedule=dialog.getByRole('group',{name:'Schedule update',exact:true});
