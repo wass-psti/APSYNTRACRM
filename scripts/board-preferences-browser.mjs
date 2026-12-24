@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 const root=resolve(import.meta.dirname,'..');
 const allow=new Set(['/frontend/tests/fixtures/board-preferences-browser.html',
  '/frontend/board/services/preferences-idb.js','/frontend/board/presentation/presentation.js','/frontend/board/presentation/toolbar-display-options.js','/frontend/board/presentation/column-description.js',
- '/frontend/board/presentation/window.js']);
+ '/frontend/board/presentation/window.js',
+ '/frontend/board/presentation/column-sort.js','/frontend/board/presentation/essential-popup.js','/frontend/lucide-icons.js']);
 const server=createServer((req,res)=>{
  const url=new URL(req.url,'http://127.0.0.1');
  if(!allow.has(url.pathname)){res.writeHead(404);res.end('not found');return;}

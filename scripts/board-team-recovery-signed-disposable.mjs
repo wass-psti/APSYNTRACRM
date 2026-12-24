@@ -375,7 +375,7 @@ try{
    if(role==='owner'){
     const body='Signed update '+width+' '+theme;
     await drawer.getByRole('textbox',{name:'Write an update'}).fill(body);
-    await drawer.getByRole('button',{name:'Post update'}).click();
+    await drawer.getByRole('button',{name:'Update',exact:true}).click();
     await drawer.locator('.bu-card .bu-body').filter({hasText:body}).waitFor();
     expectedUpdates++;
     assert.equal(writes,1);
@@ -500,7 +500,7 @@ try{
     await editor.press('End');await editor.press('Enter');
     await drawer.getByRole('button',{name:'Checklist',exact:true}).click();
     await editor.pressSequentially('Verify item');
-    await drawer.getByRole('button',{name:'Post update'}).click();
+    await drawer.getByRole('button',{name:'Update',exact:true}).click();
     const card=drawer.locator('.bu-card').first();
     await card.locator('.bu-rich-content strong').getByText(latestBody,{exact:true}).waitFor();
     expectedUpdates++;
@@ -601,7 +601,7 @@ try{
      const edit=drawer.getByRole('textbox',{name:'Write a formatted update'});await edit.waitFor();await edit.press('Control+a');
      await drawer.getByRole('button',{name:'Bold',exact:true}).click();
     }
-    await drawer.getByRole('button',{name:'Post update'}).click();
+    await drawer.getByRole('button',{name:'Update',exact:true}).click();
     if(loseReceipt){
      await drawer.getByText(/Update not confirmed/).waitFor();
      await drawer.getByRole('button',{name:'Retry same post'}).click();
@@ -795,11 +795,12 @@ try{
    page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_mention_directory_v1'))directories++;if(path.endsWith('/wm_board_update_post_mentions_v1'))posts++;});
    await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer'),composer=drawer.getByRole('form',{name:'New update'});
-   await composer.getByRole('button',{name:'Mention someone'}).waitFor();assert.equal(directories,0);
+   await composer.getByRole('button',{name:'Mention',exact:true}).waitFor();assert.equal(directories,0);
    await composer.getByRole('textbox',{name:'Write an update'}).fill('Mention '+width+' '+theme+' @');
+   await composer.getByRole('group',{name:'Mention people',exact:true}).waitFor({state:'visible'});
    await composer.getByRole('button',{name:'@Fixture Viewer',exact:true}).click();
-   await composer.getByRole('group',{name:'Mention Board member'}).waitFor({state:'hidden'});
-   await composer.getByRole('button',{name:'Post update'}).click();
+   await composer.getByRole('group',{name:'Mention people',exact:true}).waitFor({state:'hidden'});
+   await composer.getByRole('button',{name:'Update',exact:true}).click();
    const confirmed=drawer.locator('.bu-card').first();
    await confirmed.locator('.bu-body').getByText('Mention '+width+' '+theme,{exact:true}).waitFor();
    await confirmed.getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor();
@@ -969,16 +970,18 @@ try{
    assert.equal(writes,3);
    await drawer.getByRole('button',{name:'Close item updates'}).click();
    await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
-   await drawer.getByRole('button',{name:'Bookmarked updates',exact:true}).click();
+   await drawer.getByRole('button',{name:'Updates view options',exact:true}).click();
+   await drawer.getByRole('menuitemradio',{name:'Bookmarked updates',exact:true}).click();
    const current=drawer.locator('.bu-card').filter({has:page.getByText(body,{exact:true})});
    await current.getByLabel('Update actions',{exact:true}).click();await current.getByRole('button',{name:'Remove bookmark',exact:true}).click();
    await drawer.getByText('No bookmarked updates').waitFor();
-   await drawer.getByRole('button',{name:'All updates',exact:true}).click();
+   await drawer.getByRole('button',{name:'Updates view options',exact:true}).click();
+   await drawer.getByRole('menuitemradio',{name:'All updates',exact:true}).click();
    const pinCard=drawer.locator('.bu-card').first();await pinCard.getByText(body,{exact:true}).waitFor();
    await pinCard.getByLabel('Update actions',{exact:true}).click();await pinCard.getByRole('button',{name:'Unpin update',exact:true}).click();
    // Posting/deleting one new root demonstrates the actual UI and exact count.
    await drawer.getByRole('textbox',{name:'Write an update'}).fill('Disposable deletion '+body);
-   await drawer.getByRole('button',{name:'Post update',exact:true}).click();
+   await drawer.getByRole('button',{name:'Update',exact:true}).click();
    const removable=drawer.locator('.bu-card').filter({has:page.getByText('Disposable deletion '+body,{exact:true})});
    await removable.getByLabel('Update actions',{exact:true}).click();await removable.getByRole('button',{name:'Delete update',exact:true}).click();
    await removable.getByRole('button',{name:'Delete permanently',exact:true}).click();await removable.waitFor({state:'hidden'});
@@ -1018,7 +1021,7 @@ try{
    await drawer.getByText('proof.txt',{exact:true}).waitFor();
    await drawer.getByRole('button',{name:'Activity Log',exact:true}).click();
    await drawer.getByText('Workspace fixture activity',{exact:true}).waitFor();
-   assert.equal(await drawer.getByRole('button',{name:'Post update',exact:true}).count(),0);
+   assert.equal(await drawer.getByRole('button',{name:'Update',exact:true}).count(),0);
    console.log('BOARD_MANAGEMENT_VIEWER_PASS '+JSON.stringify({width,readOnly:true,privateBookmark:true}));
   }finally{await signed.context.close();}
  }
@@ -1290,8 +1293,8 @@ try{
    },{bytes:Array.from(m6bBytes),name:rootName});
    await drawer.locator('.bu-inline-image-editor img').waitFor();
    await drawer.getByRole('button',{name:'Enlarge inline image'}).click();
-   await drawer.getByRole('button',{name:'Post update',exact:true}).click();
-   await drawer.getByRole('button',{name:'Post update',exact:true}).waitFor();
+   await drawer.getByRole('button',{name:'Update',exact:true}).click();
+   await drawer.getByRole('button',{name:'Update',exact:true}).waitFor();
     const rootCard=drawer.locator('.bu-card').filter({hasText:rootName}).first();await rootCard.waitFor();
    await revealSignedMedia(rootCard.locator('.bu-rich-content .bu-inline-image'));
    const rootImage=rootCard.locator('.bu-rich-content img[alt="'+rootName+'"]');await rootImage.waitFor();
@@ -1782,7 +1785,7 @@ try{
    await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();
    const search=drawer.getByRole('searchbox',{name:'Search files'});
-   await drawer.getByRole('button',{name:'Add files',exact:true}).waitFor();
+   await drawer.getByRole('button',{name:'Add file',exact:true}).waitFor();
    const filename='m10b-'+width+'-'+theme+'.txt',body=Buffer.from('M10B '+width+' '+theme);
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
    await drawer.getByLabel('Choose item files',{exact:true}).setInputFiles({name:filename,mimeType:'text/plain',buffer:body});
@@ -1816,7 +1819,7 @@ try{
  try{const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
   await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(m10bFile.fileName);
   await drawer.getByRole('button',{name:'Download '+m10bFile.fileName,exact:true}).waitFor();
-  assert.equal(await drawer.getByRole('button',{name:'Add files',exact:true}).count(),0);
+  assert.equal(await drawer.getByRole('button',{name:'Add file',exact:true}).count(),0);
   const download=page.waitForEvent('download');await drawer.getByRole('button',{name:'Download '+m10bFile.fileName}).click();
   assert.equal(digest(await readFile(await (await download).path())),m10bFile.sha256);
   console.log('BOARD_FILES_ACTIVITY_M10B_VIEWER_PASS '+JSON.stringify({readOnly:true,byteExact:true}));
