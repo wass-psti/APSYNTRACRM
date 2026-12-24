@@ -15,6 +15,9 @@ import {openStatusPicker,newStatusConfig} from './board/presentation/status-pick
 import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,reanchorOpenPicker} from './board/presentation/essential-popup.js';
 import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
 import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeline-picker.js';
+import {openStatusSummaryPopup} from './board/presentation/column-summary.js';
+import {openColumnCenter} from './board/presentation/column-center.js';
+import {openFilesPicker,filesCellMarkup,filesList,selectColumnFiles,BoardFilesColumnStorage} from './board/presentation/files-column.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
@@ -2707,6 +2710,7 @@ function boardReadableCell(value,definition,detail){
  if(type==='dropdown')return boardDropdownCell(value,definition);
  // Revision 146: Timeline is a pill even when empty, as in the reference boards.
  if(type==='timeline'&&definition?.id&&definition.system_key==null)return timelineCellMarkup(value);
+ if(type==='files'&&definition?.id)return filesCellMarkup(value,{boardId:definition.board_id||detail?.board?.id||state.board?.board?.id});
  if(value===null||value===undefined||value==='')return emptyBoardCell(type);
  const plain=visibleValue(value,type,definition?.config,null,detail?.members||[]);
  if(type==='date'&&definition?.id&&definition.system_key==null)return '<span class="board-custom-date">'+e(plain)+'</span>';
@@ -2845,8 +2849,11 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
  return boardTable({columns,rows,layout,groupId,
   empty:'No items in this group yet',selection:{enabled:true,selected:itemSelection.ids},
   footer:renderGroupAddRow({groupId,enabled:writable,busy:state.inlineAddBusy}),
-  summaries:detail?.pagination?.loaded!==true||detail?.pagination?.has_more===true?null:groupColumnSummaries({items,columns,detail}),
-  summaryMarkup:teamDesign&&detail?.pagination?.loaded===true&&detail?.pagination?.has_more!==true?groupColumnSummaryMarkup({items,columns,detail}):null,
+  summaries:detail?.pagination?.loaded!==true||detail?.pagination?.has_more===true?null:
+   // Revision 147: team boards follow the reference, where columns with no
+   // visual summary (text, date, people...) leave their footer cell blank.
+   teamDesign?Object.fromEntries(columns.map(c=>[c.key,''])):groupColumnSummaries({items,columns,detail}),
+  summaryMarkup:teamDesign&&detail?.pagination?.loaded===true&&detail?.pagination?.has_more!==true?groupColumnSummaryMarkup({items,columns,detail,statusModes:boardStatusSummaryModes(detail?.board?.id)}):null,
   addColumn:writable&&state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED,minimal,
   virtualize:true,primaryEditable,
   teamDesign,viewOptions:teamDesign?teamBoardQueryView:null,groupAccent:teamDesign?detail?.groups?.find(g=>g.id===groupId)?.accent_color:null});
@@ -13078,6 +13085,68 @@ function currentEssentialValue(itemId,key){
  * compare-and-set write follows in order behind earlier saves; a refused
  * write keeps the draft visible and says why, and the board reconciles in the
  * background when idle. Returns false when nothing changed. */
+/** Revision 147: which share a Status column summary shows (All Labels or
+ * What's Done). A per-person view setting, kept with this browser. */
+const STATUS_SUMMARY_STORE='aps.board.statusSummary.v1';
+function readStatusSummaryStore(){try{const raw=JSON.parse(globalThis.localStorage?.getItem(STATUS_SUMMARY_STORE)||'{}');return raw&&typeof raw==='object'?raw:{};}catch{return {};}}
+function boardStatusSummaryModes(boardId){
+ const scope=readStatusSummaryStore()[(auth.userId||'')+':'+boardId]||{};
+ return new Map(Object.entries(scope).filter(([k,v])=>k.startsWith('col:')&&v==='done'));
+}
+function setStatusSummaryMode(boardId,key,mode){
+ const all=readStatusSummaryStore(),scope=(auth.userId||'')+':'+boardId;
+ const next={...(all[scope]||{})};
+ if(mode==='done')next[key]='done';else delete next[key];
+ all[scope]=next;
+ try{globalThis.localStorage?.setItem(STATUS_SUMMARY_STORE,JSON.stringify(all));}catch{}
+}
+function openStatusSummaryChooser(trigger){
+ const boardId=state.board?.board?.id,key=trigger?.dataset.columnKey;
+ if(!boardId||!key?.startsWith('col:'))return;
+ openStatusSummaryPopup(trigger,{mode:trigger.dataset.mb147Mode==='done'?'done':'all',onChoose:mode=>{
+  setStatusSummaryMode(boardId,key,mode);
+  render();
+  requestAnimationFrame(()=>root.querySelector('.mb147-battery[data-column-key="'+CSS.escape(key)+'"]')?.focus({preventScroll:true}));
+ }});
+}
+/** Revision 147: Files cells. Uploads go to the board's private folder with
+ * the signed session, then the cell is saved through the inline queue. */
+function filesStorage(itemId){
+ const snapshot={boardId:state.board?.board?.id,userId:auth.userId,route:routeSerial};
+ return new BoardFilesColumnStorage(auth,snapshot.boardId,itemId,{current:()=>auth.userId===snapshot.userId&&
+  state.board?.board?.id===snapshot.boardId&&routeSerial===snapshot.route});
+}
+async function uploadFilesToCell({itemId,key,column,picked,progress}){
+ const boardId=state.board?.board?.id;
+ const current=filesList(currentEssentialValue(itemId,key),boardId);
+ const selected=selectColumnFiles(picked,current.length);
+ if(!selected.length)return current;
+ const entries=await filesStorage(itemId).upload(column.id,selected,progress);
+ const next=[...current,...entries];
+ queueEssentialCell({itemId,key,column,value:next});
+ return next;
+}
+async function removeFileFromCell({itemId,key,column,file}){
+ const boardId=state.board?.board?.id;
+ const next=filesList(currentEssentialValue(itemId,key),boardId).filter(f=>f.id!==file.id);
+ queueEssentialCell({itemId,key,column,value:next.length?next:null});
+ // Delete the object once the cell no longer points to it and no other cell
+ // of the board (for example a duplicated column) still does.
+ const tail=inlineSaveTail;
+ void tail.then(async()=>{
+  const values=state.board?.board?.id===boardId?state.board.values||[]:null;
+  if(!values||values.some(v=>Array.isArray(v.value)&&v.value.some(f=>f?.path===file.path)))return;
+  if(filesList(currentEssentialValue(itemId,key),boardId).some(f=>f.path===file.path))return;
+  try{await filesStorage(itemId).remove([file.path]);}catch{}
+ });
+ return next;
+}
+async function downloadCellFile(itemId,file){
+ const blob=await filesStorage(itemId).read(file);
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download=file.name;link.rel='noopener';document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function queueEssentialCell({itemId,key,column,value}){
  const item=state.board?.items?.find(x=>x.id===itemId);
  if(!item||item.archived_at||!auth.isSignedIn||state.workspaceTransitionPending)
@@ -13114,7 +13183,7 @@ function hydrateEssentialAvatars(node){
  * against the value just stored. */
 function openEssentialCellPicker(itemId,key,trigger,extra={}){
  const col=cellColumn(state.board,key);
- if(!['status','people','date','dropdown','timeline'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
+ if(!['status','people','date','dropdown','timeline','files'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
  if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit))return false;
  const snapshot=inlineColumnSnapshot(),item=state.board.items?.find(x=>x.id===itemId);
  if(!item||item.archived_at||!snapshot||!trigger?.isConnected)return true;
@@ -13134,6 +13203,13 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
  });
  const saveCell=next=>{queueEssentialCell({itemId,key,column:col,value:next});};
  const saveConfig=config=>saveEssentialColumnConfig({snapshot,key,column:col,config});
+ if(col.data_type==='files'){
+  openFilesPicker(trigger,{value,boardId:state.board.board.id,canEdit:true,
+   onUpload:(picked,progress)=>uploadFilesToCell({itemId,key,column:col,picked,progress}),
+   onRemove:file=>removeFileFromCell({itemId,key,column:col,file}),
+   onOpen:file=>downloadCellFile(itemId,file)});
+  return true;
+ }
  if(col.data_type==='timeline'){
   openTimelinePicker(trigger,{column:col,value,mountAvatars:hydrateEssentialAvatars,onChoose:next=>saveCell(next)});
   return true;
@@ -13453,13 +13529,13 @@ async function contextualColumnDelete(key){
  * Choosing a type creates the column at once with Monday's defaults. */
 let boardQuickPicker=null,boardQuickPickerTrigger=null,boardQuickPickerAfterKey=null;
 const BOARD_PICKER_ESSENTIALS=['status','dropdown','text','date','people','number'];
-const BOARD_PICKER_SUPER_USEFUL=['timeline','checkbox','long_text','email','url','phone','rating','percentage'];
+const BOARD_PICKER_SUPER_USEFUL=['files','timeline','checkbox','long_text','email','url','phone','rating','percentage'];
 const BOARD_TYPE_TILES={
  status:['#00c875','align-left'],dropdown:['#00c875','circle-chevron-down'],text:['#fdab3d','type'],
  date:['#a25ddc','calendar'],people:['#579bfc','user-round'],number:['#fdab3d','hash'],
  timeline:['#a25ddc','align-left'],checkbox:['#fdab3d','square-check'],long_text:['#fdab3d','file-text'],
  email:['#579bfc','at-sign'],url:['#e2445c','link'],phone:['#579bfc','phone'],rating:['#fdab3d','star'],
- percentage:['#fdab3d','hash']};
+ percentage:['#fdab3d','hash'],files:['#e2445c','file']};
 function closeBoardQuickColumnPicker({restoreFocus=false}={}){
  const previous=boardQuickPickerTrigger;
  boardQuickPicker?.remove();
@@ -13551,7 +13627,14 @@ function openBoardQuickColumnPicker(trigger){
    closeBoardQuickColumnPicker({restoreFocus:true});return;
   }
   if(event.target.closest('[data-board-picker-more]')){
-   closeBoardQuickColumnPicker();void openBoardStructure();return;
+   // Revision 147: "More columns" opens the Column Center.
+   const afterKey=picker.dataset.afterKey||null;
+   closeBoardQuickColumnPicker();
+   openColumnCenter(document,{returnFocus:trigger,
+    available:new Set([...BOARD_STANDARD_COLUMN_CATALOG.map(x=>x.type),'priority_preset']),
+    onAdd:type=>{boardQuickPickerAfterKey=afterKey;
+     void createBoardQuickColumn(type).catch(notice).finally(()=>{boardQuickPickerAfterKey=null;});}});
+   return;
   }
   const tile=event.target.closest('[data-board-quick-type]');
   if(!tile)return;
@@ -13577,19 +13660,22 @@ function newEssentialColumnConfig(type){
  if(type==='status')return newStatusConfig();
  if(type==='dropdown')return {options:[],limit_one:false};
  if(type==='date')return {include_time:false,first_day:'monday'};
+ if(type==='files')return {};
  return null;
 }
 async function createBoardQuickColumn(type){
- if(!BOARD_STANDARD_COLUMN_CATALOG.some(x=>x.type===type))return;
+ if(type!=='priority_preset'&&!BOARD_STANDARD_COLUMN_CATALOG.some(x=>x.type===type))return;
  const snapshot=inlineColumnSnapshot();
  if(!snapshot||!state.boardManage||!BOARD_STRUCTURE_ADMIN_ENABLED||
     !canManuallyEditBoard(state.board?.board,true))return;
  const afterKey=boardQuickPickerAfterKey;
  const detail=await verifyInlineColumnBoard(snapshot);
- const label=BOARD_STANDARD_COLUMN_CATALOG.find(x=>x.type===type).label;
+ const label=type==='priority_preset'?'Priority':BOARD_STANDARD_COLUMN_CATALOG.find(x=>x.type===type).label;
  const name=nextBoardColumnName(type==='long_text'?'Long text':label,detail.columns||[]);
  const selection=resolveColumnTypeSelection(type,'');
- const config=newEssentialColumnConfig(selection.type)||parseChoiceConfig(selection.type,selection.options);
+ // A preset (Priority) keeps its own labels; other types start from defaults.
+ const config=selection.preset?parseChoiceConfig(selection.type,selection.options):
+  newEssentialColumnConfig(selection.type)||parseChoiceConfig(selection.type,selection.options);
  const receipt=await boardStructureClient.mutate(detail,{
   action:'create',name,type:selection.type,config
  },{verifiedManagerPreflight:true});
@@ -16051,6 +16137,7 @@ async function action(name,button){
  case 'team-item-id-settings':{const key=button.dataset.key;closeBoardColumnContext();await openTeamItemIdEditor(key);break;}
  // Essential column settings, reached from the column header menu. Each opener
  // re-reads the signed column and anchors to the header that opened it.
+ case 'board-summary-status':{openStatusSummaryChooser(button);break;}
  case 'board-column-sort':{const key=button.dataset.key,direction=button.dataset.direction==='desc'?'desc':'asc';
   closeBoardColumnContext();
   if(!activeBoardLayout()?.columns.includes(key))break;

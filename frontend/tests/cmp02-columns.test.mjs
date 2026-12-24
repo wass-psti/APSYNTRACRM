@@ -33,7 +33,7 @@ test('staged native types do not advertise an unactivated production feature',()
  assert.equal(CMP02_SCHEMA_ACTIVATED,false);
  assert.deepEqual([...CMP02_NATIVE_TYPES],['phone','rating','percentage']);
  assert.deepEqual(CMP02_STAGED_CATALOG.map(x=>x.type),[...CMP02_NATIVE_TYPES]);
- assert.equal(BOARD_STANDARD_COLUMN_CATALOG.length,11);
+ assert.equal(BOARD_STANDARD_COLUMN_CATALOG.length,12);
  const html=renderColumnCenterCards();
  for(const name of CMP02_NATIVE_TYPES)
   assert.doesNotMatch(html,new RegExp('data-column-type="'+name+'"'));
