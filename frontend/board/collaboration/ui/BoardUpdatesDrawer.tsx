@@ -11,6 +11,8 @@ import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
 import {BoardUpdateSocial,type SocialSummary,type SocialCallbacks,type UpdateReply} from "./BoardUpdateSocial";
 import {BoardUpdateManagement,type ManagementCallbacks,type ManagementState,type ManagementReceipt,type ManagementAction} from "./BoardUpdateManagement";
 import {BoardItemWorkspaceTabs,type ItemWorkspaceFile,type ItemWorkspaceSnapshot} from "./BoardItemWorkspaceTabs";
+import type {WorkspaceUpload} from "./BoardItemFiles";
+import type {WorkspaceFileBytes} from "./board-item-file-archive";
 import {BoardScheduleCreate,BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 type RichHost = {setDisabled(disabled: boolean): void; dispose(): void};
@@ -48,7 +50,8 @@ export type BoardUpdatesProps = {
   itemId?:string;
   openUpdate?:(boardId:string,itemId:string,id:string)=>void;
   loadWorkspace: ()=>Promise<ItemWorkspaceSnapshot>;
-  downloadWorkspaceFile: (file:ItemWorkspaceFile)=>Promise<void>;
+  readWorkspaceFiles: (files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;
+  uploadWorkspaceFiles?: WorkspaceUpload;
   load: (savedOnly?:boolean) => Promise<UpdateSnapshot>;
   loadMore: (before: UpdateEntry,savedOnly?:boolean) => Promise<UpdateSnapshot>;
   post: (body: string) => Promise<UpdateEntry>;
@@ -132,6 +135,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const [tab, setTab] = useState<"updates" | "details" | "files" | "activity" | "scheduled">("updates");
+  const [workspaceTab,setWorkspaceTab]=useState<"files"|"activity"|null>(null);
   const [scheduleLocked,setScheduleLocked]=useState(false),[scheduleRevision,setScheduleRevision]=useState(0);
   const [expanded, setExpanded] = useState(false);
   const [drawerWidth,setDrawerWidth]=useState<number|null>(null);
@@ -432,8 +436,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     </header>
     <nav className="bu-tabs" aria-label="Item views">
       <button type="button" aria-pressed={tab === "updates"} onClick={() => setTab("updates")}><MessageCircle size={17} aria-hidden="true" /> Updates{verified && <span className="bu-tab-count">{countLabel(snapshot)}</span>}</button>
-      <button type="button" aria-pressed={tab === "files"} onClick={() => setTab("files")}><Files size={17} aria-hidden="true"/> Files</button>
-      <button type="button" aria-pressed={tab === "activity"} onClick={() => setTab("activity")}><Activity size={17} aria-hidden="true"/> Activity Log</button>
+      <button type="button" aria-pressed={tab === "files"} onClick={() => {setWorkspaceTab("files");setTab("files");}}><Files size={17} aria-hidden="true"/> Files</button>
+      <button type="button" aria-pressed={tab === "activity"} onClick={() => {setWorkspaceTab("activity");setTab("activity");}}><Activity size={17} aria-hidden="true"/> Activity Log</button>
       <button type="button" aria-pressed={tab === "details"} onClick={() => setTab("details")}><ArrowUpRight size={17} aria-hidden="true" /> Item details</button>
     </nav>
     {(props.scheduling||props.subscribeItem&&typeof snapshot?.itemSubscription==="boolean")&&<div className="bu-schedule-strip">
@@ -443,7 +447,9 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     </div>}
     <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
       {tab==="scheduled"&&props.scheduling&&<BoardScheduleList callbacks={props.scheduling} openUpdate={props.openUpdate} refreshKey={scheduleRevision}/>}
-      {(tab==="files"||tab==="activity")&&<BoardItemWorkspaceTabs tab={tab} load={props.loadWorkspace} download={props.downloadWorkspaceFile} downloadAttachment={props.downloadAttachment} knownAttachments={visibleEntries.flatMap(row=>row.attachments??[])} current={props.current}/>}
+      {workspaceTab&&<BoardItemWorkspaceTabs tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles}
+       read={files=>props.readWorkspaceFiles(files.map(file=>{const known=visibleEntries.flatMap(row=>row.attachments??[]).find(row=>row.id===file.id&&row.storagePath===file.storagePath&&row.sizeBytes===file.sizeBytes);return known&&!file.sha256?{...file,sha256:known.sha256}:file;}))}
+       current={props.current} canEdit={props.canEdit} openUpdate={props.openUpdate&&props.boardId&&props.itemId?id=>props.openUpdate!(props.boardId!,props.itemId!,id):undefined}/>}
       <section aria-label="Item details" hidden={tab !== "details"}>
         <dl className="bu-details">{props.details.map(detail => <div key={detail.label}><dt>{detail.label}</dt><dd>{detail.value}</dd></div>)}</dl>
         {props.notes && <div className="bu-notes"><h3>Notes</h3><p>{props.notes}</p></div>}

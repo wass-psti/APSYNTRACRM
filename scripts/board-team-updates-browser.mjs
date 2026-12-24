@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile,mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
+import {unzipSync,strFromU8} from 'fflate';
 const root='http://127.0.0.1:9780';
 const board='11111111-1111-4111-8111-111111111111',item='22222222-2222-4222-8222-222222222222',actor='33333333-3333-4333-8333-333333333333';
 const app=await readFile('frontend/app.js','utf8');
@@ -24,6 +25,7 @@ function usesTeamBoardDesign(){return true;}
 function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===s.boardId&&auth.userId===s.userId;}
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
+let directFiles=[],directWrites=0,directCommits=0,directReceipts=new Map();
 let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads=0,feedSubscribed=true,m9Enabled=false,itemFollowing=true,itemFollowWrites=0,marked=new Set(),mediaLost=true,cleanedSchedules=new Set();
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
 let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
@@ -71,9 +73,16 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
   if(args.p_filter==='unread')rows=rows.filter(x=>!x.read);return {workspaceId,userId:actorId,filter:args.p_filter,items:rows.slice(0,50),hasMore:rows.length>50};
  }
  if(name==='wm_board_update_feed_mark_v1'){if(args.p_read)marked.add(args.p_update_id);else marked.delete(args.p_update_id);return {workspaceId,userId:actorId,id:args.p_update_id,read:args.p_read};}
- if(name==='wm_get_board_item_workspace'){
-  if(args.p_item_id!==itemId||!allowed)throw Error('Invalid item workspace');
-  workspaceReads++;return {files:[{id:'99999999-9999-4999-8999-999999999999',file_name:'legacy-proof.txt',storage_path:boardId+'/'+itemId+'/legacy-proof.txt',size_bytes:12,mime_type:'text/plain',author_name:'Fixture Owner',created_at:'2026-12-23T01:00:00Z'}],activity:[{id:1,event_type:'item.changed',message:'Updated fixture status',actor_name:'Fixture Owner',created_at:'2026-12-23T01:00:00Z'}]};
+ if(name==='wm_board_item_workspace_v2'){
+  if(args.p_board_id!==boardId||args.p_item_id!==itemId||!allowed)throw Error('Invalid item workspace');
+  workspaceReads++;return {boardId,itemId,canAttach:state.edit,files:[{id:'99999999-9999-4999-8999-999999999999',file_name:'legacy-proof.txt',storage_path:boardId+'/'+itemId+'/legacy-proof.txt',size_bytes:12,mime_type:'text/plain',author_name:'Fixture Owner',created_at:'2026-12-23T01:00:00Z'},...directFiles],activity:[{id:'1',event_type:'item.cell_updated',column_name:'Status',message:'Updated fixture status',actor_id:actorId,actor_name:'Fixture Owner',created_at:'2026-12-23T01:00:00Z'},{id:'2',event_type:'item.created',message:'Fixture created',actor_name:'Fixture Reviewer',created_at:'2026-12-23T00:00:00Z'}]};
+ }
+ if(name==='wm_board_item_upload_files_v1'){
+  directWrites++;if(!state.edit)throw Error('Denied');
+  if(directReceipts.has(args.p_request_id))return directReceipts.get(args.p_request_id);
+  const files=args.p_files.map(file=>({...file,id:crypto.randomUUID()}));
+  for(const file of files)directFiles.push({id:file.id,file_name:file.fileName,storage_path:file.storagePath,size_bytes:file.sizeBytes,mime_type:file.mimeType,sha256:file.sha256,author_name:'Fixture Owner',created_at:'2026-12-24T01:00:00Z'});
+  const receipt={boardId,itemId,files};directReceipts.set(args.p_request_id,receipt);directCommits++;throw Error('Lost direct upload receipt');
  }
  if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
  if(name==='wm_board_item_updates_page_v6'){
@@ -165,7 +174,7 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  throw Error('Unexpected RPC '+name);}};
 ${countSource}
 ${drawerSource}
-window.fixture={state,enableM9:()=>{m9Enabled=true;itemFollowing=true;marked.delete(history[0].id);},itemFollowWrites:()=>itemFollowWrites,scheduleStats:()=>({scheduleCalls,scheduleCommits,feedReads}),workspaceReads:()=>workspaceReads,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
+window.fixture={state,enableM9:()=>{m9Enabled=true;itemFollowing=true;marked.delete(history[0].id);},itemFollowWrites:()=>itemFollowWrites,scheduleStats:()=>({scheduleCalls,scheduleCommits,feedReads}),workspaceReads:()=>workspaceReads,directStats:()=>({directWrites,directCommits,files:directFiles.length}),counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
  allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},richReplies:()=>{richReplyMode=true;mentionMode=true;},richReplyStats:()=>({richReplyWrites,richReplyCommits}),mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
@@ -241,6 +250,33 @@ try{
   await dialog.getByText('Updated fixture status',{exact:true}).waitFor();
   if(process.env.BOARD_PARITY_SCREENSHOT_DIR)await dialog.screenshot({path:process.env.BOARD_PARITY_SCREENSHOT_DIR+'/m4b-activity-'+width+'-'+theme+'.png'});
   assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),2,'Shared Files/Activity snapshot');
+  await dialog.getByLabel('Event',{exact:true}).selectOption('item.cell_updated');
+  assert.equal(await dialog.getByText('Fixture created',{exact:true}).count(),0);
+  const excelDownload=page.waitForEvent('download');await dialog.getByRole('button',{name:'Export to Excel'}).click();
+  const excel=unzipSync(new Uint8Array(await readFile(await (await excelDownload).path())));
+  assert.match(strFromU8(excel['xl/worksheets/sheet1.xml']),/Updated fixture status/);
+  assert.doesNotMatch(strFromU8(excel['xl/worksheets/sheet1.xml']),/Fixture created/);
+  await dialog.getByRole('button',{name:'Files',exact:true}).click();
+  await dialog.getByRole('button',{name:'List view',exact:true}).click();
+  await dialog.getByRole('button',{name:'Grid view',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),2,'Views do not fan out');
+  await dialog.getByRole('button',{name:'Preview legacy-proof.txt'}).click();
+  await dialog.getByText('legacy bytes',{exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Close preview'}).click();
+  const directBytes=Buffer.from('M10B direct file bytes');
+  await dialog.getByLabel('Choose item files',{exact:true}).setInputFiles({name:'direct-proof.txt',mimeType:'text/plain',buffer:directBytes});
+  await dialog.getByRole('button',{name:'Upload files',exact:true}).click();
+  await dialog.getByRole('button',{name:'Retry same upload'}).click();
+  await dialog.getByText('Files uploaded and verified.',{exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Download direct-proof.txt',exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixture.directStats()),{directWrites:2,directCommits:1,files:1});
+  const zipReadBefore=await page.evaluate(()=>window.fixture.workspaceReads());
+  const zipDownload=page.waitForEvent('download');await dialog.getByRole('button',{name:'Download all as ZIP'}).click();
+  const zip=unzipSync(new Uint8Array(await readFile(await (await zipDownload).path())));
+  assert.deepEqual(Buffer.from(zip['legacy-proof.txt']),Buffer.from('legacy bytes'));assert.deepEqual(Buffer.from(zip['direct-proof.txt']),directBytes);
+  assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),zipReadBefore+1,'One metadata read for ZIP');
+  assert.ok(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+  console.log('BOARD_FILES_ACTIVITY_M10B_BROWSER_PASS '+JSON.stringify({width,theme,exactZip:true,preview:true,excel:true,oneCommit:true,sharedSnapshot:true}));
   await dialog.getByRole('button',{name:'Item details'}).click();
   await dialog.getByText('Existing notes',{exact:true}).waitFor();
   await dialog.getByRole('button',{name:/Updates/}).click();

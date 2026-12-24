@@ -123,6 +123,8 @@ export class BoardUpdateAttachmentStorage {
     typeof file.fileName!=='string'||!file.fileName.trim()||/[\u0000-\u001f\u007f]/.test(file.fileName))throw Error('Invalid signed workspace file.');
   const bytes=await this.request('object/authenticated/'+bucket+'/'+encode(file.storagePath),{method:'GET',expectedBytes:file.sizeBytes});
   this.check();
+  if(file.sha256!==undefined&&(!/^[a-f0-9]{64}$/.test(file.sha256)||await hashBytes(bytes)!==file.sha256))throw Error('Downloaded attachment fingerprint differs.');
+  this.check();
   return {fileName:file.fileName,blob:new Blob([bytes],{type:'application/octet-stream'})};
  }
  async download(attachment){

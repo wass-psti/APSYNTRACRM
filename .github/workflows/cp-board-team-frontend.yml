@@ -24,6 +24,8 @@ on:
       - 'sql/candidates/cp-board-updates-09.sql'
       - 'sql/candidates/cp-board-updates-10a.sql'
       - 'sql/candidates/cp-board-updates-10a-composer.sql'
+      - 'sql/candidates/cp-board-updates-10b.sql'
+      - 'supabase/migrations/*_cp_board_updates_10b.sql'
       - 'supabase/migrations/*_cp_board_updates_10a.sql'
       - 'supabase/migrations/*_cp_board_updates_10a_composer.sql'
       - 'supabase/migrations/*_cp_board_updates_09.sql'
@@ -73,6 +75,8 @@ on:
       - 'sql/candidates/cp-board-updates-09.sql'
       - 'sql/candidates/cp-board-updates-10a.sql'
       - 'sql/candidates/cp-board-updates-10a-composer.sql'
+      - 'sql/candidates/cp-board-updates-10b.sql'
+      - 'supabase/migrations/*_cp_board_updates_10b.sql'
       - 'supabase/migrations/*_cp_board_updates_10a.sql'
       - 'supabase/migrations/*_cp_board_updates_10a_composer.sql'
       - 'supabase/migrations/*_cp_board_updates_09.sql'
@@ -135,6 +139,7 @@ jobs:
           node --experimental-strip-types --test frontend/tests/board-team-rich-document.test.mjs frontend/tests/board-team-rich-service.test.mjs frontend/tests/board-team-update-table.test.mjs
           node scripts/board-team-rich-editor-browser.mjs
           node --test frontend/tests/board-team-update-attachments.test.mjs frontend/tests/board-team-update-files-service.test.mjs frontend/tests/board-team-update-social.test.mjs frontend/tests/board-team-update-mentions.test.mjs frontend/tests/board-team-update-management.test.mjs frontend/tests/board-team-item-workspace.test.mjs frontend/tests/board-team-update-scheduling.test.mjs frontend/tests/board-team-update-replies.test.mjs frontend/tests/board-team-update-feed.test.mjs frontend/tests/board-team-feed-badge.test.mjs
+          node --experimental-strip-types --test frontend/tests/board-team-item-activity-log.test.mjs frontend/tests/board-team-file-archive.test.mjs
           node scripts/board-team-update-attachments-browser.mjs
 
       - name: Upload synthetic R143E5 visual evidence

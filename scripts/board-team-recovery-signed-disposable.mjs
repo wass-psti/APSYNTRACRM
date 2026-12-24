@@ -1741,3 +1741,84 @@ try{
   console.log('BOARD_SCHEDULED_REPLY_FEED_PASS '+JSON.stringify({oneCreate:true,oneCancel:true,parent:true}));
  }finally{await signed.context.close();}
 }finally{await m10aBrowser.close();}
+
+// M10B: actual signed standalone attachments, minimal item-only workspace read,
+// exact replay and byte integrity, and filter/Excel/ZIP browser acceptance.
+const m10bLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10b.sql'));
+psql(await readFile(m10bLedger?'supabase/migrations/'+m10bLedger:'sql/candidates/cp-board-updates-10b.sql','utf8')+"\nNOTIFY pgrst, 'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const {loadItemWorkspace,registerItemWorkspaceFiles}=await import('../frontend/board/collaboration/board-item-workspace.js');
+const {unzipSync,strFromU8}=await import('fflate');
+const m10bRequest=randomUUID(),m10bBytes=Buffer.from('Standalone file exact bytes — M10B','utf8');
+const m10bPath=boardId+'/'+itemId+'/update-'+m10bRequest+'-'+randomUUID();
+const m10bFile={storagePath:m10bPath,fileName:'m10b-standalone-proof.txt',mimeType:'text/plain',sizeBytes:m10bBytes.length,sha256:digest(m10bBytes)};
+await request('/storage/v1/object/work-board-files/'+m10bPath,{token:signs.owner.token,data:m10bBytes,headers:{'Content-Type':'text/plain','x-upsert':'false'}});
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+m10bPath,{token:signs.owner.token,raw:true})),m10bFile.sha256);
+const m10bUpdatesBefore=Number(sqlValue('SELECT count(*) FROM public.work_board_item_updates;'));
+await assert.rejects(registerItemWorkspaceFiles(viewer,boardId,itemId,m10bRequest,[m10bFile]),e=>e.code==='42501');
+const m10bReceipt=await registerItemWorkspaceFiles(owner,boardId,itemId,m10bRequest,[m10bFile]);
+assert.deepEqual(await registerItemWorkspaceFiles(owner,boardId,itemId,m10bRequest,[m10bFile]),m10bReceipt);
+await assert.rejects(registerItemWorkspaceFiles(owner,boardId,itemId,m10bRequest,[{...m10bFile,fileName:'changed.txt'}]),e=>e.code==='40001');
+assert.equal(Number(sqlValue('SELECT count(*) FROM public.work_board_item_updates;')),m10bUpdatesBefore);
+assert.equal(Number(sqlValue('SELECT count(*) FROM public.work_board_item_files WHERE storage_path='+quote(m10bPath)+' AND update_id IS NULL AND reply_id IS NULL;')),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_events WHERE event_type='item.file_added' AND payload->>'file_id'="+quote(m10bReceipt[0].id)+';')),1);
+assert.deepEqual(await pendingBoardUpdateFiles(owner,boardId,itemId,m10bRequest),[]);
+const ownerWorkspace=await loadItemWorkspace(owner,boardId,itemId),viewerWorkspace=await loadItemWorkspace(viewer,boardId,itemId);
+assert.equal(ownerWorkspace.canAttach,true);assert.equal(viewerWorkspace.canAttach,false);
+assert.equal(viewerWorkspace.files.find(row=>row.id===m10bReceipt[0].id).sha256,m10bFile.sha256);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+m10bPath,{token:signs.viewer.token,raw:true})),m10bFile.sha256);
+await assert.rejects(loadItemWorkspace(viewer,nativeBoard,itemId),e=>e.code==='42501');
+psql("INSERT INTO public.work_board_events(board_id,actor_id,event_type,message,entity_type,entity_id,payload) VALUES ("+uuid(boardId)+","+uuid(signs.owner.id)+",'item.cell_updated','M10B audited cell change','item',"+quote(itemId)+",'{\"column_name\":\"Status\"}');");
+const m10bActivity=(await loadItemWorkspace(viewer,boardId,itemId)).activity.find(event=>event.message==='M10B audited cell change');
+assert.equal(m10bActivity.columnName,'Status');assert.equal(m10bActivity.actorId,signs.owner.id);
+assert.ok(!JSON.stringify(viewerWorkspace).includes(signs.owner.email));
+console.log('BOARD_FILES_ACTIVITY_M10B_SQL_PASS '+JSON.stringify({directItemFile:true,exactBytes:true,oneAudit:true,replay:true,noUpdateCreated:true,viewerReadOnly:true,scopeDenied:true,registeredHash:true}));
+const m10bBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(m10bBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();
+   const search=drawer.getByRole('searchbox',{name:'Search files'});
+   await drawer.getByRole('button',{name:'Add files',exact:true}).waitFor();
+   const filename='m10b-'+width+'-'+theme+'.txt',body=Buffer.from('M10B '+width+' '+theme);
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
+   await drawer.getByLabel('Choose item files',{exact:true}).setInputFiles({name:filename,mimeType:'text/plain',buffer:body});
+   await drawer.getByRole('button',{name:'Upload files',exact:true}).click();
+   await drawer.getByText('Files uploaded and verified.',{exact:true}).waitFor();
+   await search.fill(filename);
+   await drawer.getByRole('button',{name:'Preview '+filename,exact:true}).click();
+   await drawer.getByText(body.toString(),{exact:true}).waitFor();
+   await drawer.getByRole('button',{name:'Close preview'}).click();
+   await drawer.getByRole('button',{name:'List view',exact:true}).click();
+   await drawer.getByRole('button',{name:'Grid view',exact:true}).click();
+   const zipDownload=page.waitForEvent('download');await drawer.getByRole('button',{name:'Download all as ZIP'}).click();
+   const zip=unzipSync(new Uint8Array(await readFile(await (await zipDownload).path())));
+   assert.deepEqual(Buffer.from(zip[filename]),body);
+   await drawer.getByRole('button',{name:'Activity Log',exact:true}).click();
+   await drawer.getByLabel('Event',{exact:true}).selectOption('item.cell_updated');
+   await drawer.getByRole('searchbox',{name:'Search activity'}).fill('M10B audited cell change');
+   await drawer.getByText('M10B audited cell change',{exact:true}).waitFor();
+   const xlsxDownload=page.waitForEvent('download');await drawer.getByRole('button',{name:'Export to Excel'}).click();
+   const workbook=unzipSync(new Uint8Array(await readFile(await (await xlsxDownload).path())));
+   assert.match(strFromU8(workbook['xl/worksheets/sheet1.xml']),/M10B audited cell change/);
+   assert.doesNotMatch(strFromU8(workbook['xl/worksheets/sheet1.xml']),/File attached/);
+   assert.equal(calls.filter(x=>x==='wm_board_item_upload_files_v1').length,1);
+   assert.equal(calls.filter(x=>x==='wm_board_item_workspace_v2').length,3,'Upload refresh, preview and ZIP each require one fresh item metadata read');
+   assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_files WHERE file_name="+quote(filename)+" AND update_id IS NULL AND reply_id IS NULL;")),1);
+   assert.ok(await drawer.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+   console.log('BOARD_FILES_ACTIVITY_M10B_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,byteExact:true,excel:true,noFanout:true}));
+  }finally{await signed.context.close();}
+ }
+ const signed=await openSignedTeamBoard(m10bBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
+ try{const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+  await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(m10bFile.fileName);
+  await drawer.getByRole('button',{name:'Download '+m10bFile.fileName,exact:true}).waitFor();
+  assert.equal(await drawer.getByRole('button',{name:'Add files',exact:true}).count(),0);
+  const download=page.waitForEvent('download');await drawer.getByRole('button',{name:'Download '+m10bFile.fileName}).click();
+  assert.equal(digest(await readFile(await (await download).path())),m10bFile.sha256);
+  console.log('BOARD_FILES_ACTIVITY_M10B_VIEWER_PASS '+JSON.stringify({readOnly:true,byteExact:true}));
+ }finally{await signed.context.close();}
+}finally{await m10bBrowser.close();}
