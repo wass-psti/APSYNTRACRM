@@ -313,6 +313,9 @@ function validateSource() {
       '20261224122311', // Board activity history projection; dedicated signed PostgreSQL and browser acceptance.
       '20261224123000', // FuelTrans next ticket number preview; outside frozen 2026-12-05 ledger.
       '20261224150000', // Board People all workspace employees; outside frozen 2026-12-05 ledger.
+      '20261224223103', // Board file comments; dedicated signed PostgreSQL and browser acceptance.
+      '20261225090000', // Board Files column; outside frozen 2026-12-05 ledger.
+      '20261225110000', // Board workspace-wide mentions; outside frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

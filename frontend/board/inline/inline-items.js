@@ -17,7 +17,7 @@ import {peopleList,peopleSettings,peopleMembers,dropdownOptions,dropdownChips,
 const esc=value=>String(value??'').replace(/[&<>"']/g,
  c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TYPES=new Set(['text','long_text','number','date','status','dropdown',
- 'people','checkbox','email','url','timeline','phone','rating','percentage']);
+ 'people','checkbox','email','url','timeline','files','phone','rating','percentage']);
 const builtInKeys=new Set(['status','assignee','due_date','notes']);
 export function canManuallyEditBoard(board,canEdit=false){
  return !!canEdit&&validUuid(board?.id)&&validUuid(board?.workspace_id)&&
@@ -130,7 +130,7 @@ export function editableCellButton({key,item,detail,writable,editing=false,cellC
  // native button spanning its usable value surface. No central pencil target.
  const pickerClass={status:' board-full-status-trigger',people:' board-full-people-trigger',
   date:' board-full-date-trigger',dropdown:' board-full-dropdown-trigger',
-  timeline:' board-full-timeline-trigger'}[col.data_type]||'';
+  timeline:' board-full-timeline-trigger',files:' board-full-files-trigger'}[col.data_type]||'';
  return '<button type="button" class="board-inline-cell-trigger board-full-cell-trigger'+pickerClass+
   '" data-action="inline-cell-start" '+
   'data-item-id="'+esc(item.id)+'" data-column-key="'+esc(key)+'" '+
@@ -379,20 +379,36 @@ export function groupColumnSummaries({items=[],columns=[],detail}={}){
  }
  return cells;
 }
-/** Revision 144: monday.com footer visuals, as trusted markup built only from
- * the board's own configuration and counts. Status shows the label share as a
- * coloured bar; Numbers shows the figure with its function name beneath.
- * Keys without an entry keep their plain-text summary. */
-export function groupColumnSummaryMarkup({items=[],columns=[],detail}={}){
+/** Revision 147: column summaries as in the reference boards. Built only from
+ * the board's own configuration and counts (trusted markup).
+ * - Status: a "battery" of label shares. Each segment names its label, count
+ *   and share on hover; the column can show All Labels or only What's Done.
+ * - Checkbox: checked over the group's items ("6 / 16").
+ * - Numbers: the configured function, with its name beneath.
+ * - Timeline: the group's overall range.
+ * Every other type is left blank, as the reference does.
+ * statusModes maps a column key to 'all' or 'done'. */
+export const STATUS_SUMMARY_MODES=['all','done'];
+const pct=(n,total)=>{const v=Math.round(n*1000/total)/10;return (Number.isInteger(v)?String(v):v.toFixed(1))+'%';};
+/** Labels the column treats as done: an explicit flag, else the Done label. */
+export function statusDoneLabelIds(labels=[]){
+ const flagged=labels.filter(l=>l?.done===true||l?.is_done===true);
+ const pick=flagged.length?flagged:labels.filter(l=>String(l?.id)==='done'||/^(done|completed|complete)$/i.test(String(l?.name||l?.label||'')));
+ return new Set(pick.map(l=>String(l.id)));
+}
+export function groupColumnSummaryMarkup({items=[],columns=[],detail,statusModes=null}={}){
  const out={};
  const active=items.filter(x=>!x.archived_at);
  if(!active.length)return out;
+ const total=active.length;
  const lookup=new Map((detail?.values||[]).map(v=>[v.item_id+':'+v.column_id,v.value]));
  for(const c of columns.filter(c=>c.key?.startsWith('col:'))){
   const id=c.key.slice(4),col=(detail?.columns||[]).find(x=>x.id===id);
   if(!col||isItemId(col))continue;
   if(col.data_type==='status'){
    const labels=Array.isArray(col.config?.labels)?col.config.labels:[];
+   const mode=statusModes?.get?.(c.key)==='done'?'done':'all';
+   const done=statusDoneLabelIds(labels);
    const counts=new Map();
    for(const item of active){
     const value=String(lookup.get(item.id+':'+id)??'');
@@ -400,19 +416,30 @@ export function groupColumnSummaryMarkup({items=[],columns=[],detail}={}){
     const bucket=known?String(known.id):'';
     counts.set(bucket,(counts.get(bucket)||0)+1);
    }
-   const parts=[...labels.filter(l=>counts.has(String(l?.id))).map(l=>({
+   let parts=[...labels.filter(l=>counts.has(String(l?.id))).map(l=>({id:String(l.id),
     name:String(l.name||l.label||l.id),color:statusBarPaint(l.color),count:counts.get(String(l.id))})),
-    ...(counts.has('')?[{name:'Empty',color:'#c4c4c4',count:counts.get('')}]:[])];
+    ...(counts.has('')?[{id:'',name:'Empty',color:'#c4c4c4',count:counts.get('')}]:[])];
+   if(mode==='done'){
+    const shown=parts.filter(p=>done.has(p.id));
+    const rest=total-shown.reduce((n,p)=>n+p.count,0);
+    parts=[...shown,...(rest>0?[{id:'',name:'',color:'',count:rest,gap:true}]:[])];
+   }
    let used=0;
-   out[c.key]='<span class="mb144-status-bar" role="img" aria-label="'+esc(parts.map(p=>p.count+' '+p.name).join(', '))+'">'+
+   const summary=parts.filter(p=>!p.gap).map(p=>p.name+' '+p.count+'/'+total).join(', ')||'Nothing done yet';
+   out[c.key]='<button type="button" class="mb147-battery" data-action="board-summary-status" data-column-key="'+esc(c.key)+
+    '" data-mb147-mode="'+mode+'" aria-haspopup="dialog" aria-label="'+esc((mode==='done'?"What's Done: ":'All labels: ')+summary+'. Change summary')+'">'+
     parts.map((p,i)=>{
-     const share=i===parts.length-1?100-used:Math.round(p.count*100/active.length);
+     const share=i===parts.length-1?100-used:Math.round(p.count*100/total);
      used+=share;
-     return '<span class="mb144-status-seg" data-mb140-paint="'+esc(p.color)+'" data-mb144-share="'+
-      Math.max(0,Math.min(100,share))+'" title="'+esc(p.name+': '+p.count+'/'+active.length)+'"></span>';
-    }).join('')+'</span>';
+     const size=Math.max(0,Math.min(100,share));
+     return p.gap?'<span class="mb144-status-seg mb147-gap" data-mb144-share="'+size+'" aria-hidden="true"></span>':
+      '<span class="mb144-status-seg" data-mb140-paint="'+esc(p.color)+'" data-mb144-share="'+size+
+      '" data-aps-board-tip="'+esc(p.name+' '+p.count+'/'+total+'  '+pct(p.count,total))+'" aria-hidden="true"></span>';
+    }).join('')+'</button>';
+  }else if(col.data_type==='checkbox'){
+   const checked=active.filter(x=>lookup.get(x.id+':'+id)===true).length;
+   out[c.key]='<span class="mb147-count" aria-label="'+checked+' of '+total+' checked">'+checked+' / '+total+'</span>';
   }else if(col.data_type==='timeline'&&col.system_key==null){
-   // Revision 146: the group's overall range, in the same pill as the cells.
    out[c.key]=timelineSummaryMarkup(active.map(x=>lookup.get(x.id+':'+id)));
   }else if(col.data_type==='number'){
    const vals=active.map(x=>lookup.get(x.id+':'+id)).filter(v=>v!=null);

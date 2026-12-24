@@ -3941,6 +3941,27 @@
       "file": "20261224150000_board_people_all_employees.sql",
       "bytes": 10051,
       "sha256": "3a32f0df08e52a850a7d4f5432d774dbaf5a654f40757a172b871b443bddeffa"
+    },
+    {
+      "version": "20261224223103",
+      "name": "cp_board_updates_10c",
+      "file": "20261224223103_cp_board_updates_10c.sql",
+      "bytes": 11515,
+      "sha256": "2de3d502797b88567968a5e8e58735be34b9b0d1e8f3cb87df794886319d3ff4"
+    },
+    {
+      "version": "20261225090000",
+      "name": "board_files_column",
+      "file": "20261225090000_board_files_column.sql",
+      "bytes": 20747,
+      "sha256": "fde98c2cc3f98ef5a83630fe7e61f122dd8c0c1fa91301022f9bab78c32a7eca"
+    },
+    {
+      "version": "20261225110000",
+      "name": "board_mentions_all_employees",
+      "file": "20261225110000_board_mentions_all_employees.sql",
+      "bytes": 1439,
+      "sha256": "2b5c0fe584ed3c1b0e038063442f0fb117d76f4ffaa485f71ea3d4982b31c361"
     }
   ],
   "applied_only": [

@@ -198,7 +198,7 @@ test('a multi-select draft keeps every selection, not just the first',()=>{
 });
 
 test('every supported authorized ordinary cell has one full-cell native edit button, without a pencil dependency',()=>{
- const types=['text','long_text','number','date','status','dropdown','people','checkbox','email','url','timeline','phone','rating','percentage'];
+ const types=['text','long_text','number','date','status','dropdown','people','checkbox','email','url','timeline','phone','rating','percentage','files'];
  const typed=types.map((type,index)=>({id:'99999999-9999-4999-8999-'+String(index+1).padStart(12,'0'),
   name:type,data_type:type,visible:true,system_key:null,config:{labels:[{id:'done',name:'Done'}],options:['one']}}));
  const fixture={...detail,columns:typed,values:[]};
@@ -208,6 +208,7 @@ test('every supported authorized ordinary cell has one full-cell native edit but
   const markup=editableCellButton({...options,writable:true});
   assert.match(markup,/^<button type="button" class="board-inline-cell-trigger board-full-cell-trigger/);
   assert.match(markup,/data-action="inline-cell-start"/);
+  if(key==='col:'+typed.find(column=>column.data_type==='files').id)assert.match(markup,/board-full-files-trigger/);
   assert.match(markup,/aria-label="Edit /);
   assert.doesNotMatch(markup,/board-inline-pencil|✎/);
   assert.equal(editableCellButton({...options,writable:false}),options.cellContent);

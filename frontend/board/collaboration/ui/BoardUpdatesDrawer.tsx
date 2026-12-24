@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Activity, ArrowUpRight, Bell, BellOff, Files, Maximize2, Minimize2, MessageCircle, Send, TextCursorInput, X } from "lucide-react";
+import { Activity, ArrowUpRight, Bell, BellOff, Files, Maximize2, Minimize2, MessageCircle, MoreHorizontal, TextCursorInput, X } from "lucide-react";
 
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
 import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
@@ -104,6 +104,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [focusEntry,setFocusEntry]=useState<UpdateEntry|null>(null);
   const [focusError,setFocusError]=useState(false);
   const [savedOnly,setSavedOnly]=useState(false);
+  const [historyMenu,setHistoryMenu]=useState(false);
   const [managementAvailable,setManagementAvailable]=useState(false);
   const [managementBusy,setManagementBusy]=useState(false);
   const savedFilterRef=useRef(savedOnly);savedFilterRef.current=savedOnly;
@@ -437,7 +438,17 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       }}>{expanded ? <Minimize2 size={19} aria-hidden="true" /> : <Maximize2 size={19} aria-hidden="true" />}</button>
     </header>
     <nav className="bu-tabs" aria-label="Item views">
-      <button type="button" aria-pressed={tab === "updates"} onClick={() => setTab("updates")}><MessageCircle size={17} aria-hidden="true" /> Updates{verified && <span className="bu-tab-count">{countLabel(snapshot)}</span>}</button>
+      <span className="bu-tab-with-menu">
+       <button type="button" aria-pressed={tab === "updates"} onClick={() => setTab("updates")}><MessageCircle size={17} aria-hidden="true" /> Updates{verified && <span className="bu-tab-count">{countLabel(snapshot)}</span>}</button>
+       {managementAvailable&&<button type="button" className="bu-tab-menu-button" aria-label="Updates view options" aria-haspopup="menu" aria-expanded={historyMenu}
+        onClick={()=>setHistoryMenu(open=>!open)}><MoreHorizontal size={16} aria-hidden="true"/></button>}
+       {managementAvailable&&historyMenu&&<div className="bu-tab-menu" data-aps-dark-skip="" role="menu" aria-label="Show updates">
+        <button type="button" role="menuitemradio" aria-checked={!savedOnly} disabled={busy||scheduleLocked||historyBusy||managementBusy||!!checkBusy||uncertain}
+         onClick={()=>{setHistoryMenu(false);setTab("updates");setSavedOnly(false);}}>All updates</button>
+        <button type="button" role="menuitemradio" aria-checked={savedOnly} disabled={busy||scheduleLocked||historyBusy||managementBusy||!!checkBusy||uncertain}
+         onClick={()=>{setHistoryMenu(false);setTab("updates");if(richDraft)initialRichDocument.current=richDraft.document;setSavedOnly(true);}}>Bookmarked updates</button>
+       </div>}
+      </span>
       <button type="button" aria-pressed={tab === "files"} onClick={() => {setWorkspaceTab("files");setTab("files");}}><Files size={17} aria-hidden="true"/> Files</button>
       <button type="button" aria-pressed={tab === "activity"} onClick={() => {setWorkspaceTab("activity");setTab("activity");}}><Activity size={17} aria-hidden="true"/> Activity Log</button>
       <button type="button" aria-pressed={tab === "details"} onClick={() => setTab("details")}><ArrowUpRight size={17} aria-hidden="true" /> Item details</button>
@@ -457,10 +468,6 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
         {props.notes && <div className="bu-notes"><h3>Notes</h3><p>{props.notes}</p></div>}
       </section>
       <section aria-label="Item updates" hidden={tab !== "updates"}>
-        {managementAvailable&&<div className="bu-history-filter" role="group" aria-label="Update history filter">
-          <button className="bu-secondary" type="button" aria-pressed={!savedOnly} disabled={busy||scheduleLocked||historyBusy||managementBusy||!!checkBusy||uncertain} onClick={()=>setSavedOnly(false)}>All updates</button>
-          <button className="bu-secondary" type="button" aria-pressed={savedOnly} disabled={busy||scheduleLocked||historyBusy||managementBusy||!!checkBusy||uncertain} onClick={()=>{if(richDraft)initialRichDocument.current=richDraft.document;setSavedOnly(true);}}>Bookmarked updates</button>
-        </div>}
         {readError ? <div className="bu-state" role="status"><h3>Updates could not be loaded</h3><p>Check the connection and retry.</p><button className="bu-secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>
           : !snapshot ? <div className="bu-state" role="status" aria-live="polite"><span className="bu-skeleton" aria-hidden="true"/><p>Loading signed updates…</p></div>
           : !verified ? <div className="bu-state"><h3>Updates unavailable</h3><p>Signed updates are not available for this item.</p></div>
@@ -476,10 +483,10 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                   }}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel</button></div>}
               </>:<>
                 <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
-                <textarea ref={plainEditor} onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={10000}/>
+                <textarea ref={plainEditor} onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update and mention others with @" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={10000}/>
               </>}
               {(!formatMode||snapshot.mentionsEnabled&&props.mentionDirectory||snapshot.attachmentsEnabled)&&<div className="bu-composer-tools" role="group" aria-label="Update composer tools">
-              {!formatMode&&snapshot.richEnabled&&<button type="button" className="bu-secondary" onClick={enableFormatting} disabled={busy||uncertain||scheduleLocked}><TextCursorInput size={16} aria-hidden="true"/> Format update</button>}
+              {!formatMode&&snapshot.richEnabled&&<button type="button" className="bu-secondary bu-format-trigger" title="Format update" onClick={enableFormatting} disabled={busy||uncertain||scheduleLocked}><TextCursorInput size={16} aria-hidden="true"/><span className="bu-tool-label">Format update</span></button>}
               {!formatMode&&<BoardUpdateEmojiPicker disabled={busy||uncertain||scheduleLocked} label="Update emojis" choose={emoji=>{
                 const start=plainEditor.current?.selectionStart??draft.length,end=plainEditor.current?.selectionEnd??start;
                 setDraft(draft.slice(0,start)+emoji+draft.slice(end));
@@ -489,22 +496,22 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
               {snapshot.attachmentsEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={busy||uncertain||scheduleLocked||attachmentCleanupBusy} progress={uploadProgress} onChoose={chooseAttachments} onRemove={id=>void removeAttachment(id)}/>}
               </div>}
               {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
-              {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-composer-scheduling">
+              <div className="bu-composer-footer">
+                {draftLength>4000&&<span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>}
+                <button className="bu-primary" type="submit" disabled={busy || scheduleLocked || historyBusy || managementBusy || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}>{busy ? "Posting…" : uncertain&&(selectedFiles.length||mentions.length) ? "Retry same post" : "Update"}</button>
+                {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-composer-scheduling">
                 <BoardScheduleCreate kind="post" callbacks={props.scheduling} disabled={busy||uncertain||attachmentCleanupBusy||(!props.scheduling.mediaEnabled&&!!selectedFiles.length)||(!canSubmit&&!scheduleLocked)}
                   onLock={setScheduleLocked} build={(id,dueAt)=>({id,dueAt,boardId:props.boardId!,itemId:props.itemId!,kind:"post",targetUpdateId:null,body:formatMode&&richDraft?richDraft.plainText:draft.trim()||"Attached files ("+selectedFiles.length+")",richContent:formatMode&&richDraft?{version:1,document:richDraft.document}:null,recipients:mentions.map(person=>person.id),...(selectedFiles.length?{selectedFiles:[...selectedFiles]}:{})})}
                   onReceipt={()=>{const abandoned=requestId.current;if(abandoned&&stagedMayExist.current&&safeToClean.current)void props.cleanupAttachments(abandoned).catch(()=>{if(props.current())setFeedback("Update scheduled; previous abandoned upload cleanup could not be verified.");});setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setMentions([]);setLinkApply(null);setSelectedFiles([]);selectedRef.current=[];setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setFeedback("Update scheduled.");setScheduleRevision(n=>n+1);}}/>
                 {!!selectedFiles.length&&!props.scheduling.mediaEnabled&&<small>Post attachments now; scheduled media is not available.</small>}
               </div>}
-              <div className="bu-composer-footer">
-                <span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>
-                <button className="bu-primary" type="submit" disabled={busy || scheduleLocked || historyBusy || managementBusy || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}><Send size={16} aria-hidden="true"/> {busy ? "Posting…" : uncertain&&(selectedFiles.length||mentions.length) ? "Retry same post" : "Post update"}</button>
               </div>
               {feedback && <p className="bu-feedback" role="status" aria-live="polite">{feedback}</p>}
             </form> : !canPost?<p className="bu-view-only">You can view updates in this board.</p>:null}
             {snapshot.hasMore && !snapshot.paged && <p className="bu-window">Showing the latest 50 updates. Earlier history is not available yet.</p>}
             {focusError&&!savedOnly&&<p role="status" className="bu-feedback">Linked update could not be opened. The signed item history is available below.</p>}
             {focusEntry&&!savedOnly&&<p className="bu-view-only">Linked update is highlighted first.</p>}
-            {visibleEntries.length === 0 ? <div className="bu-state bu-empty"><div className="bu-empty-icon"><MessageCircle size={34} aria-hidden="true"/></div><h3>{savedOnly?"No bookmarked updates":"No updates yet"}</h3><p>{savedOnly?"Bookmark an update to find it here.":canPost ? "Share progress or leave a note for your team." : "No updates have been posted on this item."}</p></div> :
+            {visibleEntries.length === 0 ? <div className="bu-state bu-empty"><div className="bu-empty-icon"><MessageCircle size={34} aria-hidden="true"/></div><h3>{savedOnly?"No bookmarked updates":"No updates yet"}</h3><p>{savedOnly?"Bookmark an update to find it here.":canPost ? "Share progress, mention a teammate, or upload a file to get things moving" : "No updates have been posted on this item."}</p></div> :
               <ol className="bu-feed">{visibleEntries.map(entry => {
                 const name = props.authorNames[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
                 const when = new Date(entry.createdAt);

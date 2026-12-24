@@ -48,7 +48,7 @@ test('group footers: Status as a colour bar that adds to 100%, Numbers with its 
  const shares=[...markup['col:'+status.id].matchAll(/data-mb144-share="(\d+)"/g)].map(m=>Number(m[1]));
  assert.equal(shares.reduce((a,b)=>a+b,0),100);
  assert.match(markup['col:'+status.id],/data-mb140-paint="#00c875"/);
- assert.match(markup['col:'+status.id],/aria-label="1 Done, 1 Stuck, 1 Empty"/);
+ assert.match(markup['col:'+status.id],/aria-label="All labels: Done 1\/3, Stuck 1\/3, Empty 1\/3\. Change summary"/);
  assert.equal(markup['col:'+number.id],'<span class="mb144-number-summary"><strong>55.7</strong><small>sum</small></span>');
  assert.deepEqual(groupColumnSummaryMarkup({items:[],detail,columns:[{key:'col:'+status.id}]}),{});
 });
@@ -61,7 +61,7 @@ test('the Essential stylesheets load with the board skin and leave with it',()=>
   createElement:()=>{const link={dataset:{},remove(){links.splice(links.indexOf(link),1);}};return link;}};
  syncEssentialColumnsTheme(true,doc);
  syncEssentialColumnsTheme(true,doc);
- assert.deepEqual(links.map(l=>l.href.split('/').pop()),['essential-columns.css?v=144','essential-monday.css?v=146']);
+ assert.deepEqual(links.map(l=>l.href.split('/').pop()),['essential-columns.css?v=144','essential-monday.css?v=148']);
  syncEssentialColumnsTheme(false,doc);
  assert.equal(links.length,0);
 });

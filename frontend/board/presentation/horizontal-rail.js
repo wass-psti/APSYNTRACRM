@@ -12,6 +12,14 @@ export function boardHorizontalMetrics(scrollers,viewportWidth){
  return {contentWidth,overflow:viewport>0&&contentWidth>viewport+1};
 }
 
+/** How far the widest board table can scroll, in pixels. */
+export function boardHorizontalRange(scrollers){
+ return Math.max(0,...Array.from(scrollers||[],node=>{
+  const range=Number(node?.scrollWidth)-Number(node?.clientWidth);
+  return Number.isFinite(range)?range:0;
+ }));
+}
+
 /** Reattach after a full render or an incremental Board-content replacement.
  * At most one ResizeObserver stays active across navigation and redraws.
  */
@@ -28,8 +36,12 @@ export function mountBoardHorizontalRail(root){
   const scrollers=[...root.querySelectorAll(SCROLLERS)].filter(node=>node.isConnected);
   const viewport=slot.getBoundingClientRect().width||
    slot.parentElement?.getBoundingClientRect().width||0;
-  const {contentWidth,overflow}=boardHorizontalMetrics(scrollers,viewport);
-  spacer.style.width=contentWidth+'px';
+  const {overflow}=boardHorizontalMetrics(scrollers,viewport);
+  // Revision 148: the rail scrolls exactly as far as the widest table, so its
+  // end and the table's end meet (the rail can be wider than a table that
+  // starts after the group's colour edge).
+  const range=boardHorizontalRange(scrollers);
+  spacer.style.width=Math.max(0,Math.ceil(rail.clientWidth+range))+'px';
   slot.classList.toggle('is-scrollable',overflow);
   const active=scrollers.find(node=>node.scrollLeft>0)||scrollers[0];
   if(active&&Math.abs(rail.scrollLeft-active.scrollLeft)>1)

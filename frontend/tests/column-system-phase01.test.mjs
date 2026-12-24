@@ -17,9 +17,9 @@ const detail={board:{id:bid,workspace_id:wid,name:'Contacts',status:'active',upd
  columns:[],groups:[{id:group,title:'New import'}],items:[],values:[]};
 const destination={action:'existing',groupId:group};
 
-test('only eleven server-supported standard columns appear in searchable Column Center',()=>{
+test('only twelve server-supported standard columns appear in searchable Column Center',()=>{
  const actual=new Set(BOARD_STANDARD_COLUMN_CATALOG.map(x=>x.type));
- assert.equal(actual.size,11);
+ assert.equal(actual.size,12);
  assert.deepEqual([...actual].sort(),[...BOARD_STRUCTURE_TYPES].sort());
  assert.deepEqual([...actual].sort(),[...SUPPORTED_COLUMN_TYPE_IDS].sort());
  const html=renderColumnCenterCards();
@@ -35,7 +35,7 @@ test('column search uses descriptions, categories and priority as a Status keywo
  assert.deepEqual(searchStandardColumns('priority').map(x=>x.type),['status']);
  assert.deepEqual(searchStandardColumns('email').map(x=>x.type),['email']);
  assert.deepEqual(searchStandardColumns('Super useful').map(x=>x.type),
-  ['timeline','email','url']);
+  ['timeline','email','url','files']);
  assert.deepEqual(searchStandardColumns('No such operational type'),[]);
  assert.equal(findStandardColumnType('phone'),null);
 });

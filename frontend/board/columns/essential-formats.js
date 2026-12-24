@@ -64,11 +64,11 @@ export function personInitials({name = '', email = ''} = {}) {
 }
 
 /** A stable per-person avatar tint, so the same member keeps one colour board-wide. */
-export function personColor(id) {
-  const key = text(id);
-  let hash = 0;
-  for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-  return paletteColor(hash);
+/** Revision 148: people without a profile picture show white initials on the
+ * reference blue, the same for everyone. */
+export const PERSON_INITIALS_COLOR = '#0073ea';
+export function personColor() {
+  return PERSON_INITIALS_COLOR;
 }
 
 /* ---------------------------------------------------------------- dropdown */

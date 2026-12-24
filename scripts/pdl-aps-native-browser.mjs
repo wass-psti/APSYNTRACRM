@@ -348,6 +348,7 @@ try{
  // Stateful, isolated HTTP fixtures verify genuine UI save -> GET -> reload flows.
  await modules.goto(base+'paseo/admin/courts');
  await modules.getByRole('heading',{name:'Three-court rate readiness'}).waitFor();
+ await modules.locator('.pdl-rate-configured').nth(8).waitFor();
  assert.equal(await modules.locator('.pdl-rate-matrix tbody tr').count(),3);
  assert.equal(await modules.locator('.pdl-rate-configured').count(),9);
  assert.equal(await modules.getByText('₱150.00').count(),3);
@@ -373,11 +374,18 @@ try{
  console.log('PASS court configuration write and persisted fixture readback after refresh');
 
  await modules.goto(base+'paseo/admin/pricing');
+ // The form mounts before the first GET hydrates the controlled rate inputs.
+ // Wait for the saved fixture value before editing so that readback cannot overwrite the draft.
+ await modules.waitForFunction(() => document.querySelector('#pdl-rate-amount')?.value==='150.00');
+ assert.equal(await modules.getByRole('checkbox',{name:'Enable this rate'}).isChecked(),true);
  await modules.locator('#pdl-rate-amount').fill('500');
  await modules.getByRole('button',{name:'Save rate'}).click();
  await modules.getByText('Rate saved and confirmed.').waitFor();
+ assert.equal(writeCalls.filter(path=>path.endsWith('/v1/admin/rates/court-1/60')).length,1);
+ assert.deepEqual(courtState.rates.find(rate=>rate.durationMinutes===60),{durationMinutes:60,amountMinor:50000,enabled:true});
  await modules.reload();
  await modules.waitForFunction(() => document.querySelector('#pdl-rate-amount')?.value==='500.00');
+ assert.equal(await modules.getByRole('checkbox',{name:'Enable this rate'}).isChecked(),true);
  console.log('PASS rate configuration write and persisted fixture readback after refresh');
 
  await modules.goto(base+'paseo/admin/calendar');

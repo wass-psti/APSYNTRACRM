@@ -15,6 +15,10 @@ import {openStatusPicker,newStatusConfig} from './board/presentation/status-pick
 import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,reanchorOpenPicker} from './board/presentation/essential-popup.js';
 import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
 import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeline-picker.js';
+import {openStatusSummaryPopup} from './board/presentation/column-summary.js';
+import {openColumnCenter} from './board/presentation/column-center.js';
+import {savedHeaderSort,saveHeaderSort} from './board/presentation/column-sort.js';
+import {openFilesPicker,filesCellMarkup,filesList,selectColumnFiles,BoardFilesColumnStorage} from './board/presentation/files-column.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
@@ -243,14 +247,14 @@ import {BOARD_COL01_AUDIT_CURSOR_ENABLED,BOARD_COL01_AUDIT_MAX_PAGES,
  loadBoardInvitableDirectory,renderBoardInvitableDirectory,
  loadBoardAuditCursorPage,renderBoardAuditCursorPage} from './board/columns/col01-readers.js';
 import {loadBoardCollaboration,renderBoardCollaboration} from './board/collaboration/collaboration.js';
-import {normalizeBoardPeople,renderBoardPeople,boardInviteControl,renderMentionDraft,mentionCandidates,insertMention,renderMentionOptions} from './board/collaboration/people.js';
+import {verifiedBoardAvatarPath,normalizeBoardPeople,renderBoardPeople,boardInviteControl,renderMentionDraft,mentionCandidates,insertMention,renderMentionOptions} from './board/collaboration/people.js';
 import {BoardPreferenceStore} from './board/services/preferences-idb.js';
 import {createStartupCriticalPath} from './performance-critical-path.js';
 import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
+ normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
 import {syncTeamBoardTheme,syncEssentialColumnsTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
@@ -2646,6 +2650,14 @@ function boardFriendlyDate(value){
 /** Monday People cell: an outline person when nobody is assigned, else
  * overlapping round avatars (the member's APSYNTRA profile picture, falling
  * back to tinted initials) with a "+n" bubble past two. */
+/** Revision 148: a person's profile picture from the workspace avatar
+ * registry, else from the board roster read, else their initials. */
+function peopleAvatarContent(initials,userId){
+ if(memberAvatarPath(userId))return memberAvatarContent(initials,userId);
+ const person=boardPeopleRoster().find(p=>p.user_id===userId);
+ const path=person?.avatar_path&&verifiedBoardAvatarPath(person.avatar_path,userId);
+ return path?avatarImageMarkup(initials,{path,userId}):e(initials);
+}
 function boardPeopleCell(value,detail){
  const members=peopleMembers(value,boardPeopleRoster(detail));
  if(!members.length)return '<span class="mb144-people-empty" aria-label="No one assigned">'+
@@ -2655,7 +2667,7 @@ function boardPeopleCell(value,detail){
   e(members.map(p=>p.name||p.email||'Former member').join(', '))+'">'+
   shown.map(person=>'<span class="mb144-avatar mb144-avatar-cell" data-mb140-paint="'+e(personColor(person.id))+
    '" aria-label="'+e(person.name||person.email||'Former member')+'">'+
-   memberAvatarContent(personInitials(person),person.id)+'</span>').join('')+
+   peopleAvatarContent(personInitials(person),person.id)+'</span>').join('')+
   (rest>0?'<span class="mb144-people-more" aria-label="'+rest+' more">+'+rest+'</span>':'')+
   '</span>';
 }
@@ -2707,6 +2719,7 @@ function boardReadableCell(value,definition,detail){
  if(type==='dropdown')return boardDropdownCell(value,definition);
  // Revision 146: Timeline is a pill even when empty, as in the reference boards.
  if(type==='timeline'&&definition?.id&&definition.system_key==null)return timelineCellMarkup(value);
+ if(type==='files'&&definition?.id)return filesCellMarkup(value,{boardId:definition.board_id||detail?.board?.id||state.board?.board?.id});
  if(value===null||value===undefined||value==='')return emptyBoardCell(type);
  const plain=visibleValue(value,type,definition?.config,null,detail?.members||[]);
  if(type==='date'&&definition?.id&&definition.system_key==null)return '<span class="board-custom-date">'+e(plain)+'</span>';
@@ -2845,11 +2858,16 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
  return boardTable({columns,rows,layout,groupId,
   empty:'No items in this group yet',selection:{enabled:true,selected:itemSelection.ids},
   footer:renderGroupAddRow({groupId,enabled:writable,busy:state.inlineAddBusy}),
-  summaries:detail?.pagination?.loaded!==true||detail?.pagination?.has_more===true?null:groupColumnSummaries({items,columns,detail}),
-  summaryMarkup:teamDesign&&detail?.pagination?.loaded===true&&detail?.pagination?.has_more!==true?groupColumnSummaryMarkup({items,columns,detail}):null,
+  summaries:detail?.pagination?.loaded!==true||detail?.pagination?.has_more===true?null:
+   // Revision 147: team boards follow the reference, where columns with no
+   // visual summary (text, date, people...) leave their footer cell blank.
+   teamDesign?Object.fromEntries(columns.map(c=>[c.key,''])):groupColumnSummaries({items,columns,detail}),
+  summaryMarkup:teamDesign&&detail?.pagination?.loaded===true&&detail?.pagination?.has_more!==true?groupColumnSummaryMarkup({items,columns,detail,statusModes:boardStatusSummaryModes(detail?.board?.id)}):null,
   addColumn:writable&&state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED,minimal,
   virtualize:true,primaryEditable,
-  teamDesign,viewOptions:teamDesign?teamBoardQueryView:null,groupAccent:teamDesign?detail?.groups?.find(g=>g.id===groupId)?.accent_color:null});
+  teamDesign,headerSort:teamDesign?{key:boardSortKey,direction:boardSortDirection,unsaved:boardHeaderSortUnsaved,
+   sortable:k=>k!=='actions'&&boardSortableKeys.has(k)}:null,
+  viewOptions:teamDesign?teamBoardQueryView:null,groupAccent:teamDesign?detail?.groups?.find(g=>g.id===groupId)?.accent_color:null});
 }
 
 function bulkReadyFor(board){
@@ -2933,6 +2951,8 @@ let boardFilters=defaultFilters(),boardFilterMode='quick',boardFilterColumns=[];
 let boardQuickPanelView=null;
 let boardPinThrough='',boardPinKeys=[],boardDisplay=defaultDisplay();
 let boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'},boardGroupingColumns=[];
+let boardHeaderSortUnsaved=false,boardSortableKeys=new Set();
+const boardHeaderSortScope=()=>[state.context?.user_id,state.context?.workspace_id,state.boardId].join('|');
 let boardSearchKeys=null,boardSortKey='',boardSortDirection='asc',boardSearchColumns=[],boardSortRules=[],boardSortRuleSeq=1;
 function enhancedBoardSearch(){return state.view==='board'&&usesTeamBoardDesign(state.board?.board,state.tab);}
 function makeBoardSortRule(key='',direction='asc'){return {id:'sr'+boardSortRuleSeq++,key,direction:direction==='desc'?'desc':'asc'};}
@@ -3933,6 +3953,9 @@ function boardPage(){
   state.boardItemSearch='';
   Object.assign(teamBoardQueryView,{searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:'',sortSecond:'',sortSecondDirection:'asc',filterField1:'',filterOperator1:'contains',filterValue1:'',filterField2:'',filterOperator2:'contains',filterValue2:'',filterMode:'all',pinThrough:'',headerHeight:'1',itemHeight:'1'});
   boardViewFilter.person='';boardViewFilter.status='';boardViewFilter.sort='board';boardSearchKeys=null;boardSortKey='';boardSortDirection='asc';boardSortRules=[];boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'};boardGroupingColumns=[];boardPinThrough='';boardPinKeys=[];boardDisplay=defaultDisplay();boardFilters=defaultFilters();boardFilterMode='quick';boardQuickPanelView=null;
+  // Revision 148: a header sort this person saved for the board comes back.
+  {const saved=savedHeaderSort(viewFilterScope);boardHeaderSortUnsaved=false;
+   if(saved){boardSortRules=[makeBoardSortRule(saved.key,saved.direction)];syncBoardSortFromRules();}}
  }
  // TradeLink Draft archives retain signed Board/audit records, but are not
  // active Board items. Other boards keep their established archive presentation.
@@ -3980,8 +4003,9 @@ function boardPage(){
   ...(isMaterialTrackerBoard(state.board)?[{key:'sourcing',href:'#/boards/'+b.id+'/sourcing',label:'◇ Material Tracker'}]:[]),
   {key:'items',href:'#/boards/'+b.id+(moduleKey==='fueltrans'?'/items':moduleKey==='timetracker'?'/items':''),
     label:'▤ Main table'},
-  {key:'issues',href:'#/boards/'+b.id+'/issues',
-    label:'◇ APSYNTRA Issues <span class="csp-u060">('+state.issues.length+')</span>'},
+  // Revision 148: team boards show the main table only, like the reference.
+  ...(usesTeamBoardDesign(b,'items')?[]:[{key:'issues',href:'#/boards/'+b.id+'/issues',
+    label:'◇ APSYNTRA Issues <span class="csp-u060">('+state.issues.length+')</span>'}]),
   ...(moduleKey==='fueltrans'?[{key:'fueltrans',href:'#/boards/'+b.id+'/fueltrans',label:'FuelTrans application'}]:[]),
  ];
  const columns=moduleKey?boardGridColumns(state.board,{primaryTitle,columnLabels,allowCustom}):
@@ -4000,6 +4024,7 @@ function boardPage(){
  const filtering=enhancedSearch&&filterCount(boardFilters)>0;
  if(enhancedSearch){
   const allowed=searchable.map(c=>c.key);
+  boardSortableKeys=new Set(allowed);
   if(boardSearchKeys!==null)boardSearchKeys=boardSearchKeys.filter(k=>allowed.includes(k));
   for(const rule of ensureBoardSortRules())if(!allowed.includes(rule.key))rule.key='';syncBoardSortFromRules();
   if(state.boardItemSearch.trim()||boardSortKey||filtering){
@@ -4147,7 +4172,7 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
      (g.archived_item_count>0?' · '+g.active_item_count+' active · '+g.archived_item_count+' archived':'')):
     groupedItems.get(g.id).length+(state.board.pagination?.has_more?' loaded':' records')}}):groupRows(groupedItems.get(g.id)||[],state.edit,layout,g.id,primaryTitle,state.board,columnLabels,primaryEditable,queryText))}`).join(''):
  `<div class="panel">${empty('Your board is ready','Create a group to start adding and organizing items.',state.edit?'<button class="primary" data-action="new-group">＋ Add your first group</button>':'')}</div>`}
- ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable,queryText)}`:''}`}${state.tab==='items'&&state.edit?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">＋ Add new group</button>':''}
+ ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable,queryText)}`:''}`}${state.tab==='items'&&state.edit?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">'+essentialIcon('plus',16)+'Add new group</button>':''}
  `}
  ${state.tab==='items'?renderBoardPagination(state.board.pagination,{busy:state.boardPageBusy,error:state.boardPageError}):''}
  ${state.tab==='items'?'<div class="board-horizontal-rail-slot" data-board-horizontal-rail-slot><div class="board-horizontal-rail" data-board-horizontal-rail role="region" tabindex="0" aria-label="Board horizontal scrollbar"><div class="board-horizontal-rail-spacer" data-board-horizontal-rail-spacer aria-hidden="true"></div></div></div>':''}</div>`;
@@ -5105,6 +5130,11 @@ function repaintInlineCell(cell){
   trigger.replaceWith(next);
   // An Essential picker that is open on this cell follows the repainted cell.
   reanchorOpenPicker(trigger,next);
+  // People cells carry profile pictures that load after the repaint.
+  // Hydrated from the root, as a full render does, so a render that patches
+  // the same nodes mid-load cannot strand them.
+  if(next.querySelector('img[data-avatar-current]'))
+   avatarHydrationPromise=mountAvatarImages(root,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
  }
 }
 function closeBoardInlineEdit(cell=state.inlineCell,{focus=true,next=false,discard=false}={}){
@@ -6316,6 +6346,8 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
  });
  pendingBoardContent=null;
  if(!updated)renderBackground();
+ // Revision 148: People cells refreshed here show profile pictures too.
+ else avatarHydrationPromise=mountAvatarImages(root,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
  // Keep the keyboard-selected cell when an idle signed refresh replaces its row.
  if(inlineFocus&&!focused.isConnected&&!state.inlineCell&&
     (!document.activeElement||document.activeElement===document.body))
@@ -10543,7 +10575,7 @@ async function onRoute(){
   const defaultClock=!parts[2]&&state.boards.some(b=>
     b.id===parts[1]&&moduleByBoardName(b.name)?.key==='timetracker');
   const requested=parts[1]===MATERIAL_SOURCING_BOARD_ID&&parts[2]==='native'&&parts[3]==='materials'?'sourcing':
-    parts[2]==='issues'?'issues':
+    parts[2]==='issues'&&!usesTeamBoardDesign(state.boards.find(b=>b.id===parts[1]),'items')?'issues':
     parts[2]==='native'?'items':
     parts[2]==='finance'?'finance':
     parts[2]==='attendance'?'attendance':
@@ -13082,6 +13114,90 @@ function currentEssentialValue(itemId,key){
  * compare-and-set write follows in order behind earlier saves; a refused
  * write keeps the draft visible and says why, and the board reconciles in the
  * background when idle. Returns false when nothing changed. */
+/** Revision 148: Collapse narrows a column to its minimum width for this
+ * person; Expand restores the width it had. Kept with the column layout. */
+const COLLAPSED_COLUMNS_STORE='aps.board.collapsedColumns.v1',COLLAPSED_COLUMN_WIDTH=110;
+function collapsedColumnScope(){return [state.context?.user_id,state.context?.workspace_id,state.boardId].join('|');}
+function readCollapsedColumns(){try{const raw=JSON.parse(globalThis.localStorage?.getItem(COLLAPSED_COLUMNS_STORE)||'{}');return raw&&typeof raw==='object'?raw:{};}catch{return {};}}
+function collapsedColumnWidth(key){const width=readCollapsedColumns()[collapsedColumnScope()]?.[key];return Number.isFinite(width)?width:null;}
+function toggleCollapsedColumn(key){
+ const layout=activeBoardLayout();if(!layout||!key)return;
+ const all=readCollapsedColumns(),scope=collapsedColumnScope(),entry={...(all[scope]||{})};
+ const previous=entry[key];
+ if(Number.isFinite(previous)){
+  delete entry[key];
+  persistBoardLayout(pref=>({...pref,widths:{...pref.widths,[key]:boundBoardColumnWidth(key,previous)}}));
+ }else{
+  entry[key]=layout.pref?.widths?.[key]||BOARD_DEFAULT_WIDTH;
+  // 110px is the narrowest width the layout preference store keeps.
+  persistBoardLayout(pref=>({...pref,widths:{...pref.widths,[key]:COLLAPSED_COLUMN_WIDTH}}));
+ }
+ all[scope]=entry;
+ try{globalThis.localStorage?.setItem(COLLAPSED_COLUMNS_STORE,JSON.stringify(all));}catch{}
+ render();
+}
+/** Revision 147: which share a Status column summary shows (All Labels or
+ * What's Done). A per-person view setting, kept with this browser. */
+const STATUS_SUMMARY_STORE='aps.board.statusSummary.v1';
+function readStatusSummaryStore(){try{const raw=JSON.parse(globalThis.localStorage?.getItem(STATUS_SUMMARY_STORE)||'{}');return raw&&typeof raw==='object'?raw:{};}catch{return {};}}
+function boardStatusSummaryModes(boardId){
+ const scope=readStatusSummaryStore()[(auth.userId||'')+':'+boardId]||{};
+ return new Map(Object.entries(scope).filter(([k,v])=>k.startsWith('col:')&&v==='done'));
+}
+function setStatusSummaryMode(boardId,key,mode){
+ const all=readStatusSummaryStore(),scope=(auth.userId||'')+':'+boardId;
+ const next={...(all[scope]||{})};
+ if(mode==='done')next[key]='done';else delete next[key];
+ all[scope]=next;
+ try{globalThis.localStorage?.setItem(STATUS_SUMMARY_STORE,JSON.stringify(all));}catch{}
+}
+function openStatusSummaryChooser(trigger){
+ const boardId=state.board?.board?.id,key=trigger?.dataset.columnKey;
+ if(!boardId||!key?.startsWith('col:'))return;
+ openStatusSummaryPopup(trigger,{mode:trigger.dataset.mb147Mode==='done'?'done':'all',onChoose:mode=>{
+  setStatusSummaryMode(boardId,key,mode);
+  render();
+  requestAnimationFrame(()=>root.querySelector('.mb147-battery[data-column-key="'+CSS.escape(key)+'"]')?.focus({preventScroll:true}));
+ }});
+}
+/** Revision 147: Files cells. Uploads go to the board's private folder with
+ * the signed session, then the cell is saved through the inline queue. */
+function filesStorage(itemId){
+ const snapshot={boardId:state.board?.board?.id,userId:auth.userId,route:routeSerial};
+ return new BoardFilesColumnStorage(auth,snapshot.boardId,itemId,{current:()=>auth.userId===snapshot.userId&&
+  state.board?.board?.id===snapshot.boardId&&routeSerial===snapshot.route});
+}
+async function uploadFilesToCell({itemId,key,column,picked,progress}){
+ const boardId=state.board?.board?.id;
+ const current=filesList(currentEssentialValue(itemId,key),boardId);
+ const selected=selectColumnFiles(picked,current.length);
+ if(!selected.length)return current;
+ const entries=await filesStorage(itemId).upload(column.id,selected,progress);
+ const next=[...current,...entries];
+ queueEssentialCell({itemId,key,column,value:next});
+ return next;
+}
+async function removeFileFromCell({itemId,key,column,file}){
+ const boardId=state.board?.board?.id;
+ const next=filesList(currentEssentialValue(itemId,key),boardId).filter(f=>f.id!==file.id);
+ queueEssentialCell({itemId,key,column,value:next.length?next:null});
+ // Delete the object once the cell no longer points to it and no other cell
+ // of the board (for example a duplicated column) still does.
+ const tail=inlineSaveTail;
+ void tail.then(async()=>{
+  const values=state.board?.board?.id===boardId?state.board.values||[]:null;
+  if(!values||values.some(v=>Array.isArray(v.value)&&v.value.some(f=>f?.path===file.path)))return;
+  if(filesList(currentEssentialValue(itemId,key),boardId).some(f=>f.path===file.path))return;
+  try{await filesStorage(itemId).remove([file.path]);}catch{}
+ });
+ return next;
+}
+async function downloadCellFile(itemId,file){
+ const blob=await filesStorage(itemId).read(file);
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download=file.name;link.rel='noopener';document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function queueEssentialCell({itemId,key,column,value}){
  const item=state.board?.items?.find(x=>x.id===itemId);
  if(!item||item.archived_at||!auth.isSignedIn||state.workspaceTransitionPending)
@@ -13118,7 +13234,7 @@ function hydrateEssentialAvatars(node){
  * against the value just stored. */
 function openEssentialCellPicker(itemId,key,trigger,extra={}){
  const col=cellColumn(state.board,key);
- if(!['status','people','date','dropdown','timeline'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
+ if(!['status','people','date','dropdown','timeline','files'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
  if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit))return false;
  const snapshot=inlineColumnSnapshot(),item=state.board.items?.find(x=>x.id===itemId);
  if(!item||item.archived_at||!snapshot||!trigger?.isConnected)return true;
@@ -13138,6 +13254,13 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
  });
  const saveCell=next=>{queueEssentialCell({itemId,key,column:col,value:next});};
  const saveConfig=config=>saveEssentialColumnConfig({snapshot,key,column:col,config});
+ if(col.data_type==='files'){
+  openFilesPicker(trigger,{value,boardId:state.board.board.id,canEdit:true,
+   onUpload:(picked,progress)=>uploadFilesToCell({itemId,key,column:col,picked,progress}),
+   onRemove:file=>removeFileFromCell({itemId,key,column:col,file}),
+   onOpen:file=>downloadCellFile(itemId,file)});
+  return true;
+ }
  if(col.data_type==='timeline'){
   openTimelinePicker(trigger,{column:col,value,mountAvatars:hydrateEssentialAvatars,onChoose:next=>saveCell(next)});
   return true;
@@ -13152,7 +13275,7 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
  const invite=root.querySelector('[data-action="board-share-preview"]');
  const options={column:col,value,canManage,
   members:boardPeopleRoster(),
-  avatarContent:memberAvatarContent,mountAvatars:hydrateEssentialAvatars,
+  avatarContent:peopleAvatarContent,mountAvatars:hydrateEssentialAvatars,
   canInvite:!!invite&&state.boardManage===true,
   onInvite:()=>root.querySelector('[data-action="board-share-preview"]')?.click(),
   // Other cells only: this cell's own labels are tracked live by the picker.
@@ -13457,13 +13580,13 @@ async function contextualColumnDelete(key){
  * Choosing a type creates the column at once with Monday's defaults. */
 let boardQuickPicker=null,boardQuickPickerTrigger=null,boardQuickPickerAfterKey=null;
 const BOARD_PICKER_ESSENTIALS=['status','dropdown','text','date','people','number'];
-const BOARD_PICKER_SUPER_USEFUL=['timeline','checkbox','long_text','email','url','phone','rating','percentage'];
+const BOARD_PICKER_SUPER_USEFUL=['files','timeline','checkbox','long_text','email','url','phone','rating','percentage'];
 const BOARD_TYPE_TILES={
  status:['#00c875','align-left'],dropdown:['#00c875','circle-chevron-down'],text:['#fdab3d','type'],
  date:['#a25ddc','calendar'],people:['#579bfc','user-round'],number:['#fdab3d','hash'],
  timeline:['#a25ddc','align-left'],checkbox:['#fdab3d','square-check'],long_text:['#fdab3d','file-text'],
  email:['#579bfc','at-sign'],url:['#e2445c','link'],phone:['#579bfc','phone'],rating:['#fdab3d','star'],
- percentage:['#fdab3d','hash']};
+ percentage:['#fdab3d','hash'],files:['#e2445c','file']};
 function closeBoardQuickColumnPicker({restoreFocus=false}={}){
  const previous=boardQuickPickerTrigger;
  boardQuickPicker?.remove();
@@ -13555,7 +13678,14 @@ function openBoardQuickColumnPicker(trigger){
    closeBoardQuickColumnPicker({restoreFocus:true});return;
   }
   if(event.target.closest('[data-board-picker-more]')){
-   closeBoardQuickColumnPicker();void openBoardStructure();return;
+   // Revision 147: "More columns" opens the Column Center.
+   const afterKey=picker.dataset.afterKey||null;
+   closeBoardQuickColumnPicker();
+   openColumnCenter(document,{returnFocus:trigger,
+    available:new Set([...BOARD_STANDARD_COLUMN_CATALOG.map(x=>x.type),'priority_preset']),
+    onAdd:type=>{boardQuickPickerAfterKey=afterKey;
+     void createBoardQuickColumn(type).catch(notice).finally(()=>{boardQuickPickerAfterKey=null;});}});
+   return;
   }
   const tile=event.target.closest('[data-board-quick-type]');
   if(!tile)return;
@@ -13581,19 +13711,22 @@ function newEssentialColumnConfig(type){
  if(type==='status')return newStatusConfig();
  if(type==='dropdown')return {options:[],limit_one:false};
  if(type==='date')return {include_time:false,first_day:'monday'};
+ if(type==='files')return {};
  return null;
 }
 async function createBoardQuickColumn(type){
- if(!BOARD_STANDARD_COLUMN_CATALOG.some(x=>x.type===type))return;
+ if(type!=='priority_preset'&&!BOARD_STANDARD_COLUMN_CATALOG.some(x=>x.type===type))return;
  const snapshot=inlineColumnSnapshot();
  if(!snapshot||!state.boardManage||!BOARD_STRUCTURE_ADMIN_ENABLED||
     !canManuallyEditBoard(state.board?.board,true))return;
  const afterKey=boardQuickPickerAfterKey;
  const detail=await verifyInlineColumnBoard(snapshot);
- const label=BOARD_STANDARD_COLUMN_CATALOG.find(x=>x.type===type).label;
+ const label=type==='priority_preset'?'Priority':BOARD_STANDARD_COLUMN_CATALOG.find(x=>x.type===type).label;
  const name=nextBoardColumnName(type==='long_text'?'Long text':label,detail.columns||[]);
  const selection=resolveColumnTypeSelection(type,'');
- const config=newEssentialColumnConfig(selection.type)||parseChoiceConfig(selection.type,selection.options);
+ // A preset (Priority) keeps its own labels; other types start from defaults.
+ const config=selection.preset?parseChoiceConfig(selection.type,selection.options):
+  newEssentialColumnConfig(selection.type)||parseChoiceConfig(selection.type,selection.options);
  const receipt=await boardStructureClient.mutate(detail,{
   action:'create',name,type:selection.type,config
  },{verifiedManagerPreflight:true});
@@ -16055,6 +16188,41 @@ async function action(name,button){
  case 'team-item-id-settings':{const key=button.dataset.key;closeBoardColumnContext();await openTeamItemIdEditor(key);break;}
  // Essential column settings, reached from the column header menu. Each opener
  // re-reads the signed column and anchors to the header that opened it.
+ case 'board-column-filter':{
+  closeBoardColumnContext();
+  const filter=root.querySelector('details.mb90-filter');
+  if(filter){filter.open=true;filter.querySelector('summary')?.focus({preventScroll:true});filter.scrollIntoView({block:'nearest'});}
+  break;
+ }
+ case 'board-column-collapse':{
+  const key=button.dataset.key;closeBoardColumnContext();
+  toggleCollapsedColumn(key);break;
+ }
+ case 'board-column-group-by':{
+  const key=button.dataset.key;closeBoardColumnContext();
+  if(!boardGroupingColumns.some(c=>c.key===key))break;
+  boardGrouping={...boardGrouping,key};render();
+  toast('Items grouped by '+(boardGroupingColumns.find(c=>c.key===key)?.title||'this column')+'.');break;
+ }
+ case 'board-header-sort':{
+  const key=button.dataset.columnKey;
+  if(!boardSortableKeys.has(key))break;
+  boardSortRules=[makeBoardSortRule(key,button.dataset.direction==='desc'?'desc':'asc')];syncBoardSortFromRules();
+  boardHeaderSortUnsaved=true;render();
+  requestAnimationFrame(()=>root.querySelector('.mb148-sort-button[data-column-key="'+CSS.escape(key)+'"]')?.focus({preventScroll:true}));
+  break;
+ }
+ case 'board-header-sort-clear':{
+  const saved=savedHeaderSort(boardHeaderSortScope());
+  boardSortRules=saved?[makeBoardSortRule(saved.key,saved.direction)]:[];syncBoardSortFromRules();
+  boardHeaderSortUnsaved=false;render();break;
+ }
+ case 'board-header-sort-save':{
+  if(!boardSortKey)break;
+  saveHeaderSort(boardHeaderSortScope(),{key:boardSortKey,direction:boardSortDirection});
+  boardHeaderSortUnsaved=false;render();toast('Sort saved for this board.');break;
+ }
+ case 'board-summary-status':{openStatusSummaryChooser(button);break;}
  case 'board-column-sort':{const key=button.dataset.key,direction=button.dataset.direction==='desc'?'desc':'asc';
   closeBoardColumnContext();
   if(!activeBoardLayout()?.columns.includes(key))break;
@@ -19976,6 +20144,9 @@ function openBoardColumnContext(trigger){
   can:{duplicate:writable&&editableCustom&&!isItemId(generated),addRight:writable,
    changeType:writable&&editableCustom&&!isItemId(generated),
    rename:manageable,hide:!BOARD_REQUIRED_COLUMNS.includes(key),sort:teamDesign&&key!=='actions',
+   filter:teamDesign&&key!=='actions'&&!!root.querySelector('details.mb90-filter'),
+   collapse:teamDesign&&key!=='record'&&key!=='actions',collapsed:collapsedColumnWidth(key)!==null,
+   groupBy:teamDesign&&boardGroupingColumns.some(c=>c.key===key),
    delete:editableCustom&&!isItemId(generated)}});
  root.append(node);
  boardColumnMenuNode=node;boardColumnMenuTrigger=trigger;
@@ -20209,11 +20380,25 @@ window.addEventListener('pointercancel',()=>{cancelBoardResize();boardTouch=null
 
 /** All group tables, collapsed rollups and the viewport sticky rail share one X offset. */
 let boardGroupScrollSyncing=false;
+// Revision 148: the scroller the person is moving leads; the scroll events the
+// others fire back (later, and clamped when a table is narrower, such as a
+// collapsed group's rollup) are echoes and must not pull the leader back.
+const BOARD_X_SCROLLERS='.board-group-scroll,.board-collapsed-rollup-scroll,[data-board-horizontal-rail]';
+let boardScrollLeader=null,boardScrollLeaderUntil=0;
+const claimBoardScroll=event=>{
+ const node=event.target?.closest?.(BOARD_X_SCROLLERS);
+ if(node?.closest('.aps-board-shell')){boardScrollLeader=node;boardScrollLeaderUntil=performance.now()+1200;}
+};
+for(const type of ['pointerdown','wheel','touchstart','keydown'])
+ root.addEventListener(type,claimBoardScroll,{capture:true,passive:true});
 root.addEventListener('scroll',event=>{
  const source=event.target;
- const selector='.board-group-scroll,.board-collapsed-rollup-scroll,[data-board-horizontal-rail]';
+ const selector=BOARD_X_SCROLLERS;
  if(boardGroupScrollSyncing||!source?.matches?.(selector))return;
  if(!source.closest('.aps-board-shell'))return;
+ const now=performance.now();
+ if(boardScrollLeader&&boardScrollLeader!==source&&boardScrollLeader.isConnected&&now<boardScrollLeaderUntil)return;
+ boardScrollLeader=source;boardScrollLeaderUntil=now+250;
  boardGroupScrollSyncing=true;
  try{
   for(const other of root.querySelectorAll(selector))

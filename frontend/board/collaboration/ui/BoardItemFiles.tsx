@@ -95,8 +95,8 @@ export function BoardItemFiles({files,query,canAttach,current,read,upload,commen
   </div>
   {batchBytes>workspaceArchiveLimit&&<small className="bu-file-message">Select a smaller batch (up to 100 MB at a time).</small>}
   {canAttach&&upload&&<div className="bu-file-upload" onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(event.dataTransfer.files.length)choose(Array.from(event.dataTransfer.files));}}>
-   <div className="bu-file-message"><Paperclip size={16}/> Add files to this item or drop them here.</div>
-   <BoardUpdateAttachmentPicker inputLabel="Choose item files" buttonLabel="Add files" files={chosen} busy={!!pending||uncertain||stagedFailure} progress={progress} onChoose={choose} onRemove={id=>{if(!mayHaveStaged.current&&!inFlight.current){const next=choiceRef.current.filter(file=>file.id!==id);choiceRef.current=next;setChosen(next);if(!next.length)requestId.current=null;}}}/>
+   <div className="bu-file-message"><Paperclip size={16}/> Drag &amp; drop or add files here</div>
+   <BoardUpdateAttachmentPicker inputLabel="Choose item files" buttonLabel="Add file" files={chosen} busy={!!pending||uncertain||stagedFailure} progress={progress} onChoose={choose} onRemove={id=>{if(!mayHaveStaged.current&&!inFlight.current){const next=choiceRef.current.filter(file=>file.id!==id);choiceRef.current=next;setChosen(next);if(!next.length)requestId.current=null;}}}/>
    {!!chosen.length&&<div className="bu-file-tools"><button className="bu-primary" type="button" disabled={!!pending} onClick={()=>void uploadSelected()}>{pending==="upload"?"Uploading…":uncertain||stagedFailure?"Retry same upload":"Upload files"}</button><button className="bu-secondary" type="button" disabled={!!pending||uncertain} onClick={()=>void clearPending()}>Remove selected files</button></div>}
   </div>}
   <div className="bu-file-count"><label><input type="checkbox" checked={all} disabled={!selectable||!!pending} onChange={toggleAll}/> Select all</label><span>{visible.length} of {files.length} files</span></div>
@@ -108,7 +108,7 @@ export function BoardItemFiles({files,query,canAttach,current,read,upload,commen
     <button className="bu-icon" type="button" disabled={!!pending} aria-label={"Download "+file.fileName} onClick={()=>void performRead([file],"download")}><Download size={18}/></button>
     {file.updateId&&openUpdate&&<button className="bu-secondary" type="button" disabled={!!pending} onClick={()=>openUpdate(file.updateId!)}>Open update</button>}
    </div>
-  </li>)}</ul>:<div className="bu-state bu-empty"><FileText size={32}/><h3>{query?"No matching files":"No files yet"}</h3><p>{query?"Try a different search.":"Files attached to this item appear here."}</p></div>}
+  </li>)}</ul>:<div className="bu-state bu-empty"><FileText size={32}/><h3>{query?"No matching files":"Drag & drop or add files here"}</h3><p>{query?"Try a different search.":"Upload, comment and review all files in this item to easily collaborate in context"}</p></div>}
   {preview&&comments?<BoardFileComments key={preview.file.id} file={preview.file} url={preview.url} text={preview.text} current={current} close={closePreview} callbacks={comments} canEdit={canAttach}/>:preview&&<section className="bu-file-preview" aria-label="File preview"><header><strong>{preview.file.fileName}</strong><button className="bu-icon" type="button" aria-label="Close preview" onClick={closePreview}><X size={20}/></button></header>
    {preview.text!==undefined?<pre>{preview.text}</pre>:preview.file.mimeType==="application/pdf"?<iframe src={preview.url} title={preview.file.fileName} sandbox=""/>:<img src={preview.url} alt={preview.file.fileName}/>}</section>}
   {!!pending&&pending!=="upload"&&<p className="bu-feedback" role="status">{pending==="archive"?"Preparing ZIP…":pending==="cleanup"?"Removing pending files…":"Reading signed file…"}</p>}

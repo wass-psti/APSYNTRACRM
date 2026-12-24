@@ -20,7 +20,7 @@ export function syncTeamBoardTheme(enabled, doc = globalThis.document) {
  * is already present, so the Essentials revision shipped unstyled. */
 const ESSENTIAL_SHEETS = [
   ['essential-columns.css?v=144', 'columns'],
-  ['essential-monday.css?v=146', 'monday']
+  ['essential-monday.css?v=148', 'monday']
 ];
 export function syncEssentialColumnsTheme(enabled, doc = globalThis.document) {
   if (!doc?.head) return;
