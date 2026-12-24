@@ -301,6 +301,7 @@ function validateSource() {
       '20261224004543', // Board schedules and workspace feed; dedicated signed PostgreSQL and browser acceptance.
       '20261224053014', // Rich replies and attachments; dedicated signed PostgreSQL and browser acceptance.
       '20261224063935', // Inline image attachments; dedicated signed PostgreSQL and browser acceptance.
+      '20261224074456', // Scheduled rich media; dedicated signed PostgreSQL and browser acceptance.
       '20261224120000', // Board dropdown empty-label normalization; outside frozen 2026-12-05 ledger.
       '20261224121500', // FuelTrans shift attendance v2; outside frozen 2026-12-05 ledger.
       '20261224123000', // FuelTrans next ticket number preview; outside frozen 2026-12-05 ledger.
