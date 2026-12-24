@@ -3908,6 +3908,27 @@
       "sha256": "e6e38bc2bd00e8ec8330c18505b0217b81b293f0ead0545051b1baad285231fd"
     },
     {
+      "version": "20261224122254",
+      "name": "cp_board_updates_10b",
+      "file": "20261224122254_cp_board_updates_10b.sql",
+      "bytes": 8726,
+      "sha256": "ad5d1f8b738d1894eec6b7f96f75578068f2d37cddc26d6060f0ba2217770b9b"
+    },
+    {
+      "version": "20261224122306",
+      "name": "cp_board_updates_10b1_capture",
+      "file": "20261224122306_cp_board_updates_10b1_capture.sql",
+      "bytes": 19811,
+      "sha256": "37522397702ce11d80bbae88634a8eb2df5590affe18987ee94f0a9dc6c8ba54"
+    },
+    {
+      "version": "20261224122311",
+      "name": "cp_board_updates_10b1_projection",
+      "file": "20261224122311_cp_board_updates_10b1_projection.sql",
+      "bytes": 4409,
+      "sha256": "5bb903e36e1b4818fb40fd4cac69a8889c1f7c27b576a2fb1be7ff210435a21d"
+    },
+    {
       "version": "20261224123000",
       "name": "cp_ft_next_ticket_number_preview",
       "file": "20261224123000_cp_ft_next_ticket_number_preview.sql",
