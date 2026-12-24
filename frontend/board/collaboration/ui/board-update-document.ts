@@ -6,6 +6,9 @@
 export const BOARD_UPDATE_TEXT_LIMIT = 5000;
 export const BOARD_UPDATE_DOCUMENT_BYTES = 65536;
 export const BOARD_UPDATE_COLORS = ["gray", "red", "orange", "green", "blue", "purple"] as const;
+export const BOARD_UPDATE_FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32] as const;
+export const BOARD_UPDATE_TABLE_LIMIT = 10;
+export const BOARD_UPDATE_DIRECTIONS = ["ltr", "rtl"] as const;
 const ALIGNMENTS = ["left", "center", "right", "justify"] as const;
 const SIMPLE_MARKS = ["bold", "italic", "underline", "strike", "code"] as const;
 type RecordValue = Record<string, unknown>;
@@ -43,6 +46,11 @@ function normalizeMark(raw: unknown): BoardUpdateMark {
     if (!oneOf(raw.attrs.color, BOARD_UPDATE_COLORS)) throw new Error("Unsupported color.");
     return { type: raw.type, attrs: { color: raw.attrs.color } };
   }
+  if (raw.type === "textSize") {
+    only(raw.attrs, ["size"]);
+    if (!(BOARD_UPDATE_FONT_SIZES as readonly unknown[]).includes(raw.attrs.size)) throw new Error("Unsupported font size.");
+    return { type: raw.type, attrs: { size: raw.attrs.size } };
+  }
   if (raw.type === "link") {
     // Tiptap may include default presentation-only link attributes; discard them.
     only(raw.attrs, ["href", "target", "rel", "class"]);
@@ -62,17 +70,19 @@ const BLOCKS = ["paragraph", "heading", "blockquote", "codeBlock", "bulletList",
 const INLINE = ["text", "hardBreak", "attachmentImage"];
 const FILE_KEY=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ALLOWED_CHILDREN: Record<string, string[]> = {
-  doc: BLOCKS, paragraph: INLINE, heading: INLINE, blockquote: BLOCKS,
+  doc: [...BLOCKS, "table"], paragraph: INLINE, heading: INLINE, blockquote: BLOCKS,
   codeBlock: ["text"], bulletList: ["listItem"], orderedList: ["listItem"],
   taskList: ["taskItem"], listItem: ["paragraph", ...BLOCKS.filter(type => type !== "paragraph")],
-  taskItem: ["paragraph", ...BLOCKS.filter(type => type !== "paragraph")]
+  taskItem: ["paragraph", ...BLOCKS.filter(type => type !== "paragraph")],
+  table: ["tableRow"], tableRow: ["tableCell", "tableHeader"],
+  tableCell: ["paragraph"], tableHeader: ["paragraph"]
 };
 
 function normalizeAttributes(type: string, raw: unknown): RecordValue | undefined {
   if (raw === undefined || raw === null) raw = {};
   if (!object(raw)) throw new Error("Invalid node attributes.");
   if (type === "heading" || type === "paragraph") {
-    only(raw, type === "heading" ? ["level", "textAlign"] : ["textAlign"]);
+    only(raw, type === "heading" ? ["level", "textAlign", "direction"] : ["textAlign", "direction"]);
     const result: RecordValue = {};
     if (type === "heading") {
       if (!integer(raw.level, 1, 3)) throw new Error("Invalid heading level.");
@@ -82,7 +92,20 @@ function normalizeAttributes(type: string, raw: unknown): RecordValue | undefine
       if (!oneOf(raw.textAlign, ALIGNMENTS)) throw new Error("Invalid alignment.");
       if (raw.textAlign !== "left") result.textAlign = raw.textAlign;
     }
+    if (raw.direction != null) {
+      if (!oneOf(raw.direction, BOARD_UPDATE_DIRECTIONS)) throw new Error("Invalid text direction.");
+      result.direction = raw.direction;
+    }
     return Object.keys(result).length ? result : undefined;
+  }
+  if (type === "tableCell" || type === "tableHeader") {
+    // The existing ProseMirror table commands require these default schema
+    // attributes. Strip them from stored JSON and reject merged/resized cells.
+    only(raw, ["colspan", "rowspan", "colwidth"]);
+    if ((raw.colspan !== undefined && raw.colspan !== 1) ||
+        (raw.rowspan !== undefined && raw.rowspan !== 1) ||
+        raw.colwidth != null) throw new Error("Only unmerged table cells are supported.");
+    return undefined;
   }
   if(type==="attachmentImage"){
     only(raw,["fileKey","width","alt"]);
@@ -121,7 +144,7 @@ function decode(raw: unknown, type: string, depth: number, budget: { nodes: numb
       throw new Error("Invalid rich text.");
     node.text = raw.text;
     if (raw.marks !== undefined) {
-      if (!Array.isArray(raw.marks) || raw.marks.length > 7) throw new Error("Invalid rich marks.");
+      if (!Array.isArray(raw.marks) || raw.marks.length > 8) throw new Error("Invalid rich marks.");
       const marks = raw.marks.map(normalizeMark);
       if (new Set(marks.map(mark => mark.type)).size !== marks.length) throw new Error("Duplicate rich mark.");
       if (marks.length) node.marks = marks;
@@ -137,16 +160,20 @@ function decode(raw: unknown, type: string, depth: number, budget: { nodes: numb
   const allowed = ALLOWED_CHILDREN[type];
   if (!allowed || !Array.isArray(children) || (type === "doc" && !children.length))
     throw new Error("Invalid block content.");
-  if (["bulletList", "orderedList", "taskList", "blockquote"].includes(type) && !children.length)
+  if (["bulletList", "orderedList", "taskList", "blockquote", "table", "tableRow", "tableCell", "tableHeader"].includes(type) && !children.length)
     throw new Error("Empty list or quote.");
   if (["listItem", "taskItem"].includes(type) && (!object(children[0]) || children[0].type !== "paragraph"))
     throw new Error("List items require a paragraph.");
+  if (["table", "tableRow"].includes(type) && children.length > BOARD_UPDATE_TABLE_LIMIT)
+    throw new Error("Tables support up to 10 rows and 10 columns.");
   node.content = children.map(child => {
     if (!object(child) || !oneOf(child.type, allowed)) throw new Error("Unsupported rich document node.");
     const next = decode(child, child.type, depth + 1, budget);
     if (type === "codeBlock" && next.marks?.length) throw new Error("Code blocks cannot contain inline marks.");
     return next;
   });
+  if (type === "table" && node.content.some(row => row.content?.length !== node.content?.[0]?.content?.length))
+    throw new Error("Table rows must have equal column counts.");
   return node;
 }
 
@@ -157,7 +184,7 @@ export function boardUpdatePlainText(node: BoardUpdateNode): string {
   if (node.type === "horizontalRule") return "";
   if (node.type === "attachmentImage") return "[Image]";
   const inline = ["paragraph", "heading", "codeBlock"].includes(node.type);
-  return (node.content ?? []).map(boardUpdatePlainText).join(inline ? "" : "\n");
+  return (node.content ?? []).map(boardUpdatePlainText).join(inline ? "" : node.type === "tableRow" ? "\t" : "\n");
 }
 
 export function normalizeBoardUpdateDocument(raw: unknown): BoardUpdateDocument {

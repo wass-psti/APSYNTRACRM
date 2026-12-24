@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {BoardScheduleCreate,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {Eye,MessageCircle,SmilePlus,ThumbsUp,Heart,PartyPopper,HandHeart,Lightbulb,Send,Type} from "lucide-react";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
@@ -11,7 +12,7 @@ type RichLoader=()=>Promise<{mountBoardUpdateRichEditor(container:HTMLElement,pr
 export type Reaction="like"|"love"|"celebrate"|"support"|"insightful"|"eyes";
 export type SocialSummary={replyCount:number;reactions:Partial<Record<Reaction,number>>;myReaction:Reaction|null;seenCount:number;seenByMe:boolean};
 export type UpdateReply={id:string;authorId:string;body:string;createdAt:string;mentions?:MentionPerson[];richContent?:{version:1;document:BoardUpdateNode}|null;attachments?:SignedUpdateAttachment[];teams?:MentionPerson[]};
-export type ThreadPage={replies:UpdateReply[];hasMore:boolean;social:SocialSummary;richRepliesEnabled?:boolean};
+export type ThreadPage={replies:UpdateReply[];hasMore:boolean;social:SocialSummary;richRepliesEnabled?:boolean;scheduledRepliesEnabled?:boolean};
 export type SocialCallbacks={
  loadThread:(id:string,after?:UpdateReply)=>Promise<ThreadPage>;
  reply:(id:string,requestId:string,body:string,mentions?:string[])=>Promise<{reply:UpdateReply;social:SocialSummary}>;
@@ -50,14 +51,15 @@ function ReplyContent({row,download,preview,current}:{row:UpdateReply;download:(
    </div>)}{error&&<p role="status">{error}</p>}</>}
  </>;
 }
-export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,actorId,current,onSummary,focusReply,loadRichEditor,downloadAttachment}:{
+export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,actorId,current,onSummary,focusReply,loadRichEditor,downloadAttachment,scheduling,boardId,itemId}:{
  id:string;summary:SocialSummary;callbacks:SocialCallbacks;canPost:boolean;authorNames:Record<string,string>;actorId:string;current:()=>boolean;
  onSummary:(summary:SocialSummary,fields:"reaction"|"reply")=>void;
- focusReply?:UpdateReply|null;loadRichEditor:RichLoader;downloadAttachment:(file:SignedUpdateAttachment)=>Promise<void>;
+ scheduling?:ScheduleCallbacks;boardId?:string;itemId?:string;focusReply?:UpdateReply|null;loadRichEditor:RichLoader;downloadAttachment:(file:SignedUpdateAttachment)=>Promise<void>;
 }){
  const [open,setOpen]=useState(!!focusReply),[picker,setPicker]=useState(false),[page,setPage]=useState<ThreadPage|null>(null);
  const [mentions,setMentions]=useState<MentionPerson[]>([]),[mentionTrigger,setMentionTrigger]=useState(0);
  const [draft,setDraft]=useState(""),[feedback,setFeedback]=useState(""),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[reacting,setReacting]=useState(false),[uncertain,setUncertain]=useState(false);
+ const [scheduleLocked,setScheduleLocked]=useState(false);
  const [formatMode,setFormatMode]=useState(false),[richDraft,setRichDraft]=useState<BoardUpdateDocument|null>(null),[richError,setRichError]=useState(""),[richLoading,setRichLoading]=useState(false);
  const [selectedFiles,setSelectedFiles]=useState<SelectedUpdateFile[]>([]),[progress,setProgress]=useState<{done:number;total:number}|undefined>(undefined),[emojiOpen,setEmojiOpen]=useState(false);
  const selectedRef=useRef(selectedFiles);selectedRef.current=selectedFiles;
@@ -67,7 +69,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  const alive=()=>mounted.current&&current();
  const richEnabled=page?.richRepliesEnabled===true&&!!callbacks.richReply;
- const locked=busy||uncertain;
+ const locked=busy||uncertain||scheduleLocked;
  const lockedRef=useRef(locked);lockedRef.current=locked;
  const validReply=(formatMode?!!richDraft&&!richError&&!richLoading:!!draft.trim()&&Array.from(draft.trim()).length<=5000)||(!richError&&!richLoading&&!draft.trim()&&selectedFiles.length>0);
  // Load the same rich editor only on request. Keep drafts during thread collapse.
@@ -124,7 +126,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
  }
  async function submit(event:React.FormEvent){
   event.preventDefault();event.stopPropagation();
-  if(!canPost||!current()||write.current||read.current||!validReply)return;
+  if(!canPost||!current()||write.current||read.current||scheduleLocked||!validReply)return;
   write.current=true;setBusy(true);setFeedback("");
   if(!request.current)request.current=crypto.randomUUID();
   try{
@@ -148,7 +150,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
   <div className="bu-social-bar">
    {canPost&&<><button className="bu-secondary bu-social-action" type="button" aria-label={summary.myReaction==="like"?"Remove like":"Like update"} aria-pressed={summary.myReaction==="like"} disabled={reacting} onClick={()=>void changeReaction(summary.myReaction==="like"?null:"like")}><ThumbsUp size={16} aria-hidden="true"/> Like{summary.reactions.like? " "+summary.reactions.like:""}</button>
    <button className="bu-secondary bu-social-action" type="button" aria-label="Choose reaction" aria-expanded={picker} disabled={reacting} onClick={()=>setPicker(v=>!v)}><SmilePlus size={18} aria-hidden="true"/></button></>}
-   <button className="bu-secondary bu-social-action" type="button" aria-expanded={open} aria-label={open?"Hide replies":"Show replies"} onClick={()=>{if(open&&richDraft)initialDocument.current=richDraft.document;setOpen(!open);if(!open&&!page)void load();}}><MessageCircle size={16} aria-hidden="true"/> Reply{summary.replyCount>0&&<span className="bu-reply-count">{summary.replyCount}</span>}</button>
+   <button className="bu-secondary bu-social-action" type="button" aria-expanded={open} aria-label={open?"Hide replies":"Show replies"} disabled={scheduleLocked} onClick={()=>{if(open&&richDraft)initialDocument.current=richDraft.document;setOpen(!open);if(!open&&!page)void load();}}><MessageCircle size={16} aria-hidden="true"/> Reply{summary.replyCount>0&&<span className="bu-reply-count">{summary.replyCount}</span>}</button>
    <span className="bu-seen" title={summary.seenByMe?"You have seen this update":"Read receipts from signed viewers"}><Eye size={16} aria-hidden="true"/> Seen by {summary.seenCount}</span>
   </div>
   {picker&&canPost&&<div className="bu-reaction-picker" role="group" aria-label="Choose an update reaction">{choices.map(({key,label,icon:Icon})=><button key={key} className="bu-secondary bu-social-action" type="button" aria-pressed={summary.myReaction===key} disabled={reacting} onClick={()=>void changeReaction(summary.myReaction===key?null:key)}><Icon size={18} aria-hidden="true"/>{label}</button>)}</div>}
@@ -164,15 +166,24 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
     {formatMode?<div ref={richContainer} className="bu-reply-rich-host"/>:<>
 
     <label className="bu-sr" htmlFor={"bu-reply-"+id}>Write a reply</label>
-    <textarea id={"bu-reply-"+id} placeholder="Write a reply…" value={draft} readOnly={busy||uncertain} maxLength={10000} onChange={e=>{const value=e.target.value;if(callbacks.mentionDirectory&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}}/>
+    <textarea id={"bu-reply-"+id} placeholder="Write a reply…" value={draft} readOnly={locked} maxLength={10000} onChange={e=>{const value=e.target.value;if(callbacks.mentionDirectory&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}}/>
     </>}
     {richEnabled&&!formatMode&&<div className="bu-reply-tools"><button className="bu-secondary" type="button" disabled={locked} onClick={enableFormatting}><Type size={16}/> Format reply</button><button className="bu-secondary" type="button" aria-expanded={emojiOpen} disabled={locked} onClick={()=>setEmojiOpen(v=>!v)}><SmilePlus size={16}/> Emoji</button>
       {emojiOpen&&<div role="group" aria-label="Reply emojis">{["😀","👍","❤️","🎉","🙏","✅","😊","👀"].map(emoji=><button className="bu-secondary" type="button" disabled={locked} key={emoji} onClick={()=>{setDraft(value=>value+emoji);setEmojiOpen(false);}}>{emoji}</button>)}</div>}</div>}
     {linkApply&&<div className="bu-reply-tools"><input aria-label="Reply link URL" value={linkUrl} onChange={e=>setLinkUrl(e.target.value)} disabled={locked}/><button className="bu-secondary" type="button" disabled={locked} onClick={()=>{if(linkApply(linkUrl)){setLinkApply(null);}else setFeedback("Enter a valid link.");}}>Add link</button><button className="bu-secondary" type="button" onClick={()=>setLinkApply(null)}>Cancel link</button></div>}
     {richEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={locked} progress={progress} onChoose={chooseFiles} onRemove={id=>{if(inlineImageKeys(richDraft?.document).includes(id)){setFeedback("Remove the inline image in the editor before removing the file.");return;}setSelectedFiles(rows=>rows.filter(row=>row.id!==id));}}/>}
     {richError&&<p role="status">{richError}</p>}
-    {callbacks.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={richEnabled&&callbacks.teamDirectory?callbacks.teamDirectory:callbacks.mentionDirectory} disabled={busy||uncertain} trigger={mentionTrigger}/>}
-    <button className="bu-primary" type="submit" disabled={busy||loading||!validReply}><Send size={15} aria-hidden="true"/>{busy?"Posting…":uncertain?"Retry same reply":"Reply"}</button>
+    {callbacks.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={richEnabled&&callbacks.teamDirectory?callbacks.teamDirectory:callbacks.mentionDirectory} disabled={locked} trigger={mentionTrigger}/>}
+    {page?.scheduledRepliesEnabled&&scheduling&&boardId&&itemId&&<BoardScheduleCreate kind="reply" callbacks={scheduling}
+      disabled={busy||uncertain||loading||(!validReply&&!scheduleLocked)}
+      onLock={setScheduleLocked}
+      build={(scheduleId,dueAt)=>{if(!validReply)throw Error("Enter a valid reply or attach a file.");return {id:scheduleId,dueAt,boardId,itemId,kind:"reply",targetUpdateId:id,
+       body:formatMode&&richDraft?richDraft.plainText:draft.trim()||"Attached files ("+selectedFiles.length+")",
+       richContent:formatMode&&richDraft?{version:1,document:richDraft.document}:null,
+       recipients:mentions.filter(person=>person.kind!=="team").map(person=>person.id),
+       teamIds:mentions.filter(person=>person.kind==="team").map(person=>person.id),selectedFiles:[...selectedFiles]};}}
+      onReceipt={()=>{if(staged.current&&request.current)void callbacks.cleanupAttachments?.(request.current).catch(()=>{});setDraft("");setMentions([]);setSelectedFiles([]);selectedRef.current=[];setRichDraft(null);setFormatMode(false);setRichError("");setProgress(undefined);setLinkApply(null);request.current=null;staged.current=false;setUncertain(false);setFeedback("");}}/>}
+    <button className="bu-primary" type="submit" disabled={busy||scheduleLocked||loading||!validReply}><Send size={15} aria-hidden="true"/>{busy?"Posting…":uncertain?"Retry same reply":"Reply"}</button>
    </form>}
   </section>}
   {feedback&&<p className="bu-feedback" role="status">{feedback}</p>}

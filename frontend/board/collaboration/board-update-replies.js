@@ -28,7 +28,7 @@ export async function loadRichReplyThread(api,boardId,itemId,updateId,after){
  try{raw=await api.rpc('wm_board_update_thread_page_v3',{...args,p_after_at:after?.createdAt??null,p_after_id:after?.id??null});}
  catch(e){if(e?.code!=='PGRST202'&&e?.status!==404)throw e;return {...await loadBoardMentionThread(api,boardId,itemId,updateId,after),richRepliesEnabled:false};}
  if(raw?.richRepliesEnabled!==true)throw invalid();
- return {...normalizeThreadWindow(raw,boardId,itemId,updateId),richRepliesEnabled:true,replies:raw.replies.map(row=>normalizeRichReply(row,boardId,itemId))};
+ return {...normalizeThreadWindow(raw,boardId,itemId,updateId),richRepliesEnabled:true,...(raw.scheduledRepliesEnabled===true?{scheduledRepliesEnabled:true}:{}),replies:raw.replies.map(row=>normalizeRichReply(row,boardId,itemId))};
 }
 export async function postRichReply(api,boardId,itemId,updateId,requestId,body,draft,files,recipients,teams,actorId){
  const args=scope(boardId,itemId,updateId);

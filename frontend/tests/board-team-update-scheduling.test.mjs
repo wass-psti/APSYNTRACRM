@@ -19,7 +19,7 @@ test('Schedule retries preserve request identity and receipt scope',async()=>{
 });
 test('Signed schedules and feed are bounded and reject cross-workspace data',async()=>{
  const api={rpc:async(name,args)=>{
-  assert.equal(name,'wm_board_update_schedule_list_v1');
+  assert.equal(name,'wm_board_update_schedule_list_v2');
   assert.equal(args.p_workspace_id,ws);assert.equal(args.p_before_id,id);
   return {workspaceId:ws,userId:actor,items:[entry],hasMore:false};
  }};
@@ -42,4 +42,23 @@ test('Scheduled media uses exact private schedule identities and receipt bytes',
  await assert.rejects(changeBoardSchedule(api,ws,actor,'create',{...raw,attachments:[{...file,storagePath:file.storagePath.replace('schedule-','update-')}]}));
  await assert.rejects(changeBoardSchedule({rpc:async()=>({...raw,attachments:[]})},ws,actor,'create',raw));
  await assert.rejects(changeBoardSchedule({rpc:async()=>({...raw,attachments:[{...file,sha256:'b'.repeat(64)}]})},ws,actor,'create',raw));
+});
+
+
+test('scheduled reply requires exact parent, team selection and receipt, and retains legacy schedule fallback',async()=>{
+ const team='77777777-7777-4777-8777-777777777777',reply='88888888-8888-4888-8888-888888888888';
+ const row={...entry,kind:'reply',targetUpdateId:'19',teamIds:[team],postedReplyId:null,attachments:[]};
+ let calls=0;
+ const api={rpc:async(name,args,opts)=>{calls++;assert.equal(name,'wm_board_update_reply_schedule_v1');assert.equal(args.p_update_id,'19');assert.deepEqual(args.p_teams,[team]);assert.deepEqual(args.p_files,[]);assert.equal(opts.retryUnauthorized,false);return row;}};
+ assert.deepEqual((await changeBoardSchedule(api,ws,actor,'create',row)).teamIds,[team]);
+ await changeBoardSchedule(api,ws,actor,'create',row);assert.equal(calls,2);
+ await assert.rejects(changeBoardSchedule(api,ws,actor,'create',{...row,targetUpdateId:null}));
+ await assert.rejects(changeBoardSchedule(api,ws,actor,'create',{...row,teamIds:[team,team]}));
+ await assert.rejects(changeBoardSchedule({rpc:async()=>({...row,targetUpdateId:'20'})},ws,actor,'create',row));
+ await assert.rejects(changeBoardSchedule({rpc:async()=>({...row,teamIds:[]})},ws,actor,'create',row));
+ const result=await loadBoardSchedules({rpc:async(name)=>{assert.equal(name,'wm_board_update_schedule_list_v2');return {workspaceId:ws,userId:actor,items:[{...row,status:'delivered',postedUpdateId:'19',postedReplyId:reply,deliveredAt:due}],hasMore:false};}},ws,actor);
+ assert.equal(result.items[0].postedReplyId,reply);
+ await assert.rejects(loadBoardSchedules({rpc:async()=>({workspaceId:ws,userId:actor,items:[{...row,status:'delivered',postedUpdateId:'19'}],hasMore:false})},ws,actor));
+ const names=[];assert.equal((await loadBoardSchedules({rpc:async(name)=>{names.push(name);if(name.endsWith('_v2'))throw Object.assign(Error('rolling deploy'),{code:'PGRST202'});return {workspaceId:ws,userId:actor,items:[entry],hasMore:false};}},ws,actor)).items[0].kind,'post');
+ assert.deepEqual(names,['wm_board_update_schedule_list_v2','wm_board_update_schedule_list_v1']);
 });

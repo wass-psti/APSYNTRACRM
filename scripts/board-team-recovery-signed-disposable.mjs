@@ -1601,3 +1601,143 @@ try{
   console.log('BOARD_ITEM_SUBSCRIPTIONS_VIEWER_PASS '+JSON.stringify({readOnly:true,personalFollowing:true}));
  }finally{await signed.context.close();}
 }finally{await m9Browser.close();}
+
+// M10A extends the one existing dispatcher; real signed queue/Storage/reply
+// receipts, including an existing parent, actor and exact team selection.
+const m10aLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10a.sql'));
+psql(await readFile(m10aLedger?'supabase/migrations/'+m10aLedger:'sql/candidates/cp-board-updates-10a.sql','utf8')+"\nNOTIFY pgrst, 'reload schema';");
+const m10aComposerLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10a_composer.sql'));
+psql(await readFile(m10aComposerLedger?'supabase/migrations/'+m10aComposerLedger:'sql/candidates/cp-board-updates-10a-composer.sql','utf8')+"\nNOTIFY pgrst, 'reload schema';");
+psql(await readFile('sql/tests/board-team-composer-parity-disposable.sql','utf8'));
+await new Promise(resolve=>setTimeout(resolve,500));
+const m10aParent=await owner.rpc('wm_r142_item_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:'M10A scheduled reply parent'},{retryUnauthorized:false});
+const m10aId=randomUUID(),m10aImg=await stageM7(m10aId,m6bBytes,'scheduled-reply.png','image/png'),m10aFile=await stageM7(m10aId,m7Text,'scheduled-reply.txt','text/plain');
+const m10aDraft=imageDraft(m10aImg.id,75);
+const m10aRequest={id:m10aId,boardId,itemId,kind:'reply',targetUpdateId:m10aParent.id,body:m10aDraft.plainText,richContent:{version:1,document:m10aDraft.document},recipients:[signs.viewer.id],teamIds:[replyTeam],dueAt:future,attachments:[m10aImg,m10aFile]};
+await assert.rejects(schedule(viewer,signs.viewer.id,'create',m10aRequest),e=>e.code==='42501');
+await assert.rejects(schedule(owner,signs.owner.id,'create',{...m10aRequest,id:randomUUID(),attachments:[],richContent:null,body:'Invalid parent',targetUpdateId:'9223372036854775807'}),e=>e.code==='42501');
+const m10aReceipt=await schedule(owner,signs.owner.id,'create',m10aRequest);
+assert.equal(m10aReceipt.status,'pending');
+assert.deepEqual(await schedule(owner,signs.owner.id,'create',m10aRequest),m10aReceipt);
+assert.deepEqual(m10aReceipt.teamIds,[replyTeam]);
+assert.deepEqual(await pendingBoardScheduleFiles(owner,boardId,itemId,m10aId),[]);
+assert.ok(!(await loadBoardSchedules(viewer,workspaceId,signs.viewer.id)).items.some(row=>row.id===m10aId));
+assert.ok(!(await owner.rpc('wm_board_update_schedule_list_v1',{p_workspace_id:workspaceId})).items.some(row=>row.id===m10aId));
+const m10aEdited=imageDraft(m10aImg.id,55);
+const m10aEdit=await schedule(owner,signs.owner.id,'edit',{...m10aReceipt,dueAt:later,richContent:{version:1,document:m10aEdited.document}});
+assert.deepEqual(m10aEdit.richContent.document,m10aEdited.document);
+await assert.rejects(schedule(owner,signs.owner.id,'edit',{...m10aReceipt,dueAt:future}),e=>e.code==='40001');
+await assert.rejects(schedule(viewer,signs.viewer.id,'cancel',m10aEdit),e=>e.code==='42501');
+const m10aCancelId=randomUUID(),m10aCancelFile=await stageM7(m10aCancelId,m7Text,'cancel-scheduled-reply.txt','text/plain');
+const m10aCancel=await schedule(owner,signs.owner.id,'create',{...m10aRequest,id:m10aCancelId,body:'Cancel scheduled reply',richContent:null,attachments:[m10aCancelFile]});
+assert.equal((await schedule(owner,signs.owner.id,'cancel',m10aCancel)).status,'cancelled');
+assert.equal((await schedule(owner,signs.owner.id,'cancel',m10aCancel)).status,'cancelled');
+assert.deepEqual(await pendingBoardScheduleFiles(owner,boardId,itemId,m10aCancelId),[m10aCancelFile.storagePath]);
+await request('/storage/v1/object/work-board-files',{token:signs.owner.token,method:'DELETE',data:{prefixes:[m10aCancelFile.storagePath]}});
+assert.deepEqual(await pendingBoardScheduleFiles(owner,boardId,itemId,m10aCancelId),[]);
+assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_update_replies_v1 WHERE request_id="+uuid(m10aId)+";")),0);
+psql("BEGIN; UPDATE private.wm_board_update_schedules_v1 SET due_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE id="+uuid(m10aId)+"; SELECT private.wm_board_updates_dispatch_due_v1(); SELECT private.wm_board_updates_dispatch_due_v1(); COMMIT;");
+const m10aPosted=(await loadBoardSchedules(owner,workspaceId,signs.owner.id)).items.find(row=>row.id===m10aId);
+assert.equal(m10aPosted.status,'delivered');
+assert.equal(m10aPosted.postedUpdateId,m10aParent.id);
+assert.ok(m10aPosted.postedReplyId);
+const m10aThread=await loadRichReplyThread(viewer,boardId,itemId,m10aParent.id);
+assert.equal(m10aThread.scheduledRepliesEnabled,true);
+const m10aReply=m10aThread.replies.find(row=>row.id===m10aPosted.postedReplyId);
+assert.deepEqual(m10aReply.richContent.document,m10aEdited.document);
+assert.deepEqual(m10aReply.teams.map(x=>x.id),[replyTeam]);
+assert.equal(m10aReply.mentions.filter(x=>x.id===signs.viewer.id).length,1);
+assert.equal(m10aReply.attachments.length,2);
+for(const file of [m10aImg,m10aFile]){
+ assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_files WHERE storage_path="+quote(file.storagePath)+" AND reply_id="+uuid(m10aPosted.postedReplyId)+" AND update_id IS NULL;")),1);
+ assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+file.storagePath,{token:signs.viewer.token,raw:true})),file.sha256);
+}
+assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_update_replies_v1 WHERE request_id="+uuid(m10aId)+";")),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_update_replies_v1 WHERE request_id="+uuid(m10aCancelId)+";")),0);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10aId)+";")),0);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_events WHERE event_type='item.update_reply_added' AND payload->>'schedule_id'="+quote(m10aId)+";")),1);
+const m10aRemovedParent=await owner.rpc('wm_r142_item_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:'M10A disposable removed parent'},{retryUnauthorized:false});
+const m10aRemoved=await schedule(owner,signs.owner.id,'create',{...m10aRequest,id:randomUUID(),targetUpdateId:m10aRemovedParent.id,body:'Parent removed before delivery',richContent:null,attachments:[],teamIds:[],recipients:[]});
+psql("DELETE FROM public.work_board_item_updates WHERE id="+m10aRemovedParent.id+"; UPDATE private.wm_board_update_schedules_v1 SET due_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE id="+uuid(m10aRemoved.id)+"; SELECT private.wm_board_updates_dispatch_due_v1();");
+const m10aFailed=(await loadBoardSchedules(owner,workspaceId,signs.owner.id)).items.find(row=>row.id===m10aRemoved.id);
+assert.equal(m10aFailed.status,'failed');
+assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_update_replies_v1 WHERE request_id="+uuid(m10aRemoved.id)+";")),0);
+assert.equal((await schedule(owner,signs.owner.id,'cancel',m10aFailed)).status,'cancelled');
+console.log('BOARD_SCHEDULED_REPLY_SQL_PASS '+JSON.stringify({exactBytes:true,oneReply:true,oneAudit:true,twoFiles:true,teamDedup:true,viewerDenied:true,privateBeforeDelivery:true,editLayout:true,cancelCleanup:true,legacyListing:true,removedParentFailed:true}));
+
+const m10aBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(m10aBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer');
+   const card=drawer.locator('.bu-card').filter({hasText:'M10A scheduled reply parent'}).first();
+   await card.getByLabel('Show replies').click();
+   const label='M10A queued '+width+' '+theme;
+   await card.getByRole('textbox',{name:'Write a reply'}).fill(label);
+   const filename='reply-'+width+'-'+theme+'.txt';
+   await card.getByLabel('Choose update attachments').setInputFiles({name:filename,mimeType:'text/plain',buffer:m7Text});
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
+   await card.getByRole('button',{name:'Schedule reply',exact:true}).click();
+   await card.getByRole('group',{name:'Schedule reply'}).getByRole('button',{name:'Schedule reply',exact:true}).click();
+   await card.getByText('Reply scheduled.',{exact:true}).waitFor();
+   assert.equal(calls.filter(x=>x==='wm_board_update_reply_schedule_v1').length,1);
+   await drawer.getByRole('button',{name:'Scheduled & reminders'}).click();
+   const row=drawer.locator('.bu-schedule-list > ul > li').filter({hasText:label}).first();
+   await row.waitFor();assert.match(await row.innerText(),/Scheduled reply/);
+   const downloadEvent=page.waitForEvent('download');await row.getByRole('button',{name:'Download '+filename}).click();
+   assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m7Text));
+   await row.getByRole('button',{name:'Edit schedule'}).click();
+   // This reply was scheduled from the plain composer, so the persisted
+   // schedule initially uses a textarea. Explicitly exercise conversion to
+   // the rich reply editor before editing; retain its uploaded attachment.
+   const form=row.getByRole('form',{name:'Edit scheduled action'});
+   try {
+    await form.waitFor({timeout:5000});
+    await form.locator('textarea').waitFor({timeout:5000});
+    assert.equal(await form.locator('textarea').inputValue(),label);
+    await form.getByRole('button',{name:'Format scheduled reply',exact:true}).click();
+    const richReply=form.getByRole('textbox',{name:'Write a formatted reply',exact:true});
+    await richReply.waitFor({timeout:5000});
+    assert.equal((await richReply.innerText()).trim(),label);
+    await richReply.fill(label+' edited');
+   } catch(error) {
+    console.log('BOARD_SCHEDULED_REPLY_EDIT_DIAGNOSTIC '+JSON.stringify(await drawer.evaluate(el=>[...el.querySelectorAll('.bu-schedule-form')].map(form=>({text:form.innerText,fields:[...form.querySelectorAll('textarea,[contenteditable=true],input')].map(field=>({tag:field.tagName,label:field.getAttribute('aria-label'),value:field.value??field.textContent}))})))));
+    throw error;
+   }
+   await row.getByRole('button',{name:'Save schedule'}).click();
+   const edited=drawer.locator('.bu-schedule-list > ul > li').filter({hasText:label+' edited'}).first();
+   await edited.getByRole('button',{name:'Edit schedule'}).waitFor();
+   const editedDownload=page.waitForEvent('download');
+   await edited.getByRole('button',{name:'Download '+filename}).click();
+   assert.equal(digest(await readFile(await (await editedDownload).path())),digest(m7Text));
+   await edited.getByRole('button',{name:'Cancel schedule'}).click();
+   await drawer.getByText('Schedule cancelled.',{exact:true}).waitFor();
+   assert.equal(calls.filter(x=>x==='wm_board_update_reply_schedule_v1').length,3);
+   assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_update_replies_v1 WHERE body="+quote(label+' edited')+";")),0);
+   assert.ok(await drawer.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   console.log('BOARD_SCHEDULED_REPLY_BROWSER_PASS '+JSON.stringify({width,theme,oneCreate:true,oneEdit:true,oneCancel:true,byteExact:true,notDelivered:true}));
+  }finally{await signed.context.close();}
+ }
+ const signed=await openSignedTeamBoard(m10aBrowser,{apiUrl,anon,account:signs.owner,boardId,width:390});
+ try{
+  const {page}=signed;
+  await page.locator('.apsm-app-header [data-aps-board-update-feed]').click();
+  const feed=page.locator('.bu-feed-overlay'),card=feed.locator('[data-feed-update="'+m10aParent.id+'"]');
+  await card.getByRole('button',{name:'Show replies'}).click();
+  await card.getByRole('textbox',{name:'Write a reply'}).fill('M10A Feed scheduled reply');
+  const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
+  await card.getByRole('button',{name:'Schedule reply',exact:true}).click();
+  await card.getByRole('group',{name:'Schedule reply'}).getByRole('button',{name:'Schedule reply',exact:true}).click();
+  await card.getByText('Reply scheduled.',{exact:true}).waitFor();
+  assert.equal(calls.filter(x=>x==='wm_board_update_reply_schedule_v1').length,1);
+  await feed.getByRole('button',{name:'Scheduled & reminders'}).click();
+  const row=feed.locator('.bu-schedule-list li').filter({hasText:'M10A Feed scheduled reply'}).first();
+  await row.getByRole('button',{name:'Cancel schedule'}).click();
+  await feed.getByText('Schedule cancelled.',{exact:true}).waitFor();
+  assert.equal(calls.filter(x=>x==='wm_board_update_reply_schedule_v1').length,2);
+  console.log('BOARD_SCHEDULED_REPLY_FEED_PASS '+JSON.stringify({oneCreate:true,oneCancel:true,parent:true}));
+ }finally{await signed.context.close();}
+}finally{await m10aBrowser.close();}

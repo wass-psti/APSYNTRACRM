@@ -4,15 +4,28 @@ import { Extension, Mark, type JSONContent, type Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { Bold, Italic, Underline, Strikethrough, Heading2, List, ListOrdered, ListChecks, Quote, Code2, Link2, Minus, Undo2, Redo2, SmilePlus, ImagePlus, type LucideIcon } from "lucide-react";
-import { BOARD_UPDATE_COLORS, normalizeBoardUpdateDocument, inlineImageKeys, type BoardUpdateDocument } from "./board-update-document";
+import { Bold, Italic, Underline, Strikethrough, Heading2, List, ListOrdered, ListChecks, Quote, Code2, Link2, Minus, Undo2, Redo2, ImagePlus, Table2, Plus, MinusCircle, Trash2, type LucideIcon } from "lucide-react";
+import { BOARD_UPDATE_COLORS, BOARD_UPDATE_FONT_SIZES, BOARD_UPDATE_TABLE_LIMIT, normalizeBoardUpdateDocument, inlineImageKeys, type BoardUpdateDocument } from "./board-update-document";
 
+import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
+import {boardUpdateTableExtensions,editUpdateTable,insertUpdateTable,selectedTableSize} from "./BoardUpdateTable";
 import {boardInlineImageExtension} from "./BoardInlineImage";
 import {INLINE_IMAGE_TYPES,type InlineImageResolver,type InlineImageAttrs} from "./BoardInlineImageDisplay";
 const textColor = Mark.create({
   name: "textColor",
   addAttributes() { return { color: { default: null, renderHTML: attrs => ({ "data-bu-color": attrs.color }) } }; },
   parseHTML() { return [{ tag: "span[data-bu-color]", getAttrs: el => BOARD_UPDATE_COLORS.includes(el.getAttribute("data-bu-color") as typeof BOARD_UPDATE_COLORS[number]) ? { color: el.getAttribute("data-bu-color") } : false }]; },
+  renderHTML({ HTMLAttributes }) { return ["span", HTMLAttributes, 0]; }
+});
+const textSize = Mark.create({
+  name: "textSize",
+  addAttributes() { return { size: { default: null, renderHTML: attrs => ({ "data-bu-size": attrs.size }) } }; },
+  parseHTML() {
+    return [{tag:"span[data-bu-size]",getAttrs:el=>{
+      const size=Number(el.getAttribute("data-bu-size"));
+      return (BOARD_UPDATE_FONT_SIZES as readonly number[]).includes(size)?{size}:false;
+    }}];
+  },
   renderHTML({ HTMLAttributes }) { return ["span", HTMLAttributes, 0]; }
 });
 const alignment = Extension.create({
@@ -25,6 +38,11 @@ const alignment = Extension.create({
           default: null,
           parseHTML: el => ["center", "right", "justify"].includes(el.getAttribute("data-bu-align") ?? "") ? el.getAttribute("data-bu-align") : null,
           renderHTML: attrs => attrs.textAlign ? { "data-bu-align": attrs.textAlign } : {}
+        },
+        direction: {
+          default: null,
+          parseHTML: el => ["ltr","rtl"].includes(el.getAttribute("dir")??"") ? el.getAttribute("dir") : null,
+          renderHTML: attrs => attrs.direction ? {dir:attrs.direction} : {}
         }
       }
     }];
@@ -46,7 +64,8 @@ const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" 
 
 /** Mount only when the signed Updates drawer asks for its composer. */
 export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, onMentionTrigger, onChange, onRequestLink, onInsertImages, resolveInlineImage }: BoardUpdateRichEditorProps) {
-  const [emojiOpen,setEmojiOpen]=useState(false);
+  const [tableOpen,setTableOpen]=useState(false);
+  const [tableRows,setTableRows]=useState(2),[tableColumns,setTableColumns]=useState(2);
   const imageInput=useRef<HTMLInputElement>(null);
   const editorRef=useRef<Editor|null>(null);
   const imagePosition=useRef<{from:number;to:number}|null>(null);
@@ -69,8 +88,8 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
   };
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: false } }),
-      TaskList, TaskItem.configure({ nested: true }), textColor, alignment, inline
+      StarterKit.configure({ document:false, heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: false } }),
+      TaskList, TaskItem.configure({ nested: true }), textColor, textSize, alignment, inline, ...boardUpdateTableExtensions
     ],
     content: initialDocument ?? emptyDocument,
     editable: !disabled,
@@ -110,7 +129,10 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
       strike: current.isActive("strike"), heading: current.isActive("heading", { level: 2 }),
       bulletList: current.isActive("bulletList"), orderedList: current.isActive("orderedList"),
       taskList: current.isActive("taskList"), blockquote: current.isActive("blockquote"),
-      codeBlock: current.isActive("codeBlock"), link: current.isActive("link")
+      codeBlock: current.isActive("codeBlock"), link: current.isActive("link"),
+      table: selectedTableSize(current),
+      fontSize: current.getAttributes("textSize").size??"",
+      direction: current.getAttributes(current.isActive("heading")?"heading":"paragraph").direction??""
     } : null
   });
   if (!editor) return <p role="status">Loading editor…</p>;
@@ -156,9 +178,30 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
         const textAlign = event.target.value === "left" ? null : event.target.value;
         chain().updateAttributes("paragraph", { textAlign }).updateAttributes("heading", { textAlign }).run();
       }}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option></select></label>
+      <label>Size <select aria-label="Font size" disabled={disabled} value={String(active?.fontSize??"")} onChange={event=>{
+        const size=Number(event.target.value);
+        if(size)chain().setMark("textSize",{size}).run();
+        else chain().unsetMark("textSize").run();
+      }}><option value="">Default</option>{BOARD_UPDATE_FONT_SIZES.map(size=><option key={size} value={size}>{size}</option>)}</select></label>
+      <label>Direction <select aria-label="Text direction" disabled={disabled} value={active?.direction??""} onChange={event=>{
+        const direction=event.target.value||null;
+        chain().updateAttributes("paragraph",{direction}).updateAttributes("heading",{direction}).run();
+      }}><option value="">Default</option><option value="ltr">Left to right</option><option value="rtl">Right to left</option></select></label>
+      <button type="button" aria-label="Table" title="Table" aria-expanded={tableOpen} disabled={disabled||!!active?.table} onMouseDown={e=>e.preventDefault()} onClick={()=>setTableOpen(value=>!value)}><Table2 size={17}/></button>
     </div>
-    {replyMode&&<div className="bu-reply-emoji"><button type="button" className="bu-secondary" disabled={disabled} aria-expanded={emojiOpen} onClick={()=>setEmojiOpen(v=>!v)}><SmilePlus size={16}/> Emoji</button>
-      {emojiOpen&&<div role="group" aria-label="Reply emojis">{["😀","👍","❤️","🎉","🙏","✅","😊","👀"].map(emoji=><button className="bu-secondary" type="button" key={emoji} disabled={disabled} onClick={()=>{chain().insertContent(emoji).run();setEmojiOpen(false);}}>{emoji}</button>)}</div>}</div>}
+    <BoardUpdateEmojiPicker disabled={disabled} label={replyMode?"Reply emojis":"Update emojis"} choose={emoji=>chain().insertContent(emoji).run()}/>
+    {tableOpen&&!active?.table&&<div className="bu-table-tools" role="group" aria-label="Insert table">
+      <label>Rows <select aria-label="Table rows" value={tableRows} disabled={disabled} onChange={e=>setTableRows(Number(e.target.value))}>{Array.from({length:BOARD_UPDATE_TABLE_LIMIT},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label>
+      <label>Columns <select aria-label="Table columns" value={tableColumns} disabled={disabled} onChange={e=>setTableColumns(Number(e.target.value))}>{Array.from({length:BOARD_UPDATE_TABLE_LIMIT},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label>
+      <button className="bu-secondary" type="button" disabled={disabled} onMouseDown={e=>e.preventDefault()} onClick={()=>{if(insertUpdateTable(editor,tableRows,tableColumns))setTableOpen(false);}}>Insert table</button>
+    </div>}
+    {active?.table&&<div className="bu-table-tools" role="group" aria-label="Table editing">
+      <button className="bu-secondary" type="button" disabled={disabled||active.table.rows>=BOARD_UPDATE_TABLE_LIMIT} onMouseDown={e=>e.preventDefault()} aria-label="Add table row" onClick={()=>editUpdateTable(editor,"addRow")}><Plus size={16}/> Row</button>
+      <button className="bu-secondary" type="button" disabled={disabled||active.table.columns>=BOARD_UPDATE_TABLE_LIMIT} onMouseDown={e=>e.preventDefault()} aria-label="Add table column" onClick={()=>editUpdateTable(editor,"addColumn")}><Plus size={16}/> Column</button>
+      <button className="bu-secondary" type="button" disabled={disabled||active.table.rows<=1} onMouseDown={e=>e.preventDefault()} aria-label="Remove table row" onClick={()=>editUpdateTable(editor,"deleteRow")}><MinusCircle size={16}/> Row</button>
+      <button className="bu-secondary" type="button" disabled={disabled||active.table.columns<=1} onMouseDown={e=>e.preventDefault()} aria-label="Remove table column" onClick={()=>editUpdateTable(editor,"deleteColumn")}><MinusCircle size={16}/> Column</button>
+      <button className="bu-secondary" type="button" disabled={disabled} onMouseDown={e=>e.preventDefault()} aria-label="Remove table" onClick={()=>editUpdateTable(editor,"deleteTable")}><Trash2 size={16}/> Table</button>
+    </div>}
     <EditorContent editor={editor} className="bu-rich-surface"/>
   </div>;
 }
