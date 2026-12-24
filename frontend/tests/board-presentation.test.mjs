@@ -121,7 +121,11 @@ test('redesigned shared table preserves selection, readable empties and the sing
  assert.match(app,/BOARD_STANDARD_COLUMN_CATALOG/);
  assert.match(app,/function createBoardQuickColumn\(type\)/);
  assert.match(app,/await verifyInlineColumnBoard\(snapshot\)/);
- assert.match(app,/beginBoardQuickColumnRename\('col:'\+receipt\.column_id\)/);
+ // Revision 144: Monday adds the column at once with its type name
+ // ("Status 1") and reveals it; the header still renames in place on demand.
+ assert.match(app,/const created='col:'\+receipt\.column_id;/);
+ assert.match(app,/revealNewBoardColumn\(created\)/);
+ assert.match(app,/function nextBoardColumnName\(base,columns=\[\]\)/);
  const css=readFileSync('frontend/monday-inspired-ui.css','utf8');
  assert.match(css,/APSYNTRA Board Readability 2026/);
  assert.match(css,/html\[data-aps-monday-theme="dark"\] #app \.aps-board-shell/);

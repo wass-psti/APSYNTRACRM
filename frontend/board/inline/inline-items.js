@@ -376,3 +376,52 @@ export function groupColumnSummaries({items=[],columns=[],detail}={}){
  }
  return cells;
 }
+/** Revision 144: monday.com footer visuals, as trusted markup built only from
+ * the board's own configuration and counts. Status shows the label share as a
+ * coloured bar; Numbers shows the figure with its function name beneath.
+ * Keys without an entry keep their plain-text summary. */
+export function groupColumnSummaryMarkup({items=[],columns=[],detail}={}){
+ const out={};
+ const active=items.filter(x=>!x.archived_at);
+ if(!active.length)return out;
+ const lookup=new Map((detail?.values||[]).map(v=>[v.item_id+':'+v.column_id,v.value]));
+ for(const c of columns.filter(c=>c.key?.startsWith('col:'))){
+  const id=c.key.slice(4),col=(detail?.columns||[]).find(x=>x.id===id);
+  if(!col||isItemId(col))continue;
+  if(col.data_type==='status'){
+   const labels=Array.isArray(col.config?.labels)?col.config.labels:[];
+   const counts=new Map();
+   for(const item of active){
+    const value=String(lookup.get(item.id+':'+id)??'');
+    const known=labels.find(l=>String(l?.id)===value&&value!=='mb107_default');
+    const bucket=known?String(known.id):'';
+    counts.set(bucket,(counts.get(bucket)||0)+1);
+   }
+   const parts=[...labels.filter(l=>counts.has(String(l?.id))).map(l=>({
+    name:String(l.name||l.label||l.id),color:statusBarPaint(l.color),count:counts.get(String(l.id))})),
+    ...(counts.has('')?[{name:'Empty',color:'#c4c4c4',count:counts.get('')}]:[])];
+   let used=0;
+   out[c.key]='<span class="mb144-status-bar" role="img" aria-label="'+esc(parts.map(p=>p.count+' '+p.name).join(', '))+'">'+
+    parts.map((p,i)=>{
+     const share=i===parts.length-1?100-used:Math.round(p.count*100/active.length);
+     used+=share;
+     return '<span class="mb144-status-seg" data-mb140-paint="'+esc(p.color)+'" data-mb144-share="'+
+      Math.max(0,Math.min(100,share))+'" title="'+esc(p.name+': '+p.count+'/'+active.length)+'"></span>';
+    }).join('')+'</span>';
+  }else if(col.data_type==='number'){
+   const vals=active.map(x=>lookup.get(x.id+':'+id)).filter(v=>v!=null);
+   const rollup=summarizeNumbers(vals,col.config);
+   out[c.key]=rollup?'<span class="mb144-number-summary"><strong>'+esc(rollup.text)+'</strong><small>'+
+    esc(rollup.label.toLocaleLowerCase())+'</small></span>':'';
+  }
+ }
+ return out;
+}
+const STATUS_BAR_COLORS=new Set(['#00c875','#fdab3d','#e2445c','#c4c4c4','#037f4c','#9cd326','#cab641','#ffcb00',
+ '#ff642e','#ffadad','#ff7575','#bb3354','#e50073','#ff5ac4','#ff99e7','#a25ddc','#784bd1','#7e3b8a','#401694',
+ '#5559df','#225091','#579bfc','#4ecdc4','#66ccff','#75b7cb','#a1b1c3','#808080','#333333','#805344','#e484b7',
+ '#c1a88a','#9de1ed','#d49b8e','#2166c5','#195b62','#bda8f5','#a9bce7','#a6a1bf','#594343']);
+function statusBarPaint(color){
+ const hex=String(color||'').toLowerCase();
+ return STATUS_BAR_COLORS.has(hex)?hex:'#c4c4c4';
+}

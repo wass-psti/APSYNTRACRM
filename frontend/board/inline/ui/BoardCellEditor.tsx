@@ -16,6 +16,7 @@ export interface CellEditorProps {
   options: CellOption[];
   maxLength?: number;
   step?: string;
+  suggestions?: string[];
 }
 function useAnchoredPicker(ref: React.RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
@@ -246,6 +247,184 @@ function TimelineEditor({ name, required, start, end }: CellEditorProps) {
     </div>
   );
 }
+/** Numbers accept only a number while typing: digits, one decimal point and a
+ * leading minus sign. Anything else is ignored, and pasted text is reduced to
+ * the number it contains. */
+export function sanitizeNumberDraft(raw: string): string {
+  let text = String(raw ?? "").replace(/[\s,]/g, "");
+  const negative = text.startsWith("-");
+  text = text.replace(/[^0-9.]/g, "");
+  const dot = text.indexOf(".");
+  if (dot >= 0)
+    text = text.slice(0, dot + 1) + text.slice(dot + 1).replace(/\./g, "");
+  return (negative ? "-" : "") + text;
+}
+function NumberEditor({ name, required, value }: CellEditorProps) {
+  const input = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    input.current?.focus({ preventScroll: true });
+    input.current?.select();
+  }, []);
+  return (
+    <input
+      ref={input}
+      className="board-inline-number"
+      name="value"
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      aria-label={name}
+      defaultValue={value}
+      required={required}
+      maxLength={40}
+      onBeforeInput={(event) => {
+        const data = (event.nativeEvent as InputEvent).data;
+        if (data == null) return;
+        const field = event.currentTarget;
+        const start = field.selectionStart ?? field.value.length;
+        const end = field.selectionEnd ?? field.value.length;
+        const next = field.value.slice(0, start) + data + field.value.slice(end);
+        if (!/^-?\d*\.?\d*$/.test(next)) event.preventDefault();
+      }}
+      onPaste={(event) => {
+        event.preventDefault();
+        const field = event.currentTarget;
+        const start = field.selectionStart ?? field.value.length;
+        const end = field.selectionEnd ?? field.value.length;
+        const next = sanitizeNumberDraft(
+          field.value.slice(0, start) +
+            event.clipboardData.getData("text") +
+            field.value.slice(end),
+        );
+        field.value = next;
+        field.setSelectionRange(next.length, next.length);
+      }}
+    />
+  );
+}
+/** Text cells suggest values already used in the same column, as monday.com
+ * does. Choosing one fills the cell and saves it. */
+function TextEditor(props: CellEditorProps) {
+  const { name, required, value, maxLength, suggestions = [] } = props;
+  const input = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState(value);
+  const [highlight, setHighlight] = useState(-1);
+  const needle = draft.trim().toLocaleLowerCase();
+  const matches = suggestions
+    .filter(
+      (option) =>
+        option.toLocaleLowerCase() !== needle &&
+        (!needle || option.toLocaleLowerCase().includes(needle)),
+    )
+    .slice(0, 6);
+  useLayoutEffect(() => {
+    input.current?.focus({ preventScroll: true });
+    input.current?.select();
+  }, []);
+  useLayoutEffect(() => {
+    const panel = picker.current;
+    if (!panel) return;
+    const anchor = panel.parentElement;
+    if (!anchor) return;
+    const place = () => {
+      const box = anchor.getBoundingClientRect();
+      const width = Math.min(Math.max(180, box.width), window.innerWidth - 16);
+      panel.style.width = width + "px";
+      panel.style.left =
+        Math.max(8, Math.min(box.left, window.innerWidth - width - 8)) + "px";
+      panel.style.top =
+        Math.min(box.bottom + 4, window.innerHeight - panel.offsetHeight - 8) +
+        "px";
+    };
+    try {
+      panel.showPopover();
+    } catch {
+      /* Already open. */
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      if (panel.matches(":popover-open")) panel.hidePopover();
+    };
+  }, [matches.length > 0]);
+  function choose(option: string) {
+    const field = input.current;
+    if (!field?.form) return;
+    field.value = option;
+    field.form.requestSubmit();
+  }
+  return (
+    <div className="board-cell-text-anchor">
+      <input
+        ref={input}
+        name="value"
+        type="text"
+        aria-label={name}
+        defaultValue={value}
+        required={required}
+        maxLength={maxLength}
+        autoComplete="off"
+        role={matches.length ? "combobox" : undefined}
+        aria-expanded={matches.length ? true : undefined}
+        aria-controls={matches.length ? "board-cell-text-suggestions" : undefined}
+        aria-autocomplete="list"
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setHighlight(-1);
+        }}
+        onKeyDown={(event) => {
+          if (!matches.length || event.nativeEvent.isComposing) return;
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setHighlight((i) =>
+              Math.max(
+                -1,
+                Math.min(
+                  matches.length - 1,
+                  i + (event.key === "ArrowDown" ? 1 : -1),
+                ),
+              ),
+            );
+          } else if (event.key === "Enter" && highlight >= 0) {
+            event.preventDefault();
+            choose(matches[highlight]);
+          }
+        }}
+      />
+      {matches.length > 0 && (
+        <div
+          ref={picker}
+          popover="manual"
+          className="board-cell-picker board-cell-text-suggestions"
+          id="board-cell-text-suggestions"
+          role="listbox"
+          aria-label={"Earlier " + name + " values"}
+        >
+          {matches.map((option, index) => (
+            <button
+              key={option}
+              type="button"
+              role="option"
+              aria-selected={index === highlight}
+              className={
+                "board-cell-choice-option" +
+                (index === highlight ? " highlighted" : "")
+              }
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(option)}
+            >
+              <span>{option}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 export function BoardCellEditor(props: CellEditorProps) {
   const { name, type, required, value, checked, maxLength, step } = props;
   if (["status", "dropdown", "people", "rating"].includes(type))
@@ -265,6 +444,9 @@ export function BoardCellEditor(props: CellEditorProps) {
       </label>
     );
   if (type === "timeline") return <TimelineEditor {...props} />;
+  if (type === "number") return <NumberEditor {...props} />;
+  if (type === "text" && props.suggestions?.length)
+    return <TextEditor {...props} />;
   const inputType =
     (
       {
