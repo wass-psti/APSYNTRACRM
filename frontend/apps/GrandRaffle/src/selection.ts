@@ -4,15 +4,10 @@ export type Entry = {
   ticket: string;
   excluded: boolean;
 };
-export type Prize = {
-  id?: string;
-  title: string;
-  description: string;
-  recipientId?: string;
-};
-export type DrawMethod = "random" | "designated";
+export type Prize = { id?: string; title: string; description: string };
 export type Draw = {
-  method?: DrawMethod;
+  // Keep the method of previously recorded awards without enabling new ones.
+  method?: "random" | "designated";
   pool: Entry[];
   winner: Entry;
   prize: Prize;
@@ -85,63 +80,19 @@ export function commit(r: Round, revision: string, edit: Edit) {
   r.revision = secure().randomUUID();
   return message;
 }
-// Old rounds and draws have no recipient/method field and remain random.
-export function prizeMethod(prize?: Prize): DrawMethod {
-  return prize?.recipientId ? "designated" : "random";
-}
-
-export function recipientIssue(r: Round): string | undefined {
-  const prize = r.prizes[r.history.length];
-  if (!prize?.recipientId) return;
-  if (!eligible(r).some((p) => p.id === prize.recipientId))
-    return "The designated recipient is no longer eligible. Review award configuration.";
-}
-
-// The dialog submits the whole pending prize list against its opening revision.
-export function configureRecipients(r: Round, recipients: string[]) {
-  if (recipients.length !== r.prizes.length)
-    throw Error("Prize list changed. Reopen award configuration.");
-  const available = new Set(eligible(r).map((p) => p.id));
-  const assigned = new Set<string>();
-  for (let i = r.history.length; i < recipients.length; i++) {
-    const id = recipients[i];
-    if (!id) continue;
-    if (!available.has(id))
-      throw Error(
-        "Select an eligible recipient for " + r.prizes[i].title + ".",
-      );
-    if (!r.repeat && assigned.has(id))
-      throw Error(
-        "One win per entrant is enabled. Choose different recipients.",
-      );
-    assigned.add(id);
-  }
-  for (let i = r.history.length; i < recipients.length; i++) {
-    if (recipients[i]) r.prizes[i].recipientId = recipients[i];
-    else delete r.prizes[i].recipientId;
-  }
-  return "Award configuration saved";
-}
-
 export function draw(r: Round) {
   const prize = r.prizes[r.history.length];
   if (!prize) throw Error("All configured prizes have been drawn.");
-  const issue = recipientIssue(r);
-  if (issue) throw Error(issue);
-  // The control room cues the stage automatically before the confirmation.
-  if (prizeMethod(prize) === "designated" && r.history.length && !r.cued)
-    throw Error("The award reveal has not been prepared.");
   const pool = eligible(r),
-    method = prizeMethod(prize),
-    winner =
-      method === "designated"
-        ? pool.find((p) => p.id === prize.recipientId)!
-        : pool[randomIndex(pool.length)],
+    winner = pool[randomIndex(pool.length)],
     start = Date.now();
   r.cued = false;
   r.history.push({
-    method,
-    prize: { ...prize },
+    prize: {
+      ...(prize.id !== undefined ? { id: prize.id } : {}),
+      title: prize.title,
+      description: prize.description,
+    },
     pool: structuredClone(pool),
     winner: { ...winner },
     sequence: r.history.length + 1,
