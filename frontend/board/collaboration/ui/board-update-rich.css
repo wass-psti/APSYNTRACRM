@@ -50,3 +50,23 @@ html[data-aps-monday-theme=dark] :is(.bu-rich-content,.bu-rich-surface) [data-bu
 .bu-inline-image-editor.is-moving{opacity:.65;outline:2px dashed var(--bu-accent,#4055b4)}
 .bu-inline-image-editor.is-moving .bu-inline-grip{cursor:grabbing}
 @media(max-width:600px){.bu-inline-image-tools button,.bu-inline-grip{min-width:40px;min-height:40px}}
+
+/* M10A: bounded typed styles and native, accessible tables. */
+:is(.bu-rich-content,.bu-rich-surface) [data-bu-size="12"]{font-size:12px}
+:is(.bu-rich-content,.bu-rich-surface) [data-bu-size="14"]{font-size:14px}
+:is(.bu-rich-content,.bu-rich-surface) [data-bu-size="16"]{font-size:16px}
+:is(.bu-rich-content,.bu-rich-surface) [data-bu-size="18"]{font-size:18px}
+:is(.bu-rich-content,.bu-rich-surface) [data-bu-size="20"]{font-size:20px}
+:is(.bu-rich-content,.bu-rich-surface) [data-bu-size="24"]{font-size:24px}
+:is(.bu-rich-content,.bu-rich-surface) [data-bu-size="28"]{font-size:28px}
+:is(.bu-rich-content,.bu-rich-surface) [data-bu-size="32"]{font-size:32px}
+.bu-table-scroll{max-width:100%;overflow-x:auto}
+:is(.bu-rich-content,.bu-rich-surface) table{border-collapse:collapse;width:max-content;min-width:100%;table-layout:fixed;margin-block:6px}
+:is(.bu-rich-content,.bu-rich-surface) :is(td,th){min-width:96px;max-width:240px;border:1px solid var(--bu-line,#dce1eb);padding:5px 8px;vertical-align:top;text-align:start;overflow-wrap:anywhere}
+:is(.bu-rich-content,.bu-rich-surface) th{background:var(--bu-surface,#f7f8fc);font-weight:600}
+:is(.bu-rich-content,.bu-rich-surface) :is(td,th)>p:last-child{margin-bottom:0}
+.bu-rich-surface .selectedCell{background:var(--bu-hover,#eef1fa)}
+.bu-table-tools,.bu-reply-emoji>div[role=group]{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px}
+.bu-table-tools label{display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.bu-table-tools select{height:32px;max-width:100%;background:var(--bu-bg,#fff);color:var(--bu-ink,#253047);border:1px solid var(--bu-line,#dce1eb);border-radius:5px;padding:0 5px;font:inherit}
+@media(max-width:600px){.bu-table-tools select,.bu-table-tools button,.bu-reply-emoji button{min-height:40px}}

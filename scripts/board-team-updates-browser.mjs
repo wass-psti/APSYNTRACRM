@@ -34,18 +34,19 @@ const summary={replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:fa
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
  rpc:async(name,args)=>{
- if(name==='wm_board_update_schedule_list_v1')return {workspaceId,userId:actorId,items:scheduleRows.filter(x=>x.status!=='cancelled'),hasMore:false};
+ if(name==='wm_board_update_schedule_list_v2'||name==='wm_board_update_schedule_list_v1')return {workspaceId,userId:actorId,items:scheduleRows.filter(x=>x.status!=='cancelled'),hasMore:false};
  if(name==='wm_board_schedule_pending_files_v1'){
   const prior=scheduleRows.find(x=>x.id===args.p_request_id);
   if(!prior||prior.status!=='cancelled'||cleanedSchedules.has(prior.id))return [];
   cleanedSchedules.add(prior.id);return (prior.attachments||[]).map(x=>x.storagePath);
  }
- if(name==='wm_board_update_schedule_v1'||name==='wm_board_update_schedule_media_v1'){
+ if(name==='wm_board_update_schedule_v1'||name==='wm_board_update_schedule_media_v1'||name==='wm_board_update_reply_schedule_v1'){
   scheduleCalls++;const prior=scheduleRows.find(x=>x.id===args.p_id);
   if(args.p_action==='create'){
    if(prior)return prior;
    const row={id:args.p_id,workspaceId,actorId,boardId,itemId,kind:args.p_kind,targetUpdateId:args.p_update_id,body:args.p_body,richContent:args.p_rich_content,recipients:args.p_recipients,dueAt:args.p_due_at,status:'pending',revision:'1',deliveredAt:null,postedUpdateId:null,readAt:null,failure:null,boardName:'Fixture board',itemTitle:'Original item'};
-   if(name==='wm_board_update_schedule_media_v1')row.attachments=args.p_files.map(file=>({...file,id:file.storagePath.slice(-36)}));
+   if(name==='wm_board_update_reply_schedule_v1'){row.teamIds=args.p_teams;row.postedReplyId=null;}
+   if(name==='wm_board_update_schedule_media_v1'||name==='wm_board_update_reply_schedule_v1')row.attachments=args.p_files.map(file=>({...file,id:file.storagePath.slice(-36)}));
    scheduleRows.push(row);scheduleCommits++;if(scheduleCommits===1)throw Error('Lost schedule response');
    if(name==='wm_board_update_schedule_media_v1'&&mediaLost){mediaLost=false;throw Error('Lost media schedule response');}return row;
   }
@@ -97,7 +98,7 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  }
  if(name==='wm_board_update_thread_page_v3'){
   if(!richReplyMode)throw Object.assign(Error('rolling rich reply migration'),{code:'PGRST202'});
-  return {boardId,itemId,updateId:args.p_update_id,replies:richReplyReceipt?[richReplyReceipt.reply]:[],hasMore:false,social:{...summary,replyCount:richReplyReceipt?1:0},richRepliesEnabled:true};
+  return {boardId,itemId,updateId:args.p_update_id,replies:richReplyReceipt?[richReplyReceipt.reply]:[],hasMore:false,social:{...summary,replyCount:richReplyReceipt?1:0},richRepliesEnabled:true,scheduledRepliesEnabled:true};
  }
  if(name==='wm_board_reply_mention_directory_v1')return {boardId,itemId,people:[mentionPerson],teams:[{id:'99999999-9999-4999-8999-999999999998',label:'Fixture Team'}]};
  if(name==='wm_board_update_reply_rich_v1'){

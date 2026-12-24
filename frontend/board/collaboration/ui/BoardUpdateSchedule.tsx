@@ -8,14 +8,14 @@ import {inlineImageKeys,normalizeBoardUpdateDocument,type BoardUpdateDocument} f
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {manilaScheduleInput,parseManilaSchedule} from "../board-update-scheduling.js";
 
-export type ScheduleKind="post"|"reminder";
+export type ScheduleKind="post"|"reminder"|"reply";
 export type ScheduleRequest={
  id:string;boardId:string;itemId:string;kind:ScheduleKind;targetUpdateId:string|null;
- dueAt:string;body:string|null;richContent:{version:1;document:unknown}|null;recipients:string[];revision?:string;attachments?:SignedUpdateAttachment[];selectedFiles?:SelectedUpdateFile[];
+ dueAt:string;body:string|null;richContent:{version:1;document:unknown}|null;recipients:string[];teamIds?:string[];revision?:string;attachments?:SignedUpdateAttachment[];selectedFiles?:SelectedUpdateFile[];
 };
 export type ScheduleEntry=ScheduleRequest&{
  workspaceId:string;actorId:string;revision:string;status:"pending"|"delivered"|"cancelled"|"failed";
- deliveredAt:string|null;postedUpdateId:string|null;readAt:string|null;failure:string|null;boardName:string;itemTitle:string;cleanupWarning?:boolean;
+ deliveredAt:string|null;postedUpdateId:string|null;postedReplyId?:string|null;readAt:string|null;failure:string|null;boardName:string;itemTitle:string;cleanupWarning?:boolean;
 };
 export type ScheduleCallbacks={
  list:(before?:ScheduleEntry)=>Promise<{items:ScheduleEntry[];hasMore:boolean}>;
@@ -32,6 +32,8 @@ export type ScheduleCallbacks={
 const format=new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"});
 const dateLabel=(value:string)=>format.format(new Date(value))+" PHT";
 const futureInput=()=>manilaScheduleInput(Date.now()+60*60*1000);
+const isMessage=(kind:ScheduleKind)=>kind!=="reminder";
+const messageNoun=(kind:ScheduleKind)=>kind==="reply"?"reply":"update";
 type CreateProps={kind:ScheduleKind;disabled?:boolean;build:(id:string,dueAt:string)=>ScheduleRequest;callbacks:ScheduleCallbacks;onReceipt?:(entry:ScheduleEntry)=>void;onLock?:(locked:boolean)=>void};
 export function BoardScheduleCreate({kind,disabled,build,callbacks,onReceipt,onLock}:CreateProps){
  const [open,setOpen]=useState(false),[time,setTime]=useState(futureInput),[error,setError]=useState(""),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false);
@@ -46,7 +48,7 @@ export function BoardScheduleCreate({kind,disabled,build,callbacks,onReceipt,onL
   try{
    const result=await callbacks.change("create",request.current);
    if(!alive())return;
-   request.current=null;setUncertain(false);onLock?.(false);setOpen(false);onReceipt?.(result);setError(kind==="post"?"Update scheduled.":"Reminder scheduled.");
+   request.current=null;setUncertain(false);onLock?.(false);setOpen(false);onReceipt?.(result);setError(kind==="reply"?"Reply scheduled.":kind==="post"?"Update scheduled.":"Reminder scheduled.");
   }catch(e){
    if(!alive())return;
    const status=(e as {status?:number}).status;
@@ -55,11 +57,11 @@ export function BoardScheduleCreate({kind,disabled,build,callbacks,onReceipt,onL
   }finally{inFlight.current=false;if(alive())setBusy(false);}
  }
  return <div className="bu-schedule-create">
-  <button type="button" className="bu-secondary bu-social-action" aria-label={kind==="post"?"Schedule update":"Remind me"} aria-expanded={open} disabled={disabled||busy} onClick={()=>{setOpen(value=>!value);if(!open&&!uncertain){setTime(futureInput());setError("");}}}>{kind==="post"?<CalendarClock size={17}/>:<Bell size={17}/>} {kind==="post"?"Schedule":"Remind me"}</button>
-  {open&&<div role="group" className="bu-schedule-form" aria-label={kind==="post"?"Schedule update":"Set update reminder"} onKeyDown={event=>{if(event.key==="Enter"&&event.target instanceof HTMLInputElement){event.preventDefault();event.stopPropagation();void submit();}}}>
+  <button type="button" className="bu-secondary bu-social-action" aria-label={isMessage(kind)?"Schedule "+messageNoun(kind):"Remind me"} aria-expanded={open} disabled={disabled||busy} onClick={()=>{setOpen(value=>!value);if(!open&&!uncertain){setTime(futureInput());setError("");}}}>{isMessage(kind)?<CalendarClock size={17}/>:<Bell size={17}/>} {isMessage(kind)?"Schedule":"Remind me"}</button>
+  {open&&<div role="group" className="bu-schedule-form" aria-label={isMessage(kind)?"Schedule "+messageNoun(kind):"Set update reminder"} onKeyDown={event=>{if(event.key==="Enter"&&event.target instanceof HTMLInputElement){event.preventDefault();event.stopPropagation();void submit();}}}>
    <label>Manila date and time (PHT)<input type="datetime-local" value={time} onChange={e=>setTime(e.target.value)} disabled={busy||uncertain} required/></label>
    <div className="bu-schedule-actions"><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>{request.current=null;setOpen(false);setError("");}}>Cancel</button>
-   <button type="button" className="bu-primary" disabled={busy} onClick={()=>void submit()}>{busy?"Saving…":uncertain?"Retry same schedule":kind==="post"?"Schedule update":"Set reminder"}</button></div>
+   <button type="button" className="bu-primary" disabled={busy} onClick={()=>void submit()}>{busy?"Saving…":uncertain?"Retry same schedule":isMessage(kind)?"Schedule "+messageNoun(kind):"Set reminder"}</button></div>
   </div>}
   {error&&<p role="status" className="bu-feedback">{error}</p>}
  </div>;
@@ -87,7 +89,7 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
   void callbacks.loadRichEditor().then(module=>{
    if(!live||!mounted.current||!callbacks.current()||!editorContainer.current)return;
    richHost.current=module.mountBoardUpdateRichEditor(editorContainer.current,{
-    initialDocument:initial,disabled:operation.current,
+    initialDocument:initial,disabled:operation.current,replyMode:editing.kind==="reply",
     resolveInlineImage:key=>inlineMediaDraft(chosen.current,key)??resolveSignedImage(retained.current,key,file=>callbacks.preview!(editing,file)),
     onInsertImages:callbacks.selectAttachments?files=>choose(files).map(file=>({fileKey:file.id,width:75,alt:file.fileName})):undefined,
     onChange:(value,error)=>{if(live&&mounted.current&&callbacks.current()){setRich(value);setRichError(error);}}
@@ -119,10 +121,10 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
    try{
     if(editRich&&(richError||richLoading))throw Error("Complete the rich editor before saving.");
     const total=existing.length+selected.length;
-    const nextBody=entry.kind==="post"?(editRich?rich?.plainText??"":body.trim())|| (total?"Attached files ("+total+")":""):null;
+    const nextBody=isMessage(entry.kind)?(editRich?rich?.plainText??"":body.trim())|| (total?"Attached files ("+total+")":""):null;
     const richContent=editRich&&rich?{version:1 as const,document:rich.document}:nextBody===entry.body&&!editRich?entry.richContent:null;
     request={...entry,dueAt:parseManilaSchedule(time),body:nextBody,richContent,...(entry.attachments!==undefined||selected.length?{attachments:[...existing],selectedFiles:[...selected]}:{})};
-    if(entry.kind==="post"&&!nextBody)throw Error("Enter an update or attach a file.");
+    if(isMessage(entry.kind)&&!nextBody)throw Error("Enter an update or attach a file.");
    }catch(e){setError(e instanceof Error?e.message:"Invalid schedule.");return;}
   }
   pending.current={action,request};operation.current=true;setBusy(true);setError("");
@@ -137,16 +139,16 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
   <div className="bu-workspace-heading"><h3>Scheduled updates &amp; reminders</h3><button type="button" className="bu-icon" aria-label="Refresh schedules" disabled={busy||uncertain||loading} onClick={()=>setAttempt(n=>n+1)}><RefreshCw size={17}/></button></div>
   {loading?<p role="status">Loading signed schedules…</p>:!items.length?<p className="bu-view-only">No scheduled updates or reminders.</p>:<ul>
    {items.map(entry=><li key={entry.id}>
-    <div className="bu-schedule-row"><span>{entry.kind==="post"?<CalendarClock size={18}/>:<Bell size={18}/>}</span><div><strong>{entry.kind==="post"?"Scheduled update":"Update reminder"}</strong><small>{entry.boardName} · {entry.itemTitle}</small><time>{dateLabel(entry.dueAt)}</time></div><span className="bu-schedule-status" data-status={entry.status}>{entry.status}</span></div>
+    <div className="bu-schedule-row"><span>{isMessage(entry.kind)?<CalendarClock size={18}/>:<Bell size={18}/>}</span><div><strong>{entry.kind==="reply"?"Scheduled reply":entry.kind==="post"?"Scheduled update":"Update reminder"}</strong><small>{entry.boardName} · {entry.itemTitle}</small><time>{dateLabel(entry.dueAt)}</time></div><span className="bu-schedule-status" data-status={entry.status}>{entry.status}</span></div>
     {entry.body&&(entry.richContent?<BoardUpdateRichContent body={entry.body} document={entry.richContent.document} resolveImage={key=>resolveSignedImage(entry.attachments,key,callbacks.preview?file=>callbacks.preview!(entry,file):undefined)}/>:<p>{entry.body}</p>)}
     {!!entry.attachments?.length&&callbacks.download&&entry.status!=="cancelled"&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={file=>callbacks.download!(entry,file)}/>}{entry.failure&&<p role="status">{entry.failure}</p>}
-    {entry.cleanupWarning&&callbacks.cleanup&&<button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>void callbacks.cleanup!(entry).then(ok=>{if(ok)setItems(rows=>rows.map(row=>row.id===entry.id?{...row,cleanupWarning:false}:row));else setError("Private cleanup still pending.");})}>Retry attachment cleanup</button>}{entry.status==="delivered"&&openUpdate&&(entry.postedUpdateId||entry.targetUpdateId)&&<button type="button" className="bu-secondary" onClick={()=>openUpdate(entry.boardId,entry.itemId,(entry.postedUpdateId||entry.targetUpdateId)!)}>Open update</button>}
+    {entry.cleanupWarning&&callbacks.cleanup&&<button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>void callbacks.cleanup!(entry).then(ok=>{if(ok)setItems(rows=>rows.map(row=>row.id===entry.id?{...row,cleanupWarning:false}:row));else setError("Private cleanup still pending.");})}>Retry attachment cleanup</button>}{entry.status==="delivered"&&openUpdate&&(entry.postedUpdateId||entry.targetUpdateId)&&<button type="button" className="bu-secondary" onClick={()=>openUpdate(entry.boardId,entry.itemId,(entry.postedUpdateId||entry.targetUpdateId)!)}>{entry.kind==="reply"?"Open reply thread":"Open update"}</button>}
     {(entry.status==="pending"||entry.status==="failed")&&editing?.id!==entry.id&&<div className="bu-schedule-actions"><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>begin(entry)}>Edit schedule</button><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>{begin(entry);void change("cancel",entry);}}>Cancel schedule</button></div>}
     {editing?.id===entry.id&&<form aria-label="Edit scheduled action" className="bu-schedule-form" onSubmit={e=>{e.preventDefault();void change("edit",entry);}}>
      <label>Manila date and time (PHT)<input type="datetime-local" value={time} onChange={e=>setTime(e.target.value)} disabled={busy||uncertain} required/></label>
-     {entry.kind==="post"&&<>
-      {editRich?<>{richLoading&&<p role="status">Loading formatting editor…</p>}<div ref={editorContainer}/>{richError&&<p role="alert">{richError}</p>}</>:<><label>Scheduled update<textarea value={body} readOnly={busy||uncertain} onChange={e=>setBody(e.target.value)} maxLength={5000}/></label>
-       {callbacks.loadRichEditor&&<button className="bu-secondary" type="button" disabled={busy||uncertain} onClick={()=>{setRich(body.trim()?normalizeBoardUpdateDocument({type:"doc",content:body.split("\n").map(text=>({type:"paragraph",...(text?{content:[{type:"text",text}]}:{})}))}):null);setEditRich(true);}}>Format scheduled update</button>}</>}
+     {isMessage(entry.kind)&&<>
+      {editRich?<>{richLoading&&<p role="status">Loading formatting editor…</p>}<div ref={editorContainer}/>{richError&&<p role="alert">{richError}</p>}</>:<><label>{entry.kind==="reply"?"Scheduled reply":"Scheduled update"}<textarea value={body} readOnly={busy||uncertain} onChange={e=>setBody(e.target.value)} maxLength={5000}/></label>
+       {callbacks.loadRichEditor&&<button className="bu-secondary" type="button" disabled={busy||uncertain} onClick={()=>{setRich(body.trim()?normalizeBoardUpdateDocument({type:"doc",content:body.split("\n").map(text=>({type:"paragraph",...(text?{content:[{type:"text",text}]}:{})}))}):null);setEditRich(true);}}>{entry.kind==="reply"?"Format scheduled reply":"Format scheduled update"}</button>}</>}
       {!!existing.length&&<ul className="bu-attachment-list" aria-label="Existing scheduled attachments">{existing.map(file=><li key={file.id}><span>{file.fileName}</span><button type="button" className="bu-icon" aria-label={"Remove "+file.fileName} disabled={busy||uncertain} onClick={()=>{if(inlineImageKeys(rich?.document).includes(file.id)){setError("Remove the inline image from the editor first.");return;}setExisting(rows=>rows.filter(x=>x.id!==file.id));}}><X size={16}/></button></li>)}</ul>}
       {callbacks.mediaEnabled&&<BoardUpdateAttachmentPicker files={selected} busy={busy||uncertain} onChoose={choose} onRemove={id=>{if(inlineImageKeys(rich?.document).includes(id)){setError("Remove the inline image from the editor first.");return;}setSelected(rows=>rows.filter(x=>x.id!==id));}}/>}
      </>}
