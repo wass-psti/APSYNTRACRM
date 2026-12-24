@@ -3871,6 +3871,13 @@
       "file": "20261224123000_cp_ft_next_ticket_number_preview.sql",
       "bytes": 4662,
       "sha256": "8d249e97dc909903aa3fa793d7ea0f5c6f716ba60a9ff9c7acf3ec093e2e700d"
+    },
+    {
+      "version": "20261224150000",
+      "name": "board_people_all_employees",
+      "file": "20261224150000_board_people_all_employees.sql",
+      "bytes": 10051,
+      "sha256": "3a32f0df08e52a850a7d4f5432d774dbaf5a654f40757a172b871b443bddeffa"
     }
   ],
   "applied_only": [

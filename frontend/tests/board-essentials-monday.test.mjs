@@ -61,7 +61,7 @@ test('the Essential stylesheets load with the board skin and leave with it',()=>
   createElement:()=>{const link={dataset:{},remove(){links.splice(links.indexOf(link),1);}};return link;}};
  syncEssentialColumnsTheme(true,doc);
  syncEssentialColumnsTheme(true,doc);
- assert.deepEqual(links.map(l=>l.href.split('/').pop()),['essential-columns.css?v=144','essential-monday.css?v=144']);
+ assert.deepEqual(links.map(l=>l.href.split('/').pop()),['essential-columns.css?v=144','essential-monday.css?v=145']);
  syncEssentialColumnsTheme(false,doc);
  assert.equal(links.length,0);
 });
@@ -72,7 +72,7 @@ test('the column picker lists Essentials in monday.com order and creates with it
  assert.match(app,/if\(type==='status'\)return newStatusConfig\(\);/);
  assert.match(app,/if\(type==='dropdown'\)return \{options:\[\],limit_one:false\};/);
  assert.match(app,/if\(type==='date'\)return \{include_time:false,first_day:'monday'\};/);
- assert.match(app,/make\('board-column-add-right','Add column to the right'\)/);
+ assert.match(app,/case 'board-column-add-right-type':\{/);
  // Status cells open the monday.com popover, not the generic list editor.
  assert.match(app,/if\(openEssentialCellPicker\(itemId,key,button\)\)break;/);
  assert.match(app,/if\(col\.data_type==='status'\)\{\n  openStatusPicker\(trigger/);

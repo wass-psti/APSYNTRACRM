@@ -133,7 +133,7 @@ function stableRequestValue(value){
 // never broadcast invalidations or cache completed permission decisions.
 // Unknown RPCs remain conservative: invalidate locally before execution.
 const BOARD_READ_RPC=new Set([
- 'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_item_id_read',
+ 'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
  'wm_get_board_shell','wm_get_board_items_page',
  'wm_auth_access_context','work_board_access','wm_list_boards',
  'native_application_board_context','native_fund_tracker_context','tl03_board_projection','tl03_native_activity',
@@ -826,6 +826,22 @@ export class DomainApi {
    const detail=await readSnapshot();
    if(detail)return detail;
    throw new ApiError('Board changed while its pages were loading. Refresh and retry.',409,'BOARD_READ_INVALIDATED');
+ }
+ /** Revision 145: every active employee who can be put in a People cell
+  * (the board's workspace members, plus their board role when invited).
+  * Returns null when the signed roster read is not installed yet, so the
+  * caller can fall back to the board's invited members. */
+ async boardAssignablePeople(boardId){
+   let result;
+   try{result=await this.rpc('wm_board_assignable_people',{p_board_id:requireUuid(boardId)});}
+   catch(error){if(error?.status===404||/wm_board_assignable_people|PGRST202/i.test(String(error?.message||'')))return null;throw error;}
+   if(!result||result.contract!=='apsyntra-board-people-v1'||result.boardId!==boardId||!Array.isArray(result.people))
+    throw new ApiError('The board people list could not be verified.',502);
+   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+   return result.people.filter(p=>uuid.test(String(p?.user_id||''))).map(p=>({
+    user_id:String(p.user_id),display_name:typeof p.display_name==='string'?p.display_name.slice(0,120):null,
+    email:typeof p.email==='string'?p.email.slice(0,254):'',role:['owner','editor','viewer'].includes(p.role)?p.role:null,
+    avatar_path:typeof p.avatar_path==='string'?p.avatar_path:null}));
  }
  async allowed(boardId,required='view'){
    return (await this.rpc('work_board_access',{p_board_id:requireUuid(boardId),p_required:required}))===true;
