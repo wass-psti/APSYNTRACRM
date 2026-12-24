@@ -3948,6 +3948,13 @@
       "file": "20261225090000_board_files_column.sql",
       "bytes": 20747,
       "sha256": "fde98c2cc3f98ef5a83630fe7e61f122dd8c0c1fa91301022f9bab78c32a7eca"
+    },
+    {
+      "version": "20261225110000",
+      "name": "board_mentions_all_employees",
+      "file": "20261225110000_board_mentions_all_employees.sql",
+      "bytes": 1439,
+      "sha256": "2b5c0fe584ed3c1b0e038063442f0fb117d76f4ffaa485f71ea3d4982b31c361"
     }
   ],
   "applied_only": [

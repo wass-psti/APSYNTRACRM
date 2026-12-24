@@ -147,7 +147,6 @@ export class BoardFilesColumnStorage extends BoardUpdateAttachmentStorage {
 /** Sources offered by the Add file menu, in the reference order. */
 export const FILE_SOURCES = Object.freeze([
   {id: 'computer', label: 'From Computer', icon: 'monitor', ready: true},
-  {id: 'webcam', label: 'From Webcam', icon: 'camera'},
   {id: 'doc', label: 'Doc', icon: 'file-text'},
   {id: 'link', label: 'From Link', icon: 'link', divider: true},
   {id: 'gdrive', label: 'From Google Drive', icon: 'hard-drive', provider: 'Google Drive'},

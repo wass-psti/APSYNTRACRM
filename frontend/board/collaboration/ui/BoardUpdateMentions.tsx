@@ -20,11 +20,11 @@ export function BoardMentionPicker({people,onChange,find,disabled,trigger=0}:{
   return()=>{clearTimeout(timer);ticket.current++;};
  },[open,query,disabled,find]);
  return <div className="bu-mentions">
-  <button type="button" className="bu-secondary bu-social-action" aria-expanded={open} disabled={disabled} onClick={()=>{setOpen(v=>!v);setQuery("");}}><AtSign size={16} aria-hidden="true"/> Mention someone</button>
+  <button type="button" className="bu-secondary bu-social-action" title="Mention" aria-expanded={open} disabled={disabled} onClick={()=>{setOpen(v=>!v);setQuery("");}}><AtSign size={16} aria-hidden="true"/><span className="bu-tool-label">Mention</span></button>
   {!!people.length&&<div className="bu-mention-labels" aria-label="Selected mentions">{people.map(person=><span key={(person.kind??"person")+person.id}>@{person.label}<button type="button" aria-label={"Remove mention "+person.label} disabled={disabled} onClick={()=>onChange(people.filter(p=>p.id!==person.id||p.kind!==person.kind))}><X size={14} aria-hidden="true"/></button></span>)}</div>}
-  {open&&!disabled&&<div className="bu-mention-picker" role="group" aria-label="Mention Board member">
-   <label><Search size={16} aria-hidden="true"/><input ref={input} type="search" placeholder="Search Board members" aria-label="Search Board members" value={query} maxLength={100} onChange={e=>setQuery(e.target.value)}/></label>
-   {loading?<p role="status">Finding Board members…</p>:error?<p role="status">Member directory unavailable. Close and retry.</p>:results.length===0?<p>No matching Board members.</p>:<ul>{results.map(person=><li key={(person.kind??"person")+person.id}><button type="button" disabled={people.some(p=>p.id===person.id&&p.kind===person.kind)||people.length>=50} onClick={()=>{onChange([...people,person]);setQuery("");setOpen(false);}}>@{person.label}{person.kind==="team"?" (team)":""}</button></li>)}</ul>}
+  {open&&!disabled&&<div className="bu-mention-picker" role="group" aria-label="Mention people">
+   <label><Search size={16} aria-hidden="true"/><input ref={input} type="search" placeholder="Search people" aria-label="Search people" value={query} maxLength={100} onChange={e=>setQuery(e.target.value)}/></label>
+   {loading?<p role="status">Finding people…</p>:error?<p role="status">People could not be loaded. Close and retry.</p>:results.length===0?<p>No one matches this search.</p>:<><h4 className="bu-mention-heading">People</h4><ul>{results.map(person=><li key={(person.kind??"person")+person.id}><button type="button" disabled={people.some(p=>p.id===person.id&&p.kind===person.kind)||people.length>=50} onClick={()=>{onChange([...people,person]);setQuery("");setOpen(false);}}>@{person.label}{person.kind==="team"?" (team)":""}</button></li>)}</ul></>}
    <button type="button" className="bu-secondary" onClick={()=>setOpen(false)}>Close mentions</button>
   </div>}
  </div>;

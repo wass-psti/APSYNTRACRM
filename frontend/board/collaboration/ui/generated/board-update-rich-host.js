@@ -25469,6 +25469,20 @@ var Dx = Gb(Ex), Ox = {
 };
 Ox.node;
 var kx = Gb(Ox), Ax = {
+	name: "search",
+	size: 24,
+	node: [["path", {
+		d: "m21 21-4.34-4.34",
+		key: "14j7rj"
+	}], ["circle", {
+		cx: "11",
+		cy: "11",
+		r: "8",
+		key: "4ej97u"
+	}]]
+};
+Ax.node;
+var jx = Gb(Ax), Mx = {
 	name: "strikethrough",
 	size: 24,
 	node: [
@@ -25489,8 +25503,8 @@ var kx = Gb(Ox), Ax = {
 		}]
 	]
 };
-Ax.node;
-var jx = Gb(Ax), Mx = {
+Mx.node;
+var Nx = Gb(Mx), Px = {
 	name: "table-2",
 	size: 24,
 	node: [
@@ -25512,8 +25526,8 @@ var jx = Gb(Ax), Mx = {
 		}]
 	]
 };
-Mx.node;
-var Nx = Gb(Mx), Px = {
+Px.node;
+var Fx = Gb(Px), Ix = {
 	name: "trash",
 	size: 24,
 	node: [
@@ -25540,8 +25554,8 @@ var Nx = Gb(Mx), Px = {
 	],
 	aliases: ["trash-2"]
 };
-Px.node;
-var Fx = Gb(Px), Ix = {
+Ix.node;
+var Lx = Gb(Ix), Rx = {
 	name: "underline",
 	size: 24,
 	node: [["path", {
@@ -25555,8 +25569,8 @@ var Fx = Gb(Px), Ix = {
 		key: "nun2al"
 	}]]
 };
-Ix.node;
-var Lx = Gb(Ix), Rx = {
+Rx.node;
+var zx = Gb(Rx), Bx = {
 	name: "undo-2",
 	size: 24,
 	node: [["path", {
@@ -25567,8 +25581,8 @@ var Lx = Gb(Ix), Rx = {
 		key: "1hiwst"
 	}]]
 };
-Rx.node;
-var zx = Gb(Rx), Bx = {
+Bx.node;
+var Vx = Gb(Bx), Hx = {
 	name: "x",
 	size: 24,
 	node: [["path", {
@@ -25579,15 +25593,15 @@ var zx = Gb(Rx), Bx = {
 		key: "d8bk6v"
 	}]]
 };
-Bx.node;
-var Vx = Gb(Bx), Hx = [
+Hx.node;
+var Ux = Gb(Hx), Wx = [
 	"gray",
 	"red",
 	"orange",
 	"green",
 	"blue",
 	"purple"
-], Ux = [
+], Gx = [
 	12,
 	14,
 	16,
@@ -25596,43 +25610,43 @@ var Vx = Gb(Bx), Hx = [
 	24,
 	28,
 	32
-], Wx = ["ltr", "rtl"], Gx = [
+], Kx = ["ltr", "rtl"], qx = [
 	"left",
 	"center",
 	"right",
 	"justify"
-], Kx = [
+], Jx = [
 	"bold",
 	"italic",
 	"underline",
 	"strike",
 	"code"
-], qx = (e) => typeof e == "object" && !!e && !Array.isArray(e), Jx = (e, t) => typeof e == "string" && t.includes(e), Yx = (e, t) => {
+], Yx = (e) => typeof e == "object" && !!e && !Array.isArray(e), Xx = (e, t) => typeof e == "string" && t.includes(e), Zx = (e, t) => {
 	if (Object.keys(e).some((e) => !t.includes(e))) throw Error("Unknown rich document property.");
-}, Xx = (e, t, n) => typeof e == "number" && Number.isInteger(e) && e >= t && e <= n;
-function Zx(e) {
-	if (!qx(e)) throw Error("Invalid rich text mark.");
-	if (Yx(e, ["type", "attrs"]), Jx(e.type, Kx)) {
-		if (e.attrs !== void 0 && (!qx(e.attrs) || Object.keys(e.attrs).length)) throw Error("Unexpected formatting attributes.");
+}, Qx = (e, t, n) => typeof e == "number" && Number.isInteger(e) && e >= t && e <= n;
+function $x(e) {
+	if (!Yx(e)) throw Error("Invalid rich text mark.");
+	if (Zx(e, ["type", "attrs"]), Xx(e.type, Jx)) {
+		if (e.attrs !== void 0 && (!Yx(e.attrs) || Object.keys(e.attrs).length)) throw Error("Unexpected formatting attributes.");
 		return { type: e.type };
 	}
-	if (!qx(e.attrs)) throw Error("Missing rich text attributes.");
+	if (!Yx(e.attrs)) throw Error("Missing rich text attributes.");
 	if (e.type === "textColor") {
-		if (Yx(e.attrs, ["color"]), !Jx(e.attrs.color, Hx)) throw Error("Unsupported color.");
+		if (Zx(e.attrs, ["color"]), !Xx(e.attrs.color, Wx)) throw Error("Unsupported color.");
 		return {
 			type: e.type,
 			attrs: { color: e.attrs.color }
 		};
 	}
 	if (e.type === "textSize") {
-		if (Yx(e.attrs, ["size"]), !Ux.includes(e.attrs.size)) throw Error("Unsupported font size.");
+		if (Zx(e.attrs, ["size"]), !Gx.includes(e.attrs.size)) throw Error("Unsupported font size.");
 		return {
 			type: e.type,
 			attrs: { size: e.attrs.size }
 		};
 	}
 	if (e.type === "link") {
-		Yx(e.attrs, [
+		Zx(e.attrs, [
 			"href",
 			"target",
 			"rel",
@@ -25658,7 +25672,7 @@ function Zx(e) {
 	}
 	throw Error("Unsupported rich text mark.");
 }
-var Qx = [
+var eS = [
 	"paragraph",
 	"heading",
 	"blockquote",
@@ -25667,62 +25681,62 @@ var Qx = [
 	"orderedList",
 	"taskList",
 	"horizontalRule"
-], $x = [
+], tS = [
 	"text",
 	"hardBreak",
 	"attachmentImage"
-], eS = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, tS = {
-	doc: [...Qx, "table"],
-	paragraph: $x,
-	heading: $x,
-	blockquote: Qx,
+], nS = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, rS = {
+	doc: [...eS, "table"],
+	paragraph: tS,
+	heading: tS,
+	blockquote: eS,
 	codeBlock: ["text"],
 	bulletList: ["listItem"],
 	orderedList: ["listItem"],
 	taskList: ["taskItem"],
-	listItem: ["paragraph", ...Qx.filter((e) => e !== "paragraph")],
-	taskItem: ["paragraph", ...Qx.filter((e) => e !== "paragraph")],
+	listItem: ["paragraph", ...eS.filter((e) => e !== "paragraph")],
+	taskItem: ["paragraph", ...eS.filter((e) => e !== "paragraph")],
 	table: ["tableRow"],
 	tableRow: ["tableCell", "tableHeader"],
 	tableCell: ["paragraph"],
 	tableHeader: ["paragraph"]
 };
-function nS(e, t) {
-	if (t ??= {}, !qx(t)) throw Error("Invalid node attributes.");
+function iS(e, t) {
+	if (t ??= {}, !Yx(t)) throw Error("Invalid node attributes.");
 	if (e === "heading" || e === "paragraph") {
-		Yx(t, e === "heading" ? [
+		Zx(t, e === "heading" ? [
 			"level",
 			"textAlign",
 			"direction"
 		] : ["textAlign", "direction"]);
 		let n = {};
 		if (e === "heading") {
-			if (!Xx(t.level, 1, 3)) throw Error("Invalid heading level.");
+			if (!Qx(t.level, 1, 3)) throw Error("Invalid heading level.");
 			n.level = t.level;
 		}
 		if (t.textAlign != null) {
-			if (!Jx(t.textAlign, Gx)) throw Error("Invalid alignment.");
+			if (!Xx(t.textAlign, qx)) throw Error("Invalid alignment.");
 			t.textAlign !== "left" && (n.textAlign = t.textAlign);
 		}
 		if (t.direction != null) {
-			if (!Jx(t.direction, Wx)) throw Error("Invalid text direction.");
+			if (!Xx(t.direction, Kx)) throw Error("Invalid text direction.");
 			n.direction = t.direction;
 		}
 		return Object.keys(n).length ? n : void 0;
 	}
 	if (e === "tableCell" || e === "tableHeader") {
-		if (Yx(t, [
+		if (Zx(t, [
 			"colspan",
 			"rowspan",
 			"colwidth"
 		]), t.colspan !== void 0 && t.colspan !== 1 || t.rowspan !== void 0 && t.rowspan !== 1 || t.colwidth != null) throw Error("Only unmerged table cells are supported.");
 	} else {
 		if (e === "attachmentImage") {
-			if (Yx(t, [
+			if (Zx(t, [
 				"fileKey",
 				"width",
 				"alt"
-			]), typeof t.fileKey != "string" || !eS.test(t.fileKey) || !Xx(t.width, 25, 100) || typeof t.alt != "string" || Array.from(t.alt).length > 240 || /[\u0000-\u001f\u007f]/.test(t.alt)) throw Error("Invalid inline image.");
+			]), typeof t.fileKey != "string" || !nS.test(t.fileKey) || !Qx(t.width, 25, 100) || typeof t.alt != "string" || Array.from(t.alt).length > 240 || /[\u0000-\u001f\u007f]/.test(t.alt)) throw Error("Invalid inline image.");
 			return {
 				fileKey: t.fileKey,
 				width: t.width,
@@ -25730,30 +25744,30 @@ function nS(e, t) {
 			};
 		}
 		if (e === "taskItem") {
-			if (Yx(t, ["checked"]), typeof t.checked != "boolean") throw Error("Invalid checklist state.");
+			if (Zx(t, ["checked"]), typeof t.checked != "boolean") throw Error("Invalid checklist state.");
 			return { checked: t.checked };
 		}
 		if (e === "orderedList") {
-			Yx(t, ["start", "type"]);
+			Zx(t, ["start", "type"]);
 			let e = t.start ?? 1;
-			if (!Xx(e, 1, 999999) || t.type != null) throw Error("Invalid ordered list.");
+			if (!Qx(e, 1, 999999) || t.type != null) throw Error("Invalid ordered list.");
 			return { start: e };
 		}
 		if (e === "codeBlock") {
-			if (Yx(t, ["language"]), t.language != null) throw Error("Only plain code blocks are supported.");
-		} else Yx(t, []);
+			if (Zx(t, ["language"]), t.language != null) throw Error("Only plain code blocks are supported.");
+		} else Zx(t, []);
 	}
 }
-function rS(e, t, n, r) {
-	if (++r.nodes > 1500 || n > 12 || !qx(e) || e.type !== t) throw Error("Invalid or oversized rich document.");
-	Yx(e, [
+function aS(e, t, n, r) {
+	if (++r.nodes > 1500 || n > 12 || !Yx(e) || e.type !== t) throw Error("Invalid or oversized rich document.");
+	Zx(e, [
 		"type",
 		"attrs",
 		"text",
 		"marks",
 		"content"
 	]);
-	let i = nS(t, e.attrs), a = {
+	let i = iS(t, e.attrs), a = {
 		type: t,
 		...i ? { attrs: i } : {}
 	};
@@ -25761,7 +25775,7 @@ function rS(e, t, n, r) {
 		if (typeof e.text != "string" || !e.text || e.content !== void 0 || e.text.includes("\0")) throw Error("Invalid rich text.");
 		if (a.text = e.text, e.marks !== void 0) {
 			if (!Array.isArray(e.marks) || e.marks.length > 8) throw Error("Invalid rich marks.");
-			let t = e.marks.map(Zx);
+			let t = e.marks.map($x);
 			if (new Set(t.map((e) => e.type)).size !== t.length) throw Error("Duplicate rich mark.");
 			t.length && (a.marks = t);
 		}
@@ -25772,7 +25786,7 @@ function rS(e, t, n, r) {
 		if (e.content !== void 0) throw Error("Invalid break.");
 		return a;
 	}
-	let o = e.content ?? [], s = tS[t];
+	let o = e.content ?? [], s = rS[t];
 	if (!s || !Array.isArray(o) || t === "doc" && !o.length) throw Error("Invalid block content.");
 	if ([
 		"bulletList",
@@ -25784,17 +25798,17 @@ function rS(e, t, n, r) {
 		"tableCell",
 		"tableHeader"
 	].includes(t) && !o.length) throw Error("Empty list or quote.");
-	if (["listItem", "taskItem"].includes(t) && (!qx(o[0]) || o[0].type !== "paragraph")) throw Error("List items require a paragraph.");
+	if (["listItem", "taskItem"].includes(t) && (!Yx(o[0]) || o[0].type !== "paragraph")) throw Error("List items require a paragraph.");
 	if (["table", "tableRow"].includes(t) && o.length > 10) throw Error("Tables support up to 10 rows and 10 columns.");
 	if (a.content = o.map((e) => {
-		if (!qx(e) || !Jx(e.type, s)) throw Error("Unsupported rich document node.");
-		let i = rS(e, e.type, n + 1, r);
+		if (!Yx(e) || !Xx(e.type, s)) throw Error("Unsupported rich document node.");
+		let i = aS(e, e.type, n + 1, r);
 		if (t === "codeBlock" && i.marks?.length) throw Error("Code blocks cannot contain inline marks.");
 		return i;
 	}), t === "table" && a.content.some((e) => e.content?.length !== a.content?.[0]?.content?.length)) throw Error("Table rows must have equal column counts.");
 	return a;
 }
-function iS(e) {
+function oS(e) {
 	if (e.type === "text") return e.text ?? "";
 	if (e.type === "hardBreak") return "\n";
 	if (e.type === "horizontalRule") return "";
@@ -25804,12 +25818,12 @@ function iS(e) {
 		"heading",
 		"codeBlock"
 	].includes(e.type);
-	return (e.content ?? []).map(iS).join(t ? "" : e.type === "tableRow" ? "	" : "\n");
+	return (e.content ?? []).map(oS).join(t ? "" : e.type === "tableRow" ? "	" : "\n");
 }
-function aS(e) {
-	let t = rS(e, "doc", 0, { nodes: 0 }), n = oS(t);
+function sS(e) {
+	let t = aS(e, "doc", 0, { nodes: 0 }), n = cS(t);
 	if (n.length > 20 || new Set(n).size !== n.length) throw Error("Use each inline image once, up to 20.");
-	let r = iS(t).trim();
+	let r = oS(t).trim();
 	if (!r || Array.from(r).length > 5e3) throw Error("Update must contain 1–5000 characters.");
 	let i = {
 		version: 1,
@@ -25819,72 +25833,383 @@ function aS(e) {
 	if (new TextEncoder().encode(JSON.stringify(i)).length > 65536) throw Error("Formatted update is too large.");
 	return i;
 }
-function oS(e) {
-	return e ? e.type === "attachmentImage" && typeof e.attrs?.fileKey == "string" ? [e.attrs.fileKey] : (e.content ?? []).flatMap(oS) : [];
+function cS(e) {
+	return e ? e.type === "attachmentImage" && typeof e.attrs?.fileKey == "string" ? [e.attrs.fileKey] : (e.content ?? []).flatMap(cS) : [];
 }
 // frontend/board/collaboration/ui/BoardUpdateEmojiPicker.tsx
-var sS = [
-	"😀",
-	"👍",
-	"❤️",
-	"🎉",
-	"🙏",
-	"✅",
-	"😊",
-	"👀",
-	"😂",
-	"🎯",
-	"🚀",
-	"👏",
-	"🔥",
-	"💡",
-	"💪",
-	"📌"
+var lS = [
+	{
+		id: "frequent",
+		label: "Frequently used",
+		entries: [
+			["👍", "thumbs up"],
+			["❤️", "red heart"],
+			["😀", "grinning face"],
+			["🎉", "party popper"],
+			["🙏", "folded hands"],
+			["✅", "check mark"],
+			["😂", "face with tears of joy"],
+			["🔥", "fire"]
+		]
+	},
+	{
+		id: "smileys",
+		label: "Smileys & People",
+		entries: [
+			["😀", "grinning face"],
+			["😃", "grinning face with big eyes"],
+			["😄", "grinning face with smiling eyes"],
+			["😁", "beaming face"],
+			["😆", "grinning squinting face"],
+			["😅", "grinning face with sweat"],
+			["🤣", "rolling on the floor laughing"],
+			["😂", "face with tears of joy"],
+			["🙂", "slightly smiling face"],
+			["😉", "winking face"],
+			["😊", "smiling face with smiling eyes"],
+			["😇", "smiling face with halo"],
+			["🥰", "smiling face with hearts"],
+			["😍", "smiling face with heart eyes"],
+			["🤩", "star struck"],
+			["😘", "face blowing a kiss"],
+			["😋", "face savoring food"],
+			["😛", "face with tongue"],
+			["😜", "winking face with tongue"],
+			["🤑", "money mouth face"],
+			["🤗", "hugging face"],
+			["🤔", "thinking face"],
+			["🤐", "zipper mouth face"],
+			["😐", "neutral face"],
+			["😏", "smirking face"],
+			["😒", "unamused face"],
+			["🙄", "face with rolling eyes"],
+			["😬", "grimacing face"],
+			["😌", "relieved face"],
+			["😔", "pensive face"],
+			["😴", "sleeping face"],
+			["😷", "face with medical mask"],
+			["🤒", "face with thermometer"],
+			["🥳", "partying face"],
+			["😎", "smiling face with sunglasses"],
+			["🤓", "nerd face"],
+			["😕", "confused face"],
+			["😟", "worried face"],
+			["😮", "face with open mouth"],
+			["😲", "astonished face"],
+			["🥺", "pleading face"],
+			["😢", "crying face"],
+			["😭", "loudly crying face"],
+			["😱", "face screaming in fear"],
+			["😤", "face with steam from nose"],
+			["😡", "pouting face"],
+			["👋", "waving hand"],
+			["👌", "ok hand"],
+			["✌️", "victory hand"],
+			["🤞", "crossed fingers"],
+			["👍", "thumbs up"],
+			["👎", "thumbs down"],
+			["👏", "clapping hands"],
+			["🙌", "raising hands"],
+			["🤝", "handshake"],
+			["🙏", "folded hands"],
+			["💪", "flexed biceps"],
+			["👀", "eyes"],
+			["🧠", "brain"],
+			["🫡", "saluting face"]
+		]
+	},
+	{
+		id: "nature",
+		label: "Animals & Nature",
+		entries: [
+			["🐶", "dog face"],
+			["🐱", "cat face"],
+			["🦊", "fox"],
+			["🐻", "bear"],
+			["🐼", "panda"],
+			["🦁", "lion"],
+			["🐯", "tiger face"],
+			["🐮", "cow face"],
+			["🐵", "monkey face"],
+			["🐔", "chicken"],
+			["🐧", "penguin"],
+			["🐝", "honeybee"],
+			["🦋", "butterfly"],
+			["🌸", "cherry blossom"],
+			["🌻", "sunflower"],
+			["🌳", "deciduous tree"],
+			["🌵", "cactus"],
+			["🍀", "four leaf clover"],
+			["🌈", "rainbow"],
+			["⭐", "star"],
+			["☀️", "sun"],
+			["🌙", "crescent moon"],
+			["⚡", "high voltage"],
+			["❄️", "snowflake"]
+		]
+	},
+	{
+		id: "food",
+		label: "Food & Drink",
+		entries: [
+			["🍎", "red apple"],
+			["🍌", "banana"],
+			["🍇", "grapes"],
+			["🍓", "strawberry"],
+			["🥭", "mango"],
+			["🍍", "pineapple"],
+			["🍕", "pizza"],
+			["🍔", "hamburger"],
+			["🍟", "french fries"],
+			["🌮", "taco"],
+			["🍜", "steaming bowl"],
+			["🍣", "sushi"],
+			["🍚", "cooked rice"],
+			["🍰", "shortcake"],
+			["🎂", "birthday cake"],
+			["🍩", "doughnut"],
+			["🍪", "cookie"],
+			["☕", "hot beverage"],
+			["🍵", "teacup"],
+			["🧋", "bubble tea"],
+			["🥤", "cup with straw"],
+			["🍺", "beer mug"],
+			["🥂", "clinking glasses"],
+			["🍽️", "fork and knife with plate"]
+		]
+	},
+	{
+		id: "activity",
+		label: "Activities",
+		entries: [
+			["⚽", "soccer ball"],
+			["🏀", "basketball"],
+			["🏐", "volleyball"],
+			["🎾", "tennis"],
+			["🏓", "ping pong"],
+			["🏆", "trophy"],
+			["🥇", "first place medal"],
+			["🎯", "bullseye"],
+			["🎮", "video game"],
+			["🎲", "game die"],
+			["🎨", "artist palette"],
+			["🎤", "microphone"],
+			["🎧", "headphone"],
+			["🎸", "guitar"],
+			["🎬", "clapper board"],
+			["🎉", "party popper"],
+			["🎊", "confetti ball"],
+			["🎁", "wrapped gift"]
+		]
+	},
+	{
+		id: "travel",
+		label: "Travel & Places",
+		entries: [
+			["🚗", "automobile"],
+			["🚕", "taxi"],
+			["🚌", "bus"],
+			["🚚", "delivery truck"],
+			["🚛", "articulated lorry"],
+			["⛽", "fuel pump"],
+			["🚲", "bicycle"],
+			["🛵", "motor scooter"],
+			["✈️", "airplane"],
+			["🚀", "rocket"],
+			["🚢", "ship"],
+			["🏠", "house"],
+			["🏢", "office building"],
+			["🏭", "factory"],
+			["🏥", "hospital"],
+			["🏫", "school"],
+			["🗺️", "world map"],
+			["📍", "round pushpin"]
+		]
+	},
+	{
+		id: "objects",
+		label: "Objects",
+		entries: [
+			["💡", "light bulb"],
+			["📌", "pushpin"],
+			["📎", "paperclip"],
+			["📝", "memo"],
+			["📄", "page facing up"],
+			["📁", "file folder"],
+			["📅", "calendar"],
+			["⏰", "alarm clock"],
+			["⌛", "hourglass done"],
+			["💻", "laptop"],
+			["🖥️", "desktop computer"],
+			["📱", "mobile phone"],
+			["☎️", "telephone"],
+			["📧", "e-mail"],
+			["📦", "package"],
+			["🔒", "locked"],
+			["🔑", "key"],
+			["🛠️", "hammer and wrench"],
+			["🔧", "wrench"],
+			["📊", "bar chart"],
+			["📈", "chart increasing"],
+			["📉", "chart decreasing"],
+			["💰", "money bag"],
+			["🧾", "receipt"]
+		]
+	},
+	{
+		id: "symbols",
+		label: "Symbols",
+		entries: [
+			["✅", "check mark button"],
+			["✔️", "check mark"],
+			["❌", "cross mark"],
+			["⚠️", "warning"],
+			["❗", "exclamation mark"],
+			["❓", "question mark"],
+			["💯", "hundred points"],
+			["🔴", "red circle"],
+			["🟠", "orange circle"],
+			["🟡", "yellow circle"],
+			["🟢", "green circle"],
+			["🔵", "blue circle"],
+			["⬆️", "up arrow"],
+			["⬇️", "down arrow"],
+			["➡️", "right arrow"],
+			["⬅️", "left arrow"],
+			["🔁", "repeat button"],
+			["🆕", "new button"],
+			["🆗", "ok button"],
+			["🔔", "bell"],
+			["💬", "speech balloon"],
+			["❤️", "red heart"],
+			["💙", "blue heart"],
+			["💚", "green heart"]
+		]
+	}
 ];
-function cS({ disabled: e, label: t, choose: n }) {
-	let [r, i] = (0, _.useState)(!1);
+function uS({ disabled: e, label: t, choose: n }) {
+	let [r, i] = (0, _.useState)(!1), [a, o] = (0, _.useState)(""), [s, c] = (0, _.useState)(lS[0].id), [l, u] = (0, _.useState)(null), d = (0, _.useRef)(null), f = (0, _.useRef)(null);
+	(0, _.useEffect)(() => {
+		if (!r) return;
+		f.current?.focus({ preventScroll: !0 });
+		let e = (e) => {
+			d.current?.contains(e.target) || i(!1);
+		}, t = (e) => {
+			e.key === "Escape" && (e.stopPropagation(), i(!1));
+		};
+		return document.addEventListener("pointerdown", e, !0), document.addEventListener("keydown", t, !0), () => {
+			document.removeEventListener("pointerdown", e, !0), document.removeEventListener("keydown", t, !0);
+		};
+	}, [r]);
+	let p = a.trim().toLowerCase(), m = (0, _.useMemo)(() => p ? [{
+		id: "search",
+		label: "Search results",
+		entries: lS.flatMap((e) => e.entries).filter(([, e], t, n) => e.includes(p) && n.findIndex(([, t]) => t === e) === t)
+	}] : lS.filter((e) => e.id === s), [p, s]);
 	return /* @__PURE__ */ (0, Z.jsxs)("div", {
 		className: "bu-reply-emoji",
+		ref: d,
 		children: [/* @__PURE__ */ (0, Z.jsxs)("button", {
 			type: "button",
-			className: "bu-secondary",
+			className: "bu-secondary bu-emoji-trigger",
 			disabled: e,
 			"aria-expanded": r,
+			"aria-haspopup": "dialog",
+			title: "Emoji",
 			onMouseDown: (e) => e.preventDefault(),
-			onClick: () => i((e) => !e),
+			onClick: () => {
+				i((e) => !e), o("");
+			},
 			children: [/* @__PURE__ */ (0, Z.jsx)(tx, {
 				size: 16,
 				"aria-hidden": "true"
-			}), " Emoji"]
-		}), r && /* @__PURE__ */ (0, Z.jsx)("div", {
-			className: "bu-composer-tools",
-			role: "group",
+			}), /* @__PURE__ */ (0, Z.jsx)("span", {
+				className: "bu-tool-label",
+				children: "Emoji"
+			})]
+		}), r && /* @__PURE__ */ (0, Z.jsxs)("div", {
+			className: "bu-emoji-panel",
+			"data-aps-dark-skip": "",
+			role: "dialog",
 			"aria-label": t,
-			children: sS.map((t) => /* @__PURE__ */ (0, Z.jsx)("button", {
-				className: "bu-secondary",
-				type: "button",
-				disabled: e,
-				onMouseDown: (e) => e.preventDefault(),
-				onClick: () => {
-					n(t), i(!1);
-				},
-				children: t
-			}, t))
+			children: [
+				/* @__PURE__ */ (0, Z.jsx)("div", {
+					className: "bu-emoji-tabs",
+					role: "tablist",
+					"aria-label": "Emoji categories",
+					children: lS.map((e) => /* @__PURE__ */ (0, Z.jsx)("button", {
+						type: "button",
+						role: "tab",
+						"aria-selected": !p && s === e.id,
+						title: e.label,
+						onMouseDown: (e) => e.preventDefault(),
+						onClick: () => {
+							c(e.id), o("");
+						},
+						children: e.entries[0][0]
+					}, e.id))
+				}),
+				/* @__PURE__ */ (0, Z.jsxs)("label", {
+					className: "bu-emoji-search",
+					children: [/* @__PURE__ */ (0, Z.jsx)(jx, {
+						size: 14,
+						"aria-hidden": "true"
+					}), /* @__PURE__ */ (0, Z.jsx)("input", {
+						ref: f,
+						type: "text",
+						role: "searchbox",
+						placeholder: "Search",
+						"aria-label": "Search emojis",
+						value: a,
+						maxLength: 40,
+						onChange: (e) => o(e.target.value)
+					})]
+				}),
+				/* @__PURE__ */ (0, Z.jsx)("div", {
+					className: "bu-emoji-body",
+					children: m.map((t) => /* @__PURE__ */ (0, Z.jsxs)("section", {
+						"aria-label": t.label,
+						children: [/* @__PURE__ */ (0, Z.jsx)("h4", { children: t.label }), t.entries.length ? /* @__PURE__ */ (0, Z.jsx)("div", {
+							className: "bu-emoji-grid",
+							children: t.entries.map(([r, a]) => /* @__PURE__ */ (0, Z.jsx)("button", {
+								type: "button",
+								"aria-label": a,
+								disabled: e,
+								onMouseEnter: () => u([r, a]),
+								onFocus: () => u([r, a]),
+								onMouseDown: (e) => e.preventDefault(),
+								onClick: () => {
+									n(r), i(!1);
+								},
+								children: r
+							}, t.id + r + a))
+						}) : /* @__PURE__ */ (0, Z.jsx)("p", {
+							className: "bu-emoji-none",
+							children: "No emojis match this search."
+						})]
+					}, t.id))
+				}),
+				/* @__PURE__ */ (0, Z.jsx)("div", {
+					className: "bu-emoji-preview",
+					"aria-hidden": "true",
+					children: l ? /* @__PURE__ */ (0, Z.jsxs)(Z.Fragment, { children: [/* @__PURE__ */ (0, Z.jsx)("span", { children: l[0] }), l[1].replace(/^./, (e) => e.toUpperCase())] }) : null
+				})
+			]
 		})]
 	});
 }
 // node_modules/prosemirror-tables/dist/index.js
-var lS, uS;
+var dS, fS;
 if (typeof WeakMap < "u") {
 	let e = /* @__PURE__ */ new WeakMap();
-	lS = (t) => e.get(t), uS = (t, n) => (e.set(t, n), n);
+	dS = (t) => e.get(t), fS = (t, n) => (e.set(t, n), n);
 } else {
 	let e = [], t = 0;
-	lS = (t) => {
+	dS = (t) => {
 		for (let n = 0; n < e.length; n += 2) if (e[n] == t) return e[n + 1];
-	}, uS = (n, r) => (t == 10 && (t = 0), e[t++] = n, e[t++] = r);
+	}, fS = (n, r) => (t == 10 && (t = 0), e[t++] = n, e[t++] = r);
 }
-var dS = class {
+var pS = class {
 	constructor(e, t, n, r) {
 		this.width = e, this.height = t, this.map = n, this.problems = r;
 	}
@@ -25941,12 +26266,12 @@ var dS = class {
 		}
 	}
 	static get(e) {
-		return lS(e) || uS(e, fS(e));
+		return dS(e) || fS(e, mS(e));
 	}
 };
-function fS(e) {
+function mS(e) {
 	if (e.type.spec.tableRole != "table") throw RangeError("Not a table node: " + e.type.name);
-	let t = pS(e), n = e.childCount, r = [], i = 0, a = null, o = [];
+	let t = hS(e), n = e.childCount, r = [], i = 0, a = null, o = [];
 	for (let e = 0, i = t * n; e < i; e++) r[e] = 0;
 	for (let s = 0, c = 0; s < n; s++) {
 		let l = e.child(s);
@@ -25990,11 +26315,11 @@ function fS(e) {
 		}), c++;
 	}
 	(t === 0 || n === 0) && (a ||= []).push({ type: "zero_sized" });
-	let s = new dS(t, n, r, a), c = !1;
+	let s = new pS(t, n, r, a), c = !1;
 	for (let e = 0; !c && e < o.length; e += 2) o[e] != null && o[e + 1] < n && (c = !0);
-	return c && mS(s, o, e), s;
+	return c && gS(s, o, e), s;
 }
-function pS(e) {
+function hS(e) {
 	let t = -1, n = !1;
 	for (let r = 0; r < e.childCount; r++) {
 		let i = e.child(r), a = 0;
@@ -26013,7 +26338,7 @@ function pS(e) {
 	}
 	return t;
 }
-function mS(e, t, n) {
+function gS(e, t, n) {
 	e.problems ||= [];
 	let r = {};
 	for (let i = 0; i < e.map.length; i++) {
@@ -26025,7 +26350,7 @@ function mS(e, t, n) {
 		let s = null, c = o.attrs;
 		for (let n = 0; n < c.colspan; n++) {
 			let r = t[(i + n) % e.width * 2];
-			r == null || c.colwidth && c.colwidth[n] == r || ((s ||= hS(c))[n] = r);
+			r == null || c.colwidth && c.colwidth[n] == r || ((s ||= _S(c))[n] = r);
 		}
 		s && e.problems.unshift({
 			type: "colwidth mismatch",
@@ -26034,13 +26359,13 @@ function mS(e, t, n) {
 		});
 	}
 }
-function hS(e) {
+function _S(e) {
 	if (e.colwidth) return e.colwidth.slice();
 	let t = [];
 	for (let n = 0; n < e.colspan; n++) t.push(0);
 	return t;
 }
-function gS(e) {
+function vS(e) {
 	let t = e.cached.tableNodeTypes;
 	if (!t) {
 		t = e.cached.tableNodeTypes = {};
@@ -26051,25 +26376,25 @@ function gS(e) {
 	}
 	return t;
 }
-var _S = new tr("selectingCells");
-function vS(e) {
+var yS = new tr("selectingCells");
+function bS(e) {
 	for (let t = e.depth - 1; t > 0; t--) if (e.node(t).type.spec.tableRole == "row") return e.node(0).resolve(e.before(t + 1));
 	return null;
 }
-function yS(e) {
+function xS(e) {
 	let t = e.selection.$head;
 	for (let e = t.depth; e > 0; e--) if (t.node(e).type.spec.tableRole == "row") return !0;
 	return !1;
 }
-function bS(e) {
+function SS(e) {
 	let t = e.selection;
 	if ("$anchorCell" in t && t.$anchorCell) return t.$anchorCell.pos > t.$headCell.pos ? t.$anchorCell : t.$headCell;
 	if ("node" in t && t.node && t.node.type.spec.tableRole == "cell") return t.$anchor;
-	let n = vS(t.$head) || xS(t.$head);
+	let n = bS(t.$head) || CS(t.$head);
 	if (n) return n;
 	throw RangeError(`No cell found around position ${t.head}`);
 }
-function xS(e) {
+function CS(e) {
 	for (let t = e.nodeAfter, n = e.pos; t; t = t.firstChild, n++) {
 		let r = t.type.spec.tableRole;
 		if (r == "cell" || r == "header_cell") return e.doc.resolve(n);
@@ -26079,27 +26404,27 @@ function xS(e) {
 		if (r == "cell" || r == "header_cell") return e.doc.resolve(n - t.nodeSize);
 	}
 }
-function SS(e) {
+function wS(e) {
 	return e.parent.type.spec.tableRole == "row" && !!e.nodeAfter;
 }
-function CS(e) {
+function TS(e) {
 	return e.node(0).resolve(e.pos + e.nodeAfter.nodeSize);
 }
-function wS(e, t) {
+function ES(e, t) {
 	return e.depth == t.depth && e.pos >= t.start(-1) && e.pos <= t.end(-1);
 }
-function TS(e, t, n) {
-	let r = e.node(-1), i = dS.get(r), a = e.start(-1), o = i.nextCell(e.pos - a, t, n);
+function DS(e, t, n) {
+	let r = e.node(-1), i = pS.get(r), a = e.start(-1), o = i.nextCell(e.pos - a, t, n);
 	return o == null ? null : e.node(0).resolve(a + o);
 }
-function ES(e, t, n = 1) {
+function OS(e, t, n = 1) {
 	let r = {
 		...e,
 		colspan: e.colspan - n
 	};
 	return r.colwidth && (r.colwidth = r.colwidth.slice(), r.colwidth.splice(t, n), r.colwidth.some((e) => e > 0) || (r.colwidth = null)), r;
 }
-function DS(e, t, n = 1) {
+function kS(e, t, n = 1) {
 	let r = {
 		...e,
 		colspan: e.colspan + n
@@ -26110,14 +26435,14 @@ function DS(e, t, n = 1) {
 	}
 	return r;
 }
-function OS(e, t, n) {
-	let r = gS(t.type.schema).header_cell;
+function AS(e, t, n) {
+	let r = vS(t.type.schema).header_cell;
 	for (let i = 0; i < e.height; i++) if (t.nodeAt(e.map[n + i * e.width]).type != r) return !1;
 	return !0;
 }
-var kS = class e extends P {
+var jS = class e extends P {
 	constructor(e, t = e) {
-		let n = e.node(-1), r = dS.get(n), i = e.start(-1), a = r.rectBetween(e.pos - i, t.pos - i), o = e.node(0), s = r.cellsInRect(a).filter((e) => e != t.pos - i);
+		let n = e.node(-1), r = pS.get(n), i = e.start(-1), a = r.rectBetween(e.pos - i, t.pos - i), o = e.node(0), s = r.cellsInRect(a).filter((e) => e != t.pos - i);
 		s.unshift(t.pos - i);
 		let c = s.map((e) => {
 			let t = n.nodeAt(e);
@@ -26129,14 +26454,14 @@ var kS = class e extends P {
 	}
 	map(t, n) {
 		let r = t.resolve(n.map(this.$anchorCell.pos)), i = t.resolve(n.map(this.$headCell.pos));
-		if (SS(r) && SS(i) && wS(r, i)) {
+		if (wS(r) && wS(i) && ES(r, i)) {
 			let t = this.$anchorCell.node(-1) != r.node(-1);
 			return t && this.isRowSelection() ? e.rowSelection(r, i) : t && this.isColSelection() ? e.colSelection(r, i) : new e(r, i);
 		}
 		return F.between(r, i);
 	}
 	content() {
-		let e = this.$anchorCell.node(-1), t = dS.get(e), n = this.$anchorCell.start(-1), r = t.rectBetween(this.$anchorCell.pos - n, this.$headCell.pos - n), i = {}, a = [];
+		let e = this.$anchorCell.node(-1), t = pS.get(e), n = this.$anchorCell.start(-1), r = t.rectBetween(this.$anchorCell.pos - n, this.$headCell.pos - n), i = {}, a = [];
 		for (let n = r.top; n < r.bottom; n++) {
 			let o = [];
 			for (let a = n * t.width + r.left, s = r.left; s < r.right; s++, a++) {
@@ -26148,7 +26473,7 @@ var kS = class e extends P {
 				let l = r.left - s.left, u = s.right - r.right;
 				if (l > 0 || u > 0) {
 					let e = c.attrs;
-					if (l > 0 && (e = ES(e, 0, l)), u > 0 && (e = ES(e, e.colspan - u, u)), s.left < r.left) {
+					if (l > 0 && (e = OS(e, 0, l)), u > 0 && (e = OS(e, e.colspan - u, u)), s.left < r.left) {
 						if (c = c.type.createAndFill(e), !c) throw RangeError(`Could not create cell with attrs ${JSON.stringify(e)}`);
 					} else c = c.type.create(e, c.content);
 				}
@@ -26179,7 +26504,7 @@ var kS = class e extends P {
 		this.replace(e, new k(E.from(t), 0, 0));
 	}
 	forEachCell(e) {
-		let t = this.$anchorCell.node(-1), n = dS.get(t), r = this.$anchorCell.start(-1), i = n.cellsInRect(n.rectBetween(this.$anchorCell.pos - r, this.$headCell.pos - r));
+		let t = this.$anchorCell.node(-1), n = pS.get(t), r = this.$anchorCell.start(-1), i = n.cellsInRect(n.rectBetween(this.$anchorCell.pos - r, this.$headCell.pos - r));
 		for (let n = 0; n < i.length; n++) e(t.nodeAt(i[n]), r + i[n]);
 	}
 	isColSelection() {
@@ -26189,11 +26514,11 @@ var kS = class e extends P {
 		return Math.max(n, r) == this.$headCell.node(-1).childCount;
 	}
 	static colSelection(t, n = t) {
-		let r = t.node(-1), i = dS.get(r), a = t.start(-1), o = i.findCell(t.pos - a), s = i.findCell(n.pos - a), c = t.node(0);
+		let r = t.node(-1), i = pS.get(r), a = t.start(-1), o = i.findCell(t.pos - a), s = i.findCell(n.pos - a), c = t.node(0);
 		return o.top <= s.top ? (o.top > 0 && (t = c.resolve(a + i.map[o.left])), s.bottom < i.height && (n = c.resolve(a + i.map[i.width * (i.height - 1) + s.right - 1]))) : (s.top > 0 && (n = c.resolve(a + i.map[s.left])), o.bottom < i.height && (t = c.resolve(a + i.map[i.width * (i.height - 1) + o.right - 1]))), new e(t, n);
 	}
 	isRowSelection() {
-		let e = this.$anchorCell.node(-1), t = dS.get(e), n = this.$anchorCell.start(-1), r = t.colCount(this.$anchorCell.pos - n), i = t.colCount(this.$headCell.pos - n);
+		let e = this.$anchorCell.node(-1), t = pS.get(e), n = this.$anchorCell.start(-1), r = t.colCount(this.$anchorCell.pos - n), i = t.colCount(this.$headCell.pos - n);
 		if (Math.min(r, i) > 0) return !1;
 		let a = r + this.$anchorCell.nodeAfter.attrs.colspan, o = i + this.$headCell.nodeAfter.attrs.colspan;
 		return Math.max(a, o) == t.width;
@@ -26202,7 +26527,7 @@ var kS = class e extends P {
 		return t instanceof e && t.$anchorCell.pos == this.$anchorCell.pos && t.$headCell.pos == this.$headCell.pos;
 	}
 	static rowSelection(t, n = t) {
-		let r = t.node(-1), i = dS.get(r), a = t.start(-1), o = i.findCell(t.pos - a), s = i.findCell(n.pos - a), c = t.node(0);
+		let r = t.node(-1), i = pS.get(r), a = t.start(-1), o = i.findCell(t.pos - a), s = i.findCell(n.pos - a), c = t.node(0);
 		return o.left <= s.left ? (o.left > 0 && (t = c.resolve(a + i.map[o.top * i.width])), s.right < i.width && (n = c.resolve(a + i.map[i.width * (s.top + 1) - 1]))) : (s.left > 0 && (n = c.resolve(a + i.map[s.top * i.width])), o.right < i.width && (t = c.resolve(a + i.map[i.width * (o.top + 1) - 1]))), new e(t, n);
 	}
 	toJSON() {
@@ -26219,11 +26544,11 @@ var kS = class e extends P {
 		return new e(t.resolve(n), t.resolve(r));
 	}
 	getBookmark() {
-		return new AS(this.$anchorCell.pos, this.$headCell.pos);
+		return new MS(this.$anchorCell.pos, this.$headCell.pos);
 	}
 };
-kS.prototype.visible = !1, P.jsonID("cell", kS);
-var AS = class e {
+jS.prototype.visible = !1, P.jsonID("cell", jS);
+var MS = class e {
 	constructor(e, t) {
 		this.anchor = e, this.head = t;
 	}
@@ -26232,24 +26557,24 @@ var AS = class e {
 	}
 	resolve(e) {
 		let t = e.resolve(this.anchor), n = e.resolve(this.head);
-		return t.parent.type.spec.tableRole == "row" && n.parent.type.spec.tableRole == "row" && t.index() < t.parent.childCount && n.index() < n.parent.childCount && wS(t, n) ? new kS(t, n) : P.near(n, 1);
+		return t.parent.type.spec.tableRole == "row" && n.parent.type.spec.tableRole == "row" && t.index() < t.parent.childCount && n.index() < n.parent.childCount && ES(t, n) ? new jS(t, n) : P.near(n, 1);
 	}
 };
-function jS(e) {
-	if (!(e.selection instanceof kS)) return null;
+function NS(e) {
+	if (!(e.selection instanceof jS)) return null;
 	let t = [];
 	return e.selection.forEachCell((e, n) => {
 		t.push(Os.node(n, n + e.nodeSize, { class: "selectedCell" }));
 	}), js.create(e.doc, t);
 }
-function MS({ $from: e, $to: t }) {
+function PS({ $from: e, $to: t }) {
 	if (e.pos == t.pos || e.pos < t.pos - 6) return !1;
 	let n = e.pos, r = t.pos, i = e.depth;
 	for (; i >= 0 && !(e.after(i + 1) < e.end(i)); i--, n++);
 	for (let e = t.depth; e >= 0 && !(t.before(e + 1) > t.start(e)); e--, r--);
 	return n == r && /row|table/.test(e.node(i).type.spec.tableRole);
 }
-function NS({ $from: e, $to: t }) {
+function FS({ $from: e, $to: t }) {
 	let n, r;
 	for (let t = e.depth; t > 0; t--) {
 		let r = e.node(t);
@@ -26267,22 +26592,22 @@ function NS({ $from: e, $to: t }) {
 	}
 	return n !== r && t.parentOffset === 0;
 }
-function PS(e, t, n) {
+function IS(e, t, n) {
 	let r = (t || e).selection, i = (t || e).doc, a, o;
 	if (r instanceof I && (o = r.node.type.spec.tableRole)) {
-		if (o == "cell" || o == "header_cell") a = kS.create(i, r.from);
+		if (o == "cell" || o == "header_cell") a = jS.create(i, r.from);
 		else if (o == "row") {
 			let e = i.resolve(r.from + 1);
-			a = kS.rowSelection(e, e);
+			a = jS.rowSelection(e, e);
 		} else if (!n) {
-			let e = dS.get(r.node), t = r.from + 1, n = t + e.map[e.width * e.height - 1];
-			a = kS.create(i, t + 1, n);
+			let e = pS.get(r.node), t = r.from + 1, n = t + e.map[e.width * e.height - 1];
+			a = jS.create(i, t + 1, n);
 		}
-	} else r instanceof F && MS(r) ? a = F.create(i, r.from) : r instanceof F && NS(r) && (a = F.create(i, r.$from.start(), r.$from.end()));
+	} else r instanceof F && PS(r) ? a = F.create(i, r.from) : r instanceof F && FS(r) && (a = F.create(i, r.$from.start(), r.$from.end()));
 	return a && (t ||= e.tr).setSelection(a), t;
 }
-var FS = new tr("fix-tables");
-function IS(e, t, n, r) {
+var LS = new tr("fix-tables");
+function RS(e, t, n, r) {
 	let i = e.childCount, a = t.childCount;
 	outer: for (let o = 0, s = 0; o < a; o++) {
 		let a = t.child(o);
@@ -26290,17 +26615,17 @@ function IS(e, t, n, r) {
 			s = t + 1, n += a.nodeSize;
 			continue outer;
 		}
-		r(a, n), s < i && e.child(s).sameMarkup(a) ? IS(e.child(s), a, n + 1, r) : a.nodesBetween(0, a.content.size, r, n + 1), n += a.nodeSize;
+		r(a, n), s < i && e.child(s).sameMarkup(a) ? RS(e.child(s), a, n + 1, r) : a.nodesBetween(0, a.content.size, r, n + 1), n += a.nodeSize;
 	}
 }
-function LS(e, t) {
+function zS(e, t) {
 	let n, r = (t, r) => {
-		t.type.spec.tableRole == "table" && (n = RS(e, t, r, n));
+		t.type.spec.tableRole == "table" && (n = BS(e, t, r, n));
 	};
-	return t ? t.doc != e.doc && IS(t.doc, e.doc, 0, r) : e.doc.descendants(r), n;
+	return t ? t.doc != e.doc && RS(t.doc, e.doc, 0, r) : e.doc.descendants(r), n;
 }
-function RS(e, t, n, r) {
-	let i = dS.get(t);
+function BS(e, t, n, r) {
+	let i = pS.get(t);
 	if (!i.problems) return r;
 	r ||= e.tr;
 	let a = [];
@@ -26312,7 +26637,7 @@ function RS(e, t, n, r) {
 			if (!e) continue;
 			let i = e.attrs;
 			for (let e = 0; e < i.rowspan; e++) a[o.row + e] += o.n;
-			r.setNodeMarkup(r.mapping.map(n + 1 + o.pos), null, ES(i, i.colspan - o.n, o.n));
+			r.setNodeMarkup(r.mapping.map(n + 1 + o.pos), null, OS(i, i.colspan - o.n, o.n));
 		} else if (o.type == "missing") a[o.row] += o.n;
 		else if (o.type == "overlong_rowspan") {
 			let e = t.nodeAt(o.pos);
@@ -26342,7 +26667,7 @@ function RS(e, t, n, r) {
 			n.firstChild && (t = n.firstChild.type.spec.tableRole);
 			let a = [];
 			for (let n = 0; n < u; n++) {
-				let n = gS(e.schema)[t].createAndFill();
+				let n = vS(e.schema)[t].createAndFill();
 				n && a.push(n);
 			}
 			let d = (c == 0 || o == c - 1) && s == c ? l + 1 : i - 1;
@@ -26350,45 +26675,45 @@ function RS(e, t, n, r) {
 		}
 		l = i;
 	}
-	return r.setMeta(FS, { fixTables: !0 });
+	return r.setMeta(LS, { fixTables: !0 });
 }
-function zS(e) {
-	let t = e.selection, n = bS(e), r = n.node(-1), i = n.start(-1), a = dS.get(r);
+function VS(e) {
+	let t = e.selection, n = SS(e), r = n.node(-1), i = n.start(-1), a = pS.get(r);
 	return {
-		...t instanceof kS ? a.rectBetween(t.$anchorCell.pos - i, t.$headCell.pos - i) : a.findCell(n.pos - i),
+		...t instanceof jS ? a.rectBetween(t.$anchorCell.pos - i, t.$headCell.pos - i) : a.findCell(n.pos - i),
 		tableStart: i,
 		map: a,
 		table: r
 	};
 }
-function BS(e, { map: t, tableStart: n, table: r }, i) {
+function HS(e, { map: t, tableStart: n, table: r }, i) {
 	let a = i > 0 ? -1 : 0;
-	OS(t, r, i + a) && (a = i == 0 || i == t.width ? null : 0);
+	AS(t, r, i + a) && (a = i == 0 || i == t.width ? null : 0);
 	for (let o = 0; o < t.height; o++) {
 		let s = o * t.width + i;
 		if (i > 0 && i < t.width && t.map[s - 1] == t.map[s]) {
 			let a = t.map[s], c = r.nodeAt(a);
-			e.setNodeMarkup(e.mapping.map(n + a), null, DS(c.attrs, i - t.colCount(a))), o += c.attrs.rowspan - 1;
+			e.setNodeMarkup(e.mapping.map(n + a), null, kS(c.attrs, i - t.colCount(a))), o += c.attrs.rowspan - 1;
 		} else {
-			let c = a == null ? gS(r.type.schema).cell : r.nodeAt(t.map[s + a]).type, l = t.positionAt(o, i, r);
+			let c = a == null ? vS(r.type.schema).cell : r.nodeAt(t.map[s + a]).type, l = t.positionAt(o, i, r);
 			e.insert(e.mapping.map(n + l), c.createAndFill());
 		}
 	}
 	return e;
 }
-function VS(e, t) {
-	if (!yS(e)) return !1;
+function US(e, t) {
+	if (!xS(e)) return !1;
 	if (t) {
-		let n = zS(e);
-		t(BS(e.tr, n, n.right));
+		let n = VS(e);
+		t(HS(e.tr, n, n.right));
 	}
 	return !0;
 }
-function HS(e, { map: t, table: n, tableStart: r }, i) {
+function WS(e, { map: t, table: n, tableStart: r }, i) {
 	let a = e.mapping.maps.length;
 	for (let o = 0; o < t.height;) {
 		let s = o * t.width + i, c = t.map[s], l = n.nodeAt(c), u = l.attrs;
-		if (i > 0 && t.map[s - 1] == c || i < t.width - 1 && t.map[s + 1] == c) e.setNodeMarkup(e.mapping.slice(a).map(r + c), null, ES(u, i - t.colCount(c)));
+		if (i > 0 && t.map[s - 1] == c || i < t.width - 1 && t.map[s + 1] == c) e.setNodeMarkup(e.mapping.slice(a).map(r + c), null, OS(u, i - t.colCount(c)));
 		else {
 			let t = e.mapping.slice(a).map(r + c);
 			e.delete(t, t + l.nodeSize);
@@ -26396,30 +26721,30 @@ function HS(e, { map: t, table: n, tableStart: r }, i) {
 		o += u.rowspan;
 	}
 }
-function US(e, t) {
-	if (!yS(e)) return !1;
+function GS(e, t) {
+	if (!xS(e)) return !1;
 	if (t) {
-		let n = zS(e), r = e.tr;
+		let n = VS(e), r = e.tr;
 		if (n.left == 0 && n.right == n.map.width) return !1;
-		for (let e = n.right - 1; HS(r, n, e), e != n.left; e--) {
+		for (let e = n.right - 1; WS(r, n, e), e != n.left; e--) {
 			let e = n.tableStart ? r.doc.nodeAt(n.tableStart - 1) : r.doc;
 			if (!e) throw RangeError("No table found");
-			n.table = e, n.map = dS.get(e);
+			n.table = e, n.map = pS.get(e);
 		}
 		t(r);
 	}
 	return !0;
 }
-function WS(e, t, n) {
-	let r = gS(t.type.schema).header_cell;
+function KS(e, t, n) {
+	let r = vS(t.type.schema).header_cell;
 	for (let i = 0; i < e.width; i++) if (t.nodeAt(e.map[i + n * e.width])?.type != r) return !1;
 	return !0;
 }
-function GS(e, { map: t, tableStart: n, table: r }, i) {
+function qS(e, { map: t, tableStart: n, table: r }, i) {
 	let a = n;
 	for (let e = 0; e < i; e++) a += r.child(e).nodeSize;
 	let o = [], s = i > 0 ? -1 : 0;
-	WS(t, r, i + s) && (s = i == 0 || i == t.height ? null : 0);
+	KS(t, r, i + s) && (s = i == 0 || i == t.height ? null : 0);
 	for (let a = 0, c = t.width * i; a < t.width; a++, c++) if (i > 0 && i < t.height && t.map[c] == t.map[c - t.width]) {
 		let i = t.map[c], o = r.nodeAt(i).attrs;
 		e.setNodeMarkup(n + i, null, {
@@ -26427,20 +26752,20 @@ function GS(e, { map: t, tableStart: n, table: r }, i) {
 			rowspan: o.rowspan + 1
 		}), a += o.colspan - 1;
 	} else {
-		let e = (s == null ? gS(r.type.schema).cell : r.nodeAt(t.map[c + s * t.width])?.type)?.createAndFill();
+		let e = (s == null ? vS(r.type.schema).cell : r.nodeAt(t.map[c + s * t.width])?.type)?.createAndFill();
 		e && o.push(e);
 	}
-	return e.insert(a, gS(r.type.schema).row.create(null, o)), e;
+	return e.insert(a, vS(r.type.schema).row.create(null, o)), e;
 }
-function KS(e, t) {
-	if (!yS(e)) return !1;
+function JS(e, t) {
+	if (!xS(e)) return !1;
 	if (t) {
-		let n = zS(e);
-		t(GS(e.tr, n, n.bottom));
+		let n = VS(e);
+		t(qS(e.tr, n, n.bottom));
 	}
 	return !0;
 }
-function qS(e, { map: t, table: n, tableStart: r }, i) {
+function YS(e, { map: t, table: n, tableStart: r }, i) {
 	let a = 0;
 	for (let e = 0; e < i; e++) a += n.child(e).nodeSize;
 	let o = a + n.child(i).nodeSize, s = e.mapping.maps.length;
@@ -26465,25 +26790,25 @@ function qS(e, { map: t, table: n, tableStart: r }, i) {
 		}
 	}
 }
-function JS(e, t) {
-	if (!yS(e)) return !1;
+function XS(e, t) {
+	if (!xS(e)) return !1;
 	if (t) {
-		let n = zS(e), r = e.tr;
+		let n = VS(e), r = e.tr;
 		if (n.top == 0 && n.bottom == n.map.height) return !1;
-		for (let e = n.bottom - 1; qS(r, n, e), e != n.top; e--) {
+		for (let e = n.bottom - 1; YS(r, n, e), e != n.top; e--) {
 			let e = n.tableStart ? r.doc.nodeAt(n.tableStart - 1) : r.doc;
 			if (!e) throw RangeError("No table found");
-			n.table = e, n.map = dS.get(n.table);
+			n.table = e, n.map = pS.get(n.table);
 		}
 		t(r);
 	}
 	return !0;
 }
-function YS(e) {
+function ZS(e) {
 	return function(t, n) {
-		if (!yS(t)) return !1;
+		if (!xS(t)) return !1;
 		if (n) {
-			let r = gS(t.schema), i = zS(t), a = t.tr, o = i.map.cellsInRect(e == "column" ? {
+			let r = vS(t.schema), i = VS(t), a = t.tr, o = i.map.cellsInRect(e == "column" ? {
 				left: i.left,
 				top: 0,
 				right: i.right,
@@ -26501,7 +26826,7 @@ function YS(e) {
 		return !0;
 	};
 }
-function XS(e, t, n) {
+function QS(e, t, n) {
 	let r = t.map.cellsInRect({
 		left: 0,
 		top: 0,
@@ -26514,11 +26839,11 @@ function XS(e, t, n) {
 	}
 	return !0;
 }
-function ZS(e, t) {
-	return t ||= { useDeprecatedLogic: !1 }, t.useDeprecatedLogic ? YS(e) : function(t, n) {
-		if (!yS(t)) return !1;
+function $S(e, t) {
+	return t ||= { useDeprecatedLogic: !1 }, t.useDeprecatedLogic ? ZS(e) : function(t, n) {
+		if (!xS(t)) return !1;
 		if (n) {
-			let r = gS(t.schema), i = zS(t), a = t.tr, o = XS("row", i, r), s = XS("column", i, r), c = (e === "column" ? o : e === "row" && s) ? 1 : 0, l = e == "column" ? {
+			let r = vS(t.schema), i = VS(t), a = t.tr, o = QS("row", i, r), s = QS("column", i, r), c = (e === "column" ? o : e === "row" && s) ? 1 : 0, l = e == "column" ? {
 				left: 0,
 				top: c,
 				right: 1,
@@ -26537,8 +26862,8 @@ function ZS(e, t) {
 		return !0;
 	};
 }
-ZS("row", { useDeprecatedLogic: !0 }), ZS("column", { useDeprecatedLogic: !0 }), ZS("cell", { useDeprecatedLogic: !0 });
-function QS(e, t) {
+$S("row", { useDeprecatedLogic: !0 }), $S("column", { useDeprecatedLogic: !0 }), $S("cell", { useDeprecatedLogic: !0 });
+function eC(e, t) {
 	if (t < 0) {
 		let t = e.nodeBefore;
 		if (t) return e.pos - t.nodeSize;
@@ -26558,48 +26883,48 @@ function QS(e, t) {
 	}
 	return null;
 }
-function $S(e) {
+function tC(e) {
 	return function(t, n) {
-		if (!yS(t)) return !1;
-		let r = QS(bS(t), e);
+		if (!xS(t)) return !1;
+		let r = eC(SS(t), e);
 		if (r == null) return !1;
 		if (n) {
 			let e = t.doc.resolve(r);
-			n(t.tr.setSelection(F.between(e, CS(e))).scrollIntoView());
+			n(t.tr.setSelection(F.between(e, TS(e))).scrollIntoView());
 		}
 		return !0;
 	};
 }
-function eC(e, t) {
+function nC(e, t) {
 	let n = e.selection.$anchor;
 	for (let r = n.depth; r > 0; r--) if (n.node(r).type.spec.tableRole == "table") return t && t(e.tr.delete(n.before(r), n.after(r)).scrollIntoView()), !0;
 	return !1;
 }
-function tC(e, t) {
+function rC(e, t) {
 	let n = e.selection;
-	if (!(n instanceof kS)) return !1;
+	if (!(n instanceof jS)) return !1;
 	if (t) {
-		let r = e.tr, i = gS(e.schema).cell.createAndFill().content;
+		let r = e.tr, i = vS(e.schema).cell.createAndFill().content;
 		n.forEachCell((e, t) => {
 			e.content.eq(i) || r.replace(r.mapping.map(t + 1), r.mapping.map(t + e.nodeSize - 1), new k(i, 0, 0));
 		}), r.docChanged && t(r);
 	}
 	return !0;
 }
-function nC(e) {
+function iC(e) {
 	if (e.size === 0) return null;
 	let { content: t, openStart: n, openEnd: r } = e;
 	for (; t.childCount == 1 && (n > 0 && r > 0 || t.child(0).type.spec.tableRole == "table");) n--, r--, t = t.child(0).content;
 	let i = t.child(0), a = i.type.spec.tableRole, o = i.type.schema, s = [];
 	if (a == "row") for (let e = 0; e < t.childCount; e++) {
 		let i = t.child(e).content, a = e ? 0 : Math.max(0, n - 1), c = e < t.childCount - 1 ? 0 : Math.max(0, r - 1);
-		(a || c) && (i = iC(gS(o).row, new k(i, a, c)).content), s.push(i);
+		(a || c) && (i = oC(vS(o).row, new k(i, a, c)).content), s.push(i);
 	}
-	else if (a == "cell" || a == "header_cell") s.push(n || r ? iC(gS(o).row, new k(t, n, r)).content : t);
+	else if (a == "cell" || a == "header_cell") s.push(n || r ? oC(vS(o).row, new k(t, n, r)).content : t);
 	else return null;
-	return rC(o, s);
+	return aC(o, s);
 }
-function rC(e, t) {
+function aC(e, t) {
 	let n = [];
 	for (let e = 0; e < t.length; e++) {
 		let r = t[e];
@@ -26611,7 +26936,7 @@ function rC(e, t) {
 	let r = 0;
 	for (let e = 0; e < n.length; e++) r = Math.max(r, n[e]);
 	for (let i = 0; i < n.length; i++) if (i >= t.length && t.push(E.empty), n[i] < r) {
-		let a = gS(e).cell.createAndFill(), o = [];
+		let a = vS(e).cell.createAndFill(), o = [];
 		for (let e = n[i]; e < r; e++) o.push(a);
 		t[i] = t[i].append(E.from(o));
 	}
@@ -26621,18 +26946,18 @@ function rC(e, t) {
 		rows: t
 	};
 }
-function iC(e, t) {
+function oC(e, t) {
 	let n = e.createAndFill();
 	return new jn(n).replace(0, n.content.size, t).doc;
 }
-function aC({ width: e, height: t, rows: n }, r, i) {
+function sC({ width: e, height: t, rows: n }, r, i) {
 	if (e != r) {
 		let t = [], i = [];
 		for (let e = 0; e < n.length; e++) {
 			let a = n[e], o = [];
 			for (let n = t[e] || 0, i = 0; n < r; i++) {
 				let s = a.child(i % a.childCount);
-				n + s.attrs.colspan > r && (s = s.type.createChecked(ES(s.attrs, s.attrs.colspan, n + s.attrs.colspan - r), s.content)), o.push(s), n += s.attrs.colspan;
+				n + s.attrs.colspan > r && (s = s.type.createChecked(OS(s.attrs, s.attrs.colspan, n + s.attrs.colspan - r), s.content)), o.push(s), n += s.attrs.colspan;
 				for (let n = 1; n < s.attrs.rowspan; n++) t[e + n] = (t[e + n] || 0) + s.attrs.colspan;
 			}
 			i.push(E.from(o));
@@ -26660,8 +26985,8 @@ function aC({ width: e, height: t, rows: n }, r, i) {
 		rows: n
 	};
 }
-function oC(e, t, n, r, i, a, o) {
-	let s = e.doc.type.schema, c = gS(s), l, u;
+function cC(e, t, n, r, i, a, o) {
+	let s = e.doc.type.schema, c = vS(s), l, u;
 	if (i > t.width) for (let a = 0, s = 0; a < t.height; a++) {
 		let d = n.child(a);
 		s += d.nodeSize;
@@ -26682,7 +27007,7 @@ function oC(e, t, n, r, i, a, o) {
 	}
 	return !!(l || u);
 }
-function sC(e, t, n, r, i, a, o, s) {
+function lC(e, t, n, r, i, a, o, s) {
 	if (o == 0 || o == t.height) return !1;
 	let c = !1;
 	for (let l = i; l < a; l++) {
@@ -26701,7 +27026,7 @@ function sC(e, t, n, r, i, a, o, s) {
 	}
 	return c;
 }
-function cC(e, t, n, r, i, a, o, s) {
+function uC(e, t, n, r, i, a, o, s) {
 	if (o == 0 || o == t.width) return !1;
 	let c = !1;
 	for (let l = i; l < a; l++) {
@@ -26709,124 +27034,124 @@ function cC(e, t, n, r, i, a, o, s) {
 		if (t.map[i - 1] == a) {
 			c = !0;
 			let i = n.nodeAt(a), u = t.colCount(a), d = e.mapping.slice(s).map(a + r);
-			e.setNodeMarkup(d, null, ES(i.attrs, o - u, i.attrs.colspan - (o - u))), e.insert(d + i.nodeSize, i.type.createAndFill(ES(i.attrs, 0, o - u))), l += i.attrs.rowspan - 1;
+			e.setNodeMarkup(d, null, OS(i.attrs, o - u, i.attrs.colspan - (o - u))), e.insert(d + i.nodeSize, i.type.createAndFill(OS(i.attrs, 0, o - u))), l += i.attrs.rowspan - 1;
 		}
 	}
 	return c;
 }
-function lC(e, t, n, r, i) {
+function dC(e, t, n, r, i) {
 	let a = n ? e.doc.nodeAt(n - 1) : e.doc;
 	if (!a) throw Error("No table found");
-	let o = dS.get(a), { top: s, left: c } = r, l = c + i.width, u = s + i.height, d = e.tr, f = 0;
+	let o = pS.get(a), { top: s, left: c } = r, l = c + i.width, u = s + i.height, d = e.tr, f = 0;
 	function p() {
 		if (a = n ? d.doc.nodeAt(n - 1) : d.doc, !a) throw Error("No table found");
-		o = dS.get(a), f = d.mapping.maps.length;
+		o = pS.get(a), f = d.mapping.maps.length;
 	}
-	oC(d, o, a, n, l, u, f) && p(), sC(d, o, a, n, c, l, s, f) && p(), sC(d, o, a, n, c, l, u, f) && p(), cC(d, o, a, n, s, u, c, f) && p(), cC(d, o, a, n, s, u, l, f) && p();
+	cC(d, o, a, n, l, u, f) && p(), lC(d, o, a, n, c, l, s, f) && p(), lC(d, o, a, n, c, l, u, f) && p(), uC(d, o, a, n, s, u, c, f) && p(), uC(d, o, a, n, s, u, l, f) && p();
 	for (let e = s; e < u; e++) {
 		let t = o.positionAt(e, c, a), r = o.positionAt(e, l, a);
 		d.replace(d.mapping.slice(f).map(t + n), d.mapping.slice(f).map(r + n), new k(i.rows[e - s], 0, 0));
 	}
-	p(), d.setSelection(new kS(d.doc.resolve(n + o.positionAt(s, c, a)), d.doc.resolve(n + o.positionAt(u - 1, l - 1, a)))), t(d);
+	p(), d.setSelection(new jS(d.doc.resolve(n + o.positionAt(s, c, a)), d.doc.resolve(n + o.positionAt(u - 1, l - 1, a)))), t(d);
 }
-var uC = Oc({
-	ArrowLeft: fC("horiz", -1),
-	ArrowRight: fC("horiz", 1),
-	ArrowUp: fC("vert", -1),
-	ArrowDown: fC("vert", 1),
-	"Shift-ArrowLeft": pC("horiz", -1),
-	"Shift-ArrowRight": pC("horiz", 1),
-	"Shift-ArrowUp": pC("vert", -1),
-	"Shift-ArrowDown": pC("vert", 1),
-	Backspace: tC,
-	"Mod-Backspace": tC,
-	Delete: tC,
-	"Mod-Delete": tC
+var fC = Oc({
+	ArrowLeft: mC("horiz", -1),
+	ArrowRight: mC("horiz", 1),
+	ArrowUp: mC("vert", -1),
+	ArrowDown: mC("vert", 1),
+	"Shift-ArrowLeft": hC("horiz", -1),
+	"Shift-ArrowRight": hC("horiz", 1),
+	"Shift-ArrowUp": hC("vert", -1),
+	"Shift-ArrowDown": hC("vert", 1),
+	Backspace: rC,
+	"Mod-Backspace": rC,
+	Delete: rC,
+	"Mod-Delete": rC
 });
-function dC(e, t, n) {
+function pC(e, t, n) {
 	return !n.eq(e.selection) && (t && t(e.tr.setSelection(n).scrollIntoView()), !0);
 }
-function fC(e, t) {
+function mC(e, t) {
 	return (n, r, i) => {
 		if (!i) return !1;
 		let a = n.selection;
-		if (a instanceof kS) return dC(n, r, P.near(a.$headCell, t));
+		if (a instanceof jS) return pC(n, r, P.near(a.$headCell, t));
 		if (e != "horiz" && !a.empty) return !1;
-		let o = _C(i, e, t);
+		let o = yC(i, e, t);
 		if (o == null) return !1;
-		if (e == "horiz") return dC(n, r, P.near(n.doc.resolve(a.head + t), t));
+		if (e == "horiz") return pC(n, r, P.near(n.doc.resolve(a.head + t), t));
 		{
-			let i = n.doc.resolve(o), a = TS(i, e, t), s;
-			return s = a ? P.near(a, 1) : t < 0 ? P.near(n.doc.resolve(i.before(-1)), -1) : P.near(n.doc.resolve(i.after(-1)), 1), dC(n, r, s);
+			let i = n.doc.resolve(o), a = DS(i, e, t), s;
+			return s = a ? P.near(a, 1) : t < 0 ? P.near(n.doc.resolve(i.before(-1)), -1) : P.near(n.doc.resolve(i.after(-1)), 1), pC(n, r, s);
 		}
 	};
 }
-function pC(e, t) {
+function hC(e, t) {
 	return (n, r, i) => {
 		if (!i) return !1;
 		let a = n.selection, o;
-		if (a instanceof kS) o = a;
+		if (a instanceof jS) o = a;
 		else {
-			let r = _C(i, e, t);
+			let r = yC(i, e, t);
 			if (r == null) return !1;
-			o = new kS(n.doc.resolve(r));
+			o = new jS(n.doc.resolve(r));
 		}
-		let s = TS(o.$headCell, e, t);
-		return s ? dC(n, r, new kS(o.$anchorCell, s)) : !1;
+		let s = DS(o.$headCell, e, t);
+		return s ? pC(n, r, new jS(o.$anchorCell, s)) : !1;
 	};
 }
-function mC(e, t) {
-	let n = e.state.doc, r = vS(n.resolve(t));
-	return r ? (e.dispatch(e.state.tr.setSelection(new kS(r))), !0) : !1;
+function gC(e, t) {
+	let n = e.state.doc, r = bS(n.resolve(t));
+	return r ? (e.dispatch(e.state.tr.setSelection(new jS(r))), !0) : !1;
 }
-function hC(e, t, n) {
-	if (!yS(e.state)) return !1;
-	let r = nC(n), i = e.state.selection;
-	if (i instanceof kS) {
+function _C(e, t, n) {
+	if (!xS(e.state)) return !1;
+	let r = iC(n), i = e.state.selection;
+	if (i instanceof jS) {
 		r ||= {
 			width: 1,
 			height: 1,
-			rows: [E.from(iC(gS(e.state.schema).cell, n))]
+			rows: [E.from(oC(vS(e.state.schema).cell, n))]
 		};
-		let t = i.$anchorCell.node(-1), a = i.$anchorCell.start(-1), o = dS.get(t).rectBetween(i.$anchorCell.pos - a, i.$headCell.pos - a);
-		return r = aC(r, o.right - o.left, o.bottom - o.top), lC(e.state, e.dispatch, a, o, r), !0;
+		let t = i.$anchorCell.node(-1), a = i.$anchorCell.start(-1), o = pS.get(t).rectBetween(i.$anchorCell.pos - a, i.$headCell.pos - a);
+		return r = sC(r, o.right - o.left, o.bottom - o.top), dC(e.state, e.dispatch, a, o, r), !0;
 	}
 	if (r) {
-		let t = bS(e.state), n = t.start(-1);
-		return lC(e.state, e.dispatch, n, dS.get(t.node(-1)).findCell(t.pos - n), r), !0;
+		let t = SS(e.state), n = t.start(-1);
+		return dC(e.state, e.dispatch, n, pS.get(t.node(-1)).findCell(t.pos - n), r), !0;
 	}
 	return !1;
 }
-function gC(e, t) {
+function vC(e, t) {
 	if (t.button != 0 || t.ctrlKey || t.metaKey) return;
-	let n = vC(e, t.target), r;
-	if (t.shiftKey && e.state.selection instanceof kS) i(e.state.selection.$anchorCell, t), t.preventDefault();
-	else if (t.shiftKey && n && (r = vS(e.state.selection.$anchor)) != null && yC(e, t)?.pos != r.pos) i(r, t), t.preventDefault();
+	let n = bC(e, t.target), r;
+	if (t.shiftKey && e.state.selection instanceof jS) i(e.state.selection.$anchorCell, t), t.preventDefault();
+	else if (t.shiftKey && n && (r = bS(e.state.selection.$anchor)) != null && xC(e, t)?.pos != r.pos) i(r, t), t.preventDefault();
 	else if (!n) return;
 	function i(t, n) {
-		let r = yC(e, n), i = _S.getState(e.state) == null;
-		if (!r || !wS(t, r)) {
+		let r = xC(e, n), i = yS.getState(e.state) == null;
+		if (!r || !ES(t, r)) {
 			if (i) r = t;
 			else return;
 		}
-		let a = new kS(t, r);
+		let a = new jS(t, r);
 		if (i || !e.state.selection.eq(a)) {
 			let n = e.state.tr.setSelection(a);
-			i && n.setMeta(_S, t.pos), e.dispatch(n);
+			i && n.setMeta(yS, t.pos), e.dispatch(n);
 		}
 	}
 	function a() {
-		e.root.removeEventListener("mouseup", a), e.root.removeEventListener("dragstart", a), e.root.removeEventListener("mousemove", o), _S.getState(e.state) != null && e.dispatch(e.state.tr.setMeta(_S, -1));
+		e.root.removeEventListener("mouseup", a), e.root.removeEventListener("dragstart", a), e.root.removeEventListener("mousemove", o), yS.getState(e.state) != null && e.dispatch(e.state.tr.setMeta(yS, -1));
 	}
 	function o(r) {
-		let o = r, s = _S.getState(e.state), c;
+		let o = r, s = yS.getState(e.state), c;
 		if (s != null) c = e.state.doc.resolve(s);
-		else if (vC(e, o.target) != n && (c = yC(e, t), !c)) return a();
+		else if (bC(e, o.target) != n && (c = xC(e, t), !c)) return a();
 		c && i(c, o);
 	}
 	e.root.addEventListener("mouseup", a), e.root.addEventListener("dragstart", a), e.root.addEventListener("mousemove", o);
 }
-function _C(e, t, n) {
+function yC(e, t, n) {
 	if (!(e.state.selection instanceof F)) return null;
 	let { $head: r } = e.state.selection;
 	for (let i = r.depth - 1; i >= 0; i--) {
@@ -26839,29 +27164,29 @@ function _C(e, t, n) {
 	}
 	return null;
 }
-function vC(e, t) {
+function bC(e, t) {
 	for (; t && t != e.dom; t = t.parentNode) if (t.nodeName == "TD" || t.nodeName == "TH") return t;
 	return null;
 }
-function yC(e, t) {
+function xC(e, t) {
 	let n = e.posAtCoords({
 		left: t.clientX,
 		top: t.clientY
 	});
 	if (!n) return null;
 	let { inside: r, pos: i } = n;
-	return r >= 0 && vS(e.state.doc.resolve(r)) || vS(e.state.doc.resolve(i));
+	return r >= 0 && bS(e.state.doc.resolve(r)) || bS(e.state.doc.resolve(i));
 }
 new tr("tableColumnResizing");
-function bC({ allowTableNodeSelection: e = !1 } = {}) {
+function SC({ allowTableNodeSelection: e = !1 } = {}) {
 	return new Qn({
-		key: _S,
+		key: yS,
 		state: {
 			init() {
 				return null;
 			},
 			apply(e, t) {
-				let n = e.getMeta(_S);
+				let n = e.getMeta(yS);
 				if (n != null) return n == -1 ? null : n;
 				if (t == null || !e.docChanged) return t;
 				let { deleted: r, pos: i } = e.mapping.mapResult(t);
@@ -26869,38 +27194,38 @@ function bC({ allowTableNodeSelection: e = !1 } = {}) {
 			}
 		},
 		props: {
-			decorations: jS,
-			handleDOMEvents: { mousedown: gC },
+			decorations: NS,
+			handleDOMEvents: { mousedown: vC },
 			createSelectionBetween(e) {
-				return _S.getState(e.state) == null ? null : e.state.selection;
+				return yS.getState(e.state) == null ? null : e.state.selection;
 			},
-			handleTripleClick: mC,
-			handleKeyDown: uC,
-			handlePaste: hC
+			handleTripleClick: gC,
+			handleKeyDown: fC,
+			handlePaste: _C
 		},
 		appendTransaction(t, n, r) {
-			return PS(r, LS(r, n), e);
+			return IS(r, zS(r, n), e);
 		}
 	});
 }
 // frontend/board/collaboration/ui/BoardUpdateTable.ts
-var xC = Tp.create({
+var CC = Tp.create({
 	name: "doc",
 	topNode: !0,
 	content: "(block|table)+"
-}), SC = Tp.create({
+}), wC = Tp.create({
 	name: "table",
 	content: "tableRow+",
 	isolating: !0,
 	parseHTML: () => [{ tag: "table" }],
 	renderHTML: () => ["table", ["tbody", 0]]
-}), CC = Tp.create({
+}), TC = Tp.create({
 	name: "tableRow",
 	content: "(tableCell|tableHeader)+",
 	parseHTML: () => [{ tag: "tr" }],
 	renderHTML: () => ["tr", 0]
 });
-function wC(e, t) {
+function EC(e, t) {
 	return Tp.create({
 		name: e,
 		content: "paragraph+",
@@ -26914,32 +27239,32 @@ function wC(e, t) {
 		renderHTML: () => [t, 0]
 	});
 }
-var TC = {
+var DC = {
 	table: "table",
 	tableRow: "row",
 	tableCell: "cell",
 	tableHeader: "header_cell"
-}, EC = np.create({
+}, OC = np.create({
 	name: "boardUpdateTableCommands",
 	extendNodeSchema(e) {
-		return TC[e.name] ? { tableRole: TC[e.name] } : {};
+		return DC[e.name] ? { tableRole: DC[e.name] } : {};
 	},
-	addProseMirrorPlugins: () => [bC()],
+	addProseMirrorPlugins: () => [SC()],
 	addKeyboardShortcuts() {
 		return {
-			Tab: () => this.editor.isActive("table") && $S(1)(this.editor.state, this.editor.view.dispatch),
-			"Shift-Tab": () => this.editor.isActive("table") && $S(-1)(this.editor.state, this.editor.view.dispatch)
+			Tab: () => this.editor.isActive("table") && tC(1)(this.editor.state, this.editor.view.dispatch),
+			"Shift-Tab": () => this.editor.isActive("table") && tC(-1)(this.editor.state, this.editor.view.dispatch)
 		};
 	}
-}), DC = [
-	xC,
-	SC,
+}), kC = [
 	CC,
-	wC("tableCell", "td"),
-	wC("tableHeader", "th"),
-	EC
+	wC,
+	TC,
+	EC("tableCell", "td"),
+	EC("tableHeader", "th"),
+	OC
 ];
-function OC(e) {
+function AC(e) {
 	let { $from: t } = e.state.selection;
 	for (let e = t.depth; e > 0; e--) {
 		let n = t.node(e);
@@ -26950,8 +27275,8 @@ function OC(e) {
 	}
 	return null;
 }
-function kC(e, t, n) {
-	if (OC(e) || ![t, n].every((e) => Number.isInteger(e) && e >= 1 && e <= 10)) return !1;
+function jC(e, t, n) {
+	if (AC(e) || ![t, n].every((e) => Number.isInteger(e) && e >= 1 && e <= 10)) return !1;
 	let r = {
 		type: "table",
 		content: Array.from({ length: t }, (e, t) => ({
@@ -26964,33 +27289,33 @@ function kC(e, t, n) {
 	};
 	return e.chain().focus().insertContent(r).run();
 }
-var AC = {
-	addRow: KS,
-	addColumn: VS,
-	deleteRow: JS,
-	deleteColumn: US,
-	deleteTable: eC
+var MC = {
+	addRow: JS,
+	addColumn: US,
+	deleteRow: XS,
+	deleteColumn: GS,
+	deleteTable: nC
 };
-function jC(e, t) {
-	let n = OC(e);
+function NC(e, t) {
+	let n = AC(e);
 	if (!n || t === "addRow" && n.rows >= 10 || t === "addColumn" && n.columns >= 10) return !1;
-	let r = AC[t](e.state, e.view.dispatch);
+	let r = MC[t](e.state, e.view.dispatch);
 	return r && e.commands.focus(), r;
 }
 // frontend/board/collaboration/ui/BoardInlineImageDisplay.tsx
-var MC = [
+var PC = [
 	"image/png",
 	"image/jpeg",
 	"image/webp",
 	"image/gif"
 ];
-function NC(e, t, n) {
+function FC(e, t, n) {
 	let [r, i] = (0, _.useState)(null), [a, o] = (0, _.useState)(!1), s = (0, _.useRef)(t);
 	return s.current = t, (0, _.useEffect)(() => {
 		if (!n || !s.current) return;
 		let t = !0, r = null;
 		return i(null), o(!1), Promise.resolve().then(() => s.current?.(e)).then((e) => {
-			t && (!e || !MC.includes(e.type) ? o(!0) : (r = URL.createObjectURL(e), i(r)));
+			t && (!e || !PC.includes(e.type) ? o(!0) : (r = URL.createObjectURL(e), i(r)));
 		}).catch(() => {
 			t && o(!0);
 		}), () => {
@@ -27003,8 +27328,8 @@ function NC(e, t, n) {
 	};
 }
 // frontend/board/collaboration/ui/BoardInlineImage.tsx
-function PC({ node: e, extension: t, updateAttributes: n, deleteNode: r, editor: i, selected: a, getPos: o }) {
-	let s = e.attrs, c = t.options.resolve, { url: l, failed: u, setFailed: d } = NC(s.fileKey, c, !0), f = (0, _.useRef)(null), [p, m] = (0, _.useState)(null), h = (0, _.useRef)(null), g = p ?? s.width, [v, y] = (0, _.useState)(!1), b = (0, _.useRef)(!1), x = (e) => {
+function IC({ node: e, extension: t, updateAttributes: n, deleteNode: r, editor: i, selected: a, getPos: o }) {
+	let s = e.attrs, c = t.options.resolve, { url: l, failed: u, setFailed: d } = FC(s.fileKey, c, !0), f = (0, _.useRef)(null), [p, m] = (0, _.useState)(null), h = (0, _.useRef)(null), g = p ?? s.width, [v, y] = (0, _.useState)(!1), b = (0, _.useRef)(!1), x = (e) => {
 		i.isEditable && n({ width: Math.max(25, Math.min(100, Math.round(e))) });
 	};
 	function S(t) {
@@ -27122,7 +27447,7 @@ function PC({ node: e, extension: t, updateAttributes: n, deleteNode: r, editor:
 					onClick: () => {
 						i.isEditable && r();
 					},
-					children: /* @__PURE__ */ (0, Z.jsx)(Vx, { size: 14 })
+					children: /* @__PURE__ */ (0, Z.jsx)(Ux, { size: 14 })
 				}),
 				/* @__PURE__ */ (0, Z.jsx)("button", {
 					className: "bu-inline-resize",
@@ -27140,7 +27465,7 @@ function PC({ node: e, extension: t, updateAttributes: n, deleteNode: r, editor:
 		})]
 	});
 }
-function FC(e) {
+function LC(e) {
 	return Tp.create({
 		name: "attachmentImage",
 		inline: !0,
@@ -27172,7 +27497,7 @@ function FC(e) {
 			return "[Image]";
 		},
 		addNodeView() {
-			return gh(PC, {
+			return gh(IC, {
 				as: "span",
 				stopEvent: ({ event: e }) => e.target instanceof Element && !!e.target.closest(".bu-inline-image-tools")
 			});
@@ -27180,7 +27505,7 @@ function FC(e) {
 	});
 }
 // frontend/board/collaboration/ui/BoardUpdateRichEditor.tsx
-var IC = Jf.create({
+var RC = Jf.create({
 	name: "textColor",
 	addAttributes() {
 		return { color: {
@@ -27191,7 +27516,7 @@ var IC = Jf.create({
 	parseHTML() {
 		return [{
 			tag: "span[data-bu-color]",
-			getAttrs: (e) => Hx.includes(e.getAttribute("data-bu-color")) ? { color: e.getAttribute("data-bu-color") } : !1
+			getAttrs: (e) => Wx.includes(e.getAttribute("data-bu-color")) ? { color: e.getAttribute("data-bu-color") } : !1
 		}];
 	},
 	renderHTML({ HTMLAttributes: e }) {
@@ -27201,7 +27526,7 @@ var IC = Jf.create({
 			0
 		];
 	}
-}), LC = Jf.create({
+}), zC = Jf.create({
 	name: "textSize",
 	addAttributes() {
 		return { size: {
@@ -27214,7 +27539,7 @@ var IC = Jf.create({
 			tag: "span[data-bu-size]",
 			getAttrs: (e) => {
 				let t = Number(e.getAttribute("data-bu-size"));
-				return Ux.includes(t) ? { size: t } : !1;
+				return Gx.includes(t) ? { size: t } : !1;
 			}
 		}];
 	},
@@ -27225,7 +27550,7 @@ var IC = Jf.create({
 			0
 		];
 	}
-}), RC = np.create({
+}), BC = np.create({
 	name: "boardUpdateAlignment",
 	addGlobalAttributes() {
 		return [{
@@ -27248,19 +27573,19 @@ var IC = Jf.create({
 			}
 		}];
 	}
-}), zC = {
+}), VC = {
 	type: "doc",
 	content: [{ type: "paragraph" }]
 };
-function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMentionTrigger: i, onChange: a, onRequestLink: o, onInsertImages: s, resolveInlineImage: c }) {
+function HC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMentionTrigger: i, onChange: a, onRequestLink: o, onInsertImages: s, resolveInlineImage: c }) {
 	let [l, u] = (0, _.useState)(!1), [d, f] = (0, _.useState)(2), [p, m] = (0, _.useState)(2), h = (0, _.useRef)(null), g = (0, _.useRef)(null), v = (0, _.useRef)(null), y = (0, _.useRef)(s);
 	y.current = s;
 	let b = (0, _.useRef)(c);
 	b.current = c;
-	let x = (0, _.useMemo)(() => FC((e) => b.current?.(e) ?? null), []), S = (e, t) => {
+	let x = (0, _.useMemo)(() => LC((e) => b.current?.(e) ?? null), []), S = (e, t) => {
 		let n = g.current;
 		if (!y.current || !n?.isEditable) return !1;
-		let r = e.filter((e) => MC.includes(e.type));
+		let r = e.filter((e) => PC.includes(e.type));
 		if (!r.length) return !1;
 		let i = y.current(r).map((e) => ({
 			type: "attachmentImage",
@@ -27293,13 +27618,13 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 			}),
 			Ly,
 			Iy.configure({ nested: !0 }),
-			IC,
-			LC,
 			RC,
+			zC,
+			BC,
 			x,
-			...DC
+			...kC
 		],
-		content: e ?? zC,
+		content: e ?? VC,
 		editable: !t,
 		autofocus: n ? "end" : !1,
 		editorProps: {
@@ -27330,9 +27655,9 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 			}
 		},
 		onUpdate({ editor: e }) {
-			if (!e.getText().trim() && !oS(e.getJSON()).length) a(null, "");
+			if (!e.getText().trim() && !cS(e.getJSON()).length) a(null, "");
 			else try {
-				a(aS(e.getJSON()), "");
+				a(sS(e.getJSON()), "");
 			} catch (e) {
 				a(null, e instanceof Error ? e.message : "Invalid formatted update.");
 			}
@@ -27355,7 +27680,7 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 			blockquote: e.isActive("blockquote"),
 			codeBlock: e.isActive("codeBlock"),
 			link: e.isActive("link"),
-			table: OC(e),
+			table: AC(e),
 			fontSize: e.getAttributes("textSize").size ?? "",
 			direction: e.getAttributes(e.isActive("heading") ? "heading" : "paragraph").direction ?? ""
 		} : null
@@ -27379,13 +27704,13 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 		},
 		{
 			label: "Underline",
-			icon: Lx,
+			icon: zx,
 			selected: w?.underline,
 			action: () => T().toggleUnderline().run()
 		},
 		{
 			label: "Strikethrough",
-			icon: jx,
+			icon: Nx,
 			selected: w?.strike,
 			action: () => T().toggleStrike().run()
 		},
@@ -27432,7 +27757,7 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 		},
 		{
 			label: "Undo",
-			icon: zx,
+			icon: Vx,
 			action: () => T().undo().run()
 		},
 		{
@@ -27468,7 +27793,7 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 					s && /* @__PURE__ */ (0, Z.jsxs)(Z.Fragment, { children: [/* @__PURE__ */ (0, Z.jsx)("input", {
 						ref: h,
 						type: "file",
-						accept: MC.join(","),
+						accept: PC.join(","),
 						multiple: !0,
 						"aria-label": "Choose inline images",
 						className: "bu-sr",
@@ -27504,7 +27829,10 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 							size: 17
 						})
 					}, e)),
-					/* @__PURE__ */ (0, Z.jsxs)("label", { children: ["Color ", /* @__PURE__ */ (0, Z.jsxs)("select", {
+					/* @__PURE__ */ (0, Z.jsxs)("label", { children: [/* @__PURE__ */ (0, Z.jsx)("span", {
+						className: "bu-tool-label",
+						children: "Color "
+					}), /* @__PURE__ */ (0, Z.jsxs)("select", {
 						"aria-label": "Text color",
 						disabled: t,
 						defaultValue: "",
@@ -27515,12 +27843,15 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 						children: [/* @__PURE__ */ (0, Z.jsx)("option", {
 							value: "",
 							children: "Default"
-						}), Hx.map((e) => /* @__PURE__ */ (0, Z.jsx)("option", {
+						}), Wx.map((e) => /* @__PURE__ */ (0, Z.jsx)("option", {
 							value: e,
 							children: e
 						}, e))]
 					})] }),
-					/* @__PURE__ */ (0, Z.jsxs)("label", { children: ["Align ", /* @__PURE__ */ (0, Z.jsxs)("select", {
+					/* @__PURE__ */ (0, Z.jsxs)("label", { children: [/* @__PURE__ */ (0, Z.jsx)("span", {
+						className: "bu-tool-label",
+						children: "Align "
+					}), /* @__PURE__ */ (0, Z.jsxs)("select", {
 						"aria-label": "Text alignment",
 						disabled: t,
 						defaultValue: "left",
@@ -27547,7 +27878,10 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 							})
 						]
 					})] }),
-					/* @__PURE__ */ (0, Z.jsxs)("label", { children: ["Size ", /* @__PURE__ */ (0, Z.jsxs)("select", {
+					/* @__PURE__ */ (0, Z.jsxs)("label", { children: [/* @__PURE__ */ (0, Z.jsx)("span", {
+						className: "bu-tool-label",
+						children: "Size "
+					}), /* @__PURE__ */ (0, Z.jsxs)("select", {
 						"aria-label": "Font size",
 						disabled: t,
 						value: String(w?.fontSize ?? ""),
@@ -27558,12 +27892,15 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 						children: [/* @__PURE__ */ (0, Z.jsx)("option", {
 							value: "",
 							children: "Default"
-						}), Ux.map((e) => /* @__PURE__ */ (0, Z.jsx)("option", {
+						}), Gx.map((e) => /* @__PURE__ */ (0, Z.jsx)("option", {
 							value: e,
 							children: e
 						}, e))]
 					})] }),
-					/* @__PURE__ */ (0, Z.jsxs)("label", { children: ["Direction ", /* @__PURE__ */ (0, Z.jsxs)("select", {
+					/* @__PURE__ */ (0, Z.jsxs)("label", { children: [/* @__PURE__ */ (0, Z.jsx)("span", {
+						className: "bu-tool-label",
+						children: "Direction "
+					}), /* @__PURE__ */ (0, Z.jsxs)("select", {
 						"aria-label": "Text direction",
 						disabled: t,
 						value: w?.direction ?? "",
@@ -27594,11 +27931,11 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 						disabled: t || !!w?.table,
 						onMouseDown: (e) => e.preventDefault(),
 						onClick: () => u((e) => !e),
-						children: /* @__PURE__ */ (0, Z.jsx)(Nx, { size: 17 })
+						children: /* @__PURE__ */ (0, Z.jsx)(Fx, { size: 17 })
 					})
 				]
 			}),
-			/* @__PURE__ */ (0, Z.jsx)(cS, {
+			/* @__PURE__ */ (0, Z.jsx)(uS, {
 				disabled: t,
 				label: r ? "Reply emojis" : "Update emojis",
 				choose: (e) => T().insertContent(e).run()
@@ -27628,7 +27965,7 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 						disabled: t,
 						onMouseDown: (e) => e.preventDefault(),
 						onClick: () => {
-							kC(C, d, p) && u(!1);
+							jC(C, d, p) && u(!1);
 						},
 						children: "Insert table"
 					})
@@ -27645,7 +27982,7 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 						disabled: t || w.table.rows >= 10,
 						onMouseDown: (e) => e.preventDefault(),
 						"aria-label": "Add table row",
-						onClick: () => jC(C, "addRow"),
+						onClick: () => NC(C, "addRow"),
 						children: [/* @__PURE__ */ (0, Z.jsx)(Tx, { size: 16 }), " Row"]
 					}),
 					/* @__PURE__ */ (0, Z.jsxs)("button", {
@@ -27654,7 +27991,7 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 						disabled: t || w.table.columns >= 10,
 						onMouseDown: (e) => e.preventDefault(),
 						"aria-label": "Add table column",
-						onClick: () => jC(C, "addColumn"),
+						onClick: () => NC(C, "addColumn"),
 						children: [/* @__PURE__ */ (0, Z.jsx)(Tx, { size: 16 }), " Column"]
 					}),
 					/* @__PURE__ */ (0, Z.jsxs)("button", {
@@ -27663,7 +28000,7 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 						disabled: t || w.table.rows <= 1,
 						onMouseDown: (e) => e.preventDefault(),
 						"aria-label": "Remove table row",
-						onClick: () => jC(C, "deleteRow"),
+						onClick: () => NC(C, "deleteRow"),
 						children: [/* @__PURE__ */ (0, Z.jsx)(Zb, { size: 16 }), " Row"]
 					}),
 					/* @__PURE__ */ (0, Z.jsxs)("button", {
@@ -27672,7 +28009,7 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 						disabled: t || w.table.columns <= 1,
 						onMouseDown: (e) => e.preventDefault(),
 						"aria-label": "Remove table column",
-						onClick: () => jC(C, "deleteColumn"),
+						onClick: () => NC(C, "deleteColumn"),
 						children: [/* @__PURE__ */ (0, Z.jsx)(Zb, { size: 16 }), " Column"]
 					}),
 					/* @__PURE__ */ (0, Z.jsxs)("button", {
@@ -27681,8 +28018,8 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 						disabled: t,
 						onMouseDown: (e) => e.preventDefault(),
 						"aria-label": "Remove table",
-						onClick: () => jC(C, "deleteTable"),
-						children: [/* @__PURE__ */ (0, Z.jsx)(Fx, { size: 16 }), " Table"]
+						onClick: () => NC(C, "deleteTable"),
+						children: [/* @__PURE__ */ (0, Z.jsx)(Lx, { size: 16 }), " Table"]
 					})
 				]
 			}),
@@ -27694,9 +28031,9 @@ function BC({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, onMen
 	});
 }
 // frontend/board/collaboration/ui/mount-rich-editor.tsx
-function VC(e, t) {
+function UC(e, t) {
 	let n = (0, g.createRoot)(e), r = !1, i = (e) => {
-		r || n.render(/* @__PURE__ */ (0, Z.jsx)(BC, {
+		r || n.render(/* @__PURE__ */ (0, Z.jsx)(HC, {
 			...t,
 			disabled: e
 		}));
@@ -27708,4 +28045,4 @@ function VC(e, t) {
 		}
 	};
 }
-export { VC as mountBoardUpdateRichEditor };
+export { UC as mountBoardUpdateRichEditor };

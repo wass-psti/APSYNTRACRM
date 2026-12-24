@@ -61,7 +61,7 @@ test('the Essential stylesheets load with the board skin and leave with it',()=>
   createElement:()=>{const link={dataset:{},remove(){links.splice(links.indexOf(link),1);}};return link;}};
  syncEssentialColumnsTheme(true,doc);
  syncEssentialColumnsTheme(true,doc);
- assert.deepEqual(links.map(l=>l.href.split('/').pop()),['essential-columns.css?v=144','essential-monday.css?v=147']);
+ assert.deepEqual(links.map(l=>l.href.split('/').pop()),['essential-columns.css?v=144','essential-monday.css?v=148']);
  syncEssentialColumnsTheme(false,doc);
  assert.equal(links.length,0);
 });

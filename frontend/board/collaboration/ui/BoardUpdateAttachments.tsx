@@ -1,5 +1,6 @@
 import {useRef, useState} from "react";
-import {Download, FileText, Paperclip, X} from "lucide-react";
+import {useEffect} from "react";
+import {Box, Cloud, Download, FileText, HardDrive, Monitor, Paperclip, X} from "lucide-react";
 export type SelectedUpdateFile = { id: string; file: File; fileName: string; mimeType: string; sizeBytes: number };
 export type SignedUpdateAttachment = {id:string; storagePath:string; fileName:string; mimeType:string; sizeBytes:number; sha256:string};
 function formattedSize(bytes:number) {
@@ -7,15 +8,33 @@ function formattedSize(bytes:number) {
   if(bytes<1024*1024)return (bytes/1024).toFixed(1)+" KB";
   return (bytes/(1024*1024)).toFixed(1)+" MB";
 }
+/** Revision 148: the reference "Add file" menu. Only From Computer uploads today;
+ * the cloud sources need their own connection first. */
+const CLOUD_SOURCES:[string,typeof Box][]=[["From Google Drive",HardDrive],["From Dropbox",Box],["From Box",Box],["From OneDrive & SharePoint",Cloud]];
 export function BoardUpdateAttachmentPicker({files,busy,progress,onChoose,onRemove,inputLabel="Choose update attachments",buttonLabel="Attach files"}:{
  files:SelectedUpdateFile[];busy:boolean;progress?:{done:number;total:number};
  onChoose(files:File[]):void;onRemove(id:string):void;inputLabel?:string;buttonLabel?:string;
 }){
  const input=useRef<HTMLInputElement>(null);
- return <div className="bu-attachment-picker">
+ const holder=useRef<HTMLDivElement>(null);
+ const [menu,setMenu]=useState(false);
+ useEffect(()=>{
+  if(!menu)return;
+  const away=(event:PointerEvent)=>{if(!holder.current?.contains(event.target as Node))setMenu(false);};
+  const keys=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.stopPropagation();setMenu(false);}};
+  document.addEventListener("pointerdown",away,true);document.addEventListener("keydown",keys,true);
+  return()=>{document.removeEventListener("pointerdown",away,true);document.removeEventListener("keydown",keys,true);};
+ },[menu]);
+ return <div className="bu-attachment-picker" ref={holder}>
    <input ref={input} type="file" multiple className="bu-sr" aria-label={inputLabel} disabled={busy} tabIndex={-1}
      onChange={event=>{const selected=Array.from(event.target.files??[]);if(selected.length)onChoose(selected);event.target.value="";}}/>
-   <button type="button" className="bu-secondary bu-attach-button" disabled={busy} onClick={()=>input.current?.click()}><Paperclip size={16} aria-hidden="true"/>{buttonLabel}</button>
+   <button type="button" className="bu-secondary bu-attach-button" disabled={busy} aria-haspopup="menu" aria-expanded={menu} title="Add file"
+     onClick={()=>setMenu(open=>!open)}><Paperclip size={16} aria-hidden="true"/><span className="bu-tool-label">{buttonLabel}</span></button>
+   {menu&&<ul className="bu-attach-menu" data-aps-dark-skip="" role="menu" aria-label="Add file from">
+     <li role="none"><button type="button" role="menuitem" onClick={()=>{setMenu(false);input.current?.click();}}><Monitor size={16} aria-hidden="true"/>From Computer</button></li>
+     {CLOUD_SOURCES.map(([label,Icon])=><li role="none" key={label}><button type="button" role="menuitem" aria-disabled="true" title={label+" needs to be connected first"}
+       onClick={event=>event.preventDefault()}><Icon size={16} aria-hidden="true"/>{label}</button></li>)}
+   </ul>}
    {!!files.length&&<ul className="bu-attachment-list" aria-label="Selected attachments">{files.map(file=><li key={file.id}>
      <FileText size={17} aria-hidden="true"/><div className="bu-attachment-meta"><strong title={file.fileName}>{file.fileName}</strong><small>{formattedSize(file.sizeBytes)}</small></div>
      <button type="button" className="bu-icon bu-attach-action" disabled={busy} onClick={()=>onRemove(file.id)} aria-label={"Remove "+file.fileName}><X size={17} aria-hidden="true"/></button>

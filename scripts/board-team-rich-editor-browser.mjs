@@ -56,7 +56,7 @@ try{
    assert.equal(await page.locator('#preview p[dir=rtl]').evaluate(el=>getComputedStyle(el).direction),'rtl');
    await editor.press('Control+End');
    await page.getByRole('button',{name:'Emoji',exact:true}).click();
-   await page.getByRole('group',{name:'Update emojis'}).getByRole('button',{name:'🎉',exact:true}).click();
+   await page.getByRole('dialog',{name:'Update emojis',exact:true}).getByRole('button',{name:'party popper',exact:true}).click();
    await page.waitForFunction(()=>JSON.parse(document.querySelector('#draft').textContent).plainText==='Composer parity🎉');
    await editor.press('Control+End');await editor.press('Enter');
    await page.getByRole('button',{name:'Table',exact:true}).click();

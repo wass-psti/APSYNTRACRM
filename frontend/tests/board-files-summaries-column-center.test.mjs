@@ -109,15 +109,15 @@ test('uploads use the signed session, never overwrite, and record who uploaded',
 });
 
 test('the Add file menu lists the reference sources and only From Computer uploads today', () => {
-  assert.deepEqual(FILE_SOURCES.map(s => s.label), ['From Computer', 'From Webcam', 'Doc', 'From Link',
+  assert.deepEqual(FILE_SOURCES.map(s => s.label), ['From Computer', 'Doc', 'From Link',
     'From Google Drive', 'From Dropbox', 'From Box', 'From OneDrive & SharePoint']);
   assert.deepEqual(FILE_SOURCES.filter(s => s.ready).map(s => s.id), ['computer']);
 });
 
 test('the Column Center adds only types the board can store', () => {
   const html = renderColumnCenter({available: new Set(['status', 'files', 'number', 'priority_preset'])});
-  assert.deepEqual(COLUMN_CENTER_CATEGORIES.map(c => c.label), ['Featured', 'Essentials', 'Super useful', 'AI-powered',
-    'Team Power-Up', 'Board Power-Up', 'Combos', 'Marketplace apps']);
+  assert.deepEqual(COLUMN_CENTER_CATEGORIES.map(c => c.label), ['Featured', 'Essentials', 'Super useful',
+    'Team Power-Up', 'Board Power-Up', 'Combos']);
   assert.match(html, /data-cc-add="files"/);
   assert.match(html, /data-cc-add="priority_preset"/);
   assert.doesNotMatch(html, /data-cc-add="formula"/);

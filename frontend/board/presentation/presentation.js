@@ -1,6 +1,7 @@
 import {cellColor} from './toolbar-display-options.js';
 import {renderColumnDescriptionIndicator} from './column-description.js';
 import {registerBoardWindow} from './window.js';
+import {headerSortMarkup} from './column-sort.js';
 /**
  * APSYNTRA board presentation state. Never grants access or changes record schemas.
  * Each harmless layout value is scoped to a verified actor/workspace/board identity.
@@ -74,7 +75,7 @@ export function groupColorAttribute(color) {
 export function teamGroupTone(id) {
  return Array.from(String(id)).reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%6;
 }
-export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,summaryMarkup=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false,groupAccent=null,viewOptions=null}={}){
+export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,summaryMarkup=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false,groupAccent=null,viewOptions=null,headerSort=null}={}){
  const available=columns.map(c=>c.key);
  const pref=normalizeLayout(layout||{},[],available);
  const visible=pref.columns.filter(k=>!pref.hidden.includes(k));
@@ -111,6 +112,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
     (i>1||(minimal&&i>0)?' tabindex="0" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" title="Drag column to reorder; Alt+Shift+Left/Right to move"':'')+'>'+
    '<span class="board-heading-label">'+(i===0&&selection?.enabled?'<input id="board-select-all-'+esc(groupId)+'" name="board-select-all-'+esc(groupId)+'" type="checkbox" class="board-select-all" data-board-select-all="'+esc(groupId)+'" aria-label="Select visible eligible items in this group" />':'')+
    (c.key==='record'&&primaryEditable?'<button type="button" class="board-primary-label-button" data-action="board-primary-label-edit" aria-label="Rename primary column '+esc(c.title)+'" title="Click to rename primary column">'+esc(c.title)+'</button>':esc(c.title))+(teamDesign?renderColumnDescriptionIndicator(c.description):'')+'</span>'+
+   (teamDesign?headerSortMarkup(c,headerSort):'')+
    '<button type="button" class="board-column-more" data-action="board-column-context" '+
     'data-column-key="'+esc(c.key)+'" aria-label="Column options for '+esc(c.title)+'" '+
     'aria-haspopup="menu" aria-expanded="false" title="Column options">⋮</button>'+
