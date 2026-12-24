@@ -24,6 +24,7 @@ import {isItemId} from '/frontend/board/columns/item-id.js';
 import {boardTable} from '/frontend/board/presentation/presentation.js';
 import {observePinOffsets} from '/frontend/board/presentation/toolbar-pin-columns.js';
 import {teamBoardRowDetailIcon,teamBoardIcon} from '/frontend/board/presentation/team-board-controls.js';
+import {reanchorOpenPicker} from '/frontend/board/presentation/essential-popup.js';
 const root=document.getElementById('app'),id=n=>'11111111-0000-4000-8000-'+String(n).padStart(12,'0');
 const types=${JSON.stringify(types)},keys=${JSON.stringify(keys)},actor='${actor}',workspace='${workspace}',boardId='${boardId}',member='${member}',row='${row}';
 const initial={text:'original',long_text:'original newline\\n',number:1,date:'2026-12-01',status:'todo',dropdown:'one',people:actor,checkbox:null,email:'a@example.invalid',url:'https://example.invalid/old',timeline:{end:'2026-12-03',start:'2026-12-01'},phone:'+639123456789',rating:1,percentage:12.5};
