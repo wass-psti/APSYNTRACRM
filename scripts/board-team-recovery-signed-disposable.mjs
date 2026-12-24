@@ -1271,7 +1271,9 @@ try{
    await drawer.getByRole('button',{name:'Format update'}).click();
    const rootEditor=drawer.getByRole('textbox',{name:'Write a formatted update'});
    await rootEditor.waitFor();await rootEditor.fill('BeforeAfter '+width+' '+theme);
-   await rootEditor.press('Home');for(let n=0;n<6;n++)await rootEditor.press('ArrowRight');
+   const cursor=await rootEditor.evaluate(el=>{const text=el.querySelector('p').firstChild,range=document.createRange();range.setStart(text,6);range.collapse(true);const rect=range.getBoundingClientRect();return {x:rect.x,y:rect.y+rect.height/2};});
+   await page.mouse.click(cursor.x,cursor.y);
+   await page.waitForFunction(()=>window.getSelection()?.anchorOffset===6);
    const rootName='root-inline-'+width+'-'+theme+'.png';
    await rootEditor.evaluate((element,{bytes,name})=>{
     const transfer=new DataTransfer();transfer.items.add(new File([Uint8Array.from(bytes)],name,{type:'image/png'}));
@@ -1296,11 +1298,12 @@ try{
    const name='inline-'+width+'-'+theme+'.png';
    await card.getByLabel('Choose inline images').setInputFiles({name,mimeType:'image/png',buffer:m6bBytes});
    await card.locator('.bu-inline-image-editor img').waitFor();
+   const replyKey=await card.locator('.bu-inline-image-editor').getAttribute('data-inline-image');
    await card.getByRole('button',{name:'Shrink inline image'}).click();
    await card.getByRole('button',{name:'Move image earlier'}).click();
    await card.getByRole('button',{name:'Reply',exact:true}).click();
    await card.getByText('Reply posted.',{exact:true}).waitFor();
-   const image=card.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await card.locator('.bu-rich-content .bu-inline-image').last().scrollIntoViewIfNeeded();await image.waitFor();await image.evaluate(img=>img.decode());
+   const image=card.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await card.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]').scrollIntoViewIfNeeded();await image.waitFor();await image.evaluate(img=>img.decode());
    assert.equal(await image.locator('..').evaluate(el=>el.style.width),'65%');
    const downloadEvent=page.waitForEvent('download');await card.getByRole('button',{name:'Download '+name}).click();
    assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m6bBytes));
@@ -1308,7 +1311,7 @@ try{
    await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
    const reopened=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
    await reopened.getByLabel('Show replies').click();
-   const persisted=reopened.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await reopened.locator('.bu-rich-content .bu-inline-image').last().scrollIntoViewIfNeeded();await persisted.waitFor();
+   const persisted=reopened.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await reopened.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]').scrollIntoViewIfNeeded();await persisted.waitFor();
    assert.equal(await persisted.locator('..').evaluate(el=>el.style.width),'65%');
    console.log('BOARD_INLINE_MEDIA_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,inline:true,resize:true,reposition:true,byteExact:true,reopen:true}));
   }finally{await signed.context.close();}

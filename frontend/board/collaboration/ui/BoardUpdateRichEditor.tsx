@@ -49,19 +49,21 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
   const [emojiOpen,setEmojiOpen]=useState(false);
   const imageInput=useRef<HTMLInputElement>(null);
   const editorRef=useRef<Editor|null>(null);
+  const imagePosition=useRef<{from:number;to:number}|null>(null);
   const insertRef=useRef(onInsertImages);insertRef.current=onInsertImages;
   const resolveRef=useRef(resolveInlineImage);resolveRef.current=resolveInlineImage;
   const inline=useMemo(()=>boardInlineImageExtension(key=>resolveRef.current?.(key)??null),[]);
-  const insert=(files:File[],position?:number)=>{
+  const insert=(files:File[],position?:number|{from:number;to:number})=>{
     const editor=editorRef.current;
     if(!insertRef.current||!editor?.isEditable)return false;
     const images=files.filter(file=>INLINE_IMAGE_TYPES.includes(file.type));
     if(!images.length)return false;
     const nodes=insertRef.current(images).map(attrs=>({type:"attachmentImage",attrs:{...attrs,alt:Array.from(attrs.alt.replace(/[\u0000-\u001f\u007f]/g,"")).slice(0,240).join("")}}));
     if(nodes.length){
-      const chain=editor.chain().focus();
-      if(position!=null)chain.setTextSelection(position);
-      chain.insertContent(nodes).run();
+      // Capture the current editor selection before focus returns from the
+      // file picker. insertContentAt keeps the document position explicit.
+      const at=position??{from:editor.state.selection.from,to:editor.state.selection.to};
+      editor.chain().insertContentAt(at,nodes).focus().run();
     }
     return true;
   };
@@ -75,9 +77,9 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
     autofocus: autoFocus ? "end" : false,
     editorProps: {
       attributes: { role: "textbox", "aria-label": replyMode ? "Write a formatted reply" : "Write a formatted update", "aria-multiline": "true" },
-      handlePaste(_view,event){
+      handlePaste(view,event){
         const files=Array.from(event.clipboardData?.files??[]);
-        if(insert(files)){event.preventDefault();return true;}return false;
+        if(insert(files,{from:view.state.selection.from,to:view.state.selection.to})){event.preventDefault();return true;}return false;
       },
       handleDrop(view,event,_slice,moved){
         if(moved)return false;
@@ -140,8 +142,8 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
   });
   return <div className="bu-rich-editor">
     <div role="toolbar" aria-label="Update formatting" className="bu-rich-toolbar">
-      {onInsertImages&&<><input ref={imageInput} type="file" accept={INLINE_IMAGE_TYPES.join(",")} multiple aria-label="Choose inline images" className="bu-sr" tabIndex={-1} disabled={disabled} onChange={e=>{insert(Array.from(e.target.files??[]));e.target.value="";}}/>
-      <button type="button" aria-label="Insert inline image" title="Insert inline image" disabled={disabled} onMouseDown={e=>e.preventDefault()} onClick={()=>imageInput.current?.click()}><ImagePlus size={17}/></button></>}
+      {onInsertImages&&<><input ref={imageInput} type="file" accept={INLINE_IMAGE_TYPES.join(",")} multiple aria-label="Choose inline images" className="bu-sr" tabIndex={-1} disabled={disabled} onChange={e=>{insert(Array.from(e.target.files??[]),imagePosition.current??undefined);imagePosition.current=null;e.target.value="";}}/>
+      <button type="button" aria-label="Insert inline image" title="Insert inline image" disabled={disabled} onMouseDown={e=>e.preventDefault()} onClick={()=>{imagePosition.current={from:editor.state.selection.from,to:editor.state.selection.to};imageInput.current?.click();}}><ImagePlus size={17}/></button></>}
       {tools.map(({ label, icon: Icon, selected, action }) => <button key={label} type="button"
         aria-label={label} title={label} aria-pressed={selected} disabled={disabled}
         onMouseDown={event => event.preventDefault()} onClick={action}><Icon aria-hidden="true" size={17}/></button>)}

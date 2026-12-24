@@ -366,6 +366,7 @@ try{
   await richReplyCard.getByRole('button',{name:'Preview reply-image.png'}).click();
   const previewImage=richReplyCard.getByRole('img',{name:'reply-image.png'});await previewImage.waitFor();
   await previewImage.evaluate(img=>img.decode());
+  await richReplyCard.locator('.bu-rich-content .bu-inline-image').scrollIntoViewIfNeeded();
   const inlineImage=richReplyCard.locator('.bu-rich-content .bu-inline-image img');await inlineImage.waitFor();await inlineImage.evaluate(img=>img.decode());
   assert.equal(await inlineImage.locator('..').evaluate(el=>el.style.width),'65%');
   const inlineDownload=page.waitForEvent('download');await richReplyCard.getByRole('button',{name:'Download inline-proof.png'}).click();assert.deepEqual(await readFile(await (await inlineDownload).path()),replyImage);
