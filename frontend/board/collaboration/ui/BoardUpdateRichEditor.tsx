@@ -169,21 +169,21 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
       {tools.map(({ label, icon: Icon, selected, action }) => <button key={label} type="button"
         aria-label={label} title={label} aria-pressed={selected} disabled={disabled}
         onMouseDown={event => event.preventDefault()} onClick={action}><Icon aria-hidden="true" size={17}/></button>)}
-      <label>Color <select aria-label="Text color" disabled={disabled} defaultValue="" onChange={event => {
+      <label><span className="bu-tool-label">Color </span><select aria-label="Text color" disabled={disabled} defaultValue="" onChange={event => {
         const color = event.target.value;
         if (color) chain().setMark("textColor", { color }).run();
         else chain().unsetMark("textColor").run();
       }}><option value="">Default</option>{BOARD_UPDATE_COLORS.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
-      <label>Align <select aria-label="Text alignment" disabled={disabled} defaultValue="left" onChange={event => {
+      <label><span className="bu-tool-label">Align </span><select aria-label="Text alignment" disabled={disabled} defaultValue="left" onChange={event => {
         const textAlign = event.target.value === "left" ? null : event.target.value;
         chain().updateAttributes("paragraph", { textAlign }).updateAttributes("heading", { textAlign }).run();
       }}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option></select></label>
-      <label>Size <select aria-label="Font size" disabled={disabled} value={String(active?.fontSize??"")} onChange={event=>{
+      <label><span className="bu-tool-label">Size </span><select aria-label="Font size" disabled={disabled} value={String(active?.fontSize??"")} onChange={event=>{
         const size=Number(event.target.value);
         if(size)chain().setMark("textSize",{size}).run();
         else chain().unsetMark("textSize").run();
       }}><option value="">Default</option>{BOARD_UPDATE_FONT_SIZES.map(size=><option key={size} value={size}>{size}</option>)}</select></label>
-      <label>Direction <select aria-label="Text direction" disabled={disabled} value={active?.direction??""} onChange={event=>{
+      <label><span className="bu-tool-label">Direction </span><select aria-label="Text direction" disabled={disabled} value={active?.direction??""} onChange={event=>{
         const direction=event.target.value||null;
         chain().updateAttributes("paragraph",{direction}).updateAttributes("heading",{direction}).run();
       }}><option value="">Default</option><option value="ltr">Left to right</option><option value="rtl">Right to left</option></select></label>

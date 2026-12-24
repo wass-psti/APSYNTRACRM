@@ -57,7 +57,7 @@ export function BoardScheduleCreate({kind,disabled,build,callbacks,onReceipt,onL
   }finally{inFlight.current=false;if(alive())setBusy(false);}
  }
  return <div className="bu-schedule-create">
-  <button type="button" className="bu-secondary bu-social-action" aria-label={isMessage(kind)?"Schedule "+messageNoun(kind):"Remind me"} aria-expanded={open} disabled={disabled||busy} onClick={()=>{setOpen(value=>!value);if(!open&&!uncertain){setTime(futureInput());setError("");}}}>{isMessage(kind)?<CalendarClock size={17}/>:<Bell size={17}/>} {isMessage(kind)?"Schedule":"Remind me"}</button>
+  <button type="button" className="bu-secondary bu-social-action" aria-label={isMessage(kind)?"Schedule "+messageNoun(kind):"Remind me"} aria-expanded={open} disabled={disabled||busy} onClick={()=>{setOpen(value=>!value);if(!open&&!uncertain){setTime(futureInput());setError("");}}} title={isMessage(kind)?"Schedule "+messageNoun(kind):"Remind me"}>{isMessage(kind)?<CalendarClock size={17}/>:<Bell size={17}/>}<span className="bu-tool-label"> {isMessage(kind)?"Schedule":"Remind me"}</span></button>
   {open&&<div role="group" className="bu-schedule-form" aria-label={isMessage(kind)?"Schedule "+messageNoun(kind):"Set update reminder"} onKeyDown={event=>{if(event.key==="Enter"&&event.target instanceof HTMLInputElement){event.preventDefault();event.stopPropagation();void submit();}}}>
    <label>Manila date and time (PHT)<input type="datetime-local" value={time} onChange={e=>setTime(e.target.value)} disabled={busy||uncertain} required/></label>
    <div className="bu-schedule-actions"><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>{request.current=null;setOpen(false);setError("");}}>Cancel</button>

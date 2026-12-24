@@ -55,6 +55,7 @@ const tile = type => {
  * @param {Array<[string,string]>} [o.settings]  [action, label] rows for Settings
  * @param {number} [o.storedValues] stored cell count, for Change column type
  */
+/** Revision 148 adds Filter, Collapse/Expand and Group by, in the reference order. */
 export function renderColumnMenu({key, name, type = '', types = [], can = {}, settings = [], storedValues = 0}) {
   const k = esc(key);
   const leaf = (action, label, glyph, extra = '') =>
@@ -82,7 +83,12 @@ export function renderColumnMenu({key, name, type = '', types = [], can = {}, se
 
   const rows = [];
   if (settings.length) rows.push(parent('settings', 'Settings', 'settings'));
+  if (can.filter) rows.push(leaf('board-column-filter', 'Filter', 'filter'));
   if (can.sort) rows.push(parent('sort', 'Sort', 'arrow-up-down'));
+  if (can.collapse) rows.push(can.collapsed
+    ? leaf('board-column-collapse', 'Expand', 'unfold-horizontal', ' data-collapse="expand"')
+    : leaf('board-column-collapse', 'Collapse', 'fold-horizontal', ' data-collapse="collapse"'));
+  if (can.groupBy) rows.push(leaf('board-column-group-by', 'Group by', 'rows-3'));
   const middle = [];
   if (can.duplicate) middle.push(parent('duplicate', 'Duplicate column', 'copy'));
   if (can.addRight && types.length) middle.push(parent('add-right', 'Add column to the right', 'plus'));
