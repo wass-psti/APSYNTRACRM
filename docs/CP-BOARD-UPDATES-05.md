@@ -43,3 +43,8 @@ Only the new named Cron job is activated; unrelated jobs remain unchanged.
 - Register the tested migration exactly once on existing production main, check
   the resulting Cron job and one successful empty run, reconcile the migration
   ledger and rerun all checks before merge.
+
+## Production migration ledger
+- Applied once to the existing production project as `20261224004543` after 65/65 candidate workflows passed.
+- Exact candidate SHA-256: `2fd4ff6ca6e9cef0b04be96677cf6271422508dc9cfa15b708dcf6b382f925d0`.
+- New scheduler only: `wm-board-updates-due-v1`, once per minute. Existing ten jobs, Board update bytes, membership and Storage fingerprints unchanged; no test records were created in production.
