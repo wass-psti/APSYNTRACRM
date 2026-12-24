@@ -142,8 +142,8 @@ test("configured awards use exact participant IDs, no randomness, and record the
   assert.equal(r.history[0].prize.recipientId, "bb");
   assert.equal(r.history[0].end - r.history[0].start, 8500);
   assert.equal(landing(1, 2), 2610);
-  assert.match(recipientIssue(r), /Show the next prize/);
-  assert.throws(() => draw(r), /Show the next prize/);
+  assert.equal(recipientIssue(r), undefined);
+  assert.throws(() => draw(r), /award reveal has not been prepared/);
   r.cued = true;
   Date.now.mock.mockImplementation(() => 9000);
   draw(r);

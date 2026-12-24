@@ -162,7 +162,7 @@ export function Stage({
         <div>Duyan-duyan · Paseo de Lomboy</div>
         {designated && (
           <div className="award-method" role="note">
-            Designated recipient · Not a random draw
+            Pre-assigned award
           </div>
         )}
       </header>
