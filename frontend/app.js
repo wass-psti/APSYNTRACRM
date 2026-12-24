@@ -5045,7 +5045,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-07')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-08')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -12045,18 +12045,27 @@ function openWorkspaceUpdateFeed(){
  overlay.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
   if(event.key!=='Tab')return;
-  const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),[tabindex="0"]')].filter(node=>node.getClientRects().length);
+  const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(node=>node.getClientRects().length);
   if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
  });
- if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-05',import.meta.url).href;document.head.append(style);}
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-08',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
- void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js')]).then(([react,client])=>{
+ void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
   if(!current())return;
   if(typeof react?.mountBoardUpdateFeedReact!=='function')throw Error('Feed host unavailable');
   const authorized=()=>{if(!current())throw new ApiError('Workspace access changed.',403);};
+  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-06b'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b']]){
+   if(document.head.querySelector(key==='boardRichStyle'?'link[data-board-rich-style]':'link[data-board-attachment-style]'))continue;
+   const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.dataset[key]='true';stylesheet.href=new URL(href,import.meta.url).href;document.head.append(stylesheet);
+  }
   dispose=react.mountBoardUpdateFeedReact(host,{current,close,open:(board,item,id)=>{if(!current())return;const href=boardUpdateLinkHash(board,item,id);close();if(location.hash===href)void onRoute().catch(notice);else location.hash=href;},
-   load:(filter,before)=>{authorized();return client.loadBoardUpdateFeed(db,workspaceId,actor,filter,before);},
+   actorId:actor,
+   load:(filter,before,boardId)=>{authorized();return feed.loadInteractiveFeed(db,workspaceId,actor,filter,before,boardId??null);},
    mark:(row,read)=>{authorized();return client.markBoardFeedRead(db,workspaceId,actor,row,read);},
+   markAll:(filter,boardId,snapshot)=>{authorized();return feed.markFeedAllRead(db,workspaceId,actor,filter,boardId,snapshot);},
+   subscribe:(boardId,desired)=>{authorized();return feed.setFeedSubscription(db,workspaceId,actor,boardId,desired);},
+   actions:row=>feed.feedRowActions(db,auth,row,current,()=>auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending),
+   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-06b'),
    schedules:client.boardScheduleMediaCallbacks(db,auth,workspaceId,actor,current,{
     loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-06b'),
     prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;

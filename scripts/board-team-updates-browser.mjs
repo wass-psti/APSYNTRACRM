@@ -24,7 +24,7 @@ function usesTeamBoardDesign(){return true;}
 function boardHistoryAuthorized(s){return state.view==='board'&&state.boardId===s.boardId&&auth.userId===s.userId;}
 function canManuallyEditBoard(){return state.edit;}
 function prepareBoardInlineReact(){return import('./board/inline/ui/generated/board-inline-react-host.js');}
-let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads=0,marked=new Set(),mediaLost=true,cleanedSchedules=new Set();
+let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads=0,feedSubscribed=true,marked=new Set(),mediaLost=true,cleanedSchedules=new Set();
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
 let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
 const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
@@ -53,6 +53,17 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
   if(args.p_action==='cancel'){if(prior.status!=='cancelled'){prior.status='cancelled';prior.revision=String(Number(prior.revision)+1);scheduleCommits++;}return prior;}
   if(args.p_action==='edit'){prior.dueAt=args.p_due_at;prior.body=args.p_body;prior.richContent=args.p_rich_content;if(name==='wm_board_update_schedule_media_v1')prior.attachments=args.p_files.map(file=>({...file,id:file.storagePath.slice(-36)}));prior.revision=String(Number(prior.revision)+1);scheduleCommits++;return prior;}
  }
+ if(name==='wm_board_update_feed_v2'){
+  feedReads++;const all=history.map(x=>({...x,boardId,itemId,authorId:actorId,boardName:'Fixture board',itemTitle:'Original item',
+   authorName:'Fixture Owner',updatedAt:x.updatedAt||x.createdAt,richContent:x.richContent||null,attachments:x.attachments||[],mentions:x.mentions||[],
+   social:{...summary},canPost:state.edit,read:marked.has(x.id),mentioned:false,bookmarked:bookmarks.has(x.id)}));
+  const unreadCount=String(all.filter(x=>!x.read).length),filtered=all.filter(x=>args.p_filter==='unread'?!x.read:args.p_filter==='subscribed'?feedSubscribed:args.p_filter==='bookmarked'?x.bookmarked:args.p_filter==='mentioned'?x.mentioned:true);
+  const rows=filtered.filter(x=>!args.p_before_id||BigInt(x.id)<BigInt(args.p_before_id));
+  return {workspaceId,userId:actorId,filter:args.p_filter,boardId:args.p_board_id,items:rows.slice(0,50),hasMore:rows.length>50,
+   boardAuthors:{[boardId]:{[actorId]:'Fixture Owner'}},boards:[{id:boardId,name:'Fixture board',subscribed:feedSubscribed,unreadCount}],unreadCount,filterUnreadCount:String(filtered.filter(x=>!x.read).length),cutoffAt:'2026-12-24T07:00:00Z',cutoffId:'9999'};
+ }
+ if(name==='wm_board_feed_subscription_v1'){feedSubscribed=args.p_subscribed;return {workspaceId,userId:actorId,boardId,subscribed:feedSubscribed};}
+ if(name==='wm_board_feed_mark_all_v1'){const eligible=history.filter(x=>!marked.has(x.id));eligible.forEach(x=>marked.add(x.id));return {workspaceId,userId:actorId,filter:args.p_filter,boardId:args.p_board_id,markedCount:String(eligible.length)};}
  if(name==='wm_board_update_feed_v1'){
   feedReads++;let rows=history.map(x=>({id:x.id,boardId,itemId,authorId:actorId,boardName:'Fixture board',itemTitle:'Original item',body:x.body,authorName:'Fixture Owner',createdAt:x.createdAt,read:marked.has(x.id),mentioned:false,bookmarked:false}));
   if(args.p_filter==='unread')rows=rows.filter(x=>!x.read);return {workspaceId,userId:actorId,filter:args.p_filter,items:rows.slice(0,50),hasMore:rows.length>50};
@@ -465,7 +476,17 @@ try{
   await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
   await card.getByRole('button',{name:'Mark unread',exact:true}).click();
   await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
+  await feed.getByRole('button',{name:'Feed settings'}).click();
+  await feed.getByRole('checkbox',{name:'Fixture board'}).uncheck();
+  await feed.getByRole('button',{name:'Subscribed',exact:true}).click();
+  await feed.getByRole('heading',{name:'No subscribed updates'}).waitFor();
+  await feed.getByRole('checkbox',{name:'Fixture board'}).check();
+  await feed.locator('.bu-workspace-feed-card').first().waitFor();
+  await feed.getByRole('button',{name:'All updates',exact:true}).click();
+  await feed.getByRole('button',{name:'Mark all as read'}).click();
+  await feed.getByLabel('0 unread updates',{exact:true}).waitFor();
   await feed.getByRole('button',{name:'Close Update Feed'}).click();
+  console.log('BOARD_FEED_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,subscription:true,batchRead:true}));
   console.log('BOARD_SCHEDULE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneCommitOnReplay:true,edit:true,cancel:true,feed:true}));
   await trigger.click();
   await dialog.getByRole('button',{name:'Format update'}).click();

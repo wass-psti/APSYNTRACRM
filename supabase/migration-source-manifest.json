@@ -3866,6 +3866,13 @@
       "sha256": "ad5472312a7c0fce62dd84610ea4307a9694d1578e0445307e8bc3ca803871c8"
     },
     {
+      "version": "20261224083054",
+      "name": "cp_board_updates_08",
+      "file": "20261224083054_cp_board_updates_08.sql",
+      "bytes": 9580,
+      "sha256": "7c1d0b03d27ce61f584ee0b7a005ef21d76319c71f9120e96786fa9544bee1fb"
+    },
+    {
       "version": "20261224120000",
       "name": "board_dropdown_allow_empty_labels",
       "file": "20261224120000_board_dropdown_allow_empty_labels.sql",
