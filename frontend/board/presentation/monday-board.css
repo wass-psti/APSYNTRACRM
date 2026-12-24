@@ -3766,6 +3766,61 @@ body>.mb129-backdrop>.mb129-drawer .r142-composer textarea:not([readonly]){curso
   outline:none!important; box-shadow:none!important; text-align:left!important; transition:none!important;
 }
 
+/* CP-BOARD-FULLCELL-01 — the authorized value surface is the actual button.
+   Use the cell's padding box, not a content-sized pencil hit target. The name
+   lane starts after row selection/subitem controls and ends before Updates.
+   Existing sticky/pin positioning is intentionally not overridden. */
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td:not(.board-frozen-column):not([data-mb81-pin]):has(> :is(button.board-full-cell-trigger,form[data-inline-cell-form])) {position:relative;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > :is(button.board-full-cell-trigger,form[data-inline-cell-form]) {
+  position:absolute!important;inset:0!important;box-sizing:border-box!important;
+  width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;
+  max-width:none!important;max-height:none!important;display:flex!important;
+  margin:0!important;padding:0!important;border-radius:0!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > button.board-full-cell-trigger {
+  align-items:center;justify-content:center;overflow:hidden;
+  padding-inline:12px!important;text-align:center!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > button.board-full-cell-trigger.board-full-status-trigger {padding-inline:0!important;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > button.board-full-cell-trigger:focus-visible {
+  outline:2px solid var(--mb-active,#0073ea)!important;outline-offset:-2px!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column {--board-value-start:0px;--board-value-end:0px;--board-value-padding:12px;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column:has(> .board-row-select) {--board-value-start:32px;--board-value-padding:15px;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column:has(> .r135-toggle) {--board-value-start:64px;--board-value-padding:5px;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column:has(> .board-item-open) {--board-value-end:56px;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column > :is(button.board-full-cell-trigger[data-column-key="record"],form[data-inline-cell-form][data-column-key="record"]) {
+  inset:0 var(--board-value-end) 0 var(--board-value-start)!important;
+  width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column > button.board-full-cell-trigger[data-column-key="record"] {
+  justify-content:flex-start!important;text-align:left!important;
+  padding-inline:var(--board-value-padding) 9px!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] {
+  align-items:stretch!important;justify-content:center!important;gap:0!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > :is(input:not([type="hidden"]):not([type="checkbox"]),textarea,select,.board-cell-text-anchor,.board-cell-choice-anchor) {
+  box-sizing:border-box!important;flex:1 1 auto;min-height:0!important;height:100%!important;
+  max-height:none!important;min-width:0!important;width:100%!important;margin:0!important;
+  border-radius:0!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > .board-cell-text-anchor > input {
+  height:100%!important;min-height:0!important;max-height:none!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column > form[data-inline-cell-form][data-column-key="record"] > input {
+  padding-inline:var(--board-value-padding) 9px!important;text-align:left!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > .board-cell-choice-anchor {
+  display:flex;align-items:stretch;box-shadow:inset 0 0 0 1px var(--mb-active,#0073ea);
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > .board-cell-choice-anchor > .board-cell-choice-current {
+  box-sizing:border-box;align-items:center;min-width:0;width:100%;padding-inline:12px;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > .board-inline-boolean {
+  display:flex;align-items:center;justify-content:center;height:100%;
+}
+
 /* CP-BOARD-UPDATES-01A: item discussions use the ordinary Board palette.
    Keep the existing 56px message slot and title editor geometry unchanged. */
 #app .board-item-open:has(.bu-row-count){position:relative;}
