@@ -1,10 +1,10 @@
 import "./board-update-rich.css";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Extension, Mark, type JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { Bold, Italic, Underline, Strikethrough, Heading2, List, ListOrdered, ListChecks, Quote, Code2, Link2, Minus, Undo2, Redo2, type LucideIcon } from "lucide-react";
+import { Bold, Italic, Underline, Strikethrough, Heading2, List, ListOrdered, ListChecks, Quote, Code2, Link2, Minus, Undo2, Redo2, SmilePlus, type LucideIcon } from "lucide-react";
 import { BOARD_UPDATE_COLORS, normalizeBoardUpdateDocument, type BoardUpdateDocument } from "./board-update-document";
 
 const textColor = Mark.create({
@@ -33,6 +33,7 @@ export type BoardUpdateRichEditorProps = {
   initialDocument?: JSONContent;
   disabled: boolean;
   autoFocus?: boolean;
+  replyMode?: boolean;
   onMentionTrigger?:()=>void;
   onChange(value: BoardUpdateDocument | null, feedback: string): void;
   onRequestLink?: (apply: (href: string) => boolean) => void;
@@ -40,7 +41,8 @@ export type BoardUpdateRichEditorProps = {
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 /** Mount only when the signed Updates drawer asks for its composer. */
-export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, onMentionTrigger, onChange, onRequestLink }: BoardUpdateRichEditorProps) {
+export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, onMentionTrigger, onChange, onRequestLink }: BoardUpdateRichEditorProps) {
+  const [emojiOpen,setEmojiOpen]=useState(false);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: false } }),
@@ -50,7 +52,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, on
     editable: !disabled,
     autofocus: autoFocus ? "end" : false,
     editorProps: {
-      attributes: { role: "textbox", "aria-label": "Write a formatted update", "aria-multiline": "true" },
+      attributes: { role: "textbox", "aria-label": replyMode ? "Write a formatted reply" : "Write a formatted update", "aria-multiline": "true" },
       handleTextInput(view,from,to,text){
         if(!onMentionTrigger||text!=="@"||from!==to)return false;
         const position=view.state.doc.resolve(from);
@@ -118,6 +120,8 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, on
         chain().updateAttributes("paragraph", { textAlign }).updateAttributes("heading", { textAlign }).run();
       }}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option></select></label>
     </div>
+    {replyMode&&<div className="bu-reply-emoji"><button type="button" className="bu-secondary" disabled={disabled} aria-expanded={emojiOpen} onClick={()=>setEmojiOpen(v=>!v)}><SmilePlus size={16}/> Emoji</button>
+      {emojiOpen&&<div role="group" aria-label="Reply emojis">{["😀","👍","❤️","🎉","🙏","✅","😊","👀"].map(emoji=><button className="bu-secondary" type="button" key={emoji} disabled={disabled} onClick={()=>{chain().insertContent(emoji).run();setEmojiOpen(false);}}>{emoji}</button>)}</div>}</div>}
     <EditorContent editor={editor} className="bu-rich-surface"/>
   </div>;
 }

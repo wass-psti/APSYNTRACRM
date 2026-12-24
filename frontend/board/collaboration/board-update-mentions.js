@@ -52,7 +52,9 @@ export async function postBoardMentionReply(api,boardId,itemId,id,requestId,body
 }
 export async function loadBoardMentionTarget(api,boardId,itemId,id,notificationId){
  if(!updateId(id)||!validUuid(notificationId))throw invalid();
- const raw=await api.rpc('wm_board_update_mention_target_v1',{...scope(boardId,itemId),p_update_id:id,p_notification_id:notificationId});
+ let raw;const args={...scope(boardId,itemId),p_update_id:id,p_notification_id:notificationId};
+ try{raw=await api.rpc('wm_board_update_mention_target_v2',args);}
+ catch(e){if(!missing(e))throw e;raw=await api.rpc('wm_board_update_mention_target_v1',args);}
  const row=normalizeFileUpdateRow(raw,boardId,itemId);if(row.id!==id)throw invalid();
- return {...row,mentions:people(raw.mentions),social:normalizeSocial(raw.social),focusReply:raw.focusReply?{...normalizeUpdateReply(raw.focusReply),mentions:people(raw.focusReply.mentions)}:null};
+ return {...row,mentions:people(raw.mentions),social:normalizeSocial(raw.social),focusReply:raw.focusReply?('richContent' in raw.focusReply?(await import('./board-update-replies.js')).normalizeRichReply(raw.focusReply,boardId,itemId):{...normalizeUpdateReply(raw.focusReply),mentions:people(raw.focusReply.mentions)}):null};
 }

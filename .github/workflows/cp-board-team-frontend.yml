@@ -16,6 +16,8 @@ on:
       - 'supabase/migrations/*_cp_board_updates_03b.sql'
       - 'supabase/migrations/*_cp_board_updates_04.sql'
       - 'supabase/migrations/*_cp_board_updates_05.sql'
+      - 'supabase/migrations/*_cp_board_updates_06.sql'
+      - 'sql/candidates/cp-board-updates-06.sql'
       - 'sql/candidates/cp-board-updates-05.sql'
       - 'sql/tests/board-team-update-files-disposable.sql'
       - 'sql/tests/board-team-rich-updates-disposable.sql'
@@ -51,6 +53,8 @@ on:
       - 'supabase/migrations/*_cp_board_updates_03b.sql'
       - 'supabase/migrations/*_cp_board_updates_04.sql'
       - 'supabase/migrations/*_cp_board_updates_05.sql'
+      - 'supabase/migrations/*_cp_board_updates_06.sql'
+      - 'sql/candidates/cp-board-updates-06.sql'
       - 'sql/candidates/cp-board-updates-05.sql'
       - 'sql/tests/board-team-update-files-disposable.sql'
       - 'sql/tests/board-team-rich-updates-disposable.sql'
@@ -106,7 +110,7 @@ jobs:
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/board-team-updates-browser.mjs
           node --experimental-strip-types --test frontend/tests/board-team-rich-document.test.mjs frontend/tests/board-team-rich-service.test.mjs
           node scripts/board-team-rich-editor-browser.mjs
-          node --test frontend/tests/board-team-update-attachments.test.mjs frontend/tests/board-team-update-files-service.test.mjs frontend/tests/board-team-update-social.test.mjs frontend/tests/board-team-update-mentions.test.mjs frontend/tests/board-team-update-management.test.mjs frontend/tests/board-team-item-workspace.test.mjs frontend/tests/board-team-update-scheduling.test.mjs
+          node --test frontend/tests/board-team-update-attachments.test.mjs frontend/tests/board-team-update-files-service.test.mjs frontend/tests/board-team-update-social.test.mjs frontend/tests/board-team-update-mentions.test.mjs frontend/tests/board-team-update-management.test.mjs frontend/tests/board-team-item-workspace.test.mjs frontend/tests/board-team-update-scheduling.test.mjs frontend/tests/board-team-update-replies.test.mjs
           node scripts/board-team-update-attachments-browser.mjs
 
       - name: Upload synthetic R143E5 visual evidence

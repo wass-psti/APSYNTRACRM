@@ -5044,7 +5044,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-autosave-01-cp-board-updates-02b')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-06')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -12201,7 +12201,20 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     }:undefined,
     postMention:(body,draft,request,ids)=>canEdit()?mentions.postBoardMentionUpdate(db,snapshot.boardId,itemId,request,body,draft,[],ids,snapshot.userId):Promise.reject(new ApiError("Board edit access changed.",403)),
     social:{
-     loadThread:(id,after)=>mentions.loadBoardMentionThread(db,snapshot.boardId,itemId,id,after),
+     loadThread:async(id,after)=>(await import('./board/collaboration/board-update-replies.js')).loadRichReplyThread(db,snapshot.boardId,itemId,id,after),
+     richReply:async(id,request,body,draft,selected,ids,teams,onProgress)=>{
+      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
+      const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current:()=>current()&&canEdit()});
+      try{const staged=await storage.stage(request,selected,onProgress);if(!canEdit())throw new ApiError('Board edit access changed.',403);
+       return await (await import('./board/collaboration/board-update-replies.js')).postRichReply(db,snapshot.boardId,itemId,id,request,body,draft,staged,ids,teams,snapshot.userId);
+      }catch(error){if(!current()&&attachmentScope())try{await cleanupAttachments(request);}catch{}throw error;}
+     },
+     teamDirectory:async query=>{if(!canEdit())throw new ApiError('Board edit access changed.',403);return (await import('./board/collaboration/board-update-replies.js')).findReplyMentionChoices(db,snapshot.boardId,itemId,query);},
+     selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen),cleanupAttachments,
+     previewAttachment:async file=>{if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);
+      const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current});
+      return (await storage.download(file)).blob;
+     },
      reply:(id,request,body,ids)=>canEdit()?(ids?.length?mentions.postBoardMentionReply(db,snapshot.boardId,itemId,id,request,body,ids,snapshot.userId):social.postBoardUpdateReply(db,snapshot.boardId,itemId,id,request,body,snapshot.userId)):Promise.reject(new ApiError("Board edit access changed.",403)),
      mentionDirectory:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError("Board edit access changed.",403)),
      react:(id,reaction)=>canEdit()?social.setBoardUpdateReaction(db,snapshot.boardId,itemId,id,reaction):Promise.reject(new ApiError("Board edit access changed.",403)),
@@ -12244,10 +12257,10 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     prepareRichStyle:()=>{
      if(document.head.querySelector('link[data-board-rich-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-02a',import.meta.url).href;
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-06',import.meta.url).href;
      document.head.append(style);
     },
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-02a'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-06'),
     postRich:async draft=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
      return rich.postBoardUpdateRich(db,snapshot.boardId,itemId,draft);

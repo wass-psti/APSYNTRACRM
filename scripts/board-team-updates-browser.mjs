@@ -28,6 +28,7 @@ let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
 let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
 const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
+let richReplyMode=false,richReplyReceipt=null,richReplyWrites=0,richReplyCommits=0;
 let socialMode=false,threadReads=0,replyWrites=0,replyCommits=0,replyReceipt=null,reactWrites=0,seenBatches=[];
 const summary={replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false};
 let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
@@ -74,6 +75,17 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  if(name==='wm_board_item_updates_page_v5'){
   if(!mentionMode)throw Object.assign(Error('rolling mentions migration'),{code:'PGRST202'});
   reads++;return {boardId,itemId,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,mentionsEnabled:true,canPost:state.edit,hasMore:history.length>50,totalCount:String(history.length),updates:history.slice(0,50).map(row=>({...row,mentions:row.mentions||[],social:row.id===history[0].id?summary:{replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false}}))};
+ }
+ if(name==='wm_board_update_thread_page_v3'){
+  if(!richReplyMode)throw Object.assign(Error('rolling rich reply migration'),{code:'PGRST202'});
+  return {boardId,itemId,updateId:args.p_update_id,replies:richReplyReceipt?[richReplyReceipt.reply]:[],hasMore:false,social:{...summary,replyCount:richReplyReceipt?1:0},richRepliesEnabled:true};
+ }
+ if(name==='wm_board_reply_mention_directory_v1')return {boardId,itemId,people:[mentionPerson],teams:[{id:'99999999-9999-4999-8999-999999999998',label:'Fixture Team'}]};
+ if(name==='wm_board_update_reply_rich_v1'){
+  richReplyWrites++;if(richReplyReceipt){if(richReplyReceipt.request!==args.p_request_id)throw Error('Reply identity changed');return richReplyReceipt.result;}
+  const reply={id:'77777777-7777-4777-8777-777777777779',authorId:actorId,body:args.p_body,createdAt:'2026-12-23T05:00:00Z',richContent:args.p_rich_content,attachments:args.p_files.map((file,index)=>({...file,id:'77777777-7777-4777-8777-77777777777'+(8+index)})),mentions:[mentionPerson],teams:[{id:args.p_teams[0],label:'Fixture Team'}]};
+  const result={boardId,itemId,updateId:args.p_update_id,reply,social:{...summary,replyCount:1}};
+  richReplyReceipt={request:args.p_request_id,reply,result};richReplyCommits++;throw Error('Lost rich reply receipt');
  }
  if(name==='wm_board_update_thread_page_v2')throw Object.assign(Error('rolling mention thread'),{code:'PGRST202'});
  if(name==='wm_board_update_mention_directory_v1'){mentionCalls++;return {boardId,itemId,people:[mentionPerson]};}
@@ -135,7 +147,7 @@ ${countSource}
 ${drawerSource}
 window.fixture={state,scheduleStats:()=>({scheduleCalls,scheduleCommits,feedReads}),workspaceReads:()=>workspaceReads,counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
- allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+ allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},richReplies:()=>{richReplyMode=true;mentionMode=true;},richReplyStats:()=>({richReplyWrites,richReplyCommits}),mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;window.activationTitle=document.querySelector('#board-updates-title')?.textContent;window.activationLoading=document.querySelector('.board-updates-drawer [role=status]')?.textContent;});
 `;
@@ -326,6 +338,35 @@ try{
   console.log('BOARD_WORKSPACE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,fileBytes:true,lazyRead:true,sharedSnapshot:true,preservedDraft:true}));
   console.log('BOARD_SOCIAL_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneReplyOnReplay:true,reaction:true,seenBatched:true}));
   await dialog.getByRole('button',{name:'Close item updates'}).click();
+  await page.evaluate(()=>window.fixture.richReplies());
+  await trigger.click();const richReplyCard=dialog.locator('.bu-card').first();
+  await richReplyCard.getByLabel('Show replies').click();
+  await richReplyCard.getByRole('button',{name:'Format reply'}).click();
+  const richReplyInput=richReplyCard.getByRole('textbox',{name:'Write a formatted reply'});
+  await richReplyInput.waitFor();await richReplyCard.getByRole('button',{name:'Bold',exact:true}).click();await richReplyInput.pressSequentially('Rich reply proof');
+  await richReplyCard.getByRole('button',{name:'Emoji',exact:true}).click();
+  await richReplyCard.getByRole('group',{name:'Reply emojis'}).getByRole('button',{name:'😀',exact:true}).click();
+  await richReplyCard.getByRole('button',{name:'Mention someone'}).click();
+  await richReplyCard.getByRole('button',{name:'@Fixture Team (team)'}).click();
+  const replyProof=Buffer.from('reply proof');
+  const replyImage=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=','base64');
+  await richReplyCard.locator('input[type=file]').setInputFiles([{name:'reply-proof.txt',mimeType:'text/plain',buffer:replyProof},{name:'reply-image.png',mimeType:'image/png',buffer:replyImage}]);
+  await richReplyCard.getByRole('button',{name:'Reply',exact:true}).click();
+  await richReplyCard.getByText(/Reply not confirmed/).waitFor();
+  await richReplyCard.getByRole('button',{name:'Retry same reply'}).click();
+  await richReplyCard.getByText('Reply posted.',{exact:true}).waitFor();
+  assert.match(await richReplyCard.locator('.bu-rich-content strong').last().innerText(),/Rich reply proof/);
+  await richReplyCard.getByText(/😀/).first().waitFor();
+  await richReplyCard.getByRole('button',{name:'Preview reply-image.png'}).click();
+  const previewImage=richReplyCard.getByRole('img',{name:'reply-image.png'});await previewImage.waitFor();
+  await previewImage.evaluate(img=>img.decode());
+  const richReplyDownload=page.waitForEvent('download');await richReplyCard.getByRole('button',{name:'Download reply-proof.txt'}).click();
+  assert.deepEqual(await readFile(await (await richReplyDownload).path()),replyProof);
+  assert.deepEqual(await page.evaluate(()=>window.fixture.richReplyStats()),{richReplyWrites:2,richReplyCommits:1});
+  assert.ok(await richReplyCard.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+  console.log('BOARD_RICH_REPLY_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneReplyOnReplay:true,teamMention:true,byteExact:true,imagePreview:true,emoji:true}));
+  await dialog.getByRole('button',{name:'Close item updates'}).click();
+
   await page.evaluate(()=>window.fixture.mentions());
   await trigger.click();await dialog.getByRole('form',{name:'New update'}).getByRole('button',{name:'Mention someone'}).waitFor();
   assert.equal((await page.evaluate(()=>window.fixture.mentionStats())).mentionCalls,0);
