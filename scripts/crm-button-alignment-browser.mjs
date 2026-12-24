@@ -89,7 +89,7 @@ const panes = [
     group: ".tt-log-flat-stats",
     controls: "#tt-log-period, #tt-log-from, #tt-log-to, .tt-log-date-clear, .tt-log-filter-trigger",
     count: 5,
-    topPair: ["#tt-log-to", ".tt-log-date-clear"],
+    topPair: ["#tt-log-from", "#tt-log-to"],
   },
   ...[".dda-date-nav > .dda-segmented", ".dda-group-toggle"].map((group) => ({
     name: "Task Traceability " + group,
