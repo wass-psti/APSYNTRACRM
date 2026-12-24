@@ -8,7 +8,9 @@ trap cleanup EXIT INT TERM
 docker run -d --rm --name "$NAME" -e POSTGRES_PASSWORD=disposable postgres:17 >/dev/null
 ready=false
 for _ in $(seq 1 60); do
- if docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1; then ready=true;break;fi
+ # The image starts a temporary Unix-socket-only server during initialization.
+ # Wait for the final PostgreSQL listener, not the transient bootstrap server.
+ if docker exec "$NAME" pg_isready -h 127.0.0.1 -p 5432 -U postgres >/dev/null 2>&1; then ready=true;break;fi
  sleep 1
 done
 if [[ "$ready" != true ]];then echo "Disposable PostgreSQL did not become ready." >&2;exit 1;fi
