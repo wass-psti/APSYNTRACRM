@@ -44,7 +44,45 @@ try{
    await page.locator('#preview').getByText('Inspect attachment',{exact:true}).waitFor();
    assert.equal(await page.locator('#preview input[type=checkbox]').count(),1);
    assert.equal(await page.locator('#feedback').innerText(),'');
+   // Fresh plain paragraph: insert at caret, resize with real pointer input,
+   // keep image identity during movement and render the resulting layout.
+   await page.reload();await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await editor.fill('BeforeAfter');
+   const cursor=await editor.evaluate(el=>{const text=el.querySelector('p').firstChild,range=document.createRange();range.setStart(text,6);range.collapse(true);const rect=range.getBoundingClientRect();return {x:rect.x,y:rect.y+rect.height/2};});
+   await page.mouse.click(cursor.x,cursor.y);
+   await page.waitForFunction(()=>window.getSelection()?.anchorOffset===6);
+   const imageBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=','base64');
+   await page.getByLabel('Choose inline images').setInputFiles({name:'inline-proof.png',mimeType:'image/png',buffer:imageBytes});
+   const image=editor.locator('.bu-inline-image-editor');await image.locator('img').waitFor();
+   const readDraft=async()=>JSON.parse(await page.locator('#draft').innerText());
+   let layout=await readDraft();assert.equal(layout.plainText,'Before[Image]After');
+   const key=layout.document.content[0].content.find(n=>n.type==='attachmentImage').attrs.fileKey;
+   await page.getByRole('button',{name:'Shrink inline image'}).click();
+   assert.equal(await image.evaluate(el=>el.style.width),'65%');
+   const handle=image.getByRole('button',{name:'Drag to resize inline image'}),box=await handle.boundingBox();
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
+   await page.mouse.move(box.x+box.width/2+30,box.y+box.height/2,{steps:4});await page.mouse.up();
+   layout=await readDraft();const resized=layout.document.content[0].content.find(n=>n.type==='attachmentImage').attrs.width;
+   assert.ok(resized>65&&resized<=100);
+   await page.getByRole('button',{name:'Move image earlier'}).click();
+   await page.waitForFunction(()=>JSON.parse(document.querySelector('#draft').textContent).plainText==='Befor[Image]eAfter');
+   layout=await readDraft();
+   assert.equal(layout.document.content[0].content.find(n=>n.type==='attachmentImage').attrs.fileKey,key);
+   await page.getByRole('button',{name:'Move image later'}).click();
+   await page.waitForFunction(()=>JSON.parse(document.querySelector('#draft').textContent).plainText==='Before[Image]After');
+   if(width===1440){
+    const grip=editor.locator('[data-drag-handle]');await grip.scrollIntoViewIfNeeded();const source=await grip.boundingBox();
+    const target=await editor.evaluate(el=>{const p=el.querySelector('p'),text=p.lastChild,range=document.createRange();range.setStart(text,text.textContent.length);range.collapse(true);const r=range.getBoundingClientRect();return {x:r.x,y:r.y+r.height/2};});
+    await page.mouse.move(source.x+source.width/2,source.y+source.height/2);await page.mouse.down();await editor.locator('.is-moving').waitFor({timeout:5000});
+    await page.mouse.move(target.x,target.y,{steps:12});await page.mouse.move(target.x,target.y,{steps:2});await page.mouse.up();
+    await page.waitForFunction(()=>JSON.parse(document.querySelector('#draft').textContent).plainText==='BeforeAfter[Image]',{},{timeout:7000}).catch(async error=>{console.log('Drag debug',source,target,await readDraft());throw error;});
+    assert.equal((await readDraft()).document.content[0].content.find(n=>n.type==='attachmentImage').attrs.fileKey,key);
+   }
+   await page.locator('#preview .bu-inline-image').scrollIntoViewIfNeeded();
+   await page.locator('#preview img[alt="inline-proof.png"]').waitFor();
+   assert.equal(await page.locator('#feedback').innerText(),'');
    assert.deepEqual(errors,[]);
+   console.log('BOARD_INLINE_IMAGE_EDITOR_BROWSER_PASS '+JSON.stringify({width,theme,caret:true,pointerResize:true,reposition:true,pointerDrag:width===1440,identity:true}));
    console.log('BOARD_RICH_EDITOR_BROWSER_PASS '+JSON.stringify({width,theme,formatted:true,escapedText:true,checklist:true}));
    await page.close();
   }

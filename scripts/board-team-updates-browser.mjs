@@ -83,7 +83,7 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  if(name==='wm_board_reply_mention_directory_v1')return {boardId,itemId,people:[mentionPerson],teams:[{id:'99999999-9999-4999-8999-999999999998',label:'Fixture Team'}]};
  if(name==='wm_board_update_reply_rich_v1'){
   richReplyWrites++;if(richReplyReceipt){if(richReplyReceipt.request!==args.p_request_id)throw Error('Reply identity changed');return richReplyReceipt.result;}
-  const reply={id:'77777777-7777-4777-8777-777777777779',authorId:actorId,body:args.p_body,createdAt:'2026-12-23T05:00:00Z',richContent:args.p_rich_content,attachments:args.p_files.map((file,index)=>({...file,id:'77777777-7777-4777-8777-77777777777'+(8+index)})),mentions:[mentionPerson],teams:[{id:args.p_teams[0],label:'Fixture Team'}]};
+  const reply={id:'77777777-7777-4777-8777-777777777779',authorId:actorId,body:args.p_body,createdAt:'2026-12-23T05:00:00Z',richContent:args.p_rich_content,attachments:args.p_files.map((file,index)=>({...file,id:'77777777-7777-4777-8777-'+String(8+index).padStart(12,'0')})),mentions:[mentionPerson],teams:[{id:args.p_teams[0],label:'Fixture Team'}]};
   const result={boardId,itemId,updateId:args.p_update_id,reply,social:{...summary,replyCount:1}};
   richReplyReceipt={request:args.p_request_id,reply,result};richReplyCommits++;throw Error('Lost rich reply receipt');
  }
@@ -350,16 +350,26 @@ try{
   await richReplyCard.getByRole('button',{name:'@Fixture Team (team)'}).click();
   const replyProof=Buffer.from('reply proof');
   const replyImage=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=','base64');
-  await richReplyCard.locator('input[type=file]').setInputFiles([{name:'reply-proof.txt',mimeType:'text/plain',buffer:replyProof},{name:'reply-image.png',mimeType:'image/png',buffer:replyImage}]);
+  await richReplyCard.getByLabel('Choose update attachments').setInputFiles([{name:'reply-proof.txt',mimeType:'text/plain',buffer:replyProof},{name:'reply-image.png',mimeType:'image/png',buffer:replyImage}]);
+  await richReplyInput.press('End');
+  await richReplyCard.getByLabel('Choose inline images').setInputFiles({name:'inline-proof.png',mimeType:'image/png',buffer:replyImage});
+  await richReplyCard.locator('.bu-inline-image-editor img').waitFor();
+  await richReplyCard.getByRole('button',{name:'Shrink inline image'}).click();
+  assert.equal(await richReplyCard.locator('.bu-inline-image-editor').evaluate(el=>el.style.width),'65%');
+  await richReplyCard.getByRole('button',{name:'Move image earlier'}).click();
   await richReplyCard.getByRole('button',{name:'Reply',exact:true}).click();
   await richReplyCard.getByText(/Reply not confirmed/).waitFor();
   await richReplyCard.getByRole('button',{name:'Retry same reply'}).click();
   await richReplyCard.getByText('Reply posted.',{exact:true}).waitFor();
-  assert.match(await richReplyCard.locator('.bu-rich-content strong').last().innerText(),/Rich reply proof/);
+  assert.ok((await richReplyCard.locator('.bu-rich-content strong').allTextContents()).join('').includes('Rich reply proof'));
   await richReplyCard.getByText(/😀/).first().waitFor();
   await richReplyCard.getByRole('button',{name:'Preview reply-image.png'}).click();
   const previewImage=richReplyCard.getByRole('img',{name:'reply-image.png'});await previewImage.waitFor();
   await previewImage.evaluate(img=>img.decode());
+  await richReplyCard.locator('.bu-rich-content .bu-inline-image').scrollIntoViewIfNeeded();
+  const inlineImage=richReplyCard.locator('.bu-rich-content .bu-inline-image img');await inlineImage.waitFor();await inlineImage.evaluate(img=>img.decode());
+  assert.equal(await inlineImage.locator('..').evaluate(el=>el.style.width),'65%');
+  const inlineDownload=page.waitForEvent('download');await richReplyCard.getByRole('button',{name:'Download inline-proof.png'}).click();assert.deepEqual(await readFile(await (await inlineDownload).path()),replyImage);
   const richReplyDownload=page.waitForEvent('download');await richReplyCard.getByRole('button',{name:'Download reply-proof.txt'}).click();
   assert.deepEqual(await readFile(await (await richReplyDownload).path()),replyProof);
   assert.deepEqual(await page.evaluate(()=>window.fixture.richReplyStats()),{richReplyWrites:2,richReplyCommits:1});

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Activity, ArrowUpRight, Files, Maximize2, Minimize2, MessageCircle, Send, TextCursorInput, X } from "lucide-react";
 
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
+import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
+import {inlineImageKeys} from "./board-update-document";
 import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
@@ -92,6 +94,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [formatMode, setFormatMode] = useState(false);
   const [richDraft, setRichDraft] = useState<BoardUpdateDocument | null>(null);
   const [selectedFiles,setSelectedFiles]=useState<SelectedUpdateFile[]>([]);
+  const selectedRef=useRef(selectedFiles);selectedRef.current=selectedFiles;
   const [attachmentError,setAttachmentError]=useState("");
   const [attachmentCleanupBusy,setAttachmentCleanupBusy]=useState(false);
   const [uploadProgress,setUploadProgress]=useState<{done:number;total:number}|undefined>(undefined);
@@ -178,19 +181,21 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   useEffect(()=>()=>{if(requestId.current&&stagedMayExist.current&&!inFlight.current)
     void props.cleanupAttachments(requestId.current).catch(()=>{/* Pending objects remain scoped for later reconciliation. */});
   },[props]);
-  function chooseAttachments(chosen:File[]){
-    if(!canPost||busy||uncertain||scheduleLocked||attachmentCleanupBusy)return;
+  function chooseAttachments(chosen:File[]):SelectedUpdateFile[]{
+    if(!canPost||composerLocked.current||attachmentCleanupBusy)return [];
     setAttachmentError("");
     try {
-      const combined=[...selectedFiles,...props.selectAttachments(chosen)];
+      const added=props.selectAttachments(chosen);
+      const combined=[...selectedRef.current,...added];
       if(combined.length>20)throw new Error("Choose up to 20 files for this update.");
       if(!requestId.current)requestId.current=crypto.randomUUID();
-      setSelectedFiles(combined);
-    }catch(error){setAttachmentError(error instanceof Error?error.message:"Files could not be selected.");}
+      selectedRef.current=combined;setSelectedFiles(combined);return added;
+    }catch(error){setAttachmentError(error instanceof Error?error.message:"Files could not be selected.");return [];}
   }
   async function removeAttachment(id:string){
     if(busy||uncertain||scheduleLocked||attachmentCleanupBusy)return;
     setAttachmentError("");
+    if(inlineImageKeys(richDraft?.document).includes(id)){setAttachmentError("Remove the inline image in the editor before removing the file.");return;}
     if(requestId.current&&stagedMayExist.current){
       if(!safeToClean.current)return;
       setAttachmentCleanupBusy(true);
@@ -212,6 +217,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       richHost.current=module.mountBoardUpdateRichEditor(richContainer.current,{
         initialDocument: initialRichDocument.current,
         autoFocus: true,
+        onInsertImages:snapshot?.attachmentsEnabled?(files)=>chooseAttachments(files).map(file=>({fileKey:file.id,width:75,alt:file.fileName} as InlineImageAttrs)):undefined,
+        resolveInlineImage:key=>inlineMediaDraft(selectedRef.current,key),
         onMentionTrigger: snapshot?.mentionsEnabled?()=>setMentionTrigger(n=>n+1):undefined,
         disabled: composerLocked.current,
         onChange: (value,reason)=>{if (!current || !props.current())return;setRichDraft(value);setRichError(reason);if(value||!reason)setDraft(value?.plainText??"");},
@@ -471,12 +478,12 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
               <ol className="bu-feed">{visibleEntries.map(entry => {
                 const name = props.authorNames[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
                 const when = new Date(entry.createdAt);
-                const content=entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body}
+                const content=entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)}
                     toggle={canPost&&!busy&&!historyBusy&&!managementBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
                     : <p className="bu-body">{entry.body}</p>;
                 return <li className={"bu-card"+(focusEntry?.id===entry.id?" bu-mention-focus":"")} key={entry.id}>
                   <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time>{entry.updatedAt&&Date.parse(entry.updatedAt)>Date.parse(entry.createdAt)&&<small className="bu-updated-label" title={dateTime.format(new Date(entry.updatedAt))}>Updated</small>}</div></div>
-                  {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} onReceipt={applyManagement}>{content}</BoardUpdateManagement>:content}
+                  {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)} onReceipt={applyManagement}>{content}</BoardUpdateManagement>:content}
                   <MentionLabels people={entry.mentions}/>
                   {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
                   {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={props.authorNames} actorId={props.actorId} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}

@@ -13,13 +13,15 @@ export type ManagementCallbacks={
  link:(id:string)=>string;
 };
 type RichHost={setDisabled(disabled:boolean):void;dispose():void};
+import type {InlineImageResolver} from "./BoardInlineImageDisplay";
 type Props={
  entry:UpdateEntry; callbacks:ManagementCallbacks;current:()=>boolean;canEdit:boolean;locked:boolean;
  loadRichEditor:()=>Promise<{mountBoardUpdateRichEditor:(container:HTMLElement,options:BoardUpdateRichEditorProps)=>RichHost}>;
+ resolveImage?:InlineImageResolver;
  onReceipt:(result:ManagementReceipt,action:ManagementAction)=>void;
  children:ReactNode;
 };
-export function BoardUpdateManagement({entry,callbacks,current,canEdit,locked,loadRichEditor,onReceipt,children}:Props){
+export function BoardUpdateManagement({entry,callbacks,current,canEdit,locked,loadRichEditor,resolveImage,onReceipt,children}:Props){
  const state=entry.management!;
  const [menu,setMenu]=useState(false),[mode,setMode]=useState<"edit"|"delete"|null>(null);
  const [draft,setDraft]=useState(entry.body),[rich,setRich]=useState<BoardUpdateDocument|null>(null);
@@ -42,7 +44,7 @@ export function BoardUpdateManagement({entry,callbacks,current,canEdit,locked,lo
   void loadRichEditor().then(module=>{
    if(!active||!alive()||!container.current)return;
    host.current=module.mountBoardUpdateRichEditor(container.current,{
-    initialDocument:editBase.current.richContent!.document,disabled:inFlight.current,
+    initialDocument:editBase.current.richContent!.document,disabled:inFlight.current,resolveInlineImage:resolveImage,
     onChange:(value,error)=>{if(active&&alive()){setRich(value);setRichError(error);}},
     onRequestLink:apply=>{setLinkApply(()=>apply);setLinkUrl("");}
    });setRichLoading(false);

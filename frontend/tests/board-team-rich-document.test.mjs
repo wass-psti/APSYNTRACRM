@@ -39,3 +39,21 @@ test('5000 Unicode code points allowed, 5001 rejected, blank and huge document r
  assert.throws(()=>normalize(doc(...Array.from({length:1501},()=>paragraph(text('x'))))));
  assert.throws(()=>normalize(doc(paragraph(...Array.from({length:50},()=>text('x',[{type:'link',attrs:{href:'https://example.com/'+ 'a'.repeat(1900)}}]))))));
 });
+
+test('inline image is an ordered private attachment reference, never an external URL',()=>{
+ const key='12345678-1234-4234-8234-123456789abc';
+ const image={type:'attachmentImage',attrs:{fileKey:key,width:65,alt:'Evidence.png'}};
+ const value=normalize(doc(paragraph(text('Before'),image,text('After'))));
+ assert.equal(value.plainText,'Before[Image]After');
+ assert.deepEqual(value.document.content[0].content[1],image);
+ assert.equal(normalize(doc(paragraph(image))).plainText,'[Image]');
+ for(const bad of [
+  {...image,attrs:{...image.attrs,src:'https://example.com/image.png'}},
+  {...image,attrs:{...image.attrs,width:101}},
+  {...image,attrs:{...image.attrs,width:25.5}},
+  {...image,attrs:{...image.attrs,fileKey:'blob:abc'}},
+  {...image,attrs:{...image.attrs,alt:'Bad\nname'}},
+ ]) assert.throws(()=>normalize(doc(paragraph(bad))));
+ assert.throws(()=>normalize(doc(paragraph(image,image))));
+ assert.throws(()=>normalize(doc({type:'codeBlock',content:[image]})));
+});
