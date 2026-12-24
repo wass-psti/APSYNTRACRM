@@ -36,3 +36,14 @@ html[data-aps-monday-theme=dark] :is(.bu-rich-content,.bu-rich-surface) [data-bu
 .bu-rich-link{display:flex;flex-wrap:wrap;align-items:end;gap:6px}
 .bu-rich-link label{display:grid;gap:4px;flex:1;min-width:140px;font-size:12px}
 .bu-rich-link input{width:100%;min-width:0;border:1px solid var(--bu-line,#dce1eb);border-radius:5px;padding:8px;background:var(--bu-bg,#fff);color:var(--bu-ink,#253047)}
+
+/* M6B: inline attachment references render inside the document in reading order. */
+.bu-inline-image{display:inline-block;position:relative;vertical-align:middle;max-width:100%;margin:4px 2px;box-sizing:border-box;overflow-wrap:anywhere}
+.bu-inline-image img{display:block;width:100%;height:auto;max-width:100%;border-radius:5px;object-fit:contain}
+.bu-inline-image-placeholder{display:flex;align-items:center;gap:6px;min-height:2rem;padding:6px;border:1px solid var(--bu-line,#dce1eb);border-radius:5px;color:var(--bu-muted,#596478);font-size:12px}
+.bu-inline-image-editor.is-selected{outline:2px solid var(--bu-accent,#4055b4)}
+.bu-inline-image-tools{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding:3px;background:var(--bu-surface,#f7f8fc);border:1px solid var(--bu-line,#dce1eb);font-size:11px;color:var(--bu-ink,#253047)}
+.bu-inline-image-tools button,.bu-inline-grip{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;border:0;background:transparent;color:inherit;cursor:pointer}
+.bu-inline-grip{cursor:grab;touch-action:none}
+.bu-inline-resize{touch-action:none;cursor:ew-resize!important}
+.bu-inline-image-tools button:focus-visible{outline:2px solid var(--bu-accent,#4055b4)}

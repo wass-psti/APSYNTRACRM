@@ -2,9 +2,10 @@ import {useEffect,useRef,useState} from "react";
 import {Eye,MessageCircle,SmilePlus,ThumbsUp,Heart,PartyPopper,HandHeart,Lightbulb,Send,Type} from "lucide-react";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
+import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
 import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
-import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
+import {normalizeBoardUpdateDocument,inlineImageKeys,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
 type RichHost={setDisabled(value:boolean):void;dispose():void};
 type RichLoader=()=>Promise<{mountBoardUpdateRichEditor(container:HTMLElement,props:BoardUpdateRichEditorProps):RichHost}>;
 export type Reaction="like"|"love"|"celebrate"|"support"|"insightful"|"eyes";
@@ -42,9 +43,9 @@ function ReplyContent({row,download,preview,current}:{row:UpdateReply;download:(
   }catch{if(mounted.current&&current())setError("Image could not be verified. Retry or download the file.");}
   finally{if(mounted.current&&current())setBusy(false);}
  }
- return <>{row.richContent?<BoardUpdateRichContent document={row.richContent.document} body={row.body}/>:<p>{row.body}</p>}<MentionLabels people={row.teams?.map(team=>({...team,kind:"team"}))}/><MentionLabels people={row.mentions}/>
+ return <>{row.richContent?<BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,preview)}/>:<p>{row.body}</p>}<MentionLabels people={row.teams?.map(team=>({...team,kind:"team"}))}/><MentionLabels people={row.mentions}/>
   {!!row.attachments?.length&&<><BoardUpdateAttachmentList files={row.attachments} onDownload={download}/>
-   {preview&&row.attachments.filter(file=>["image/png","image/jpeg","image/webp","image/gif"].includes(file.mimeType)).map(file=><div className="bu-reply-image" key={file.id}>
+   {preview&&row.attachments.filter(file=>["image/png","image/jpeg","image/webp","image/gif"].includes(file.mimeType)&&!inlineImageKeys(row.richContent?.document).some(key=>file.storagePath.endsWith("-"+key))).map(file=><div className="bu-reply-image" key={file.id}>
     {image?.id===file.id?<img src={image.url} alt={file.fileName} onError={()=>{setError("This image could not be displayed.");setImage(null);}}/>:<button className="bu-secondary" type="button" disabled={busy} onClick={()=>void show(file)}>Preview {file.fileName}</button>}
    </div>)}{error&&<p role="status">{error}</p>}</>}
  </>;
@@ -59,6 +60,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
  const [draft,setDraft]=useState(""),[feedback,setFeedback]=useState(""),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[reacting,setReacting]=useState(false),[uncertain,setUncertain]=useState(false);
  const [formatMode,setFormatMode]=useState(false),[richDraft,setRichDraft]=useState<BoardUpdateDocument|null>(null),[richError,setRichError]=useState(""),[richLoading,setRichLoading]=useState(false);
  const [selectedFiles,setSelectedFiles]=useState<SelectedUpdateFile[]>([]),[progress,setProgress]=useState<{done:number;total:number}|undefined>(undefined),[emojiOpen,setEmojiOpen]=useState(false);
+ const selectedRef=useRef(selectedFiles);selectedRef.current=selectedFiles;
  const [linkApply,setLinkApply]=useState<((href:string)=>boolean)|null>(null),[linkUrl,setLinkUrl]=useState("");
  const richContainer=useRef<HTMLDivElement>(null),richHost=useRef<RichHost|null>(null),initialDocument=useRef<BoardUpdateNode|undefined>(undefined),staged=useRef(false);
  const write=useRef(false),read=useRef(false),reactWrite=useRef(false),request=useRef<string|null>(null),mounted=useRef(true);
@@ -66,6 +68,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
  const alive=()=>mounted.current&&current();
  const richEnabled=page?.richRepliesEnabled===true&&!!callbacks.richReply;
  const locked=busy||uncertain;
+ const lockedRef=useRef(locked);lockedRef.current=locked;
  const validReply=(formatMode?!!richDraft&&!richError&&!richLoading:!!draft.trim()&&Array.from(draft.trim()).length<=5000)||(!richError&&!richLoading&&!draft.trim()&&selectedFiles.length>0);
  // Load the same rich editor only on request. Keep drafts during thread collapse.
  useEffect(()=>{
@@ -74,6 +77,8 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
   void loadRichEditor().then(module=>{
     if(!active||!alive()||!richContainer.current)return;
     richHost.current=module.mountBoardUpdateRichEditor(richContainer.current,{initialDocument:initialDocument.current,disabled:locked,autoFocus:true,replyMode:true,
+      onInsertImages:richEnabled?files=>chooseFiles(files).map(file=>({fileKey:file.id,width:75,alt:file.fileName} as InlineImageAttrs)):undefined,
+      resolveInlineImage:key=>inlineMediaDraft(selectedRef.current,key),
       onMentionTrigger:callbacks.mentionDirectory?()=>setMentionTrigger(n=>n+1):undefined,
       onChange:(value,reason)=>{if(active&&alive()){setRichDraft(value);setRichError(reason);if(value||!reason)setDraft(value?.plainText??"");}},
       onRequestLink:apply=>{setLinkUrl("");setLinkApply(()=>apply);}});
@@ -83,10 +88,10 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
  },[open,formatMode,canPost,loadRichEditor]);
  useEffect(()=>richHost.current?.setDisabled(locked||!canPost),[locked,canPost]);
  useEffect(()=>()=>{if(staged.current&&request.current&&!write.current)void callbacks.cleanupAttachments?.(request.current).catch(()=>{});},[]);
- function chooseFiles(files:File[]){
-  if(!richEnabled||locked||!callbacks.selectAttachments)return;
-  try{const next=[...selectedFiles,...callbacks.selectAttachments(files)];if(next.length>20)throw Error("Choose up to 20 files.");setSelectedFiles(next);}
-  catch(error){setFeedback(error instanceof Error?error.message:"Files could not be selected.");}
+ function chooseFiles(files:File[]):SelectedUpdateFile[]{
+  if(!richEnabled||lockedRef.current||!callbacks.selectAttachments)return [];
+  try{const added=callbacks.selectAttachments(files),next=[...selectedRef.current,...added];if(next.length>20)throw Error("Choose up to 20 files.");selectedRef.current=next;setSelectedFiles(next);return added;}
+  catch(error){setFeedback(error instanceof Error?error.message:"Files could not be selected.");return [];}
  }
  function enableFormatting(){
   const paragraphs=draft.split("\n").map(text=>({type:"paragraph",...(text?{content:[{type:"text",text}]}:{})}));
@@ -155,7 +160,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
    {page&&!page.replies.length&&<p className="bu-view-only">No replies yet.</p>}
    {page?.hasMore&&<button className="bu-secondary" type="button" disabled={loading||busy} onClick={()=>void load(true)}>Load more replies</button>}
    {!page&&!loading&&<button className="bu-secondary" type="button" onClick={()=>void load()}>Load replies</button>}
-   {canPost&&<form className="bu-reply-composer" onSubmit={submit} onPaste={event=>{const files=Array.from(event.clipboardData.files);if(richEnabled&&files.length){event.preventDefault();chooseFiles(files);}}}>
+   {canPost&&<form className="bu-reply-composer" onSubmit={submit} onPaste={event=>{const files=Array.from(event.clipboardData.files);if(!event.defaultPrevented&&!formatMode&&richEnabled&&files.length){event.preventDefault();chooseFiles(files);}}}>
     {formatMode?<div ref={richContainer} className="bu-reply-rich-host"/>:<>
 
     <label className="bu-sr" htmlFor={"bu-reply-"+id}>Write a reply</label>
@@ -164,7 +169,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
     {richEnabled&&!formatMode&&<div className="bu-reply-tools"><button className="bu-secondary" type="button" disabled={locked} onClick={enableFormatting}><Type size={16}/> Format reply</button><button className="bu-secondary" type="button" aria-expanded={emojiOpen} disabled={locked} onClick={()=>setEmojiOpen(v=>!v)}><SmilePlus size={16}/> Emoji</button>
       {emojiOpen&&<div role="group" aria-label="Reply emojis">{["😀","👍","❤️","🎉","🙏","✅","😊","👀"].map(emoji=><button className="bu-secondary" type="button" disabled={locked} key={emoji} onClick={()=>{setDraft(value=>value+emoji);setEmojiOpen(false);}}>{emoji}</button>)}</div>}</div>}
     {linkApply&&<div className="bu-reply-tools"><input aria-label="Reply link URL" value={linkUrl} onChange={e=>setLinkUrl(e.target.value)} disabled={locked}/><button className="bu-secondary" type="button" disabled={locked} onClick={()=>{if(linkApply(linkUrl)){setLinkApply(null);}else setFeedback("Enter a valid link.");}}>Add link</button><button className="bu-secondary" type="button" onClick={()=>setLinkApply(null)}>Cancel link</button></div>}
-    {richEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={locked} progress={progress} onChoose={chooseFiles} onRemove={id=>setSelectedFiles(rows=>rows.filter(row=>row.id!==id))}/>}
+    {richEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={locked} progress={progress} onChoose={chooseFiles} onRemove={id=>{if(inlineImageKeys(richDraft?.document).includes(id)){setFeedback("Remove the inline image in the editor before removing the file.");return;}setSelectedFiles(rows=>rows.filter(row=>row.id!==id));}}/>}
     {richError&&<p role="status">{richError}</p>}
     {callbacks.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={richEnabled&&callbacks.teamDirectory?callbacks.teamDirectory:callbacks.mentionDirectory} disabled={busy||uncertain} trigger={mentionTrigger}/>}
     <button className="bu-primary" type="submit" disabled={busy||loading||!validReply}><Send size={15} aria-hidden="true"/>{busy?"Posting…":uncertain?"Retry same reply":"Reply"}</button>

@@ -1,12 +1,14 @@
 import "./board-update-rich.css";
-import { useEffect, useState } from "react";
-import { Extension, Mark, type JSONContent } from "@tiptap/core";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Extension, Mark, type JSONContent, type Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { Bold, Italic, Underline, Strikethrough, Heading2, List, ListOrdered, ListChecks, Quote, Code2, Link2, Minus, Undo2, Redo2, SmilePlus, type LucideIcon } from "lucide-react";
-import { BOARD_UPDATE_COLORS, normalizeBoardUpdateDocument, type BoardUpdateDocument } from "./board-update-document";
+import { Bold, Italic, Underline, Strikethrough, Heading2, List, ListOrdered, ListChecks, Quote, Code2, Link2, Minus, Undo2, Redo2, SmilePlus, ImagePlus, type LucideIcon } from "lucide-react";
+import { BOARD_UPDATE_COLORS, normalizeBoardUpdateDocument, inlineImageKeys, type BoardUpdateDocument } from "./board-update-document";
 
+import {boardInlineImageExtension} from "./BoardInlineImage";
+import {INLINE_IMAGE_TYPES,type InlineImageResolver,type InlineImageAttrs} from "./BoardInlineImageDisplay";
 const textColor = Mark.create({
   name: "textColor",
   addAttributes() { return { color: { default: null, renderHTML: attrs => ({ "data-bu-color": attrs.color }) } }; },
@@ -34,6 +36,8 @@ export type BoardUpdateRichEditorProps = {
   disabled: boolean;
   autoFocus?: boolean;
   replyMode?: boolean;
+  onInsertImages?: (files:File[])=>InlineImageAttrs[];
+  resolveInlineImage?:InlineImageResolver;
   onMentionTrigger?:()=>void;
   onChange(value: BoardUpdateDocument | null, feedback: string): void;
   onRequestLink?: (apply: (href: string) => boolean) => void;
@@ -41,18 +45,46 @@ export type BoardUpdateRichEditorProps = {
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 /** Mount only when the signed Updates drawer asks for its composer. */
-export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, onMentionTrigger, onChange, onRequestLink }: BoardUpdateRichEditorProps) {
+export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, onMentionTrigger, onChange, onRequestLink, onInsertImages, resolveInlineImage }: BoardUpdateRichEditorProps) {
   const [emojiOpen,setEmojiOpen]=useState(false);
+  const imageInput=useRef<HTMLInputElement>(null);
+  const editorRef=useRef<Editor|null>(null);
+  const insertRef=useRef(onInsertImages);insertRef.current=onInsertImages;
+  const resolveRef=useRef(resolveInlineImage);resolveRef.current=resolveInlineImage;
+  const inline=useMemo(()=>boardInlineImageExtension(key=>resolveRef.current?.(key)??null),[]);
+  const insert=(files:File[],position?:number)=>{
+    const editor=editorRef.current;
+    if(!insertRef.current||!editor?.isEditable)return false;
+    const images=files.filter(file=>INLINE_IMAGE_TYPES.includes(file.type));
+    if(!images.length)return false;
+    const nodes=insertRef.current(images).map(attrs=>({type:"attachmentImage",attrs:{...attrs,alt:Array.from(attrs.alt.replace(/[\u0000-\u001f\u007f]/g,"")).slice(0,240).join("")}}));
+    if(nodes.length){
+      const chain=editor.chain().focus();
+      if(position!=null)chain.setTextSelection(position);
+      chain.insertContent(nodes).run();
+    }
+    return true;
+  };
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: false } }),
-      TaskList, TaskItem.configure({ nested: true }), textColor, alignment
+      TaskList, TaskItem.configure({ nested: true }), textColor, alignment, inline
     ],
     content: initialDocument ?? emptyDocument,
     editable: !disabled,
     autofocus: autoFocus ? "end" : false,
     editorProps: {
       attributes: { role: "textbox", "aria-label": replyMode ? "Write a formatted reply" : "Write a formatted update", "aria-multiline": "true" },
+      handlePaste(_view,event){
+        const files=Array.from(event.clipboardData?.files??[]);
+        if(insert(files)){event.preventDefault();return true;}return false;
+      },
+      handleDrop(view,event,_slice,moved){
+        if(moved)return false;
+        const files=Array.from(event.dataTransfer?.files??[]);
+        const pos=view.posAtCoords({left:event.clientX,top:event.clientY})?.pos;
+        if(insert(files,pos)){event.preventDefault();return true;}return false;
+      },
       handleTextInput(view,from,to,text){
         if(!onMentionTrigger||text!=="@"||from!==to)return false;
         const position=view.state.doc.resolve(from);
@@ -62,11 +94,12 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
       }
     },
     onUpdate({ editor: current }) {
-      if (!current.getText().trim()) { onChange(null, ""); return; }
+      if (!current.getText().trim()&&!inlineImageKeys(current.getJSON()).length) { onChange(null, ""); return; }
       try { onChange(normalizeBoardUpdateDocument(current.getJSON()), ""); }
       catch (error) { onChange(null, error instanceof Error ? error.message : "Invalid formatted update."); }
     }
   });
+  editorRef.current=editor;
   useEffect(() => { editor?.setEditable(!disabled); }, [editor, disabled]);
   const active = useEditorState({
     editor,
@@ -107,6 +140,8 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
   });
   return <div className="bu-rich-editor">
     <div role="toolbar" aria-label="Update formatting" className="bu-rich-toolbar">
+      {onInsertImages&&<><input ref={imageInput} type="file" accept={INLINE_IMAGE_TYPES.join(",")} multiple aria-label="Choose inline images" className="bu-sr" tabIndex={-1} disabled={disabled} onChange={e=>{insert(Array.from(e.target.files??[]));e.target.value="";}}/>
+      <button type="button" aria-label="Insert inline image" title="Insert inline image" disabled={disabled} onMouseDown={e=>e.preventDefault()} onClick={()=>imageInput.current?.click()}><ImagePlus size={17}/></button></>}
       {tools.map(({ label, icon: Icon, selected, action }) => <button key={label} type="button"
         aria-label={label} title={label} aria-pressed={selected} disabled={disabled}
         onMouseDown={event => event.preventDefault()} onClick={action}><Icon aria-hidden="true" size={17}/></button>)}

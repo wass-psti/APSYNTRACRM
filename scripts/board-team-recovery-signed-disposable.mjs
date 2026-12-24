@@ -1203,7 +1203,7 @@ try{
    const editor=card.getByRole('textbox',{name:'Write a formatted reply'});
    await editor.waitFor();await editor.press('End');
    await card.getByRole('button',{name:'Bold',exact:true}).click();await editor.pressSequentially(' bold');
-   await card.locator('input[type=file]').setInputFiles({name:'browser-reply.txt',mimeType:'text/plain',buffer:m6Bytes});
+   await card.getByLabel('Choose update attachments').setInputFiles({name:'browser-reply.txt',mimeType:'text/plain',buffer:m6Bytes});
    await card.getByRole('button',{name:'Reply',exact:true}).click();
    await card.getByText('Reply posted.',{exact:true}).waitFor();
    const attachment=card.getByRole('button',{name:'Download browser-reply.txt'}).last();
@@ -1229,3 +1229,88 @@ try{
   }finally{await signed.context.close();}
  }
 }finally{await m6Browser.close();}
+
+// M6B: prove private attachment bytes and the exact rich document in the
+// existing disposable signed environment, not the production workspace.
+const m6bLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_06b.sql'));
+psql(await readFile(m6bLedger?'supabase/migrations/'+m6bLedger:'sql/candidates/cp-board-updates-06b.sql','utf8')+"\nNOTIFY pgrst, 'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const m6bBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=','base64');
+const imageDraft=(key,width=65)=>({version:1,plainText:'Before[Image]After',document:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Before'},{type:'attachmentImage',attrs:{fileKey:key,width,alt:'proof.png'}},{type:'text',text:'After'}]}]}});
+async function stageM6b(){
+ const id=randomUUID(),key=randomUUID(),path=boardId+'/'+itemId+'/update-'+id+'-'+key;
+ const file={storagePath:path,fileName:'proof.png',mimeType:'image/png',sizeBytes:m6bBytes.length,sha256:digest(m6bBytes)};
+ await request('/storage/v1/object/work-board-files/'+path,{token:signs.owner.token,data:m6bBytes,headers:{'Content-Type':'image/png','x-upsert':'false'}});
+ return {id,key,path,file,draft:imageDraft(key)};
+}
+const m6bRoot=await stageM6b();
+const m6bRootReceipt=await postBoardUpdateFiles(owner,boardId,itemId,'',m6bRoot.draft,m6bRoot.id,[m6bRoot.file]);
+assert.deepEqual(await postBoardUpdateFiles(owner,boardId,itemId,'',m6bRoot.draft,m6bRoot.id,[m6bRoot.file]),m6bRootReceipt);
+const m6bReadRoot=await loadManagedUpdateTarget(viewer,boardId,itemId,m6bRootReceipt.id);
+assert.deepEqual(m6bReadRoot.richContent.document,m6bRoot.draft.document);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+m6bRoot.path,{token:signs.viewer.token,raw:true})),m6bRoot.file.sha256);
+await assert.rejects(postBoardUpdateRich(owner,boardId,itemId,m6bRoot.draft),e=>e.code==='42501');
+const m6bReply=await stageM6b();
+await assert.rejects(postRichReply(viewer,boardId,itemId,m6bRootReceipt.id,m6bReply.id,'',m6bReply.draft,[m6bReply.file],[],[],signs.viewer.id),e=>e.code==='42501');
+const m6bReplyReceipt=await postRichReply(owner,boardId,itemId,m6bRootReceipt.id,m6bReply.id,'',m6bReply.draft,[m6bReply.file],[],[],signs.owner.id);
+assert.deepEqual(await postRichReply(owner,boardId,itemId,m6bRootReceipt.id,m6bReply.id,'',m6bReply.draft,[m6bReply.file],[],[],signs.owner.id),m6bReplyReceipt);
+assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_update_replies_v1 WHERE request_id="+uuid(m6bReply.id)+";")),1);
+for(const staged of [m6bRoot,m6bReply])assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_files WHERE storage_path="+quote(staged.path)+";")),1);
+assert.deepEqual((await loadRichReplyThread(viewer,boardId,itemId,m6bRootReceipt.id)).replies.find(row=>row.id===m6bReplyReceipt.reply.id).richContent.document,m6bReply.draft.document);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+m6bReply.path,{token:signs.viewer.token,raw:true})),m6bReply.file.sha256);
+console.log('BOARD_INLINE_MEDIA_SIGNED_SQL_PASS '+JSON.stringify({root:true,reply:true,exactBytes:true,oneFileEach:true,replay:true,foreignKeyDenied:true,viewerDenied:true}));
+
+const m6bBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(m6bBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer');
+   await drawer.getByRole('button',{name:'Format update'}).click();
+   const rootEditor=drawer.getByRole('textbox',{name:'Write a formatted update'});
+   await rootEditor.waitFor();await rootEditor.fill('BeforeAfter '+width+' '+theme);
+   await rootEditor.press('Home');for(let n=0;n<6;n++)await rootEditor.press('ArrowRight');
+   const rootName='root-inline-'+width+'-'+theme+'.png';
+   await rootEditor.evaluate((element,{bytes,name})=>{
+    const transfer=new DataTransfer();transfer.items.add(new File([Uint8Array.from(bytes)],name,{type:'image/png'}));
+    element.dispatchEvent(new ClipboardEvent('paste',{clipboardData:transfer,bubbles:true,cancelable:true}));
+   },{bytes:Array.from(m6bBytes),name:rootName});
+   await drawer.locator('.bu-inline-image-editor img').waitFor();
+   await drawer.getByRole('button',{name:'Enlarge inline image'}).click();
+   await drawer.getByRole('button',{name:'Post update',exact:true}).click();
+   const rootCard=drawer.locator('.bu-card').filter({hasText:rootName}).first();await rootCard.waitFor();
+   await rootCard.locator('.bu-rich-content .bu-inline-image').scrollIntoViewIfNeeded();
+   const rootImage=rootCard.locator('.bu-rich-content img[alt="'+rootName+'"]');await rootImage.waitFor();
+   assert.equal(await rootImage.locator('..').evaluate(el=>el.style.width),'85%');
+   assert.equal(await rootImage.locator('..').evaluate(el=>el.previousSibling?.textContent),'Before');
+   const rootDownload=page.waitForEvent('download');await rootCard.getByRole('button',{name:'Download '+rootName}).click();
+   assert.equal(digest(await readFile(await (await rootDownload).path())),digest(m6bBytes));
+   const card=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
+   await card.getByLabel('Show replies').click();
+   await card.getByRole('button',{name:'Format reply'}).click();
+   const editor=card.getByRole('textbox',{name:'Write a formatted reply'});
+   await editor.waitFor();await editor.fill('Inline '+width+' '+theme);
+   await editor.press('End');
+   const name='inline-'+width+'-'+theme+'.png';
+   await card.getByLabel('Choose inline images').setInputFiles({name,mimeType:'image/png',buffer:m6bBytes});
+   await card.locator('.bu-inline-image-editor img').waitFor();
+   await card.getByRole('button',{name:'Shrink inline image'}).click();
+   await card.getByRole('button',{name:'Move image earlier'}).click();
+   await card.getByRole('button',{name:'Reply',exact:true}).click();
+   await card.getByText('Reply posted.',{exact:true}).waitFor();
+   const image=card.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await card.locator('.bu-rich-content .bu-inline-image').last().scrollIntoViewIfNeeded();await image.waitFor();await image.evaluate(img=>img.decode());
+   assert.equal(await image.locator('..').evaluate(el=>el.style.width),'65%');
+   const downloadEvent=page.waitForEvent('download');await card.getByRole('button',{name:'Download '+name}).click();
+   assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m6bBytes));
+   await drawer.getByRole('button',{name:'Close item updates'}).click();
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const reopened=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
+   await reopened.getByLabel('Show replies').click();
+   const persisted=reopened.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await reopened.locator('.bu-rich-content .bu-inline-image').last().scrollIntoViewIfNeeded();await persisted.waitFor();
+   assert.equal(await persisted.locator('..').evaluate(el=>el.style.width),'65%');
+   console.log('BOARD_INLINE_MEDIA_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,inline:true,resize:true,reposition:true,byteExact:true,reopen:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await m6bBrowser.close();}

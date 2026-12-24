@@ -5044,7 +5044,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-06')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-06b')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -12257,10 +12257,10 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     prepareRichStyle:()=>{
      if(document.head.querySelector('link[data-board-rich-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-06',import.meta.url).href;
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-06b',import.meta.url).href;
      document.head.append(style);
     },
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-06'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-06b'),
     postRich:async draft=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
      return rich.postBoardUpdateRich(db,snapshot.boardId,itemId,draft);

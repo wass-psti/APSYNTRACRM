@@ -59,7 +59,8 @@ function normalizeMark(raw: unknown): BoardUpdateMark {
 }
 
 const BLOCKS = ["paragraph", "heading", "blockquote", "codeBlock", "bulletList", "orderedList", "taskList", "horizontalRule"];
-const INLINE = ["text", "hardBreak"];
+const INLINE = ["text", "hardBreak", "attachmentImage"];
+const FILE_KEY=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ALLOWED_CHILDREN: Record<string, string[]> = {
   doc: BLOCKS, paragraph: INLINE, heading: INLINE, blockquote: BLOCKS,
   codeBlock: ["text"], bulletList: ["listItem"], orderedList: ["listItem"],
@@ -82,6 +83,12 @@ function normalizeAttributes(type: string, raw: unknown): RecordValue | undefine
       if (raw.textAlign !== "left") result.textAlign = raw.textAlign;
     }
     return Object.keys(result).length ? result : undefined;
+  }
+  if(type==="attachmentImage"){
+    only(raw,["fileKey","width","alt"]);
+    if(typeof raw.fileKey!=="string"||!FILE_KEY.test(raw.fileKey)||!integer(raw.width,25,100)||typeof raw.alt!=="string"||Array.from(raw.alt).length>240||/[\u0000-\u001f\u007f]/.test(raw.alt))
+      throw new Error("Invalid inline image.");
+    return {fileKey:raw.fileKey,width:raw.width,alt:raw.alt};
   }
   if (type === "taskItem") {
     only(raw, ["checked"]);
@@ -122,7 +129,7 @@ function decode(raw: unknown, type: string, depth: number, budget: { nodes: numb
     return node;
   }
   if (raw.text !== undefined || raw.marks !== undefined) throw new Error("Invalid block content.");
-  if (type === "hardBreak" || type === "horizontalRule") {
+  if (type === "hardBreak" || type === "horizontalRule" || type === "attachmentImage") {
     if (raw.content !== undefined) throw new Error("Invalid break.");
     return node;
   }
@@ -148,12 +155,15 @@ export function boardUpdatePlainText(node: BoardUpdateNode): string {
   if (node.type === "text") return node.text ?? "";
   if (node.type === "hardBreak") return "\n";
   if (node.type === "horizontalRule") return "";
+  if (node.type === "attachmentImage") return "[Image]";
   const inline = ["paragraph", "heading", "codeBlock"].includes(node.type);
   return (node.content ?? []).map(boardUpdatePlainText).join(inline ? "" : "\n");
 }
 
 export function normalizeBoardUpdateDocument(raw: unknown): BoardUpdateDocument {
   const document = decode(raw, "doc", 0, { nodes: 0 });
+  const images=inlineImageKeys(document);
+  if(images.length>20||new Set(images).size!==images.length)throw new Error("Use each inline image once, up to 20.");
   const plainText = boardUpdatePlainText(document).trim();
   if (!plainText || Array.from(plainText).length > BOARD_UPDATE_TEXT_LIMIT)
     throw new Error("Update must contain 1–5000 characters.");
@@ -161,4 +171,11 @@ export function normalizeBoardUpdateDocument(raw: unknown): BoardUpdateDocument 
   if (new TextEncoder().encode(JSON.stringify(result)).length > BOARD_UPDATE_DOCUMENT_BYTES)
     throw new Error("Formatted update is too large.");
   return result;
+}
+
+/** Stable attachment identity, not an external URL or a persisted blob. */
+export function inlineImageKeys(node:BoardUpdateNode|undefined|null):string[]{
+ if(!node)return [];
+ if(node.type==="attachmentImage"&&typeof node.attrs?.fileKey==="string")return [node.attrs.fileKey];
+ return (node.content??[]).flatMap(inlineImageKeys);
 }

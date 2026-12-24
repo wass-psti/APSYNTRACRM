@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { normalizeBoardUpdateDocument, type BoardUpdateNode, type BoardUpdateMark } from "./board-update-document";
 
+import {BoardInlineImage,type InlineImageAttrs,type InlineImageResolver} from "./BoardInlineImageDisplay";
 function markContent(content: ReactNode, mark: BoardUpdateMark): ReactNode {
   switch (mark.type) {
     case "bold": return <strong>{content}</strong>;
@@ -14,10 +15,11 @@ function markContent(content: ReactNode, mark: BoardUpdateMark): ReactNode {
   }
 }
 type ToggleTask = (path: number[], checked: boolean) => void;
-function displayNode(node: BoardUpdateNode, key: number, path: number[], toggle?: ToggleTask): ReactNode {
-  const content = node.content?.map((child, index) => displayNode(child, index, [...path, index], toggle));
+function displayNode(node: BoardUpdateNode, key: number, path: number[], toggle?: ToggleTask, resolveImage?:InlineImageResolver): ReactNode {
+  const content = node.content?.map((child, index) => displayNode(child, index, [...path, index], toggle,resolveImage));
   const align = typeof node.attrs?.textAlign === "string" ? node.attrs.textAlign : undefined;
   switch (node.type) {
+    case "attachmentImage": return <BoardInlineImage key={key} attrs={node.attrs as InlineImageAttrs} resolve={resolveImage}/>;
     case "text": return <span key={key}>{(node.marks ?? []).reduce<ReactNode>(markContent, node.text ?? "")}</span>;
     case "hardBreak": return <br key={key}/>;
     case "horizontalRule": return <hr key={key}/>;
@@ -40,11 +42,11 @@ function displayNode(node: BoardUpdateNode, key: number, path: number[], toggle?
   }
 }
 /** Untrusted rich data is validated before rendering; plain text is the reliable fallback. */
-export function BoardUpdateRichContent({ document, body, toggle }: { document: unknown; body: string; toggle?: ToggleTask }) {
+export function BoardUpdateRichContent({ document, body, toggle, resolveImage }: { document: unknown; body: string; toggle?: ToggleTask;resolveImage?:InlineImageResolver }) {
   try {
     const value = normalizeBoardUpdateDocument(document);
     if (value.plainText !== body) throw new Error("Rich update and plain fallback differ.");
-    return <div className="bu-rich-content">{value.document.content?.map((node,index)=>displayNode(node,index,[index],toggle))}</div>;
+    return <div className="bu-rich-content">{value.document.content?.map((node,index)=>displayNode(node,index,[index],toggle,resolveImage))}</div>;
   } catch {
     return <p className="bu-body">{body}</p>;
   }
