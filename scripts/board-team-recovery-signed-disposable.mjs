@@ -1260,6 +1260,15 @@ assert.deepEqual((await loadRichReplyThread(viewer,boardId,itemId,m6bRootReceipt
 assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+m6bReply.path,{token:signs.viewer.token,raw:true})),m6bReply.file.sha256);
 console.log('BOARD_INLINE_MEDIA_SIGNED_SQL_PASS '+JSON.stringify({root:true,reply:true,exactBytes:true,oneFileEach:true,replay:true,foreignKeyDenied:true,viewerDenied:true}));
 
+// A successful mutation refreshes the signed list and can replace a media node
+// while Playwright is waiting for scroll stability. Re-resolve only that read
+// target; never retry the mutation or relax the persistence assertions.
+async function revealSignedMedia(locator){
+ for(let attempt=0;attempt<3;attempt++){
+  try{await locator.scrollIntoViewIfNeeded();return;}
+  catch(error){if(attempt===2||!String(error.message).includes('not attached to the DOM'))throw error;}
+ }
+}
 const m6bBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
 try{
  for(const width of [1440,390])for(const theme of ['light','dark']){
@@ -1282,8 +1291,9 @@ try{
    await drawer.locator('.bu-inline-image-editor img').waitFor();
    await drawer.getByRole('button',{name:'Enlarge inline image'}).click();
    await drawer.getByRole('button',{name:'Post update',exact:true}).click();
-   const rootCard=drawer.locator('.bu-card').filter({hasText:rootName}).first();await rootCard.waitFor();
-   await rootCard.locator('.bu-rich-content .bu-inline-image').scrollIntoViewIfNeeded();
+   await drawer.getByRole('button',{name:'Post update',exact:true}).waitFor();
+    const rootCard=drawer.locator('.bu-card').filter({hasText:rootName}).first();await rootCard.waitFor();
+   await revealSignedMedia(rootCard.locator('.bu-rich-content .bu-inline-image'));
    const rootImage=rootCard.locator('.bu-rich-content img[alt="'+rootName+'"]');await rootImage.waitFor();
    assert.equal(await rootImage.locator('..').evaluate(el=>el.style.width),'85%');
    assert.equal(await rootImage.locator('..').evaluate(el=>el.previousSibling?.textContent),'Before');
@@ -1303,7 +1313,7 @@ try{
    await card.getByRole('button',{name:'Move image earlier'}).click();
    await card.getByRole('button',{name:'Reply',exact:true}).click();
    await card.getByText('Reply posted.',{exact:true}).waitFor();
-   const image=card.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await card.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]').scrollIntoViewIfNeeded();await image.waitFor();await image.evaluate(img=>img.decode());
+   const image=card.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await revealSignedMedia(card.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]'));await image.waitFor();await image.evaluate(img=>img.decode());
    assert.equal(await image.locator('..').evaluate(el=>el.style.width),'65%');
    const downloadEvent=page.waitForEvent('download');await card.getByRole('button',{name:'Download '+name}).click();
    assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m6bBytes));
@@ -1311,7 +1321,7 @@ try{
    await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
    const reopened=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
    await reopened.getByLabel('Show replies').click();
-   const persisted=reopened.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await reopened.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]').scrollIntoViewIfNeeded();await persisted.waitFor();
+   const persisted=reopened.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await revealSignedMedia(reopened.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]'));await persisted.waitFor();
    assert.equal(await persisted.locator('..').evaluate(el=>el.style.width),'65%');
    console.log('BOARD_INLINE_MEDIA_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,inline:true,resize:true,reposition:true,byteExact:true,reopen:true}));
   }finally{await signed.context.close();}
@@ -1391,7 +1401,7 @@ try{
    await drawer.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
    const row=drawer.locator('.bu-schedule-list li').filter({hasText:label}).first();
    await row.waitFor();
-   await row.locator('.bu-inline-image').scrollIntoViewIfNeeded();
+   await revealSignedMedia(row.locator('.bu-inline-image'));
    const image=row.locator('img[alt="'+filename+'"]');await image.waitFor();
    assert.equal(await image.locator('..').evaluate(el=>el.style.width),'65%');
    const event=page.waitForEvent('download');await row.getByRole('button',{name:'Download '+filename}).click();
@@ -1402,7 +1412,13 @@ try{
    await row.getByLabel('Manila date and time (PHT)').fill(manilaScheduleInput(later));
    await row.getByRole('button',{name:'Save schedule'}).click();
    await row.getByRole('button',{name:'Edit schedule'}).waitFor();
-   await row.locator('.bu-inline-image').scrollIntoViewIfNeeded();
+   await revealSignedMedia(row.locator('.bu-inline-image'));
+   assert.equal(await row.locator('.bu-inline-image').evaluate(el=>el.style.width),'75%');
+   await drawer.getByRole('button',{name:'Close item updates'}).click();
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await drawer.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+   await row.waitFor();
+   await revealSignedMedia(row.locator('.bu-inline-image'));
    assert.equal(await row.locator('.bu-inline-image').evaluate(el=>el.style.width),'75%');
    await row.getByRole('button',{name:'Cancel schedule'}).click();
    await row.getByText('cancelled',{exact:true}).waitFor();
