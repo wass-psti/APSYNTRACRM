@@ -1426,3 +1426,92 @@ try{
   }finally{await signed.context.close();}
  }
 }finally{await m7Browser.close();}
+
+// M8: the new feed is the original signed collaboration data, projected once
+// across visible boards. Preferences are personal, never Board membership.
+const m8Ledger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_08.sql'));
+psql(await readFile(m8Ledger?'supabase/migrations/'+m8Ledger:'sql/candidates/cp-board-updates-08.sql','utf8')+"\nNOTIFY pgrst, 'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const {loadInteractiveFeed,setFeedSubscription,markFeedAllRead}=await import('../frontend/board/collaboration/board-update-feed.js');
+const m8Owner=()=>loadInteractiveFeed(owner,workspaceId,signs.owner.id,'all',null,boardId),m8Viewer=()=>loadInteractiveFeed(viewer,workspaceId,signs.viewer.id,'all',null,boardId);
+const m8Initial=await m8Owner(),m8ViewerBefore=await m8Viewer();
+assert.equal(m8Initial.interactive,true);assert.equal(m8Initial.items.length,50);assert.equal(m8Initial.hasMore,true);
+assert.equal(m8Initial.items.find(row=>row.id===m7Posted.postedUpdateId).attachments.length,2);
+assert.ok(m8Initial.items.every(row=>row.boardId===boardId&&row.canPost===true));
+assert.ok(m8ViewerBefore.items.every(row=>row.boardId===boardId&&row.canPost===false));
+assert.equal(m8Initial.boards.reduce((n,b)=>n+BigInt(b.unreadCount),0n),BigInt(m8Initial.unreadCount));
+await assert.rejects(loadInteractiveFeed(owner,workspaceId,signs.owner.id,'all',null,nativeBoard),e=>e.code==='42501');
+await assert.rejects(setFeedSubscription(owner,workspaceId,signs.owner.id,nativeBoard,true),e=>e.code==='42501');
+await assert.rejects(markFeedAllRead(owner,workspaceId,signs.owner.id,'all',nativeBoard,m8Initial),e=>e.code==='42501');
+
+const initialPreference=m8Initial.boards.find(b=>b.id===boardId).subscribed;
+await setFeedSubscription(owner,workspaceId,signs.owner.id,boardId,false);
+assert.equal((await loadInteractiveFeed(owner,workspaceId,signs.owner.id,'subscribed',null,boardId)).items.length,0);
+assert.equal((await m8Owner()).items.length,50);
+assert.equal((await m8Viewer()).boards.find(b=>b.id===boardId).subscribed,m8ViewerBefore.boards.find(b=>b.id===boardId).subscribed);
+await setFeedSubscription(owner,workspaceId,signs.owner.id,boardId,initialPreference);
+const cutoff=await m8Owner();
+const m8New=await owner.rpc('wm_r142_item_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:'New after Feed snapshot'},{retryUnauthorized:false});
+const m8Marked=await markFeedAllRead(owner,workspaceId,signs.owner.id,'all',boardId,cutoff);
+assert.equal(m8Marked,cutoff.filterUnreadCount);assert.equal(await markFeedAllRead(owner,workspaceId,signs.owner.id,'all',boardId,cutoff),'0');
+const m8Unread=await loadInteractiveFeed(owner,workspaceId,signs.owner.id,'unread',null,boardId);
+assert.equal(m8Unread.filterUnreadCount,'1');assert.equal(m8Unread.items[0].id,m8New.id);
+assert.equal(BigInt((await m8Viewer()).filterUnreadCount),BigInt(m8ViewerBefore.filterUnreadCount)+1n);
+await assert.rejects(request('/rest/v1/rpc/wm_board_update_feed_v2',{data:{p_workspace_id:workspaceId,p_filter:'all',p_board_id:null,p_before_at:null,p_before_id:null}}),e=>[401,403,404].includes(e.status));
+console.log('BOARD_INTERACTIVE_FEED_SQL_PASS '+JSON.stringify({page:50,unreadAllPages:true,personalSubscription:true,cutoff:true,replay:true,viewerReadOnly:true,exactFiles:true}));
+
+const m8Browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const label='Interactive Feed '+width+' '+theme;
+  const root=await owner.rpc('wm_r142_item_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:label},{retryUnauthorized:false});
+  const signed=await openSignedTeamBoard(m8Browser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
+   if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
+   else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
+   const feed=page.locator('.bu-feed-overlay'),card=feed.locator('[data-feed-update="'+root.id+'"]');
+   await card.waitFor();
+   assert.equal(calls.filter(name=>name==='wm_board_update_feed_v2').length,1);
+   assert.equal(calls.filter(name=>name.includes('thread_page')).length,0);
+   await card.getByRole('button',{name:'Like update',exact:true}).click();
+   await card.getByRole('button',{name:'Remove like',exact:true}).waitFor();
+   await card.getByRole('button',{name:'Show replies'}).click();
+   await card.getByRole('button',{name:'Format reply'}).click();
+   const reply=card.getByRole('textbox',{name:'Write a formatted reply'});await reply.waitFor();await reply.fill('Signed feed reply '+width+' '+theme);
+   const replyBytes=Buffer.from('Exact file from Feed '+width+' '+theme),name='feed-proof-'+width+'-'+theme+'.txt';
+   await card.getByLabel('Choose update attachments').setInputFiles({name,mimeType:'text/plain',buffer:replyBytes});
+   await card.getByRole('button',{name:'Reply',exact:true}).click();
+   await card.getByText('Reply posted.',{exact:true}).waitFor();
+   assert.equal(calls.filter(name=>name==='wm_board_update_reply_rich_v1').length,1);
+   assert.equal(calls.filter(name=>name==='wm_board_update_reaction_set_v1').length,1);
+   const thread=await loadRichReplyThread(owner,boardId,itemId,root.id),saved=thread.replies.find(r=>r.body==='Signed feed reply '+width+' '+theme);
+   assert.equal(saved.attachments.length,1);
+   assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+saved.attachments[0].storagePath,{token:signs.viewer.token,raw:true})),digest(replyBytes));
+   await feed.getByLabel('Filter by Board').selectOption(boardId);
+   await card.waitFor();
+   await feed.getByRole('button',{name:'Mark all as read'}).click();
+   await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
+   assert.equal(calls.filter(name=>name==='wm_board_feed_mark_all_v1').length,1);
+   await card.getByRole('button',{name:'Open update',exact:true}).click();
+   await page.locator('.bu-mention-focus').getByText(label,{exact:true}).waitFor();
+   assert.ok(await page.locator('.board-updates-drawer').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   console.log('BOARD_INTERACTIVE_FEED_SIGNED_PASS '+JSON.stringify({width,theme,onePageRead:true,oneReply:true,oneReaction:true,batchRead:true,deepLink:true,fileBytes:true}));
+  }finally{await signed.context.close();}
+ }
+ for(const width of [1440,390]){
+  const signed=await openSignedTeamBoard(m8Browser,{apiUrl,anon,account:signs.viewer,boardId,width});
+  try{
+   const {page}=signed;
+   if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
+   else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
+   const feed=page.locator('.bu-feed-overlay'),card=feed.locator('.bu-workspace-feed-card').filter({hasText:'Interactive Feed 390 dark'});
+   await card.waitFor();assert.equal(await card.getByRole('button',{name:'Like update',exact:true}).count(),0);assert.equal(await card.getByRole('button',{name:'Choose reaction'}).count(),0);
+   await card.getByRole('button',{name:'Show replies'}).click();
+   await card.getByText('Signed feed reply 390 dark',{exact:true}).waitFor();
+   assert.equal(await card.getByRole('textbox',{name:'Write a reply'}).count(),0);
+   console.log('BOARD_INTERACTIVE_FEED_VIEWER_PASS '+JSON.stringify({width,readOnly:true,threadVisible:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await m8Browser.close();}
