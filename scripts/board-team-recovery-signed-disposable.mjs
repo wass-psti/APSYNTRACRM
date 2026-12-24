@@ -612,7 +612,7 @@ try{
     assert.equal(new Set(attemptIds).size,1);
     assert.equal((await loadBoardUpdateFilesHistory(owner,boardId,itemId)).totalCount,String(expectedUpdates));
    }else{
-    assert.equal(await drawer.getByRole('button',{name:'Attach files'}).count(),0);
+    assert.equal(await drawer.getByRole('button',{name:'Add file',exact:true}).count(),0);
     assert.equal(writes,0);
    }
    const download=page.waitForEvent('download');
@@ -999,7 +999,7 @@ try{
    await drawer.getByRole('button',{name:'Activity Log',exact:true}).click();
    await drawer.getByText('Workspace fixture activity',{exact:true}).waitFor();
    assert.equal(workspaceReads,2);
-   await drawer.getByRole('button',{name:/^Updates/}).click();
+   await drawer.getByRole('button',{name:/^Updates(?! view options)/}).click();
    assert.equal(await drawer.getByRole('textbox',{name:'Write an update'}).inputValue(),'Draft retained through workspace tabs');
    assert.equal(writes,6);
    console.log('BOARD_WORKSPACE_SIGNED_PASS '+JSON.stringify({width,theme,workspaceReads,exactFileBytes:true,draftPreserved:true}));
