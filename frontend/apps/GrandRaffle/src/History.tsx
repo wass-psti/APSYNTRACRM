@@ -16,6 +16,7 @@ export function Export({ list, file }: { list: Draw[]; file: string }) {
             "Description",
             "Selected UTC",
             "Status",
+            "Method",
           ],
           ...list.map((d) => [
             String(d.sequence),
@@ -25,6 +26,7 @@ export function Export({ list, file }: { list: Draw[]; file: string }) {
             d.prize.description,
             new Date(d.start).toISOString(),
             "Completed",
+            d.method === "designated" ? "Designated award" : "Random draw",
           ]),
         ])
       }
@@ -50,7 +52,10 @@ export function History({ list, file }: { list: Draw[]; file: string }) {
             #{d.sequence} · {d.prize.title} {d.prize.description}
           </b>
           <h3>{display(d.winner)}</h3>
-          <small>{new Date(d.start).toLocaleString()} · Completed</small>
+          <small>
+            {new Date(d.start).toLocaleString()} · Completed ·{" "}
+            {d.method === "designated" ? "Designated award" : "Random draw"}
+          </small>
         </article>
       ))}
     </>

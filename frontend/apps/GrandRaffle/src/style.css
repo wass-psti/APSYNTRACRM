@@ -623,3 +623,60 @@ footer [aria-pressed="true"] {
     block-size: 44px;
   }
 }
+
+.award-config-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.award-config-button span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #075545;
+}
+.award-config-button:hover {
+  background: #e5f2ec;
+}
+.award-config-button:focus-visible {
+  outline: 2px solid #bb8729;
+  outline-offset: 2px;
+}
+.award-config {
+  width: min(560px, 95%);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.award-config-list {
+  max-height: 45dvh;
+  overflow: auto;
+  margin-top: 14px;
+}
+.award-config-prize label {
+  display: grid;
+  gap: 6px;
+}
+.award-config-prize select {
+  width: 100%;
+  min-height: 44px;
+}
+.award-config-actions {
+  justify-content: flex-end;
+}
+.award-method {
+  display: inline-block;
+  margin-top: 10px;
+  border: 1px solid #ffdb8c;
+  color: #fff7dc;
+  background: #033f33;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.projector .award-method {
+  font-size: clamp(16px, 2vw, 32px);
+}
