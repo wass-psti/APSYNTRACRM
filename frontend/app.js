@@ -12,7 +12,8 @@ import {openNumberSettings,closeNumberSettings} from './board/presentation/numbe
 import {openColumnValidation,openTimelineSettings,openSavedViews,closeColumnAdvanced} from './board/presentation/column-advanced.js';
 import {peopleMembers,personInitials,personColor,dropdownChips,dropdownList} from './board/columns/essential-formats.js';
 import {openStatusPicker,newStatusConfig} from './board/presentation/status-picker.js';
-import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker} from './board/presentation/essential-popup.js';
+import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,reanchorOpenPicker} from './board/presentation/essential-popup.js';
+import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
@@ -2645,7 +2646,7 @@ function boardFriendlyDate(value){
  * overlapping round avatars (the member's APSYNTRA profile picture, falling
  * back to tinted initials) with a "+n" bubble past two. */
 function boardPeopleCell(value,detail){
- const members=peopleMembers(value,detail?.members||[]);
+ const members=peopleMembers(value,boardPeopleRoster(detail));
  if(!members.length)return '<span class="mb144-people-empty" aria-label="No one assigned">'+
   essentialIcon('circle-user-round',26)+'</span>';
  const shown=members.length>2?members.slice(0,1):members,rest=members.length-shown.length;
@@ -5096,7 +5097,11 @@ function newInlineTrigger(cell){
 function repaintInlineCell(cell){
  if(!inlineScopeCurrent(cell)||state.inlineCell?.itemId===cell.itemId&&state.inlineCell?.key===cell.key)return;
  const trigger=inlineCellTrigger(cell.itemId,cell.key),next=newInlineTrigger(cell);
- if(trigger?.isConnected&&next)trigger.replaceWith(next);
+ if(trigger?.isConnected&&next){
+  trigger.replaceWith(next);
+  // An Essential picker that is open on this cell follows the repainted cell.
+  reanchorOpenPicker(trigger,next);
+ }
 }
 function closeBoardInlineEdit(cell=state.inlineCell,{focus=true,next=false,discard=false}={}){
  if(!cell||state.inlineCell!==cell)return;
@@ -5294,9 +5299,10 @@ async function persistBoardInlineCell(entry){
   }else{
    attempted=true;await db.setBoardCellCas(item.id,col.id,value,stateCell.expected);
   }
-  inlineSaves.delete(inlineSaveKey(stateCell));
+  // A newer save of the same cell may already be queued; leave its entry.
+  if(inlineSaves.get(inlineSaveKey(stateCell))===entry)inlineSaves.delete(inlineSaveKey(stateCell));
   projectConfirmedInlineValue(stateCell,value);
-  if(inlineScopeCurrent(stateCell)){inlineReconcileScope=stateCell;toast('Cell saved.');}
+  if(inlineScopeCurrent(stateCell)){inlineReconcileScope=stateCell;if(!entry.quiet)toast('Cell saved.');}
  }catch(error){
   // An ambiguous connection failure may have committed the write. Read back
   // once before retaining a retryable draft; never blindly replay a mutation.
@@ -5309,7 +5315,8 @@ async function persistBoardInlineCell(entry){
    }catch{/* Keep the draft if the authoritative read is unavailable. */}
   }
   if(confirmed){
-   inlineSaves.delete(inlineSaveKey(stateCell));projectConfirmedInlineValue(stateCell,value);
+   if(inlineSaves.get(inlineSaveKey(stateCell))===entry)inlineSaves.delete(inlineSaveKey(stateCell));
+   projectConfirmedInlineValue(stateCell,value);
    inlineReconcileScope=stateCell;toast('Saved value confirmed.');
   }else{
    entry.status='failed';entry.message=errorMessage(error)+' Draft retained; click the cell to review.';
@@ -12829,7 +12836,7 @@ async function openTimeTrackerBoardProjectedGps(){
 /** Contextual column actions remain on the current board and use its existing
  * signed, audited server CAS writer. No Manage Columns navigation is required.
  */
-async function verifyInlineColumnBoard(snapshot){
+async function verifyInlineColumnBoard(snapshot,{boardRevision=true}={}){
  if(!BOARD_STRUCTURE_ADMIN_ENABLED||!state.boardManage||!state.board||
     state.boardId!==snapshot.boardId||state.context?.user_id!==snapshot.userId||
     state.context?.workspace_id!==snapshot.workspaceId)
@@ -12848,7 +12855,7 @@ async function verifyInlineColumnBoard(snapshot){
     fresh?.board?.id!==snapshot.boardId||
     fresh?.board?.workspace_id!==snapshot.workspaceId)
   throw new ApiError('Signed board manager authorization is no longer valid.',403);
- if(fresh.board.updated_at!==snapshot.boardRevision)
+ if(boardRevision&&fresh.board.updated_at!==snapshot.boardRevision)
   throw new ApiError('Board columns changed since this menu was opened. Refresh and review.',409);
  if(session?.board_id!==snapshot.boardId)
   throw new ApiError('Active signed board session is required.',403);
@@ -12982,35 +12989,78 @@ function contextualColumnEditor(key){
   }else await loadBoard(snapshot.boardId,'items');
  });
 }
-/** Signed save for an Essential cell edited through its popover.
- * Re-reads the board, re-checks scope, column identity and the previous value,
- * then writes through the same compare-and-set path the Status picker uses. */
-async function saveEssentialCell({snapshot,key,itemId,column,expected,sameScope,value}){
- if(!sameScope()||state.inlineCellBusy)throw new ApiError('Board context changed.',409);
- state.inlineCellBusy=true;
- try{
-  const fresh=await verifyOrdinaryItemWrite(snapshot.boardId);
-  const current=fresh.items?.find(x=>x.id===itemId);
-  const definition=cellColumn(fresh,key);
-  if(!sameScope()||!current||current.archived_at||definition?.id!==column.id||
-    definition.data_type!==column.data_type||
-    JSON.stringify(expectedCellValue(fresh,current,key))!==JSON.stringify(expected))
-   throw new ApiError('This cell changed. Refresh before saving.',409);
-  const next=Array.isArray(value)&&value.length===0?null:value;
-  if(JSON.stringify(next)!==JSON.stringify(expected))
-   await db.setBoardCellCas(itemId,column.id,next,expected);
-  if(sameScope())await loadBoard(snapshot.boardId,'items');
- }finally{
-  state.inlineCellBusy=false;
-  flushVisibleBoardContent({afterLocalSave:true});
+/** Revision 145: People columns list every active employee of the board's
+ * workspace (board invitations come later). Loaded once per board through
+ * the signed roster read and merged with the invited members so their board
+ * role still shows. Until that read is installed, the invited members are
+ * the roster, exactly as before. */
+let boardPeopleCache={boardId:null,scope:null,people:null,loading:null,unavailable:false,at:0};
+function boardPeopleScope(){return [state.context?.user_id,state.context?.workspace_id].join('|');}
+function boardPeopleRoster(detail=state.board){
+ const members=detail?.members||[],boardId=detail?.board?.id;
+ if(!boardId)return members;
+ if(boardPeopleCache.boardId!==boardId||boardPeopleCache.scope!==boardPeopleScope())
+  boardPeopleCache={boardId,scope:boardPeopleScope(),people:null,loading:null,unavailable:false,at:0};
+ const stale=boardPeopleCache.people&&Date.now()-boardPeopleCache.at>300000;
+ if((!boardPeopleCache.people||stale)&&!boardPeopleCache.loading&&!boardPeopleCache.unavailable)loadBoardPeople(boardId);
+ const people=boardPeopleCache.people;
+ if(!people)return members;
+ const byId=new Map(people.map(person=>[person.user_id,person]));
+ for(const member of members){
+  const known=byId.get(member.user_id);
+  byId.set(member.user_id,known?{...known,role:member.role||known.role}:member);
  }
+ return [...byId.values()];
+}
+function loadBoardPeople(boardId){
+ const scope=boardPeopleScope(),hadPeople=!!boardPeopleCache.people;
+ boardPeopleCache.loading=db.boardAssignablePeople(boardId).then(people=>{
+  if(boardPeopleCache.boardId!==boardId||boardPeopleCache.scope!==scope)return;
+  boardPeopleCache.loading=null;
+  if(people===null){boardPeopleCache.unavailable=true;return;}
+  boardPeopleCache.people=people;boardPeopleCache.at=Date.now();
+  // Names for people assigned from outside the invited members appear once
+  // the roster arrives; repaint only when nothing is being edited.
+  if(!hadPeople&&state.boardId===boardId&&state.view==='board'&&!state.inlineCell&&
+     !root.querySelector('.mb144-popup')&&!modal?.isConnected)render();
+ }).catch(()=>{
+  if(boardPeopleCache.boardId===boardId){boardPeopleCache.loading=null;boardPeopleCache.unavailable=true;}
+ });
+}
+/** Revision 145: the value a cell shows right now: a save still on its way
+ * counts, so a second pick compares against the first one. */
+function currentEssentialValue(itemId,key){
+ const entry=inlineSaves.get(currentInlineKey(itemId,key));
+ if(entry?.status==='pending')return entry.value;
+ const item=state.board?.items?.find(x=>x.id===itemId);
+ return item?expectedCellValue(state.board,item,key):null;
+}
+/** Revision 145: Essential picks go through the same autosave queue as typed
+ * cells. The cell repaints at once with the new value and the signed
+ * compare-and-set write follows in order behind earlier saves; a refused
+ * write keeps the draft visible and says why, and the board reconciles in the
+ * background when idle. Returns false when nothing changed. */
+function queueEssentialCell({itemId,key,column,value}){
+ const item=state.board?.items?.find(x=>x.id===itemId);
+ if(!item||item.archived_at||!auth.isSignedIn||state.workspaceTransitionPending)
+  throw new ApiError('This item can no longer be edited.',409);
+ const next=Array.isArray(value)&&value.length===0?null:value;
+ const expected=currentEssentialValue(itemId,key);
+ if(inlineValuesEqual(inlineComparableValue(column,next),inlineComparableValue(column,expected)))return false;
+ const cell={boardId:state.boardId,itemId,key,expected,userId:auth.userId,
+  workspaceId:state.context?.workspace_id,route:routeSerial};
+ const entry={cell,column,expected,raw:next,value:next,status:'pending',message:'Saving cell…',quiet:true};
+ inlineSaves.set(inlineSaveKey(cell),entry);refreshInlineBusy();
+ repaintInlineCell(cell);
+ inlineSaveTail=inlineSaveTail.then(()=>persistBoardInlineCell(entry)).catch(notice);
+ return true;
 }
 /** Revision 144: label ids a Dropdown column still uses anywhere on the loaded
  * board, so "Edit labels" can refuse to delete one that is in use. */
-function essentialColumnUsedIds(column){
+function essentialColumnUsedIds(column,{exceptItem=null}={}){
  const ids=new Set();
  for(const entry of state.board?.values||[]){
-  if(entry.column_id!==column.id)continue;
+  if(entry.column_id!==column.id||entry.item_id===exceptItem)continue;
   for(const id of dropdownList(entry.value,column.config))ids.add(id);
  }
  return [...ids];
@@ -13027,10 +13077,14 @@ function hydrateEssentialAvatars(node){
 function openEssentialCellPicker(itemId,key,trigger,extra={}){
  const col=cellColumn(state.board,key);
  if(!['status','people','date','dropdown'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
- if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit)||state.inlineCellBusy)return false;
+ if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit))return false;
  const snapshot=inlineColumnSnapshot(),item=state.board.items?.find(x=>x.id===itemId);
  if(!item||item.archived_at||!snapshot||!trigger?.isConnected)return true;
- const expected=expectedCellValue(state.board,item,key);
+ // A save that failed is dropped once the cell is opened again: the picker
+ // starts from the stored value and the next pick is a fresh save.
+ const stale=inlineSaves.get(currentInlineKey(itemId,key));
+ if(stale?.status==='failed'){inlineSaves.delete(currentInlineKey(itemId,key));refreshInlineBusy();}
+ const value=currentEssentialValue(itemId,key);
  const sameScope=()=>state.boardId===snapshot.boardId&&
   state.context?.user_id===snapshot.userId&&
   state.context?.workspace_id===snapshot.workspaceId&&state.tab==='items';
@@ -13040,27 +13094,25 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
   const fresh=inlineCellTrigger(itemId,key);
   if(fresh?.isConnected)openEssentialCellPicker(itemId,key,fresh,next);
  });
- const saveCell=value=>saveEssentialCell({snapshot,key,itemId,column:col,expected,sameScope,value});
+ const saveCell=next=>{queueEssentialCell({itemId,key,column:col,value:next});};
  const saveConfig=config=>saveEssentialColumnConfig({snapshot,key,column:col,config});
  if(col.data_type==='status'){
-  openStatusPicker(trigger,{column:col,value:expected,canManage,
-   onChoose:value=>saveCell(value),
+  openStatusPicker(trigger,{column:col,value,canManage,
+   onChoose:next=>saveCell(next),
    onApply:(labels,defaultId)=>saveConfig({...(col.config||{}),labels,
     default_label_id:labels.some(l=>l.id===defaultId&&l.active!==false)?defaultId:null})});
   return true;
  }
  const invite=root.querySelector('[data-action="board-share-preview"]');
- const options={column:col,value:expected,canManage,
-  members:state.board?.members||[],
+ const options={column:col,value,canManage,
+  members:boardPeopleRoster(),
   avatarContent:memberAvatarContent,mountAvatars:hydrateEssentialAvatars,
   canInvite:!!invite&&state.boardManage===true,
   onInvite:()=>root.querySelector('[data-action="board-share-preview"]')?.click(),
-  usedIds:col.data_type==='dropdown'?essentialColumnUsedIds(col):[],
+  // Other cells only: this cell's own labels are tracked live by the picker.
+  usedIds:col.data_type==='dropdown'?essentialColumnUsedIds(col,{exceptItem:itemId}):[],
   initialQuery:extra.query||'',showTime:extra.showTime===true,
-  onChoose:async(value,meta={})=>{
-   await saveCell(value);
-   if(col.data_type!=='date')reopen({query:meta.query||''});
-  },
+  onChoose:next=>saveCell(next),
   onApply:async(config,meta={})=>{
    await saveConfig({...(col.config||{}),...config});
    if(meta.showTime)reopen({showTime:true});
@@ -13068,7 +13120,8 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
   onCreate:async(config,nextValue)=>{
    // A new label is a schema change; save it, then assign it to this cell.
    await saveConfig({...(col.config||{}),...config});
-   await saveEssentialCell({snapshot,key,itemId,column:col,expected,sameScope,value:nextValue});
+   const fresh=cellColumn(state.board,key);
+   if(fresh?.id===col.id)queueEssentialCell({itemId,key,column:fresh,value:nextValue});
    reopen();
   }};
  if(col.data_type==='people')openPeoplePicker(trigger,options);
@@ -13076,13 +13129,86 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
  else openDropdownPicker(trigger,options);
  return true;
 }
+/** Revision 145: Rename edits the column name right in its header, as in
+ * the reference boards. Enter or leaving the field saves; Escape restores the name. */
+function beginColumnHeaderRename(key){
+ if(key==='record'){
+  beginPrimaryHeaderEdit(root.querySelector('th[data-column-key="record"] .board-primary-label-button'));return;
+ }
+ const header=[...root.querySelectorAll('th[data-column-key]')].find(th=>th.dataset.columnKey===key);
+ const label=header?.querySelector('.board-heading-label');
+ const column=cellColumn(state.board,key);
+ const snapshot=inlineColumnSnapshot();
+ if(!label||!column||!snapshot||!key.startsWith('col:'))return;
+ const original=column.name;
+ const field=document.createElement('input');
+ field.type='text';field.className='mb145-header-rename';field.value=original;field.maxLength=80;
+ field.setAttribute('aria-label','Column name');
+ const saved=label.innerHTML;
+ label.replaceChildren(field);
+ header.setAttribute('draggable','false');
+ field.focus();field.select();
+ let done=false;
+ const restore=()=>{if(label.isConnected){label.innerHTML=saved;header.setAttribute('draggable','true');}};
+ const finish=async commit=>{
+  if(done)return;done=true;
+  const name=field.value.trim();
+  if(!commit||!name||name===original){restore();return;}
+  field.disabled=true;
+  try{
+   const fresh=await verifyInlineColumnBoard(snapshot,{boardRevision:false});
+   const target=cellColumn(fresh,key);
+   if(!target||target.id!==column.id||target.name!==original)
+    throw new ApiError('This column was renamed by someone else. Reopen it to see the latest name.',409);
+   const receipt=await boardStructureClient.mutate(fresh,{action:'update',columnId:target.id,
+    name,type:target.data_type,config:target.config||{},visible:target.visible!==false},
+    {verifiedManagerPreflight:true});
+   const projected=state.boardId===snapshot.boardId&&state.context?.user_id===snapshot.userId&&
+    projectConfirmedColumnRename(state.board,{columnId:target.id,name,receipt,expectedRevision:fresh.board.updated_at});
+   if(projected){state.board=projected;render();void loadBoard(snapshot.boardId,'items');}
+   else await loadBoard(snapshot.boardId,'items');
+  }catch(error){restore();notice(error);}
+ };
+ field.addEventListener('keydown',event=>{
+  event.stopPropagation();
+  if(event.key==='Enter'){event.preventDefault();void finish(true);}
+  else if(event.key==='Escape'){event.preventDefault();void finish(false);header.querySelector('.board-column-more')?.focus();}
+ });
+ field.addEventListener('blur',()=>{void finish(true);});
+ field.addEventListener('pointerdown',event=>event.stopPropagation());
+ field.addEventListener('click',event=>event.stopPropagation());
+}
+/** Revision 145: Change column type, allowed while the column holds no
+ * values (the server refuses to reinterpret stored values). */
+async function changeBoardColumnType(key,type){
+ const snapshot=inlineColumnSnapshot();
+ if(!snapshot||!state.boardManage||!BOARD_STRUCTURE_ADMIN_ENABLED)return;
+ if(!BOARD_STANDARD_COLUMN_CATALOG.some(entry=>entry.type===type))return;
+ const fresh=await verifyInlineColumnBoard(snapshot,{boardRevision:false});
+ const target=cellColumn(fresh,key);
+ if(!target||target.system_key!=null||isItemId(target)||target.data_type===type)return;
+ const stored=columnStoredValueCount(fresh,target.id);
+ if(stored>0)throw new ApiError('Clear this column\u2019s '+stored+' stored value'+(stored===1?'':'s')+' before changing its type.',409);
+ const selection=resolveColumnTypeSelection(type,'');
+ const config=newEssentialColumnConfig(selection.type)||parseChoiceConfig(selection.type,selection.options);
+ await boardStructureClient.mutate(fresh,{action:'update',columnId:target.id,name:target.name,
+  type:selection.type,config,visible:target.visible!==false},{verifiedManagerPreflight:true});
+ await loadBoard(snapshot.boardId,'items');
+ const label=BOARD_STANDARD_COLUMN_CATALOG.find(entry=>entry.type===selection.type)?.label||selection.type;
+ toast(target.name+' is now a '+label+' column.');
+}
 /** Signed save for an Essential column's own configuration.
  * The database re-normalizes the config, so this sends the picker's draft as-is. */
 async function saveEssentialColumnConfig({snapshot,key,column,config}){
- const fresh=await verifyInlineColumnBoard(snapshot);
+ // Revision 145: cell saves move the board's revision constantly, so a label
+ // edit is checked against the column itself: same column, same type and the
+ // same configuration the picker opened with. The structure write is still a
+ // server compare-and-set on the freshly read board.
+ const fresh=await verifyInlineColumnBoard(snapshot,{boardRevision:false});
  const target=cellColumn(fresh,key);
- if(!target||target.id!==column.id||target.data_type!==column.data_type||target.system_key!=null)
-  throw new ApiError('Column changed. Refresh before saving.',409);
+ if(!target||target.id!==column.id||target.data_type!==column.data_type||target.system_key!=null||
+    JSON.stringify(target.config||{})!==JSON.stringify(column.config||{}))
+  throw new ApiError('This column was changed by someone else. Reopen it to see the latest labels.',409);
  await boardStructureClient.mutate(fresh,{action:'update',columnId:target.id,
   name:target.name,type:target.data_type,config,visible:target.visible!==false},
   {verifiedManagerPreflight:true});
@@ -13131,17 +13257,30 @@ function openBoardTimelineSettings(key,trigger){
   onApply:config=>saveEssentialColumnConfig({snapshot,key,column,
    config:{...(column.config||{}),...config}})});
 }
-/** Duplicate a column, with or without its stored cell values. */
+/** Duplicate a column, with or without its stored cell values.
+ * Revision 145: offered from the column menu as the reference "Column only" /
+ * "Column and cell values"; the copy is placed beside the original in this
+ * view and scrolled into sight. The server copies atomically. */
 async function duplicateBoardColumn(key,withValues){
  const snapshot=inlineColumnSnapshot();
  const column=cellColumn(state.board,key);
  if(!snapshot||!column?.id){toast('This column cannot be duplicated.',true);return;}
- const fresh=await verifyInlineColumnBoard(snapshot);
+ const fresh=await verifyInlineColumnBoard(snapshot,{boardRevision:false});
  const target=cellColumn(fresh,key);
  if(!target||target.id!==column.id)
   throw new ApiError('Column changed. Refresh before duplicating.',409);
- await db.duplicateBoardColumn(target.id,withValues);
+ const createdId=await db.duplicateBoardColumn(target.id,withValues);
  await loadBoard(snapshot.boardId,'items');
+ if(validUuid(createdId)&&state.boardId===snapshot.boardId){
+  const created='col:'+createdId;
+  if(persistBoardLayout(pref=>{
+   const columns=pref.columns.filter(k=>k!==created),at=columns.indexOf(key);
+   if(at<0)return pref;
+   columns.splice(at+1,0,created);
+   return {...pref,columns};
+  }))render();
+  revealNewBoardColumn(created);
+ }
  toast(withValues?'Column and cell values duplicated.':'Column duplicated.');
 }
 let boardSavedViews=[];
@@ -15870,6 +16009,24 @@ async function action(name,button){
  case 'team-item-id-settings':{const key=button.dataset.key;closeBoardColumnContext();await openTeamItemIdEditor(key);break;}
  // Essential column settings, reached from the column header menu. Each opener
  // re-reads the signed column and anchors to the header that opened it.
+ case 'board-column-sort':{const key=button.dataset.key,direction=button.dataset.direction==='desc'?'desc':'asc';
+  closeBoardColumnContext();
+  if(!activeBoardLayout()?.columns.includes(key))break;
+  // Sorting is a view setting, like the toolbar's Sort: one rule by this column.
+  boardSortRules=[makeBoardSortRule(key,direction)];syncBoardSortFromRules();render();
+  toast('Sorted by '+(cellColumn(state.board,key)?.name||'column')+(direction==='desc'?', descending.':', ascending.'));
+  break;}
+ case 'board-column-rename':{const key=button.dataset.key;closeBoardColumnContext();
+  if(state.boardManage)beginColumnHeaderRename(key);break;}
+ case 'board-column-duplicate':{const key=button.dataset.key;
+  closeBoardColumnContext();await duplicateBoardColumn(key,button.dataset.mode==='values');break;}
+ case 'board-column-change-type':{const key=button.dataset.key,type=button.dataset.type;
+  closeBoardColumnContext();await changeBoardColumnType(key,type);break;}
+ case 'board-column-add-right-type':{const key=button.dataset.key,type=button.dataset.type;
+  closeBoardColumnContext();
+  boardQuickPickerAfterKey=key;
+  try{await createBoardQuickColumn(type);}finally{boardQuickPickerAfterKey=null;}
+  break;}
  case 'board-column-add-right':{const key=button.dataset.key;
   const anchor=(boardColumnMenuTrigger?.isConnected?boardColumnMenuTrigger:null)||
    [...root.querySelectorAll('th[data-column-key] .board-column-more')].find(b=>b.dataset.columnKey===key);
@@ -19748,36 +19905,42 @@ function openBoardColumnContext(trigger){
  const generated=cellColumn(state.board,key);
  const idSettings=state.boardManage&&usesTeamBoardDesign(state.board?.board,state.tab)&&(isItemId(generated)||itemIdCandidate(generated));
  const manageable=state.boardManage&&(key==='record'||editableCustom)&&!isItemId(generated);
- const make=(action,label)=>'<button type="button" role="menuitem" data-action="'+action+
-  '" data-key="'+e(key)+'">'+e(label)+'</button>';
+ const writable=state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,state.edit);
+ const teamDesign=usesTeamBoardDesign(state.board?.board,state.tab);
+ const essentialSettings={number:'Customize Numbers column',people:'Customize People column',
+  date:'Customize Date column',dropdown:'Customize Dropdown column'};
+ // Revision 145: the reference column menu: Settings, Duplicate, Add column to
+ // the right, Change column type, Rename, Hide and Delete.
+ const settings=[
+  ...(editableCustom&&essentialSettings[generated?.data_type]?[['board-column-essential-settings',essentialSettings[generated.data_type]]]:[]),
+  ...(editableCustom&&generated?.data_type==='timeline'?[['board-column-timeline-settings','Customize Timeline column']]:[]),
+  ...(manageable&&key!=='record'?[['board-column-manage',generated?.data_type==='status'?'Edit labels and column':'Column settings']]:[]),
+  ...(editableCustom&&teamDesign?[['team-column-description','Edit column description']]:[]),
+  ...(idSettings?[['team-item-id-settings','Generated Item ID settings']]:[]),
+  ...(editableCustom?[['board-column-validation','Validation rules']]:[]),
+  ['board-column-set-width','Set width'],['board-column-reset-width','Reset width']];
+ const types=[...BOARD_PICKER_ESSENTIALS,...BOARD_PICKER_SUPER_USEFUL]
+  .map(type=>BOARD_STANDARD_COLUMN_CATALOG.find(entry=>entry.type===type)).filter(Boolean)
+  .map(entry=>({type:entry.type,label:entry.type==='long_text'?'Long text':entry.label}));
  const node=document.createElement('div');
  node.className='board-header-context-menu';node.id='board-header-context-menu';
  node.setAttribute('role','menu');node.setAttribute('aria-label','Column options: '+name);
- node.innerHTML=make('board-column-set-width','Set width…')+
-  make('board-column-reset-width','Reset width')+
-  (!BOARD_REQUIRED_COLUMNS.includes(key)?make('board-column-hide','Hide from my board view'):'')+
-  (manageable?make('board-column-manage',key==='record'?'Rename primary column inline…':
-   'Configure column here…'):'')+
-  (editableCustom&&usesTeamBoardDesign(state.board?.board,state.tab)?make('team-column-description','Edit column description…'):'')+
-  (idSettings?make('team-item-id-settings','Generated Item ID settings…'):'')+
-  // Essential column types carry their own settings panel, matching the
-  // controls their cell picker offers.
-  (editableCustom&&['number','people','date','dropdown'].includes(generated?.data_type)
-   ?make('board-column-essential-settings','Column settings…'):'')+
-  (editableCustom&&generated?.data_type==='timeline'
-   ?make('board-column-timeline-settings','Timeline settings…'):'')+
-  (editableCustom?make('board-column-validation','Validation rules…'):'')+
-  (state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,state.edit)
-   ?make('board-column-add-right','Add column to the right'):'')+
-  (editableCustom&&!isItemId(generated)?make('board-column-delete-custom','Delete column here…'):'');
+ node.innerHTML=renderColumnMenu({key,name,type:generated?.data_type||'',types,settings,
+  storedValues:customId?columnStoredValueCount(state.board,customId):0,
+  can:{duplicate:writable&&editableCustom&&!isItemId(generated),addRight:writable,
+   changeType:writable&&editableCustom&&!isItemId(generated),
+   rename:manageable,hide:!BOARD_REQUIRED_COLUMNS.includes(key),sort:teamDesign&&key!=='actions',
+   delete:editableCustom&&!isItemId(generated)}});
  root.append(node);
  boardColumnMenuNode=node;boardColumnMenuTrigger=trigger;
  trigger.setAttribute('aria-expanded','true');
  trigger.setAttribute('aria-controls',node.id);
  trigger.classList.add('board-column-anchor-open');
- boardColumnMenuCleanup=enhanceActionContextMenu(trigger,node,{
+ const stopMenu=enhanceActionContextMenu(trigger,node,{
   close:()=>closeBoardColumnContext()
  });
+ const stopSubmenus=installColumnSubmenus(node);
+ boardColumnMenuCleanup=()=>{stopSubmenus();stopMenu?.();};
  node.querySelector('[role="menuitem"]')?.focus();
 }
 let boardDrag=null,boardResize=null,boardTouch=null,boardSuppressedClick=false;

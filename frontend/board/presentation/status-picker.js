@@ -1,6 +1,6 @@
 /** Revision 107: ordinary-board Status choices, using stable stored IDs.
  * Revision 144: the cell picker follows monday.com's Status popover. */
-import {mountPopup,closeOpenPicker,guardedSave,errorLine,icon,esc as escapeHtml,randomId} from './essential-popup.js';
+import {mountPopup,closeOpenPicker,guardedSave,errorLine,icon,esc as escapeHtml,randomId,attachRowReorder} from './essential-popup.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const STATUS_PALETTE=[['#037f4c','Grass green'],['#9cd326','Bright green'],['#cab641','Saladish'],['#ffcb00','Egg yolk'],['#ff642e','Orange'],['#ffadad','Peach'],['#ff7575','Sunset'],['#bb3354','Berry'],['#e50073','Lipstick'],['#ff5ac4','Bubblegum'],['#ff99e7','Light pink'],['#a25ddc','Purple'],['#784bd1','Dark purple'],['#7e3b8a','Plum'],['#401694','Deep purple'],['#5559df','Indigo'],['#225091','Navy'],['#579bfc','Sky blue'],['#4ecdc4','Turquoise'],['#66ccff','Light blue'],['#75b7cb','Steel blue'],['#a1b1c3','Blue gray'],['#808080','Gray'],['#333333','Charcoal'],['#805344','Brown'],['#e484b7','Rose'],['#c1a88a','Tan'],['#9de1ed','Ice'],['#d49b8e','Dusty rose'],['#2166c5','Royal blue'],['#195b62','Teal'],['#bda8f5','Lavender'],['#a9bce7','Periwinkle'],['#a6a1bf','Muted purple'],['#594343','Dark brown']];
 export const DEFAULT_STATUS_ID='mb107_default';
@@ -89,7 +89,9 @@ export function openStatusPicker(trigger,{column,value,canManage=false,mountAvat
 
  function editMarkup(){
   return '<div class="mb144-label-list">'+labels.map((l,i)=>
-   '<div class="mb144-row-wrap"><div class="mb144-label-row'+(locked(l)?' is-locked':'')+(l.active===false?' is-inactive':'')+'">'+
+   '<div class="mb144-row-wrap"'+(locked(l)?'':' data-reorder="'+i+'"')+'>'+
+    (locked(l)?'':'<button type="button" class="mb145-grip" data-grip aria-label="Move '+escapeHtml(l.name||'label')+'. Use the arrow keys." title="Drag to reorder">'+icon('grip-vertical',14)+'</button>')+
+    '<div class="mb144-label-row'+(locked(l)?' is-locked':'')+(l.active===false?' is-inactive':'')+'">'+
     '<button type="button" class="mb144-swatch" data-color="'+i+'" data-mb140-paint="'+statusPaint(l.color)+'" '+
      'aria-label="Change label colour"'+(locked(l)?' disabled':'')+'>'+icon('paint-bucket',14)+'</button>'+
     '<input data-name="'+i+'" maxlength="80" aria-label="Label name" placeholder="Add label" value="'+
@@ -142,6 +144,14 @@ export function openStatusPicker(trigger,{column,value,canManage=false,mountAvat
   if('describe' in d)shell.popup.querySelector('[data-description]')?.focus();
   if('edit' in d)shell.popup.querySelector('input[data-name]:not(:disabled)')?.focus();
  });
+ // Monday: drag the grip (or use the arrow keys on it) to reorder labels.
+ // The Default Label stays last.
+ attachRowReorder(shell.popup,{onReorder:(order,opts={})=>{
+  const moved=order.map(i=>labels[i]).filter(Boolean);
+  labels=[...moved,...labels.filter(locked)];
+  extra=null;draw();
+  if(Number.isInteger(opts.focus))shell.popup.querySelectorAll('[data-reorder] [data-grip]')[order.indexOf(opts.focus)]?.focus();
+ }});
  draw();
  (shell.popup.querySelector('[aria-selected="true"]')||shell.popup.querySelector('button:not(:disabled)'))
   ?.focus({preventScroll:true});

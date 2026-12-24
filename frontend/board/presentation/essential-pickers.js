@@ -12,7 +12,7 @@
  * value that was just stored rather than a stale snapshot.
  */
 import {mountPopup, closeOpenPicker, guardedSave, errorLine, icon, esc, randomId,
-  refocus} from './essential-popup.js';
+  refocus, attachRowReorder} from './essential-popup.js';
 import {
   peopleMembers, peopleSettings, personInitials, personColor,
   dropdownOptions, dropdownSettings, dropdownList,
@@ -114,9 +114,9 @@ export function openPeoplePicker(trigger, {column, value, members = [], canManag
       (chosen.length ? '<div class="mb144-chip-row">' + chosen.map(chip).join('') + '</div>' : '') +
       '<label class="mb144-search">' + icon('search', 16) +
         '<input data-search type="text" role="searchbox" autocomplete="off" placeholder="Search names, roles or teams" ' +
-        'aria-label="Search board members" value="' + esc(query) + '"></label>' +
+        'aria-label="Search people" value="' + esc(query) + '"></label>' +
       '<p class="mb144-section-title">Suggested people</p>' +
-      '<div class="mb144-person-list" role="listbox" aria-label="Board members">' +
+      '<div class="mb144-person-list" role="listbox" aria-label="People">' +
         (matches.length
           ? matches.map(person =>
               '<button type="button" role="option" aria-selected="false" data-add="' + esc(person.id) + '"' +
@@ -124,9 +124,9 @@ export function openPeoplePicker(trigger, {column, value, members = [], canManag
                 '<span class="mb144-person-label">' + esc(person.name) +
                   (person.role ? ' <span class="mb144-muted">(' + esc(person.role) + ')</span>' : '') +
                 '</span></button>').join('')
-          : '<p class="mb144-empty">' + (!roster.length ? 'No one has been invited to this board yet.'
-              : needle ? 'No board members match this search.'
-              : 'Everyone invited to this board is assigned.') + '</p>') +
+          : '<p class="mb144-empty">' + (!roster.length ? 'No employees are available yet.'
+              : needle ? 'No one matches this search.'
+              : 'Everyone is already assigned.') + '</p>') +
       '</div>' +
       (atLimit() ? '<p class="mb144-hint">This column allows ' + max + ' people.</p>' : '') +
       errorLine(shell.state.error) +
@@ -135,7 +135,7 @@ export function openPeoplePicker(trigger, {column, value, members = [], canManag
         (canInvite && typeof onInvite === 'function'
           ? '<button type="button" class="mb144-text-action" data-invite>' + icon('user', 15) +
               '<span>Invite people to this board</span></button>'
-          : '<p class="mb144-muted mb144-footnote">Only people invited to this board can be assigned.</p>') +
+          : '<span></span>') +
         (canManage ? '<button type="button" class="mb144-icon-action" data-edit aria-label="People column settings" ' +
           'title="Column settings">' + icon('settings', 15) + '</button>' : '') +
       '</div>'
@@ -165,7 +165,8 @@ export function openPeoplePicker(trigger, {column, value, members = [], canManag
       let next = [...picked];
       if ('add' in data) next = max === 1 ? [data.add] : [...new Set([...next, data.add])];
       else next = next.filter(id => id !== data.remove);
-      await guardedSave(shell, draw, async () => { await onChoose(next, {query}); picked = next; }, {keepOpen: true});
+      await guardedSave(shell, draw, async () => { await onChoose(next, {query}); picked = next; query = ''; }, {keepOpen: true});
+      refocus(shell.popup, '[data-search]', 0);
       return;
     }
     if ('invite' in data) {
@@ -474,8 +475,9 @@ export function openDropdownPicker(trigger, {column, value, canManage = false,
   function labelsMarkup() {
     return '<div class="mb144-edit-list">' + draftOptions.map((option, index) => {
       const used = inUse.has(option.id) || picked.includes(option.id);
-      return '<div class="mb144-row-wrap"><div class="mb144-edit-row">' +
-        '<span class="mb144-grip" aria-hidden="true">' + icon('grip-vertical', 14) + '</span>' +
+      return '<div class="mb144-row-wrap" data-reorder="' + index + '"><div class="mb144-edit-row">' +
+        '<button type="button" class="mb144-grip" data-grip aria-label="Move ' + esc(option.label || 'label') +
+          '. Use the arrow keys." title="Drag to reorder">' + icon('grip-vertical', 14) + '</button>' +
         '<input data-label="' + index + '" maxlength="80" aria-label="Label name" value="' + esc(option.label) + '">' +
         '<button type="button" class="mb144-row-more" data-menu="' + index + '" aria-label="Label options" ' +
           'aria-haspopup="menu" aria-expanded="' + (menuFor === index) + '">' + icon('ellipsis', 16) + '</button>' +
@@ -597,6 +599,13 @@ export function openDropdownPicker(trigger, {column, value, canManage = false,
     if ('editLabels' in data) shell.popup.querySelector('[data-label]')?.focus();
   });
 
+  // Drag the grip (or use the arrow keys on it) to reorder labels.
+  attachRowReorder(shell.popup, {onReorder: (order, opts = {}) => {
+    draftOptions = order.map(i => draftOptions[i]).filter(Boolean);
+    menuFor = null;
+    draw();
+    if (Number.isInteger(opts.focus)) shell.popup.querySelectorAll('[data-reorder] [data-grip]')[order.indexOf(opts.focus)]?.focus();
+  }});
   draw();
   refocus(shell.popup, editing ? '[data-label]' : '[data-search]', editing ? null : query.length);
 }

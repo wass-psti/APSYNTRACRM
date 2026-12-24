@@ -305,6 +305,7 @@ function validateSource() {
       '20261224120000', // Board dropdown empty-label normalization; outside frozen 2026-12-05 ledger.
       '20261224121500', // FuelTrans shift attendance v2; outside frozen 2026-12-05 ledger.
       '20261224123000', // FuelTrans next ticket number preview; outside frozen 2026-12-05 ledger.
+      '20261224150000', // Board People all workspace employees; outside frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

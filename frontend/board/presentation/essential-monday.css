@@ -551,3 +551,110 @@ html[data-aps-monday-theme="dark"] .aps-board-shell,
 /* Lucide strokes follow the control's colour even where a theme repaints SVG paths. */
 #app .aps-board-shell .mb144-icon :is(path, circle, rect, line, polyline) { stroke: currentColor !important; fill: none !important; }
 #app .mb144-popup { max-width: calc(100vw - 16px); }
+
+/* ------------------------------------------------------------ revision 145
+ * Full-cell selection, as in monday.com: the whole cell is the click target,
+ * an open cell is outlined edge to edge, its editor fills the cell, and the
+ * row it belongs to is tinted. */
+.aps-board-shell { --mb145-row-active: #e5f0ff; }
+html[data-aps-monday-theme="dark"] .aps-board-shell,
+.aps-board-shell[data-theme="dark"] { --mb145-row-active: #1d3557; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td:has(> [data-action="inline-cell-start"]),
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td:has(> form[data-inline-cell-form]) { padding: 0 !important; position: relative; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > [data-action="inline-cell-start"] {
+  width: 100% !important; height: 100% !important; min-height: 35px; margin: 0 !important; border-radius: 0 !important; box-sizing: border-box;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] {
+  display: flex !important; align-items: stretch; width: 100% !important; height: 100% !important; min-height: 35px; margin: 0 !important; padding: 0 !important; box-sizing: border-box;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] > :is(input, select, textarea, .board-cell-text-anchor) {
+  flex: 1 1 auto; width: 100% !important; min-width: 0; height: auto !important; min-height: 35px; margin: 0 !important;
+  border: 1px solid var(--mb144-primary) !important; border-radius: 0 !important; box-shadow: none !important; outline: 0 !important;
+  background: var(--mb144-surface) !important; box-sizing: border-box; text-align: center; padding: 0 8px !important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] .board-cell-text-anchor { padding: 0 !important; display: flex; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] .board-cell-text-anchor > input {
+  flex: 1; width: 100%; min-height: 33px; border: 0 !important; outline: 0 !important; box-shadow: none !important; text-align: center; background: transparent; padding: 0 8px;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] .board-inline-cell-actions { display: none !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td:has(> .mb144-cell-active)::after {
+  content: ""; position: absolute; inset: 0; border: 1px solid var(--mb144-primary); pointer-events: none; z-index: 2;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > .mb144-cell-active { box-shadow: none !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr:has(> td > form[data-inline-cell-form], > td > .mb144-cell-active) > td { background-color: var(--mb145-row-active) !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr:has(> td > form[data-inline-cell-form], > td > .mb144-cell-active) > td > .mb144-cell-active:not(.board-full-status-trigger) { background: transparent !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table.board-table-custom tbody tr:has(> td > form[data-inline-cell-form], > td > .mb144-cell-active) > td.board-frozen-column.board-frozen-column { background-color: var(--mb145-row-active) !important; }
+
+/* Label reordering (revision 145): the grip appears on hover to the left of a
+ * Status label, inside a Dropdown label; the dragged row lifts. */
+#app .mb144-status-popup.is-editing { padding-left: 30px; }
+#app .mb144-popup .mb145-grip {
+  position: absolute; left: -24px; top: 4px; display: grid; place-items: center; width: 20px; height: 24px; padding: 0;
+  border: 0; border-radius: 4px; background: transparent; color: var(--mb144-muted); cursor: grab; opacity: 0; touch-action: none;
+}
+#app .mb144-row-wrap:hover > .mb145-grip,
+#app .mb144-row-wrap:focus-within > .mb145-grip,
+#app .mb144-row-wrap.is-dragging > .mb145-grip { opacity: 1; }
+#app .mb144-popup .mb144-grip {
+  display: grid; place-items: center; width: 20px; height: 28px; padding: 0 0 0 2px; border: 0; border-radius: 4px;
+  background: transparent; color: var(--mb144-border); cursor: grab; touch-action: none;
+}
+#app .mb144-popup .mb144-grip:hover, #app .mb144-popup .mb145-grip:hover { color: var(--mb144-text); background: var(--mb144-hover); }
+#app .mb144-row-wrap.is-dragging { z-index: 6; }
+#app .mb144-row-wrap.is-dragging :is(.mb144-label-row, .mb144-edit-row) {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .18); border-color: var(--mb144-primary); background: var(--mb144-surface);
+}
+#app .is-reordering, #app .is-reordering * { cursor: grabbing !important; user-select: none; }
+#app .is-reordering .mb144-row-more { opacity: 0 !important; }
+
+/* Column header menu flyouts (revision 145). */
+.mb145-column-submenu[hidden], .mb145-column-submenu [hidden] { display: none !important; }
+.mb145-column-submenu:popover-open {
+  position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: 248px; max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px); overflow: auto; padding: 8px; border: 0; border-radius: 8px;
+  background: var(--mb144-surface, #fff); color: var(--mb144-text, #323338); box-shadow: 0 6px 22px rgba(0, 0, 0, .2); font: inherit;
+}
+.mb145-column-submenu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 8px; border: 0; border-radius: 4px;
+  background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; box-shadow: none;
+}
+.mb145-column-submenu button:hover:not(:disabled), .mb145-column-submenu button:focus-visible { background: var(--mb144-hover, rgba(103, 104, 121, .1)); outline: 0; }
+.mb145-column-submenu button:disabled { opacity: .45; cursor: not-allowed; }
+.mb145-column-submenu button[aria-current="true"] { opacity: 1; font-weight: 500; }
+.mb145-column-submenu .mb145-sub-title { margin: 4px 8px 6px; color: var(--mb144-muted, #676879); font-size: 13px; }
+.mb145-column-submenu .mb145-sub-note { margin: 0 8px 8px; color: var(--mb144-muted, #676879); font-size: 12px; line-height: 16px; }
+.mb145-column-submenu .mb145-type-tile { width: 20px; height: 20px; }
+.board-header-context-menu .mb145-has-sub { position: relative; }
+.board-header-context-menu .mb145-menu-arrow { margin-left: auto; opacity: .7; }
+.board-header-context-menu .mb145-has-sub[aria-expanded="true"] { background: var(--mb144-hover, rgba(103, 104, 121, .1)); }
+.board-header-context-menu .mb145-danger { color: #d83a52; }
+.board-header-context-menu hr { border: 0; border-top: 1px solid var(--mb144-line, #e6e9ef); margin: 6px 0; }
+#app .aps-board-shell th .mb145-header-rename {
+  width: 100%; height: 28px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--mb144-primary, #0073ea) !important;
+  border-radius: 4px; background: var(--mb144-surface, #fff); font: inherit; text-align: center; outline: 0 !important; box-shadow: none !important;
+}
+
+/* Revision 145: the column menu is mounted outside the board shell, so its
+   type tiles carry their own paint. */
+.mb145-type-tile[data-mb140-paint="#00c875"] {background:#00c875;color:#fff;}
+.mb145-type-tile[data-mb140-paint="#579bfc"] {background:#579bfc;color:#fff;}
+.mb145-type-tile[data-mb140-paint="#a25ddc"] {background:#a25ddc;color:#fff;}
+.mb145-type-tile[data-mb140-paint="#c4c4c4"] {background:#c4c4c4;color:#fff;}
+.mb145-type-tile[data-mb140-paint="#e2445c"] {background:#e2445c;color:#fff;}
+.mb145-type-tile[data-mb140-paint="#fdab3d"] {background:#fdab3d;color:#fff;}
+
+/* Revision 145: dark mode for the column menu and its flyouts. */
+html[data-aps-monday-theme="dark"] .mb145-column-submenu:popover-open {
+  background: #30324e; color: #d5d8df; box-shadow: 0 6px 22px rgba(0, 0, 0, .5);
+}
+html[data-aps-monday-theme="dark"] .mb145-column-submenu button:hover:not(:disabled),
+html[data-aps-monday-theme="dark"] .mb145-column-submenu button:focus-visible { background: rgba(255, 255, 255, .08); }
+html[data-aps-monday-theme="dark"] .mb145-column-submenu .mb145-sub-title,
+html[data-aps-monday-theme="dark"] .mb145-column-submenu .mb145-sub-note { color: #9699a6; }
+html[data-aps-monday-theme="dark"] .board-header-context-menu .mb145-has-sub[aria-expanded="true"] { background: rgba(255, 255, 255, .08); }
+html[data-aps-monday-theme="dark"] .board-header-context-menu .aps-action-icon:not(.mb145-type-tile) { color: #d5d8df; opacity: 1; }
+html[data-aps-monday-theme="dark"] .board-header-context-menu .mb145-danger,
+html[data-aps-monday-theme="dark"] .board-header-context-menu .mb145-danger .aps-action-icon { color: #ff7575; }
+/* The page dark adapter re-tags light icon strokes as divider lines; menu
+   icons keep following their text colour. */
+html[data-aps-monday-theme="dark"] .board-header-context-menu svg.aps-action-icon :is(path, circle, rect, line, polyline, polygon, ellipse) { stroke: currentColor !important; }

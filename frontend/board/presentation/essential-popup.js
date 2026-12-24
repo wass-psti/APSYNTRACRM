@@ -10,6 +10,7 @@ import {lucideMarkup} from '../../lucide-icons.js';
 
 let openClose = null;
 let openTrigger = null;
+let openReanchor = null;
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g,
   c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -28,6 +29,24 @@ export const randomId = prefix => prefix + Array.from(crypto.getRandomValues(new
 
 export function closeOpenPicker() {
   openClose?.();
+}
+
+/** Revision 145: a cell repaints in place after a pick; the open picker
+ * follows the repainted cell instead of closing. */
+export function reanchorOpenPicker(previous, next) {
+  if (!previous || !next || previous === next || openTrigger !== previous) return false;
+  openReanchor?.(next);
+  return true;
+}
+
+/** The live element for the same board cell as a detached trigger. */
+function sameCell(node, doc) {
+  const item = node?.dataset?.itemId;
+  const column = node?.dataset?.columnKey;
+  if (!item || !column) return null;
+  const esc = value => (globalThis.CSS?.escape ? CSS.escape(value) : String(value).replace(/["\\]/g, '\\$&'));
+  return doc.querySelector('[data-action="inline-cell-start"][data-item-id="' + esc(item) +
+    '"][data-column-key="' + esc(column) + '"]');
 }
 
 export function pickerIsOpenFor(trigger) {
@@ -71,6 +90,7 @@ export function mountPopup(trigger, {className, label, onEscape, mountAvatars} =
   const doc = trigger.ownerDocument;
   const win = doc.defaultView;
   const host = trigger.closest('.aps-board-shell') || doc.body;
+  let anchor = trigger;
 
   const popup = doc.createElement('section');
   popup.className = 'mb144-popup ' + className;
@@ -79,14 +99,21 @@ export function mountPopup(trigger, {className, label, onEscape, mountAvatars} =
 
   const state = {busy: false, error: ''};
   const place = () => {
-    if (!trigger.isConnected) {
-      close();
+    if (!anchor.isConnected) {
+      // A background refresh may redraw the board under an open picker; keep
+      // it open on the same cell (same item and column) when it is still there.
+      const twin = sameCell(anchor, doc);
+      if (!twin) {
+        close();
+        return;
+      }
+      openReanchor?.(twin);
       return;
     }
-    placeUnderCell(popup, trigger);
+    placeUnderCell(popup, anchor);
   };
   const outside = event => {
-    if (state.busy || popup.contains(event.target) || trigger.contains(event.target)) return;
+    if (state.busy || popup.contains(event.target) || anchor.contains(event.target)) return;
     close();
   };
   const keys = event => {
@@ -95,7 +122,7 @@ export function mountPopup(trigger, {className, label, onEscape, mountAvatars} =
     event.stopPropagation();
     if (onEscape?.()) return;
     close();
-    if (trigger.isConnected) trigger.focus({preventScroll: true});
+    if (anchor.isConnected) anchor.focus({preventScroll: true});
   };
   const scrolled = event => {
     if (!popup.contains(event.target)) place();
@@ -106,16 +133,25 @@ export function mountPopup(trigger, {className, label, onEscape, mountAvatars} =
     doc.removeEventListener('keydown', keys, true);
     doc.removeEventListener('scroll', scrolled, true);
     win.removeEventListener('resize', place);
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.classList.remove('mb144-cell-active');
+    anchor.setAttribute('aria-expanded', 'false');
+    anchor.classList.remove('mb144-cell-active');
     if (openClose === close) {
       openClose = null;
       openTrigger = null;
+      openReanchor = null;
     }
   }
 
   openClose = close;
   openTrigger = trigger;
+  openReanchor = next => {
+    anchor.classList.remove('mb144-cell-active');
+    anchor = next;
+    openTrigger = next;
+    next.setAttribute('aria-expanded', 'true');
+    next.classList.add('mb144-cell-active');
+    place();
+  };
   host.append(popup);
   trigger.setAttribute('aria-expanded', 'true');
   trigger.classList.add('mb144-cell-active');
@@ -185,4 +221,87 @@ export function placeColumnPicker(picker, trigger) {
   picker.style.setProperty('left', Math.round(left) + 'px');
   picker.style.setProperty('top', Math.round(top) + 'px');
   picker.style.setProperty('right', 'auto');
+}
+
+/**
+ * Revision 145: drag-to-reorder for label rows (Status and Dropdown "Edit
+ * labels"), as in monday.com: grab the grip, the row lifts and follows the
+ * pointer, neighbours move out of the way, and dropping keeps the new order.
+ * The grip also answers ArrowUp/ArrowDown for keyboard users.
+ * Rows carry data-reorder="<original index>"; onReorder receives the new
+ * order as an array of those indices. Returns a cleanup function.
+ */
+export function attachRowReorder(container, {onReorder}) {
+  const doc = container.ownerDocument;
+  let drag = null;
+  const rows = () => [...container.querySelectorAll('[data-reorder]')];
+  const order = () => rows().map(row => Number(row.dataset.reorder));
+
+  /** Places the lifted row under the pointer, measured from its natural slot. */
+  function follow(clientY) {
+    drag.row.style.removeProperty('transform');
+    const natural = drag.row.getBoundingClientRect().top;
+    drag.row.style.setProperty('transform', 'translateY(' + Math.round(clientY - drag.grabOffset - natural) + 'px)');
+  }
+  function move(event) {
+    if (!drag) return;
+    event.preventDefault();
+    const list = rows();
+    const index = list.indexOf(drag.row);
+    const before = list[index - 1];
+    const after = list[index + 1];
+    const mid = node => {
+      const box = node.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    if (before && event.clientY < mid(before)) before.before(drag.row);
+    else if (after && event.clientY > mid(after)) after.after(drag.row);
+    follow(event.clientY);
+  }
+  function end() {
+    if (!drag) return;
+    const {row, before} = drag;
+    row.style.removeProperty('transform');
+    row.classList.remove('is-dragging');
+    container.classList.remove('is-reordering');
+    doc.removeEventListener('pointermove', move, true);
+    doc.removeEventListener('pointerup', end, true);
+    doc.removeEventListener('pointercancel', end, true);
+    drag = null;
+    const after = order();
+    if (after.join() !== before.join()) onReorder(after);
+  }
+  function start(event) {
+    const grip = event.target.closest('[data-grip]');
+    if (!grip || event.button !== 0 || !container.contains(grip)) return;
+    const row = grip.closest('[data-reorder]');
+    if (!row) return;
+    event.preventDefault();
+    const top = row.getBoundingClientRect().top;
+    drag = {row, before: order(), grabOffset: event.clientY - top};
+    row.classList.add('is-dragging');
+    container.classList.add('is-reordering');
+    doc.addEventListener('pointermove', move, true);
+    doc.addEventListener('pointerup', end, true);
+    doc.addEventListener('pointercancel', end, true);
+  }
+  function keys(event) {
+    const grip = event.target.closest('[data-grip]');
+    if (!grip || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const current = order();
+    const at = current.indexOf(Number(grip.closest('[data-reorder]').dataset.reorder));
+    const to = at + (event.key === 'ArrowUp' ? -1 : 1);
+    if (to < 0 || to >= current.length) return;
+    [current[at], current[to]] = [current[to], current[at]];
+    onReorder(current, {focus: current[to]});
+  }
+  container.addEventListener('pointerdown', start);
+  container.addEventListener('keydown', keys);
+  return () => {
+    end();
+    container.removeEventListener('pointerdown', start);
+    container.removeEventListener('keydown', keys);
+  };
 }
