@@ -5,8 +5,7 @@ import {boardTable} from '../board/presentation/presentation.js';
 import {
  canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,
  visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,
- groupColumnSummaries,parseCellForm,inputForColumn,inlineValuesEqual,inlineEditorProps
-} from '../board/inline/inline-items.js';
+ groupColumnSummaries,parseCellForm,inputForColumn,inlineValuesEqual,inlineEditorProps,inlineComparableValue,inlineDraftValue} from '../board/inline/inline-items.js';
 
 const b='11111111-1111-4111-8111-111111111111',
  group='22222222-2222-4222-8222-222222222222',
@@ -121,7 +120,9 @@ test('column summaries calculate nonsecret counts and numeric sums from visible 
   columns:genericBoardColumns(detail)});
  assert.equal(sums.record,'1 item');
  assert.equal(sums.status,'1 not_started');
- assert.equal(sums['col:'+customId],'Σ 42');
+ // The summary function is per-column configuration now, and the cell names it
+ // in words instead of the Σ glyph. Sum stays the default.
+ assert.equal(sums['col:'+customId],'Sum 42');
  assert.equal(visibleValue({start:'2026-11-03',end:'2026-11-05'},'timeline'),
   '2026-11-03 → 2026-11-05');
 });
@@ -166,4 +167,32 @@ test('buttonless autosave keeps all supported editor contracts and semantic date
  assert.equal(inlineValuesEqual({start:'2026-12-01',end:'2026-12-02'},{end:'2026-12-02',start:'2026-12-01'}),true);
  assert.equal(inlineValuesEqual(null,false),false);
  assert.equal(inlineValuesEqual('line\n','line'),false);
+});
+
+test('legacy People and Dropdown strings compare equal to the Essentials array shape',()=>{
+ // Storage holds a pre-Essentials string until the backfill reaches a board,
+ // while the editor always produces an array. If these compared unequal, simply
+ // opening and dismissing an untouched cell would rewrite it.
+ const dropdown={data_type:'dropdown',config:{options:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}]}};
+ const people={data_type:'people',config:{}};
+ const member='11111111-1111-4111-8111-111111111111';
+ assert.deepEqual(inlineComparableValue(dropdown,'a'),inlineComparableValue(dropdown,['a']));
+ assert.deepEqual(inlineComparableValue(people,member),inlineComparableValue(people,[member]));
+ assert.deepEqual(inlineComparableValue(dropdown,null),inlineComparableValue(dropdown,[]));
+ // A real edit must still read as a change.
+ assert.notDeepEqual(inlineComparableValue(dropdown,'a'),inlineComparableValue(dropdown,['a','b']));
+ // Other types and a missing column are passed through untouched.
+ assert.equal(inlineComparableValue({data_type:'text'},'hi'),'hi');
+ assert.equal(inlineComparableValue(null,'hi'),'hi');
+});
+
+test('a multi-select draft keeps every selection, not just the first',()=>{
+ const col={data_type:'dropdown',config:{options:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}]}};
+ const form=new (class{constructor(){this.entries=[['value','a'],['value','b']];}})();
+ // FormData over a <select multiple> yields one entry per selection; readInlineDraft
+ // must use getAll, so inlineDraftValue can round-trip the full selection.
+ const draft={values:['a','b']};
+ assert.deepEqual(inlineDraftValue(col,draft),['a','b']);
+ assert.deepEqual(inlineDraftValue({data_type:'people'},{values:[]}),[]);
+ assert.ok(form.entries.length===2);
 });

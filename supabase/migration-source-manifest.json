@@ -3565,6 +3565,13 @@
       "sha256": "2cedbe37d50857e81cbc63ea299f86cfeec518ca00b8e2dd77f827f7964773ff"
     },
     {
+      "version": "20261216180000",
+      "name": "cp_tt_change_shift",
+      "file": "20261216180000_cp_tt_change_shift.sql",
+      "bytes": 6418,
+      "sha256": "770521dfacde88ae394e88058ff372a3d6e20d15069e73c1497c7eb95ee44e73"
+    },
+    {
       "version": "20261216180001",
       "name": "cp_frt_approval_workflow_01a6_finance_manager_parity",
       "file": "20261216180001_cp_frt_approval_workflow_01a6_finance_manager_parity.sql",
@@ -3642,20 +3649,6 @@
       "sha256": "0d46c79f07ab097b3f267dc2b3ea162118e4ddcf383e9edf72cb89c9438096a8"
     },
     {
-      "version": "20261216180000",
-      "name": "cp_tt_change_shift",
-      "file": "20261216180000_cp_tt_change_shift.sql",
-      "bytes": 6418,
-      "sha256": "770521dfacde88ae394e88058ff372a3d6e20d15069e73c1497c7eb95ee44e73"
-    },
-    {
-      "version": "20261220120000",
-      "name": "cp_tt_change_shift_upgrade_1719",
-      "file": "20261220120000_cp_tt_change_shift_upgrade_1719.sql",
-      "bytes": 19615,
-      "sha256": "10b4abd4904649c0205c1fc07cd60178cf48b602fca0f2a3d41707c965a506a0"
-    },
-    {
       "version": "20261219100000",
       "name": "cp_fueltrack_visibility_04_2_5_1_shared_reference",
       "file": "20261219100000_cp_fueltrack_visibility_04_2_5_1_shared_reference.sql",
@@ -3682,6 +3675,13 @@
       "file": "20261220090000_cp_tl_historical_import_evidence.sql",
       "bytes": 16057,
       "sha256": "3a3e94ce6dad4960b3364607e02ece39aefda24ff4f84d4d9d58a5f0883f46f0"
+    },
+    {
+      "version": "20261220120000",
+      "name": "cp_tt_change_shift_upgrade_1719",
+      "file": "20261220120000_cp_tt_change_shift_upgrade_1719.sql",
+      "bytes": 19615,
+      "sha256": "10b4abd4904649c0205c1fc07cd60178cf48b602fca0f2a3d41707c965a506a0"
     },
     {
       "version": "20261220123602",
@@ -3780,6 +3780,62 @@
       "file": "20261223214134_cp_board_updates_04.sql",
       "bytes": 13048,
       "sha256": "e4e598d9f98c56412a7c8f1a2594015f9b7c7e508317aba54a44da32358a895c"
+    },
+    {
+      "version": "20261223214542",
+      "name": "board_essential_column_config_normalizer",
+      "file": "20261223214542_board_essential_column_config_normalizer.sql",
+      "bytes": 8942,
+      "sha256": "6ee940c8ecfb44f04f8ae9c5b4c2dda5681d3b1571957556228de8474284ba30"
+    },
+    {
+      "version": "20261223214620",
+      "name": "board_essential_column_value_validator",
+      "file": "20261223214620_board_essential_column_value_validator.sql",
+      "bytes": 7433,
+      "sha256": "7d019bc3f06947903405e0d1c7c8bbe081bc1199547460b8830f13cdfd565306"
+    },
+    {
+      "version": "20261223214741",
+      "name": "board_essential_column_backfill_configs_and_values",
+      "file": "20261223214741_board_essential_column_backfill_configs_and_values.sql",
+      "bytes": 1544,
+      "sha256": "926d2817c1cbb26c4ae07d5f4b4748d3b41ec1004d832b4983cf4686801910fb"
+    },
+    {
+      "version": "20261223230000",
+      "name": "board_column_validation_and_timeline_config",
+      "file": "20261223230000_board_column_validation_and_timeline_config.sql",
+      "bytes": 5247,
+      "sha256": "d33b3f44b716742139bf228e378c67f38c2832f3a77a432e4f68bc8343852f29"
+    },
+    {
+      "version": "20261223230500",
+      "name": "board_column_validation_enforcement",
+      "file": "20261223230500_board_column_validation_enforcement.sql",
+      "bytes": 5017,
+      "sha256": "90cda9f9b4795ef0bec09022727178ce5b4d88a2c81971343a262cef17324940"
+    },
+    {
+      "version": "20261223231000",
+      "name": "board_saved_views",
+      "file": "20261223231000_board_saved_views.sql",
+      "bytes": 5302,
+      "sha256": "fcf9fd4e064b0703e158e235dec56925eae761bd6c354d468809ce41c31fe6bd"
+    },
+    {
+      "version": "20261223234000",
+      "name": "board_trash_columns_and_retention",
+      "file": "20261223234000_board_trash_columns_and_retention.sql",
+      "bytes": 6267,
+      "sha256": "f555dc47a79ccf70415ece6225061ee135a76905999de38b3db5c800bbb68c37"
+    },
+    {
+      "version": "20261223240000",
+      "name": "board_allow_config_change_on_populated_columns",
+      "file": "20261223240000_board_allow_config_change_on_populated_columns.sql",
+      "bytes": 1647,
+      "sha256": "205677dff28907a2737306984d334898a7a90297e964780af202d63c84c5ea01"
     },
     {
       "version": "20261224004543",

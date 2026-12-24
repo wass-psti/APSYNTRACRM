@@ -374,7 +374,7 @@
       "source": "frontend/board/presentation/board-archive-history.js",
       "sha256": "e085aa46a742b6766085ffa66085d056e8528863919e32f93f787d3fb09b45b3",
       "status": "imported candidate module",
-      "runtimeSha256": "2a7e7dd8335a3b6bb8117a564f2a330ae608fa65cb51ce6e2c8ea464e604d193"
+      "runtimeSha256": "98401dbd4fd0cabcdf4344d2677d5b5efd4afdecd892aff466a03253d7145fde"
     },
     {
       "path": "frontend/board/presentation/board-discussion.js",
@@ -429,7 +429,7 @@
     {
       "path": "frontend/board/presentation/column-header-menu.js",
       "source": "frontend/board/presentation/column-header-menu.js",
-      "sha256": "96f4c19dd377a6be5b1d697e17a4db02ae10eeadd95b5a79863c1e908d358852",
+      "sha256": "cfa7e511d8af05cb6e9c6daec58ae4ce53e55276270b61983a78d7c89e077e35",
       "status": "imported candidate module"
     },
     {
@@ -483,7 +483,7 @@
     {
       "path": "frontend/board/presentation/monday-board-theme.js",
       "source": "frontend/board/presentation/monday-board-theme.js",
-      "sha256": "859059017a0472ffbdfaba74f4075d37431ec1693cbeb3ef67c73df8a2f8126b",
+      "sha256": "84840c978aa8b0c80914e3725ad8b6f4f905d02f0da801a854ea9c3df4cfecbd",
       "status": "imported candidate module"
     },
     {
@@ -514,7 +514,7 @@
     {
       "path": "frontend/board/presentation/toolbar-filter.js",
       "source": "frontend/board/presentation/toolbar-filter.js",
-      "sha256": "8dfa2072daf861bdd96b323ff4a1e096bf37a0a021b1dfe489d584f2d42e927e",
+      "sha256": "0d319486fc9fc7df458a550033616a8378ac1a33584b1e3459c1a6c8db327fd6",
       "status": "imported candidate module"
     },
     {
@@ -564,7 +564,7 @@
     {
       "path": "frontend/board/services/recovery-history.js",
       "source": "frontend/board/services/recovery-history.js",
-      "sha256": "e0a1d3442e696d7d0cca7adc75e5731321d0ccb83448bbf6f627f2c91141a3a2",
+      "sha256": "ef5a1c2c156af78479cd6c183d18cca003ff1d277eb6baeb43473b8b50a77825",
       "status": "imported candidate module"
     },
     {

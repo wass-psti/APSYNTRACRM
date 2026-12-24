@@ -99,7 +99,8 @@ test('ordinary collapsed summaries label only real rollups and escape configured
   countLabel:'Showing 2 of 5 Requests',showColumnLabels:true};
  const ready=renderBoardCollapsedRollup({...input,complete:true});
  assert.match(ready,/Showing 2 of 5 Requests/);
- assert.match(ready,/board-rollup-column-label"><small>Budget &lt;PHP&gt;<\/small><\/div><strong class="board-rollup-number">120/);
+ // The rollup now labels which summary function produced the figure.
+ assert.match(ready,/board-rollup-column-label"><small>Budget &lt;PHP&gt;<\/small><\/div><strong class="board-rollup-number" title="Sum"><span class="board-rollup-function">Sum<\/span>120/);
  assert.doesNotMatch(ready,/column-label"><small>Description|class="board-rollup-column-label"><small>Budget <PHP>/);
  const partial=renderBoardCollapsedRollup({...input,complete:false});
  assert.match(partial,/Load remaining items for a complete summary/);

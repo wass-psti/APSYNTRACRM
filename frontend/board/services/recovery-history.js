@@ -64,6 +64,42 @@ export async function readEmptyGroupHistory(api,{tab,year,month},workspaceId,wor
   seen.add(r.id);return {...r,workspace_name:workspaceName,date:new Date(time).toLocaleString()};
  });
 }
+/** Revision 143 deleted-column trash. Shares the group-history contract so the
+ * Trash window can merge columns, boards and groups into one list. Every field
+ * is re-checked here; the server response is data, not trusted shape. */
+export async function readTrashColumnHistory(api,{workspaceId,workspaceName='',tab='trash'}={}){
+ if(!validUuid(workspaceId)||!['archive','trash'].includes(tab))
+  throw new ApiError('Invalid column history scope.',403);
+ if(tab!=='trash')return [];
+ const rows=await api.rpc('wm_r143_column_history_v1',
+  {p_workspace_id:workspaceId,p_tab:tab},{freshRead:true});
+ if(!Array.isArray(rows))throw new ApiError('Invalid column history response.',409);
+ const seen=new Set();
+ return rows.map(r=>{
+  const time=Date.parse(r?.occurred_at);
+  if(!validUuid(r?.id)||!validUuid(r?.board_id)||r.type!=='Columns'||
+     r.workspace_id!==workspaceId||r.tab!=='trash'||
+     typeof r.title!=='string'||typeof r.board_name!=='string'||
+     typeof r.can_restore!=='boolean'||typeof r.can_delete!=='boolean'||
+     !Number.isSafeInteger(r.value_count)||r.value_count<0||
+     !Number.isFinite(time)||compareRecoveryRevisions(r.updated_at,r.occurred_at)!==0||
+     seen.has(r.id))
+   throw new ApiError('Invalid column history record.',409);
+  seen.add(r.id);
+  return {...r,workspace_name:workspaceName,date:new Date(time).toLocaleString(),
+   actor_name:typeof r.actor_name==='string'?r.actor_name:''};
+ });
+}
+/** Permanent deletion of one trashed column snapshot. */
+export async function purgeTrashColumn(api,{workspaceId,deletionId}={}){
+ if(!validUuid(workspaceId)||!validUuid(deletionId))
+  throw new ApiError('Invalid column purge scope.',400);
+ const receipt=await api.rpc('wm_r143_column_purge_v1',
+  {p_workspace_id:workspaceId,p_deletion_id:deletionId});
+ if(receipt?.action!=='purge'||receipt?.deletion_id!==deletionId)
+  throw new ApiError('Permanent deletion could not be verified.',409);
+ return receipt;
+}
 export async function mutateEmptyGroup(api,{workspaceId,boardId,groupId,revision,action,expectedItemCount=null}){
  if(![workspaceId,boardId,groupId].every(validUuid)||typeof revision!=='string'||!Number.isFinite(Date.parse(revision))||!['archive','trash','restore'].includes(action))throw new ApiError('Invalid group recovery request.',400);
  if(action!=='restore'&&(!Number.isSafeInteger(expectedItemCount)||expectedItemCount<0)||action==='restore'&&expectedItemCount!==null)throw new ApiError('Invalid recovery item count.',400);

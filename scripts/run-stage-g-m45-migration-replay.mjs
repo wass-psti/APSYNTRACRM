@@ -290,6 +290,14 @@ function validateSource() {
       '20261223203107', // Board update collaboration; dedicated signed PostgreSQL acceptance.
       '20261223203151', // Board update mentions; dedicated signed PostgreSQL and notification acceptance.
       '20261223214134', // Board update management; dedicated signed PostgreSQL and browser acceptance.
+      '20261223214542', // board essential column config normalizer; outside frozen 2026-12-05 ledger.
+      '20261223214620', // board essential column value validator; outside frozen 2026-12-05 ledger.
+      '20261223214741', // board essential column backfill configs and values; outside frozen 2026-12-05 ledger.
+      '20261223230000', // board column validation and timeline config; outside frozen 2026-12-05 ledger.
+      '20261223230500', // board column validation enforcement; outside frozen 2026-12-05 ledger.
+      '20261223231000', // board saved views; outside frozen 2026-12-05 ledger.
+      '20261223234000', // board trash columns and retention; outside frozen 2026-12-05 ledger.
+      '20261223240000', // board allow config change on populated columns; outside frozen 2026-12-05 ledger.
       '20261224004543', // Board schedules and workspace feed; dedicated signed PostgreSQL and browser acceptance.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
