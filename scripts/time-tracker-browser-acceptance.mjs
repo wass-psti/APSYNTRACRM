@@ -1121,7 +1121,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.evaluate(() => window.__stopLogSearchTest());
-  await page.locator("#tt-log-date").waitFor();
+  await page.locator("#tt-log-from").waitFor();
   await page.evaluate(async () => {
     const { startTimeTrackerLogColumnResize } =
       await import("/frontend/time-tracker-log.js");

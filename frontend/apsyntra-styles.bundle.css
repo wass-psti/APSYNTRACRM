@@ -38498,8 +38498,10 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-refer
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-dash {font-weight:400}
 html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range select {color-scheme:dark}
 @media (max-width: 640px) {
-  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range {flex:1 1 100%;flex-wrap:nowrap;margin-inline-start:0;padding-inline:0;border-inline-start:0}
-  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range :is(select,input) {flex:1 1 0;min-width:0;width:auto;padding-inline:6px}
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range {flex:1 1 100%;min-width:0;flex-wrap:wrap;margin-inline-start:0;padding-inline:0;border-inline-start:0}
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range :is(select,input) {min-width:0;width:auto;padding-inline:6px}
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range select {flex:1 1 100%}
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range input {flex:1 1 0;max-width:calc(50% - 12px)}
   #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range > span:first-child {display:none}
 }
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-date-clear {display:inline-flex;align-items:center;justify-content:center;min-height:34px;flex:none;align-self:center;padding:0 10px;border:0;background:transparent;color:var(--tt-log-accent);font-size:12px}
