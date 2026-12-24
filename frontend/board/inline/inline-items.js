@@ -126,17 +126,18 @@ export function visibleValue(value,type,config={},ordinal=null,members=[]){
 export function editableCellButton({key,item,detail,writable,editing=false,cellContent,saveStatus=null,saveMessage=""}){
  const col=cellColumn(detail,key);
  if(!writable||!col||editing||isItemId(col))return cellContent;
- // Types with a dedicated popover fill their cell so the whole area opens it.
- const fullCell={status:' board-full-status-trigger',people:' board-full-people-trigger',
+ // Keep dedicated picker markers, but every authorized editable cell has one
+ // native button spanning its usable value surface. No central pencil target.
+ const pickerClass={status:' board-full-status-trigger',people:' board-full-people-trigger',
   date:' board-full-date-trigger',dropdown:' board-full-dropdown-trigger',
   timeline:' board-full-timeline-trigger'}[col.data_type]||'';
- return '<button type="button" class="board-inline-cell-trigger'+fullCell+
+ return '<button type="button" class="board-inline-cell-trigger board-full-cell-trigger'+pickerClass+
   '" data-action="inline-cell-start" '+
   'data-item-id="'+esc(item.id)+'" data-column-key="'+esc(key)+'" '+
   'aria-label="Edit '+esc(col.name||key)+' for '+esc(item.title)+'"'+
   (saveStatus?' data-inline-save="'+esc(saveStatus)+'" title="'+esc(saveMessage)+'"':'')+'>'+cellContent+
   (saveStatus?'<span class="board-inline-save-mark" role="status" aria-label="'+esc(saveMessage)+'">'+(saveStatus==='pending'?'…':'!')+'</span>':'')+
-  '<span class="board-inline-pencil" aria-hidden="true"> ✎</span></button>';
+  '</button>';
 }
 export function optionsOf(col,members=[]){
  if(col.data_type==='people')return members
