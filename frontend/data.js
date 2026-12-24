@@ -144,7 +144,7 @@ const BOARD_READ_RPC=new Set([
  // CP-INV-CRM-01B.4: reviewed STABLE presentation RPCs must not invalidate context.
  'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
  'wm_search_workspace_content',
- 'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page',
+ 'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page','wm_get_board_item_workspace',
  'wm_r143_group_history_v2',
  'wm_import_extended_refs_read',
  'apsyntra_crm_my_effective_access',

@@ -32,13 +32,15 @@ const alignment = Extension.create({
 export type BoardUpdateRichEditorProps = {
   initialDocument?: JSONContent;
   disabled: boolean;
+  autoFocus?: boolean;
+  onMentionTrigger?:()=>void;
   onChange(value: BoardUpdateDocument | null, feedback: string): void;
   onRequestLink?: (apply: (href: string) => boolean) => void;
 };
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 /** Mount only when the signed Updates drawer asks for its composer. */
-export function BoardUpdateRichEditor({ initialDocument, disabled, onChange, onRequestLink }: BoardUpdateRichEditorProps) {
+export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, onMentionTrigger, onChange, onRequestLink }: BoardUpdateRichEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: false } }),
@@ -46,7 +48,17 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, onChange, onR
     ],
     content: initialDocument ?? emptyDocument,
     editable: !disabled,
-    editorProps: { attributes: { role: "textbox", "aria-label": "Write a formatted update", "aria-multiline": "true" } },
+    autofocus: autoFocus ? "end" : false,
+    editorProps: {
+      attributes: { role: "textbox", "aria-label": "Write a formatted update", "aria-multiline": "true" },
+      handleTextInput(view,from,to,text){
+        if(!onMentionTrigger||text!=="@"||from!==to)return false;
+        const position=view.state.doc.resolve(from);
+        if(position.parentOffset!==0&&!/\s$/.test(position.parent.textBetween(0,position.parentOffset)))return false;
+        onMentionTrigger();
+        return true;
+      }
+    },
     onUpdate({ editor: current }) {
       if (!current.getText().trim()) { onChange(null, ""); return; }
       try { onChange(normalizeBoardUpdateDocument(current.getJSON()), ""); }

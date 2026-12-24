@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Maximize2, Minimize2, MessageCircle, Send, TextCursorInput, X } from "lucide-react";
+import { Activity, ArrowUpRight, Files, Maximize2, Minimize2, MessageCircle, Send, TextCursorInput, X } from "lucide-react";
 
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
 import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
@@ -7,6 +7,7 @@ import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
 import {BoardUpdateSocial,type SocialSummary,type SocialCallbacks,type UpdateReply} from "./BoardUpdateSocial";
 import {BoardUpdateManagement,type ManagementCallbacks,type ManagementState,type ManagementReceipt,type ManagementAction} from "./BoardUpdateManagement";
+import {BoardItemWorkspaceTabs,type ItemWorkspaceFile,type ItemWorkspaceSnapshot} from "./BoardItemWorkspaceTabs";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 type RichHost = {setDisabled(disabled: boolean): void; dispose(): void};
 export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[]; social?:SocialSummary;mentions?:MentionPerson[];focusReply?:UpdateReply|null; management?:ManagementState };
@@ -36,6 +37,8 @@ export type BoardUpdatesProps = {
   loadMentionTarget?:()=>Promise<UpdateEntry>;
   postMention?:(body:string,draft:BoardUpdateDocument|null,requestId:string,ids:string[])=>Promise<UpdateEntry>;
   management?: ManagementCallbacks;
+  loadWorkspace: ()=>Promise<ItemWorkspaceSnapshot>;
+  downloadWorkspaceFile: (file:ItemWorkspaceFile)=>Promise<void>;
   load: (savedOnly?:boolean) => Promise<UpdateSnapshot>;
   loadMore: (before: UpdateEntry,savedOnly?:boolean) => Promise<UpdateSnapshot>;
   post: (body: string) => Promise<UpdateEntry>;
@@ -53,6 +56,7 @@ export type BoardUpdatesProps = {
   onCount: (count: string) => void;
   close: () => void;
   expand: (expanded: boolean) => void;
+  resize: (width:number)=>void;
 };
 
 const dateTime = new Intl.DateTimeFormat("en-PH", {
@@ -106,8 +110,15 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [feedback, setFeedback] = useState("");
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState(false);
-  const [tab, setTab] = useState<"updates" | "details">("updates");
+  const [tab, setTab] = useState<"updates" | "details" | "files" | "activity">("updates");
   const [expanded, setExpanded] = useState(false);
+  const [drawerWidth,setDrawerWidth]=useState<number|null>(null);
+  const drag=useRef<{x:number;width:number}|null>(null);
+  const resize=(width:number)=>{
+    const upper=Math.max(420,Math.floor(Math.min(window.innerWidth-48,1100)/20)*20);
+    const next=Math.max(420,Math.min(upper,Math.round(width/20)*20));
+    setDrawerWidth(next);props.resize(next);
+  };
   const inFlight = useRef(false);
   const historyInFlight = useRef(false);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -194,6 +205,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       if (!current || !props.current() || !richContainer.current) return;
       richHost.current=module.mountBoardUpdateRichEditor(richContainer.current,{
         initialDocument: initialRichDocument.current,
+        autoFocus: true,
+        onMentionTrigger: snapshot?.mentionsEnabled?()=>setMentionTrigger(n=>n+1):undefined,
         disabled: composerLocked.current,
         onChange: (value,reason)=>{if (!current || !props.current())return;setRichDraft(value);setRichError(reason);if(value||!reason)setDraft(value?.plainText??"");},
         onRequestLink: apply=>{setLinkUrl("");setLinkApply(()=>apply);}
@@ -378,6 +391,12 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   }
 
   return <>
+    {!expanded&&<div role="separator" className="bu-resize-handle" aria-label="Resize item workspace" aria-orientation="vertical" tabIndex={0}
+      aria-valuemin={420} aria-valuemax={Math.max(420,Math.min(1100,window.innerWidth-48))} aria-valuenow={drawerWidth??Math.min(700,Math.max(540,Math.round(window.innerWidth*.52)))}
+      onPointerDown={event=>{event.preventDefault();event.currentTarget.focus();event.currentTarget.setPointerCapture(event.pointerId);drag.current={x:event.clientX,width:event.currentTarget.parentElement!.getBoundingClientRect().width};}}
+      onPointerMove={event=>{if(drag.current)resize(drag.current.width+drag.current.x-event.clientX);}}
+      onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
+      onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();resize(event.currentTarget.parentElement!.getBoundingClientRect().width+(event.key==="ArrowLeft"?40:-40));}}}/>}
     <header className="bu-header">
       <button ref={closeButton} type="button" className="bu-icon" aria-label="Close item updates" onClick={props.close}><X size={20} aria-hidden="true" /></button>
       <h2 id="board-updates-title">{props.title}</h2>
@@ -387,9 +406,12 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     </header>
     <nav className="bu-tabs" aria-label="Item views">
       <button type="button" aria-pressed={tab === "updates"} onClick={() => setTab("updates")}><MessageCircle size={17} aria-hidden="true" /> Updates{verified && <span className="bu-tab-count">{countLabel(snapshot)}</span>}</button>
+      <button type="button" aria-pressed={tab === "files"} onClick={() => setTab("files")}><Files size={17} aria-hidden="true"/> Files</button>
+      <button type="button" aria-pressed={tab === "activity"} onClick={() => setTab("activity")}><Activity size={17} aria-hidden="true"/> Activity Log</button>
       <button type="button" aria-pressed={tab === "details"} onClick={() => setTab("details")}><ArrowUpRight size={17} aria-hidden="true" /> Item details</button>
     </nav>
     <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
+      {(tab==="files"||tab==="activity")&&<BoardItemWorkspaceTabs tab={tab} load={props.loadWorkspace} download={props.downloadWorkspaceFile} downloadAttachment={props.downloadAttachment} knownAttachments={visibleEntries.flatMap(row=>row.attachments??[])} current={props.current}/>}
       <section aria-label="Item details" hidden={tab !== "details"}>
         <dl className="bu-details">{props.details.map(detail => <div key={detail.label}><dt>{detail.label}</dt><dd>{detail.value}</dd></div>)}</dl>
         {props.notes && <div className="bu-notes"><h3>Notes</h3><p>{props.notes}</p></div>}
@@ -414,11 +436,13 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                   }}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel</button></div>}
               </>:<>
                 <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
-                <textarea id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={10000}/>
-                {snapshot.richEnabled && <button type="button" className="bu-secondary" onClick={enableFormatting} disabled={busy||uncertain}><TextCursorInput size={16} aria-hidden="true"/> Format update</button>}
+                <textarea onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update…" readOnly={busy || uncertain} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={10000}/>
               </>}
+              {(snapshot.richEnabled&&!formatMode||snapshot.mentionsEnabled&&props.mentionDirectory||snapshot.attachmentsEnabled)&&<div className="bu-composer-tools" role="group" aria-label="Update composer tools">
+              {!formatMode&&snapshot.richEnabled&&<button type="button" className="bu-secondary" onClick={enableFormatting} disabled={busy||uncertain}><TextCursorInput size={16} aria-hidden="true"/> Format update</button>}
               {snapshot.mentionsEnabled&&props.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={props.mentionDirectory} disabled={busy||uncertain} trigger={mentionTrigger}/>}
               {snapshot.attachmentsEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={busy||uncertain||attachmentCleanupBusy} progress={uploadProgress} onChoose={chooseAttachments} onRemove={id=>void removeAttachment(id)}/>}
+              </div>}
               {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
               <div className="bu-composer-footer">
                 <span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>
@@ -437,7 +461,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                     toggle={canPost&&!busy&&!historyBusy&&!managementBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
                     : <p className="bu-body">{entry.body}</p>;
                 return <li className={"bu-card"+(focusEntry?.id===entry.id?" bu-mention-focus":"")} key={entry.id}>
-                  <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time></div></div>
+                  <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time>{entry.updatedAt&&Date.parse(entry.updatedAt)>Date.parse(entry.createdAt)&&<small className="bu-updated-label" title={dateTime.format(new Date(entry.updatedAt))}>Updated</small>}</div></div>
                   {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} onReceipt={applyManagement}>{content}</BoardUpdateManagement>:content}
                   <MentionLabels people={entry.mentions}/>
                   {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
