@@ -20,7 +20,7 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
     async rpc(name, args) {
       calls.push({ name, args });
       if(name==='fueltrans_notification_inbox_v1')return null;
-      if(name==='wm_board_update_mentions_inbox_v1')throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
+      if(name==='wm_board_update_mentions_inbox_v1'||name==='wm_board_update_reminders_inbox_v1'||name==='wm_board_update_inbox_v2')throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
       if (name === "chatroom_list_conversations_v1") {
         return {
           workspaceId,
@@ -380,4 +380,19 @@ test('Board mentions contribute authoritative unread count and use exact signed 
  assert.equal(await f.sources.markRead(item),ORDER_NOTIFICATION_ID);
  inbox.userId=OTHER_WORKSPACE;
  assert.ok((await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}})).failedSources.includes('boards'));
+});
+
+test('Board reminder and mention counts share the bell; exact reminder receipt stays personal',async()=>{
+ const f=fixture(),ws=WORK_MANAGEMENT_WORKSPACE_ID,rpc=f.api.rpc;
+ const mention={id:ORDER_NOTIFICATION_ID,createdAt:AT,readAt:null,updateId:'41',replyId:null,boardId:ORDER_ID,itemId:THREAD_ID,boardName:'IT',itemTitle:'Task'};
+ const reminder={...mention,id:INTRACOM_NOTIFICATION_ID,updateId:'42'};
+ f.api.rpc=async(name,args)=>{
+  if(name==='wm_board_update_inbox_v2')return {mentions:{workspaceId:ws,userId:USER,unread:1,items:[mention]},reminders:{workspaceId:ws,userId:USER,unread:1,items:[reminder]}};
+  if(name==='wm_board_update_reminder_read_v1'){assert.equal(args.p_id,reminder.id);return args.p_id;}
+  return rpc(name,args);
+ };
+ const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}});
+ assert.equal(result.sources.find(x=>x.source==='boards').unreadCount,2);
+ const item=result.items.find(x=>x.kind==='reminder');assert.equal(item.metadata.updateId,'42');assert.ok(item.href.endsWith('&update=42'));
+ assert.equal(await f.sources.markRead(item),reminder.id);
 });

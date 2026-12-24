@@ -3836,6 +3836,13 @@
       "file": "20261223240000_board_allow_config_change_on_populated_columns.sql",
       "bytes": 1647,
       "sha256": "205677dff28907a2737306984d334898a7a90297e964780af202d63c84c5ea01"
+    },
+    {
+      "version": "20261224004543",
+      "name": "cp_board_updates_05",
+      "file": "20261224004543_cp_board_updates_05.sql",
+      "bytes": 25859,
+      "sha256": "2fd4ff6ca6e9cef0b04be96677cf6271422508dc9cfa15b708dcf6b382f925d0"
     }
   ],
   "applied_only": [

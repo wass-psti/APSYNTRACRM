@@ -144,7 +144,7 @@ const BOARD_READ_RPC=new Set([
  // CP-INV-CRM-01B.4: reviewed STABLE presentation RPCs must not invalidate context.
  'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
  'wm_search_workspace_content',
- 'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page','wm_get_board_item_workspace',
+ 'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page','wm_get_board_item_workspace','wm_board_update_schedule_list_v1','wm_board_update_feed_v1','wm_board_update_reminders_inbox_v1','wm_board_update_inbox_v2',
  'wm_r143_group_history_v2',
  'wm_import_extended_refs_read',
  'apsyntra_crm_my_effective_access',
@@ -266,6 +266,7 @@ const DOMAIN_MUTATION_RPC=new Set([
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([
+ 'wm_board_update_schedule_v1','wm_board_update_feed_mark_v1','wm_board_update_reminder_read_v1',
  'tl03_six_import_action',
  // Volatile receipt lookup takes a transaction advisory lock; do not coalesce
  // or retry it, but it must not invalidate an unrelated signed workspace read.

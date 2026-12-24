@@ -298,6 +298,7 @@ function validateSource() {
       '20261223231000', // board saved views; outside frozen 2026-12-05 ledger.
       '20261223234000', // board trash columns and retention; outside frozen 2026-12-05 ledger.
       '20261223240000', // board allow config change on populated columns; outside frozen 2026-12-05 ledger.
+      '20261224004543', // Board schedules and workspace feed; dedicated signed PostgreSQL and browser acceptance.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

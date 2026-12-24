@@ -1,4 +1,4 @@
-import {parseBoardUpdateLink} from './board/collaboration/board-update-link.js';
+import {parseBoardUpdateLink,boardUpdateLinkHash} from './board/collaboration/board-update-link.js';
 import {renderGroupMenu} from './board/presentation/group-menu.js';
 const pinnedGroupCounts=new Set();
 import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
@@ -4364,7 +4364,14 @@ function openTimeTrackerView(view){
  location.hash='#/time-tracker/'+view;
 }
 function openUnifiedNotification(item){
- if(item?.source==='boards'&&validUuid(item.metadata?.boardId)&&validUuid(item.metadata?.itemId)&&validUuid(item.sourceId)&&/^[1-9][0-9]{0,18}$/.test(item.metadata?.updateId||'')){
+ if(item?.source==='boards'&&item.kind==='reminder'&&validUuid(item.metadata?.boardId)&&validUuid(item.metadata?.itemId)&&validUuid(item.sourceId)&&/^[1-9][0-9]{0,18}$/.test(item.metadata?.updateId||'')){
+  const workspaceId=state.context?.workspace_id,actor=auth.userId;
+  if(workspaceId&&actor&&item.isUnread)void db.rpc('wm_board_update_reminder_read_v1',{p_workspace_id:workspaceId,p_id:item.sourceId},{retryUnauthorized:false}).then(()=>{if(auth.userId===actor&&state.context?.workspace_id===workspaceId)void notificationHost.refresh();}).catch(()=>{});
+  const target=boardUpdateLinkHash(item.metadata.boardId,item.metadata.itemId,item.metadata.updateId);
+  if(location.hash===target)void onRoute().catch(error=>notice(error));else location.hash=target;
+  return;
+ }
+ if(item?.source==='boards' &&validUuid(item.metadata?.boardId)&&validUuid(item.metadata?.itemId)&&validUuid(item.sourceId)&&/^[1-9][0-9]{0,18}$/.test(item.metadata?.updateId||'')){
   pendingGlobalSearchItem={boardId:item.metadata.boardId,itemId:item.metadata.itemId,userId:auth.userId,workspaceId:state.context?.workspace_id,mention:{updateId:item.metadata.updateId,notificationId:item.sourceId}};
   const target='#/boards/'+item.metadata.boardId+'/items';
   if(location.hash===target)void onRoute().catch(error=>notice(error));else location.hash=target;
@@ -11996,6 +12003,39 @@ async function openBoardActivity(){
  redrawBoardHistory();modal.querySelector('[data-dismiss]')?.focus();
 }
 let boardUpdatesScope=null;
+function openWorkspaceUpdateFeed(){
+ const actor=auth.userId,workspaceId=state.context?.workspace_id;
+ if(!auth.isSignedIn||state.context?.user_id!==actor||!validUuid(workspaceId)||state.workspaceTransitionPending)return;
+ const focusReturn=document.activeElement;hideModal();
+ const overlay=document.createElement('div');overlay.className='modal-backdrop board-updates-backdrop bu-feed-overlay';
+ overlay.innerHTML='<aside class="board-updates-drawer" role="dialog" aria-modal="true" aria-labelledby="board-update-feed-title" data-aps-input-native data-aps-search-native><header class="bu-header"><button class="bu-icon" type="button" data-feed-close aria-label="Close Update Feed">×</button><h2 id="board-update-feed-title">Update Feed</h2></header><div class="bu-scroll" role="status">Loading signed Update Feed…</div></aside>';
+ modal=overlay;const host=overlay.querySelector('aside');
+ const current=()=>modal===overlay&&overlay.isConnected&&auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending;
+ const close=()=>{if(modal===overlay)hideModal();};
+ const onRouteChange=()=>close();let dispose=null,style=null;
+ boardUpdatesScope={current};window.addEventListener('hashchange',onRouteChange);
+ overlay.addEventListener(FORM_DISMISS_EVENT,()=>{window.removeEventListener('hashchange',onRouteChange);boardUpdatesScope=null;dispose?.();style?.remove();if(focusReturn?.isConnected&&focusReturn.getClientRects().length)focusReturn.focus();},{once:true});
+ overlay.addEventListener('click',event=>{if(event.target.closest('[data-feed-close]'))close();});
+ overlay.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
+  if(event.key!=='Tab')return;
+  const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),[tabindex="0"]')].filter(node=>node.getClientRects().length);
+  if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
+ });
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-05',import.meta.url).href;document.head.append(style);}
+ document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
+ void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js')]).then(([react,client])=>{
+  if(!current())return;
+  if(typeof react?.mountBoardUpdateFeedReact!=='function')throw Error('Feed host unavailable');
+  const authorized=()=>{if(!current())throw new ApiError('Workspace access changed.',403);};
+  dispose=react.mountBoardUpdateFeedReact(host,{current,close,open:(board,item,id)=>{if(!current())return;const href=boardUpdateLinkHash(board,item,id);close();if(location.hash===href)void onRoute().catch(notice);else location.hash=href;},
+   load:(filter,before)=>{authorized();return client.loadBoardUpdateFeed(db,workspaceId,actor,filter,before);},
+   mark:(row,read)=>{authorized();return client.markBoardFeedRead(db,workspaceId,actor,row,read);},
+   schedules:{current,list:before=>{authorized();return client.loadBoardSchedules(db,workspaceId,actor,null,null,before);},change:(action,request)=>{authorized();return client.changeBoardSchedule(db,workspaceId,actor,action,request);}}
+  });
+ }).catch(()=>{if(current())host.querySelector('.bu-scroll').textContent='The Update Feed could not be loaded. Close and retry.';});
+}
+document.addEventListener('apsyntra:boards:feed',()=>openWorkspaceUpdateFeed());
 function ordinaryUpdatesItem(itemId){
  if(state.view!=='board'||!auth.isSignedIn||state.workspaceTransitionPending||
     state.context?.user_id!==auth.userId||state.board?.board?.id!==state.boardId||
@@ -12061,7 +12101,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
   const loading=host.querySelector('.bu-scroll');
   loading.innerHTML='<div class="bu-state" role="status"><span class="bu-skeleton" aria-hidden="true"></span><p>Checking signed item access…</p></div>';
   try{
-   const [allowed,react,updates,rich,files,fileStorage,social,mentions,management,workspace]=await Promise.all([
+   const [allowed,react,updates,rich,files,fileStorage,social,mentions,management,workspace,scheduling]=await Promise.all([
     db.allowed(snapshot.boardId,'view'),prepareBoardInlineReact(),
     import('./board/collaboration/board-updates-history.js'),
     import('./board/collaboration/board-updates-rich.js'),
@@ -12070,7 +12110,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     import('./board/collaboration/board-updates-social.js'),
     import('./board/collaboration/board-update-mentions.js'),
     import('./board/collaboration/board-update-management.js'),
-    import('./board/collaboration/board-item-workspace.js')
+    import('./board/collaboration/board-item-workspace.js'),
+    import('./board/collaboration/board-update-scheduling.js')
    ]);
    if(!current())return;
    if(allowed!==true){loading.textContent='This item is unavailable in the current signed Board session.';return;}
@@ -12101,7 +12142,13 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
      {label:'Assigned user',value:selected.assignee_id?(names[selected.assignee_id]||'Board member'):'Unassigned'},
      {label:'Due date',value:String(selected.due_date||'Not set')}
     ],notes:String(selected.notes||''),
-    current,canEdit,close,
+    current,canEdit,close,boardId:snapshot.boardId,itemId,
+    openUpdate:(board,id,update)=>{if(current()){close();location.hash=boardUpdateLinkHash(board,id,update);}},
+    scheduling:{
+     current,
+     list:before=>current()?scheduling.loadBoardSchedules(db,snapshot.workspaceId,snapshot.userId,snapshot.boardId,itemId,before):Promise.reject(new ApiError('Board access changed.',403)),
+     change:(action,request)=>current()&&(action==='cancel'||request.kind==='reminder'||canEdit())?scheduling.changeBoardSchedule(db,snapshot.workspaceId,snapshot.userId,action,request):Promise.reject(new ApiError('Board access changed.',403))
+    },
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
     downloadWorkspaceFile:async file=>{
      if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);
