@@ -612,7 +612,7 @@ try{
     assert.equal(new Set(attemptIds).size,1);
     assert.equal((await loadBoardUpdateFilesHistory(owner,boardId,itemId)).totalCount,String(expectedUpdates));
    }else{
-    assert.equal(await drawer.getByRole('button',{name:'Add file',exact:true}).count(),0);
+    assert.equal(await drawer.getByRole('button',{name:/^(Attach files|Add file)$/}).count(),0);
     assert.equal(writes,0);
    }
    const download=page.waitForEvent('download');
@@ -1785,7 +1785,7 @@ try{
    await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();
    const search=drawer.getByRole('searchbox',{name:'Search files'});
-   await drawer.getByRole('button',{name:'Add file',exact:true}).waitFor();
+   await drawer.getByRole('button',{name:/^(Attach files|Add file)$/}).waitFor();
    const filename='m10b-'+width+'-'+theme+'.txt',body=Buffer.from('M10B '+width+' '+theme);
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
    await drawer.getByLabel('Choose item files',{exact:true}).setInputFiles({name:filename,mimeType:'text/plain',buffer:body});
@@ -1819,7 +1819,7 @@ try{
  try{const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
   await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(m10bFile.fileName);
   await drawer.getByRole('button',{name:'Download '+m10bFile.fileName,exact:true}).waitFor();
-  assert.equal(await drawer.getByRole('button',{name:'Add file',exact:true}).count(),0);
+  assert.equal(await drawer.getByRole('button',{name:/^(Attach files|Add file)$/}).count(),0);
   const download=page.waitForEvent('download');await drawer.getByRole('button',{name:'Download '+m10bFile.fileName}).click();
   assert.equal(digest(await readFile(await (await download).path())),m10bFile.sha256);
   console.log('BOARD_FILES_ACTIVITY_M10B_VIEWER_PASS '+JSON.stringify({readOnly:true,byteExact:true}));

@@ -361,7 +361,7 @@ try{
   assert.equal(await post.isDisabled(),true);
   await dialog.getByRole('button',{name:'Close item updates'}).click();await dialog.waitFor({state:'hidden'});
   await page.evaluate(()=>window.fixture.files());
-  await trigger.click();await dialog.getByRole('button',{name:'Add file',exact:true}).waitFor();
+  await trigger.click();await dialog.getByRole('button',{name:/^(Attach files|Add file)$/}).waitFor();
   const proof=Buffer.from('Byte exact attachment test');
   await dialog.getByLabel('Choose update attachments').setInputFiles({name:'proof.txt',mimeType:'text/plain',buffer:proof});
   await dialog.getByRole('button',{name:'Remove proof.txt'}).waitFor();
