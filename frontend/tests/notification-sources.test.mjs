@@ -387,12 +387,13 @@ test('Board reminder and mention counts share the bell; exact reminder receipt s
  const mention={id:ORDER_NOTIFICATION_ID,createdAt:AT,readAt:null,updateId:'41',replyId:null,boardId:ORDER_ID,itemId:THREAD_ID,boardName:'IT',itemTitle:'Task'};
  const reminder={...mention,id:INTRACOM_NOTIFICATION_ID,updateId:'42'};
  f.api.rpc=async(name,args)=>{
-  if(name==='wm_board_update_inbox_v2')return {mentions:{workspaceId:ws,userId:USER,unread:1,items:[mention]},reminders:{workspaceId:ws,userId:USER,unread:1,items:[reminder]}};
+  if(name==='wm_board_update_inbox_v2')return {mentions:{workspaceId:ws,userId:USER,unread:1,items:[mention]},reminders:{workspaceId:ws,userId:USER,unread:1,items:[reminder]},feedBadge:{workspaceId:ws,userId:USER,unreadCount:'127',asOf:AT}};
   if(name==='wm_board_update_reminder_read_v1'){assert.equal(args.p_id,reminder.id);return args.p_id;}
   return rpc(name,args);
  };
  const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}});
  assert.equal(result.sources.find(x=>x.source==='boards').unreadCount,2);
+ assert.equal(result.sources.find(x=>x.source==='boards').feedBadge.unreadCount,'127');
  const item=result.items.find(x=>x.kind==='reminder');assert.equal(item.metadata.updateId,'42');assert.ok(item.href.endsWith('&update=42'));
  assert.equal(await f.sources.markRead(item),reminder.id);
 });

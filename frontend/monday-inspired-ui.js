@@ -9,7 +9,8 @@ import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
 import {lucideMarkup} from './lucide-icons.js?v=cp-chatroom-01a-20261207';
 import {mountNotificationTools} from './global-search-react-host.js';
 import {renderNotificationInbox, SOURCE_LABELS} from './notification-inbox-ui.js?v=cp-crm-notifications-01a6-20261211-ui01a-shell01-ft-bell39';
-import {notificationBadgeCount} from './notification-inbox.js';
+import {notificationBadgeCount} from './notification-inbox.js?v=cp-board-updates-09';
+import {normalizeFeedBadge,newerFeedBadge,renderFeedBadge} from './board-feed-badge.js';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
 const allowedThemes = new Set(['dark', 'light']);
@@ -47,6 +48,8 @@ const railMarkup =
 
 let trigger = null;
 let notificationSnapshot = null;
+let feedBadgeSnapshot = null;
+let feedScopeKey = null;
 let notificationFilter = 'all';
 const overlay = document.createElement('div');
 overlay.className = 'aps-monday-drawer-backdrop';
@@ -196,6 +199,7 @@ function mountShell() {
   updateThemeButton();
   updateLinks();
   updateNotificationBadge(notificationSnapshot);
+  renderFeedBadge(document,feedBadgeSnapshot);
 }
 function setTheme(next) {
   if (!allowedThemes.has(next)) return;
@@ -291,12 +295,27 @@ function openNotifications(button) {
   requestRefresh();
 }
 // Mobile surfaces can be recreated by navigation; project the existing signed badge without fetching.
-window.addEventListener('apsyntra:notifications:surface',()=>updateNotificationBadge(notificationSnapshot));
+window.addEventListener('apsyntra:notifications:surface',()=>{updateNotificationBadge(notificationSnapshot);renderFeedBadge(document,feedBadgeSnapshot);});
+window.addEventListener('apsyntra:boards:feed-scope',event=>{
+  const scope=typeof event.detail==='string'?event.detail:'';
+  if(scope===feedScopeKey)return;
+  feedScopeKey=scope;feedBadgeSnapshot=null;renderFeedBadge(document,null);
+});
+window.addEventListener('apsyntra:boards:feed-badge',event=>{
+  const row=event.detail;const next=normalizeFeedBadge(row,row?.workspaceId,row?.userId);
+  const expected=feedScopeKey??(notificationSnapshot?notificationSnapshot.userId+'|'+notificationSnapshot.workspaceId:null);
+  if(!next||expected!==null&&expected!==next.userId+'|'+next.workspaceId)return;
+  feedBadgeSnapshot=newerFeedBadge(feedBadgeSnapshot,next);renderFeedBadge(document,feedBadgeSnapshot);
+});
 window.addEventListener('apsyntra:notifications:update', (event) => {
   setRefreshing(false);
   notifyFeedback();
   for (const button of inboxPanel.querySelectorAll('[data-notification-read]:disabled')) button.disabled = false;
   notificationSnapshot = event.detail || null;
+  const next=normalizeFeedBadge(notificationSnapshot?.feedBadge,notificationSnapshot?.workspaceId,notificationSnapshot?.userId);
+  if(next&&(feedScopeKey===null||feedScopeKey===next.userId+'|'+next.workspaceId))feedBadgeSnapshot=newerFeedBadge(feedBadgeSnapshot,next);
+  else if(!notificationSnapshot||feedBadgeSnapshot?.workspaceId!==notificationSnapshot.workspaceId||feedBadgeSnapshot?.userId!==notificationSnapshot.userId||notificationSnapshot.failedSources?.includes('boards'))feedBadgeSnapshot=null;
+  renderFeedBadge(document,feedBadgeSnapshot);
   updateNotificationBadge(notificationSnapshot);
   renderUnifiedNotifications();
 });
@@ -307,6 +326,7 @@ window.addEventListener('apsyntra:notifications:reset', () => {
   drawer.querySelector('[data-aps-notify-search]').value = '';
   drawer.querySelector('[data-notify-source-filter]').value = 'all';
   notificationSnapshot = null;
+  feedScopeKey='';feedBadgeSnapshot = null;renderFeedBadge(document,null);
   setFilter('all');
   updateNotificationBadge(null);
   renderUnifiedNotifications();

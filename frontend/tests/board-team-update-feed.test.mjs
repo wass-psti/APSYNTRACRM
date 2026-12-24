@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadInteractiveFeed,setFeedSubscription,markFeedAllRead,feedRowActions} from '../board/collaboration/board-update-feed.js';
+import {loadInteractiveFeed,setFeedSubscription,markFeedAllRead,feedRowActions,setItemFeedSubscription} from '../board/collaboration/board-update-feed.js';
 const ws='11111111-1111-4111-8111-111111111111',actor='22222222-2222-4222-8222-222222222222',board='33333333-3333-4333-8333-333333333333',item='44444444-4444-4444-8444-444444444444';
 const instant='2026-12-24T08:00:00Z',social={replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false};
 const row={id:'9007199254740993',boardId:board,itemId:item,boardName:'Board',itemTitle:'Item',authorId:actor,authorName:'Actor',body:'Update',createdAt:instant,updatedAt:instant,richContent:null,attachments:[],mentions:[],social,read:false,mentioned:false,bookmarked:false,canPost:true};
@@ -23,4 +23,14 @@ test('rolling fallback is only for missing v2, not an access denial',async()=>{
  let calls=0;const api={rpc:async()=>{calls++;if(calls===1)throw Object.assign(Error('missing'),{code:'PGRST202'});return {workspaceId:ws,userId:actor,filter:'all',items:[row],hasMore:false};}};
  assert.equal((await loadInteractiveFeed(api,ws,actor)).interactive,false);assert.equal(calls,2);
  await assert.rejects(loadInteractiveFeed({rpc:async()=>{throw Object.assign(Error('denied'),{status:403});}},ws,actor));
+});
+
+test('personal item following overrides a Board preference with one signed receipt',async()=>{
+ const badge={workspaceId:ws,userId:actor,unreadCount:'1',asOf:instant};
+ const following={...row,itemSubscription:true};
+ const page=await loadInteractiveFeed({rpc:async()=>({...raw,filter:'subscribed',feedBadge:badge,items:[following],boards:[{id:board,name:'Board',subscribed:false,unreadCount:'52'}]})},ws,actor,'subscribed');
+ assert.equal(page.items[0].itemSubscription,true);assert.deepEqual(page.feedBadge,badge);
+ let calls=0;const result=await setItemFeedSubscription({rpc:async(name,args,opts)=>{calls++;assert.equal(name,'wm_board_item_feed_subscription_v1');assert.equal(args.p_item_id,item);assert.equal(opts.retryUnauthorized,false);return {workspaceId:ws,userId:actor,boardId:board,itemId:item,subscribed:false,feedBadge:badge};}},ws,actor,board,item,false);
+ assert.equal(calls,1);assert.equal(result.subscribed,false);
+ await assert.rejects(setItemFeedSubscription({rpc:async()=>({workspaceId:ws,userId:actor,boardId:board,itemId:ws,subscribed:false,feedBadge:badge})},ws,actor,board,item,false));
 });

@@ -716,3 +716,6 @@
     outline-offset: -3px;
   }
 }
+
+/* Additional Update Feed action shares the existing mobile 44px controls. */
+@media(max-width:380px){#app .apsm-hero{flex-wrap:wrap;justify-content:flex-end}#app .apsm-hero .apsm-identity{flex:1 1 100%}#app .shell.apsm-destination-route > .apsm-app-header{gap:6px;padding-inline:8px}}

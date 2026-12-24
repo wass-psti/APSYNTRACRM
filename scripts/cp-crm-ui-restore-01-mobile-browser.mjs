@@ -271,6 +271,17 @@ try {
       .evaluate((el) => el.getBoundingClientRect().width >= 44),
     "mobile notification trigger must retain a 44px touch target",
   );
+  const mobileFeed = page.locator(
+    ".apsm-app-header [data-aps-board-update-feed]",
+  );
+  check(
+    await mobileFeed.isVisible(),
+    "mobile destination exposes the direct Update Feed",
+  );
+  check(
+    await mobileFeed.evaluate((el) => el.getBoundingClientRect().width >= 44),
+    "mobile Feed touch target is 44px",
+  );
   await page.locator(".apsm-back").click();
   await page.waitForFunction(() => location.hash === "#/overview");
   await page.waitForFunction(
@@ -305,6 +316,16 @@ try {
     "workspace change retained previous workspace favorites",
   );
 
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page
+    .locator(".apsm-home [data-aps-board-update-feed]")
+    .waitFor({ state: "visible" });
+  check(
+    await page
+      .locator(".apsm-home [data-aps-board-update-feed]")
+      .evaluate((el) => el.getBoundingClientRect().width >= 44),
+    "mobile home Feed action remains accessible at 320px",
+  );
   const mobileMetrics = await page.evaluate(() => ({
     width: innerWidth,
     pageWidth: document.documentElement.scrollWidth,

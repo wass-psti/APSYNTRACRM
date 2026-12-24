@@ -1,5 +1,5 @@
-import { createNotificationSources } from "./notification-sources.js?v=cp-crm-notifications-01a6-20261211-ft-bell39";
-import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-crm-notifications-01a6-20261211-ft-bell39";
+import { createNotificationSources } from "./notification-sources.js?v=cp-board-updates-09";
+import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-board-updates-09";
 
 function emit(target, name, detail) {
   const EventType = target.CustomEvent || globalThis.CustomEvent;

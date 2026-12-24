@@ -340,7 +340,7 @@ import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTracke
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
 import {projectTimeTrackerNotifications} from './time-tracker-notifications.js?v=cp-crm-notifications-01a6-20261211';
-import {startNotificationHost} from './notification-host.js?v=cp-crm-notifications-01a6-20261211-ft-bell39';
+import {startNotificationHost} from './notification-host.js?v=cp-board-updates-09';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-form-dismissal-01a';
@@ -4424,6 +4424,7 @@ function refreshNotificationScope(){
   ? auth.userId+'|'+context.workspace_id : '';
  if(nextScope===notificationScope)return;
  notificationScope=nextScope;
+ window.dispatchEvent(new CustomEvent('apsyntra:boards:feed-scope',{detail:nextScope}));
  if(nextScope)window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh'));
  else resetNotificationScope();
 }
@@ -5045,7 +5046,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-08')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-09')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -12048,7 +12049,7 @@ function openWorkspaceUpdateFeed(){
   const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(node=>node.getClientRects().length);
   if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
  });
- if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-08',import.meta.url).href;document.head.append(style);}
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-09',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
  void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
   if(!current())return;
@@ -12060,7 +12061,8 @@ function openWorkspaceUpdateFeed(){
   }
   dispose=react.mountBoardUpdateFeedReact(host,{current,close,open:(board,item,id)=>{if(!current())return;const href=boardUpdateLinkHash(board,item,id);close();if(location.hash===href)void onRoute().catch(notice);else location.hash=href;},
    actorId:actor,
-   load:(filter,before,boardId)=>{authorized();return feed.loadInteractiveFeed(db,workspaceId,actor,filter,before,boardId??null);},
+   load:async(filter,before,boardId)=>{authorized();const page=await feed.loadInteractiveFeed(db,workspaceId,actor,filter,before,boardId??null);if(current()&&page.feedBadge)window.dispatchEvent(new CustomEvent('apsyntra:boards:feed-badge',{detail:page.feedBadge}));return page;},
+   subscribeItem:async(row,desired)=>{authorized();const result=await feed.setItemFeedSubscription(db,workspaceId,actor,row.boardId,row.itemId,desired);if(current())window.dispatchEvent(new CustomEvent('apsyntra:boards:feed-badge',{detail:result.feedBadge}));return result.subscribed;},
    mark:(row,read)=>{authorized();return client.markBoardFeedRead(db,workspaceId,actor,row,read);},
    markAll:(filter,boardId,snapshot)=>{authorized();return feed.markFeedAllRead(db,workspaceId,actor,filter,boardId,snapshot);},
    subscribe:(boardId,desired)=>{authorized();return feed.setFeedSubscription(db,workspaceId,actor,boardId,desired);},
@@ -12183,6 +12185,12 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
      {label:'Due date',value:String(selected.due_date||'Not set')}
     ],notes:String(selected.notes||''),
     current,canEdit,close,boardId:snapshot.boardId,itemId,
+    subscribeItem:async desired=>{
+     if(!current())throw new ApiError('Board view access changed.',403);
+     const feed=await import('./board/collaboration/board-update-feed.js');if(!current())throw new ApiError('Board view access changed.',403);
+     const result=await feed.setItemFeedSubscription(db,snapshot.workspaceId,snapshot.userId,snapshot.boardId,itemId,desired);
+     if(current())window.dispatchEvent(new CustomEvent('apsyntra:boards:feed-badge',{detail:result.feedBadge}));return result.subscribed;
+    },
     openUpdate:(board,id,update)=>{if(current()){close();location.hash=boardUpdateLinkHash(board,id,update);}},
     scheduling:scheduling.boardScheduleMediaCallbacks(db,auth,snapshot.workspaceId,snapshot.userId,current,{
      boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-06b'),

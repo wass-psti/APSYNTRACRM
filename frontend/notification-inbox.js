@@ -1,3 +1,4 @@
+import {normalizeFeedBadge} from './board-feed-badge.js';
 const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const validDate = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
 const count = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
@@ -166,6 +167,7 @@ export function aggregateNotificationSources(snapshot) {
       countsPartial: normalized.countsPartial,
       error: normalized.error,
       reason: normalized.reason,
+      ...(sourceName==='boards'&&normalized.status==='success'&&normalizeFeedBadge(sourceResult?.feedBadge,snapshot.workspaceId,snapshot.userId)?{feedBadge:normalizeFeedBadge(sourceResult.feedBadge,snapshot.workspaceId,snapshot.userId)}:{}),
     });
   });
 
@@ -190,6 +192,7 @@ export function aggregateNotificationSources(snapshot) {
     actionItemCount: items.filter((item) => item.requiresAction).length,
     failedSources: Object.freeze(failedSources),
     skippedSources: Object.freeze(skippedSources),
+    ...(sources.find(source=>source.source==='boards')?.feedBadge?{feedBadge:sources.find(source=>source.source==='boards').feedBadge}:{}),
   });
 }
 
