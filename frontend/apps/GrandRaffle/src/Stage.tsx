@@ -2,13 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { Maximize, Music, Volume2, Star } from "lucide-react";
 import { Button } from "./ui/Button";
 import { Wheel } from "./Wheel";
-import {
-  display,
-  prizeMethod,
-  type Round,
-  type Entry,
-  type Mode,
-} from "./selection";
+import { display, type Round, type Entry, type Mode } from "./selection";
 function Effects({ win }: { win: boolean }) {
   return (
     <div className="effects" aria-hidden="true">
@@ -148,8 +142,7 @@ export function Stage({
   const last = data.cued ? undefined : data.history.at(-1);
   const win = last && !spin ? last : undefined;
   const prize = last?.prize ?? data.prizes[data.history.length];
-  const designated =
-    (last ? (last.method ?? "random") : prizeMethod(prize)) === "designated";
+  const historicalAward = last?.method === "designated";
   return (
     <section className={"stage " + (projector ? "projector" : "preview")}>
       <Effects win={!!win} />
@@ -158,13 +151,9 @@ export function Stage({
         <div className="eyebrow">
           <Star /> {mode} · Christmas Party <Star />
         </div>
-        <h1>{designated ? "Award Reveal" : "Grand Raffle"}</h1>
+        <h1>{historicalAward ? "Award Reveal" : "Grand Raffle"}</h1>
+        {historicalAward && <div role="note">Previously designated award</div>}
         <div>Duyan-duyan · Paseo de Lomboy</div>
-        {designated && (
-          <div className="award-method" role="note">
-            Pre-assigned award
-          </div>
-        )}
       </header>
       <div className="show">
         <Wheel pool={last?.pool ?? pool} draw={last} />
@@ -179,9 +168,7 @@ export function Stage({
           ) : (
             <p>
               {spin
-                ? designated
-                  ? "Revealing the recipient…"
-                  : "Drawing the winner…"
+                ? "Drawing the winner…"
                 : pool.length
                   ? pool.length + " eligible entries"
                   : "Waiting for entries"}

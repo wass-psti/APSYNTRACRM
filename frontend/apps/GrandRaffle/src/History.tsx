@@ -3,6 +3,7 @@ import { Button } from "./ui/Button";
 import { display, type Draw } from "./selection";
 import { download } from "./csv";
 export function Export({ list, file }: { list: Draw[]; file: string }) {
+  const historicalAwards = list.some((d) => d.method === "designated");
   return (
     <Button
       disabled={!list.length}
@@ -16,7 +17,7 @@ export function Export({ list, file }: { list: Draw[]; file: string }) {
             "Description",
             "Selected UTC",
             "Status",
-            "Method",
+            ...(historicalAwards ? ["Method"] : []),
           ],
           ...list.map((d) => [
             String(d.sequence),
@@ -26,7 +27,9 @@ export function Export({ list, file }: { list: Draw[]; file: string }) {
             d.prize.description,
             new Date(d.start).toISOString(),
             "Completed",
-            d.method === "designated" ? "Designated award" : "Random draw",
+            ...(historicalAwards
+              ? [d.method === "designated" ? "Designated award" : "Random draw"]
+              : []),
           ]),
         ])
       }
@@ -53,8 +56,8 @@ export function History({ list, file }: { list: Draw[]; file: string }) {
           </b>
           <h3>{display(d.winner)}</h3>
           <small>
-            {new Date(d.start).toLocaleString()} · Completed ·{" "}
-            {d.method === "designated" ? "Designated award" : "Random draw"}
+            {new Date(d.start).toLocaleString()} · Completed
+            {d.method === "designated" ? " · Designated award" : ""}
           </small>
         </article>
       ))}
