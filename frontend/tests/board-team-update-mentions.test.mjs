@@ -17,7 +17,7 @@ test('reply mention belongs to exact parent and same actor, and target can resol
  const reply={id:replyId,authorId:actor,body:'Reply',createdAt,mentions};
  const r=await postBoardMentionReply({rpc:async(name,args)=>{assert.equal(name,'wm_board_update_reply_mentions_v1');assert.equal(args.p_update_id,'1');return {boardId,itemId,updateId:'1',reply,social};}},boardId,itemId,'1',request,'Reply',[recipient],actor);
  assert.deepEqual(r.reply.mentions,mentions);
- const target=await loadBoardMentionTarget({rpc:async(name,args)=>{assert.equal(name,'wm_board_update_mention_target_v1');assert.equal(args.p_notification_id,request);return {...row,focusReply:reply};}},boardId,itemId,'1',request);
+ const target=await loadBoardMentionTarget({rpc:async(name,args)=>{if(name==='wm_board_update_mention_target_v2')throw Object.assign(Error('rolling rich replies'),{code:'PGRST202'});assert.equal(name,'wm_board_update_mention_target_v1');assert.equal(args.p_notification_id,request);return {...row,focusReply:reply};}},boardId,itemId,'1',request);
  assert.equal(target.focusReply.id,replyId);
 });
 test('mentions integrated into one signed paginated history read',async()=>{

@@ -1130,3 +1130,95 @@ try{
   }finally{await signed.context.close();}
  }
 }finally{await m5Browser.close();}
+
+// M6: use only isolated fixture teams; production already owns their schema.
+const m6Ledger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_06.sql'));
+const m6SQL=await readFile(m6Ledger?'supabase/migrations/'+m6Ledger:'sql/candidates/cp-board-updates-06.sql','utf8');
+psql(`CREATE TABLE IF NOT EXISTS private.apsyntra_org_teams(id uuid PRIMARY KEY,workspace_id uuid NOT NULL,name text NOT NULL);
+CREATE TABLE IF NOT EXISTS private.apsyntra_org_team_members(workspace_id uuid NOT NULL,team_id uuid NOT NULL,user_id uuid NOT NULL,PRIMARY KEY(team_id,user_id));
+`+m6SQL+"\nNOTIFY pgrst, 'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const {postRichReply,loadRichReplyThread,findReplyMentionChoices}=await import('../frontend/board/collaboration/board-update-replies.js');
+const replyTeam=randomUUID();
+psql("INSERT INTO private.apsyntra_org_teams(id,workspace_id,name) VALUES("+uuid(replyTeam)+","+uuid(workspaceId)+",'Reply test team'); INSERT INTO private.apsyntra_org_team_members(workspace_id,team_id,user_id) VALUES("+uuid(workspaceId)+","+uuid(replyTeam)+","+uuid(signs.viewer.id)+"),("+uuid(workspaceId)+","+uuid(replyTeam)+","+uuid(editorSigner.id)+");");
+assert.ok((await findReplyMentionChoices(owner,boardId,itemId,'Reply test team')).some(row=>row.id===replyTeam&&row.kind==='team'));
+const m6Request=randomUUID(),m6Path=boardId+'/'+itemId+'/update-'+m6Request+'-'+randomUUID();
+const m6Bytes=Buffer.from('Disposable rich reply exact bytes.','utf8');
+const m6File={storagePath:m6Path,fileName:'reply-proof.txt',mimeType:'text/plain',sizeBytes:m6Bytes.length,sha256:digest(m6Bytes)};
+await request('/storage/v1/object/work-board-files/'+m6Path,{token:signs.owner.token,data:m6Bytes,headers:{'Content-Type':'text/plain','x-upsert':'false'}});
+const m6Draft={version:1,plainText:'Formatted signed reply',document:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Formatted signed reply',marks:[{type:'bold'}]}]}]}};
+await assert.rejects(postRichReply(viewer,boardId,itemId,posted.postedUpdateId,m6Request,'',m6Draft,[m6File],[],[replyTeam],signs.viewer.id),e=>e.code==='42501');
+await assert.rejects(postRichReply(owner,boardId,itemId,posted.postedUpdateId,m6Request,'',m6Draft,[{...m6File,sizeBytes:m6File.sizeBytes+1}],[],[replyTeam],signs.owner.id),e=>e.code==='42501');
+const m6Receipt=await postRichReply(owner,boardId,itemId,posted.postedUpdateId,m6Request,'',m6Draft,[m6File],[signs.viewer.id],[replyTeam],signs.owner.id);
+assert.equal(m6Receipt.reply.mentions.length,1,'Overlapping direct/team mention deduplicated, revoked member excluded');
+assert.equal(m6Receipt.reply.mentions[0].id,signs.viewer.id);
+assert.equal(m6Receipt.reply.teams[0].id,replyTeam);
+psql("DELETE FROM private.apsyntra_org_team_members WHERE team_id="+uuid(replyTeam)+" AND user_id="+uuid(signs.viewer.id)+";");
+assert.deepEqual(await postRichReply(owner,boardId,itemId,posted.postedUpdateId,m6Request,'',m6Draft,[m6File],[signs.viewer.id],[replyTeam],signs.owner.id),m6Receipt);
+psql("INSERT INTO private.apsyntra_org_team_members(workspace_id,team_id,user_id) VALUES("+uuid(workspaceId)+","+uuid(replyTeam)+","+uuid(signs.viewer.id)+");");
+
+assert.deepEqual(await postRichReply(owner,boardId,itemId,posted.postedUpdateId,m6Request,'',m6Draft,[m6File],[signs.viewer.id],[replyTeam],signs.owner.id),m6Receipt);
+assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_update_replies_v1 WHERE request_id="+uuid(m6Request)+";")),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_events WHERE payload->>'reply_id'="+quote(m6Receipt.reply.id)+" AND event_type='item.update_reply_added';")),1);
+assert.deepEqual(await pendingBoardUpdateFiles(owner,boardId,itemId,m6Request),[]);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+m6Path,{token:signs.viewer.token,raw:true})),m6File.sha256);
+const m6Thread=await loadRichReplyThread(viewer,boardId,itemId,posted.postedUpdateId);
+assert.deepEqual(m6Thread.replies.find(row=>row.id===m6Receipt.reply.id),m6Receipt.reply);
+await assert.rejects(postRichReply(owner,boardId,itemId,posted.postedUpdateId,m6Request,'Different reply',null,[m6File],[],[],signs.owner.id),e=>e.code==='40001');
+assert.equal((await loadManagedUpdateTarget(owner,boardId,itemId,posted.postedUpdateId)).attachments.length,0,'Reply attachments do not leak into parent update');
+const m6Mention=(await signedInboxes(viewer)).mentions.items.find(row=>row.replyId===m6Receipt.reply.id);
+assert.ok(m6Mention);
+assert.deepEqual((await loadBoardMentionTarget(viewer,boardId,itemId,posted.postedUpdateId,m6Mention.id)).focusReply,m6Receipt.reply);
+// A file-free group copy must carry formatted replies without new notification delivery.
+const m6CopyReply=await postRichReply(owner,lifecycleBoard,lifecycleItem,mentioned.id,randomUUID(),'',m6Draft,[],[],[replyTeam],signs.owner.id);
+const beforeCopyInbox=(await signedInboxes(viewer)).mentions.items.length;
+const m6Copy=await owner.rpc('wm_group_operation_v1',{p_board_id:lifecycleBoard,p_group_id:lifecycleGroup,p_expected_updated_at:await groupRevision(lifecycleGroup),p_action:'updates',p_destination_id:null},{retryUnauthorized:false});
+const m6CopyItems=JSON.parse(sqlValue("SELECT json_agg(id) FROM public.work_board_items WHERE group_id="+uuid(m6Copy.groupId)+";"));
+const m6CopyRoot=(await loadManagedUpdateHistory(viewer,lifecycleBoard,m6CopyItems[0])).updates.find(row=>row.body==='Mention root');
+const m6CopiedReply=(await loadRichReplyThread(viewer,lifecycleBoard,m6CopyItems[0],m6CopyRoot.id)).replies.find(row=>row.body===m6Draft.plainText);
+assert.deepEqual(m6CopiedReply.richContent,m6CopyReply.reply.richContent);
+assert.deepEqual(m6CopiedReply.teams,m6CopyReply.reply.teams);
+assert.equal((await signedInboxes(viewer)).mentions.items.length,beforeCopyInbox);
+console.log('BOARD_RICH_REPLY_SQL_PASS '+JSON.stringify({exactlyOneReply:true,exactlyOneAudit:true,teamIntersection:true,deduplicated:true,viewerDenied:true,fileBytes:true,deepLink:true,copyRich:true,stableRosterReplay:true}));
+const m6Browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(m6Browser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer');
+   const card=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
+   await card.getByLabel('Show replies').click();
+   await card.getByRole('button',{name:'Format reply'}).waitFor();
+   await card.getByRole('textbox',{name:'Write a reply'}).fill('Rich reply '+width+' '+theme);
+   await card.getByRole('button',{name:'Format reply'}).click();
+   const editor=card.getByRole('textbox',{name:'Write a formatted reply'});
+   await editor.waitFor();await editor.press('End');
+   await card.getByRole('button',{name:'Bold',exact:true}).click();await editor.pressSequentially(' bold');
+   await card.locator('input[type=file]').setInputFiles({name:'browser-reply.txt',mimeType:'text/plain',buffer:m6Bytes});
+   await card.getByRole('button',{name:'Reply',exact:true}).click();
+   await card.getByText('Reply posted.',{exact:true}).waitFor();
+   const attachment=card.getByRole('button',{name:'Download browser-reply.txt'}).last();
+   const downloadEvent=page.waitForEvent('download');await attachment.click();
+   const downloaded=await downloadEvent;assert.equal(digest(await readFile(await downloaded.path())),digest(m6Bytes));
+   assert.match(await card.locator('.bu-reply-list .bu-rich-content strong').last().innerText(),/bold/);
+   console.log('BOARD_RICH_REPLY_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,format:true,attachmentBytes:true}));
+  }finally{await signed.context.close();}
+ }
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(m6Browser,{apiUrl,anon,account:signs.viewer,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const card=page.locator('.board-updates-drawer .bu-card').filter({hasText:'Edited schedule proof'}).first();
+   await card.getByLabel('Show replies').click();
+   await card.getByText('Formatted signed reply',{exact:true}).waitFor();
+   assert.equal(await card.getByRole('button',{name:'Format reply'}).count(),0);
+   assert.equal(await card.getByRole('textbox',{name:'Write a reply'}).count(),0);
+   const event=page.waitForEvent('download');await card.getByRole('button',{name:'Download reply-proof.txt'}).click();
+   assert.equal(digest(await readFile(await (await event).path())),digest(m6Bytes));
+   console.log('BOARD_RICH_REPLY_VIEWER_PASS '+JSON.stringify({width,theme,readOnly:true,attachmentBytes:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await m6Browser.close();}
