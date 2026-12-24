@@ -3418,6 +3418,9 @@ html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-
   }
 }
 
+/* Additional Update Feed action shares the existing mobile 44px controls. */
+@media(max-width:380px){#app .apsm-hero{flex-wrap:wrap;justify-content:flex-end}#app .apsm-hero .apsm-identity{flex:1 1 100%}#app .shell.apsm-destination-route > .apsm-app-header{gap:6px;padding-inline:8px}}
+
 /* frontend/auth/experience.css */
 /* APSYNTRA CRM / AUTH02 — intentionally scoped to the login route.
    No inline style attributes, CSSOM injection, font downloads or route-wide overrides. */
@@ -42630,6 +42633,11 @@ html[data-aps-monday-theme="dark"] #aps-monday-notifications {
   #aps-monday-notifications [data-notify-refresh]:disabled svg { animation:aps-inbox-refresh 1s linear infinite; }
 }
 @keyframes aps-inbox-refresh { to { transform:rotate(360deg); } }
+
+/* CP-BOARD-UPDATES-09: distinct, signed Update Feed counter. */
+[data-aps-board-update-feed]{position:relative}
+[data-aps-board-update-feed] .aps-feed-unread-badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#4d56be;color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--aps-surface,#fff);pointer-events:none}
+html[data-aps-monday-theme="dark"] [data-aps-board-update-feed] .aps-feed-unread-badge{background:#656edc;box-shadow:0 0 0 2px #222433}
 
 /* frontend/board-navigation-sections.css */
 /* CP-CRM-BOARD-NAV-02A — recursive parent/child board navigation. */

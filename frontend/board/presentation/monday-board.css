@@ -4060,3 +4060,8 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
 .board-updates-drawer .bu-feed-settings p{margin:0;font-size:12px;color:var(--bu-muted)}
 .board-updates-drawer .bu-feed-settings label{display:flex;align-items:center;gap:8px;min-height:36px;overflow-wrap:anywhere;font-size:13px}
 @media(max-width:600px){.board-updates-drawer .bu-feed-controls{padding:8px 12px}.board-updates-drawer .bu-feed-controls select,.board-updates-drawer .bu-feed-controls button,.board-updates-drawer .bu-feed-settings label{min-height:44px}}
+
+/* One personal item-following action beside the existing schedule control. */
+.board-updates-drawer .bu-schedule-strip{flex-wrap:wrap;align-items:center;gap:4px}
+.board-updates-drawer .bu-schedule-strip button{display:inline-flex;align-items:center;gap:6px}
+.board-updates-drawer .bu-schedule-strip .bu-feedback{font-size:12px;margin:0 4px}

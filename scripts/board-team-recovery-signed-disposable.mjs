@@ -1515,3 +1515,89 @@ try{
   }finally{await signed.context.close();}
  }
 }finally{await m8Browser.close();}
+
+// M9: same signed workspace and existing read receipts, personal item
+// following and independent badge count piggyback on the combined inbox.
+const m9Ledger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_09.sql'));
+psql(await readFile(m9Ledger?'supabase/migrations/'+m9Ledger:'sql/candidates/cp-board-updates-09.sql','utf8')+"\nNOTIFY pgrst, 'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const {setItemFeedSubscription}=await import('../frontend/board/collaboration/board-update-feed.js');
+const feedBadge=async(api)=>(await api.rpc('wm_board_update_inbox_v2',{p_workspace_id:workspaceId})).feedBadge;
+psql("UPDATE public.work_board_items SET created_by="+uuid(signs.owner.id)+",assignee_id="+uuid(signs.viewer.id)+" WHERE id="+uuid(itemId)+";");
+await setFeedSubscription(owner,workspaceId,signs.owner.id,boardId,false);
+await setFeedSubscription(viewer,workspaceId,signs.viewer.id,boardId,false);
+const m9Root=await owner.rpc('wm_r142_item_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:'M9 new unread proof'},{retryUnauthorized:false});
+const m9OwnerPage=()=>loadInteractiveFeed(owner,workspaceId,signs.owner.id,'subscribed',null,boardId);
+const m9ViewerPage=()=>loadInteractiveFeed(viewer,workspaceId,signs.viewer.id,'subscribed',null,boardId);
+const m9Before=await m9OwnerPage(),m9ViewerBefore=await m9ViewerPage();
+assert.equal(m9Before.boards.find(b=>b.id===boardId).subscribed,false);
+assert.equal(m9Before.items.find(r=>r.id===m9Root.id).itemSubscription,true);
+assert.equal(m9ViewerBefore.items.find(r=>r.id===m9Root.id).itemSubscription,true);
+assert.equal((await feedBadge(owner)).unreadCount,m9Before.feedBadge.unreadCount);
+const m9Off=await setItemFeedSubscription(owner,workspaceId,signs.owner.id,boardId,itemId,false);
+assert.equal(m9Off.subscribed,false);
+assert.ok(BigInt(m9Off.feedBadge.unreadCount)<BigInt(m9Before.feedBadge.unreadCount));
+assert.equal((await m9OwnerPage()).items.some(r=>r.itemId===itemId),false);
+assert.ok((await loadInteractiveFeed(owner,workspaceId,signs.owner.id,'all',null,boardId)).items.some(r=>r.id===m9Root.id&&!r.itemSubscription));
+assert.equal((await m9ViewerPage()).feedBadge.unreadCount,m9ViewerBefore.feedBadge.unreadCount);
+await setItemFeedSubscription(owner,workspaceId,signs.owner.id,boardId,itemId,false);
+assert.equal(Number(sqlValue("SELECT count(*) FROM private.wm_board_item_feed_preferences_v1 WHERE actor_id="+uuid(signs.owner.id)+" AND item_id="+uuid(itemId)+";")),1);
+await assert.rejects(setItemFeedSubscription(owner,workspaceId,signs.owner.id,nativeBoard,itemId,true),e=>e.code==='42501');
+await assert.rejects(setItemFeedSubscription(owner,workspaceId,signs.owner.id,boardId,randomUUID(),true),e=>e.code==='42501');
+const m9On=await setItemFeedSubscription(owner,workspaceId,signs.owner.id,boardId,itemId,true);
+assert.equal(m9On.feedBadge.unreadCount,m9Before.feedBadge.unreadCount);
+assert.equal((await loadManagedUpdateHistory(owner,boardId,itemId)).itemSubscription,true);
+assert.equal((await loadManagedUpdateHistory(viewer,boardId,itemId)).itemSubscription,true);
+console.log('BOARD_ITEM_SUBSCRIPTIONS_SQL_PASS '+JSON.stringify({creator:true,assignee:true,override:true,personal:true,replay:true,scopeDenial:true,oneInboxCount:true}));
+const m9Browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+async function assertFeedBadge(page,selector,expected){
+ const label='Update Feed'+(expected==='0'?'':', '+expected+' unread updates');
+ const trigger=page.locator(selector);
+ await trigger.waitFor({state:'visible'});
+ await page.waitForFunction(({selector,label})=>document.querySelector(selector)?.getAttribute('aria-label')===label,{selector,label},{timeout:30000});
+ if(expected==='0')assert.equal(await trigger.locator('.aps-feed-unread-badge').count(),0);
+ else assert.equal(await trigger.locator('.aps-feed-unread-badge').textContent(),BigInt(expected)>99n?'99+':expected);
+}
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const label='M9 signed '+width+' '+theme;
+  const created=await owner.rpc('wm_r142_item_update_post_v1',{p_board_id:boardId,p_item_id:itemId,p_body:label},{retryUnauthorized:false});
+  const signed=await openSignedTeamBoard(m9Browser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const trigger=width===1440?'.aps-monday-top-tools [data-aps-board-update-feed]':'.apsm-app-header [data-aps-board-update-feed]';
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
+   await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
+   assert.ok(await page.locator(trigger).evaluate(el=>el.getBoundingClientRect().width>=36));
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer');
+   await drawer.getByRole('button',{name:'Unfollow item',exact:true}).click();
+   await drawer.getByText('Item unfollowed.',{exact:true}).waitFor();
+   await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
+   await drawer.getByRole('button',{name:'Close item updates'}).click();
+   await page.locator(trigger).click();
+   const feed=page.locator('.bu-feed-overlay'),card=feed.locator('[data-feed-update="'+created.id+'"]');
+   await card.getByRole('button',{name:'Follow item',exact:true}).click();
+   await card.getByRole('button',{name:'Unfollow item',exact:true}).waitFor();
+   await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
+   assert.equal(calls.filter(x=>x==='wm_board_item_feed_subscription_v1').length,2);
+   await card.getByRole('button',{name:'Mark read',exact:true}).click();
+   await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
+   await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
+   await feed.getByRole('button',{name:'Close Update Feed'}).click();
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await drawer.getByRole('button',{name:'Unfollow item',exact:true}).waitFor();
+   assert.ok(await drawer.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   console.log('BOARD_ITEM_SUBSCRIPTIONS_SIGNED_PASS '+JSON.stringify({width,theme,initialBadge:true,twoWrites:true,reopened:true,readBadge:true,mobileEntry:true}));
+  }finally{await signed.context.close();}
+ }
+ const signed=await openSignedTeamBoard(m9Browser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
+ try{
+  const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+  const drawer=page.locator('.board-updates-drawer');
+  await drawer.getByRole('button',{name:'Unfollow item',exact:true}).click();await drawer.getByRole('button',{name:'Follow item',exact:true}).waitFor();
+  await drawer.getByRole('button',{name:'Follow item',exact:true}).click();await drawer.getByRole('button',{name:'Unfollow item',exact:true}).waitFor();
+  assert.equal(await drawer.getByRole('textbox',{name:'Write an update'}).count(),0);
+  console.log('BOARD_ITEM_SUBSCRIPTIONS_VIEWER_PASS '+JSON.stringify({readOnly:true,personalFollowing:true}));
+ }finally{await signed.context.close();}
+}finally{await m9Browser.close();}

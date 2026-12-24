@@ -1,3 +1,4 @@
+import {normalizeFeedBadge} from '../../board-feed-badge.js';
 /** Signed interactive Feed. One bounded page projection; thread and media
  * requests occur only for an opened thread or visible/selected attachment. */
 import {validUuid} from '../../data.js';
@@ -34,14 +35,16 @@ export async function loadInteractiveFeed(api,workspaceId,userId,filter='all',be
  if(!authors||typeof authors!=='object'||Array.isArray(authors)||Object.entries(authors).some(([board,names])=>!byId.has(board)||!names||typeof names!=='object'||Array.isArray(names)||Object.entries(names).some(([person,name])=>!validUuid(person)||typeof name!=='string'||!name.trim()||name.length>500)))throw invalid();
  const items=raw.items.map(x=>{
   if(!validUuid(x?.boardId)||!validUuid(x.itemId)||!byId.has(x.boardId)||boardId&&x.boardId!==boardId||
-   !['authorName','boardName','itemTitle'].every(k=>typeof x[k]==='string')||!['read','mentioned','bookmarked','canPost'].every(k=>typeof x[k]==='boolean')||
+   !['authorName','boardName','itemTitle'].every(k=>typeof x[k]==='string')||!['read','mentioned','bookmarked','canPost'].every(k=>typeof x[k]==='boolean')||(x.itemSubscription!==undefined&&typeof x.itemSubscription!=='boolean')||
    !Array.isArray(x.mentions)||x.mentions.length>50||x.mentions.some(p=>!validUuid(p?.id)||typeof p.label!=='string'||!p.label.trim()||p.label.length>500)||new Set(x.mentions.map(p=>p.id)).size!==x.mentions.length||
-   filter==='subscribed'&&!byId.get(x.boardId).subscribed||filter==='unread'&&x.read||filter==='mentioned'&&!x.mentioned||filter==='bookmarked'&&!x.bookmarked)throw invalid();
+   filter==='subscribed'&&!(x.itemSubscription??byId.get(x.boardId).subscribed)||filter==='unread'&&x.read||filter==='mentioned'&&!x.mentioned||filter==='bookmarked'&&!x.bookmarked)throw invalid();
   return {...normalizeFileUpdateRow(x,x.boardId,x.itemId),boardId:x.boardId,itemId:x.itemId,authorName:x.authorName,authorNames:authors[x.boardId]??{},boardName:x.boardName,itemTitle:x.itemTitle,
-   read:x.read,mentioned:x.mentioned,bookmarked:x.bookmarked,canPost:x.canPost,social:normalizeSocial(x.social),mentions:x.mentions.map(({id,label})=>({id,label}))};
+   read:x.read,mentioned:x.mentioned,bookmarked:x.bookmarked,canPost:x.canPost,...(typeof x.itemSubscription==='boolean'?{itemSubscription:x.itemSubscription}:{}),social:normalizeSocial(x.social),mentions:x.mentions.map(({id,label})=>({id,label}))};
  });
  if(new Set(items.map(x=>x.id)).size!==items.length||BigInt(raw.filterUnreadCount)<BigInt(items.filter(x=>!x.read).length))throw invalid();
- return {items,hasMore:raw.hasMore,interactive:true,boards,unreadCount:raw.unreadCount,filterUnreadCount:raw.filterUnreadCount,cutoffAt:raw.cutoffAt,cutoffId:raw.cutoffId};
+ const feedBadge=normalizeFeedBadge(raw.feedBadge,workspaceId,userId);
+ if(raw.feedBadge!==undefined&&(!feedBadge||BigInt(feedBadge.unreadCount)>BigInt(raw.unreadCount)))throw invalid();
+ return {items,hasMore:raw.hasMore,interactive:true,boards,...(feedBadge?{feedBadge}:{}),unreadCount:raw.unreadCount,filterUnreadCount:raw.filterUnreadCount,cutoffAt:raw.cutoffAt,cutoffId:raw.cutoffId};
 }
 export async function setFeedSubscription(api,workspaceId,userId,boardId,subscribed){
  scope(workspaceId,userId);if(!validUuid(boardId)||typeof subscribed!=='boolean')throw invalid();
@@ -55,6 +58,14 @@ export async function markFeedAllRead(api,workspaceId,userId,filter,boardId,snap
  const raw=await api.rpc('wm_board_feed_mark_all_v1',{p_workspace_id:workspaceId,p_filter:filter,p_board_id:boardId,p_cutoff_at:snapshot.cutoffAt,p_cutoff_id:snapshot.cutoffId},{retryUnauthorized:false});
  if(raw?.workspaceId!==workspaceId||raw.userId!==userId||raw.filter!==filter||raw.boardId!==boardId||!count(raw.markedCount))throw invalid();
  return raw.markedCount;
+}
+export async function setItemFeedSubscription(api,workspaceId,userId,boardId,itemId,subscribed){
+ scope(workspaceId,userId);
+ if(!validUuid(boardId)||!validUuid(itemId)||typeof subscribed!=='boolean')throw invalid();
+ const raw=await api.rpc('wm_board_item_feed_subscription_v1',{p_workspace_id:workspaceId,p_board_id:boardId,p_item_id:itemId,p_subscribed:subscribed},{retryUnauthorized:false});
+ const feedBadge=normalizeFeedBadge(raw?.feedBadge,workspaceId,userId);
+ if(raw?.workspaceId!==workspaceId||raw.userId!==userId||raw.boardId!==boardId||raw.itemId!==itemId||raw.subscribed!==subscribed||!feedBadge)throw invalid();
+ return {subscribed,feedBadge};
 }
 /** Same signed thread/reaction APIs as the item drawer, scoped to one row.
  * No network work is performed when constructing a card. */

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Activity, ArrowUpRight, Files, Maximize2, Minimize2, MessageCircle, Send, TextCursorInput, X } from "lucide-react";
+import { Activity, ArrowUpRight, Bell, BellOff, Files, Maximize2, Minimize2, MessageCircle, Send, TextCursorInput, X } from "lucide-react";
 
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
 import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
@@ -27,6 +27,7 @@ export type UpdateSnapshot = {
   mentionsEnabled?: boolean;
   managementEnabled?: boolean;
   pinnedUpdate?: UpdateEntry|null;
+  itemSubscription?: boolean;
 };
 
 export type BoardUpdatesProps = {
@@ -41,6 +42,7 @@ export type BoardUpdatesProps = {
   postMention?:(body:string,draft:BoardUpdateDocument|null,requestId:string,ids:string[])=>Promise<UpdateEntry>;
   management?: ManagementCallbacks;
   scheduling?:ScheduleCallbacks;
+  subscribeItem?:(desired:boolean)=>Promise<boolean>;
   boardId?:string;
   itemId?:string;
   openUpdate?:(boardId:string,itemId:string,id:string)=>void;
@@ -80,6 +82,15 @@ function countLabel(snapshot: UpdateSnapshot) {
 
 export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [snapshot, setSnapshot] = useState<UpdateSnapshot | null>(null);
+  const [subscriptionBusy,setSubscriptionBusy]=useState(false),[subscriptionFeedback,setSubscriptionFeedback]=useState("");
+  const subscriptionWrite=useRef(false);
+  async function changeSubscription(desired:boolean){
+    if(subscriptionWrite.current||!props.current()||!props.subscribeItem)return;
+    subscriptionWrite.current=true;setSubscriptionBusy(true);setSubscriptionFeedback("");
+    try{const confirmed=await props.subscribeItem(desired);if(props.current()){setSnapshot(prior=>prior?{...prior,itemSubscription:confirmed}:prior);setSubscriptionFeedback(confirmed?"Item followed.":"Item unfollowed.");}}
+    catch{if(props.current())setSubscriptionFeedback("Subscription not confirmed. Retry.");}
+    finally{subscriptionWrite.current=false;if(props.current())setSubscriptionBusy(false);}
+  }
   const [readError, setReadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState("");
@@ -423,7 +434,11 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       <button type="button" aria-pressed={tab === "activity"} onClick={() => setTab("activity")}><Activity size={17} aria-hidden="true"/> Activity Log</button>
       <button type="button" aria-pressed={tab === "details"} onClick={() => setTab("details")}><ArrowUpRight size={17} aria-hidden="true" /> Item details</button>
     </nav>
-    {props.scheduling&&<div className="bu-schedule-strip"><button type="button" className="bu-secondary" aria-pressed={tab==="scheduled"} disabled={scheduleLocked} onClick={()=>setTab(tab==="scheduled"?"updates":"scheduled")}>Scheduled &amp; reminders</button></div>}
+    {(props.scheduling||props.subscribeItem&&typeof snapshot?.itemSubscription==="boolean")&&<div className="bu-schedule-strip">
+      {props.scheduling&&<button type="button" className="bu-secondary" aria-pressed={tab==="scheduled"} disabled={scheduleLocked} onClick={()=>setTab(tab==="scheduled"?"updates":"scheduled")}>Scheduled &amp; reminders</button>}
+      {props.subscribeItem&&typeof snapshot?.itemSubscription==="boolean"&&<button type="button" className="bu-secondary" aria-pressed={snapshot.itemSubscription} disabled={subscriptionBusy||busy||historyBusy||managementBusy} onClick={()=>void changeSubscription(!snapshot.itemSubscription)}>{snapshot.itemSubscription?<BellOff size={16}/>:<Bell size={16}/>} {snapshot.itemSubscription?"Unfollow item":"Follow item"}</button>}
+      {subscriptionFeedback&&<span className="bu-feedback" role="status">{subscriptionFeedback}</span>}
+    </div>}
     <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
       {tab==="scheduled"&&props.scheduling&&<BoardScheduleList callbacks={props.scheduling} openUpdate={props.openUpdate} refreshKey={scheduleRevision}/>}
       {(tab==="files"||tab==="activity")&&<BoardItemWorkspaceTabs tab={tab} load={props.loadWorkspace} download={props.downloadWorkspaceFile} downloadAttachment={props.downloadAttachment} knownAttachments={visibleEntries.flatMap(row=>row.attachments??[])} current={props.current}/>}

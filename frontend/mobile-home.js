@@ -40,6 +40,9 @@ function workspaceSwitchButton(workspace, placement) {
 function mobileNotificationButton() {
   return '<button type="button" class="apsm-notification" data-aps-monday-notifications aria-haspopup="dialog" aria-controls="aps-monday-notifications" aria-expanded="false" aria-label="Notifications" title="Notifications">'+svg('bell',20)+'</button>';
 }
+function mobileFeedButton(){
+  return '<button type="button" class="apsm-notification apsm-feed" data-aps-board-update-feed aria-label="Update Feed" title="Update Feed">'+svg('message-circle',20)+'</button>';
+}
 function synchronizeNotificationSurface(){
   window.dispatchEvent(new CustomEvent('apsyntra:notifications:surface'));
 }
@@ -191,7 +194,7 @@ function renderHome(shell, items) {
       escapeHtml(monogram) + '</span><div><span class="apsm-eyebrow">APSYNTRA CRM</span>' +
       '<h1>' + (homeSection() === 'favorites' ? 'My favorites' : 'Your workspace') +
       '</h1><p>' + escapeHtml(workspace) + '</p></div></div>' +
-      workspaceSwitchButton(workspace, 'home') + mobileNotificationButton() +
+      workspaceSwitchButton(workspace, 'home') + mobileFeedButton() + mobileNotificationButton() +
       '<a href="#/settings" class="apsm-settings" aria-label="Open account settings">' +
       svg('settings') + '</a></div>' +
     clockCard(items) +
@@ -317,7 +320,7 @@ function synchronize() {
     header.innerHTML = '<a href="#/overview" aria-label="Back to mobile home" class="apsm-back">' +
       svg('arrow') + '<span>Home</span></a><strong data-apsm-route-title>APSYNTRA CRM</strong>' +
       workspaceSwitchButton(workspace || 'Your workspace', 'header') +
-      mobileNotificationButton();
+      mobileFeedButton() + mobileNotificationButton();
     shell.insertBefore(header, shell.querySelector(':scope > .main'));
     synchronizeNotificationSurface();
   }

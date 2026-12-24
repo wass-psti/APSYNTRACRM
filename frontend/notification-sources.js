@@ -1,3 +1,4 @@
+import {normalizeFeedBadge} from './board-feed-badge.js';
 import { fuelTransApplicationHref } from "./fueltrans-application-route.js";
 import { OrderIntakeOperationalClient } from "./order-intake-operational-client.js";
 import { orderIntakeHref } from "./order-intake-route.js";
@@ -367,8 +368,8 @@ export function createNotificationSources({
   }
 
   async function loadBoardMentions(){
-    current();let inbox,reminders=null;
-    try{const combined=await api.rpc('wm_board_update_inbox_v2',{p_workspace_id:workspaceId});inbox=combined?.mentions;reminders=combined?.reminders;}
+    current();let inbox,reminders=null,feedBadge=null;
+    try{const combined=await api.rpc('wm_board_update_inbox_v2',{p_workspace_id:workspaceId});inbox=combined?.mentions;reminders=combined?.reminders;feedBadge=normalizeFeedBadge(combined?.feedBadge,workspaceId,userId);}
     catch(error){
       if(error?.code!=='PGRST202'&&error?.status!==404)throw error;
       try{inbox=await api.rpc('wm_board_update_mentions_inbox_v1',{p_workspace_id:workspaceId});}
@@ -395,7 +396,7 @@ export function createNotificationSources({
        href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId}});
     });
     return {items:[...items,...reminderItems].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,50),
-      unreadCount:unread+requireCount(reminders.unread,'Board reminders unread count'),pendingCount:0};
+      unreadCount:unread+requireCount(reminders.unread,'Board reminders unread count'),pendingCount:0,...(feedBadge?{feedBadge}:{})};
   }
 
   async function loadTradeLink(){
@@ -432,6 +433,7 @@ export function createNotificationSources({
           unreadCount: status === "success" ? value.unreadCount : 0,
           pendingCount: status === "success" ? value.pendingCount : 0,
           countsPartial: status === "success" && value.countsPartial === true,
+          ...(source==='boards'&&status==='success'&&value.feedBadge?{feedBadge:value.feedBadge}:{}),
           reason: status === "skipped" ? String(value.reason || "Not available in this workspace.") : "",
         };
       } catch (error) {

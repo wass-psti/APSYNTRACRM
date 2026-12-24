@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {Bookmark,Check,CheckCheck,Clock,MessageCircle,RefreshCw,Settings2,X} from "lucide-react";
+import {Bell,BellOff,Bookmark,Check,CheckCheck,Clock,MessageCircle,RefreshCw,Settings2,X} from "lucide-react";
 import {BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
 import {BoardUpdateAttachmentList,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
@@ -8,7 +8,7 @@ import {BoardUpdateSocial,type SocialCallbacks,type SocialSummary} from "./Board
 import {MentionLabels,type MentionPerson} from "./BoardUpdateMentions";
 import type {BoardUpdatesProps,UpdateEntry} from "./BoardUpdatesDrawer";
 export type FeedFilter="all"|"subscribed"|"unread"|"mentioned"|"bookmarked";
-export type FeedEntry={id:string;boardId:string;itemId:string;boardName:string;itemTitle:string;body:string;authorId:string;authorName:string;authorNames?:Record<string,string>;createdAt:string;read:boolean;mentioned:boolean;bookmarked:boolean;canPost?:boolean;richContent?:UpdateEntry["richContent"];attachments?:SignedUpdateAttachment[];social?:SocialSummary;mentions?:MentionPerson[]};
+export type FeedEntry={id:string;boardId:string;itemId:string;boardName:string;itemTitle:string;body:string;authorId:string;authorName:string;authorNames?:Record<string,string>;createdAt:string;read:boolean;mentioned:boolean;bookmarked:boolean;canPost?:boolean;itemSubscription?:boolean;richContent?:UpdateEntry["richContent"];attachments?:SignedUpdateAttachment[];social?:SocialSummary;mentions?:MentionPerson[]};
 type BoardPreference={id:string;name:string;subscribed:boolean;unreadCount:string};
 type FeedPage={items:FeedEntry[];hasMore:boolean;interactive?:boolean;boards?:BoardPreference[];unreadCount?:string;filterUnreadCount?:string;cutoffAt?:string;cutoffId?:string};
 type CardActions={social:SocialCallbacks;download:(file:SignedUpdateAttachment)=>Promise<void>;preview:(file:SignedUpdateAttachment)=>Promise<Blob>};
@@ -18,11 +18,12 @@ export type FeedProps={
  mark:(row:FeedEntry,read:boolean)=>Promise<boolean>;schedules:ScheduleCallbacks;
  actorId?:string;actions?:(row:FeedEntry)=>CardActions;loadRichEditor?:BoardUpdatesProps["loadRichEditor"];
  subscribe?:(boardId:string,desired:boolean)=>Promise<boolean>;
+ subscribeItem?:(row:FeedEntry,desired:boolean)=>Promise<boolean>;
  markAll?:(filter:FeedFilter,boardId:string|null,snapshot:FeedPage)=>Promise<string>;
 };
 const fmt=new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"});
 const choices:[FeedFilter|"scheduled",string][]=[["all","All updates"],["subscribed","Subscribed"],["unread","Unread"],["mentioned","Mentioned"],["bookmarked","Bookmarked"],["scheduled","Scheduled & reminders"]];
-function FeedCard({row,props,busy,mark,summarize}:{row:FeedEntry;props:FeedProps;busy:boolean;mark:(row:FeedEntry,read:boolean)=>void;summarize:(id:string,summary:SocialSummary,fields:"reaction"|"reply")=>void}){
+function FeedCard({row,props,busy,mark,summarize,follow}:{row:FeedEntry;props:FeedProps;busy:boolean;mark:(row:FeedEntry,read:boolean)=>void;follow:(row:FeedEntry,desired:boolean)=>void;summarize:(id:string,summary:SocialSummary,fields:"reaction"|"reply")=>void}){
  // Stable callbacks preserve the rich reply editor when another card changes.
  const actions=useMemo(()=>props.actions?.(row),[props.actions,row.id,row.boardId,row.itemId,row.canPost]);
  return <li className="bu-card bu-workspace-feed-card" data-feed-update={row.id}>
@@ -32,7 +33,7 @@ function FeedCard({row,props,busy,mark,summarize}:{row:FeedEntry;props:FeedProps
   <MentionLabels people={row.mentions}/>
   {!!row.attachments?.length&&actions&&<BoardUpdateAttachmentList files={row.attachments} onDownload={actions.download}/>}
   {row.social&&actions&&props.actorId&&props.loadRichEditor&&<BoardUpdateSocial id={row.id} summary={row.social} callbacks={actions.social} canPost={row.canPost===true} authorNames={{...row.authorNames,[row.authorId]:row.authorName}} actorId={props.actorId} current={props.current} onSummary={(summary,fields)=>summarize(row.id,summary,fields)} loadRichEditor={props.loadRichEditor} downloadAttachment={actions.download}/>}
-  <div className="bu-feed-actions"><button className="bu-secondary" type="button" onClick={()=>props.open(row.boardId,row.itemId,row.id)}><MessageCircle size={16}/> Open update</button><button type="button" className="bu-secondary" disabled={busy} onClick={()=>mark(row,!row.read)}><Check size={16}/> {row.read?"Mark unread":"Mark read"}</button></div>
+  <div className="bu-feed-actions"><button className="bu-secondary" type="button" onClick={()=>props.open(row.boardId,row.itemId,row.id)}><MessageCircle size={16}/> Open update</button>{typeof row.itemSubscription==="boolean"&&props.subscribeItem&&<button className="bu-secondary" type="button" aria-pressed={row.itemSubscription} disabled={busy} onClick={()=>follow(row,!row.itemSubscription)}>{row.itemSubscription?<BellOff size={16}/>:<Bell size={16}/>} {row.itemSubscription?"Unfollow item":"Follow item"}</button>}<button type="button" className="bu-secondary" disabled={busy} onClick={()=>mark(row,!row.read)}><Check size={16}/> {row.read?"Mark unread":"Mark read"}</button></div>
  </li>;
 }
 export function BoardUpdateFeed(props:FeedProps){
@@ -98,6 +99,16 @@ export function BoardUpdateFeed(props:FeedProps){
   catch{if(props.current())setError("Subscription change not confirmed. Retry.");}
   finally{inFlight.current=false;if(mounted.current&&props.current())setBusy(false);}
  }
+ async function follow(row:FeedEntry,desired:boolean){
+  if(!props.subscribeItem||inFlight.current||!props.current())return;
+  const serial=generation.current;inFlight.current=true;setBusy(true);setError("");
+  try{
+   const confirmed=await props.subscribeItem(row,desired);if(!props.current()||serial!==generation.current)return;
+   setRows(previous=>previous.filter(entry=>tab!=="subscribed"||confirmed||entry.itemId!==row.itemId).map(entry=>entry.itemId===row.itemId?{...entry,itemSubscription:confirmed}:entry));
+   await refreshCounts(serial);setNotice(confirmed?"Item followed.":"Item unfollowed.");
+  }catch{if(props.current())setError("Item subscription not confirmed. Retry.");}
+  finally{inFlight.current=false;if(mounted.current&&props.current())setBusy(false);}
+ }
  const interactive=snapshot?.interactive===true;
  return <>
   <header className="bu-header"><button ref={close} type="button" className="bu-icon" aria-label="Close Update Feed" onClick={props.close}><X size={20}/></button><h2 id="board-update-feed-title">Update Feed</h2>{interactive&&snapshot.unreadCount!==undefined&&<span className="bu-feed-badge" aria-live="polite" aria-label={snapshot.unreadCount+" unread updates"}>{snapshot.unreadCount}</span>}<button className="bu-icon" type="button" aria-label="Refresh Update Feed" disabled={busy} onClick={()=>setAttempt(n=>n+1)}><RefreshCw size={18}/></button></header>
@@ -109,7 +120,7 @@ export function BoardUpdateFeed(props:FeedProps){
     {error&&<div role="status" className="bu-state">{error}<button type="button" className="bu-secondary" onClick={()=>setAttempt(n=>n+1)}>Retry</button></div>}
     {notice&&<p role="status" className="bu-feedback">{notice}</p>}
     {undo&&<div className="bu-feed-undo" role="status">Update marked as read. <button type="button" className="bu-secondary" disabled={busy} onClick={()=>void mark(undo,false)}>Undo</button></div>}
-    {!rows.length&&!error?<div className="bu-state bu-empty"><MessageCircle size={32}/><h3>No {tab==="all"?"":tab+" "}updates</h3><p>Updates from Boards you can access appear here.</p></div>:<ol className="bu-feed">{rows.map(row=><FeedCard key={row.id} row={row} props={props} busy={busy} mark={(entry,read)=>void mark(entry,read)} summarize={summarize}/>)}</ol>}
+    {!rows.length&&!error?<div className="bu-state bu-empty"><MessageCircle size={32}/><h3>No {tab==="all"?"":tab+" "}updates</h3><p>Updates from Boards you can access appear here.</p></div>:<ol className="bu-feed">{rows.map(row=><FeedCard key={row.id} row={row} props={props} busy={busy} mark={(entry,read)=>void mark(entry,read)} summarize={summarize} follow={(entry,desired)=>void follow(entry,desired)}/>)}</ol>}
     {hasMore&&<button className="bu-secondary" type="button" disabled={busy} onClick={()=>void more()}>{busy?"Loading…":"Load earlier updates"}</button>}
    </>}
   </div>

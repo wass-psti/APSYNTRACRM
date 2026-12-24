@@ -241,3 +241,13 @@ test("rejects invalid aggregate and filter contracts", () => {
   assert.throws(() => filterNotificationItems(result, { filter: "pending" }), /all, unread or action/);
   assert.throws(() => filterNotificationItems(result, { source: "" }), /source filter/);
 });
+
+test('Feed badge stays separate from the bell total and rejects foreign scope',()=>{
+ const data=snapshot();const badge={workspaceId:data.workspaceId,userId:data.userId,unreadCount:'121',asOf:AT};
+ data.sources.push({source:'boards',status:'success',items:[],unreadCount:2,pendingCount:0,feedBadge:badge});
+ const result=aggregateNotificationSources(data);
+ assert.deepEqual(result.feedBadge,badge);assert.equal(result.sources.find(s=>s.source==='boards').unreadCount,2);
+ assert.equal(result.unreadCount,data.sources.reduce((sum,s)=>sum+s.unreadCount,0));
+ data.sources.at(-1).feedBadge={...badge,userId:data.workspaceId};
+ assert.equal(aggregateNotificationSources(data).feedBadge,undefined);
+});

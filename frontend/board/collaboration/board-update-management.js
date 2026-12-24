@@ -27,7 +27,8 @@ export async function loadManagedUpdateHistory(api,boardId,itemId,before=null,sa
  const updates=raw.updates.map(row=>managed(row,boardId,itemId));
  const pinnedUpdate=raw.pinnedUpdate===null?null:managed(raw.pinnedUpdate,boardId,itemId);
  if((pinnedUpdate&&(!pinnedUpdate.management.pinned||savedOnly||before))||(savedOnly&&updates.some(row=>!row.management.bookmarked)))throw invalid();
- return {...page,mentionsEnabled:true,managementEnabled:true,updates,pinnedUpdate};
+ if(raw.itemSubscription!==undefined&&typeof raw.itemSubscription!=='boolean')throw invalid();
+ return {...page,mentionsEnabled:true,managementEnabled:true,updates,pinnedUpdate,...(typeof raw.itemSubscription==='boolean'?{itemSubscription:raw.itemSubscription}:{})};
 }
 export async function loadManagedUpdateTarget(api,boardId,itemId,updateId){
  if(!id(updateId))throw invalid();
