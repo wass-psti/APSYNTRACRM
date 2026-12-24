@@ -288,12 +288,30 @@ export function readInlineDraft(col,form){
  const data=new FormData(form);
  if(col.data_type==='checkbox')return {checked:data.has('value')};
  if(col.data_type==='timeline')return {start:String(data.get('start')||''),end:String(data.get('end')||'')};
+ // People and Dropdown render a multi-select. data.get would keep only the
+ // first entry, so a reopened draft would silently drop the rest and an
+ // untouched cell would compare as edited.
+ if(col.data_type==='people'||col.data_type==='dropdown')
+  return {values:data.getAll('value').map(v=>String(v??'').trim()).filter(Boolean)};
  return {value:String(data.get('value')??'')};
 }
 export function inlineDraftValue(col,draft){
  if(col.data_type==='checkbox')return draft.checked;
  if(col.data_type==='timeline')return {start:draft.start,end:draft.end};
+ if(col.data_type==='people'||col.data_type==='dropdown')return draft.values||[];
  return draft.value;
+}
+/** Storage still holds a pre-Essentials string for People and Dropdown on any
+ * board the backfill has not reached, while the editor now always produces an
+ * array. Compare both sides in the array shape so an untouched legacy cell is
+ * never mistaken for an edit and never rewritten on open and dismiss. This is
+ * for comparison only: the stored value is passed through unchanged as the
+ * optimistic-concurrency token.
+ */
+export function inlineComparableValue(col,value){
+ if(col?.data_type==='people')return peopleList(value);
+ if(col?.data_type==='dropdown')return dropdownList(value,col.config);
+ return value;
 }
 /** JSON objects compare by value, not incidental key order. */
 export function inlineValuesEqual(a,b){

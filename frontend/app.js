@@ -221,7 +221,7 @@ import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
 import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
 import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
 import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
-import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-autosave-01a';
+import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-autosave-01a';
 import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
 import {probeBulk02SignedSession} from './board/acceptance/bulk02-signed-acceptance.js';
 import {createItemOnlyBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js';
@@ -5288,7 +5288,9 @@ function saveBoardInlineCell(form){
   if(!form.checkValidity()){form.reportValidity();return false;}
   value=parseCellForm(col,new FormData(form));
  }catch(error){toast(errorMessage(error),true);return false;}
- if(inlineValuesEqual(value,stateCell.expected)){
+ // Compared in the Essentials array shape: a legacy stored string and the
+ // array the editor produces are the same selection, not an edit.
+ if(inlineValuesEqual(inlineComparableValue(col,value),inlineComparableValue(col,stateCell.expected))){
   closeBoardInlineEdit(stateCell,{focus:!stateCell.leaveFocus,next:true,discard:true});return true;
  }
  const entry={cell:stateCell,column:col,expected:stateCell.expected,raw,value,status:'pending',message:'Saving cell…'};

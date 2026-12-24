@@ -17,7 +17,7 @@ const id=n=>'11111111-0000-4000-8000-'+String(n).padStart(12,'0');
 const row=id(1),actor=id(2),workspace=id(3),boardId=id(4),member=id(5);
 const keys=Object.fromEntries(types.map((t,i)=>[t,'col:'+id(100+i)]));
 const fixture=`
-import {canManuallyEditBoard,cellColumn,expectedCellValue,editableCellButton,renderInlineCellEditor,parseCellForm,visibleValue,configuredStatus,statusColorClass,readInlineDraft,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from '/frontend/board/inline/inline-items.js';
+import {canManuallyEditBoard,cellColumn,expectedCellValue,editableCellButton,renderInlineCellEditor,parseCellForm,visibleValue,configuredStatus,statusColorClass,readInlineDraft,inlineDraftValue,inlineValuesEqual,inlineComparableValue,inlineEditorProps} from '/frontend/board/inline/inline-items.js';
 import {validUuid} from '/frontend/data.js';
 import {ApiError} from '/frontend/session.js';
 import {isItemId} from '/frontend/board/columns/item-id.js';
