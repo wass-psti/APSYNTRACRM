@@ -5103,6 +5103,37 @@ html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
  display: contents;
 }
 
+/* CP-FT-UI-28: expanded-sidebar collapse arrow. A bare chevron, no box,
+   vertically centred on the logo row and styled like the application
+   arrows below it. The unlayered `top:30px` above used to win over the
+   layered `inset-block-start`, which pushed the arrow below the logo. */
+@layer signed-navigation {
+ @media (min-width: 811px) and (pointer: fine) {
+  html body #app#app .shell:not(.sidebar-user-collapsed) > [data-admin-rail] .sidebar-brand-wrap > .sidebar-layout-toggle {
+   top: 12px !important;
+   inset-block-start: 12px !important;
+   inset-inline-end: 10px !important;
+   right: 10px !important;
+   width: 28px !important;
+   height: 28px !important;
+   min-height: 28px !important;
+   border: 0 !important;
+   border-radius: 7px !important;
+   background: transparent !important;
+   box-shadow: none !important;
+   color: var(--rail-muted) !important;
+  }
+  html body #app#app .shell:not(.sidebar-user-collapsed) > [data-admin-rail] .sidebar-brand-wrap > .sidebar-layout-toggle:hover {
+   background: var(--rail-hover) !important;
+   color: var(--rail-ink) !important;
+  }
+  html body #app#app .shell:not(.sidebar-user-collapsed) > [data-admin-rail] .sidebar-brand-wrap > .sidebar-layout-toggle .sidebar-svg-icon {
+   width: 17px;
+   height: 17px;
+  }
+ }
+}
+
 /* frontend/workspace-ui.css */
 /* APSYNTRA workspace controls. Signed backend authorization, not styling,
    determines workspace visibility and lifecycle operation availability. */
