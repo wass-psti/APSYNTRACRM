@@ -7,6 +7,10 @@ import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tradelink-activity-request.js';
 import './brand-fonts.js?v=cp-shell-04-20261204';
 import {currentOrganizationalDepartment} from './organization/department-directory.js';
+import {openPeoplePicker,openDatePicker,openDropdownPicker,closeEssentialPicker} from './board/presentation/essential-pickers.js';
+import {openNumberSettings,closeNumberSettings} from './board/presentation/number-settings.js';
+import {openColumnValidation,openTimelineSettings,openSavedViews,closeColumnAdvanced} from './board/presentation/column-advanced.js';
+import {peopleMembers,personInitials,personColor,dropdownChips} from './board/columns/essential-formats.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
@@ -2634,24 +2638,55 @@ function boardFriendlyDate(value){
  return '<time datetime="'+e(raw)+'" class="board-friendly-date '+
   (delta<0?'is-expired':delta<=7?'is-soon':'is-upcoming')+'">'+e(label)+'</time>';
 }
-function boardMemberCell(id,detail){
- const member=(detail?.members||[]).find(m=>String(m.user_id||m.id||'')===String(id||''));
- const label=String(member?.display_name||member?.name||member?.email||'Assigned member');
- const letters=label.split(/[\s@]+/).filter(Boolean).slice(0,2).map(s=>s[0]).join('').toUpperCase();
- return '<span class="board-member-cell" title="'+e(label)+'"><span class="board-member-initials" aria-hidden="true">'+
-  e(letters||'•')+'</span><span class="board-member-name">'+e(label)+'</span></span>';
+/** Up to three avatars, then a "+n" bubble, as Monday renders a People cell. */
+function boardPeopleCell(value,detail){
+ const members=peopleMembers(value,detail?.members||[]);
+ if(!members.length)return emptyBoardCell('people');
+ const shown=members.slice(0,3),rest=members.length-shown.length;
+ return '<span class="board-people-cell" title="'+
+  e(members.map(p=>p.name||p.email||'Member').join(', '))+'">'+
+  shown.map(person=>'<span class="mb140-avatar" data-mb140-paint="'+e(personColor(person.id))+
+   '" aria-label="'+e(person.name||person.email||'Member')+'">'+
+   e(personInitials(person))+'</span>').join('')+
+  (rest>0?'<span class="board-people-overflow" aria-label="'+rest+' more">+'+rest+'</span>':'')+
+  '</span>';
+}
+/** Coloured tags, matching the column's configured option palette. */
+function boardDropdownCell(value,definition){
+ const chips=dropdownChips(value,definition?.config);
+ if(!chips.length)return emptyBoardCell('dropdown');
+ return '<span class="board-dropdown-cell">'+chips.map(chip=>
+  '<span class="mb140-tag" data-mb140-paint="'+e(chip.color)+'" title="'+e(chip.label)+'">'+
+  e(chip.label)+'</span>').join('')+'</span>';
+}
+/** monday marks an empty cell with a plus and the column type's own glyph.
+ * Rendered always and revealed on hover or focus by CSS, so there is no
+ * per-row JavaScript and no layout shift when it appears. */
+function emptyBoardCell(type){
+ const glyph=boardColumnGlyphs[type]||boardColumnGlyphs[{
+  long_text:'text',email:'text',url:'text',phone:'text',
+  percentage:'number',rating:'number',item_id:'number'}[type]]||null;
+ if(!glyph)return '<span class="board-empty-cell" aria-label="Empty cell"></span>';
+ return '<span class="board-empty-cell board-empty-typed" aria-label="Empty cell">'+
+  '<span class="board-empty-plus" aria-hidden="true">+</span>'+
+  '<svg class="board-empty-glyph" width="15" height="15" viewBox="0 0 24 24" fill="none" '+
+  'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '+
+  'aria-hidden="true">'+glyph+'</svg></span>';
 }
 function boardReadableCell(value,definition,detail){
- if(value===null||value===undefined||value==='')return '<span class="board-empty-cell" aria-label="Empty cell"></span>';
- const type=definition?.data_type||'text',plain=visibleValue(value,type,definition?.config);
- if(type==='people')return boardMemberCell(value,detail);
+ const type=definition?.data_type||'text';
+ // People and Dropdown hold arrays, so emptiness is a length test, not a blank.
+ if(type==='people')return boardPeopleCell(value,detail);
+ if(type==='dropdown')return boardDropdownCell(value,definition);
+ if(value===null||value===undefined||value==='')return emptyBoardCell(type);
+ const plain=visibleValue(value,type,definition?.config,null,detail?.members||[]);
+ if(type==='date'&&definition?.id&&definition.system_key==null)return '<span class="board-custom-date">'+e(plain)+'</span>';
  if(type==='date')return boardFriendlyDate(value)||'<span class="board-wrap-cell">'+e(plain)+'</span>';
- if(type==='number'&&typeof value==='number'&&Number.isFinite(value))
-  return '<span class="board-number-cell">'+e(value.toLocaleString('en-US',{maximumFractionDigits:12}))+'</span>';
+ if(type==='number')
+  return '<span class="board-number-cell">'+e(plain)+'</span>';
  if(type==='checkbox')
   return '<span class="board-checkbox-cell'+(value===true?' is-checked':'')+'" role="img" aria-label="'+
    (value===true?'Checked':'Unchecked')+'">'+(value===true?'✓':'')+'</span>';
- if(type==='dropdown')return '<span class="board-dropdown-tag">'+e(plain)+'</span>';
  if(type==='rating'&&Number.isInteger(Number(value))&&Number(value)>=0&&Number(value)<=10)
   return '<span class="board-rating-cell" aria-label="'+e(value)+' stars">'+
    '★'.repeat(Number(value))+'</span>';
@@ -4393,6 +4428,9 @@ function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(r
 function render(){
  refreshNotificationScope();
  if(modal?.dataset.mb101Profile&&!modal.mb101Authorized?.())hideModal();
+ // Essential column surfaces are anchored popovers, so a re-render that
+ // replaces their trigger must dismiss them rather than leave them floating.
+ closeEssentialPicker();closeNumberSettings();closeColumnAdvanced();
  if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();
  closeTeamSubitems();
  if(!PROJECT_LEADS_ENABLED||!auth.isSignedIn||state.view!==PROJECT_LEADS_SECTION||state.workspaceTransitionPending||state.context?.user_id!==auth.userId||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID)syncProjectLeads();
@@ -4739,7 +4777,7 @@ root.addEventListener('click',event=>{
 installSortDropdowns(root,document);
 installPinMenu(root,(key,checked)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items'||(boardGrouping.key&&boardGrouping.scope!=='column')||!boardPinKeys.includes(key))return;boardPinThrough=nextPinThrough(boardPinKeys,boardPinThrough,key,checked);const prior=root.querySelector('.mb81-list')?.scrollTop||0;render();const menu=root.querySelector('.mb81-overflow');if(menu){menu.open=true;showPinPanel(menu);positionToolbarPanel(menu.querySelector('.mb81-panel'),menu);menu.querySelector('.mb81-list').scrollTop=prior;[...menu.querySelectorAll('[data-mb81-key]')].find(b=>b.dataset.mb81Key===key)?.focus({preventScroll:true});}},menu=>positionToolbarPanel(menu.querySelector('.mb81-panel'),menu));
 function reopenBoardFilter(view){const menu=root.querySelector('.mb90-filter');if(!menu)return;menu.open=true;positionToolbarPanel(menu.querySelector('.mb90-panel'),menu);restoreFilterPanel(menu,view);}
-installFilterMenu(root,(action,view)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items')return;if(boardFilterMode==='quick')boardQuickPanelView=view;boardFilters=updateFilters(boardFilters,action,boardFilterColumns);render();reopenBoardFilter(boardFilterMode==='quick'?boardQuickPanelView:null);},(mode,view)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items')return;if(boardFilterMode==='quick'&&root.querySelector('.mb90-filter')?.open)boardQuickPanelView=view;boardFilterMode=mode;render();reopenBoardFilter(mode==='quick'?boardQuickPanelView:null);},positionToolbarPanel);
+installFilterMenu(root,(action,view)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items')return;if(action?.kind==='views'){void openBoardSavedViews(root.querySelector('.mb90-filter .mb90-save')).catch(notice);return;}if(boardFilterMode==='quick')boardQuickPanelView=view;boardFilters=updateFilters(boardFilters,action,boardFilterColumns);render();reopenBoardFilter(boardFilterMode==='quick'?boardQuickPanelView:null);},(mode,view)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items')return;if(boardFilterMode==='quick'&&root.querySelector('.mb90-filter')?.open)boardQuickPanelView=view;boardFilterMode=mode;render();reopenBoardFilter(mode==='quick'?boardQuickPanelView:null);},positionToolbarPanel);
 installDisplayMenu(root,(action,mode)=>{if(!enhancedBoardSearch()||!activeBoardLayout()||state.tab!=='items'||(boardGrouping.key&&boardGrouping.scope!=='column'))return;boardDisplay=updateDisplay(boardDisplay,action,boardSearchColumns);render();const menu=root.querySelector('.mb81-overflow');if(menu){menu.open=true;showDisplayPanel(menu,mode,d=>positionToolbarPanel(d.querySelector('.mb81-panel'),d));}},menu=>positionToolbarPanel(menu.querySelector('.mb81-panel'),menu));
 installGroupingPanel(root,patch=>{if(!enhancedBoardSearch()||!activeBoardLayout())return;if(patch.key&&!boardGroupingColumns.some(c=>c.key===patch.key))return;boardGrouping={...boardGrouping,...patch,...(Object.hasOwn(patch,'key')?{scope:'board'}:{})};itemSelection.clear();state.inlineCell=null;render();const menu=root.querySelector('.mb80-group-menu');if(menu)menu.open=true;});
 function filterHidePanel(panel,value=''){
@@ -12823,6 +12861,148 @@ function contextualColumnEditor(key){
   }else await loadBoard(snapshot.boardId,'items');
  });
 }
+/** Signed save for an Essential cell edited through its popover.
+ * Re-reads the board, re-checks scope, column identity and the previous value,
+ * then writes through the same compare-and-set path the Status picker uses. */
+async function saveEssentialCell({snapshot,key,itemId,column,expected,sameScope,value}){
+ if(!sameScope()||state.inlineCellBusy)throw new ApiError('Board context changed.',409);
+ state.inlineCellBusy=true;
+ try{
+  const fresh=await verifyOrdinaryItemWrite(snapshot.boardId);
+  const current=fresh.items?.find(x=>x.id===itemId);
+  const definition=cellColumn(fresh,key);
+  if(!sameScope()||!current||current.archived_at||definition?.id!==column.id||
+    definition.data_type!==column.data_type||
+    JSON.stringify(expectedCellValue(fresh,current,key))!==JSON.stringify(expected))
+   throw new ApiError('This cell changed. Refresh before saving.',409);
+  const next=Array.isArray(value)&&value.length===0?null:value;
+  if(JSON.stringify(next)!==JSON.stringify(expected))
+   await db.setBoardCellCas(itemId,column.id,next,expected);
+  if(sameScope())await loadBoard(snapshot.boardId,'items');
+ }finally{
+  state.inlineCellBusy=false;
+  flushVisibleBoardContent({afterLocalSave:true});
+ }
+}
+/** Signed save for an Essential column's own configuration.
+ * The database re-normalizes the config, so this sends the picker's draft as-is. */
+async function saveEssentialColumnConfig({snapshot,key,column,config}){
+ const fresh=await verifyInlineColumnBoard(snapshot);
+ const target=cellColumn(fresh,key);
+ if(!target||target.id!==column.id||target.data_type!==column.data_type||target.system_key!=null)
+  throw new ApiError('Column changed. Refresh before saving.',409);
+ await boardStructureClient.mutate(fresh,{action:'update',columnId:target.id,
+  name:target.name,type:target.data_type,config,visible:target.visible!==false},
+  {verifiedManagerPreflight:true});
+ await loadBoard(snapshot.boardId,'items');
+}
+/** Opens the Essential column's own settings panel from its header menu. */
+function openEssentialColumnSettings(key,trigger){
+ const snapshot=inlineColumnSnapshot();
+ const column=cellColumn(state.board,key);
+ if(!snapshot||!column||!trigger)return;
+ const canManage=state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&column.system_key==null;
+ const onApply=config=>saveEssentialColumnConfig({snapshot,key,column,config});
+ if(column.data_type==='number'){
+  openNumberSettings(trigger,{column,canManage,onApply});
+  return;
+ }
+ const options={column,value:null,canManage,settings:true,
+  members:state.board?.members||[],onChoose:()=>{},onApply};
+ if(column.data_type==='people')openPeoplePicker(trigger,options);
+ else if(column.data_type==='date')openDatePicker(trigger,options);
+ else openDropdownPicker(trigger,options);
+}
+/** "Set column validation" from the column menu. Merges into the existing
+ * config so unrelated settings on the column are preserved. */
+function openBoardColumnValidation(key,trigger){
+ const snapshot=inlineColumnSnapshot();
+ const column=cellColumn(state.board,key);
+ if(!snapshot||!column||!trigger)return;
+ openColumnValidation(trigger,{column,
+  canManage:state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&column.system_key==null,
+  onApply:validation=>saveEssentialColumnConfig({snapshot,key,column,
+   config:{...(column.config||{}),validation}})});
+}
+/** "Customize Timeline column" from the column menu. */
+function openBoardTimelineSettings(key,trigger){
+ const snapshot=inlineColumnSnapshot();
+ const column=cellColumn(state.board,key);
+ if(!snapshot||!column||!trigger)return;
+ const numberColumns=(state.board?.columns||[])
+  .filter(col=>col.data_type==='number'&&col.visible!==false)
+  .map(col=>({id:col.id,name:col.name}));
+ openTimelineSettings(trigger,{column,numberColumns,
+  canManage:state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&column.system_key==null,
+  onApply:config=>saveEssentialColumnConfig({snapshot,key,column,
+   config:{...(column.config||{}),...config}})});
+}
+/** Duplicate a column, with or without its stored cell values. */
+async function duplicateBoardColumn(key,withValues){
+ const snapshot=inlineColumnSnapshot();
+ const column=cellColumn(state.board,key);
+ if(!snapshot||!column?.id){toast('This column cannot be duplicated.',true);return;}
+ const fresh=await verifyInlineColumnBoard(snapshot);
+ const target=cellColumn(fresh,key);
+ if(!target||target.id!==column.id)
+  throw new ApiError('Column changed. Refresh before duplicating.',409);
+ await db.duplicateBoardColumn(target.id,withValues);
+ await loadBoard(snapshot.boardId,'items');
+ toast(withValues?'Column and cell values duplicated.':'Column duplicated.');
+}
+let boardSavedViews=[];
+/** Reloads this board's saved views; a failure is non-fatal, the board still works. */
+async function refreshBoardSavedViews(boardId){
+ if(!validUuid(boardId)){boardSavedViews=[];return;}
+ try{boardSavedViews=await db.boardViews(boardId);}
+ catch{boardSavedViews=[];}
+}
+/** The saved-views surface, opened from the filter panel's "Save as new view". */
+async function openBoardSavedViews(trigger){
+ const snapshot=inlineColumnSnapshot();
+ if(!trigger||!snapshot)return;
+ // Loaded on open rather than with every board read: most sessions never
+ // touch saved views, and this keeps the board's first paint unchanged.
+ await refreshBoardSavedViews(snapshot.boardId);
+ if(state.boardId!==snapshot.boardId||!trigger.isConnected)return;
+ const hasFilters=boardFilters.groups.some(group=>group.rules.some(rule=>rule.key));
+ openSavedViews(trigger,{views:boardSavedViews,hasFilters,
+  canManage:canManuallyEditBoard(state.board?.board,state.edit),
+  onApplyView:async view=>{
+   // A stored view replaces the working filter set outright.
+   boardFilters=normalizeSavedFilters(view.filters);
+   boardFilterMode='advanced';
+   render();
+  },
+  onSaveView:async name=>{
+   await db.saveBoardView(snapshot.boardId,null,name,boardFilters,boardSortRules);
+   await refreshBoardSavedViews(snapshot.boardId);
+   toast('View saved.');
+   render();
+  },
+  onDeleteView:async viewId=>{
+   await db.deleteBoardView(snapshot.boardId,viewId);
+   await refreshBoardSavedViews(snapshot.boardId);
+   toast('View deleted.');
+   render();
+  }});
+}
+/** Stored filters are data, so every field is re-checked before use. */
+function normalizeSavedFilters(filters){
+ const fallback=defaultFilters();
+ if(!filters||typeof filters!=='object'||!Array.isArray(filters.groups))return fallback;
+ const groups=filters.groups.slice(0,10).map(group=>({
+  join:group?.join==='or'?'or':'and',
+  rules:(Array.isArray(group?.rules)?group.rules:[]).slice(0,20).map(rule=>({
+   key:typeof rule?.key==='string'?rule.key:'',
+   op:typeof rule?.op==='string'?rule.op:'',
+   value:typeof rule?.value==='string'?rule.value:''
+  }))
+ })).filter(group=>group.rules.length);
+ if(!groups.length)return fallback;
+ return {...fallback,...filters,groups,
+  join:filters.join==='or'?'or':'and'};
+}
 async function contextualColumnDelete(key){
  const snapshot=inlineColumnSnapshot();
  if(!snapshot||!state.boardManage)return;
@@ -12845,21 +13025,20 @@ async function contextualColumnDelete(key){
   }
  }
  const plan=planBoardColumnRemoval({storedCount,recoveryReady});
+ // monday keeps this to one plain line. The wording differs per plan because
+ // only the recoverable plan stores a restorable snapshot; the hide plan is
+ // offered when server recovery is not activated. Revision 143 enforces the
+ // 30-day window on read, so the expiry stated here is real.
  const summary=plan.kind==='hide-preserve'?
-  'This column contains '+storedCount+' stored cell row'+(storedCount===1?'':'s')+
-  '. To avoid deleting saved data, remove it from your board view instead. '+
-  'The column and every stored value remain unchanged and can be shown again using Columns. '+
-  'Permanent deletion with private recovery requires a separately activated server operation.':
+  'This column holds '+storedCount+' stored cell row'+(storedCount===1?'':'s')+
+  ' and recovery is not activated on this server, so it will be hidden from your '+
+  'board view instead. Every stored value is kept and you can show it again from Columns.':
   plan.kind==='delete-recoverable'?
-   'This column contains '+storedCount+' stored value row'+(storedCount===1?'':'s')+
-   '. Deletion first stores a private transactional recovery snapshot. '+
-   'Authorized managers can restore its original values from Board Activity.':
-   'This custom column has zero stored value rows. '+
-   'Deletion removes the column and records an Activity event.';
- openModal(plan.kind==='hide-preserve'?'Hide '+column.name+' column':
-   'Delete '+column.name+' column',
-  '<p class="note security-note">'+e(summary)+'</p>'+
-  (plan.kind==='hide-preserve'?'':input('Type DELETE '+column.name+' exactly','confirmation','')),
+   'We\u2019ll keep this column in your trash for 30 days before permanently deleting it.':
+   'We\u2019ll keep this column in your trash for 30 days before permanently deleting it.';
+ openModal(plan.kind==='hide-preserve'?'Hide '+column.name+' column?':
+   'Delete '+column.name+' column?',
+  '<p class="mb142-confirm-text">'+e(summary)+'</p>',
   async fd=>{
    const fresh=await verifyInlineColumnBoard(snapshot);
    const target=resolveInlineColumn(fresh,key,{canManage:true});
@@ -12876,7 +13055,10 @@ async function contextualColumnDelete(key){
     persistBoardLayout(p=>({...p,hidden:[...new Set([...p.hidden,key])]}));
     render();toast('Column hidden from your view. Stored values were preserved.');return;
    }
-   const confirmation=confirmInlineColumnDelete(target,String(fd.get('confirmation')||''));
+   // The server requires the exact phrase. The human confirmation is this
+   // dialog, so the phrase is built from the freshly re-read column name
+   // rather than retyped; a renamed column has already been rejected above.
+   const confirmation=confirmInlineColumnDelete(target,'DELETE '+target.name);
    if(plan.kind==='delete-recoverable'){
     await boardColumnOperationalRecovery.delete(fresh,target,confirmation);
    }else{
@@ -12886,7 +13068,7 @@ async function contextualColumnDelete(key){
     }catch(error){throw explainColumnDeleteError(error);}
    }
    await loadBoard(snapshot.boardId,'items');
-  },{submitLabel:plan.submitLabel});
+  },{submitLabel:plan.submitLabel,destructive:plan.kind!=='hide-preserve',successMessage:''});
 }
 
 /** Header-adjacent picker: no speculative writes or new server schema. */
@@ -19182,7 +19364,29 @@ case 'new-group':{
  }
  case 'edit-item':{await startBoardInlineEdit(button.dataset.id,'record');break;}
  case 'inline-cell-start':{
-  await startBoardInlineEdit(button.dataset.itemId,button.dataset.columnKey);break;
+  const itemId=button.dataset.itemId,key=button.dataset.columnKey,col=cellColumn(state.board,key);
+  // Essential columns with a dedicated popover: People, Date and Dropdown.
+  // Status keeps its own branch below; everything else falls through to the
+  // generic inline editor.
+  if(['people','date','dropdown'].includes(col?.data_type)&&!col.virtual&&key.startsWith('col:')&&
+    activeBoardLayout()&&canManuallyEditBoard(state.board?.board,state.edit)&&!state.inlineCellBusy){
+   const snapshot=inlineColumnSnapshot(),item=state.board.items?.find(x=>x.id===itemId);
+   if(!item||item.archived_at||!snapshot)break;
+   const expected=expectedCellValue(state.board,item,key);
+   const sameScope=()=>state.boardId===snapshot.boardId&&
+    state.context?.user_id===snapshot.userId&&
+    state.context?.workspace_id===snapshot.workspaceId&&state.tab==='items';
+   const canManage=state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&col.system_key==null;
+   const options={column:col,value:expected,canManage,
+    members:state.board?.members||[],
+    onChoose:value=>saveEssentialCell({snapshot,key,itemId,column:col,expected,sameScope,value}),
+    onApply:config=>saveEssentialColumnConfig({snapshot,key,column:col,config})};
+   if(col.data_type==='people')openPeoplePicker(button,options);
+   else if(col.data_type==='date')openDatePicker(button,options);
+   else openDropdownPicker(button,options);
+   break;
+  }
+  await startBoardInlineEdit(itemId,key);break;
  }
  case 'inline-cell-cancel':{
   closeBoardInlineEdit(state.inlineCell,{discard:true});
@@ -19348,7 +19552,55 @@ function openBoardColumnContext(trigger){
  const generated=cellColumn(state.board,key);
  const idSettings=state.boardManage&&usesTeamBoardDesign(state.board?.board,state.tab)&&(isItemId(generated)||itemIdCandidate(generated));
  const manageable=state.boardManage&&(key==='record'||editableCustom)&&!isItemId(generated);
- const make=(action,label)=>'<button type="button" role="menuitem" data-action="'+action+
+ if(enhancedBoardSearch()&&state.tab==='items'){
+  const sortable=boardSearchColumns.some(c=>c.key===key),filterable=boardFilterColumns.some(c=>c.key===key),groupable=boardGroupingColumns.some(c=>c.key===key);
+  const hideable=!BOARD_REQUIRED_COLUMNS.includes(key)&&key!=='actions';
+  const canAdd=!!(state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,true)&&hideable);
+  const definition=cellColumn(state.board,key);const canDescribe=!!(editableCustom&&definition&&!definition.required&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,true));const type=definition?.data_type||'';const adoptItemId=!!(editableCustom&&itemIdCandidate(definition)&&canManuallyEditBoard(state.board?.board,true));
+  const tiles=['status','text','people','timeline','date','tags','number','item_id'].map(t=>{const entry=BOARD_STANDARD_COLUMN_CATALOG.find(x=>x.type===t);return boardQuickTypeTile(entry||{label:'Tags',icon:'#'},{disabled:!canAdd||!entry});}).join('');
+  const node=document.createElement('div');node.className='mb109-column-menu';node.id='board-header-context-menu';
+  node.innerHTML=renderColumnHeaderMenu({name,type,adoptItemId,canDescribe,sortable,sorted:boardSortKey===key,filterable,groupable,manageable,editableCustom:!!editableCustom,hideable,canAdd,tiles,summaryHidden:boardDisplay.hiddenSummaries?.includes(key),collapsed:boardDisplay.collapsedColumns?.includes(key)});
+  root.append(node);boardColumnMenuNode=node;boardColumnMenuTrigger=trigger;trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',node.id);trigger.classList.add('board-column-anchor-open');
+  boardColumnMenuCleanup=installColumnHeaderMenu(node,trigger,{close:()=>closeBoardColumnContext(),action:action=>{
+   if(!activeBoardLayout()?.columns.includes(key)||!enhancedBoardSearch())return;
+   if(action==='description'&&canDescribe){openBoardColumnDescription(key,trigger);return;}
+   if(action==='sort'&&sortable){applyHeaderSort(key);return;}
+   if(action==='filter'&&filterable){boardFilterMode='advanced';let g=boardFilters.groups[0];let ri=g.rules.findIndex(r=>!r.key);if(ri<0&&g.rules.length<20){boardFilters=updateFilters(boardFilters,{kind:'new',group:0},boardFilterColumns);ri=boardFilters.groups[0].rules.length-1;}if(ri>=0)boardFilters=updateFilters(boardFilters,{kind:'key',group:0,rule:ri,value:key},boardFilterColumns);render();reopenBoardFilter(null);return;}
+   if(action==='group'&&groupable&&!adoptItemId&&type!=='item_id'){boardGrouping={key,direction:'asc',showEmpty:false,scope:'column'};itemSelection.clear();state.inlineCell=null;render();return;}
+   if(action==='collapse'&&hideable){const keys=boardDisplay.collapsedColumns||[];boardDisplay={...boardDisplay,collapsedColumns:keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]};render();return;}
+   if(action==='summary'&&hideable&&!adoptItemId&&type!=='item_id'){const keys=boardDisplay.hiddenSummaries||[];boardDisplay={...boardDisplay,hiddenSummaries:keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]};render();return;}
+   if(action==='hide'&&hideable){persistBoardLayout(p=>({...p,hidden:[...new Set([...p.hidden,key])]}));render();return;}
+   if(action==='rename'&&manageable){if(key==='record')beginPrimaryHeaderEdit(trigger.closest('th')?.querySelector('.board-primary-label-button'));else beginBoardQuickColumnRename(key,trigger.closest('th[data-column-key]'));return;}
+   if((action==='adopt-item-id'&&adoptItemId)||(action==='configure'&&editableCustom&&type==='item_id')){openBoardItemIdSettings(key,trigger,action==='adopt-item-id');return;}
+   if(action==='configure'&&editableCustom&&type==='formula'){closeBoardColumnContext();openFormulaBuilder(key,trigger);return;}
+   // Essential columns open their own settings panel rather than the generic
+   // column modal, so the controls match what the cell picker offers.
+   if(action==='validation'&&editableCustom){
+    closeBoardColumnContext();
+    openBoardColumnValidation(key,trigger);
+    return;
+   }
+   if(action==='configure'&&editableCustom&&type==='timeline'){
+    closeBoardColumnContext();
+    openBoardTimelineSettings(key,trigger);
+    return;
+   }
+   if((action==='duplicate-bare'||action==='duplicate-values')&&editableCustom){
+    closeBoardColumnContext();
+    void duplicateBoardColumn(key,action==='duplicate-values').catch(notice);
+    return;
+   }
+   if(action==='configure'&&editableCustom&&['number','people','date','dropdown'].includes(type)){
+    closeBoardColumnContext();
+    openEssentialColumnSettings(key,trigger);
+    return;
+   }
+   if(action==='configure'&&editableCustom&&type!=='formula'){contextualColumnEditor(key);return;}
+   if(action==='delete'&&editableCustom&&type!=='item_id'){void contextualColumnDelete(key).catch(notice);return;}
+   if(action==='more'&&canAdd){openBoardQuickColumnPicker(trigger,key);return;}
+   if(action.startsWith('add:')&&canAdd){void createBoardQuickColumn(action.slice(4),key).catch(notice);}
+  }});return;
+ } const make=(action,label)=>'<button type="button" role="menuitem" data-action="'+action+
   '" data-key="'+e(key)+'">'+e(label)+'</button>';
  const node=document.createElement('div');
  node.className='board-header-context-menu';node.id='board-header-context-menu';

@@ -847,6 +847,39 @@ export class DomainApi {
      p_expected_value:expectedValue
    });
  }
+ /** Saved board views: named filter and sort sets stored per board. */
+ async boardViews(boardId){
+   const rows=await this.rpc('wm_board_views_read',{p_board_id:requireUuid(boardId)});
+   if(!Array.isArray(rows))throw new ApiError('Unexpected saved-view response.');
+   return rows.map(row=>({
+     id:requireUuid(row.id),
+     name:String(row.name??''),
+     filters:row.filters&&typeof row.filters==='object'?row.filters:{},
+     sort:Array.isArray(row.sort)?row.sort:[],
+     position:Number.isSafeInteger(row.position)?row.position:0
+   }));
+ }
+ async saveBoardView(boardId,viewId,name,filters,sort){
+   const trimmed=String(name??'').trim();
+   if(trimmed.length<1||trimmed.length>80)
+     throw new ApiError('A view name must contain 1\u201380 characters.');
+   return this.rpc('wm_board_view_save',{
+     p_board_id:requireUuid(boardId),
+     p_view_id:viewId===null||viewId===undefined?null:requireUuid(viewId),
+     p_name:trimmed,
+     p_filters:filters&&typeof filters==='object'?filters:{},
+     p_sort:Array.isArray(sort)?sort:[]
+   });
+ }
+ async deleteBoardView(boardId,viewId){
+   return this.rpc('wm_board_view_delete',{
+     p_board_id:requireUuid(boardId),p_view_id:requireUuid(viewId)});
+ }
+ /** Duplicates a column, optionally carrying its stored cell values. */
+ async duplicateBoardColumn(columnId,withValues=false){
+   return this.rpc('wm_duplicate_board_column',{
+     p_column_id:requireUuid(columnId),p_with_values:withValues===true});
+ }
  async deleteBoardItem(itemId){return this.rpc('wm_delete_board_item',{p_item_id:requireUuid(itemId)});}
  async boardEvents(boardId,limit=200){
    const rows=await this.rpc('wm_list_board_events',{p_board_id:requireUuid(boardId),p_limit:Math.min(limit,200)});

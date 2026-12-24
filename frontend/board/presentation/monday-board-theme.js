@@ -8,4 +8,11 @@ export function installMondayBoardTheme(doc = globalThis.document) {
   link.href = new URL('./monday-board.css?v=139', import.meta.url).href;
   link.dataset.apsBoardMondayUi = 'v1';
   doc.head.append(link);
+
+  // Essential-column pickers load after the board skin so their tokens win.
+  const essentials = doc.createElement('link');
+  essentials.rel = 'stylesheet';
+  essentials.href = new URL('./essential-columns.css?v=140', import.meta.url).href;
+  essentials.dataset.apsBoardEssentialColumns = 'v1';
+  doc.head.append(essentials);
 }

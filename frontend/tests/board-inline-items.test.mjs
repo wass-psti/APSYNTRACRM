@@ -121,7 +121,9 @@ test('column summaries calculate nonsecret counts and numeric sums from visible 
   columns:genericBoardColumns(detail)});
  assert.equal(sums.record,'1 item');
  assert.equal(sums.status,'1 not_started');
- assert.equal(sums['col:'+customId],'Σ 42');
+ // The summary function is per-column configuration now, and the cell names it
+ // in words instead of the Σ glyph. Sum stays the default.
+ assert.equal(sums['col:'+customId],'Sum 42');
  assert.equal(visibleValue({start:'2026-11-03',end:'2026-11-05'},'timeline'),
   '2026-11-03 → 2026-11-05');
 });

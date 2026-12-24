@@ -9,6 +9,9 @@ import {moduleByBoardName} from '../services/manifest.js';
 import {validUuid} from '../../data.js';
 import {cmp02Validate,cmp02VisibleValue,cmp02RatingMax,
  cmp02PercentageDecimals} from './typed-cmp02.js';
+import {peopleList,peopleSettings,peopleMembers,dropdownOptions,dropdownChips,
+ dropdownList,dropdownSettings,formatNumber,formatDateCell,splitDate,
+ dateSettings,summarizeNumbers} from '../columns/essential-formats.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,
  c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -95,8 +98,21 @@ export function statusColorClass(color){
   '#d54a9c':'board-status-color-pink'
  })[safe]||'board-status-color-neutral';
 }
-export function visibleValue(value,type,config={}){
+export function visibleValue(value,type,config={},ordinal=null,members=[]){
+ // People and Dropdown hold arrays since the Essentials revision; an empty one
+ // reads the same as an absent cell, so these answer before the null check.
+ if(type==='people'){
+  const names=peopleMembers(value,members)
+   .map(person=>person.name||person.email||person.id);
+  return names.length?names.join(', '):'—';
+ }
+ if(type==='dropdown'){
+  const chips=dropdownChips(value,config);
+  return chips.length?chips.map(chip=>chip.label).join(', '):'—';
+ }
  if(value==null||value==='')return '—';
+ if(type==='number')return formatNumber(value,config);
+ if(type==='date')return formatDateCell(value,config);
  if(type==='status')return configuredStatus(value,config).label;
  if(type==='checkbox')return value===true?'Yes':'No';
  if(['phone','rating','percentage'].includes(type))
@@ -109,8 +125,11 @@ export function visibleValue(value,type,config={}){
 export function editableCellButton({key,item,detail,writable,editing=false,cellContent,saveStatus=null,saveMessage=""}){
  const col=cellColumn(detail,key);
  if(!writable||!col||editing||isItemId(col))return cellContent;
- return '<button type="button" class="board-inline-cell-trigger'+
-  (col.data_type==='status'?' board-full-status-trigger':'')+'" data-action="inline-cell-start" '+
+ // Types with a dedicated popover fill their cell so the whole area opens it.
+ const fullCell={status:' board-full-status-trigger',people:' board-full-people-trigger',
+  date:' board-full-date-trigger',dropdown:' board-full-dropdown-trigger'}[col.data_type]||'';
+ return '<button type="button" class="board-inline-cell-trigger'+fullCell+
+  '" data-action="inline-cell-start" '+
   'data-item-id="'+esc(item.id)+'" data-column-key="'+esc(key)+'" '+
   'aria-label="Edit '+esc(col.name||key)+' for '+esc(item.title)+'"'+
   (saveStatus?' data-inline-save="'+esc(saveStatus)+'" title="'+esc(saveMessage)+'"':'')+'>'+cellContent+
@@ -123,8 +142,8 @@ export function optionsOf(col,members=[]){
  if(col.data_type==='status')return Array.isArray(col.config?.labels)?
   col.config.labels.filter(o=>o?.active!==false).map(o=>({
    id:String(o.id),label:String(o.label||o.title||o.name||o.id),color:typeof o.color==='string'?o.color:null})):[];
- if(col.data_type==='dropdown')return Array.isArray(col.config?.options)?
-  col.config.options.filter(o=>typeof o==='string').map(o=>({id:o,label:o})):[];
+ if(col.data_type==='dropdown')return dropdownOptions(col.config)
+  .map(o=>({id:o.id,label:o.label}));
  return [];
 }
 function validCalendarDate(value){
@@ -138,11 +157,35 @@ function validCalendarDate(value){
 export function inputForColumn(col,value,members=[]){
  if(!col||!TYPES.has(col.data_type))throw new ApiError('Unsupported inline column type.',400);
  const type=col.data_type,required=col.required?' required':'';
- if(['status','dropdown','people'].includes(type)){
+ // People and Dropdown normally use their popovers. This multi-select is the
+ // keyboard-only and no-popover fallback, so it accepts the same array shape.
+ if(['dropdown','people'].includes(type)){
+  const options=optionsOf(col,members);
+  const chosen=new Set(type==='people'?peopleList(value):dropdownList(value,col.config));
+  const single=type==='people'
+   ?peopleSettings(col.config).max===1
+   :dropdownSettings(col.config).limitOne;
+  const size=Math.min(Math.max(options.length,2),6);
+  return '<select name="value" aria-label="'+esc(col.name)+'"'+required+
+   (single?'':' multiple size="'+size+'"')+'>'+
+   (single?'<option value="">—</option>':'')+
+   options.map(o=>'<option value="'+esc(o.id)+'"'+
+    (chosen.has(o.id)?' selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>';
+ }
+ if(type==='status'){
   const options=optionsOf(col,members);
   return '<select name="value" aria-label="'+esc(col.name)+'"'+required+'>'+
     '<option value="">—</option>'+options.map(o=>'<option value="'+esc(o.id)+'"'+
     (o.id===String(value??'')?' selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>';
+ }
+ if(type==='date'){
+  const {date,time}=splitDate(value);
+  if(!dateSettings(col.config).includeTime)
+   return '<input type="date" name="value" aria-label="'+esc(col.name)+'" value="'+
+    esc(date)+'"'+required+' />';
+  return '<div class="board-inline-range">'+
+   '<label>Date <input type="date" name="value" value="'+esc(date)+'"'+required+' /></label>'+
+   '<label>Time <input type="time" name="time" value="'+esc(time)+'" /></label></div>';
  }
  if(type==='rating'){
   const max=cmp02RatingMax(col.config);
@@ -181,6 +224,31 @@ export function parseCellForm(col,formData){
     end<start)throw new ApiError('Choose a valid timeline with end after start.',400);
   return {start,end};
  }
+ // Multi-value types read every selected entry, not just the first.
+ if(type==='people'||type==='dropdown'){
+  const chosen=formData.getAll('value').map(v=>String(v??'').trim()).filter(Boolean);
+  if(!chosen.length){
+   if(col.required)throw new ApiError('A required field cannot be empty.',400);
+   return null;
+  }
+  if(type==='people'){
+   const {max}=peopleSettings(col.config);
+   if(chosen.some(id=>!validUuid(id)))throw new ApiError('Choose a board member.',400);
+   if(max!==null&&chosen.length>max)
+    throw new ApiError('This column allows at most '+max+(max===1?' person.':' people.'),400);
+   return [...new Set(chosen)];
+  }
+  const known=dropdownOptions(col.config);
+  const ids=chosen.map(token=>{
+   const match=known.find(o=>o.id===token)||
+    known.find(o=>o.label.toLocaleLowerCase()===token.toLocaleLowerCase());
+   if(!match)throw new ApiError('Select a supported option.',400);
+   return match.id;
+  });
+  if(dropdownSettings(col.config).limitOne&&new Set(ids).size>1)
+   throw new ApiError('This column allows one option.',400);
+  return [...new Set(ids)];
+ }
  const raw=String(formData.get('value')??'').trim();
  if(!raw){
   if(col.required||col.system_key==='title')throw new ApiError('A required field cannot be empty.',400);
@@ -198,6 +266,11 @@ export function parseCellForm(col,formData){
  if(type==='date'){
   if(!validCalendarDate(raw))
    throw new ApiError('Enter a valid date.',400);
+  const time=String(formData.get('time')||'').trim();
+  if(dateSettings(col.config).includeTime&&time){
+   if(!/^\d{2}:\d{2}$/.test(time))throw new ApiError('Enter a valid time.',400);
+   return raw+'T'+time;
+  }
  }
  if(type==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw))
   throw new ApiError('Enter a valid email address.',400);
@@ -206,11 +279,8 @@ export function parseCellForm(col,formData){
  const max=col.system_key==='title'?240:type==='long_text'?5000:type==='email'?320:
   type==='url'?2000:1000;
  if(raw.length>max)throw new ApiError('Value exceeds the permitted length.',400);
- if(['status','dropdown','people'].includes(type)){
-  if(!optionsOf(col,[]).some(o=>o.id===raw)&&type!=='people')
-   throw new ApiError('Select a supported option.',400);
-  if(type==='people'&&!validUuid(raw))throw new ApiError('Choose a board member.',400);
- }
+ if(type==='status'&&!optionsOf(col,[]).some(o=>o.id===raw))
+  throw new ApiError('Select a supported option.',400);
  return raw;
 }
 /** Capture user input before normalization so simply leaving a cell never writes. */
@@ -273,10 +343,18 @@ export function groupColumnSummaries({items=[],columns=[],detail}={}){
   const vals=active.map(x=>lookup.get(x.id+':'+id)).filter(v=>v!=null);
   if(isItemId(col)){cells[c.key]='';continue;}
   if(col.data_type==='number'){
-   const nums=vals.filter(x=>typeof x==='number'&&Number.isFinite(x));
-   cells[c.key]=nums.length?'Σ '+Number(nums.reduce((a,b)=>a+b,0).toFixed(2)):'—';
+   // Honours the column's configured summary function and number format.
+   const rollup=summarizeNumbers(vals,col.config);
+   cells[c.key]=rollup?rollup.label+' '+rollup.text:'—';
   }else if(col.data_type==='checkbox')cells[c.key]=vals.filter(v=>v===true).length+' checked';
-  else cells[c.key]=vals.length+' filled';
+  else if(col.data_type==='people'){
+   // Multi-value cells: count the distinct people, not the filled cells.
+   const assigned=new Set(vals.flatMap(v=>peopleList(v)));
+   cells[c.key]=assigned.size?assigned.size+' assigned':'—';
+  }else if(col.data_type==='dropdown'){
+   const filled=vals.filter(v=>dropdownList(v,col.config).length).length;
+   cells[c.key]=filled?filled+' filled':'—';
+  }else cells[c.key]=vals.length+' filled';
  }
  return cells;
 }

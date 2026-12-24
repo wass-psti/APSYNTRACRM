@@ -4,6 +4,8 @@
  */
 import {normalizeLayout} from './presentation.js';
 import {isItemId} from '../columns/item-id.js';
+import {summarizeNumbers,peopleList,personInitials,personColor,
+ dropdownChips} from '../columns/essential-formats.js';
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'
 }[c]));
@@ -50,18 +52,42 @@ function statusBar(values){
  return '<span class="board-rollup-status" title="'+escape(label)+'">'+
   '<svg viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="'+escape(label)+'">'+svg+'</svg></span>';
 }
+/** People cells hold an array since the Essentials revision, so the stack is
+ * built from every assignee across the group, not one id per cell. */
 function avatarStack(values,detail){
- const ids=[...new Set(values.map(x=>String(x||'')).filter(Boolean))];
+ const ids=[...new Set(values.flatMap(value=>peopleList(value)))];
  if(!ids.length)return '';
  const shown=ids.slice(0,3).map(id=>{
   const person=(detail?.members||[]).find(m=>String(m.user_id||m.id)===id);
   const name=String(person?.display_name||person?.email||'Assigned user');
-  const initials=name.split(/[\s@]+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
-  return '<span class="board-rollup-avatar" title="'+escape(name)+'" aria-label="'+escape(name)+'">'+
-   escape(initials||'•')+'</span>';
+  return '<span class="board-rollup-avatar" data-mb140-paint="'+escape(personColor(id))+
+   '" title="'+escape(name)+'" aria-label="'+escape(name)+'">'+
+   escape(personInitials({name:person?.display_name||'',email:person?.email||''}))+'</span>';
  }).join('');
  return '<span class="board-rollup-people">'+shown+
   (ids.length>3?'<span class="board-rollup-more">+'+(ids.length-3)+'</span>':'')+'</span>';
+}
+/** Dropdown distribution, coloured by each option's configured colour. */
+function dropdownBar(values,config){
+ const counts=new Map();
+ for(const value of values)
+  for(const chip of dropdownChips(value,config))
+   counts.set(chip.id,{label:chip.label,color:chip.color,
+    count:(counts.get(chip.id)?.count||0)+1});
+ const entries=[...counts.values()];
+ if(!entries.length)return '';
+ const total=entries.reduce((sum,entry)=>sum+entry.count,0);
+ let left=0;
+ const bars=entries.map((entry,index)=>{
+  const width=index===entries.length-1?100-left:Math.round(entry.count/total*1000)/10;
+  const rect='<rect x="'+left+'" y="0" width="'+width+'" height="8" fill="'+entry.color+'"></rect>';
+  left+=width;
+  return rect;
+ }).join('');
+ const label=entries.map(entry=>entry.label+': '+entry.count).join(', ');
+ return '<span class="board-rollup-status" title="'+escape(label)+'">'+
+  '<svg viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="'+
+  escape(label)+'">'+bars+'</svg></span>';
 }
 export function boardGroupRollupCells({detail,items,columns,layout,complete=false}={}){
  const colLookup=new Map(columns.map(c=>[c.key,c]));
@@ -73,14 +99,19 @@ export function boardGroupRollupCells({detail,items,columns,layout,complete=fals
   summary[key]='';
   if(key==='record'||key==='actions'||!complete)continue;
   const type=columnType(detail,key);
-  if(!['status','rating','timeline','number','people'].includes(type)||isItemId((detail?.columns||[]).find(c=>'col:'+c.id===key)))continue;
+  if(!['status','rating','timeline','number','people','dropdown'].includes(type)||isItemId((detail?.columns||[]).find(c=>'col:'+c.id===key)))continue;
+  const definition=(detail?.columns||[]).find(c=>'col:'+c.id===key);
   const entries=items.map(i=>getValue(detail,i,key,values)).filter(v=>v!==null&&v!==undefined&&v!=='');
   if(type==='status'){summary[key]=statusBar(entries);continue;}
   if(type==='people'){summary[key]=avatarStack(entries,detail);continue;}
+  if(type==='dropdown'){summary[key]=dropdownBar(entries,definition?.config);continue;}
   if(type==='number'){
-   const nums=entries.map(numeric).filter(v=>v!==null);
-   summary[key]=nums.length?'<strong class="board-rollup-number">'+
-    escape(nums.reduce((a,b)=>a+b,0).toLocaleString('en-US',{maximumFractionDigits:10}))+'</strong>':'';
+   // The column's own summary function and number format decide this cell;
+   // "None" deliberately leaves the rollup blank.
+   const rollup=summarizeNumbers(entries,definition?.config);
+   summary[key]=rollup?'<strong class="board-rollup-number" title="'+escape(rollup.label)+'">'+
+    '<span class="board-rollup-function">'+escape(rollup.label)+'</span>'+
+    escape(rollup.text)+'</strong>':'';
    continue;
   }
   if(type==='rating'){
