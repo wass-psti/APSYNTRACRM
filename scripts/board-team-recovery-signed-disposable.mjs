@@ -1121,7 +1121,7 @@ try{
    await edited.getByText('cancelled',{exact:true}).waitFor();
    await drawer.getByRole('button',{name:'Close item updates'}).click();
    if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
-   else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
+   else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications .aps-notify-more summary').click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
    const feedPanel=page.locator('.bu-feed-overlay');await feedPanel.getByRole('heading',{name:'Update Feed'}).waitFor();
    const card=feedPanel.locator('.bu-workspace-feed-card').filter({hasText:'Edited schedule proof'});await card.waitFor();
    await card.getByRole('button',{name:'Mark read',exact:true}).click();await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
@@ -1473,7 +1473,7 @@ try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
    if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
-   else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
+   else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications .aps-notify-more summary').click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
    const feed=page.locator('.bu-feed-overlay'),card=feed.locator('[data-feed-update="'+root.id+'"]');
    await card.waitFor();
    assert.equal(calls.filter(name=>name==='wm_board_update_feed_v2').length,1);
@@ -1508,7 +1508,7 @@ try{
   try{
    const {page}=signed;
    if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
-   else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
+   else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications .aps-notify-more summary').click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
    const feed=page.locator('.bu-feed-overlay'),card=feed.locator('.bu-workspace-feed-card').filter({hasText:'Interactive Feed 390 dark'});
    await card.waitFor();assert.equal(await card.getByRole('button',{name:'Like update',exact:true}).count(),0);assert.equal(await card.getByRole('button',{name:'Choose reaction'}).count(),0);
    await card.getByRole('button',{name:'Show replies'}).click();

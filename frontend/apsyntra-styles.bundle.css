@@ -47376,18 +47376,18 @@ html
 /* CP-NOTIFY-02 — minimal notifications panel: title and tools, three tabs,
    search with Unread only, and cards that say who, what and where. */
 html body #aps-monday-notifications.aps-monday-notifications { --n-ink:#323338; --n-muted:#676879; --n-line:#e6e9ef; --n-accent:#0073ea; --n-unread:#ecf3ff; --n-hover:#f5f6f8; --n-field:#fff; }
-html[data-aps-monday-theme="dark"] body #aps-monday-notifications.aps-monday-notifications { --n-ink:#e8e9ee; --n-muted:#aeb1bd; --n-line:#3b3e4a; --n-accent:#5ea3ff; --n-unread:#22304a; --n-hover:#2b2d3a; --n-field:#22242f; }
+html[data-aps-monday-theme="dark"] body #aps-monday-notifications.aps-monday-notifications { --n-ink:#e8e9ee; --n-muted:#aeb1bd; --n-line:#3a3a3a; --n-accent:#5ea3ff; --n-unread:#1f2d44; --n-hover:#2b2b2b; --n-field:#202020; }
 html body #aps-monday-notifications .aps-notify-head { padding:18px 18px 6px 20px; gap:8px; }
 html body #aps-monday-notifications .aps-notify-head h2 { font-size:24px; font-weight:600; letter-spacing:-.01em; color:var(--n-ink); margin:0; }
 html body #aps-monday-notifications .aps-notify-head-tools { display:flex; align-items:center; gap:4px; }
-html body #aps-monday-notifications .aps-notify-icon { display:inline-grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--n-ink); cursor:pointer; list-style:none; }
+html body #aps-monday-notifications .aps-notify-icon { display:inline-grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--n-ink); cursor:pointer; list-style:none; }
 html body #aps-monday-notifications .aps-notify-icon::-webkit-details-marker { display:none; }
 html body #aps-monday-notifications .aps-notify-icon:hover { background:var(--n-hover); }
 html body #aps-monday-notifications .aps-notify-icon:focus-visible { outline:2px solid var(--n-accent); outline-offset:1px; }
 html body #aps-monday-notifications .aps-notify-icon:disabled { opacity:.45; cursor:default; }
 html body #aps-monday-notifications .aps-notify-divider { width:1px; height:22px; margin:0 4px; background:var(--n-line); }
 html body #aps-monday-notifications .aps-notify-more { position:relative; }
-html body #aps-monday-notifications .aps-notify-menu { position:absolute; right:0; top:36px; z-index:5; display:grid; gap:2px; min-width:230px; padding:6px; border:1px solid var(--n-line); border-radius:8px; background:var(--n-field); box-shadow:0 8px 24px rgba(0,0,0,.14); }
+html body #aps-monday-notifications .aps-notify-menu { position:absolute; right:0; top:46px; z-index:5; display:grid; gap:2px; min-width:230px; padding:6px; border:1px solid var(--n-line); border-radius:8px; background:var(--n-field); box-shadow:0 8px 24px rgba(0,0,0,.14); }
 html body #aps-monday-notifications .aps-notify-menu > button { display:flex; align-items:center; gap:8px; padding:8px 10px; border:0; border-radius:6px; background:transparent; color:var(--n-ink); font:inherit; font-size:14px; text-align:left; cursor:pointer; }
 html body #aps-monday-notifications .aps-notify-menu > button:hover:not(:disabled) { background:var(--n-hover); }
 html body #aps-monday-notifications .aps-notify-menu > button:disabled { color:var(--n-muted); cursor:default; }
@@ -47400,11 +47400,11 @@ html body #aps-monday-notifications .aps-monday-notification-tabs button[aria-se
 html body #aps-monday-notifications .aps-monday-notification-tabs button > span:empty { display:none; }
 html body #aps-monday-notifications .aps-monday-notification-tabs button > span { min-width:18px; padding:0 6px; border-radius:9px; background:var(--n-accent); color:#fff; font-size:11px; line-height:18px; text-align:center; font-weight:600; }
 html body #aps-monday-notifications .aps-notify-toolbar { display:flex; align-items:center; gap:14px; padding:12px 20px 6px; }
-html body #aps-monday-notifications .aps-notify-search { flex:1; display:flex; align-items:center; gap:8px; height:34px; padding:0 10px; border:1px solid var(--n-line); border-radius:6px; background:var(--n-field); color:var(--n-muted); }
+html body #aps-monday-notifications .aps-notify-search { flex:1; display:flex; align-items:center; gap:8px; height:44px; padding:0 10px; border:1px solid var(--n-line); border-radius:6px; background:var(--n-field); color:var(--n-muted); }
 html body #aps-monday-notifications .aps-notify-search:focus-within { border-color:var(--n-accent); }
 html body #aps-monday-notifications .aps-notify-search svg { width:16px; height:16px; flex:none; }
 html body #aps-monday-notifications .aps-notify-search input { flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; color:var(--n-ink); font:inherit; font-size:14px; }
-html body #aps-monday-notifications .aps-notify-switch { display:inline-flex; align-items:center; gap:8px; flex:none; color:var(--n-ink); font-size:14px; cursor:pointer; white-space:nowrap; }
+html body #aps-monday-notifications .aps-notify-switch { display:inline-flex; align-items:center; gap:8px; min-height:44px; flex:none; color:var(--n-ink); font-size:14px; cursor:pointer; white-space:nowrap; }
 html body #aps-monday-notifications .aps-notify-switch input { position:absolute; opacity:0; width:1px; height:1px; }
 html body #aps-monday-notifications .aps-notify-switch span { position:relative; width:28px; height:16px; border-radius:8px; background:#c3c6d4; transition:background .15s; }
 html body #aps-monday-notifications .aps-notify-switch span::after { content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#fff; transition:transform .15s; }
@@ -47454,7 +47454,7 @@ html body #aps-monday-notifications .aps-source-health { margin-top:18px; font-s
 /* Resets of the earlier notification-centre look that loads above. */
 html body #aps-monday-notifications.aps-monday-notifications { background:var(--n-field); }
 html body #aps-monday-notifications .aps-monday-notification-tabs { display:flex; grid-template-columns:none; padding:0; border:0; border-bottom:1px solid var(--n-line); border-radius:0; background:transparent; }
-html body #aps-monday-notifications .aps-monday-notification-tabs button { min-height:0; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; line-height:20px; white-space:nowrap; }
+html body #aps-monday-notifications .aps-monday-notification-tabs button { min-height:44px; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; line-height:20px; white-space:nowrap; }
 html body #aps-monday-notifications .aps-monday-notification-tabs button[aria-selected="true"] { background:transparent; border-color:transparent; border-bottom-color:var(--n-accent); }
 html body #aps-monday-notifications [role="tab"][aria-selected="true"] span:not(:empty) { color:#fff; background:var(--n-accent); }
 html body #aps-monday-notifications .aps-notify-toolbar { display:flex; grid-template-columns:none; border-bottom:0; }
@@ -47471,6 +47471,11 @@ html body #aps-monday-notifications .aps-notify-mark { margin:0; min-height:0; }
 html body #aps-monday-notifications .aps-source-health { border-bottom:0; }
 html body #aps-monday-notifications .aps-monday-notification-tabs [role="tab"] > span:not(:empty) { color:#fff; background:var(--n-accent); }
 html body #aps-monday-notifications :is(.aps-notify-head,.aps-monday-notification-tabs,.aps-notify-toolbar) { background:transparent; }
+html body #aps-monday-notifications .aps-notify-search { height:auto; }
+html body #aps-monday-notifications .aps-notify-search input { height:44px; }
+html body #aps-monday-notifications .aps-monday-notification-tabs button, html body #aps-monday-notifications .aps-monday-notification-tabs button[aria-selected="true"] { font-weight:500; }
+html body #aps-monday-notifications .aps-notify-switch { position:relative; }
+html body #aps-monday-notifications .aps-notify-switch input { inset:0; width:100%; height:100%; margin:0; z-index:1; cursor:pointer; }
 
 /* frontend/board-overhaul-experience.css */
 /*
