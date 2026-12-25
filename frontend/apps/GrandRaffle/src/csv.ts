@@ -12,26 +12,38 @@ export function parse(text: string) {
   if (rows.at(-1)?.length === 1 && rows.at(-1)?.[0] === "") rows.pop();
   return rows;
 }
+// Explicitly treating repeated names as separate tickets is opt-in.
+export function pasteRows(text: string, separateTickets: boolean) {
+  const counts = new Map<string, number>();
+  return text.split(/\r?\n/).map((name) => {
+    const normalized = normalize(name);
+    if (!separateTickets || !normalized) return [name];
+    const count = (counts.get(normalized) ?? 0) + 1;
+    counts.set(normalized, count);
+    return [name, count === 1 ? "" : "Entry " + count];
+  });
+}
 export function addRows(rows: string[][]) {
   return (r: Round) => {
     const seen = new Set(r.people.map(key));
     let added = 0;
     for (const [name = "", ticket = "", flag = "", ...extra] of rows) {
-      const p: Entry = {
-        name: name.trim(),
-        ticket: ticket.trim(),
-        id: secure().randomUUID(),
-        excluded: /^(true|yes|1)$/i.test(flag.trim()),
-      };
+      const fields = { name: name.trim(), ticket: ticket.trim() };
+      const unique = key(fields);
       if (
         !normalize(name) ||
-        seen.has(key(p)) ||
+        seen.has(unique) ||
         extra.length ||
         !/^(true|false|yes|no|0|1)?$/i.test(flag.trim())
       )
         continue;
-      r.people.push(p);
-      seen.add(key(p));
+      const person: Entry = {
+        ...fields,
+        id: secure().randomUUID(),
+        excluded: /^(true|yes|1)$/i.test(flag.trim()),
+      };
+      r.people.push(person);
+      seen.add(unique);
       added++;
     }
     return added + " added · " + (rows.length - added) + " skipped";

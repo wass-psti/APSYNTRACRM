@@ -10,7 +10,7 @@ import {
   randomIndex,
   reset,
 } from "../src/selection.ts";
-import { addRows, csv, parse } from "../src/csv.ts";
+import { addRows, csv, parse, pasteRows } from "../src/csv.ts";
 import { landing } from "../src/geometry.ts";
 test("rejects biased tail, no weak fallback", (t) => {
   const inputs = [4294967295, 4];
@@ -224,4 +224,73 @@ test("stale config revisions do not modify another tab's awards", () => {
     /Another tab/,
   );
   assert.equal(r.prizes[0].recipientId, "aa");
+});
+
+test("20,000 entries, duplicate replay and bulk removal preserve historical snapshots", async () => {
+  const { removeParticipants, protectedParticipantIds } =
+    await import("../src/selection.ts");
+  const r = initial();
+  const names = Array.from({ length: 10000 }, (_, i) => ["Person " + i]);
+  const tickets = Array.from({ length: 10000 }, (_, i) => [
+    "Person " + i,
+    "Ticket " + i,
+  ]);
+  assert.equal(addRows(names)(r), "10000 added · 0 skipped");
+  assert.equal(
+    addRows(parse(csv([["Name", "Ticket"], ...tickets])))(r),
+    "10000 added · 0 skipped",
+  );
+  assert.equal(addRows(names)(r), "0 added · 10000 skipped");
+  assert.equal(r.people.length, 20000);
+  assert.equal(new Set(r.people.map((person) => person.id)).size, 20000);
+  const assigned = r.people[0];
+  configureRecipients(r, ["", assigned.id, ""]);
+  draw(r);
+  const winner = r.history[0].winner;
+  const originalHistory = structuredClone(r.history);
+  const originalPrizes = structuredClone(r.prizes);
+  const locked = protectedParticipantIds(r);
+  const removable = r.people.filter((p) => !locked.has(p.id));
+  assert.throws(
+    () => removeParticipants([removable[0].id, winner.id])(r),
+    /cannot be removed/,
+  );
+  assert.throws(
+    () => removeParticipants([removable[0].id, assigned.id])(r),
+    /cannot be removed/,
+  );
+  assert.throws(
+    () => removeParticipants(["missing", removable[0].id])(r),
+    /Roster changed/,
+  );
+  assert.equal(r.people.length, 20000);
+  assert.equal(
+    removeParticipants(removable.map((p) => p.id))(r),
+    removable.length + " removed",
+  );
+  assert.deepEqual(r.history, originalHistory);
+  assert.deepEqual(r.prizes, originalPrizes);
+  assert.equal(r.people.length, locked.size);
+});
+
+test("repeated pasted names remain distinct only when explicitly requested", () => {
+  const names = "Ada\nBob\nADA\nAda";
+  const deduped = initial();
+  assert.equal(
+    addRows(pasteRows(names, false))(deduped),
+    "2 added · 2 skipped",
+  );
+  const separate = initial();
+  assert.equal(
+    addRows(pasteRows(names, true))(separate),
+    "4 added · 0 skipped",
+  );
+  assert.deepEqual(
+    separate.people.map((p) => p.ticket),
+    ["", "", "Entry 2", "Entry 3"],
+  );
+  assert.equal(
+    addRows(pasteRows(names, true))(separate),
+    "0 added · 4 skipped",
+  );
 });

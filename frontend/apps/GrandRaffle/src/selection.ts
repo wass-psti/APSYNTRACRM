@@ -66,7 +66,7 @@ export const display = (p: Entry) =>
   p.name + (p.ticket ? " · " + p.ticket : "");
 export const normalize = (s: string) =>
   s.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
-export const key = (p: Entry) =>
+export const key = (p: Pick<Entry, "name" | "ticket">) =>
   JSON.stringify([normalize(p.name), normalize(p.ticket)]);
 export function eligible(r: Round) {
   const winners = new Set(r.history.map((d) => d.winner.id));
@@ -74,6 +74,35 @@ export function eligible(r: Round) {
     (p) => !p.excluded && (r.repeat || !winners.has(p.id)),
   );
 }
+// Keep completed results and pending award assignments intact during roster removal.
+export function protectedParticipantIds(r: Round) {
+  return new Set([
+    ...r.history.map((d) => d.winner.id),
+    ...r.prizes
+      .slice(r.history.length)
+      .flatMap((prize) => (prize.recipientId ? [prize.recipientId] : [])),
+  ]);
+}
+
+export function removeParticipants(ids: Iterable<string>): Edit {
+  const selected = new Set(ids);
+  return (r) => {
+    if (!selected.size) throw Error("Select participants to remove.");
+    const existing = new Set(r.people.map((p) => p.id));
+    const locked = protectedParticipantIds(r);
+    for (const id of selected) {
+      if (!existing.has(id))
+        throw Error("Roster changed. Review your selection.");
+      if (locked.has(id))
+        throw Error(
+          "Winners and designated recipients cannot be removed. Review the prize configuration first.",
+        );
+    }
+    r.people = r.people.filter((p) => !selected.has(p.id));
+    return selected.size + " removed";
+  };
+}
+
 export function commit(r: Round, revision: string, edit: Edit) {
   if (r.revision !== revision)
     throw Error(
