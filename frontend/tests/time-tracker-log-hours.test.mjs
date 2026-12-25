@@ -78,11 +78,11 @@ test("OT start mirrors the shift policy for every arrival band", () => {
   assert.equal(at("19:00:00"), pht("2026-12-03T04:00:00"));
 });
 
-test("Log table: ten columns, hour values and the shift and OT start notes", () => {
+test("Log table: eleven columns, hour values and the shift and OT start notes", () => {
   const markup = renderTimeTrackerLog(base);
   assert.deepEqual([...markup.matchAll(/<th>([^<]+)<span class="tt-log-resize"/g)].map(m => m[1]), TT_LOG_COLUMNS.map(([, l]) => l));
   assert.deepEqual(TT_LOG_COLUMNS.map(([, l]) => l),
-    ["Clock In", "Employee", "Working Location", "Department", "Arrival", "Clock Out", "Regular", "OT", "Total", "Status"]);
+    ["Clock In", "Employee", "Working Location", "Department", "Arrival", "Clock Out", "Regular", "OT", "Total", "Status", "Holiday"]);
   assert.doesNotMatch(markup, /OT Starts<span class="tt-log-resize"/);
   const a = cells(markup, "a");
   assert.deepEqual([a.arrival, a.regular, a.shiftNote, a.overtime, a.otNote, a.total],
@@ -99,7 +99,7 @@ test("Log table: ten columns, hour values and the shift and OT start notes", () 
   const e = cells(markup, "e");
   assert.deepEqual([e.regular, e.shiftNote, e.overtime, e.otNote],
     ["09:00:00", "9 Hour Shift Starts at 06:00 AM", "03:00:00", "OT Starts at 04:00 PM"]);
-  assert.match(markup, /colspan="10"/);
+  assert.match(markup, /colspan="11"/);
   // No row tinting: OT is read from its own column.
   assert.doesNotMatch(markup, /tt-log-ot-(approved|pending)/);
 });

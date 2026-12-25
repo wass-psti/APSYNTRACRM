@@ -1,7 +1,7 @@
 import { logShift } from "./TimeTrackerLogShift.js";
 import { createElement as h, Fragment, createContext, useContext, useState, useLayoutEffect, useRef } from "react";
 import {
-  TT_LOG_DEFAULT_FILTERS, TT_LOG_COLUMNS, TT_LOG_PERIODS, TT_LOG_STATUSES, TT_LOG_SORT_MODES,
+  TT_LOG_DEFAULT_FILTERS, TT_LOG_COLUMNS, TT_LOG_QUICK_PICKS, TT_LOG_STATUSES, TT_LOG_SORT_MODES, timeTrackerLogRangeLabel,
   timeTrackerLogModel, timeTrackerLogSearchText, timeTrackerLogWorkDuration,
   timeTrackerLogHours, timeTrackerLogOtState, timeTrackerLogArrival, timeTrackerLogHoursText,
   timeTrackerLogOvertimeText, timeTrackerLogShiftStartNote, timeTrackerLogOtStartNote,
@@ -22,6 +22,7 @@ const actionButton = (label, action, props = {}, ...children) =>
 const iconShapes = {
   filter: ["M4 7h9m4 0h3M4 17h3m4 0h9"],
   chevron: ["m6 9 6 6 6-6"],
+  calendar: ["M8 3v4M16 3v4M3.5 10h17"],
   edit: ["M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"],
   delete: ["M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"],
   clear: ["m6 6 12 12M18 6 6 18"],
@@ -37,6 +38,7 @@ export function LogIcon({ name, size }) {
     name === "filter" && h("circle", { cx: 15, cy: 7, r: 2 }),
     name === "filter" && h("circle", { cx: 9, cy: 17, r: 2 }),
     name === "info" && h("circle", { cx: 12, cy: 12, r: 9 }),
+    name === "calendar" && h("rect", { x: 3.5, y: 5, width: 17, height: 15, rx: 2 }),
     name === "search" && h("circle", { cx: 10.5, cy: 10.5, r: 6.5 }));
 }
 function iconButton(action, label, icon, disabled = false, extraClass = "") {
@@ -73,18 +75,24 @@ const filterKeys = ["status", "location", "department", "sort"];
 function filterDraft(options) {
   return Object.fromEntries(filterKeys.map(key => [key, options[key]]));
 }
-/** CP-TT-LOG-RANGE-01: From–To dates with quick picks. Changes go to the app's change handler. */
+/** CP-TT-LOG-RANGE-02: one Date Range button; From–To and quick picks open in its popover. Changes go to the app's handlers. */
 function LogRange({ range }) {
   const key = range.period + range.start + range.end;
-  return h(Fragment, null,
-    h("div", { className: "tt-log-date-picker tt-log-range", role: "group", "aria-label": "Date range, Philippine time" },
-      h("span", null, "Dates"),
-      h("select", { id: "tt-log-period", "aria-label": "Quick date range", defaultValue: range.period, key: "p" + key },
-        TT_LOG_PERIODS.filter(([id]) => id !== "custom" || range.period === "custom").map(([id, text]) => h("option", { key: id, value: id }, text))),
-      h("input", { type: "date", id: "tt-log-from", "aria-label": "From date", defaultValue: range.start, max: range.end || undefined, key: "f" + key }),
-      h("span", { className: "tt-log-range-dash", "aria-hidden": true }, "–"),
-      h("input", { type: "date", id: "tt-log-to", "aria-label": "To date", defaultValue: range.end, min: range.start || undefined, key: "t" + key })),
-    (range.start || range.end) && actionButton("Clear dates", "tt-log-date-clear", { className: "tt-log-date-clear" }));
+  const set = range.period !== "all";
+  const label = timeTrackerLogRangeLabel(range);
+  return h("details", { className: "tt-log-range tt-log-range-popover" + (set ? " is-set" : "") },
+    h("summary", { className: "tt-log-range-trigger", "aria-label": "Date range, Philippine time: " + label },
+      h(LogIcon, { name: "calendar" }), h("span", { className: "tt-log-range-label" }, label), h(LogIcon, { name: "chevron" })),
+    h("div", { className: "tt-log-range-panel", role: "group", "aria-label": "Select date range, Philippine time" },
+      h("p", { className: "tt-log-range-title" }, "Select range"),
+      h("div", { className: "tt-log-range-fields" },
+        h("label", { className: "tt-log-range-field" }, h("span", null, "From"),
+          h("input", { type: "date", id: "tt-log-from", defaultValue: range.start, max: range.end || undefined, key: "f" + key })),
+        h("label", { className: "tt-log-range-field" }, h("span", null, "To"),
+          h("input", { type: "date", id: "tt-log-to", defaultValue: range.end, min: range.start || undefined, key: "t" + key }))),
+      h("div", { className: "tt-log-range-picks", role: "group", "aria-label": "Quick picks" },
+        TT_LOG_QUICK_PICKS.map(([id, text]) => actionButton(text, "tt-log-period-pick", { key: id, className: "tt-log-range-pick" + (range.period === id ? " is-current" : ""), "aria-pressed": range.period === id, "data-period": id }))),
+      set && h("div", { className: "tt-log-range-footer" }, actionButton("Clear dates", "tt-log-date-clear", { className: "tt-log-date-clear" }))));
 }
 export function LogFilters({ model, search, onSearch }) {
   const { options, totals, places, departments } = model;
@@ -146,6 +154,14 @@ export function LogToolbar({ model, screen }) {
       iconButton("tt-refresh", "Refresh attendance", "refresh", busy),
       iconButton("tt-log-insights", "About this page and attendance insights", "info")));
 }
+/** CP-TT-LOG-HOLIDAY-COL-01: the holiday a log falls on, in its own column after Status. */
+function LogHolidayCell({ row }) {
+  const holiday = row.holiday;
+  if (!holiday) return h("span", { className: "tt-log-row-holiday" });
+  return h("span", { className: "tt-log-row-holiday", title: timeTrackerHolidayTitle(holiday) },
+    h("span", { className: "tt-log-manual-badge tt-log-holiday tt-log-holiday-" + holiday.tone }, holiday.short),
+    h("small", { className: "tt-log-holiday-name" }, holiday.name));
+}
 /** CP-TT-LOG-LEAVE-01: an approved leave day. Read-only, with no clock times
  * and no detail dialog, because there is no attendance record behind it. */
 export function LogLeaveRow({ row, visible }) {
@@ -168,7 +184,8 @@ export function LogLeaveRow({ row, visible }) {
         h("span", { className: "tt-log-row-regular", title: "Approved leave counted as a regular shift" }, h("strong", null, hours)),
         h("span", { className: "tt-log-row-overtime" }, h("strong", null, formatTimeTrackerDurationMs(0))),
         h("span", { className: "tt-log-row-duration", title: "Approved leave counted as a regular shift" }, hours),
-        h("span", { className: "tt-log-row-status" }, h("span", { className: "tt-log-badge " + tone, title: label }, label)))));
+        h("span", { className: "tt-log-row-status" }, h("span", { className: "tt-log-badge " + tone, title: label }, label)),
+        h(LogHolidayCell, { row }))));
 }
 export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
   if (row.leave) return h(LogLeaveRow, { row, visible });
@@ -194,8 +211,7 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
         h("summary", { className: "tt-log-row-summary", "data-action": "tt-log-open-detail", "data-record-id": row.id, "aria-haspopup": "dialog", "aria-label": "Open attendance details for " + person },
           h("span", { className: "tt-log-row-clock", title: phtDate(row.clockIn) },
             h("strong", null, logRowTime(row.clockIn)), (row.location === "Offsite (Home)" || isTimeTrackerFieldLocation(row.location)) && row.workNote && h("span", { className: "tt-log-work-plan", title: row.workNote }, row.workNote),
-            row.manualEntry && h("span", { className: "tt-log-manual-badge", title: "Manual entry · " + timeTrackerManualEntryBy(row.manualEntry) + (row.manualEntry.reason ? " · " + row.manualEntry.reason : "") }, "Manual · " + row.manualEntry.addedByName),
-            row.holiday && h("span", { className: "tt-log-manual-badge tt-log-holiday tt-log-holiday-" + row.holiday.tone, title: timeTrackerHolidayTitle(row.holiday) }, row.holiday.short)),
+            row.manualEntry && h("span", { className: "tt-log-manual-badge", title: "Manual entry · " + timeTrackerManualEntryBy(row.manualEntry) + (row.manualEntry.reason ? " · " + row.manualEntry.reason : "") }, "Manual · " + row.manualEntry.addedByName)),
           h("span", { className: "tt-log-row-person" }, h(LogAvatar, { row }), h("strong", { title: person }, person), h("small", { className: "tt-log-row-date" }, logRowDate(row.clockIn))),
           h("span", { className: "tt-log-row-location", title: location }, locationLabel(location)),
           h("span", { className: "tt-log-row-department", title: row.isOjt ? "OJT intern · Shared login" : department }, department),
@@ -212,7 +228,8 @@ export function LogSessionRow({ row, screen, model, visible, inlineDetails }) {
             h("strong", null, timeTrackerLogOvertimeText(hours, otState)),
             timeTrackerLogOtStartNote(hours.otStartAt) && h("small", null, timeTrackerLogOtStartNote(hours.otStartAt))),
           h("span", { className: "tt-log-row-duration", title: "Total work duration; unpaid lunch overlap excluded" }, timeTrackerLogWorkDuration(row)),
-          h("span", { className: "tt-log-row-status" }, h("span", { className: "tt-log-badge " + (done ? "tt-log-badge-done" : state === "Active" ? "tt-log-badge-active" : "tt-log-badge-unknown") }, state))),
+          h("span", { className: "tt-log-row-status" }, h("span", { className: "tt-log-badge " + (done ? "tt-log-badge-done" : state === "Active" ? "tt-log-badge-active" : "tt-log-badge-unknown") }, state)),
+          h(LogHolidayCell, { row })),
         !viewing && inlineDetails?.(row))));
 }
 export function LogRecords({ model, screen, inlineDetails }) {

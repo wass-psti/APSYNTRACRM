@@ -4,7 +4,7 @@ import {formatTimeTrackerClock,formatTimeTrackerShortDateTime,formatTimeTrackerD
 /** Native signed TimeTracker Log. System Admin mutations use the dedicated signed RPC; other roles remain read-only. */
 import {TT_LOCATIONS,creditedAttendanceMs,completedLogWorkDurationMs,manilaClockMinutes} from './time-tracker-policy.js';
 import {expectedShift,shiftChangeInfo,timeTrackerArrival,timeTrackerLateMinutes,timeTrackerOtStartAt,timeTrackerShiftCreditStart} from './apps/TimeTracker/time-tracker-late-policy.js';
-import {filterMyAttendancePeriod} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
+import {filterMyAttendancePeriod} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225';
 import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
 import {mapFrame} from './time-tracker-map.js';
@@ -169,15 +169,35 @@ const searchText=r=>[r.name,r.location,r.department,r.classification,r.status,
  r.manualEntry?'manual entry '+r.manualEntry.addedByName:'']
  .map(x=>String(x??'').toLocaleLowerCase()).join(' ');
 
-/** CP-TT-LOG-RANGE-01: From–To dates with quick picks, beside the view tabs. */
+const rangeDay=(day,withYear)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',...(withYear?{year:'numeric'}:{})}).format(new Date(day+'T00:00:00Z'));
+/** CP-TT-LOG-RANGE-02: what the Date Range button says for the current range. */
+export function timeTrackerLogRangeLabel(range){
+ if(!range||range.period==='all')return 'Date Range';
+ const preset=periods.find(([id])=>id===range.period&&id!=='custom');
+ if(preset)return preset[1];
+ const {start,end}=range;
+ if(start&&end)return start===end?rangeDay(start,true):
+  rangeDay(start,start.slice(0,4)!==end.slice(0,4))+' – '+rangeDay(end,true);
+ return start?'From '+rangeDay(start,true):'Until '+rangeDay(end,true);
+}
+const LOG_QUICK_PICKS=Object.freeze(periods.filter(([id])=>id!=='all'&&id!=='custom'));
+export {LOG_QUICK_PICKS as TT_LOG_QUICK_PICKS};
+/** CP-TT-LOG-RANGE-02: one Date Range button; From–To and quick picks open in its popover. */
 function logRangeControls(range){
- return '<div class="tt-log-date-picker tt-log-range" role="group" aria-label="Date range, Philippine time">'+
-  '<span>Dates</span>'+choices('tt-log-period',periods.filter(([id])=>id!=='custom'||range.period==='custom'),range.period).replace('<select ','<select aria-label="Quick date range" ')+
-  '<input type="date" id="tt-log-from" aria-label="From date" value="'+esc(range.start)+'"'+(range.end?' max="'+esc(range.end)+'"':'')+'>'+
-  '<span class="tt-log-range-dash" aria-hidden="true">–</span>'+
-  '<input type="date" id="tt-log-to" aria-label="To date" value="'+esc(range.end)+'"'+(range.start?' min="'+esc(range.start)+'"':'')+'>'+
- '</div>'+
- (range.start||range.end?'<button type="button" class="tt-log-date-clear" data-action="tt-log-date-clear">Clear dates</button>':'');
+ const set=range.period!=='all';
+ return '<details class="tt-log-range tt-log-range-popover'+(set?' is-set':'')+'">'+
+  '<summary class="tt-log-range-trigger" aria-label="Date range, Philippine time: '+esc(timeTrackerLogRangeLabel(range))+'">'+icons.calendar+
+   '<span class="tt-log-range-label">'+esc(timeTrackerLogRangeLabel(range))+'</span>'+icons.chevron+'</summary>'+
+  '<div class="tt-log-range-panel" role="group" aria-label="Select date range, Philippine time">'+
+   '<p class="tt-log-range-title">Select range</p>'+
+   '<div class="tt-log-range-fields">'+
+    '<label class="tt-log-range-field"><span>From</span><input type="date" id="tt-log-from" value="'+esc(range.start)+'"'+(range.end?' max="'+esc(range.end)+'"':'')+'></label>'+
+    '<label class="tt-log-range-field"><span>To</span><input type="date" id="tt-log-to" value="'+esc(range.end)+'"'+(range.start?' min="'+esc(range.start)+'"':'')+'></label>'+
+   '</div>'+
+   '<div class="tt-log-range-picks" role="group" aria-label="Quick picks">'+LOG_QUICK_PICKS.map(([id,text])=>
+    '<button type="button" class="tt-log-range-pick'+(range.period===id?' is-current':'')+'" aria-pressed="'+(range.period===id)+'" data-action="tt-log-period-pick" data-period="'+id+'">'+esc(text)+'</button>').join('')+'</div>'+
+   (set?'<div class="tt-log-range-footer"><button type="button" class="tt-log-date-clear" data-action="tt-log-date-clear">Clear dates</button></div>':'')+
+  '</div></details>';
 }
 export {periods as TT_LOG_PERIODS,statuses as TT_LOG_STATUSES,sortModes as TT_LOG_SORT_MODES,searchText as timeTrackerLogSearchText};
 
@@ -531,7 +551,10 @@ const manualEntryCard=entry=>entry?'<section class="tt-record-card tt-record-man
  '<div class="tt-record-manual-reason"><small>Reason</small><p>'+esc(entry.reason||'No reason was recorded for this entry.')+'</p></div>'+
  '</section>':'';
 /** CP-TT-HOLIDAYS-01: the holiday a log falls on. Indicator only; hours are unchanged. */
-const holidayBadge=row=>row.holiday?'<span class="tt-log-manual-badge tt-log-holiday tt-log-holiday-'+row.holiday.tone+'" title="'+esc(timeTrackerHolidayTitle(row.holiday))+'">'+esc(row.holiday.short)+'</span>':'';
+// CP-TT-LOG-HOLIDAY-COL-01: shown in its own Holiday column, after Status, not under Clock In.
+const holidayCell=row=>'<span class="tt-log-row-holiday"'+(row.holiday?' title="'+esc(timeTrackerHolidayTitle(row.holiday))+'">'+
+ '<span class="tt-log-manual-badge tt-log-holiday tt-log-holiday-'+esc(row.holiday.tone)+'">'+esc(row.holiday.short)+'</span>'+
+ '<small class="tt-log-holiday-name">'+esc(row.holiday.name)+'</small>':'>')+'</span>';
 const holidayCard=row=>{
  const h=row.holiday;
  return h?'<section class="tt-record-card" data-tt-holiday><div class="tt-record-card-head"><h4>Holiday</h4>'+
@@ -627,6 +650,7 @@ const logIcon=body=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const icons={
  filter:logIcon('<path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
  chevron:logIcon('<path d="m6 9 6 6 6-6"/>'),
+ calendar:logIcon('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17"/>'),
  edit:logIcon('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
  delete:logIcon('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>'),
  clear:logIcon('<path d="m6 6 12 12M18 6 6 18"/>'),
@@ -639,7 +663,7 @@ const iconButton=(action,label,icon,disabled=false,cls='')=>'<button type="butto
 const field=(label,id,values,selected)=>'<label class="tt-log-filter-field"><span>'+label+'</span>'+choices(id,values,selected)+'</label>';
 
 // CP-TT-LOG-03: Arrival, OT Starts, Regular and OT columns; Work Duration is the day's total.
-export const TT_LOG_COLUMNS=Object.freeze([["in","Clock In"],["person","Employee"],["location","Working Location"],["department","Department"],["arrival","Arrival"],["out","Clock Out"],["regular","Regular"],["overtime","OT"],["duration","Total"],["status","Status"]]);
+export const TT_LOG_COLUMNS=Object.freeze([["in","Clock In"],["person","Employee"],["location","Working Location"],["department","Department"],["arrival","Arrival"],["out","Clock Out"],["regular","Regular"],["overtime","OT"],["duration","Total"],["status","Status"],["holiday","Holiday"]]);
 const LOG_WIDTH_MIN=96,LOG_WIDTH_MAX=960,LOG_WIDTH_STEP=16;
 export function boundTimeTrackerLogWidth(value){
  return Math.max(LOG_WIDTH_MIN,Math.min(LOG_WIDTH_MAX,Math.round((Number(value)||LOG_WIDTH_MIN)/LOG_WIDTH_STEP)*LOG_WIDTH_STEP));
@@ -879,6 +903,7 @@ const leaveRow=(r,query='')=>{
    '<span class="tt-log-row-overtime"><strong>'+esc(durationLabel(0))+'</strong></span>'+
    '<span class="tt-log-row-duration" title="Approved leave counted as a regular shift">'+esc(hours)+'</span>'+
    '<span class="tt-log-row-status"><span class="tt-log-badge '+tone+'" title="'+esc(label)+'">'+esc(label)+'</span></span>'+
+   holidayCell(r)+
   '</div></td></tr>';
 };
 
@@ -904,7 +929,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
    '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'"><strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
     ((r.location==='Offsite (Home)'||isTimeTrackerFieldLocation(r.location))&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+
-    manualEntryBadge(r.manualEntry)+holidayBadge(r)+'</span>'+
+    manualEntryBadge(r.manualEntry)+'</span>'+
    '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(r.name),r.ownerId)+'</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+'</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
    '<span class="tt-log-row-location" title="'+esc(r.location||'Unspecified')+'">'+esc(locationLabel(r.location||'Unspecified'))+'</span>'+
    '<span class="tt-log-row-department" title="'+esc(r.isOjt?'OJT intern · Shared login':r.department||'Unassigned')+'">'+esc(r.department||'Unassigned')+'</span>'+
@@ -918,7 +943,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
     (otStartNote(hours.otStartAt)?'<small>'+esc(otStartNote(hours.otStartAt))+'</small>':'')+'</span>'+
    '<span class="tt-log-row-duration" title="Total work duration; unpaid lunch overlap excluded">'+
     esc(timeTrackerLogWorkDuration(r))+'</span><span class="tt-log-row-status"><span class="tt-log-badge '+(done?'tt-log-badge-done':
-    state==='Active'?'tt-log-badge-active':'tt-log-badge-unknown')+'">'+esc(state)+'</span></span>'+
+    state==='Active'?'tt-log-badge-active':'tt-log-badge-unknown')+'">'+esc(state)+'</span></span>'+holidayCell(r)+
   '</summary>'+(gpsOptions.expandedRecordIds?.includes(r.id)?'':safeSessionDetails(r,now,r.isOjt&&gpsOptions.ojtAdminEligible!==true?{...gpsOptions,adminEligible:false}:gpsOptions))+'</details></td></tr>';
 };
 export function timeTrackerLogModel({records=[],scope='OWN_ATTENDANCE_ONLY',filters={},now=new Date(),otRequests=[],otContractActive=false,selectedIds=[]}={}){

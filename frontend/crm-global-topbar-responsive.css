@@ -558,7 +558,7 @@ html
    search with Unread only, and cards that say who, what and where. */
 html body #aps-monday-notifications.aps-monday-notifications { --n-ink:#323338; --n-muted:#676879; --n-line:#e6e9ef; --n-accent:#0073ea; --n-unread:#ecf3ff; --n-hover:#f5f6f8; --n-field:#fff; }
 html[data-aps-monday-theme="dark"] body #aps-monday-notifications.aps-monday-notifications { --n-ink:#e8e9ee; --n-muted:#aeb1bd; --n-line:#3a3a3a; --n-accent:#5ea3ff; --n-unread:#1f2d44; --n-hover:#2b2b2b; --n-field:#202020; }
-html body #aps-monday-notifications .aps-notify-head { padding:18px 18px 6px 20px; gap:8px; }
+html body #aps-monday-notifications .aps-notify-head { grid-template-columns:minmax(0,1fr) auto; padding:18px 18px 6px 20px; gap:8px; }
 html body #aps-monday-notifications .aps-notify-head h2 { font-size:24px; font-weight:600; letter-spacing:-.01em; color:var(--n-ink); margin:0; }
 html body #aps-monday-notifications .aps-notify-head-tools { display:flex; align-items:center; gap:4px; }
 html body #aps-monday-notifications .aps-notify-icon { display:inline-grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--n-ink); cursor:pointer; list-style:none; }
@@ -626,6 +626,10 @@ html body #aps-monday-notifications .aps-notify-row:hover .aps-notify-mark, html
 html body #aps-monday-notifications .aps-source-health { margin-top:18px; font-size:12px; color:var(--n-muted); }
 @media (max-width: 520px) {
   html body #aps-monday-notifications .aps-notify-head { padding:14px 12px 4px 16px; }
+  /* Fit title and tools at 320 px even beside a classic scrollbar: 44 px targets stay. */
+  html body #aps-monday-notifications .aps-notify-head h2 { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:20px; }
+  html body #aps-monday-notifications .aps-notify-head-tools { flex:none; gap:0; }
+  html body #aps-monday-notifications .aps-notify-divider { display:none; }
   html body #aps-monday-notifications .aps-monday-notification-tabs { margin-inline:12px; }
   html body #aps-monday-notifications .aps-monday-notification-tabs button { padding-inline:10px; font-size:14px; }
   html body #aps-monday-notifications .aps-notify-toolbar { padding-inline:12px; gap:10px; }
