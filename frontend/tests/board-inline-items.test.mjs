@@ -196,3 +196,26 @@ test('a multi-select draft keeps every selection, not just the first',()=>{
  assert.deepEqual(inlineDraftValue({data_type:'people'},{values:[]}),[]);
  assert.ok(form.entries.length===2);
 });
+
+test('every supported authorized ordinary cell has one full-cell native edit button, without a pencil dependency',()=>{
+ const types=['text','long_text','number','date','status','dropdown','people','checkbox','email','url','timeline','phone','rating','percentage','files'];
+ const typed=types.map((type,index)=>({id:'99999999-9999-4999-8999-'+String(index+1).padStart(12,'0'),
+  name:type,data_type:type,visible:true,system_key:null,config:{labels:[{id:'done',name:'Done'}],options:['one']}}));
+ const fixture={...detail,columns:typed,values:[]};
+ const keys=['record','status',...typed.map(column=>'col:'+column.id)];
+ for(const key of keys){
+  const options={key,item,detail:fixture,cellContent:'<span class="board-empty-cell"></span>'};
+  const markup=editableCellButton({...options,writable:true});
+  assert.match(markup,/^<button type="button" class="board-inline-cell-trigger board-full-cell-trigger/);
+  assert.match(markup,/data-action="inline-cell-start"/);
+  if(key==='col:'+typed.find(column=>column.data_type==='files').id)assert.match(markup,/board-full-files-trigger/);
+  assert.match(markup,/aria-label="Edit /);
+  assert.doesNotMatch(markup,/board-inline-pencil|✎/);
+  assert.equal(editableCellButton({...options,writable:false}),options.cellContent);
+  assert.equal(editableCellButton({...options,writable:true,editing:true}),options.cellContent);
+  const pending=editableCellButton({...options,writable:true,saveStatus:'pending',saveMessage:'Saving'});
+  assert.match(pending,/data-inline-save="pending"/);
+  assert.match(pending,/board-inline-save-mark/);
+ }
+ assert.equal(editableCellButton({key:'col:missing',item,detail:fixture,writable:true,cellContent:'—'}),'—');
+});

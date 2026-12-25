@@ -2,13 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   commit,
+  configureRecipients,
+  recipientIssue,
   draw,
   eligible,
   initial,
   randomIndex,
   reset,
 } from "../src/selection.ts";
-import { addRows, csv, parse } from "../src/csv.ts";
+import { addRows, csv, parse, pasteRows } from "../src/csv.ts";
 import { landing } from "../src/geometry.ts";
 test("rejects biased tail, no weak fallback", (t) => {
   const inputs = [4294967295, 4];
@@ -116,39 +118,179 @@ test("empty and single-prize configurations have deterministic draw availability
   assert.throws(() => draw(single), /configured prizes/);
 });
 
-test("retired designated settings cannot influence the random draw and prior history remains intact", (t) => {
-  t.mock.method(Date, "now", () => 9000);
+function revealRound() {
   const r = initial();
-  r.people = ["A", "B", "C"].map((id) => ({
-    id,
-    name: id,
-    ticket: "",
-    excluded: false,
-  }));
-  r.history.push({
-    method: "designated",
-    prize: { ...r.prizes[0], recipientId: "A" },
-    winner: { ...r.people[0] },
-    pool: structuredClone(r.people),
-    sequence: 1,
-    start: 0,
-    end: 8500,
+  r.people = [
+    { id: "aa", name: "Same Name", ticket: "1", excluded: false },
+    { id: "bb", name: "Same Name", ticket: "2", excluded: false },
+    { id: "cc", name: "Excluded", ticket: "", excluded: true },
+  ];
+  return r;
+}
+
+test("configured awards use exact participant IDs, no randomness, and record the method", (t) => {
+  t.mock.method(Date, "now", () => 100);
+  t.mock.method(crypto, "getRandomValues", () => {
+    throw Error("randomness not expected");
   });
-  const historical = structuredClone(r.history[0]);
-  r.prizes[1].recipientId = "B";
-  let calls = 0;
+  const r = revealRound();
+  configureRecipients(r, ["bb", "aa", ""]);
+  draw(r);
+  assert.equal(r.history[0].winner.id, "bb");
+  assert.equal(r.history[0].method, "designated");
+  assert.equal(r.history[0].pool.length, 2);
+  assert.equal(r.history[0].prize.recipientId, "bb");
+  assert.equal(r.history[0].end - r.history[0].start, 8500);
+  assert.equal(landing(1, 2), 2610);
+  assert.match(recipientIssue(r), /Show the next prize/);
+  assert.throws(() => draw(r), /Show the next prize/);
+  r.cued = true;
+  Date.now.mock.mockImplementation(() => 9000);
+  draw(r);
+  assert.equal(r.history[1].winner.id, "aa");
+  assert.equal(r.history[1].method, "designated");
+});
+
+test("invalid, missing and duplicate recipients fail atomically; repeat opt-in unchanged", () => {
+  const r = revealRound();
+  const snapshot = structuredClone(r);
+  for (const recipients of [
+    ["aa", "cc", ""],
+    ["missing", "", ""],
+    ["aa", "aa", ""],
+    ["aa"],
+  ]) {
+    assert.throws(() => configureRecipients(r, recipients));
+    assert.deepEqual(r, snapshot);
+  }
+  r.repeat = true;
+  configureRecipients(r, ["aa", "aa", ""]);
+  assert.equal(r.prizes[1].recipientId, "aa");
+  r.people[0].excluded = true;
+  assert.match(recipientIssue(r), /no longer eligible/);
+  assert.throws(() => draw(r), /no longer eligible/);
+  assert.equal(r.history.length, 0);
+  configureRecipients(r, ["", "", ""]);
+  assert.equal(r.prizes[0].recipientId, undefined);
+});
+
+test("random draws remain unbiased with no reservation or silent substitution", (t) => {
+  t.mock.method(Date, "now", () => 100);
   t.mock.method(crypto, "getRandomValues", (a) => {
-    calls++;
     a[0] = 1;
     return a;
   });
-  commit(r, r.revision, draw);
-  assert.equal(calls, 1);
-  assert.equal(r.history[1].winner.id, "C");
-  assert.equal(r.history[1].prize.recipientId, undefined);
-  assert.deepEqual(r.history[0], historical);
+  const r = revealRound();
+  configureRecipients(r, ["", "bb", ""]);
+  draw(r);
+  assert.equal(r.history[0].winner.id, "bb");
+  assert.equal(r.history[0].method, "random");
+  assert.equal(r.history[0].pool.length, 2);
+  assert.throws(() => draw(r), /no longer eligible/);
+  assert.equal(r.history.length, 1);
+  assert.throws(
+    () => configureRecipients(r, ["", "bb", ""]),
+    /eligible recipient/,
+  );
+  configureRecipients(r, ["", "aa", ""]);
+  r.cued = true;
+  draw(r);
+  assert.equal(r.history[1].winner.id, "aa");
+  assert.equal(r.history[1].method, "designated");
+  reset(r);
+  assert.equal(r.prizes[1].recipientId, "aa");
+  assert.equal(r.history.length, 0);
+});
+
+test("prize reordering preserves mapped recipient, completed prize cannot be edited", () => {
+  const r = revealRound();
+  configureRecipients(r, ["aa", "bb", ""]);
+  const [first] = r.prizes.splice(0, 1);
+  r.prizes.push(first);
+  assert.equal(r.prizes[2].recipientId, "aa");
+  draw(r);
+  const saved = structuredClone(r.history[0]);
+  configureRecipients(r, ["", "", "aa"]);
+  assert.equal(r.prizes[0].recipientId, "bb");
+  assert.deepEqual(r.history[0], saved);
+});
+
+test("stale config revisions do not modify another tab's awards", () => {
+  const r = revealRound();
+  commit(r, r.revision, (round) => configureRecipients(round, ["aa", "", ""]));
+  assert.throws(
+    () =>
+      commit(r, "empty", (round) => configureRecipients(round, ["bb", "", ""])),
+    /Another tab/,
+  );
+  assert.equal(r.prizes[0].recipientId, "aa");
+});
+
+test("20,000 entries, duplicate replay and bulk removal preserve historical snapshots", async () => {
+  const { removeParticipants, protectedParticipantIds } =
+    await import("../src/selection.ts");
+  const r = initial();
+  const names = Array.from({ length: 10000 }, (_, i) => ["Person " + i]);
+  const tickets = Array.from({ length: 10000 }, (_, i) => [
+    "Person " + i,
+    "Ticket " + i,
+  ]);
+  assert.equal(addRows(names)(r), "10000 added · 0 skipped");
+  assert.equal(
+    addRows(parse(csv([["Name", "Ticket"], ...tickets])))(r),
+    "10000 added · 0 skipped",
+  );
+  assert.equal(addRows(names)(r), "0 added · 10000 skipped");
+  assert.equal(r.people.length, 20000);
+  assert.equal(new Set(r.people.map((person) => person.id)).size, 20000);
+  const assigned = r.people[0];
+  configureRecipients(r, ["", assigned.id, ""]);
+  draw(r);
+  const winner = r.history[0].winner;
+  const originalHistory = structuredClone(r.history);
+  const originalPrizes = structuredClone(r.prizes);
+  const locked = protectedParticipantIds(r);
+  const removable = r.people.filter((p) => !locked.has(p.id));
+  assert.throws(
+    () => removeParticipants([removable[0].id, winner.id])(r),
+    /cannot be removed/,
+  );
+  assert.throws(
+    () => removeParticipants([removable[0].id, assigned.id])(r),
+    /cannot be removed/,
+  );
+  assert.throws(
+    () => removeParticipants(["missing", removable[0].id])(r),
+    /Roster changed/,
+  );
+  assert.equal(r.people.length, 20000);
+  assert.equal(
+    removeParticipants(removable.map((p) => p.id))(r),
+    removable.length + " removed",
+  );
+  assert.deepEqual(r.history, originalHistory);
+  assert.deepEqual(r.prizes, originalPrizes);
+  assert.equal(r.people.length, locked.size);
+});
+
+test("repeated pasted names remain distinct only when explicitly requested", () => {
+  const names = "Ada\nBob\nADA\nAda";
+  const deduped = initial();
+  assert.equal(
+    addRows(pasteRows(names, false))(deduped),
+    "2 added · 2 skipped",
+  );
+  const separate = initial();
+  assert.equal(
+    addRows(pasteRows(names, true))(separate),
+    "4 added · 0 skipped",
+  );
   assert.deepEqual(
-    eligible(r).map((p) => p.id),
-    ["B"],
+    separate.people.map((p) => p.ticket),
+    ["", "", "Entry 2", "Entry 3"],
+  );
+  assert.equal(
+    addRows(pasteRows(names, true))(separate),
+    "0 added · 4 skipped",
   );
 });

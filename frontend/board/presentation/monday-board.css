@@ -3766,6 +3766,61 @@ body>.mb129-backdrop>.mb129-drawer .r142-composer textarea:not([readonly]){curso
   outline:none!important; box-shadow:none!important; text-align:left!important; transition:none!important;
 }
 
+/* CP-BOARD-FULLCELL-01 — the authorized value surface is the actual button.
+   Use the cell's padding box, not a content-sized pencil hit target. The name
+   lane starts after row selection/subitem controls and ends before Updates.
+   Existing sticky/pin positioning is intentionally not overridden. */
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td:not(.board-frozen-column):not([data-mb81-pin]):has(> :is(button.board-full-cell-trigger,form[data-inline-cell-form])) {position:relative;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > :is(button.board-full-cell-trigger,form[data-inline-cell-form]) {
+  position:absolute!important;inset:0!important;box-sizing:border-box!important;
+  width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;
+  max-width:none!important;max-height:none!important;display:flex!important;
+  margin:0!important;padding:0!important;border-radius:0!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > button.board-full-cell-trigger {
+  align-items:center;justify-content:center;overflow:hidden;
+  padding-inline:12px!important;text-align:center!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > button.board-full-cell-trigger.board-full-status-trigger {padding-inline:0!important;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > button.board-full-cell-trigger:focus-visible {
+  outline:2px solid var(--mb-active,#0073ea)!important;outline-offset:-2px!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column {--board-value-start:0px;--board-value-end:0px;--board-value-padding:12px;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column:has(> .board-row-select) {--board-value-start:32px;--board-value-padding:15px;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column:has(> .r135-toggle) {--board-value-start:64px;--board-value-padding:5px;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column:has(> .board-item-open) {--board-value-end:56px;}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column > :is(button.board-full-cell-trigger[data-column-key="record"],form[data-inline-cell-form][data-column-key="record"]) {
+  inset:0 var(--board-value-end) 0 var(--board-value-start)!important;
+  width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column > button.board-full-cell-trigger[data-column-key="record"] {
+  justify-content:flex-start!important;text-align:left!important;
+  padding-inline:var(--board-value-padding) 9px!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] {
+  align-items:stretch!important;justify-content:center!important;gap:0!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > :is(input:not([type="hidden"]):not([type="checkbox"]),textarea,select,.board-cell-text-anchor,.board-cell-choice-anchor) {
+  box-sizing:border-box!important;flex:1 1 auto;min-height:0!important;height:100%!important;
+  max-height:none!important;min-width:0!important;width:100%!important;margin:0!important;
+  border-radius:0!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > .board-cell-text-anchor > input {
+  height:100%!important;min-height:0!important;max-height:none!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td.board-frozen-column > form[data-inline-cell-form][data-column-key="record"] > input {
+  padding-inline:var(--board-value-padding) 9px!important;text-align:left!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > .board-cell-choice-anchor {
+  display:flex;align-items:stretch;box-shadow:inset 0 0 0 1px var(--mb-active,#0073ea);
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > .board-cell-choice-anchor > .board-cell-choice-current {
+  box-sizing:border-box;align-items:center;min-width:0;width:100%;padding-inline:12px;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr[aria-rowindex] > td > form[data-inline-cell-form] > .board-inline-boolean {
+  display:flex;align-items:center;justify-content:center;height:100%;
+}
+
 /* CP-BOARD-UPDATES-01A: item discussions use the ordinary Board palette.
    Keep the existing 56px message slot and title editor geometry unchanged. */
 #app .board-item-open:has(.bu-row-count){position:relative;}
@@ -4112,3 +4167,67 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
 .board-updates-drawer .bu-activity-change code{font:400 12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--bu-ink);min-width:0}
 .board-updates-drawer .bu-activity-change>svg{flex:none;color:var(--bu-muted)}
 @media(max-width:420px){.board-updates-drawer .bu-activity-change{grid-template-columns:minmax(0,1fr);gap:5px}.board-updates-drawer .bu-activity-change>svg{justify-self:center;transform:rotate(90deg)}}
+
+/* M10C: observed Monday file viewer/comment workspace. Keep byte previews and
+   conversation data separate; the fixed overlay leaves the Board drawer intact. */
+.board-updates-drawer .bu-file-annotation-modal{position:fixed;inset:14px 20px;z-index:10015;display:flex;flex-direction:column;min-width:0;min-height:0;border-radius:12px;background:var(--bu-bg);color:var(--bu-ink);box-shadow:0 0 0 40px rgba(15,23,42,.55);overflow:hidden;isolation:isolate}
+.board-updates-drawer .bu-file-annotation-header{display:flex;align-items:center;justify-content:space-between;min-height:58px;padding:8px 16px;border-bottom:1px solid var(--bu-line);gap:12px;flex:none}
+.board-updates-drawer .bu-file-annotation-header strong{overflow-wrap:anywhere;min-width:0}
+.board-updates-drawer .bu-file-annotation-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,390px);flex:1;min-height:0;min-width:0}
+.board-updates-drawer .bu-file-annotation-viewer{background:var(--bu-surface);min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;overflow:auto}
+.board-updates-drawer .bu-file-annotation-image{position:relative;display:inline-block;line-height:0;max-width:100%;flex:none}
+.board-updates-drawer .bu-file-annotation-image img{display:block;max-width:min(100%,850px);max-height:calc(100dvh - 190px);width:auto;height:auto;object-fit:contain}
+.board-updates-drawer .bu-file-annotation-image.bu-file-annotating img{cursor:crosshair}
+.board-updates-drawer .bu-file-pin{position:absolute;transform:translate(-50%,-50%);border:2px solid white;min-width:30px;min-height:30px;border-radius:50%;background:#0878d1;color:white;box-shadow:0 2px 7px #0004;font:700 12px/1 Roboto,system-ui,sans-serif;text-align:center;display:grid;place-items:center;padding:0;cursor:pointer}
+.board-updates-drawer .bu-file-pin.is-resolved{background:#16834e}
+.board-updates-drawer .bu-file-pin[aria-pressed=true]{outline:3px solid #7eb9ff;outline-offset:2px}
+.board-updates-drawer .bu-file-pending-pin{border-style:dashed;pointer-events:none}
+.board-updates-drawer .bu-file-annotation-toolbar{display:flex;align-items:center;gap:6px;background:var(--bu-bg);border:1px solid var(--bu-line);border-radius:8px;padding:4px;flex:none}
+.board-updates-drawer .bu-file-annotation-toolbar button[aria-pressed=true]{background:var(--bu-hover);color:var(--bu-accent)}
+.board-updates-drawer .bu-file-annotation-layout iframe{width:100%;height:100%;border:0;min-height:180px;background:var(--bu-bg)}
+.board-updates-drawer .bu-file-annotation-layout pre{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;max-width:100%;max-height:100%;overflow:auto;color:var(--bu-ink)}
+.board-updates-drawer .bu-file-comment-sidebar{display:flex;flex-direction:column;min-height:0;min-width:0;padding:12px;border-left:1px solid var(--bu-line);gap:9px;overflow:auto}
+.board-updates-drawer .bu-file-comment-sidebar>header{display:flex;align-items:center;justify-content:space-between;gap:5px;flex:none}
+.board-updates-drawer .bu-file-comment-sidebar h3{display:flex;align-items:center;gap:8px;margin:0;font-size:17px}
+.board-updates-drawer .bu-file-comment-composer{display:grid;gap:6px;min-width:0;flex:none}
+.board-updates-drawer .bu-file-comment-composer textarea{width:100%;box-sizing:border-box;min-height:75px;resize:vertical;padding:9px;background:var(--bu-bg);color:var(--bu-ink);border:1px solid var(--bu-line);font:inherit;border-radius:6px}
+.board-updates-drawer .bu-file-comment-composer>div{display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+/* The sidebar is the scroll container; never shrink its thread grid into clipped rows. */
+.board-updates-drawer .bu-file-comment-list{display:grid;gap:12px;min-height:0;min-width:0;align-content:start;flex:0 0 auto;grid-auto-rows:max-content}
+.board-updates-drawer .bu-file-thread{border:1px solid var(--bu-line);border-radius:8px;min-width:0;overflow:hidden}
+.board-updates-drawer .bu-file-thread.is-active{border-color:var(--bu-accent)}
+.board-updates-drawer .bu-file-comment-content{padding:10px;overflow-wrap:anywhere;min-width:0}
+.board-updates-drawer .bu-file-comment-content+.bu-file-comment-content{margin-left:15px;border-top:1px solid var(--bu-line)}
+.board-updates-drawer .bu-file-comment-content header{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.board-updates-drawer .bu-file-comment-content time{font-size:11px;color:var(--bu-muted)}
+.board-updates-drawer .bu-file-comment-content p{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.board-updates-drawer .bu-file-comment-number{float:left;margin:9px 7px 0 0;border:0;border-radius:50%;width:22px;height:22px;background:var(--bu-accent);color:var(--bu-bg);font-weight:700}
+.board-updates-drawer .bu-file-comment-actions{display:flex;align-items:center;gap:2px;flex-wrap:wrap;clear:both}
+.board-updates-drawer .bu-file-comment-actions .bu-secondary{display:flex;align-items:center;gap:4px;padding:6px}
+.board-updates-drawer .bu-file-comment-actions [aria-pressed=true]{background:var(--bu-hover);color:var(--bu-accent)}
+.board-updates-drawer .bu-file-thread>.bu-file-comment-composer{padding:10px}
+.board-updates-drawer .bu-file-comment-confirm{padding:10px;border:1px solid var(--bu-line);border-radius:7px;background:var(--bu-surface)}
+@media(max-width:700px){.board-updates-drawer .bu-file-annotation-modal{inset:0;border-radius:0}.board-updates-drawer .bu-file-annotation-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,40dvh) minmax(0,1fr)}.board-updates-drawer .bu-file-annotation-viewer{padding:8px;gap:4px}.board-updates-drawer .bu-file-annotation-image img{max-height:calc(40dvh - 68px)}.board-updates-drawer .bu-file-comment-sidebar{border-left:0;border-top:1px solid var(--bu-line);padding:9px}.board-updates-drawer .bu-file-pin{min-width:36px;min-height:36px}}
+
+/* Timed annotations use the video frame bounds, with a separate seek track. */
+.board-updates-drawer .bu-file-annotation-video video{display:block;max-width:min(100%,850px);max-height:calc(100dvh - 290px);width:auto;height:auto;background:#111}
+.board-updates-drawer .bu-file-annotation-video.bu-file-annotating video{cursor:crosshair}
+.board-updates-drawer .bu-video-controls{width:min(100%,850px);min-width:0;flex:none;padding:6px 12px;background:var(--bu-bg);border:1px solid var(--bu-line);border-radius:8px}
+.board-updates-drawer .bu-video-controls>div:first-child{display:flex;align-items:center;gap:8px;font-size:12px;white-space:nowrap}
+.board-updates-drawer .bu-video-controls input[type=range]{min-width:0;flex:1;accent-color:var(--bu-accent)}
+.board-updates-drawer .bu-video-markers{position:relative;height:28px;margin:0 12px}
+.board-updates-drawer .bu-video-marker{position:absolute;transform:translateX(-50%);top:0;border:0;border-radius:50%;min-width:25px;height:25px;background:var(--bu-accent);color:white;cursor:pointer;font-weight:700}
+.board-updates-drawer .bu-file-time{display:inline-flex;align-items:center;gap:4px;margin-top:4px}
+@media(max-width:700px){.board-updates-drawer .bu-file-annotation-video video{max-height:calc(40dvh - 155px)}}
+/* PDF page overlay uses the rendered canvas bounds and the canonical comment list. */
+.board-updates-drawer .bu-pdf-viewer{width:100%;min-width:0;min-height:0;flex:1;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.board-updates-drawer .bu-pdf-controls{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;flex:none;font-size:12px}
+.board-updates-drawer .bu-pdf-page-scroll{overflow:auto;min-height:0;min-width:0;flex:1;overscroll-behavior:contain}
+.board-updates-drawer .bu-pdf-page{position:relative;line-height:0;margin:auto;min-width:0;max-width:none}
+.board-updates-drawer .bu-pdf-page canvas{display:block;width:100%;height:auto;background:white}
+.board-updates-drawer .bu-pdf-page canvas[hidden]{display:none}
+.board-updates-drawer .bu-pdf-page.bu-file-annotating canvas{cursor:crosshair}
+.board-updates-drawer .bu-pdf-page p{line-height:1.4}
+.board-updates-drawer .bu-pdf-error{display:grid;justify-items:center;gap:8px;overflow:auto}
+.board-updates-drawer .bu-pdf-error iframe{min-height:250px}
+@media(max-width:700px){.board-updates-drawer .bu-pdf-controls{gap:2px}.board-updates-drawer .bu-pdf-controls .bu-icon{min-width:30px;width:30px;height:30px}}

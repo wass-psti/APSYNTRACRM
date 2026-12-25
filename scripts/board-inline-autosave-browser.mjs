@@ -53,7 +53,7 @@ const boardBulkClient={apply:async(_b,_action,_items,data)=>{writes++;await wait
 function toast(message){lastMessage=String(message)}function notice(error){toast(error.message)}function errorMessage(error){return error.message}
 function e(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const statusClass=()=>'',usesTeamBoardDesign=()=>false,renderTeamBoardStatus=(value,col)=>e(visibleValue(value,'status',col)),boardReadableCell=(value,col)=>e(visibleValue(value,col?.data_type||'text',col?.config));
-let pins,itemHeight=1;
+let pins,itemHeight=1;const auxiliary=[];
 function render(){
   pins?.(); const columns=[{key:'record',title:'Item'},{key:'status',title:'Virtual Status'},...types.map(type=>({key:keys[type],title:type}))];
   const item=state.board.items[0];
@@ -67,16 +67,18 @@ function render(){
 const preserveInlineScroll=()=>render();
 async function loadBoard(){refreshes++;const snapshot=await read(stored);state.board=snapshot;if(!state.inlineCell&&!state.inlineCellBusy)render();return true}
 ${controller}
-root.addEventListener('click',event=>{const target=event.target.closest('[data-action="inline-cell-start"]');if(!target)return;event.preventDefault();openAt=performance.now();openMs=0;void startBoardInlineEdit(target.dataset.itemId,target.dataset.columnKey).catch(notice);if(state.inlineCell)openMs=performance.now()-openAt});
+root.addEventListener('click',event=>{const control=event.target.closest('.board-item-open,.r135-toggle,.board-row-select');if(control)auxiliary.push(control.className);const target=event.target.closest('[data-action="inline-cell-start"]');if(!target)return;event.preventDefault();openAt=performance.now();openMs=0;void startBoardInlineEdit(target.dataset.itemId,target.dataset.columnKey).catch(notice);if(state.inlineCell)openMs=performance.now()-openAt});
 root.addEventListener('submit',event=>{if(!event.target.matches('[data-inline-cell-form]'))return;event.preventDefault();feedbackAt=performance.now();if(saveBoardInlineCell(event.target))feedbackMs=performance.now()-feedbackAt});
-window.fixture={stats:()=>({reads,writes,audits,refreshes,openMs,feedbackMs,lastMessage,active:state.inlineCell?.key||null,pending:state.inlineCellBusy,stored:structuredClone(stored),react:!!root.querySelector('[data-board-inline-react-ready]')}),
+window.fixture={stats:()=>({reads,writes,audits,refreshes,auxiliary:[...auxiliary],openMs,feedbackMs,lastMessage,active:state.inlineCell?.key||null,pending:state.inlineCellBusy,stored:structuredClone(stored),react:!!root.querySelector('[data-board-inline-react-ready]')}),
  setDelay:n=>delay=n,setDeny:v=>deny=v,setFail:v=>fail=v,setAmbiguous:v=>ambiguous=v,setStale:v=>stale=v,
  reset:()=>{reads=writes=audits=refreshes=0;lastMessage=''},setEdit:v=>{state.edit=v;render()},setRowHeight:v=>{itemHeight=v;render()}};
 await prepareBoardInlineReact();render();window.ready=true;`;
 const mime={'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost');
- if(u.pathname==='/')return res.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/styles.css"><link rel="stylesheet" href="/frontend/board/presentation/monday-board.css"><div id="app"><main class="aps-board-shell aps-board-reference-design"><div class="board-draggable-tabs">Board items</div><div id="grid" style="width:calc(100vw - 24px);max-width:1300px"></div></main></div><script type="module" src="/fixture.js"></script>');
+ if(u.pathname==='/'){
+  const styles=u.searchParams.has('fullcell')?'<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><link rel="stylesheet" href="/frontend/board/presentation/monday-board.css"><link rel="stylesheet" href="/frontend/board/presentation/essential-columns.css"><link rel="stylesheet" href="/frontend/board/presentation/essential-monday.css">':'<link rel="stylesheet" href="/frontend/styles.css"><link rel="stylesheet" href="/frontend/board/presentation/monday-board.css">';
+  return res.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">'+styles+'<div id="app"><main class="aps-board-shell aps-board-reference-design"><div class="board-draggable-tabs">Board items</div><div id="grid" style="width:calc(100vw - 24px);max-width:1300px"></div></main></div><script type="module" src="/fixture.js"></script>');}
  if(u.pathname==='/fixture.js')return res.writeHead(200,{'content-type':'text/javascript'}).end(fixture);
  const path=resolve(root,'.'+u.pathname);if(!path.startsWith(root+sep+'frontend'+sep))return res.writeHead(404).end();
  res.writeHead(200,{'content-type':mime[extname(path)]??'application/octet-stream'}).end(await readFile(path));
@@ -90,7 +92,7 @@ try{
  for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:780}});
   page.on('pageerror',error=>console.error('PAGE_ERROR',error.message));
-  await page.goto(url);await page.waitForFunction(()=>window.ready===true);
+  await page.goto(url+"?fullcell");await page.waitForFunction(()=>window.ready===true);
   const stats=()=>page.evaluate(()=>window.fixture.stats());
   const trigger=key=>page.locator('[data-action="inline-cell-start"][data-column-key="'+key+'"]');
   const form=page.locator('[data-inline-cell-form]');
@@ -100,16 +102,70 @@ try{
   async function commit(key,edit){let before=await stats();await open(key);await edit();await idle();let after=await stats();assert.equal(after.writes,before.writes+1,'single write '+key+' '+after.lastMessage);assert.equal(after.audits,before.audits+1);return after;}
   async function type(key,value){return commit(key,async()=>{await field.fill(value);await field.press('Enter')})}
   async function select(key,label){return commit(key,async()=>{await form.getByRole('option',{name:label,exact:true}).click()})}
+  // Inspect every actual button relative to its own table cell even when
+  // offscreen. The name lane explicitly excludes three adjacent controls.
+  async function fullCellGeometry(){
+   const geometry=await page.evaluate(()=>[...document.querySelectorAll('tbody tr[aria-rowindex] > td > button.board-full-cell-trigger')].map(button=>{
+    const cell=button.closest('td'),a=cell.getBoundingClientRect(),b=button.getBoundingClientRect();
+    const name=button.dataset.columnKey==='record';
+    const expectedLeft=name?cell.querySelector('.r135-toggle').getBoundingClientRect().right:a.left;
+    const expectedRight=name?cell.querySelector('.board-item-open').getBoundingClientRect().left:a.right-1;
+    return {key:button.dataset.columnKey,width:b.width,height:b.height,left:b.left-expectedLeft,right:b.right-expectedRight,
+     top:b.top-a.top,bottom:b.bottom-(a.bottom-1),position:getComputedStyle(button).position};
+   }));
+   assert.equal(geometry.length,types.length+2,'each actual writable type has one full-cell target');
+   for(const box of geometry){
+    assert.equal(box.position,'absolute',JSON.stringify(box));
+    assert.ok(box.width>0&&box.height>0,JSON.stringify(box));
+    for(const side of ['left','right','top','bottom'])assert.ok(Math.abs(box[side])<=1.5,'Full-cell '+side+' mismatch '+JSON.stringify(box));
+   }
+  }
+  async function pointerEdge(key,farEdge){
+   const button=trigger(key);await button.waitFor();
+   await button.evaluate(node=>node.closest('td').scrollIntoView({block:'nearest',inline:'end'}));
+   const point=await button.evaluate((node,far)=>{
+    const box=node.getBoundingClientRect(),x=far?box.right-3:box.left+3,y=far?box.bottom-3:box.top+3;
+    const target=document.elementFromPoint(x,y);
+    return {x,y,correct:target?.closest('[data-action="inline-cell-start"]')===node,
+      coveredBy:target?.className||null,box:{left:box.left,right:box.right,top:box.top,bottom:box.bottom}};
+   },farEdge);
+   assert.equal(point.correct,true,'edge not hit-testable '+key+' '+JSON.stringify(point));
+   const before=await stats();
+   await page.mouse.click(point.x,point.y);await form.waitFor();
+   assert.equal((await stats()).active,key,'edge activated wrong editor');
+   assert.equal((await stats()).react,true);
+   await page.keyboard.press('Escape');await idle();
+   const after=await stats();assert.equal(after.active,null);assert.equal(after.writes,before.writes);
+   assert.equal(after.audits,before.audits);
+  }
   // Real title-cell geometry includes the comment/details and subitem controls.
   const layout=()=>readTitleGeometry(page.locator('tbody tr[aria-rowindex]').first());
   for(const theme of ['light','dark'])for(const rowHeight of [1,2,3]){
-   await page.evaluate(({theme,rowHeight})=>{document.documentElement.dataset.theme=theme;window.fixture.setRowHeight(rowHeight)},{theme,rowHeight});
+   await page.evaluate(({theme,rowHeight})=>{document.documentElement.dataset.theme=theme;document.documentElement.dataset.apsMondayTheme=theme;window.fixture.setRowHeight(rowHeight)},{theme,rowHeight});
+   await fullCellGeometry();
    const before=await layout();await open('record');const during=await layout();
    console.log('BOARD_TITLE_GEOMETRY_PASS '+JSON.stringify({width,theme,rowHeight,before,during}));
    assertTitleGeometry(before,during);
    await field.press('Escape');assert.deepEqual(await layout(),before,'Row did not return to original geometry');
   }
-  await page.evaluate(()=>{document.documentElement.dataset.theme='light';window.fixture.setRowHeight(1)});
+  await page.evaluate(()=>{document.documentElement.dataset.theme='light';document.documentElement.dataset.apsMondayTheme='light';window.fixture.setRowHeight(1)});
+  for(const key of ['record','status',...Object.values(keys)]){await pointerEdge(key,false);await pointerEdge(key,true)}
+  for(const [key,keyboard] of [['record','Enter'],[keys.number,'Space']]){
+   const before=await stats();await trigger(key).press(keyboard);await form.waitFor();
+   assert.equal((await stats()).active,key);await page.keyboard.press('Escape');await idle();
+   assert.equal((await stats()).writes,before.writes);
+  }
+  for(const selector of ['.board-row-select','.r135-toggle','.board-item-open']){
+   const control=page.locator('tbody tr[aria-rowindex] '+selector);const before=await stats();
+   await control.evaluate(node=>node.scrollIntoView({block:'nearest',inline:'nearest'}));
+   await page.locator('tbody tr[aria-rowindex]').hover();await control.click();
+   const after=await stats();assert.equal(after.auxiliary.length,before.auxiliary.length+1);
+   assert.equal(after.active,null);assert.equal(after.writes,before.writes);
+  }
+  console.log('BOARD_FULLCELL_INPUT_PASS '+JSON.stringify({width,geometryLayouts:6,edgeActivations:32,keyboard:2,independentControls:3}));
+  // Preserve the original minimal-CSS autosave timing fixture exactly. The
+  // production-cascade geometry/interaction phase above is separately certified.
+  await page.goto(url);await page.waitForFunction(()=>window.ready===true);
   // Untouched null checkbox, historical whitespace, and reversed timeline object order.
   for(const key of Object.values(keys)){
    const before=await stats();await open(key);await trigger('record').click();assert.equal((await stats()).active,'record');

@@ -2,7 +2,13 @@ import { useEffect, useState, useRef } from "react";
 import { Maximize, Music, Volume2, Star } from "lucide-react";
 import { Button } from "./ui/Button";
 import { Wheel } from "./Wheel";
-import { display, type Round, type Entry, type Mode } from "./selection";
+import {
+  display,
+  prizeMethod,
+  type Round,
+  type Entry,
+  type Mode,
+} from "./selection";
 function Effects({ win }: { win: boolean }) {
   return (
     <div className="effects" aria-hidden="true">
@@ -142,7 +148,8 @@ export function Stage({
   const last = data.cued ? undefined : data.history.at(-1);
   const win = last && !spin ? last : undefined;
   const prize = last?.prize ?? data.prizes[data.history.length];
-  const historicalAward = last?.method === "designated";
+  const designated =
+    (last ? (last.method ?? "random") : prizeMethod(prize)) === "designated";
   return (
     <section className={"stage " + (projector ? "projector" : "preview")}>
       <Effects win={!!win} />
@@ -151,9 +158,13 @@ export function Stage({
         <div className="eyebrow">
           <Star /> {mode} · Christmas Party <Star />
         </div>
-        <h1>{historicalAward ? "Award Reveal" : "Grand Raffle"}</h1>
-        {historicalAward && <div role="note">Previously designated award</div>}
+        <h1>{designated ? "Award Reveal" : "Grand Raffle"}</h1>
         <div>Duyan-duyan · Paseo de Lomboy</div>
+        {designated && (
+          <div className="award-method" role="note">
+            Designated recipient · Not a random draw
+          </div>
+        )}
       </header>
       <div className="show">
         <Wheel pool={last?.pool ?? pool} draw={last} />
@@ -168,7 +179,9 @@ export function Stage({
           ) : (
             <p>
               {spin
-                ? "Drawing the winner…"
+                ? designated
+                  ? "Revealing the recipient…"
+                  : "Drawing the winner…"
                 : pool.length
                   ? pool.length + " eligible entries"
                   : "Waiting for entries"}
