@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyFuelTransRead,isFuelTransBadgeCountRead,createPresenceWriteGuard,isFuelTransPresenceWrite} from '../../scripts/cp-crm-perf-01b-fueltrans.mjs';
+import {classifyFuelTransRead,isFuelTransBadgeCountRead,createPresenceWriteGuard,isFuelTransPresenceWrite,isFuelTransOwnRoleRead,assertFuelTransMembershipReadBudget} from '../../scripts/cp-crm-perf-01b-fueltrans.mjs';
 test('counts and lists are distinguished without retaining user-specific query values',()=>{
  const base='http://127.0.0.1:3000';
  assert.equal(classifyFuelTransRead(base+'/rest/v1/fueltrans_tickets?select=id&limit=1'),'ticket-count');
@@ -86,4 +86,23 @@ test('mobile benchmark waits for the sidebar drawer to finish opening, not trans
  assert.match(browser,/getBoundingClientRect\(\)\.left>=-1/);
  assert.match(browser,/getComputedStyle\(sidebar\)\.visibility==='visible'/);
  assert.doesNotMatch(browser,/if\(!await navigation\.isVisible\(\)\)/);
+});
+
+test('role reconciliation allowance is exact to the signed actor and active workspace',()=>{
+ const scope={workspaceId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',userId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'};
+ const query=new URLSearchParams({select:'workspace_id,user_id,role,client_code,enabled,status,display_name,email',workspace_id:'eq.'+scope.workspaceId,user_id:'eq.'+scope.userId,enabled:'eq.true',status:'eq.active',limit:'1'});
+ const base='http://127.0.0.1:3000';
+ for(const prefix of ['/rest/v1','']){
+  const url=base+prefix+'/fueltrans_memberships?'+query;
+  assert.equal(isFuelTransOwnRoleRead(url,'GET',scope),true);
+  assert.equal(isFuelTransOwnRoleRead(url,'POST',scope),false);
+  assert.equal(isFuelTransOwnRoleRead(url.replace(scope.userId,scope.workspaceId),'GET',scope),false);
+  assert.equal(isFuelTransOwnRoleRead(url.replace('limit=1','limit=100'),'GET',scope),false);
+  assert.equal(isFuelTransOwnRoleRead(url+'&user_id=eq.foreign','GET',scope),false);
+ }
+ const rows=[{operation:'ticket-count'},{operation:'ticket-list'},{operation:'membership',ownRoleRead:true}];
+ assert.equal(assertFuelTransMembershipReadBudget(rows,1000),1);
+ assert.throws(()=>assertFuelTransMembershipReadBudget([...rows,{operation:'membership',ownRoleRead:true}],1000),/exceeded/);
+ assert.throws(()=>assertFuelTransMembershipReadBudget([{operation:'membership',ownRoleRead:false}],30000),/unscoped/);
+ assert.equal(assertFuelTransMembershipReadBudget([...rows,{operation:'membership',ownRoleRead:true}],20000),2);
 });

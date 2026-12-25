@@ -132,7 +132,7 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
  }
  try{
   if(process.env.CP_CRM_PERF_01B_FUELTRANS==='1'){
-   await runFuelTransPerformance({openActor,actor:actors.admin});
+   await runFuelTransPerformance({openActor,actor:actors.admin,workspaceId});
    assert.deepEqual(errors,[],'No browser module errors during benchmark');
    return;
   }
