@@ -44,5 +44,18 @@ try{await server.listen();browser=await chromium.launch({headless:true,executabl
   const layout=await modal.evaluate(root=>{const sidebar=root.querySelector('.bu-file-comment-sidebar');return {scrollable:sidebar.scrollHeight>sidebar.clientHeight,clipped:[...root.querySelectorAll('.bu-file-thread')].filter(card=>card.scrollHeight>card.clientHeight+1).length};});assert.deepEqual(layout,{scrollable:true,clipped:0});
   const [download]=await Promise.all([page.waitForEvent('download'),button.click()]);assert.deepEqual(await readFile(await download.path()),Buffer.from('QA only'));await page.close();console.log('BOARD_FILE_CROWDED_DOWNLOAD_PASS',width,theme);
  }
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const page=await browser.newPage({viewport:{width,height:800}});await page.goto('http://127.0.0.1:9794'+fixture+'?rich=1&video=1');await page.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);
+  const modal=page.getByRole('dialog',{name:'File preview'}),video=modal.locator('video'),seek=modal.getByRole('slider',{name:'Seek video'});
+  await modal.getByRole('button',{name:'Comment',exact:true}).waitFor();
+  await seek.fill('4000');await page.waitForFunction(()=>Math.abs(document.querySelector('video').currentTime-4)<.1);
+  await modal.getByRole('button',{name:'Comment',exact:true}).click();await modal.getByRole('textbox',{name:'Write video annotation'}).fill('Timed QA comment');
+  await modal.getByRole('button',{name:'Update',exact:true}).click();const chip=modal.getByRole('button',{name:'Seek to 00:04'});await chip.waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.qaFileCounters()),{reads:1,writes:1,count:1});
+  await seek.fill('0');await page.waitForFunction(()=>document.querySelector('video').currentTime<.1);assert.equal(await modal.getByRole('button',{name:'Annotation 1',exact:true}).count(),0);
+  await chip.click();await page.waitForFunction(()=>Math.abs(document.querySelector('video').currentTime-4)<.1);await modal.getByRole('button',{name:'Annotation 1',exact:true}).waitFor();
+  await modal.getByRole('button',{name:'Close preview'}).click();await page.getByRole('button',{name:'Reopen file'}).click();await chip.waitFor();await modal.getByRole('button',{name:'Annotation 1 at 00:04'}).click();
+  await page.waitForFunction(()=>Math.abs(document.querySelector('video').currentTime-4)<.1);assert.equal(await video.count(),1);assert.deepEqual(await page.evaluate(()=>window.qaFileCounters()),{reads:2,writes:1,count:1});await page.close();console.log('BOARD_FILE_VIDEO_BROWSER_PASS',width,theme);
+ }
  const viewer=await browser.newPage({viewport:{width:390,height:800}});await viewer.goto('http://127.0.0.1:9794'+fixture+'?viewer=1');await viewer.getByText('No comments yet on this asset.').waitFor();assert.equal(await viewer.getByRole('textbox',{name:'Write a file comment'}).count(),0);assert.equal(await viewer.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);await viewer.close();console.log('BOARD_FILE_COMMENTS_VIEWER_PASS');
 }finally{await browser?.close();await server.close();await rm(cacheDir,{recursive:true,force:true});}

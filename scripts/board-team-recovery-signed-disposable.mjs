@@ -2048,3 +2048,58 @@ try{
  const linkViewer=await openSignedTeamBoard(richFileBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390,initialUpdateHash:'#/boards/'+boardId+'/items?updateItem='+itemId+'&update='+canonical10c2});
  try{const {page}=linkViewer;const modal=page.getByRole('dialog',{name:'File preview'});await modal.locator('.bu-file-thread.is-active .bu-rich-content strong').filter({hasText:editText10c2}).waitFor();assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_RICH_COMMENTS_DEEP_LINK_VIEWER_PASS');}finally{await linkViewer.context.close();}
 }finally{await richFileBrowser.close();}
+
+// M10D: existing canonical root carries precise frame time; video bytes remain untouched.
+const videoLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10d_video.sql'));
+psql(await readFile(videoLedger?'supabase/migrations/'+videoLedger:'sql/candidates/cp-board-updates-10d-video.sql','utf8')+"\nNOTIFY pgrst,'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const videoBytes=await readFile('frontend/tests/fixtures/board-file-comments/qa.webm'),videoRequest=randomUUID();
+const videoPath=boardId+'/'+itemId+'/update-'+videoRequest+'-'+randomUUID();
+const videoFile={storagePath:videoPath,fileName:'m10d-qa-video.webm',mimeType:'video/webm',sizeBytes:videoBytes.length,sha256:digest(videoBytes)};
+await request('/storage/v1/object/work-board-files/'+videoPath,{token:signs.owner.token,data:videoBytes,headers:{'Content-Type':'video/webm','x-upsert':'false'}});
+const videoId=(await registerItemWorkspaceFiles(owner,boardId,itemId,videoRequest,[videoFile]))[0].id;
+const videoRead=actor=>loadRichFileComments(actor,boardId,itemId,videoId);
+const videoAct=(actor,id,data,action='post')=>mutateRichFileComment(actor,boardId,itemId,videoId,id,action,data);
+const videoPinId=randomUUID(),videoData={body:'Timed QA root',x:.31,y:.62,timestampMs:4000,richContent:richDoc10c2('Timed QA root','bold'),files:[],mentions:[]};
+let vs=await videoAct(owner,videoPinId,videoData);assert.equal(vs.videoAnnotations,true);
+const videoRoot=vs.comments.find(c=>c.id===videoPinId);assert.equal(videoRoot.timestampMs,4000);assert.equal(videoRoot.pin,1);assert.equal(videoRoot.x,.31);assert.ok(videoRoot.updateId);
+assert.deepEqual(await videoAct(owner,videoPinId,videoData),vs);
+await assert.rejects(videoAct(owner,videoPinId,{...videoData,timestampMs:4001}),e=>e.code==='40001');
+for(const bad of [{...videoData,timestampMs:-1},{...videoData,timestampMs:4.5},{...videoData,timestampMs:604800001},{...videoData,x:2},{...videoData,timestampMs:null}])await assert.rejects(videoAct(owner,randomUUID(),bad),e=>e.code==='22023');
+await assert.rejects(richFileAct(owner,randomUUID(),'post',videoData),e=>e.code==='22023');
+await assert.rejects(videoAct(viewer,randomUUID(),videoData),e=>e.code==='42501');
+const videoReply=randomUUID();vs=await videoAct(owner,videoReply,{id:videoPinId,body:'Timed rich reply',richContent:richDoc10c2('Timed rich reply','italic'),files:[],mentions:[]},'reply');
+const savedVideoReply=vs.comments.find(c=>c.body==='Timed rich reply'&&c.parentId===videoPinId);assert.ok(savedVideoReply?.id);assert.equal(savedVideoReply.updateId,videoRoot.updateId);assert.deepEqual(savedVideoReply.richContent,richDoc10c2('Timed rich reply','italic'));
+assert.deepEqual(await videoAct(owner,videoReply,{id:videoPinId,body:'Timed rich reply',richContent:richDoc10c2('Timed rich reply','italic'),files:[],mentions:[]},'reply'),vs);
+assert.equal((await videoRead(viewer)).comments.filter(c=>c.id===savedVideoReply.id&&c.parentId===videoPinId).length,1);
+assert.equal((await videoRead(viewer)).comments.find(c=>c.id===videoPinId).timestampMs,4000);
+assert.equal(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(videoPinId)+";"),'1');
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+videoPath,{token:signs.viewer.token,raw:true})),videoFile.sha256);
+console.log('BOARD_FILE_VIDEO_SIGNED_SQL_PASS '+JSON.stringify({oneRoot:true,exactBytes:true,exactTimestamp:true,replay:true,conflict:true,viewerDenied:true,richReply:true}));
+const videoBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(videoBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+   await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(videoFile.fileName);
+   await drawer.getByRole('button',{name:'Preview '+videoFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'}),seek=modal.getByRole('slider',{name:'Seek video'});
+   await modal.getByRole('button',{name:'Comment',exact:true}).waitFor();
+   await modal.getByRole('button',{name:'Seek to 00:04'}).first().click();await page.waitForFunction(()=>Math.abs(document.querySelector('.bu-file-annotation-video video').currentTime-4)<.1);
+   await seek.fill('2000');await page.waitForFunction(()=>Math.abs(document.querySelector('.bu-file-annotation-video video').currentTime-2)<.1);
+   await modal.getByRole('button',{name:'Comment',exact:true}).click();const body='M10D signed timed '+width+' '+theme;
+   await modal.getByRole('textbox',{name:'Write video annotation'}).fill(body);const response=page.waitForResponse(res=>res.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v2')&&res.request().method()==='POST');
+   let writes=0;page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v2'))writes++;});
+   await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await response).ok());
+   const row=modal.locator('.bu-file-thread').filter({hasText:body});await row.waitFor();assert.equal(writes,1);
+   const data=(await videoRead(owner)).comments.find(c=>c.body===body);assert.equal(data.timestampMs,2000);assert.ok(data.updateId);
+   await modal.getByRole('button',{name:'Close preview'}).click();await drawer.getByRole('button',{name:/^Updates(?! view options)/}).click();
+   const itemCard=drawer.locator('.bu-card').filter({hasText:body});await itemCard.getByRole('button',{name:'Open annotated file: '+videoFile.fileName,exact:true}).click();
+   await modal.locator('.bu-file-thread.is-active').filter({hasText:body}).waitFor();
+   await page.waitForFunction(()=>Math.abs(document.querySelector('.bu-file-annotation-video video').currentTime-2)<.1);
+   console.log('BOARD_FILE_VIDEO_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,exactFrame:true,canonicalLink:true}));
+  }finally{await signed.context.close();}
+ }
+ const signed=await openSignedTeamBoard(videoBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390,initialUpdateHash:'#/boards/'+boardId+'/items?updateItem='+itemId+'&update='+videoRoot.updateId});
+ try{const modal=signed.page.getByRole('dialog',{name:'File preview'});await modal.locator('.bu-file-thread.is-active').filter({hasText:'Timed QA root'}).waitFor();await signed.page.waitForFunction(()=>Math.abs(document.querySelector('.bu-file-annotation-video video').currentTime-4)<.1);assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_VIDEO_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
+}finally{await videoBrowser.close();}

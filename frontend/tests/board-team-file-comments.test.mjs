@@ -25,3 +25,10 @@ test('Only a genuinely missing rich endpoint falls back to legacy comments',asyn
  assert.deepEqual(await loadRichFileComments({rpc:async(name)=>{reads++;if(name.endsWith('_v2'))throw Object.assign(Error('Missing'),{code:'PGRST202'});return raw;}},board,item,file),raw);assert.equal(reads,2);
  await assert.rejects(loadRichFileComments({rpc:async()=>{throw Object.assign(Error('Denied'),{code:'42501'});}},board,item,file));
 });
+
+test('Timed video roots retain precise milliseconds; invalid receipts fail',()=>{
+ const timed={...comment,timestampMs:4001};
+ const result=normalizeFileComments({...raw,videoAnnotations:true,comments:[timed]},board,item,file);
+ assert.equal(result.videoAnnotations,true);assert.equal(result.comments[0].timestampMs,4001);
+ for(const row of [{...timed,timestampMs:-1},{...timed,timestampMs:1.5},{...timed,timestampMs:604800001},{...timed,timestampMs:'4001'},{...timed,x:null,y:null,pin:null}])assert.throws(()=>normalizeFileComments({...raw,comments:[row]},board,item,file));
+});

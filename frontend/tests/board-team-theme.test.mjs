@@ -18,7 +18,7 @@ test('ordinary board theme is inserted once and removed on route exit', () => {
  syncTeamBoardTheme(true, doc);
  const first = link;
  assert.equal(first.rel, 'stylesheet');
- assert.match(first.href, /monday-board\.css\?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10c-cp-board-fullcell-01-cp-board-updates-10c2$/);
+ assert.match(first.href, /monday-board\.css\?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10c-cp-board-fullcell-01-cp-board-updates-10d-video$/);
  syncTeamBoardTheme(true, doc);
  assert.equal(link, first);
  syncTeamBoardTheme(false, doc);
