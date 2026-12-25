@@ -238,7 +238,7 @@ test("formats notification badges without inventing unread state", () => {
 test("rejects invalid aggregate and filter contracts", () => {
   assert.throws(() => aggregateNotificationSources(null), /source results/);
   const result = aggregateNotificationSources(snapshot());
-  assert.throws(() => filterNotificationItems(result, { filter: "pending" }), /all, unread or action/);
+  assert.throws(() => filterNotificationItems(result, { filter: "pending" }), /all, unread, action, mentioned or assigned/);
   assert.throws(() => filterNotificationItems(result, { source: "" }), /source filter/);
 });
 

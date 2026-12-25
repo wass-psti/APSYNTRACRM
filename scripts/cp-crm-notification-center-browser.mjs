@@ -74,7 +74,7 @@ try {
    const height=selector=>el.querySelector(selector).getBoundingClientRect().height;
    return {x:rect.left,y:rect.top,right:rect.right,bottom:rect.bottom,screen:innerWidth,
     overflow:el.scrollWidth>el.clientWidth+1,backdrop:getComputedStyle(el).backgroundColor,
-    marker:getComputedStyle(row).boxShadow,close:height('[data-aps-monday-close]'),
+    marker:getComputedStyle(row).backgroundColor,close:height('[data-aps-monday-close]'),
     search:height('[data-aps-notify-search]'),tabs:height('[role=tab]'),
     tabPeers:[...el.querySelectorAll('[role=tab]')].map(tab=>{
      const style=getComputedStyle(tab), box=tab.getBoundingClientRect();
@@ -88,14 +88,17 @@ try {
   assert.ok(geometry.x>=0&&geometry.right<=width&&geometry.y>=0&&geometry.bottom<=820);
   assert.equal(geometry.overflow,false);
   assert.equal(geometry.toolbarBelowTabs,true);
-  assert.match(geometry.marker,/inset/);
+  // CP-NOTIFY-02: unread rows are tinted rather than edge-marked.
+  assert.notEqual(geometry.marker,geometry.backdrop);
+  assert.notEqual(geometry.marker,'rgba(0, 0, 0, 0)');
   assert.ok([geometry.close,geometry.search,geometry.tabs].every(height=>height>=44));
   assert.equal(geometry.y,width<=560?0:68);
   assert.equal(geometry.tabPeers.length,3);
   assert.ok(geometry.tabPeers.every(tab=>!tab.clipped),JSON.stringify(geometry.tabPeers));
-  for(const axis of ['width','height','top']){
+  // CP-NOTIFY-02: underline tabs size to their label; height and baseline still match.
+  for(const axis of ['height','top']){
    const values=geometry.tabPeers.map(tab=>tab[axis]);
-   assert.ok(Math.max(...values)-Math.min(...values)<=1,axis+' matches across All, Unread and Action required');
+   assert.ok(Math.max(...values)-Math.min(...values)<=1,axis+' matches across All, Mentioned and Assigned to me');
   }
   for(const style of ['weight','padding']){
    assert.equal(new Set(geometry.tabPeers.map(tab=>tab[style])).size,1,style+' is consistent across filter peers');
@@ -104,20 +107,29 @@ try {
   const all=drawer.getByRole('tab',{name:/^All/});
   await all.focus();
   await page.keyboard.press('ArrowRight');
-  assert.equal(await drawer.getByRole('tab',{name:/^Unread/}).getAttribute('aria-selected'),'true');
+  assert.equal(await drawer.getByRole('tab',{name:/^Mentioned/}).getAttribute('aria-selected'),'true');
   assert.equal(await drawer.getByRole('button',{name:/Overtime approval/}).count(),0);
   await page.keyboard.press('ArrowRight');
-  assert.equal(await drawer.getByRole('tab',{name:/^Action required/}).getAttribute('aria-selected'),'true');
+  assert.equal(await drawer.getByRole('tab',{name:/^Assigned to me/}).getAttribute('aria-selected'),'true');
+  assert.equal(await drawer.getByRole('button',{name:/Overtime approval/}).count(),1);
   assert.equal(await drawer.getByRole('button',{name:/Mark read/}).count(),0);
+  await all.click();
+  const unreadOnly=drawer.getByRole('switch',{name:'Unread only'});
+  await unreadOnly.check();
+  assert.equal(await drawer.getByRole('button',{name:/Weekly update/}).count(),0);
+  assert.equal(await drawer.getByRole('button',{name:/Overtime approval/}).count(),1);
+  await unreadOnly.uncheck();
   await all.click();
   const search=drawer.getByRole('searchbox',{name:'Search notifications'});
   await search.fill('missing notification');
   await drawer.getByRole('button',{name:'Clear filters'}).click();
   assert.equal(await search.inputValue(),'');
+  await drawer.getByLabel('More notification options').click();
   const source=drawer.getByRole('combobox',{name:'Filter by application'});
   await source.selectOption('timetracker');
   assert.equal(await drawer.getByRole('button',{name:/Purchase order approved/}).isVisible(),false);
   await source.selectOption('all');
+  await drawer.getByLabel('More notification options').click();
   if(process.env.CP_TOPBAR_SHOTS&&[390,1440].includes(width)){
    await drawer.screenshot({path:`${process.env.CP_TOPBAR_SHOTS}/inbox-${width}-${theme}.png`});
   }
@@ -135,7 +147,7 @@ try {
   console.log('CRM_NOTIFICATION_DESIGN',width,theme,JSON.stringify(geometry));
   await page.close();
  }
- console.log('PASS: notification layout, search, source filter, keyboard tabs, read and open across eight cases');
+ console.log('PASS: notification layout, search, Unread only, source filter, keyboard tabs, read and open across eight cases');
 } finally {
  await browser?.close();
  await new Promise(resolve=>server.close(resolve));

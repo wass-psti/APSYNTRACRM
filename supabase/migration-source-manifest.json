@@ -3997,6 +3997,13 @@
       "file": "20261225110000_board_mentions_all_employees.sql",
       "bytes": 1439,
       "sha256": "2b5c0fe584ed3c1b0e038063442f0fb117d76f4ffaa485f71ea3d4982b31c361"
+    },
+    {
+      "version": "20261225130000",
+      "name": "cp_notify_02_mention_details",
+      "file": "20261225130000_cp_notify_02_mention_details.sql",
+      "bytes": 2480,
+      "sha256": "79b4eee7277a47375a6d1455428adc96832210b80785b3238e3d4fc3ec35b64c"
     }
   ],
   "applied_only": [
