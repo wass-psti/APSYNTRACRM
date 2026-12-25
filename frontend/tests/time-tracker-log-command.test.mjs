@@ -154,7 +154,7 @@ test('Attendance Log keeps status separate from clock-out time and defines every
  const extra=[...records,{...records[0],id:'midnight',clockIn:'2026-11-03T16:00:00Z'}];
  assert.deepEqual(filterTimeTrackerLogRows(extra,{date:'2026-11-04',view:'Active'},now).map(r=>r.id),['a','midnight']);
  assert.deepEqual(filterTimeTrackerLogRows(extra,{date:'2026-11-03'},now).map(r=>r.id),['b']);
- assert.match(render({filters:{date:'2026-11-04'}}),/id="tt-log-date"[^>]*value="2026-11-04"/);
+ assert.match(render({filters:{date:'2026-11-04'}}),/id="tt-log-from"[^>]*value="2026-11-04"[\s\S]*id="tt-log-to"[^>]*value="2026-11-04"/);
  });
  test('Work plan uses escaped signed text and only appears on offsite rows',()=>{
  const note='<script>plan & review</script>';

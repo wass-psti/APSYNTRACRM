@@ -1,0 +1,9 @@
+# M10D PDF annotation parity — documented capability
+
+Monday.com officially documents numbered point annotations for images, PDFs and videos, with shared comment threads, replies, reactions, edit/delete and resolve. The signed Files gallery and native Files-column previews exposed Comment, visibility and zoom controls for a PDF, but both valid synthetic PDFs failed to render in the cloud browser (including the independent Files-column retry). The private one-member QA boards were removed; no real records were touched. Exact reference PDF page interaction could not be exercised. This is a native page-aware implementation of the documented capability, not a claim of exact signed reference parity.
+
+## Implementation
+- Reuse the existing pinned, bounded Chatroom PDF.js API/worker assets, renderer lifecycle, verified Storage bytes and canonical signed file comments. No second PDF library, no external CDN, no startup PDF load, no extra file request. The existing original PDF preview is available as a fallback if PDF.js cannot open the file.
+- Display one page with navigation and zoom; normalized page coordinates and page number persist together with the canonical comment. Page pins show only on their page; selecting a comment or saved deep link opens that page. The original PDF bytes remain unchanged.
+- One scoped rich mutation, with idempotent receipt and immutable coordinates. Existing image and video pins, general comments, replies, permissions and existing records remain unchanged.
+- Candidate SQL must pass signed disposable acceptance before production activation. Require exact original file bytes, root/reply persistence, page and zoom stability, desktop/mobile light/dark, viewer read-only, one write per action, invalid/mismatched anchors rejected, and all 11 hosted checks. No unrelated file versioning or new workflow.

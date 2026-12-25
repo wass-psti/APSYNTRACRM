@@ -57,7 +57,7 @@ test("renders source labels, timestamps, unread state and action-required state"
   assert.match(html, /Purchase order approved/);
   assert.match(html, /Order Intake/);
   assert.match(html, /TimeTracker/);
-  assert.ok(html.includes('<span class="tt-notify-chip">Needs action</span>'));
+  assert.ok(html.includes('<span class="aps-notify-flag">Needs action</span>'));
   assert.match(html, /data-notification-read="order-intake:1"/);
   assert.doesNotMatch(html, /data-notification-read="timetracker:ot-1"/);
   assert.match(html, /aria-label="Today"/);
@@ -179,14 +179,15 @@ test("existing CRM shell publishes notification refresh, open and mark-read even
   const shell = readFileSync(new URL("../monday-inspired-ui.js", import.meta.url), "utf8");
   const index = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 
-  assert.match(shell, /notification-inbox-ui\.js\?v=cp-crm-notifications-01a6-20261211/);
+  assert.match(shell, /notification-inbox-ui\.js\?v=cp-notify-02-20261225/);
   assert.match(shell, /apsyntra:notifications:refresh/);
   assert.match(shell, /apsyntra:notifications:update/);
   assert.match(shell, /apsyntra:notifications:open/);
   assert.match(shell, /apsyntra:notifications:mark-read/);
   assert.match(shell, /apsyntra:notifications:error/);
-  assert.match(shell, /data-aps-monday-filter="unread"/);
-  assert.match(shell, /data-aps-monday-filter="action"/);
+  assert.match(shell, /data-aps-monday-filter="mentioned"/);
+  assert.match(shell, /data-aps-monday-filter="assigned"/);
+  assert.match(shell, /apsyntra:notifications:mark-all-read/);
   assert.match(shell, /tt-notify-badge/);
   assert.match(index, /monday-inspired-ui\.js\?v=[^"]*cp-crm-notifications-01a-20261210/);
   assert.match(index, /monday-inspired-ui\.js\?v=[^"]*cp-crm-notifications-01a6-20261211/);

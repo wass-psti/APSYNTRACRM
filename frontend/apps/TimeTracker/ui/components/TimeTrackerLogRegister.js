@@ -69,9 +69,22 @@ function FilterField({ label, id, choices, value, onChange }) {
     h("select", { id, value, onChange: e => onChange(e.target.value) },
       choices.map(([key, text]) => h("option", { key, value: key }, text))));
 }
-const filterKeys = ["period", "status", "location", "department", "sort", "start", "end"];
+const filterKeys = ["status", "location", "department", "sort"];
 function filterDraft(options) {
   return Object.fromEntries(filterKeys.map(key => [key, options[key]]));
+}
+/** CP-TT-LOG-RANGE-01: From–To dates with quick picks. Changes go to the app's change handler. */
+function LogRange({ range }) {
+  const key = range.period + range.start + range.end;
+  return h(Fragment, null,
+    h("div", { className: "tt-log-date-picker tt-log-range", role: "group", "aria-label": "Date range, Philippine time" },
+      h("span", null, "Dates"),
+      h("select", { id: "tt-log-period", "aria-label": "Quick date range", defaultValue: range.period, key: "p" + key },
+        TT_LOG_PERIODS.filter(([id]) => id !== "custom" || range.period === "custom").map(([id, text]) => h("option", { key: id, value: id }, text))),
+      h("input", { type: "date", id: "tt-log-from", "aria-label": "From date", defaultValue: range.start, max: range.end || undefined, key: "f" + key }),
+      h("span", { className: "tt-log-range-dash", "aria-hidden": true }, "–"),
+      h("input", { type: "date", id: "tt-log-to", "aria-label": "To date", defaultValue: range.end, min: range.start || undefined, key: "t" + key })),
+    (range.start || range.end) && actionButton("Clear dates", "tt-log-date-clear", { className: "tt-log-date-clear" }));
 }
 export function LogFilters({ model, search, onSearch }) {
   const { options, totals, places, departments } = model;
@@ -100,23 +113,20 @@ export function LogFilters({ model, search, onSearch }) {
     h("nav", { className: "tt-log-flat-stats", "aria-label": "Signed attendance history snapshot" },
       [["all", "All sessions", totals.sessions], ["today", "Today", totals.today], ["Completed", "Completed", totals.completed], ["Active", "Active", totals.active]].map(([key, label, count]) =>
         actionButton(label, "tt-log-view", { key, className: "tt-log-view-tab" + (options.view === key ? " is-current" : ""), "aria-pressed": options.view === key, "data-target": key }, label, h("span", null, count))),
-      h("label", { className: "tt-log-date-picker" }, h("span", null, "Date"), h("input", { type: "date", id: "tt-log-date", "aria-label": "Attendance date (Philippine time)", defaultValue: options.date, key: options.date })),
-      options.date && actionButton("Clear date", "tt-log-date-clear", { className: "tt-log-date-clear" }),
+      h(LogRange, { range: model.range }),
       h("div", { className: "tt-log-filter-slot" },
         h("details", { className: "tt-log-filter-popover", ref: popover },
           h("summary", { className: "tt-log-filter-trigger" }, h(LogIcon, { name: "filter" }), "Filter", h(LogIcon, { name: "chevron" })),
           h("div", { className: "tt-log-filter-panel" },
             h("div", { className: "tt-log-filter-grid" },
-              field("Date", "period", TT_LOG_PERIODS),
               field("Status", "status", TT_LOG_STATUSES),
               field("Working location", "location", [["all", "All locations"], ...places.map(value => [value, locationLabel(value)])]),
               field("Department", "department", [["all", "All departments"], ...departments.map(value => [value, value])]),
               field("Sort by", "sort", TT_LOG_SORT_MODES),
-              h("div", { className: "tt-log-custom-range", hidden: draft.period !== "custom" },
-                ["start", "end"].map((key, i) => h("label", { className: "tt-log-filter-field", key }, i === 0 ? "From" : "To", h("input", { type: "date", id: "tt-log-" + key, value: draft[key], onChange: e => update(key)(e.target.value) }))))),
+            ),
             h("div", { className: "tt-log-filter-footer" },
               actionButton("Reset", "tt-log-filter-reset", { onClick: () => { setDraft(filterDraft(TT_LOG_DEFAULT_FILTERS)); if (popover.current) popover.current.open = false; } }),
-              actionButton("Apply filters", "tt-log-filter-apply", { onClick: () => { if (draft.period !== "custom" || (draft.start && draft.end && draft.start <= draft.end)) { if (popover.current) popover.current.open = false; } } })))))));
+              actionButton("Apply filters", "tt-log-filter-apply", { onClick: () => { if (popover.current) popover.current.open = false; } })))))));
 }
 export function LogToolbar({ model, screen }) {
   const { adminFullAccess, adminCanCreate, adminBusy, adminEditor, adminDeleteConfirm, selectedIds = [], busy } = screen;

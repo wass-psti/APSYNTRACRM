@@ -313,8 +313,15 @@ function validateSource() {
       '20261224122311', // Board activity history projection; dedicated signed PostgreSQL and browser acceptance.
       '20261224123000', // FuelTrans next ticket number preview; outside frozen 2026-12-05 ledger.
       '20261224150000', // Board People all workspace employees; outside frozen 2026-12-05 ledger.
+      '20261224223103', // Board file comments; dedicated signed PostgreSQL and browser acceptance.
+      '20261225013141', // Rich file comments; dedicated signed PostgreSQL and browser acceptance.
+      '20261225040000', // FuelTrans Decals/PTU and L2 seed; outside frozen 2026-12-05 ledger.
+      '20261225043225', // Timed video annotations; dedicated signed PostgreSQL and browser acceptance.
       '20261225090000', // Board Files column; outside frozen 2026-12-05 ledger.
+      '20261225093802', // Legacy dropdown and safe additive recovery repair; dedicated PostgreSQL and browser acceptance.
+      '20261225095907', // Page-aware PDF annotations; dedicated signed PostgreSQL and browser acceptance.
       '20261225110000', // Board workspace-wide mentions; outside frozen 2026-12-05 ledger.
+      '20261225130000', // CP-NOTIFY-02 mention details for the notifications panel; outside frozen 2026-12-05 ledger.
       '20261225150000', // CP-TT-HOLIDAYS-01 HR-kept holidays; outside frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length

@@ -124,8 +124,42 @@ export const TT_LOG_DEFAULT_FILTERS=Object.freeze({
 // CP-TT-LOG-02: the application opens the Log on Today (fewer rows to fetch and
 // draw); the renderer default stays All sessions for other callers.
 export const TT_LOG_INITIAL_FILTERS=Object.freeze({...TT_LOG_DEFAULT_FILTERS,view:'today'});
-const periods=[['all','All dates'],['today','Today'],
- ['last7','Last 7 days'],['week','This week'],['month','This month'],['custom','Custom range']];
+const periods=[['all','Any date'],['today','Today'],['yesterday','Yesterday'],
+ ['last7','Last 7 days'],['week','This week'],['lastweek','Last week'],['month','This month'],
+ ['lastmonth','Last month'],['custom','Custom dates']];
+// CP-TT-LOG-RANGE-01: every date choice resolves to an inclusive Philippine-day range.
+const isDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+const shiftDay=(day,n)=>new Date(Date.parse(day+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+/** Start and end day (YYYY-MM-DD, Philippine time) of a quick pick; null for none. */
+export function timeTrackerLogPresetRange(period,now=new Date()){
+ const today=manilaDay(now);
+ if(!isDay(today))return null;
+ const weekStart=shiftDay(today,-((new Date(today+'T00:00:00Z').getUTCDay()+6)%7));
+ const monthStart=today.slice(0,8)+'01';
+ switch(period){
+  case 'today':return {start:today,end:today};
+  case 'yesterday':{const d=shiftDay(today,-1);return {start:d,end:d};}
+  case 'last7':return {start:shiftDay(today,-6),end:today};
+  case 'week':return {start:weekStart,end:today};
+  case 'lastweek':return {start:shiftDay(weekStart,-7),end:shiftDay(weekStart,-1)};
+  case 'month':return {start:monthStart,end:today};
+  case 'lastmonth':{const end=shiftDay(monthStart,-1);return {start:end.slice(0,8)+'01',end};}
+  default:return null;
+ }
+}
+/** The range the Log filters by, and which choice it matches. */
+export function timeTrackerLogRange(filters={},now=new Date()){
+ const o={...TT_LOG_DEFAULT_FILTERS,...filters};
+ let start=isDay(o.date)?o.date:isDay(o.start)?o.start:'';
+ let end=isDay(o.date)?o.date:isDay(o.end)?o.end:'';
+ if(!start&&!end){
+  const preset=timeTrackerLogPresetRange(o.period,now);
+  if(preset)({start,end}=preset);
+ }
+ if(start&&end&&start>end)[start,end]=[end,start];
+ const match=start||end?periods.find(([id])=>{const r=timeTrackerLogPresetRange(id,now);return r&&r.start===start&&r.end===end;}):null;
+ return Object.freeze({start,end,period:match?match[0]:start||end?'custom':'all'});
+}
 const statuses=[['all','All statuses'],['Active','Active'],
  ['Completed','Completed'],['Leave','On leave'],['Late','Late'],['Administrative closure','Administrative closure']];
 const sortModes=[['newest','Newest first'],['oldest','Oldest first']];
@@ -135,19 +169,28 @@ const searchText=r=>[r.name,r.location,r.department,r.classification,r.status,
  r.manualEntry?'manual entry '+r.manualEntry.addedByName:'']
  .map(x=>String(x??'').toLocaleLowerCase()).join(' ');
 
+/** CP-TT-LOG-RANGE-01: From–To dates with quick picks, beside the view tabs. */
+function logRangeControls(range){
+ return '<div class="tt-log-date-picker tt-log-range" role="group" aria-label="Date range, Philippine time">'+
+  '<span>Dates</span>'+choices('tt-log-period',periods.filter(([id])=>id!=='custom'||range.period==='custom'),range.period).replace('<select ','<select aria-label="Quick date range" ')+
+  '<input type="date" id="tt-log-from" aria-label="From date" value="'+esc(range.start)+'"'+(range.end?' max="'+esc(range.end)+'"':'')+'>'+
+  '<span class="tt-log-range-dash" aria-hidden="true">–</span>'+
+  '<input type="date" id="tt-log-to" aria-label="To date" value="'+esc(range.end)+'"'+(range.start?' min="'+esc(range.start)+'"':'')+'>'+
+ '</div>'+
+ (range.start||range.end?'<button type="button" class="tt-log-date-clear" data-action="tt-log-date-clear">Clear dates</button>':'');
+}
 export {periods as TT_LOG_PERIODS,statuses as TT_LOG_STATUSES,sortModes as TT_LOG_SORT_MODES,searchText as timeTrackerLogSearchText};
 
 export function filterTimeTrackerLogRows(records=[],filters={},now=new Date()){
  const options={...TT_LOG_DEFAULT_FILTERS,...filters};
- const period=periods.some(([id])=>id===options.period)?options.period:'all';
- let result=filterMyAttendancePeriod(safeRows(records),['last7','custom'].includes(period)?'all':period,now);
  const today=manilaDay(now);
- const last7=manilaDay(new Date(new Date(now).getTime()-6*86400000));
- if(period==='last7')result=result.filter(r=>manilaDay(r.clockIn)>=last7&&Date.parse(r.clockIn)<=new Date(now).getTime());
- if(period==='custom')result=result.filter(r=>options.start&&options.end&&manilaDay(r.clockIn)>=options.start&&manilaDay(r.clockIn)<=options.end);
+ const range=timeTrackerLogRange(options,now);
+ let result=safeRows(records).filter(r=>{
+  const day=manilaDay(r.clockIn);
+  return (!range.start||day>=range.start)&&(!range.end||day<=range.end);
+ });
  const search=String(options.search??'').toLocaleLowerCase().trim().slice(0,120);
  result=result.filter(r=>
-  (!options.date||manilaDay(r.clockIn)===options.date)&&
   (!options.employeeId||r.ownerId==='cloud:'+options.employeeId)&&
   (options.department==='all'||(r.department||'Unassigned')===options.department)&&
   (options.view==='all'||(options.view==='today'?manilaDay(r.clockIn)===today:r.status===options.view))&&
@@ -898,7 +941,7 @@ export function timeTrackerLogModel({records=[],scope='OWN_ATTENDANCE_ONLY',filt
  const allSelected=visibleStandard.length>0&&visibleStandard.every(r=>standardSelected.includes(r.id));
  const someSelected=visibleStandard.some(r=>standardSelected.includes(r.id));
  const selectionLabel=allSelected?'true':someSelected?'mixed':'false';
- return {options,rows,visible,approvedOtRecords,otDays,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,visibleStandard,allSelected,someSelected,selectionLabel};
+ return {options,range:timeTrackerLogRange(options,now),rows,visible,approvedOtRecords,otDays,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,visibleStandard,allSelected,someSelected,selectionLabel};
 }
 
 export function renderTimeTrackerLog({
@@ -922,18 +965,15 @@ export function renderTimeTrackerLog({
   '<nav class="tt-log-flat-stats" aria-label="Signed attendance history snapshot">'+
    [['all','All sessions',totals.sessions],['today','Today',totals.today],['Completed','Completed',totals.completed],['Active','Active',totals.active]].map(([key,label,count])=>
     '<button type="button" class="tt-log-view-tab'+(options.view===key?' is-current':'')+'" aria-pressed="'+(options.view===key)+'" data-action="tt-log-view" data-target="'+key+'">'+label+'<span>'+count+'</span></button>').join('')+
-   '<label class="tt-log-date-picker"><span>Date</span><input type="date" id="tt-log-date" aria-label="Attendance date (Philippine time)" value="'+esc(options.date)+'"></label>'+
-   (options.date?'<button type="button" class="tt-log-date-clear" data-action="tt-log-date-clear">Clear date</button>':'')+
+   logRangeControls(timeTrackerLogRange(options,now))+
    // CP-TT-LOG-02: Filter sits at the right end of the view tabs; search is centred above.
    '<div class="tt-log-filter-slot">'+
     '<details class="tt-log-filter-popover"><summary class="tt-log-filter-trigger">'+icons.filter+'Filter'+icons.chevron+'</summary>'+
      '<div class="tt-log-filter-panel"><div class="tt-log-filter-grid">'+
-      field('Date','tt-log-period',periods,options.period)+
       field('Status','tt-log-status',statuses,options.status)+
       field('Working location','tt-log-location',[['all','All locations'],...places.map(v=>[v,locationLabel(v)])],options.location)+
       field('Department','tt-log-department',[['all','All departments'],...departments.map(v=>[v,v])],options.department)+
       field('Sort by','tt-log-sort',sortModes,options.sort)+
-      '<div class="tt-log-custom-range"'+(options.period==='custom'?'':' hidden')+'><label class="tt-log-filter-field">From<input type="date" id="tt-log-start" value="'+esc(options.start)+'"></label><label class="tt-log-filter-field">To<input type="date" id="tt-log-end" value="'+esc(options.end)+'"></label></div>'+
      '</div><div class="tt-log-filter-footer"><button type="button" data-action="tt-log-filter-reset">Reset</button><button type="button" data-action="tt-log-filter-apply">Apply filters</button></div></div>'+
     '</details>'+'</div>'+
   '</nav>'+

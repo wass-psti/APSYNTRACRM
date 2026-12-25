@@ -87,9 +87,9 @@ const panes = [
       "aps-board-shell aps-time-tracker-shell",
     ),
     group: ".tt-log-flat-stats",
-    controls: "#tt-log-date, .tt-log-date-clear, .tt-log-filter-trigger",
-    count: 3,
-    topPair: ["#tt-log-date", ".tt-log-date-clear"],
+    controls: "#tt-log-period, #tt-log-from, #tt-log-to, .tt-log-date-clear, .tt-log-filter-trigger",
+    count: 5,
+    topPair: ["#tt-log-from", "#tt-log-to"],
   },
   ...[".dda-date-nav > .dda-segmented", ".dda-group-toggle"].map((group) => ({
     name: "Task Traceability " + group,

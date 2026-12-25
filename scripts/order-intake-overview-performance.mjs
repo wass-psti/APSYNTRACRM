@@ -105,7 +105,8 @@ window.runMatchingActions=async hash=>{
   csv:orderExportCsv(original)===orderExportCsv(current)};
 };
 </script></body></html>`;
-const vite=await createVite({configFile:false,server:{middlewareMode:true,hmr:false},appType:'custom'});
+// This fixture imports native modules directly; don't scan unrelated application entrypoints.
+const vite=await createVite({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false},appType:'custom'});
 const savedHtml=savedRecordFixture({actor,workspace});
 const server=createServer((req,res)=>{
  if(req.url?.startsWith('/__saved?')){res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end(savedHtml);return;}
@@ -120,6 +121,9 @@ try{
  const pageErrors=[];
  let requests=[],paceMs=0;
  page.on('pageerror',error=>pageErrors.push(error.message));
+ const startupFailures=[];
+ page.on('requestfailed',req=>startupFailures.push({path:new URL(req.url()).pathname,error:req.failure()?.errorText}));
+ page.on('response',res=>{if(res.status()>=400)startupFailures.push({path:new URL(res.url()).pathname,status:res.status()});});
  await page.route('**'+registry+'?*',async route=>{
   const url=new URL(route.request().url());
   const start=performance.now();
@@ -135,7 +139,8 @@ try{
   }catch{await route.fulfill({status:502,json:{error:'Signed fixture request failed'}});}
  });
  await page.goto('http://127.0.0.1:'+server.address().port+'/__overview',{waitUntil:'load'});
- await page.waitForFunction(()=>typeof window.runOverview==='function');
+ try{await page.waitForFunction(()=>typeof window.runOverview==='function');}
+ catch(error){throw new Error('Overview fixture module startup failed: '+JSON.stringify({pageErrors,startupFailures}),{cause:error});}
  async function run(mode,hash='#/order-intake'){
   requests=[];
   const result=await page.evaluate(({mode,hash})=>window.runOverview(mode,hash),{mode,hash});

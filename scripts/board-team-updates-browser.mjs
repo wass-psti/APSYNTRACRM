@@ -471,8 +471,36 @@ try{
   await edited.getByText('Update pinned.').waitFor();
   await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Bookmark update',exact:true}).click();
   await edited.getByText('Update bookmarked.').waitFor();
+  // The signed Board loads essential-monday.css after the base skin. Include
+  // it here: without these absolute menu rules, this fixture missed clipping.
+  const realMenuStyles=await page.addStyleTag({content:await readFile('frontend/board/presentation/essential-monday.css','utf8')});
+  await dialog.getByRole('button',{name:'Activity Log',exact:true}).click();
+  await dialog.getByRole('heading',{name:'Activity log',exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Updates view options',exact:true}).click();
+  const viewMenu=dialog.getByRole('menu',{name:'Show updates',exact:true});
+  await viewMenu.waitFor({state:'visible'});
+  // Hit-testing, not just bounding boxes or z-index, proves pointer reachability.
+  const layer=await viewMenu.evaluate(menu=>{
+    const nav=menu.closest('.bu-tabs'),strip=document.querySelector('.bu-schedule-strip');
+    const items=[...menu.querySelectorAll('[role=menuitemradio]')];
+    const points=items.map(item=>{
+      const r=item.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+      return {hit:item.contains(document.elementFromPoint(x,y)),inViewport:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight};
+    });
+    const r=menu.getBoundingClientRect(),n=nav.getBoundingClientRect(),t=strip.getBoundingClientRect();
+    return {position:getComputedStyle(menu).position,overflow:getComputedStyle(nav).overflowY,
+      extendsRail:r.bottom>n.bottom,overlapsStrip:r.top<t.bottom&&r.bottom>t.top,points};
+  });
+  assert.equal(layer.position,'absolute');
+  assert.equal(layer.overflow,'visible');
+  assert.equal(layer.extendsRail,true);
+  assert.equal(layer.overlapsStrip,true);
+  assert.equal(layer.points.length,2);
+  assert.ok(layer.points.every(point=>point.hit&&point.inViewport),JSON.stringify(layer));
   await dialog.getByRole('menuitemradio',{name:'Bookmarked updates',exact:true}).click();
+  assert.equal(await dialog.locator('.bu-tabs').evaluate(nav=>getComputedStyle(nav).overflowX),'auto');
+  await realMenuStyles.evaluate(node=>node.remove());
+  console.log('BOARD_UPDATES_MENU_LAYER_PASS '+JSON.stringify({width,theme,...layer}));
   await edited.getByLabel('Update actions',{exact:true}).waitFor();
   assert.equal(await dialog.locator('.bu-card').count(),1);
   await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Delete update',exact:true}).click();

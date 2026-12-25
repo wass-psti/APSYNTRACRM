@@ -8,6 +8,10 @@
 export const STATION_NETWORKS=Object.freeze(['UNIOIL','ARAMCO','PETRON','REPHIL']);
 export const STATION_DOCUMENT_MAX_BYTES=1572864;
 const DOCUMENT_TYPES=new Set(['application/pdf','image/png','image/jpeg','image/webp']);
+// CP-FT-UI-28: Decal and PTU (Permit To Use) papers may also be Word documents or a Canva link.
+export const WORD_TYPES=Object.freeze(['application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
+export const DECAL_PTU_KINDS=Object.freeze(['decal','ptu']);
+const STATION_DOCUMENT_KINDS=Object.freeze(['deployment','permit',...DECAL_PTU_KINDS]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SITE_ID=/^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/;
 const ANYDESK_ID=/^[0-9 ]{6,20}$|^[A-Za-z0-9@._-]{3,80}$/;
@@ -53,7 +57,7 @@ export function deploymentProgress(station,variables){
 }
 
 function parseDocument(d){
- if(!d||!UUID.test(String(d.id))||!['deployment','permit'].includes(d.kind)||typeof d.name!=='string')throw Error('Invalid station document.');
+ if(!d||!UUID.test(String(d.id))||!STATION_DOCUMENT_KINDS.includes(d.kind)||typeof d.name!=='string')throw Error('Invalid station document.');
  return Object.freeze({id:d.id,kind:d.kind,name:d.name,mime:d.mime??null,sizeBytes:Number.isSafeInteger(d.sizeBytes)?d.sizeBytes:null,isLink:d.isLink===true,createdAt:d.createdAt??null});
 }
 export function parseStation(s,workspaceId){
@@ -103,9 +107,12 @@ export function validateDocumentLink(link){
  if(url.protocol!=='https:'||value.length>2000||/[\s<>"]/.test(value))return 'Only https:// links are accepted.';
  return '';
 }
-export function validateDocumentFile(file){
- if(!file)return 'Choose a PDF or image.';
- if(!DOCUMENT_TYPES.has(file.type))return 'Only PDF, PNG, JPEG or WebP files can be stored.';
+export function validateDocumentFile(file,kind=''){
+ const word=DECAL_PTU_KINDS.includes(kind);
+ if(!file)return word?'Choose a PDF or Word document.':'Choose a PDF or image.';
+ // Some browsers report .docx with an empty type; trust the extension only for Word.
+ const type=file.type||(word&&/\.docx$/i.test(file.name||'')?WORD_TYPES[1]:word&&/\.doc$/i.test(file.name||'')?WORD_TYPES[0]:'');
+ if(!(DOCUMENT_TYPES.has(type)||(word&&WORD_TYPES.includes(type))))return word?'Only PDF, Word (.doc/.docx) or image files can be stored. For Canva, paste the share link.':'Only PDF, PNG, JPEG or WebP files can be stored.';
  if(file.size>STATION_DOCUMENT_MAX_BYTES)return 'Files must be 1.5 MB or smaller. For larger files, paste a link instead.';
  return '';
 }
@@ -251,15 +258,24 @@ function renderVariablesEditor(registry,ui,h){
  </form>`;
 }
 
+export function documentMime(file,kind){
+ if(file?.type)return file.type;
+ if(DECAL_PTU_KINDS.includes(kind)&&/\.docx$/i.test(file?.name||''))return WORD_TYPES[1];
+ if(DECAL_PTU_KINDS.includes(kind)&&/\.doc$/i.test(file?.name||''))return WORD_TYPES[0];
+ return '';
+}
+const EDIT_PART={permit:'permit',deployment:'deployment',decal:'decals',ptu:'decals'};
 function documentList(docs,kind,registry,ui,h){
  const list=docs.filter(d=>d.kind===kind);
- return list.length?`<ul class="sm-docs">${list.map(d=>`<li>${ic(d.isLink?'link':'doc')}<button type="button" class="sm-link-btn" data-sm="doc-open" data-id="${h(d.id)}">${h(d.name)}</button>${d.sizeBytes?`<small>${Math.max(1,Math.round(d.sizeBytes/1024))} KB</small>`:''}${registry.canEdit&&ui.editing===(kind==='permit'?'permit':'deployment')?`<button type="button" class="sm-icon-btn sm-danger-icon" data-sm="doc-remove" data-id="${h(d.id)}" aria-label="Remove ${h(d.name)}" title="Remove">${ic('trash')}</button>`:''}</li>`).join('')}</ul>`:'<p class="sm-muted-text">No documents stored yet.</p>';
+ return list.length?`<ul class="sm-docs">${list.map(d=>`<li>${ic(d.isLink?'link':'doc')}<button type="button" class="sm-link-btn" data-sm="doc-open" data-id="${h(d.id)}">${h(d.name)}</button>${d.sizeBytes?`<small>${Math.max(1,Math.round(d.sizeBytes/1024))} KB</small>`:''}${registry.canEdit&&ui.editing===EDIT_PART[kind]?`<button type="button" class="sm-icon-btn sm-danger-icon" data-sm="doc-remove" data-id="${h(d.id)}" aria-label="Remove ${h(d.name)}" title="Remove">${ic('trash')}</button>`:''}</li>`).join('')}</ul>`:'<p class="sm-muted-text">No documents stored yet.</p>';
 }
 function documentUploader(kind,label,h){
+ const word=DECAL_PTU_KINDS.includes(kind);
+ const accept=word?'application/pdf,.pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp':'application/pdf,image/png,image/jpeg,image/webp';
  return `<div class="sm-uploader" data-kind="${kind}">
-  <label class="sm-btn sm-upload-btn">${ic('upload')}${h(label)}<input id="sm-upload-${kind}" name="sm-upload-${kind}" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" data-sm-upload="${kind}" class="sm-sr"></label>
-  <div class="sm-link-row"><input id="sm-link-${kind}" name="sm-link-${kind}" type="url" inputmode="url" maxlength="2000" placeholder="...or paste a PDF / image link" aria-label="Document link"><button type="button" class="sm-icon-btn" data-sm="doc-link" data-kind="${kind}" aria-label="Add link" title="Add link">${ic('link')}</button></div>
-  <p class="sm-hint">PDFs up to 1.5 MB or images. Larger files: paste a link.</p>
+  <label class="sm-btn sm-upload-btn">${ic('upload')}${h(label)}<input id="sm-upload-${kind}" name="sm-upload-${kind}" type="file" accept="${accept}" data-sm-upload="${kind}" class="sm-sr"></label>
+  <div class="sm-link-row"><input id="sm-link-${kind}" name="sm-link-${kind}" type="url" inputmode="url" maxlength="2000" placeholder="${word?'...or paste a Canva, Google Drive or PDF link':'...or paste a PDF / image link'}" aria-label="Document link"><button type="button" class="sm-icon-btn" data-sm="doc-link" data-kind="${kind}" aria-label="Add link" title="Add link">${ic('link')}</button></div>
+  <p class="sm-hint">${word?'PDF or Word files up to 1.5 MB. Canva designs and larger files: paste the share link.':'PDFs up to 1.5 MB or images. Larger files: paste a link.'}</p>
  </div>`;
 }
 
@@ -268,7 +284,8 @@ export function renderStationDetail(registry,ui,{h}){
  if(!s)return `<div class="sm-page sm-detail"><button type="button" class="sm-back" data-sm="list">${ic('back')}All stations</button><div class="sm-empty-state" role="status"><strong>This station is no longer in the registry.</strong></div></div>`;
  const p=deploymentProgress(s,registry.variables),editing=ui.editing,busy=Boolean(editing);
  const permitDocs=s.documents.filter(d=>d.kind==='permit').length,softDocs=s.documents.filter(d=>d.kind==='deployment').length;
- const tabs=[['anydesk','AnyDesk Access','monitor'],['deployment','Deployment Tracker','cpu'],['permit','Permit to Use','doc']];
+ const decalDocs=s.documents.filter(d=>d.kind==='decal').length,ptuDocs=s.documents.filter(d=>d.kind==='ptu').length;
+ const tabs=[['anydesk','AnyDesk Access','monitor'],['deployment','Deployment Tracker','cpu'],['permit','Permit to Use','doc'],['decals','Decals & PTU','doc']];
  const header=editing==='header'
   ?`<form class="sm-card sm-header sm-header-edit" data-sm-form="header" novalidate>
     <p class="sm-badge">${ic('shield')}TECHNICAL TEAMS CONFIDENTIAL</p>
@@ -311,6 +328,15 @@ export function renderStationDetail(registry,ui,{h}){
    ${ui.error&&editing==='deployment'?`<p class="sm-error" role="alert">${h(ui.error)}</p>`:''}
    <div class="sm-softcopies"><h3>Deployment profile soft copies (${softDocs})</h3>${documentList(s.documents,'deployment',registry,ui,h)}${editing==='deployment'?documentUploader('deployment','Upload soft copy (PDF or image)',h):''}</div>
   </form>`;
+ }else if(ui.tab==='decals'){
+  // Documents save as soon as they are added; "Manage files" only reveals upload/remove.
+  const section=(kind,title,count,blurb)=>`<div class="sm-decal-block"><h3>${h(title)} (${count})</h3><p class="sm-muted-text">${h(blurb)}</p>${documentList(s.documents,kind,registry,ui,h)}${editing==='decals'?documentUploader(kind,kind==='decal'?'Upload Decal (PDF or Word)':'Upload PTU (PDF or Word)',h):''}</div>`;
+  panel=`<section class="sm-card sm-panel" data-sm-panel="decals">
+   <div class="sm-card-head"><div><h2>Decals &amp; PTU</h2><p>Station decal artwork and Permit To Use papers: Canva links, PDF or Word files</p></div>
+    <div class="sm-head-actions">${editing==='decals'?`<button type="button" class="sm-btn sm-btn-primary" data-sm="cancel">${ic('check')}Done</button>`:registry.canEdit?`<button type="button" class="sm-btn" data-sm="edit" data-part="decals" ${busy?'disabled':''}>${ic('edit')}Manage files</button>`:''}</div></div>
+   <div class="sm-decals">${section('decal','Decal',decalDocs,'Decal layout or artwork for this station.')}${section('ptu','PTU (Permit To Use)',ptuDocs,'Permit To Use document for this station.')}</div>
+   ${ui.error&&editing==='decals'?`<p class="sm-error" role="alert">${h(ui.error)}</p>`:''}
+  </section>`;
  }else if(ui.tab==='permit'){
   panel=`<form class="sm-card sm-panel" data-sm-form="permit" novalidate>
    <div class="sm-card-head"><div><h2>Permit to Use Sales Machine</h2><p>BIR permit details and documents</p></div>
