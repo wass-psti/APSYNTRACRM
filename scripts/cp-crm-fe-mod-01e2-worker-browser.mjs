@@ -57,7 +57,7 @@ try {
           if (action === "tt-log-row-select") { void update({ selectedIds: screen.selectedIds.includes(id) ? [] : [id] }); }
           if (action === "tt-log-filter-apply") {
             const filters = { ...screen.filters };
-            for (const key of ["period", "status", "location", "department", "sort", "start", "end"]) filters[key] = container.querySelector("#tt-log-" + key).value;
+            for (const key of ["status", "location", "department", "sort"]) filters[key] = container.querySelector("#tt-log-" + key).value;
             void update({ filters });
           }
           if (action === "tt-log-filter-reset") void update({ filters: { ...TT_LOG_DEFAULT_FILTERS, search: screen.filters.search } });

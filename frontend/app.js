@@ -23,7 +23,7 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
 import {createTradeLinkPaymentBankDirectory} from './tradelink/payment-bank-directory.js?v=cp-tl-payment-banks-01';
-import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-ui-27-20261224';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-ui-28-20261225';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
@@ -33,7 +33,7 @@ import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d-cp-ic-feed-latest-01';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -229,7 +229,7 @@ import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
 import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
 import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
 import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
-import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-autosave-01a';
+import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-fullcell-01';
 import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
 import {probeBulk02SignedSession} from './board/acceptance/bulk02-signed-acceptance.js';
 import {createItemOnlyBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js';
@@ -255,7 +255,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -329,7 +329,7 @@ import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
-import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
+import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,TT_LOG_PERIODS,timeTrackerLogRange,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
 import {readTimeTrackerSortPreference,saveTimeTrackerSortPreference,toggleTimeTrackerSort} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
@@ -5074,7 +5074,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10b1')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -12084,7 +12084,7 @@ function openWorkspaceUpdateFeed(){
   const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(node=>node.getClientRects().length);
   if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
  });
- if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-10b1',import.meta.url).href;document.head.append(style);}
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-10d-pdf',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
  void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
   if(!current())return;
@@ -12234,6 +12234,27 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
       style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-10a',import.meta.url).href;document.head.append(style);}
     }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
+    fileComments:{
+     pdfAssetBase:new URL("./apps/Chatroom/ui/generated/pdfjs/",import.meta.url).href,
+     load:async fileId=>{if(!current())throw new ApiError('Board view access changed.',403);return (await import('./board/collaboration/board-file-comments.js')).loadRichFileComments(db,snapshot.boardId,itemId,fileId);},
+     mutate:async(fileId,request,action,data,richMode,selected=[])=>{
+      if(!canEdit())throw new ApiError('Board edit access changed.',403);
+      const comments=await import('./board/collaboration/board-file-comments.js');
+      if(!richMode)return comments.mutateFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
+      try{
+       if(selected.length){const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current:()=>current()&&canEdit()});data={...data,files:await storage.stage(request,selected)};}
+       if(!canEdit())throw new ApiError('Board edit access changed.',403);
+       return await comments.mutateRichFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
+      }catch(error){if(selected.length&&!current()&&attachmentScope())try{await cleanupAttachments(request);}catch{/* Retain unconfirmed files rather than deleting registered attachments. */}throw error;}
+     },
+     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-10a'),prepareRichStyle:()=>{
+      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-10a',import.meta.url).href;document.head.append(style);
+     },findMentions:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError('Board edit access changed.',403)),selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
+     cleanup:cleanupAttachments,
+     link:id=>location.origin+location.pathname+boardUpdateLinkHash(snapshot.boardId,itemId,id),
+     download:async file=>{if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current});const result=await storage.download(file);if(!current())return;const url=URL.createObjectURL(result.blob);const link=document.createElement('a');link.href=url;link.download=result.fileName;link.rel='noopener';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+
+    },
     readWorkspaceFiles:async selectedFiles=>{
      if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);
      const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current});
@@ -16908,23 +16929,22 @@ async function action(name,button){
    next.view=button.dataset.target;
    if(next.view==='today'){next.date='';next.period='all';next.start='';next.end='';}
   }else if(name==='tt-log-date-clear'){
-   next.date='';
+   next.date='';next.period='all';next.start='';next.end='';
   }else if(name==='tt-log-filter-reset'){
    next={...TT_LOG_DEFAULT_FILTERS,view:next.view,search:next.search,employeeId:next.employeeId};
   }else{
    const panel=button.closest('.tt-log-filter-panel');
    if(!panel)return;
-   for(const key of ['period','status','location','department','sort','start','end'])next[key]=panel.querySelector('#tt-log-'+key)?.value||TT_LOG_DEFAULT_FILTERS[key];
+   // Dates live in the From–To controls beside the tabs, not in this panel.
+   for(const key of ['status','location','department','sort'])next[key]=panel.querySelector('#tt-log-'+key)?.value||TT_LOG_DEFAULT_FILTERS[key];
    saveTimeTrackerSortPreference('log',ttSortScope(),next.sort);
-   if(next.period==='custom'&&(!next.start||!next.end||next.start>next.end)){toast('Select a valid start and end date.',true);return;}
-   if(next.period!=='all')next.date='';
   }
   state.ttLogFilters=next;
   const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),ttLogFiltersSorted(next)).map(r=>r.id));
   state.ttLogSelectedIds=state.ttLogSelectedIds.filter(id=>visible.has(id));
   state.ttLogExpandedIds=[];
   render();
-  if(name==='tt-log-date-clear')root.querySelector('#tt-log-date')?.focus();
+  if(name==='tt-log-date-clear')root.querySelector('#tt-log-period')?.focus();
   else if(name!=='tt-log-view')root.querySelector('.tt-log-filter-trigger')?.focus();
   break;
  }
@@ -21217,22 +21237,30 @@ root.addEventListener('change',event=>{
    render();
   }
  }
- if(event.target.id==='tt-log-date'&&state.view==='board'&&state.tab==='attendance'&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ'){
-  const date=event.target.value;
-  if(date!==''&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
-  const next={...TT_LOG_DEFAULT_FILTERS,...state.ttLogFilters,date,period:'all',start:'',end:''};
-  if(next.view==='today')next.view='all';
+ // CP-TT-LOG-RANGE-01: quick pick or From–To dates beside the view tabs.
+ if(['tt-log-period','tt-log-from','tt-log-to'].includes(event.target.id)&&event.target.closest('.tt-log-range')&&
+    state.view==='board'&&state.tab==='attendance'&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ'){
+  const value=event.target.value,id=event.target.id;
+  if(id!=='tt-log-period'&&value!==''&&!/^\d{4}-\d{2}-\d{2}$/.test(value))return;
+  if(id==='tt-log-period'&&!TT_LOG_PERIODS.some(([key])=>key===value))return;
+  const current=timeTrackerLogRange(state.ttLogFilters);
+  const next={...TT_LOG_DEFAULT_FILTERS,...state.ttLogFilters,date:''};
+  if(id==='tt-log-period'){
+   if(value==='custom')return;
+   Object.assign(next,{period:value,start:'',end:''});
+  }else{
+   let start=id==='tt-log-from'?value:current.start,end=id==='tt-log-to'?value:current.end;
+   if(start&&end&&start>end)[start,end]=id==='tt-log-from'?[start,start]:[end,end];
+   Object.assign(next,{period:start||end?'custom':'all',start,end});
+  }
+  if(next.view==='today'&&(next.period!=='all'))next.view='all';
   state.ttLogFilters=next;
   const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),ttLogFiltersSorted(next)).map(r=>r.id));
   state.ttLogSelectedIds=state.ttLogSelectedIds.filter(id=>visible.has(id));
   state.ttLogExpandedIds=[];
   render();
-  root.querySelector('#tt-log-date')?.focus();
+  root.querySelector('#'+id)?.focus();
   return;
- }
- if(event.target.id==='tt-log-period'&&state.ttView==='log'&&!event.target.closest('[data-tt-react-log]')){
-  const range=event.target.closest('.tt-log-filter-panel')?.querySelector('.tt-log-custom-range');
-  if(range)range.hidden=event.target.value!=='custom';
  }
  if(event.target.id==='tt-report-period'&&
     state.ttView==='reports'&&['all','today','week','month','custom'].includes(event.target.value)){

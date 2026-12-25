@@ -5103,6 +5103,37 @@ html body #app#app .shell > .sidebar.aps-sidebar .aps-sidebar-app-toggle {
  display: contents;
 }
 
+/* CP-FT-UI-28: expanded-sidebar collapse arrow. A bare chevron, no box,
+   vertically centred on the logo row and styled like the application
+   arrows below it. The unlayered `top:30px` above used to win over the
+   layered `inset-block-start`, which pushed the arrow below the logo. */
+@layer signed-navigation {
+ @media (min-width: 811px) and (pointer: fine) {
+  html body #app#app .shell:not(.sidebar-user-collapsed) > [data-admin-rail] .sidebar-brand-wrap > .sidebar-layout-toggle {
+   top: 12px !important;
+   inset-block-start: 12px !important;
+   inset-inline-end: 10px !important;
+   right: 10px !important;
+   width: 28px !important;
+   height: 28px !important;
+   min-height: 28px !important;
+   border: 0 !important;
+   border-radius: 7px !important;
+   background: transparent !important;
+   box-shadow: none !important;
+   color: var(--rail-muted) !important;
+  }
+  html body #app#app .shell:not(.sidebar-user-collapsed) > [data-admin-rail] .sidebar-brand-wrap > .sidebar-layout-toggle:hover {
+   background: var(--rail-hover) !important;
+   color: var(--rail-ink) !important;
+  }
+  html body #app#app .shell:not(.sidebar-user-collapsed) > [data-admin-rail] .sidebar-brand-wrap > .sidebar-layout-toggle .sidebar-svg-icon {
+   width: 17px;
+   height: 17px;
+  }
+ }
+}
+
 /* frontend/workspace-ui.css */
 /* APSYNTRA workspace controls. Signed backend authorization, not styling,
    determines workspace visibility and lifecycle operation availability. */
@@ -38491,6 +38522,19 @@ html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell 
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-date-picker {display:flex;align-items:center;gap:8px;flex:none;padding:0 12px;margin-left:8px;border-left:1px solid var(--tt-log-line);font:600 13px Inter,system-ui,sans-serif;color:var(--tt-log-muted)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-date-picker input {height:34px;min-height:34px;width:148px;padding:0 8px;border:1px solid var(--tt-log-line);border-radius:8px;color:var(--tt-log-ink);background:var(--tt-log-bg);font:400 13px Inter,system-ui,sans-serif}
 html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-date-picker input {color-scheme:dark}
+/* CP-TT-LOG-RANGE-01: quick pick + From–To dates. */
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range {flex-wrap:wrap;row-gap:6px}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range input {width:136px}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range select {height:34px;min-height:34px;padding:0 28px 0 8px;border:1px solid var(--tt-log-line);border-radius:8px;color:var(--tt-log-ink);background-color:var(--tt-log-bg);font:400 13px Inter,system-ui,sans-serif}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range-dash {font-weight:400}
+html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range select {color-scheme:dark}
+@media (max-width: 640px) {
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range {flex:1 1 100%;min-width:0;flex-wrap:wrap;margin-inline-start:0;padding-inline:0;border-inline-start:0}
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range :is(select,input) {min-width:0;width:auto;padding-inline:6px}
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range select {flex:1 1 100%}
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range input {flex:1 1 0;max-width:calc(50% - 12px)}
+  #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-range > span:first-child {display:none}
+}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-date-clear {display:inline-flex;align-items:center;justify-content:center;min-height:34px;flex:none;align-self:center;padding:0 10px;border:0;background:transparent;color:var(--tt-log-accent);font-size:12px}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-work-plan {display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:16px}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-row-summary {height:44px;min-height:44px;grid-template-columns:minmax(0,13fr) minmax(0,24fr) minmax(0,15fr) minmax(0,15fr) minmax(0,11fr) minmax(0,10fr) minmax(0,9fr)}

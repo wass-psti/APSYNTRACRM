@@ -1,5 +1,6 @@
 import { build } from 'vite';
 import { resolve } from 'node:path';
+import {copyPortablePdfAssets} from './copy-portable-pdf-assets.mjs';
 await build({
  configFile:false,logLevel:'warn',base:'./',
  define:{'process.env.NODE_ENV':JSON.stringify('production')},
@@ -7,3 +8,5 @@ await build({
   outDir:resolve('frontend/board/inline/ui/generated'),emptyOutDir:true,minify:'oxc',target:'es2022',
   rolldownOptions:{output:{codeSplitting:false}}}
 });
+
+copyPortablePdfAssets(resolve('frontend/apps/Chatroom/ui/generated/pdfjs'));

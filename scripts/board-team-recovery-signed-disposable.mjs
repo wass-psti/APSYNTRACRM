@@ -1914,3 +1914,251 @@ try{
   }finally{await signed.context.close();}
  }
 }finally{await historyBrowser.close();}
+
+// M10C core: file-only comments, exact immutable bytes, image points and
+// ordinary signed Board access. Test users and Storage remain disposable.
+const fileCommentsLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10c.sql'));
+psql(await readFile(fileCommentsLedger?'supabase/migrations/'+fileCommentsLedger:'sql/candidates/cp-board-updates-10c.sql','utf8')+"\nNOTIFY pgrst,'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const {loadFileComments,mutateFileComment}=await import('../frontend/board/collaboration/board-file-comments.js');
+const annotationImage=await readFile('frontend/tests/fixtures/board-file-comments/qa.png'),annotationRequest=randomUUID(),annotationPath=boardId+'/'+itemId+'/update-'+annotationRequest+'-'+randomUUID();
+const annotationFile={storagePath:annotationPath,fileName:'m10c-qa-annotation.png',mimeType:'image/png',sizeBytes:annotationImage.length,sha256:digest(annotationImage)};
+await request('/storage/v1/object/work-board-files/'+annotationPath,{token:signs.owner.token,data:annotationImage,headers:{'Content-Type':'image/png','x-upsert':'false'}});
+const annotationId=(await registerItemWorkspaceFiles(owner,boardId,itemId,annotationRequest,[annotationFile]))[0].id;
+const readAnnotation=(actor)=>loadFileComments(actor,boardId,itemId,annotationId);
+const actAnnotation=(actor,id,action,data)=>mutateFileComment(actor,boardId,itemId,annotationId,id,action,data);
+assert.equal((await readAnnotation(viewer)).canComment,false);assert.equal((await readAnnotation(owner)).comments.length,0);
+const filePin=randomUUID(),pinData={body:'Reference pin QA',x:.735,y:.22};let annotationState=await actAnnotation(owner,filePin,'post',pinData);
+assert.equal(annotationState.comments.length,1);assert.equal(annotationState.comments[0].pin,1);assert.equal(annotationState.comments[0].x,.735);
+assert.deepEqual(await actAnnotation(owner,filePin,'post',pinData),annotationState);
+await assert.rejects(actAnnotation(owner,filePin,'post',{...pinData,body:'changed content'}),e=>e.code==='40001');
+await assert.rejects(actAnnotation(owner,randomUUID(),'post',{body:'Invalid point',x:1.2,y:.5}),e=>e.code==='22023');
+await assert.rejects(mutateFileComment(owner,boardId,itemId,m10bReceipt[0].id,randomUUID(),'post',pinData),e=>e.code==='22023');
+const fileReply=randomUUID();await actAnnotation(owner,fileReply,'reply',{id:filePin,body:'Signed reply QA'});
+await actAnnotation(owner,randomUUID(),'like',{id:filePin,desired:true});
+annotationState=await actAnnotation(owner,randomUUID(),'resolve',{id:filePin,desired:true});assert.equal(annotationState.comments.find(c=>c.id===filePin).resolved,true);
+annotationState=await readAnnotation(viewer);assert.equal(annotationState.comments.find(c=>c.id===filePin).resolved,true);assert.equal(annotationState.comments.find(c=>c.id===filePin).likes,1);assert.equal(annotationState.comments.find(c=>c.id===fileReply).parentId,filePin);
+await actAnnotation(owner,randomUUID(),'resolve',{id:filePin,desired:false});await actAnnotation(owner,randomUUID(),'edit',{id:filePin,body:'Edited reference pin',revision:1});
+await assert.rejects(actAnnotation(owner,randomUUID(),'edit',{id:filePin,body:'stale',revision:1}),e=>e.code==='40001');
+await assert.rejects(actAnnotation(viewer,randomUUID(),'post',pinData),e=>e.code==='42501');
+await assert.rejects(loadFileComments(owner,boardId,otherHistoryItem,annotationId),e=>e.code==='42501');
+assert.equal(sqlValue("SELECT has_table_privilege('authenticated','private.wm_board_file_comments_v1','SELECT');"),'f');
+assert.equal(sqlValue("SELECT has_function_privilege('anon','public.wm_board_file_comments_read_v1(uuid,uuid,uuid)','EXECUTE');"),'f');
+annotationState=await actAnnotation(owner,randomUUID(),'delete',{id:filePin,revision:2});assert.equal(annotationState.comments.length,0);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+annotationPath,{token:signs.viewer.token,raw:true})),annotationFile.sha256);
+console.log('BOARD_FILE_COMMENTS_SIGNED_SQL_PASS '+JSON.stringify({exactBytes:true,pin:true,reply:true,like:true,resolve:true,reopen:true,edit:true,delete:true,replay:true,conflict:true,viewerReadOnly:true,scopeDenied:true,privateTableDenied:true}));
+const fileCommentBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(fileCommentBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
+   await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});const button=modal.getByRole('button',{name:'Comment',exact:true});await button.waitFor();
+   await button.click();const newBody='M10C signed '+width+' '+theme;await modal.getByRole('textbox',{name:'Write image annotation'}).fill(newBody);const mutationResponse=page.waitForResponse(response=>response.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v1')&&response.request().method()==='POST');
+   await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await mutationResponse).ok(),'Signed file comment mutation must succeed');
+   // Wait for the persisted comment card, not the controlled draft textarea, which can already contain the same text before the network request.
+   const savedComment=modal.locator('.bu-file-comment-list .bu-file-comment-content p').filter({hasText:newBody});await savedComment.waitFor();assert.equal(await savedComment.count(),1);assert.equal(await savedComment.textContent(),newBody);
+   assert.equal(calls.filter(n=>n==='wm_board_file_comment_mutate_v1').length,1,'Exactly one signed file comment mutation');assert.equal(calls.filter(n=>n==='wm_board_file_comments_read_v1').length,1,'Exactly one signed read on initial preview');
+   assert.equal((await readAnnotation(owner)).comments.filter(c=>c.body===newBody&&c.parentId===null).length,1,'Signed backend must persist exactly one root comment');
+   await modal.getByRole('button',{name:'Close preview'}).click();await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();await savedComment.waitFor();assert.equal(await savedComment.count(),1);
+   assert.equal(calls.filter(n=>n==='wm_board_file_comments_read_v1').length,2);assert.ok(await modal.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1;}));
+   console.log('BOARD_FILE_COMMENTS_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,oneReadPerPreview:true,restored:true}));
+  }finally{await signed.context.close();}
+ }
+ const signed=await openSignedTeamBoard(fileCommentBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
+ try{const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});await modal.getByText('M10C signed 390 dark',{exact:true}).waitFor();assert.equal(await modal.getByRole('textbox',{name:'Write a file comment'}).count(),0);assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_COMMENTS_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
+}finally{await fileCommentBrowser.close();}
+
+// M10C.2: one canonical update/reply visible in both the file thread and the
+// item timeline. Use only this disposable signed owner/viewer/Storage fixture.
+const richFileCommentsLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10c2.sql'));
+psql(await readFile(richFileCommentsLedger?'supabase/migrations/'+richFileCommentsLedger:'sql/candidates/cp-board-updates-10c2.sql','utf8')+"\nNOTIFY pgrst,'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const {loadRichFileComments,mutateRichFileComment}=await import('../frontend/board/collaboration/board-file-comments.js');
+const richFileRead=actor=>loadRichFileComments(actor,boardId,itemId,annotationId);
+const richFileAct=(actor,id,action,data)=>mutateRichFileComment(actor,boardId,itemId,annotationId,id,action,data);
+const rootRequest10c2=randomUUID(),richText10c2='M10C2 canonical bold QA';
+const richDoc10c2=(text,mark)=>({version:1,document:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text,marks:[{type:mark}]}]}]}});
+const attachBody10c2=Buffer.from('Synthetic signed M10C2 attachment bytes');
+const attachPath10c2=boardId+'/'+itemId+'/update-'+rootRequest10c2+'-'+randomUUID();
+const attach10c2={storagePath:attachPath10c2,fileName:'m10c2-rich-qa.txt',mimeType:'text/plain',sizeBytes:attachBody10c2.length,sha256:digest(attachBody10c2)};
+await request('/storage/v1/object/work-board-files/'+attachPath10c2,{token:signs.owner.token,data:attachBody10c2,headers:{'Content-Type':'text/plain','x-upsert':'false'}});
+const richData10c2={body:richText10c2,x:.2,y:.3,richContent:richDoc10c2(richText10c2,'bold'),files:[attach10c2],mentions:[signs.viewer.id]};
+let rf=await richFileAct(owner,rootRequest10c2,'post',richData10c2);assert.equal(rf.richEnabled,true);
+let rr=rf.comments.find(c=>c.id===rootRequest10c2);assert.ok(rr?.updateId);const canonical10c2=rr.updateId;
+assert.deepEqual(rr.richContent,richData10c2.richContent);assert.equal(rr.mentions[0].id,signs.viewer.id);assert.equal(rr.attachments.length,1);
+assert.deepEqual(await richFileAct(owner,rootRequest10c2,'post',richData10c2),rf);
+await assert.rejects(richFileAct(owner,rootRequest10c2,'post',{...richData10c2,x:.22}),e=>e.code==='40001');
+await assert.rejects(richFileAct(viewer,randomUUID(),'post',richData10c2),e=>e.code==='42501');
+assert.equal(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(rootRequest10c2)+";"),'1');
+assert.equal(sqlValue("SELECT count(*) FROM public.work_board_item_files WHERE storage_path="+quote(attachPath10c2)+";"),'1');
+assert.equal(sqlValue("SELECT count(*) FROM private.wm_board_update_mentions_v1 WHERE update_id="+canonical10c2+" AND recipient_id="+uuid(signs.viewer.id)+";"),'1');
+const notification10c2=sqlValue("SELECT id FROM private.wm_board_update_mentions_v1 WHERE update_id="+canonical10c2+" AND recipient_id="+uuid(signs.viewer.id)+";");
+const notificationTarget10c2=await request('/rest/v1/rpc/wm_board_update_mention_target_v2',{token:signs.viewer.token,data:{p_board_id:boardId,p_item_id:itemId,p_update_id:canonical10c2,p_notification_id:notification10c2}});assert.deepEqual(notificationTarget10c2.fileAnnotation,{fileId:annotationId,commentId:rootRequest10c2,fileName:annotationFile.fileName});
+const normalPage10c2=await request('/rest/v1/rpc/wm_board_item_updates_page_v6',{token:signs.viewer.token,data:{p_board_id:boardId,p_item_id:itemId,p_before_at:null,p_before_id:null,p_saved_only:false}});
+assert.equal(normalPage10c2.updates.filter(u=>u.id===canonical10c2).length,1);assert.deepEqual(normalPage10c2.updates.find(u=>u.id===canonical10c2).richContent,richData10c2.richContent);assert.equal(normalPage10c2.updates.find(u=>u.id===canonical10c2).fileAnnotation.commentId,rootRequest10c2);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+attachPath10c2,{token:signs.viewer.token,raw:true})),attach10c2.sha256);
+const replyRequest10c2=randomUUID(),replyText10c2='M10C2 italic QA reply';
+const replyData10c2={id:rootRequest10c2,body:replyText10c2,richContent:richDoc10c2(replyText10c2,'italic'),files:[],mentions:[signs.viewer.id]};
+rf=await richFileAct(owner,replyRequest10c2,'reply',replyData10c2);const linkedReply10c2=rf.comments.find(c=>c.body===replyText10c2);assert.equal(linkedReply10c2.parentId,rootRequest10c2);assert.deepEqual(linkedReply10c2.richContent,replyData10c2.richContent);
+assert.deepEqual(await richFileAct(owner,replyRequest10c2,'reply',replyData10c2),rf);
+const normalThread10c2=await request('/rest/v1/rpc/wm_board_update_thread_page_v3',{token:signs.viewer.token,data:{p_board_id:boardId,p_item_id:itemId,p_update_id:canonical10c2,p_after_at:null,p_after_id:null}});
+assert.equal(normalThread10c2.replies.filter(r=>r.id===linkedReply10c2.id).length,1);
+rf=await richFileAct(owner,randomUUID(),'like',{id:rootRequest10c2,desired:true});assert.equal(rf.comments.find(c=>c.id===rootRequest10c2).likes,1);
+rf=await richFileAct(owner,randomUUID(),'resolve',{id:rootRequest10c2,desired:true});assert.equal(rf.comments.find(c=>c.id===rootRequest10c2).resolved,true);
+await assert.rejects(actAnnotation(owner,randomUUID(),'edit',{id:rootRequest10c2,body:'Old client',revision:1}),e=>e.code==='40001');
+const editText10c2='M10C2 edited canonical rich';rr=rf.comments.find(c=>c.id===rootRequest10c2);
+rf=await richFileAct(owner,randomUUID(),'edit',{id:rr.id,revision:rr.revision,updatedAt:rr.updatedAt,body:editText10c2,richContent:richDoc10c2(editText10c2,'bold'),files:[],mentions:[]});
+assert.equal(rf.comments.find(c=>c.id===rootRequest10c2).body,editText10c2);
+await assert.rejects(richFileAct(owner,randomUUID(),'edit',{id:rr.id,revision:rr.revision,updatedAt:rr.updatedAt,body:'Stale edit',richContent:null,files:[],mentions:[]}),e=>e.code==='40001');
+rf=await richFileAct(owner,randomUUID(),'edit',{id:linkedReply10c2.id,revision:linkedReply10c2.revision,body:'Edited rich reply',richContent:richDoc10c2('Edited rich reply','italic'),files:[],mentions:[]});assert.equal(rf.comments.find(c=>c.id===linkedReply10c2.id).body,'Edited rich reply');
+assert.equal((await richFileRead(viewer)).comments.find(c=>c.id===rootRequest10c2).updateId,canonical10c2);
+assert.equal((await richFileRead(viewer)).canComment,false);
+await assert.rejects(loadRichFileComments(owner,boardId,otherHistoryItem,annotationId),e=>e.code==='42501');
+assert.equal(sqlValue("SELECT has_table_privilege('authenticated','private.wm_board_file_comment_requests_v2','SELECT');"),'f');
+assert.equal(sqlValue("SELECT has_function_privilege('anon','public.wm_board_file_comments_read_v2(uuid,uuid,uuid)','EXECUTE');"),'f');
+console.log('BOARD_FILE_RICH_COMMENTS_SIGNED_SQL_PASS '+JSON.stringify({oneRoot:true,sharedUpdate:true,oneReply:true,exactBytes:true,mention:true,rich:true,revisionConflict:true,viewerReadOnly:true,legacyPreserved:true}));
+const richFileBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(richFileBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
+   await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});
+   await modal.getByRole('button',{name:'Comment',exact:true}).click();await modal.getByRole('button',{name:'Format file comment'}).click();
+   const editor=modal.getByRole('textbox',{name:'Write a formatted update'});await editor.waitFor();const title='M10C2 browser '+width+' '+theme;await editor.pressSequentially(title);await editor.press('Control+a');await modal.getByRole('button',{name:'Bold',exact:true}).click();
+   const filename='m10c2-'+width+'-'+theme+'.txt',bytes=Buffer.from('M10C2 signed browser '+width+' '+theme);
+   await modal.getByLabel('Choose file comment attachments',{exact:true}).setInputFiles({name:filename,mimeType:'text/plain',buffer:bytes});
+   await modal.getByRole('button',{name:'Mention',exact:true}).click();await modal.getByRole('button',{name:'@Fixture Viewer',exact:true}).click();
+   const response=page.waitForResponse(res=>res.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v2')&&res.request().method()==='POST');
+   await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await response).ok());
+   const card=modal.locator('.bu-file-thread').filter({has:page.locator('.bu-rich-content strong').filter({hasText:title})});
+   await card.waitFor();await card.getByLabel('Mentioned people').getByText('@Fixture Viewer',{exact:true}).waitFor();
+   assert.ok(await card.evaluate(e=>e.scrollHeight<=e.clientHeight+1),'File comment card must not clip its attachment control');
+   const [download]=await Promise.all([page.waitForEvent('download'),card.getByRole('button',{name:'Download '+filename}).click()]);assert.deepEqual(await readFile(await download.path()),bytes);
+   assert.equal(calls.filter(n=>n==='wm_board_file_comment_mutate_v2').length,1);assert.equal(calls.filter(n=>n==='wm_board_file_comments_read_v2').length,1);
+   assert.equal((await richFileRead(owner)).comments.filter(c=>c.body===title&&c.parentId===null).length,1);
+   await modal.getByRole('button',{name:'Close preview'}).click();await drawer.getByRole('button',{name:/^Updates(?! view options)/}).click();await drawer.locator('.bu-card .bu-rich-content strong').filter({hasText:title}).waitFor();
+   const itemCard=drawer.locator('.bu-card').filter({has:page.locator('.bu-rich-content strong').filter({hasText:title})});await itemCard.getByRole('button',{name:'Open annotated file: '+annotationFile.fileName,exact:true}).click();await modal.locator('.bu-file-thread.is-active .bu-rich-content strong').filter({hasText:title}).waitFor();
+   await modal.getByRole('button',{name:'Close preview'}).click();assert.ok(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1));console.log('BOARD_FILE_RICH_COMMENTS_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,oneRead:true,exactBytes:true,sharedItemUpdate:true}));
+  }finally{await signed.context.close();}
+ }
+ const linkViewer=await openSignedTeamBoard(richFileBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390,initialUpdateHash:'#/boards/'+boardId+'/items?updateItem='+itemId+'&update='+canonical10c2});
+ try{const {page}=linkViewer;const modal=page.getByRole('dialog',{name:'File preview'});await modal.locator('.bu-file-thread.is-active .bu-rich-content strong').filter({hasText:editText10c2}).waitFor();assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_RICH_COMMENTS_DEEP_LINK_VIEWER_PASS');}finally{await linkViewer.context.close();}
+}finally{await richFileBrowser.close();}
+
+// M10D: existing canonical root carries precise frame time; video bytes remain untouched.
+const videoLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10d_video.sql'));
+psql(await readFile(videoLedger?'supabase/migrations/'+videoLedger:'sql/candidates/cp-board-updates-10d-video.sql','utf8')+"\nNOTIFY pgrst,'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const videoBytes=await readFile('frontend/tests/fixtures/board-file-comments/qa.webm'),videoRequest=randomUUID();
+const videoPath=boardId+'/'+itemId+'/update-'+videoRequest+'-'+randomUUID();
+const videoFile={storagePath:videoPath,fileName:'m10d-qa-video.webm',mimeType:'video/webm',sizeBytes:videoBytes.length,sha256:digest(videoBytes)};
+await request('/storage/v1/object/work-board-files/'+videoPath,{token:signs.owner.token,data:videoBytes,headers:{'Content-Type':'video/webm','x-upsert':'false'}});
+const videoId=(await registerItemWorkspaceFiles(owner,boardId,itemId,videoRequest,[videoFile]))[0].id;
+const videoRead=actor=>loadRichFileComments(actor,boardId,itemId,videoId);
+const videoAct=(actor,id,data,action='post')=>mutateRichFileComment(actor,boardId,itemId,videoId,id,action,data);
+const videoPinId=randomUUID(),videoData={body:'Timed QA root',x:.31,y:.62,timestampMs:4000,richContent:richDoc10c2('Timed QA root','bold'),files:[],mentions:[]};
+let vs=await videoAct(owner,videoPinId,videoData);assert.equal(vs.videoAnnotations,true);
+const videoRoot=vs.comments.find(c=>c.id===videoPinId);assert.equal(videoRoot.timestampMs,4000);assert.equal(videoRoot.pin,1);assert.equal(videoRoot.x,.31);assert.ok(videoRoot.updateId);
+assert.deepEqual(await videoAct(owner,videoPinId,videoData),vs);
+await assert.rejects(videoAct(owner,videoPinId,{...videoData,timestampMs:4001}),e=>e.code==='40001');
+for(const bad of [{...videoData,timestampMs:-1},{...videoData,timestampMs:4.5},{...videoData,timestampMs:604800001},{...videoData,x:2},{...videoData,timestampMs:null}])await assert.rejects(videoAct(owner,randomUUID(),bad),e=>e.code==='22023');
+await assert.rejects(richFileAct(owner,randomUUID(),'post',videoData),e=>e.code==='22023');
+await assert.rejects(videoAct(viewer,randomUUID(),videoData),e=>e.code==='42501');
+const videoReply=randomUUID();vs=await videoAct(owner,videoReply,{id:videoPinId,body:'Timed rich reply',richContent:richDoc10c2('Timed rich reply','italic'),files:[],mentions:[]},'reply');
+const savedVideoReply=vs.comments.find(c=>c.body==='Timed rich reply'&&c.parentId===videoPinId);assert.ok(savedVideoReply?.id);assert.equal(savedVideoReply.updateId,videoRoot.updateId);assert.deepEqual(savedVideoReply.richContent,richDoc10c2('Timed rich reply','italic'));
+assert.deepEqual(await videoAct(owner,videoReply,{id:videoPinId,body:'Timed rich reply',richContent:richDoc10c2('Timed rich reply','italic'),files:[],mentions:[]},'reply'),vs);
+assert.equal((await videoRead(viewer)).comments.filter(c=>c.id===savedVideoReply.id&&c.parentId===videoPinId).length,1);
+assert.equal((await videoRead(viewer)).comments.find(c=>c.id===videoPinId).timestampMs,4000);
+assert.equal(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(videoPinId)+";"),'1');
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+videoPath,{token:signs.viewer.token,raw:true})),videoFile.sha256);
+console.log('BOARD_FILE_VIDEO_SIGNED_SQL_PASS '+JSON.stringify({oneRoot:true,exactBytes:true,exactTimestamp:true,replay:true,conflict:true,viewerDenied:true,richReply:true}));
+const videoBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(videoBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+   await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(videoFile.fileName);
+   await drawer.getByRole('button',{name:'Preview '+videoFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'}),seek=modal.getByRole('slider',{name:'Seek video'});
+   await modal.getByRole('button',{name:'Comment',exact:true}).waitFor();
+   await modal.getByRole('button',{name:'Seek to 00:04'}).first().click();await page.waitForFunction(()=>Math.abs(document.querySelector('.bu-file-annotation-video video').currentTime-4)<.1);
+   await seek.fill('2000');await page.waitForFunction(()=>Math.abs(document.querySelector('.bu-file-annotation-video video').currentTime-2)<.1);
+   await modal.getByRole('button',{name:'Comment',exact:true}).click();const body='M10D signed timed '+width+' '+theme;
+   await modal.getByRole('textbox',{name:'Write video annotation'}).fill(body);const response=page.waitForResponse(res=>res.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v2')&&res.request().method()==='POST');
+   let writes=0;page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v2'))writes++;});
+   await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await response).ok());
+   const row=modal.locator('.bu-file-thread').filter({hasText:body});await row.waitFor();assert.equal(writes,1);
+   const data=(await videoRead(owner)).comments.find(c=>c.body===body);assert.equal(data.timestampMs,2000);assert.ok(data.updateId);
+   await modal.getByRole('button',{name:'Close preview'}).click();await drawer.getByRole('button',{name:/^Updates(?! view options)/}).click();
+   const itemCard=drawer.locator('.bu-card').filter({hasText:body});await itemCard.getByRole('button',{name:'Open annotated file: '+videoFile.fileName,exact:true}).click();
+   await modal.locator('.bu-file-thread.is-active').filter({hasText:body}).waitFor();
+   await page.waitForFunction(()=>Math.abs(document.querySelector('.bu-file-annotation-video video').currentTime-2)<.1);
+   console.log('BOARD_FILE_VIDEO_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,exactFrame:true,canonicalLink:true}));
+  }finally{await signed.context.close();}
+ }
+ const signed=await openSignedTeamBoard(videoBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390,initialUpdateHash:'#/boards/'+boardId+'/items?updateItem='+itemId+'&update='+videoRoot.updateId});
+ try{const modal=signed.page.getByRole('dialog',{name:'File preview'});await modal.locator('.bu-file-thread.is-active').filter({hasText:'Timed QA root'}).waitFor();await signed.page.waitForFunction(()=>Math.abs(document.querySelector('.bu-file-annotation-video video').currentTime-4)<.1);assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_VIDEO_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
+}finally{await videoBrowser.close();}
+
+// M10D PDF: page-specific pins reuse the canonical update and signed original file.
+const pdfLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10d_pdf.sql'));
+psql(await readFile(pdfLedger?'supabase/migrations/'+pdfLedger:'sql/candidates/cp-board-updates-10d-pdf.sql','utf8')+"\nNOTIFY pgrst,'reload schema';");
+await new Promise(resolve=>setTimeout(resolve,500));
+const pdfBytes=await readFile('frontend/tests/fixtures/board-file-comments/qa.pdf'),pdfRequest=randomUUID();
+const pdfPath=boardId+'/'+itemId+'/update-'+pdfRequest+'-'+randomUUID();
+const pdfFile={storagePath:pdfPath,fileName:'m10d-qa-pdf.pdf',mimeType:'application/pdf',sizeBytes:pdfBytes.length,sha256:digest(pdfBytes)};
+await request('/storage/v1/object/work-board-files/'+pdfPath,{token:signs.owner.token,data:pdfBytes,headers:{'Content-Type':'application/pdf','x-upsert':'false'}});
+const pdfId=(await registerItemWorkspaceFiles(owner,boardId,itemId,pdfRequest,[pdfFile]))[0].id;
+const pdfRead=actor=>loadRichFileComments(actor,boardId,itemId,pdfId);
+const pdfAct=(actor,id,data,action='post')=>mutateRichFileComment(actor,boardId,itemId,pdfId,id,action,data);
+const pdfPinId=randomUUID(),pdfData={body:'PDF QA root page two',x:.31,y:.20,pageNumber:2,richContent:richDoc10c2('PDF QA root page two','bold'),files:[],mentions:[]};
+let ps=await pdfAct(owner,pdfPinId,pdfData);assert.equal(ps.pdfAnnotations,true);
+const pdfRoot=ps.comments.find(c=>c.id===pdfPinId);assert.equal(pdfRoot.pageNumber,2);assert.equal(pdfRoot.pin,1);assert.equal(pdfRoot.x,.31);assert.ok(pdfRoot.updateId);
+assert.deepEqual(await pdfAct(owner,pdfPinId,pdfData),ps);
+await assert.rejects(pdfAct(owner,pdfPinId,{...pdfData,pageNumber:1}),e=>e.code==='40001');
+for(const bad of [{...pdfData,pageNumber:0},{...pdfData,pageNumber:1.5},{...pdfData,pageNumber:1000001},{...pdfData,pageNumber:null},{...pdfData,x:2},{...pdfData,timestampMs:1}])await assert.rejects(pdfAct(owner,randomUUID(),bad),e=>e.code==='22023');
+await assert.rejects(richFileAct(owner,randomUUID(),'post',pdfData),e=>e.code==='22023');
+await assert.rejects(videoAct(owner,randomUUID(),pdfData),e=>e.code==='22023');
+await assert.rejects(pdfAct(viewer,randomUUID(),pdfData),e=>e.code==='42501');
+const pdfReply=randomUUID(),pdfReplyData={id:pdfPinId,body:'PDF rich reply',richContent:richDoc10c2('PDF rich reply','italic'),files:[],mentions:[]};
+ps=await pdfAct(owner,pdfReply,pdfReplyData,'reply');
+const savedPdfReply=ps.comments.find(c=>c.body==='PDF rich reply'&&c.parentId===pdfPinId);assert.ok(savedPdfReply?.id);assert.equal(savedPdfReply.updateId,pdfRoot.updateId);assert.deepEqual(savedPdfReply.richContent,pdfReplyData.richContent);
+assert.deepEqual(await pdfAct(owner,pdfReply,pdfReplyData,'reply'),ps);
+assert.equal((await pdfRead(viewer)).comments.find(c=>c.id===pdfPinId).pageNumber,2);
+assert.equal((await pdfRead(viewer)).comments.filter(c=>c.id===savedPdfReply.id).length,1);
+assert.equal((await videoRead(viewer)).comments.find(c=>c.id===videoPinId).timestampMs,4000);
+assert.equal(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(pdfPinId)+";"),'1');
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+pdfPath,{token:signs.viewer.token,raw:true})),pdfFile.sha256);
+console.log('BOARD_FILE_PDF_SIGNED_SQL_PASS '+JSON.stringify({oneRoot:true,exactBytes:true,exactPage:true,replay:true,conflict:true,viewerDenied:true,richReply:true,videoPreserved:true}));
+const pdfBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(pdfBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+   await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(pdfFile.fileName);
+   await drawer.getByRole('button',{name:'Preview '+pdfFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});
+   await modal.locator('canvas[data-rendered-page="1"]').waitFor({timeout:35000});
+   await modal.getByRole('button',{name:'Go to PDF page 2'}).first().click();const pageTwo=modal.locator('canvas[data-rendered-page="2"]');await pageTwo.waitFor();
+   const originalPin=modal.getByRole('button',{name:'Annotation 1',exact:true});await originalPin.waitFor();
+   await modal.getByRole('button',{name:'Zoom in PDF'}).click();await originalPin.waitFor();
+   await modal.getByRole('button',{name:'Previous PDF page'}).click();await modal.locator('canvas[data-rendered-page="1"]').waitFor();assert.equal(await originalPin.count(),0);
+   await modal.getByRole('button',{name:'Comment',exact:true}).click();const body='M10D signed PDF '+width+' '+theme;
+   await modal.getByRole('textbox',{name:'Write PDF annotation'}).fill(body);const response=page.waitForResponse(res=>res.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v2')&&res.request().method()==='POST');
+   let writes=0;page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v2'))writes++;});
+   await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await response).ok());
+   const row=modal.locator('.bu-file-thread').filter({hasText:body});await row.waitFor();assert.equal(writes,1);
+   const saved=(await pdfRead(owner)).comments.find(c=>c.body===body);assert.equal(saved.pageNumber,1);assert.ok(saved.updateId);
+   await modal.getByRole('button',{name:'Close preview'}).click();await drawer.getByRole('button',{name:/^Updates(?! view options)/}).click();
+   const itemCard=drawer.locator('.bu-card').filter({hasText:body});await itemCard.getByRole('button',{name:'Open annotated file: '+pdfFile.fileName,exact:true}).click();
+   await modal.locator('.bu-file-thread.is-active').filter({hasText:body}).waitFor();await modal.locator('canvas[data-rendered-page="1"]').waitFor({timeout:35000});
+   console.log('BOARD_FILE_PDF_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,exactPage:true,zoomStable:true,canonicalLink:true}));
+  }finally{await signed.context.close();}
+ }
+ const signed=await openSignedTeamBoard(pdfBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390,initialUpdateHash:'#/boards/'+boardId+'/items?updateItem='+itemId+'&update='+pdfRoot.updateId});
+ try{const modal=signed.page.getByRole('dialog',{name:'File preview'});await modal.locator('.bu-file-thread.is-active').filter({hasText:'PDF QA root page two'}).waitFor();await modal.locator('canvas[data-rendered-page="2"]').waitFor({timeout:35000});assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_PDF_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
+}finally{await pdfBrowser.close();}

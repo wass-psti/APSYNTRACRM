@@ -8,7 +8,7 @@ const origin='http://localhost';
 const root=origin+'/APSYNTRACRM/';
 const proxy=origin+'/__boards_fixture_api';
 const mime={
- '.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8',
+ '.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.mjs':'text/javascript;charset=utf-8',
  '.css':'text/css;charset=utf-8','.json':'application/json','.svg':'image/svg+xml',
  '.webp':'image/webp','.png':'image/png'
 };

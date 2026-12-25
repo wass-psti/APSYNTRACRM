@@ -160,7 +160,7 @@ function directory01(title,list,live=false,now=Date.now()){
 }
 
 /** Shift Handover layout (reference design): shift bar, coverage notice, on-shift roster, directory, flagged tickets. */
-export function renderShiftHandover01({roster,attendance=null,attendanceError='',shift,flaggedCount,flaggedHtml,queueHref,now=Date.now()}){
+export function renderShiftHandover01({roster,attendance=null,attendanceError='',shift,flaggedCount,flaggedHtml,queueHref,now=Date.now(),currentUserId=''}){
  const {l1,l2,callCenter}=engineers01(roster.members);
  const live=!!attendance;
  const members=live?attendance.members:[];
@@ -178,7 +178,7 @@ export function renderShiftHandover01({roster,attendance=null,attendanceError=''
   <p class="ft-handover01-notice"><strong>No night shift coverage.</strong> Tickets resume next Shift A (06:00 – 18:00).</p>
   ${source}
   <div class="ft-handover01-grid">
-   <section class="panel ft-handover01-onshift"><header><h2>On Shift Now</h2><span class="ft-shift-active">${live?`${onShiftCount} available`:'Status unknown'}</span></header>${onShift}</section>
+   <section class="panel ft-handover01-onshift"><header><h2>On Shift Now</h2><span class="ft-shift-head-tools">${roster.canManage?`<button type="button" class="secondary ft-handover-manage" data-handover-manage>${icon47('user-cog')}Add / reassign / remove</button>`:''}<span class="ft-shift-active">${live?`${onShiftCount} available`:'Status unknown'}</span></span></header>${onShift}</section>
    <aside class="panel ft-handover01-directory"><h2>${live?'Team':'All Engineers'}</h2>${directory}</aside>
   </div>
   <section class="ft-handover01-flagged"><h2>Flagged for Handover <span class="ft-shift-count-badge">${Number(flaggedCount)||0}</span></h2>
@@ -224,4 +224,50 @@ export function renderRoleConfiguration01(roster,actorId,{filter='all',search=''
    <p class="muted">Members come from this APSYNTRA CRM workspace. Changes apply immediately and are recorded in Audit Logs. System Admins Lex and Lucky are protected.</p>
    <div class="table-wrap"><table class="ft-roles01-table"><thead><tr><th>Member</th><th>FuelTrans access</th><th>Role</th></tr></thead><tbody>${visible.map(row).join('')}<tr data-role-empty${visible.length?' hidden':''}><td colspan="3" class="empty">No members match this filter.</td></tr></tbody></table></div></div>
  </section>`;
+}
+
+/* CP-FT-UI-28: Shift Handover role manager (FuelTrans admins with CRM manage access).
+   Add any active workspace member as L1 / L2 / Call Center, reassign, or remove from
+   Shift Handover (role becomes the general internal "fueltrans" role, so FuelTrans
+   access stays). System Admins always stay listed and cannot be changed here.
+   Availability keeps coming from TimeTracker: this only changes who is listed. */
+export const HANDOVER_ROLES28=Object.freeze([['global_l1_support','L1 Support'],['local_l2_support','L2 Escalation'],['call_center_specialist','Call Center']]);
+export const HANDOVER_REMOVED_ROLE28='fueltrans';
+export function handoverManageable28(member,currentUserId){
+ return Boolean(member)&&!member.protected&&!member.clientManaged&&member.role!=='admin'&&member.userId!==currentUserId;
+}
+export function renderHandoverRoleManager28(roster,currentUserId){
+ if(!roster?.canManage)return '';
+ const byName=(a,b)=>a.name.localeCompare(b.name);
+ const label=role=>(HANDOVER_ROLES28.find(r=>r[0]===role)||[])[1];
+ const onHandover=m=>m.enabled&&HANDOVER_ROLES28.some(r=>r[0]===m.role);
+ const candidates=roster.members.filter(m=>handoverManageable28(m,currentUserId)).sort(byName);
+ const listed=roster.members.filter(onHandover).sort(byName);
+ const admins=roster.members.filter(m=>m.enabled&&m.role==='admin').sort(byName);
+ const roleOptions=current=>HANDOVER_ROLES28.map(([v,t])=>`<option value="${v}" ${v===current?'selected':''}>${t}</option>`).join('');
+ const row=m=>{
+  const editable=handoverManageable28(m,currentUserId);
+  return `<li class="ft-hrm-row" data-hrm-user="${esc(m.userId)}">${avatar01(m,'sm')}<span class="ft-hrm-name"><strong>${esc(m.name)}</strong><small>${esc(label(m.role)||'')}</small></span>
+   ${editable?`<label class="ft-hrm-inline"><span class="ft-visually-hidden">Role for ${esc(m.name)}</span><select data-hrm-reassign="${esc(m.userId)}">${roleOptions(m.role)}</select></label>
+   <button type="button" class="secondary ft-hrm-remove" data-hrm-remove="${esc(m.userId)}">${icon47('user-minus')}Remove</button>`:'<small class="muted">Managed elsewhere</small>'}</li>`;
+ };
+ return `<dialog class="ft-hrm" id="ft-handover-roles" aria-labelledby="ft-hrm-title">
+  <div class="ft-hrm-inner">
+   <header><div><h2 id="ft-hrm-title">Shift Handover roles</h2><p class="muted">Changes apply immediately. Available / Not clocked in still comes from each person's TimeTracker log.</p></div>
+    <button type="button" class="ft-hrm-close" data-hrm-close aria-label="Close">${icon47('x')}</button></header>
+   <form class="ft-hrm-add" data-hrm-add>
+    <h3>Add or reassign an employee</h3>
+    <div class="ft-hrm-add-row">
+     <label><span>Employee</span><select name="userId" required><option value="">Choose a workspace member…</option>${candidates.map(m=>`<option value="${esc(m.userId)}">${esc(m.name)}${m.enabled&&m.role?` — ${esc(label(m.role)||roleLabel01(m.role))}`:' — not in FuelTrans'}</option>`).join('')}</select></label>
+     <label><span>Role</span><select name="role" required>${roleOptions('local_l2_support')}</select></label>
+     <button type="submit">${icon47('user-plus')}Assign</button>
+    </div>
+   </form>
+   <h3>On Shift Handover (${listed.length})</h3>
+   ${listed.length?`<ul class="ft-hrm-list">${listed.map(row).join('')}</ul>`:'<p class="muted">Nobody is assigned yet.</p>'}
+   <h3>System Admins (always shown)</h3>
+   <ul class="ft-hrm-list">${admins.map(m=>`<li class="ft-hrm-row">${avatar01(m,'sm')}<span class="ft-hrm-name"><strong>${esc(m.name)}</strong><small>System Admin</small></span></li>`).join('')}</ul>
+   <p class="ft-hrm-feedback" role="status" data-hrm-feedback></p>
+  </div>
+ </dialog>`;
 }
