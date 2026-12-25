@@ -39,13 +39,23 @@ INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,o
   'clockIn',jsonb_build_object('timestamp',start_at),'clockOut',jsonb_build_object('timestamp',start_at+interval '12 hours')) ORDER BY id)
   || '[{"id":"bad","ownerId":"cloud:invalid","clockIn":{"timestamp":"not a timestamp"}},{"id":"missing"},{"id":"bad-record","clockIn":{"timestamp":"invalid"}}]'::jsonb
  )::text FROM public.tt_timeout_seed;
+UPDATE public.module_state_entries e SET value=jsonb_set(value::jsonb,'{records}',
+ (value::jsonb->'records')||(
+ SELECT jsonb_build_array(
+  jsonb_build_object('id',id::text,'ownerId','cloud:'||actor_id::text,'clockIn',jsonb_build_object('timestamp',start_at),
+   'clockOut',jsonb_build_object('timestamp',start_at+interval '12 hours')),
+  jsonb_build_object('id',md5('second-record'||id)::uuid::text,'ownerId','cloud:'||actor_id::text,
+   'clockIn',jsonb_build_object('timestamp',start_at+interval '1 hour'),'clockOut',jsonb_build_object('timestamp',start_at+interval '12 hours')),
+  jsonb_build_object('id','bad-owner-clock','ownerId','cloud:'||actor_id::text,'clockIn',jsonb_build_object('timestamp','invalid'))
+ ) FROM public.tt_timeout_seed WHERE extract(day from day)=28 AND actor_id=md5('actor1')::uuid ORDER BY day LIMIT 1
+ ))::text;
 INSERT INTO public.timetracker_ot_requests(id,workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,submitted_at,submission_source,
  ot_policy,decided_by,decided_at,attendance_record_id,attendance_clock_in_at,interval_start_at,interval_end_at)
  SELECT md5('request'||id)::uuid,'11111111-1111-1111-1111-111111111111',actor_id,day,120,'Synthetic OT',
  CASE extract(day from day)::integer%4 WHEN 0 THEN 'Approved' WHEN 1 THEN 'Rejected' WHEN 2 THEN 'Withdrawn' ELSE 'Submitted' END,
  actor_id,start_at+make_interval(secs=>('x'||substr(md5(actor_id::text),1,4))::bit(16)::int),CASE WHEN extract(day from day)::integer%3=0 THEN 'manual_admin' ELSE 'employee' END,
  'duration-v1',md5('actor1')::uuid,start_at+interval '13 hours',id,start_at,start_at+interval '10 hours',start_at+interval '12 hours'
- FROM public.tt_timeout_seed WHERE extract(day from day)::integer%15=0;
+ FROM public.tt_timeout_seed WHERE extract(day from day)::integer%7=0;
 -- second allocation for the same attendance and an approved row with no matching record
 INSERT INTO public.timetracker_ot_requests(id,workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,submitted_at,submission_source,
  ot_policy,decided_by,decided_at,attendance_record_id,attendance_clock_in_at,interval_start_at,interval_end_at)
@@ -80,6 +90,18 @@ BEGIN
     (old_result-'rows') IS NOT DISTINCT FROM (new_result-'rows'),
     (SELECT jsonb_agg(x ORDER BY x->>'id') FROM jsonb_array_elements(old_result->'rows') x)
       IS NOT DISTINCT FROM (SELECT jsonb_agg(x ORDER BY x->>'id') FROM jsonb_array_elements(new_result->'rows') x);
+  END IF;
+  IF a.role='System Admin' THEN
+   IF (SELECT count(*) FROM jsonb_array_elements(new_result->'rows') x WHERE x->>'status'='Approved'
+    AND jsonb_typeof(x->'attendanceCredit')='object') < 10 THEN RAISE EXCEPTION 'Approved attendance credit coverage missing'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(new_result->'rows') x WHERE x->>'status'='Approved' AND x->>'attendanceFound'='true'
+    AND jsonb_typeof(x->'attendanceCredit')='null') THEN RAISE EXCEPTION 'Duplicate attendance credit rejection not covered'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(new_result->'rows') x WHERE x->>'status'='Approved'
+    AND x->>'durationMinutes'='60' AND x#>>'{attendanceCredit,payableMinutes}'='0') THEN
+    RAISE EXCEPTION 'Cumulative exact-credit allocation not covered'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(new_result->'rows') x WHERE x->>'status'='Approved'
+    AND x->>'attendanceFound'='false') THEN RAISE EXCEPTION 'Missing attendance coverage not exercised'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(new_result->'rows') x WHERE x->>'status'='Rejected') THEN RAISE EXCEPTION 'Rejected OT not covered'; END IF;
   END IF;
   IF NOT (candidate_ms < baseline_ms * 0.5 AND candidate_ms < 3000) THEN
    RAISE EXCEPTION 'Latency regression for %: baseline %. candidate %.',a.role,baseline_ms,candidate_ms;
