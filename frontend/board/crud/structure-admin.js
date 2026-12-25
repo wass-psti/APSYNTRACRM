@@ -236,6 +236,9 @@ export class BoardStructureClient{
    });
   }catch(error){
    const status=Number(error?.status);
+   // Explicit PostgreSQL transaction rejections are not lost receipts.
+   // Preserve the recovery/CAS message instead of reporting a possible commit.
+   if(['55000','40001'].includes(error?.code))throw error;
    if(!Number.isInteger(status)||status<400||status>=500)uncertain();
    throw error;
   }
