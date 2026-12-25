@@ -1037,6 +1037,7 @@ try {
       "OT",
       "Total",
       "Status",
+      "Holiday",
     ],
   );
   assert.match(
@@ -1074,7 +1075,7 @@ try {
       bodySize: getComputedStyle(cells[2]).fontSize,
     };
   });
-  assert.ok(logGeometry.deltas.every((delta) => delta <= 2));
+  assert.ok(logGeometry.deltas.every((delta) => delta <= 2), JSON.stringify(logGeometry.deltas));
   assert.equal(logGeometry.clockSize, logGeometry.bodySize);
   await page.evaluate(async () => {
     const { startSearchExperience } =
@@ -1118,10 +1119,35 @@ try {
   assert.equal(await panel.isVisible(), false);
   await allSessionsTab.click();
   assert.equal(await allSessionsTab.getAttribute("aria-pressed"), "true");
+  // CP-TT-LOG-RANGE-02: one Date Range button; From–To sit side by side in its panel.
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const rangeTrigger = stats.locator(".tt-log-range-trigger");
+    const rangePanel = stats.locator(".tt-log-range-panel");
+    assert.equal(await rangePanel.isVisible(), false, "Date Range starts closed");
+    assert.equal(await stats.locator("#tt-log-period").count(), 0, "no separate single-date select");
+    assert.match(await rangeTrigger.innerText(), /Date Range/);
+    assert.ok((await rangeTrigger.boundingBox()).height >= 34);
+    await rangeTrigger.click();
+    await rangePanel.waitFor({ state: "visible" });
+    const rangeBox = await rangePanel.boundingBox();
+    assert.ok(rangeBox.x >= 0 && rangeBox.x + rangeBox.width <= width + 1, "Date Range panel fits the viewport at " + width);
+    const fromBox = await page.locator("#tt-log-from").boundingBox();
+    const toBox = await page.locator("#tt-log-to").boundingBox();
+    assert.ok(Math.abs(fromBox.y - toBox.y) <= 1 && fromBox.x < toBox.x, "From and To sit side by side");
+    assert.match(await rangePanel.innerText(), /SELECT RANGE[\s\S]*From[\s\S]*To[\s\S]*Last 7 days/i);
+    await rangeTrigger.click();
+    assert.equal(await rangePanel.isVisible(), false);
+  }
+  // CP-TT-LOG-HOLIDAY-COL-01: Holiday is its own last column, after Status.
+  assert.deepEqual(
+    (await page.locator(".tt-log-table thead th").allInnerTexts()).slice(-2).map((t) => t.trim()),
+    ["Status", "Holiday"],
+  );
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.evaluate(() => window.__stopLogSearchTest());
-  await page.locator("#tt-log-from").waitFor();
+  await page.locator("#tt-log-from").waitFor({ state: "attached" });
   await page.evaluate(async () => {
     const { startTimeTrackerLogColumnResize } =
       await import("/frontend/time-tracker-log.js");
@@ -1149,7 +1175,7 @@ try {
   await page.evaluate(() => window.__stopLogResizeTest());
   await page.locator(".tt-log-filter-trigger").click();
   await page.locator(".tt-log-filter-panel").waitFor();
-  for (const id of ["period", "status", "location", "department", "sort"]) {
+  for (const id of ["status", "location", "department", "sort"]) {
     await page.locator("#tt-log-" + id).waitFor();
   }
   await page.getByRole("button", { name: "Reset", exact: true }).waitFor();
