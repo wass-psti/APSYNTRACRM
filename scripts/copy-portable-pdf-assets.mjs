@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import {copyFileSync,mkdirSync,readdirSync,readFileSync} from "node:fs";
-import {resolve,dirname} from "node:path";
-import {createRequire} from "node:module";
-const require=createRequire(import.meta.url);
+import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 export function copyPortablePdfAssets(pdfOutput) {
   // Use the exact same separately packaged PDF API and worker version.
   const pdfRoot = dirname(require.resolve("pdfjs-dist/package.json"));

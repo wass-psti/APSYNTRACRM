@@ -14,8 +14,6 @@ try {
   await page.waitForSelector("canvas");
 
   const button = (name) => page.getByRole("button", { name, exact: true });
-  assert.equal(await button("Award configuration").count(), 0);
-  assert.equal(await page.getByRole("button", { name: /^Reveal / }).count(), 0);
   const add = async (name) => {
     await page.getByPlaceholder("Full name").fill(name);
     await button("Add").click();

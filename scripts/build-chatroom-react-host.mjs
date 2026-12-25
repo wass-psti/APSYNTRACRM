@@ -11,7 +11,7 @@ import { resolve, dirname } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
-import {copyPortablePdfAssets} from "./copy-portable-pdf-assets.mjs";
+import { copyPortablePdfAssets } from "./copy-portable-pdf-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(root, "frontend/apps/Chatroom/ui/generated");
@@ -109,7 +109,7 @@ console.log("CP_CHATROOM_LEGACY_WORKER_BYTES", legacyBytes);
 // Package pinned, unmodified decoder modules separately. They are loaded only
 // by the same-origin image worker; no CSP changes or CDN scripts are required.
 const require = createRequire(import.meta.url);
-copyPortablePdfAssets(resolve(output,"pdfjs"));
+copyPortablePdfAssets(resolve(output, "pdfjs"));
 const utifRoot = dirname(require.resolve("utif"));
 const pakoRoot = dirname(
   createRequire(require.resolve("utif")).resolve("pako/package.json"),
