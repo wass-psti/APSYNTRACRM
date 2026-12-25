@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'sql/candidates/cp-board-dropdown-legacy-recovery.sql'
+      - 'supabase/migrations/20261225093802_cp_board_dropdown_legacy_recovery.sql'
       - 'sql/tests/board-dropdown-legacy-*.sql'
       - 'scripts/board-dropdown-legacy-fixture.py'
       - 'scripts/board-dropdown-legacy-browser.mjs'
@@ -13,6 +14,7 @@ on:
     branches: [main]
     paths:
       - 'sql/candidates/cp-board-dropdown-legacy-recovery.sql'
+      - 'supabase/migrations/20261225093802_cp_board_dropdown_legacy_recovery.sql'
       - 'sql/tests/board-dropdown-legacy-*.sql'
       - 'scripts/board-dropdown-legacy-fixture.py'
       - 'scripts/board-dropdown-legacy-browser.mjs'
@@ -51,6 +53,7 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y -qq postgresql-client
           fi
+          cmp sql/candidates/cp-board-dropdown-legacy-recovery.sql supabase/migrations/20261225093802_cp_board_dropdown_legacy_recovery.sql
           python scripts/board-dropdown-legacy-fixture.py > "$RUNNER_TEMP/dropdown-functions.sql"
           psql -v ON_ERROR_STOP=1 -f sql/tests/cp-board-collab01-disposable-setup.sql \
             -f sql/tests/cp-board-config01-disposable-setup.sql \
