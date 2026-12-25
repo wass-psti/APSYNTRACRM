@@ -3999,6 +3999,20 @@
       "sha256": "2b5c0fe584ed3c1b0e038063442f0fb117d76f4ffaa485f71ea3d4982b31c361"
     },
     {
+      "version": "20261225122931",
+      "name": "cp_board_import_parity_01a",
+      "file": "20261225122931_cp_board_import_parity_01a.sql",
+      "bytes": 8166,
+      "sha256": "aa7a4256239067b83fc411b14524fd4d16ac9158391abd2056375f2328a29e4b"
+    },
+    {
+      "version": "20261225123004",
+      "name": "cp_tt_log_timeout_01a",
+      "file": "20261225123004_cp_tt_log_timeout_01a.sql",
+      "bytes": 7611,
+      "sha256": "40574dbedfce85f8cc2ffcec94861ebf74823cf40df557a27f0505691d343ea8"
+    },
+    {
       "version": "20261225130000",
       "name": "cp_notify_02_mention_details",
       "file": "20261225130000_cp_notify_02_mention_details.sql",

@@ -1,7 +1,7 @@
 /** BIMP-13: bounded, sequential, readback-verified ordinary-board import.
  * Every batch continues to use m143-v1, never per-item mutations.
  */
-import {buildImportPlan,executeBoardImport} from './import-core.js';
+import {buildImportPlan,executeBoardImport,isBoardWideImport} from './import-core.js';
 import {ApiError} from '../../session.js';
 
 // Keep ordinary import transactions small enough for the existing signed
@@ -122,8 +122,9 @@ export async function executeBoardImportBatched({api,auth,detail,sheet,mappings,
     mappings:currentMappings,group:currentGroup,matches,
     allowColumns:batch===0&&allowColumns,extendedReferences});
    // Cross-batch outcome must match what the user approved for the whole file.
-   const expected=approvedPlan.readback.rows.slice(start,end).map(row=>row.outcome);
-   const actual=plan.readback.rows.map(row=>row.outcome);
+   const identity=row=>isBoardWideImport(matches)?[row.outcome,row.itemId,row.matchedGroupId,row.unchanged]:row.outcome;
+   const expected=approvedPlan.readback.rows.slice(start,end).map(identity);
+   const actual=plan.readback.rows.map(identity);
    if(JSON.stringify(expected)!==JSON.stringify(actual))
     fail('Import duplicate outcomes changed between batches. Stop and reconcile existing records.');
    let verifiedDetail=null;

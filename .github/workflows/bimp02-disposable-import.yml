@@ -15,6 +15,8 @@ on:
       - 'sql/cp-board-config01-staged-authorization-v2.sql'
       - 'sql/tests/cp-board-config01-disposable-*.sql'
       - 'frontend/board-import-*.js'
+      - 'frontend/board/import/**'
+      - 'sql/candidates/cp-board-import-parity-01a.sql'
       - 'frontend/tests/board-import*.test.mjs'
   push:
     branches: [main]
@@ -27,6 +29,8 @@ on:
       - 'sql/tests/bimp02-*.sql'
       - 'sql/cp-board-config01-staged-authorization-v2.sql'
       - 'sql/tests/cp-board-config01-disposable-*.sql'
+      - 'frontend/board/import/**'
+      - 'sql/candidates/cp-board-import-parity-01a.sql'
   workflow_dispatch:
 
 permissions:
@@ -91,3 +95,8 @@ jobs:
             -f sql/tests/bimp14-disposable-extended-acceptance.sql
       - name: Run real 617-row extended-import PostgreSQL performance and readback acceptance
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/bimp20b-disposable-617-performance.sql
+      - name: Exercise board-wide parity through both existing signed RPCs
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/candidates/cp-board-import-parity-01a.sql \
+            -f sql/tests/bimp02-board-import-parity-disposable.sql

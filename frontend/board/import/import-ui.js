@@ -8,15 +8,26 @@ import {detectMondayCheckboxMarkers} from '../../monday-import-compat.js';
 import {importMappingReadiness,skipPendingImportChoice,
  matchConfiguredImportChoice,reassignImportItemMapping} from './import-readiness.js';
 import {availableImportColumns,initialImportMappings,CREATABLE_IMPORT_TYPES,
- buildImportPlan,reviewImportSourceRows} from './import-core.js';
+ buildImportPlan,reviewImportSourceRows,BOARD_IMPORT_MATCH_TYPES} from './import-core.js';
 import {executeBoardImportBatched,IMPORT_BATCH_SIZE,importBatchSize} from './import-batches.js';
 import {readImportRecovery,clearImportRecovery,sealImportRecovery,
  importDigest,verifyImportRecovery} from './import-durable.js';
 import {reconcileImportSummary} from './import-summary.js';
+import {buildImportOutcomeRows,importOutcomeCsv} from './import-outcomes.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+let styleReady;
+function loadImportStyle(){
+ if(!styleReady)styleReady=new Promise(resolve=>{
+  const link=document.createElement('link');link.rel='stylesheet';
+  link.href=new URL('./import-parity.css?v=cp-board-import-parity-01a',import.meta.url).href;
+  link.addEventListener('load',resolve,{once:true});
+  link.addEventListener('error',resolve,{once:true});
+  document.head.append(link);
+ });
+ return styleReady;
+}
 const choice=(id,label,selected)=>'<option value="'+esc(id)+'"'+(selected?' selected':'')+'>'+esc(label)+'</option>';
-const stepLabels=['Upload','Map columns','Handle matches'];
 export async function openBoardImportWizard({api,auth,boardId,onComplete=async()=>{}}={}){
  if(!api?.board||!api?.allowed||!api?.context||!auth?.getVerifiedUser)
   throw new ApiError('Signed board-import clients unavailable.',403);
@@ -27,30 +38,35 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
     ctx.profile?.status!=='active'||!edit||!canManuallyEditBoard(detail.board,true))
   throw new ApiError('Only signed ordinary-board editors can import records.',403);
  const state={step:1,file:null,sheet:0,mappings:[],group:'create',groupName:'Imported items',
-  behavior:'add-new',matchColumnId:'item',allowColumns:manage,manage,busy:false,
+  behavior:'add-new',matchColumnId:'item',scope:'board',defaultChoice:'',allowColumns:manage,manage,busy:false,
   complete:null,error:'',notice:'',confirmed:false,plan:null,uncertain:false,renderedStep:0,
   omittedRowsConfirmed:false,formulaWarningsConfirmed:false,importProgress:null,
   extendedReferences:api.extendedRefsSupported===true,
   resumeCheckpoint:null,recoveryMarker:readImportRecovery({userId:actor.id,boardId}),
   recoveryMode:false,recoverySourceDigest:null,recoveryOffset:0,
-  originalReceipt:null,executionPlan:null,rejectedAckKey:null};
+  originalReceipt:null,originalOutcomes:[],outcomes:null,executionPlan:null,rejectedAckKey:null};
  const overlay=document.createElement('div');
  overlay.className='aps-import-overlay';
  overlay.setAttribute('role','presentation');
  const previousFocus=document.activeElement;
+ const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf'),loadImportStyle()]);
+ const chrome=mountBoardImportReact(overlay);
  const close=()=>{
   if(state.busy)return;
-  overlay.remove();previousFocus?.focus?.();
+  chrome.dispose();overlay.remove();previousFocus?.focus?.();
  };
  const sheet=()=>state.file?.sheets[state.sheet];
+ const choiceSheet=()=>state.scope==='board'?{...sheet(),rows:sheet().rows.map(row=>row.map(value=>String(value??'').trim()==='<NULL>'?'':value))}:sheet();
  const missing=()=>state.mappings.filter(m=>m.action==='create');
  const readiness=()=>importMappingReadiness(state.mappings,state.allowColumns);
  const group=()=>state.group==='create'?
   {action:'create',name:state.groupName}:
   {action:'existing',groupId:state.group};
+ const matches=()=>({behavior:state.behavior,matchColumnId:state.matchColumnId,
+  ...(state.scope==='board'?{scope:'board'}:{})});
  const rowReview=()=>reviewImportSourceRows({
   sheet:sheet(),detail,mappings:state.mappings,
-  matches:{behavior:state.behavior,matchColumnId:state.matchColumnId},
+  matches:matches(),
   extendedReferences:state.extendedReferences});
  const rejectionKey=review=>JSON.stringify({
   worksheet:state.sheet,mappings:state.mappings,
@@ -81,26 +97,10 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
     ' rejected source rows before importing.');
   return buildImportPlan({sheet:{...recoverSheet(),omittedRowsConfirmed:state.omittedRowsConfirmed,
    formulaWarningsConfirmed:state.formulaWarningsConfirmed},detail,mappings:state.mappings,
-   group:group(),matches:{behavior:state.behavior,matchColumnId:state.matchColumnId},
+   group:group(),matches:matches(),
    allowColumns:state.allowColumns,extendedReferences:state.extendedReferences});
  };
- function top(){
-  return '<header class="aps-import-head"><strong>Import file</strong>'+
-   '<nav class="aps-import-steps" aria-label="Import progress">'+stepLabels.map((s,i)=>
-    '<span class="'+(i+1===state.step?'active':i+1<state.step?'done':'')+'">'+
-    '<b>'+(i+1<state.step?'✓':i+1)+'</b>'+esc(s)+'</span>').join('')+'</nav>'+
-   '<button type="button" data-imp="close" aria-label="Close import" class="aps-import-close">×</button></header>';
- }
- function upload(){
-  return '<div class="aps-import-center"><div class="aps-import-drop" data-imp-drop>'+
-   '<input type="file" id="aps-import-file-input" accept=".csv,.xlsx" hidden />'+
-   '<button type="button" class="primary" data-imp="browse">Browse</button>'+
-   '<h2>or drag and drop your file</h2><p>CSV and XLSX supported · Maximum 8 MB · 20,000 source rows (adaptive verified batches, up to '+IMPORT_BATCH_SIZE+' rows)</p>'+
-   (state.recoveryMarker?'<p>Previous import: '+state.recoveryMarker.completed+
-    ' of '+state.recoveryMarker.rows+' rows verified. Select the same workbook to continue.</p>'+
-    '<button type="button" class="secondary" data-imp="clear-recovery">Discard recovery marker</button>':'')+
-   '</div></div>';
- }
+ function upload(){return '<div class="aps-import-upload-slot"></div>';}
  function mapStep(){
   const s=sheet(),columns=availableImportColumns(detail);
   const sourceRange=s.rowNumbers?.length?
@@ -152,7 +152,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
    let choiceSetup='';
    if(m.action==='configure'){
     let proposed=null,error='';
-    try{proposed=choiceCreationPreview({sheet:s,source:m.source,
+    try{proposed=choiceCreationPreview({sheet:choiceSheet(),source:m.source,
      type:m.choiceType,name:m.name,detail,existingColumnId:m.existingColumnId});}
     catch(err){error=String(err.message||err);}
     choiceSetup='<div class="aps-import-choice-config" role="group" aria-label="Choice column approval">'+
@@ -205,9 +205,9 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
    sourceInfo+formulaWarningInfo+formulaAcknowledgement+omittedRowsAcknowledgement+
    '<div class="aps-import-controls">'+(state.file.sheets.length>1?'<label>Worksheet<select name="imp-sheet" data-imp-sheet>'+state.file.sheets.map((x,i)=>choice(i,x.name,i===state.sheet)).join('')+'</select></label>':'')+'<label>Add items to<select name="imp-group" data-imp-group>'+groupChoices+
    '</select></label>'+(state.group==='create'?'<label>New group name<input name="imp-group-name" maxlength="120" data-imp-group-name value="'+esc(state.groupName)+'"></label>':'')+
-   '<label>Unmapped columns<select name="imp-default" data-imp-default>'+choice('skip',"Don't import",true)+
-   (state.manage?choice('create','Create columns on import',false):'')+'</select></label></div>'+
-   '<div class="aps-import-mapping">'+header+mapping+'</div>'+
+   '<label>Unmapped columns<select name="imp-default" data-imp-default>'+choice('','Choose default',!state.defaultChoice)+choice('skip',"Don't import",state.defaultChoice==='skip')+
+   (state.manage?choice('create','Create columns on import',state.defaultChoice==='create'):'')+'</select></label></div>'+
+   '<div class="aps-import-counts-slot"></div><div class="aps-import-mapping">'+header+mapping+'</div>'+
    (mondayCheckboxSources.length?
     '<p role="status" class="aps-import-checkbox-note">monday.com checkbox pattern detected in '+
     mondayCheckboxSources.map(m=>esc(m.source)).join(', ')+
@@ -244,7 +244,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
  }
  function matchStep(){
   const cols=availableImportColumns(detail).filter(c=>
-   ['text','email','url','dropdown','status'].includes(c.type)&&
+   (state.scope==='board'?BOARD_IMPORT_MATCH_TYPES:['text','email','url','dropdown','status']).includes(c.type)&&
    state.mappings.some(m=>m.action==='existing'&&m.columnId===c.id));
   let result=null,validation='',report=null;
   try{report=rowReview();}catch(error){validation=String(error.message||error);}
@@ -261,10 +261,10 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
    (state.recoveryMode?'Review remaining rows':'Set duplicate behavior')+'</h2>'+
    (state.recoveryMode?'<p>Previously verified '+state.recoveryMarker.completed+
     ' of '+state.recoveryMarker.rows+' rows. Only remaining rows can be submitted.</p>':'')+
-   '<p>Choose how rows in this file match records in the destination Group.</p>'+
+   '<p>'+(state.scope==='board'?'Search all active groups on this board. New rows go to the selected group.':'Choose how rows in this file match records in the destination Group.')+'</p>'+
    radio('add-new','Add as new items','Create every row; existing records are never changed.')+
    radio('skip','Skip','Do not import rows matching an existing record.')+
-   radio('update','Update','Update matching items only; preserve empty destination cells.')+
+   radio('update','Update',state.scope==='board'?'Update matches in their existing groups and add unmatched rows. Blank cells preserve values; <NULL> explicitly clears them.':'Update matching items only; preserve empty destination cells.')+
    (state.behavior==='add-new'?'':matchSelect)+
    (report?.rejected.length?
     '<section class="aps-import-rejected" aria-label="Rejected worksheet records">'+
@@ -313,7 +313,8 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
     (r.unreconciledRows?'Unreconciled valid rows: '+r.unreconciledRows+'. ':'')+
     'Do not repeat this import until the destination board has been refreshed and reconciled.</p>')+
    '<p>'+r.columnsCreated+' columns created · '+r.groupsCreated+' groups created.</p></div>'+
-   '<p>Refresh and audit verification are available on your board.</p></section>';
+   '<p>Refresh and audit verification are available on your board.</p>'+
+   (state.outcomes?'<button type="button" class="secondary" data-imp="outcomes-download">Download import summary (CSV)</button>':'')+'</section>';
  }
  function render(){
   const active=overlay.contains(document.activeElement)?document.activeElement:null;
@@ -321,9 +322,8 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
   const previousScroll=overlay.querySelector('.aps-import-body')?.scrollTop||0;
   const sameStep=state.renderedStep===state.step;
   if(!overlay.isConnected)document.body.append(overlay);
-  overlay.innerHTML='<div class="aps-import-dialog" role="dialog" aria-modal="true" '+
-   'aria-label="Import board data">'+top()+
-   '<main class="aps-import-body" tabindex="-1">'+(state.step===1?upload():state.step===2?mapStep():
+  chrome.render({step:state.step,busy:state.busy});
+  overlay.querySelector('.aps-import-body').innerHTML=(state.step===1?upload():state.step===2?mapStep():
    state.step===3?matchStep():resultStep())+
    (state.notice?'<p class="aps-import-notice" role="status">'+esc(state.notice)+'</p>':'')+
    (state.importProgress?'<p class="aps-import-notice" role="status">Verified '+
@@ -331,7 +331,8 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
     state.importProgress.batch+' of '+state.importProgress.total+' batches'+
     (rowReview().rejected.length?' ('+rowReview().rejected.length+' source rows excluded after review)':'')+'.</p>':'')+
    (state.error?'<p class="aps-import-error" role="alert">'+esc(state.error)+'</p>':'')+
-   '</main><footer class="aps-import-footer">'+
+   '';
+  overlay.querySelector('.aps-import-footer').innerHTML=
    (state.step>1&&state.step<4?'<button class="secondary" data-imp="back"'+
     (state.busy?' disabled':'')+'>Back</button>':'<span></span>')+
    '<span class="aps-import-fill"></span>'+
@@ -354,7 +355,16 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
       (!state.plan||!state.confirmed||state.busy?' disabled':'')+'>'+
       (state.busy?'Importing…':state.recoveryMode?'Verify and resume remaining rows':'Import Now')+'</button>')):'')+
    (state.step===4?'<button class="primary" data-imp="close">Done</button>':'')+
-   '</footer></div>';
+   '';
+  if(state.step===1)chrome.upload(overlay.querySelector('.aps-import-upload-slot'),{busy:state.busy,batchSize:IMPORT_BATCH_SIZE,recovery:state.recoveryMarker});
+  if(state.step===2){
+   const list=state.mappings;
+   chrome.counts(overlay.querySelector('.aps-import-counts-slot'),{
+    mapped:list.filter(m=>m.action==='existing'||m.action==='item').length,
+    create:list.filter(m=>m.action==='create').length,
+    excluded:list.filter(m=>m.action==='skip'&&m.requiresDecision!==true).length,
+    pending:list.filter(m=>m.action==='configure'||(m.action==='skip'&&m.requiresDecision===true)).length});
+  }
   const body=overlay.querySelector('.aps-import-body');
   body.scrollTop=sameStep?previousScroll:0;
   if(!sameStep)body.focus({preventScroll:true});
@@ -371,7 +381,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
   if(state.busy)return;
   state.busy=true;state.error='';state.notice='';render();
   try{
-   const parsed=await parseImportFile(file);
+   const parsed=await parseImportFile(file,{includeRowNumbers:!state.recoveryMarker||state.recoveryMarker.scope==='board'});
    if(!overlay.isConnected)return;
    const marker=state.recoveryMarker;
    const candidate=marker?.worksheetIndex;
@@ -385,6 +395,8 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
    state.recoverySourceDigest=marker?.sourceDigest||null;
    state.recoveryOffset=marker?.completed||0;
    state.originalReceipt=marker?.receipt||null;
+   state.scope=marker?(marker.scope||'group'):'board';
+   state.originalOutcomes=marker?.verifiedOutcomes||[];state.defaultChoice='';
    state.omittedRowsConfirmed=!!marker;state.formulaWarningsConfirmed=!!marker;
    if(marker){
     state.group=marker.groupId;state.behavior=marker.behavior;
@@ -393,7 +405,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
      (marker.rows-marker.completed)+' rows and mapping before continuing.';
    }
    state.mappings=initialImportMappings(parsed.sheets[state.sheet],detail,{
-    canCreate:state.manage&&!marker,extendedReferences:state.extendedReferences});
+    canCreate:state.manage&&!marker,extendedReferences:state.extendedReferences,boardWide:state.scope==='board'});
    state.allowColumns=state.manage&&!marker;
    state.groupName=('Imported '+parsed.name.replace(/\.(xlsx|csv)$/i,'')).slice(0,120);
    state.step=2;state.allowColumns=state.manage&&!marker;
@@ -431,7 +443,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
   state.busy=true;state.error='';state.notice='';render();
   try{
    const result=await provisionImportChoiceColumn({api,auth,boardId,
-    detail,sheet:sheet(),source:mapping.source,
+    detail,sheet:choiceSheet(),source:mapping.source,
     type:mapping.choiceType,name:mapping.name||mapping.source,
     existingColumnId:mapping.existingColumnId});
    detail=result.detail;
@@ -466,7 +478,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
    if(recovering&&!resume){
     await verifyImportRecovery({marker:state.recoveryMarker,fullSheet:reviewedSource,
      originalSource:sheet(),worksheetIndex:state.sheet,detail,mappings:state.mappings,group:group(),
-     matches:{behavior:state.behavior,matchColumnId:state.matchColumnId},
+     matches:matches(),
      userId:actor.id,workspaceId:ctx.workspace_id,
      extendedReferences:state.extendedReferences});
    }
@@ -477,7 +489,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
     sheet:{...recoverSheet(),omittedRowsConfirmed:state.omittedRowsConfirmed,
      formulaWarningsConfirmed:state.formulaWarningsConfirmed},
     mappings:state.mappings,group:group(),
-    matches:{behavior:state.behavior,matchColumnId:state.matchColumnId},
+    matches:matches(),
     allowColumns:state.allowColumns,extendedReferences:state.extendedReferences,
     approvedPlan:plan,
     resumeFrom:resume?state.resumeCheckpoint:null,
@@ -485,10 +497,10 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
      state.recoveryMarker=await sealImportRecovery({checkpoint,
       fullSheet:reviewedSource,worksheetIndex:state.sheet,userId:actor.id,
       rejectedSourceRows,
-      matches:{behavior:state.behavior,matchColumnId:state.matchColumnId},
+      matches:matches(),
       extendedReferences:state.extendedReferences,
       completedOffset:startingOffset,sourceDigest:state.recoverySourceDigest,
-      priorReceipt:earlierReceipt});
+      priorReceipt:earlierReceipt,priorOutcomes:state.originalOutcomes});
     },
     onProgress:progress=>{
      state.importProgress={...progress,completed:progress.completed+startingOffset,
@@ -506,6 +518,16 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
     excludedWorksheetRows,receipt:totalReceipt
    });
    state.complete=importSummary;state.step=4;
+   if(state.scope==='board'&&importSummary.reconciled){
+    try{
+     state.outcomes=buildImportOutcomeRows({
+      verified:[...state.originalOutcomes,...state.executionPlan.readback.rows.map(row=>({row:row.sourceRow,outcome:row.outcome,...(row.unchanged?{unchanged:true}:{})}))],
+      rejected:sourceReport.rejected,excluded:sheet().omittedRows||[],
+      expectedRows:reviewedSource.rowNumbers||[]});
+     if(state.outcomes.length!==importSummary.sourceRows||state.outcomes.some(row=>row.status==='unverified'))state.outcomes=null;
+    }catch{state.outcomes=null;}
+    if(!state.outcomes)state.error='The committed row totals are verified, but the row-by-row report could not reconcile. Review the board before retrying.';
+   }
    if(!importSummary.reconciled)
     state.error='Database writes were verified, but source-row accounting did not reconcile. Refresh the board and audit before attempting another import.';
    try{await onComplete(importSummary);}catch{
@@ -543,7 +565,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
   if(action==='close'){close();return;}
   if(action==='clear-recovery'){
    clearImportRecovery({userId:actor.id,boardId});
-   state.recoveryMarker=null;state.recoveryMode=false;
+   state.recoveryMarker=null;state.recoveryMode=false;state.scope='board';
    state.notice='Recovery marker discarded. Re-upload to start a new import.';
    render();return;
   }
@@ -576,6 +598,12 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
    const review=rowReview();
    state.rejectedAckKey=rejectionKey(review);
    state.confirmed=false;state.error='';render();return;
+  }
+  if(action==='outcomes-download'&&state.outcomes){
+   const url=URL.createObjectURL(new Blob([importOutcomeCsv(state.outcomes)],{type:'text/csv;charset=utf-8'}));
+   try{const link=document.createElement('a');link.href=url;link.download='board-import-summary.csv';link.click();}
+   finally{setTimeout(()=>URL.revokeObjectURL(url),5000);}
+   return;
   }
   if(action==='rejections-download'){
    const report=rowReview();
@@ -627,7 +655,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
   const el=event.target;
   if(el.id==='aps-import-file-input'){if(el.files?.[0])void readFile(el.files[0]);return;}
   if(el.dataset.impSheet!=null){state.sheet=Number(el.value);state.mappings=initialImportMappings(sheet(),detail,{canCreate:state.manage,
-    extendedReferences:state.extendedReferences});state.allowColumns=state.manage;state.omittedRowsConfirmed=false;state.formulaWarningsConfirmed=false;state.confirmed=false;state.error='';render();return;}
+    extendedReferences:state.extendedReferences,boardWide:state.scope==='board'});state.defaultChoice='';state.allowColumns=state.manage;state.omittedRowsConfirmed=false;state.formulaWarningsConfirmed=false;state.confirmed=false;state.error='';render();return;}
   if(el.dataset.impChoiceName!=null){
    const index=Number(el.dataset.impChoiceName);
    state.mappings[index].name=el.value.trim();
@@ -635,10 +663,16 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
   }
   if(el.dataset.impMap!=null){adjustMapping(Number(el.dataset.impMap),el.value);render();return;}
   if(el.dataset.impGroup!=null){state.group=el.value;state.confirmed=false;render();return;}
-  if(el.dataset.impDefault!=null&&el.value==='create'){
-   state.mappings=state.mappings.map(m=>m.action==='skip'&&CREATABLE_IMPORT_TYPES.includes(m.type)?
-    {...m,action:'create',name:m.source,columnType:m.type}:m);
-   state.allowColumns=state.manage;render();return;
+  if(el.dataset.impDefault!=null){
+   state.defaultChoice=el.value;
+   if(el.value==='create'&&state.manage&&!state.recoveryMode){
+    state.mappings=state.mappings.map(m=>m.action==='skip'&&m.requiresDecision===true&&
+     CREATABLE_IMPORT_TYPES.includes(m.type)&&!m.conflict?
+     {...m,action:'create',name:m.source,columnType:m.type}:m);
+   }else if(el.value==='skip'){
+    state.mappings=state.mappings.map(m=>m.action==='skip'?{...m,requiresDecision:false}:m);
+   }
+   state.allowColumns=state.manage&&!state.recoveryMode;state.confirmed=false;render();return;
   }
   if(el.name==='imp-behavior'){state.behavior=el.value;state.confirmed=false;render();return;}
   if(el.dataset.impMatch!=null){state.matchColumnId=el.value;state.confirmed=false;render();return;}

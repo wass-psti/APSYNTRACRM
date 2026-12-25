@@ -138,7 +138,7 @@ function verifyImportReadback(plan,before,after){
  for(const row of snapshot.rows){
   if(row.outcome==='update'){
    const item=after.items.find(candidate=>candidate.id===row.itemId&&
-    !candidate.archived_at&&candidate.group_id===groupId&&candidate.title===row.title);
+    !candidate.archived_at&&candidate.group_id===(row.matchedGroupId??groupId)&&candidate.title===row.title);
    if(!item||!valuesMatch(item,row))
     throw new ApiError('An updated item or one of its mapped values is missing after commit.',409,'IMPORT_READBACK_MISMATCH');
    for(const [source,expected] of Object.entries(row.baselineValues||{})){
@@ -149,8 +149,8 @@ function verifyImportReadback(plan,before,after){
    }
   }else if(row.outcome==='skip'&&row.itemId){
    const item=after.items.find(candidate=>candidate.id===row.itemId&&
-    !candidate.archived_at&&candidate.group_id===groupId);
-   if(!item||item.title!==row.title)
+    !candidate.archived_at&&candidate.group_id===(row.matchedGroupId??groupId));
+   if(!item||item.title!==(row.matchedTitle??row.title))
     throw new ApiError('A skipped existing item changed during import.',409,'IMPORT_READBACK_MISMATCH');
    for(const [source,expected] of Object.entries(row.baselineValues||{})){
     const column=columns.get(source);
@@ -164,6 +164,21 @@ function verifyImportReadback(plan,before,after){
 const clean=s=>String(s??'').trim();
 const key=s=>clean(s).toLocaleLowerCase();
 const matchText=s=>key(s);
+export const BOARD_IMPORT_MATCH_SCOPE='board';
+export const isBoardWideImport=matches=>matches?.scope===BOARD_IMPORT_MATCH_SCOPE;
+const explicitClear=value=>clean(value)==='<NULL>';
+export const BOARD_IMPORT_MATCH_TYPES=Object.freeze(['text','email','url','number','phone','dropdown','status']);
+const legacyMatchTypes=['text','email','url','dropdown','status'];
+const activeImportItems=(detail,group,boardWide)=> (detail.items||[]).filter(item=>
+ !item.archived_at&&(boardWide||(group.action==='existing'&&item.group_id===group.groupId)));
+const matchKey=(value,type)=>{
+ if(value==null||typeof value==='object'||clean(value)==='')return '';
+ if(type==='number'){
+  const number=Number(value);
+  return Number.isFinite(number)?String(number):'';
+ }
+ return matchText(value);
+};
 const forbidFormula=s=>{
  if(/^[=+@]/.test(s)||/^-(?!\d+(?:\.\d+)?$)/.test(s))
   deny('Spreadsheet formula-like text is not accepted. Replace it with literal data.');
@@ -270,11 +285,11 @@ function autoTitle(headers){
  const exact=['item','name','title','item name','record'];
  return headers.find(h=>exact.includes(key(h)))||headers[0];
 }
-export function initialImportMappings(sheet,detail,{canCreate=false,extendedReferences=false}={}){
+export function initialImportMappings(sheet,detail,{canCreate=false,extendedReferences=false,boardWide=false}={}){
  const columns=availableImportColumns(detail),primary=autoTitle(sheet.headers),used=new Set();
  return sheet.headers.map((source,i)=>{
   const sourceValues=sheet.rows.map(r=>r[i]);
-  const type=inferImportType(source,sourceValues);
+  const type=inferImportType(source,boardWide?sourceValues.filter(v=>!explicitClear(v)):sourceValues);
   if(source===primary)return {source,action:'item',type:'text'};
   const named=columns.filter(c=>key(c.name)===key(source)&&!used.has(c.id));
   const mondayMarkers=named.some(column=>column.type==='checkbox')&&
@@ -285,7 +300,7 @@ export function initialImportMappings(sheet,detail,{canCreate=false,extendedRefe
   const targetChecks=named.map(column=>{
    let invalidIndex=-1;
    for(let n=0;n<sourceValues.length;n++){
-    if(!clean(sourceValues[n]))continue;
+    if(!clean(sourceValues[n])||(boardWide&&explicitClear(sourceValues[n])))continue;
     try{
      if(column.type==='checkbox'&&mondayMarkers)mondayCheckboxCell(sourceValues[n]);
      else valueAsType(sourceValues[n],column.type,column.config,extendedReferences);
@@ -307,7 +322,7 @@ export function initialImportMappings(sheet,detail,{canCreate=false,extendedRefe
   // than falsely claiming the source cannot be imported or duplicating it.
   // The current server supports in-place Status label changes, not Dropdown.
   const missingStatus=named.length===1&&named[0].type==='status'&&
-   sourceValues.some(value=>clean(value))?named[0]:null;
+   sourceValues.some(value=>clean(value)&&(!boardWide||!explicitClear(value)))?named[0]:null;
   if(canCreate&&missingStatus){
    return {source,action:'configure',type,choiceType:'status',
     name:missingStatus.name,existingColumnId:missingStatus.id,requiresDecision:true};
@@ -416,6 +431,7 @@ export function reviewImportSourceRows({sheet,detail,mappings,matches,
  }));
  const checkbox=new Set(mapped.filter(m=>m.column?.type==='checkbox'&&
   detectMondayCheckboxMarkers(sheet,m.source)).map(m=>m.source));
+ const boardWide=isBoardWideImport(matches);
  const matchSource=matches?.behavior==='add-new'||!matches?.behavior?null:
   matches.matchColumnId==='item'?primary:
   mappings.find(m=>m.action==='existing'&&m.columnId===matches.matchColumnId)?.source;
@@ -433,7 +449,7 @@ export function reviewImportSourceRows({sheet,detail,mappings,matches,
     field=mapping.source;
     if(!mapping.column)deny('The mapped destination column is unavailable.');
     const raw=cells[mapping.index];
-    converted.set(field,checkbox.has(field)?
+    converted.set(field,boardWide&&explicitClear(raw)?null:checkbox.has(field)?
      mondayCheckboxCell(raw):
      valueAsType(raw,mapping.column.type,mapping.column.config||{},extendedReferences));
    }
@@ -441,7 +457,7 @@ export function reviewImportSourceRows({sheet,detail,mappings,matches,
     field=matchSource;
     const value=converted.has(field)?converted.get(field):
      cells[headers.get(field)];
-    const k=matchText(value);
+    const k=boardWide?matchKey(value,cols.get(matches.matchColumnId)?.type):matchText(value);
     if(!k)deny('Duplicate-match key is empty.');
     if(seen.has(k))deny('Duplicate-match key appears twice in the source.');
     seen.add(k);
@@ -456,7 +472,7 @@ export function reviewImportSourceRows({sheet,detail,mappings,matches,
   }
  }
  return {sheet:{...sheet,rows:accepted,
-   ...(sheet.rowNumbers?{rowNumbers}:{} )},
+   ...(sheet.rowNumbers||boardWide?{rowNumbers}:{} )},
   sourceRows:sheet.rows.length,acceptedRows:accepted.length,rejected};
 }
 export function buildImportPlan({sheet,detail,mappings,group,matches,
@@ -520,27 +536,28 @@ export function buildImportPlan({sheet,detail,mappings,group,matches,
   {action:'create',name:clean(group.name)}:null;
  if(!destination)deny('Select an existing Group or a unique new Group name.');
  const behavior=matches?.behavior||'add-new';
+ const boardWide=isBoardWideImport(matches);
  if(!['add-new','skip','update'].includes(behavior))deny('Invalid duplicate handling.');
- if(behavior==='update'&&destination.action==='create')
+ if(!boardWide&&behavior==='update'&&destination.action==='create')
   deny('Updates require an existing Group.');
  const matchId=behavior==='add-new'?null:matches?.matchColumnId;
  if(behavior!=='add-new'&&matchId!=='item'&&!byId.has(matchId))
   deny('Choose a valid mapped column to identify duplicates.');
  const matchColumn=byId.get(matchId);
- if(matchColumn&&!['text','email','url','dropdown','status'].includes(matchColumn.type))
+ if(matchColumn&&!(boardWide?BOARD_IMPORT_MATCH_TYPES:legacyMatchTypes).includes(matchColumn.type))
   deny('This column type is not supported for duplicate matching.');
  const matchSource=matchId==='item'?primary:
   normalized.find(m=>m.action==='existing'&&m.columnId===matchId)?.source;
  if(behavior!=='add-new'&&!matchSource)deny('The duplicate-match column must be included in the import.');
- const items=(detail.items||[]).filter(i=>!i.archived_at&&i.group_id===destination.groupId);
+ const items=activeImportItems(detail,destination,boardWide);
  const stored=new Map((detail.values||[]).map(v=>[v.item_id+':'+v.column_id,v.value]));
  const itemMatches=new Map(),duplicateKeys=new Set();
  const valueFor=item=>matchId==='item'?item.title:
   matchColumn?.config&&matchColumn.id&&matchColumn.type==='status'&&
   matchColumn.system_key==='status'?item.status:stored.get(item.id+':'+matchId);
- if(behavior!=='add-new'&&destination.action==='existing'){
+ if(behavior!=='add-new'&&(boardWide||destination.action==='existing')){
   for(const item of items){
-   const k=matchText(valueFor(item));
+   const k=boardWide?matchKey(valueFor(item),matchColumn?.type):matchText(valueFor(item));
    if(!k)continue;
    if(itemMatches.has(k))itemMatches.set(k,null);
    else itemMatches.set(k,item);
@@ -563,32 +580,45 @@ export function buildImportPlan({sheet,detail,mappings,group,matches,
   for(const [source,col] of refMap){
    const raw=sourceRow[byHeader.get(source)];
    let value;
-   try{value=mondayCheckboxes.has(source)?
+   try{value=boardWide&&explicitClear(raw)?null:mondayCheckboxes.has(source)?
     mondayCheckboxCell(raw):valueAsType(raw,col.type,col.config,extendedReferences);}
    catch(error){
     const original=String(raw??'').slice(0,96);
     deny(origin+' · column "'+source+'" · value "'+original+'": '+error.message,
      error.status||400);
    }
-   if(value!==null)values[source]=value;
+   if(value!==null||(boardWide&&explicitClear(raw)))values[source]=value;
   }
   const row={title,values};
-  let outcome='create',itemId=null,baselineValues={};
+  let outcome='create',itemId=null,matchedGroupId=null,matchedTitle=null,unchanged=false,baselineValues={};
   if(behavior!=='add-new'){
    const candidate=matchSource===primary?title:values[matchSource];
-   const k=matchText(candidate);
+   const k=boardWide?matchKey(candidate,matchColumn?.type):matchText(candidate);
    if(!k)deny(origin+' · column "'+matchSource+'": Duplicate-match key is empty.');
    if(duplicateKeys.has(k))deny(origin+' · column "'+matchSource+'": Duplicate-match key appears twice in the file.');
    duplicateKeys.add(k);
    const existing=itemMatches.get(k);
-   if(existing===null)deny('The destination Group has ambiguous duplicate keys.');
+   if(existing===null)deny(boardWide?'The board has ambiguous duplicate keys.':'The destination Group has ambiguous duplicate keys.');
+   if(boardWide){
+    row.expected_item_id=existing?.id??null;
+    matchedGroupId=existing?.group_id??null;
+    matchedTitle=existing?.title??null;
+   }
    if(existing&&behavior==='update'){
     if(!existing.updated_at)deny('Existing item revision unavailable.',409);
     row.expected_item_updated_at=existing.updated_at;
-    previewExisting++;previewDuplicates++;outcome='update';itemId=existing.id;
+    const currentValue=column=>column.system_key==='status'?existing.status??null:
+     stored.get(existing.id+':'+column.id)??null;
+    unchanged=boardWide&&title===existing.title&&Object.entries(values).every(([source,value])=>{
+     const column=refMap.get(source);
+     const expected=value&&typeof value==='object'&&Object.hasOwn(value,EXTENDED_REF_KEY)?value[EXTENDED_REF_KEY]:value;
+     return equalValue(currentValue(column),expected);
+    });
+    if(unchanged){row.expected_unchanged=true;previewSkipped++;outcome='skip';}
+    else{previewExisting++;outcome='update';}
+    previewDuplicates++;itemId=existing.id;
     for(const [source,column] of refMap){
-     if(column.id&&!Object.hasOwn(values,source))baselineValues[source]=
-      column.system_key==='status'?existing.status??null:stored.get(existing.id+':'+column.id)??null;
+     if(column.id&&(unchanged||!Object.hasOwn(values,source)))baselineValues[source]=currentValue(column);
     }
    }else if(existing&&behavior==='skip'){
     previewSkipped++;previewDuplicates++;outcome='skip';itemId=existing.id;
@@ -596,7 +626,7 @@ export function buildImportPlan({sheet,detail,mappings,group,matches,
      if(column.id)baselineValues[source]=column.system_key==='status'?
       existing.status??null:stored.get(existing.id+':'+column.id)??null;
     }
-   }else if(!existing&&behavior==='update'){
+   }else if(!boardWide&&!existing&&behavior==='update'){
     previewSkipped++;outcome='skip';
    }else previewNew++;
   }else previewNew++;
@@ -604,7 +634,8 @@ export function buildImportPlan({sheet,detail,mappings,group,matches,
   const readbackValues=Object.fromEntries(Object.entries(values).map(([source,value])=>
    [source,value&&typeof value==='object'&&Object.hasOwn(value,EXTENDED_REF_KEY)?
     value[EXTENDED_REF_KEY]:value]));
-  readbackRows.push({title,values:readbackValues,outcome,itemId,baselineValues});
+  readbackRows.push({title,values:readbackValues,outcome,itemId,baselineValues,
+   ...(boardWide?{sourceRow:sourceLine,matchedGroupId,matchedTitle,unchanged}:{})});
  }
  if(rows.length<1||rows.length>20000)deny('Import requires 1–20,000 data rows.');
  return {boardId:board.id,workspaceId:board.workspace_id,boardRevision:board.updated_at,
@@ -613,11 +644,11 @@ export function buildImportPlan({sheet,detail,mappings,group,matches,
    // columns never need to be transmitted; they remain visible in the wizard
    // and cannot be excluded without an explicit user decision.
    mappings:normalized.filter(mapping=>mapping.action!=='skip'),
-   newColumns:proposed,rows,matches:{behavior,matchColumnId:matchId}},
+   newColumns:proposed,rows,matches:{behavior,matchColumnId:matchId,
+    ...(boardWide?{scope:BOARD_IMPORT_MATCH_SCOPE}:{})}},
   readback:{group:destination,baselineGroupIds:(detail.groups||[]).map(group=>group.id),
    baselineColumnIds:(detail.columns||[]).map(column=>column.id),
-   baselineItemIds:(detail.items||[]).filter(item=>!item.archived_at&&
-    (destination.action==='existing'?item.group_id===destination.groupId:false)).map(item=>item.id),
+   baselineItemIds:activeImportItems(detail,destination,boardWide).map(item=>item.id),
    rows:readbackRows},
   preview:{newItems:previewNew,updatedItems:previewExisting,skippedItems:previewSkipped,
    duplicateRows:previewDuplicates,newColumns:proposed.length,rowCount:rows.length}};
@@ -637,8 +668,7 @@ export async function executeBoardImport({api,auth,plan,onVerifiedDetail}={}){
  if(!plan.readback||
   !sameIds((detail.groups||[]).map(group=>group.id),plan.readback.baselineGroupIds)||
   !sameIds((detail.columns||[]).map(column=>column.id),plan.readback.baselineColumnIds)||
-  !sameIds((detail.items||[]).filter(item=>!item.archived_at&&
-   (plan.payload.group.action==='existing'?item.group_id===plan.payload.group.groupId:false)).map(item=>item.id),
+  !sameIds(activeImportItems(detail,plan.payload.group,isBoardWideImport(plan.payload.matches)).map(item=>item.id),
    plan.readback.baselineItemIds))
   deny('Board data changed after import preview. Reload before importing.',409);
  if(!await api.allowed(plan.boardId,'edit'))deny('Board edit access required.',403);

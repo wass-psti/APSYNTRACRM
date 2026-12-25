@@ -277,9 +277,9 @@ export function syncTimeTrackerSidebar(shell,{enabled=false,expanded=false,fresh
  return mounted;
 }
 
-function head(access,busy=false,view='clock'){
+function head(access,busy=false,view='clock',timedOut=false){
  const role=access?.moduleRole||'';
- const roleLabel=role==='System Admin'?'System admin':role||(busy?'Checking signed access…':'Signed access required');
+ const roleLabel=role==='System Admin'?'System admin':role||(busy?'Checking signed access…':timedOut?'Attendance temporarily unavailable':'Signed access required');
  const initials=role?role.trim().split(/\s+/).slice(0,2).map(word=>word.charAt(0).toUpperCase()).join(''):'—';
  const icon=body=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+body+'</svg>';
  const clock=icon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
@@ -896,6 +896,7 @@ export function renderTimeTrackerNative({
   geoPromptVisible=!!ojtGeoProgress;geoMessage=ojtGeoProgress;clockStage=ojtGeoProgress?'location':'idle';
  }
  const verified=result?.status==='VERIFIED_READ';
+ const timedOut=!verified&&!busy&&/canceling statement due to statement timeout|\b57014\b/i.test(error);
  const ojtAdminEligible=verified&&['System Admin','IT Administrator'].includes(result?.access?.moduleRole);
  const employeesEligible=verified&&canViewTimeTrackerEmployees(result.access);
  const selected=((view==='employees'&&!employeesEligible)||(view==='team'&&teamEligible!==true)||
@@ -906,11 +907,11 @@ export function renderTimeTrackerNative({
  const pageTitle=verified&&selected!=='clock'?(TT_PAGE_TITLES[selected]||''):'';
  const referencePage=reference&&['overview','reports','calendar','hours','monitor'].includes(selected);
  let html='<section class="tt-native" aria-label="TimeTracker attendance application"><div class="fm1-app tt-application" data-tt-view="'+selected+'" data-tt-application-root'+(reference?' data-tt-reference-shell':'')+(pageTitle?' data-tt-page-titled':'')+'>'+
-  (reference?'':head(verified?result.access:null,busy,selected))+
+  (reference?'':head(verified?result.access:null,busy,selected,timedOut))+
   navigation(selected,busy,verified&&teamEligible===true,verified&&gpsEligible===true,employeesEligible,verified&&!sharedOjt)+
   (pageTitle?pageBanner(selected,pageTitle):'')+
   // CP-SHELL-04: GPS carries its own intro, status and refresh like the reference pages.
-  (referencePage||(reference&&selected==='gps')||selected==='employees'||selected==='leave'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&(ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
+  (referencePage||(reference&&selected==='gps')||selected==='employees'||selected==='leave'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((timedOut||verified&&(selected==='log'||(selected==='clock'&&(ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
  if(busy&&verified&&selected==='clock')html+='<div class="tt-clock-sync-status" role="status" aria-live="polite">'+
   '<span class="tt-inline-spinner" aria-hidden="true"></span>Synchronizing signed attendance…</div>';
  if(error)html+='<div class="tt-feedback tt-feedback-error" role="alert">'+esc(error)+'</div>';
@@ -921,6 +922,8 @@ export function renderTimeTrackerNative({
     '<h3>Connecting to TimeTracker</h3>'+
     '<p>Verifying your signed account and latest attendance record…</p>'+
     '<small>Your Clock screen will appear automatically. No attendance action is being submitted.</small>':
+    timedOut?'<h3>Attendance temporarily unavailable</h3>'+
+    '<p>The signed attendance request timed out. Refresh to try again. This read does not submit an attendance or Clock action.</p>':
     '<h3>Attendance access needs verification</h3>'+
     '<p>Signed workspace, board or module access is unavailable. Refresh or sign in again.</p>')+
    '</div></div>'+applicationFooter()+'</div></section>';

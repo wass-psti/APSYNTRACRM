@@ -30,3 +30,25 @@ export function mountBoardUpdateFeedReact(container:HTMLElement,props:FeedProps)
  flushSync(()=>root.render(<BoardUpdateFeed {...props}/>));
  return ()=>root.unmount();
 }
+
+import {
+ BoardImportChrome,BoardImportUpload,BoardImportMappingCounts,
+ type ImportChromeProps,type ImportUploadProps,type MappingCounts
+} from "../../import/ui/BoardImportChrome";
+
+/** Render the reusable import shell without replacing the signed import controller. */
+export function mountBoardImportReact(container:HTMLElement){
+ const root=createRoot(container);
+ let slots:ReturnType<typeof createRoot>[]=[];
+ function clearSlots(){for(const slot of slots)slot.unmount();slots=[];}
+ return {
+  render(props:ImportChromeProps){clearSlots();flushSync(()=>root.render(<BoardImportChrome {...props}/>));},
+  upload(container:HTMLElement,props:ImportUploadProps){
+   const slot=createRoot(container);slots.push(slot);flushSync(()=>slot.render(<BoardImportUpload {...props}/>));
+  },
+  counts(container:HTMLElement,props:MappingCounts){
+   const slot=createRoot(container);slots.push(slot);flushSync(()=>slot.render(<BoardImportMappingCounts {...props}/>));
+  },
+  dispose(){clearSlots();root.unmount();}
+ };
+}

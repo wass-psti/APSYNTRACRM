@@ -21,7 +21,7 @@ export function validateImportSheet(headers,rows){
  }
  return {headers:names,rows};
 }
-export function parseDelimited(text,delimiter){
+export function parseDelimited(text,delimiter,{includeRowNumbers=false}={}){
  if(typeof text!=='string')invalid('CSV content is not text.');
  text=text.replace(/^\uFEFF/,'');
  if(text.length>MAX_BYTES)invalid('CSV exceeds the supported limit.');
@@ -58,15 +58,16 @@ export function parseDelimited(text,delimiter){
  while(matrix.length&&matrix.at(-1).every(x=>!String(x??'').trim()))matrix.pop();
  if(!matrix.length)invalid('CSV has no header.');
  const headers=matrix.shift().map(x=>String(x).trim());
- const data=matrix.filter(r=>r.some(x=>String(x??'').trim()));
+ const indexed=matrix.map((row,index)=>({row,number:index+2})).filter(x=>x.row.some(v=>String(v??'').trim()));
+ const data=indexed.map(x=>x.row);
  for(let i=0;i<data.length;i++){
   if(data[i].length>headers.length&&
      data[i].slice(headers.length).some(x=>String(x??'').trim()))
-   invalid('CSV row '+(i+2)+' contains values beyond its header columns.');
+   invalid('CSV row '+indexed[i].number+' contains values beyond its header columns.');
   // Short rows are valid CSV; missing trailing fields are empty cells.
   data[i]=Array.from({length:headers.length},(_,col)=>data[i][col]??'');
  }
- return validateImportSheet(headers,data);
+ return {...validateImportSheet(headers,data),...(includeRowNumbers?{rowNumbers:indexed.map(x=>x.number)}:{})};
 }
 function decodedText(buffer){
  const data=new Uint8Array(buffer);
@@ -518,14 +519,14 @@ async function parseWorkbook(buffer){
  if(!sheets.length)invalid('Workbook contains no populated worksheets to import.');
  return sheets;
 }
-export async function parseImportFile(file){
+export async function parseImportFile(file,{includeRowNumbers=false}={}){
  if(!file||typeof file.name!=='string'||!Number.isFinite(file.size)||
     file.size<=0||file.size>MAX_BYTES)invalid('Choose a nonempty file no larger than 8 MB.');
  const extension=file.name.toLowerCase().split('.').pop();
  if(!['csv','xlsx'].includes(extension))invalid('Only CSV and XLSX files are supported.');
  const buffer=await file.arrayBuffer();
  const sheets=extension==='csv'?
-  [{name:'CSV',...parseDelimited(decodedText(buffer))}]:
+  [{name:'CSV',...parseDelimited(decodedText(buffer),undefined,{includeRowNumbers})}]:
   await parseWorkbook(buffer);
  return {name:file.name,type:extension,sheets};
 }
