@@ -322,3 +322,15 @@ test('settings loading and errors cannot activate unauthorized mutations',()=>{
  assert.match(section,/const offerPublicSourcing=canManage&&/);
  assert.match(section,/if\(!authorized\(\)\|\|!canManage\|\|!BOARD_STRUCTURE_ADMIN_ENABLED\)return;/);
 });
+
+test('explicit recovery and serialization rejections are not uncertain receipts',async()=>{
+ for(const code of ['55000','40001']){
+  const original=new ApiError('Restore recovered groups before changing column schema',500,code);
+  const client=new BoardStructureClient({allowed:async()=>true,rpc:async()=>{throw original;}});
+  await assert.rejects(()=>client.mutate(detail,{action:'update',columnId:custom,
+   name:'Supervisor note',type:'text',config:{}}),error=>error===original&&!error.schemaOutcomeUncertain);
+ }
+ const client=new BoardStructureClient({allowed:async()=>true,rpc:async()=>{throw new ApiError('Unavailable',503);}});
+ await assert.rejects(()=>client.mutate(detail,{action:'update',columnId:custom,
+   name:'Supervisor note',type:'text',config:{}}),error=>error.schemaOutcomeUncertain===true);
+});

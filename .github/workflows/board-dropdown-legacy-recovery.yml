@@ -1,0 +1,70 @@
+name: Board dropdown legacy and recovery acceptance
+on:
+  pull_request:
+    paths:
+      - 'sql/candidates/cp-board-dropdown-legacy-recovery.sql'
+      - 'supabase/migrations/20261225093802_cp_board_dropdown_legacy_recovery.sql'
+      - 'sql/tests/board-dropdown-legacy-*.sql'
+      - 'scripts/board-dropdown-legacy-fixture.py'
+      - 'scripts/board-dropdown-legacy-browser.mjs'
+      - 'frontend/board/crud/structure-admin.js'
+      - 'frontend/tests/board-structure-admin.test.mjs'
+      - '.github/workflows/board-dropdown-legacy-recovery.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sql/candidates/cp-board-dropdown-legacy-recovery.sql'
+      - 'supabase/migrations/20261225093802_cp_board_dropdown_legacy_recovery.sql'
+      - 'sql/tests/board-dropdown-legacy-*.sql'
+      - 'scripts/board-dropdown-legacy-fixture.py'
+      - 'scripts/board-dropdown-legacy-browser.mjs'
+      - 'frontend/board/crud/structure-admin.js'
+      - 'frontend/tests/board-structure-admin.test.mjs'
+      - '.github/workflows/board-dropdown-legacy-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  dropdown-disposable:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: disposable_only
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reproduce and verify legacy labels and guarded addition
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          cmp sql/candidates/cp-board-dropdown-legacy-recovery.sql supabase/migrations/20261225093802_cp_board_dropdown_legacy_recovery.sql
+          python scripts/board-dropdown-legacy-fixture.py > "$RUNNER_TEMP/dropdown-functions.sql"
+          psql -v ON_ERROR_STOP=1 -f sql/tests/cp-board-collab01-disposable-setup.sql \
+            -f sql/tests/cp-board-config01-disposable-setup.sql \
+            -f sql/tests/board-dropdown-legacy-fixture.sql \
+            -f "$RUNNER_TEMP/dropdown-functions.sql" \
+            -f sql/tests/board-dropdown-legacy-acceptance.sql
+      - name: Frontend receipt and inline regression
+        run: node --test frontend/tests/board-structure-admin.test.mjs frontend/tests/board-essentials-monday.test.mjs frontend/tests/board-inline-items.test.mjs
+      - name: Real browser legacy label selection and creation
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          node scripts/board-dropdown-legacy-browser.mjs

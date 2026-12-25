@@ -3943,11 +3943,46 @@
       "sha256": "3a32f0df08e52a850a7d4f5432d774dbaf5a654f40757a172b871b443bddeffa"
     },
     {
+      "version": "20261224223103",
+      "name": "cp_board_updates_10c",
+      "file": "20261224223103_cp_board_updates_10c.sql",
+      "bytes": 11515,
+      "sha256": "2de3d502797b88567968a5e8e58735be34b9b0d1e8f3cb87df794886319d3ff4"
+    },
+    {
+      "version": "20261225013141",
+      "name": "cp_board_updates_10c2",
+      "file": "20261225013141_cp_board_updates_10c2.sql",
+      "bytes": 26210,
+      "sha256": "051f3d9611c1cfac531d996b13af7325ed059d91928efd71644c958314aa4a86"
+    },
+    {
+      "version": "20261225043225",
+      "name": "cp_board_updates_10d_video",
+      "file": "20261225043225_cp_board_updates_10d_video.sql",
+      "bytes": 14998,
+      "sha256": "31b2e055104773f1d6b30e2efaee3abff6354a30a29eb0a77f1aaa4e09245e81"
+    },
+    {
       "version": "20261225090000",
       "name": "board_files_column",
       "file": "20261225090000_board_files_column.sql",
       "bytes": 20747,
       "sha256": "fde98c2cc3f98ef5a83630fe7e61f122dd8c0c1fa91301022f9bab78c32a7eca"
+    },
+    {
+      "version": "20261225093802",
+      "name": "cp_board_dropdown_legacy_recovery",
+      "file": "20261225093802_cp_board_dropdown_legacy_recovery.sql",
+      "bytes": 4310,
+      "sha256": "f5ff3c888823510ef6e241aefc06823421b57a964ec5c61bc538bccdce6e658a"
+    },
+    {
+      "version": "20261225095907",
+      "name": "cp_board_updates_10d_pdf",
+      "file": "20261225095907_cp_board_updates_10d_pdf.sql",
+      "bytes": 16452,
+      "sha256": "31392c220e74e34a4a4f8d8551bb28590450016688a609ad716445974b6d670d"
     },
     {
       "version": "20261225110000",
