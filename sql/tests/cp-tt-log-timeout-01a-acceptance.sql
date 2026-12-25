@@ -43,7 +43,7 @@ INSERT INTO public.timetracker_ot_requests(id,workspace_id,owner_id,ot_date,dura
  ot_policy,decided_by,decided_at,attendance_record_id,attendance_clock_in_at,interval_start_at,interval_end_at)
  SELECT md5('request'||id)::uuid,'11111111-1111-1111-1111-111111111111',actor_id,day,120,'Synthetic OT',
  CASE extract(day from day)::integer%4 WHEN 0 THEN 'Approved' WHEN 1 THEN 'Rejected' WHEN 2 THEN 'Withdrawn' ELSE 'Submitted' END,
- actor_id,start_at,CASE WHEN extract(day from day)::integer%3=0 THEN 'manual_admin' ELSE 'employee' END,
+ actor_id,start_at+make_interval(secs=>('x'||substr(md5(actor_id::text),1,4))::bit(16)::int),CASE WHEN extract(day from day)::integer%3=0 THEN 'manual_admin' ELSE 'employee' END,
  'duration-v1',md5('actor1')::uuid,start_at+interval '13 hours',id,start_at,start_at+interval '10 hours',start_at+interval '12 hours'
  FROM public.tt_timeout_seed WHERE extract(day from day)::integer%15=0;
 -- second allocation for the same attendance and an approved row with no matching record
@@ -75,7 +75,12 @@ BEGIN
   PERFORM set_config('harness.uid',a.actor_id::text,false); PERFORM set_config('harness.session',a.session_id::text,false);
   t:=clock_timestamp(); old_result:=public.timetracker_ot_snapshot_original(board); baseline_ms:=extract(epoch from clock_timestamp()-t)*1000;
   t:=clock_timestamp(); new_result:=public.timetracker_ot_snapshot(board); candidate_ms:=extract(epoch from clock_timestamp()-t)*1000;
-  IF old_result IS DISTINCT FROM new_result THEN RAISE EXCEPTION 'Snapshot output changed for %',a.role; END IF;
+  IF old_result IS DISTINCT FROM new_result THEN
+   RAISE EXCEPTION 'Snapshot output changed for %: metadata=% row-values=%',a.role,
+    (old_result-'rows') IS NOT DISTINCT FROM (new_result-'rows'),
+    (SELECT jsonb_agg(x ORDER BY x->>'id') FROM jsonb_array_elements(old_result->'rows') x)
+      IS NOT DISTINCT FROM (SELECT jsonb_agg(x ORDER BY x->>'id') FROM jsonb_array_elements(new_result->'rows') x);
+  END IF;
   IF NOT (candidate_ms < baseline_ms * 0.5 AND candidate_ms < 3000) THEN
    RAISE EXCEPTION 'Latency regression for %: baseline %. candidate %.',a.role,baseline_ms,candidate_ms;
   END IF;
