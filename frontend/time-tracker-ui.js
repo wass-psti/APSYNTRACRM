@@ -8,7 +8,7 @@ import {formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 import {
  TT_LOCATIONS,creditedAttendanceMs,filterMyAttendancePeriod,
  TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_POLICY,timeTrackerAdminRecordedToday
-} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
+} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
 import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js';
 import {paidStartCreditedMs,TT_SHIFT_CHANGE_MARK} from './apps/TimeTracker/time-tracker-policy.js';
@@ -928,6 +928,8 @@ export function renderTimeTrackerNative({
  }
  if(ojtMode&&result.ojtSharedReadUnavailable&&['log','reports','calendar','ot'].includes(selected))
   html+='<p class="tt-muted" role="status">Shared records are unavailable. Only verified personal attendance is available; refresh to retry.</p>';
+ if(result.otUnavailable&&['log','reports','calendar','ot','overview'].includes(selected))
+  html+='<p class="tt-muted" role="status" data-tt-ot-unavailable>Overtime could not be loaded just now. Attendance is shown without approved overtime; refresh to try again.</p>';
  if(result.ojtPeerReadUnavailable&&['log','reports','calendar'].includes(selected))
   html+='<p class="tt-muted" role="status">OJT intern attendance is temporarily unavailable. Standard attendance remains available; refresh to retry.</p>';
  if(selected==='leave')html+='<section id="tt-lrm-host" class="tt-secondary-content" aria-label="Leave Manager"></section>';

@@ -323,6 +323,7 @@ function validateSource() {
       '20261225110000', // Board workspace-wide mentions; outside frozen 2026-12-05 ledger.
       '20261225130000', // CP-NOTIFY-02 mention details for the notifications panel; outside frozen 2026-12-05 ledger.
       '20261225150000', // CP-TT-HOLIDAYS-01 HR-kept holidays; outside frozen 2026-12-05 ledger.
+      '20261225200000', // CP-TT-OT-SNAPSHOT-PERF-01 OT read rewrite; outside frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
