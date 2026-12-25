@@ -46,3 +46,8 @@
  .aps-import-map-grid{grid-template-columns:minmax(0,42fr) minmax(0,58fr)}
  .aps-import-footer{flex-wrap:wrap}
 }
+/* Include borders and padding in the full-screen mobile dialog dimensions,
+   including standalone routes which do not have the CRM global reset. */
+.aps-import-overlay,.aps-import-overlay *{box-sizing:border-box}
+.aps-import-overlay{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.aps-import-dialog{min-width:0;min-height:0}

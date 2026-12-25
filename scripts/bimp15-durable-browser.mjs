@@ -153,14 +153,14 @@ async function run(){
    const measure=()=>page.evaluate(`(()=>{
     const dialog=document.querySelector('.aps-import-dialog'),body=dialog.querySelector('.aps-import-body'),
       rect=dialog.getBoundingClientRect(),head=dialog.querySelector('.aps-import-head').getBoundingClientRect();
-    return {react:dialog.hasAttribute('data-import-react'),within:rect.left>=-1&&rect.right<=innerWidth+1&&rect.top>=-1&&rect.bottom<=innerHeight+1,
+    return {viewport:[innerWidth,innerHeight],rect:[rect.left,rect.top,rect.right,rect.bottom],react:dialog.hasAttribute('data-import-react'),within:rect.left>=-1&&rect.right<=innerWidth+1&&rect.top>=-1&&rect.bottom<=innerHeight+1,
       bodyFits:body.scrollWidth<=body.clientWidth+1,headerFits:head.width<=rect.width+1,
       background:getComputedStyle(dialog).backgroundColor};
    })()`);
    const verify=async step=>{
     const result=await measure();
     assert.equal(result.react,true,'React import shell');
-    assert.equal(result.within,true,`${width} ${theme} ${step} dialog viewport`);
+    assert.equal(result.within,true,`${width} ${theme} ${step} dialog viewport ${JSON.stringify(result)}`);
     assert.equal(result.bodyFits,true,`${width} ${theme} ${step} horizontal body overflow`);
     assert.equal(result.headerFits,true);
     assert.equal(result.background,theme==='light'?'rgb(255, 255, 255)':'rgb(37, 41, 54)');

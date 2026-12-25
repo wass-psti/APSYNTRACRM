@@ -9,6 +9,8 @@ on:
       - 'frontend/tests/fixtures/board-import-durable-browser.html'
       - 'frontend/tests/board-import-durable.test.mjs'
       - 'scripts/bimp15-durable-browser.mjs'
+      - 'scripts/board-import-parity-signed-browser.mjs'
+      - 'sql/candidates/cp-board-import-parity-01a.sql'
       - '.github/workflows/bimp15-durable-browser.yml'
   push:
     branches: [main]
@@ -20,6 +22,8 @@ on:
       - 'frontend/tests/fixtures/board-import-durable-browser.html'
       - 'frontend/tests/board-import-durable.test.mjs'
       - 'scripts/bimp15-durable-browser.mjs'
+      - 'scripts/board-import-parity-signed-browser.mjs'
+      - 'sql/candidates/cp-board-import-parity-01a.sql'
       - '.github/workflows/bimp15-durable-browser.yml'
   workflow_dispatch:
 permissions:
@@ -28,7 +32,7 @@ jobs:
   durable-import-browser:
     name: Disposable Chromium source reupload, signed-fixture roundtrip, refresh persistence
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -56,3 +60,59 @@ jobs:
           echo 'Chromium debugging startup unavailable; retrying once with a fresh profile.'
           sleep 2
           CHROME_BIN="$BROWSER" node scripts/bimp15-durable-browser.mjs
+
+  genuine-signed-import:
+    name: Real signed import against disposable GoTrue and PostgREST
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.121.0'
+      - name: Build existing Board React host
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm run build:board-inline-react
+      - name: Start disposable Auth and PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL
+          stack="$RUNNER_TEMP/board-import-parity"
+          mkdir -p "$stack"
+          cd "$stack"
+          supabase init
+          log="$RUNNER_TEMP/board-import-parity-start.log"
+          if ! supabase start --exclude realtime,functions,studio,mail,analytics,pooler > "$log" 2>&1; then
+            echo "::error::Disposable Supabase failed to start; signed import did not run."
+            grep -Ei 'error|fail|timeout|unhealthy|denied|rate limit' "$log" |
+              sed -E 's#https?://[^[:space:]]+#[redacted-url]#g;s#eyJ[A-Za-z0-9_.-]+#[redacted-jwt]#g;s#sb_(secret|publishable)_[A-Za-z0-9_-]+#[redacted-key]#g' |
+              tail -n 30 || true
+            exit 1
+          fi
+          supabase status -o env > "$RUNNER_TEMP/board-import-parity.env"
+      - name: Verify real signed desktop and mobile import through both atomic RPCs
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/board-import-parity.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          [[ "$DB_URL" =~ ^postgresql://[^/]+@127\.0\.0\.1:54322/postgres$ ]]
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME_BIN"
+          node scripts/board-import-parity-signed-browser.mjs
+      - name: Remove disposable stack
+        if: always()
+        shell: bash
+        run: |
+          test -d "$RUNNER_TEMP/board-import-parity" || exit 0
+          cd "$RUNNER_TEMP/board-import-parity"
+          supabase stop --no-backup
