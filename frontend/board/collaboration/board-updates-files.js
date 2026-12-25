@@ -12,7 +12,9 @@ export function normalizeFileUpdateRow(raw,boardId,itemId){
  if(!Array.isArray(raw.attachments)||raw.attachments.length>BOARD_UPDATE_FILE_COUNT)throw invalid();
  const attachments=raw.attachments.map(file=>normalizeBoardUpdateAttachment(file,boardId,itemId));
  if(new Set(attachments.map(file=>file.id)).size!==attachments.length||new Set(attachments.map(file=>file.storagePath)).size!==attachments.length)throw invalid();
- return {...entry,attachments};
+ const target=raw.fileAnnotation;
+ if(target!=null&&(!validUuid(target.fileId)||!validUuid(target.commentId)||typeof target.fileName!=='string'||!target.fileName.trim()||target.fileName.length>240))throw invalid();
+ return {...entry,attachments,...(target?{fileAnnotation:{fileId:target.fileId,commentId:target.commentId,fileName:target.fileName}}:{})};
 }
 export async function loadBoardUpdateFilesHistory(api,boardId,itemId,before=null){
  scope(boardId,itemId);

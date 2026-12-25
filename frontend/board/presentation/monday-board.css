@@ -4192,7 +4192,8 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
 .board-updates-drawer .bu-file-comment-composer{display:grid;gap:6px;min-width:0;flex:none}
 .board-updates-drawer .bu-file-comment-composer textarea{width:100%;box-sizing:border-box;min-height:75px;resize:vertical;padding:9px;background:var(--bu-bg);color:var(--bu-ink);border:1px solid var(--bu-line);font:inherit;border-radius:6px}
 .board-updates-drawer .bu-file-comment-composer>div{display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
-.board-updates-drawer .bu-file-comment-list{display:grid;gap:12px;min-height:0;min-width:0;align-content:start}
+/* The sidebar is the scroll container; never shrink its thread grid into clipped rows. */
+.board-updates-drawer .bu-file-comment-list{display:grid;gap:12px;min-height:0;min-width:0;align-content:start;flex:0 0 auto;grid-auto-rows:max-content}
 .board-updates-drawer .bu-file-thread{border:1px solid var(--bu-line);border-radius:8px;min-width:0;overflow:hidden}
 .board-updates-drawer .bu-file-thread.is-active{border-color:var(--bu-accent)}
 .board-updates-drawer .bu-file-comment-content{padding:10px;overflow-wrap:anywhere;min-width:0}
