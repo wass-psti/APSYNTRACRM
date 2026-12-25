@@ -1535,7 +1535,7 @@ psql(await readFile(badgePerfCandidatePath,'utf8'));
 assert.equal(sqlValue("SELECT proacl::text FROM pg_proc WHERE oid='private.wm_board_feed_badge_v1(uuid)'::regprocedure;"),badgePerfAcl);
 psql(`
 CREATE FUNCTION public.fixture_badge_perf_compare(p_workspace_id uuid,p_candidate_first boolean)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $badge_perf$
 DECLARE prior jsonb; candidate jsonb; started timestamptz; prior_ms numeric; candidate_ms numeric;
 BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Signed QA only' USING ERRCODE='42501'; END IF;
@@ -1551,7 +1551,7 @@ BEGIN
   candidate_ms:=extract(epoch from clock_timestamp()-started)*1000;
  END IF;
  RETURN jsonb_build_object('before',prior,'after',candidate,'baselineMs',prior_ms,'candidateMs',candidate_ms);
-END $;
+END $badge_perf$;
 REVOKE ALL ON FUNCTION public.fixture_badge_perf_compare(uuid,boolean) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.fixture_badge_perf_compare(uuid,boolean) TO authenticated;
 NOTIFY pgrst, 'reload schema';
