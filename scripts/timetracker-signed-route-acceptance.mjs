@@ -1,11 +1,12 @@
 /** Signed browser acceptance against the isolated M45 Supabase replay. */
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
+import { verifyStagedStartup } from './timetracker-shared-startup-staging.mjs';
 import { chromium } from 'playwright';
 import { WORK_MANAGEMENT_BOARD_IDS } from '../frontend/workspace-application-ownership.js';
 import { TIMETRACKER_SHARED_OJT_USER_ID } from '../frontend/apps/TimeTracker/time-tracker-ojt.js';
@@ -29,26 +30,34 @@ const db=new Client({connectionString:dbUrl});
 const root=process.cwd();
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
 const loader='async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){';
+const appSource=await readFile(resolve(root,'frontend/app.js'),'utf8');
 let origin,browser;
+const browserConfig='export const SUPABASE_URL='+JSON.stringify(api)+';export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';export const APP_NAME="APSYNTRA CRM";';
+function decorateHost(source){
+ assert.equal(source.split(loader).length,2);
+ return source.replace(loader,loader+'\n globalThis.timeTrackerLegacyCalls.push({boardId,tab});')
+  .replace('const startupCriticalPath=createStartupCriticalPath();',
+   'const startupCriticalPath=createStartupCriticalPath();globalThis.clockStartupSample=()=>startupCriticalPath.snapshot();');
+}
 const server=createServer(async(req,res)=>{
   try{
-    const path=new URL(req.url,origin).pathname;
+    const url=new URL(req.url,origin);
+    const path=url.pathname;
     if(path==='/frontend/config.js'){
       return res.writeHead(200,{'content-type':'text/javascript'}).end(
-        'export const SUPABASE_URL='+JSON.stringify(api)+';export const SUPABASE_PUBLISHABLE_KEY='+JSON.stringify(anon)+';export const APP_NAME="APSYNTRA CRM";');
+        browserConfig);
     }
     if(path==='/'||path==='/index.html'){
-      const html=(await readFile(resolve(root,'index.html'),'utf8')).replace(/connect-src ([^;]+);/,(_,sources)=>
+      const source=await readFile(resolve(root,'index.html'),'utf8');
+      const html=source.replace(/connect-src ([^;]+);/,(_,sources)=>
         'connect-src '+sources.replace(/(?:https|wss):\/\/[^\s;]+\.supabase\.co\s*/g,'')+' '+api+' '+api.replace(/^http/,'ws')+';');
       return res.writeHead(200,{'content-type':'text/html'}).end(html);
     }
     const file=resolve(root,'.'+path);
     if(!file.startsWith(root+sep)||!(await stat(file)).isFile())return res.writeHead(404).end();
     if(path==='/frontend/app.js'){
-      const source=await readFile(file,'utf8');
-      assert.equal(source.split(loader).length,2);
-      return res.writeHead(200,{'content-type':'text/javascript'}).end(
-        source.replace(loader,loader+'\n globalThis.timeTrackerLegacyCalls.push({boardId,tab});'));
+      const source=appSource;
+      return res.writeHead(200,{'content-type':'text/javascript'}).end(decorateHost(source));
     }
     res.writeHead(200,{'content-type':mime[extname(file)]||'application/octet-stream'});
     createReadStream(file).pipe(res);
@@ -72,13 +81,13 @@ async function actor(label, fixedId) {
   return {id,email,password};
 }
 
-async function signIn(user, internId) {
+async function signIn(user, internId, siteOrigin=origin, entry='/') {
   const context=await browser.newContext({serviceWorkers:'block'});
   await context.addInitScript(()=>{globalThis.timeTrackerLegacyCalls=[];});
-  await context.route('**/*',route=>[origin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
+  await context.route('**/*',route=>[siteOrigin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
   const page=await context.newPage();
   page.setDefaultTimeout(25000);
-  await page.goto(origin+'/#/login');
+  await page.goto(siteOrigin+entry+'#/login');
   await page.locator('#login-form input[type=email]').fill(user.email);
   await page.locator('#login-form input[type=password]').fill(user.password);
   const [response]=await Promise.all([
@@ -134,8 +143,8 @@ async function coldOpen(page,hash){
   await page.goto(origin+'/?case='+randomUUID()+hash,{waitUntil:'domcontentloaded'});
   await page.getByText('Secure session',{exact:true}).waitFor();
 }
-async function applicationRole(user,role){
-  await db.query("insert into public.apsyntra_workspace_module_roles(workspace_id,user_id,module_id,role,enabled) values($1,$2,'time-tracker',$3,true) on conflict (workspace_id,user_id,module_id) do update set role=excluded.role,enabled=true",[workspaceId,user.id,role]);
+async function applicationRole(user,role,module='time-tracker'){
+  await db.query("insert into public.apsyntra_workspace_module_roles(workspace_id,user_id,module_id,role,enabled) values($1,$2,$4,$3,true) on conflict (workspace_id,user_id,module_id) do update set role=excluded.role,enabled=true",[workspaceId,user.id,role,module]);
 }
 async function boardAccess(id,user){
   await db.query("insert into public.work_board_members(board_id,user_id,role) values($1,$2,'viewer') on conflict do nothing",[id,user.id]);
@@ -154,6 +163,7 @@ try{
   await applicationRole(hr,'HR');
   await applicationRole(ojt,'Employee');
   await db.query("insert into private.tt_employee_departments(workspace_id,user_id,department,changed_by) values($1,$2,'OJT',$2) on conflict (workspace_id,user_id) do update set department=excluded.department",[workspaceId,ojt.id]);
+  await db.query("insert into private.tt_employee_departments(workspace_id,user_id,department,changed_by) values($1,$2,'Information Technology',$2) on conflict (workspace_id,user_id) do update set department=excluded.department",[workspaceId,employee.id]);
   await boardAccess(boardId,ojt);
   const internId=await sharedIntern(ojt);
   const standalone=randomUUID();
@@ -172,7 +182,7 @@ try{
 
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   origin='http://127.0.0.1:'+server.address().port;
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{})});
 
   stage='employee native launch';
   const signed=await signIn(employee),page=signed.page;
@@ -260,6 +270,34 @@ try{
   await page.getByText('Standalone TimeTracker route control',{exact:true}).first().waitFor();
   assert.ok((await page.evaluate(()=>globalThis.timeTrackerLegacyCalls)).some(call=>call.boardId===standalone));
   console.log('PASS: Board-only account remains denied; standalone Board still uses its original loader');
+
+  stage='staging-only local Worker and signed cross-app release checks';
+  // The M45 TimeTracker replay predates this registered Fund Tracker entry.
+  // Reuse its exact committed contract only on the verified loopback database.
+  const nativeContextPresent=await db.query("select to_regprocedure('public.native_fund_tracker_context()') is not null as installed");
+  if(!nativeContextPresent.rows[0].installed){
+   const name='20261216234255_cp_native_fund_tracker_context_01b.sql';
+   const migration=await readFile(resolve(root,'supabase/migrations',name));
+   const manifest=JSON.parse(await readFile(resolve(root,'supabase/migration-source-manifest.json'),'utf8'));
+   const pinned=manifest.forward_migrations.find(entry=>entry.file===name);
+   assert.equal(migration.length,pinned?.bytes,'Unexpected registered Fund Tracker entry length');
+   assert.equal(createHash('sha256').update(migration).digest('hex'),pinned?.sha256,
+    'Unexpected registered Fund Tracker entry digest');
+   await db.query(migration.toString('utf8'));
+   await db.query("notify pgrst, 'reload schema'");
+   console.log('TT_STAGING_REPLAY_FRT_NATIVE '+JSON.stringify({version:pinned.version,disposable:true}));
+  }
+  await applicationRole(employee,'Admin','order-intake');
+  await applicationRole(employee,'User','tradelink');
+  // Fund Tracker uses the existing central application assignment plus its signed domain membership.
+  await db.query("insert into public.module_role_assignments(user_id,module_id,role,enabled,assigned_by) values($1,'fund-released-tracker','REQUESTOR',true,$1) on conflict(user_id,module_id) do update set role=excluded.role,enabled=true",[employee.id]);
+  await boardAccess(WORK_MANAGEMENT_BOARD_IDS.tradelink,employee);
+  await boardAccess(WORK_MANAGEMENT_BOARD_IDS.frt,employee);
+  await db.query("insert into public.frt_companies(workspace_id,code,name,display_order) select $1::uuid,c.code,c.name,c.n from (values ('WAO','Watchdog Automation',1),('WASS','Watchdog Automation Sales',2),('PSTI','PSTI',3)) as c(code,name,n) on conflict do nothing",[workspaceId]);
+  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status,display_name) values($1,$2,'REQUESTOR',true,'active','Staging Fund Requestor') on conflict(workspace_id,user_id) do update set role=excluded.role,enabled=true,status='active'",[workspaceId,employee.id]);
+  await db.query("insert into public.order_intake_orders(workspace_id,po_number,client_name,po_date,date_received,delivery_date,currency,po_amount,vat_rate,vat_exclusive_amount,vat_amount,procurement_expenses,gross_profit,status,company,industry,fiscal_year) values($1,'STAGE-PO-001','Disposable Staging Customer',$2,$2,$2,'PHP',112,12,100,12,5,95,'Processed','Fixture','Fixture',extract(year from $2::date)::integer)",[workspaceId,date]);
+  await verifyStagedStartup({root,api,config:browserConfig,signIn,employee,alternate:employee,workspaceId,attendanceId,standaloneId:standalone});
+
 }catch(error){
   console.error('TimeTracker signed acceptance failed at: '+stage);
   throw error;

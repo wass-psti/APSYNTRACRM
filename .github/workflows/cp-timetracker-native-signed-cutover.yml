@@ -4,6 +4,9 @@ on:
     paths:
       - 'frontend/tests/time-tracker-native-route-cutover.test.mjs'
       - 'scripts/timetracker-signed-route-acceptance.mjs'
+      - 'scripts/timetracker-clock-log-overlap-trial.mjs'
+      - 'scripts/timetracker-disposable-clock-bundle.mjs'
+      - 'scripts/timetracker-shared-startup-staging.mjs'
       - '.github/workflows/cp-timetracker-native-signed-cutover.yml'
   workflow_dispatch:
 
@@ -21,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -30,7 +34,12 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run pretest
-          npx playwright install --with-deps chromium
+          BROWSER="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$BROWSER" ] && "$BROWSER" --version; then
+            printf 'CHROME_BIN=%s\n' "$BROWSER" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
           npm install --prefix "$TIMETRACKER_TEST_DEPS" --no-audit --no-fund pg@8.16.3
       - name: Replay registered migrations on isolated Supabase
         env:
