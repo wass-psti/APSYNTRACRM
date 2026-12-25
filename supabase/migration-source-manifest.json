@@ -4027,6 +4027,13 @@
       "sha256": "f04cbabda81021c2ec34d9b3ee7a17d451b89ad93ce80890dfe617888ca2076a"
     },
     {
+      "version": "20261225182155",
+      "name": "cp_board_column_description_conflict_01",
+      "file": "20261225182155_cp_board_column_description_conflict_01.sql",
+      "bytes": 1845,
+      "sha256": "db84c931bafa4bcf4bfcd296cf97868df989256bddd457bb6adf22e8a6e6cdb6"
+    },
+    {
       "version": "20261225200000",
       "name": "cp_tt_ot_snapshot_perf_01",
       "file": "20261225200000_cp_tt_ot_snapshot_perf_01.sql",

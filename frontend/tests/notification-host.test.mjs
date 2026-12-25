@@ -295,3 +295,144 @@ test("FuelTrans polling merges into the signed bell and discards stale workspace
  assert.equal(host.getSnapshot().unreadCount,2);
  host.dispose();
 });
+
+test("background overload waits with bounded exponential delay, then restores normal polling", async () => {
+  const target = makeTarget();
+  target.document = Object.assign(new EventTarget(), {visibilityState: "visible"});
+  let poll, clock = 0, calls = 0, shouldFail = true;
+  target.setInterval = callback => (poll = callback, 1);
+  const host = startNotificationHost({
+    auth: {isSignedIn: true, userId: USER}, api: {},
+    getContext: () => ({user_id: USER, workspace_id: WORKSPACE}),
+    eventTarget: target, now: () => clock, random: () => 0.5,
+    createSources: () => ({
+      loadAll: async () => makeSnapshot(WORKSPACE),
+      loadFuelTrans: async () => {
+        calls++;
+        if (shouldFail) throw Object.assign(new Error("busy"), {status: 503});
+        return {items: [], unreadCount: 0, pendingCount: 0};
+      }
+    })
+  });
+  await host.refresh();
+  const original = host.getSnapshot();
+  for (const [time, expectedCalls] of [[30000,1],[60000,1],[90000,1],[120000,2],
+    [150000,2],[240000,2],[270000,3],[510000,3],[540000,4],[810000,4],[840000,5]]) {
+    clock = time;
+    await poll();
+    assert.equal(calls, expectedCalls, "time " + time);
+  }
+  assert.equal(host.getSnapshot(), original);
+  clock = 1140000; shouldFail = false;
+  await poll();
+  assert.equal(calls, 6);
+  clock += 30000;
+  await poll();
+  assert.equal(calls, 7);
+  host.dispose();
+});
+
+test("temporary full-refresh failure stops passive bursts, retries while visible, and leaves manual refresh available", async () => {
+  const target = makeTarget();
+  target.document = Object.assign(new EventTarget(), {visibilityState: "visible"});
+  let poll, clock = 0, full = 0, fail = true;
+  target.setInterval = callback => (poll = callback, 1);
+  const host = startNotificationHost({
+    auth: {isSignedIn:true,userId:USER}, api:{},
+    getContext:()=>({user_id:USER,workspace_id:WORKSPACE}), eventTarget:target,
+    now:()=>clock, random:()=>0,
+    createSources:()=>({
+      loadAll:async()=>{
+        full++;
+        if (fail) return {...makeSnapshot(WORKSPACE),sources:[
+          {source:"order-intake",status:"error",items:[],unreadCount:0,pendingCount:0,transient:true,error:"temporarily busy"}
+        ]};
+        return makeSnapshot(WORKSPACE);
+      },
+      loadFuelTrans:async()=>{throw new Error("full retry must run first");}
+    })
+  });
+  await host.refresh();
+  for(let i=0;i<20;i++) target.dispatchEvent(new Event("focus"));
+  target.dispatchEvent(new Event("apsyntra:notifications:background-refresh"));
+  await poll();
+  assert.equal(full,1);
+  clock=30000;
+  await host.refresh(); // deliberate request bypasses cooldown
+  assert.equal(full,2);
+  clock=150000;
+  target.document.visibilityState="hidden";
+  await poll();
+  assert.equal(full,2);
+  target.document.visibilityState="visible";
+  fail=false;
+  await poll();
+  assert.equal(full,3);
+  assert.equal(host.getSnapshot().unreadCount,1);
+  target.dispatchEvent(new Event("focus"));
+  target.document.dispatchEvent(new Event("visibilitychange"));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(full,3);
+  clock+=6000;
+  target.dispatchEvent(new Event("focus"));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(full,4);
+  host.dispose();
+});
+
+test("passive focus cannot overlap an active poll and scope change does not inherit cooldown", async () => {
+  const target = makeTarget();
+  let poll, clock = 0, calls = 0, release;
+  target.setInterval = callback => (poll = callback, 1);
+  const context = {user_id:USER,workspace_id:WORKSPACE};
+  const host = startNotificationHost({
+    auth:{isSignedIn:true,userId:USER},api:{},getContext:()=>context,eventTarget:target,
+    now:()=>clock,random:()=>0,
+    createSources:({workspaceId})=>({
+      loadAll:async()=>{calls++;return makeSnapshot(workspaceId);},
+      loadFuelTrans:()=>new Promise((_,reject)=>{release=reject;})
+    })
+  });
+  await host.refresh();
+  clock=30000;
+  const pending=poll();
+  target.dispatchEvent(new Event("focus"));
+  assert.equal(calls,1);
+  release(Object.assign(new Error("timeout"),{code:"57014"}));
+  await pending;
+  target.dispatchEvent(new Event("focus"));
+  assert.equal(calls,1);
+  context.workspace_id=OTHER_WORKSPACE;
+  target.dispatchEvent(new Event("focus"));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(calls,2);
+  assert.equal(host.getSnapshot().workspaceId,OTHER_WORKSPACE);
+  host.dispose();
+});
+
+test("healthy notifications keep Board minute cadence and hide inactive tabs; user action remains immediate", async () => {
+  const target=makeTarget();
+  target.document=Object.assign(new EventTarget(),{visibilityState:"visible"});
+  let poll, clock=0, fuel=0, boards=0;
+  target.setInterval=callback=>(poll=callback,1);
+  const empty={items:[],unreadCount:0,pendingCount:0};
+  const host=startNotificationHost({
+    auth:{isSignedIn:true,userId:USER},api:{},getContext:()=>({user_id:USER,workspace_id:WORKSPACE}),
+    eventTarget:target,now:()=>clock,random:()=>0,
+    createSources:()=>({
+      loadAll:async()=>({...makeSnapshot(WORKSPACE),sources:[...makeSnapshot(WORKSPACE).sources,{source:"boards",status:"success",...empty}]}),
+      loadFuelTrans:async()=>{fuel++;return empty;},
+      loadBoardMentions:async()=>{boards++;return empty;}
+    })
+  });
+  await host.refresh();
+  clock=30000; await poll(); assert.deepEqual([fuel,boards],[1,0]);
+  clock=60000; await poll(); assert.deepEqual([fuel,boards],[2,1]);
+  clock=90000; target.document.visibilityState="hidden"; await poll();
+  assert.deepEqual([fuel,boards],[2,1]);
+  target.document.visibilityState="visible";
+  target.dispatchEvent(new Event("apsyntra:fueltrans:created"));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual([fuel,boards],[3,1]);
+  host.dispose();
+});

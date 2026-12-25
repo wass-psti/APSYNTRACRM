@@ -1,4 +1,4 @@
-import { createNotificationSources } from "./notification-sources.js?v=cp-notify-02-20261225";
+import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-db-cpu-22-20261226";
 import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-notify-02-20261225";
 
 function emit(target, name, detail) {
@@ -31,6 +31,8 @@ export function startNotificationHost({
   eventTarget = globalThis.window,
   createSources = createNotificationSources,
   aggregate = aggregateNotificationSources,
+  now = Date.now,
+  random = Math.random,
 } = {}) {
   if (!eventTarget?.addEventListener || !eventTarget?.dispatchEvent ||
       typeof getContext !== "function" || typeof createSources !== "function" ||
@@ -47,6 +49,32 @@ export function startNotificationHost({
   let inFlightGeneration = 0;
   let refreshQueued = false;
   let disposed = false;
+  let lastFullRefresh = -Infinity;
+  let lastBoardPoll = -Infinity;
+  let polling = false;
+  let backgroundFailures = 0;
+  let backgroundRetryAt = 0;
+  let retryFullRefresh = false;
+
+  function clearBackgroundDelay() {
+    backgroundFailures = 0;
+    backgroundRetryAt = 0;
+    retryFullRefresh = false;
+  }
+
+  function deferBackgroundReads({ full = false } = {}) {
+    retryFullRefresh ||= full;
+    backgroundFailures = Math.min(backgroundFailures + 1, 5);
+    const base = 30000 * 2 ** backgroundFailures;
+    const jitter = Math.max(0, Math.min(1, random())) * 0.2;
+    backgroundRetryAt = now() + Math.min(300000, Math.round(base * (1 + jitter)));
+  }
+
+  function resetBackground() {
+    clearBackgroundDelay();
+    lastFullRefresh = -Infinity;
+    lastBoardPoll = -Infinity;
+  }
 
   function currentScope() {
     const context = getContext();
@@ -73,7 +101,7 @@ export function startNotificationHost({
     scopeKey = "";
     sourceClient = null;
     snapshot = null;
-    lastBoardPoll=0;
+    resetBackground();
     refreshQueued = false;
     if (notify) emit(eventTarget, "apsyntra:notifications:reset");
   }
@@ -92,6 +120,7 @@ export function startNotificationHost({
       generation += 1;
       scopeKey = nextScopeKey;
       snapshot = null;
+      resetBackground();
       try {
         sourceClient = createSources({
           auth,
@@ -131,6 +160,14 @@ export function startNotificationHost({
       const loaded = await client.loadAll({ timeTrackerModel, timeTrackerError });
       if (!isCurrent(scope, expectedGeneration)) return null;
 
+      // Explicit refresh remains available during a cooldown. Only a complete
+      // successful refresh clears the delay; a partial outage remains visible.
+      lastFullRefresh = now();
+      if (loaded.sources.some(source => source.transient === true)) deferBackgroundReads({ full: true });
+      else clearBackgroundDelay();
+      if (loaded.sources.some(source => source.source === "boards" && source.status === "success")) {
+        lastBoardPoll = now();
+      }
       snapshot = aggregate(loaded);
       emit(eventTarget, "apsyntra:notifications:update", snapshot);
       return snapshot;
@@ -143,6 +180,9 @@ export function startNotificationHost({
       return await task;
     } catch (error) {
       if (isCurrent(scope, expectedGeneration)) {
+        lastFullRefresh = now();
+        if (isTransientNotificationError(error)) deferBackgroundReads({ full: true });
+        else clearBackgroundDelay();
         emit(eventTarget, "apsyntra:notifications:error", {
           message: error instanceof Error ? error.message : "Unable to refresh notifications.",
         });
@@ -210,19 +250,29 @@ export function startNotificationHost({
   // While the drawer is closed, reuse the existing poll for FuelTrans and
   // once a minute for signed Board mentions/reminders. Never replay stale source
   // data over a newer full refresh or across a workspace / identity change.
-  let polling = false;
-  let lastBoardPoll=0;
-  async function pollFuelTrans() {
+  async function pollFuelTrans({ force = false } = {}) {
     const scope = currentScope(), previous = snapshot, epoch = generation;
-    if (!scope || !previous || polling || inFlight || !sourceClient?.loadFuelTrans ||
-        eventTarget.document?.visibilityState === "hidden" ||
+    if (!scope || polling || inFlight || eventTarget.document?.visibilityState === "hidden" ||
+        scopeKey !== scope.userId + "|" + scope.workspaceId) return;
+    if (!force && now() < backgroundRetryAt) return;
+    if (!force && retryFullRefresh) {
+      await refresh();
+      return;
+    }
+    if (!previous || !sourceClient?.loadFuelTrans ||
         previous.workspaceId !== scope.workspaceId || previous.userId !== scope.userId) return;
     polling = true;
     try {
       const definitions=[["fueltrans",()=>sourceClient.loadFuelTrans()]];
-      if(sourceClient.loadBoardMentions&&Date.now()-lastBoardPoll>=60000){lastBoardPoll=Date.now();definitions.push(["boards",()=>sourceClient.loadBoardMentions()]);}
-      const settled=await Promise.allSettled(definitions.map(([,load])=>load()));
+      if(sourceClient.loadBoardMentions&&now()-lastBoardPoll>=60000){lastBoardPoll=now();definitions.push(["boards",()=>sourceClient.loadBoardMentions()]);}
+      const settled=await Promise.allSettled(definitions.map(([,load])=>(async()=>load())()));
       if (!isCurrent(scope, epoch) || previous !== snapshot || inFlight) return;
+      if (settled.some(result => result.status === "rejected" && isTransientNotificationError(result.reason))) {
+        deferBackgroundReads();
+      }
+      else if (settled.every(result => result.status === "fulfilled") && !retryFullRefresh) clearBackgroundDelay();
+      // Leave the signed last-known projection intact on failed polls.
+      // The next successful complete refresh clears the cooldown.
       const sources=previous.sources.map(s=>({...s,items:previous.items.filter(item=>item.source===s.source)}));
       settled.forEach((result,index)=>{
         if(result.status!=="fulfilled")return;
@@ -241,7 +291,8 @@ export function startNotificationHost({
     }
   }
   const pollTimer = eventTarget.setInterval?.(pollFuelTrans, 30000);
-  eventTarget.addEventListener("apsyntra:fueltrans:created", pollFuelTrans);
+  const handleFuelTransCreated = () => void pollFuelTrans({ force: true });
+  eventTarget.addEventListener("apsyntra:fueltrans:created", handleFuelTransCreated);
 
   function handleRefresh() {
     void refresh();
@@ -271,9 +322,15 @@ export function startNotificationHost({
   }
 
   function handleVisibility() {
-    if (!eventTarget.document || eventTarget.document.visibilityState !== "hidden") {
+    if (disposed || eventTarget.document?.visibilityState === "hidden") return;
+    const scope = currentScope();
+    // Never apply another user's cooldown to a newly signed workspace.
+    if (!scope || scopeKey !== scope.userId + "|" + scope.workspaceId) {
       void refresh();
+      return;
     }
+    if (polling || inFlight || now() < backgroundRetryAt || now() - lastFullRefresh < 5000) return;
+    void refresh();
   }
 
   eventTarget.addEventListener("apsyntra:notifications:refresh", handleRefresh);
@@ -282,6 +339,7 @@ export function startNotificationHost({
   eventTarget.addEventListener("apsyntra:notifications:mark-all-read", handleMarkAllRead);
   eventTarget.addEventListener("apsyntra:notifications:open", handleOpen);
   eventTarget.addEventListener("apsyntra:notifications:reset", handleReset);
+  eventTarget.addEventListener("apsyntra:notifications:background-refresh", handleVisibility);
   eventTarget.addEventListener("focus", handleVisibility);
   eventTarget.document?.addEventListener("visibilitychange", handleVisibility);
 
@@ -289,13 +347,14 @@ export function startNotificationHost({
     if (disposed) return;
     disposed = true;
     eventTarget.clearInterval?.(pollTimer);
-    eventTarget.removeEventListener("apsyntra:fueltrans:created", pollFuelTrans);
+    eventTarget.removeEventListener("apsyntra:fueltrans:created", handleFuelTransCreated);
     eventTarget.removeEventListener("apsyntra:notifications:refresh", handleRefresh);
     eventTarget.removeEventListener("apsyntra:notifications:refresh-data", handleRefresh);
     eventTarget.removeEventListener("apsyntra:notifications:mark-read", handleMarkRead);
     eventTarget.removeEventListener("apsyntra:notifications:mark-all-read", handleMarkAllRead);
     eventTarget.removeEventListener("apsyntra:notifications:open", handleOpen);
     eventTarget.removeEventListener("apsyntra:notifications:reset", handleReset);
+    eventTarget.removeEventListener("apsyntra:notifications:background-refresh", handleVisibility);
     eventTarget.removeEventListener("focus", handleVisibility);
     eventTarget.document?.removeEventListener("visibilitychange", handleVisibility);
     reset({ notify: false });
