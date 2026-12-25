@@ -345,7 +345,7 @@ import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTracke
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
 import {projectTimeTrackerNotifications} from './time-tracker-notifications.js?v=cp-crm-notifications-01a6-20261211';
-import {startNotificationHost} from './notification-host.js?v=cp-notify-02-20261225';
+import {startNotificationHost} from './notification-host.js?v=cp-db-cpu-22-20261226';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-form-dismissal-01a';
@@ -4459,7 +4459,7 @@ function refreshNotificationScope(){
 setInterval(()=>{
  const drawer=document.getElementById('aps-monday-notifications');
  if(document.visibilityState!=='hidden'&&drawer&&!drawer.hidden)
-  window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh'));
+  window.dispatchEvent(new CustomEvent('apsyntra:notifications:background-refresh'));
 },60000);
 document.addEventListener('click',event=>{
  const item=event.target.closest?.('[data-tt-notification-view]');

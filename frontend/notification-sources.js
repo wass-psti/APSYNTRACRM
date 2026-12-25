@@ -8,6 +8,14 @@ import { tradeLinkApplicationHref } from './tradelink-application-route.js';
 import { isQuotationApprovalStage,quotationApprovalStageLabel } from './tradelink/quotation-approval-projection.js';
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "./workspace-identity.js";
 
+// Only retryable read failures signal overload. Permission, validation and
+// session changes must not be mistaken for temporary service pressure.
+export function isTransientNotificationError(error) {
+  if ([401, 403].includes(error?.status)) return false;
+  return ["NETWORK_UNAVAILABLE", "REQUEST_TIMEOUT", "57014", "53300", "PGRST003"]
+    .includes(error?.code) || [408, 429, 502, 503, 504, 520].includes(error?.status);
+}
+
 const object = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 const validDate = (value) =>
@@ -487,6 +495,7 @@ export function createNotificationSources({
           unreadCount: 0,
           pendingCount: 0,
           error: error instanceof Error ? error.message : "Source unavailable.",
+          transient: isTransientNotificationError(error),
         };
       }
     }))).filter(Boolean);

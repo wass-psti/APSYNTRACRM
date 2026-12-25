@@ -397,3 +397,13 @@ test('Board reminder and mention counts share the bell; exact reminder receipt s
  const item=result.items.find(x=>x.kind==='reminder');assert.equal(item.metadata.updateId,'42');assert.ok(item.href.endsWith('&update=42'));
  assert.equal(await f.sources.markRead(item),reminder.id);
 });
+
+test("overload classification neither retries stale conflicts nor treats permission denial as pressure", async () => {
+  const {isTransientNotificationError}=await import("../notification-sources.js");
+  for(const error of [{status:429},{status:503},{code:"57014"},{code:"53300"},{code:"PGRST003"},{code:"NETWORK_UNAVAILABLE"},{code:"REQUEST_TIMEOUT"}]) {
+    assert.equal(isTransientNotificationError(error),true);
+  }
+  for(const error of [{code:"40001",status:409},{code:"PT409",status:409},{status:403,code:"REQUEST_TIMEOUT"},{status:401},{code:"REQUEST_ABORTED"},{status:400},{code:"42501"}]) {
+    assert.equal(isTransientNotificationError(error),false);
+  }
+});
