@@ -86,7 +86,7 @@ try {
       }
 
       assert.equal(await page.locator(".tt-log-filterable").count(), 2);
-      assert.equal(await page.locator("[data-tt-log-resize]").count(), 10);
+      assert.equal(await page.locator("[data-tt-log-resize]").count(), 11);
       assert.equal(await page.locator('[data-target="log"]').getAttribute("aria-selected"), "true");
       const search = page.locator("#tt-log-search");
       await search.fill("Alpha");

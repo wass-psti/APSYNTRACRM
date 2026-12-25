@@ -47,14 +47,17 @@ test('national applies to everyone; an office holiday only to clock-ins its GPS 
  const rows=[rec('cebu-in','2027-01-14')];
  assert.equal(withTimeTrackerHolidays(rows,model),withTimeTrackerHolidays(rows,model));
 });
-test('Log: badge in the row, a Holiday card in the details, and a CSV column',()=>{
+test('Log: own Holiday column after Status, a Holiday card in the details, and a CSV column',()=>{
  const r={...rec('cebu-in','2027-01-14'),holiday:timeTrackerRecordHoliday(model,rec('cebu-in','2027-01-14'))};
  const html=renderTimeTrackerLog({records:[r],now:new Date('2027-01-15T02:00:00Z'),filters:{},expandedRecordIds:['cebu-in']});
- assert.match(html,/tt-log-holiday tt-log-holiday-special" title="Cebu City Charter Day · Special non-working day · Cebu Office \(from clock-in GPS\)">Special non-working</);
+ assert.match(html,/<span class="tt-log-row-status">[\s\S]*?<\/span><\/span><span class="tt-log-row-holiday" title="Cebu City Charter Day · Special non-working day · Cebu Office \(from clock-in GPS\)"><span class="tt-log-manual-badge tt-log-holiday tt-log-holiday-special">Special non-working<\/span><small class="tt-log-holiday-name">Cebu City Charter Day<\/small><\/span><\/summary>/);
+ // CP-TT-LOG-HOLIDAY-COL-01: nothing holiday-related under Clock In any more.
+ const clock=html.slice(html.indexOf('tt-log-row-clock'),html.indexOf('tt-log-row-person'));
+ assert.doesNotMatch(clock,/tt-log-holiday/);
  assert.match(html,/data-tt-holiday[\s\S]*Cebu City Charter Day[\s\S]*Local holiday · Cebu Office \(from clock-in GPS\)/);
  const csv=timeTrackerLogCsv([r]).trim().split('\r\n');
  assert.match(csv[0],/"Holiday"$/);assert.match(csv[1],/"Cebu City Charter Day \(Special non-working day, Cebu Office \(from clock-in GPS\)\)"$/);
- assert.doesNotMatch(renderTimeTrackerLog({records:[rec('a','2027-01-02')],now:new Date('2027-01-15T02:00:00Z'),filters:{},expandedRecordIds:['a']}),/tt-log-holiday|data-tt-holiday/);
+ assert.doesNotMatch(renderTimeTrackerLog({records:[rec('a','2027-01-02')],now:new Date('2027-01-15T02:00:00Z'),filters:{},expandedRecordIds:['a']}),/tt-log-holiday |data-tt-holiday/);
 });
 const snapshot=(holidays=model)=>({status:'VERIFIED_READ',access:{userId:U,moduleRole:'HR'},otRequests:[],holidays,
  records:[rec('cebu-in','2027-01-14'),rec('makati-in','2027-01-14',{ownerId:'cloud:'+WS,name:'Ben Reyes'}),rec('ny','2027-01-01')]});
