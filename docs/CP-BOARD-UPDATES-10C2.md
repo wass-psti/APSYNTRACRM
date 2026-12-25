@@ -14,3 +14,7 @@ Private, one-member synthetic QA board (created and deleted during the test, no 
 ## Acceptance
 
 Typecheck/build, legacy eight responsive file-comment layouts, new rich composer desktop/mobile light/dark layouts, signed disposable PostgreSQL/Storage acceptance (canonical root/reply, same item projection, one request record, byte identity, exact recipient, conflict, denied viewer/foreign scope, no duplicate files), and all existing CI. Validate live after the existing serialized Cloudflare workflow. Do not claim signed acceptance or production release merely from local tests. PDF/video point annotations, file versions, cloud accounts, broad group mentions, edit-time new attachments/recipient changes and conversion of historical legacy file-only threads are not part of this candidate.
+
+## Mobile regression
+
+First signed run passed SQL and desktop, but the 390px attachment download timed out. A crowded eight-thread fixture reproduced the actual layout cause: grid cards were 2px high while their content needed 264px. Make the sidebar the sole scroll container, keep the grid at intrinsic height, and retain actual download-byte assertions at 320/390/1440px in both themes. No backend or access change is needed for this layout fix.

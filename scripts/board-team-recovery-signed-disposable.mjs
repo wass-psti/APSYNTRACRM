@@ -2035,7 +2035,8 @@ try{
    await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await response).ok());
    const card=modal.locator('.bu-file-thread').filter({has:page.locator('.bu-rich-content strong').filter({hasText:title})});
    await card.waitFor();await card.getByLabel('Mentioned people').getByText('@Fixture Viewer',{exact:true}).waitFor();
-   const download=page.waitForEvent('download');await card.getByRole('button',{name:'Download '+filename}).click();assert.deepEqual(await readFile(await (await download).path()),bytes);
+   assert.ok(await card.evaluate(e=>e.scrollHeight<=e.clientHeight+1),'File comment card must not clip its attachment control');
+   const [download]=await Promise.all([page.waitForEvent('download'),card.getByRole('button',{name:'Download '+filename}).click()]);assert.deepEqual(await readFile(await download.path()),bytes);
    assert.equal(calls.filter(n=>n==='wm_board_file_comment_mutate_v2').length,1);assert.equal(calls.filter(n=>n==='wm_board_file_comments_read_v2').length,1);
    assert.equal((await richFileRead(owner)).comments.filter(c=>c.body===title&&c.parentId===null).length,1);
    await modal.getByRole('button',{name:'Close preview'}).click();await drawer.getByRole('button',{name:/^Updates(?! view options)/}).click();await drawer.locator('.bu-card .bu-rich-content strong').filter({hasText:title}).waitFor();

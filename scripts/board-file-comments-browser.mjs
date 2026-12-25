@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
 import {chromium} from 'playwright';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const fixture='/frontend/tests/fixtures/board-file-comments/index.html';
@@ -35,6 +35,14 @@ try{await server.listen();browser=await chromium.launch({headless:true,executabl
   await modal.getByLabel('Choose file comment attachments').setInputFiles({name:'synthetic.txt',mimeType:'text/plain',buffer:Buffer.from('QA only')});await modal.getByRole('button',{name:'Mention',exact:true}).click();await modal.getByRole('button',{name:'@Synthetic reviewer',exact:true}).click();
   await modal.getByRole('button',{name:'Update',exact:true}).click();const card=modal.locator('.bu-file-thread');await card.locator('.bu-rich-content strong').filter({hasText:'Rich QA text'}).waitFor();await card.getByLabel('Mentioned people').getByText('@Synthetic reviewer',{exact:true}).waitFor();await card.getByRole('button',{name:'Download synthetic.txt'}).waitFor();assert.deepEqual(await page.evaluate(()=>window.qaFileCounters()),{reads:1,writes:1,count:1});
   await modal.getByRole('button',{name:'Close preview'}).click();await page.getByRole('button',{name:'Reopen file'}).click();await modal.locator('.bu-rich-content strong').filter({hasText:'Rich QA text'}).waitFor();assert.deepEqual(await page.evaluate(()=>window.qaFileCounters()),{reads:2,writes:1,count:1});await page.close();console.log('BOARD_FILE_RICH_COMMENTS_BROWSER_PASS',width,theme);
+ }
+ // Crowded threads used to shrink to 2px on mobile because the list was a
+ // shrinking flex child. Verify actual hit targets and downloaded fixture bytes.
+ for(const width of [320,390,1440])for(const theme of ['light','dark']){
+  const page=await browser.newPage({viewport:{width,height:780}});await page.goto('http://127.0.0.1:9794'+fixture+'?rich=1&crowded=1');await page.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);
+  const modal=page.getByRole('dialog',{name:'File preview'}),button=modal.getByRole('button',{name:'Download crowded-7.txt',exact:true});await button.waitFor();
+  const layout=await modal.evaluate(root=>{const sidebar=root.querySelector('.bu-file-comment-sidebar');return {scrollable:sidebar.scrollHeight>sidebar.clientHeight,clipped:[...root.querySelectorAll('.bu-file-thread')].filter(card=>card.scrollHeight>card.clientHeight+1).length};});assert.deepEqual(layout,{scrollable:true,clipped:0});
+  const [download]=await Promise.all([page.waitForEvent('download'),button.click()]);assert.deepEqual(await readFile(await download.path()),Buffer.from('QA only'));await page.close();console.log('BOARD_FILE_CROWDED_DOWNLOAD_PASS',width,theme);
  }
  const viewer=await browser.newPage({viewport:{width:390,height:800}});await viewer.goto('http://127.0.0.1:9794'+fixture+'?viewer=1');await viewer.getByText('No comments yet on this asset.').waitFor();assert.equal(await viewer.getByRole('textbox',{name:'Write a file comment'}).count(),0);assert.equal(await viewer.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);await viewer.close();console.log('BOARD_FILE_COMMENTS_VIEWER_PASS');
 }finally{await browser?.close();await server.close();await rm(cacheDir,{recursive:true,force:true});}
