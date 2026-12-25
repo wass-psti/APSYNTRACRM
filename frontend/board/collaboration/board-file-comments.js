@@ -17,6 +17,10 @@ export function normalizeFileComments(raw,boardId,itemId,fileId){
   if(anchored)pins.add(row.pin);ids.add(row.id);
   const value={id:row.id,parentId:row.parentId,authorId:row.authorId,authorName:row.authorName,body:row.body,x:row.x,y:row.y,pin:row.pin,resolved:row.resolved,revision:row.revision,createdAt:row.createdAt,likes:row.likes,liked:row.liked};
   if(row.timestampMs!==undefined&&row.timestampMs!==null)value.timestampMs=row.timestampMs;
+  if(row.pageNumber!==undefined&&row.pageNumber!==null){
+   if(!anchored||value.timestampMs!==undefined||!Number.isSafeInteger(row.pageNumber)||row.pageNumber<1||row.pageNumber>1000000)throw invalid();
+   value.pageNumber=row.pageNumber;
+  }
   if(row.updateId!==undefined){
    if(typeof row.updateId!=='string'||! /^[1-9][0-9]{0,18}$/.test(row.updateId)||row.parentId===null&&!validDate(row.updatedAt)||row.richContent!==null&&(row.richContent?.version!==1||row.richContent?.document?.type!=='doc'||JSON.stringify(row.richContent).length>90000)||!Array.isArray(row.mentions)||row.mentions.length>50||row.mentions.some(m=>!validUuid(m?.id)||typeof m.label!=='string'||!m.label.trim()||m.label.length>500)||new Set(row.mentions.map(m=>m.id)).size!==row.mentions.length||!Array.isArray(row.attachments)||row.attachments.length>20)throw invalid();
    const attachments=row.attachments.map(f=>normalizeBoardUpdateAttachment(f,boardId,itemId));
@@ -27,7 +31,7 @@ export function normalizeFileComments(raw,boardId,itemId,fileId){
  });
  const roots=new Set(comments.filter(row=>row.parentId===null).map(row=>row.id));
  if(comments.some(row=>row.parentId!==null&&(!roots.has(row.parentId)||row.updateId&&comments.find(root=>root.id===row.parentId)?.updateId!==row.updateId)))throw invalid();
- return {boardId,itemId,fileId,actorId:raw.actorId,canComment:raw.canComment,...(raw.richEnabled===true?{richEnabled:true}:{}),...(raw.videoAnnotations===true?{videoAnnotations:true}:{}),comments};
+ return {boardId,itemId,fileId,actorId:raw.actorId,canComment:raw.canComment,...(raw.richEnabled===true?{richEnabled:true}:{}),...(raw.videoAnnotations===true?{videoAnnotations:true}:{}),...(raw.pdfAnnotations===true?{pdfAnnotations:true}:{}),comments};
 }
 function scope(boardId,itemId,fileId){if(![boardId,itemId,fileId].every(validUuid))throw invalid();return {p_board_id:boardId,p_item_id:itemId,p_file_id:fileId};}
 export async function loadFileComments(api,boardId,itemId,fileId){

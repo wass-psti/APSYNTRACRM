@@ -44,12 +44,13 @@ function operationGuard(signal: AbortSignal, onStop: () => void) {
 export async function openPortablePdf(
   blob: Blob,
   signal: AbortSignal,
+  assetsBase?: string,
 ): Promise<PortablePdf> {
   if (blob.size < 1 || blob.size > MAX_INPUT_BYTES)
     throw new Error("PDF exceeds the local preview file limit.");
   if (signal.aborted) throw new Error("Preview closed.");
   // The built React host and these pinned assets share the generated directory.
-  const base = new URL("pdfjs/", new URL(".", import.meta.url));
+  const base = assetsBase ? new URL(assetsBase) : new URL("pdfjs/", new URL(".", import.meta.url));
   const moduleUrl = new URL("pdf.mjs", base).href;
   const pdfjs: typeof import("pdfjs-dist") = await import(
     /* @vite-ignore */ moduleUrl

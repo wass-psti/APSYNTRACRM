@@ -27,7 +27,7 @@ export function BoardItemFiles({files,query,canAttach,current,read,upload,commen
  const [chosen,setChosen]=useState<SelectedUpdateFile[]>([]),[progress,setProgress]=useState<{done:number;total:number}|undefined>();
  const [uncertain,setUncertain]=useState(false),[stagedFailure,setStagedFailure]=useState(false);
  const openedTarget=useRef<number|null>(null);
- const [preview,setPreview]=useState<{file:ItemWorkspaceFile;url?:string;text?:string}|null>(null);
+ const [preview,setPreview]=useState<{file:ItemWorkspaceFile;url?:string;text?:string;pdfBlob?:Blob}|null>(null);
  const active=useRef(true),inFlight=useRef(false),requestId=useRef<string|null>(null),mayHaveStaged=useRef(false),urlRef=useRef<string|null>(null);
  const uploadRef=useRef(upload);uploadRef.current=upload;
  const choiceRef=useRef(chosen);choiceRef.current=chosen;
@@ -85,7 +85,7 @@ export function BoardItemFiles({files,query,canAttach,current,read,upload,commen
     else if(safeImages.has(file.mimeType)||safeVideos.has(file.mimeType)||file.mimeType==="application/pdf"){
      if(file.mimeType==="application/pdf"&&!new TextDecoder().decode(await blob.slice(0,5).arrayBuffer()).startsWith("%PDF-"))throw Error("Invalid PDF.");
      if(!live())return;
-     const url=URL.createObjectURL(new Blob([blob],{type:file.mimeType}));urlRef.current=url;setPreview({file,url});
+     const url=URL.createObjectURL(new Blob([blob],{type:file.mimeType}));urlRef.current=url;setPreview({file,url,...(file.mimeType==="application/pdf"?{pdfBlob:blob}:{})});
     }else throw Error("Preview unavailable.");
    }
   }catch{if(live())setFeedback("The signed file could not be read or verified. Check access and retry.");}
@@ -113,7 +113,7 @@ export function BoardItemFiles({files,query,canAttach,current,read,upload,commen
     {file.updateId&&openUpdate&&<button className="bu-secondary" type="button" disabled={!!pending} onClick={()=>openUpdate(file.updateId!)}>Open update</button>}
    </div>
   </li>)}</ul>:<div className="bu-state bu-empty"><FileText size={32}/><h3>{query?"No matching files":"Drag & drop or add files here"}</h3><p>{query?"Try a different search.":"Upload, comment and review all files in this item to easily collaborate in context"}</p></div>}
-  {preview&&comments?<BoardFileComments key={preview.file.id} file={preview.file} focusId={target?.fileId===preview.file.id?target.commentId:undefined} url={preview.url} text={preview.text} current={current} close={closePreview} callbacks={{...comments,onChanged:()=>{comments.onChanged?.();refresh();}}} canEdit={canAttach}/>:preview&&<section className="bu-file-preview" aria-label="File preview"><header><strong>{preview.file.fileName}</strong><button className="bu-icon" type="button" aria-label="Close preview" onClick={closePreview}><X size={20}/></button></header>
+  {preview&&comments?<BoardFileComments key={preview.file.id} file={preview.file} focusId={target?.fileId===preview.file.id?target.commentId:undefined} url={preview.url} text={preview.text} pdfBlob={preview.pdfBlob} current={current} close={closePreview} callbacks={{...comments,onChanged:()=>{comments.onChanged?.();refresh();}}} canEdit={canAttach}/>:preview&&<section className="bu-file-preview" aria-label="File preview"><header><strong>{preview.file.fileName}</strong><button className="bu-icon" type="button" aria-label="Close preview" onClick={closePreview}><X size={20}/></button></header>
    {preview.text!==undefined?<pre>{preview.text}</pre>:preview.file.mimeType==="application/pdf"?<iframe src={preview.url} title={preview.file.fileName} sandbox=""/>:safeVideos.has(preview.file.mimeType)?<video src={preview.url} controls playsInline preload="metadata"/>:<img src={preview.url} alt={preview.file.fileName}/>}</section>}
   {!!pending&&pending!=="upload"&&<p className="bu-feedback" role="status">{pending==="archive"?"Preparing ZIP…":pending==="cleanup"?"Removing pending files…":"Reading signed file…"}</p>}
   {feedback&&<p className="bu-feedback" role="status">{feedback}</p>}
