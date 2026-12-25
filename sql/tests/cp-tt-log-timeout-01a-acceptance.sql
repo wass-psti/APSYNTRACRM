@@ -1,0 +1,96 @@
+\set ON_ERROR_STOP on
+-- Disposable PostgreSQL only. Signed claims and active sessions are synthetic.
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE anon NOLOGIN;
+CREATE TABLE public.tt_timeout_test_actors(
+ actor_id uuid PRIMARY KEY, session_id uuid NOT NULL, role text,
+ department text, enabled boolean DEFAULT true);
+INSERT INTO public.tt_timeout_test_actors(actor_id,session_id,role,department,enabled)
+ SELECT md5('actor'||i)::uuid,md5('session'||i)::uuid,
+ CASE i WHEN 1 THEN 'System Admin' WHEN 2 THEN 'HR' ELSE 'Employee' END,
+ CASE WHEN i % 2 = 0 THEN 'HR' ELSE 'Operations' END,i<>12
+ FROM generate_series(1,12) i;
+INSERT INTO public.workspaces VALUES ('11111111-1111-1111-1111-111111111111'),('22222222-2222-2222-2222-222222222222');
+INSERT INTO public.work_boards(id,workspace_id,name,description,status)
+ VALUES ('46bf4ee7-368a-4c35-842c-8593ea1f6ac3','11111111-1111-1111-1111-111111111111','TimeTracker Attendance','[APSYNTRA:MODULE:timetracker:v1]','active');
+INSERT INTO public.profiles(id,display_name,status) SELECT actor_id,'Test Employee '||role,CASE WHEN enabled THEN 'active' ELSE 'inactive' END FROM public.tt_timeout_test_actors;
+INSERT INTO public.workspace_members SELECT '11111111-1111-1111-1111-111111111111',actor_id,enabled FROM public.tt_timeout_test_actors;
+INSERT INTO private.harness_roles SELECT actor_id,role FROM public.tt_timeout_test_actors;
+INSERT INTO auth.sessions SELECT session_id,actor_id,NULL FROM public.tt_timeout_test_actors;
+INSERT INTO private.tt_employee_departments SELECT '11111111-1111-1111-1111-111111111111',actor_id,department FROM public.tt_timeout_test_actors;
+INSERT INTO private.tt_ot_approval_authority VALUES
+ ('11111111-1111-1111-1111-111111111111',md5('actor1')::uuid,true,'all',NULL,true),
+ ('11111111-1111-1111-1111-111111111111',md5('actor2')::uuid,true,'department','HR',false),
+ ('11111111-1111-1111-1111-111111111111',md5('actor3')::uuid,true,'department','Operations',false);
+CREATE OR REPLACE FUNCTION public.has_module_access(p_module text,p_user uuid)
+ RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT EXISTS(SELECT 1 FROM public.workspace_members w WHERE w.user_id=p_user AND w.active AND w.workspace_id=public.current_workspace_id(p_user))
+$$;
+CREATE TABLE public.tt_timeout_seed AS
+ SELECT md5('record'||a.actor_id||d)::uuid AS id, a.actor_id,
+ date '2025-01-01'+d AS day,
+ ((date '2025-01-01'+d)::timestamp+interval '8 hours') AT TIME ZONE 'Asia/Manila' AS start_at
+ FROM public.tt_timeout_test_actors a CROSS JOIN generate_series(0,419) d;
+-- 5,040 ordinary records, malformed timestamp, wrong owner and missing timestamp;
+-- repeated same-day records and duplicate IDs exercise existing exact-credit behavior.
+INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value)
+ SELECT '11111111-1111-1111-1111-111111111111','time-tracker','timetracker.attendance.v1','shared','*',
+ jsonb_build_object('records',jsonb_agg(jsonb_build_object('id',id::text,'ownerId','cloud:'||actor_id::text,
+  'clockIn',jsonb_build_object('timestamp',start_at),'clockOut',jsonb_build_object('timestamp',start_at+interval '12 hours')) ORDER BY id)
+  || '[{"id":"bad","ownerId":"cloud:invalid","clockIn":{"timestamp":"not a timestamp"}},{"id":"missing"},{"id":"bad-record","clockIn":{"timestamp":"invalid"}}]'::jsonb
+ )::text FROM public.tt_timeout_seed;
+INSERT INTO public.timetracker_ot_requests(id,workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,submitted_at,submission_source,
+ ot_policy,decided_by,decided_at,attendance_record_id,attendance_clock_in_at,interval_start_at,interval_end_at)
+ SELECT md5('request'||id)::uuid,'11111111-1111-1111-1111-111111111111',actor_id,day,120,'Synthetic OT',
+ CASE extract(day from day)::integer%4 WHEN 0 THEN 'Approved' WHEN 1 THEN 'Rejected' WHEN 2 THEN 'Withdrawn' ELSE 'Submitted' END,
+ actor_id,start_at,CASE WHEN extract(day from day)::integer%3=0 THEN 'manual_admin' ELSE 'employee' END,
+ 'duration-v1',md5('actor1')::uuid,start_at+interval '13 hours',id,start_at,start_at+interval '10 hours',start_at+interval '12 hours'
+ FROM public.tt_timeout_seed WHERE extract(day from day)::integer%15=0;
+-- second allocation for the same attendance and an approved row with no matching record
+INSERT INTO public.timetracker_ot_requests(id,workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,submitted_at,submission_source,
+ ot_policy,decided_by,decided_at,attendance_record_id,attendance_clock_in_at,interval_start_at,interval_end_at)
+ SELECT md5('allocation'||id)::uuid,workspace_id,owner_id,ot_date,60,reason,'Approved',submitted_by,submitted_at+interval '1 minute',
+ 'manual_admin','duration-v1',decided_by,decided_at,attendance_record_id,attendance_clock_in_at,interval_end_at,interval_end_at+interval '1 hour'
+ FROM public.timetracker_ot_requests WHERE status='Approved' LIMIT 10;
+INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,submitted_at)
+ VALUES ('11111111-1111-1111-1111-111111111111',md5('actor1')::uuid,'2040-01-01',120,'No attendance','Approved',md5('actor1')::uuid,'2040-01-01T03:00:00Z');
+REVOKE ALL ON FUNCTION public.timetracker_ot_snapshot(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.timetracker_ot_snapshot(uuid) TO authenticated;
+-- Keep original function at another name to compare actual outputs using the same signed context.
+ALTER FUNCTION public.timetracker_ot_snapshot(uuid) RENAME TO timetracker_ot_snapshot_original;
+\ir cp-tt-log-timeout-01a-baseline.sql
+REVOKE ALL ON FUNCTION public.timetracker_ot_snapshot(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.timetracker_ot_snapshot(uuid) TO authenticated;
+\ir ../candidates/cp-tt-log-timeout-01a.sql
+GRANT SELECT ON public.tt_timeout_test_actors TO authenticated;
+SET ROLE authenticated;
+SET statement_timeout='60s';
+DO $test$
+DECLARE a record; old_result jsonb; new_result jsonb; t timestamptz; baseline_ms numeric; candidate_ms numeric;
+ board constant uuid:='46bf4ee7-368a-4c35-842c-8593ea1f6ac3';
+BEGIN
+ PERFORM set_config('harness.ws','11111111-1111-1111-1111-111111111111',false);
+ FOR a IN SELECT * FROM public.tt_timeout_test_actors WHERE enabled AND actor_id IN (md5('actor1')::uuid,md5('actor2')::uuid,md5('actor3')::uuid,md5('actor4')::uuid)
+ LOOP
+  PERFORM set_config('harness.uid',a.actor_id::text,false); PERFORM set_config('harness.session',a.session_id::text,false);
+  t:=clock_timestamp(); old_result:=public.timetracker_ot_snapshot_original(board); baseline_ms:=extract(epoch from clock_timestamp()-t)*1000;
+  t:=clock_timestamp(); new_result:=public.timetracker_ot_snapshot(board); candidate_ms:=extract(epoch from clock_timestamp()-t)*1000;
+  IF old_result IS DISTINCT FROM new_result THEN RAISE EXCEPTION 'Snapshot output changed for %',a.role; END IF;
+  IF NOT (candidate_ms < baseline_ms * 0.5 AND candidate_ms < 3000) THEN
+   RAISE EXCEPTION 'Latency regression for %: baseline %. candidate %.',a.role,baseline_ms,candidate_ms;
+  END IF;
+  RAISE NOTICE 'Signed snapshot % rows: baseline %ms / candidate %ms; JSON identical',jsonb_array_length(new_result->'rows'),round(baseline_ms,2),round(candidate_ms,2);
+ END LOOP;
+ IF has_function_privilege('anon','public.timetracker_ot_snapshot(uuid)','EXECUTE') THEN RAISE EXCEPTION 'Anonymous execute permitted'; END IF;
+ PERFORM set_config('harness.session','',false);
+ BEGIN PERFORM public.timetracker_ot_snapshot(board); RAISE EXCEPTION 'Missing session accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('harness.uid',md5('actor12')::uuid::text,false);
+ PERFORM set_config('harness.session',md5('session12')::uuid::text,false);
+ BEGIN PERFORM public.timetracker_ot_snapshot(board); RAISE EXCEPTION 'Inactive actor accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('harness.uid',md5('actor1')::uuid::text,false);
+ PERFORM set_config('harness.session',md5('session1')::uuid::text,false);
+ PERFORM set_config('harness.ws','22222222-2222-2222-2222-222222222222',false);
+ BEGIN PERFORM public.timetracker_ot_snapshot(board); RAISE EXCEPTION 'Foreign workspace accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RAISE NOTICE 'Signed authorization, active membership, workspace, and anonymous rejection preserved';
+END $test$;
+RESET ROLE;
