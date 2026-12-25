@@ -9,6 +9,7 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  Shuffle,
 } from "lucide-react";
 import { Button } from "./ui/Button";
 import { addRows, download, parse, pasteRows } from "./csv";
@@ -22,6 +23,7 @@ import {
   type Entry,
 } from "./selection";
 import type { Editor } from "./Prizes";
+import { randomizeRoster } from "./roster-order";
 export function Participants({ data, save }: Editor) {
   const [search, setSearch] = useState(""),
     [filter, setFilter] = useState("All"),
@@ -272,6 +274,20 @@ export function Participants({ data, save }: Editor) {
             <option key={x}>{x}</option>
           ))}
         </NativeSelect>
+        <Button
+          variant="outline"
+          title="Shuffle all entries, including entries outside the current filter"
+          disabled={data.people.length < 2 || importing}
+          onClick={async () => {
+            if (await save(randomizeRoster)) {
+              setPage(0);
+              setSelected(new Set());
+            }
+          }}
+        >
+          <Shuffle />
+          Randomize
+        </Button>
         <Button
           className="raffle-roster-export"
           aria-label="Export roster"
