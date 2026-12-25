@@ -86,8 +86,8 @@ test('Log: row badge, details card, Activity and CSV show the actual clock-out; 
  assert.deepEqual(timeTrackerLogActivity(r).map(i=>i.title).slice(1),
   ['Clocked out automatically at the end of the shift','Clocked out by Ana <b>Cruz</b>']);
  const [head,line]=timeTrackerLogCsv([r]).trim().split('\r\n');
- assert.match(head,/"Actual Clock Out"$/);assert.match(line,/"09:00:00","Dec 17, 2026, 07:42 PM"$/);
- assert.equal(line.replace(/,"[^"]*"$/,''),timeTrackerLogCsv([row()]).trim().split('\r\n')[1].replace(/,"[^"]*"$/,''));
+ assert.match(head,/"Actual Clock Out","Holiday"$/);assert.match(line,/"09:00:00","Dec 17, 2026, 07:42 PM",""$/);
+ assert.equal(line.replace(/,"[^"]*","[^"]*"$/,''),timeTrackerLogCsv([row()]).trim().split('\r\n')[1].replace(/,"[^"]*","[^"]*"$/,''));
  assert.match(renderTimeTrackerLog({records:[row({confirmedAt:null,required:true})],now,filters:{period:'all'}}),/No clock-out yet/);
  assert.doesNotMatch(renderTimeTrackerLog({records:[row()],now,filters:{period:'all'},expandedRecordIds:[id]}),/data-tt-clockout-confirm|tt-log-clockout-/);
 });

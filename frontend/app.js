@@ -33,7 +33,7 @@ import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d-cp-ic-feed-latest-01';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -317,7 +317,7 @@ import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFun
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
-import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
+import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft,timeTrackerWorkNoteRule,isTimeTrackerFieldLocation,timeTrackerWorkNoteLabel} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
@@ -3500,7 +3500,7 @@ function renderTimeTrackerApplication(){
   error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,
   view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:ttLogFiltersSorted(),
   reportFilters:ttReportFiltersSorted(),reportLeave:state.ttReportLeave,calendarMonth:state.ttCalendarMonth,
-  calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,
+  calendarSelectedDay:state.ttCalendarSelectedDay,holidayManager:state.ttHolidayManager,otFilters:state.ttOtFilters,
   otExpandedRequestIds:state.ttOtExpandedRequestIds,
   otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,
   hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,
@@ -9567,6 +9567,39 @@ async function confirmTimeTrackerClockOut(capturedGeo=null){
  }finally{
   if(sameSession()){state.ttBusy=false;state.ttClockStage='idle';render();}
  }
+}
+/** CP-TT-HOLIDAYS-01: save or delete a holiday, then re-read the list. The server checks HR / System Admin. */
+async function runTimeTrackerHolidayChange(change,done){
+ const m=state.ttHolidayManager;
+ if(!m?.open||m.busy||state.ttAttendance?.status!=='VERIFIED_READ')return;
+ const boardId=state.boardId,seq=routeSerial,identity=state.context?.user_id;
+ const same=()=>seq===routeSerial&&state.boardId===boardId&&state.context?.user_id===identity&&state.ttHolidayManager;
+ state.ttHolidayManager={...m,busy:true,error:''};render();
+ try{
+  await change(boardId);
+  const holidays=await timeTracker.holidays(boardId);
+  if(!same())return;
+  state.ttAttendance={...state.ttAttendance,holidays};
+  state.ttHolidayManager={...state.ttHolidayManager,busy:false,editing:null,error:''};
+  toast(done);
+ }catch(err){
+  if(!same())return;
+  state.ttHolidayManager={...state.ttHolidayManager,busy:false,error:errorMessage(err)};
+ }
+ render();
+}
+async function saveTimeTrackerHoliday(form){
+ const value=id=>form.querySelector('#'+id)?.value||'';
+ const id=form.dataset.id||null;
+ await runTimeTrackerHolidayChange(boardId=>timeTracker.holidaySave(boardId,{id,day:value('tt-holiday-day'),name:value('tt-holiday-name'),
+  kind:value('tt-holiday-kind'),siteId:value('tt-holiday-site')||null,source:value('tt-holiday-source'),reason:value('tt-holiday-reason')}),
+  id?'Holiday updated.':'Holiday added.');
+}
+async function deleteTimeTrackerHoliday(id){
+ const holiday=state.ttAttendance?.holidays?.holidays?.find(h=>h.id===id);
+ if(!holiday||!window.confirm('Delete '+holiday.name+' ('+holiday.day+')? Logs on that day will no longer show it.'))return;
+ const reason=root.querySelector('#tt-holiday-reason')?.value||'';
+ await runTimeTrackerHolidayChange(boardId=>timeTracker.holidayDelete(boardId,id,reason),'Holiday deleted.');
 }
 /** Refresh only the selected intern's signed OJT attendance while Clock is visible.
  * A response is discarded if the intern, identity, route, workspace or view changes.
@@ -17113,6 +17146,27 @@ async function action(name,button){
   finally{URL.revokeObjectURL(url);}
   break;
  }
+ // CP-TT-HOLIDAYS-01: HR keeps the holiday list (dialog opened from the Calendar).
+ case 'tt-holiday-manage':
+ case 'tt-holiday-close':
+ case 'tt-holiday-year':
+ case 'tt-holiday-new':
+ case 'tt-holiday-edit':
+ case 'tt-holiday-cancel':
+ case 'tt-holiday-delete':{
+  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='calendar'||state.ttAttendance?.status!=='VERIFIED_READ'||!state.ttAttendance.holidays?.canManage)return;
+  const m=state.ttHolidayManager||{open:false,year:Number((state.ttCalendarMonth||timeTrackerCalendarMonth()).slice(0,4)),editing:null,busy:false,error:''};
+  if(m.busy&&name!=='tt-holiday-close')return;
+  if(name==='tt-holiday-delete'){await deleteTimeTrackerHoliday(button.dataset.id);return;}
+  state.ttHolidayManager=name==='tt-holiday-manage'?{...m,open:true,editing:null,error:''}:
+   name==='tt-holiday-close'?null:
+   name==='tt-holiday-year'?{...m,year:Math.min(2100,Math.max(2000,m.year+(button.dataset.step==='-1'?-1:1))),editing:null,error:''}:
+   name==='tt-holiday-new'?{...m,editing:'new',error:''}:
+   name==='tt-holiday-edit'?{...m,editing:button.dataset.id||null,error:''}:{...m,editing:null,error:''};
+  render();
+  root.querySelector(state.ttHolidayManager?(state.ttHolidayManager.editing?'#tt-holiday-day':'.tt-holiday-x'):'[data-action="tt-holiday-manage"]')?.focus();
+  break;
+ }
  case 'tt-calendar-prev':
  case 'tt-calendar-next':
  case 'tt-calendar-today':
@@ -21770,6 +21824,9 @@ root.addEventListener('submit',event=>{
  }
  if(event.target.id==='reset-form'){
   event.preventDefault();Promise.resolve(submitRecoveryPassword(event.target)).catch(notice);return;
+ }
+ if(event.target.matches?.('[data-tt-holiday-form]')){
+  event.preventDefault();Promise.resolve(saveTimeTrackerHoliday(event.target)).catch(notice);return;
  }
  if(event.target.id==='tt-clock-form'){
   event.preventDefault();

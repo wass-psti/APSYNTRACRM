@@ -15,6 +15,7 @@ import {memberAvatarContent} from './member-avatars.js';
 import {timeTrackerWorkNoteLabel,isTimeTrackerFieldLocation,TT_HOME_LOCATION} from './time-tracker-offsite-note.js';
 import {timeTrackerLogLeaveRows,timeTrackerReportLeaveLabel} from './apps/TimeTracker/time-tracker-report-leave.js';
 import {clockOutConfirmView} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
+import {timeTrackerHolidayTitle,withTimeTrackerHolidays} from './apps/TimeTracker/time-tracker-holidays.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -27,7 +28,7 @@ const safeRows=rows=>Array.isArray(rows)?rows.filter(r=>r&&validTime(r.clockIn))
  */
 export function timeTrackerLogRowsForSnapshot(snapshot){
  if(snapshot?.status!=='VERIFIED_READ')return [];
- const standard=snapshot.sharedRead?.log?.rows||snapshot.log?.rows||snapshot.records||[];
+ const standard=withTimeTrackerHolidays(snapshot.sharedRead?.log?.rows||snapshot.log?.rows||snapshot.records||[],snapshot.holidays);
  const signed=['System Admin','IT Administrator'].includes(snapshot.access?.moduleRole)?
   snapshot.ojtAdminAttendance?.records:
   snapshot.sharedRead?.internAttendance||snapshot.ojtSharedAttendance;
@@ -50,7 +51,7 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
    noteCorrectionAvailable:r.noteCorrectionAvailable===true||Number.isSafeInteger(r.attendanceMetadata?.revision),
    isOjt:true
   }));
- return [...standard,...ojtRows];
+ return [...standard,...withTimeTrackerHolidays(ojtRows,snapshot.holidays)];
 }
 
 /** CP-TT-FIELD-LOCATION-02: how a log's stored note is presented.
@@ -418,7 +419,7 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<div class="tt-record-track" aria-hidden="true"></div><div><small>Clock out</small><strong>'+esc(active?'Active':phtTime(row.clockOut))+'</strong></div></div>'+
     '<div class="tt-record-metrics"><div><small>'+esc(duration)+'</small><strong>'+esc(durationLabel(elapsed))+'</strong></div>'+
     '<div class="tt-record-credit"><small>Credited hours</small><strong>'+esc(credit)+'</strong></div></div></section>'+
-   clockOutConfirmCard(row)+hoursCard+otCard+note+manualEntryCard(row.manualEntry)+logActivityCard(row,otDayFor(row,otDays))+
+   holidayCard(row)+clockOutConfirmCard(row)+hoursCard+otCard+note+manualEntryCard(row.manualEntry)+logActivityCard(row,otDayFor(row,otDays))+
    '<section class="tt-record-card tt-record-details"><h4>Details</h4><div class="tt-record-fields">'+
     field('Department',row.department||'Unassigned')+field('Location',location)+
     field('Shift',(change=>change?'Shift change · starts '+phtTime(change.expectedAt)+(change.setAt?' (set at '+phtTime(change.setAt)+')':''):'Regular')(shiftChangeFor(row)),
@@ -529,6 +530,15 @@ const manualEntryCard=entry=>entry?'<section class="tt-record-card tt-record-man
  (entry.addedAt?'<small> · '+esc(dateTime(entry.addedAt))+'</small>':'')+'</p>'+
  '<div class="tt-record-manual-reason"><small>Reason</small><p>'+esc(entry.reason||'No reason was recorded for this entry.')+'</p></div>'+
  '</section>':'';
+/** CP-TT-HOLIDAYS-01: the holiday a log falls on. Indicator only; hours are unchanged. */
+const holidayBadge=row=>row.holiday?'<span class="tt-log-manual-badge tt-log-holiday tt-log-holiday-'+row.holiday.tone+'" title="'+esc(timeTrackerHolidayTitle(row.holiday))+'">'+esc(row.holiday.short)+'</span>':'';
+const holidayCard=row=>{
+ const h=row.holiday;
+ return h?'<section class="tt-record-card" data-tt-holiday><div class="tt-record-card-head"><h4>Holiday</h4>'+
+  '<span class="tt-record-chip tt-record-chip-'+(h.tone==='regular'?'red':h.tone==='special'?'amber':'neutral')+'">'+esc(h.label)+'</span></div>'+
+  '<p class="tt-record-manual-by"><strong>'+esc(h.name)+'</strong></p><p class="tt-record-disclaimer">'+esc(h.local?'Local holiday · '+h.basis:'National holiday')+
+  '. Shown for HR records; hours and pay are not changed here.</p></section>':'';
+};
 /** CP-TT-CLOCKOUT-CONFIRM-01: when the employee really clocked out after an automatic closure. */
 const clockOutConfirmBadge=row=>{
  const v=clockOutConfirmView(row);
@@ -894,7 +904,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
    '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'"><strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
     ((r.location==='Offsite (Home)'||isTimeTrackerFieldLocation(r.location))&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+
-    manualEntryBadge(r.manualEntry)+'</span>'+
+    manualEntryBadge(r.manualEntry)+holidayBadge(r)+'</span>'+
    '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(r.name),r.ownerId)+'</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+'</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
    '<span class="tt-log-row-location" title="'+esc(r.location||'Unspecified')+'">'+esc(locationLabel(r.location||'Unspecified'))+'</span>'+
    '<span class="tt-log-row-department" title="'+esc(r.isOjt?'OJT intern · Shared login':r.department||'Unassigned')+'">'+esc(r.department||'Unassigned')+'</span>'+
@@ -1022,13 +1032,13 @@ const logCsvCell=value=>{
 export function timeTrackerLogCsv(rows=[],otDays=null){
  return '\uFEFF'+[
   ['Employee','Department','Location','Clock In','Clock Out','Clock-out Basis','Status','Arrival','Credited Hours',
-   'Shift Starts','Regular Hours','OT Hours (final)','OT Starts','Total Hours','Actual Clock Out'],
+   'Shift Starts','Regular Hours','OT Hours (final)','OT Starts','Total Hours','Actual Clock Out','Holiday'],
   ...safeRows(rows).map(row=>{
    // CP-TT-REPORTS-LEAVE-41: approved leave rows from Reports (no clock times, never OT).
    if(row.leave){
     const ms=Number.isFinite(row.creditedMs)?row.creditedMs:0,l=row.leave;
     return [row.name||'Signed member',row.department||'','Leave',String(row.clockIn).slice(0,10),'','','Leave',
-     l.conflict?l.type+' (clocked in, HR review)':l.type+(l.paid?' (Paid)':' (Unpaid)'),creditedHours(ms),'',durationLabel(ms),durationLabel(0),'',durationLabel(ms),''];
+     l.conflict?l.type+' (clocked in, HR review)':l.type+(l.paid?' (Paid)':' (Unpaid)'),creditedHours(ms),'',durationLabel(ms),durationLabel(0),'',durationLabel(ms),'',''];
    }
    const h=timeTrackerLogHours(row,otDays);
    return [
@@ -1038,7 +1048,8 @@ export function timeTrackerLogCsv(rows=[],otDays=null){
    h.regularMs===null?'':durationLabel(h.regularMs),h.overtimeMs===null?'':durationLabel(h.overtimeMs),
    h.otStartAt===null?'':formatTimeTrackerDateTime(new Date(h.otStartAt).toISOString()),
    h.totalMs===null?'':durationLabel(h.totalMs),
-   row.clockOutConfirm?.confirmedAt?formatTimeTrackerDateTime(row.clockOutConfirm.confirmedAt):clockOutConfirmView(row)?.value||''
+   row.clockOutConfirm?.confirmedAt?formatTimeTrackerDateTime(row.clockOutConfirm.confirmedAt):clockOutConfirmView(row)?.value||'',
+   row.holiday?row.holiday.name+' ('+row.holiday.label+(row.holiday.local?', '+row.holiday.basis:'')+')':''
   ];})
  ].map(row=>row.map(logCsvCell).join(',')).join('\r\n')+'\r\n';
 }

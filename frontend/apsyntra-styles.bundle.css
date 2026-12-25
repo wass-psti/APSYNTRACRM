@@ -15578,6 +15578,60 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-refer
   }
 }
 
+/* CP-TT-HOLIDAYS-01 - holiday indicators. Regular (red), special non-working (amber), special working (grey). */
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-chip-red{background:#fde2e1;color:#a1251e}
+#app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-holiday{display:block;width:max-content;max-width:100%;margin-top:3px;padding:0 7px;font-size:10px;line-height:16px}
+#app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-holiday-regular{background:#fde2e1;color:#a1251e}
+#app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-holiday-special{background:#fdeed3;color:#7a4700}
+#app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-holiday-working{background:#e6e9ef;color:#3b3f4a}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-chip-red,
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-holiday-regular{background:#4b1d1b;color:#ffb3ad}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-holiday-special{background:#4a3210;color:#ffd699}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge.tt-log-holiday-working{background:#343846;color:#d2d5de}
+#app .tt-native .tt-reference-pages .ttr-chip.ttr-holiday-regular{background:#fde2e1;color:#a1251e}
+#app .tt-native .tt-reference-pages .ttr-chip.ttr-holiday-special{background:#fdeed3;color:#7a4700}
+#app .tt-native .tt-reference-pages .ttr-chip.ttr-holiday-working{background:#e6e9ef;color:#3b3f4a}
+html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages .ttr-chip.ttr-holiday-regular{background:#4b1d1b;color:#ffb3ad}
+html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages .ttr-chip.ttr-holiday-special{background:#4a3210;color:#ffd699}
+html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages .ttr-chip.ttr-holiday-working{background:#343846;color:#d2d5de}
+/* HR holiday list dialog. */
+#app .tt-native{--hd-ink:#323338;--hd-muted:#676879;--hd-line:#e6e9ef;--hd-bg:#fff;--hd-soft:#f5f6f8;--hd-accent:#0073ea}
+html[data-aps-monday-theme="dark"] #app .tt-native{--hd-ink:#e8e9ee;--hd-muted:#aeb1bd;--hd-line:#3b3e4a;--hd-bg:#22242f;--hd-soft:#2b2d3a;--hd-accent:#5ea3ff}
+#app .tt-native .tt-holiday-backdrop{position:fixed;inset:0;z-index:80;background:rgba(17,24,39,.35)}
+#app .tt-native .tt-holiday-dialog{position:fixed;z-index:81;top:50%;left:50%;transform:translate(-50%,-50%);width:min(880px,calc(100vw - 24px));max-height:calc(100vh - 40px);display:flex;flex-direction:column;border-radius:12px;background:var(--hd-bg);color:var(--hd-ink);box-shadow:0 20px 60px rgba(0,0,0,.25);font:400 14px Inter,system-ui,sans-serif}
+#app .tt-native .tt-holiday-dialog header{display:flex;align-items:center;gap:16px;padding:16px 20px 8px}
+#app .tt-native .tt-holiday-dialog h3{margin:0;font-size:20px;font-weight:600}
+#app .tt-native .tt-holiday-year{display:flex;align-items:center;gap:6px}
+#app .tt-native .tt-holiday-year button,#app .tt-native .tt-holiday-x{width:30px;height:30px;border:1px solid var(--hd-line);border-radius:6px;background:transparent;color:var(--hd-ink);cursor:pointer;font-size:16px}
+#app .tt-native .tt-holiday-x{margin-left:auto;border:0;font-size:22px}
+#app .tt-native .tt-holiday-intro{margin:0 20px 8px;color:var(--hd-muted);font-size:13px}
+#app .tt-native .tt-holiday-error{margin:0 20px 8px;padding:8px 10px;border-radius:6px;background:#fde2e1;color:#a1251e}
+#app .tt-native .tt-holiday-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:16px;min-height:0;padding:0 20px 20px;overflow:auto}
+#app .tt-native .tt-holiday-body:not(:has(form)){grid-template-columns:1fr}
+#app .tt-native .tt-holiday-list-head{display:flex;align-items:center;justify-content:space-between;margin:6px 0 8px;color:var(--hd-muted);font-size:13px}
+#app .tt-native .tt-holiday-list-head button,#app .tt-native .tt-holiday-save{height:32px;padding:0 12px;border:0;border-radius:6px;background:var(--hd-accent);color:#fff;font:inherit;font-weight:500;cursor:pointer}
+#app .tt-native .tt-holiday-list ul{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+#app .tt-native .tt-holiday-list li button{display:grid;grid-template-columns:110px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;width:100%;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--hd-ink);font:inherit;text-align:left;cursor:pointer}
+#app .tt-native .tt-holiday-list li button:hover,#app .tt-native .tt-holiday-list li.is-editing button{background:var(--hd-soft)}
+#app .tt-native .tt-holiday-list time{grid-row:span 2;color:var(--hd-muted);font-size:13px}
+#app .tt-native .tt-holiday-list strong{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .tt-native .tt-holiday-list small{grid-column:2;color:var(--hd-muted);font-size:12px}
+#app .tt-native .tt-holiday-kind{grid-row:span 2;padding:1px 8px;border-radius:4px;font-size:12px;white-space:nowrap}
+#app .tt-native .tt-holiday-kind-regular{background:#fde2e1;color:#a1251e}
+#app .tt-native .tt-holiday-kind-special{background:#fdeed3;color:#7a4700}
+#app .tt-native .tt-holiday-kind-working{background:#e6e9ef;color:#3b3f4a}
+#app .tt-native .tt-holiday-form{display:grid;gap:10px;align-content:start;padding:14px;border:1px solid var(--hd-line);border-radius:10px;background:var(--hd-soft)}
+#app .tt-native .tt-holiday-form h4{margin:0;font-size:15px;font-weight:600}
+#app .tt-native .tt-holiday-form label{display:grid;gap:4px;font-size:13px;color:var(--hd-muted)}
+#app .tt-native .tt-holiday-form :is(input,select){height:34px;padding:0 8px;border:1px solid var(--hd-line);border-radius:6px;background:var(--hd-bg);color:var(--hd-ink);font:inherit}
+html[data-aps-monday-theme="dark"] #app .tt-native .tt-holiday-form :is(input,select){color-scheme:dark}
+#app .tt-native .tt-holiday-hint{margin:0;font-size:12px;color:var(--hd-muted)}
+#app .tt-native .tt-holiday-form-actions{display:flex;justify-content:space-between;gap:8px}
+#app .tt-native .tt-holiday-form-actions button:not(.tt-holiday-save){height:32px;padding:0 12px;border:1px solid var(--hd-line);border-radius:6px;background:var(--hd-bg);color:var(--hd-ink);font:inherit;cursor:pointer}
+#app .tt-native .tt-holiday-form-actions .tt-holiday-delete{color:#c4281c}
+#app .tt-native .tt-holiday-empty{color:var(--hd-muted)}
+@media (max-width:720px){#app .tt-native .tt-holiday-body{grid-template-columns:1fr}}
+
 /* frontend/time-tracker-reports-command.css */
 /* TimeTracker Reports command view. Decoration only; all report records, SVG
  * charts, filtering and export remain existing signed native DOM operations.

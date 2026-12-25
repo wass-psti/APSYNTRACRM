@@ -55,6 +55,8 @@ export const TT_HOLIDAY_SOURCES=Object.freeze({
  2027:Object.freeze({label:'2027 Proclamation No. 1427',url:'https://newsinfo.inquirer.net/2303491/list-holidays-special-non-working-days-for-2027'})
 });
 const PH_HOLIDAYS=Object.freeze([...PH_2026_HOLIDAYS,...PH_2027_HOLIDAYS]);
+/** Built-in national list; CP-TT-HOLIDAYS-01 keeps the editable list in the database. */
+export const TT_PH_NATIONAL_HOLIDAYS=PH_HOLIDAYS;
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[char]));
@@ -83,7 +85,9 @@ const monthDays=month=>{
  const year=Number(month.slice(0,4)),m=Number(month.slice(5,7));
  return new Date(Date.UTC(year,m,0)).getUTCDate();
 };
-export function timeTrackerCalendarData(records=[],month,now=new Date()){
+/** CP-TT-HOLIDAYS-01: holidays come from the HR list when the snapshot carries it. */
+const legacyType={regular:'regular',special_non_working:'special',special_working:'working'};
+export function timeTrackerCalendarData(records=[],month,now=new Date(),holidayModel=null){
  const date=new Date(now);
  if(!Number.isFinite(date.getTime())||!validMonth(month))throw Error('Invalid calendar context');
  const today=manilaDay(date);
@@ -126,7 +130,10 @@ export function timeTrackerCalendarData(records=[],month,now=new Date()){
   averagePerActiveDay:activeDays.length?rows.length/activeDays.length:0,
   coverage:eligibleDays?Math.round(activeDays.length/eligibleDays*100):null,
   byWeekday:Object.freeze(byWeekday),
-  holidays:Object.freeze(timeTrackerCalendarHolidays(month))
+  holidays:Object.freeze(Array.isArray(holidayModel?.holidays)?
+   holidayModel.holidays.filter(h=>h.day.startsWith(month)).map(h=>Object.freeze({day:h.day,name:h.name,
+    type:legacyType[h.kind]||'special',kind:h.kind,siteName:h.siteName||null,source:h.source||null})):
+   timeTrackerCalendarHolidays(month))
  });
 }
 const heading=(text,meta)=>'<div class="tt-cal-section-title"><strong>'+esc(text)+

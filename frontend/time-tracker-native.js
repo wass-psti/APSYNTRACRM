@@ -12,6 +12,7 @@ import {beginTimeTrackerGpsCapture,observeTimeTrackerGpsPermission,
  from './time-tracker-gps-diagnostics.js';
 import {projectOjtRoster,projectOjtAdmin,projectOjtAdminAttendance,projectOjtShiftPolicy,projectOjtAttendanceMetadata,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
 import {expectedShift,projectShiftChanges,projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy,timeTrackerArrival} from './apps/TimeTracker/time-tracker-late-policy.js';
+import {builtinTimeTrackerHolidays,projectTimeTrackerHolidays} from './apps/TimeTracker/time-tracker-holidays.js';
 import {projectClockOutConfirmSnapshot,projectOwnClockOutConfirm,withClockOutConfirm} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
 /**
  * TimeTracker native APSYNTRA adapter. Source reference: TimeTracker v2.0.14.
@@ -442,6 +443,10 @@ export class TimeTrackerNativeClient{
    this.api.rpc('timetracker_clockout_confirm_snapshot',{p_board_id:boardId})
     .then(response=>projectClockOutConfirmSnapshot(response,access),()=>null);
   let clockOutConfirm=projectOwnClockOutConfirm(null);
+  // CP-TT-HOLIDAYS-01: optional. Built-in national list before its migration or after a failed read.
+  const holidaysRead=clockOnly?Promise.resolve(null):
+   this.api.rpc('timetracker_holidays_snapshot',{p_board_id:boardId})
+    .then(response=>projectTimeTrackerHolidays(response,access),()=>null);
   // Department is a signed, workspace-scoped employee record, not a browser field.
   // A missing deployment leaves Clock In unavailable rather than guessing.
   const catalogRead=!clockOnly&&canManageOjt?
@@ -702,6 +707,7 @@ export class TimeTrackerNativeClient{
     employeeDepartment,employees,departmentCatalog,latePolicy,shiftChanges},
    ojtRoster,ojtAdmin,ojtAdminAttendance,
    records,otRequests,autoClockout,autoClockoutUnavailable,clockOutConfirm,
+   holidays:clockOnly?null:(await holidaysRead)||builtinTimeTrackerHolidays(),
    // Public Overview: everyone's attendance today, read-only, for non-admin roles.
    overview:mergeTimeTrackerOjtOverview(sharedRead?.overview||overview,
     ojtAdminAttendance?.records||sharedRead?.internAttendance||ojtSharedAttendance||[]),log,
@@ -976,6 +982,34 @@ export class TimeTrackerNativeClient{
   await checkIdentity(this.auth,this.api,access,boardId);
   return this.api.rpc('timetracker_geofence_site_delete',{
    p_board_id:boardId,p_site_id:siteId});
+ }
+ /** CP-TT-HOLIDAYS-01: the HR holiday list, re-read after a change. */
+ async holidays(boardId){
+  const access=await this.access(boardId);
+  const model=projectTimeTrackerHolidays(await this.api.rpc('timetracker_holidays_snapshot',{p_board_id:boardId}),access);
+  if(!model)deny('Holiday list is unverified; refresh attendance');
+  return model;
+ }
+ /** Add (id null) or change a holiday. HR and System Admin only; the server decides. */
+ async holidaySave(boardId,{id=null,day,name,kind,siteId=null,source='',reason=''}={}){
+  const access=await this.access(boardId);
+  if(id!==null&&!uuid.test(id))deny('Holiday id invalid');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day||''))deny('Choose the holiday date');
+  const label=String(name??'').trim();
+  if(label.length<2||label.length>120)deny('Give the holiday a name of 2 to 120 characters');
+  if(!['regular','special_non_working','special_working'].includes(kind))deny('Choose the holiday type');
+  if(siteId!==null&&!uuid.test(siteId))deny('Choose National or an office');
+  if(String(source).length>300||String(reason).length>500)deny('Source or reason is too long');
+  await checkIdentity(this.auth,this.api,access,boardId);
+  return this.api.rpc('timetracker_holiday_save',{p_board_id:boardId,p_id:id,p_day:day,p_name:label,
+   p_kind:kind,p_site_id:siteId,p_source:String(source).trim()||null,p_reason:String(reason).trim()||null});
+ }
+ async holidayDelete(boardId,id,reason=''){
+  const access=await this.access(boardId);
+  if(!uuid.test(id||''))deny('Holiday id invalid');
+  if(String(reason).length>500)deny('Reason is too long');
+  await checkIdentity(this.auth,this.api,access,boardId);
+  return this.api.rpc('timetracker_holiday_delete',{p_board_id:boardId,p_id:id,p_reason:String(reason).trim()||null});
  }
  /** siteId null clears the pin for that work location. */
  async geofenceAssign(boardId,userId,workLocation,siteId=null){
