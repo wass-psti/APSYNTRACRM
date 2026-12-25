@@ -57,5 +57,21 @@ try{await server.listen();browser=await chromium.launch({headless:true,executabl
   await modal.getByRole('button',{name:'Close preview'}).click();await page.getByRole('button',{name:'Reopen file'}).click();await chip.waitFor();await modal.getByRole('button',{name:'Annotation 1 at 00:04'}).click();
   await page.waitForFunction(()=>Math.abs(document.querySelector('video').currentTime-4)<.1);assert.equal(await video.count(),1);assert.deepEqual(await page.evaluate(()=>window.qaFileCounters()),{reads:2,writes:1,count:1});await page.close();console.log('BOARD_FILE_VIDEO_BROWSER_PASS',width,theme);
  }
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const page=await browser.newPage({viewport:{width,height:800}});await page.goto('http://127.0.0.1:9794'+fixture+'?rich=1&pdf=1');await page.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);
+  const modal=page.getByRole('dialog',{name:'File preview'});await modal.locator('canvas[data-rendered-page="1"]').waitFor();
+  await modal.getByRole('button',{name:'Next PDF page'}).click();const canvas=modal.locator('canvas[data-rendered-page="2"]');await canvas.waitFor();
+  await modal.getByRole('button',{name:'Comment',exact:true}).click();const rect=await canvas.boundingBox();assert.ok(rect&&rect.width>10&&rect.height>10);
+  await canvas.click({position:{x:rect.width*.26,y:Math.min(rect.height*.25,80)}});
+  await modal.getByRole('textbox',{name:'Write PDF annotation'}).fill('PDF page two QA');
+  await modal.getByRole('button',{name:'Update',exact:true}).click();const chip=modal.getByRole('button',{name:'Go to PDF page 2'});await chip.waitFor();
+  const pin=modal.getByRole('button',{name:'Annotation 1',exact:true});await pin.waitFor();assert.deepEqual(await page.evaluate(()=>window.qaFileCounters()),{reads:1,writes:1,count:1});
+  const point=await pin.getAttribute('style');assert.match(point,/left: 2[56]/);
+  await modal.getByRole('button',{name:'Zoom in PDF'}).click();await pin.waitFor();assert.equal(await pin.getAttribute('style'),point);
+  await modal.getByRole('button',{name:'Previous PDF page'}).click();await modal.locator('canvas[data-rendered-page="1"]').waitFor();assert.equal(await pin.count(),0);
+  await chip.click();await canvas.waitFor();await pin.waitFor();
+  await modal.getByRole('button',{name:'Close preview'}).click();await page.getByRole('button',{name:'Reopen file'}).click();await chip.waitFor();await chip.click();await canvas.waitFor();await pin.waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.qaFileCounters()),{reads:2,writes:1,count:1});await page.close();console.log('BOARD_FILE_PDF_BROWSER_PASS',width,theme);
+ }
  const viewer=await browser.newPage({viewport:{width:390,height:800}});await viewer.goto('http://127.0.0.1:9794'+fixture+'?viewer=1');await viewer.getByText('No comments yet on this asset.').waitFor();assert.equal(await viewer.getByRole('textbox',{name:'Write a file comment'}).count(),0);assert.equal(await viewer.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);await viewer.close();console.log('BOARD_FILE_COMMENTS_VIEWER_PASS');
 }finally{await browser?.close();await server.close();await rm(cacheDir,{recursive:true,force:true});}

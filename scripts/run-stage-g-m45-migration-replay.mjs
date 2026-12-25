@@ -318,6 +318,7 @@ function validateSource() {
       '20261225043225', // Timed video annotations; dedicated signed PostgreSQL and browser acceptance.
       '20261225090000', // Board Files column; outside frozen 2026-12-05 ledger.
       '20261225093802', // Legacy dropdown and safe additive recovery repair; dedicated PostgreSQL and browser acceptance.
+      '20261225095907', // Page-aware PDF annotations; dedicated signed PostgreSQL and browser acceptance.
       '20261225110000', // Board workspace-wide mentions; outside frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length

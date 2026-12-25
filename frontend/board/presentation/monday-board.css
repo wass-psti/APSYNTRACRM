@@ -4219,3 +4219,15 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
 .board-updates-drawer .bu-video-marker{position:absolute;transform:translateX(-50%);top:0;border:0;border-radius:50%;min-width:25px;height:25px;background:var(--bu-accent);color:white;cursor:pointer;font-weight:700}
 .board-updates-drawer .bu-file-time{display:inline-flex;align-items:center;gap:4px;margin-top:4px}
 @media(max-width:700px){.board-updates-drawer .bu-file-annotation-video video{max-height:calc(40dvh - 155px)}}
+/* PDF page overlay uses the rendered canvas bounds and the canonical comment list. */
+.board-updates-drawer .bu-pdf-viewer{width:100%;min-width:0;min-height:0;flex:1;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.board-updates-drawer .bu-pdf-controls{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;flex:none;font-size:12px}
+.board-updates-drawer .bu-pdf-page-scroll{overflow:auto;min-height:0;min-width:0;flex:1;overscroll-behavior:contain}
+.board-updates-drawer .bu-pdf-page{position:relative;line-height:0;margin:auto;min-width:0;max-width:none}
+.board-updates-drawer .bu-pdf-page canvas{display:block;width:100%;height:auto;background:white}
+.board-updates-drawer .bu-pdf-page canvas[hidden]{display:none}
+.board-updates-drawer .bu-pdf-page.bu-file-annotating canvas{cursor:crosshair}
+.board-updates-drawer .bu-pdf-page p{line-height:1.4}
+.board-updates-drawer .bu-pdf-error{display:grid;justify-items:center;gap:8px;overflow:auto}
+.board-updates-drawer .bu-pdf-error iframe{min-height:250px}
+@media(max-width:700px){.board-updates-drawer .bu-pdf-controls{gap:2px}.board-updates-drawer .bu-pdf-controls .bu-icon{min-width:30px;width:30px;height:30px}}

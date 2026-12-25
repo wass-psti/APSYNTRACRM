@@ -3978,6 +3978,13 @@
       "sha256": "f5ff3c888823510ef6e241aefc06823421b57a964ec5c61bc538bccdce6e658a"
     },
     {
+      "version": "20261225095907",
+      "name": "cp_board_updates_10d_pdf",
+      "file": "20261225095907_cp_board_updates_10d_pdf.sql",
+      "bytes": 16452,
+      "sha256": "31392c220e74e34a4a4f8d8551bb28590450016688a609ad716445974b6d670d"
+    },
+    {
       "version": "20261225110000",
       "name": "board_mentions_all_employees",
       "file": "20261225110000_board_mentions_all_employees.sql",

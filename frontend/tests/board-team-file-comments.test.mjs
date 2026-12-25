@@ -32,3 +32,10 @@ test('Timed video roots retain precise milliseconds; invalid receipts fail',()=>
  assert.equal(result.videoAnnotations,true);assert.equal(result.comments[0].timestampMs,4001);
  for(const row of [{...timed,timestampMs:-1},{...timed,timestampMs:1.5},{...timed,timestampMs:604800001},{...timed,timestampMs:'4001'},{...timed,x:null,y:null,pin:null}])assert.throws(()=>normalizeFileComments({...raw,comments:[row]},board,item,file));
 });
+
+test('PDF pins require a positive integer page and exclude video timestamp',()=>{
+ const pinned={...comment,pageNumber:2};
+ const result=normalizeFileComments({...raw,pdfAnnotations:true,comments:[pinned]},board,item,file);
+ assert.equal(result.pdfAnnotations,true);assert.equal(result.comments[0].pageNumber,2);
+ for(const row of [{...pinned,pageNumber:0},{...pinned,pageNumber:1.5},{...pinned,pageNumber:1000001},{...pinned,pageNumber:'2'},{...pinned,timestampMs:4000},{...pinned,x:null,y:null,pin:null}])assert.throws(()=>normalizeFileComments({...raw,comments:[row]},board,item,file));
+});
