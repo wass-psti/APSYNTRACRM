@@ -685,3 +685,28 @@ footer [aria-pressed="true"] {
 .projector .award-method {
   font-size: clamp(16px, 2vw, 32px);
 }
+
+.roster-bulk-actions {
+  padding: 10px;
+  background: #f5f7f3;
+  border-radius: 10px;
+}
+.roster-selection {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.roster-entry > input[type="checkbox"],
+.roster-selection > input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  margin: 0;
+}
+.roster-entry > div {
+  min-width: 0;
+}
+.roster-pagination {
+  justify-content: space-between;
+}

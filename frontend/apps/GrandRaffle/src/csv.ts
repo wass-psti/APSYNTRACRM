@@ -17,21 +17,22 @@ export function addRows(rows: string[][]) {
     const seen = new Set(r.people.map(key));
     let added = 0;
     for (const [name = "", ticket = "", flag = "", ...extra] of rows) {
-      const p: Entry = {
-        name: name.trim(),
-        ticket: ticket.trim(),
-        id: secure().randomUUID(),
-        excluded: /^(true|yes|1)$/i.test(flag.trim()),
-      };
+      const fields = { name: name.trim(), ticket: ticket.trim() };
+      const unique = key(fields);
       if (
         !normalize(name) ||
-        seen.has(key(p)) ||
+        seen.has(unique) ||
         extra.length ||
         !/^(true|false|yes|no|0|1)?$/i.test(flag.trim())
       )
         continue;
-      r.people.push(p);
-      seen.add(key(p));
+      const person: Entry = {
+        ...fields,
+        id: secure().randomUUID(),
+        excluded: /^(true|yes|1)$/i.test(flag.trim()),
+      };
+      r.people.push(person);
+      seen.add(unique);
       added++;
     }
     return added + " added · " + (rows.length - added) + " skipped";

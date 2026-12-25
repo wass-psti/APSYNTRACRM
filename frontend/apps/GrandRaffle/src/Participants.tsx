@@ -1,9 +1,26 @@
 import { Input, NativeSelect, Textarea } from "../../../react/ui/Input";
 import { useMemo, useState } from "react";
-import { Plus, Upload, Download, Pencil, Trash2, Search } from "lucide-react";
+import {
+  Plus,
+  Upload,
+  Download,
+  Pencil,
+  Trash2,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Button } from "./ui/Button";
 import { addRows, download, parse } from "./csv";
-import { display, key, normalize, eligible, type Entry } from "./selection";
+import {
+  display,
+  key,
+  normalize,
+  eligible,
+  protectedParticipantIds,
+  removeParticipants,
+  type Entry,
+} from "./selection";
 import type { Editor } from "./Prizes";
 export function Participants({ data, save }: Editor) {
   const [search, setSearch] = useState(""),
@@ -11,7 +28,10 @@ export function Participants({ data, save }: Editor) {
     [edit, setEdit] = useState<Entry>(),
     [paste, setPaste] = useState(""),
     [error, setError] = useState(""),
-    [limit, setLimit] = useState(50);
+    [page, setPage] = useState(0),
+    [selected, setSelected] = useState<Set<string>>(() => new Set()),
+    [importing, setImporting] = useState(false);
+  const pageSize = 50;
   const winners = useMemo(
     () => new Set(data.history.map((d) => d.winner.id)),
     [data.history],
@@ -36,7 +56,67 @@ export function Participants({ data, save }: Editor) {
       ),
     [data.people, labels, query, filter, pool, winners],
   );
+  const protectedIds = useMemo(
+    () => protectedParticipantIds(data),
+    [data.history, data.prizes],
+  );
+  const removable = useMemo(
+    () => shown.filter((p) => !protectedIds.has(p.id)).map((p) => p.id),
+    [shown, protectedIds],
+  );
+  const selectedIds = useMemo(
+    () => removable.filter((id) => selected.has(id)),
+    [removable, selected],
+  );
+  const selectedCount = selectedIds.length;
+  const allSelected =
+    removable.length > 0 && selectedCount === removable.length;
+  const pageCount = Math.max(1, Math.ceil(shown.length / pageSize));
+  const activePage = Math.min(page, pageCount - 1);
+  const pageRows = shown.slice(
+    activePage * pageSize,
+    (activePage + 1) * pageSize,
+  );
+
+  function changeQuery(value: string) {
+    setSearch(value);
+    setPage(0);
+    setSelected(new Set());
+  }
+  function changeFilter(value: string) {
+    setFilter(value);
+    setPage(0);
+    setSelected(new Set());
+  }
+  function toggle(id: string) {
+    setSelected((old) => {
+      const next = new Set(old);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  async function removeSelected() {
+    if (!selectedCount) return;
+    if (
+      !confirm(
+        "Remove " +
+          selectedCount +
+          " selected participant" +
+          (selectedCount === 1 ? "" : "s") +
+          "? This does not change draw history or prize assignments.",
+      )
+    )
+      return;
+    if (await save(removeParticipants(selectedIds))) {
+      setSelected(new Set());
+      if (edit && selected.has(edit.id)) setEdit(undefined);
+    }
+  }
+
   async function upload(file: File) {
+    if (importing) return;
+    setImporting(true);
     setError("");
     try {
       const text = new TextDecoder("utf-8", { fatal: true }).decode(
@@ -45,6 +125,8 @@ export function Participants({ data, save }: Editor) {
       await save(addRows(parse(text)));
     } catch {
       setError("Check UTF-8, CSV quotes and columns.");
+    } finally {
+      setImporting(false);
     }
   }
   return (
@@ -124,7 +206,7 @@ export function Participants({ data, save }: Editor) {
         />
         <div className="row">
           <Button
-            disabled={!paste}
+            disabled={!paste.trim() || importing}
             onClick={async () => {
               if (
                 await save(addRows(paste.split(/\r?\n/).map((name) => [name])))
@@ -135,12 +217,13 @@ export function Participants({ data, save }: Editor) {
             Add names
           </Button>
           <Button
+            disabled={importing}
             onClick={() =>
               document.querySelector<HTMLInputElement>("#file")?.click()
             }
           >
             <Upload />
-            Import CSV
+            {importing ? "Importing…" : "Import CSV"}
           </Button>
           <Input
             hidden
@@ -156,7 +239,7 @@ export function Participants({ data, save }: Editor) {
         </div>
         <small>
           UTF-8 columns — Name, Ticket, Excluded (yes/no). Only Name is
-          required.
+          required. Paste a list or import a large roster in one batch.
         </small>
         {error && <p role="alert">{error}</p>}
       </details>
@@ -167,12 +250,12 @@ export function Participants({ data, save }: Editor) {
           aria-label="Search entries"
           placeholder="Search entries"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => changeQuery(e.target.value)}
         />
         <NativeSelect
           aria-label="Filter entries"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => changeFilter(e.target.value)}
         >
           {["All", "Eligible", "Excluded", "Winners"].map((x) => (
             <option key={x}>{x}</option>
@@ -194,8 +277,55 @@ export function Participants({ data, save }: Editor) {
         </Button>
       </div>
       <small>{shown.length} matching entries</small>
-      {shown.slice(0, limit).map((p) => (
-        <article className="row" key={p.id}>
+      <div className="row roster-bulk-actions">
+        <label className="roster-selection">
+          <Input
+            type="checkbox"
+            aria-label="Select all matching removable entries"
+            checked={allSelected}
+            ref={(input) => {
+              if (input)
+                input.indeterminate = selectedCount > 0 && !allSelected;
+            }}
+            disabled={!removable.length}
+            onChange={() =>
+              setSelected(allSelected ? new Set() : new Set(removable))
+            }
+          />
+          Select all matching
+        </label>
+        <small aria-live="polite">{selectedCount} selected</small>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!selectedCount}
+          onClick={() => setSelected(new Set())}
+        >
+          Clear
+        </Button>
+        <Button
+          variant="destructive"
+          disabled={!selectedCount}
+          onClick={removeSelected}
+        >
+          <Trash2 />
+          Delete selected
+        </Button>
+      </div>
+      {protectedIds.size > 0 && (
+        <small>
+          Completed winners and pending designated recipients are kept.
+        </small>
+      )}
+      {pageRows.map((p) => (
+        <article className="row roster-entry" key={p.id}>
+          <Input
+            type="checkbox"
+            aria-label={"Select " + display(p)}
+            checked={selected.has(p.id) && !protectedIds.has(p.id)}
+            disabled={protectedIds.has(p.id)}
+            onChange={() => toggle(p.id)}
+          />
           <div style={{ flex: 1 }}>
             <b>{display(p)}</b>
             <br />
@@ -206,6 +336,9 @@ export function Participants({ data, save }: Editor) {
                   ? "Excluded"
                   : "Ineligible"}
               {winners.has(p.id) && " · Winner"}
+              {!winners.has(p.id) &&
+                protectedIds.has(p.id) &&
+                " · Designated recipient"}
             </small>
           </div>
           <label>
@@ -231,20 +364,47 @@ export function Participants({ data, save }: Editor) {
           <Button
             size="icon"
             aria-label={"Remove " + display(p)}
-            disabled={winners.has(p.id)}
-            onClick={() => {
-              if (confirm("Remove " + display(p) + "?"))
-                save((r) => {
-                  r.people = r.people.filter((q) => q.id !== p.id);
+            disabled={protectedIds.has(p.id)}
+            onClick={async () => {
+              if (
+                confirm("Remove " + display(p) + "?") &&
+                (await save(removeParticipants([p.id])))
+              ) {
+                setSelected((old) => {
+                  const next = new Set(old);
+                  next.delete(p.id);
+                  return next;
                 });
+                if (edit?.id === p.id) setEdit(undefined);
+              }
             }}
           >
             <Trash2 />
           </Button>
         </article>
       ))}
-      {shown.length > limit && (
-        <Button onClick={() => setLimit(limit + 50)}>Show more</Button>
+      {pageCount > 1 && (
+        <div className="row roster-pagination" aria-label="Roster pages">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={activePage === 0}
+            onClick={() => setPage(activePage - 1)}
+          >
+            <ChevronLeft /> Previous
+          </Button>
+          <small>
+            Page {activePage + 1} of {pageCount}
+          </small>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={activePage + 1 === pageCount}
+            onClick={() => setPage(activePage + 1)}
+          >
+            Next <ChevronRight />
+          </Button>
+        </div>
       )}
     </>
   );
