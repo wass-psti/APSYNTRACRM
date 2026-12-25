@@ -33,7 +33,7 @@ import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d-cp-ic-feed-latest-01';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -329,7 +329,7 @@ import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
-import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
+import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,TT_LOG_PERIODS,timeTrackerLogRange,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
 import {readTimeTrackerSortPreference,saveTimeTrackerSortPreference,toggleTimeTrackerSort} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
@@ -16929,23 +16929,22 @@ async function action(name,button){
    next.view=button.dataset.target;
    if(next.view==='today'){next.date='';next.period='all';next.start='';next.end='';}
   }else if(name==='tt-log-date-clear'){
-   next.date='';
+   next.date='';next.period='all';next.start='';next.end='';
   }else if(name==='tt-log-filter-reset'){
    next={...TT_LOG_DEFAULT_FILTERS,view:next.view,search:next.search,employeeId:next.employeeId};
   }else{
    const panel=button.closest('.tt-log-filter-panel');
    if(!panel)return;
-   for(const key of ['period','status','location','department','sort','start','end'])next[key]=panel.querySelector('#tt-log-'+key)?.value||TT_LOG_DEFAULT_FILTERS[key];
+   // Dates live in the From–To controls beside the tabs, not in this panel.
+   for(const key of ['status','location','department','sort'])next[key]=panel.querySelector('#tt-log-'+key)?.value||TT_LOG_DEFAULT_FILTERS[key];
    saveTimeTrackerSortPreference('log',ttSortScope(),next.sort);
-   if(next.period==='custom'&&(!next.start||!next.end||next.start>next.end)){toast('Select a valid start and end date.',true);return;}
-   if(next.period!=='all')next.date='';
   }
   state.ttLogFilters=next;
   const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),ttLogFiltersSorted(next)).map(r=>r.id));
   state.ttLogSelectedIds=state.ttLogSelectedIds.filter(id=>visible.has(id));
   state.ttLogExpandedIds=[];
   render();
-  if(name==='tt-log-date-clear')root.querySelector('#tt-log-date')?.focus();
+  if(name==='tt-log-date-clear')root.querySelector('#tt-log-period')?.focus();
   else if(name!=='tt-log-view')root.querySelector('.tt-log-filter-trigger')?.focus();
   break;
  }
@@ -21238,22 +21237,30 @@ root.addEventListener('change',event=>{
    render();
   }
  }
- if(event.target.id==='tt-log-date'&&state.view==='board'&&state.tab==='attendance'&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ'){
-  const date=event.target.value;
-  if(date!==''&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
-  const next={...TT_LOG_DEFAULT_FILTERS,...state.ttLogFilters,date,period:'all',start:'',end:''};
-  if(next.view==='today')next.view='all';
+ // CP-TT-LOG-RANGE-01: quick pick or From–To dates beside the view tabs.
+ if(['tt-log-period','tt-log-from','tt-log-to'].includes(event.target.id)&&event.target.closest('.tt-log-range')&&
+    state.view==='board'&&state.tab==='attendance'&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ'){
+  const value=event.target.value,id=event.target.id;
+  if(id!=='tt-log-period'&&value!==''&&!/^\d{4}-\d{2}-\d{2}$/.test(value))return;
+  if(id==='tt-log-period'&&!TT_LOG_PERIODS.some(([key])=>key===value))return;
+  const current=timeTrackerLogRange(state.ttLogFilters);
+  const next={...TT_LOG_DEFAULT_FILTERS,...state.ttLogFilters,date:''};
+  if(id==='tt-log-period'){
+   if(value==='custom')return;
+   Object.assign(next,{period:value,start:'',end:''});
+  }else{
+   let start=id==='tt-log-from'?value:current.start,end=id==='tt-log-to'?value:current.end;
+   if(start&&end&&start>end)[start,end]=id==='tt-log-from'?[start,start]:[end,end];
+   Object.assign(next,{period:start||end?'custom':'all',start,end});
+  }
+  if(next.view==='today'&&(next.period!=='all'))next.view='all';
   state.ttLogFilters=next;
   const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),ttLogFiltersSorted(next)).map(r=>r.id));
   state.ttLogSelectedIds=state.ttLogSelectedIds.filter(id=>visible.has(id));
   state.ttLogExpandedIds=[];
   render();
-  root.querySelector('#tt-log-date')?.focus();
+  root.querySelector('#'+id)?.focus();
   return;
- }
- if(event.target.id==='tt-log-period'&&state.ttView==='log'&&!event.target.closest('[data-tt-react-log]')){
-  const range=event.target.closest('.tt-log-filter-panel')?.querySelector('.tt-log-custom-range');
-  if(range)range.hidden=event.target.value!=='custom';
  }
  if(event.target.id==='tt-report-period'&&
     state.ttView==='reports'&&['all','today','week','month','custom'].includes(event.target.value)){
