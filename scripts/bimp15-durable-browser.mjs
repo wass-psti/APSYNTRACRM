@@ -10,14 +10,14 @@ const root=resolve(import.meta.dirname,'..');
 const path='/frontend/tests/fixtures/board-import-durable-browser.html';
 const server=createServer((req,res)=>{
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
- if(pathname!==path&&!/^\/frontend\/[\w/.-]+\.js$/.test(pathname)){
+ if(pathname!==path&&!/^\/frontend\/[\w/.-]+\.(?:js|css)$/.test(pathname)){
   res.writeHead(404);res.end('not found');return;
  }
  const file=resolve(root,'.'+pathname);
  if(!file.startsWith(resolve(root,'frontend')+'/')){
   res.writeHead(403);res.end('denied');return;
  }
- res.setHeader('Content-Type',extname(file)==='.js'?'text/javascript':'text/html');
+ res.setHeader('Content-Type',extname(file)==='.js'?'text/javascript':extname(file)==='.css'?'text/css':'text/html');
  try{res.end(readFileSync(file));}catch{res.writeHead(404);res.end('not found');}
 });
 const chromePath=()=>[process.env.CHROME_BIN,
@@ -76,7 +76,7 @@ async function run(){
    '--disable-dev-shm-usage','--user-data-dir='+temp,
    '--remote-debugging-port=0','about:blank'],{stdio:'ignore'});
   const active=join(temp,'DevToolsActivePort');
-  await until(()=>existsSync(active),{attempts:250});
+  try{await until(()=>existsSync(active),{attempts:250});}catch(cause){throw Object.assign(new Error('Chromium debugging profile unavailable during startup'),{code:'CHROME_STARTUP_TIMEOUT',cause});}
   const portNumber=Number(readFileSync(active,'utf8').split('\n')[0]);
   const base='http://127.0.0.1:'+portNumber;
   const url='http://127.0.0.1:'+server.address().port+path;
@@ -142,7 +142,44 @@ async function run(){
   assert.deepEqual(accepted.values,['R1','R2']);
   assert.equal(accepted.writes,1);
   assert.match(accepted.text,/1 rejected source row/);
+  assert.match(accepted.text,/Download import summary/);
   console.log('BIMP_LARGE_CHROMIUM_REJECTION_PASS: 3 reviewed, 1 explicitly excluded, 2 persisted, no duplicate');
+  await page.evaluate('bimp15Browser.click("close")');
+  const layouts=[];
+  for(const width of [320,390,768,1440])for(const theme of ['light','dark']){
+   await page.call('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});
+   await page.evaluate(`document.documentElement.dataset.apsMondayTheme='${theme}';bimp15Browser.resetRejected()`);
+   await page.evaluate('bimp15Browser.launch()');
+   const measure=()=>page.evaluate(`(()=>{
+    const dialog=document.querySelector('.aps-import-dialog'),body=dialog.querySelector('.aps-import-body'),
+      rect=dialog.getBoundingClientRect(),head=dialog.querySelector('.aps-import-head').getBoundingClientRect();
+    return {react:dialog.hasAttribute('data-import-react'),within:rect.left>=-1&&rect.right<=innerWidth+1&&rect.top>=-1&&rect.bottom<=innerHeight+1,
+      bodyFits:body.scrollWidth<=body.clientWidth+1,headerFits:head.width<=rect.width+1,
+      background:getComputedStyle(dialog).backgroundColor};
+   })()`);
+   const verify=async step=>{
+    const result=await measure();
+    assert.equal(result.react,true,'React import shell');
+    assert.equal(result.within,true,`${width} ${theme} ${step} dialog viewport`);
+    assert.equal(result.bodyFits,true,`${width} ${theme} ${step} horizontal body overflow`);
+    assert.equal(result.headerFits,true);
+    assert.equal(result.background,theme==='light'?'rgb(255, 255, 255)':'rgb(37, 41, 54)');
+    layouts.push({width,theme,step,...result});
+   };
+   await verify('upload');
+   await page.evaluate('bimp15Browser.upload()');
+   await until(()=>page.evaluate('bimp15Browser.state().text.includes("Map your file columns")'));
+   assert.equal(await page.evaluate('bimp15Browser.configureRejected()'),true);
+   assert.match((await page.evaluate('bimp15Browser.state()')).text,/Mapped: 2/);
+   await verify('mapping');
+   await page.evaluate('bimp15Browser.click("next")');
+   await until(()=>page.evaluate('bimp15Browser.state().text.includes("Set duplicate behavior")'));
+   await verify('matches');
+   assert.equal((await page.evaluate('bimp15Browser.state()')).writes,0);
+   await page.evaluate('bimp15Browser.click("close")');
+  }
+  console.log('BOARD_IMPORT_PARITY_LAYOUTS_PASS',JSON.stringify(layouts));
+
 
  }finally{
   page?.close();server.close();

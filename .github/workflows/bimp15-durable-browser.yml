@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'frontend/board-import-*.js'
+      - 'frontend/board/import/**'
+      - 'frontend/board/inline/ui/mount.tsx'
+      - 'frontend/tests/board-import-parity.test.mjs'
       - 'frontend/tests/fixtures/board-import-durable-browser.html'
       - 'frontend/tests/board-import-durable.test.mjs'
       - 'scripts/bimp15-durable-browser.mjs'
@@ -11,6 +14,9 @@ on:
     branches: [main]
     paths:
       - 'frontend/board-import-*.js'
+      - 'frontend/board/import/**'
+      - 'frontend/board/inline/ui/mount.tsx'
+      - 'frontend/tests/board-import-parity.test.mjs'
       - 'frontend/tests/fixtures/board-import-durable-browser.html'
       - 'frontend/tests/board-import-durable.test.mjs'
       - 'scripts/bimp15-durable-browser.mjs'
@@ -30,8 +36,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
+      - name: Build the existing React Board host
+        run: npm ci && npm run build:board-inline-react && npm run typecheck
       - name: Run durable import unit regression
-        run: node --test frontend/tests/board-import-durable.test.mjs
+        run: node --test frontend/tests/board-import*.test.mjs
       - name: Run isolated real Chromium UI recovery without production credentials
         run: |
           set -euo pipefail
