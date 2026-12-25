@@ -315,6 +315,7 @@ function validateSource() {
       '20261224150000', // Board People all workspace employees; outside frozen 2026-12-05 ledger.
       '20261224223103', // Board file comments; dedicated signed PostgreSQL and browser acceptance.
       '20261225013141', // Rich file comments; dedicated signed PostgreSQL and browser acceptance.
+      '20261225040000', // FuelTrans Decals/PTU and L2 seed; outside frozen 2026-12-05 ledger.
       '20261225043225', // Timed video annotations; dedicated signed PostgreSQL and browser acceptance.
       '20261225090000', // Board Files column; outside frozen 2026-12-05 ledger.
       '20261225093802', // Legacy dropdown and safe additive recovery repair; dedicated PostgreSQL and browser acceptance.

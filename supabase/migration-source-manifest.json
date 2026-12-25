@@ -3957,6 +3957,13 @@
       "sha256": "051f3d9611c1cfac531d996b13af7325ed059d91928efd71644c958314aa4a86"
     },
     {
+      "version": "20261225040000",
+      "name": "cp_ft_decals_ptu_and_l2_seed",
+      "file": "20261225040000_cp_ft_decals_ptu_and_l2_seed.sql",
+      "bytes": 4006,
+      "sha256": "986f37db1ab084b2db240e22410449320ed36c3582ea1423b330fa9fc50046de"
+    },
+    {
       "version": "20261225043225",
       "name": "cp_board_updates_10d_video",
       "file": "20261225043225_cp_board_updates_10d_video.sql",

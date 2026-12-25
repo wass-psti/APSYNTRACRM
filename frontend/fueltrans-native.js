@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-ui-27-20261224';
+import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-ui-28-20261225';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
@@ -52,7 +52,7 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  const adminStyles=document.createElement('link');adminStyles.rel='stylesheet';
  adminStyles.href=new URL('./fueltrans/administration39.css',import.meta.url).href;
  const ui27Styles=document.createElement('link');ui27Styles.rel='stylesheet';
- ui27Styles.href=new URL('./fueltrans/ui27.css?v=cp-ft-ui-27-20261224',import.meta.url).href;
+ ui27Styles.href=new URL('./fueltrans/ui27.css?v=cp-ft-ui-28-20261225',import.meta.url).href;
  const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,motionStyles,createFormStyles,stationModalStyles,layoutStyles,clientBrandStyles,shellStyles,loaderStyles,adminStyles,ui27Styles,root);container.replaceChildren(element);
  const appBase=base||('#/boards/'+boardId+'/fueltrans');
  const context={auth,api,boardId,workspaceId,userId,onMutation,
