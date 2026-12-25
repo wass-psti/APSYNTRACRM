@@ -1972,7 +1972,8 @@ try{
 
 // M10C.2: one canonical update/reply visible in both the file thread and the
 // item timeline. Use only this disposable signed owner/viewer/Storage fixture.
-psql(await readFile('sql/candidates/cp-board-updates-10c2.sql','utf8')+"\nNOTIFY pgrst,'reload schema';");
+const richFileCommentsLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10c2.sql'));
+psql(await readFile(richFileCommentsLedger?'supabase/migrations/'+richFileCommentsLedger:'sql/candidates/cp-board-updates-10c2.sql','utf8')+"\nNOTIFY pgrst,'reload schema';");
 await new Promise(resolve=>setTimeout(resolve,500));
 const {loadRichFileComments,mutateRichFileComment}=await import('../frontend/board/collaboration/board-file-comments.js');
 const richFileRead=actor=>loadRichFileComments(actor,boardId,itemId,annotationId);
