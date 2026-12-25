@@ -4,7 +4,7 @@ import {formatTimeTrackerClock,formatTimeTrackerShortDateTime,formatTimeTrackerD
 /** Native signed TimeTracker Log. System Admin mutations use the dedicated signed RPC; other roles remain read-only. */
 import {TT_LOCATIONS,creditedAttendanceMs,completedLogWorkDurationMs,manilaClockMinutes} from './time-tracker-policy.js';
 import {expectedShift,shiftChangeInfo,timeTrackerArrival,timeTrackerLateMinutes,timeTrackerOtStartAt,timeTrackerShiftCreditStart} from './apps/TimeTracker/time-tracker-late-policy.js';
-import {filterMyAttendancePeriod} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223';
+import {filterMyAttendancePeriod} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225';
 import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
 import {mapFrame} from './time-tracker-map.js';

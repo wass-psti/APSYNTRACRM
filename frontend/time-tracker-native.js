@@ -14,6 +14,13 @@ import {projectOjtRoster,projectOjtAdmin,projectOjtAdminAttendance,projectOjtShi
 import {expectedShift,projectShiftChanges,projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy,timeTrackerArrival} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {builtinTimeTrackerHolidays,projectTimeTrackerHolidays} from './apps/TimeTracker/time-tracker-holidays.js';
 import {projectClockOutConfirmSnapshot,projectOwnClockOutConfirm,withClockOutConfirm} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
+/** CP-TT-OT-SNAPSHOT-PERF-01: a database statement timeout or gateway timeout. */
+export function timeTrackerReadTimedOut(error){
+ const code=String(error?.code??'');
+ const msg=String(error?.message??error??'');
+ return code==='57014'||[408,504,544].includes(Number(error?.status))||
+  /statement timeout|canceling statement|timed? ?out/i.test(msg);
+}
 /**
  * TimeTracker native APSYNTRA adapter. Source reference: TimeTracker v2.0.14.
  * No standalone app, storage shim, local JWT, synthetic rows, or privileged key.
@@ -131,7 +138,7 @@ export function timeTrackerBackgroundSnapshotSignature(snapshot){
    departmentOtApprover:access.departmentOtApprover,otSelfApprover:access.otSelfApprover,
    otApprovalDepartments:access.otApprovalDepartments,ojtInterns:access.ojtInterns
   },
-  otRequests:rows(snapshot.otRequests),autoClockout,clockOutConfirm:snapshot.clockOutConfirm??null,autoClockoutUnavailable:snapshot.autoClockoutUnavailable,
+  otRequests:rows(snapshot.otRequests),otUnavailable:snapshot.otUnavailable===true,autoClockout,clockOutConfirm:snapshot.clockOutConfirm??null,autoClockoutUnavailable:snapshot.autoClockoutUnavailable,
   sharedRead:shared?{
    internId:shared.internId,ojtParity:shared.ojtParity,directory:people(shared.directory),
    internAttendance:rows(shared.internAttendance),overtime:rows(shared.overtime)
@@ -524,6 +531,7 @@ export class TimeTrackerNativeClient{
   let otAccess=Object.freeze({scope:'OWN_OT_ONLY',
    bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,exactPlacementOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false,departmentOtApprover:false,otSelfApprover:false,otApprovalDepartments:Object.freeze([]),ojtInterns:Object.freeze([])});
   // The signed snapshot is the source of OT scope and manual-management capability.
+  let otUnavailable=false;
   try{
    if(!clockOnly){
    const {response,error}=await otRead;
@@ -579,7 +587,10 @@ export class TimeTrackerNativeClient{
    // Only missing RPC is an expected predeployment state. All other errors
    // reject instead of silently substituting potentially stale authority.
    const msg=String(error?.message||error);
-   if(!/PGRST202|Could not find the function|Unexpected RPC timetracker_ot_snapshot/.test(msg))
+   // CP-TT-OT-SNAPSHOT-PERF-01: a slow or overloaded OT read must not hide
+   // attendance. The own-OT-only defaults above grant no authority.
+   if(timeTrackerReadTimedOut(error))otUnavailable=true;
+   else if(!/PGRST202|Could not find the function|Unexpected RPC timetracker_ot_snapshot/.test(msg))
     throw error;
   }
   let autoClockout=null;
@@ -706,7 +717,7 @@ export class TimeTrackerNativeClient{
     attendanceWritesAccepted:designatedSharedOjt?false:attendanceWritesAccepted,
     employeeDepartment,employees,departmentCatalog,latePolicy,shiftChanges},
    ojtRoster,ojtAdmin,ojtAdminAttendance,
-   records,otRequests,autoClockout,autoClockoutUnavailable,clockOutConfirm,
+   records,otRequests,otUnavailable,autoClockout,autoClockoutUnavailable,clockOutConfirm,
    holidays:clockOnly?null:(await holidaysRead)||builtinTimeTrackerHolidays(),
    // Public Overview: everyone's attendance today, read-only, for non-admin roles.
    overview:mergeTimeTrackerOjtOverview(sharedRead?.overview||overview,

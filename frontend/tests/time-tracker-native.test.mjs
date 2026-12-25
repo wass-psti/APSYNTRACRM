@@ -1029,3 +1029,54 @@ test('full signed attendance is ready for both OT and Log without a second snaps
   assert.equal(rpcCalls('timetracker_ot_snapshot'),1,role);
  }
 });
+
+test('CP-TT-OT-SNAPSHOT-PERF-01: an OT read timeout keeps attendance visible with no OT authority',async()=>{
+ const {timeTrackerReadTimedOut}=await import('../time-tracker-native.js');
+ assert.equal(timeTrackerReadTimedOut({code:'57014',message:'canceling statement due to statement timeout'}),true);
+ assert.equal(timeTrackerReadTimedOut(Error('canceling statement due to statement timeout')),true);
+ assert.equal(timeTrackerReadTimedOut({status:504,message:'Gateway'}),true);
+ assert.equal(timeTrackerReadTimedOut(Error('permission denied for function')),false);
+ assert.equal(timeTrackerReadTimedOut(null),false);
+ for(const role of ['HR','Employee']){
+  const s=setup({role,records:[example()]});
+  const rpc=s.api.rpc;
+  s.api.rpc=async(name,args)=>{
+   if(name==='timetracker_ot_snapshot'){
+    const e=Error('canceling statement due to statement timeout');e.code='57014';throw e;
+   }
+   return rpc(name,args);
+  };
+  const result=await s.client.snapshot(board);
+  assert.equal(result.status,'VERIFIED_READ',role);
+  assert.equal(result.otUnavailable,true,role);
+  assert.deepEqual(result.otRequests,[],role);
+  assert.notEqual(result.otApprover,true,role);
+  const html=renderTimeTrackerNative({result,view:'log'});
+  assert.match(html,/data-tt-ot-unavailable/,role);
+  assert.doesNotMatch(html,/Attendance access needs verification/,role);
+ }
+});
+
+test('CP-TT-OT-SNAPSHOT-PERF-01: other OT read failures still fail closed',async()=>{
+ const s=setup({role:'HR',records:[example()]});
+ const rpc=s.api.rpc;
+ s.api.rpc=async(name,args)=>{
+  if(name==='timetracker_ot_snapshot')throw Error('permission denied for function timetracker_ot_snapshot');
+  return rpc(name,args);
+ };
+ await assert.rejects(()=>s.client.snapshot(board),/permission denied/);
+});
+
+test('CP-TT-OT-SNAPSHOT-PERF-01 migration keeps the OT snapshot contract and removes per-row work',()=>{
+ const sql=readFileSync(new URL('../../supabase/migrations/20261225200000_cp_tt_ot_snapshot_perf_01.sql',import.meta.url),'utf8');
+ assert.match(sql,/'public\.timetracker_ot_snapshot\(uuid\)'::regprocedure/);
+ assert.match(sql,/pg_get_functiondef\(PROCEDURE_SIG\)/);
+ // The postflight refuses any leftover matcher call, so no injected text may name it.
+ const injected=sql.slice(sql.indexOf("' FROM public.timetracker_ot_requests r\\n'\n"));
+ assert.doesNotMatch(injected.slice(0,injected.indexOf('IF pg_catalog.strpos')),/\|\|E'[^\n]*tt_duration_ot_matching_records/);
+ assert.match(sql,/already optimized/);
+ assert.match(sql,/RAISE EXCEPTION 'OT snapshot rewrite incomplete'/);
+ assert.match(sql,/private\.tt_ot_can_decide\(v_user,v_ws,q\.owner_id\) AS can_decide/);
+ assert.match(sql,/NOTIFY pgrst,'reload schema'/);
+ assert.doesNotMatch(sql,/DROP FUNCTION|GRANT |REVOKE /);
+});
