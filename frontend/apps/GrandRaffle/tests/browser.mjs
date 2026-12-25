@@ -21,6 +21,15 @@ try {
     b = await open(),
     s = await open("?stage&mode=Rehearsal"),
     live = await open("?mode=Live");
+  for (const page of [a, b, live]) {
+    assert.equal(
+      await page
+        .locator(".actions")
+        .getByText(/Round \d+ · (One win per entrant|Repeats allowed)/)
+        .count(),
+      0,
+    );
+  }
   const btn = (p, name) => p.getByRole("button", { name, exact: true });
   const click = (p, name) => btn(p, name).click();
   const add = async (p, name) => {
