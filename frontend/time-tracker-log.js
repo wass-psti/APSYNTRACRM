@@ -903,7 +903,7 @@ const leaveRow=(r,query='')=>{
    '<span class="tt-log-row-overtime"><strong>'+esc(durationLabel(0))+'</strong></span>'+
    '<span class="tt-log-row-duration" title="Approved leave counted as a regular shift">'+esc(hours)+'</span>'+
    '<span class="tt-log-row-status"><span class="tt-log-badge '+tone+'" title="'+esc(label)+'">'+esc(label)+'</span></span>'+
-   holidayCell(row)+
+   holidayCell(r)+
   '</div></td></tr>';
 };
 

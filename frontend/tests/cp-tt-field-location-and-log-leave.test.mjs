@@ -7,7 +7,7 @@ import {timeTrackerWorkNoteRule,isTimeTrackerWorkNoteRequired,isTimeTrackerField
 import {timeTrackerLogLeaveRows,timeTrackerReportLeaveRows,TT_LEAVE_PAID_SHIFT_MS}
  from '../apps/TimeTracker/time-tracker-report-leave.js';
 import {timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,filterTimeTrackerLogRows,timeTrackerLogSummary,
- timeTrackerLogCsv,TT_LOG_STATUSES} from '../time-tracker-log.js';
+ timeTrackerLogCsv,TT_LOG_STATUSES,renderTimeTrackerLog} from '../time-tracker-log.js';
 import {buildManualAttendanceEntry} from '../apps/TimeTracker/time-tracker-manual-attendance.js';
 
 // ---------------------------------------------------------------------------
@@ -192,4 +192,31 @@ test('Reports and the Log project the same approved leave',()=>{
  const log=timeTrackerLogLeaveRows(leaveSnapshot);
  assert.deepEqual(log.map(r=>r.id),report.map(r=>r.id));
  assert.deepEqual(log.map(r=>r.creditedMs),report.map(r=>r.creditedMs));
+});
+
+// CP-TT-LOG-ROW-UNDEFINED-01: "All sessions" with a leave day in range threw
+// "row is not defined" (the leave row's Holiday cell used the wrong variable).
+test('the Log renders leave rows with an (empty) Holiday cell in both renderers',async()=>{
+ const snapshot={status:'VERIFIED_READ',log:{rows:[{id:'a1',ownerId:'cloud:'+employee,
+  name:'Fabian D. Cataytay',clockIn:'2026-12-16T08:07:00+08:00',clockOut:'2026-12-16T18:00:00+08:00',
+  status:'Completed',location:'Office-Base Duty',department:'Engineering'}]}};
+ const records=timeTrackerLogRowsWithLeave(snapshot,leaveSnapshot);
+ records[1]={...records[1],holiday:{name:'Rizal Day',kind:'regular',label:'Regular holiday',short:'Regular holiday',tone:'regular',local:false}};
+ const now=new Date('2026-12-26T04:00:00Z');
+ for(const view of ['all','completed','today']){
+  const html=renderTimeTrackerLog({records,now,filters:{view},scope:'AUTHORIZED_HISTORY'});
+  assert.doesNotMatch(html,/is not defined/);
+  if(view==='all'){
+   assert.equal((html.match(/data-tt-leave="true"/g)||[]).length,4);
+   assert.equal((html.match(/<span class="tt-log-row-holiday"/g)||[]).length,5,'every row keeps the Holiday cell');
+   assert.match(html,/tt-log-leave-row[\s\S]*?<span class="tt-log-row-holiday" title="[^"]*Rizal Day/);
+  }
+ }
+ const {createElement}=await import('react');
+ const {renderToStaticMarkup}=await import('react-dom/server');
+ const {LogLeaveRow}=await import('../apps/TimeTracker/ui/components/TimeTrackerLogRegister.js');
+ const react=renderToStaticMarkup(createElement('table',null,createElement('tbody',null,
+  createElement(LogLeaveRow,{row:records[1],visible:true}))));
+ assert.match(react,/data-tt-leave="true"/);
+ assert.match(react,/<span class="tt-log-row-holiday" title="[^"]*Rizal Day/);
 });
