@@ -1,0 +1,61 @@
+name: TimeTracker attendance timeout recovery
+on:
+  pull_request:
+    paths:
+      - 'sql/candidates/cp-tt-log-timeout-01a.sql'
+      - 'sql/tests/cp-tt-log-timeout-01a-*.sql'
+      - 'frontend/time-tracker-ui.js'
+      - 'frontend/tests/time-tracker-log-timeout.test.mjs'
+      - '.github/workflows/cp-tt-log-timeout-01a.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-snapshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposal-only
+          POSTGRES_DB: timetracker_timeout
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d timetracker_timeout"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: disposal-only
+      PGDATABASE: timetracker_timeout
+      PGPORT: 5432
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact snapshot outputs and authorization with signed synthetic sessions
+        run: |
+          psql -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-tt-ot-dept-approval-01-disposable-setup.sql \
+            -f sql/tests/cp-tt-log-timeout-01a-helpers.sql \
+            -f sql/tests/cp-tt-log-timeout-01a-baseline.sql \
+            -f sql/tests/cp-tt-log-timeout-01a-acceptance.sql
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run pretest
+      - run: node --test frontend/tests/time-tracker-log-timeout.test.mjs frontend/tests/time-tracker-native.test.mjs frontend/tests/time-tracker-refined-ui.test.mjs
