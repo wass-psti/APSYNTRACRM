@@ -68,6 +68,13 @@ REVOKE ALL ON FUNCTION public.timetracker_ot_snapshot(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.timetracker_ot_snapshot(uuid) TO authenticated;
 -- Keep original function at another name to compare actual outputs using the same signed context.
 ALTER FUNCTION public.timetracker_ot_snapshot(uuid) RENAME TO timetracker_ot_snapshot_original;
+-- Prove the exact legacy repository hash remains replayable without skipping the guard.
+\ir cp-tt-log-timeout-01a-legacy-baseline.sql
+REVOKE ALL ON FUNCTION public.timetracker_ot_snapshot(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.timetracker_ot_snapshot(uuid) TO authenticated;
+\ir ../candidates/cp-tt-log-timeout-01a.sql
+ALTER FUNCTION public.timetracker_ot_snapshot(uuid) RENAME TO timetracker_ot_snapshot_replayed;
+-- Now reproduce the exact live baseline and apply the same guarded candidate.
 \ir cp-tt-log-timeout-01a-baseline.sql
 REVOKE ALL ON FUNCTION public.timetracker_ot_snapshot(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.timetracker_ot_snapshot(uuid) TO authenticated;
@@ -85,6 +92,7 @@ BEGIN
   PERFORM set_config('harness.uid',a.actor_id::text,false); PERFORM set_config('harness.session',a.session_id::text,false);
   t:=clock_timestamp(); old_result:=public.timetracker_ot_snapshot_original(board); baseline_ms:=extract(epoch from clock_timestamp()-t)*1000;
   t:=clock_timestamp(); new_result:=public.timetracker_ot_snapshot(board); candidate_ms:=extract(epoch from clock_timestamp()-t)*1000;
+  IF public.timetracker_ot_snapshot_replayed(board) IS DISTINCT FROM new_result THEN RAISE EXCEPTION 'Historical replay and live correction differ'; END IF;
   IF old_result IS DISTINCT FROM new_result THEN
    RAISE EXCEPTION 'Snapshot output changed for %: metadata=% row-values=%',a.role,
     (old_result-'rows') IS NOT DISTINCT FROM (new_result-'rows'),
