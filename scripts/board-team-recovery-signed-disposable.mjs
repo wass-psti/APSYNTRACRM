@@ -2069,7 +2069,9 @@ for(const bad of [{...videoData,timestampMs:-1},{...videoData,timestampMs:4.5},{
 await assert.rejects(richFileAct(owner,randomUUID(),'post',videoData),e=>e.code==='22023');
 await assert.rejects(videoAct(viewer,randomUUID(),videoData),e=>e.code==='42501');
 const videoReply=randomUUID();vs=await videoAct(owner,videoReply,{id:videoPinId,body:'Timed rich reply',richContent:richDoc10c2('Timed rich reply','italic'),files:[],mentions:[]},'reply');
-assert.equal(vs.comments.find(c=>c.id===videoReply).parentId,videoPinId);
+const savedVideoReply=vs.comments.find(c=>c.body==='Timed rich reply'&&c.parentId===videoPinId);assert.ok(savedVideoReply?.id);assert.equal(savedVideoReply.updateId,videoRoot.updateId);assert.deepEqual(savedVideoReply.richContent,richDoc10c2('Timed rich reply','italic'));
+assert.deepEqual(await videoAct(owner,videoReply,{id:videoPinId,body:'Timed rich reply',richContent:richDoc10c2('Timed rich reply','italic'),files:[],mentions:[]},'reply'),vs);
+assert.equal((await videoRead(viewer)).comments.filter(c=>c.id===savedVideoReply.id&&c.parentId===videoPinId).length,1);
 assert.equal((await videoRead(viewer)).comments.find(c=>c.id===videoPinId).timestampMs,4000);
 assert.equal(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(videoPinId)+";"),'1');
 assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+videoPath,{token:signs.viewer.token,raw:true})),videoFile.sha256);
