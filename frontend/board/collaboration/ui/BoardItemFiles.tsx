@@ -15,8 +15,9 @@ type Props={target?:FileAnnotationTarget;files:ItemWorkspaceFile[];query:string;
 const dateTime=new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"});
 const size=(bytes:number)=>bytes<1024?bytes+" B":bytes<1048576?(bytes/1024).toFixed(1)+" KB":(bytes/1048576).toFixed(1)+" MB";
 const safeImages=new Set(["image/png","image/jpeg","image/gif","image/webp"]);
+const safeVideos=new Set(["video/mp4","video/webm"]);
 const isText=(file:ItemWorkspaceFile)=>file.mimeType==="text/plain"&&file.sizeBytes<=1024*1024;
-const isPreviewable=(file:ItemWorkspaceFile)=>safeImages.has(file.mimeType)||file.mimeType==="application/pdf"||isText(file);
+const isPreviewable=(file:ItemWorkspaceFile)=>safeImages.has(file.mimeType)||safeVideos.has(file.mimeType)||file.mimeType==="application/pdf"||isText(file);
 const fileMatches=(value:string,query:string)=>value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
 
 /** Preview reads are explicit; switching presentation never fetches file bytes. */
@@ -81,7 +82,7 @@ export function BoardItemFiles({files,query,canAttach,current,read,upload,commen
    else{
     const file=fileList[0],blob=results[0].blob;closePreview();
     if(isText(file)){const text=await blob.text();if(live())setPreview({file,text});}
-    else if(safeImages.has(file.mimeType)||file.mimeType==="application/pdf"){
+    else if(safeImages.has(file.mimeType)||safeVideos.has(file.mimeType)||file.mimeType==="application/pdf"){
      if(file.mimeType==="application/pdf"&&!new TextDecoder().decode(await blob.slice(0,5).arrayBuffer()).startsWith("%PDF-"))throw Error("Invalid PDF.");
      if(!live())return;
      const url=URL.createObjectURL(new Blob([blob],{type:file.mimeType}));urlRef.current=url;setPreview({file,url});
@@ -113,7 +114,7 @@ export function BoardItemFiles({files,query,canAttach,current,read,upload,commen
    </div>
   </li>)}</ul>:<div className="bu-state bu-empty"><FileText size={32}/><h3>{query?"No matching files":"Drag & drop or add files here"}</h3><p>{query?"Try a different search.":"Upload, comment and review all files in this item to easily collaborate in context"}</p></div>}
   {preview&&comments?<BoardFileComments key={preview.file.id} file={preview.file} focusId={target?.fileId===preview.file.id?target.commentId:undefined} url={preview.url} text={preview.text} current={current} close={closePreview} callbacks={{...comments,onChanged:()=>{comments.onChanged?.();refresh();}}} canEdit={canAttach}/>:preview&&<section className="bu-file-preview" aria-label="File preview"><header><strong>{preview.file.fileName}</strong><button className="bu-icon" type="button" aria-label="Close preview" onClick={closePreview}><X size={20}/></button></header>
-   {preview.text!==undefined?<pre>{preview.text}</pre>:preview.file.mimeType==="application/pdf"?<iframe src={preview.url} title={preview.file.fileName} sandbox=""/>:<img src={preview.url} alt={preview.file.fileName}/>}</section>}
+   {preview.text!==undefined?<pre>{preview.text}</pre>:preview.file.mimeType==="application/pdf"?<iframe src={preview.url} title={preview.file.fileName} sandbox=""/>:safeVideos.has(preview.file.mimeType)?<video src={preview.url} controls playsInline preload="metadata"/>:<img src={preview.url} alt={preview.file.fileName}/>}</section>}
   {!!pending&&pending!=="upload"&&<p className="bu-feedback" role="status">{pending==="archive"?"Preparing ZIP…":pending==="cleanup"?"Removing pending files…":"Reading signed file…"}</p>}
   {feedback&&<p className="bu-feedback" role="status">{feedback}</p>}
  </>;

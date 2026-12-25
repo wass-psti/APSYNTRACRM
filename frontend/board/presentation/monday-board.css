@@ -4208,3 +4208,14 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
 .board-updates-drawer .bu-file-thread>.bu-file-comment-composer{padding:10px}
 .board-updates-drawer .bu-file-comment-confirm{padding:10px;border:1px solid var(--bu-line);border-radius:7px;background:var(--bu-surface)}
 @media(max-width:700px){.board-updates-drawer .bu-file-annotation-modal{inset:0;border-radius:0}.board-updates-drawer .bu-file-annotation-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,40dvh) minmax(0,1fr)}.board-updates-drawer .bu-file-annotation-viewer{padding:8px;gap:4px}.board-updates-drawer .bu-file-annotation-image img{max-height:calc(40dvh - 68px)}.board-updates-drawer .bu-file-comment-sidebar{border-left:0;border-top:1px solid var(--bu-line);padding:9px}.board-updates-drawer .bu-file-pin{min-width:36px;min-height:36px}}
+
+/* Timed annotations use the video frame bounds, with a separate seek track. */
+.board-updates-drawer .bu-file-annotation-video video{display:block;max-width:min(100%,850px);max-height:calc(100dvh - 290px);width:auto;height:auto;background:#111}
+.board-updates-drawer .bu-file-annotation-video.bu-file-annotating video{cursor:crosshair}
+.board-updates-drawer .bu-video-controls{width:min(100%,850px);min-width:0;flex:none;padding:6px 12px;background:var(--bu-bg);border:1px solid var(--bu-line);border-radius:8px}
+.board-updates-drawer .bu-video-controls>div:first-child{display:flex;align-items:center;gap:8px;font-size:12px;white-space:nowrap}
+.board-updates-drawer .bu-video-controls input[type=range]{min-width:0;flex:1;accent-color:var(--bu-accent)}
+.board-updates-drawer .bu-video-markers{position:relative;height:28px;margin:0 12px}
+.board-updates-drawer .bu-video-marker{position:absolute;transform:translateX(-50%);top:0;border:0;border-radius:50%;min-width:25px;height:25px;background:var(--bu-accent);color:white;cursor:pointer;font-weight:700}
+.board-updates-drawer .bu-file-time{display:inline-flex;align-items:center;gap:4px;margin-top:4px}
+@media(max-width:700px){.board-updates-drawer .bu-file-annotation-video video{max-height:calc(40dvh - 155px)}}
