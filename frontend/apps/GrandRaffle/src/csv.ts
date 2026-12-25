@@ -12,6 +12,17 @@ export function parse(text: string) {
   if (rows.at(-1)?.length === 1 && rows.at(-1)?.[0] === "") rows.pop();
   return rows;
 }
+// Explicitly treating repeated names as separate tickets is opt-in.
+export function pasteRows(text: string, separateTickets: boolean) {
+  const counts = new Map<string, number>();
+  return text.split(/\r?\n/).map((name) => {
+    const normalized = normalize(name);
+    if (!separateTickets || !normalized) return [name];
+    const count = (counts.get(normalized) ?? 0) + 1;
+    counts.set(normalized, count);
+    return [name, count === 1 ? "" : "Entry " + count];
+  });
+}
 export function addRows(rows: string[][]) {
   return (r: Round) => {
     const seen = new Set(r.people.map(key));

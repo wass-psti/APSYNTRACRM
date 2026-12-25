@@ -10,7 +10,7 @@ import {
   randomIndex,
   reset,
 } from "../src/selection.ts";
-import { addRows, csv, parse } from "../src/csv.ts";
+import { addRows, csv, parse, pasteRows } from "../src/csv.ts";
 import { landing } from "../src/geometry.ts";
 test("rejects biased tail, no weak fallback", (t) => {
   const inputs = [4294967295, 4];
@@ -271,4 +271,26 @@ test("20,000 entries, duplicate replay and bulk removal preserve historical snap
   assert.deepEqual(r.history, originalHistory);
   assert.deepEqual(r.prizes, originalPrizes);
   assert.equal(r.people.length, locked.size);
+});
+
+test("repeated pasted names remain distinct only when explicitly requested", () => {
+  const names = "Ada\nBob\nADA\nAda";
+  const deduped = initial();
+  assert.equal(
+    addRows(pasteRows(names, false))(deduped),
+    "2 added · 2 skipped",
+  );
+  const separate = initial();
+  assert.equal(
+    addRows(pasteRows(names, true))(separate),
+    "4 added · 0 skipped",
+  );
+  assert.deepEqual(
+    separate.people.map((p) => p.ticket),
+    ["", "", "Entry 2", "Entry 3"],
+  );
+  assert.equal(
+    addRows(pasteRows(names, true))(separate),
+    "0 added · 4 skipped",
+  );
 });

@@ -48,25 +48,35 @@ try {
     name: "Select all matching removable entries",
   });
   const deleteSelected = btn("Delete selected");
+  await p.bringToFront();
   await p.locator("summary").click();
   const csv = [
     "Name,Ticket,Excluded",
     ...Array.from({ length: 10000 }, (_, i) => "CSV " + i + ",T" + i + ",no"),
   ].join("\n");
   const startCsv = performance.now();
-  await p
-    .locator("#file")
-    .setInputFiles({
-      name: "large.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(csv),
-    });
+  await p.locator("#file").setInputFiles({
+    name: "large.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
   await expectText("10000 added · 0 skipped");
   const csvMs = Math.round(performance.now() - startCsv);
   const names = Array.from({ length: 10000 }, (_, i) => "Paste " + i).join(
     "\n",
   );
-  await p.locator("textarea").fill(names);
+  const pasteBox = p.getByPlaceholder("One name per line");
+  await pasteBox.waitFor({ state: "visible" });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await p.bringToFront();
+  await pasteBox.click();
+  await p.evaluate((text) => navigator.clipboard.writeText(text), names);
+  await p.keyboard.press("Control+V");
+  await p.waitForFunction(
+    (length) => document.querySelector("textarea")?.value.length === length,
+    names.length,
+  );
+
   const startPaste = performance.now();
   await btn("Add names").click();
   await expectText("10000 added · 0 skipped");
@@ -76,13 +86,11 @@ try {
   assert.equal((await state(p)).people.length, 20000);
   assert.equal(new Set((await state(p)).people.map((x) => x.id)).size, 20000);
   assert.equal(await state(other), undefined);
-  await p
-    .locator("#file")
-    .setInputFiles({
-      name: "large.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(csv),
-    });
+  await p.locator("#file").setInputFiles({
+    name: "large.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
   await expectText("0 added · 10000 skipped");
   await p.reload();
   await expectText("20000 matching entries");
@@ -154,6 +162,22 @@ try {
   assert.deepEqual(after.history, before.history);
   assert.deepEqual(after.prizes, before.prizes);
   assert.equal(await state(other), undefined);
+  await p.locator("summary").click();
+  await p
+    .getByRole("checkbox", { name: "Keep repeated names as separate tickets" })
+    .check();
+  await p
+    .getByPlaceholder("One name per line")
+    .fill("Same entrant\nSame entrant\nSame entrant");
+  await btn("Add names").click();
+  await expectText("3 added · 0 skipped");
+  const repeated = (await state(p)).people.filter(
+    (person) => person.name === "Same entrant",
+  );
+  assert.deepEqual(
+    repeated.map((person) => person.ticket),
+    ["", "Entry 2", "Entry 3"],
+  );
   console.log(
     "RAFFLE_BULK_BROWSER_PASS",
     JSON.stringify({

@@ -11,7 +11,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Button } from "./ui/Button";
-import { addRows, download, parse } from "./csv";
+import { addRows, download, parse, pasteRows } from "./csv";
 import {
   display,
   key,
@@ -27,6 +27,7 @@ export function Participants({ data, save }: Editor) {
     [filter, setFilter] = useState("All"),
     [edit, setEdit] = useState<Entry>(),
     [paste, setPaste] = useState(""),
+    [separateTickets, setSeparateTickets] = useState(false),
     [error, setError] = useState(""),
     [page, setPage] = useState(0),
     [selected, setSelected] = useState<Set<string>>(() => new Set()),
@@ -204,13 +205,23 @@ export function Participants({ data, save }: Editor) {
           value={paste}
           onChange={(e) => setPaste(e.target.value)}
         />
+        <label className="row roster-selection">
+          <Input
+            type="checkbox"
+            checked={separateTickets}
+            onChange={(event) => setSeparateTickets(event.target.checked)}
+          />
+          Keep repeated names as separate tickets
+        </label>
+        <small>
+          Optional: each repeated name gets a distinct ticket and remains a
+          separate entry. Reimporting the same list skips duplicates.
+        </small>
         <div className="row">
           <Button
             disabled={!paste.trim() || importing}
             onClick={async () => {
-              if (
-                await save(addRows(paste.split(/\r?\n/).map((name) => [name])))
-              )
+              if (await save(addRows(pasteRows(paste, separateTickets))))
                 setPaste("");
             }}
           >
