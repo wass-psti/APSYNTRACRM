@@ -17,7 +17,7 @@ import type {WorkspaceFileBytes} from "./board-item-file-archive";
 import {BoardScheduleCreate,BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 type RichHost = {setDisabled(disabled: boolean): void; dispose(): void};
-export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[]; social?:SocialSummary;mentions?:MentionPerson[];focusReply?:UpdateReply|null; management?:ManagementState };
+export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[]; social?:SocialSummary;mentions?:MentionPerson[];focusReply?:UpdateReply|null; management?:ManagementState;fileAnnotation?:{fileId:string;commentId:string;fileName:string} };
 export type UpdateSnapshot = {
   status: "VERIFIED_READ" | "LOCKED";
   updates: UpdateEntry[];
@@ -139,6 +139,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [historyError, setHistoryError] = useState(false);
   const [tab, setTab] = useState<"updates" | "details" | "files" | "activity" | "scheduled">("updates");
   const [workspaceTab,setWorkspaceTab]=useState<"files"|"activity"|null>(null);
+  const [fileTarget,setFileTarget]=useState<{fileId:string;commentId:string;serial:number}|undefined>();
+  function openAnnotatedFile(target:NonNullable<UpdateEntry['fileAnnotation']>){setFileTarget(previous=>({...target,serial:(previous?.serial??0)+1}));setWorkspaceTab('files');setTab('files');}
   const [scheduleLocked,setScheduleLocked]=useState(false),[scheduleRevision,setScheduleRevision]=useState(0);
   const [expanded, setExpanded] = useState(false);
   const [drawerWidth,setDrawerWidth]=useState<number|null>(null);
@@ -291,7 +293,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   useEffect(()=>{
     if(!props.loadMentionTarget)return;
     let alive=true;
-    void props.loadMentionTarget().then(row=>{if(alive&&props.current())setFocusEntry(row);}).catch(()=>{if(alive&&props.current())setFocusError(true);});
+    void props.loadMentionTarget().then(row=>{if(alive&&props.current()){setFocusEntry(row);if(row.fileAnnotation)openAnnotatedFile(row.fileAnnotation);}}).catch(()=>{if(alive&&props.current())setFocusError(true);});
     return()=>{alive=false;};
   },[props]);
 
@@ -460,7 +462,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     </div>}
     <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
       {tab==="scheduled"&&props.scheduling&&<BoardScheduleList callbacks={props.scheduling} openUpdate={props.openUpdate} refreshKey={scheduleRevision}/>}
-      {workspaceTab&&<BoardItemWorkspaceTabs tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles} comments={props.fileComments}
+      {workspaceTab&&<BoardItemWorkspaceTabs target={fileTarget} tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles} comments={props.fileComments?{...props.fileComments,onChanged:()=>setAttempt(value=>value+1)}:undefined}
        read={files=>props.readWorkspaceFiles(files.map(file=>{const known=visibleEntries.flatMap(row=>row.attachments??[]).find(row=>row.id===file.id&&row.storagePath===file.storagePath&&row.sizeBytes===file.sizeBytes);return known&&!file.sha256?{...file,sha256:known.sha256}:file;}))}
        current={props.current} canEdit={props.canEdit} openUpdate={props.openUpdate&&props.boardId&&props.itemId?id=>props.openUpdate!(props.boardId!,props.itemId!,id):undefined}/>}
       <section aria-label="Item details" hidden={tab !== "details"}>
@@ -521,6 +523,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                 return <li className={"bu-card"+(focusEntry?.id===entry.id?" bu-mention-focus":"")} key={entry.id}>
                   <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time>{entry.updatedAt&&Date.parse(entry.updatedAt)>Date.parse(entry.createdAt)&&<small className="bu-updated-label" title={dateTime.format(new Date(entry.updatedAt))}>Updated</small>}</div></div>
                   {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)} onReceipt={applyManagement}>{content}</BoardUpdateManagement>:content}
+                  {entry.fileAnnotation&&<button type="button" className="bu-secondary" onClick={()=>openAnnotatedFile(entry.fileAnnotation!)}><Files size={16}/> Open annotated file: {entry.fileAnnotation.fileName}</button>}
                   <MentionLabels people={entry.mentions}/>
                   {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
                   {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} scheduling={props.scheduling} boardId={props.boardId} itemId={props.itemId} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={props.authorNames} actorId={props.actorId} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}

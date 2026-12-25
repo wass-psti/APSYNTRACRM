@@ -8,3 +8,20 @@ test('Signed file-specific read uses a single scoped request',async()=>{let coun
 test('Mutation is one signed RPC, no authorization retry and retains exact request',async()=>{let writes=0;const data={body:'Review',x:.25,y:.75};const result=await mutateFileComment({rpc:async(name,args,opts)=>{writes++;assert.equal(name,'wm_board_file_comment_mutate_v1');assert.deepEqual(args,{p_board_id:board,p_item_id:item,p_file_id:file,p_request_id:id,p_action:'post',p_data:data});assert.equal(opts.retryUnauthorized,false);return raw;}},board,item,file,id,'post',data);assert.equal(writes,1);assert.deepEqual(result,raw);});
 test('Malformed, foreign, duplicate, orphan and invalid point receipts reject',()=>{for(const bad of [{...raw,fileId:item},{...raw,comments:[comment,comment]},{...raw,comments:[{...comment,x:1.01}]},{...raw,comments:[{...comment,x:null}]},{...raw,comments:[{...comment,id:reply,parentId:id,x:null,y:null,pin:null}]},{...raw,comments:[{...comment,pin:-1}]},{...raw,comments:[{...comment,liked:1}]}])assert.throws(()=>normalizeFileComments(bad,board,item,file));});
 test('Unanchored comments and replies retain identities, omit unknown presentation payloads',()=>{const root={...comment,x:null,y:null,pin:null};const row={...root,id:reply,parentId:id,body:'Reply',privateEmail:'hidden@example.com'};const got=normalizeFileComments({...raw,comments:[root,row]},board,item,file);assert.equal(got.comments.length,2);assert.equal(got.comments[1].parentId,id);assert.ok(!JSON.stringify(got).includes('hidden@example.com'));});
+
+test('Rich comments use one canonical signed projection and exact mutation request',async()=>{
+ const {loadRichFileComments,mutateRichFileComment}=await import('../board/collaboration/board-file-comments.js');
+ const content={version:1,document:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Review',marks:[{type:'bold'}]}]}]}};
+ const root={...comment,updateId:'123',updatedAt:comment.createdAt,richContent:content,mentions:[{id:actor,label:'Owner'}],attachments:[]};
+ const target={...raw,richEnabled:true,comments:[root]};let calls=0;
+ assert.deepEqual(await loadRichFileComments({rpc:async(name)=>{calls++;assert.equal(name,'wm_board_file_comments_read_v2');return target;}},board,item,file),target);
+ const data={body:'Review',richContent:content,mentions:[actor],files:[],x:.25,y:.75};await mutateRichFileComment({rpc:async(name,args,options)=>{calls++;assert.equal(name,'wm_board_file_comment_mutate_v2');assert.deepEqual(args.p_data,data);assert.equal(options.retryUnauthorized,false);return target;}},board,item,file,id,'post',data);
+ assert.equal(calls,2);
+ const foreign={...root,id:reply,parentId:id,updateId:'124',pin:null,x:null,y:null};assert.throws(()=>normalizeFileComments({...target,comments:[root,foreign]},board,item,file));
+ assert.throws(()=>normalizeFileComments({...target,comments:[{...root,attachments:[{id:reply,storagePath:'unsafe'}]}]},board,item,file));
+});
+test('Only a genuinely missing rich endpoint falls back to legacy comments',async()=>{
+ const {loadRichFileComments}=await import('../board/collaboration/board-file-comments.js');let reads=0;
+ assert.deepEqual(await loadRichFileComments({rpc:async(name)=>{reads++;if(name.endsWith('_v2'))throw Object.assign(Error('Missing'),{code:'PGRST202'});return raw;}},board,item,file),raw);assert.equal(reads,2);
+ await assert.rejects(loadRichFileComments({rpc:async()=>{throw Object.assign(Error('Denied'),{code:'42501'});}},board,item,file));
+});

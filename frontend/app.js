@@ -5074,7 +5074,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10c')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10c2')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -12235,8 +12235,24 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
     fileComments:{
-     load:async fileId=>{if(!current())throw new ApiError('Board view access changed.',403);return (await import('./board/collaboration/board-file-comments.js')).loadFileComments(db,snapshot.boardId,itemId,fileId);},
-     mutate:async(fileId,request,action,data)=>{if(!canEdit())throw new ApiError('Board edit access changed.',403);return (await import('./board/collaboration/board-file-comments.js')).mutateFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);}
+     load:async fileId=>{if(!current())throw new ApiError('Board view access changed.',403);return (await import('./board/collaboration/board-file-comments.js')).loadRichFileComments(db,snapshot.boardId,itemId,fileId);},
+     mutate:async(fileId,request,action,data,richMode,selected=[])=>{
+      if(!canEdit())throw new ApiError('Board edit access changed.',403);
+      const comments=await import('./board/collaboration/board-file-comments.js');
+      if(!richMode)return comments.mutateFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
+      try{
+       if(selected.length){const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current:()=>current()&&canEdit()});data={...data,files:await storage.stage(request,selected)};}
+       if(!canEdit())throw new ApiError('Board edit access changed.',403);
+       return await comments.mutateRichFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
+      }catch(error){if(selected.length&&!current()&&attachmentScope())try{await cleanupAttachments(request);}catch{/* Retain unconfirmed files rather than deleting registered attachments. */}throw error;}
+     },
+     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-10a'),prepareRichStyle:()=>{
+      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-10a',import.meta.url).href;document.head.append(style);
+     },findMentions:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError('Board edit access changed.',403)),selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
+     cleanup:cleanupAttachments,
+     link:id=>location.origin+location.pathname+boardUpdateLinkHash(snapshot.boardId,itemId,id),
+     download:async file=>{if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current});const result=await storage.download(file);if(!current())return;const url=URL.createObjectURL(result.blob);const link=document.createElement('a');link.href=url;link.download=result.fileName;link.rel='noopener';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+
     },
     readWorkspaceFiles:async selectedFiles=>{
      if(!current()||await db.allowed(snapshot.boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);
