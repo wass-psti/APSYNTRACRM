@@ -82,7 +82,11 @@ try {
           readCount: 1,
           revision: 0,
           ...(activated
-            ? { reply: null, reactionState: { version: 0, entries: [] } }
+            ? {
+                reply: null,
+                reactionState: { version: 0, entries: [] },
+                forwarded: false,
+              }
             : {}),
         });
         const messages = Array.from({ length: 80 }, (_, i) =>
@@ -214,6 +218,20 @@ try {
                       reactionState: m.reactionState,
                     })),
                 };
+              case "chatroom_forward_message_v1": {
+                const existing = saved.get(args.p_client_message_id);
+                if (existing) return { message: existing, replayed: true };
+                const source = messages.find(
+                  (m) => m.id === args.p_source_message_id,
+                );
+                if (!source || source.deletedAt)
+                  throw Error("Source unavailable");
+                const message = make(messages.length + 1, source.body, userId);
+                message.forwarded = true;
+                saved.set(args.p_client_message_id, message);
+                messages.push(message);
+                throw Error("Disposable lost forward confirmation");
+              }
               case "chatroom_send_message_v3": {
                 if (!activated) throw Error("Unexpected inactive reply");
                 const existing = saved.get(args.p_client_message_id);
@@ -311,6 +329,12 @@ try {
       );
       assert.equal(
         await root.getByRole("button", { name: "React to message" }).count(),
+        0,
+      );
+      assert.equal(
+        await root
+          .getByRole("button", { name: "Forward message", exact: true })
+          .count(),
         0,
       );
       await page.close();
@@ -510,6 +534,54 @@ try {
       await savedRow.getByText("Fixture message 61", { exact: true }).count(),
       0,
     );
+    assert.equal(
+      await root.evaluate((el) => el.scrollWidth - el.clientWidth),
+      0,
+    );
+    // Forward a quoted reply without its source-only quote or reaction state.
+    const forwardStart = await page.evaluate(() => window.fixture.calls.length);
+    await input.fill("Unsent draft");
+    await savedRow
+      .getByRole("button", { name: "Forward message", exact: true })
+      .click();
+    const forwardDialog = root.getByRole("dialog", { name: "Forward message" });
+    await forwardDialog
+      .getByRole("searchbox", { name: "Search people and groups" })
+      .fill("Fixture peer");
+    assert.equal(
+      await forwardDialog.locator("[data-forward-target]").count(),
+      1,
+    );
+    await forwardDialog.getByRole("checkbox").check();
+    await forwardDialog
+      .getByRole("button", { name: "Forward (1)", exact: true })
+      .click();
+    await forwardDialog
+      .getByText("Disposable lost forward confirmation", { exact: true })
+      .waitFor();
+    await forwardDialog
+      .getByRole("button", { name: "Retry selected", exact: true })
+      .click();
+    await forwardDialog
+      .getByText("Forwarded to 1 chat.", { exact: true })
+      .waitFor();
+    await forwardDialog
+      .getByRole("button", { name: "Done", exact: true })
+      .click();
+    assert.equal(await input.inputValue(), "Unsent draft");
+    const fw = await page.evaluate(
+      (start) =>
+        window.fixture.calls
+          .slice(start)
+          .filter((c) => c.name === "chatroom_forward_message_v1"),
+      forwardStart,
+    );
+    assert.equal(fw.length, 2);
+    assert.deepEqual(fw[0].args, fw[1].args);
+    await root
+      .locator(".chatroom-message-row")
+      .filter({ has: page.getByText("Forwarded", { exact: true }) })
+      .waitFor();
     assert.equal(
       await root.evaluate((el) => el.scrollWidth - el.clientWidth),
       0,

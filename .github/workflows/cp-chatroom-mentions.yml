@@ -5,6 +5,9 @@ on:
       - 'supabase/migration-candidates/cp-chatroom-02a-mentions.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql'
+      - 'sql/tests/cp-chatroom-messenger-forwarding-acceptance.sql'
+      - 'scripts/cp-chatroom-messenger-forwarding-concurrency.py'
       - 'sql/tests/cp-chatroom-messenger-reactions-acceptance.sql'
       - 'scripts/cp-chatroom-messenger-reactions-concurrency.py'
       - 'sql/tests/cp-chatroom-messenger-replies-acceptance.sql'
@@ -74,6 +77,13 @@ jobs:
             -f sql/tests/cp-chatroom-messenger-reactions-acceptance.sql
       - name: Concurrent reaction retries
         run: python3 scripts/cp-chatroom-messenger-reactions-concurrency.py
+      - name: Verify forwarding access, history and destination registration
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql \
+            -f sql/tests/cp-chatroom-messenger-forwarding-acceptance.sql
+      - name: Concurrent forwarding retries
+        run: python3 scripts/cp-chatroom-messenger-forwarding-concurrency.py
 
   typed-contract:
     runs-on: ubuntu-24.04
