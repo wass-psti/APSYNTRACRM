@@ -7,6 +7,7 @@ import {
   parseChatroomMedia,
   type ChatroomMedia,
 } from "./media-contract.ts";
+import { parseReactionState, type ReactionState } from "./reaction-contract.ts";
 import { parseChatroomReply, type ChatroomReply } from "./reply-contract.ts";
 import {
   count,
@@ -45,6 +46,7 @@ export interface ChatroomMessage {
   media: ChatroomMedia | null;
   // Undefined identifies an older backend which has not activated replies.
   reply?: ChatroomReply | null;
+  reactionState?: ReactionState;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
@@ -120,6 +122,9 @@ function message(value: unknown): ChatroomMessage {
         }
       : {}),
 
+    ...(row.reactionState !== undefined
+      ? { reactionState: parseReactionState(row.reactionState) }
+      : {}),
     createdAt: timestamp(row.createdAt),
     editedAt,
     deletedAt,

@@ -1871,3 +1871,73 @@ button.chatroom-reply-quote {
   min-height: 44px;
   min-width: 44px;
 }
+
+/* Reactions expand inside the bubble so the chat scroll container cannot clip
+   the picker or the people list on narrow screens. */
+.chatroom-reactions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  margin-block: 4px;
+}
+.chatroom-reaction-anchors,
+.chatroom-reaction-tray {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.chatroom-reaction-trigger,
+.chatroom-reaction-badge,
+.chatroom-reaction-tray button {
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 3px 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.chatroom-reaction-badge {
+  gap: 3px;
+  font-size: 12px;
+}
+.chatroom-reaction-badge.is-own-reaction,
+.chatroom-reaction-tray button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.chatroom-reaction-tray button {
+  font-size: 20px;
+  min-width: 36px;
+}
+.chatroom-reaction-people {
+  max-height: 180px;
+  overflow: auto;
+  max-width: 100%;
+  font-size: 12px;
+}
+.chatroom-reaction-people > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.chatroom-reaction-error {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .chatroom-reaction-trigger,
+  .chatroom-reaction-badge,
+  .chatroom-reaction-tray button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

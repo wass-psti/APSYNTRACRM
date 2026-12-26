@@ -9,6 +9,10 @@ import {
 } from "lucide-react";
 import { ThreadSearch } from "./thread-search.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
+import { ReactionControls } from "./reaction-ui.ts";
+import { preserveNewerReactions } from "./reaction-service.ts";
+import { useReactionSync } from "./use-reaction-sync.ts";
+import type { ReactionKind } from "./reaction-contract.ts";
 import { ReplyDraft, ReplyQuote } from "./reply-ui.ts";
 import type { ChatroomReply } from "./reply-contract.ts";
 import {
@@ -136,7 +140,10 @@ function mergeMessages(
   }
 
   for (const message of incoming) {
-    messages.set(message.id, message);
+    messages.set(
+      message.id,
+      preserveNewerReactions(messages.get(message.id), message),
+    );
   }
 
   return Array.from(messages.values()).sort(
@@ -395,6 +402,8 @@ function MessageBubble({
   onReply,
   onJumpReply,
   replyDisabled,
+  userId,
+  onReaction,
   media,
 }: {
   message: ChatroomMessage;
@@ -409,6 +418,11 @@ function MessageBubble({
     reply: Exclude<ChatroomReply, { status: "unavailable" }>,
   ) => void;
   replyDisabled: boolean;
+  userId: string;
+  onReaction: (
+    desired: ReactionKind | null,
+    expected: ReactionKind | null,
+  ) => Promise<void>;
 }) {
   return h(
     "article",
@@ -442,6 +456,13 @@ function MessageBubble({
         mentionMessageText(message.body, message.mentions),
       ),
       media,
+      message.reactionState && !message.deletedAt
+        ? h(ReactionControls, {
+            state: message.reactionState,
+            userId,
+            onChange: onReaction,
+          })
+        : null,
       h(
         "span",
         { className: "chatroom-message-time" },
@@ -647,6 +668,16 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     replyToMessageId: string | null;
   } | null>(null);
   const threadGeneration = useRef(0);
+  const reactionSync = useReactionSync(
+    api,
+    workspaceId,
+    userId,
+    selectedConversationRef,
+    threadGeneration,
+    messages,
+    messagesStatus === "loading" || loadingOlder,
+    setMessages,
+  );
   const sendInFlight = useRef(false);
   const conversationRead = useRef(0);
   const mentionInvalidations = useRef(new Set<string>());
@@ -883,6 +914,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           return;
         }
 
+        if (payload.kind === "reaction") {
+          if (typeof payload.sequence === "number")
+            reactionSync.enqueue(conversationId, payload.sequence);
+          return;
+        }
         void refreshConversations(false, conversationId);
         if (selectedConversationRef.current === conversationId) {
           setMessageReload((current) => current + 1);
@@ -898,7 +934,13 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         },
       },
     );
-  }, [realtime, userId, workspaceId, refreshConversations]);
+  }, [
+    realtime,
+    userId,
+    workspaceId,
+    refreshConversations,
+    reactionSync.enqueue,
+  ]);
 
   useEffect(() => {
     if (!api || !workspaceId || typeof window === "undefined") {
@@ -965,7 +1007,16 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         if (!isCurrent()) return;
         oldestLoadedSequence.current = page.messages[0]?.sequence ?? null;
         messageWindowSize.current = Math.max(50, page.messages.length);
-        setMessages(page.messages);
+        setMessages((current) => {
+          const previous = new Map(
+            current.map((message) => [message.id, message]),
+          );
+          return reactionSync.reconcile(
+            page.messages.map((message) =>
+              preserveNewerReactions(previous.get(message.id), message),
+            ),
+          );
+        });
         setLoadedMessageReload(messageReload);
         setHasMoreMessages(page.hasMore);
         setLoadingOlder(false);
@@ -1012,6 +1063,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     selectedConversationId,
     messageReload,
     refreshConversations,
+    reactionSync.reconcile,
   ]);
 
   // Reuse the original authorized timeline and its existing attachment viewer.
@@ -1905,6 +1957,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               : undefined,
           onJumpReply: jumpToReplySource,
           replyDisabled: replyControlsDisabled,
+          userId,
+          onReaction: (desired, expected) =>
+            reactionSync.change(
+              selectedConversation.id,
+              message,
+              desired,
+              expected,
+            ),
           media:
             message.media && !message.deletedAt && auth
               ? h(MediaContent, {
@@ -1954,6 +2014,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     changeReplyTarget,
     jumpToReplySource,
     replyControlsDisabled,
+    reactionSync.change,
   ]);
   const threadContent = !isMessagingSection
     ? h(EmptyState, {

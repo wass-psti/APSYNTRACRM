@@ -4,6 +4,9 @@ on:
     paths:
       - 'supabase/migration-candidates/cp-chatroom-02a-mentions.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql'
+      - 'sql/tests/cp-chatroom-messenger-reactions-acceptance.sql'
+      - 'scripts/cp-chatroom-messenger-reactions-concurrency.py'
       - 'sql/tests/cp-chatroom-messenger-replies-acceptance.sql'
       - 'scripts/cp-chatroom-messenger-replies-concurrency.py'
       - 'supabase/migrations/*chatroom*.sql'
@@ -64,6 +67,13 @@ jobs:
             -f sql/tests/cp-chatroom-messenger-replies-acceptance.sql
       - name: Concurrent reply retries
         run: python3 scripts/cp-chatroom-messenger-replies-concurrency.py
+      - name: Verify reaction persistence and visibility (disposable only)
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql \
+            -f sql/tests/cp-chatroom-messenger-reactions-acceptance.sql
+      - name: Concurrent reaction retries
+        run: python3 scripts/cp-chatroom-messenger-reactions-concurrency.py
 
   typed-contract:
     runs-on: ubuntu-24.04
