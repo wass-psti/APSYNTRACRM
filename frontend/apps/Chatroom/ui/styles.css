@@ -2087,3 +2087,80 @@ button.chatroom-reply-quote {
     min-height: 44px;
   }
 }
+
+/* Personal controls are siblings of the full-width conversation target. */
+.chatroom-archive-row.has-preferences {
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+}
+.chatroom-muted-icon {
+  color: var(--chatroom-muted);
+  flex-shrink: 0;
+}
+.chatroom-manual-unread {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--chatroom-link);
+  flex-shrink: 0;
+}
+.chatroom-root .chatroom-preference-dialog {
+  color: var(--chatroom-ink);
+  background: var(--chatroom-panel);
+  border: 1px solid var(--chatroom-line);
+  border-radius: 14px;
+  padding: 18px;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  margin: auto;
+}
+.chatroom-preference-dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.chatroom-preference-dialog header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chatroom-preference-dialog h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+.chatroom-preference-dialog h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  margin: 14px 0 6px;
+}
+.chatroom-preference-dialog p {
+  margin: 4px 0 10px;
+  font-size: 0.85rem;
+  color: var(--chatroom-muted);
+}
+.chatroom-preference-dialog section button,
+.chatroom-preference-dialog .chatroom-preference-close {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: transparent;
+  color: var(--chatroom-ink);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.chatroom-preference-dialog section button {
+  width: 100%;
+  text-align: left;
+}
+.chatroom-preference-dialog .chatroom-preference-close {
+  min-width: 44px;
+  justify-content: center;
+}
+.chatroom-preference-dialog button:hover,
+.chatroom-preference-dialog button:focus-visible {
+  background: var(--chatroom-hover);
+}

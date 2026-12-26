@@ -232,11 +232,18 @@ function mapChatroom(result, workspaceId) {
     throw new Error("Chatroom conversation response is invalid.");
   }
 
+  const now = Date.now();
+  let nextMuteExpiryAt = null;
   const unreadCounts = result.conversations.map((row) => {
     if (!object(row) || !isWorkspaceId(row.id)) {
       throw new Error("Chatroom conversation row is invalid.");
     }
-    return requireCount(row.unreadCount, "Chatroom unread count");
+    const count = requireCount(row.unreadCount, "Chatroom unread count");
+    // Personal mute suppresses alerts, never underlying message unread state.
+    const deadline = typeof row.muteUntil === "string" ? Date.parse(row.muteUntil) : NaN;
+    const muted = row.muteUntil === "forever" || deadline > now;
+    if (count > 0 && deadline > now && (nextMuteExpiryAt === null || deadline < nextMuteExpiryAt)) nextMuteExpiryAt = deadline;
+    return muted ? 0 : count;
   });
   const items = result.conversations.map((row, index) => {
     const unread = unreadCounts[index];
@@ -272,6 +279,7 @@ function mapChatroom(result, workspaceId) {
     items,
     unreadCount: unreadCounts.reduce((total, value) => total + value, 0),
     pendingCount: 0,
+    ...(nextMuteExpiryAt !== null ? {nextMuteExpiryAt} : {}),
   };
 }
 
@@ -485,6 +493,7 @@ export function createNotificationSources({
           pendingCount: status === "success" ? value.pendingCount : 0,
           countsPartial: status === "success" && value.countsPartial === true,
           ...(source==='boards'&&status==='success'&&value.feedBadge?{feedBadge:value.feedBadge}:{}),
+          ...(source==='chatroom'&&status==='success'&&Number.isFinite(value.nextMuteExpiryAt)?{nextMuteExpiryAt:value.nextMuteExpiryAt}:{}),
           reason: status === "skipped" ? String(value.reason || "Not available in this workspace.") : "",
         };
       } catch (error) {

@@ -1,4 +1,4 @@
-import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-db-cpu-22-20261226";
+import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-db-cpu-22-20261226-chatroom-preferences";
 import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-notify-02-20261225";
 
 function emit(target, name, detail) {
@@ -55,6 +55,7 @@ export function startNotificationHost({
   let backgroundFailures = 0;
   let backgroundRetryAt = 0;
   let retryFullRefresh = false;
+  let muteExpiryTimer = null;
 
   function clearBackgroundDelay() {
     backgroundFailures = 0;
@@ -70,7 +71,25 @@ export function startNotificationHost({
     backgroundRetryAt = now() + Math.min(300000, Math.round(base * (1 + jitter)));
   }
 
+  function clearMuteExpiry() {
+    if (muteExpiryTimer !== null) eventTarget.clearTimeout?.(muteExpiryTimer);
+    muteExpiryTimer = null;
+  }
+
+  // No polling: one timer for the earliest suppressed unread conversation.
+  // The ordinary background gate preserves the recovery cooldown and scope.
+  function scheduleMuteExpiry(loaded, scope, expectedGeneration) {
+    clearMuteExpiry();
+    const expiry = loaded.sources.find(source => source.source === "chatroom")?.nextMuteExpiryAt;
+    if (!Number.isFinite(expiry) || expiry <= now()) return;
+    muteExpiryTimer = eventTarget.setTimeout?.(() => {
+      muteExpiryTimer = null;
+      if (isCurrent(scope, expectedGeneration)) handleVisibility();
+    }, Math.max(expiry + 50, lastFullRefresh + 5000, backgroundRetryAt) - now()) ?? null;
+  }
+
   function resetBackground() {
+    clearMuteExpiry();
     clearBackgroundDelay();
     lastFullRefresh = -Infinity;
     lastBoardPoll = -Infinity;
@@ -168,6 +187,7 @@ export function startNotificationHost({
       if (loaded.sources.some(source => source.source === "boards" && source.status === "success")) {
         lastBoardPoll = now();
       }
+      scheduleMuteExpiry(loaded, scope, expectedGeneration);
       snapshot = aggregate(loaded);
       emit(eventTarget, "apsyntra:notifications:update", snapshot);
       return snapshot;

@@ -9,7 +9,15 @@ import {
   Forward,
   Archive,
   ArchiveRestore,
+  BellOff,
+  Ellipsis,
 } from "lucide-react";
+import { ConversationPreferenceDialog } from "./conversation-preference-dialog.ts";
+import {
+  isConversationMuted,
+  setConversationPreference,
+  type ConversationPreferenceAction,
+} from "./conversation-preferences.ts";
 import { ThreadSearch } from "./thread-search.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
 import { ForwardDialog } from "./forward-dialog.ts";
@@ -331,12 +339,14 @@ function ConversationRow({
   currentUserId,
   active,
   mentionCount,
+  now,
   onSelect,
 }: {
   conversation: ChatroomConversation;
   currentUserId: string;
   active: boolean;
   mentionCount: number;
+  now: number;
   onSelect: () => void;
 }) {
   const preview = conversation.lastMessage?.body || "No messages yet";
@@ -377,6 +387,19 @@ function ConversationRow({
       "span",
       { className: "chatroom-conversation-meta" },
       h("time", null, formatTime(conversation.lastMessageAt)),
+      isConversationMuted(conversation.preferences?.muteUntil, now)
+        ? h(BellOff, {
+            size: 15,
+            "aria-label": "Notifications muted",
+            className: "chatroom-muted-icon",
+          })
+        : null,
+      conversation.preferences?.manualUnread
+        ? h("span", {
+            className: "chatroom-manual-unread",
+            "aria-label": "Marked unread",
+          })
+        : null,
       mentionCount > 0
         ? h(
             "span",
@@ -594,12 +617,32 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const archiveInFlight = useRef(false);
   const [archiveNotice, setArchiveNotice] = useState("");
   const [archiveError, setArchiveError] = useState("");
+  const [preferenceId, setPreferenceId] = useState<string | null>(null);
+  const [preferenceBusy, setPreferenceBusy] = useState(false);
+  const [preferenceError, setPreferenceError] = useState("");
+  const preferencesInFlight = useRef(false);
+  const [preferenceClock, setPreferenceClock] = useState(() => Date.now());
   const [contacts, setContacts] = useState<ChatroomContact[]>([]);
   const [directoryStatus, setDirectoryStatus] = useState<LoadStatus>("idle");
   const [directoryError, setDirectoryError] = useState("");
   const [conversations, setConversations] = useState<ChatroomConversation[]>(
     [],
   );
+  const preferenceConversation = conversations.find(
+    (row) => row.id === preferenceId,
+  );
+  useEffect(() => {
+    const now = Date.now();
+    const times = conversations
+      .map((row) => Date.parse(row.preferences?.muteUntil ?? ""))
+      .filter((time) => time > preferenceClock);
+    if (!times.length) return;
+    const timer = window.setTimeout(
+      () => setPreferenceClock(Date.now()),
+      Math.max(0, Math.min(...times) - now + 25),
+    );
+    return () => window.clearTimeout(timer);
+  }, [conversations, preferenceClock]);
   const [conversationStatus, setConversationStatus] =
     useState<LoadStatus>("idle");
   const [conversationError, setConversationError] = useState("");
@@ -893,6 +936,50 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     [api, workspaceId, changeThread, refreshMentions],
   );
 
+  const changePreference = useCallback(
+    async (
+      conversation: ChatroomConversation,
+      action: ConversationPreferenceAction,
+      closeDialog = true,
+    ) => {
+      if (!api || !conversation.preferences || preferencesInFlight.current)
+        return;
+      preferencesInFlight.current = true;
+      setPreferenceBusy(true);
+      setPreferenceError("");
+      try {
+        await setConversationPreference(api, workspaceId, conversation, action);
+        if (closeDialog) setPreferenceId(null);
+        if (action.kind === "mute")
+          window.dispatchEvent(
+            new CustomEvent("apsyntra:notifications:refresh-data"),
+          );
+        await refreshConversations();
+      } catch (error) {
+        setPreferenceError(
+          errorMessage(error, "Preference change could not be confirmed."),
+        );
+        await refreshConversations();
+      } finally {
+        preferencesInFlight.current = false;
+        setPreferenceBusy(false);
+      }
+    },
+    [api, workspaceId, refreshConversations],
+  );
+  const clearUnreadReminder = useCallback(
+    (conversationId: string) => {
+      const row = conversations.find((row) => row.id === conversationId);
+      if (row?.preferences?.manualUnread)
+        void changePreference(row, { kind: "unread", unread: false }, false);
+    },
+    [conversations, changePreference],
+  );
+  const openPreferences = useCallback((id: string) => {
+    setPreferenceError("");
+    setPreferenceId(id);
+  }, []);
+
   useEffect(() => {
     onReady?.();
   }, [onReady]);
@@ -932,10 +1019,16 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         : "all",
     );
     changeThread(requestedConversationId);
+    clearUnreadReminder(requestedConversationId);
     setMobilePanel("conversation");
     setShowDetails(false);
     shouldScrollToBottomRef.current = true;
-  }, [requestedConversationId, conversations, changeThread]);
+  }, [
+    requestedConversationId,
+    conversations,
+    changeThread,
+    clearUnreadReminder,
+  ]);
 
   useEffect(() => {
     if (!realtime || !userId || !workspaceId) {
@@ -957,9 +1050,17 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           return;
         }
 
-        if (payload.kind === "archive") {
+        if (
+          payload.kind === "archive" ||
+          payload.kind === "mute" ||
+          payload.kind === "unread"
+        ) {
           // Personal state only: never reload history, receipts or mentions.
           void refreshConversations();
+          if (payload.kind === "mute" && !preferencesInFlight.current)
+            window.dispatchEvent(
+              new CustomEvent("apsyntra:notifications:refresh-data"),
+            );
           return;
         }
         if (payload.kind === "reaction") {
@@ -1331,7 +1432,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     return conversations.filter((conversation) => {
       if (Boolean(conversation.archived) !== (filter === "archived"))
         return false;
-      if (filter === "unread" && conversation.unreadCount === 0) {
+      if (
+        filter === "unread" &&
+        conversation.unreadCount === 0 &&
+        !conversation.preferences?.manualUnread
+      ) {
         return false;
       }
       if (
@@ -1794,6 +1899,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   );
   const selectConversation = useCallback(
     (conversationId: string) => {
+      clearUnreadReminder(conversationId);
       const unread = mentionInbox.rows[conversationId];
       if (filter === "mentions" && unread?.length) {
         openMention(conversationId, unread[unread.length - 1]);
@@ -1805,7 +1911,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       setShowDetails(false);
       shouldScrollToBottomRef.current = true;
     },
-    [changeThread, filter, mentionInbox.rows, openMention],
+    [changeThread, filter, mentionInbox.rows, openMention, clearUnreadReminder],
   );
 
   function toggleGroupParticipant(participantId: string, checked: boolean) {
@@ -1884,6 +1990,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           currentUserId: userId,
           active: conversation.id === selectedConversationId,
           mentionCount: mentionInbox.rows[conversation.id]?.length ?? 0,
+          now: preferenceClock,
           onSelect: () => selectConversation(conversation.id),
         });
         if (conversation.archived === undefined) return row;
@@ -1894,7 +2001,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           "div",
           {
             key: conversation.id,
-            className: "chatroom-archive-row",
+            className:
+              "chatroom-archive-row" +
+              (conversation.preferences ? " has-preferences" : ""),
             "data-conversation-id": conversation.id,
           },
           row,
@@ -1913,6 +2022,21 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               "aria-hidden": true,
             }),
           ),
+          conversation.preferences
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  className: "chatroom-archive-action",
+                  "aria-label":
+                    "Conversation options: " + conversationTitle(conversation),
+                  title: "Conversation options",
+                  onClick: () => openPreferences(conversation.id),
+                  disabled: preferenceBusy,
+                },
+                h(Ellipsis, { size: 20, "aria-hidden": true }),
+              )
+            : null,
         );
       }),
     [
@@ -1923,6 +2047,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       selectConversation,
       archiveBusy,
       changeArchive,
+      preferenceClock,
+      preferenceBusy,
+      openPreferences,
     ],
   );
   const listContent: ReactNode =
@@ -2572,11 +2699,12 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             archiveNotice,
           )
         : null,
-      archiveError && section === "chats"
+      (archiveError || (preferenceError && !preferenceId)) &&
+        section === "chats"
         ? h(
             "p",
             { role: "alert", className: "chatroom-inline-error" },
-            archiveError,
+            archiveError || preferenceError,
           )
         : null,
       mentionInbox.error && section === "chats"
@@ -2735,6 +2863,20 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 setShowDetails(false);
               },
             }),
+            selectedConversation.preferences
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className:
+                      "chatroom-secondary-button chatroom-archive-detail",
+                    disabled: preferenceBusy,
+                    onClick: () => openPreferences(selectedConversation.id),
+                  },
+                  h(Ellipsis, { size: 18, "aria-hidden": true }),
+                  "Conversation options",
+                )
+              : null,
             selectedConversation.archived !== undefined
               ? h(
                   "button",
@@ -2775,6 +2917,20 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         )
       : null,
     sectionNavigation(true),
+    preferenceConversation?.preferences
+      ? h(ConversationPreferenceDialog, {
+          key: preferenceConversation.id,
+          name: conversationTitle(preferenceConversation),
+          preferences: preferenceConversation.preferences,
+          busy: preferenceBusy,
+          error: preferenceError,
+          onChange: (action) =>
+            void changePreference(preferenceConversation, action),
+          onClose: () => {
+            if (!preferencesInFlight.current) setPreferenceId(null);
+          },
+        })
+      : null,
     forwardSource && api && auth
       ? h(ForwardDialog, {
           key: forwardSource.message.id,

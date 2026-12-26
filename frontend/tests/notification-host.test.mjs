@@ -436,3 +436,26 @@ test("healthy notifications keep Board minute cadence and hide inactive tabs; us
   assert.deepEqual([fuel,boards],[3,1]);
   host.dispose();
 });
+
+test("finite Chatroom mute schedules one scoped expiry refresh, cleared on reset", async () => {
+  const target = makeTarget();
+  let now = 100000, runs = 0, task, cleared = 0;
+  target.setTimeout = (callback, delay) => { task={callback,delay}; return 1; };
+  target.clearTimeout = () => { cleared++; task=null; };
+  const host=startNotificationHost({
+    auth:{isSignedIn:true,userId:USER}, api:{}, eventTarget:target, now:()=>now,
+    getContext:()=>({user_id:USER,workspace_id:WORKSPACE}),
+    createSources:()=>({async loadAll(){
+      runs++;
+      return {...makeSnapshot(WORKSPACE),sources:[{source:"chatroom",status:"success",items:[],unreadCount:0,pendingCount:0,...(runs===1?{nextMuteExpiryAt:110000}:{})}]};
+    }})
+  });
+  await host.refresh();
+  assert.equal(task.delay,10050);
+  const callback=task.callback;
+  now=110050; callback();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(runs,2);
+  host.dispose();
+  assert.equal(host.getSnapshot(),null);
+});
