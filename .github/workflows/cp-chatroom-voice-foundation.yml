@@ -4,6 +4,8 @@ on:
     paths:
       - 'scripts/cp-chatroom-01g-signed-browser.mjs'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
+      - 'supabase/migrations/20261226072538_cp_chatroom_02a_mentions.sql'
+      - 'supabase/migrations/20261226072601_cp_chatroom_messenger_parity_01b_replies.sql'
       - 'frontend/apps/Chatroom/ui/ChatroomApp.ts'
       - 'supabase/migration-candidates/cp-chatroom-01h-retire-calls.sql'
       - 'supabase/migrations/20261209140100_cp_chatroom_01h_retire_calls.sql'
@@ -54,6 +56,8 @@ jobs:
           cmp supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql supabase/migrations/20261209071044_cp_chatroom_01g_voice_calls.sql
           cmp supabase/migration-candidates/cp-chatroom-01g-voice-signaling.sql supabase/migrations/20261209071108_cp_chatroom_01g_voice_signaling.sql
           cmp supabase/migration-candidates/cp-chatroom-01h-retire-calls.sql supabase/migrations/20261209140100_cp_chatroom_01h_retire_calls.sql
+          cmp supabase/migration-candidates/cp-chatroom-02a-mentions.sql supabase/migrations/20261226072538_cp_chatroom_02a_mentions.sql
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql supabase/migrations/20261226072601_cp_chatroom_messenger_parity_01b_replies.sql
       - name: Replay existing Chatroom contracts and registered call-state migration
         run: |
           psql -X -v ON_ERROR_STOP=1 \
