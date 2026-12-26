@@ -53,6 +53,11 @@ for(const role of Object.keys(signs)){
 }
 const psql=(text)=>execFileSync('psql',['-X','-v','ON_ERROR_STOP=1',dbUrl],{input:text,stdio:['pipe','pipe','pipe']});
 const quote=x=>"'"+x.replaceAll("'","''")+"'";
+const sqlJson=text=>JSON.parse(execFileSync('psql',['-X','-A','-t','-v','ON_ERROR_STOP=1',dbUrl],{input:text,stdio:['pipe','pipe','pipe']}).toString().trim());
+const countRoutine="'public.wm_board_item_update_counts_v1(uuid,uuid[])'::regprocedure";
+const readCountDefinition=()=>sqlJson("SELECT to_json(pg_get_functiondef("+countRoutine+"));");
+const hashCountDefinition=()=>createHash('md5').update(readCountDefinition()).digest('hex');
+
 const updatesMigration=await readFile('supabase/migrations/20261216010000_cp_wm_r143d1_group_recovery.sql','utf8');
 const start=updatesMigration.indexOf('CREATE OR REPLACE FUNCTION public.wm_r142_item_updates_read_v1(');
 const end=updatesMigration.indexOf('REVOKE ALL ON FUNCTION public.wm_r142_group_appearance_v1',start);
@@ -64,7 +69,13 @@ psql(updatesMigration.slice(start,end)+
 const pagedMigration=await readFile('supabase/migrations/20261223155457_cp_board_updates_01b.sql','utf8');
 psql(pagedMigration+"\nNOTIFY pgrst, 'reload schema';");
 const recencyMigration=await readFile('sql/candidates/cp-board-updates-10e-recency.sql','utf8');
+const originalCountDefinition=readCountDefinition();
+assert.equal(hashCountDefinition(),'fb205326d81bd8c220a10c84ba8c30a0');
+
 psql(recencyMigration+"\nNOTIFY pgrst, 'reload schema';");
+assert.equal(hashCountDefinition(),'f4cfe4668e09d17ce447c9681757aefe');
+const recentCountDefinition=readCountDefinition();
+
 
 psql([
  'BEGIN;',
@@ -287,20 +298,86 @@ await assert.rejects(loadBoardUpdateHistory(viewer,boardId,itemId),e=>e.code==='
 psql("INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(boardId)+","+uuid(signs.viewer.id)+",'viewer');");
 // Real 200-row page-sized count projection, without loading any update bodies.
 const countBoard=randomUUID(),countGroup=randomUUID();
-const additionalItems=Array.from({length:200},()=>randomUUID());
+const additionalItems=Array.from({length:500},()=>randomUUID());
 psql("INSERT INTO public.work_boards(id,workspace_id,name) VALUES ("+uuid(countBoard)+","+uuid(workspaceId)+",'Count page fixture');"+
  "INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(countBoard)+","+uuid(signs.owner.id)+",'owner');"+
  "INSERT INTO public.work_board_groups(id,board_id,title,accent_color) VALUES ("+uuid(countGroup)+","+uuid(countBoard)+",'Count group','#5b7cfa');"+
  "INSERT INTO public.work_board_items(id,board_id,group_id,title,created_by) VALUES "+
  additionalItems.map(id=>"("+uuid(id)+","+uuid(countBoard)+","+uuid(countGroup)+",'Count page fixture',"+uuid(signs.owner.id)+")").join(",")+";"+
  "INSERT INTO public.work_board_item_updates(item_id,board_id,body,created_by) VALUES ("+uuid(additionalItems[0])+","+uuid(countBoard)+",'Count proof',"+uuid(signs.owner.id)+");");
-const pageCounts=await loadBoardUpdateCounts(owner,countBoard,additionalItems);
+const pageCounts=await loadBoardUpdateCounts(owner,countBoard,additionalItems.slice(0,200));
 assert.equal(pageCounts.size,200);assert.equal(pageCounts.get(additionalItems[0]),'1');
 assert.equal([...pageCounts.values()].filter(n=>n==='0').length,199);
 await assert.rejects(loadBoardUpdateCounts(owner,boardId,[itemId,additionalItems[0]]),e=>e.code==='42501');
 await assert.rejects(loadBoardUpdateHistory(owner,boardId,additionalItems[0]),e=>e.code==='42501');
 // The extra Board exists only in the disposable stack and is removed with it.
 console.log('BOARD_COUNTS_BATCH_PASS '+JSON.stringify({items:200,zero:199,nonzero:1,archivedDenied:true,revokedDenied:true}));
+// Compare the exact previous and candidate definitions against the same signed
+// 500-item request, including populated, stale, fresh and empty histories.
+// All swaps here are in the loopback disposable database only.
+psql("INSERT INTO public.work_board_members(board_id,user_id,role) VALUES ("+uuid(countBoard)+","+uuid(signs.viewer.id)+",'viewer');"+
+ "INSERT INTO public.work_board_item_updates(item_id,board_id,body,created_by,created_at) SELECT i.id,"+uuid(countBoard)+
+ ",'Benchmark proof',"+uuid(signs.owner.id)+",now()-CASE WHEN i.id=ANY(ARRAY["+additionalItems.slice(0,125).map(uuid).join(",")+"]) THEN interval '15 days' ELSE interval '1 day' END FROM public.work_board_items i CROSS JOIN generate_series(1,20) WHERE i.id=ANY(ARRAY["+additionalItems.slice(0,250).map(uuid).join(",")+"]);"+
+ "CREATE INDEX IF NOT EXISTS work_board_item_updates_item_idx ON public.work_board_item_updates(item_id,created_at DESC,id DESC);"+
+ "ANALYZE public.work_board_items; ANALYZE public.work_board_item_updates;");
+function aggregatePlan(definition){
+ const aggregate=definition.match(/SELECT jsonb_agg[\s\S]+?WHERE i.board_id=p_board_id AND i.id=ANY\(p_item_ids\);/)[0]
+  .replace(' INTO rows','').replaceAll('p_board_id',uuid(countBoard)).replaceAll('p_item_ids','ARRAY['+additionalItems.map(uuid).join(',')+']');
+ const tree=sqlJson("EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) "+aggregate);
+ const indexNodes=[];
+ function inspect(node){
+  if(node['Index Name'])indexNodes.push(node['Index Name']);
+  for(const child of node.Plans||[])inspect(child);
+ }
+ inspect(tree[0].Plan);
+ assert.ok(indexNodes.includes('work_board_item_updates_item_idx'),'Use the existing production-keyed update index');
+ return {indexes:[...new Set(indexNodes)],milliseconds:tree[0]['Execution Time']};
+}
+const oldPlan=aggregatePlan(originalCountDefinition),recentPlan=aggregatePlan(recentCountDefinition);
+const planSamples={old:[],recent:[]};
+const rpcPayload={p_board_id:countBoard,p_item_ids:additionalItems};
+const samples={old:[],recent:[]};
+const compareCounts=result=>result.counts.map(({itemId,count})=>({itemId,count}));
+let baselineCounts;
+const median=values=>{const sorted=[...values].sort((a,b)=>a-b);return (sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2;};
+for(let pair=0;pair<6;pair++){
+ for(const mode of pair%2===0?['old','recent']:['recent','old']){
+  const definition=mode==='old'?originalCountDefinition:recentCountDefinition;
+  psql(definition);
+  planSamples[mode].push(aggregatePlan(definition).milliseconds);
+  const token=pair%2===0?signs.owner.token:signs.viewer.token;
+  const measure=()=>request('/rest/v1/rpc/wm_board_item_update_counts_v1',{token,data:rpcPayload});
+  await measure(); // warm identical connection and plan
+  const batch=[];
+  for(let n=0;n<3;n++){
+   const started=performance.now();
+   const result=await measure();
+   batch.push(performance.now()-started);
+   assert.equal(result.counts.length,500);
+   if(!baselineCounts)baselineCounts=compareCounts(result);
+   assert.deepEqual(compareCounts(result),baselineCounts);
+   if(mode==='recent'){
+    const byId=new Map(result.counts.map(row=>[row.itemId,row]));
+    assert.ok(Date.parse(byId.get(additionalItems[200]).latestCreatedAt)>Date.now()-7*86400000);
+    assert.ok(Date.parse(byId.get(additionalItems[100]).latestCreatedAt)<Date.now()-7*86400000);
+    assert.equal(byId.get(additionalItems[499]).latestCreatedAt,null);
+   }
+  }
+  samples[mode].push(median(batch));
+ }
+}
+psql(recentCountDefinition);
+assert.equal(hashCountDefinition(),'f4cfe4668e09d17ce447c9681757aefe');
+const oldMs=median(samples.old),recentMs=median(samples.recent);
+const oldPlanMs=median(planSamples.old),recentPlanMs=median(planSamples.recent);
+console.log('BOARD_COUNTS_RECENCY_BENCHMARK '+JSON.stringify({items:500,pairs:6,oldPlan,recentPlan,planSamples,oldPlanMs,recentPlanMs,samples,oldMs,recentMs}));
+assert.ok(recentMs<=Math.max(oldMs*1.15,oldMs+10),'Signed 500-item count median must not meaningfully regress');
+assert.ok(recentPlanMs<=Math.max(oldPlanMs*1.15,oldPlanMs+2),'Indexed aggregate execution median must not meaningfully regress');
+// Restore the original 200-item fixture for the remaining Board scenarios.
+psql("DELETE FROM public.work_board_item_updates WHERE board_id="+uuid(countBoard)+" AND body='Benchmark proof';"+
+ "DELETE FROM public.work_board_items WHERE id=ANY(ARRAY["+additionalItems.slice(200).map(uuid).join(',')+"]);"+
+ "DELETE FROM public.work_board_members WHERE board_id="+uuid(countBoard)+" AND user_id="+uuid(signs.viewer.id)+";");
+
 
 // Verify a new post between pages cannot move already-seen older rows.
 const firstPage=await loadBoardUpdateHistory(owner,boardId,itemId);
