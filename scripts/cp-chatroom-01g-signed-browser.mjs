@@ -251,8 +251,94 @@ async function verifyQuotedReplies(){
   await Promise.all([noCalls(pa),noCalls(pb2)]);
   console.log("CP_CHATROOM_MESSENGER_REPLIES_SIGNED_PASS",JSON.stringify({p95Desktop,p95Mobile,exactBytes:bytes.length,historyReadsForOlderJump:2}));
 }
+async function verifyReactions(){
+  const a=await signup(),b=await signup(),c=await signup();
+  const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
+  await Promise.all([openChat(pa),openChat(pb)]);
+  const rpc=(page,name,args)=>page.evaluate(({name,args})=>window.qa.api.rpc(name,args),{name,args});
+  const direct=await rpc(pa,"chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:b.userId});
+  const scope={p_workspace_id:workspaceId,p_conversation_id:direct.id};
+  const row=(page,id)=>page.locator("#chatroom-message-"+id);
+  const source=(await rpc(pa,"chatroom_send_message_v1",{...scope,p_client_message_id:randomUUID(),p_body:"Reaction fixture"})).message;
+  await row(pb,source.id).getByRole("button",{name:"React to message"}).waitFor();
+  await row(pa,source.id).locator(".chatroom-read-receipt").getByText("Read",{exact:true}).waitFor();
+  await pb.setViewportSize({width:390,height:844});
+  await pb.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
+  await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
+  const counts=page=>page.evaluate(()=>window.qa.rpcNames.length);
+  const since=(page,start)=>page.evaluate(start=>window.qa.rpcNames.slice(start),start);
+  const badge=(page,n)=>row(page,source.id).getByRole("button",{name:"View "+n+" message reactions"});
+  async function change(sender,receiver,kind,total){
+    const start=await Promise.all([counts(sender),counts(receiver)]);
+    await row(sender,source.id).getByRole("button",{name:"React to message"}).click();
+    await row(sender,source.id).getByRole("button",{name:kind,exact:true}).click();
+    if(total){
+      await Promise.all([badge(sender,total).waitFor(),badge(receiver,total).waitFor()]);
+    }else{
+      await Promise.all([row(sender,source.id).locator(".chatroom-reaction-badge").waitFor({state:"hidden"}),row(receiver,source.id).locator(".chatroom-reaction-badge").waitFor({state:"hidden"})]);
+    }
+    // Wait for the private hint and its coalesced signed refresh to settle.
+    await Promise.all([waitForReplyFixtureQuiet(sender),waitForReplyFixtureQuiet(receiver)]);
+    const senderCalls=await since(sender,start[0]),receiverCalls=await since(receiver,start[1]);
+    assert.equal(senderCalls.filter(n=>n==="chatroom_set_reaction_v1").length,1);
+    assert.equal(receiverCalls.filter(n=>n==="chatroom_set_reaction_v1").length,0);
+    for(const calls of [senderCalls,receiverCalls]){
+      assert.ok(calls.every(n=>["chatroom_set_reaction_v1","chatroom_read_reactions_v1"].includes(n)),JSON.stringify(calls));
+      assert.ok(calls.filter(n=>n==="chatroom_read_reactions_v1").length<=1,JSON.stringify(calls));
+    }
+    assert.equal(receiverCalls.filter(n=>n==="chatroom_read_reactions_v1").length,1,"one signed batched receiver projection");
+  }
+  await change(pb,pa,"Love",1);
+  await change(pb,pa,"Laugh",1);
+  await badge(pa,1).click();
+  await row(pa,source.id).getByRole("group",{name:"People who reacted"}).waitFor();
+  await badge(pa,1).click();
+  await change(pa,pb,"Like",2);
+  await change(pb,pa,"Laugh",1);
+  await change(pa,pb,"Like",0);
+  const state=await rpc(pa,"chatroom_read_reactions_v1",{...scope,p_sequences:[source.sequence]});
+  assert.deepEqual(state.items[0].reactionState,{version:5,entries:[]});
+  await change(pb,pa,"Wow",1);
+  const signedAgain=await anotherSession(b);
+  const second=await browser(signedAgain,a.userId);
+  await openChat(second);
+  await badge(second,1).waitFor();
+  await row(second,source.id).getByRole("button",{name:"React to message"}).click();
+  assert.equal(await row(second,source.id).getByRole("button",{name:"Wow",exact:true}).getAttribute("aria-pressed"),"true");
+  const forbidden=await fetch(apiUrl.origin+"/rest/v1/rpc/chatroom_set_reaction_v1",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+c.token,"Content-Type":"application/json"},body:JSON.stringify({...scope,p_message_id:source.id,p_reaction:"like",p_expected_reaction:null})});
+  assert.ok(!forbidden.ok);
+  assert.equal((await forbidden.json()).code,"42501");
+  // A real new message still executes normal receipt delivery after reaction-only changes.
+  const later=(await rpc(pa,"chatroom_send_message_v3",{...scope,p_client_message_id:randomUUID(),p_body:"Quoted reaction reply",p_mentions:[],p_reply_to_message_id:source.id})).message;
+  await row(pb,later.id).getByRole("button",{name:"Go to original message"}).waitFor();
+  await row(pa,later.id).locator(".chatroom-read-receipt").getByText("Read",{exact:true}).waitFor();
+  // React to a real private media message without changing the file bytes.
+  const bytes=Buffer.from("exact disposable reaction attachment bytes");
+  await pb.getByRole("textbox",{name:"Message text"}).fill("Reaction file fixture");
+  await pb.locator('input[aria-label="Choose attachment file"]').setInputFiles({name:"reaction.txt",mimeType:"text/plain",buffer:bytes});
+  await pb.getByRole("button",{name:"Send message",exact:true}).click();
+  const fileRow=pa.locator(".chatroom-message-row").filter({has:pa.getByText("Reaction file fixture",{exact:true})});
+  await fileRow.getByRole("button",{name:"React to message"}).click();
+  await fileRow.getByRole("button",{name:"Love",exact:true}).click();
+  await fileRow.getByRole("button",{name:"View 1 message reactions"}).waitFor();
+  await fileRow.getByRole("button",{name:"Load attachment",exact:true}).click();
+  const download=pa.waitForEvent("download");
+  await fileRow.getByRole("link",{name:"Download",exact:true}).click();
+  assert.deepEqual(readFileSync(await (await download).path()),bytes);
+  await pa.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
+  await pb.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","light"));
+  for(const page of [pa,pb]){
+    await row(page,source.id).getByRole("button",{name:"React to message"}).click();
+    assert.equal(await page.locator("[data-chatroom-root]").evaluate(el=>el.scrollWidth-el.clientWidth),0);
+    if(page===pb)assert.ok(await row(pb,source.id).getByRole("button",{name:"Love",exact:true}).evaluate(el=>el.getBoundingClientRect().height)>=44);
+    await row(page,source.id).getByRole("button",{name:"React to message"}).click();
+  }
+  console.log("CP_CHATROOM_MESSENGER_REACTIONS_SIGNED_PASS",JSON.stringify({revisions:6,mutations:6,receiverBatchReads:6,desktopMobile:true}));
+}
 try{
-  if(process.env.CP_CHATROOM_REPLIES==="1"){
+  if(process.env.CP_CHATROOM_REACTIONS==="1"){
+    await verifyReactions();
+  }else if(process.env.CP_CHATROOM_REPLIES==="1"){
     await verifyQuotedReplies();
   }else{
   const a=await signup(),b=await signup();

@@ -4,6 +4,9 @@ on:
     paths:
       - 'scripts/cp-chatroom-01g-signed-browser.mjs'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql'
+      - 'frontend/apps/Chatroom/ui/reaction-*.ts'
+      - 'frontend/apps/Chatroom/ui/use-reaction-sync.ts'
       - 'supabase/migrations/20261226072538_cp_chatroom_02a_mentions.sql'
       - 'supabase/migrations/20261226072601_cp_chatroom_messenger_parity_01b_replies.sql'
       - 'frontend/apps/Chatroom/ui/ChatroomApp.ts'
@@ -172,6 +175,17 @@ jobs:
       - name: Actual signed quoted replies, private attachment bytes and bounded history
         env:
           CP_CHATROOM_REPLIES: '1'
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Activate reaction candidate in disposable stack only
+        run: |
+          set -euo pipefail
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql | cut -d' ' -f1)" = 4aceb836000b2337d1389496ee1fd48526f30e05bab493089f591e9fa00025a5
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Signed live reactions and receive-side request budget
+        env:
+          CP_CHATROOM_REACTIONS: '1'
         run: node scripts/cp-chatroom-01g-signed-browser.mjs
       - name: Stop disposable stack
         if: always() && env.SUPABASE_WORKDIR != ''

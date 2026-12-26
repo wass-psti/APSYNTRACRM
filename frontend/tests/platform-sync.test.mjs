@@ -398,6 +398,18 @@ test('Chatroom handles production v2 binary JSON message and receipt invalidatio
  x.ctl.stop();
 });
 
+test('Chatroom reaction hints are isolated and strip payload data',async()=>{
+ const x=fake(),received=[];
+ x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
+ x.ctl.subscribePrivateTopic('chatroom:user:'+uid,event=>received.push(event),{userId:uid,workspaceId:wid});
+ await x.wait();await x.join(x.sockets[0]);
+ const socket=x.sockets[0],topic='realtime:chatroom:user:'+uid;
+ const hint={conversation_id:b2,kind:'reaction',sequence:8};
+ socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-change',{...hint,entries:['untrusted']})});
+ socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-change',{...hint,sequence:0})});
+ assert.deepEqual(received,[hint]);
+ x.ctl.stop();
+});
 test('INTRACOM receives normalized activity and personal-state invalidations on the existing private topic',async()=>{
  const x=fake(),received=[];
  x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});

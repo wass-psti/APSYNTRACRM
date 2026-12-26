@@ -81,7 +81,9 @@ try {
           deliveredCount: 1,
           readCount: 1,
           revision: 0,
-          ...(activated ? { reply: null } : {}),
+          ...(activated
+            ? { reply: null, reactionState: { version: 0, entries: [] } }
+            : {}),
         });
         const messages = Array.from({ length: 80 }, (_, i) =>
           make(i + 1, "Fixture message " + (i + 1)),
@@ -174,6 +176,44 @@ try {
                   lastReadSequence: messages.length,
                   lastDeliveredSequence: messages.length,
                 };
+              case "chatroom_set_reaction_v1": {
+                const message = messages.find(
+                  (m) => m.id === args.p_message_id,
+                );
+                const entries = message.reactionState.entries.filter(
+                  (entry) => entry.userId !== userId,
+                );
+                if (args.p_reaction)
+                  entries.push({
+                    userId,
+                    name: "Fixture actor",
+                    reaction: args.p_reaction,
+                  });
+                message.reactionState = {
+                  version: message.reactionState.version + 1,
+                  entries,
+                };
+                return {
+                  workspaceId,
+                  conversationId,
+                  messageId: message.id,
+                  sequence: message.sequence,
+                  reactionState: message.reactionState,
+                  changed: true,
+                };
+              }
+              case "chatroom_read_reactions_v1":
+                return {
+                  workspaceId,
+                  conversationId,
+                  items: messages
+                    .filter((m) => args.p_sequences.includes(m.sequence))
+                    .map((m) => ({
+                      messageId: m.id,
+                      sequence: m.sequence,
+                      reactionState: m.reactionState,
+                    })),
+                };
               case "chatroom_send_message_v3": {
                 if (!activated) throw Error("Unexpected inactive reply");
                 const existing = saved.get(args.p_client_message_id);
@@ -223,6 +263,22 @@ try {
           calls,
           messages,
           saved,
+          deliverReactionBurst() {
+            for (const message of [messages[60], messages[61]]) {
+              message.reactionState = {
+                version: message.reactionState.version + 1,
+                entries: [
+                  ...message.reactionState.entries,
+                  { userId: peerId, name: "Fixture peer", reaction: "wow" },
+                ],
+              };
+              callback?.({
+                conversation_id: conversationId,
+                kind: "reaction",
+                sequence: message.sequence,
+              });
+            }
+          },
           deleteSource() {
             messages[60].deletedAt = timestamp;
             messages[60].revision = 1;
@@ -253,9 +309,82 @@ try {
         await root.getByRole("button", { name: "Reply to message" }).count(),
         0,
       );
+      assert.equal(
+        await root.getByRole("button", { name: "React to message" }).count(),
+        0,
+      );
       await page.close();
       continue;
     }
+    // Reaction-only UI is independent of the ordinary history/receipt flow.
+    await page.waitForFunction(() =>
+      window.fixture.calls.some((c) => c.name === "chatroom_mark_read_v1"),
+    );
+    const react = source.getByRole("button", { name: "React to message" });
+    const baseline = await page.evaluate(() => window.fixture.calls.length);
+    await react.click();
+    await source.getByRole("button", { name: "Love", exact: true }).click();
+    await source
+      .getByRole("button", { name: "View 1 message reactions" })
+      .waitFor();
+    assert.deepEqual(
+      await page.evaluate(
+        (start) => window.fixture.calls.slice(start).map((c) => c.name),
+        baseline,
+      ),
+      ["chatroom_set_reaction_v1"],
+    );
+    const burstStart = await page.evaluate(() => window.fixture.calls.length);
+    await page.evaluate(() => window.fixture.deliverReactionBurst());
+    await source
+      .getByRole("button", { name: "View 2 message reactions" })
+      .waitFor();
+    const burst = await page.evaluate(
+      (start) => window.fixture.calls.slice(start),
+      burstStart,
+    );
+    assert.equal(burst.length, 1);
+    assert.equal(burst[0].name, "chatroom_read_reactions_v1");
+    assert.deepEqual(burst[0].args.p_sequences, [61, 62]);
+    await source
+      .getByRole("button", { name: "View 2 message reactions" })
+      .click();
+    await source
+      .getByRole("group", { name: "People who reacted" })
+      .getByText("Fixture peer", { exact: true })
+      .waitFor();
+    await source
+      .getByRole("button", { name: "View 2 message reactions" })
+      .click();
+    if (width < 600) {
+      // Exercise the touch hold path without introducing a native OS gesture dependency.
+      const message = source.locator(".chatroom-message-text");
+      await message.dispatchEvent("pointerdown", {
+        pointerType: "touch",
+        clientX: 20,
+        clientY: 20,
+      });
+      await source.getByRole("group", { name: "Choose reaction" }).waitFor();
+      await message.dispatchEvent("pointerup", {
+        pointerType: "touch",
+        clientX: 20,
+        clientY: 20,
+      });
+    } else await react.click();
+    assert.equal(
+      await source
+        .getByRole("button", { name: "Love", exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    await source.getByRole("button", { name: "Love", exact: true }).click();
+    await source
+      .getByRole("button", { name: "View 1 message reactions" })
+      .waitFor();
+    assert.equal(
+      await root.evaluate((el) => el.scrollWidth - el.clientWidth),
+      0,
+    );
     // Source navigation beyond initial page loads only one existing window expansion.
     const oldQuote = root
       .locator(".chatroom-message-row")
