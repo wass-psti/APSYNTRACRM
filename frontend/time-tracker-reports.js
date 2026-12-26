@@ -65,12 +65,10 @@ export function filterTimeTrackerReportRows(rows=[],{
     some(x=>String(x??'').toLocaleLowerCase().includes(query)));
  });
 }
-const weekday=v=>new Intl.DateTimeFormat('en-US',{
- timeZone:'Asia/Manila',weekday:'short'
-}).format(new Date(v));
-const hour=v=>Number(new Intl.DateTimeFormat('en-GB',{
- timeZone:'Asia/Manila',hour:'2-digit',hourCycle:'h23'
-}).format(new Date(v)));
+const weekdayFormatter=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',weekday:'short'});
+const hourFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',hourCycle:'h23'});
+const weekday=v=>weekdayFormatter.format(new Date(v));
+const hour=v=>Number(hourFormatter.format(new Date(v)));
 export function summarizeTimeTrackerReports(rows=[]){
  const completed=rows.filter(r=>r.status==='Completed'&&
   Number.isFinite(r.creditedMs)&&r.creditedMs>=0);

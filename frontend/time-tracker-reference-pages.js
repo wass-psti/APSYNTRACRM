@@ -15,7 +15,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const H=3600000,D=86400000;
 const dayMs=d=>Date.parse(d+'T00:00:00Z');
 const dayAt=(d,n)=>new Date(dayMs(d)+n*D).toISOString().slice(0,10);
-const dayLabel=d=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'}).format(new Date(dayMs(d)));
+const dateLabelFormatter=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'});
+const dayLabel=d=>dateLabelFormatter.format(new Date(dayMs(d)));
 const weekStart=d=>dayAt(d,-new Date(dayMs(d)).getUTCDay());
 const completed=r=>r.status==='Completed'&&Number.isFinite(r.creditedMs)&&r.creditedMs>=0;
 const sum=rs=>rs.reduce((n,r)=>n+(completed(r)?r.creditedMs:0),0);
@@ -148,10 +149,28 @@ function holidayWorkPanel(rows){
   list.map(p=>[avatar(p.name,p.row),esc(n(p.regular)),esc(n(p.special)),esc(n(p.working))])),
   '<span>Days, Philippine calendar · for HR payroll review</span>');
 }
+// Bound mounted report rows, not the authorized result set or export. Filters
+// and totals continue to operate on every matching attendance/leave row.
+export const TT_REFERENCE_REPORT_PAGE_SIZE=25;
+export function timeTrackerReferenceReportPage(rows,requestedPage=0){
+ const pages=Math.max(1,Math.ceil(rows.length/TT_REFERENCE_REPORT_PAGE_SIZE));
+ const page=Math.min(pages-1,Math.max(0,Number.isSafeInteger(requestedPage)?requestedPage:0));
+ const start=page*TT_REFERENCE_REPORT_PAGE_SIZE;
+ return {page,pages,start,rows:rows.slice(start,start+TT_REFERENCE_REPORT_PAGE_SIZE)};
+}
+function reportPagination(page,count,busy=false){
+ if(page.pages===1)return '';
+ const control=(label,target,disabled)=>btn(label,'tt-report-page','data-page="'+target+'"'+(disabled||busy?' disabled':''));
+ return '<nav class="ttr-filterbar" aria-label="Attendance report pages">'+
+  control('Previous',page.page-1,page.page===0)+
+  '<span role="status">Showing '+(page.start+1)+'–'+(page.start+page.rows.length)+' of '+count+' records · Page '+(page.page+1)+' of '+page.pages+'</span>'+
+  control('Next',page.page+1,page.page===page.pages-1)+'</nav>';
+}
 export function renderReferenceReports(snapshot,now,period,filters={},busy=false,leave=null){
  // CP-TT-REPORTS-LEAVE-41: approved leave joins the attendance rows (9h regular when paid).
  const attendance=rowsOf(snapshot),leaveRows=timeTrackerReportLeaveRows(leave?.data,attendance);
  const source=[...attendance,...leaveRows],rs=filterTimeTrackerReportRows(source,{period,filters,now});
+ const page=timeTrackerReferenceReportPage(rs,filters.page);
  const work=rs.filter(r=>!r.leave),leaveShown=rs.filter(r=>r.leave);
  const names=[...new Map(source.filter(r=>r.ownerId).map(r=>[r.ownerId,r.name||'Signed member']))].sort((a,b)=>a[1].localeCompare(b[1])||a[0].localeCompare(b[0]));
  const today=manilaDay(now);
@@ -162,7 +181,7 @@ export function renderReferenceReports(snapshot,now,period,filters={},busy=false
  const fields='<div class="ttr-filterbar ttr-report-toolbar"><label class="ttr-report-search-label">Search employee<input class="ttr-button" type="search" id="tt-report-search" maxlength="120" placeholder="Search employee" value="'+esc(filters.search||'')+'"></label>'+
  select('tt-report-employee','Employee',options,filters.ownerId||'')+select('tt-report-period','Date range',periods,period)+
  select('tt-report-record-status','Status',[['all','All statuses'],['Late','Late'],['Active','Active'],['Completed','Completed']],filters.status||'all')+
- btn('Reset filters','tt-report-reset')+dateFields+'</div>'+
+ btn('Reset filters','tt-report-reset')+dateFields+'<span data-tt-report-search-status role="status" hidden></span></div>'+
  (period==='custom'&&(!filters.start||!filters.end||filters.start>filters.end)?'<p class="ttr-note" role="status">Select both dates in chronological order.</p>':'');
  // CP-TT-REPORTS-40: Regular / OT / Total per record, the same split the Log uses
  // (paid OT from the OT ledger or approved request; Regular is the rest of the day).
@@ -184,13 +203,45 @@ export function renderReferenceReports(snapshot,now,period,filters={},busy=false
  fields+metrics([['Regular hours',hours(regularTotal),paidLeaveDays?'Includes '+paidLeaveDays+' paid leave day'+(paidLeaveDays===1?'':'s'):'Completed sessions'],['Overtime hours',hours(otTotal),'Paid OT · completed sessions'],['Total hours',hours(credited),'Regular + overtime'],['Late arrivals',late,summary.onTimeRate===null?'Recorded arrivals':summary.onTimeRate+'% on time']])+
  '<div class="ttr-grid ttr-grid-wide">'+panel('Hours per week',weekly.length?bars(weekly):'<p class="ttr-note">No attendance in this range.</p>','<span>Regular + overtime</span>')+
  panel('Status breakdown',rs.length?donut(breakdown,rs.length,'records'):'<p class="ttr-note">No matching attendance records.</p>','<span>'+rs.length+' records</span>')+'</div>'+
- '<section class="ttr-panel ttr-report-records" aria-label="Attendance records">'+table(['Employee',reportDateHeader(filters.sort),'Clock in','Clock out','Regular','OT','Total','Status'],rs.map(r=>{
+ '<section class="ttr-panel ttr-report-records" aria-label="Attendance records">'+table(['Employee',reportDateHeader(filters.sort),'Clock in','Clock out','Regular','OT','Total','Status'],page.rows.map(r=>{
   if(r.leave)return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn))),'<span class="ttr-muted">On leave</span>','—',esc(cell(r,'regularMs')),esc(cell(r,'overtimeMs')),'<strong>'+esc(cell(r,'totalMs'))+'</strong>',chip(timeTrackerReportLeaveLabel(r),r.leave.conflict?'warn':r.leave.paid?'leave':'neutral')];
   const status=r.status==='Active'?'Active':r.classification==='On time'?'On time':r.classification==='Late'?'Late':r.status||'Unknown';
   return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn)))+holidayChip(r.holiday),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),esc(cell(r,'regularMs')),esc(cell(r,'overtimeMs')),'<strong>'+esc(cell(r,'totalMs'))+'</strong>',chip(status,status==='On time'?'good':status==='Late'?'warn':'neutral')];
- }))+'<p class="ttr-note">'+work.length+' matching sessions'+(leaveShown.length?' · '+leaveShown.length+' leave day'+(leaveShown.length===1?'':'s'):'')+' · Philippine Time</p></section>'+
+ }))+reportPagination(page,rs.length,busy)+'<p class="ttr-note">'+work.length+' matching sessions'+(leaveShown.length?' · '+leaveShown.length+' leave day'+(leaveShown.length===1?'':'s'):'')+' · Philippine Time</p></section>'+
  holidayWorkPanel(work)+'<p class="ttr-note">Regular and OT follow the Log: OT is paid overtime (approved request, minus the 30-minute break at 4 hours or more); Regular is the rest of the day. Active sessions are not counted until they close. Approved leave with pay counts as a 9-hour regular shift per working day; without pay counts 0; a leave day with a clock-in is flagged for HR and counts 0 leave hours.'+(leave&&!leave.data?' <strong>'+esc(leave.error?'Leave could not be loaded; totals exclude leave.':'Loading approved leave…')+'</strong>':'')+' CSV uses the same filters and columns.</p>';
  return wrap('reports',body);
+}
+/** Preserve the live search/filter controls and shared CRM shell. Only the
+ * report output is reconciled; it is rendered from the same signed snapshot,
+ * filters and leave data as a normal full render. */
+export function refreshReferenceReportSearch(section,snapshot,now,period,filters,busy,leave){
+ if(!section?.isConnected||!section.matches('.ttr-reports'))return false;
+ const template=section.ownerDocument.createElement('template');
+ template.innerHTML=renderReferenceReports(snapshot,now,period,filters,busy,leave);
+ const next=template.content.firstElementChild;
+ const oldStart=section.querySelector(':scope > .ttr-metrics');
+ const nextStart=next?.querySelector(':scope > .ttr-metrics');
+ const oldExport=section.querySelector('.ttr-head [data-action="tt-export"]');
+ const nextExport=next?.querySelector('.ttr-head [data-action="tt-export"]');
+ if(!oldStart||!nextStart||!oldExport||!nextExport)return false;
+ oldExport.disabled=nextExport.disabled;
+ const oldOutput=[oldStart,...siblingsAfter(oldStart)],newOutput=[nextStart,...siblingsAfter(nextStart)];
+ const oldScroll=section.querySelector('.ttr-report-records .ttr-table-scroll');
+ const scroll=oldScroll?{left:oldScroll.scrollLeft,top:oldScroll.scrollTop}:null;
+ for(let index=0;index<Math.max(oldOutput.length,newOutput.length);index++){
+  const before=oldOutput[index],after=newOutput[index];
+  if(!after)before?.remove();
+  else if(!before)section.append(after);
+  else if(before.outerHTML!==after.outerHTML)before.replaceWith(after);
+ }
+ const currentScroll=section.querySelector('.ttr-report-records .ttr-table-scroll');
+ if(scroll&&currentScroll){currentScroll.scrollLeft=scroll.left;currentScroll.scrollTop=scroll.top;}
+ return true;
+}
+function siblingsAfter(node){
+ const nodes=[];
+ for(let next=node.nextElementSibling;next;next=next.nextElementSibling)nodes.push(next);
+ return nodes;
 }
 export function renderReferenceCalendar(snapshot,now,month,selectedDay){
  const today=manilaDay(now),m=/^\d{4}-(0[1-9]|1[0-2])$/.test(month)?month:today.slice(0,7);

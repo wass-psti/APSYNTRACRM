@@ -2,22 +2,24 @@
  * Persisted instants, arithmetic, audit values, and RPC contracts remain unchanged.
  */
 const ZONE='Asia/Manila';
+const clockMinutes=new Intl.DateTimeFormat('en-US',{timeZone:ZONE,hour:'2-digit',minute:'2-digit',hour12:true});
+const clockSeconds=new Intl.DateTimeFormat('en-US',{timeZone:ZONE,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
+const fullDate=new Intl.DateTimeFormat('en-US',{timeZone:ZONE,month:'short',day:'numeric',year:'numeric'});
+const shortDate=new Intl.DateTimeFormat('en-US',{timeZone:ZONE,month:'short',day:'numeric'});
 const valid=value=>value instanceof Date?Number.isFinite(value.getTime()):
   (typeof value==='string'||typeof value==='number')&&Number.isFinite(new Date(value).getTime());
 export function formatTimeTrackerClock(value,{seconds=false}={}){
   if(!valid(value))return '—';
-  return new Intl.DateTimeFormat('en-US',{timeZone:ZONE,hour:'2-digit',
-    minute:'2-digit',...(seconds?{second:'2-digit'}:{}),hour12:true}).format(new Date(value));
+  return (seconds?clockSeconds:clockMinutes).format(new Date(value));
 }
 export function formatTimeTrackerDateTime(value,{seconds=false}={}){
   if(!valid(value))return '—';
-  const date=new Intl.DateTimeFormat('en-US',{timeZone:ZONE,month:'short',day:'numeric',
-    year:'numeric'}).format(new Date(value));
+  const date=fullDate.format(new Date(value));
   return date+', '+formatTimeTrackerClock(value,{seconds});
 }
 export function formatTimeTrackerShortDateTime(value){
   if(!valid(value))return '—';
-  const date=new Intl.DateTimeFormat('en-US',{timeZone:ZONE,month:'short',day:'numeric'}).format(new Date(value));
+  const date=shortDate.format(new Date(value));
   return date+', '+formatTimeTrackerClock(value);
 }
 /** CP-TT-LOG-EDIT-01: with {seconds:true} the caller accepts and always

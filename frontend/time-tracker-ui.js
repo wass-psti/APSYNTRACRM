@@ -26,7 +26,9 @@ import {renderTimeTrackerTeam} from './time-tracker-team.js';
 import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {renderTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {renderTimeTrackerGps} from './time-tracker-gps.js';
-import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js?v=cp-tt-holidays-2027-44-20261217-cp-tt-log-row-undefined-01-20261226';
+import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor,refreshReferenceReportSearch} from './time-tracker-reference-pages.js?v=cp-tt-holidays-2027-44-20261217-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b';
+
+export {refreshReferenceReportSearch};
 
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
