@@ -7,6 +7,7 @@ import {
   SquarePen,
 } from "lucide-react";
 import { ThreadSearch } from "./thread-search.ts";
+import { SharedMediaPanel } from "./shared-media-panel.ts";
 import {
   createElement as h,
   useCallback,
@@ -406,6 +407,7 @@ function MessageBubble({
         (outgoing ? " is-outgoing" : " is-incoming") +
         (mentionTarget ? " is-mention-target" : ""),
       id: "chatroom-message-" + message.id,
+      tabIndex: -1,
     },
     h(
       "div",
@@ -543,6 +545,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const findButton = useRef<HTMLButtonElement>(null);
   const detailPanel = useRef<HTMLElement>(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [mediaJump, setMediaJump] = useState<{
+    conversationId: string;
+    messageId: string;
+  } | null>(null);
   useEffect(() => {
     if (!showDetails) return;
     const trigger = document.activeElement;
@@ -666,6 +672,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         setMentionTarget(null);
         setLoadedMessageReload(-1);
         setHighlightedMention(null);
+        setMediaJump(null);
         setMentionError("");
         setMediaDraft(null);
         setRecording(false);
@@ -956,6 +963,30 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     messageReload,
     refreshConversations,
   ]);
+
+  // Reuse the original authorized timeline and its existing attachment viewer.
+  // Focus only after the Details overlay closes, including narrow/mobile layouts.
+  useEffect(() => {
+    if (showDetails || !mediaJump) return;
+    setMediaJump(null);
+    if (
+      selectedConversationId !== mediaJump.conversationId ||
+      !messages.some(
+        (message) =>
+          message.id === mediaJump.messageId &&
+          message.media &&
+          !message.deletedAt,
+      )
+    )
+      return;
+    const row = document.getElementById(
+      "chatroom-message-" + mediaJump.messageId,
+    );
+    if (!row) return;
+    shouldScrollToBottomRef.current = false;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "center" });
+  }, [showDetails, mediaJump, selectedConversationId, messages]);
 
   useEffect(() => {
     const list = messageListRef.current;
@@ -2290,6 +2321,22 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   "Add participants",
                 )
               : null,
+            h(SharedMediaPanel, {
+              key: selectedConversation.id,
+              messages,
+              hasMore: hasMoreMessages,
+              loadingOlder,
+              error: messagesError,
+              loadOlder: loadOlderMessages,
+              onOpen: (id) => {
+                setFinding(false);
+                setMediaJump({
+                  conversationId: selectedConversation.id,
+                  messageId: id,
+                });
+                setShowDetails(false);
+              },
+            }),
             selectedConversation.managementVersion
               ? h(
                   "button",

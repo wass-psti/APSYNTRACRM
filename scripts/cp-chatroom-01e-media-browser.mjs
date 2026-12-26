@@ -302,7 +302,8 @@ try {
           const timestamp = "2026-12-07T00:00:00Z";
           let callback,
             mediaSupported = !!initial,
-            mediaCalls = 0;
+            mediaCalls = 0,
+            historyReads = 0;
           const messages = initial || [
             {
               id: "40000000-0000-4000-8000-000000000001",
@@ -334,6 +335,13 @@ try {
             streams.push(stream);
             return stream;
           };
+          function assertFixtureScope(args) {
+            if (
+              args.p_workspace_id !== workspaceId ||
+              args.p_conversation_id !== conversationId
+            )
+              throw Error("Unexpected history scope");
+          }
           const api = {
             async rpc(name, args) {
               switch (name) {
@@ -367,13 +375,23 @@ try {
                       },
                     ],
                   };
-                case "chatroom_list_messages_v1":
+                case "chatroom_list_messages_v1": {
+                  historyReads++;
+                  assertFixtureScope(args);
+                  const eligible = messages.filter(
+                    (message) =>
+                      args.p_before_sequence == null ||
+                      message.sequence < args.p_before_sequence,
+                  );
                   return {
                     workspaceId,
                     conversationId,
-                    hasMore: false,
-                    messages: messages.map((m) => ({ ...m })),
+                    hasMore: eligible.length > args.p_limit,
+                    messages: eligible
+                      .slice(-args.p_limit)
+                      .map((m) => ({ ...m })),
                   };
+                }
                 case "chatroom_mark_read_v1":
                 case "chatroom_mark_delivered_v1":
                   return {
@@ -445,6 +463,9 @@ try {
             },
             calls() {
               return mediaCalls;
+            },
+            historyReads() {
+              return historyReads;
             },
             stopped() {
               return (
@@ -1143,6 +1164,166 @@ try {
       await root.evaluate((el) => el.scrollWidth - el.clientWidth),
       0,
     );
+
+    // Shared media must use the selected thread's signed history, never a
+    // second per-attachment lookup. Move known attachments out of the first
+    // 50-row page, using synthetic newer text messages.
+    const newest = saved.at(-1);
+    const newer = Array.from({ length: 55 }, (_, index) => ({
+      ...newest,
+      id: "50000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"),
+      sequence: saved.length + index + 1,
+      body: "Newer text " + (index + 1),
+      media: null,
+    }));
+    root = await mount([...saved, ...newer]);
+    await root.getByText("Newer text 55", { exact: true }).waitFor();
+    const openDetails = root.getByRole("button", {
+      name: "Conversation details",
+      exact: true,
+    });
+    await openDetails.click();
+    const panel = root.getByRole("region", { name: "Shared media and files" });
+    const historyBefore = await page.evaluate(() =>
+      window.cpMediaFixture.historyReads(),
+    );
+    const requestsBefore = requests.length;
+    await panel
+      .getByRole("button", { name: "Media & files", exact: true })
+      .click();
+    await panel.getByText("0 loaded attachments", { exact: true }).waitFor();
+    assert.equal(
+      await page.evaluate(() => window.cpMediaFixture.historyReads()),
+      historyBefore,
+    );
+    assert.equal(requests.length, requestsBefore);
+    await panel
+      .getByRole("button", { name: "Load older messages", exact: true })
+      .click();
+    const count = saved.filter(
+      (message) => message.media && !message.deletedAt,
+    ).length;
+    await panel
+      .getByText(count + " loaded attachments", { exact: true })
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => window.cpMediaFixture.historyReads()),
+      historyBefore + 2,
+    );
+    const allRows = panel.locator(".chatroom-shared-media-item");
+    assert.equal(await allRows.count(), Math.min(count, 30));
+    if (count > 30) {
+      await panel
+        .getByRole("button", {
+          name: "Show more loaded attachments",
+          exact: true,
+        })
+        .click();
+      assert.equal(await allRows.count(), Math.min(count, 60));
+      assert.equal(
+        await page.evaluate(() => window.cpMediaFixture.historyReads()),
+        historyBefore + 2,
+      );
+    }
+    const imageCount = saved.filter(
+      (message) =>
+        message.media &&
+        (message.media.kind === "image" ||
+          /^(image|video)\//.test(message.media.contentType)),
+    ).length;
+    await panel
+      .getByRole("button", { name: "Photos & videos", exact: true })
+      .click();
+    await panel
+      .getByText(
+        imageCount +
+          (imageCount === 1 ? " loaded attachment" : " loaded attachments"),
+        { exact: true },
+      )
+      .waitFor();
+    await panel
+      .getByRole("button", { name: "Go to attachment pixel.png", exact: true })
+      .waitFor();
+    assert.equal(
+      await panel
+        .getByRole("button", {
+          name: "Go to attachment fixture.txt",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    await panel.getByRole("button", { name: "Voice", exact: true }).click();
+    await panel.getByText("1 loaded attachment", { exact: true }).waitFor();
+    await panel.getByRole("button", { name: "Files", exact: true }).click();
+    const fileCount = count - imageCount - 1;
+    await panel
+      .getByText(
+        fileCount +
+          (fileCount === 1 ? " loaded attachment" : " loaded attachments"),
+        { exact: true },
+      )
+      .waitFor();
+    const historyAfter = await page.evaluate(() =>
+      window.cpMediaFixture.historyReads(),
+    );
+    const originalFile = saved.find(
+      (message) => message.media?.name === "fixture.txt",
+    );
+    await panel
+      .getByRole("button", {
+        name: "Go to attachment fixture.txt",
+        exact: true,
+      })
+      .click();
+    await panel.waitFor({ state: "hidden" });
+    const originalRow = root.locator("#chatroom-message-" + originalFile.id);
+    await originalRow.waitFor();
+    await page.waitForFunction(
+      (id) => document.activeElement?.id === "chatroom-message-" + id,
+      originalFile.id,
+    );
+    assert.equal(
+      await page.evaluate(() => window.cpMediaFixture.historyReads()),
+      historyAfter,
+    );
+    await originalRow
+      .getByRole("button", { name: "Load attachment", exact: true })
+      .click();
+    const exactDownload = page.waitForEvent("download");
+    await originalRow
+      .getByRole("link", { name: "Download", exact: true })
+      .click();
+    assert.deepEqual(
+      readFileSync(await (await exactDownload).path()),
+      file.buffer,
+    );
+    assert.equal(await page.evaluate(() => window.cpMediaFixture.calls()), 0);
+    // Exercise the opposite theme at the same viewport without a remount.
+    await page.evaluate(
+      (nextTheme) =>
+        document.documentElement.setAttribute(
+          "data-aps-monday-theme",
+          nextTheme,
+        ),
+      theme === "light" ? "dark" : "light",
+    );
+    await openDetails.click();
+    await panel
+      .getByRole("button", { name: "Media & files", exact: true })
+      .click();
+    await panel
+      .getByText(count + " loaded attachments", { exact: true })
+      .waitFor();
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    assert.equal(
+      await page.evaluate(() => window.cpMediaFixture.historyReads()),
+      historyAfter,
+    );
+    await root
+      .getByRole("button", { name: "Close details", exact: true })
+      .click();
+    console.log("CP_CHATROOM_SHARED_MEDIA_BROWSER_PASS", width, theme, count);
     assert.deepEqual(errors, []);
     console.log("CP_CHATROOM_01F_PREVIEW_BROWSER_PASS", width, theme);
     console.log("CP_CHATROOM_01E_MEDIA_BROWSER_PASS", width, theme);
