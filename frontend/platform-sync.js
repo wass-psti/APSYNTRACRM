@@ -323,7 +323,7 @@ export class PlatformSync {
    const change=payload?.payload;
    let normalized=null;
    if(payload?.event==='chatroom-change'&&
-      UUID.test(change?.conversation_id||'')&&['message','receipt','reaction','archive'].includes(change?.kind)&&
+      UUID.test(change?.conversation_id||'')&&['message','receipt','reaction','archive','mute','unread'].includes(change?.kind)&&
       Number.isSafeInteger(change?.sequence)&&change.sequence>=0&&
       (change.kind!=='reaction'||change.sequence>0)){
     normalized={

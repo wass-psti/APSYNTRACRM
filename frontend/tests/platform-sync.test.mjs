@@ -421,6 +421,17 @@ test('Chatroom archive hints use the existing private topic without message cont
  assert.deepEqual(received,[hint]);
  x.ctl.stop();
 });
+test('Chatroom mute and unread invalidations are personal metadata only',async()=>{
+ const x=fake(),received=[];
+ x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
+ x.ctl.subscribePrivateTopic('chatroom:user:'+uid,event=>received.push(event),{userId:uid,workspaceId:wid});
+ await x.wait();await x.join(x.sockets[0]);
+ const socket=x.sockets[0],topic='realtime:chatroom:user:'+uid;
+ const expected=['mute','unread'].map(kind=>({conversation_id:b2,kind,sequence:0}));
+ for(const hint of expected)socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-change',{...hint,manualUnread:true,muteUntil:'forever'})});
+ assert.deepEqual(received,expected);
+ x.ctl.stop();
+});
 test('INTRACOM receives normalized activity and personal-state invalidations on the existing private topic',async()=>{
  const x=fake(),received=[];
  x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});

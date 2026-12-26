@@ -120,7 +120,10 @@ try {
           saved = new Map();
         let callback,
           archived = false,
-          archiveVersion = 0;
+          archiveVersion = 0,
+          muteUntil = null,
+          manualUnread = false,
+          preferenceVersion = 0;
         const api = {
           async rpc(name, args) {
             calls.push({ name, args });
@@ -163,7 +166,15 @@ try {
                       canManageMembers: false,
                       mediaSupported: false,
                       lastSequence: messages.length,
-                      ...(activated ? { archived, archiveVersion } : {}),
+                      ...(activated
+                        ? {
+                            archived,
+                            archiveVersion,
+                            muteUntil,
+                            manualUnread,
+                            preferenceVersion,
+                          }
+                        : {}),
                     },
                   ],
                 };
@@ -182,6 +193,28 @@ try {
                   archiveVersion,
                   changed: true,
                 };
+              case "chatroom_set_preference_v1": {
+                if (!activated || args.p_expected_version !== preferenceVersion)
+                  throw Error("Stale preferences");
+                if (args.p_action === "mute")
+                  muteUntil =
+                    args.p_mute_minutes === -1
+                      ? "forever"
+                      : args.p_mute_minutes === 0
+                        ? null
+                        : new Date(
+                            Date.now() + args.p_mute_minutes * 60000,
+                          ).toISOString();
+                else manualUnread = args.p_manual_unread;
+                return {
+                  workspaceId,
+                  conversationId,
+                  muteUntil,
+                  manualUnread,
+                  preferenceVersion: ++preferenceVersion,
+                  changed: true,
+                };
+              }
               case "chatroom_list_messages_v1": {
                 const eligible = messages.filter(
                   (m) =>
@@ -700,6 +733,56 @@ try {
     assert.equal(
       archiveCalls.filter((n) => n === "chatroom_list_messages_v1").length,
       0,
+    );
+    const options = root.getByRole("button", {
+      name: "Conversation options: Fixture peer",
+      exact: true,
+    });
+    const optionRect = await options.boundingBox();
+    assert.ok(optionRect.width >= 44 && optionRect.height >= 44);
+    const preferenceStart = await page.evaluate(
+      () => window.fixture.calls.length,
+    );
+    await options.click();
+    const dialog = page.getByRole("dialog", { name: "Conversation options" });
+    await dialog
+      .getByRole("button", { name: "15 minutes", exact: true })
+      .click();
+    await dialog.waitFor({ state: "hidden" });
+    await root.locator(".chatroom-muted-icon").waitFor();
+    await options.click();
+    await dialog
+      .getByRole("button", { name: "Mark as unread", exact: true })
+      .click();
+    await root.locator(".chatroom-manual-unread").waitFor();
+    await root.getByRole("tab", { name: "Unread", exact: true }).click();
+    await options.waitFor();
+    await options.click();
+    await dialog
+      .getByRole("button", { name: "Unmute notifications", exact: true })
+      .click();
+    await root.locator(".chatroom-muted-icon").waitFor({ state: "hidden" });
+    await options.click();
+    await dialog
+      .getByRole("button", { name: "Clear unread reminder", exact: true })
+      .click();
+    await options.waitFor({ state: "hidden" });
+    await root.getByRole("tab", { name: "All", exact: true }).click();
+    const preferences = await page.evaluate(
+      (start) => window.fixture.calls.slice(start).map((c) => c.name),
+      preferenceStart,
+    );
+    assert.equal(
+      preferences.filter((n) => n === "chatroom_set_preference_v1").length,
+      4,
+    );
+    assert.equal(
+      preferences.filter((n) => n === "chatroom_list_messages_v1").length,
+      0,
+    );
+    console.log(
+      "CP_CHATROOM_PREFERENCES_BROWSER_PASS",
+      JSON.stringify({ width, theme, actions: 4, noHistoryReads: true }),
     );
     if (width >= 600) assert.equal(await input.inputValue(), "Unsent draft");
     assert.equal(
