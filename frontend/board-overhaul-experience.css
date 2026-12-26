@@ -3069,7 +3069,7 @@ html[data-aps-monday-theme="dark"]
 
 /* Ordinary Board item detail layout, adapted from the team draft. The
    existing signed read paths and overlay behavior still own every action. */
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer) {
   --board-detail-inset: clamp(16px, 3vw, 28px);
@@ -3089,7 +3089,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   color: var(--board-drawer-ink);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-drawer-header {
@@ -3103,7 +3103,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   border-color: var(--board-drawer-line);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-drawer-header
@@ -3112,7 +3112,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   font-size: 11px;
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-drawer-header
@@ -3128,7 +3128,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   color: var(--board-drawer-ink);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-drawer-header
@@ -3136,7 +3136,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   background: var(--board-drawer-surface-soft);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-drawer-header
@@ -3145,7 +3145,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   outline-offset: 2px;
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .mrh-detail-identity {
@@ -3153,7 +3153,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   background: var(--board-drawer-surface);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   #board-detail-title {
@@ -3163,21 +3163,21 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   line-height: 1.25;
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   > p.muted {
   padding-inline: var(--board-detail-inset);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   :is(.board-item-summary, .board-item-notes) {
   margin: 14px var(--board-detail-inset) 0;
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-summary {
@@ -3186,7 +3186,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   background: var(--board-drawer-line);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-summary
@@ -3197,7 +3197,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   background: var(--board-drawer-surface-soft);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-summary
@@ -3205,14 +3205,14 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
   color: var(--board-drawer-ink);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-notes {
   border-color: var(--board-drawer-line);
 }
 
-body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer)
   .board-item-notes
@@ -3223,7 +3223,7 @@ body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
 }
 
 html[data-aps-monday-theme="dark"]
-  body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+  body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
   > .board-detail-backdrop
   > .board-item-drawer:not(.mrh-detail-drawer) {
   --board-drawer-surface: #1b2635;
@@ -3237,7 +3237,7 @@ html[data-aps-monday-theme="dark"]
 }
 
 @media (max-width: 760px) {
-  body:is([data-aps-style-board-reference],#app#app.aps-board-reference-design)
+  body:is([data-aps-style-board-reference], #app#app.aps-board-reference-design)
     > .board-detail-backdrop
     > .board-item-drawer:not(.mrh-detail-drawer) {
     width: 100vw;
