@@ -4081,6 +4081,27 @@
       "file": "20261226014546_cp_board_feed_badge_perf_01.sql",
       "bytes": 2504,
       "sha256": "e6b6a96cd102cd056e3aed2cb30e3f6a756c761ddf2be40ecdd3728bdc8f4a48"
+    },
+    {
+      "version": "20261226031749",
+      "name": "cp_board_updates_10e_rich",
+      "file": "20261226031749_cp_board_updates_10e_rich.sql",
+      "bytes": 4574,
+      "sha256": "6cb08bc5d4dab96955c4bf39a15675237ddb9396bbd187250efc1f54a4de0238"
+    },
+    {
+      "version": "20261226031753",
+      "name": "cp_board_updates_10e_recency",
+      "file": "20261226031753_cp_board_updates_10e_recency.sql",
+      "bytes": 1149,
+      "sha256": "d2da08746d6c74c5a42c420ab8d7131b98fdd238e4dbbe968a227f852e793046"
+    },
+    {
+      "version": "20261226031758",
+      "name": "cp_board_updates_10e_publish",
+      "file": "20261226031758_cp_board_updates_10e_publish.sql",
+      "bytes": 11519,
+      "sha256": "f622852d6615a30708df49ad0f4c34e7c0da6006ba5782c6ed752b4e37ebeabe"
     }
   ],
   "applied_only": [

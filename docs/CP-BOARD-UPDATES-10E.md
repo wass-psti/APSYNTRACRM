@@ -12,4 +12,13 @@ Signed Monday.com reference was checked on December 26, 2026, in the approved te
 
 ## Integrated candidate
 
-Combine recency (#1847), Feed actions (#1848), rich highlighting and capacity (#1849), and immediate scheduled root publication (#1850). All new tests retain existing signed scope and the established scheduler, file storage, CPU safeguards, release serialization and rollback. No AI, new model, training, third-party GIF/cloud integrations, new scheduled job, or new per-row reads. No permission expansion. All three SQL candidates remain unapplied until exact combined validation and guarded preflight. 
+Combine recency (#1847), Feed actions (#1848), rich highlighting and capacity (#1849), and immediate scheduled root publication (#1850). All new tests retain existing signed scope and the established scheduler, file storage, CPU safeguards, release serialization and rollback. No AI, new model, training, third-party GIF/cloud integrations, new scheduled job, or new per-row reads. No permission expansion. All three SQL candidates passed combined signed validation and guarded production preflight before activation. 
+
+## Signed acceptance and production schema activation
+
+- Combined revision `3fefbd2012908167974495e43ab971c97604010f`: 59/59 CI workflows, including signed PostgreSQL/Storage and desktop/mobile light/dark browser verification. 46,000 Unicode code points persist; 46,001 is rejected. Highlight persists with one write; viewer writes denied. Manual schedule publishing produces exactly one update and audit, exact file bytes, replay receipt, stale denial, and no unrelated dispatch. The 500-item paired indexed count benchmark measured median 13.842 → 14.524 ms (0.682 ms additional latency), SQL median 6.220 → 6.563 ms. Existing optimized badge coverage passed.
+- At 03:17 UTC on December 26, the following three guarded migrations were installed once and reconciled to their exact applied SHA-256 source:
+  - `20261226031749_cp_board_updates_10e_rich.sql` `6cb08bc5d4dab96955c4bf39a15675237ddb9396bbd187250efc1f54a4de0238`
+  - `20261226031753_cp_board_updates_10e_recency.sql` `d2da08746d6c74c5a42c420ab8d7131b98fdd238e4dbbe968a227f852e793046`
+  - `20261226031758_cp_board_updates_10e_publish.sql` `f622852d6615a30708df49ad0f4c34e7c0da6006ba5782c6ed752b4e37ebeabe`
+- Installed body hashes and existing routine access grants match expected transforms; both length constraints are validated. Existing two updates, zero replies, zero schedules and all 11 scheduler jobs had identical before/after fingerprints. No operational writes or scheduler changes. Frontend release remains pending final CI and hosted verification.
