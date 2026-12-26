@@ -382,8 +382,154 @@ async function verifyReactions(){
   assert.ok(recoveryHistoryReads>=1&&recoveryHistoryReads<=2,JSON.stringify(recovery));
   console.log("CP_CHATROOM_MESSENGER_REACTIONS_SIGNED_PASS",JSON.stringify({revisions:6,mutations:6,receiverBatchReads:6,desktopMobile:true,exactMediaBytes:bytes.length,burstReads:burstCalls.length,inputP95,recoveryHistoryReads}));
 }
+async function verifyForwarding(){
+  const a=await signup(),b=await signup(),c=await signup(),d=await signup();
+  const pa=await browser(a,b.userId),pb=await browser(b,a.userId),pc=await browser(c,a.userId);
+  await Promise.all([openChat(pa),openChat(pb),openChat(pc)]);
+  const rpc=(page,name,args)=>page.evaluate(({name,args})=>window.qa.api.rpc(name,args),{name,args});
+  const signed=async(account,name,args)=>{
+    const response=await fetch(apiUrl.origin+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+account.token,"Content-Type":"application/json"},body:JSON.stringify(args)});
+    assert.ok(response.ok,name+" HTTP "+response.status);return response.json();
+  };
+  const src=await rpc(pa,"chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:b.userId});
+  const dst=await rpc(pa,"chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:c.userId});
+  const group=await rpc(pa,"chatroom_create_group_v1",{p_workspace_id:workspaceId,p_title:"Forward group fixture",p_participant_ids:[c.userId,d.userId]});
+  const sourceScope={p_workspace_id:workspaceId,p_conversation_id:src.id};
+  const destScope={p_workspace_id:workspaceId,p_conversation_id:dst.id};
+  const groupScope={p_workspace_id:workspaceId,p_conversation_id:group.id};
+  const original=(await rpc(pa,"chatroom_send_message_v1",{...sourceScope,p_client_message_id:randomUUID(),p_body:"Private quoted original"})).message;
+  const label="@"+original.senderName;
+  const source=(await rpc(pb,"chatroom_send_message_v3",{...sourceScope,p_client_message_id:randomUUID(),p_body:"Forward "+label,p_mentions:[{userId:a.userId,displayName:original.senderName,start:8,length:Array.from(label).length}],p_reply_to_message_id:original.id})).message;
+  await rpc(pb,"chatroom_set_reaction_v1",{...sourceScope,p_message_id:source.id,p_reaction:"love",p_expected_reaction:null});
+  const row=(page,id)=>page.locator("#chatroom-message-"+id);
+  assert.equal(source.forwarded,false,"Signed backend exposes forwarding support");
+  // A concurrent recipient sign-in can create another direct chat before openChat sorts the list.
+  // Select the exact signed source via its unique message preview, not the first equally named account.
+  await pa.locator(".chatroom-conversation-row").filter({has:pa.getByText(source.body,{exact:true})}).click();
+  await row(pa,source.id).getByRole("button",{name:"Forward message",exact:true}).waitFor();
+  assert.ok((await rpc(pa,"chatroom_list_conversations_v1",{p_workspace_id:workspaceId})).conversations.some(item=>item.id===group.id));
+  // Group rows contain a nested Group badge, so exact text matching the title alone is incorrect.
+  const groupRow=pa.locator(".chatroom-conversation-row").filter({hasText:"Forward group fixture"});
+  try{await groupRow.waitFor();}catch(error){console.log("FORWARD_FIXTURE_ROWS",await pa.locator(".chatroom-conversation-row").allTextContents());throw error;}
+  await waitForReplyFixtureQuiet(pa);
+  // Forward picker, cancellation and typing perform no extra RPCs.
+  const draft=pa.getByRole("textbox",{name:"Message text"});
+  await draft.fill("Preserve this composer draft");
+  const pickerStart=await pa.evaluate(()=>window.qa.rpcNames.length);
+  await row(pa,source.id).getByRole("button",{name:"Forward message",exact:true}).click();
+  const dialog=pa.getByRole("dialog",{name:"Forward message"});
+  const search=dialog.getByRole("searchbox",{name:"Search people and groups"});
+  const term="Forward group";
+  await search.evaluate(el=>{window.forwardSearchSamples=[];el.addEventListener("input",()=>{const start=performance.now();requestAnimationFrame(()=>requestAnimationFrame(()=>window.forwardSearchSamples.push(performance.now()-start)));},{signal:(window.forwardSearchController=new AbortController()).signal});});
+  await search.pressSequentially(term,{delay:25});
+  await pa.waitForFunction(n=>window.forwardSearchSamples.length>=n,term.length);
+  const samples=await pa.evaluate(()=>{window.forwardSearchController.abort();return window.forwardSearchSamples.sort((a,b)=>a-b);});
+  const pickerP95=samples[Math.ceil(samples.length*.95)-1];assert.ok(pickerP95<100,"Forward search input p95 "+pickerP95);
+  assert.equal(await dialog.locator("[data-forward-target]").count(),1);
+  await search.fill("");
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  assert.equal(await draft.inputValue(),"Preserve this composer draft");
+  assert.equal(await pa.evaluate(()=>window.qa.rpcNames.length),pickerStart);
+  // Force one genuine committed send response to be lost. Retry must reuse key.
+  await pa.evaluate(dest=>{
+    const original=window.qa.api.rpc;let lost=false;
+    window.forwardCalls=[];
+    window.qa.api.rpc=async(name,args)=>{
+      if(name==="chatroom_forward_message_v1")window.forwardCalls.push({...args});
+      const value=await original(name,args);
+      if(name==="chatroom_forward_message_v1"&&args.p_conversation_id===dest&&!lost){lost=true;throw Error("Disposable lost forward confirmation");}
+      return value;
+    };
+  },dst.id);
+  await row(pa,source.id).getByRole("button",{name:"Forward message",exact:true}).click();
+  const choose=async key=>dialog.locator('[data-forward-target="'+key+'"]').getByRole("checkbox").check();
+  await choose("conversation:"+dst.id);
+  await choose("conversation:"+group.id);
+  await dialog.getByRole("button",{name:"Forward (2)",exact:true}).click();
+  await dialog.getByText("Disposable lost forward confirmation",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Retry selected",exact:true}).click();
+  await dialog.getByText("Forwarded to 2 chats.",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Done",exact:true}).click();
+  assert.equal(await draft.inputValue(),"Preserve this composer draft");
+  const calls=await pa.evaluate(()=>window.forwardCalls);
+  assert.equal(calls.length,3);
+  const retries=calls.filter(x=>x.p_conversation_id===dst.id);
+  assert.equal(retries.length,2);assert.equal(retries[0].p_client_message_id,retries[1].p_client_message_id);
+  const directHistory=await rpc(pc,"chatroom_list_messages_v1",destScope);
+  const groupHistory=await rpc(pc,"chatroom_list_messages_v1",groupScope);
+  for(const history of [directHistory,groupHistory]){
+    const forwards=history.messages.filter(m=>m.forwarded&&m.body===source.body);
+    assert.equal(forwards.length,1);assert.equal(forwards[0].senderId,a.userId);
+    assert.deepEqual(forwards[0].mentions,[]);assert.equal(forwards[0].reply,null);
+    assert.deepEqual(forwards[0].reactionState.entries,[]);
+    assert.ok(!("forwardSourceId" in forwards[0]));
+  }
+  const sent=directHistory.messages.find(m=>m.forwarded&&m.body===source.body);
+  await pc.locator(".chatroom-conversation-row").filter({hasNot:pc.locator(".chatroom-kind-label")}).click();
+  await row(pc,sent.id).getByText("Forwarded",{exact:true}).waitFor();
+
+  // Forward a real private attachment from mobile into an existing chat and a new direct contact.
+  const bytes=Buffer.from("byte-identical forward payload \x00\x01","utf8");
+  await pb.getByRole("textbox",{name:"Message text"}).fill("Forward file fixture");
+  await pb.locator('input[aria-label="Choose attachment file"]').setInputFiles({name:"forward.txt",mimeType:"text/plain",buffer:bytes});
+  await pb.getByRole("button",{name:"Send message",exact:true}).click();
+  const originalRow=pa.locator(".chatroom-message-row").filter({has:pa.getByText("Forward file fixture",{exact:true})});
+  await originalRow.getByRole("button",{name:"Forward message",exact:true}).waitFor();
+  const originalMedia=(await rpc(pa,"chatroom_list_messages_v1",sourceScope)).messages.find(m=>m.body==="Forward file fixture");
+  assert.ok(originalMedia.media);
+  await pa.setViewportSize({width:390,height:844});
+  await pa.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
+  await originalRow.getByRole("button",{name:"Forward message",exact:true}).click();
+  const geometry=await dialog.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,client:el.clientWidth,scroll:el.scrollWidth,wide:[...el.querySelectorAll("*")].filter(x=>x.scrollWidth>x.clientWidth+1&&x.clientWidth>0).map(x=>({tag:x.tagName,className:String(x.className),width:x.clientWidth,scroll:x.scrollWidth})).slice(0,12)}));
+  assert.equal(geometry.overflow,0,JSON.stringify(geometry));
+  for(const label of ["Cancel","Close forward dialog"]){
+    const target=await dialog.getByRole("button",{name:label,exact:true}).evaluate(el=>({height:el.getBoundingClientRect().height,width:el.getBoundingClientRect().width,minHeight:getComputedStyle(el).minHeight}));
+    assert.ok(target.height>=44&&target.width>=44,JSON.stringify(target));
+  }
+  // Retry a real committed media forward, which must verify immutable destination bytes.
+  await pa.evaluate(dest=>{const original=window.qa.api.rpc;let lost=false;window.qa.api.rpc=async(name,args)=>{const result=await original(name,args);if(name==="chatroom_forward_message_v1"&&args.p_conversation_id===dest&&!lost){lost=true;throw Error("Disposable lost media confirmation");}return result;};},dst.id);
+  const mediaStart=await pa.evaluate(()=>window.forwardCalls.length);
+  await choose("conversation:"+dst.id);
+  await choose("contact:"+d.userId);
+  assert.ok(await dialog.getByRole("button",{name:"Forward (2)",exact:true}).evaluate(el=>el.getBoundingClientRect().height)>=44);
+  await dialog.getByRole("button",{name:"Forward (2)",exact:true}).click();
+  await dialog.getByText("Disposable lost media confirmation",{exact:true}).waitFor();
+  await dialog.getByRole("button",{name:"Retry selected",exact:true}).click();
+  await dialog.getByText("Forwarded to 2 chats.",{exact:true}).waitFor();
+  const mediaCalls=await pa.evaluate(start=>window.forwardCalls.slice(start),mediaStart);
+  assert.equal(mediaCalls.length,3);const mediaRetries=mediaCalls.filter(x=>x.p_conversation_id===dst.id);
+  assert.equal(mediaRetries.length,2);assert.equal(mediaRetries[0].p_client_message_id,mediaRetries[1].p_client_message_id);
+  await dialog.getByRole("button",{name:"Done",exact:true}).click();
+  assert.equal(await draft.inputValue(),"Preserve this composer draft");
+  const destMedia=(await rpc(pc,"chatroom_list_messages_v1",destScope)).messages.find(m=>m.forwarded&&m.body==="Forward file fixture");
+  const newDirect=(await signed(d,"chatroom_list_conversations_v1",{p_workspace_id:workspaceId})).conversations.find(m=>m.kind==="direct"&&m.participants.some(p=>p.id===a.userId));
+  assert.ok(newDirect);
+  const newMedia=(await signed(d,"chatroom_list_messages_v1",{p_workspace_id:workspaceId,p_conversation_id:newDirect.id})).messages.find(m=>m.forwarded&&m.body==="Forward file fixture");
+  // Soft deletion of the original must not break either independent destination copy.
+  await rpc(pb,"chatroom_delete_message_v1",{...sourceScope,p_message_id:originalMedia.id,p_expected_revision:originalMedia.revision});
+  for(const [account,message,conversation] of [[c,destMedia,dst.id],[d,newMedia,newDirect.id]]){
+    assert.ok(message?.media);assert.notEqual(message.media.objectPath,originalMedia.media.objectPath);
+    assert.ok(message.media.objectPath.startsWith(workspaceId+"/"+conversation+"/"+a.userId+"/"));
+    const get=path=>fetch(apiUrl.origin+"/storage/v1/object/authenticated/chatroom-media/"+path,{headers:{apikey:apiKey,Authorization:"Bearer "+account.token}});
+    const forwarded=await get(message.media.objectPath);assert.ok(forwarded.ok);
+    assert.deepEqual(Buffer.from(await forwarded.arrayBuffer()),bytes);
+    assert.ok(!(await get(originalMedia.media.objectPath)).ok,"destination must not access original object");
+  }
+  const fileRow=row(pc,destMedia.id);
+  await fileRow.getByRole("button",{name:"Load attachment",exact:true}).click();
+  const download=pc.waitForEvent("download");
+  await fileRow.getByRole("link",{name:"Download",exact:true}).click();
+  assert.deepEqual(readFileSync(await (await download).path()),bytes);
+  const denied=await fetch(apiUrl.origin+"/rest/v1/rpc/chatroom_forward_message_v1",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+c.token,"Content-Type":"application/json"},body:JSON.stringify({p_workspace_id:workspaceId,p_source_conversation_id:src.id,p_source_message_id:source.id,p_source_revision:0,p_conversation_id:dst.id,p_client_message_id:randomUUID()})});
+  assert.ok(!denied.ok);assert.equal((await denied.json()).code,"42501");
+  const relogin=await anotherSession(c);
+  assert.ok((await signed(relogin,"chatroom_list_messages_v1",destScope)).messages.some(m=>m.id===destMedia.id&&m.forwarded));
+  console.log("CP_CHATROOM_MESSENGER_FORWARDING_SIGNED_PASS",JSON.stringify({textDestinations:2,mediaDestinations:2,duplicateRows:0,exactMediaBytes:bytes.length,pickerP95,mediaRetry:true,sourceDeletedCopiesPersist:true,signedDestinationAccess:true,originalDenied:true,desktopMobile:true}));
+}
 try{
-  if(process.env.CP_CHATROOM_REACTIONS==="1"){
+  if(process.env.CP_CHATROOM_FORWARDING==="1"){
+    await verifyForwarding();
+  }else if(process.env.CP_CHATROOM_REACTIONS==="1"){
     await verifyReactions();
   }else if(process.env.CP_CHATROOM_REPLIES==="1"){
     await verifyQuotedReplies();

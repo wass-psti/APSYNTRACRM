@@ -47,6 +47,8 @@ export interface ChatroomMessage {
   // Undefined identifies an older backend which has not activated replies.
   reply?: ChatroomReply | null;
   reactionState?: ReactionState;
+  // Undefined indicates an older server without forwarding support.
+  forwarded?: boolean;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
@@ -125,6 +127,7 @@ function message(value: unknown): ChatroomMessage {
     ...(row.reactionState !== undefined
       ? { reactionState: parseReactionState(row.reactionState) }
       : {}),
+    ...(row.forwarded !== undefined ? { forwarded: flag(row.forwarded) } : {}),
     createdAt: timestamp(row.createdAt),
     editedAt,
     deletedAt,

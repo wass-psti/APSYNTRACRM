@@ -5,11 +5,14 @@ on:
       - 'scripts/cp-chatroom-01g-signed-browser.mjs'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql'
+      - 'frontend/apps/Chatroom/ui/forward*.ts'
       - 'frontend/apps/Chatroom/ui/reaction-*.ts'
       - 'frontend/apps/Chatroom/ui/use-reaction-sync.ts'
       - 'supabase/migrations/20261226072538_cp_chatroom_02a_mentions.sql'
       - 'supabase/migrations/20261226072601_cp_chatroom_messenger_parity_01b_replies.sql'
       - 'supabase/migrations/20261226085210_cp_chatroom_messenger_parity_01c_reactions.sql'
+      - 'supabase/migrations/20261226095046_cp_chatroom_messenger_parity_01d_forwarding.sql'
       - 'frontend/apps/Chatroom/ui/ChatroomApp.ts'
       - 'supabase/migration-candidates/cp-chatroom-01h-retire-calls.sql'
       - 'supabase/migrations/20261209140100_cp_chatroom_01h_retire_calls.sql'
@@ -63,6 +66,7 @@ jobs:
           cmp supabase/migration-candidates/cp-chatroom-02a-mentions.sql supabase/migrations/20261226072538_cp_chatroom_02a_mentions.sql
           cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql supabase/migrations/20261226072601_cp_chatroom_messenger_parity_01b_replies.sql
           cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql supabase/migrations/20261226085210_cp_chatroom_messenger_parity_01c_reactions.sql
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql supabase/migrations/20261226095046_cp_chatroom_messenger_parity_01d_forwarding.sql
       - name: Replay existing Chatroom contracts and registered call-state migration
         run: |
           psql -X -v ON_ERROR_STOP=1 \
@@ -188,6 +192,17 @@ jobs:
       - name: Signed live reactions and receive-side request budget
         env:
           CP_CHATROOM_REACTIONS: '1'
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Activate exact forwarding candidate in disposable stack only
+        run: |
+          set -euo pipefail
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql | cut -d' ' -f1)" = f233aa03e0b842ca7a0411f72fd480be32d43c0b5a3d0eae57d45ff947344320
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Signed forwarding, exact destination bytes and duplicate prevention
+        env:
+          CP_CHATROOM_FORWARDING: '1'
         run: node scripts/cp-chatroom-01g-signed-browser.mjs
       - name: Stop disposable stack
         if: always() && env.SUPABASE_WORKDIR != ''

@@ -63,6 +63,52 @@ async function sameBytes(left: Blob, right: Blob) {
   return aa.every((byte, index) => byte === bb[index]);
 }
 
+async function uploadImmutableChatroomObject(
+  auth: AuthClientPort,
+  path: string,
+  blob: Blob,
+  contentType: string,
+) {
+  const actor = auth.userId;
+  if (!actor) throw new Error("Sign in to send media.");
+  try {
+    await signedTransfer(auth, path, "POST", blob, contentType);
+  } catch (error) {
+    // A response may be lost after upload. Reuse only the identical bytes.
+    if (auth.userId !== actor) throw error;
+    let existing: Blob;
+    try {
+      existing = await (await signedTransfer(auth, path, "GET")).blob();
+    } catch {
+      throw error;
+    }
+    if (!(await sameBytes(blob, existing)))
+      throw new Error("Attachment retry does not match the original file.");
+  }
+}
+
+export async function uploadChatroomForwardMedia(
+  auth: AuthClientPort,
+  workspaceId: string,
+  conversationId: string,
+  clientId: string,
+  media: ChatroomMedia,
+  blob: Blob,
+) {
+  const actor = auth.userId;
+  if (
+    !actor ||
+    blob.size !== media.sizeBytes ||
+    blob.type !== media.contentType
+  )
+    throw new Error("Forward attachment bytes do not match saved metadata.");
+  const path = mediaObjectPath(workspaceId, conversationId, actor, clientId);
+  await uploadImmutableChatroomObject(auth, path, blob, media.contentType);
+  if (!auth.isSignedIn || auth.userId !== actor)
+    throw new Error("CRM session changed.");
+  return path;
+}
+
 export async function sendChatroomMedia(
   api: ChatroomApi,
   auth: AuthClientPort,
@@ -80,20 +126,7 @@ export async function sendChatroomMedia(
   const actor = auth.userId;
   if (!actor) throw new Error("Sign in to send media.");
   const path = mediaObjectPath(workspaceId, conversationId, actor, clientId);
-  try {
-    await signedTransfer(auth, path, "POST", draft.file, meta.contentType);
-  } catch (error) {
-    // A response may be lost after upload. Reuse only the identical bytes.
-    if (auth.userId !== actor) throw error;
-    let existing: Blob;
-    try {
-      existing = await (await signedTransfer(auth, path, "GET")).blob();
-    } catch {
-      throw error;
-    }
-    if (!(await sameBytes(draft.file, existing)))
-      throw new Error("Attachment retry does not match the original file.");
-  }
+  await uploadImmutableChatroomObject(auth, path, draft.file, meta.contentType);
   if (auth.userId !== actor || !auth.isSignedIn)
     throw new Error("CRM session changed.");
   const result = parseChatroomSendResult(

@@ -6,9 +6,11 @@ import {
   Search,
   SquarePen,
   Reply,
+  Forward,
 } from "lucide-react";
 import { ThreadSearch } from "./thread-search.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
+import { ForwardDialog } from "./forward-dialog.ts";
 import { ReactionControls } from "./reaction-ui.ts";
 import { preserveNewerReactions } from "./reaction-service.ts";
 import { useReactionSync } from "./use-reaction-sync.ts";
@@ -400,6 +402,7 @@ function MessageBubble({
   onEdit,
   onDelete,
   onReply,
+  onForward,
   onJumpReply,
   replyDisabled,
   userId,
@@ -414,6 +417,7 @@ function MessageBubble({
   onEdit?: () => void;
   onDelete?: () => void;
   onReply?: () => void;
+  onForward?: () => void;
   onJumpReply: (
     reply: Exclude<ChatroomReply, { status: "unavailable" }>,
   ) => void;
@@ -444,6 +448,14 @@ function MessageBubble({
             message.senderName,
           )
         : null,
+      message.forwarded && !message.deletedAt
+        ? h(
+            "span",
+            { className: "chatroom-forwarded-label" },
+            h(Forward, { size: 13, "aria-hidden": true }),
+            "Forwarded",
+          )
+        : null,
       message.reply && !message.deletedAt
         ? h(ReplyQuote, { reply: message.reply, onJump: onJumpReply })
         : null,
@@ -469,7 +481,7 @@ function MessageBubble({
         formatTime(message.createdAt),
         message.editedAt && !message.deletedAt ? " · Edited" : "",
       ),
-      (onReply || (onEdit && onDelete)) && !message.deletedAt
+      (onForward || onReply || (onEdit && onDelete)) && !message.deletedAt
         ? h(
             "div",
             { className: "chatroom-message-management" },
@@ -485,6 +497,19 @@ function MessageBubble({
                   },
                   h(Reply, { size: 14, "aria-hidden": true }),
                   "Reply",
+                )
+              : null,
+            onForward
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: onForward,
+                    "aria-label": "Forward message",
+                    title: "Forward",
+                  },
+                  h(Forward, { size: 14, "aria-hidden": true }),
+                  "Forward",
                 )
               : null,
             onEdit
@@ -581,6 +606,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [messageReload, setMessageReload] = useState(0);
   const [composer, setComposer] = useState("");
   const composerRef = useRef<HTMLFormElement>(null);
+  const [forwardSource, setForwardSource] = useState<{
+    conversationId: string;
+    message: ChatroomMessage;
+  } | null>(null);
   const [replyTarget, setReplyTarget] = useState<string | null>(null);
   const [replyJump, setReplyJump] = useState<{
     conversationId: string;
@@ -745,6 +774,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         setHasMoreMessages(false);
         setLoadingOlder(false);
         setComposer("");
+        setForwardSource(null);
         setReplyTarget(null);
         setReplyJump(null);
         setReplyNotice("");
@@ -1955,6 +1985,16 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             message.reply !== undefined && !message.deletedAt
               ? () => changeReplyTarget(message.id)
               : undefined,
+          onForward:
+            message.forwarded !== undefined &&
+            !message.deletedAt &&
+            message.revision !== null
+              ? () =>
+                  setForwardSource({
+                    conversationId: selectedConversation.id,
+                    message,
+                  })
+              : undefined,
           onJumpReply: jumpToReplySource,
           replyDisabled: replyControlsDisabled,
           userId,
@@ -2592,6 +2632,25 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         )
       : null,
     sectionNavigation(true),
+    forwardSource && api && auth
+      ? h(ForwardDialog, {
+          key: forwardSource.message.id,
+          source: forwardSource.message,
+          sourceConversationId: forwardSource.conversationId,
+          api,
+          auth,
+          workspaceId,
+          userId,
+          conversations,
+          contacts,
+          onSent: (destinationId, message) => {
+            if (selectedConversationRef.current === destinationId)
+              setMessages((current) => mergeMessages(current, [message]));
+          },
+          onComplete: () => void refreshConversations(),
+          onClose: () => setForwardSource(null),
+        })
+      : null,
     managementAction && selectedConversation
       ? h(ManagementDialog, {
           action: managementAction,
