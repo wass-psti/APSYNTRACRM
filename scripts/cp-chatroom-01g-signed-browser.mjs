@@ -268,12 +268,14 @@ async function verifyReactions(){
   const counts=page=>page.evaluate(()=>window.qa.rpcNames.length);
   const since=(page,start)=>page.evaluate(start=>window.qa.rpcNames.slice(start),start);
   const badge=(page,n)=>row(page,source.id).getByRole("button",{name:"View "+n+" message reactions"});
-  async function change(sender,receiver,kind,total){
+  async function change(sender,receiver,kind,total,removing=false){
+    const emoji={Love:"❤️",Laugh:"😆",Like:"👍",Wow:"😮"}[kind];
     const start=await Promise.all([counts(sender),counts(receiver)]);
     await row(sender,source.id).getByRole("button",{name:"React to message"}).click();
     await row(sender,source.id).getByRole("button",{name:kind,exact:true}).click();
     if(total){
       await Promise.all([badge(sender,total).waitFor(),badge(receiver,total).waitFor()]);
+      for(const page of [sender,receiver]) await page.waitForFunction(({id,emoji,removing})=>Boolean(document.querySelector("#chatroom-message-"+id+" .chatroom-reaction-badge")?.textContent?.includes(emoji))!==removing,{id:source.id,emoji,removing});
     }else{
       await Promise.all([row(sender,source.id).locator(".chatroom-reaction-badge").waitFor({state:"hidden"}),row(receiver,source.id).locator(".chatroom-reaction-badge").waitFor({state:"hidden"})]);
     }
@@ -294,8 +296,8 @@ async function verifyReactions(){
   await row(pa,source.id).getByRole("group",{name:"People who reacted"}).waitFor();
   await badge(pa,1).click();
   await change(pa,pb,"Like",2);
-  await change(pb,pa,"Laugh",1);
-  await change(pa,pb,"Like",0);
+  await change(pb,pa,"Laugh",1,true);
+  await change(pa,pb,"Like",0,true);
   const state=await rpc(pa,"chatroom_read_reactions_v1",{...scope,p_sequences:[source.sequence]});
   assert.deepEqual(state.items[0].reactionState,{version:5,entries:[]});
   await change(pb,pa,"Wow",1);
@@ -333,7 +335,52 @@ async function verifyReactions(){
     if(page===pb)assert.ok(await row(pb,source.id).getByRole("button",{name:"Love",exact:true}).evaluate(el=>el.getBoundingClientRect().height)>=44);
     await row(page,source.id).getByRole("button",{name:"React to message"}).click();
   }
-  console.log("CP_CHATROOM_MESSENGER_REACTIONS_SIGNED_PASS",JSON.stringify({revisions:6,mutations:6,receiverBatchReads:6,desktopMobile:true}));
+  // Genuine realtime events while the mobile composer is receiving physical input.
+  await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
+  const burstStart=await counts(pb);
+  const composer=pb.getByRole("textbox",{name:"Message text"});
+  await composer.evaluate(element=>{
+    window.reactionSamples=[];
+    element.addEventListener("input",()=>{
+      const start=performance.now();
+      requestAnimationFrame(()=>requestAnimationFrame(()=>window.reactionSamples.push(performance.now()-start)));
+    },{signal:(window.reactionSampleController=new AbortController()).signal});
+  });
+  const draft="Typing during reactions";
+  await Promise.all([
+    composer.pressSequentially(draft,{delay:25}),
+    rpc(pa,"chatroom_set_reaction_v1",{...scope,p_message_id:source.id,p_reaction:"sad",p_expected_reaction:null}),
+    rpc(pa,"chatroom_set_reaction_v1",{...scope,p_message_id:later.id,p_reaction:"love",p_expected_reaction:null}),
+  ]);
+  await badge(pb,2).waitFor();
+  await row(pb,later.id).getByRole("button",{name:"View 1 message reactions"}).waitFor();
+  await pb.waitForFunction(n=>window.reactionSamples.length>=n,draft.length);
+  const samples=await pb.evaluate(()=>{window.reactionSampleController.abort();return window.reactionSamples.sort((a,b)=>a-b);});
+  const inputP95=samples[Math.ceil(samples.length*0.95)-1];
+  assert.ok(inputP95<100,"Reaction-burst mobile input p95 "+inputP95);
+  assert.equal(await composer.inputValue(),draft);
+  await waitForReplyFixtureQuiet(pb);
+  const burstCalls=await since(pb,burstStart);
+  assert.ok(burstCalls.every(n=>n==="chatroom_read_reactions_v1"),JSON.stringify(burstCalls));
+  assert.ok(burstCalls.length>=1&&burstCalls.length<=2,JSON.stringify(burstCalls));
+
+  // Miss a hint while disconnected, then use one bounded signed reconnect recovery.
+  await waitForReplyFixtureQuiet(second);
+  const beforeReconnect=await counts(second);
+  const socketCount=await second.evaluate(()=>window.qa.sockets.length);
+  await second.context().setOffline(true);
+  await second.evaluate(()=>window.qa.sockets.at(-1).close());
+  await second.waitForFunction(()=>window.qa.sync.chatroomJoin?.joined!==true);
+  await rpc(pa,"chatroom_set_reaction_v1",{...scope,p_message_id:later.id,p_reaction:"wow",p_expected_reaction:"love"});
+  await second.context().setOffline(false);
+  await second.waitForFunction(n=>window.qa.sockets.length>n&&window.qa.sync.chatroomJoin?.joined===true,socketCount,{timeout:25000});
+  await row(second,later.id).getByRole("button",{name:"View 1 message reactions"}).waitFor();
+  await second.waitForFunction(id=>document.querySelector("#chatroom-message-"+id+" .chatroom-reaction-badge")?.textContent.includes("😮"),later.id,{timeout:20000});
+  await waitForReplyFixtureQuiet(second);
+  const recovery=await since(second,beforeReconnect);
+  const recoveryHistoryReads=recovery.filter(n=>n==="chatroom_list_messages_v1").length;
+  assert.ok(recoveryHistoryReads>=1&&recoveryHistoryReads<=2,JSON.stringify(recovery));
+  console.log("CP_CHATROOM_MESSENGER_REACTIONS_SIGNED_PASS",JSON.stringify({revisions:6,mutations:6,receiverBatchReads:6,desktopMobile:true,exactMediaBytes:bytes.length,burstReads:burstCalls.length,inputP95,recoveryHistoryReads}));
 }
 try{
   if(process.env.CP_CHATROOM_REACTIONS==="1"){
