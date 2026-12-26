@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {manilaScheduleInput,parseManilaSchedule,changeBoardSchedule,loadBoardSchedules,loadBoardUpdateFeed,markBoardFeedRead} from '../board/collaboration/board-update-scheduling.js';
+import {manilaScheduleInput,parseManilaSchedule,changeBoardSchedule,publishBoardSchedule,loadBoardSchedules,loadBoardUpdateFeed,markBoardFeedRead} from '../board/collaboration/board-update-scheduling.js';
 const ws='11111111-1111-4111-8111-111111111111',actor='22222222-2222-4222-8222-222222222222',board='33333333-3333-4333-8333-333333333333',item='44444444-4444-4444-8444-444444444444',id='55555555-5555-4555-8555-555555555555';
 const due='2026-12-25T01:30:00.000Z';
 const entry={id,workspaceId:ws,actorId:actor,boardId:board,itemId:item,kind:'post',targetUpdateId:null,body:'Text',richContent:null,recipients:[],dueAt:due,status:'pending',revision:'1',deliveredAt:null,postedUpdateId:null,readAt:null,failure:null,boardName:'Board',itemTitle:'Item'};
@@ -61,4 +61,15 @@ test('scheduled reply requires exact parent, team selection and receipt, and ret
  await assert.rejects(loadBoardSchedules({rpc:async()=>({workspaceId:ws,userId:actor,items:[{...row,status:'delivered',postedUpdateId:'19'}],hasMore:false})},ws,actor));
  const names=[];assert.equal((await loadBoardSchedules({rpc:async(name)=>{names.push(name);if(name.endsWith('_v2'))throw Object.assign(Error('rolling deploy'),{code:'PGRST202'});return {workspaceId:ws,userId:actor,items:[entry],hasMore:false};}},ws,actor)).items[0].kind,'post');
  assert.deepEqual(names,['wm_board_update_schedule_list_v2','wm_board_update_schedule_list_v1']);
+});
+
+test('Post update uses only one scoped signed command with expected revision and validates exact delivery',async()=>{
+ const created={...entry,status:'pending',revision:'7'};
+ const posted={...created,status:'delivered',revision:'8',postedUpdateId:'19',deliveredAt:due};
+ let calls=0;
+ const api={rpc:async(name,args,options)=>{calls++;assert.equal(name,'wm_board_update_schedule_publish_v1');assert.equal(args.p_id,created.id);assert.equal(args.p_expected_revision,'7');assert.equal(options.retryUnauthorized,false);return posted;}};
+ assert.equal((await publishBoardSchedule(api,ws,actor,created)).postedUpdateId,'19');assert.equal(calls,1);
+ await assert.rejects(publishBoardSchedule({rpc:async()=>({...posted,boardId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'})},ws,actor,created));
+ await assert.rejects(publishBoardSchedule({rpc:async()=>({...posted,body:'different'})},ws,actor,created));
+ await assert.rejects(publishBoardSchedule({rpc:async()=>assert.fail('reminder issued a write')},ws,actor,{...created,kind:'reminder'}));
 });

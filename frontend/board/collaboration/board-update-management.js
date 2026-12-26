@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** M4 uses a single signed projection and explicit, replay-safe desired states. */
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
@@ -41,7 +42,7 @@ export async function manageBoardUpdate(api,boardId,itemId,entry,action,{body=nu
  if((action==='pin'||action==='bookmark')&&typeof desired!=='boolean')throw invalid();
  const content=draft?{version:1,document:draft.document}:null;
  const plain=action==='edit'?(draft?draft.plainText:String(body??'').trim()):null;
- if(action==='edit'&&(!plain||Array.from(plain).length>5000))throw invalid();
+ if(action==='edit'&&(!plain||Array.from(plain).length>BOARD_UPDATE_TEXT_LIMIT))throw invalid();
  const raw=await api.rpc('wm_board_update_manage_v1',{...scope(boardId,itemId),p_update_id:entry.id,p_action:action,
   p_expected_updated_at:entry.updatedAt??null,p_body:plain,p_rich_content:content,p_desired:desired},{retryUnauthorized:false});
  if(action==='delete'){

@@ -1,0 +1,5 @@
+# M10E — Post scheduled update immediately
+
+Signed Monday.com private QA verified a currently pending future update can be posted immediately from its Scheduled feed menu, rather than waiting for the next scheduled time. APSYNTRACRM uses a single signed Post update command, reusing the actual cron delivery transaction extracted into a private function. The exact installed dispatcher body is guarded before replacement; the existing cron signature, lock and bounded due scan remain unchanged. No new worker, timer, broad dispatch, permissions or operational-state changes. The action is available only for root posts, not reminders/replies. Existing schedule history keeps a delivered receipt and direct update link.
+
+One actor-scoped locked schedule, signed current edit access, exact revision and stable request identity; retry of confirmed delivered schedule returns the same receipt and does not insert again. A competing cron lock yields non-retry-triggering PT409. Existing delivery validation, media retention, mentions, audit, bounded failure attempts and transaction savepoint are preserved. No production activation before signed CI.

@@ -1574,11 +1574,29 @@ try{
    const thread=await loadRichReplyThread(owner,boardId,itemId,root.id),saved=thread.replies.find(r=>r.body==='Signed feed reply '+width+' '+theme);
    assert.equal(saved.attachments.length,1);
    assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+saved.attachments[0].storagePath,{token:signs.viewer.token,raw:true})),digest(replyBytes));
+   await card.getByRole('button',{name:'Mark read',exact:true}).click();
+   await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
+   await feed.getByRole('button',{name:'Undo last read'}).click();
+   await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
+   assert.equal(calls.filter(name=>name==='wm_board_update_feed_mark_v1').length,2);
    await feed.getByLabel('Filter by Board').selectOption(boardId);
    await card.waitFor();
-   await feed.getByRole('button',{name:'Mark all as read'}).click();
+   await feed.getByRole('button',{name:'Feed settings'}).click();
+   const caption=await card.locator('.bu-feed-location').innerText();
+   const boardName=caption.split(' / ')[0];
+   const boardPref=feed.getByRole('checkbox',{name:boardName,exact:true});
+   const subscribed=await boardPref.isChecked();
+   await feed.getByRole('button',{name:'Board actions for '+boardName,exact:true}).click();
+   await feed.getByRole('button',{name:'Mark all as read for '+boardName,exact:true}).click();
    await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    assert.equal(calls.filter(name=>name==='wm_board_feed_mark_all_v1').length,1);
+   assert.equal(await boardPref.isChecked(),subscribed);
+   assert.equal(calls.filter(name=>name==='wm_board_feed_subscription_v1').length,0);
+   await card.getByRole('button',{name:'Mark unread',exact:true}).click();
+   await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
+   await feed.getByRole('button',{name:'Mark all as read',exact:true}).click();
+   await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
+   assert.equal(calls.filter(name=>name==='wm_board_feed_mark_all_v1').length,2);
    await card.getByRole('button',{name:'Open update',exact:true}).click();
    await page.locator('.bu-mention-focus').getByText(label,{exact:true}).waitFor();
    assert.ok(await page.locator('.board-updates-drawer').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
@@ -2303,3 +2321,135 @@ try{
  const signed=await openSignedTeamBoard(pdfBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390,initialUpdateHash:'#/boards/'+boardId+'/items?updateItem='+itemId+'&update='+pdfRoot.updateId});
  try{const modal=signed.page.getByRole('dialog',{name:'File preview'});await modal.locator('.bu-file-thread.is-active').filter({hasText:'PDF QA root page two'}).waitFor();await modal.locator('canvas[data-rendered-page="2"]').waitFor({timeout:35000});assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_PDF_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
 }finally{await pdfBrowser.close();}
+
+{
+
+// M10E: verify the live-definition guarded migration in the disposable signed fixture.
+const m10eLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10e_rich.sql'));
+const m10eCandidate=await readFile(m10eLedger?'supabase/migrations/'+m10eLedger:'sql/candidates/cp-board-updates-10e-rich.sql','utf8');
+psql("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_constraint WHERE conrelid='public.work_board_item_updates'::regclass AND conname='work_board_item_updates_body_check') THEN ALTER TABLE public.work_board_item_updates ADD CONSTRAINT work_board_item_updates_body_check CHECK(char_length(btrim(body)) BETWEEN 1 AND 5000); END IF; END $$;");
+psql(m10eCandidate);
+await new Promise(resolve=>setTimeout(resolve,500));
+const m10eText='😀'.repeat(46000);
+const m10eDoc=text=>({type:'doc',content:[{type:'paragraph',content:[{type:'text',text,marks:[{type:'highlight',attrs:{color:'#ffcb00'}}]}]}]});
+const m10eDraft=text=>({version:1,document:m10eDoc(text),plainText:text});
+const m10eRoot=await postBoardUpdateRich(owner,lifecycleTarget,lifecycleItem,m10eDraft(m10eText));
+assert.equal(m10eRoot.body,m10eText);
+assert.deepEqual(m10eRoot.richContent.document,m10eDoc(m10eText));
+assert.deepEqual((await loadBoardUpdateRichHistory(viewer,lifecycleTarget,lifecycleItem)).updates.find(x=>x.id===m10eRoot.id).richContent,m10eRoot.richContent);
+await assert.rejects(owner.rpc('wm_board_item_rich_update_post_v1',{p_board_id:lifecycleTarget,p_item_id:lifecycleItem,p_body:m10eText+'😀',p_rich_content:{version:1,document:m10eDoc(m10eText+'😀')}}),e=>e.code==='22023');
+const invalidHighlight=m10eDoc('Unsafe highlight');
+invalidHighlight.content[0].content[0].marks[0].attrs.color='url(https://invalid.example)';
+await assert.rejects(owner.rpc('wm_board_item_rich_update_post_v1',{p_board_id:lifecycleTarget,p_item_id:lifecycleItem,p_body:'Unsafe highlight',p_rich_content:{version:1,document:invalidHighlight}}),e=>e.code==='22023');
+await assert.rejects(postBoardUpdateRich(viewer,lifecycleTarget,lifecycleItem,m10eDraft('Denied')),e=>e.code==='42501');
+const m10eReplyId=randomUUID(),m10eReply=await postRichReply(owner,lifecycleTarget,lifecycleItem,m10eRoot.id,m10eReplyId,'',m10eDraft(m10eText),[],[],[],signs.owner.id);
+assert.equal(m10eReply.reply.body,m10eText);
+assert.deepEqual((await loadRichReplyThread(viewer,lifecycleTarget,lifecycleItem,m10eRoot.id)).replies.find(x=>x.id===m10eReply.reply.id).richContent.document,m10eDoc(m10eText));
+assert.deepEqual(await postRichReply(owner,lifecycleTarget,lifecycleItem,m10eRoot.id,m10eReplyId,'',m10eDraft(m10eText),[],[],[],signs.owner.id),m10eReply);
+const m10eEdited=await manageBoardUpdate(owner,lifecycleTarget,lifecycleItem,m10eRoot,'edit',{draft:m10eDraft('B'.repeat(46000))});
+assert.equal(m10eEdited.body,'B'.repeat(46000));
+const m10eSchedule=await changeBoardSchedule(owner,workspaceId,signs.owner.id,'create',{id:randomUUID(),boardId:lifecycleTarget,itemId:lifecycleItem,kind:'post',targetUpdateId:null,body:m10eText,richContent:{version:1,document:m10eDoc(m10eText)},recipients:[],dueAt:new Date(Date.now()+3600000).toISOString()});
+assert.equal(m10eSchedule.body,m10eText);
+assert.deepEqual(m10eSchedule.richContent.document,m10eDoc(m10eText));
+await changeBoardSchedule(owner,workspaceId,signs.owner.id,'cancel',m10eSchedule);
+console.log('BOARD_M10E_RICH_SIGNED_SQL_PASS '+JSON.stringify({unicode46000:true,overLimitDenied:true,unsafeHighlightDenied:true,viewerDenied:true,oneReplyReplay:true,edit:true,schedule:true}));
+const m10eBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(m10eBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer'),body='M10E highlight '+width+' '+theme;
+   await drawer.getByRole('textbox',{name:'Write an update'}).fill(body);
+   await drawer.getByRole('button',{name:'Format update'}).click();
+   const editor=drawer.getByRole('textbox',{name:'Write a formatted update'});
+   await editor.waitFor();await editor.press('Control+a');
+   await drawer.getByRole('combobox',{name:'Text highlight'}).selectOption('#ffcb00');
+   await editor.locator('[data-bu-highlight="#ffcb00"]').waitFor();
+   let posts=0;page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_board_item_rich_update_post_v1'))posts++;});
+   await drawer.getByRole('button',{name:'Update',exact:true}).click();
+   await drawer.locator('.bu-card').filter({hasText:body}).locator('[data-bu-highlight="#ffcb00"]').waitFor();
+   assert.equal(posts,1);
+   const saved=(await loadBoardUpdateRichHistory(viewer,boardId,itemId)).updates.find(x=>x.body===body);
+   assert.deepEqual(saved.richContent.document.content[0].content[0].marks,[{type:'highlight',attrs:{color:'#ffcb00'}}]);
+   console.log('BOARD_M10E_RICH_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,highlightPersisted:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await m10eBrowser.close();}
+
+}
+
+{
+
+// M10E: immediate publication, scoped to exactly one future root schedule.
+const m10ePublishLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10e_publish.sql'));
+psql(await readFile(m10ePublishLedger?'supabase/migrations/'+m10ePublishLedger:'sql/candidates/cp-board-updates-10e-publish.sql','utf8'));
+await new Promise(resolve=>setTimeout(resolve,500));
+const {publishBoardSchedule}=await import('../frontend/board/collaboration/board-update-scheduling.js');
+const publish=(api,actor,entry)=>publishBoardSchedule(api,workspaceId,actor,entry);
+const m10eId=randomUUID(),m10eFile=await stageM7(m10eId,m7Text,'post-now-proof.txt','text/plain');
+const m10eReq={...m7Request,id:m10eId,body:'M10E post now exact',richContent:null,attachments:[m10eFile],dueAt:new Date(Date.now()+86400000).toISOString()};
+const m10eOriginal=await schedule(owner,signs.owner.id,'create',m10eReq);
+const m10eEdited=await schedule(owner,signs.owner.id,'edit',{...m10eOriginal,body:'M10E post now edited'});
+const m10eOther=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:'Unrelated due schedule'});
+psql("UPDATE private.wm_board_update_schedules_v1 SET due_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE id="+uuid(m10eOther.id)+";");
+await assert.rejects(publish(viewer,signs.viewer.id,m10eEdited),e=>e.code==='42501');
+await assert.rejects(publish(owner,signs.owner.id,m10eOriginal),e=>e.code==='PT409'&&e.status===409);
+await assert.rejects(publish(owner,signs.owner.id,{...m10eEdited,boardId:nativeBoard}),e=>e.code==='42501');
+const m10ePosted=await publish(owner,signs.owner.id,m10eEdited);
+assert.equal(m10ePosted.status,'delivered');assert.ok(Date.parse(m10ePosted.deliveredAt)<Date.parse(m10ePosted.dueAt));
+assert.deepEqual(await publish(owner,signs.owner.id,m10eEdited),m10ePosted);
+assert.equal(sqlValue("SELECT status FROM private.wm_board_update_schedules_v1 WHERE id="+uuid(m10eOther.id)+";"),'pending');
+psql("SELECT private.wm_board_updates_dispatch_due_v1(); SELECT private.wm_board_updates_dispatch_due_v1();");
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eId)+";")),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_events WHERE event_type='item.update_added' AND payload->>'schedule_id'="+quote(m10eId)+";")),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_files WHERE storage_path="+quote(m10eFile.storagePath)+";")),1);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+m10eFile.storagePath,{token:signs.viewer.token,raw:true})),m10eFile.sha256);
+assert.equal(sqlValue("SELECT has_function_privilege('anon','public.wm_board_update_schedule_publish_v1(uuid,uuid,uuid,uuid,bigint)','EXECUTE');"),'f');
+assert.equal(sqlValue("SELECT has_function_privilege('authenticated','private.wm_board_updates_deliver_locked_v1(private.wm_board_update_schedules_v1)','EXECUTE');"),'f');
+const m10eCancelled=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:'Cancelled before post'});
+await schedule(owner,signs.owner.id,'cancel',m10eCancelled);
+await assert.rejects(publish(owner,signs.owner.id,m10eCancelled),e=>e.code==='PT409');
+const m10eFailedId=randomUUID(),m10eBadFile=await stageM7(m10eFailedId,m7Text,'failure-proof.txt','text/plain');
+const m10eFailedRequest=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:m10eFailedId,attachments:[m10eBadFile],body:'Recover failed immediate delivery'});
+psql("UPDATE storage.objects SET metadata=jsonb_set(metadata,'{size}','0'::jsonb) WHERE bucket_id='work-board-files' AND name="+quote(m10eBadFile.storagePath)+";");
+const m10eFailed=await publish(owner,signs.owner.id,m10eFailedRequest);
+assert.equal(m10eFailed.status,'failed');
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eFailedId)+";")),0);
+const m10eRepaired=await schedule(owner,signs.owner.id,'edit',{...m10eFailed,attachments:[]});
+assert.equal((await publish(owner,signs.owner.id,m10eRepaired)).status,'delivered');
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eFailedId)+";")),1);
+const m10eRaced=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:'Concurrent delivery'});
+psql("UPDATE private.wm_board_update_schedules_v1 SET due_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE id="+uuid(m10eRaced.id)+";");
+const raceEntry=(await loadBoardSchedules(owner,workspaceId,signs.owner.id)).items.find(x=>x.id===m10eRaced.id);
+const {execFile}=await import('node:child_process');
+const raceCron=new Promise((resolve,reject)=>execFile('psql',['-X','-v','ON_ERROR_STOP=1',dbUrl,'-c','SELECT private.wm_board_updates_dispatch_due_v1()'],error=>error?reject(error):resolve()));
+const raceManual=publish(owner,signs.owner.id,raceEntry).catch(error=>{assert.equal(error.code,'PT409');});
+await Promise.all([raceCron,raceManual]);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eRaced.id)+";")),1);
+assert.equal((await publish(owner,signs.owner.id,raceEntry)).status,'delivered');
+console.log('BOARD_SCHEDULE_PUBLISH_SIGNED_PASS '+JSON.stringify({exactBytes:true,oneUpdate:true,oneAudit:true,replay:true,stale:true,unrelatedNotDispatched:true,cronIdempotent:true,viewerDenied:true}));
+const m10ePublishBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light'],[390,'dark']]){
+  const label='M10E post now '+width+' '+theme;
+  const created=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:label});
+  const signed=await openSignedTeamBoard(m10ePublishBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('.apsm-app-header [data-aps-board-update-feed]').click();
+   const feed=page.locator('.bu-feed-overlay');await feed.getByRole('button',{name:'Scheduled & reminders'}).click();
+   const row=feed.locator('.bu-schedule-list li').filter({hasText:label}).first();
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/wm_board_update_schedule_publish_v1'))calls.push(req.url());});
+   await row.getByRole('button',{name:'Post update',exact:true}).click();
+   await feed.getByText('Update posted.',{exact:true}).waitFor();
+   assert.equal(calls.length,1);
+   await row.getByRole('button',{name:'Open update',exact:true}).waitFor();
+   assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(created.id)+";")),1);
+   console.log('BOARD_SCHEDULE_PUBLISH_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,receipt:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await m10ePublishBrowser.close();}
+
+}

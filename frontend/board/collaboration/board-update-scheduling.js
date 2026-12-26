@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Signed schedules and workspace feed. Manila wall-clock time is explicit;
  * the database stores timestamptz and owns all delivery. No browser timer. */
 import {validUuid} from '../../data.js';
@@ -27,7 +28,7 @@ function scheduleRow(x,workspaceId,userId){
   ||!date(x.dueAt)||!(x.deliveredAt===null||date(x.deliveredAt))||!(x.readAt===null||date(x.readAt))
   ||!(x.postedUpdateId===null||validId(x.postedUpdateId))||!(x.failure===null||typeof x.failure==='string')
   ||typeof x.boardName!=='string'||typeof x.itemTitle!=='string'||!Array.isArray(x.recipients)||x.recipients.length>50||!x.recipients.every(validUuid)||new Set(x.recipients).size!==x.recipients.length
-  ||((x.kind==='post'||x.kind==='reply')&&((x.kind==='post'?x.targetUpdateId!==null:!validId(x.targetUpdateId))||typeof x.body!=='string'||!x.body.trim()||Array.from(x.body).length>5000))
+  ||((x.kind==='post'||x.kind==='reply')&&((x.kind==='post'?x.targetUpdateId!==null:!validId(x.targetUpdateId))||typeof x.body!=='string'||!x.body.trim()||Array.from(x.body).length>BOARD_UPDATE_TEXT_LIMIT))
   ||(x.kind==='reply'&&(!Array.isArray(x.teamIds)||x.teamIds.length>50||!x.teamIds.every(validUuid)||new Set(x.teamIds).size!==x.teamIds.length||!(x.postedReplyId===null||validUuid(x.postedReplyId))||((x.status==='delivered')!==!!x.postedReplyId)||x.status==='delivered'&&x.postedUpdateId!==x.targetUpdateId))
   ||(x.kind==='reminder'&&(!validId(x.targetUpdateId)||x.body!==null||x.richContent!==null||x.recipients.length))
   ||!(x.richContent===null||x.richContent?.version===1&&x.richContent?.document?.type==='doc'))throw invalid();
@@ -55,6 +56,7 @@ export async function changeBoardSchedule(api,workspaceId,userId,action,request)
  scope(workspaceId,userId);
  if(!['create','edit','cancel'].includes(action)||!validUuid(request.id)||!validUuid(request.boardId)||!validUuid(request.itemId)||!['post','reminder','reply'].includes(request.kind)
  ||(action!=='create'&&!validId(request.revision)))throw invalid();
+ if(action!=='cancel'&&request.kind!=='reminder'&&typeof request.body==='string'&&Array.from(request.body.trim()).length>BOARD_UPDATE_TEXT_LIMIT)throw invalid();
  const reply=request.kind==='reply',teamIds=reply?request.teamIds??[]:[];
  if(reply&&(!validId(request.targetUpdateId)||!Array.isArray(teamIds)||teamIds.length>50||!teamIds.every(validUuid)||new Set(teamIds).size!==teamIds.length))throw invalid();
  const media=reply?request.attachments??[]:request.attachments;
@@ -72,6 +74,19 @@ export async function changeBoardSchedule(api,workspaceId,userId,action,request)
   ||action!=='cancel'&&reply&&!equalJson([...result.teamIds].sort(),[...teamIds].sort())
   ||action!=='cancel'&&ordered!==undefined&&!equalJson(result.attachments?.map(({id,...file})=>file).sort((a,b)=>a.storagePath.localeCompare(b.storagePath)),ordered)
   ||action!=='cancel'&&(Date.parse(result.dueAt)!==Date.parse(request.dueAt)||result.body!==(request.body??null)||!equalJson(result.richContent,request.richContent??null)||!equalJson([...result.recipients].sort(),[...(request.recipients??[])].sort())))throw Error('Schedule receipt could not be confirmed.');
+ return result;
+}
+/** Immediate delivery uses the same locked dispatcher as cron, one signed command. */
+export async function publishBoardSchedule(api,workspaceId,userId,request){
+ scope(workspaceId,userId);
+ if(!validUuid(request.id)||!validUuid(request.boardId)||!validUuid(request.itemId)||request.kind!=='post'||!validId(request.revision))throw invalid();
+ const raw=await api.rpc('wm_board_update_schedule_publish_v1',{p_workspace_id:workspaceId,p_board_id:request.boardId,p_item_id:request.itemId,p_id:request.id,p_expected_revision:request.revision},{retryUnauthorized:false});
+ const result=scheduleRow(raw,workspaceId,userId);
+ const ordered=files=>(files??[]).map(({id,...file})=>file).sort((a,b)=>a.storagePath.localeCompare(b.storagePath));
+ if(result.id!==request.id||result.boardId!==request.boardId||result.itemId!==request.itemId||result.kind!=='post'||BigInt(result.revision)!==BigInt(request.revision)+1n
+  ||result.body!==request.body||!equalJson(result.richContent,request.richContent)||!equalJson([...result.recipients].sort(),[...request.recipients].sort())
+  ||Date.parse(result.dueAt)!==Date.parse(request.dueAt)||!equalJson(ordered(result.attachments),ordered(request.attachments))
+  ||!['pending','failed','delivered'].includes(result.status)||((result.status==='delivered')!==!!result.postedUpdateId)||((result.status==='delivered')!==!!result.deliveredAt))throw invalid();
  return result;
 }
 export async function pendingBoardScheduleFiles(api,boardId,itemId,id){
@@ -130,6 +145,7 @@ export function boardScheduleMediaCallbacks(api,auth,workspaceId,userId,current,
  return {
   current,mediaEnabled:true,loadRichEditor,prepareRichStyle,selectAttachments:selectBoardUpdateFiles,preview,cleanup,
   list:(before)=>current()?loadBoardSchedules(api,workspaceId,userId,boardId,itemId,before):Promise.reject(new ApiError('Board access changed.',403)),
+  publish:request=>current()?publishBoardSchedule(api,workspaceId,userId,request):Promise.reject(new ApiError('Board access changed.',403)),
   async change(action,request){
    await allowed(request.boardId,action==='cancel'||request.kind==='reminder'?'view':'edit');
    const newFiles=request.selectedFiles??[];

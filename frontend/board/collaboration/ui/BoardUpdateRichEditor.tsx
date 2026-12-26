@@ -5,7 +5,7 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Bold, Italic, Underline, Strikethrough, Heading2, List, ListOrdered, ListChecks, Quote, Code2, Link2, Minus, Undo2, Redo2, ImagePlus, Table2, Plus, MinusCircle, Trash2, type LucideIcon } from "lucide-react";
-import { BOARD_UPDATE_COLORS, BOARD_UPDATE_FONT_SIZES, BOARD_UPDATE_TABLE_LIMIT, normalizeBoardUpdateDocument, inlineImageKeys, type BoardUpdateDocument } from "./board-update-document";
+import { BOARD_UPDATE_COLORS, BOARD_UPDATE_HIGHLIGHTS, BOARD_UPDATE_FONT_SIZES, BOARD_UPDATE_TABLE_LIMIT, normalizeBoardUpdateDocument, inlineImageKeys, type BoardUpdateDocument } from "./board-update-document";
 
 import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
 import {boardUpdateTableExtensions,editUpdateTable,insertUpdateTable,selectedTableSize} from "./BoardUpdateTable";
@@ -15,6 +15,12 @@ const textColor = Mark.create({
   name: "textColor",
   addAttributes() { return { color: { default: null, renderHTML: attrs => ({ "data-bu-color": attrs.color }) } }; },
   parseHTML() { return [{ tag: "span[data-bu-color]", getAttrs: el => BOARD_UPDATE_COLORS.includes(el.getAttribute("data-bu-color") as typeof BOARD_UPDATE_COLORS[number]) ? { color: el.getAttribute("data-bu-color") } : false }]; },
+  renderHTML({ HTMLAttributes }) { return ["span", HTMLAttributes, 0]; }
+});
+const highlight = Mark.create({
+  name: "highlight",
+  addAttributes() { return { color: { default: null, renderHTML: attrs => ({ "data-bu-highlight": attrs.color }) } }; },
+  parseHTML() { return [{ tag: "span[data-bu-highlight]", getAttrs: el => BOARD_UPDATE_HIGHLIGHTS.includes(el.getAttribute("data-bu-highlight") as typeof BOARD_UPDATE_HIGHLIGHTS[number]) ? { color: el.getAttribute("data-bu-highlight") } : false }]; },
   renderHTML({ HTMLAttributes }) { return ["span", HTMLAttributes, 0]; }
 });
 const textSize = Mark.create({
@@ -54,6 +60,7 @@ export type BoardUpdateRichEditorProps = {
   disabled: boolean;
   autoFocus?: boolean;
   replyMode?: boolean;
+  textLimit?: number;
   onInsertImages?: (files:File[])=>InlineImageAttrs[];
   resolveInlineImage?:InlineImageResolver;
   onMentionTrigger?:()=>void;
@@ -63,7 +70,7 @@ export type BoardUpdateRichEditorProps = {
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 /** Mount only when the signed Updates drawer asks for its composer. */
-export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, onMentionTrigger, onChange, onRequestLink, onInsertImages, resolveInlineImage }: BoardUpdateRichEditorProps) {
+export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, textLimit, onMentionTrigger, onChange, onRequestLink, onInsertImages, resolveInlineImage }: BoardUpdateRichEditorProps) {
   const [tableOpen,setTableOpen]=useState(false);
   const [tableRows,setTableRows]=useState(2),[tableColumns,setTableColumns]=useState(2);
   const imageInput=useRef<HTMLInputElement>(null);
@@ -89,7 +96,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ document:false, heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: false } }),
-      TaskList, TaskItem.configure({ nested: true }), textColor, textSize, alignment, inline, ...boardUpdateTableExtensions
+      TaskList, TaskItem.configure({ nested: true }), textColor, highlight, textSize, alignment, inline, ...boardUpdateTableExtensions
     ],
     content: initialDocument ?? emptyDocument,
     editable: !disabled,
@@ -116,7 +123,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
     },
     onUpdate({ editor: current }) {
       if (!current.getText().trim()&&!inlineImageKeys(current.getJSON()).length) { onChange(null, ""); return; }
-      try { onChange(normalizeBoardUpdateDocument(current.getJSON()), ""); }
+      try { onChange(normalizeBoardUpdateDocument(current.getJSON(), textLimit), ""); }
       catch (error) { onChange(null, error instanceof Error ? error.message : "Invalid formatted update."); }
     }
   });
@@ -131,6 +138,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
       taskList: current.isActive("taskList"), blockquote: current.isActive("blockquote"),
       codeBlock: current.isActive("codeBlock"), link: current.isActive("link"),
       table: selectedTableSize(current),
+      highlight: current.getAttributes("highlight").color??"",
       fontSize: current.getAttributes("textSize").size??"",
       direction: current.getAttributes(current.isActive("heading")?"heading":"paragraph").direction??""
     } : null
@@ -174,6 +182,11 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
         if (color) chain().setMark("textColor", { color }).run();
         else chain().unsetMark("textColor").run();
       }}><option value="">Default</option>{BOARD_UPDATE_COLORS.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
+      {textLimit!==5000&&<label><span className="bu-tool-label">Highlight </span><select aria-label="Text highlight" disabled={disabled} value={String(active?.highlight??"")} onChange={event => {
+        const color = event.target.value;
+        if (color) chain().setMark("highlight", { color }).run();
+        else chain().unsetMark("highlight").run();
+      }}><option value="">None</option>{BOARD_UPDATE_HIGHLIGHTS.map(color => <option key={color} value={color} data-bu-highlight={color}>{color}</option>)}</select></label>}
       <label><span className="bu-tool-label">Align </span><select aria-label="Text alignment" disabled={disabled} defaultValue="left" onChange={event => {
         const textAlign = event.target.value === "left" ? null : event.target.value;
         chain().updateAttributes("paragraph", { textAlign }).updateAttributes("heading", { textAlign }).run();

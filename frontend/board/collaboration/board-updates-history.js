@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Bounded, signed Board update counts and cursor history. */
 import {loadRevision142Updates,postRevision142Update} from "./revision142-updates.js";
 export {postRevision142Update};
@@ -6,7 +7,7 @@ import {validUuid} from '../../data.js';
 const MAX=50;
 function scope(boardId,itemId){if(!validUuid(boardId)||!validUuid(itemId))throw new ApiError('Invalid item update scope.',400);}
 function normalizeRow(row,boardId,itemId){
- if(row?.boardId!==boardId||row?.itemId!==itemId||typeof row.id!=='string'||!/^[1-9][0-9]{0,18}$/.test(row.id)||!validUuid(row.authorId)||typeof row.body!=='string'||!row.body.trim()||Array.from(row.body).length>5000||typeof row.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt)))throw new ApiError('Invalid signed update receipt.',409);
+ if(row?.boardId!==boardId||row?.itemId!==itemId||typeof row.id!=='string'||!/^[1-9][0-9]{0,18}$/.test(row.id)||!validUuid(row.authorId)||typeof row.body!=='string'||!row.body.trim()||Array.from(row.body).length>BOARD_UPDATE_TEXT_LIMIT||typeof row.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt)))throw new ApiError('Invalid signed update receipt.',409);
  return {id:row.id,body:row.body,createdAt:row.createdAt,authorId:row.authorId};
 }
 const validCount=value=>typeof value==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(value);

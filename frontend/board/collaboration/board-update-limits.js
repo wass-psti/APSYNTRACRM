@@ -1,0 +1,2 @@
+export const BOARD_UPDATE_TEXT_LIMIT = 46000;
+export const BOARD_UPDATE_RICH_BYTES = 300000;

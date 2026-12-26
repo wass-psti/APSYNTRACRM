@@ -312,6 +312,7 @@
       "path": "frontend/board/collaboration/revision142-updates.js",
       "source": "frontend/board/collaboration/revision142-updates.js",
       "sha256": "82c32f1f44562abd7659e6e8685c89e63752563d18de46a794d20a8569c9004a",
+      "runtimeSha256": "b557ea73b69d40238fcae26f13175e6871e47662e91c7e342e09d7a369e311e1",
       "status": "imported candidate module"
     },
     {

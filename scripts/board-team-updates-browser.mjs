@@ -552,8 +552,9 @@ try{
   const feed=page.locator('.bu-feed-overlay');await feed.getByRole('heading',{name:'Update Feed'}).waitFor();
   const card=feed.locator('.bu-workspace-feed-card').first();await card.getByRole('button',{name:'Mark read',exact:true}).click();
   await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
-  await card.getByRole('button',{name:'Mark unread',exact:true}).click();
+  await feed.getByRole('button',{name:'Undo last read'}).click();
   await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
+  assert.equal(await feed.getByRole('button',{name:'Undo last read'}).count(),0);
   await feed.getByRole('button',{name:'Feed settings'}).click();
   await feed.getByRole('checkbox',{name:'Fixture board'}).uncheck();
   await feed.getByRole('button',{name:'Subscribed',exact:true}).click();
@@ -561,7 +562,14 @@ try{
   await feed.getByRole('checkbox',{name:'Fixture board'}).check();
   await feed.locator('.bu-workspace-feed-card').first().waitFor();
   await feed.getByRole('button',{name:'All updates',exact:true}).click();
-  await feed.getByRole('button',{name:'Mark all as read'}).click();
+  await feed.getByRole('button',{name:'Board actions for Fixture board'}).click();
+  await feed.getByRole('button',{name:'Mark all as read for Fixture board'}).click();
+  await feed.getByLabel('0 unread updates',{exact:true}).waitFor();
+  assert.equal(await feed.getByRole('checkbox',{name:'Fixture board'}).isChecked(),true);
+  assert.ok(await feed.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await feed.locator('.bu-workspace-feed-card').first().getByRole('button',{name:'Mark unread',exact:true}).click();
+  await feed.getByLabel('1 unread updates',{exact:true}).waitFor();
+  await feed.getByRole('button',{name:'Mark all as read',exact:true}).click();
   await feed.getByLabel('0 unread updates',{exact:true}).waitFor();
   await feed.getByRole('button',{name:'Close Update Feed'}).click();
   console.log('BOARD_FEED_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,subscription:true,batchRead:true}));
