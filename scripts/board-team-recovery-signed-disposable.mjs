@@ -2221,3 +2221,73 @@ try{
  const signed=await openSignedTeamBoard(pdfBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390,initialUpdateHash:'#/boards/'+boardId+'/items?updateItem='+itemId+'&update='+pdfRoot.updateId});
  try{const modal=signed.page.getByRole('dialog',{name:'File preview'});await modal.locator('.bu-file-thread.is-active').filter({hasText:'PDF QA root page two'}).waitFor();await modal.locator('canvas[data-rendered-page="2"]').waitFor({timeout:35000});assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_PDF_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
 }finally{await pdfBrowser.close();}
+
+// M10E: immediate publication, scoped to exactly one future root schedule.
+const m10ePublishLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10e_publish.sql'));
+psql(await readFile(m10ePublishLedger?'supabase/migrations/'+m10ePublishLedger:'sql/candidates/cp-board-updates-10e-publish.sql','utf8'));
+await new Promise(resolve=>setTimeout(resolve,500));
+const {publishBoardSchedule}=await import('../frontend/board/collaboration/board-update-scheduling.js');
+const publish=(api,actor,entry)=>publishBoardSchedule(api,workspaceId,actor,entry);
+const m10eId=randomUUID(),m10eFile=await stageM7(m10eId,m7Text,'post-now-proof.txt','text/plain');
+const m10eReq={...m7Request,id:m10eId,body:'M10E post now exact',richContent:null,attachments:[m10eFile],dueAt:new Date(Date.now()+86400000).toISOString()};
+const m10eOriginal=await schedule(owner,signs.owner.id,'create',m10eReq);
+const m10eEdited=await schedule(owner,signs.owner.id,'edit',{...m10eOriginal,body:'M10E post now edited'});
+const m10eOther=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:'Unrelated due schedule'});
+psql("UPDATE private.wm_board_update_schedules_v1 SET due_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE id="+uuid(m10eOther.id)+";");
+await assert.rejects(publish(viewer,signs.viewer.id,m10eEdited),e=>e.code==='42501');
+await assert.rejects(publish(owner,signs.owner.id,m10eOriginal),e=>e.code==='PT409'&&e.status===409);
+await assert.rejects(publish(owner,signs.owner.id,{...m10eEdited,boardId:nativeBoard}),e=>e.code==='42501');
+const m10ePosted=await publish(owner,signs.owner.id,m10eEdited);
+assert.equal(m10ePosted.status,'delivered');assert.ok(Date.parse(m10ePosted.deliveredAt)<Date.parse(m10ePosted.dueAt));
+assert.deepEqual(await publish(owner,signs.owner.id,m10eEdited),m10ePosted);
+assert.equal(sqlValue("SELECT status FROM private.wm_board_update_schedules_v1 WHERE id="+uuid(m10eOther.id)+";"),'pending');
+psql("SELECT private.wm_board_updates_dispatch_due_v1(); SELECT private.wm_board_updates_dispatch_due_v1();");
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eId)+";")),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_events WHERE event_type='item.update_added' AND payload->>'schedule_id'="+quote(m10eId)+";")),1);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_files WHERE storage_path="+quote(m10eFile.storagePath)+";")),1);
+assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+m10eFile.storagePath,{token:signs.viewer.token,raw:true})),m10eFile.sha256);
+assert.equal(sqlValue("SELECT has_function_privilege('anon','public.wm_board_update_schedule_publish_v1(uuid,uuid,uuid,uuid,bigint)','EXECUTE');"),'f');
+assert.equal(sqlValue("SELECT has_function_privilege('authenticated','private.wm_board_updates_deliver_locked_v1(private.wm_board_update_schedules_v1)','EXECUTE');"),'f');
+const m10eCancelled=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:'Cancelled before post'});
+await schedule(owner,signs.owner.id,'cancel',m10eCancelled);
+await assert.rejects(publish(owner,signs.owner.id,m10eCancelled),e=>e.code==='PT409');
+const m10eFailedId=randomUUID(),m10eBadFile=await stageM7(m10eFailedId,m7Text,'failure-proof.txt','text/plain');
+const m10eFailedRequest=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:m10eFailedId,attachments:[m10eBadFile],body:'Recover failed immediate delivery'});
+psql("UPDATE storage.objects SET metadata=jsonb_set(metadata,'{size}','0'::jsonb) WHERE bucket_id='work-board-files' AND name="+quote(m10eBadFile.storagePath)+";");
+const m10eFailed=await publish(owner,signs.owner.id,m10eFailedRequest);
+assert.equal(m10eFailed.status,'failed');
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eFailedId)+";")),0);
+const m10eRepaired=await schedule(owner,signs.owner.id,'edit',{...m10eFailed,attachments:[]});
+assert.equal((await publish(owner,signs.owner.id,m10eRepaired)).status,'delivered');
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eFailedId)+";")),1);
+const m10eRaced=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:'Concurrent delivery'});
+psql("UPDATE private.wm_board_update_schedules_v1 SET due_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE id="+uuid(m10eRaced.id)+";");
+const raceEntry=(await loadBoardSchedules(owner,workspaceId,signs.owner.id)).items.find(x=>x.id===m10eRaced.id);
+const {execFile}=await import('node:child_process');
+const raceCron=new Promise((resolve,reject)=>execFile('psql',['-X','-v','ON_ERROR_STOP=1',dbUrl,'-c','SELECT private.wm_board_updates_dispatch_due_v1()'],error=>error?reject(error):resolve()));
+const raceManual=publish(owner,signs.owner.id,raceEntry).catch(error=>{assert.equal(error.code,'PT409');});
+await Promise.all([raceCron,raceManual]);
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eRaced.id)+";")),1);
+assert.equal((await publish(owner,signs.owner.id,raceEntry)).status,'delivered');
+console.log('BOARD_SCHEDULE_PUBLISH_SIGNED_PASS '+JSON.stringify({exactBytes:true,oneUpdate:true,oneAudit:true,replay:true,stale:true,unrelatedNotDispatched:true,cronIdempotent:true,viewerDenied:true}));
+const m10ePublishBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light'],[390,'dark']]){
+  const label='M10E post now '+width+' '+theme;
+  const created=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:label});
+  const signed=await openSignedTeamBoard(m10ePublishBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator(width===1440?'.aps-monday-top-tools [data-aps-board-update-feed]':'.apsm-app-header [data-aps-board-update-feed]').click();
+   const feed=page.locator('.bu-feed-overlay');await feed.getByRole('button',{name:'Scheduled & reminders'}).click();
+   const row=feed.locator('.bu-schedule-list li').filter({hasText:label}).first();
+   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/wm_board_update_schedule_publish_v1'))calls.push(req.url());});
+   await row.getByRole('button',{name:'Post update',exact:true}).click();
+   await feed.getByText('Update posted.',{exact:true}).waitFor();
+   assert.equal(calls.length,1);
+   await row.getByRole('button',{name:'Open update',exact:true}).waitFor();
+   assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(created.id)+";")),1);
+   console.log('BOARD_SCHEDULE_PUBLISH_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,receipt:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await m10ePublishBrowser.close();}

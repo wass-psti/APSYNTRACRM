@@ -74,6 +74,19 @@ export async function changeBoardSchedule(api,workspaceId,userId,action,request)
   ||action!=='cancel'&&(Date.parse(result.dueAt)!==Date.parse(request.dueAt)||result.body!==(request.body??null)||!equalJson(result.richContent,request.richContent??null)||!equalJson([...result.recipients].sort(),[...(request.recipients??[])].sort())))throw Error('Schedule receipt could not be confirmed.');
  return result;
 }
+/** Immediate delivery uses the same locked dispatcher as cron, one signed command. */
+export async function publishBoardSchedule(api,workspaceId,userId,request){
+ scope(workspaceId,userId);
+ if(!validUuid(request.id)||!validUuid(request.boardId)||!validUuid(request.itemId)||request.kind!=='post'||!validId(request.revision))throw invalid();
+ const raw=await api.rpc('wm_board_update_schedule_publish_v1',{p_workspace_id:workspaceId,p_board_id:request.boardId,p_item_id:request.itemId,p_id:request.id,p_expected_revision:request.revision},{retryUnauthorized:false});
+ const result=scheduleRow(raw,workspaceId,userId);
+ const ordered=files=>(files??[]).map(({id,...file})=>file).sort((a,b)=>a.storagePath.localeCompare(b.storagePath));
+ if(result.id!==request.id||result.boardId!==request.boardId||result.itemId!==request.itemId||result.kind!=='post'||BigInt(result.revision)!==BigInt(request.revision)+1n
+  ||result.body!==request.body||!equalJson(result.richContent,request.richContent)||!equalJson([...result.recipients].sort(),[...request.recipients].sort())
+  ||Date.parse(result.dueAt)!==Date.parse(request.dueAt)||!equalJson(ordered(result.attachments),ordered(request.attachments))
+  ||!['pending','failed','delivered'].includes(result.status)||((result.status==='delivered')!==!!result.postedUpdateId)||((result.status==='delivered')!==!!result.deliveredAt))throw invalid();
+ return result;
+}
 export async function pendingBoardScheduleFiles(api,boardId,itemId,id){
  if(![boardId,itemId,id].every(validUuid))throw invalid();
  const paths=await api.rpc('wm_board_schedule_pending_files_v1',{p_board_id:boardId,p_item_id:itemId,p_request_id:id},{retryUnauthorized:false});
@@ -130,6 +143,7 @@ export function boardScheduleMediaCallbacks(api,auth,workspaceId,userId,current,
  return {
   current,mediaEnabled:true,loadRichEditor,prepareRichStyle,selectAttachments:selectBoardUpdateFiles,preview,cleanup,
   list:(before)=>current()?loadBoardSchedules(api,workspaceId,userId,boardId,itemId,before):Promise.reject(new ApiError('Board access changed.',403)),
+  publish:request=>current()?publishBoardSchedule(api,workspaceId,userId,request):Promise.reject(new ApiError('Board access changed.',403)),
   async change(action,request){
    await allowed(request.boardId,action==='cancel'||request.kind==='reminder'?'view':'edit');
    const newFiles=request.selectedFiles??[];
