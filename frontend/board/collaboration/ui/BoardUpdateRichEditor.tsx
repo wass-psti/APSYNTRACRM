@@ -182,11 +182,11 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
         if (color) chain().setMark("textColor", { color }).run();
         else chain().unsetMark("textColor").run();
       }}><option value="">Default</option>{BOARD_UPDATE_COLORS.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
-      <label><span className="bu-tool-label">Highlight </span><select aria-label="Text highlight" disabled={disabled} value={String(active?.highlight??"")} onChange={event => {
+      {textLimit!==5000&&<label><span className="bu-tool-label">Highlight </span><select aria-label="Text highlight" disabled={disabled} value={String(active?.highlight??"")} onChange={event => {
         const color = event.target.value;
         if (color) chain().setMark("highlight", { color }).run();
         else chain().unsetMark("highlight").run();
-      }}><option value="">None</option>{BOARD_UPDATE_HIGHLIGHTS.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
+      }}><option value="">None</option>{BOARD_UPDATE_HIGHLIGHTS.map(color => <option key={color} value={color} data-bu-highlight={color}>{color}</option>)}</select></label>}
       <label><span className="bu-tool-label">Align </span><select aria-label="Text alignment" disabled={disabled} defaultValue="left" onChange={event => {
         const textAlign = event.target.value === "left" ? null : event.target.value;
         chain().updateAttributes("paragraph", { textAlign }).updateAttributes("heading", { textAlign }).run();

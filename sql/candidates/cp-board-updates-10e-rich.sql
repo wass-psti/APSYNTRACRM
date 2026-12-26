@@ -27,7 +27,7 @@ BEGIN
      IF NOT private.wm_board_update_rich_keys_v1(mark->'attrs',ARRAY['color']) OR jsonb_typeof(mark->'attrs'->'color') IS DISTINCT FROM 'string' OR mark->'attrs'->>'color' NOT IN ('#000000','#ffffff','#11dd80','#00c875','#00a359','#207245','#ff642e','#ff7575','#f65f7c','#f74875','#df2f4a','#ff3e59','#fb275d','#ff007f','#ff5ac4','#f279f2','#9d50dd','#893dc5','#784bd1','#595ad4','#597bfc','#579bfc','#2ea2e9','#00cff4','#00a9ff','#0085ff','#0071d9','#2a5699','#575c96','#5d6387','#757575','#9699a6','#d8d8d8','#ffcb00','#fcb800','#e4901c','#fdab3d','#cab641') THEN RAISE EXCEPTION 'Invalid highlight color' USING ERRCODE='22023'; END IF;
     ELSIF mark_type='textSize' THEN$palette$);
   ELSE
-   updated:=replace(replace(source,'5000','46000'),'octet_length(p_content::text)>90000','octet_length(p_content::text)>300000');
+   updated:=replace(regexp_replace(source,'(?<![0-9])5000(?![0-9])','46000','g'),'octet_length(p_content::text)>90000','octet_length(p_content::text)>300000');
   END IF;
   IF md5(updated)<>row.new_hash THEN RAISE EXCEPTION 'Unexpected M10E transform: %',row.signature; END IF;
   EXECUTE updated;

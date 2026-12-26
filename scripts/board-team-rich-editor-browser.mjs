@@ -35,6 +35,11 @@ try{
    await page.locator('#preview [data-bu-color=blue]').waitFor();
    const color=await page.locator('#preview [data-bu-color=blue]').evaluate(el=>getComputedStyle(el).color);
    assert.equal(color,theme==='dark'?'rgb(139, 175, 255)':'rgb(50, 107, 201)');
+   await page.getByRole('combobox',{name:'Text highlight'}).selectOption('#ffcb00');
+   await page.locator('#preview [data-bu-highlight="#ffcb00"]').waitFor();
+   assert.equal(await page.locator('#preview [data-bu-highlight="#ffcb00"]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 203, 0)');
+   await page.getByRole('combobox',{name:'Text highlight'}).selectOption('');
+   await page.waitForFunction(()=>!document.querySelector('#preview [data-bu-highlight]'));
    const draft=JSON.parse(await page.locator('#draft').innerText());
    assert.equal(draft.plainText,'Literal <script> content');
    await editor.press('End');
