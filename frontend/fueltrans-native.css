@@ -1,10 +1,10 @@
 @media print{
- body:has(#fueltrans-native-host) .sidebar,
- body:has(#fueltrans-native-host) .topbar,
- body:has(#fueltrans-native-host) .page-head,
- body:has(#fueltrans-native-host) .board-draggable-tabs{display:none!important}
- body:has(#fueltrans-native-host) .workspace{display:block!important}
- body:has(#fueltrans-native-host) .main{margin:0!important;padding:0!important}
+ body:is([data-aps-style-fueltrans],#fueltrans-native-host) .sidebar,
+ body:is([data-aps-style-fueltrans],#fueltrans-native-host) .topbar,
+ body:is([data-aps-style-fueltrans],#fueltrans-native-host) .page-head,
+ body:is([data-aps-style-fueltrans],#fueltrans-native-host) .board-draggable-tabs{display:none!important}
+ body:is([data-aps-style-fueltrans],#fueltrans-native-host) .workspace{display:block!important}
+ body:is([data-aps-style-fueltrans],#fueltrans-native-host) .main{margin:0!important;padding:0!important}
 }
 /* CP-FT-UI-26: the portal "hugs" all space left by the CRM sidebar (expanded or
    compact). The CRM grid already resizes .main; remove the page gutters and

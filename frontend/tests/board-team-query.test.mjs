@@ -80,7 +80,8 @@ test('search limits temporary group headings and counts before rendering',()=>{
  assert.equal(query.filter(fixture.items,'record',' '),fixture.items);
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/rows:\[\.\.\.groupedItems.values\(\)\].flat\(\).concat\(ungroupedItems\)/);
- assert.match(app,/if\(enhancedBoardSearch\(\)\)\{const caret=event.target.selectionStart;render\(\);restoreBoardSearch/);
+ assert.match(app,/if\(enhancedBoardSearch\(\)\)\{scheduleBoardSearchProjection\(event.target/);
+ assert.match(app,/const caret=input.selectionStart;\s*render\(\);restoreBoardSearch\(\{caret\}\)/);
 });
 
 test('ordinary Board uses the ZIP toolbar renderers and delegates interactive controls',()=>{

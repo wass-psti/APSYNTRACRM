@@ -60,6 +60,10 @@ on:
       - 'sql/tests/board-team-rich-updates-disposable.sql'
       - 'scripts/build-board-update-rich-host.mjs'
       - 'scripts/board-inline-autosave-browser.mjs'
+      - 'scripts/board-interaction-performance-browser.mjs'
+      - 'frontend/tests/board-interaction-performance.test.mjs'
+      - 'frontend/presentation-scope.js'
+      - 'frontend/board-navigation-sections.js'
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
       - 'frontend/board/presentation/presentation.js'
@@ -134,6 +138,10 @@ on:
       - 'sql/tests/board-team-rich-updates-disposable.sql'
       - 'scripts/build-board-update-rich-host.mjs'
       - 'scripts/board-inline-autosave-browser.mjs'
+      - 'scripts/board-interaction-performance-browser.mjs'
+      - 'frontend/tests/board-interaction-performance.test.mjs'
+      - 'frontend/presentation-scope.js'
+      - 'frontend/board-navigation-sections.js'
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
       - 'frontend/board/presentation/presentation.js'
@@ -181,6 +189,8 @@ jobs:
           node scripts/board-team-options-recovery-browser.mjs
           npm run build:board-inline-react
           node scripts/board-inline-autosave-browser.mjs
+          node --test frontend/tests/board-interaction-performance.test.mjs
+          node scripts/board-interaction-performance-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/board-team-updates-browser.mjs
           node --experimental-strip-types --test frontend/tests/board-team-rich-document.test.mjs frontend/tests/board-team-rich-service.test.mjs frontend/tests/board-team-update-table.test.mjs
           node scripts/board-team-rich-editor-browser.mjs

@@ -1,3 +1,4 @@
+import {startPresentationScopes} from './presentation-scope.js';
 import {parseBoardUpdateLink,boardUpdateLinkHash} from './board/collaboration/board-update-link.js';
 import {renderGroupMenu} from './board/presentation/group-menu.js';
 const pinnedGroupCounts=new Set();
@@ -229,7 +230,7 @@ import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
 import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
 import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
 import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
-import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-fullcell-01';
+import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,createBoardCellValueIndex,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-fullcell-01';
 import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
 import {probeBulk02SignedSession} from './board/acceptance/bulk02-signed-acceptance.js';
 import {createItemOnlyBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js';
@@ -2776,7 +2777,7 @@ function boardUpdateIsRecent(latest,now=Date.now()){
 function boardUpdateRecent(detail,itemId){
  return boardUpdateIsRecent(boardUpdateCountRecord(detail)?.latestCreatedAt.get(itemId));
 }
-function rememberBoardUpdateCount(detail,itemId,count,latest){
+function rememberBoardUpdateCount(detail,itemId,count,latest,visibleBadges=null){
  const record=boardUpdateCountRecord(detail);
  if(!record||typeof count!=='string'||!/^(?:[0-9]{1,19}\+?|)$/.test(count))return;
  record.versions.set(itemId,(record.versions.get(itemId)||0)+1);
@@ -2784,9 +2785,11 @@ function rememberBoardUpdateCount(detail,itemId,count,latest){
  if(latest!==undefined)record.latestCreatedAt.set(itemId,latest);
  if(count==='0')record.latestCreatedAt.delete(itemId);
  if(state.board!==detail)return;
- for(const badge of root.querySelectorAll('[data-board-update-count="'+CSS.escape(itemId)+'"]')){
-  badge.textContent=boardUpdateBadgeLabel(count);
-  badge.hidden=!count||count==='0';
+ const badges=visibleBadges?(visibleBadges.get(itemId)||[]):root.querySelectorAll('[data-board-update-count="'+CSS.escape(itemId)+'"]');
+ for(const badge of badges){
+  const label=boardUpdateBadgeLabel(count),hidden=!count||count==='0';
+  if(badge.textContent!==label)badge.textContent=label;
+  if(badge.hidden!==hidden)badge.hidden=hidden;
   badge.closest('button')?.classList.toggle('bu-recent',boardUpdateRecent(detail,itemId));
   if(count){
    badge.setAttribute('aria-label',count+' updates');
@@ -2813,20 +2816,34 @@ function mountBoardUpdateCounts(){
   void import('./board/collaboration/board-updates-history.js').then(service=>service.loadBoardUpdateCountSnapshot(db,detail.board.id,batch))
    .then(({counts,latestCreatedAt})=>{
     if(state.board!==detail||boardUpdatesIdentity(detail)!==record.identity)return;
+    const visibleBadges=new Map();
+    for(const badge of root.querySelectorAll('[data-board-update-count]')){
+     const id=badge.dataset.boardUpdateCount;
+     if(!visibleBadges.has(id))visibleBadges.set(id,[]);
+     visibleBadges.get(id).push(badge);
+    }
     batch.forEach((id,index)=>{
      // A newer signed drawer result must not be overwritten by a late batch.
-     if((record.versions.get(id)||0)===versions[index])rememberBoardUpdateCount(detail,id,counts.get(id),latestCreatedAt.get(id));
+     if((record.versions.get(id)||0)===versions[index])rememberBoardUpdateCount(detail,id,counts.get(id),latestCreatedAt.get(id),visibleBadges);
     });
    }).catch(()=>{/* Unknown is not zero. Next signed Board snapshot retries. */});
  }
 }
-function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle='Record',detail=state.board,columnLabels={},primaryEditable=false,searchText=null){
+function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle='Record',detail=state.board,columnLabels={},primaryEditable=false,searchText=null,renderValues=createBoardCellValueIndex(detail)){
  const minimal=isItemOnlyBoard(detail,state.boardUi);
  const descriptions=currentTeamColumnDescriptions(detail);
  const columns=genericBoardColumns(detail,{primaryTitle,columnLabels,minimal,
   hiddenVirtual:state.boardUi?.hiddenVirtual}).map(col=>col.key.startsWith('col:')&&descriptions?.[col.key.slice(4)]?{...col,description:descriptions[col.key.slice(4)]}:col);
  const writable=canManuallyEditBoard(detail?.board,allowEdit);
  const teamDesign=usesTeamBoardDesign(detail?.board,state.tab);
+ const customColumns=columns.filter(c=>c.key.startsWith('col:')).map(column=>({column,def:cellColumn(detail,column.key)}));
+ // The ordinal key includes every loaded item ID. Compute it once, not once
+ // for every generated Item ID cell in the group.
+ const itemOrdinals=teamDesign&&customColumns.some(({def})=>isItemId(def))?currentTeamItemOrdinals(detail):null;
+ const editableStatusKeys=columns.filter(c=>{
+  const def=cellColumn(detail,c.key);
+  return def?.data_type==='status'&&(!def.virtual||canBulkEditBoard(detail?.board));
+ }).map(c=>c.key);
  const rows=items.map(item=>{
   const editable=writable&&!item.archived_at,cell={};
   const updateCount=teamDesign?boardUpdateCount(detail,item.id):'';
@@ -2841,11 +2858,10 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   cell.status=display('status','<span class="status '+statusClass(item.status)+'">'+e(item.status||'Planned')+'</span>');
   cell.owner=display('owner',boardReadableCell(item.assignee_id,{data_type:'people'},detail));
   cell.due=display('due',boardReadableCell(item.due_date,{data_type:'date'},detail));
-  for(const column of columns.filter(c=>c.key.startsWith('col:'))){
-   const def=cellColumn(detail,column.key);
-   const value=expectedCellValue(detail,item,column.key);
+  for(const {column,def} of customColumns){
+   const value=expectedCellValue(detail,item,column.key,renderValues);
    if(teamDesign&&isItemId(def)){
-    const label=formatItemId(value,itemIdSettings(def),currentTeamItemOrdinals(detail)?.get(item.id+'|'+def.id));
+    const label=formatItemId(value,itemIdSettings(def),itemOrdinals?.get(item.id+'|'+def.id));
     cell[column.key]=label?'<button type="button" class="board-inline-cell" data-action="team-item-id-copy" data-id="'+e(item.id)+'" data-key="'+e(column.key)+'" title="Copy generated item ID">'+e(label)+'</button>':'<span class="muted">—</span>';
     continue;
    }
@@ -2858,10 +2874,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   }
   cell.actions=editable?'<button class="icon-button" data-action="edit-item" data-id="'+
    e(item.id)+'" title="Edit item name inline">✎ Edit</button>':'';
-  const statusKeys=editable?columns.filter(c=>{
-   const def=cellColumn(detail,c.key);
-   return def?.data_type==='status'&&(!def.virtual||canBulkEditBoard(detail?.board));
-  }).map(c=>c.key):[];
+  const statusKeys=editable?editableStatusKeys:[];
   return {itemId:item.archived_at?null:item.id,search:searchText?searchText(item):String(item.title||'').toLowerCase(),
    cells:cell,statusKeys};
  });
@@ -4073,6 +4086,7 @@ function boardPage(){
  // One render-local value index for all application-managed board groups.
  const preparedGrid=moduleKey&&state.tab==='items'?
   prepareBoardGrid(state.board,{primaryTitle,columnLabels,allowCustom}):null;
+ const renderValues=!moduleKey&&state.tab==='items'?createBoardCellValueIndex(state.board):null;
 
  const boardToolbarIcon=(kind)=>({
   plus:'<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4.25v11.5M4.25 10h11.5"/></svg>',
@@ -4169,7 +4183,7 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
  ${projectedGroups!==null?(projectedGroups.length?projectedGroups.map(group=>
    '<div class="group-heading"><h3>'+e(group.title)+'</h3><small>'+group.rows.length+
    ' loaded</small></div>'+groupRows(group.rows,false,layout,group.id,primaryTitle,
-    state.board,columnLabels,false,queryText)).join(''):'<p role="status">No loaded items match these filters.</p>'):` ${noSearchResults?'<p role="status">No loaded items match these filters.</p>':displayGroups.length?displayGroups.map(g=>`${groupHeading(g,groupedItems.get(g.id)?.length||0,{columns,layout,items:groupedItems.get(g.id)||[]})}
+    state.board,columnLabels,false,queryText,renderValues)).join(''):'<p role="status">No loaded items match these filters.</p>'):` ${noSearchResults?'<p role="status">No loaded items match these filters.</p>':displayGroups.length?displayGroups.map(g=>`${groupHeading(g,groupedItems.get(g.id)?.length||0,{columns,layout,items:groupedItems.get(g.id)||[]})}
  ${boardGroupCollapsed(g.id,groupedItems.get(g.id)?.length||0)?'':(moduleKey==='timetracker'&&String(g.title||'').trim().toLowerCase()==='main group'?
   renderTimeTrackerMainGroup({groupId:g.id,groupItems:groupedItems.get(g.id)||[],
    boardColumns:state.board.columns||[],boardValues:state.board.values||[],
@@ -4180,9 +4194,9 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
   moduleByBoardName(b.name)?boardGrid(state.board,{groupId:g.id,groupItems:groupedItems.get(g.id)||[],layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable,footer:renderGroupAddRow({groupId:g.id,domain:true}),summaries:{record:Number.isSafeInteger(g.total_item_count)?
     (groupedItems.get(g.id).length+' loaded / '+g.total_item_count+' total'+
      (g.archived_item_count>0?' · '+g.active_item_count+' active · '+g.archived_item_count+' archived':'')):
-    groupedItems.get(g.id).length+(state.board.pagination?.has_more?' loaded':' records')}}):groupRows(groupedItems.get(g.id)||[],state.edit,layout,g.id,primaryTitle,state.board,columnLabels,primaryEditable,queryText))}`).join(''):
+    groupedItems.get(g.id).length+(state.board.pagination?.has_more?' loaded':' records')}}):groupRows(groupedItems.get(g.id)||[],state.edit,layout,g.id,primaryTitle,state.board,columnLabels,primaryEditable,queryText,renderValues))}`).join(''):
  `<div class="panel">${empty('Your board is ready','Create a group to start adding and organizing items.',state.edit?'<button class="primary" data-action="new-group">＋ Add your first group</button>':'')}</div>`}
- ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable,queryText)}`:''}`}${state.tab==='items'&&state.edit?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">'+essentialIcon('plus',16)+'Add new group</button>':''}
+ ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable,queryText,renderValues)}`:''}`}${state.tab==='items'&&state.edit?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">'+essentialIcon('plus',16)+'Add new group</button>':''}
  `}
  ${state.tab==='items'?renderBoardPagination(state.board.pagination,{busy:state.boardPageBusy,error:state.boardPageError}):''}
  ${state.tab==='items'?'<div class="board-horizontal-rail-slot" data-board-horizontal-rail-slot><div class="board-horizontal-rail" data-board-horizontal-rail role="region" tabindex="0" aria-label="Board horizontal scrollbar"><div class="board-horizontal-rail-spacer" data-board-horizontal-rail-spacer aria-hidden="true"></div></div></div>':''}</div>`;
@@ -4960,6 +4974,36 @@ root.addEventListener('keydown',event=>{
  if(event.key!=='Escape'||event.defaultPrevented||!enhancedBoardSearch())return;
  const menu=event.target.closest?.('details[open]');
  if(menu?.matches(interactiveToolbarMenus)){menu.open=false;menu.querySelector('summary')?.focus({preventScroll:true});}
+});
+// The team-board search computes typed filters, grouping, summaries and the
+// retained row window. Let the input paint immediately and coalesce a burst
+// of keystrokes into one projection of the latest signed board.
+let boardSearchProjectionTimer=null;
+function scheduleBoardSearchProjection(input,{composing=false}={}){
+ clearTimeout(boardSearchProjectionTimer);boardSearchProjectionTimer=null;
+ if(composing)return;
+ const scope={boardId:state.boardId,workspace:state.context?.workspace_id,
+  actor:auth.userId,route:routeSerial};
+ boardSearchProjectionTimer=setTimeout(()=>{
+  boardSearchProjectionTimer=null;
+  if(!input.isConnected||!auth.isSignedIn||state.workspaceTransitionPending||
+   state.view!=='board'||state.tab!=='items'||!enhancedBoardSearch()||
+   state.boardId!==scope.boardId||state.context?.workspace_id!==scope.workspace||
+   auth.userId!==scope.actor||state.context?.user_id!==scope.actor||routeSerial!==scope.route)return;
+  // A modal or newly focused cell owns its draft. Use the existing retained
+  // content mechanism instead of replacing or stealing focus from that editor.
+  if(document.activeElement!==input||modal?.isConnected||state.inlineCell||state.inlineCellBusy){
+   deferVisibleBoardContent();return;
+  }
+  const caret=input.selectionStart;
+  render();restoreBoardSearch({caret});
+ },120);
+}
+root.addEventListener('compositionend',event=>{
+ if(event.target.id==='search-board-items'&&enhancedBoardSearch()&&state.tab==='items'){
+  state.boardItemSearch=String(event.target.value).slice(0,160);
+  scheduleBoardSearchProjection(event.target);
+ }
 });
 function applyBoardItemFilter(query){
  if(enhancedBoardSearch())return;
@@ -22233,7 +22277,7 @@ root.addEventListener('input',event=>{
   state.boardItemSearch=String(event.target.value).slice(0,160);
   // Matching groups may open temporarily; this never changes the saved preference.
   // The grouped projection must also recompute bucket counts and remove empty buckets.
-  if(enhancedBoardSearch()){const caret=event.target.selectionStart;render();restoreBoardSearch({caret});return;}
+  if(enhancedBoardSearch()){scheduleBoardSearchProjection(event.target,{composing:event.isComposing});return;}
   const requiresGroupUpdate=[...root.querySelectorAll('.board-collapsed-group,.group-heading[data-group-collapsed]')]
    .some(node=>{
     const id=node.dataset.groupId;
@@ -22596,6 +22640,7 @@ async function boot(){
   }
  }
 }
+startPresentationScopes(document);
 startForegroundDropdownExperience(document.body);
 startSelectExperience(document.body);
 startActionMenuExperience(document.body);

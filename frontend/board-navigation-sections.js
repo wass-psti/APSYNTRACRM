@@ -1661,7 +1661,21 @@ export function mountBoardNavigationSections(host, {store = new BoardNavigationP
   host.addEventListener('dragstart', onDragStart);
   document.addEventListener('touchmove', onTouchMove, {passive: false});
 
-  const observer = new MutationObserver(() => { lastMount = ensureMounted(); });
+  // Board cells and app editors mutate the host subtree while typing. Only
+  // sidebar/navigation changes can affect this catalog; rescanning every link
+  // for unrelated content mutations scales poorly with hundreds of boards.
+  const containsSidebar = node => node?.nodeType === 1 &&
+    (node.matches?.('.aps-sidebar,.sidebar-recent-list') ||
+     node.querySelector?.('.aps-sidebar,.sidebar-recent-list'));
+  const observer = new MutationObserver(records => {
+    if (disposed) return;
+    const changed = activeSidebar && !host.contains(activeSidebar) || records.some(record => {
+      if (activeSidebar?.contains(record.target)) return true;
+      if (record.type === 'attributes') return record.target.matches?.('.aps-sidebar');
+      return [...record.addedNodes, ...record.removedNodes].some(containsSidebar);
+    });
+    if (changed) lastMount = ensureMounted();
+  });
   observer.observe(host, {
     childList: true, subtree: true, attributes: true,
     attributeFilter: ['data-board-nav-scope']
