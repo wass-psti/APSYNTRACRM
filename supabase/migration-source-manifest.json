@@ -4130,6 +4130,13 @@
       "file": "20261226095046_cp_chatroom_messenger_parity_01d_forwarding.sql",
       "bytes": 6479,
       "sha256": "f233aa03e0b842ca7a0411f72fd480be32d43c0b5a3d0eae57d45ff947344320"
+    },
+    {
+      "version": "20261226153037",
+      "name": "cp_chatroom_messenger_parity_01e_archive",
+      "file": "20261226153037_cp_chatroom_messenger_parity_01e_archive.sql",
+      "bytes": 6003,
+      "sha256": "00b3665284dc241669694610a09c94faf1749af0baa20d1bda62af2ef28cf60b"
     }
   ],
   "applied_only": [
