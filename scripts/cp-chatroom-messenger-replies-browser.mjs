@@ -118,7 +118,9 @@ try {
         }));
         const calls = [],
           saved = new Map();
-        let callback;
+        let callback,
+          archived = false,
+          archiveVersion = 0;
         const api = {
           async rpc(name, args) {
             calls.push({ name, args });
@@ -161,8 +163,24 @@ try {
                       canManageMembers: false,
                       mediaSupported: false,
                       lastSequence: messages.length,
+                      ...(activated ? { archived, archiveVersion } : {}),
                     },
                   ],
+                };
+              case "chatroom_set_archived_v1":
+                if (!activated) throw Error("Inactive archive");
+                if (args.p_archived !== archived) {
+                  if (args.p_expected_version !== archiveVersion)
+                    throw Error("Stale archive");
+                  archived = args.p_archived;
+                  archiveVersion++;
+                }
+                return {
+                  workspaceId,
+                  conversationId,
+                  archived,
+                  archiveVersion,
+                  changed: true,
                 };
               case "chatroom_list_messages_v1": {
                 const eligible = messages.filter(
@@ -346,6 +364,11 @@ try {
         await root
           .getByRole("button", { name: "Forward message", exact: true })
           .count(),
+        0,
+      );
+      assert.equal(await root.locator(".chatroom-archive-action").count(), 0);
+      assert.equal(
+        await root.getByRole("tab", { name: "Archived", exact: true }).count(),
         0,
       );
       await page.close();
@@ -623,7 +646,71 @@ try {
       await root.evaluate((el) => el.scrollWidth - el.clientWidth),
       0,
     );
+    // Archive from the list, restore on the same screen; no history reads.
+    if (width < 600)
+      await root
+        .getByRole("button", { name: "Back to conversations", exact: true })
+        .click();
+    const archive = root.getByRole("button", {
+      name: "Archive conversation: Fixture peer",
+      exact: true,
+    });
+    const geometry = await archive.evaluate((el) => ({
+      width: el.getBoundingClientRect().width,
+      height: el.getBoundingClientRect().height,
+    }));
+    assert.ok(
+      geometry.width >= 44 && geometry.height >= 44,
+      JSON.stringify(geometry),
+    );
+    const archiveStart = await page.evaluate(() => window.fixture.calls.length);
+    await archive.click();
+    await root
+      .getByRole("status")
+      .filter({ hasText: "Conversation archived." })
+      .waitFor();
+    await root
+      .locator(".chatroom-conversation-row")
+      .waitFor({ state: "hidden" });
+    await root.getByRole("tab", { name: "Archived", exact: true }).click();
+    await root
+      .getByRole("heading", { name: "Archived Chats", exact: true })
+      .waitFor();
+    await root.locator(".chatroom-conversation-row").waitFor();
+    await root
+      .getByRole("button", {
+        name: "Restore conversation: Fixture peer",
+        exact: true,
+      })
+      .click();
+    await root
+      .getByRole("status")
+      .filter({ hasText: "Conversation restored." })
+      .waitFor();
+    await root.getByRole("tab", { name: "All", exact: true }).click();
+    await root.locator(".chatroom-conversation-row").waitFor();
+    const archiveCalls = await page.evaluate(
+      (start) => window.fixture.calls.slice(start).map((x) => x.name),
+      archiveStart,
+    );
+    assert.equal(
+      archiveCalls.filter((n) => n === "chatroom_set_archived_v1").length,
+      2,
+    );
+    assert.equal(
+      archiveCalls.filter((n) => n === "chatroom_list_messages_v1").length,
+      0,
+    );
+    if (width >= 600) assert.equal(await input.inputValue(), "Unsent draft");
+    assert.equal(
+      await root.evaluate((el) => el.scrollWidth - el.clientWidth),
+      0,
+    );
     assert.deepEqual(errors, []);
+    console.log(
+      "CP_CHATROOM_ARCHIVE_BROWSER_PASS",
+      JSON.stringify({ width, theme, geometry, writes: 2, historyReads: 0 }),
+    );
     console.log(
       "CP_CHATROOM_MESSENGER_REPLIES_BROWSER_PASS",
       JSON.stringify({

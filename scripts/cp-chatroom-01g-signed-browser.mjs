@@ -526,8 +526,87 @@ async function verifyForwarding(){
   assert.ok((await signed(relogin,"chatroom_list_messages_v1",destScope)).messages.some(m=>m.id===destMedia.id&&m.forwarded));
   console.log("CP_CHATROOM_MESSENGER_FORWARDING_SIGNED_PASS",JSON.stringify({textDestinations:2,mediaDestinations:2,duplicateRows:0,exactMediaBytes:bytes.length,pickerP95,mediaRetry:true,sourceDeletedCopiesPersist:true,signedDestinationAccess:true,originalDenied:true,desktopMobile:true}));
 }
+async function verifyArchive(){
+  const a=await signup(),b=await signup(),c=await signup();
+  const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
+  await Promise.all([openChat(pa),openChat(pb)]);
+  const rpc=(page,name,args)=>page.evaluate(({name,args})=>window.qa.api.rpc(name,args),{name,args});
+  const src=await rpc(pa,"chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:b.userId});
+  const scope={p_workspace_id:workspaceId,p_conversation_id:src.id};
+  const bytes=Buffer.from("archive attachment bytes \x00\x01");
+  await pb.getByRole("textbox",{name:"Message text"}).fill("Preserved archive file");
+  await pb.locator('input[aria-label="Choose attachment file"]').setInputFiles({name:"archive.txt",mimeType:"text/plain",buffer:bytes});
+  await pb.getByRole("button",{name:"Send message",exact:true}).click();
+  const fileRow=pa.locator(".chatroom-message-row").filter({has:pa.getByText("Preserved archive file",{exact:true})});
+  await fileRow.waitFor();
+  await waitForReplyFixtureQuiet(pa); await waitForReplyFixtureQuiet(pb);
+  const history=await rpc(pa,"chatroom_list_messages_v1",scope);
+  const file=history.messages.find(m=>m.body==="Preserved archive file");
+  assert.ok(file.media);
+  const state=async page=>(await rpc(page,"chatroom_list_conversations_v1",{p_workspace_id:workspaceId})).conversations.find(x=>x.id===src.id);
+  const row=page=>page.locator('[data-conversation-id="'+src.id+'"]');
+  const archive=row(pa).getByRole("button",{name:/^Archive conversation:/});
+  await archive.waitFor();
+  const start=await pa.evaluate(()=>window.qa.rpcNames.length);
+  const draft=pa.getByRole("textbox",{name:"Message text"});
+  await draft.fill("Keep this draft");
+  await archive.click();
+  await row(pa).waitFor({state:"hidden"});
+  await pa.getByRole("status").filter({hasText:"Conversation archived."}).waitFor();
+  assert.equal(await draft.inputValue(),"Keep this draft");
+  assert.equal((await state(pa)).archived,true);
+  assert.equal((await state(pb)).archived,false);
+  assert.ok(await row(pb).isVisible());
+  const calls=await pa.evaluate(start=>window.qa.rpcNames.slice(start),start);
+  assert.equal(calls.filter(n=>n==="chatroom_set_archived_v1").length,1);
+  assert.equal(calls.filter(n=>n==="chatroom_list_messages_v1").length,0);
+  const second=await browser(await anotherSession(a),b.userId);
+  await second.setViewportSize({width:390,height:844});
+  await second.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
+  await second.getByRole("tab",{name:"Archived",exact:true}).tap();
+  await row(second).waitFor();
+  const restore=row(second).getByRole("button",{name:/^Restore conversation:/});
+  const rect=await restore.boundingBox();assert.ok(rect.width>=44&&rect.height>=44,JSON.stringify(rect));
+  await row(second).locator(".chatroom-conversation-row").tap();
+  const archivedFile=second.locator("#chatroom-message-"+file.id);
+  await archivedFile.getByRole("button",{name:"Load attachment",exact:true}).click();
+  const download=second.waitForEvent("download");
+  await archivedFile.getByRole("link",{name:"Download",exact:true}).click();
+  assert.deepEqual(readFileSync(await (await download).path()),bytes);
+  assert.deepEqual((await rpc(second,"chatroom_list_messages_v1",scope)).messages.map(m=>[m.id,m.body,m.media]),history.messages.map(m=>[m.id,m.body,m.media]));
+  await second.getByRole("button",{name:"Back to conversations",exact:true}).tap();
+  await restore.tap();
+  await row(second).waitFor({state:"hidden"});
+  await second.getByRole("tab",{name:"All",exact:true}).tap();
+  await row(second).waitFor();
+  await row(pa).waitFor();
+  assert.equal((await state(pa)).archived,false);
+  // New signed message restores archived conversation for everyone concerned.
+  await row(pa).getByRole("button",{name:/^Archive conversation:/}).click();
+  await row(pa).waitFor({state:"hidden"});
+  const latest=await state(pa);
+  assert.equal(latest.archived,true);
+  await rpc(pb,"chatroom_send_message_v1",{...scope,p_client_message_id:randomUUID(),p_body:"New after archive"});
+  await row(pa).waitFor();
+  assert.equal((await state(pa)).archived,false);
+  const stale=await fetch(apiUrl.origin+"/rest/v1/rpc/chatroom_set_archived_v1",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+a.token,"Content-Type":"application/json"},body:JSON.stringify({...scope,p_archived:true,p_expected_version:latest.archiveVersion,p_expected_sequence:latest.lastSequence})});
+  assert.equal(stale.status,409);
+  const denied=await fetch(apiUrl.origin+"/rest/v1/rpc/chatroom_set_archived_v1",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+c.token,"Content-Type":"application/json"},body:JSON.stringify({...scope,p_archived:true,p_expected_version:0,p_expected_sequence:0})});
+  assert.equal((await denied.json()).code,"42501");
+  const group=await rpc(pa,"chatroom_create_group_v1",{p_workspace_id:workspaceId,p_title:"Archive group fixture",p_participant_ids:[b.userId,c.userId]});
+  const groupRow=pa.locator('[data-conversation-id="'+group.id+'"]');
+  await groupRow.getByRole("button",{name:/^Archive conversation:/}).click();
+  await groupRow.waitFor({state:"hidden"});
+  assert.equal((await rpc(pb,"chatroom_list_conversations_v1",{p_workspace_id:workspaceId})).conversations.find(x=>x.id===group.id).archived,false);
+  await pa.getByRole("tab",{name:"Archived",exact:true}).click();
+  await groupRow.getByRole("button",{name:/^Restore conversation:/}).click();
+  await groupRow.waitFor({state:"hidden"});
+  console.log("CP_CHATROOM_MESSENGER_ARCHIVE_SIGNED_PASS",JSON.stringify({personal:true,exactMediaBytes:bytes.length,restoredAcrossSessions:true,incomingRestores:true,group:true,staleDenied:true,outsiderDenied:true,desktopMobile:true,historyReadsOnArchive:0}));
+}
 try{
-  if(process.env.CP_CHATROOM_FORWARDING==="1"){
+  if(process.env.CP_CHATROOM_ARCHIVE==="1"){
+    await verifyArchive();
+  }else if(process.env.CP_CHATROOM_FORWARDING==="1"){
     await verifyForwarding();
   }else if(process.env.CP_CHATROOM_REACTIONS==="1"){
     await verifyReactions();
