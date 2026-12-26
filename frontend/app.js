@@ -2758,7 +2758,7 @@ function boardUpdateCountRecord(detail){
  if(!identity)return null;
  let record=boardUpdateCounts.get(detail);
  if(record?.identity!==identity){
-  record={identity,known:new Map(),requested:new Set(),versions:new Map()};
+  record={identity,known:new Map(),latestCreatedAt:new Map(),requested:new Set(),versions:new Map()};
   boardUpdateCounts.set(detail,record);
  }
  return record;
@@ -2769,15 +2769,25 @@ function boardUpdateBadgeLabel(count){
 function boardUpdateCount(detail,itemId){
  return boardUpdateCountRecord(detail)?.known.get(itemId)??'';
 }
-function rememberBoardUpdateCount(detail,itemId,count){
+function boardUpdateIsRecent(latest,now=Date.now()){
+ const age=now-Date.parse(latest);
+ return Number.isFinite(age)&&age>=0&&age<=7*24*60*60*1000;
+}
+function boardUpdateRecent(detail,itemId){
+ return boardUpdateIsRecent(boardUpdateCountRecord(detail)?.latestCreatedAt.get(itemId));
+}
+function rememberBoardUpdateCount(detail,itemId,count,latest){
  const record=boardUpdateCountRecord(detail);
  if(!record||typeof count!=='string'||!/^(?:[0-9]{1,19}\+?|)$/.test(count))return;
  record.versions.set(itemId,(record.versions.get(itemId)||0)+1);
  if(count)record.known.set(itemId,count);else record.known.delete(itemId);
+ if(latest!==undefined)record.latestCreatedAt.set(itemId,latest);
+ if(count==='0')record.latestCreatedAt.delete(itemId);
  if(state.board!==detail)return;
  for(const badge of root.querySelectorAll('[data-board-update-count="'+CSS.escape(itemId)+'"]')){
   badge.textContent=boardUpdateBadgeLabel(count);
   badge.hidden=!count||count==='0';
+  badge.closest('button')?.classList.toggle('bu-recent',boardUpdateRecent(detail,itemId));
   if(count){
    badge.setAttribute('aria-label',count+' updates');
    badge.title=count+' updates';
@@ -2800,12 +2810,12 @@ function mountBoardUpdateCounts(){
   const batch=ids.slice(offset,offset+500);
   const versions=batch.map(id=>record.versions.get(id)||0);
   batch.forEach(id=>record.requested.add(id));
-  void import('./board/collaboration/board-updates-history.js').then(service=>service.loadBoardUpdateCounts(db,detail.board.id,batch))
-   .then(counts=>{
+  void import('./board/collaboration/board-updates-history.js').then(service=>service.loadBoardUpdateCountSnapshot(db,detail.board.id,batch))
+   .then(({counts,latestCreatedAt})=>{
     if(state.board!==detail||boardUpdatesIdentity(detail)!==record.identity)return;
     batch.forEach((id,index)=>{
      // A newer signed drawer result must not be overwritten by a late batch.
-     if((record.versions.get(id)||0)===versions[index])rememberBoardUpdateCount(detail,id,counts.get(id));
+     if((record.versions.get(id)||0)===versions[index])rememberBoardUpdateCount(detail,id,counts.get(id),latestCreatedAt.get(id));
     });
    }).catch(()=>{/* Unknown is not zero. Next signed Board snapshot retries. */});
  }
@@ -2825,7 +2835,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
     return renderInlineCellEditor({item,key,detail,members:detail?.members||[],draft:state.inlineCell.draft});
    return inlineCellMarkup(item,key,detail,editable,content);
   };
-  cell.record='<button class="board-item-open" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+(teamDesign?' updates':' details')+'"'+(teamDesign&&updateCount?' aria-description="'+e(updateCount)+' updates"':'')+'>'+(teamDesign?teamBoardRowDetailIcon()+'<span class="bu-row-count" data-board-update-count="'+e(item.id)+'" '+(!updateCount||updateCount==='0'?'hidden':'')+' title="'+e(updateCount||'')+' updates" aria-label="'+e(updateCount||'')+' updates">'+e(boardUpdateBadgeLabel(updateCount))+'</span>':'▥')+'</button> '+
+  cell.record='<button class="board-item-open'+(teamDesign&&boardUpdateRecent(detail,item.id)?' bu-recent':'')+'" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+(teamDesign?' updates':' details')+'"'+(teamDesign&&updateCount?' aria-description="'+e(updateCount)+' updates"':'')+'>'+(teamDesign?teamBoardRowDetailIcon()+'<span class="bu-row-count" data-board-update-count="'+e(item.id)+'" '+(!updateCount||updateCount==='0'?'hidden':'')+' title="'+e(updateCount||'')+' updates" aria-label="'+e(updateCount||'')+' updates">'+e(boardUpdateBadgeLabel(updateCount))+'</span>':'▥')+'</button> '+
    display('record','<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>');
   if(teamDesign&&!item.archived_at)cell.record+='<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" data-aps-board-tip="Expand subitems" data-aps-board-tip-side="top">'+teamBoardIcon('chevron-down')+'</button>';
   cell.status=display('status','<span class="status '+statusClass(item.status)+'">'+e(item.status||'Planned')+'</span>');
@@ -12411,7 +12421,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
       throw new ApiError('Board edit access changed.',403);
      return updates.postRevision142Update(db,snapshot.boardId,itemId,body);
     },
-    onCount:count=>{if(current())rememberBoardUpdateCount(state.board,itemId,count);}
+    onCount:(count,latest)=>{if(current())rememberBoardUpdateCount(state.board,itemId,count,latest);}
    });
   }catch{
    if(current())loading.innerHTML='<div class="bu-state" role="status"><h3>Updates could not be opened</h3><p>Check the connection and retry.</p><button type="button" class="bu-secondary" data-bu-retry>Retry</button></div>';

@@ -3826,8 +3826,10 @@ body>.mb129-backdrop>.mb129-drawer .r142-composer textarea:not([readonly]){curso
 #app .board-item-open:has(.bu-row-count){position:relative;}
 #app .board-item-open .bu-row-count {
  position:absolute;right:9px;top:calc(50% + 1px);display:inline-block;min-width:15px;padding:1px 3px;border-radius:9px;
- background:var(--mb-active,#2454a6);color:#fff;font-size:10px;line-height:13px;text-align:center;
+ background:#666b78;color:#fff;font-size:10px;line-height:13px;text-align:center;
 }
+#app .board-item-open.bu-recent .bu-row-count{background:var(--mb-active,#2454a6);}
+#app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open.bu-recent svg{color:var(--mb-active,#2454a6);}
 #app .board-item-open .bu-row-count[hidden]{display:none!important;}
 body>.board-updates-backdrop {
  position:fixed;inset:0;z-index:10010;display:flex;justify-content:flex-end;align-items:stretch;
@@ -4238,3 +4240,11 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
 .board-updates-drawer .bu-pdf-error{display:grid;justify-items:center;gap:8px;overflow:auto}
 .board-updates-drawer .bu-pdf-error iframe{min-height:250px}
 @media(max-width:700px){.board-updates-drawer .bu-pdf-controls{gap:2px}.board-updates-drawer .bu-pdf-controls .bu-icon{min-width:30px;width:30px;height:30px}}
+/* M10E: board-specific Feed actions use an inline disclosure, so no popup clips the scroll region. */
+.board-updates-drawer .bu-feed-board-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
+.board-updates-drawer .bu-feed-board-row label{min-width:0;cursor:pointer}
+.board-updates-drawer .bu-feed-board-row .bu-icon{min-width:36px;min-height:36px;flex-shrink:0}
+.board-updates-drawer .bu-feed-board-actions{grid-column:1/-1;display:flex;justify-content:flex-end;padding:2px 0 6px}
+.board-updates-drawer .bu-feed-board-actions .bu-secondary,.board-updates-drawer .bu-feed-undo .bu-secondary{display:inline-flex;align-items:center;gap:6px;min-height:36px}
+.board-updates-drawer .bu-feed-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media(max-width:600px){.board-updates-drawer .bu-feed-board-row .bu-icon,.board-updates-drawer .bu-feed-board-actions .bu-secondary,.board-updates-drawer .bu-feed-undo .bu-secondary{min-width:44px;min-height:44px}}

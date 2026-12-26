@@ -32,12 +32,12 @@ test('unknown markup, event attributes, invalid list state and custom inline sty
   doc({type:'paragraph',attrs:{style:'position:fixed'},content:[text('x')]})
  ]) assert.throws(()=>normalize(raw));
 });
-test('5000 Unicode code points allowed, 5001 rejected, blank and huge document rejected',()=>{
- assert.equal(Array.from(normalize(doc(paragraph(text('😀'.repeat(5000))))).plainText).length,5000);
- assert.throws(()=>normalize(doc(paragraph(text('😀'.repeat(5001))))));
+test('46000 Unicode code points allowed, 46001 rejected, blank and huge document rejected',()=>{
+ assert.equal(Array.from(normalize(doc(paragraph(text('😀'.repeat(46000))))).plainText).length,46000);
+ assert.throws(()=>normalize(doc(paragraph(text('😀'.repeat(46001))))));
  assert.throws(()=>normalize(doc(paragraph(text('  ')))));
  assert.throws(()=>normalize(doc(...Array.from({length:1501},()=>paragraph(text('x'))))));
- assert.throws(()=>normalize(doc(paragraph(...Array.from({length:50},()=>text('x',[{type:'link',attrs:{href:'https://example.com/'+ 'a'.repeat(1900)}}]))))));
+ assert.throws(()=>normalize(doc(paragraph(...Array.from({length:250},()=>text('x',[{type:'link',attrs:{href:'https://example.com/'+ 'a'.repeat(1900)}}]))))));
 });
 
 test('inline image is an ordered private attachment reference, never an external URL',()=>{
@@ -87,4 +87,13 @@ test('rich tables reject nested, ragged, oversized, merged and nonparagraph cell
   doc({...t,content:[{...r,content:[{...c,attrs:{colspan:2}}]}]}),
   doc({...t,content:[{...r,content:[{...c,content:[t]}]}]})
  ]) assert.throws(()=>normalize(invalid));
+});
+
+test('M10E highlight accepts only fixed palette, leaves plain text exact and rejects invalid properties',()=>{
+ const mark={type:'highlight',attrs:{color:'#ffcb00'}};
+ const value=normalize(doc(paragraph(text('Important',[{type:'bold'},mark]))));
+ assert.equal(value.plainText,'Important');assert.deepEqual(value.document.content[0].content[0].marks,[{type:'bold'},mark]);
+ assert.deepEqual(normalize(value.document),value);
+ for(const attrs of [{color:'url(evil)'},{color:'#abcdef'},{color:'#ffcb00',style:'x'},{color:null}])assert.throws(()=>normalize(doc(paragraph(text('x',[{type:'highlight',attrs}])))));
+ assert.throws(()=>normalize(doc(paragraph(text('😀'.repeat(5001)))),5000));
 });

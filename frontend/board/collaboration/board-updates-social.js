@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Scoped thread, reaction and read-receipt contracts; v3 rolling fallback. */
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
@@ -15,7 +16,7 @@ export function normalizeSocial(value){
  return {replyCount:value.replyCount,reactions:{...value.reactions},myReaction:value.myReaction,seenCount:value.seenCount,seenByMe:value.seenByMe};
 }
 export function normalizeUpdateReply(value){
- if(!validUuid(value?.id)||!validUuid(value.authorId)||!time(value.createdAt)||typeof value.body!=='string'||!value.body.trim()||Array.from(value.body).length>5000)throw invalid();
+ if(!validUuid(value?.id)||!validUuid(value.authorId)||!time(value.createdAt)||typeof value.body!=='string'||!value.body.trim()||Array.from(value.body).length>BOARD_UPDATE_TEXT_LIMIT)throw invalid();
  return {id:value.id,authorId:value.authorId,body:value.body,createdAt:value.createdAt};
 }
 export async function loadBoardUpdateSocialHistory(api,boardId,itemId,before=null){
@@ -45,7 +46,7 @@ export function normalizeThreadWindow(raw,boardId,itemId,updateId){
 }
 export async function postBoardUpdateReply(api,boardId,itemId,updateId,requestId,body,actorId){
  const cleaned=typeof body==='string'?body.trim():'';
- if(!validUuid(requestId)||!validUuid(actorId)||!cleaned||Array.from(cleaned).length>5000)throw invalid();
+ if(!validUuid(requestId)||!validUuid(actorId)||!cleaned||Array.from(cleaned).length>BOARD_UPDATE_TEXT_LIMIT)throw invalid();
  const raw=await api.rpc('wm_board_update_reply_post_v1',{...args(boardId,itemId,updateId),p_request_id:requestId,p_body:cleaned},{retryUnauthorized:false});
  const social=receipt(raw,boardId,itemId,updateId),row=normalizeUpdateReply(raw.reply);
  if(row.authorId!==actorId||row.body!==cleaned)throw invalid();return {reply:row,social};

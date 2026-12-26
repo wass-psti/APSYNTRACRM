@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
 import React, { useEffect, useRef, useState } from "react";
 import { Activity, ArrowUpRight, Bell, BellOff, Files, Maximize2, Minimize2, MessageCircle, MoreHorizontal, TextCursorInput, X } from "lucide-react";
 
@@ -68,7 +69,7 @@ export type BoardUpdatesProps = {
   loadRichEditor: () => Promise<{mountBoardUpdateRichEditor(container: HTMLElement, options: BoardUpdateRichEditorProps): RichHost}>;
   current: () => boolean;
   canEdit: () => boolean;
-  onCount: (count: string) => void;
+  onCount: (count: string, latestCreatedAt?: string | null) => void;
   close: () => void;
   expand: (expanded: boolean) => void;
   resize: (width:number)=>void;
@@ -159,7 +160,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const verified = snapshot?.status === "VERIFIED_READ";
   const canPost = verified && snapshot.canPost && props.canEdit();
   composerLocked.current = busy || uncertain || scheduleLocked || !canPost;
-  const validDraft = formatMode ? !!richDraft && !richError && !richLoading : !!draft.trim() && draftLength <= 5000;
+  const validDraft = formatMode ? !!richDraft && !richError && !richLoading : !!draft.trim() && draftLength <= BOARD_UPDATE_TEXT_LIMIT;
   const validAttachmentOnly=selectedFiles.length>0&&(formatMode?!richDraft&&!richError&&!richLoading:!draft.trim());
   const canSubmit=validDraft||validAttachmentOnly;
   const pinnedEntry=snapshot?.pinnedUpdate;
@@ -187,15 +188,16 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     });
     setFocusEntry(row=>row?(deleted&&row.id===result.id?null:patch(row)):row);
     if(deleted){
-      props.onCount("");
-      // A signed page supplies total under concurrent additions/deletions;
-      // keep already loaded rows unless the cursor was exhausted.
-      void props.load(savedOnly).then(fresh=>{
+      props.onCount("",null);
+      // The global count and latest update need an unfiltered signed page,
+      // even when deleting a bookmark. Keep the filtered rows and cursor.
+      void props.load(false).then(fresh=>{
         if(!props.current()||savedFilterRef.current!==savedOnly||fresh.status!=="VERIFIED_READ")return;
-        setSnapshot(current=>current?{...current,totalCount:fresh.totalCount,pinnedUpdate:fresh.pinnedUpdate,
-          updates:current.updates.length?current.updates:fresh.updates,
-          hasMore:current.updates.length?current.hasMore:fresh.hasMore}:current);
-        props.onCount(countLabel(fresh));
+        setSnapshot(current=>current?{...current,totalCount:fresh.totalCount,
+          pinnedUpdate:savedOnly?current.pinnedUpdate:fresh.pinnedUpdate,
+          updates:savedOnly||current.updates.length?current.updates:fresh.updates,
+          hasMore:savedOnly||current.updates.length?current.hasMore:fresh.hasMore}:current);
+        props.onCount(countLabel(fresh),fresh.updates[0]?.createdAt??null);
       }).catch(()=>{if(props.current())setFeedback("Update deleted. The total could not be refreshed.");});
     }
   }
@@ -302,7 +304,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     const document:BoardUpdateNode={type:"doc",content:draft.split(/\r?\n/).map(text=>({type:"paragraph",content:text?[{type:"text",text}]:[]}))};
     initialRichDocument.current=document;
     try{setRichDraft(normalizeBoardUpdateDocument(document));setRichError("");}
-    catch{setRichDraft(null);setRichError(draft.trim()?"Update must contain 1–5000 characters.":"");}
+    catch{setRichDraft(null);setRichError(draft.trim()?"Update must contain 1–46000 characters.":"");}
     setFormatMode(true);
   }
 
@@ -333,7 +335,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       if (!alive || !props.current()) return;
       setSnapshot(result);
       if(result.managementEnabled)setManagementAvailable(true);
-      if (result.status === "VERIFIED_READ") props.onCount(countLabel(result));
+      if (result.status === "VERIFIED_READ") props.onCount(countLabel(result),savedOnly?undefined:result.updates[0]?.createdAt??null);
     }).catch(() => {
       if (alive && props.current()) setReadError(true);
     });
@@ -372,19 +374,19 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       // A write receipt proves the new update, not the total under concurrency.
       // Refresh the count from a signed read, without discarding loaded history.
       if (snapshot.paged) {
-        props.onCount("");
+        props.onCount("",receipt.createdAt);
         try {
           const fresh = await props.load(false);
           if (!props.current()) return;
           if (fresh.status === "VERIFIED_READ" && fresh.totalCount !== undefined) {
             setSnapshot(current => current ? { ...current, totalCount: fresh.totalCount, canPost: fresh.canPost, pinnedUpdate:fresh.pinnedUpdate, updates:current.updates.map(row=>{const newRow=fresh.updates.find(x=>x.id===row.id);return newRow?{...row,...newRow}:row;}) } : current);
-            props.onCount(fresh.totalCount);
+            props.onCount(fresh.totalCount,fresh.updates[0]?.createdAt??null);
           }
         } catch {
           if (props.current()) setFeedback("Update posted. The total could not be refreshed.");
         }
       } else {
-        props.onCount(countLabel(next));
+        props.onCount(countLabel(next),savedOnly?undefined:next.updates[0]?.createdAt??null);
       }
     } catch (error) {
       if (props.current()) {
@@ -416,7 +418,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       if (page.updates.some(entry => seen.has(entry.id))) throw new Error("Overlapping history page");
       const next = { ...page, pinnedUpdate:snapshot.pinnedUpdate, updates: [...snapshot.updates, ...page.updates] };
       setSnapshot(next);
-      props.onCount(countLabel(next));
+      props.onCount(countLabel(next),savedOnly?undefined:next.updates[0]?.createdAt??null);
     } catch {
       if (props.current()) setHistoryError(true);
     } finally {
@@ -485,7 +487,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                   }}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel</button></div>}
               </>:<>
                 <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
-                <textarea ref={plainEditor} onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update and mention others with @" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={10000}/>
+                <textarea ref={plainEditor} onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update and mention others with @" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={BOARD_UPDATE_TEXT_LIMIT*2}/>
               </>}
               {(!formatMode||snapshot.mentionsEnabled&&props.mentionDirectory||snapshot.attachmentsEnabled)&&<div className="bu-composer-tools" role="group" aria-label="Update composer tools">
               {!formatMode&&snapshot.richEnabled&&<button type="button" className="bu-secondary bu-format-trigger" title="Format update" onClick={enableFormatting} disabled={busy||uncertain||scheduleLocked}><TextCursorInput size={16} aria-hidden="true"/><span className="bu-tool-label">Format update</span></button>}
@@ -499,7 +501,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
               </div>}
               {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
               <div className="bu-composer-footer">
-                {draftLength>4000&&<span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>}
+                {draftLength>42000&&<span className="bu-counter" role={draftLength > BOARD_UPDATE_TEXT_LIMIT ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 46,000{draftLength > BOARD_UPDATE_TEXT_LIMIT ? " — reduce to 46,000 characters" : ""}</span>}
                 <button className="bu-primary" type="submit" disabled={busy || scheduleLocked || historyBusy || managementBusy || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}>{busy ? "Posting…" : uncertain&&(selectedFiles.length||mentions.length) ? "Retry same post" : "Update"}</button>
                 {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-composer-scheduling">
                 <BoardScheduleCreate kind="post" callbacks={props.scheduling} disabled={busy||uncertain||attachmentCleanupBusy||(!props.scheduling.mediaEnabled&&!!selectedFiles.length)||(!canSubmit&&!scheduleLocked)}

@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
 import {useEffect,useRef,useState} from "react";
 import {BoardScheduleCreate,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {Eye,MessageCircle,SmilePlus,ThumbsUp,Heart,PartyPopper,HandHeart,Lightbulb,Send,Type} from "lucide-react";
@@ -71,7 +72,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
  const richEnabled=page?.richRepliesEnabled===true&&!!callbacks.richReply;
  const locked=busy||uncertain||scheduleLocked;
  const lockedRef=useRef(locked);lockedRef.current=locked;
- const validReply=(formatMode?!!richDraft&&!richError&&!richLoading:!!draft.trim()&&Array.from(draft.trim()).length<=5000)||(!richError&&!richLoading&&!draft.trim()&&selectedFiles.length>0);
+ const validReply=(formatMode?!!richDraft&&!richError&&!richLoading:!!draft.trim()&&Array.from(draft.trim()).length<=BOARD_UPDATE_TEXT_LIMIT)||(!richError&&!richLoading&&!draft.trim()&&selectedFiles.length>0);
  // Load the same rich editor only on request. Keep drafts during thread collapse.
  useEffect(()=>{
   if(!open||!formatMode||!canPost)return;
@@ -166,7 +167,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
     {formatMode?<div ref={richContainer} className="bu-reply-rich-host"/>:<>
 
     <label className="bu-sr" htmlFor={"bu-reply-"+id}>Write a reply</label>
-    <textarea id={"bu-reply-"+id} placeholder="Write a reply…" value={draft} readOnly={locked} maxLength={10000} onChange={e=>{const value=e.target.value;if(callbacks.mentionDirectory&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}}/>
+    <textarea id={"bu-reply-"+id} placeholder="Write a reply…" value={draft} readOnly={locked} maxLength={BOARD_UPDATE_TEXT_LIMIT*2} onChange={e=>{const value=e.target.value;if(callbacks.mentionDirectory&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}}/>
     </>}
     {richEnabled&&!formatMode&&<div className="bu-reply-tools"><button className="bu-secondary" type="button" disabled={locked} onClick={enableFormatting}><Type size={16}/> Format reply</button><button className="bu-secondary" type="button" aria-expanded={emojiOpen} disabled={locked} onClick={()=>setEmojiOpen(v=>!v)}><SmilePlus size={16}/> Emoji</button>
       {emojiOpen&&<div role="group" aria-label="Reply emojis">{["😀","👍","❤️","🎉","🙏","✅","😊","👀"].map(emoji=><button className="bu-secondary" type="button" disabled={locked} key={emoji} onClick={()=>{setDraft(value=>value+emoji);setEmojiOpen(false);}}>{emoji}</button>)}</div>}</div>}

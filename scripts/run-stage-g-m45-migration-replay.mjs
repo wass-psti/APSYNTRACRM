@@ -333,6 +333,9 @@ function validateSource() {
       '20261225200000', // CP-TT-OT-SNAPSHOT-PERF-01 OT read rewrite; outside frozen 2026-12-05 ledger.
       '20261226014536', // Exact applied Board database optimization; dedicated signed acceptance outside frozen historical replay.
       '20261226014546', // Exact applied Board database optimization; dedicated signed acceptance outside frozen historical replay.
+      '20261226031749', // M10E exact applied migration; dedicated signed Board acceptance outside frozen historical replay.
+      '20261226031753', // M10E exact applied migration; dedicated signed Board acceptance outside frozen historical replay.
+      '20261226031758', // M10E exact applied migration; dedicated signed Board acceptance outside frozen historical replay.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

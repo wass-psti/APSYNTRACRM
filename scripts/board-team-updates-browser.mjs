@@ -28,12 +28,13 @@ function prepareBoardInlineReact(){return import('./board/inline/ui/generated/bo
 let directFiles=[],directWrites=0,directCommits=0,directReceipts=new Map();
 let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads=0,feedSubscribed=true,m9Enabled=false,itemFollowing=true,itemFollowWrites=0,marked=new Set(),mediaLost=true,cleanedSchedules=new Set();
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
+let managementReads=[];
 let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
 const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
 let richReplyMode=false,richReplyReceipt=null,richReplyWrites=0,richReplyCommits=0;
 let socialMode=false,threadReads=0,replyWrites=0,replyCommits=0,replyReceipt=null,reactWrites=0,seenBatches=[];
 const summary={replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false};
-let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:'2026-12-23T01:00:00Z'}];
+let history=[{boardId,itemId,id:'1',authorId:actorId,body:'Existing <b>literal</b> update',createdAt:new Date().toISOString()}];
 const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180));return allowed&&(capability==='view'||state.edit);},
  rpc:async(name,args)=>{
  if(name==='wm_board_update_schedule_list_v2'||name==='wm_board_update_schedule_list_v1')return {workspaceId,userId:actorId,items:scheduleRows.filter(x=>x.status!=='cancelled'),hasMore:false};
@@ -63,11 +64,11 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
   const unreadCount=String(all.filter(x=>!x.read).length),filtered=all.filter(x=>args.p_filter==='unread'?!x.read:args.p_filter==='subscribed'?(m9Enabled?itemFollowing:feedSubscribed):args.p_filter==='bookmarked'?x.bookmarked:args.p_filter==='mentioned'?x.mentioned:true);
   const rows=filtered.filter(x=>!args.p_before_id||BigInt(x.id)<BigInt(args.p_before_id));
   return {workspaceId,userId:actorId,filter:args.p_filter,boardId:args.p_board_id,items:rows.slice(0,50),hasMore:rows.length>50,
-   ...(m9Enabled?{feedBadge:{workspaceId,userId:actorId,unreadCount:itemFollowing?unreadCount:'0',asOf:new Date().toISOString()}}:{}),boardAuthors:{[boardId]:{[actorId]:'Fixture Owner'}},boards:[{id:boardId,name:'Fixture board',subscribed:feedSubscribed,unreadCount}],unreadCount,filterUnreadCount:String(filtered.filter(x=>!x.read).length),cutoffAt:'2026-12-24T07:00:00Z',cutoffId:'9999'};
+   ...(m9Enabled?{feedBadge:{workspaceId,userId:actorId,unreadCount:itemFollowing?unreadCount:'0',asOf:new Date().toISOString()}}:{}),boardAuthors:{[boardId]:{[actorId]:'Fixture Owner'}},boards:[{id:boardId,name:'Fixture board',subscribed:feedSubscribed,unreadCount}],unreadCount,filterUnreadCount:String(filtered.filter(x=>!x.read).length),cutoffAt:new Date().toISOString(),cutoffId:all.reduce((max,row)=>BigInt(row.id)>max?BigInt(row.id):max,0n).toString()};
  }
  if(name==='wm_board_item_feed_subscription_v1'){itemFollowWrites++;itemFollowing=args.p_subscribed;return {workspaceId,userId:actorId,boardId,itemId,subscribed:itemFollowing,feedBadge:{workspaceId,userId:actorId,unreadCount:itemFollowing?String(history.filter(x=>!marked.has(x.id)).length):'0',asOf:new Date().toISOString()}};}
  if(name==='wm_board_feed_subscription_v1'){feedSubscribed=args.p_subscribed;return {workspaceId,userId:actorId,boardId,subscribed:feedSubscribed};}
- if(name==='wm_board_feed_mark_all_v1'){const eligible=history.filter(x=>!marked.has(x.id));eligible.forEach(x=>marked.add(x.id));return {workspaceId,userId:actorId,filter:args.p_filter,boardId:args.p_board_id,markedCount:String(eligible.length)};}
+ if(name==='wm_board_feed_mark_all_v1'){const eligible=history.filter(x=>!marked.has(x.id)&&(!args.p_board_id||args.p_board_id===boardId)&&Date.parse(x.createdAt)<=Date.parse(args.p_cutoff_at)&&BigInt(x.id)<=BigInt(args.p_cutoff_id)&&(args.p_filter==='subscribed'?(m9Enabled?itemFollowing:feedSubscribed):args.p_filter==='bookmarked'?bookmarks.has(x.id):args.p_filter==='mentioned'?false:true));eligible.forEach(x=>marked.add(x.id));return {workspaceId,userId:actorId,filter:args.p_filter,boardId:args.p_board_id,markedCount:String(eligible.length)};}
  if(name==='wm_board_update_feed_v1'){
   feedReads++;let rows=history.map(x=>({id:x.id,boardId,itemId,authorId:actorId,boardName:'Fixture board',itemTitle:'Original item',body:x.body,authorName:'Fixture Owner',createdAt:x.createdAt,read:marked.has(x.id),mentioned:false,bookmarked:false}));
   if(args.p_filter==='unread')rows=rows.filter(x=>!x.read);return {workspaceId,userId:actorId,filter:args.p_filter,items:rows.slice(0,50),hasMore:rows.length>50};
@@ -84,9 +85,10 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
   for(const file of files)directFiles.push({id:file.id,file_name:file.fileName,storage_path:file.storagePath,size_bytes:file.sizeBytes,mime_type:file.mimeType,sha256:file.sha256,author_name:'Fixture Owner',created_at:'2026-12-24T01:00:00Z'});
   const receipt={boardId,itemId,files};directReceipts.set(args.p_request_id,receipt);directCommits++;throw Error('Lost direct upload receipt');
  }
- if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length)}))};}
+ if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length),latestCreatedAt:history[0]?.createdAt??null}))};}
  if(name==='wm_board_item_updates_page_v6'){
   if(!managementMode)throw Object.assign(Error('rolling M4 migration'),{code:'PGRST202'});
+  managementReads.push(args.p_saved_only);
   const decorate=row=>({...row,management:{pinned:row.id===pinId,bookmarked:bookmarks.has(row.id),canEdit:state.edit&&row.authorId===actorId,canDelete:state.edit,canPin:state.edit},mentions:row.mentions||[],social:summary});
   const eligible=history.filter(row=>(!args.p_saved_only||bookmarks.has(row.id))&&(!args.p_before_id||Number(row.id)<Number(args.p_before_id)));
   return {boardId,itemId,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,mentionsEnabled:true,managementEnabled:true,...(m9Enabled?{itemSubscription:itemFollowing}:{}),savedOnly:args.p_saved_only,canPost:state.edit,hasMore:eligible.length>50,totalCount:String(history.length),updates:eligible.slice(0,50).map(decorate),pinnedUpdate:!args.p_saved_only&&!args.p_before_id&&pinId?decorate(history.find(row=>row.id===pinId)):null};
@@ -175,8 +177,8 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
 ${countSource}
 ${drawerSource}
 window.fixture={state,enableM9:()=>{m9Enabled=true;itemFollowing=true;marked.delete(history[0].id);},itemFollowWrites:()=>itemFollowWrites,scheduleStats:()=>({scheduleCalls,scheduleCommits,feedReads}),workspaceReads:()=>workspaceReads,directStats:()=>({directWrites,directCommits,files:directFiles.length}),counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
- paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:'2026-12-22T01:00:00.123456Z'}));mountBoardUpdateCounts();},
- allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},richReplies:()=>{richReplyMode=true;mentionMode=true;},richReplyStats:()=>({richReplyWrites,richReplyCommits}),mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+ paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:new Date(Date.now()-8*86400000).toISOString()}));mountBoardUpdateCounts();},
+ allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},richReplies:()=>{richReplyMode=true;mentionMode=true;},richReplyStats:()=>({richReplyWrites,richReplyCommits}),mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),managementReads:()=>managementReads,prepareRecentAfterDelete:()=>{const remaining=history.find(row=>!bookmarks.has(row.id));remaining.createdAt=new Date().toISOString();remaining.updatedAt=remaining.createdAt;return String(history.length-1);},socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;window.activationTitle=document.querySelector('#board-updates-title')?.textContent;window.activationLoading=document.querySelector('.board-updates-drawer [role=status]')?.textContent;});
 `;
@@ -210,6 +212,7 @@ try{
   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
   const trigger=page.getByRole('button',{name:'Open Original item updates'}),badge=page.locator('[data-board-update-count]');
   await page.waitForFunction(()=>document.querySelector('[data-board-update-count]').textContent==='1');
+  assert.ok(await trigger.evaluate(el=>el.classList.contains('bu-recent')));
   await page.evaluate(()=>{window.fixture.refreshCounts();window.fixture.refreshCounts();});
   assert.equal(await page.evaluate(()=>window.fixture.batchCount()),1);
   const before=await trigger.boundingBox();
@@ -319,6 +322,7 @@ try{
   await page.evaluate(()=>window.fixture.leave());await dialog.waitFor({state:'hidden'});
   await page.evaluate(()=>window.fixture.paged());
   await page.waitForFunction(()=>document.querySelector('[data-board-update-count]').textContent==='102');
+  assert.equal(await trigger.evaluate(el=>el.classList.contains('bu-recent')),false);
   await trigger.click();await dialog.locator('.bu-card').first().waitFor();
   assert.equal(await dialog.locator('.bu-card').count(),50);
   await editor.fill('Keep this draft while paging');
@@ -507,8 +511,14 @@ try{
   await edited.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(await edited.count(),1);
   await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Delete update',exact:true}).click();
+  const readsBeforeDelete=await page.evaluate(()=>window.fixture.managementReads());
+  const remainingCount=await page.evaluate(()=>window.fixture.prepareRecentAfterDelete());
   await edited.getByRole('button',{name:'Delete permanently',exact:true}).click();
   await dialog.getByText('No bookmarked updates').waitFor();
+  await page.waitForFunction(count=>document.querySelector('.board-item-open.bu-recent .bu-row-count')?.textContent===count,remainingCount);
+  assert.deepEqual(await page.evaluate(()=>window.fixture.managementReads()),[...readsBeforeDelete,false]);
+  assert.equal(await dialog.locator('.bu-card').count(),0);
+  assert.equal(await dialog.getByRole('button',{name:'Load earlier updates',exact:true}).count(),0);
   assert.deepEqual(await page.evaluate(()=>window.fixture.managementStats()),{managementCalls:5,managementCommits:4});
   assert.ok(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
   await dialog.getByRole('button',{name:'Updates view options',exact:true}).click();
@@ -542,8 +552,9 @@ try{
   const feed=page.locator('.bu-feed-overlay');await feed.getByRole('heading',{name:'Update Feed'}).waitFor();
   const card=feed.locator('.bu-workspace-feed-card').first();await card.getByRole('button',{name:'Mark read',exact:true}).click();
   await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
-  await card.getByRole('button',{name:'Mark unread',exact:true}).click();
+  await feed.getByRole('button',{name:'Undo last read'}).click();
   await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
+  assert.equal(await feed.getByRole('button',{name:'Undo last read'}).count(),0);
   await feed.getByRole('button',{name:'Feed settings'}).click();
   await feed.getByRole('checkbox',{name:'Fixture board'}).uncheck();
   await feed.getByRole('button',{name:'Subscribed',exact:true}).click();
@@ -551,7 +562,14 @@ try{
   await feed.getByRole('checkbox',{name:'Fixture board'}).check();
   await feed.locator('.bu-workspace-feed-card').first().waitFor();
   await feed.getByRole('button',{name:'All updates',exact:true}).click();
-  await feed.getByRole('button',{name:'Mark all as read'}).click();
+  await feed.getByRole('button',{name:'Board actions for Fixture board'}).click();
+  await feed.getByRole('button',{name:'Mark all as read for Fixture board'}).click();
+  await feed.getByLabel('0 unread updates',{exact:true}).waitFor();
+  assert.equal(await feed.getByRole('checkbox',{name:'Fixture board'}).isChecked(),true);
+  assert.ok(await feed.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await feed.locator('.bu-workspace-feed-card').first().getByRole('button',{name:'Mark unread',exact:true}).click();
+  await feed.getByLabel('1 unread updates',{exact:true}).waitFor();
+  await feed.getByRole('button',{name:'Mark all as read',exact:true}).click();
   await feed.getByLabel('0 unread updates',{exact:true}).waitFor();
   await feed.getByRole('button',{name:'Close Update Feed'}).click();
   console.log('BOARD_FEED_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,subscription:true,batchRead:true}));

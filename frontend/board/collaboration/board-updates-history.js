@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Bounded, signed Board update counts and cursor history. */
 import {loadRevision142Updates,postRevision142Update} from "./revision142-updates.js";
 export {postRevision142Update};
@@ -6,7 +7,7 @@ import {validUuid} from '../../data.js';
 const MAX=50;
 function scope(boardId,itemId){if(!validUuid(boardId)||!validUuid(itemId))throw new ApiError('Invalid item update scope.',400);}
 function normalizeRow(row,boardId,itemId){
- if(row?.boardId!==boardId||row?.itemId!==itemId||typeof row.id!=='string'||!/^[1-9][0-9]{0,18}$/.test(row.id)||!validUuid(row.authorId)||typeof row.body!=='string'||!row.body.trim()||Array.from(row.body).length>5000||typeof row.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt)))throw new ApiError('Invalid signed update receipt.',409);
+ if(row?.boardId!==boardId||row?.itemId!==itemId||typeof row.id!=='string'||!/^[1-9][0-9]{0,18}$/.test(row.id)||!validUuid(row.authorId)||typeof row.body!=='string'||!row.body.trim()||Array.from(row.body).length>BOARD_UPDATE_TEXT_LIMIT||typeof row.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt)))throw new ApiError('Invalid signed update receipt.',409);
  return {id:row.id,body:row.body,createdAt:row.createdAt,authorId:row.authorId};
 }
 const validCount=value=>typeof value==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(value);
@@ -33,14 +34,21 @@ export async function loadBoardUpdateHistory(api,boardId,itemId,before=null){
  }
  return {...await loadRevision142Updates(api,boardId,itemId),paged:false};
 }
-export async function loadBoardUpdateCounts(api,boardId,itemIds){
+export async function loadBoardUpdateCountSnapshot(api,boardId,itemIds){
  if(!validUuid(boardId)||!Array.isArray(itemIds)||!itemIds.length||itemIds.length>500||itemIds.some(id=>!validUuid(id))||new Set(itemIds).size!==itemIds.length)throw new ApiError('Invalid update count batch.',400);
  const raw=await api.rpc('wm_board_item_update_counts_v1',{p_board_id:boardId,p_item_ids:itemIds});
  if(raw?.boardId!==boardId||!Array.isArray(raw.counts)||raw.counts.length!==itemIds.length)throw new ApiError('Invalid signed count batch.',409);
- const expected=new Set(itemIds),counts=new Map();
+ const expected=new Set(itemIds),counts=new Map(),latestCreatedAt=new Map();
  for(const row of raw.counts){
   if(!expected.delete(row?.itemId)||!validCount(row.count))throw new ApiError('Invalid signed count receipt.',409);
   counts.set(row.itemId,row.count);
+  if(row.latestCreatedAt!==undefined){
+   if(row.count==='0'?row.latestCreatedAt!==null:typeof row.latestCreatedAt!=='string'||!Number.isFinite(Date.parse(row.latestCreatedAt)))throw new ApiError('Invalid signed update recency.',409);
+   latestCreatedAt.set(row.itemId,row.latestCreatedAt);
+  }
  }
- return counts;
+ return {counts,latestCreatedAt};
+}
+export async function loadBoardUpdateCounts(api,boardId,itemIds){
+ return (await loadBoardUpdateCountSnapshot(api,boardId,itemIds)).counts;
 }

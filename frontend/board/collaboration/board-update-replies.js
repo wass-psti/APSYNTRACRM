@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT,BOARD_UPDATE_RICH_BYTES} from "./board-update-limits.js";
 /** Rich reply receipts use the existing signed thread and private file scope. */
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
@@ -9,7 +10,7 @@ const invalid=()=>new ApiError('Invalid signed rich reply receipt.',409);
 const id=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x);
 export function normalizeRichReply(raw,boardId,itemId){
  const row=normalizeUpdateReply(raw);
- if(raw.richContent!==null&&(raw.richContent?.version!==1||raw.richContent?.document?.type!=='doc'||JSON.stringify(raw.richContent).length>90000))throw invalid();
+ if(raw.richContent!==null&&(raw.richContent?.version!==1||raw.richContent?.document?.type!=='doc'||new TextEncoder().encode(JSON.stringify(raw.richContent)).length>BOARD_UPDATE_RICH_BYTES))throw invalid();
  if(!Array.isArray(raw.attachments)||raw.attachments.length>20||!Array.isArray(raw.mentions)||raw.mentions.length>50
  ||raw.mentions.some(x=>!validUuid(x?.id)||typeof x.label!=='string'||!x.label.trim()||x.label.length>500)||new Set(raw.mentions.map(x=>x.id)).size!==raw.mentions.length)throw invalid();
  const attachments=raw.attachments.map(x=>normalizeBoardUpdateAttachment(x,boardId,itemId));
@@ -33,7 +34,7 @@ export async function loadRichReplyThread(api,boardId,itemId,updateId,after){
 export async function postRichReply(api,boardId,itemId,updateId,requestId,body,draft,files,recipients,teams,actorId){
  const args=scope(boardId,itemId,updateId);
  const plain=draft?draft.plainText:String(body??'').trim(),richContent=draft?{version:1,document:draft.document}:null;
- if(!validUuid(requestId)||!validUuid(actorId)||!Array.isArray(files)||files.length>20||(!plain&&!files.length)||Array.from(plain).length>5000
+ if(!validUuid(requestId)||!validUuid(actorId)||!Array.isArray(files)||files.length>20||(!plain&&!files.length)||Array.from(plain).length>BOARD_UPDATE_TEXT_LIMIT
  ||files.some(x=>!validBoardUpdateAttachmentPath(x.storagePath,boardId,itemId)||!x.storagePath.split('/')[2].startsWith('update-'+requestId+'-'))
  ||!Array.isArray(recipients)||recipients.length>50||recipients.some(x=>!validUuid(x))||new Set(recipients).size!==recipients.length||!Array.isArray(teams)||teams.length>50||teams.some(x=>!validUuid(x))||new Set(teams).size!==teams.length)throw invalid();
  const raw=await api.rpc('wm_board_update_reply_rich_v1',{...args,p_request_id:requestId,p_body:plain,p_rich_content:richContent,p_files:files,p_recipients:recipients,p_teams:teams},{retryUnauthorized:false});

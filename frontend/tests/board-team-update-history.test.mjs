@@ -39,3 +39,23 @@ test('new history rejects cross-scope rows and invalid totals',async()=>{
  for(const raw of [{...payload,totalCount:'0'},{...payload,totalCount:'1',updates:[{...row,boardId:author}]},{...payload,totalCount:'2',updates:[row,row]},{...payload,totalCount:1}])
   await assert.rejects(loadBoardUpdateHistory({rpc:async()=>raw},board,item));
 });
+
+test('recency accompanies the same batch, rolling old response remains count-only',async()=>{
+ const {loadBoardUpdateCountSnapshot}=await import('../board/collaboration/board-updates-history.js');
+ let calls=0;
+ const result=await loadBoardUpdateCountSnapshot({rpc:async()=>{calls++;return {boardId:board,counts:[{itemId:item,count:'2',latestCreatedAt:row.createdAt},{itemId:author,count:'0',latestCreatedAt:null}]};}},board,[item,author]);
+ assert.equal(calls,1);assert.equal(result.counts.get(item),'2');assert.equal(result.latestCreatedAt.get(item),row.createdAt);assert.equal(result.latestCreatedAt.get(author),null);
+ const old=await loadBoardUpdateCountSnapshot({rpc:async()=>({boardId:board,counts:[{itemId:item,count:'2'}]})},board,[item]);
+ assert.equal(old.counts.get(item),'2');assert.equal(old.latestCreatedAt.size,0);
+ for(const [count,latestCreatedAt] of [['0',row.createdAt],['2',null],['2','invalid'],['2',123]])
+  await assert.rejects(loadBoardUpdateCountSnapshot({rpc:async()=>({boardId:board,counts:[{itemId:item,count,latestCreatedAt}]})},board,[item]));
+});
+test('recency uses elapsed UTC time, including the exact seven-day boundary',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../app.js',import.meta.url),'utf8');
+ const start=source.indexOf('function boardUpdateIsRecent('),end=source.indexOf('function boardUpdateRecent(',start);
+ const recent=Function(source.slice(start,end)+'return boardUpdateIsRecent;')();
+ const now=Date.parse('2026-12-26T00:00:00Z');
+ for(const timestamp of ['2026-12-19T00:00:00Z','2026-12-19T08:00:00+08:00','2026-12-25T23:59:59Z'])assert.equal(recent(timestamp,now),true);
+ for(const timestamp of ['2026-12-18T23:59:59.999Z','2026-12-26T00:00:01Z',null,undefined,'invalid'])assert.equal(recent(timestamp,now),false);
+});
