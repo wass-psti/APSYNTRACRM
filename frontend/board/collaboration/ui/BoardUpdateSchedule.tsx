@@ -20,6 +20,7 @@ export type ScheduleEntry=ScheduleRequest&{
 export type ScheduleCallbacks={
  list:(before?:ScheduleEntry)=>Promise<{items:ScheduleEntry[];hasMore:boolean}>;
  change:(action:"create"|"edit"|"cancel",request:ScheduleRequest)=>Promise<ScheduleEntry>;
+ publish?:(request:ScheduleEntry)=>Promise<ScheduleEntry>;
  current:()=>boolean;
  mediaEnabled?:boolean;
  selectAttachments?:(files:File[])=>SelectedUpdateFile[];
@@ -71,6 +72,7 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
  const [editing,setEditing]=useState<ScheduleEntry|null>(null),[time,setTime]=useState(""),[body,setBody]=useState(""),[busy,setBusy]=useState(false);
  const operation=useRef(false),mounted=useRef(true),pending=useRef<{action:"edit"|"cancel";request:ScheduleRequest}|null>(null);
  const [uncertain,setUncertain]=useState(false);
+ const [publishRetry,setPublishRetry]=useState<ScheduleEntry|null>(null);
  const [editRich,setEditRich]=useState(false),[rich,setRich]=useState<BoardUpdateDocument|null>(null),[richError,setRichError]=useState(""),[richLoading,setRichLoading]=useState(false);
  const [existing,setExisting]=useState<SignedUpdateAttachment[]>([]),[selected,setSelected]=useState<SelectedUpdateFile[]>([]);
  const retained=useRef(existing),chosen=useRef(selected),editorContainer=useRef<HTMLDivElement>(null);
@@ -135,6 +137,20 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
    else{setUncertain(true);setError("Action not confirmed. Retry the same request.");}
   }}finally{operation.current=false;if(mounted.current&&callbacks.current())setBusy(false);}
  }
+ async function postNow(entry:ScheduleEntry){
+  if(operation.current||!callbacks.current()||!callbacks.publish)return;
+  operation.current=true;setBusy(true);setError("");setPublishRetry(entry);
+  try{
+   const receipt=await callbacks.publish(entry);
+   if(!mounted.current||!callbacks.current())return;
+   setItems(rows=>rows.map(row=>row.id===receipt.id?receipt:row));setPublishRetry(null);setUncertain(false);
+   setError(receipt.status==="delivered"?"Update posted.":receipt.status==="failed"?"Delivery failed. Edit the schedule before retrying.":"Delivery not completed. Schedule retained; retry or edit.");
+  }catch(e){if(mounted.current&&callbacks.current()){
+   const status=(e as {status?:number}).status;
+   if(status&&status>=400&&status<500&&status!==408){setPublishRetry(null);setUncertain(false);setError("Schedule changed or is busy. Refresh before retrying.");}
+   else {setUncertain(true);setError("Publication not confirmed. Retry the same request.");}
+  }}finally{operation.current=false;if(mounted.current&&callbacks.current())setBusy(false);}
+ }
  return <section className="bu-schedule-list" aria-label="Scheduled updates and reminders">
   <div className="bu-workspace-heading"><h3>Scheduled updates &amp; reminders</h3><button type="button" className="bu-icon" aria-label="Refresh schedules" disabled={busy||uncertain||loading} onClick={()=>setAttempt(n=>n+1)}><RefreshCw size={17}/></button></div>
   {loading?<p role="status">Loading signed schedules…</p>:!items.length?<p className="bu-view-only">No scheduled updates or reminders.</p>:<ul>
@@ -143,7 +159,7 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
     {entry.body&&(entry.richContent?<BoardUpdateRichContent body={entry.body} document={entry.richContent.document} resolveImage={key=>resolveSignedImage(entry.attachments,key,callbacks.preview?file=>callbacks.preview!(entry,file):undefined)}/>:<p>{entry.body}</p>)}
     {!!entry.attachments?.length&&callbacks.download&&entry.status!=="cancelled"&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={file=>callbacks.download!(entry,file)}/>}{entry.failure&&<p role="status">{entry.failure}</p>}
     {entry.cleanupWarning&&callbacks.cleanup&&<button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>void callbacks.cleanup!(entry).then(ok=>{if(ok)setItems(rows=>rows.map(row=>row.id===entry.id?{...row,cleanupWarning:false}:row));else setError("Private cleanup still pending.");})}>Retry attachment cleanup</button>}{entry.status==="delivered"&&openUpdate&&(entry.postedUpdateId||entry.targetUpdateId)&&<button type="button" className="bu-secondary" onClick={()=>openUpdate(entry.boardId,entry.itemId,(entry.postedUpdateId||entry.targetUpdateId)!)}>{entry.kind==="reply"?"Open reply thread":"Open update"}</button>}
-    {(entry.status==="pending"||entry.status==="failed")&&editing?.id!==entry.id&&<div className="bu-schedule-actions"><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>begin(entry)}>Edit schedule</button><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>{begin(entry);void change("cancel",entry);}}>Cancel schedule</button></div>}
+    {(entry.status==="pending"||entry.status==="failed")&&editing?.id!==entry.id&&<div className="bu-schedule-actions">{entry.kind==="post"&&entry.status==="pending"&&callbacks.publish&&<button type="button" className="bu-secondary" disabled={busy||uncertain&&publishRetry?.id!==entry.id} onClick={()=>void postNow(publishRetry??entry)}>{publishRetry?.id===entry.id&&uncertain?"Retry Post update":"Post update"}</button>}<button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>begin(entry)}>Edit schedule</button><button type="button" className="bu-secondary" disabled={busy||uncertain} onClick={()=>{begin(entry);void change("cancel",entry);}}>Cancel schedule</button></div>}
     {editing?.id===entry.id&&<form aria-label="Edit scheduled action" className="bu-schedule-form" onSubmit={e=>{e.preventDefault();void change("edit",entry);}}>
      <label>Manila date and time (PHT)<input type="datetime-local" value={time} onChange={e=>setTime(e.target.value)} disabled={busy||uncertain} required/></label>
      {isMessage(entry.kind)&&<>
