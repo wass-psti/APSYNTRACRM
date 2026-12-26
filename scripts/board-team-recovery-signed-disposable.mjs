@@ -2278,7 +2278,7 @@ try{
   const signed=await openSignedTeamBoard(m10ePublishBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('.apsm-app-header [data-aps-board-update-feed]').click();
+   await page.locator(width===1440?'.aps-monday-top-tools [data-aps-board-update-feed]':'.apsm-app-header [data-aps-board-update-feed]').click();
    const feed=page.locator('.bu-feed-overlay');await feed.getByRole('button',{name:'Scheduled & reminders'}).click();
    const row=feed.locator('.bu-schedule-list li').filter({hasText:label}).first();
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/wm_board_update_schedule_publish_v1'))calls.push(req.url());});
