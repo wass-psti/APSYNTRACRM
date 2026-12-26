@@ -410,6 +410,17 @@ test('Chatroom reaction hints are isolated and strip payload data',async()=>{
  assert.deepEqual(received,[hint]);
  x.ctl.stop();
 });
+test('Chatroom archive hints use the existing private topic without message content',async()=>{
+ const x=fake(),received=[];
+ x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
+ x.ctl.subscribePrivateTopic('chatroom:user:'+uid,event=>received.push(event),{userId:uid,workspaceId:wid});
+ await x.wait();await x.join(x.sockets[0]);
+ const socket=x.sockets[0],topic='realtime:chatroom:user:'+uid;
+ const hint={conversation_id:b2,kind:'archive',sequence:0};
+ socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-change',{...hint,archived:true,userId:uid})});
+ assert.deepEqual(received,[hint]);
+ x.ctl.stop();
+});
 test('INTRACOM receives normalized activity and personal-state invalidations on the existing private topic',async()=>{
  const x=fake(),received=[];
  x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});

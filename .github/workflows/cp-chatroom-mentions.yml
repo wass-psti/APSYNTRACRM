@@ -6,6 +6,9 @@ on:
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql'
+      - 'sql/tests/cp-chatroom-messenger-archive-acceptance.sql'
+      - 'scripts/cp-chatroom-messenger-archive-concurrency.py'
       - 'sql/tests/cp-chatroom-messenger-forwarding-acceptance.sql'
       - 'scripts/cp-chatroom-messenger-forwarding-concurrency.py'
       - 'sql/tests/cp-chatroom-messenger-reactions-acceptance.sql'
@@ -84,6 +87,15 @@ jobs:
             -f sql/tests/cp-chatroom-messenger-forwarding-acceptance.sql
       - name: Concurrent forwarding retries
         run: python3 scripts/cp-chatroom-messenger-forwarding-concurrency.py
+
+      - name: Verify personal archive and restore (disposable only)
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql \
+            -f sql/tests/cp-chatroom-messenger-archive-acceptance.sql
+
+      - name: Concurrent archive retries
+        run: python3 scripts/cp-chatroom-messenger-archive-concurrency.py
 
   typed-contract:
     runs-on: ubuntu-24.04

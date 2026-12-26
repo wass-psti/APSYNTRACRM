@@ -72,6 +72,9 @@ export interface ChatroomConversation {
   batchAddSupported: boolean;
   mediaSupported: boolean;
   lastSequence: number;
+  // Undefined means the backend has not activated personal archives.
+  archived?: boolean;
+  archiveVersion?: number;
 }
 function participant(value: unknown): ChatroomParticipant {
   const row = record(value);
@@ -171,6 +174,12 @@ function conversation(value: unknown): ChatroomConversation {
       : (lastMessage?.sequence ?? 0),
     lastMessageAt:
       row.lastMessageAt == null ? null : timestamp(row.lastMessageAt),
+    ...(row.archived !== undefined
+      ? {
+          archived: flag(row.archived),
+          archiveVersion: count(row.archiveVersion),
+        }
+      : {}),
     unreadCount: count(row.unreadCount),
     createdAt: timestamp(row.createdAt),
   };
@@ -550,4 +559,43 @@ export async function supportsChatroomMentions(
   } catch {
     return false;
   }
+}
+
+export async function setChatroomArchived(
+  api: ChatroomApi,
+  workspaceId: string,
+  conversation: ChatroomConversation,
+  archived: boolean,
+) {
+  if (
+    conversation.archived === undefined ||
+    conversation.archiveVersion === undefined
+  )
+    throw new Error("Conversation archiving is unavailable.");
+  if (conversation.archived === archived)
+    return {
+      archived,
+      archiveVersion: conversation.archiveVersion,
+      changed: false,
+    };
+  const result = scope(
+    await api.rpc("chatroom_set_archived_v1", {
+      p_workspace_id: uuid(workspaceId),
+      p_conversation_id: uuid(conversation.id),
+      p_archived: archived,
+      p_expected_version: conversation.archiveVersion,
+      p_expected_sequence: conversation.lastSequence,
+    }),
+    workspaceId,
+  );
+  const version = count(result.archiveVersion);
+  const changed = flag(result.changed);
+  if (
+    result.conversationId !== conversation.id ||
+    flag(result.archived) !== archived ||
+    version < conversation.archiveVersion ||
+    (changed && version !== conversation.archiveVersion + 1)
+  )
+    throw new Error("Invalid Chatroom archive confirmation.");
+  return { archived, archiveVersion: version, changed };
 }

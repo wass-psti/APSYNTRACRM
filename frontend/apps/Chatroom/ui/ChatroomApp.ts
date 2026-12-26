@@ -7,6 +7,8 @@ import {
   SquarePen,
   Reply,
   Forward,
+  Archive,
+  ArchiveRestore,
 } from "lucide-react";
 import { ThreadSearch } from "./thread-search.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
@@ -41,6 +43,7 @@ import {
   editChatroomMessage,
   deleteChatroomMessage,
   deleteChatroomConversation,
+  setChatroomArchived,
   changeChatroomGroupMember,
   addChatroomGroupMembers,
   markChatroomDelivered,
@@ -71,7 +74,7 @@ import { lucideNodes } from "../../../lucide-icons.js";
 type ChatSection = "chats" | "contacts" | "stories";
 type MobilePanel = "list" | "conversation";
 type LoadStatus = "idle" | "loading" | "ready" | "error";
-type ConversationFilter = "all" | "unread" | "mentions" | "groups";
+type ConversationFilter = "all" | "unread" | "mentions" | "groups" | "archived";
 type LucideNodeTag =
   "circle" | "line" | "path" | "polygon" | "polyline" | "rect";
 type LucideNode = readonly [
@@ -106,6 +109,7 @@ const FILTER_ITEMS: Array<{ id: ConversationFilter; label: string }> = [
   { id: "unread", label: "Unread" },
   { id: "mentions", label: "@ Mentions" },
   { id: "groups", label: "Groups" },
+  { id: "archived", label: "Archived" },
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -586,6 +590,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("list");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ConversationFilter>("all");
+  const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
+  const archiveInFlight = useRef(false);
+  const [archiveNotice, setArchiveNotice] = useState("");
+  const [archiveError, setArchiveError] = useState("");
   const [contacts, setContacts] = useState<ChatroomContact[]>([]);
   const [directoryStatus, setDirectoryStatus] = useState<LoadStatus>("idle");
   const [directoryError, setDirectoryError] = useState("");
@@ -918,6 +926,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
 
     setRequestedConversationId(null);
     setSection("chats");
+    setFilter(
+      conversations.find((row) => row.id === requestedConversationId)?.archived
+        ? "archived"
+        : "all",
+    );
     changeThread(requestedConversationId);
     setMobilePanel("conversation");
     setShowDetails(false);
@@ -944,6 +957,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           return;
         }
 
+        if (payload.kind === "archive") {
+          // Personal state only: never reload history, receipts or mentions.
+          void refreshConversations();
+          return;
+        }
         if (payload.kind === "reaction") {
           if (typeof payload.sequence === "number")
             reactionSync.enqueue(conversationId, payload.sequence);
@@ -1255,10 +1273,64 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     if (!mentionInbox.supported && filter === "mentions") setFilter("all");
   }, [mentionInbox.supported, filter]);
 
+  const archiveSupported = conversations.some(
+    (row) => row.archived !== undefined,
+  );
+  useEffect(() => {
+    if (
+      !archiveSupported &&
+      filter === "archived" &&
+      conversationStatus === "ready"
+    )
+      setFilter("all");
+  }, [archiveSupported, filter, conversationStatus]);
+
+  const changeArchive = useCallback(
+    async (conversation: ChatroomConversation) => {
+      if (
+        !api ||
+        conversation.archived === undefined ||
+        archiveInFlight.current
+      )
+        return;
+      archiveInFlight.current = true;
+      setArchiveBusy(conversation.id);
+      setArchiveNotice("");
+      setArchiveError("");
+      try {
+        const result = await setChatroomArchived(
+          api,
+          workspaceId,
+          conversation,
+          !conversation.archived,
+        );
+        // Reconcile using the authoritative list, not stale optimistic state.
+        await refreshConversations();
+        setArchiveNotice(
+          result.archived ? "Conversation archived." : "Conversation restored.",
+        );
+      } catch (error) {
+        setArchiveError(
+          errorMessage(
+            error,
+            "Archive change was not confirmed. Refreshing conversations.",
+          ),
+        );
+        await refreshConversations();
+      } finally {
+        archiveInFlight.current = false;
+        setArchiveBusy(null);
+      }
+    },
+    [api, workspaceId, refreshConversations],
+  );
+
   const filteredConversations = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
 
     return conversations.filter((conversation) => {
+      if (Boolean(conversation.archived) !== (filter === "archived"))
+        return false;
       if (filter === "unread" && conversation.unreadCount === 0) {
         return false;
       }
@@ -1785,7 +1857,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       ? "Contacts"
       : section === "stories"
         ? "Stories"
-        : "Messages";
+        : filter === "archived"
+          ? "Archived Chats"
+          : "Messages";
 
   const groupChoices = useMemo(
     () =>
@@ -1803,22 +1877,52 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   );
   const conversationRows = useMemo(
     () =>
-      filteredConversations.map((conversation) =>
-        h(ConversationRow, {
+      filteredConversations.map((conversation) => {
+        const row = h(ConversationRow, {
           key: conversation.id,
           conversation,
           currentUserId: userId,
           active: conversation.id === selectedConversationId,
           mentionCount: mentionInbox.rows[conversation.id]?.length ?? 0,
           onSelect: () => selectConversation(conversation.id),
-        }),
-      ),
+        });
+        if (conversation.archived === undefined) return row;
+        const label = conversation.archived
+          ? "Restore conversation"
+          : "Archive conversation";
+        return h(
+          "div",
+          {
+            key: conversation.id,
+            className: "chatroom-archive-row",
+            "data-conversation-id": conversation.id,
+          },
+          row,
+          h(
+            "button",
+            {
+              type: "button",
+              className: "chatroom-archive-action",
+              "aria-label": label + ": " + conversationTitle(conversation),
+              title: label,
+              disabled: archiveBusy !== null,
+              onClick: () => void changeArchive(conversation),
+            },
+            h(conversation.archived ? ArchiveRestore : Archive, {
+              size: 18,
+              "aria-hidden": true,
+            }),
+          ),
+        );
+      }),
     [
       filteredConversations,
       userId,
       selectedConversationId,
       mentionInbox.rows,
       selectConversation,
+      archiveBusy,
+      changeArchive,
     ],
   );
   const listContent: ReactNode =
@@ -1849,13 +1953,17 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             : h(EmptyState, {
                 icon: "messages-square",
                 title:
-                  query || filter !== "all"
-                    ? "No matching chats"
-                    : "No conversations yet",
+                  filter === "archived" && !query
+                    ? "No archived chats"
+                    : query || filter !== "all"
+                      ? "No matching chats"
+                      : "No conversations yet",
                 description:
-                  query || filter !== "all"
-                    ? "Try another search or conversation filter."
-                    : "Start a private chat from Contacts or create a group conversation.",
+                  filter === "archived" && !query
+                    ? "Archived conversations remain available here, including their messages and files."
+                    : query || filter !== "all"
+                      ? "Try another search or conversation filter."
+                      : "Start a private chat from Contacts or create a group conversation.",
                 action:
                   query || filter !== "all"
                     ? h(
@@ -2435,7 +2543,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               "aria-label": "Conversation filters",
             },
             FILTER_ITEMS.filter(
-              (item) => item.id !== "mentions" || mentionInbox.supported,
+              (item) =>
+                (item.id !== "mentions" || mentionInbox.supported) &&
+                (item.id !== "archived" || archiveSupported),
             ).map((item) =>
               h(
                 "button",
@@ -2453,6 +2563,20 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 item.label,
               ),
             ),
+          )
+        : null,
+      archiveNotice && section === "chats"
+        ? h(
+            "p",
+            { role: "status", className: "chatroom-archive-notice" },
+            archiveNotice,
+          )
+        : null,
+      archiveError && section === "chats"
+        ? h(
+            "p",
+            { role: "alert", className: "chatroom-inline-error" },
+            archiveError,
           )
         : null,
       mentionInbox.error && section === "chats"
@@ -2611,6 +2735,25 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 setShowDetails(false);
               },
             }),
+            selectedConversation.archived !== undefined
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className:
+                      "chatroom-secondary-button chatroom-archive-detail",
+                    disabled: archiveBusy !== null,
+                    onClick: () => void changeArchive(selectedConversation),
+                  },
+                  h(selectedConversation.archived ? ArchiveRestore : Archive, {
+                    size: 16,
+                    "aria-hidden": true,
+                  }),
+                  selectedConversation.archived
+                    ? "Restore conversation"
+                    : "Archive conversation",
+                )
+              : null,
             selectedConversation.managementVersion
               ? h(
                   "button",

@@ -2039,3 +2039,51 @@ button.chatroom-reply-quote {
 .chatroom-forward-dialog footer button {
   min-height: 44px;
 }
+
+/* Personal archive actions remain separate from the conversation selection target. */
+.chatroom-archive-row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 2px;
+}
+.chatroom-root .chatroom-archive-action {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--chatroom-muted);
+  cursor: pointer;
+}
+.chatroom-root .chatroom-archive-action:hover,
+.chatroom-root .chatroom-archive-action:focus-visible {
+  background: var(--chatroom-hover);
+  color: var(--chatroom-link);
+}
+.chatroom-root .chatroom-archive-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.chatroom-root .chatroom-archive-detail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+.chatroom-archive-notice {
+  margin: 0 10px 6px;
+  font-size: 0.8rem;
+  color: var(--chatroom-muted);
+}
+@media (max-width: 600px) {
+  .chatroom-root .chatroom-filter {
+    min-height: 44px;
+  }
+  .chatroom-root .chatroom-archive-detail {
+    min-height: 44px;
+  }
+}

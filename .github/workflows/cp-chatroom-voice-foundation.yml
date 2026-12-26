@@ -6,6 +6,7 @@ on:
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql'
       - 'frontend/apps/Chatroom/ui/forward*.ts'
       - 'frontend/apps/Chatroom/ui/reaction-*.ts'
       - 'frontend/apps/Chatroom/ui/use-reaction-sync.ts'
@@ -203,6 +204,17 @@ jobs:
       - name: Signed forwarding, exact destination bytes and duplicate prevention
         env:
           CP_CHATROOM_FORWARDING: '1'
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Activate exact archive candidate in disposable stack only
+        run: |
+          set -euo pipefail
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql | cut -d' ' -f1)" = 00b3665284dc241669694610a09c94faf1749af0baa20d1bda62af2ef28cf60b
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Signed archive restore and personal history preservation
+        env:
+          CP_CHATROOM_ARCHIVE: '1'
         run: node scripts/cp-chatroom-01g-signed-browser.mjs
       - name: Stop disposable stack
         if: always() && env.SUPABASE_WORKDIR != ''
