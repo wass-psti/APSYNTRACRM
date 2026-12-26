@@ -3826,8 +3826,10 @@ body>.mb129-backdrop>.mb129-drawer .r142-composer textarea:not([readonly]){curso
 #app .board-item-open:has(.bu-row-count){position:relative;}
 #app .board-item-open .bu-row-count {
  position:absolute;right:9px;top:calc(50% + 1px);display:inline-block;min-width:15px;padding:1px 3px;border-radius:9px;
- background:var(--mb-active,#2454a6);color:#fff;font-size:10px;line-height:13px;text-align:center;
+ background:#666b78;color:#fff;font-size:10px;line-height:13px;text-align:center;
 }
+#app .board-item-open.bu-recent .bu-row-count{background:var(--mb-active,#2454a6);}
+#app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open.bu-recent svg{color:var(--mb-active,#2454a6);}
 #app .board-item-open .bu-row-count[hidden]{display:none!important;}
 body>.board-updates-backdrop {
  position:fixed;inset:0;z-index:10010;display:flex;justify-content:flex-end;align-items:stretch;

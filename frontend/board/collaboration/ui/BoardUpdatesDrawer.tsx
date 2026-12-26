@@ -68,7 +68,7 @@ export type BoardUpdatesProps = {
   loadRichEditor: () => Promise<{mountBoardUpdateRichEditor(container: HTMLElement, options: BoardUpdateRichEditorProps): RichHost}>;
   current: () => boolean;
   canEdit: () => boolean;
-  onCount: (count: string) => void;
+  onCount: (count: string, latestCreatedAt?: string | null) => void;
   close: () => void;
   expand: (expanded: boolean) => void;
   resize: (width:number)=>void;
@@ -187,7 +187,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     });
     setFocusEntry(row=>row?(deleted&&row.id===result.id?null:patch(row)):row);
     if(deleted){
-      props.onCount("");
+      props.onCount("",null);
       // A signed page supplies total under concurrent additions/deletions;
       // keep already loaded rows unless the cursor was exhausted.
       void props.load(savedOnly).then(fresh=>{
@@ -195,7 +195,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
         setSnapshot(current=>current?{...current,totalCount:fresh.totalCount,pinnedUpdate:fresh.pinnedUpdate,
           updates:current.updates.length?current.updates:fresh.updates,
           hasMore:current.updates.length?current.hasMore:fresh.hasMore}:current);
-        props.onCount(countLabel(fresh));
+        props.onCount(countLabel(fresh),savedOnly?undefined:fresh.updates[0]?.createdAt??null);
       }).catch(()=>{if(props.current())setFeedback("Update deleted. The total could not be refreshed.");});
     }
   }
@@ -333,7 +333,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       if (!alive || !props.current()) return;
       setSnapshot(result);
       if(result.managementEnabled)setManagementAvailable(true);
-      if (result.status === "VERIFIED_READ") props.onCount(countLabel(result));
+      if (result.status === "VERIFIED_READ") props.onCount(countLabel(result),savedOnly?undefined:result.updates[0]?.createdAt??null);
     }).catch(() => {
       if (alive && props.current()) setReadError(true);
     });
@@ -372,19 +372,19 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       // A write receipt proves the new update, not the total under concurrency.
       // Refresh the count from a signed read, without discarding loaded history.
       if (snapshot.paged) {
-        props.onCount("");
+        props.onCount("",receipt.createdAt);
         try {
           const fresh = await props.load(false);
           if (!props.current()) return;
           if (fresh.status === "VERIFIED_READ" && fresh.totalCount !== undefined) {
             setSnapshot(current => current ? { ...current, totalCount: fresh.totalCount, canPost: fresh.canPost, pinnedUpdate:fresh.pinnedUpdate, updates:current.updates.map(row=>{const newRow=fresh.updates.find(x=>x.id===row.id);return newRow?{...row,...newRow}:row;}) } : current);
-            props.onCount(fresh.totalCount);
+            props.onCount(fresh.totalCount,fresh.updates[0]?.createdAt??null);
           }
         } catch {
           if (props.current()) setFeedback("Update posted. The total could not be refreshed.");
         }
       } else {
-        props.onCount(countLabel(next));
+        props.onCount(countLabel(next),savedOnly?undefined:next.updates[0]?.createdAt??null);
       }
     } catch (error) {
       if (props.current()) {
@@ -416,7 +416,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       if (page.updates.some(entry => seen.has(entry.id))) throw new Error("Overlapping history page");
       const next = { ...page, pinnedUpdate:snapshot.pinnedUpdate, updates: [...snapshot.updates, ...page.updates] };
       setSnapshot(next);
-      props.onCount(countLabel(next));
+      props.onCount(countLabel(next),savedOnly?undefined:next.updates[0]?.createdAt??null);
     } catch {
       if (props.current()) setHistoryError(true);
     } finally {

@@ -63,6 +63,8 @@ psql(updatesMigration.slice(start,end)+
  "NOTIFY pgrst, 'reload schema';");
 const pagedMigration=await readFile('supabase/migrations/20261223155457_cp_board_updates_01b.sql','utf8');
 psql(pagedMigration+"\nNOTIFY pgrst, 'reload schema';");
+const recencyMigration=await readFile('sql/candidates/cp-board-updates-10e-recency.sql','utf8');
+psql(recencyMigration+"\nNOTIFY pgrst, 'reload schema';");
 
 psql([
  'BEGIN;',
@@ -266,6 +268,9 @@ psql("INSERT INTO public.work_board_item_updates(item_id,board_id,body,created_b
 let expectedUpdates=102;
 const counts=await loadBoardUpdateCounts(viewer,boardId,[itemId,newItem]);
 assert.equal(counts.get(itemId),'102');assert.equal(counts.get(newItem),'0');
+const signedRecency=await viewer.rpc('wm_board_item_update_counts_v1',{p_board_id:boardId,p_item_ids:[itemId,newItem]});
+assert.ok(Number.isFinite(Date.parse(signedRecency.counts.find(x=>x.itemId===itemId).latestCreatedAt)));
+assert.equal(signedRecency.counts.find(x=>x.itemId===newItem).latestCreatedAt,null);
 await assert.rejects(loadBoardUpdateCounts(owner,boardId,[itemId,randomUUID()]),e=>e.code==='42501');
 await assert.rejects(request('/rest/v1/rpc/wm_board_item_update_counts_v1',{data:{p_board_id:boardId,p_item_ids:[itemId]}}),e=>[401,403,404].includes(e.status));
 await assert.rejects(request('/rest/v1/rpc/wm_board_item_updates_page_v1',{data:{p_board_id:boardId,p_item_id:itemId,p_before_at:null,p_before_id:null}}),e=>[401,403,404].includes(e.status));
