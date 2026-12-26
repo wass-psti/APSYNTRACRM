@@ -59,12 +59,24 @@ export function cellColumn(detail,key){
    {id:'done',label:'Done'}]}};
  return null;
 }
-export function expectedCellValue(detail,item,key){
+/** Render-local index: match the first value exactly as the original find.
+ * A new index is created for each authorized render, never reused for CAS writes.
+ */
+export function createBoardCellValueIndex(detail){
+ const lookup=new Map();
+ for(const cell of detail?.values||[]){
+  const key=cell.item_id+':'+cell.column_id;
+  if(!lookup.has(key))lookup.set(key,cell.value);
+ }
+ return lookup;
+}
+export function expectedCellValue(detail,item,key,renderValues=null){
  if(key==='record')return item.title;
  if(key==='status')return item.status??null;
  if(key==='owner')return item.assignee_id??null;
  if(key==='due')return item.due_date??null;
  if(key.startsWith('col:')){
+  if(renderValues)return renderValues.get(item.id+':'+key.slice(4))??null;
   const found=(detail?.values||[]).find(v=>v.item_id===item.id&&v.column_id===key.slice(4));
   return found?.value??null;
  }

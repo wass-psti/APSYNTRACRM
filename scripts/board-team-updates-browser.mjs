@@ -1,6 +1,7 @@
 /** CP-BOARD-UPDATES-01A actual entry/lazy React host; synthetic transport, no production writes. */
 import assert from 'node:assert/strict';
 import {readFile,mkdir} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
 import {unzipSync,strFromU8} from 'fflate';
 const root='http://127.0.0.1:9780';
@@ -176,13 +177,31 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  throw Error('Unexpected RPC '+name);}};
 ${countSource}
 ${drawerSource}
-window.fixture={state,enableM9:()=>{m9Enabled=true;itemFollowing=true;marked.delete(history[0].id);},itemFollowWrites:()=>itemFollowWrites,scheduleStats:()=>({scheduleCalls,scheduleCommits,feedReads}),workspaceReads:()=>workspaceReads,directStats:()=>({directWrites,directCommits,files:directFiles.length}),counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
+window.fixture={state,seedPerformance:(count,paragraphs)=>{managementMode=true;richMode=true;history=Array.from({length:count},(_,index)=>{
+ const texts=Array.from({length:paragraphs},(_,p)=>"Historical performance fixture "+index+" paragraph "+p+" with formatted persisted details.");
+ const body=texts.join("\\n"),richContent={version:1,document:{type:"doc",content:texts.map(text=>({type:"paragraph",content:[{type:"text",text,marks:[{type:"bold"}]}]}))}};
+ const at=new Date(Date.now()-index*60000).toISOString();return {boardId,itemId,id:String(count-index),authorId:actorId,body,richContent,attachments:[],createdAt:at,updatedAt:at};
+ });},enableM9:()=>{m9Enabled=true;itemFollowing=true;marked.delete(history[0].id);},itemFollowWrites:()=>itemFollowWrites,scheduleStats:()=>({scheduleCalls,scheduleCommits,feedReads}),workspaceReads:()=>workspaceReads,directStats:()=>({directWrites,directCommits,files:directFiles.length}),counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:new Date(Date.now()-8*86400000).toISOString()}));mountBoardUpdateCounts();},
  allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},richReplies:()=>{richReplyMode=true;mentionMode=true;},richReplyStats:()=>({richReplyWrites,richReplyCommits}),mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),managementReads:()=>managementReads,prepareRecentAfterDelete:()=>{const remaining=history.find(row=>!bookmarks.has(row.id));remaining.createdAt=new Date().toISOString();remaining.updatedAt=remaining.createdAt;return String(history.length-1);},socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+window.fixture.setupPerformance=async(rows=250)=>{
+ const {startPresentationScopes}=await import("./presentation-scope.js");startPresentationScopes(document);
+ const nav=document.createElement("nav"),sidebar=document.createElement("aside");sidebar.className="aps-sidebar";sidebar.dataset.boardNavScope=actorId+":"+workspaceId;nav.className="sidebar-recent-list";sidebar.append(nav);
+ for(let i=0;i<316;i++){const a=document.createElement("a");a.className="nav-link sidebar-recent-link";a.href="#/boards/77777777-7777-4777-8777-"+String(i+1).padStart(12,"0");a.textContent="Synthetic board "+i;nav.append(a);}
+ root.prepend(sidebar);
+ const tbody=root.querySelector("tbody"),fragment=document.createDocumentFragment();
+ for(let i=0;i<rows;i++){const row=document.createElement("tr");row.innerHTML="<td><button class='board-item-open' type='button'>Item "+i+"</button></td>"+Array.from({length:12},(_,j)=>"<td><button class='board-inline-cell'>Existing value "+j+"</button></td>").join("");fragment.append(row);}
+ tbody.append(fragment);
+ const {mountBoardNavigationSections}=await import("./board-navigation-sections.js");const {startInputExperience}=await import("./input-experience.js");const {startSearchExperience}=await import("./search-experience.js");const {startActionMenuExperience}=await import("./action-menu-experience.js");const {startSelectExperience}=await import("./select-experience.js");const {startMetricsExperience}=await import("./metrics-experience.js");
+ startInputExperience(document.body);startSearchExperience(document.body);startActionMenuExperience(document.body);startSelectExperience(document.body);startMetricsExperience(document.body);
+ const mounted=mountBoardNavigationSections(root);await mounted.ready();
+ };
 mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;window.activationTitle=document.querySelector('#board-updates-title')?.textContent;window.activationLoading=document.querySelector('.board-updates-drawer [role=status]')?.textContent;});
 `;
 const html=`<!doctype html><html data-aps-monday-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"><link rel="stylesheet" href="/frontend/board/presentation/monday-board.css"></head><body><div id="app"><div class="aps-board-shell"><div class="board-draggable-tabs"></div><table class="board-table-custom"><tbody><tr><td class="board-frozen-column"><button class="board-item-open" type="button" data-action="board-item-detail" data-id="${item}" aria-label="Open Original item updates">✉<span class="bu-row-count" data-board-update-count="${item}" hidden></span></button><span class="board-wrap-cell">Original item</span></td></tr></tbody></table></div></div><script type="module" src="/frontend/updates-fixture.js"></script></body></html>`;
+export {root,fixture,html};
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined});
 try{
  for(const width of [1440,768,390,320])for(const theme of ['light','dark']){
@@ -631,3 +650,4 @@ try{
   await page.close();
  }
 }finally{await browser.close();}
+}

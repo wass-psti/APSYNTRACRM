@@ -797,7 +797,7 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-refer
 .tt-log-table[data-tt-log-width-duration="960"] {--tt-log-px-duration:960px}
 
 /* Keep Log controls at the same coordinates as the result count changes. */
-html:has(#app .tt-log[data-tt-log-reference]) {scrollbar-gutter:stable;}
+html:is([data-aps-style-tt-log],#app.tt-log[data-tt-log-reference]) {scrollbar-gutter:stable;}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-entry-status {display:flex;align-items:center;justify-content:center;gap:10px;min-height:120px;padding:16px;color:var(--tt-log-muted);font:500 13px Inter,system-ui,sans-serif;}
 
 /* Mobile Attendance Log controls: keep Search and Filter in one row.

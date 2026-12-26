@@ -1,5 +1,5 @@
 import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowUpRight, Bell, BellOff, Files, Maximize2, Minimize2, MessageCircle, MoreHorizontal, TextCursorInput, X } from "lucide-react";
 
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
@@ -141,7 +141,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [tab, setTab] = useState<"updates" | "details" | "files" | "activity" | "scheduled">("updates");
   const [workspaceTab,setWorkspaceTab]=useState<"files"|"activity"|null>(null);
   const [fileTarget,setFileTarget]=useState<{fileId:string;commentId:string;serial:number}|undefined>();
-  function openAnnotatedFile(target:NonNullable<UpdateEntry['fileAnnotation']>){setFileTarget(previous=>({...target,serial:(previous?.serial??0)+1}));setWorkspaceTab('files');setTab('files');}
+  const openAnnotatedFile=useCallback((target:NonNullable<UpdateEntry['fileAnnotation']>)=>{setFileTarget(previous=>({...target,serial:(previous?.serial??0)+1}));setWorkspaceTab('files');setTab('files');},[]);
   const [scheduleLocked,setScheduleLocked]=useState(false),[scheduleRevision,setScheduleRevision]=useState(0);
   const [expanded, setExpanded] = useState(false);
   const [drawerWidth,setDrawerWidth]=useState<number|null>(null);
@@ -164,18 +164,18 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const validAttachmentOnly=selectedFiles.length>0&&(formatMode?!richDraft&&!richError&&!richLoading:!draft.trim());
   const canSubmit=validDraft||validAttachmentOnly;
   const pinnedEntry=snapshot?.pinnedUpdate;
-  const visibleEntries=snapshot?[
+  const visibleEntries=useMemo(()=>snapshot?[
     ...(!savedOnly&&focusEntry?[{...(snapshot.updates.find(row=>row.id===focusEntry.id)||focusEntry),focusReply:focusEntry.focusReply}]:[]),
     ...(!savedOnly&&pinnedEntry&&pinnedEntry.id!==focusEntry?.id?[snapshot.updates.find(row=>row.id===pinnedEntry.id)||pinnedEntry]:[]),
     ...snapshot.updates.filter(row=>savedOnly||(row.id!==focusEntry?.id&&row.id!==pinnedEntry?.id))
-  ]:[];
-  async function manage(entry:UpdateEntry,action:ManagementAction,options?:Parameters<ManagementCallbacks["manage"]>[2]){
+  ]:[],[snapshot,savedOnly,focusEntry,pinnedEntry]);
+  const manage=useCallback(async(entry:UpdateEntry,action:ManagementAction,options?:Parameters<ManagementCallbacks["manage"]>[2])=>{
     if(!props.management||managementInFlight.current||historyInFlight.current||inFlight.current||checkInFlight.current||!props.current())throw Error("Another update action is in progress.");
     managementInFlight.current=true;setManagementBusy(true);
     try{return await props.management.manage(entry,action,options);}
     finally{managementInFlight.current=false;if(props.current())setManagementBusy(false);}
-  }
-  function applyManagement(result:ManagementReceipt,action:ManagementAction){
+  },[props]);
+  const applyManagement=useCallback((result:ManagementReceipt,action:ManagementAction)=>{
     const deleted="deleted" in result;
     const patch=(row:UpdateEntry)=>row.id===result.id&&!deleted?{...row,...result,focusReply:row.focusReply}:
       action==="pin"&&!deleted&&result.management?.pinned&&row.management?{...row,management:{...row.management,pinned:false}}:row;
@@ -200,7 +200,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
         props.onCount(countLabel(fresh),fresh.updates[0]?.createdAt??null);
       }).catch(()=>{if(props.current())setFeedback("Update deleted. The total could not be refreshed.");});
     }
-  }
+  },[props,savedOnly]);
   useEffect(()=>{if(snapshot?.attachmentsEnabled)props.prepareAttachmentStyle();},[snapshot?.attachmentsEnabled,props]);
   useEffect(()=>()=>{if(requestId.current&&stagedMayExist.current&&!inFlight.current)
     void props.cleanupAttachments(requestId.current).catch(()=>{/* Pending objects remain scoped for later reconciliation. */});
@@ -286,11 +286,11 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     scrollRef.current.querySelectorAll("[data-bu-seen-id]").forEach(node=>observer.observe(node));
     return()=>{alive=false;observer.disconnect();if(timer)clearTimeout(timer);};
   },[snapshot?.updates.filter(row=>row.social&&!row.social.seenByMe).map(row=>row.id).join(","),focusEntry?.id,pinnedEntry?.id,snapshot?.socialEnabled,tab,savedOnly,props]);
-  function mergeSocial(id:string,result:SocialSummary,fields:"reaction"|"reply"){
+  const mergeSocial=useCallback((id:string,result:SocialSummary,fields:"reaction"|"reply")=>{
     setFocusEntry(row=>row?.id===id&&row.social?{...row,social:fields==="reply"?{...row.social,replyCount:result.replyCount}:{...row.social,reactions:result.reactions,myReaction:result.myReaction}}:row);
     setSnapshot(current=>current?{...current,pinnedUpdate:current.pinnedUpdate?.id===id&&current.pinnedUpdate.social?{...current.pinnedUpdate,social:fields==="reply"?{...current.pinnedUpdate.social,replyCount:result.replyCount}:{...current.pinnedUpdate.social,reactions:result.reactions,myReaction:result.myReaction}}:current.pinnedUpdate,updates:current.updates.map(row=>row.id===id&&row.social?
       {...row,social:fields==="reply"?{...row.social,replyCount:result.replyCount}:{...row.social,reactions:result.reactions,myReaction:result.myReaction}}:row)}:current);
-  }
+  },[]);
 
   useEffect(()=>{
     if(!props.loadMentionTarget)return;
@@ -308,7 +308,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     setFormatMode(true);
   }
 
-  async function toggle(entry:UpdateEntry,path:number[],checked:boolean){
+  const toggle=useCallback(async(entry:UpdateEntry,path:number[],checked:boolean)=>{
     if (!canPost||!props.current()||checkInFlight.current||inFlight.current||historyInFlight.current||managementInFlight.current||checkUncertain.has(entry.id)||!entry.updatedAt) return;
     checkInFlight.current=true;setCheckBusy(entry.id);setCheckFeedback(null);
     try {
@@ -320,7 +320,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     } catch {
       if (props.current()) {setCheckUncertain(current=>new Set(current).add(entry.id));setCheckFeedback({id:entry.id,message:"Checklist change not confirmed. Reopen the item to verify the saved state."});}
     } finally { checkInFlight.current=false;if(props.current())setCheckBusy(null); }
-  }
+  },[props,canPost,checkUncertain]);
 
   useEffect(() => {
     if (!props.current()) return;
@@ -427,6 +427,28 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     }
   }
 
+  // Keep the verified history tree stable while the composer changes on every
+  // keystroke. Only receipts, filters, access or history action state invalidate it.
+  const historyCards=useMemo(()=>snapshot?(
+    <ol className="bu-feed">{visibleEntries.map(entry => {
+                const name = props.authorNames[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
+                const when = new Date(entry.createdAt);
+                const content=entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)}
+                    toggle={canPost&&!busy&&!historyBusy&&!managementBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
+                    : <p className="bu-body">{entry.body}</p>;
+                return <li className={"bu-card"+(focusEntry?.id===entry.id?" bu-mention-focus":"")} key={entry.id}>
+                  <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time>{entry.updatedAt&&Date.parse(entry.updatedAt)>Date.parse(entry.createdAt)&&<small className="bu-updated-label" title={dateTime.format(new Date(entry.updatedAt))}>Updated</small>}</div></div>
+                  {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)} onReceipt={applyManagement}>{content}</BoardUpdateManagement>:content}
+                  {entry.fileAnnotation&&<button type="button" className="bu-secondary" onClick={()=>openAnnotatedFile(entry.fileAnnotation!)}><Files size={16}/> Open annotated file: {entry.fileAnnotation.fileName}</button>}
+                  <MentionLabels people={entry.mentions}/>
+                  {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
+                  {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} scheduling={props.scheduling} boardId={props.boardId} itemId={props.itemId} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={props.authorNames} actorId={props.actorId} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
+                  {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-card-reminder"><BoardScheduleCreate kind="reminder" callbacks={props.scheduling} build={(id,dueAt)=>({id,dueAt,boardId:props.boardId!,itemId:props.itemId!,kind:"reminder",targetUpdateId:entry.id,body:null,richContent:null,recipients:[]})} onReceipt={()=>setScheduleRevision(n=>n+1)}/></div>}
+                  {checkFeedback?.id===entry.id&&<p role="status" className="bu-feedback">{checkFeedback.message}</p>}
+                </li>;
+              })}</ol>
+  ):null,[snapshot,visibleEntries,props,focusEntry?.id,canPost,busy,historyBusy,managementBusy,checkBusy,checkUncertain,checkFeedback,toggle,manage,applyManagement,mergeSocial,openAnnotatedFile]);
+
   return <>
     {!expanded&&<div role="separator" className="bu-resize-handle" aria-label="Resize item workspace" aria-orientation="vertical" tabIndex={0}
       aria-valuemin={420} aria-valuemax={Math.max(420,Math.min(1100,window.innerWidth-48))} aria-valuenow={drawerWidth??Math.min(700,Math.max(540,Math.round(window.innerWidth*.52)))}
@@ -516,23 +538,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
             {focusError&&!savedOnly&&<p role="status" className="bu-feedback">Linked update could not be opened. The signed item history is available below.</p>}
             {focusEntry&&!savedOnly&&<p className="bu-view-only">Linked update is highlighted first.</p>}
             {visibleEntries.length === 0 ? <div className="bu-state bu-empty"><div className="bu-empty-icon"><MessageCircle size={34} aria-hidden="true"/></div><h3>{savedOnly?"No bookmarked updates":"No updates yet"}</h3><p>{savedOnly?"Bookmark an update to find it here.":canPost ? "Share progress, mention a teammate, or upload a file to get things moving" : "No updates have been posted on this item."}</p></div> :
-              <ol className="bu-feed">{visibleEntries.map(entry => {
-                const name = props.authorNames[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
-                const when = new Date(entry.createdAt);
-                const content=entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)}
-                    toggle={canPost&&!busy&&!historyBusy&&!managementBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
-                    : <p className="bu-body">{entry.body}</p>;
-                return <li className={"bu-card"+(focusEntry?.id===entry.id?" bu-mention-focus":"")} key={entry.id}>
-                  <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time>{entry.updatedAt&&Date.parse(entry.updatedAt)>Date.parse(entry.createdAt)&&<small className="bu-updated-label" title={dateTime.format(new Date(entry.updatedAt))}>Updated</small>}</div></div>
-                  {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)} onReceipt={applyManagement}>{content}</BoardUpdateManagement>:content}
-                  {entry.fileAnnotation&&<button type="button" className="bu-secondary" onClick={()=>openAnnotatedFile(entry.fileAnnotation!)}><Files size={16}/> Open annotated file: {entry.fileAnnotation.fileName}</button>}
-                  <MentionLabels people={entry.mentions}/>
-                  {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
-                  {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} scheduling={props.scheduling} boardId={props.boardId} itemId={props.itemId} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={props.authorNames} actorId={props.actorId} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
-                  {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-card-reminder"><BoardScheduleCreate kind="reminder" callbacks={props.scheduling} build={(id,dueAt)=>({id,dueAt,boardId:props.boardId!,itemId:props.itemId!,kind:"reminder",targetUpdateId:entry.id,body:null,richContent:null,recipients:[]})} onReceipt={()=>setScheduleRevision(n=>n+1)}/></div>}
-                  {checkFeedback?.id===entry.id&&<p role="status" className="bu-feedback">{checkFeedback.message}</p>}
-                </li>;
-              })}</ol>}
+              historyCards}
             {snapshot.paged && snapshot.hasMore && <div className="bu-state">
               <button className="bu-secondary" type="button" disabled={historyBusy || busy || managementBusy || !!checkBusy} onClick={loadEarlier}>{historyBusy ? "Loading earlier updates…" : historyError ? "Retry earlier updates" : "Load earlier updates"}</button>
               {historyError && <p role="status">Earlier updates could not be loaded. Your current history and draft are unchanged.</p>}

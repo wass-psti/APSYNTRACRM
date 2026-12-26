@@ -1026,7 +1026,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell { --mb148-sort-idle: #4
  * visible (no dim or blur); Figtree text, Poppins title, blue accent; the
  * composer is a rounded box with icon tools and a compact blue Update button. */
 body > .board-updates-backdrop:not(.bu-expanded) { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-body:has(> .board-updates-backdrop:not(.bu-expanded)) > #app { filter: none !important; }
+body:is([data-aps-style-board-updates-side],.board-updates-backdrop:not(.bu-expanded)) > #app { filter: none !important; }
 body > .board-updates-backdrop > .board-updates-drawer {
   --bu-accent: #0073ea; --bu-hover: #f0f1f5; --bu-line: #d0d4e4; --bu-ink: #323338; --bu-muted: #676879;
   font-family: Figtree, Roboto, "Noto Sans", Arial, sans-serif !important; box-shadow: -6px 0 24px rgba(0, 0, 0, .18);
