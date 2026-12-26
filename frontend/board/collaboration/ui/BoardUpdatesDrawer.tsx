@@ -188,14 +188,15 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     setFocusEntry(row=>row?(deleted&&row.id===result.id?null:patch(row)):row);
     if(deleted){
       props.onCount("",null);
-      // A signed page supplies total under concurrent additions/deletions;
-      // keep already loaded rows unless the cursor was exhausted.
-      void props.load(savedOnly).then(fresh=>{
+      // The global count and latest update need an unfiltered signed page,
+      // even when deleting a bookmark. Keep the filtered rows and cursor.
+      void props.load(false).then(fresh=>{
         if(!props.current()||savedFilterRef.current!==savedOnly||fresh.status!=="VERIFIED_READ")return;
-        setSnapshot(current=>current?{...current,totalCount:fresh.totalCount,pinnedUpdate:fresh.pinnedUpdate,
-          updates:current.updates.length?current.updates:fresh.updates,
-          hasMore:current.updates.length?current.hasMore:fresh.hasMore}:current);
-        props.onCount(countLabel(fresh),savedOnly?undefined:fresh.updates[0]?.createdAt??null);
+        setSnapshot(current=>current?{...current,totalCount:fresh.totalCount,
+          pinnedUpdate:savedOnly?current.pinnedUpdate:fresh.pinnedUpdate,
+          updates:savedOnly||current.updates.length?current.updates:fresh.updates,
+          hasMore:savedOnly||current.updates.length?current.hasMore:fresh.hasMore}:current);
+        props.onCount(countLabel(fresh),fresh.updates[0]?.createdAt??null);
       }).catch(()=>{if(props.current())setFeedback("Update deleted. The total could not be refreshed.");});
     }
   }

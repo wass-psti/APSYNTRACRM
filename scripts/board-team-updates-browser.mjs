@@ -28,6 +28,7 @@ function prepareBoardInlineReact(){return import('./board/inline/ui/generated/bo
 let directFiles=[],directWrites=0,directCommits=0,directReceipts=new Map();
 let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads=0,feedSubscribed=true,m9Enabled=false,itemFollowing=true,itemFollowWrites=0,marked=new Set(),mediaLost=true,cleanedSchedules=new Set();
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
+let managementReads=[];
 let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
 const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
 let richReplyMode=false,richReplyReceipt=null,richReplyWrites=0,richReplyCommits=0;
@@ -87,6 +88,7 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length),latestCreatedAt:history[0]?.createdAt??null}))};}
  if(name==='wm_board_item_updates_page_v6'){
   if(!managementMode)throw Object.assign(Error('rolling M4 migration'),{code:'PGRST202'});
+  managementReads.push(args.p_saved_only);
   const decorate=row=>({...row,management:{pinned:row.id===pinId,bookmarked:bookmarks.has(row.id),canEdit:state.edit&&row.authorId===actorId,canDelete:state.edit,canPin:state.edit},mentions:row.mentions||[],social:summary});
   const eligible=history.filter(row=>(!args.p_saved_only||bookmarks.has(row.id))&&(!args.p_before_id||Number(row.id)<Number(args.p_before_id)));
   return {boardId,itemId,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,mentionsEnabled:true,managementEnabled:true,...(m9Enabled?{itemSubscription:itemFollowing}:{}),savedOnly:args.p_saved_only,canPost:state.edit,hasMore:eligible.length>50,totalCount:String(history.length),updates:eligible.slice(0,50).map(decorate),pinnedUpdate:!args.p_saved_only&&!args.p_before_id&&pinId?decorate(history.find(row=>row.id===pinId)):null};
@@ -176,7 +178,7 @@ ${countSource}
 ${drawerSource}
 window.fixture={state,enableM9:()=>{m9Enabled=true;itemFollowing=true;marked.delete(history[0].id);},itemFollowWrites:()=>itemFollowWrites,scheduleStats:()=>({scheduleCalls,scheduleCommits,feedReads}),workspaceReads:()=>workspaceReads,directStats:()=>({directWrites,directCommits,files:directFiles.length}),counts:()=>({reads,writes}),batchCount:()=>batches,refreshCounts:mountBoardUpdateCounts,
  paged:()=>{allowed=true;state.view='board';routeSerial++;paged=true;failEarlier=true;history=Array.from({length:102},(_,index)=>({boardId,itemId,id:String(102-index),authorId:actorId,body:'Historical entry '+(102-index),createdAt:new Date(Date.now()-8*86400000).toISOString()}));mountBoardUpdateCounts();},
- allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},richReplies:()=>{richReplyMode=true;mentionMode=true;},richReplyStats:()=>({richReplyWrites,richReplyCommits}),mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
+ allowEarlier:()=>{failEarlier=false;},rich:()=>{richMode=true;failWrite=false;state.edit=true;history=history.map(row=>({...row,updatedAt:row.createdAt,richContent:null}));},richStats:()=>({richWrites,toggles}),files:()=>{filesMode=true;failWrite=false;history=history.map(row=>({...row,attachments:[]}));},fileStats:()=>({filePostWrites,filePostCommits}),social:()=>{socialMode=true;},richReplies:()=>{richReplyMode=true;mentionMode=true;},richReplyStats:()=>({richReplyWrites,richReplyCommits}),mentions:()=>{mentionMode=true;},mentionStats:()=>({mentionCalls,mentionPosts}),manageMode:()=>{managementMode=true;},loseManagement:()=>{loseManagement=true;},managementStats:()=>({managementCalls,managementCommits}),managementReads:()=>managementReads,prepareRecentAfterDelete:()=>{const remaining=history.find(row=>!bookmarks.has(row.id));remaining.createdAt=new Date().toISOString();remaining.updatedAt=remaining.createdAt;return String(history.length-1);},socialStats:()=>({threadReads,replyWrites,replyCommits,reactWrites,seenBatches}),empty:()=>{history=[];},denied:()=>{allowed=false;},failRead:value=>failRead=value,failWrite:value=>failWrite=value,leave:()=>{state.view='overview';if(boardUpdatesScope&&!boardUpdatesScope.current())hideModal();}};
 mountBoardUpdateCounts();
 document.querySelector('[data-action="board-item-detail"]').addEventListener('click',()=>{const start=performance.now();openOrdinaryBoardUpdates(itemId);window.activationMs=performance.now()-start;window.activationTitle=document.querySelector('#board-updates-title')?.textContent;window.activationLoading=document.querySelector('.board-updates-drawer [role=status]')?.textContent;});
 `;
@@ -509,8 +511,14 @@ try{
   await edited.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(await edited.count(),1);
   await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Delete update',exact:true}).click();
+  const readsBeforeDelete=await page.evaluate(()=>window.fixture.managementReads());
+  const remainingCount=await page.evaluate(()=>window.fixture.prepareRecentAfterDelete());
   await edited.getByRole('button',{name:'Delete permanently',exact:true}).click();
   await dialog.getByText('No bookmarked updates').waitFor();
+  await page.waitForFunction(count=>document.querySelector('.board-item-open.bu-recent .bu-row-count')?.textContent===count,remainingCount);
+  assert.deepEqual(await page.evaluate(()=>window.fixture.managementReads()),[...readsBeforeDelete,false]);
+  assert.equal(await dialog.locator('.bu-card').count(),0);
+  assert.equal(await dialog.getByRole('button',{name:'Load earlier updates',exact:true}).count(),0);
   assert.deepEqual(await page.evaluate(()=>window.fixture.managementStats()),{managementCalls:5,managementCommits:4});
   assert.ok(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
   await dialog.getByRole('button',{name:'Updates view options',exact:true}).click();
