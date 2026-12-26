@@ -186,7 +186,7 @@ export function ForwardDialog({
   }
   return h(
     "div",
-    { className: "chatroom-group-dialog-backdrop", role: "presentation" },
+    { className: "chatroom-group-dialog-backdrop chatroom-forward-backdrop", role: "presentation" },
     h(
       "section",
       {

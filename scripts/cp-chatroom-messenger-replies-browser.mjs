@@ -126,11 +126,22 @@ try {
               case "chatroom_directory_v1":
                 return {
                   workspaceId,
-                  contacts: participants.map((p) => ({
-                    id: p.id,
-                    name: p.name,
-                    hasPersonnel: false,
-                  })),
+                  contacts: [
+                    ...participants.map((p) => ({
+                      id: p.id,
+                      name: p.name,
+                      hasPersonnel: false,
+                    })),
+                    {
+                      id: "20000000-0000-4000-8000-000000000099",
+                      name: "A very long recipient name with many words",
+                      hasPersonnel: true,
+                      isHead: false,
+                      departmentName: "LongDepartmentWithoutSpaces".repeat(4),
+                      employeeId: "LongIdentifier".repeat(4),
+                      company: "Fixture company",
+                    },
+                  ],
                 };
               case "chatroom_list_conversations_v1":
                 return {
@@ -545,6 +556,10 @@ try {
       .getByRole("button", { name: "Forward message", exact: true })
       .click();
     const forwardDialog = root.getByRole("dialog", { name: "Forward message" });
+    assert.equal(
+      await forwardDialog.evaluate((element) => element.scrollWidth - element.clientWidth),
+      0,
+    );
     await forwardDialog
       .getByRole("searchbox", { name: "Search people and groups" })
       .fill("Fixture peer");

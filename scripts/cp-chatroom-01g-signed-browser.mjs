@@ -480,7 +480,8 @@ async function verifyForwarding(){
   await pa.setViewportSize({width:390,height:844});
   await pa.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
   await originalRow.getByRole("button",{name:"Forward message",exact:true}).click();
-  assert.equal(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth),0);
+  const geometry=await dialog.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,client:el.clientWidth,scroll:el.scrollWidth,wide:[...el.querySelectorAll("*")].filter(x=>x.scrollWidth>x.clientWidth+1&&x.clientWidth>0).map(x=>({tag:x.tagName,className:String(x.className),width:x.clientWidth,scroll:x.scrollWidth})).slice(0,12)}));
+  assert.equal(geometry.overflow,0,JSON.stringify(geometry));
   assert.ok(await dialog.getByRole("button",{name:"Cancel",exact:true}).evaluate(el=>el.getBoundingClientRect().height)>=44);
   // Retry a real committed media forward, which must verify immutable destination bytes.
   await pa.evaluate(dest=>{const original=window.qa.api.rpc;let lost=false;window.qa.api.rpc=async(name,args)=>{const result=await original(name,args);if(name==="chatroom_forward_message_v1"&&args.p_conversation_id===dest&&!lost){lost=true;throw Error("Disposable lost media confirmation");}return result;};},dst.id);

@@ -1943,9 +1943,23 @@ button.chatroom-reply-quote {
 }
 
 /* Forwarding uses the existing Chatroom dialog surface and input tokens. */
+.chatroom-forward-backdrop {
+  grid-template-columns: minmax(0, 1fr);
+}
 .chatroom-forward-dialog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   gap: 12px;
+}
+.chatroom-forward-dialog > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.chatroom-forward-dialog h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .chatroom-forward-dialog h2,
 .chatroom-forwarded-label,
@@ -1967,6 +1981,7 @@ button.chatroom-reply-quote {
   font-size: 0.8rem;
 }
 .chatroom-forward-preview p,
+.chatroom-forward-preview small,
 .chatroom-forward-target {
   overflow-wrap: anywhere;
   min-width: 0;
@@ -1988,12 +2003,17 @@ button.chatroom-reply-quote {
   color: var(--chatroom-muted);
 }
 .chatroom-forward-search input {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
   padding-left: 33px;
 }
 .chatroom-forward-target {
   flex: 1;
 }
 .chatroom-forward-recipients label {
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
 }
 .chatroom-forward-recipients input {
@@ -2012,6 +2032,9 @@ button.chatroom-reply-quote {
 .chatroom-forward-empty {
   padding: 12px;
   color: var(--chatroom-muted);
+}
+.chatroom-forward-dialog footer {
+  flex-wrap: wrap;
 }
 .chatroom-forward-dialog footer button {
   min-height: 44px;
