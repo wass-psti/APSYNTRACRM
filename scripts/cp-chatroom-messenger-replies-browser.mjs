@@ -557,9 +557,26 @@ try {
       .click();
     const forwardDialog = root.getByRole("dialog", { name: "Forward message" });
     assert.equal(
-      await forwardDialog.evaluate((element) => element.scrollWidth - element.clientWidth),
+      await forwardDialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
       0,
     );
+    for (const label of ["Cancel", "Close forward dialog"]) {
+      const button = forwardDialog.getByRole("button", {
+        name: label,
+        exact: true,
+      });
+      const metrics = await button.evaluate((el) => ({
+        height: el.getBoundingClientRect().height,
+        minHeight: getComputedStyle(el).minHeight,
+        width: el.getBoundingClientRect().width,
+      }));
+      assert.ok(
+        metrics.height >= 44 && metrics.width >= 44,
+        JSON.stringify(metrics),
+      );
+    }
     await forwardDialog
       .getByRole("searchbox", { name: "Search people and groups" })
       .fill("Fixture peer");
@@ -568,6 +585,11 @@ try {
       1,
     );
     await forwardDialog.getByRole("checkbox").check();
+    assert.ok(
+      (await forwardDialog
+        .getByRole("button", { name: "Forward (1)", exact: true })
+        .evaluate((el) => el.getBoundingClientRect().height)) >= 44,
+    );
     await forwardDialog
       .getByRole("button", { name: "Forward (1)", exact: true })
       .click();

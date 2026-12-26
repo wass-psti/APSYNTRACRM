@@ -26,8 +26,10 @@
 }
 
 @media (min-width: 720px) {
-  .chatroom-root .chatroom-group-dialog:has(.chatroom-group-contact-list)
-    .chatroom-group-dialog-actions button {
+  .chatroom-root
+    .chatroom-group-dialog:has(.chatroom-group-contact-list)
+    .chatroom-group-dialog-actions
+    button {
     white-space: nowrap;
   }
 }
@@ -388,5 +390,30 @@
       background-color 120ms,
       border-color 120ms,
       color 120ms;
+  }
+}
+
+/* Forwarding shares the dialog chrome but its recipient list is not inside
+   the group form. Keep separate body gutters and full-size touch actions. */
+.chatroom-root .chatroom-forward-dialog > :not(header, footer) {
+  margin-inline: 16px;
+  max-width: calc(100% - 32px);
+}
+.chatroom-root .chatroom-forward-dialog .chatroom-group-dialog-actions {
+  margin-inline: 0;
+  padding: 12px 16px;
+}
+.chatroom-root .chatroom-forward-dialog .chatroom-group-dialog-actions button,
+.chatroom-root .chatroom-forward-dialog .chatroom-icon-button {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (max-width: 680px) {
+  .chatroom-root .chatroom-forward-dialog > :not(header, footer) {
+    margin-inline: 12px;
+    max-width: calc(100% - 24px);
+  }
+  .chatroom-root .chatroom-forward-dialog .chatroom-group-dialog-actions {
+    padding: 10px 12px;
   }
 }

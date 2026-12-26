@@ -482,12 +482,16 @@ async function verifyForwarding(){
   await originalRow.getByRole("button",{name:"Forward message",exact:true}).click();
   const geometry=await dialog.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,client:el.clientWidth,scroll:el.scrollWidth,wide:[...el.querySelectorAll("*")].filter(x=>x.scrollWidth>x.clientWidth+1&&x.clientWidth>0).map(x=>({tag:x.tagName,className:String(x.className),width:x.clientWidth,scroll:x.scrollWidth})).slice(0,12)}));
   assert.equal(geometry.overflow,0,JSON.stringify(geometry));
-  assert.ok(await dialog.getByRole("button",{name:"Cancel",exact:true}).evaluate(el=>el.getBoundingClientRect().height)>=44);
+  for(const label of ["Cancel","Close forward dialog"]){
+    const target=await dialog.getByRole("button",{name:label,exact:true}).evaluate(el=>({height:el.getBoundingClientRect().height,width:el.getBoundingClientRect().width,minHeight:getComputedStyle(el).minHeight}));
+    assert.ok(target.height>=44&&target.width>=44,JSON.stringify(target));
+  }
   // Retry a real committed media forward, which must verify immutable destination bytes.
   await pa.evaluate(dest=>{const original=window.qa.api.rpc;let lost=false;window.qa.api.rpc=async(name,args)=>{const result=await original(name,args);if(name==="chatroom_forward_message_v1"&&args.p_conversation_id===dest&&!lost){lost=true;throw Error("Disposable lost media confirmation");}return result;};},dst.id);
   const mediaStart=await pa.evaluate(()=>window.forwardCalls.length);
   await choose("conversation:"+dst.id);
   await choose("contact:"+d.userId);
+  assert.ok(await dialog.getByRole("button",{name:"Forward (2)",exact:true}).evaluate(el=>el.getBoundingClientRect().height)>=44);
   await dialog.getByRole("button",{name:"Forward (2)",exact:true}).click();
   await dialog.getByText("Disposable lost media confirmation",{exact:true}).waitFor();
   await dialog.getByRole("button",{name:"Retry selected",exact:true}).click();
