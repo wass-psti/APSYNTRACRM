@@ -4067,6 +4067,20 @@
       "file": "20261225200000_cp_tt_ot_snapshot_perf_01.sql",
       "bytes": 5798,
       "sha256": "d9ddafe5c775abf44c893b266f1fc29a9fb52693e64e8382892b594c6d6fd548"
+    },
+    {
+      "version": "20261226014536",
+      "name": "cp_board_group_conflict_pt409",
+      "file": "20261226014536_cp_board_group_conflict_pt409.sql",
+      "bytes": 1254,
+      "sha256": "170cfcc05a37afba50dfbd43a675a71fb7e4f448ef878e22d7f334f6002ad908"
+    },
+    {
+      "version": "20261226014546",
+      "name": "cp_board_feed_badge_perf_01",
+      "file": "20261226014546_cp_board_feed_badge_perf_01.sql",
+      "bytes": 2504,
+      "sha256": "e6b6a96cd102cd056e3aed2cb30e3f6a756c761ddf2be40ecdd3728bdc8f4a48"
     }
   ],
   "applied_only": [

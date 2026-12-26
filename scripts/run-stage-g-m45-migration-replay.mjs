@@ -331,6 +331,8 @@ function validateSource() {
       '20261225184819', // Exact previously applied Board Status migration; outside frozen 2026-12-05 ledger.
       '20261225182155', // Column description PT409 conflict; dedicated signed PostgREST 14.5 acceptance.
       '20261225200000', // CP-TT-OT-SNAPSHOT-PERF-01 OT read rewrite; outside frozen 2026-12-05 ledger.
+      '20261226014536', // Exact applied Board database optimization; dedicated signed acceptance outside frozen historical replay.
+      '20261226014546', // Exact applied Board database optimization; dedicated signed acceptance outside frozen historical replay.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
