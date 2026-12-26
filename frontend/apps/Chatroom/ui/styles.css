@@ -1690,3 +1690,106 @@ html[data-aps-monday-theme="dark"] .chatroom-avatar {
     box-shadow: -12px 0 32px #061a3a24;
   }
 }
+
+/* Messenger-style shared attachment access uses the existing thread and viewer. */
+.chatroom-shared-media {
+  align-self: stretch;
+  min-width: 0;
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--chatroom-line);
+  text-align: left;
+}
+.chatroom-shared-media-toggle,
+.chatroom-shared-media-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--chatroom-ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.chatroom-shared-media-toggle {
+  font-weight: 650;
+}
+.chatroom-shared-media-toggle span,
+.chatroom-shared-media-item-copy {
+  flex: 1;
+  min-width: 0;
+}
+.chatroom-shared-media-toggle svg,
+.chatroom-shared-media-item svg {
+  flex-shrink: 0;
+}
+.chatroom-shared-media-toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.chatroom-shared-media-toggle:hover,
+.chatroom-shared-media-item:hover {
+  background: var(--chatroom-hover);
+}
+.chatroom-shared-media-body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.chatroom-shared-media-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chatroom-shared-media-filters button {
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--chatroom-soft);
+  color: var(--chatroom-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.chatroom-shared-media-filters button[aria-pressed="true"] {
+  background: var(--chatroom-tint);
+  color: var(--chatroom-link);
+  font-weight: 650;
+}
+.chatroom-shared-media-count,
+.chatroom-shared-media-empty {
+  margin: 0;
+  color: var(--chatroom-muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.chatroom-shared-media-list {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.chatroom-shared-media-item-copy {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.chatroom-shared-media-item-copy strong {
+  font-size: 0.82rem;
+}
+.chatroom-shared-media-item-copy small {
+  color: var(--chatroom-muted);
+  font-size: 0.72rem;
+}
+.chatroom-shared-media button:focus-visible,
+.chatroom-message-row:focus .chatroom-message-bubble {
+  outline: 2px solid var(--chatroom-accent);
+  outline-offset: 2px;
+}

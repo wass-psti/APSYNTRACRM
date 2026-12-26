@@ -652,3 +652,37 @@ test("preview text, CSV and PDF detection are bounded and inert", async () => {
     true,
   );
 });
+
+test("Shared media is an ordered projection of authorized loaded attachments, excluding tombstones", async () => {
+  const { collectSharedAttachments, sharedAttachmentKind } =
+    await import("../apps/Chatroom/ui/shared-media-panel.ts");
+  const item = (id, media, deletedAt = null) => ({ id, media, deletedAt });
+  const file = { kind: "file", contentType: "application/pdf", name: "a.pdf" };
+  const photo = { kind: "image", contentType: "image/png", name: "b.png" };
+  const video = { kind: "file", contentType: "video/mp4", name: "c.mp4" };
+  const voice = { kind: "voice", contentType: "audio/webm", name: "d.webm" };
+  const rows = [
+    item("a", file),
+    item("text", null),
+    item("b", photo),
+    item("c", video),
+    item("d", voice),
+    item("deleted", photo, "2026-12-26T00:00:00Z"),
+  ];
+  const result = collectSharedAttachments(rows);
+  assert.deepEqual(
+    result.map((row) => row.id),
+    ["d", "c", "b", "a"],
+  );
+  assert.deepEqual(result.map(sharedAttachmentKind), [
+    "voice",
+    "media",
+    "media",
+    "files",
+  ]);
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    ["a", "text", "b", "c", "d", "deleted"],
+  );
+  assert.deepEqual(collectSharedAttachments([]), []);
+});
