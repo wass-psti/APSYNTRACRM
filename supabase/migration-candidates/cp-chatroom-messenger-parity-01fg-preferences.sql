@@ -11,7 +11,7 @@ BEGIN
   RETURN jsonb_build_object('workspaceId',p_workspace_id,'conversations',coalesce((
     SELECT jsonb_agg(jsonb_build_object('id',c.id,'kind',c.kind,'title',c.title,'managementVersion',1,'batchAddSupported',c.kind='group','mediaSupported',true,
       'canManageMembers',c.kind='group' AND c.created_by=actor,'lastSequence',c.last_sequence,'archived',self.archived,'archiveVersion',self.archive_version,
-      'muteUntil',CASE WHEN self.mute_until='infinity'::timestamptz THEN 'forever' ELSE self.mute_until::text END,
+      'muteUntil',CASE WHEN self.mute_until='infinity'::timestamptz THEN to_jsonb('forever'::text) ELSE to_jsonb(self.mute_until) END,
       'manualUnread',self.manual_unread,'preferenceVersion',self.preference_version,
       'displayName',CASE WHEN c.kind='group' THEN c.title
         ELSE private.chatroom_display_name(CASE WHEN c.direct_low=actor THEN c.direct_high ELSE c.direct_low END) END,
@@ -88,7 +88,7 @@ BEGIN
       'chatroom-change','chatroom:user:'||actor::text,true);
   END IF;
   RETURN jsonb_build_object('workspaceId',p_workspace_id,'conversationId',p_conversation_id,
-    'muteUntil',CASE WHEN self.mute_until='infinity'::timestamptz THEN 'forever' ELSE self.mute_until::text END,
+    'muteUntil',CASE WHEN self.mute_until='infinity'::timestamptz THEN to_jsonb('forever'::text) ELSE to_jsonb(self.mute_until) END,
     'manualUnread',self.manual_unread,'preferenceVersion',self.preference_version,'changed',changed);
 END $$;
 REVOKE ALL ON FUNCTION public.chatroom_set_preference_v1(uuid,uuid,text,integer,boolean,bigint) FROM PUBLIC,anon;
