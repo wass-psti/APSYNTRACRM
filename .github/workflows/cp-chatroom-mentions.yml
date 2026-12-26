@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'supabase/migration-candidates/cp-chatroom-02a-mentions.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
+      - 'sql/tests/cp-chatroom-messenger-replies-acceptance.sql'
+      - 'scripts/cp-chatroom-messenger-replies-concurrency.py'
       - 'supabase/migrations/*chatroom*.sql'
       - 'sql/tests/cp-chatroom-02a-mention-acceptance.sql'
       - 'sql/tests/cp-chatroom-01*.sql'
@@ -54,6 +57,14 @@ jobs:
             -f sql/tests/cp-chatroom-02a-mention-acceptance.sql
       - name: Concurrent idempotent sends
         run: python3 scripts/cp-chatroom-02a-concurrency.py
+      - name: Replay inactive quoted replies and verify signed boundaries
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql \
+            -f sql/tests/cp-chatroom-messenger-replies-acceptance.sql
+      - name: Concurrent reply retries
+        run: python3 scripts/cp-chatroom-messenger-replies-concurrency.py
+
   typed-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

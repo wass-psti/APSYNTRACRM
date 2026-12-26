@@ -72,7 +72,13 @@ async function browser(session,otherUser){
     }
     const auth={userId:session.userId,isSignedIn:true,token:async()=>session.token,getVerifiedUser:()=>signed("/auth/v1/user")};
     const rpcNames=[];
-    const api={rpc:(name,args)=>{rpcNames.push(name);return signed("/rest/v1/rpc/"+name,args);},context:async()=>({user_id:(await auth.getVerifiedUser()).id,workspace_id:workspaceId})};
+    let activeRpc=0;
+    const api={rpc:async(name,args)=>{
+      rpcNames.push(name);
+      activeRpc++;
+      try{return await signed("/rest/v1/rpc/"+name,args);}
+      finally{activeRpc--;}
+    },context:async()=>({user_id:(await auth.getVerifiedUser()).id,workspace_id:workspaceId})};
     const who=await auth.getVerifiedUser();
     if(who.id!==session.userId)throw Error("Signed identity mismatch");
     await api.rpc("chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:otherUser});
@@ -92,7 +98,7 @@ async function browser(session,otherUser){
     sync.start({userId:session.userId,workspaceId,boardIds:[]});
     const realtime={subscribePrivateTopic(topic,callback,scope){return sync.subscribePrivateTopic(topic,event=>{hints.push(event.kind);callback(event);},scope);}};
     const mount=mountChatroomReactHost(document.querySelector("#host"),{auth,api,userId:session.userId,workspaceId,realtime});
-    window.qa={sync,peers,tracks,hints,sockets,mount,api,rpcNames};
+    window.qa={sync,peers,tracks,hints,sockets,mount,api,rpcNames,get activeRpc(){return activeRpc;}};
   },{base:apiUrl.origin,key:apiKey,session:{userId:session.userId,token:session.token},workspaceId,otherUser});
   await page.waitForFunction(()=>window.qa.sync.chatroomJoin?.joined===true,null,{timeout:20000});
   return page;
@@ -109,7 +115,146 @@ async function noCalls(page){
   const evidence=await page.evaluate(()=>({peers:window.qa.peers.length,callingRPCs:window.qa.rpcNames.filter(n=>n.startsWith("chatroom_call_"))}));
   assert.deepEqual(evidence,{peers:0,callingRPCs:[]});
 }
+async function waitForReplyFixtureQuiet(page){
+  // The real backend sends existing delivered/read receipt invalidations after
+  // the message first appears. Observe pending RPCs and Realtime hints until
+  // settled, without disabling the real subscription or suppressing any read.
+  await page.evaluate(()=>{window.replyFixtureQuiet={signature:"",since:performance.now()};});
+  await page.waitForFunction(()=>{
+    const q=window.qa,state=window.replyFixtureQuiet;
+    const signature=q.rpcNames.length+":"+q.hints.length;
+    if(q.activeRpc||signature!==state.signature){
+      state.signature=signature;
+      state.since=performance.now();
+    }
+    return !q.activeRpc&&performance.now()-state.since>=500;
+  },null,{timeout:10000});
+}
+async function verifyQuotedReplies(){
+  const a=await signup(),b=await signup(),c=await signup();
+  const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
+  await Promise.all([openChat(pa),openChat(pb)]);
+  const rpc=(page,name,args)=>page.evaluate(({name,args})=>window.qa.api.rpc(name,args),{name,args});
+  const direct=await rpc(pa,"chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:b.userId});
+  const scope={p_workspace_id:workspaceId,p_conversation_id:direct.id};
+  const row=(page,id)=>page.locator("#chatroom-message-"+id);
+  const input=pb.getByRole("textbox",{name:"Message text"});
+  const source=(await rpc(pa,"chatroom_send_message_v1",{...scope,p_client_message_id:randomUUID(),p_body:"Original quoted source"})).message;
+  assert.equal(source.reply,null,"Activated capability on ordinary history");
+  await row(pb,source.id).getByRole("button",{name:"Reply to message",exact:true}).waitFor({timeout:20000});
+  await row(pa,source.id).locator(".chatroom-read-receipt").getByText("Read",{exact:true}).waitFor({timeout:20000});
+  await waitForReplyFixtureQuiet(pb);
+  const before=await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n.startsWith("chatroom_send_")||n==="chatroom_list_messages_v1"));
+  await row(pb,source.id).getByRole("button",{name:"Reply to message",exact:true}).click();
+  const draft=pb.getByRole("group",{name:"Reply draft"});
+  await draft.getByText("Original quoted source",{exact:true}).waitFor();
+  await input.fill("Draft remains");
+  await draft.getByRole("button",{name:"Cancel reply"}).click();
+  assert.equal(await input.inputValue(),"Draft remains");
+  await waitForReplyFixtureQuiet(pb);
+  assert.deepEqual(await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n.startsWith("chatroom_send_")||n==="chatroom_list_messages_v1")),before);
+  await input.fill("");
+  await row(pb,source.id).getByRole("button",{name:"Reply to message",exact:true}).click();
+  // Measure physical keystroke to the second animation frame in populated signed threads.
+  async function measureTyping(page,field,body){
+    await field.evaluate(element=>{
+      window.replyInputSamples=[];
+      element.addEventListener("input",()=>{
+        const start=performance.now();
+        requestAnimationFrame(()=>requestAnimationFrame(()=>window.replyInputSamples.push(performance.now()-start)));
+      },{signal:(window.replyInputController=new AbortController()).signal});
+    });
+    await field.pressSequentially(body,{delay:15});
+    await page.waitForFunction(n=>window.replyInputSamples.length>=n,body.length);
+    const samples=await page.evaluate(()=>{window.replyInputController.abort();return window.replyInputSamples.sort((a,b)=>a-b);});
+    const p95=samples[Math.ceil(samples.length*.95)-1];
+    assert.ok(p95<100,"Quoted reply physical-input p95 "+p95);
+    return p95;
+  }
+  await pb.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","light"));
+  const p95Desktop=await measureTyping(pb,input,"Reply typing desktop test");
+  const sendsBefore=await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_send_message_v3").length);
+  await pb.getByRole("button",{name:"Send message",exact:true}).click();
+  const receive=pa.locator(".chatroom-message-row").filter({has:pa.getByText("Reply typing desktop test",{exact:true})});
+  await receive.waitFor({timeout:20000});
+  await receive.getByRole("button",{name:"Go to original message"}).getByText("Original quoted source",{exact:true}).waitFor();
+  assert.equal(await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_send_message_v3").length),sendsBefore+1);
+  const history=await rpc(pa,"chatroom_list_messages_v1",scope);
+  const saved=history.messages.find(m=>m.body==="Reply typing desktop test");
+  assert.equal(saved.reply.messageId,source.id);
+  assert.equal(saved.reply.body,source.body);
+  // Same stored quote survives a genuine second sign-in.
+  const pb2=await browser(await anotherSession(b),a.userId);
+  await openChat(pb2);
+  await row(pb2,saved.id).getByRole("button",{name:"Go to original message"}).getByText(source.body,{exact:true}).waitFor();
+  await row(pb2,saved.id).getByRole("button",{name:"Go to original message"}).click();
+  await pb2.waitForFunction(id=>document.activeElement?.id==="chatroom-message-"+id,source.id);
+  // Reply in a narrow mobile/dark layout without changing the existing composer or media.
+  await pb2.setViewportSize({width:390,height:844});
+  await pb2.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
+  const mobileInput=pb2.getByRole("textbox",{name:"Message text"});
+  await row(pb2,source.id).getByRole("button",{name:"Reply to message",exact:true}).tap();
+  const p95Mobile=await measureTyping(pb2,mobileInput,"Reply typing mobile test");
+  assert.equal(await pb2.locator("[data-chatroom-root]").evaluate(el=>el.scrollWidth-el.clientWidth),0);
+  await pb2.getByRole("button",{name:"Send message",exact:true}).click();
+  await pa.locator(".chatroom-message-row").getByText("Reply typing mobile test",{exact:true}).waitFor();
+  // A reply may carry the existing private media upload, with byte-identical download.
+  await row(pb2,source.id).getByRole("button",{name:"Reply to message",exact:true}).tap();
+  await mobileInput.fill("Quoted file reply");
+  const bytes=Buffer.from("exact disposable quoted attachment bytes");
+  await pb2.locator('input[aria-label="Choose attachment file"]').setInputFiles({name:"quoted.txt",mimeType:"text/plain",buffer:bytes});
+  const mediaSendsBefore=await pb2.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_send_media_v3").length);
+  await pb2.getByRole("button",{name:"Send message",exact:true}).click();
+  const fileRow=pa.locator(".chatroom-message-row").filter({has:pa.getByText("Quoted file reply",{exact:true})});
+  await fileRow.getByRole("button",{name:"Load attachment",exact:true}).click();
+  const download=pa.waitForEvent("download");
+  await fileRow.getByRole("link",{name:"Download",exact:true}).click();
+  assert.deepEqual(readFileSync(await (await download).path()),bytes);
+  assert.equal(await pb2.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_send_media_v3").length),mediaSendsBefore+1);
+  await fileRow.getByRole("button",{name:"Go to original message"}).getByText(source.body,{exact:true}).waitFor();
+  // Genuine signed cross-conversation and nonparticipant requests remain denied.
+  const other=await rpc(pa,"chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:c.userId});
+  const otherScope={...scope,p_conversation_id:other.id};
+  await assert.rejects(rpc(pa,"chatroom_send_message_v3",{...otherScope,p_client_message_id:randomUUID(),p_body:"Cross-thread attempt",p_mentions:[],p_reply_to_message_id:source.id}),/HTTP 400 22023/);
+  assert.equal((await rpc(pa,"chatroom_list_messages_v1",otherScope)).messages.length,0);
+  const denied=await fetch(apiUrl.origin+"/rest/v1/rpc/chatroom_send_message_v3",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+c.token,"Content-Type":"application/json"},body:JSON.stringify({...scope,p_client_message_id:randomUUID(),p_body:"Nonparticipant",p_mentions:[],p_reply_to_message_id:source.id})});
+  assert.ok(!denied.ok);
+  assert.equal((await denied.json()).code,"42501");
+  // Create enough actual signed messages for the source to leave the default 50-row window.
+  await pa.evaluate(async ({scope})=>{
+    for(let i=0;i<51;i++)await window.qa.api.rpc("chatroom_send_message_v1",{...scope,p_client_message_id:crypto.randomUUID(),p_body:"Later reply fixture "+i});
+  },{scope});
+  const latest=(await rpc(pa,"chatroom_send_message_v3",{...scope,p_client_message_id:randomUUID(),p_body:"Reply to older source",p_mentions:[],p_reply_to_message_id:source.id})).message;
+  const pb3=await browser(await anotherSession(b),a.userId);
+  await openChat(pb3);
+  await row(pb3,latest.id).getByRole("button",{name:"Go to original message"}).waitFor();
+  assert.equal(await row(pb3,source.id).count(),0);
+  await row(pa,latest.id).locator(".chatroom-read-receipt").getByText("Read",{exact:true}).waitFor({timeout:20000});
+  await waitForReplyFixtureQuiet(pb3);
+  const historyReads=await pb3.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_list_messages_v1").length);
+  await row(pb3,latest.id).getByRole("button",{name:"Go to original message"}).click();
+  await pb3.waitForFunction(id=>document.activeElement?.id==="chatroom-message-"+id,source.id);
+  await waitForReplyFixtureQuiet(pb3);
+  assert.equal(await pb3.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_list_messages_v1").length),historyReads+2);
+  // Author edits then deletes the source; the reply itself stays byte-for-byte unchanged.
+  await rpc(pa,"chatroom_edit_message_v1",{...scope,p_message_id:source.id,p_expected_revision:0,p_body:"Edited quoted source"});
+  await row(pb3,latest.id).getByRole("button",{name:"Go to original message"}).getByText("Edited quoted source",{exact:true}).waitFor({timeout:20000});
+  await rpc(pa,"chatroom_delete_message_v1",{...scope,p_message_id:source.id,p_expected_revision:1});
+  await row(pb3,latest.id).getByRole("button",{name:"Go to original message"}).getByText("Original message deleted",{exact:true}).waitFor({timeout:20000});
+  assert.equal(await row(pb3,latest.id).getByText("Reply to older source",{exact:true}).count(),1);
+  assert.equal(await row(pb3,latest.id).getByText("Edited quoted source",{exact:true}).count(),0);
+  // Opposite themes at the two physical viewport sizes.
+  await pa.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
+  await pb2.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","light"));
+  assert.equal(await pa.locator("[data-chatroom-root]").evaluate(el=>el.scrollWidth-el.clientWidth),0);
+  assert.equal(await pb2.locator("[data-chatroom-root]").evaluate(el=>el.scrollWidth-el.clientWidth),0);
+  await Promise.all([noCalls(pa),noCalls(pb2)]);
+  console.log("CP_CHATROOM_MESSENGER_REPLIES_SIGNED_PASS",JSON.stringify({p95Desktop,p95Mobile,exactBytes:bytes.length,historyReadsForOlderJump:2}));
+}
 try{
+  if(process.env.CP_CHATROOM_REPLIES==="1"){
+    await verifyQuotedReplies();
+  }else{
   const a=await signup(),b=await signup();
   assert.notEqual(a.userId,b.userId);
   const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
@@ -159,6 +304,8 @@ try{
   await mentionInput.fill("Disposable retirement text");
   await pa.getByRole("button",{name:"Send message",exact:true}).click();
   await pb.locator(".chatroom-message-row").getByText("Disposable retirement text",{exact:true}).waitFor({timeout:20000});
+  assert.equal(await pb.getByRole("button",{name:"Reply to message",exact:true}).count(),0,"Unactivated backend exposes no fake reply control");
+
   if(process.env.CP_CHATROOM_MENTIONS!=="1"){
     await pa.locator(".chatroom-message-row").filter({hasText:"Disposable retirement text"}).getByRole("button",{name:"Edit message"}).click();
     const dialog=pa.getByRole("dialog",{name:"Edit message"});
@@ -356,6 +503,7 @@ try{
     console.log("CP_CHATROOM_02A3_RECONNECT_PASS missed broadcast recovered on private rejoin and cross-session acknowledgement");
   }
   console.log("CP_CHATROOM_01H_SIGNED_VOICE_MESSAGE_PASS text, record, cancel, preview, actual private Storage, recipient playback, cleanup, desktop/mobile no calls");
+  }
 }finally{
   await Promise.allSettled(browsers.map(b=>b.close()));
   await new Promise(resolve=>server.close(resolve));

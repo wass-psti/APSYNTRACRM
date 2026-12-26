@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../../../config.js";
 import type { AuthClientPort } from "../../../react/platform/contracts.ts";
-import { type ChatroomApi } from "./protocol.ts";
+import { uuid, type ChatroomApi } from "./protocol.ts";
 import {
   parseMentionOccurrences,
   type MentionOccurrence,
@@ -72,7 +72,9 @@ export async function sendChatroomMedia(
   draft: MediaDraft,
   caption: string,
   mentions: MentionOccurrence[] = [],
+  replyToMessageId: string | null = null,
 ) {
+  const sourceId = replyToMessageId === null ? null : uuid(replyToMessageId);
   const selected = parseMentionOccurrences(caption, mentions);
   const meta = validateMediaDraft(draft);
   const actor = auth.userId;
@@ -96,7 +98,11 @@ export async function sendChatroomMedia(
     throw new Error("CRM session changed.");
   const result = parseChatroomSendResult(
     await api.rpc(
-      selected.length ? "chatroom_send_media_v2" : "chatroom_send_media_v1",
+      sourceId
+        ? "chatroom_send_media_v3"
+        : selected.length
+          ? "chatroom_send_media_v2"
+          : "chatroom_send_media_v1",
       {
         p_workspace_id: workspaceId,
         p_conversation_id: conversationId,
@@ -106,9 +112,11 @@ export async function sendChatroomMedia(
         p_file_name: meta.name,
         p_content_type: meta.contentType,
         p_size_bytes: meta.sizeBytes,
-        ...(selected.length ? { p_mentions: selected } : {}),
+        ...(selected.length || sourceId ? { p_mentions: selected } : {}),
+        ...(sourceId ? { p_reply_to_message_id: sourceId } : {}),
       },
     ),
+    sourceId,
   );
   if (
     !result.message.deletedAt &&

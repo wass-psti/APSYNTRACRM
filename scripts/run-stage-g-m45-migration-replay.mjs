@@ -336,6 +336,8 @@ function validateSource() {
       '20261226031749', // M10E exact applied migration; dedicated signed Board acceptance outside frozen historical replay.
       '20261226031753', // M10E exact applied migration; dedicated signed Board acceptance outside frozen historical replay.
       '20261226031758', // M10E exact applied migration; dedicated signed Board acceptance outside frozen historical replay.
+      '20261226072538', // Exact applied Chatroom mentions; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
+      '20261226072601', // Exact applied Chatroom quoted replies; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
