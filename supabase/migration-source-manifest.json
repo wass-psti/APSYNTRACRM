@@ -4102,6 +4102,20 @@
       "file": "20261226031758_cp_board_updates_10e_publish.sql",
       "bytes": 11519,
       "sha256": "f622852d6615a30708df49ad0f4c34e7c0da6006ba5782c6ed752b4e37ebeabe"
+    },
+    {
+      "version": "20261226072538",
+      "name": "cp_chatroom_02a_mentions",
+      "file": "20261226072538_cp_chatroom_02a_mentions.sql",
+      "bytes": 15939,
+      "sha256": "0cec306d76d18d539914080cd2e399fc670f669604d07b0632a32f17be50f06f"
+    },
+    {
+      "version": "20261226072601",
+      "name": "cp_chatroom_messenger_parity_01b_replies",
+      "file": "20261226072601_cp_chatroom_messenger_parity_01b_replies.sql",
+      "bytes": 6790,
+      "sha256": "c03b01600a3e5dcd263ab8928458a6c7ced6dfde84b4fd3ae939116486b37311"
     }
   ],
   "applied_only": [
