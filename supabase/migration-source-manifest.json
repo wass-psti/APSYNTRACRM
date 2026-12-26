@@ -4020,11 +4020,32 @@
       "sha256": "79b4eee7277a47375a6d1455428adc96832210b80785b3238e3d4fc3ec35b64c"
     },
     {
+      "version": "20261225131542",
+      "name": "cp_board_status_settings_04",
+      "file": "20261225131542_cp_board_status_settings_04.sql",
+      "bytes": 32616,
+      "sha256": "ad7825ab704db72782acad6fcc84ae7d05f869bc8bc560fcb8d23c1828705fe0"
+    },
+    {
+      "version": "20261225131820",
+      "name": "cp_board_status_operations_04",
+      "file": "20261225131820_cp_board_status_operations_04.sql",
+      "bytes": 14818,
+      "sha256": "0bd58e3f3f82cff014028361c194998f02d26c97b5e55ef833b72a22593739f0"
+    },
+    {
       "version": "20261225150000",
       "name": "cp_tt_holidays_01",
       "file": "20261225150000_cp_tt_holidays_01.sql",
       "bytes": 15641,
       "sha256": "f04cbabda81021c2ec34d9b3ee7a17d451b89ad93ce80890dfe617888ca2076a"
+    },
+    {
+      "version": "20261225164824",
+      "name": "cp_board_status_policy_indicators_05",
+      "file": "20261225164824_cp_board_status_policy_indicators_05.sql",
+      "bytes": 2055,
+      "sha256": "e0d295f1823f09326011b9e4ed4b379a5c8ace3ae5946c8e2e85d6f9474ed6ae"
     },
     {
       "version": "20261225182155",
@@ -4034,11 +4055,32 @@
       "sha256": "db84c931bafa4bcf4bfcd296cf97868df989256bddd457bb6adf22e8a6e6cdb6"
     },
     {
+      "version": "20261225184819",
+      "name": "cp_board_status_required_recovery_06",
+      "file": "20261225184819_cp_board_status_required_recovery_06.sql",
+      "bytes": 16713,
+      "sha256": "ae5ac8d20d470d31c98297abb563e53c1015498b57d9584be18b72f9851db3dd"
+    },
+    {
       "version": "20261225200000",
       "name": "cp_tt_ot_snapshot_perf_01",
       "file": "20261225200000_cp_tt_ot_snapshot_perf_01.sql",
       "bytes": 5798,
       "sha256": "d9ddafe5c775abf44c893b266f1fc29a9fb52693e64e8382892b594c6d6fd548"
+    },
+    {
+      "version": "20261226014536",
+      "name": "cp_board_group_conflict_pt409",
+      "file": "20261226014536_cp_board_group_conflict_pt409.sql",
+      "bytes": 1254,
+      "sha256": "170cfcc05a37afba50dfbd43a675a71fb7e4f448ef878e22d7f334f6002ad908"
+    },
+    {
+      "version": "20261226014546",
+      "name": "cp_board_feed_badge_perf_01",
+      "file": "20261226014546_cp_board_feed_badge_perf_01.sql",
+      "bytes": 2504,
+      "sha256": "e6b6a96cd102cd056e3aed2cb30e3f6a756c761ddf2be40ecdd3728bdc8f4a48"
     }
   ],
   "applied_only": [

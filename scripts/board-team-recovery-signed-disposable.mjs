@@ -1524,6 +1524,65 @@ try{
 const m9Ledger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_09.sql'));
 psql(await readFile(m9Ledger?'supabase/migrations/'+m9Ledger:'sql/candidates/cp-board-updates-09.sql','utf8')+"\nNOTIFY pgrst, 'reload schema';");
 await new Promise(resolve=>setTimeout(resolve,500));
+// CP-BOARD-FEED-BADGE-PERF-01: reproduce the CPU-heavy empty-board fan-out
+// against the signed M9 baseline and the exact candidate in this disposable stack.
+const badgePerfBaseline=sqlValue("SELECT pg_get_functiondef('private.wm_board_feed_badge_v1(uuid)'::regprocedure);");
+assert.equal(sqlValue("SELECT md5(pg_get_functiondef('private.wm_board_feed_badge_v1(uuid)'::regprocedure));"),'0a01abc2ecfe5de06f18d1edbe632056');
+const badgePerfAcl=sqlValue("SELECT proacl::text FROM pg_proc WHERE oid='private.wm_board_feed_badge_v1(uuid)'::regprocedure;");
+psql(badgePerfBaseline.replace('private.wm_board_feed_badge_v1(', 'private.fixture_badge_perf_original(')+';');
+const badgePerfCandidatePath='sql/candidates/cp-board-feed-badge-perf-01.sql';
+psql(await readFile(badgePerfCandidatePath,'utf8'));
+assert.equal(sqlValue("SELECT proacl::text FROM pg_proc WHERE oid='private.wm_board_feed_badge_v1(uuid)'::regprocedure;"),badgePerfAcl);
+psql(`
+CREATE FUNCTION public.fixture_badge_perf_compare(p_workspace_id uuid,p_candidate_first boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $badge_perf$
+DECLARE prior jsonb; candidate jsonb; started timestamptz; prior_ms numeric; candidate_ms numeric;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Signed QA only' USING ERRCODE='42501'; END IF;
+ IF p_candidate_first THEN
+  started:=clock_timestamp(); candidate:=private.wm_board_feed_badge_v1(p_workspace_id);
+  candidate_ms:=extract(epoch from clock_timestamp()-started)*1000;
+  started:=clock_timestamp(); prior:=private.fixture_badge_perf_original(p_workspace_id);
+  prior_ms:=extract(epoch from clock_timestamp()-started)*1000;
+ ELSE
+  started:=clock_timestamp(); prior:=private.fixture_badge_perf_original(p_workspace_id);
+  prior_ms:=extract(epoch from clock_timestamp()-started)*1000;
+  started:=clock_timestamp(); candidate:=private.wm_board_feed_badge_v1(p_workspace_id);
+  candidate_ms:=extract(epoch from clock_timestamp()-started)*1000;
+ END IF;
+ RETURN jsonb_build_object('before',prior,'after',candidate,'baselineMs',prior_ms,'candidateMs',candidate_ms);
+END $badge_perf$;
+REVOKE ALL ON FUNCTION public.fixture_badge_perf_compare(uuid,boolean) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.fixture_badge_perf_compare(uuid,boolean) TO authenticated;
+NOTIFY pgrst, 'reload schema';
+`);
+const badgePerfPrefix='CP Board Feed Badge CPU QA '+randomUUID();
+psql("WITH inserted AS (INSERT INTO public.work_boards(id,workspace_id,name) SELECT gen_random_uuid(),"+uuid(workspaceId)+","+quote(badgePerfPrefix+" ")+ "||g FROM generate_series(1,334) g RETURNING id) "+
+ "INSERT INTO public.work_board_members(board_id,user_id,role) SELECT id,"+uuid(signs.owner.id)+",'owner' FROM inserted UNION ALL SELECT id,"+uuid(signs.viewer.id)+",'viewer' FROM inserted;");
+await new Promise(resolve=>setTimeout(resolve,500));
+const badgePerfCompare=async(actor,space,first)=>request('/rest/v1/rpc/fixture_badge_perf_compare',{token:actor.token,data:{p_workspace_id:space,p_candidate_first:first}});
+const badgePerfMedian=values=>{const sorted=[...values].sort((a,b)=>a-b);return (sorted[2]+sorted[3])/2;};
+for(const [actorName,actor] of Object.entries(signs)){
+ const baselineMs=[],candidateMs=[];
+ const warm=await badgePerfCompare(actor,workspaceId,false);
+ assert.deepEqual(warm.before,warm.after);
+ for(let pair=0;pair<6;pair++){
+  const result=await badgePerfCompare(actor,workspaceId,pair%2===1);
+  assert.deepEqual(result.before,result.after,'Exact signed badge JSON including count, identity and timestamp');
+  assert.equal(result.after.userId,actor.id);assert.equal(result.after.workspaceId,workspaceId);
+  baselineMs.push(result.baselineMs);candidateMs.push(result.candidateMs);
+ }
+ const baselineMedian=badgePerfMedian(baselineMs),candidateMedian=badgePerfMedian(candidateMs);
+ assert.ok(candidateMedian<=baselineMedian*0.7,'Expected at least 30% lower median signed database work for '+actorName+': '+baselineMedian+' -> '+candidateMedian);
+ const foreign=await badgePerfCompare(actor,randomUUID(),true);
+ assert.deepEqual(foreign.before,foreign.after);assert.equal(foreign.after.unreadCount,'0');
+ console.log('BOARD_FEED_BADGE_CPU_PARITY '+JSON.stringify({actor:actorName,pairedRuns:6,emptyBoards:334,baselineMs,candidateMs,baselineMedian,candidateMedian,foreignDeniedCount:true,exactJson:true}));
+}
+await assert.rejects(request('/rest/v1/rpc/fixture_badge_perf_compare',{data:{p_workspace_id:workspaceId,p_candidate_first:true}}),e=>e.status===401||e.status===403||e.status===404);
+psql("DELETE FROM public.work_board_members WHERE board_id IN (SELECT id FROM public.work_boards WHERE name LIKE "+quote(badgePerfPrefix+" %")+"); DELETE FROM public.work_boards WHERE name LIKE "+quote(badgePerfPrefix+" %")+";");
+psql("DROP FUNCTION public.fixture_badge_perf_compare(uuid,boolean); DROP FUNCTION private.fixture_badge_perf_original(uuid); NOTIFY pgrst, 'reload schema';");
+console.log('BOARD_FEED_BADGE_CPU_HASH '+sqlValue("SELECT md5(pg_get_functiondef('private.wm_board_feed_badge_v1(uuid)'::regprocedure));"));
+
 const {setItemFeedSubscription}=await import('../frontend/board/collaboration/board-update-feed.js');
 const feedBadge=async(api)=>(await api.rpc('wm_board_update_inbox_v2',{p_workspace_id:workspaceId})).feedBadge;
 psql("UPDATE public.work_board_items SET created_by="+uuid(signs.owner.id)+",assignee_id="+uuid(signs.viewer.id)+" WHERE id="+uuid(itemId)+";");

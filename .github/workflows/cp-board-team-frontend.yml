@@ -22,6 +22,8 @@ on:
       - 'sql/candidates/cp-board-updates-07.sql'
       - 'sql/candidates/cp-board-updates-08.sql'
       - 'sql/candidates/cp-board-updates-09.sql'
+      - 'sql/candidates/cp-board-feed-badge-perf-01.sql'
+      - 'supabase/migrations/*_cp_board_feed_badge_perf_01.sql'
       - 'sql/candidates/cp-board-updates-10a.sql'
       - 'sql/candidates/cp-board-updates-10a-composer.sql'
       - 'sql/candidates/cp-board-updates-10b.sql'
@@ -88,6 +90,8 @@ on:
       - 'sql/candidates/cp-board-updates-07.sql'
       - 'sql/candidates/cp-board-updates-08.sql'
       - 'sql/candidates/cp-board-updates-09.sql'
+      - 'sql/candidates/cp-board-feed-badge-perf-01.sql'
+      - 'supabase/migrations/*_cp_board_feed_badge_perf_01.sql'
       - 'sql/candidates/cp-board-updates-10a.sql'
       - 'sql/candidates/cp-board-updates-10a-composer.sql'
       - 'sql/candidates/cp-board-updates-10b.sql'
@@ -236,6 +240,7 @@ jobs:
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-item-id-disposable.sql
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-updates-disposable.sql
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f release/boards-r143e6/backend-source/qualification/r143e7_item_id_candidate.sql
+          sha256sum sql/candidates/cp-board-feed-badge-perf-01.sql
           node scripts/board-team-recovery-signed-disposable.mjs
       - name: Remove the disposable stack
         if: always()

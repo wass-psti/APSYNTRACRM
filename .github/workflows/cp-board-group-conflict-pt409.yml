@@ -1,0 +1,58 @@
+name: Board group lifecycle stale conflict recovery
+on:
+  pull_request:
+    paths:
+      - 'sql/candidates/cp-board-group-conflict-pt409.sql'
+      - 'sql/tests/cp-board-group-conflict-pt409-disposable.sql'
+      - 'scripts/cp-board-group-conflict-pt409-signed.mjs'
+      - '.github/workflows/cp-board-group-conflict-pt409.yml'
+      - 'supabase/migrations/*_cp_board_group_conflict_pt409.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-postgrest-14-5:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-password
+          POSTGRES_DB: group_conflict
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d group_conflict"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 8
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: group_conflict
+      PGUSER: postgres
+      PGPASSWORD: disposable-password
+      PGRST_JWT_SECRET: disposable-group-conflict-test-only-signing-key-2026
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Apply exact candidate to disposable PostgreSQL fixture
+        run: |
+          psql -v ON_ERROR_STOP=1 -f sql/tests/cp-board-group-conflict-pt409-disposable.sql -f sql/candidates/cp-board-group-conflict-pt409.sql
+          sha256sum sql/candidates/cp-board-group-conflict-pt409.sql
+      - name: Start matching PostgREST 14.5 and verify signed conflicts on loopback
+        run: |
+          docker run -d --rm --network host --name group-conflict-pgrst \
+            -e PGRST_DB_URI=postgresql://authenticator:disposable-password@127.0.0.1:5432/group_conflict \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_JWT_SECRET -e PGRST_SERVER_PORT=43001 postgrest/postgrest:v14.5
+          node scripts/cp-board-group-conflict-pt409-signed.mjs
+      - name: Remove disposable service
+        if: always()
+        run: docker rm -f group-conflict-pgrst || true
