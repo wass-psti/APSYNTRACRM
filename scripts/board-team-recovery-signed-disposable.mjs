@@ -2251,6 +2251,15 @@ assert.equal(sqlValue("SELECT has_function_privilege('authenticated','private.wm
 const m10eCancelled=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:'Cancelled before post'});
 await schedule(owner,signs.owner.id,'cancel',m10eCancelled);
 await assert.rejects(publish(owner,signs.owner.id,m10eCancelled),e=>e.code==='PT409');
+const m10eFailedId=randomUUID(),m10eBadFile=await stageM7(m10eFailedId,m7Text,'failure-proof.txt','text/plain');
+const m10eFailedRequest=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:m10eFailedId,attachments:[m10eBadFile],body:'Recover failed immediate delivery'});
+psql("UPDATE storage.objects SET metadata=jsonb_set(metadata,'{size}','0'::jsonb) WHERE bucket_id='work-board-files' AND name="+quote(m10eBadFile.storagePath)+";");
+const m10eFailed=await publish(owner,signs.owner.id,m10eFailedRequest);
+assert.equal(m10eFailed.status,'failed');
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eFailedId)+";")),0);
+const m10eRepaired=await schedule(owner,signs.owner.id,'edit',{...m10eFailed,attachments:[]});
+assert.equal((await publish(owner,signs.owner.id,m10eRepaired)).status,'delivered');
+assert.equal(Number(sqlValue("SELECT count(*) FROM public.work_board_item_updates WHERE client_request_id="+uuid(m10eFailedId)+";")),1);
 const m10eRaced=await schedule(owner,signs.owner.id,'create',{...m10eReq,id:randomUUID(),attachments:[],body:'Concurrent delivery'});
 psql("UPDATE private.wm_board_update_schedules_v1 SET due_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE id="+uuid(m10eRaced.id)+";");
 const raceEntry=(await loadBoardSchedules(owner,workspaceId,signs.owner.id)).items.find(x=>x.id===m10eRaced.id);
