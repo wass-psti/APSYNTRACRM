@@ -5,9 +5,12 @@ import {
   Trash2,
   Search,
   SquarePen,
+  Reply,
 } from "lucide-react";
 import { ThreadSearch } from "./thread-search.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
+import { ReplyDraft, ReplyQuote } from "./reply-ui.ts";
+import type { ChatroomReply } from "./reply-contract.ts";
 import {
   createElement as h,
   useCallback,
@@ -389,6 +392,9 @@ function MessageBubble({
   mentionTarget,
   onEdit,
   onDelete,
+  onReply,
+  onJumpReply,
+  replyDisabled,
   media,
 }: {
   message: ChatroomMessage;
@@ -398,6 +404,11 @@ function MessageBubble({
   media?: ReactNode;
   onEdit?: () => void;
   onDelete?: () => void;
+  onReply?: () => void;
+  onJumpReply: (
+    reply: Exclude<ChatroomReply, { status: "unavailable" }>,
+  ) => void;
+  replyDisabled: boolean;
 }) {
   return h(
     "article",
@@ -419,6 +430,9 @@ function MessageBubble({
             message.senderName,
           )
         : null,
+      message.reply && !message.deletedAt
+        ? h(ReplyQuote, { reply: message.reply, onJump: onJumpReply })
+        : null,
       h(
         "p",
         {
@@ -434,26 +448,48 @@ function MessageBubble({
         formatTime(message.createdAt),
         message.editedAt && !message.deletedAt ? " · Edited" : "",
       ),
-      onEdit && onDelete && !message.deletedAt
+      (onReply || (onEdit && onDelete)) && !message.deletedAt
         ? h(
             "div",
             { className: "chatroom-message-management" },
-            h(
-              "button",
-              { type: "button", onClick: onEdit, "aria-label": "Edit message" },
-              h(Pencil, { size: 14, "aria-hidden": true }),
-              "Edit",
-            ),
-            h(
-              "button",
-              {
-                type: "button",
-                onClick: onDelete,
-                "aria-label": "Delete message",
-              },
-              h(Trash2, { size: 14, "aria-hidden": true }),
-              "Delete",
-            ),
+            onReply
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: onReply,
+                    disabled: replyDisabled,
+                    "aria-label": "Reply to message",
+                    title: "Reply",
+                  },
+                  h(Reply, { size: 14, "aria-hidden": true }),
+                  "Reply",
+                )
+              : null,
+            onEdit
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: onEdit,
+                    "aria-label": "Edit message",
+                  },
+                  h(Pencil, { size: 14, "aria-hidden": true }),
+                  "Edit",
+                )
+              : null,
+            onDelete
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: onDelete,
+                    "aria-label": "Delete message",
+                  },
+                  h(Trash2, { size: 14, "aria-hidden": true }),
+                  "Delete",
+                )
+              : null,
           )
         : null,
     ),
@@ -523,6 +559,15 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [messageReload, setMessageReload] = useState(0);
   const [composer, setComposer] = useState("");
+  const composerRef = useRef<HTMLFormElement>(null);
+  const [replyTarget, setReplyTarget] = useState<string | null>(null);
+  const [replyJump, setReplyJump] = useState<{
+    conversationId: string;
+    messageId: string;
+    sequence: number;
+  } | null>(null);
+  const [replyNotice, setReplyNotice] = useState("");
+
   const [draftMentions, setDraftMentions] = useState<MentionOccurrence[]>([]);
   const mentionInbox = useMentionInbox(api, workspaceId, userId);
   const refreshMentions = mentionInbox.refresh;
@@ -599,6 +644,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     id: string;
     media: MediaDraft | null;
     mentions: string;
+    replyToMessageId: string | null;
   } | null>(null);
   const threadGeneration = useRef(0);
   const sendInFlight = useRef(false);
@@ -668,6 +714,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         setHasMoreMessages(false);
         setLoadingOlder(false);
         setComposer("");
+        setReplyTarget(null);
+        setReplyJump(null);
+        setReplyNotice("");
+
         setDraftMentions([]);
         setMentionTarget(null);
         setLoadedMessageReload(-1);
@@ -989,6 +1039,36 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   }, [showDetails, mediaJump, selectedConversationId, messages]);
 
   useEffect(() => {
+    if (
+      !replyJump ||
+      replyJump.conversationId !== selectedConversationId ||
+      loadingOlder
+    )
+      return;
+    const row = document.getElementById(
+      "chatroom-message-" + replyJump.messageId,
+    );
+    if (row && messages.some((message) => message.id === replyJump.messageId)) {
+      shouldScrollToBottomRef.current = false;
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "center" });
+      setReplyJump(null);
+      setReplyNotice("");
+    } else if (hasMoreMessages && messages[0]?.sequence > replyJump.sequence) {
+      setReplyNotice("Select the quote again to load another older page.");
+    } else {
+      setReplyJump(null);
+      setReplyNotice("Original message unavailable.");
+    }
+  }, [
+    replyJump,
+    selectedConversationId,
+    messages,
+    loadingOlder,
+    hasMoreMessages,
+  ]);
+
+  useEffect(() => {
     const list = messageListRef.current;
     if (list && shouldScrollToBottomRef.current) {
       list.scrollTop = list.scrollHeight;
@@ -1001,6 +1081,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         (conversation) => conversation.id === selectedConversationId,
       ) ?? null,
     [conversations, selectedConversationId],
+  );
+
+  const replySource = useMemo(
+    () =>
+      replyTarget
+        ? (messages.find((message) => message.id === replyTarget) ?? null)
+        : null,
+    [replyTarget, messages],
   );
 
   const mentionsEnabled =
@@ -1249,18 +1337,30 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     }
 
     let pending = pendingMessageRef.current;
+    const samePending =
+      pending &&
+      pending.body === body &&
+      pending.media === mediaDraft &&
+      pending.mentions === mentionKey &&
+      pending.replyToMessageId === replyTarget;
     if (
-      !pending ||
-      pending.body !== body ||
-      pending.media !== mediaDraft ||
-      pending.mentions !== mentionKey
+      !samePending &&
+      replyTarget &&
+      (!replySource || replySource.deletedAt)
     ) {
+      setSendError(
+        "Original message is no longer available. Cancel the reply to send your draft.",
+      );
+      return;
+    }
+    if (!samePending) {
       try {
         pending = {
           body,
           id: createClientMessageId(),
           media: mediaDraft,
           mentions: mentionKey,
+          replyToMessageId: replyTarget,
         };
       } catch (error) {
         setSendError(errorMessage(error, "Unable to prepare this message."));
@@ -1268,6 +1368,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       }
       pendingMessageRef.current = pending;
     }
+    if (!pending) return;
 
     const generation = threadGeneration.current;
     sendInFlight.current = true;
@@ -1286,6 +1387,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               mediaDraft,
               body,
               mentions,
+              pending.replyToMessageId,
             )
           : await sendChatroomMessage(
               api,
@@ -1294,6 +1396,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               pending.id,
               body,
               mentions,
+              pending.replyToMessageId,
             );
 
       if (generation !== threadGeneration.current) {
@@ -1302,6 +1405,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       }
       pendingMessageRef.current = null;
       setComposer("");
+      setReplyTarget(null);
       setDraftMentions([]);
       setMediaDraft(null);
       shouldScrollToBottomRef.current = true;
@@ -1364,7 +1468,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     void refreshConversations();
   }
 
-  function loadOlderMessages() {
+  const loadOlderMessages = useCallback(() => {
     if (
       !api ||
       !workspaceId ||
@@ -1379,7 +1483,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     messageWindowSize.current =
       Math.max(messageWindowSize.current, messages.length) + 50;
     setMessageReload((current) => current + 1);
-  }
+  }, [
+    api,
+    workspaceId,
+    selectedConversationId,
+    hasMoreMessages,
+    loadingOlder,
+    messages.length,
+  ]);
 
   const openManagement = useCallback((action: ManagementAction) => {
     if (
@@ -1733,6 +1844,44 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               "Chatroom supports persistent private and group messaging, including voice messages.",
           });
 
+  const changeReplyTarget = useCallback((messageId: string | null) => {
+    if (sendInFlight.current || pendingMessageRef.current?.media) return;
+    pendingMessageRef.current = null;
+    setReplyTarget(messageId);
+    setSendError("");
+    composerRef.current?.querySelector("textarea")?.focus();
+  }, []);
+
+  const jumpToReplySource = useCallback(
+    (reply: Exclude<ChatroomReply, { status: "unavailable" }>) => {
+      if (!selectedConversationId || loadingOlder) return;
+      setReplyNotice("");
+      setFinding(false);
+      setReplyJump({
+        conversationId: selectedConversationId,
+        messageId: reply.messageId,
+        sequence: reply.sequence,
+      });
+      if (
+        !messages.some((message) => message.id === reply.messageId) &&
+        hasMoreMessages &&
+        messages[0]?.sequence > reply.sequence
+      ) {
+        // At most one explicitly requested older page per activation.
+        loadOlderMessages();
+      }
+    },
+    [
+      selectedConversationId,
+      messages,
+      hasMoreMessages,
+      loadingOlder,
+      loadOlderMessages,
+    ],
+  );
+
+  const replyControlsDisabled =
+    sending || Boolean(mediaDraft && pendingMessageRef.current?.media);
   const timelineRows = useMemo(() => {
     if (!selectedConversation) return null;
     let previous = "";
@@ -1750,6 +1899,12 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           outgoing: message.senderId === userId,
           group: selectedConversation.kind === "group",
           mentionTarget: highlightedMention === message.id,
+          onReply:
+            message.reply !== undefined && !message.deletedAt
+              ? () => changeReplyTarget(message.id)
+              : undefined,
+          onJumpReply: jumpToReplySource,
+          replyDisabled: replyControlsDisabled,
           media:
             message.media && !message.deletedAt && auth
               ? h(MediaContent, {
@@ -1796,6 +1951,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     auth,
     workspaceId,
     openManagement,
+    changeReplyTarget,
+    jumpToReplySource,
+    replyControlsDisabled,
   ]);
   const threadContent = !isMessagingSection
     ? h(EmptyState, {
@@ -1920,6 +2078,13 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   mentionError,
                 )
               : null,
+            replyNotice
+              ? h(
+                  "p",
+                  { className: "chatroom-reply-notice", role: "status" },
+                  replyNotice,
+                )
+              : null,
             h(
               "div",
               {
@@ -2002,9 +2167,17 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   onRecordingChange: setRecording,
                 })
               : null,
+            replyTarget
+              ? h(ReplyDraft, {
+                  source: replySource,
+                  disabled: replyControlsDisabled,
+                  onCancel: () => changeReplyTarget(null),
+                })
+              : null,
             h(
               "form",
               {
+                ref: composerRef,
                 className: "chatroom-composer",
                 onSubmit: (event: FormEvent<HTMLFormElement>) => {
                   event.preventDefault();

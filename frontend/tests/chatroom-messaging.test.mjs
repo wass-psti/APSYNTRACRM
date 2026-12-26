@@ -686,3 +686,142 @@ test("Shared media is an ordered projection of authorized loaded attachments, ex
   );
   assert.deepEqual(collectSharedAttachments([]), []);
 });
+
+test("quoted replies use one explicitly source-bound v3 send without changing ordinary sends", async () => {
+  const sourceId = "40000000-0000-4000-8000-000000000002";
+  const reply = {
+    status: "available",
+    messageId: sourceId,
+    sequence: 1,
+    senderName: "Original sender",
+    body: "Original text",
+    truncated: false,
+  };
+  const calls = [];
+  const data = { ...message, sequence: 2, reply, body: "Reply text" };
+  const api = {
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      return { message: data, replayed: false, replyToMessageId: sourceId };
+    },
+  };
+  const result = await sendChatroomMessage(
+    api,
+    workspace,
+    conversation,
+    key,
+    "Reply text",
+    [],
+    sourceId,
+  );
+  assert.deepEqual(result.message.reply, reply);
+  assert.deepEqual(calls, [
+    {
+      name: "chatroom_send_message_v3",
+      args: {
+        p_workspace_id: workspace,
+        p_conversation_id: conversation,
+        p_client_message_id: key,
+        p_body: "Reply text",
+        p_mentions: [],
+        p_reply_to_message_id: sourceId,
+      },
+    },
+  ]);
+  await assert.rejects(
+    sendChatroomMessage(
+      {
+        rpc: async () => ({
+          message: data,
+          replayed: true,
+          replyToMessageId: actor,
+        }),
+      },
+      workspace,
+      conversation,
+      key,
+      "Reply text",
+      [],
+      sourceId,
+    ),
+    /Reply send confirmation/,
+  );
+});
+
+test("quoted history handles invisible and deleted sources without exposing their text", async () => {
+  const { parseChatroomReply } =
+    await import("../apps/Chatroom/ui/reply-contract.ts");
+  const sourceId = "40000000-0000-4000-8000-000000000002";
+  assert.deepEqual(
+    parseChatroomReply(
+      { status: "unavailable", body: "Do not expose" },
+      key,
+      2,
+    ),
+    { status: "unavailable" },
+  );
+  assert.deepEqual(
+    parseChatroomReply(
+      {
+        status: "deleted",
+        messageId: sourceId,
+        sequence: 1,
+        body: "Do not expose",
+      },
+      key,
+      2,
+    ),
+    { status: "deleted", messageId: sourceId, sequence: 1 },
+  );
+  assert.throws(
+    () =>
+      parseChatroomReply(
+        { status: "deleted", messageId: sourceId, sequence: 2 },
+        key,
+        2,
+      ),
+    /Invalid Chatroom reply source/,
+  );
+  assert.throws(
+    () =>
+      parseChatroomReply(
+        {
+          status: "available",
+          messageId: sourceId,
+          sequence: 1,
+          senderName: "A",
+          body: "x".repeat(241),
+          truncated: false,
+        },
+        key,
+        2,
+      ),
+    /quote length/,
+  );
+  const legacy = await loadChatroomMessages(
+    {
+      rpc: async () => ({
+        workspaceId: workspace,
+        conversationId: conversation,
+        hasMore: false,
+        messages: [message],
+      }),
+    },
+    workspace,
+    conversation,
+  );
+  assert.equal(legacy.messages[0].reply, undefined);
+  const activated = await loadChatroomMessages(
+    {
+      rpc: async () => ({
+        workspaceId: workspace,
+        conversationId: conversation,
+        hasMore: false,
+        messages: [{ ...message, reply: null }],
+      }),
+    },
+    workspace,
+    conversation,
+  );
+  assert.equal(activated.messages[0].reply, null);
+});

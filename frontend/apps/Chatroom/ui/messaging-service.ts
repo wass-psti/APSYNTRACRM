@@ -7,6 +7,7 @@ import {
   parseChatroomMedia,
   type ChatroomMedia,
 } from "./media-contract.ts";
+import { parseChatroomReply, type ChatroomReply } from "./reply-contract.ts";
 import {
   count,
   flag,
@@ -42,6 +43,8 @@ export interface ChatroomMessage {
   body: string;
   mentions?: MentionOccurrence[];
   media: ChatroomMedia | null;
+  // Undefined identifies an older backend which has not activated replies.
+  reply?: ChatroomReply | null;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
@@ -109,6 +112,14 @@ function message(value: unknown): ChatroomMessage {
         }
       : {}),
     media: deletedAt ? null : parseChatroomMedia(row.media),
+    ...(row.reply !== undefined
+      ? {
+          reply: deletedAt
+            ? null
+            : parseChatroomReply(row.reply, uuid(row.id), sequence),
+        }
+      : {}),
+
     createdAt: timestamp(row.createdAt),
     editedAt,
     deletedAt,
@@ -242,27 +253,49 @@ export async function sendChatroomMessage(
   clientMessageId: string,
   body: string,
   mentions: MentionOccurrence[] = [],
+  replyToMessageId: string | null = null,
 ) {
+  const sourceId = replyToMessageId === null ? null : uuid(replyToMessageId);
   const result = record(
     await api.rpc(
-      mentions.length ? "chatroom_send_message_v2" : "chatroom_send_message_v1",
+      sourceId
+        ? "chatroom_send_message_v3"
+        : mentions.length
+          ? "chatroom_send_message_v2"
+          : "chatroom_send_message_v1",
       {
         p_workspace_id: uuid(workspaceId),
         p_conversation_id: uuid(conversationId),
         p_client_message_id: uuid(clientMessageId),
         p_body: body,
-        ...(mentions.length
+        ...(mentions.length || sourceId
           ? { p_mentions: parseMentionOccurrences(body, mentions) }
           : {}),
+        ...(sourceId ? { p_reply_to_message_id: sourceId } : {}),
       },
     ),
   );
-  return parseChatroomSendResult(result);
+  return parseChatroomSendResult(result, sourceId);
 }
 
-export function parseChatroomSendResult(value: unknown) {
+export function parseChatroomSendResult(
+  value: unknown,
+  replyToMessageId: string | null = null,
+) {
   const result = record(value);
-  return { message: message(result.message), replayed: flag(result.replayed) };
+  const saved = message(result.message);
+  if (
+    replyToMessageId &&
+    (uuid(result.replyToMessageId) !== replyToMessageId ||
+      (!saved.deletedAt &&
+        (!saved.reply ||
+          (saved.reply.status !== "unavailable" &&
+            saved.reply.messageId !== replyToMessageId))))
+  )
+    throw new Error(
+      "Reply send confirmation did not match the original message.",
+    );
+  return { message: saved, replayed: flag(result.replayed) };
 }
 async function receipt(
   api: ChatroomApi,
