@@ -2,17 +2,18 @@ name: CP-INV-CRM inventory frontend and native host
 on:
   pull_request:
     paths:
-      - 'packages/wass-psti-inventory/**'
-      - '.github/workflows/cp-inv-crm-01a.yml'
-      - 'frontend/inventory-host.js'
-      - 'scripts/build-inventory-host.mjs'
-      - 'scripts/package-cloudflare-assets.mjs'
-      - 'scripts/inventory-release-evidence.mjs'
-      - 'scripts/cp-inv-crm-01b-host-browser.mjs'
-      - 'frontend/tests/inventory-release-evidence.test.mjs'
+      - "packages/wass-psti-inventory/**"
+      - ".github/workflows/cp-inv-crm-01a.yml"
+      - "frontend/inventory-host.js"
+      - "scripts/build-inventory-host.mjs"
+      - "scripts/package-cloudflare-assets.mjs"
+      - "scripts/inventory-release-evidence.mjs"
+      - "scripts/cp-inv-crm-01b-host-browser.mjs"
+      - "scripts/inventory-input-performance-browser.mjs"
+      - "frontend/tests/inventory-release-evidence.test.mjs"
   workflow_dispatch:
 env:
-  NEXT_TELEMETRY_DISABLED: '1'
+  NEXT_TELEMETRY_DISABLED: "1"
 permissions:
   contents: read
 jobs:
@@ -25,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.23.4'
+          node-version: "22.23.4"
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - run: npm test
@@ -68,6 +69,9 @@ jobs:
       - name: Verify native host in Chromium
         working-directory: .
         run: node scripts/cp-inv-crm-01b-host-browser.mjs
+      - name: Verify loaded-list input latency, exact search and CSV
+        working-directory: .
+        run: node scripts/inventory-input-performance-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

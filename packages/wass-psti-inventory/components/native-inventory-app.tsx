@@ -1,11 +1,10 @@
 "use client";
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {INVENTORY_VIEWS} from "../../../frontend/inventory-route.js";
 import {Activity,BookOpen,ChartNoAxesColumnIncreasing,ClipboardList,LayoutDashboard,MapPin,Package,ShoppingCart,Truck,type LucideIcon} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Dialog} from "@/components/ui/dialog";
 import {Select} from "@/components/ui/select";
-import {DataTable} from "@/components/ui/table";
 import {Card} from "@/components/ui/card";
 import {csvCell} from "@/lib/inventory";
 import {inventoryErrorMessage,referencePath,type CompanyFilter,type Item,type ReferenceKind,type ReferenceRecord,type Snapshot,type NativeInventoryRepository,type InventoryMetrics,type StockOverview,type ItemLabel,type PurchaseMetrics} from "@/lib/native-inventory";
@@ -16,6 +15,7 @@ import {NativeReports} from "@/components/native-reports";
 import {NativePurchasing} from "@/components/native-purchasing";
 import {NativeInventoryOperations,MovementHistory,type OperationState} from "@/components/native-inventory-operations";
 import {ItemEditor,ReferenceEditor,referenceLabels} from "@/components/native-inventory-editors";
+import {NativeInventoryRecordList,InventoryItemStatus,inventoryStockText,type InventoryListRow} from "@/components/native-inventory-record-list";
 export type InventoryView=(typeof INVENTORY_VIEWS)[number]["id"];
 type Page=(typeof INVENTORY_VIEWS)[number]["label"];
 export type InventoryNavigation={
@@ -40,8 +40,42 @@ function NavIcon({page}:{page:Page}) {
   const Icon=pageIcons[page];
   return <Icon aria-hidden="true" size={20} strokeWidth={1.8} className="shrink-0"/>;
 }
-function Status({item}:{item:Item}){return <span className="status status-neutral">{item.archived_at?"Archived":"Active"}</span>;}
 function nameOf(rows:ReferenceRecord[],id:string|null){return rows.find(r=>r.id===id)?.name??(id?"Unavailable reference":"Not assigned");}
+/** Match the existing CSS container and viewport breakpoints. The native host
+ * can be narrower than its browser. Only the visible record layout is mounted. */
+function useInventoryCompactLayout(root:React.RefObject<HTMLDivElement|null>){
+  const [compact,setCompact]=useState(true);
+  useLayoutEffect(()=>{
+    const node=root.current,win=node?.ownerDocument.defaultView;
+    if(!node||!win)return;
+    const media=win.matchMedia("(min-width: 48rem)");
+    function update(width=node!.getBoundingClientRect().width){
+      setCompact(!media.matches||width<=767);
+    }
+    update();
+    const observer=new ResizeObserver(entries=>{const entry=entries.find(item=>item.target===node);if(entry)update(entry.contentRect.width);});
+    observer.observe(node);
+    const onMedia=()=>update();
+    media.addEventListener("change",onMedia);
+    return()=>{observer.disconnect();media.removeEventListener("change",onMedia);};
+  },[root]);
+  return compact;
+}
+function inventoryListRows(snapshot:Snapshot|null):InventoryListRow[]{
+  if(!snapshot)return [];
+  const categories=new Map<string, string>(),locations=new Map<string,string>(),units=new Map<string,string>();
+  const lookup=(cache:Map<string,string>,id:string|null|undefined,get:()=>string)=>{
+    const key=id??"";
+    if(!cache.has(key))cache.set(key,get());
+    return cache.get(key)!;
+  };
+  return snapshot.items.map(item=>{
+    const category=lookup(categories,item.category_id,()=>referencePath(snapshot.categories,item.category_id));
+    const location=lookup(locations,item.default_location_id,()=>referencePath(snapshot.locations,item.default_location_id));
+    const unit=lookup(units,item.unit_id,()=>nameOf(snapshot.units,item.unit_id));
+    return {item,category,location,unit,searchFields:[item.sku,item.name,item.company_code,category,...item.identifiers.map(x=>x.value)].map(value=>value.toLowerCase())};
+  });
+}
 function exportItems(items:Item[],snapshot:Snapshot) {
   const rows=[["SKU","Item","Company","Category","Unit","Default location","Minimum","Unit cost (PHP)","Selling price (PHP)","Status"],
     ...items.map(i=>[i.sku,i.name,i.company_code,referencePath(snapshot.categories,i.category_id),nameOf(snapshot.units,i.unit_id),referencePath(snapshot.locations,i.default_location_id),i.minimum_quantity,i.unit_cost??"",i.selling_price??"",i.archived_at?"Archived":"Active"])];
@@ -49,10 +83,13 @@ function exportItems(items:Item[],snapshot:Snapshot) {
   const link=document.createElement("a");link.href=url;link.download="inventory-master-data.csv";link.click();URL.revokeObjectURL(url);
 }
 export function NativeInventoryApp({repository,hostTheme,navigation}:{repository:NativeInventoryRepository;hostTheme:"light"|"dark";navigation?:InventoryNavigation}) {
+  const rootRef=useRef<HTMLDivElement>(null);
+  const compact=useInventoryCompactLayout(rootRef);
   const [view,setView]=useState<InventoryView>(navigation?.initialView??"dashboard");
   const page=INVENTORY_VIEWS.find(item=>item.id===view)?.label??"Dashboard";
   const selectedView=useRef(view);
   const [company,setCompany]=useState<CompanyFilter>("ALL"),[search,setSearch]=useState("");
+  const [listPage,setListPage]=useState(0);
   const [scannerOpen,setScannerOpen]=useState(false);
   const [includeArchived,setIncludeArchived]=useState(false),[snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -118,12 +155,17 @@ export function NativeInventoryApp({repository,hostTheme,navigation}:{repository
     void loadOverview().catch(e=>{if(active)setOverviewError(inventoryErrorMessage(e));});
     return()=>{active=false;};
   },[repository,company,snapshot,page,metrics]);
-  function stockText(id:string){const row=overview.find(x=>x.item_id===id);return row?row.on_hand+" on hand · "+row.reserved+" reserved · "+row.available+" available · "+row.inbound_in_transit+" inbound · "+row.outbound_in_transit+" outbound":metrics?"Loading stock…":"Not yet available";}
+  const stockById=useMemo(()=>{
+    const index=new Map<string,StockOverview>();
+    for(const row of overview)if(!index.has(row.item_id))index.set(row.item_id,row);
+    return index;
+  },[overview]);
+  function stockText(id:string){return inventoryStockText(stockById.get(id),!!metrics);}
   function refreshMetrics(){editedForms.current.clear();setMetricRevision(v=>v+1);}
   async function load(more=false) {
     const request=++generation.current;
     setLoading(true);setError("");
-    if(!more)setSnapshot(null);
+    if(!more){setSnapshot(null);setListPage(0);}
     try {
       const result=await repository.snapshot(company,more?snapshot?.nextCursor??null:null,includeArchived);
       if(generation.current!==request)return;
@@ -151,13 +193,23 @@ export function NativeInventoryApp({repository,hostTheme,navigation}:{repository
     }catch(e){if(generation.current===request)setWriteError(inventoryErrorMessage(e));}
     finally{writing.current=false;setBusy(false);}
   }
-  const rows=snapshot?.items.filter(i=>[i.sku,i.name,i.company_code,referencePath(snapshot.categories,i.category_id),...i.identifiers.map(x=>x.value)].some(v=>v.toLowerCase().includes(search.trim().toLowerCase())))??[];
+  const indexedRows=useMemo(()=>page==="Inventory"?inventoryListRows(snapshot):[],[snapshot,page]);
+  const query=search.trim().toLowerCase();
+  const filteredRows=useMemo(()=>query?indexedRows.filter(row=>row.searchFields.some(value=>value.includes(query))):indexedRows,[indexedRows,query]);
+  const rows=useMemo(()=>filteredRows.map(row=>row.item),[filteredRows]);
+  // The server still loads authorized batches and CSV still contains every
+  // filtered loaded record. Only the current client page is mounted.
+  const pageSize=50;
+  const pageCount=Math.max(1,Math.ceil(filteredRows.length/pageSize));
+  const currentPage=Math.min(listPage,pageCount-1);
+  const pageRows=useMemo(()=>filteredRows.slice(currentPage*pageSize,(currentPage+1)*pageSize),[filteredRows,currentPage]);
+  const openItemDetails=useCallback((item:Item)=>{setWriteError("");setSelected(item);},[]);
   function directory(kind:ReferenceKind,records:ReferenceRecord[]){
     return <Card key={kind} className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{referenceLabels[kind]} directory</h2><Button disabled={busy||loading} onClick={()=>openEditor({kind})}>New {referenceLabels[kind].toLowerCase()}</Button></div>
       {records.length===0?<p className="py-3 text-sm text-muted-foreground">No records yet.</p>:records.map(r=><div key={r.id} className="flex items-center justify-between gap-2 border-b border-border py-3 last:border-0"><div className="min-w-0 break-words"><p className="font-medium">{kind==="location"?r.company_code+" · ":""}{kind==="category"||kind==="location"?referencePath(records,r.id):r.name}</p>{kind==="supplier"&&<p className="text-sm text-muted-foreground">{[r.contact_email,r.contact_phone].filter(Boolean).join(" · ")}</p>}</div><Button variant="outline" disabled={busy||loading} onClick={()=>openEditor({kind,record:r})}>Edit</Button></div>)}
     </Card>;
   }
-  return <div data-theme={hostTheme} className="inventory-root min-h-screen bg-background text-foreground">
+  return <div ref={rootRef} data-theme={hostTheme} className="inventory-root min-h-screen bg-background text-foreground">
     <div className="inventory-layout mx-auto flex min-h-screen max-w-[1920px] flex-col md:flex-row">
       <aside className="inventory-sidebar inventory-local-nav border-b border-border bg-card p-4 md:w-64 md:shrink-0 md:border-r md:border-b-0 md:p-6">
         <div className="mb-5 flex items-center gap-3 md:mb-10"><div className="grid size-10 place-items-center rounded-xl bg-primary font-bold text-primary-foreground">W</div><div><p className="font-bold tracking-tight">WASS/PSTI</p><p className="text-xs tracking-[0.15em] text-muted-foreground">INVENTORY</p></div></div>
@@ -172,7 +224,7 @@ export function NativeInventoryApp({repository,hostTheme,navigation}:{repository
       }}>
         <header className="inventory-header flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-5 md:px-8">
           <div className="mr-auto"><p className="text-xs font-medium text-muted-foreground">Work Management / Inventory</p><h1 className="text-2xl font-bold tracking-tight">{page}</h1></div>
-          <label className="text-sm"><span className="sr-only">Company</span><Select value={company} disabled={locked||loading} onChange={e=>{generation.current++;setSnapshot(null);setLoading(true);setCompany(e.target.value as CompanyFilter);closeEditor();setNotice("");}}><option value="ALL">WASS + PSTI</option>{(snapshot?.companies??[]).map(c=><option key={c.id} value={c.code}>{c.code} — {c.name}</option>)}</Select></label>
+          <label className="text-sm"><span className="sr-only">Company</span><Select value={company} disabled={locked||loading} onChange={e=>{generation.current++;setSnapshot(null);setLoading(true);setCompany(e.target.value as CompanyFilter);setListPage(0);closeEditor();setNotice("");}}><option value="ALL">WASS + PSTI</option>{(snapshot?.companies??[]).map(c=><option key={c.id} value={c.code}>{c.code} — {c.name}</option>)}</Select></label>
           <Button variant="outline" disabled={locked||loading} onClick={()=>{closeEditor();setNotice("");void load();}}>Refresh</Button>
         </header>
         <div className="inventory-content space-y-6 p-4 md:p-8">
@@ -191,10 +243,14 @@ export function NativeInventoryApp({repository,hostTheme,navigation}:{repository
           </>}
           {snapshot&&page==="Inventory"&&<Card className="space-y-4">
             {overviewError&&<p role="alert" className="text-sm">{overviewError}</p>}
-            <div className="flex flex-wrap items-center gap-3"><label className="min-w-48 flex-1"><span className="sr-only">Search loaded items</span><input className="control" placeholder="Search loaded SKU, name, category or identifier" value={search} onChange={e=>{setSearch(e.target.value);setSelected(null);}}/></label><Button variant="outline" disabled={busy||loading} onClick={()=>setScannerOpen(true)}>Scan barcode / QR</Button><Button variant="outline" disabled={busy||loading} onClick={()=>exportItems(rows,snapshot)}>Export loaded CSV</Button><Button disabled={busy||loading} onClick={()=>openEditor({kind:"item"})}>New item</Button></div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={includeArchived} disabled={busy||loading} onChange={e=>{generation.current++;setSnapshot(null);setLoading(true);setIncludeArchived(e.target.checked);closeEditor();}}/>Include archived items</label>
-            <div className="inventory-table-layout hidden overflow-x-auto md:block"><DataTable className="min-w-[780px]"><thead className="bg-muted text-xs uppercase text-muted-foreground"><tr>{["SKU / item","Company / location","Category","On hand","Minimum","Status","Details"].map(name=><th scope="col" className="p-3" key={name}>{name}</th>)}</tr></thead><tbody>{rows.map(i=><tr key={i.id} className="border-b border-border"><td className="p-3"><p className="font-semibold">{i.name}</p><p className="text-xs text-muted-foreground">{i.sku}</p></td><td className="p-3">{i.company_code} · {referencePath(snapshot.locations,i.default_location_id)}</td><td className="p-3">{referencePath(snapshot.categories,i.category_id)}</td><td className="p-3 text-sm">{stockText(i.id)}</td><td className="p-3">{i.minimum_quantity} {nameOf(snapshot.units,i.unit_id)}</td><td className="p-3"><Status item={i}/></td><td className="p-3"><Button variant="ghost" disabled={busy||loading} onClick={()=>{setWriteError("");setSelected(i);}}>View</Button></td></tr>)}</tbody></DataTable>{!rows.length&&<p className="p-5 text-center text-muted-foreground">No matching item records.</p>}</div>
-            <div className="inventory-mobile-layout space-y-3 md:hidden" aria-label="Mobile inventory records">{rows.map(i=><article key={i.id} className="rounded-xl border border-border p-3" data-mobile-stock={i.id}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-xs text-muted-foreground">{i.sku}</p><h3 className="mt-1 font-semibold">{i.name}</h3></div><Status item={i}/></div><p className="mt-2 text-sm text-muted-foreground">{i.company_code} · {referencePath(snapshot.locations,i.default_location_id)}</p><p className="text-xs text-muted-foreground">{referencePath(snapshot.categories,i.category_id)}</p><div className="mt-3 flex items-center justify-between gap-2"><div className="text-xs">{stockText(i.id)}<br/>Minimum: {i.minimum_quantity} {nameOf(snapshot.units,i.unit_id)}</div><Button variant="outline" disabled={busy||loading} onClick={()=>{setWriteError("");setSelected(i);}}>View</Button></div></article>)}{!rows.length&&<p className="p-5 text-center text-muted-foreground">No matching item records.</p>}</div>
+            <div className="flex flex-wrap items-center gap-3"><label className="min-w-48 flex-1"><span className="sr-only">Search loaded items</span><input className="control" placeholder="Search loaded SKU, name, category or identifier" value={search} onChange={e=>{setSearch(e.target.value);setListPage(0);setSelected(null);}}/></label><Button variant="outline" disabled={busy||loading} onClick={()=>setScannerOpen(true)}>Scan barcode / QR</Button><Button variant="outline" disabled={busy||loading} onClick={()=>exportItems(rows,snapshot)}>Export loaded CSV</Button><Button disabled={busy||loading} onClick={()=>openEditor({kind:"item"})}>New item</Button></div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={includeArchived} disabled={busy||loading} onChange={e=>{generation.current++;setSnapshot(null);setLoading(true);setIncludeArchived(e.target.checked);setListPage(0);closeEditor();}}/>Include archived items</label>
+            <NativeInventoryRecordList rows={pageRows} compact={compact} stockById={stockById} hasMetrics={!!metrics} disabled={busy||loading} onOpen={openItemDetails}/>
+            {pageCount>1&&<nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Loaded inventory result pages">
+              <Button variant="outline" disabled={busy||loading||currentPage===0} onClick={()=>setListPage(currentPage-1)}>Previous</Button>
+              <span className="text-sm text-muted-foreground" role="status">Showing {currentPage*pageSize+1}–{currentPage*pageSize+pageRows.length} of {rows.length} · Page {currentPage+1} of {pageCount}</span>
+              <Button variant="outline" disabled={busy||loading||currentPage===pageCount-1} onClick={()=>setListPage(currentPage+1)}>Next</Button>
+            </nav>}
             <p className="text-xs text-muted-foreground">{rows.length} matching loaded records · {snapshot.items.length} loaded · {snapshot.activeItemCount} active items in selected company scope. Search and CSV apply to loaded records.</p>
             {snapshot.nextCursor&&<Button variant="outline" disabled={busy||loading} onClick={()=>void load(true)}>Load more</Button>}
           </Card>}
@@ -205,7 +261,7 @@ export function NativeInventoryApp({repository,hostTheme,navigation}:{repository
           {snapshot&&page==="Reports"&&<NativeReports key={company} repository={repository} company={company}/>}
           {((transactionPage&&!metrics)||(page==="Purchasing"&&!metrics))&&<Card><h2 className="text-lg font-semibold">{page} — not yet available</h2><p className="mt-3 text-sm text-muted-foreground">This feature requires the native {page==="Purchasing"?"procurement":"Inventory transaction"} engine. No synthetic operational records or actions are used.</p></Card>}
           {snapshot&&selected&&!editor&&<Dialog title={selected.name} variant="sheet" onClose={()=>{if(!operation.busy&&!operation.pending)closeEditor();}}>
-            <div className="space-y-3 text-sm"><p>{selected.company_code} · {selected.sku}</p><p>{selected.description}</p><p>Category: {referencePath(snapshot.categories,selected.category_id)}</p><p>Location: {referencePath(snapshot.locations,selected.default_location_id)}</p><p>Supplier: {nameOf(snapshot.suppliers,selected.supplier_id)}</p><p>Unit cost: {selected.unit_cost===null?"Not assigned":currency.format(selected.unit_cost)}</p><p>Selling price: {selected.selling_price===null?"Not assigned":currency.format(selected.selling_price)}</p>{selected.identifiers.map(i=><p key={i.kind} className="break-all">{i.kind}: {i.value}</p>)}<Status item={selected}/></div>
+            <div className="space-y-3 text-sm"><p>{selected.company_code} · {selected.sku}</p><p>{selected.description}</p><p>Category: {referencePath(snapshot.categories,selected.category_id)}</p><p>Location: {referencePath(snapshot.locations,selected.default_location_id)}</p><p>Supplier: {nameOf(snapshot.suppliers,selected.supplier_id)}</p><p>Unit cost: {selected.unit_cost===null?"Not assigned":currency.format(selected.unit_cost)}</p><p>Selling price: {selected.selling_price===null?"Not assigned":currency.format(selected.selling_price)}</p>{selected.identifiers.map(i=><p key={i.kind} className="break-all">{i.kind}: {i.value}</p>)}<InventoryItemStatus item={selected}/></div>
             <ReplenishmentEditor key={selected.id} repository={repository} item={selected} operation={operation} onOperation={setOperation} onSaved={refreshMetrics}/>
             {!selected.archived_at&&<div className="mt-4 flex flex-wrap gap-2"><Button disabled={locked} onClick={()=>openEditor({kind:"item",record:selected})}>Edit item</Button><Button variant="outline" disabled={locked} onClick={()=>setConfirmArchive(true)}>Archive item</Button></div>}
             {confirmArchive&&<div className="mt-4 space-y-2"><p>Archive this item? Its identifiers and history will be preserved.</p><Button disabled={locked} onClick={()=>void mutate(()=>repository.archiveItem(selected.id,selected.version))}>{busy?"Archiving…":"Confirm archive"}</Button><Button variant="ghost" disabled={busy} onClick={()=>setConfirmArchive(false)}>Cancel</Button></div>}

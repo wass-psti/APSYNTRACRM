@@ -479,6 +479,12 @@ try {
   await go('Inventory');await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
   for(const [width,hostWidth,direction] of [[1440,1068,'row'],[820,513,'column'],[390,366,'column']]){
     await page.setViewportSize({width,height:900});await page.locator('#inventory-native-host').evaluate((node,w)=>{node.style.width=w+'px';},hostWidth);
+    // CSS can reflow before ResizeObserver's React update commits. Wait for the
+    // actual active layout, then assert both the visible count and exclusive mounting.
+    const activeLayout=page.locator(direction==='column'?'.inventory-mobile-layout':'.inventory-table-layout');
+    const inactiveLayout=page.locator(direction==='column'?'.inventory-table-layout':'.inventory-mobile-layout');
+    await activeLayout.waitFor({state:'visible'});
+    await inactiveLayout.waitFor({state:'detached'});
     const layout=await page.locator('.inventory-root').evaluate(node=>({width:node.clientWidth,scroll:node.scrollWidth,direction:getComputedStyle(node.firstElementChild).flexDirection}));
     assert.equal(layout.width,hostWidth);assert.equal(layout.direction,direction);assert.ok(layout.scroll<=layout.width,'Inventory overflow');
     assert.equal(await page.locator('[data-mobile-stock]:visible').count(),direction==='column'?1:0);
