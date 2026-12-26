@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Bookmark,Ellipsis,Link2,Pencil,Pin,PinOff,Trash2} from "lucide-react";
 import {normalizeBoardUpdateDocument,type BoardUpdateDocument} from "./board-update-document";
@@ -75,7 +76,7 @@ export function BoardUpdateManagement({entry,callbacks,current,canEdit,locked,lo
   catch{if(alive()){setManualLink(url);setFeedback("Select and copy the link below.");}}
  }
  const body=editBase.current.richContent?rich?.plainText??"":draft.trim();
- const valid=!!body&&Array.from(body).length<=5000&&!richError&&!richLoading;
+ const valid=!!body&&Array.from(body).length<=BOARD_UPDATE_TEXT_LIMIT&&!richError&&!richLoading;
  return <>
   <div className="bu-management" ref={anchor} onKeyDown={e=>{if(e.key==="Escape"&&(menu||mode)&&!busy){e.stopPropagation();e.preventDefault();if(menu){setMenu(false);trigger.current?.focus();}else cancel();}}}>
    <div className="bu-management-meta">
@@ -95,7 +96,7 @@ export function BoardUpdateManagement({entry,callbacks,current,canEdit,locked,lo
    {editBase.current.richContent?<>{richLoading&&<p role="status">Loading formatting editor…</p>}<div ref={container}/>{richError&&<p role="alert">{richError}</p>}
     {linkApply&&<div className="bu-rich-link"><label>Link address <input type="url" value={linkUrl} onChange={e=>setLinkUrl(e.target.value)}/></label>
      <button type="button" className="bu-secondary" onClick={()=>{if(linkApply(linkUrl.trim()))setLinkApply(null);else setFeedback("Enter a valid link.");}}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel link</button></div>}</>:
-    <textarea aria-label="Edit update text" value={draft} onChange={e=>setDraft(e.target.value)} readOnly={busy||locked} maxLength={10000} autoFocus/>}
+    <textarea aria-label="Edit update text" value={draft} onChange={e=>setDraft(e.target.value)} readOnly={busy||locked} maxLength={BOARD_UPDATE_TEXT_LIMIT*2} autoFocus/>}
    <p className="bu-view-only">Existing mentions, attachments and replies are preserved.</p>
    <div className="bu-management-footer"><button type="button" className="bu-secondary" disabled={busy} onClick={cancel}>Cancel</button><button type="submit" className="bu-primary" disabled={!valid||busy||locked||!canEdit}>{busy?"Saving…":"Save update"}</button></div>
   </form>:children}

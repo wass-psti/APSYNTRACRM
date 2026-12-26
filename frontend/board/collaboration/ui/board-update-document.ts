@@ -3,9 +3,11 @@
  * Plain text remains the existing body; formatting does not use raw HTML.
  * This client validator is not an authorization or database validation boundary.
  */
-export const BOARD_UPDATE_TEXT_LIMIT = 5000;
-export const BOARD_UPDATE_DOCUMENT_BYTES = 65536;
+import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
+export {BOARD_UPDATE_TEXT_LIMIT};
+export const BOARD_UPDATE_DOCUMENT_BYTES = 409600;
 export const BOARD_UPDATE_COLORS = ["gray", "red", "orange", "green", "blue", "purple"] as const;
+export const BOARD_UPDATE_HIGHLIGHTS = ["#000000", "#ffffff", "#11dd80", "#00c875", "#00a359", "#207245", "#ff642e", "#ff7575", "#f65f7c", "#f74875", "#df2f4a", "#ff3e59", "#fb275d", "#ff007f", "#ff5ac4", "#f279f2", "#9d50dd", "#893dc5", "#784bd1", "#595ad4", "#597bfc", "#579bfc", "#2ea2e9", "#00cff4", "#00a9ff", "#0085ff", "#0071d9", "#2a5699", "#575c96", "#5d6387", "#757575", "#9699a6", "#d8d8d8", "#ffcb00", "#fcb800", "#e4901c", "#fdab3d", "#cab641"] as const;
 export const BOARD_UPDATE_FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32] as const;
 export const BOARD_UPDATE_TABLE_LIMIT = 10;
 export const BOARD_UPDATE_DIRECTIONS = ["ltr", "rtl"] as const;
@@ -44,6 +46,11 @@ function normalizeMark(raw: unknown): BoardUpdateMark {
   if (raw.type === "textColor") {
     only(raw.attrs, ["color"]);
     if (!oneOf(raw.attrs.color, BOARD_UPDATE_COLORS)) throw new Error("Unsupported color.");
+    return { type: raw.type, attrs: { color: raw.attrs.color } };
+  }
+  if (raw.type === "highlight") {
+    only(raw.attrs, ["color"]);
+    if (!oneOf(raw.attrs.color, BOARD_UPDATE_HIGHLIGHTS)) throw new Error("Unsupported highlight.");
     return { type: raw.type, attrs: { color: raw.attrs.color } };
   }
   if (raw.type === "textSize") {
@@ -144,7 +151,7 @@ function decode(raw: unknown, type: string, depth: number, budget: { nodes: numb
       throw new Error("Invalid rich text.");
     node.text = raw.text;
     if (raw.marks !== undefined) {
-      if (!Array.isArray(raw.marks) || raw.marks.length > 8) throw new Error("Invalid rich marks.");
+      if (!Array.isArray(raw.marks) || raw.marks.length > 9) throw new Error("Invalid rich marks.");
       const marks = raw.marks.map(normalizeMark);
       if (new Set(marks.map(mark => mark.type)).size !== marks.length) throw new Error("Duplicate rich mark.");
       if (marks.length) node.marks = marks;
@@ -187,15 +194,15 @@ export function boardUpdatePlainText(node: BoardUpdateNode): string {
   return (node.content ?? []).map(boardUpdatePlainText).join(inline ? "" : node.type === "tableRow" ? "\t" : "\n");
 }
 
-export function normalizeBoardUpdateDocument(raw: unknown): BoardUpdateDocument {
+export function normalizeBoardUpdateDocument(raw: unknown, textLimit = BOARD_UPDATE_TEXT_LIMIT): BoardUpdateDocument {
   const document = decode(raw, "doc", 0, { nodes: 0 });
   const images=inlineImageKeys(document);
   if(images.length>20||new Set(images).size!==images.length)throw new Error("Use each inline image once, up to 20.");
   const plainText = boardUpdatePlainText(document).trim();
-  if (!plainText || Array.from(plainText).length > BOARD_UPDATE_TEXT_LIMIT)
-    throw new Error("Update must contain 1–5000 characters.");
+  if (!plainText || Array.from(plainText).length > textLimit)
+    throw new Error("Update must contain 1–"+textLimit+" characters.");
   const result: BoardUpdateDocument = { version: 1, document, plainText };
-  if (new TextEncoder().encode(JSON.stringify(result)).length > BOARD_UPDATE_DOCUMENT_BYTES)
+  if (new TextEncoder().encode(JSON.stringify(result)).length > (textLimit===5000?65536:BOARD_UPDATE_DOCUMENT_BYTES))
     throw new Error("Formatted update is too large.");
   return result;
 }

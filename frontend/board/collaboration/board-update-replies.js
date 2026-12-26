@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Rich reply receipts use the existing signed thread and private file scope. */
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
@@ -33,7 +34,7 @@ export async function loadRichReplyThread(api,boardId,itemId,updateId,after){
 export async function postRichReply(api,boardId,itemId,updateId,requestId,body,draft,files,recipients,teams,actorId){
  const args=scope(boardId,itemId,updateId);
  const plain=draft?draft.plainText:String(body??'').trim(),richContent=draft?{version:1,document:draft.document}:null;
- if(!validUuid(requestId)||!validUuid(actorId)||!Array.isArray(files)||files.length>20||(!plain&&!files.length)||Array.from(plain).length>5000
+ if(!validUuid(requestId)||!validUuid(actorId)||!Array.isArray(files)||files.length>20||(!plain&&!files.length)||Array.from(plain).length>BOARD_UPDATE_TEXT_LIMIT
  ||files.some(x=>!validBoardUpdateAttachmentPath(x.storagePath,boardId,itemId)||!x.storagePath.split('/')[2].startsWith('update-'+requestId+'-'))
  ||!Array.isArray(recipients)||recipients.length>50||recipients.some(x=>!validUuid(x))||new Set(recipients).size!==recipients.length||!Array.isArray(teams)||teams.length>50||teams.some(x=>!validUuid(x))||new Set(teams).size!==teams.length)throw invalid();
  const raw=await api.rpc('wm_board_update_reply_rich_v1',{...args,p_request_id:requestId,p_body:plain,p_rich_content:richContent,p_files:files,p_recipients:recipients,p_teams:teams},{retryUnauthorized:false});

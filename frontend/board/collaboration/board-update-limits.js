@@ -1,0 +1,1 @@
+export const BOARD_UPDATE_TEXT_LIMIT = 46000;

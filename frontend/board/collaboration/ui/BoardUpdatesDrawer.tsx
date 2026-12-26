@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
 import React, { useEffect, useRef, useState } from "react";
 import { Activity, ArrowUpRight, Bell, BellOff, Files, Maximize2, Minimize2, MessageCircle, MoreHorizontal, TextCursorInput, X } from "lucide-react";
 
@@ -159,7 +160,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const verified = snapshot?.status === "VERIFIED_READ";
   const canPost = verified && snapshot.canPost && props.canEdit();
   composerLocked.current = busy || uncertain || scheduleLocked || !canPost;
-  const validDraft = formatMode ? !!richDraft && !richError && !richLoading : !!draft.trim() && draftLength <= 5000;
+  const validDraft = formatMode ? !!richDraft && !richError && !richLoading : !!draft.trim() && draftLength <= BOARD_UPDATE_TEXT_LIMIT;
   const validAttachmentOnly=selectedFiles.length>0&&(formatMode?!richDraft&&!richError&&!richLoading:!draft.trim());
   const canSubmit=validDraft||validAttachmentOnly;
   const pinnedEntry=snapshot?.pinnedUpdate;
@@ -302,7 +303,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     const document:BoardUpdateNode={type:"doc",content:draft.split(/\r?\n/).map(text=>({type:"paragraph",content:text?[{type:"text",text}]:[]}))};
     initialRichDocument.current=document;
     try{setRichDraft(normalizeBoardUpdateDocument(document));setRichError("");}
-    catch{setRichDraft(null);setRichError(draft.trim()?"Update must contain 1–5000 characters.":"");}
+    catch{setRichDraft(null);setRichError(draft.trim()?"Update must contain 1–46000 characters.":"");}
     setFormatMode(true);
   }
 
@@ -485,7 +486,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                   }}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel</button></div>}
               </>:<>
                 <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
-                <textarea ref={plainEditor} onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update and mention others with @" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={10000}/>
+                <textarea ref={plainEditor} onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update and mention others with @" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={BOARD_UPDATE_TEXT_LIMIT*2}/>
               </>}
               {(!formatMode||snapshot.mentionsEnabled&&props.mentionDirectory||snapshot.attachmentsEnabled)&&<div className="bu-composer-tools" role="group" aria-label="Update composer tools">
               {!formatMode&&snapshot.richEnabled&&<button type="button" className="bu-secondary bu-format-trigger" title="Format update" onClick={enableFormatting} disabled={busy||uncertain||scheduleLocked}><TextCursorInput size={16} aria-hidden="true"/><span className="bu-tool-label">Format update</span></button>}
@@ -499,7 +500,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
               </div>}
               {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
               <div className="bu-composer-footer">
-                {draftLength>4000&&<span className="bu-counter" role={draftLength > 5000 ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 5,000{draftLength > 5000 ? " — reduce to 5,000 characters" : ""}</span>}
+                {draftLength>42000&&<span className="bu-counter" role={draftLength > BOARD_UPDATE_TEXT_LIMIT ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 46,000{draftLength > BOARD_UPDATE_TEXT_LIMIT ? " — reduce to 46,000 characters" : ""}</span>}
                 <button className="bu-primary" type="submit" disabled={busy || scheduleLocked || historyBusy || managementBusy || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}>{busy ? "Posting…" : uncertain&&(selectedFiles.length||mentions.length) ? "Retry same post" : "Update"}</button>
                 {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-composer-scheduling">
                 <BoardScheduleCreate kind="post" callbacks={props.scheduling} disabled={busy||uncertain||attachmentCleanupBusy||(!props.scheduling.mediaEnabled&&!!selectedFiles.length)||(!canSubmit&&!scheduleLocked)}

@@ -10,6 +10,7 @@ function markContent(content: ReactNode, mark: BoardUpdateMark): ReactNode {
     case "strike": return <s>{content}</s>;
     case "code": return <code>{content}</code>;
     case "textSize": return <span data-bu-size={String(mark.attrs?.size)}>{content}</span>;
+    case "highlight": return <span data-bu-highlight={String(mark.attrs?.color)}>{content}</span>;
     case "textColor": return <span data-bu-color={String(mark.attrs?.color)}>{content}</span>;
     case "link": return <a href={String(mark.attrs?.href)} target="_blank" rel="noopener noreferrer">{content}</a>;
     default: return content;

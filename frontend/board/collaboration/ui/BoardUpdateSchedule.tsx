@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
 import {useEffect,useRef,useState} from "react";
 import {Bell,CalendarClock,Clock,RefreshCw,X} from "lucide-react";
 import type {SelectedUpdateFile,SignedUpdateAttachment} from "./BoardUpdateAttachments";
@@ -125,6 +126,7 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
     const richContent=editRich&&rich?{version:1 as const,document:rich.document}:nextBody===entry.body&&!editRich?entry.richContent:null;
     request={...entry,dueAt:parseManilaSchedule(time),body:nextBody,richContent,...(entry.attachments!==undefined||selected.length?{attachments:[...existing],selectedFiles:[...selected]}:{})};
     if(isMessage(entry.kind)&&!nextBody)throw Error("Enter an update or attach a file.");
+    if(nextBody&&Array.from(nextBody).length>BOARD_UPDATE_TEXT_LIMIT)throw Error("Update must contain at most 46,000 characters.");
    }catch(e){setError(e instanceof Error?e.message:"Invalid schedule.");return;}
   }
   pending.current={action,request};operation.current=true;setBusy(true);setError("");
@@ -147,7 +149,7 @@ export function BoardScheduleList({callbacks,openUpdate,refreshKey=0}:{callbacks
     {editing?.id===entry.id&&<form aria-label="Edit scheduled action" className="bu-schedule-form" onSubmit={e=>{e.preventDefault();void change("edit",entry);}}>
      <label>Manila date and time (PHT)<input type="datetime-local" value={time} onChange={e=>setTime(e.target.value)} disabled={busy||uncertain} required/></label>
      {isMessage(entry.kind)&&<>
-      {editRich?<>{richLoading&&<p role="status">Loading formatting editor…</p>}<div ref={editorContainer}/>{richError&&<p role="alert">{richError}</p>}</>:<><label>{entry.kind==="reply"?"Scheduled reply":"Scheduled update"}<textarea value={body} readOnly={busy||uncertain} onChange={e=>setBody(e.target.value)} maxLength={5000}/></label>
+      {editRich?<>{richLoading&&<p role="status">Loading formatting editor…</p>}<div ref={editorContainer}/>{richError&&<p role="alert">{richError}</p>}</>:<><label>{entry.kind==="reply"?"Scheduled reply":"Scheduled update"}<textarea value={body} readOnly={busy||uncertain} onChange={e=>setBody(e.target.value)} maxLength={BOARD_UPDATE_TEXT_LIMIT*2}/></label>
        {callbacks.loadRichEditor&&<button className="bu-secondary" type="button" disabled={busy||uncertain} onClick={()=>{setRich(body.trim()?normalizeBoardUpdateDocument({type:"doc",content:body.split("\n").map(text=>({type:"paragraph",...(text?{content:[{type:"text",text}]}:{})}))}):null);setEditRich(true);}}>{entry.kind==="reply"?"Format scheduled reply":"Format scheduled update"}</button>}</>}
       {!!existing.length&&<ul className="bu-attachment-list" aria-label="Existing scheduled attachments">{existing.map(file=><li key={file.id}><span>{file.fileName}</span><button type="button" className="bu-icon" aria-label={"Remove "+file.fileName} disabled={busy||uncertain} onClick={()=>{if(inlineImageKeys(rich?.document).includes(file.id)){setError("Remove the inline image from the editor first.");return;}setExisting(rows=>rows.filter(x=>x.id!==file.id));}}><X size={16}/></button></li>)}</ul>}
       {callbacks.mediaEnabled&&<BoardUpdateAttachmentPicker files={selected} busy={busy||uncertain} onChoose={choose} onRemove={id=>{if(inlineImageKeys(rich?.document).includes(id)){setError("Remove the inline image from the editor first.");return;}setSelected(rows=>rows.filter(x=>x.id!==id));}}/>}

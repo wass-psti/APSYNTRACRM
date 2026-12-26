@@ -22,7 +22,7 @@ export function BoardFileCommentComposer({label,submitLabel,initialBody='',initi
  const container=useRef<HTMLDivElement>(null),host=useRef<RichHost|null>(null),initial=useRef<BoardUpdateNode|undefined>(initialDocument),lockedRef=useRef(locked);lockedRef.current=locked;
  const toolsRef=useRef(tools);toolsRef.current=tools;
  useEffect(()=>{if(!formatted||!toolsRef.current)return;let active=true;setLoading(true);toolsRef.current.prepareRichStyle();
-  void toolsRef.current.loadRichEditor().then(module=>{if(!active||!container.current)return;host.current=module.mountBoardUpdateRichEditor(container.current,{initialDocument:initial.current,disabled:lockedRef.current,autoFocus:true,replyMode:submitLabel==='Reply',
+  void toolsRef.current.loadRichEditor().then(module=>{if(!active||!container.current)return;host.current=module.mountBoardUpdateRichEditor(container.current,{initialDocument:initial.current,disabled:lockedRef.current,autoFocus:true,textLimit:5000,replyMode:submitLabel==='Reply',
    onChange:(value,reason)=>{if(active){setDraft(value);setError(reason);if(value)setBody(value.plainText);else if(!reason)setBody('');}},
    onMentionTrigger:allowMentions?()=>setMentionTrigger(n=>n+1):undefined,onRequestLink:apply=>{setLink('');setApplyLink(()=>apply);}});setLoading(false);
   }).catch(()=>{if(active){setLoading(false);setFormatted(false);setError('Formatting could not load. Your text is retained.');}});
@@ -31,7 +31,7 @@ export function BoardFileCommentComposer({label,submitLabel,initialBody='',initi
  useEffect(()=>host.current?.setDisabled(locked),[locked]);
  const choose=(chosen:File[])=>{if(!tools||locked)return;try{const next=[...files,...tools.selectAttachments(chosen)];if(next.length>20)throw Error('Choose up to 20 files.');setFiles(next);setError('');}catch(e){setError(e instanceof Error?e.message:'Files could not be selected.');}};
  const enable=()=>{initial.current={type:'doc',content:body.split('\n').map(text=>({type:'paragraph',...(text?{content:[{type:'text',text}]}:{})}))};setError('');setFormatted(true);};
- const valid=!loading&&(formatted?!!draft&&!error:!!body.trim()||files.length>0);
+ const valid=!loading&&(formatted?!!draft&&!error:(!!body.trim()&&Array.from(body.trim()).length<=5000)||(!body.trim()&&files.length>0));
  return <div className="bu-file-comment-composer">
   {formatted?<div ref={container}/>:<textarea ref={focusRef} aria-label={label} placeholder={label+'…'} value={body} maxLength={5000} disabled={locked} onChange={e=>setBody(e.target.value)}/>}
   {loading&&<p role="status">Loading formatting…</p>}{error&&<p role="alert">{error}</p>}

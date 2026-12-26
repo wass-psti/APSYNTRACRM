@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Explicit signed recipient identities; no parsing or sending raw @names. */
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
@@ -36,7 +37,7 @@ export async function loadBoardMentionThread(api,boardId,itemId,id,after=null){
 export async function postBoardMentionUpdate(api,boardId,itemId,requestId,body,draft,files,ids,actorId){
  if(!validUuid(requestId)||!validUuid(actorId)||!Array.isArray(files)||files.length>20)throw invalid();
  const richContent=draft?{version:1,document:draft.document}:null,plain=draft?draft.plainText:String(body).trim();
- if((!plain&&!files.length)||Array.from(plain).length>5000)throw invalid();
+ if((!plain&&!files.length)||Array.from(plain).length>BOARD_UPDATE_TEXT_LIMIT)throw invalid();
  const raw=await api.rpc('wm_board_update_post_mentions_v1',{...scope(boardId,itemId),p_request_id:requestId,p_body:plain,p_rich_content:richContent,p_files:files,p_recipients:recipients(ids)},{retryUnauthorized:false});
  const result=normalizeFileUpdateRow(raw,boardId,itemId),mentions=verifyMentions(raw.mentions,ids);
  const sorted=items=>[...items].sort((a,b)=>a.storagePath.localeCompare(b.storagePath));
@@ -44,7 +45,7 @@ export async function postBoardMentionUpdate(api,boardId,itemId,requestId,body,d
  return {...result,mentions,social:normalizeSocial(raw.social)};
 }
 export async function postBoardMentionReply(api,boardId,itemId,id,requestId,body,ids,actorId){
- if(!updateId(id)||!validUuid(requestId)||!validUuid(actorId)||typeof body!=='string'||!body.trim()||Array.from(body.trim()).length>5000)throw invalid();
+ if(!updateId(id)||!validUuid(requestId)||!validUuid(actorId)||typeof body!=='string'||!body.trim()||Array.from(body.trim()).length>BOARD_UPDATE_TEXT_LIMIT)throw invalid();
  const raw=await api.rpc('wm_board_update_reply_mentions_v1',{...scope(boardId,itemId),p_update_id:id,p_request_id:requestId,p_body:body.trim(),p_recipients:recipients(ids)},{retryUnauthorized:false});
  if(raw?.boardId!==boardId||raw?.itemId!==itemId||raw?.updateId!==id)throw invalid();
  const reply=normalizeUpdateReply(raw.reply);if(reply.authorId!==actorId||reply.body!==body.trim())throw invalid();

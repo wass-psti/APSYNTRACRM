@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Signed M2 update projection. Previous text-only RPC remains the rolling fallback. */
 import {loadBoardUpdateHistory} from './board-updates-history.js';
 import {ApiError} from '../../session.js';
@@ -8,7 +9,7 @@ const invalid=()=>new ApiError('Invalid signed formatted update receipt.',409);
 function scope(boardId,itemId){if(!validUuid(boardId)||!validUuid(itemId))throw new ApiError('Invalid update scope.',400);}
 export function normalizeRichUpdateRow(raw,boardId,itemId){
  if(raw?.boardId!==boardId||raw?.itemId!==itemId||!validId(raw.id)||!validUuid(raw.authorId)
-  ||typeof raw.body!=='string'||!raw.body.trim()||Array.from(raw.body).length>5000||!validTime(raw.createdAt)||!validTime(raw.updatedAt))throw invalid();
+  ||typeof raw.body!=='string'||!raw.body.trim()||Array.from(raw.body).length>BOARD_UPDATE_TEXT_LIMIT||!validTime(raw.createdAt)||!validTime(raw.updatedAt))throw invalid();
  if(raw.richContent!==null&&(raw.richContent?.version!==1||raw.richContent?.document?.type!=='doc'
    ||JSON.stringify(raw.richContent).length>90000))throw invalid();
  return {id:raw.id,body:raw.body,createdAt:raw.createdAt,updatedAt:raw.updatedAt,authorId:raw.authorId,richContent:raw.richContent};
@@ -34,7 +35,7 @@ export async function loadBoardUpdateRichHistory(api,boardId,itemId,before=null)
 export async function postBoardUpdateRich(api,boardId,itemId,draft){
  scope(boardId,itemId);
  if(draft?.version!==1||draft.document?.type!=='doc'||typeof draft.plainText!=='string'||!draft.plainText
-  ||Array.from(draft.plainText).length>5000)throw new ApiError('Invalid formatted update.',400);
+  ||Array.from(draft.plainText).length>BOARD_UPDATE_TEXT_LIMIT)throw new ApiError('Invalid formatted update.',400);
  const content={version:1,document:draft.document};
  const receipt=normalizeRichUpdateRow(await api.rpc('wm_board_item_rich_update_post_v1',{p_board_id:boardId,p_item_id:itemId,
   p_body:draft.plainText,p_rich_content:content},{retryUnauthorized:false}),boardId,itemId);

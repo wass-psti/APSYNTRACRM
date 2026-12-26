@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Signed R142 update surface for an ordinary board's existing item drawer.
  * A write is never retried after an uncertain receipt. Reopening is a new read.
  */
@@ -32,16 +33,16 @@ export async function mountTeamItemUpdates(host,{api,boardId,itemId,userId,curre
  if(!snapshot.canPost||!canEdit())return;
  const form=doc.createElement('form');
  const label=doc.createElement('label');label.textContent='Write an update';
- const field=doc.createElement('textarea');field.name='body';field.required=true;field.maxLength=5000;
+ const field=doc.createElement('textarea');field.name='body';field.required=true;field.maxLength=BOARD_UPDATE_TEXT_LIMIT*2;
  label.append(field);
  const post=doc.createElement('button');post.type='submit';post.className='primary';post.textContent='Post update';post.disabled=true;
  form.append(label,post);section.append(form);
  let busy=false,uncertain=false;
- const sync=()=>{post.disabled=busy||uncertain||!active()||!canEdit()||!field.value.trim();field.readOnly=busy||uncertain;};
+ const sync=()=>{post.disabled=busy||uncertain||!active()||!canEdit()||(!field.value.trim()||Array.from(field.value.trim()).length>BOARD_UPDATE_TEXT_LIMIT);field.readOnly=busy||uncertain;};
  field.addEventListener('input',sync);
  form.addEventListener('submit',async event=>{
   event.preventDefault();event.stopPropagation();
-  if(busy||uncertain||!active()||!canEdit()||!field.value.trim())return;
+  if(busy||uncertain||!active()||!canEdit()||(!field.value.trim()||Array.from(field.value.trim()).length>BOARD_UPDATE_TEXT_LIMIT))return;
   busy=true;sync();
   try{
    if(await api.allowed(boardId,'edit')!==true||!active()||!canEdit()){if(active())feedback.textContent='Board edit access is no longer available.';return;}

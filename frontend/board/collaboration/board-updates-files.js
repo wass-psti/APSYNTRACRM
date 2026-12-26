@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Atomic, idempotent update-with-files receipt and one signed paginated read. */
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
@@ -39,7 +40,7 @@ export async function postBoardUpdateFiles(api,boardId,itemId,body,draft,request
   ||files.some(file=>!validBoardUpdateAttachmentPath(file.storagePath,boardId,itemId)||!file.storagePath.split('/')[2].startsWith('update-'+requestId+'-')))throw new ApiError('Invalid attachment post.',400);
  const richContent=draft?{version:1,document:draft.document}:null;
  const plain=draft?draft.plainText:body.trim();
- if(typeof plain!=='string'||Array.from(plain).length>5000)throw new ApiError('Update must contain at most 5000 characters.',400);
+ if(typeof plain!=='string'||Array.from(plain).length>BOARD_UPDATE_TEXT_LIMIT)throw new ApiError('Update must contain at most 46000 characters.',400);
  const raw=await api.rpc('wm_board_item_update_post_files_v1',{p_board_id:boardId,p_item_id:itemId,p_body:plain,
   p_rich_content:richContent,p_request_id:requestId,p_files:files},{retryUnauthorized:false});
  const receipt=normalizeFileUpdateRow(raw,boardId,itemId);

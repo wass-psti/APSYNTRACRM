@@ -1,3 +1,4 @@
+import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
 /** Signed schedules and workspace feed. Manila wall-clock time is explicit;
  * the database stores timestamptz and owns all delivery. No browser timer. */
 import {validUuid} from '../../data.js';
@@ -27,7 +28,7 @@ function scheduleRow(x,workspaceId,userId){
   ||!date(x.dueAt)||!(x.deliveredAt===null||date(x.deliveredAt))||!(x.readAt===null||date(x.readAt))
   ||!(x.postedUpdateId===null||validId(x.postedUpdateId))||!(x.failure===null||typeof x.failure==='string')
   ||typeof x.boardName!=='string'||typeof x.itemTitle!=='string'||!Array.isArray(x.recipients)||x.recipients.length>50||!x.recipients.every(validUuid)||new Set(x.recipients).size!==x.recipients.length
-  ||((x.kind==='post'||x.kind==='reply')&&((x.kind==='post'?x.targetUpdateId!==null:!validId(x.targetUpdateId))||typeof x.body!=='string'||!x.body.trim()||Array.from(x.body).length>5000))
+  ||((x.kind==='post'||x.kind==='reply')&&((x.kind==='post'?x.targetUpdateId!==null:!validId(x.targetUpdateId))||typeof x.body!=='string'||!x.body.trim()||Array.from(x.body).length>BOARD_UPDATE_TEXT_LIMIT))
   ||(x.kind==='reply'&&(!Array.isArray(x.teamIds)||x.teamIds.length>50||!x.teamIds.every(validUuid)||new Set(x.teamIds).size!==x.teamIds.length||!(x.postedReplyId===null||validUuid(x.postedReplyId))||((x.status==='delivered')!==!!x.postedReplyId)||x.status==='delivered'&&x.postedUpdateId!==x.targetUpdateId))
   ||(x.kind==='reminder'&&(!validId(x.targetUpdateId)||x.body!==null||x.richContent!==null||x.recipients.length))
   ||!(x.richContent===null||x.richContent?.version===1&&x.richContent?.document?.type==='doc'))throw invalid();
