@@ -407,7 +407,10 @@ async function verifyForwarding(){
   // Select the exact signed source via its unique message preview, not the first equally named account.
   await pa.locator(".chatroom-conversation-row").filter({has:pa.getByText(source.body,{exact:true})}).click();
   await row(pa,source.id).getByRole("button",{name:"Forward message",exact:true}).waitFor();
-  await pa.locator(".chatroom-conversation-row").getByText("Forward group fixture",{exact:true}).waitFor();
+  assert.ok((await rpc(pa,"chatroom_list_conversations_v1",{p_workspace_id:workspaceId})).conversations.some(item=>item.id===group.id));
+  // Group rows contain a nested Group badge, so exact text matching the title alone is incorrect.
+  const groupRow=pa.locator(".chatroom-conversation-row").filter({hasText:"Forward group fixture"});
+  try{await groupRow.waitFor();}catch(error){console.log("FORWARD_FIXTURE_ROWS",await pa.locator(".chatroom-conversation-row").allTextContents());throw error;}
   await waitForReplyFixtureQuiet(pa);
   // Forward picker, cancellation and typing perform no extra RPCs.
   const draft=pa.getByRole("textbox",{name:"Message text"});
