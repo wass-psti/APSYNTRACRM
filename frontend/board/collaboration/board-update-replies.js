@@ -1,4 +1,4 @@
-import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
+import {BOARD_UPDATE_TEXT_LIMIT,BOARD_UPDATE_RICH_BYTES} from "./board-update-limits.js";
 /** Rich reply receipts use the existing signed thread and private file scope. */
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
@@ -10,7 +10,7 @@ const invalid=()=>new ApiError('Invalid signed rich reply receipt.',409);
 const id=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x);
 export function normalizeRichReply(raw,boardId,itemId){
  const row=normalizeUpdateReply(raw);
- if(raw.richContent!==null&&(raw.richContent?.version!==1||raw.richContent?.document?.type!=='doc'||JSON.stringify(raw.richContent).length>90000))throw invalid();
+ if(raw.richContent!==null&&(raw.richContent?.version!==1||raw.richContent?.document?.type!=='doc'||new TextEncoder().encode(JSON.stringify(raw.richContent)).length>BOARD_UPDATE_RICH_BYTES))throw invalid();
  if(!Array.isArray(raw.attachments)||raw.attachments.length>20||!Array.isArray(raw.mentions)||raw.mentions.length>50
  ||raw.mentions.some(x=>!validUuid(x?.id)||typeof x.label!=='string'||!x.label.trim()||x.label.length>500)||new Set(raw.mentions.map(x=>x.id)).size!==raw.mentions.length)throw invalid();
  const attachments=raw.attachments.map(x=>normalizeBoardUpdateAttachment(x,boardId,itemId));

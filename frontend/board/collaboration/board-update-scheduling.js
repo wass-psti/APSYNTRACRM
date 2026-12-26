@@ -56,6 +56,7 @@ export async function changeBoardSchedule(api,workspaceId,userId,action,request)
  scope(workspaceId,userId);
  if(!['create','edit','cancel'].includes(action)||!validUuid(request.id)||!validUuid(request.boardId)||!validUuid(request.itemId)||!['post','reminder','reply'].includes(request.kind)
  ||(action!=='create'&&!validId(request.revision)))throw invalid();
+ if(action!=='cancel'&&request.kind!=='reminder'&&typeof request.body==='string'&&Array.from(request.body.trim()).length>BOARD_UPDATE_TEXT_LIMIT)throw invalid();
  const reply=request.kind==='reply',teamIds=reply?request.teamIds??[]:[];
  if(reply&&(!validId(request.targetUpdateId)||!Array.isArray(teamIds)||teamIds.length>50||!teamIds.every(validUuid)||new Set(teamIds).size!==teamIds.length))throw invalid();
  const media=reply?request.attachments??[]:request.attachments;

@@ -2221,3 +2221,57 @@ try{
  const signed=await openSignedTeamBoard(pdfBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390,initialUpdateHash:'#/boards/'+boardId+'/items?updateItem='+itemId+'&update='+pdfRoot.updateId});
  try{const modal=signed.page.getByRole('dialog',{name:'File preview'});await modal.locator('.bu-file-thread.is-active').filter({hasText:'PDF QA root page two'}).waitFor();await modal.locator('canvas[data-rendered-page="2"]').waitFor({timeout:35000});assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_PDF_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
 }finally{await pdfBrowser.close();}
+
+// M10E: verify the live-definition guarded migration in the disposable signed fixture.
+const m10eLedger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_10e_rich.sql'));
+const m10eCandidate=await readFile(m10eLedger?'supabase/migrations/'+m10eLedger:'sql/candidates/cp-board-updates-10e-rich.sql','utf8');
+psql("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_constraint WHERE conrelid='public.work_board_item_updates'::regclass AND conname='work_board_item_updates_body_check') THEN ALTER TABLE public.work_board_item_updates ADD CONSTRAINT work_board_item_updates_body_check CHECK(char_length(btrim(body)) BETWEEN 1 AND 5000); END IF; END $$;");
+psql(m10eCandidate);
+await new Promise(resolve=>setTimeout(resolve,500));
+const m10eText='😀'.repeat(46000);
+const m10eDoc=text=>({type:'doc',content:[{type:'paragraph',content:[{type:'text',text,marks:[{type:'highlight',attrs:{color:'#ffcb00'}}]}]}]});
+const m10eDraft=text=>({version:1,document:m10eDoc(text),plainText:text});
+const m10eRoot=await postBoardUpdateRich(owner,lifecycleTarget,lifecycleItem,m10eDraft(m10eText));
+assert.equal(m10eRoot.body,m10eText);
+assert.deepEqual(m10eRoot.richContent.document,m10eDoc(m10eText));
+assert.deepEqual((await loadBoardUpdateRichHistory(viewer,lifecycleTarget,lifecycleItem)).updates.find(x=>x.id===m10eRoot.id).richContent,m10eRoot.richContent);
+await assert.rejects(owner.rpc('wm_board_item_rich_update_post_v1',{p_board_id:lifecycleTarget,p_item_id:lifecycleItem,p_body:m10eText+'😀',p_rich_content:{version:1,document:m10eDoc(m10eText+'😀')}}),e=>e.code==='22023');
+const invalidHighlight=m10eDoc('Unsafe highlight');
+invalidHighlight.content[0].content[0].marks[0].attrs.color='url(https://invalid.example)';
+await assert.rejects(owner.rpc('wm_board_item_rich_update_post_v1',{p_board_id:lifecycleTarget,p_item_id:lifecycleItem,p_body:'Unsafe highlight',p_rich_content:{version:1,document:invalidHighlight}}),e=>e.code==='22023');
+await assert.rejects(postBoardUpdateRich(viewer,lifecycleTarget,lifecycleItem,m10eDraft('Denied')),e=>e.code==='42501');
+const m10eReplyId=randomUUID(),m10eReply=await postRichReply(owner,lifecycleTarget,lifecycleItem,m10eRoot.id,m10eReplyId,'',m10eDraft(m10eText),[],[],[],signs.owner.id);
+assert.equal(m10eReply.reply.body,m10eText);
+assert.deepEqual((await loadRichReplyThread(viewer,lifecycleTarget,lifecycleItem,m10eRoot.id)).replies.find(x=>x.id===m10eReply.reply.id).richContent.document,m10eDoc(m10eText));
+assert.deepEqual(await postRichReply(owner,lifecycleTarget,lifecycleItem,m10eRoot.id,m10eReplyId,'',m10eDraft(m10eText),[],[],[],signs.owner.id),m10eReply);
+const m10eEdited=await manageBoardUpdate(owner,lifecycleTarget,lifecycleItem,m10eRoot,'edit',{draft:m10eDraft('B'.repeat(46000))});
+assert.equal(m10eEdited.body,'B'.repeat(46000));
+const m10eSchedule=await changeBoardSchedule(owner,workspaceId,signs.owner.id,'create',{id:randomUUID(),boardId:lifecycleTarget,itemId:lifecycleItem,kind:'post',targetUpdateId:null,body:m10eText,richContent:{version:1,document:m10eDoc(m10eText)},recipients:[],dueAt:new Date(Date.now()+3600000).toISOString()});
+assert.equal(m10eSchedule.body,m10eText);
+assert.deepEqual(m10eSchedule.richContent.document,m10eDoc(m10eText));
+await changeBoardSchedule(owner,workspaceId,signs.owner.id,'cancel',m10eSchedule);
+console.log('BOARD_M10E_RICH_SIGNED_SQL_PASS '+JSON.stringify({unicode46000:true,overLimitDenied:true,unsafeHighlightDenied:true,viewerDenied:true,oneReplyReplay:true,edit:true,schedule:true}));
+const m10eBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
+try{
+ for(const width of [1440,390])for(const theme of ['light','dark']){
+  const signed=await openSignedTeamBoard(m10eBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
+  try{
+   const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
+   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   const drawer=page.locator('.board-updates-drawer'),body='M10E highlight '+width+' '+theme;
+   await drawer.getByRole('textbox',{name:'Write an update'}).fill(body);
+   await drawer.getByRole('button',{name:'Format update'}).click();
+   const editor=drawer.getByRole('textbox',{name:'Write a formatted update'});
+   await editor.waitFor();await editor.press('Control+a');
+   await drawer.getByRole('combobox',{name:'Text highlight'}).selectOption('#ffcb00');
+   await editor.locator('[data-bu-highlight="#ffcb00"]').waitFor();
+   let posts=0;page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_board_item_rich_update_post_v1'))posts++;});
+   await drawer.getByRole('button',{name:'Update',exact:true}).click();
+   await drawer.locator('.bu-card').filter({hasText:body}).locator('[data-bu-highlight="#ffcb00"]').waitFor();
+   assert.equal(posts,1);
+   const saved=(await loadBoardUpdateRichHistory(viewer,boardId,itemId)).updates.find(x=>x.body===body);
+   assert.deepEqual(saved.richContent.document.content[0].content[0].marks,[{type:'highlight',attrs:{color:'#ffcb00'}}]);
+   console.log('BOARD_M10E_RICH_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,oneWrite:true,highlightPersisted:true}));
+  }finally{await signed.context.close();}
+ }
+}finally{await m10eBrowser.close();}

@@ -3,7 +3,7 @@
  * Plain text remains the existing body; formatting does not use raw HTML.
  * This client validator is not an authorization or database validation boundary.
  */
-import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
+import {BOARD_UPDATE_TEXT_LIMIT,BOARD_UPDATE_RICH_BYTES} from "../board-update-limits.js";
 export {BOARD_UPDATE_TEXT_LIMIT};
 export const BOARD_UPDATE_DOCUMENT_BYTES = 409600;
 export const BOARD_UPDATE_COLORS = ["gray", "red", "orange", "green", "blue", "purple"] as const;
@@ -202,7 +202,7 @@ export function normalizeBoardUpdateDocument(raw: unknown, textLimit = BOARD_UPD
   if (!plainText || Array.from(plainText).length > textLimit)
     throw new Error("Update must contain 1–"+textLimit+" characters.");
   const result: BoardUpdateDocument = { version: 1, document, plainText };
-  if (new TextEncoder().encode(JSON.stringify(result)).length > (textLimit===5000?65536:BOARD_UPDATE_DOCUMENT_BYTES))
+  if ((textLimit!==5000 && new TextEncoder().encode(JSON.stringify({version:1,document})).length>BOARD_UPDATE_RICH_BYTES) || new TextEncoder().encode(JSON.stringify(result)).length > (textLimit===5000?65536:BOARD_UPDATE_DOCUMENT_BYTES))
     throw new Error("Formatted update is too large.");
   return result;
 }

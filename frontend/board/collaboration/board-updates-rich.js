@@ -1,4 +1,4 @@
-import {BOARD_UPDATE_TEXT_LIMIT} from "./board-update-limits.js";
+import {BOARD_UPDATE_TEXT_LIMIT,BOARD_UPDATE_RICH_BYTES} from "./board-update-limits.js";
 /** Signed M2 update projection. Previous text-only RPC remains the rolling fallback. */
 import {loadBoardUpdateHistory} from './board-updates-history.js';
 import {ApiError} from '../../session.js';
@@ -11,7 +11,7 @@ export function normalizeRichUpdateRow(raw,boardId,itemId){
  if(raw?.boardId!==boardId||raw?.itemId!==itemId||!validId(raw.id)||!validUuid(raw.authorId)
   ||typeof raw.body!=='string'||!raw.body.trim()||Array.from(raw.body).length>BOARD_UPDATE_TEXT_LIMIT||!validTime(raw.createdAt)||!validTime(raw.updatedAt))throw invalid();
  if(raw.richContent!==null&&(raw.richContent?.version!==1||raw.richContent?.document?.type!=='doc'
-   ||JSON.stringify(raw.richContent).length>90000))throw invalid();
+   ||new TextEncoder().encode(JSON.stringify(raw.richContent)).length>BOARD_UPDATE_RICH_BYTES))throw invalid();
  return {id:raw.id,body:raw.body,createdAt:raw.createdAt,updatedAt:raw.updatedAt,authorId:raw.authorId,richContent:raw.richContent};
 }
 export async function loadBoardUpdateRichHistory(api,boardId,itemId,before=null){
