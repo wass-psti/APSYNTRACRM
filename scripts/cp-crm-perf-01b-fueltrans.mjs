@@ -10,6 +10,27 @@ export function classifyFuelTransRead(url){
   parsed.searchParams.get('limit')==='1'?'ticket-count':'ticket-list';
  return path==='/fueltrans_memberships'?'membership':null;
 }
+// CP-FT-UI-28 intentionally verifies only the signed actor's own active role
+// at most once per 20 seconds on navigation. Preserve that functionality and
+// count it explicitly; broad or repeated membership reads still fail.
+export const OWN_ROLE_CHECK_INTERVAL_MS=20000;
+export function isFuelTransOwnRoleRead(url,method,{workspaceId,userId}={}){
+ const parsed=new URL(url);
+ const path=parsed.pathname.replace(/^\/rest\/v1(?=\/)/,'');
+ const q=parsed.searchParams;
+ return method==='GET'&&path==='/fueltrans_memberships'&&
+  typeof workspaceId==='string'&&typeof userId==='string'&&
+  [...q].length===6&&q.get('select')==='workspace_id,user_id,role,client_code,enabled,status,display_name,email'&&
+  q.get('workspace_id')==='eq.'+workspaceId&&q.get('user_id')==='eq.'+userId&&
+  q.get('enabled')==='eq.true'&&q.get('status')==='eq.active'&&q.get('limit')==='1';
+}
+export function assertFuelTransMembershipReadBudget(reads,elapsedMs){
+ const checks=reads.filter(row=>row.operation==='membership');
+ assert.ok(checks.every(row=>row.ownRoleRead===true),'Unexpected broad or unscoped membership read');
+ assert.ok(checks.length<=Math.floor(elapsedMs/OWN_ROLE_CHECK_INTERVAL_MS)+1,
+  'Repeated own-role reads exceeded the 20-second reconciliation budget');
+ return checks.length;
+}
 export function isFuelTransBadgeCountRead(url){
  const parsed=new URL(url);
  const path=parsed.pathname.replace(/^\/rest\/v1/,'');
@@ -46,12 +67,12 @@ export function createPresenceWriteGuard({workspaceId,userId}){
    (keys==='last_activity'||body.terminated_at===body.last_activity);
  };
 }
-export function createReadObserver(){
+export function createReadObserver(scope={}){
  const pending=new Set(),rows=[],requestSamples=new WeakMap();
  return {blockedWrites:0,presenceFailures:0,attach(page){
   page.on('request',request=>{
    const operation=classifyFuelTransRead(request.url());
-   if(operation){const sample={operation,start:performance.now(),status:null,bytes:null,ms:null};
+   if(operation){const sample={operation,start:performance.now(),status:null,bytes:null,ms:null,ownRoleRead:operation==='membership'&&isFuelTransOwnRoleRead(request.url(),request.method(),scope)};
     pending.add(sample);requestSamples.set(request,sample);}
   });
   page.on('response',response=>{
@@ -81,22 +102,22 @@ export function createReadObserver(){
   return result;
  }};
 }
-export async function runFuelTransPerformance({openActor,actor}){
+export async function runFuelTransPerformance({openActor,actor,workspaceId}){
  const report={checkpoint:'CP-CRM-PERF-01B',commit:process.env.GITHUB_SHA||'not-recorded',
   application:'fueltrans',scope:'signed native application, emulated CRM host',profiles:{},
   limitations:['Real PostgREST signed reads; existing host handshake and optional services emulated.',
    'Thirty warm navigation cycles per viewport; not full CRM startup.',
-   'Automatic refresh disabled only inside the disposable browser to isolate navigation.',
+   'Automatic refresh disabled only inside the disposable browser to isolate navigation; the intentional signed own-role reconciliation remains enabled and separately counted.',
    'Response body sizes from Chromium request accounting; not network wire totals.',
     'Only signed tab-owned session lifecycle writes are permitted; presence traffic is excluded from ticket-read metrics.']};
  const twoFrames=page=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
  for(const [name,viewport] of [['desktop',{width:1440,height:900}],['mobile-viewport',{width:390,height:844}]]){
-  const observe=createReadObserver();
+  const observe=createReadObserver({workspaceId,userId:actor.id});
   const {page,pick,ensureNavigationVisible}=await openActor(actor,'dashboard',{viewport,observe});
   try{
    await page.bringToFront();await pick('.ft-dashboard-grid').waitFor();
    await pick('#auto-refresh25').selectOption('0');await observe.drain();
-   const samples={dashboard:[],tickets:[]};
+   const samples={dashboard:[],tickets:[]},profileReads=[];const profileStart=performance.now();
    for(let i=0;i<30;i++)for(const destination of ['tickets','dashboard']){
     const start=performance.now();
     const badgeRead=page.waitForResponse(response=>isFuelTransBadgeCountRead(response.url()),{timeout:10000});
@@ -114,17 +135,21 @@ export async function runFuelTransPerformance({openActor,actor}){
     const expectedCountRequests=destination==='dashboard'?7:2;
     assert.equal(counts,expectedCountRequests,'Signed application count-read contract changed');
     assert.equal(lists,1,'Expected exactly one list request');
-    assert.equal(reads.length,counts+lists,'Unexpected membership or repeated read');
-    samples[destination].push({readyMs,requests:reads.length,countRequests:counts,
+    const roleChecks=assertFuelTransMembershipReadBudget(reads,readyMs);
+    assert.ok(roleChecks<=1,'At most one due own-role check per navigation');
+    assert.equal(reads.length,counts+lists+roleChecks,'Unexpected repeated read');
+    profileReads.push(...reads);
+    samples[destination].push({readyMs,requests:reads.length,countRequests:counts,navigationRequests:counts+lists,roleCheckRequests:roleChecks,
      responseBytes:reads.reduce((n,row)=>n+row.bytes,0),
      maxReadMs:Math.max(...reads.map(row=>row.ms))});
    }
+   const roleCheckTotal=assertFuelTransMembershipReadBudget(profileReads,performance.now()-profileStart);
    assert.equal(observe.blockedWrites,0,'No writes outside the tab-owned presence lifecycle');
    assert.equal(observe.presenceFailures,0,'Signed presence writes must succeed');
    report.profiles[name]=Object.fromEntries(Object.entries(samples).map(([view,rows])=>[
-    view,summarizeRows(rows,['readyMs','requests','countRequests','responseBytes','maxReadMs'])
+    view,summarizeRows(rows,['readyMs','requests','countRequests','navigationRequests','roleCheckRequests','responseBytes','maxReadMs'])
    ]));
-   console.log('CP_CRM_PERF_01B_FUELTRANS_PROFILE '+JSON.stringify({name,results:report.profiles[name]}));
+   console.log('CP_CRM_PERF_01B_FUELTRANS_PROFILE '+JSON.stringify({name,roleCheckTotal,results:report.profiles[name]}));
   }finally{await page.close();}
  }
  mkdirSync('artifacts',{recursive:true});

@@ -325,6 +325,10 @@ function validateSource() {
       '20261225123004', // TimeTracker timeout recovery; dedicated signed PostgreSQL and frontend acceptance.
       '20261225130000', // CP-NOTIFY-02 mention details for the notifications panel; outside frozen 2026-12-05 ledger.
       '20261225150000', // CP-TT-HOLIDAYS-01 HR-kept holidays; outside frozen 2026-12-05 ledger.
+      '20261225131542', // Exact previously applied Board Status migration; outside frozen 2026-12-05 ledger.
+      '20261225131820', // Exact previously applied Board Status migration; outside frozen 2026-12-05 ledger.
+      '20261225164824', // Exact previously applied Board Status migration; outside frozen 2026-12-05 ledger.
+      '20261225184819', // Exact previously applied Board Status migration; outside frozen 2026-12-05 ledger.
       '20261225182155', // Column description PT409 conflict; dedicated signed PostgREST 14.5 acceptance.
       '20261225200000', // CP-TT-OT-SNAPSHOT-PERF-01 OT read rewrite; outside frozen 2026-12-05 ledger.
     ].sort();

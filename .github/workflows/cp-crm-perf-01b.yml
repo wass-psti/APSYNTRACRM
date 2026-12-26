@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/cp-crm-perf-01b.yml'
       - 'scripts/cp-crm-perf-01b-fueltrans.mjs'
+      - 'scripts/cp-ft-ui07-real-browser.mjs'
       - 'frontend/tests/crm-perf-01b-fueltrans.test.mjs'
       - 'frontend/app.js'
       - 'frontend/data.js'
@@ -25,6 +26,12 @@ on:
       - 'scripts/cp-crm-perf-01b-storage-smoke.mjs'
       - 'sql/tests/cp-crm-perf-01b-realtime-fixture.sql'
       - 'frontend/tests/platform-sync.test.mjs'
+  pull_request:
+    paths:
+      - '.github/workflows/cp-crm-perf-01b.yml'
+      - 'scripts/cp-crm-perf-01b-fueltrans.mjs'
+      - 'scripts/cp-ft-ui07-real-browser.mjs'
+      - 'frontend/tests/crm-perf-01b-fueltrans.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
