@@ -267,6 +267,7 @@ BEGIN
   BEGIN
    started:=now_at-CASE WHEN case_name='approved-active' THEN INTERVAL '10 hours 30 minutes'
       WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
+      WHEN case_name='approved-due' THEN INTERVAL '22 hours'
       ELSE INTERVAL '17 hours' END;
    base:=private.tt_auto_clockout_threshold(started);
    -- Keep disposable expectations aligned with the current late-aware scheduler
