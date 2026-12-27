@@ -269,6 +269,12 @@ BEGIN
       WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
       ELSE INTERVAL '17 hours' END;
    base:=private.tt_auto_clockout_threshold(started);
+   -- Keep disposable expectations aligned with the current late-aware scheduler
+   -- threshold when the production late-policy migration is present.
+   IF pg_catalog.to_regprocedure(
+     'private.tt_late_aware_threshold(uuid,uuid,timestamp with time zone,timestamp with time zone)') IS NOT NULL THEN
+    base:=private.tt_late_aware_threshold(ws,emp,started,base);
+   END IF;
    extended:=private.tt_duration_ot_cutoff(started,base,180);
    d:=(started AT TIME ZONE 'Asia/Manila')::date;
    source:=CASE WHEN case_name IN ('prefiled-manual','historical','corrected')
