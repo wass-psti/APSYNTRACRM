@@ -8,6 +8,13 @@ create function storage.allow_any_operation(text[]) returns boolean language sql
 \ir ../../supabase/migrations/20261210150000_cp_intracom_attachments_01a.sql
 \ir ../../supabase/migrations/20261211023747_cp_intracom_thread_mgmt_01a.sql
 
+-- Disposable fixture only: deterministic, ordered server-generated UUIDs
+-- ensure the authorized deletion precedes the forbidden target every run.
+-- Restore the normal random default immediately after the signed scenarios.
+create sequence intracom.fixture_management_thread_id_seq;
+alter table intracom.thread alter column id set default
+ ('f35e8a01-2bb4-4000-8000-' || lpad(nextval('intracom.fixture_management_thread_id_seq'::regclass)::text,12,'0'))::uuid;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',false);
 select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
@@ -15,7 +22,7 @@ do $$
 declare
  w uuid:='00000000-0000-4000-8000-000000000001';
  u uuid:='00000000-0000-4000-8000-000000000011';
- t uuid; b uuid; c uuid; k uuid:=gen_random_uuid(); result jsonb; targets jsonb; attempts integer;
+ t uuid; b uuid; c uuid; k uuid:=gen_random_uuid(); result jsonb; targets jsonb;
  record jsonb:='{"departmentId":"SALES","type":"Topic","title":"Thread management fixture","body":"Body stays unchanged"}';
 begin
  result:=public.intracom_submit_v1(w,gen_random_uuid(),null,null,'create',record); t:=(result->>'threadId')::uuid;
@@ -74,13 +81,6 @@ begin
  b:=(result->>'threadId')::uuid;
  perform set_config('request.jwt.claim.sub',u::text,false);
  perform set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
- attempts:=0;
- while t::text>b::text and attempts<32 loop
-   attempts:=attempts+1;
-   result:=public.intracom_submit_v1(w,gen_random_uuid(),null,null,'create',
-     record||jsonb_build_object('title','Batch denied fixture owner '||attempts));
-   t:=(result->>'threadId')::uuid;
- end loop;
  assert t::text<b::text;
  targets:=jsonb_build_array(jsonb_build_object('id',t,'version',1),jsonb_build_object('id',b,'version',1));
  begin
@@ -93,6 +93,8 @@ begin
  perform set_config('fixture.denied_foreign',b::text,false);
 end $$;
 reset role;
+alter table intracom.thread alter column id set default gen_random_uuid();
+drop sequence intracom.fixture_management_thread_id_seq;
 do $$ begin
  assert exists(select 1 from intracom.thread where id=current_setting('fixture.management_deleted')::uuid and deleted_at is not null);
  assert exists(select 1 from intracom.thread_event where thread_id=current_setting('fixture.management_deleted')::uuid and event_kind='delete');

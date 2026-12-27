@@ -13,6 +13,7 @@ import {
   Ellipsis,
   Pin,
   BarChart3,
+  Album,
 } from "lucide-react";
 import { ConversationPreferenceDialog } from "./conversation-preference-dialog.ts";
 import {
@@ -29,7 +30,12 @@ import { POLL_BODY_PREFIX } from "./poll-contract.ts";
 import { createChatroomPoll, preserveNewerPoll } from "./poll-service.ts";
 import { usePollSync } from "./use-poll-sync.ts";
 import { ThreadSearch } from "./thread-search.ts";
+import { GroupIdentityPanel } from "./group-identity-panel.ts";
+import { useGroupAvatar } from "./use-group-avatar.ts";
+import type { GroupIdentityResult } from "./group-identity-contract.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
+import { AlbumDialog } from "./album-dialog.ts";
+import { isAlbumMedia } from "./album-service.ts";
 import { ForwardDialog } from "./forward-dialog.ts";
 import { ReactionControls } from "./reaction-ui.ts";
 import { preserveNewerReactions } from "./reaction-service.ts";
@@ -252,7 +258,15 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   );
 }
 
-function Avatar({ name, large = false }: { name: string; large?: boolean }) {
+function Avatar({
+  name,
+  large = false,
+  imageUrl = "",
+}: {
+  name: string;
+  large?: boolean;
+  imageUrl?: string;
+}) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -270,6 +284,17 @@ function Avatar({ name, large = false }: { name: string; large?: boolean }) {
       "aria-hidden": true,
     },
     initials || "?",
+    imageUrl
+      ? h("img", {
+          key: imageUrl,
+          className: "chatroom-group-avatar-image",
+          src: imageUrl,
+          alt: "",
+          onError: (event) => {
+            event.currentTarget.hidden = true;
+          },
+        })
+      : null,
   );
 }
 
@@ -353,6 +378,7 @@ function ConversationRow({
   active,
   mentionCount,
   now,
+  avatarUrl,
   onSelect,
 }: {
   conversation: ChatroomConversation;
@@ -360,6 +386,7 @@ function ConversationRow({
   active: boolean;
   mentionCount: number;
   now: number;
+  avatarUrl?: string;
   onSelect: () => void;
 }) {
   const preview = conversation.lastMessage?.body || "No messages yet";
@@ -378,7 +405,7 @@ function ConversationRow({
       onClick: onSelect,
       "aria-pressed": active,
     },
-    h(Avatar, { name: title }),
+    h(Avatar, { name: title, imageUrl: avatarUrl }),
     h(
       "span",
       { className: "chatroom-conversation-copy" },
@@ -444,6 +471,7 @@ function MessageBubble({
   onReply,
   onForward,
   onPin,
+  onAlbum,
   onJumpReply,
   replyDisabled,
   userId,
@@ -466,6 +494,7 @@ function MessageBubble({
   onReply?: () => void;
   onForward?: () => void;
   onPin?: () => void;
+  onAlbum?: () => void;
   onJumpReply: (
     reply: Exclude<ChatroomReply, { status: "unavailable" }>,
   ) => void;
@@ -542,7 +571,7 @@ function MessageBubble({
         formatTime(message.createdAt),
         message.editedAt && !message.deletedAt ? " · Edited" : "",
       ),
-      (onPin || onForward || onReply || (onEdit && onDelete)) &&
+      (onAlbum || onPin || onForward || onReply || (onEdit && onDelete)) &&
         !message.deletedAt
         ? h(
             "div",
@@ -559,6 +588,19 @@ function MessageBubble({
                   },
                   h(Reply, { size: 14, "aria-hidden": true }),
                   "Reply",
+                )
+              : null,
+            onAlbum
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: onAlbum,
+                    "aria-label": "Create album from attachment",
+                    title: "Create album",
+                  },
+                  h(Album, { size: 14, "aria-hidden": true }),
+                  "Album",
                 )
               : null,
             onPin
@@ -768,6 +810,20 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const findButton = useRef<HTMLButtonElement>(null);
   const detailPanel = useRef<HTMLElement>(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [albumRequest, setAlbumRequest] = useState<{
+    conversationId: string;
+    sourceId?: string;
+    create?: boolean;
+  } | null>(null);
+  const [albumRevision, setAlbumRevision] = useState(0);
+  const albumSources = useRef(new Set<number>());
+  const updateAlbumSources = useCallback((sequences: number[]) => {
+    albumSources.current = new Set(sequences);
+  }, []);
+  useEffect(() => {
+    setAlbumRequest(null);
+    albumSources.current.clear();
+  }, [selectedConversationId]);
   useEffect(() => {
     setPinsOpen(false);
   }, [selectedConversationId]);
@@ -997,7 +1053,24 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       try {
         const result = await loadChatroomConversations(api, workspaceId);
         if (request !== conversationRead.current) return;
-        setConversations(result);
+        setConversations((previous) => {
+          const byId = new Map(previous.map((item) => [item.id, item]));
+          return result.map((row) => {
+            const prior = byId.get(row.id);
+            if (
+              prior?.groupIdentity &&
+              row.groupIdentity &&
+              prior.groupIdentity.version > row.groupIdentity.version
+            )
+              return {
+                ...row,
+                title: prior.title,
+                displayName: prior.displayName,
+                groupIdentity: prior.groupIdentity,
+              };
+            return row;
+          });
+        });
         const targets = [...mentionInvalidations.current];
         mentionInvalidations.current.clear();
         void refreshMentions(
@@ -1158,6 +1231,16 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           customizationRef.current.invalidate(conversationId);
           return;
         }
+        if (payload.kind === "identity") {
+          // Group metadata only: no history, receipt or mention refresh.
+          void refreshConversations();
+          return;
+        }
+        if (payload.kind === "album") {
+          if (selectedConversationRef.current === conversationId)
+            setAlbumRevision((n) => n + 1);
+          return;
+        }
         if (payload.kind === "pin") {
           if (selectedConversationRef.current === conversationId)
             setPinRevision((n) => n + 1);
@@ -1178,8 +1261,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           if (
             payload.kind === "message" &&
             typeof payload.sequence === "number"
-          )
+          ) {
             discoveryMessageChange.current?.(payload.sequence);
+            if (albumSources.current.has(payload.sequence))
+              setAlbumRevision((n) => n + 1);
+          }
           setMessageReload((current) => current + 1);
         }
       },
@@ -1189,7 +1275,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         onReconnect: () => {
           void refreshConversations(false, "all");
           void customizationRef.current.refresh();
-          if (selectedConversationRef.current) setPinRevision((n) => n + 1);
+          if (selectedConversationRef.current) {
+            setPinRevision((n) => n + 1);
+            setAlbumRevision((n) => n + 1);
+          }
           if (selectedConversationRef.current)
             setMessageReload((current) => current + 1);
         },
@@ -1402,6 +1491,29 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       ) ?? null,
     [conversations, selectedConversationId],
   );
+
+  const groupAvatar = useGroupAvatar(
+    auth,
+    workspaceId,
+    selectedConversationId ?? "",
+    selectedConversation?.groupIdentity?.avatar ?? null,
+  );
+  const applyGroupIdentity = useCallback((result: GroupIdentityResult) => {
+    setConversations((rows) =>
+      rows.map((row) =>
+        row.id === result.conversationId &&
+        row.groupIdentity &&
+        row.groupIdentity.version <= result.identity.version
+          ? {
+              ...row,
+              groupIdentity: result.identity,
+              title: result.title,
+              displayName: result.title,
+            }
+          : row,
+      ),
+    );
+  }, []);
 
   const replySource = useMemo(
     () =>
@@ -2156,6 +2268,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           conversation,
           currentUserId: userId,
           active: conversation.id === selectedConversationId,
+          avatarUrl:
+            conversation.id === selectedConversationId ? groupAvatar.url : "",
           mentionCount: mentionInbox.rows[conversation.id]?.length ?? 0,
           now: preferenceClock,
           onSelect: () => selectConversation(conversation.id),
@@ -2210,6 +2324,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       filteredConversations,
       userId,
       selectedConversationId,
+      groupAvatar.url,
       mentionInbox.rows,
       selectConversation,
       archiveBusy,
@@ -2387,6 +2502,19 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             message.reply !== undefined && !message.deletedAt
               ? () => changeReplyTarget(message.id)
               : undefined,
+          onAlbum:
+            selectedConversation.kind === "group" &&
+            selectedConversation.discoverySupported &&
+            isAlbumMedia(message.media) &&
+            !message.deletedAt &&
+            !message.poll
+              ? () =>
+                  setAlbumRequest({
+                    conversationId: selectedConversation.id,
+                    sourceId: message.id,
+                    create: true,
+                  })
+              : undefined,
           onPin:
             selectedConversation.discoverySupported &&
             !message.deletedAt &&
@@ -2552,7 +2680,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               h(
                 "div",
                 { className: "chatroom-thread-person" },
-                h(Avatar, { name: selectedTitle, large: true }),
+                h(Avatar, {
+                  name: selectedTitle,
+                  large: true,
+                  imageUrl: groupAvatar.url,
+                }),
                 h(
                   "div",
                   { className: "chatroom-thread-person-copy" },
@@ -2776,6 +2908,26 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   onError: setSendError,
                   onRecordingChange: setRecording,
                 })
+              : null,
+            selectedConversation.kind === "group" &&
+              selectedConversation.discoverySupported &&
+              auth
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className:
+                      "chatroom-secondary-button chatroom-album-composer-button",
+                    disabled: sending,
+                    onClick: () =>
+                      setAlbumRequest({
+                        conversationId: selectedConversation.id,
+                        create: true,
+                      }),
+                  },
+                  h(Album, { size: 17, "aria-hidden": true }),
+                  "Create photo or video album",
+                )
               : null,
             replyTarget
               ? h(ReplyDraft, {
@@ -3118,7 +3270,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           h(
             "div",
             { className: "chatroom-details-content" },
-            h(Avatar, { name: selectedTitle, large: true }),
+            h(Avatar, {
+              name: selectedTitle,
+              large: true,
+              imageUrl: groupAvatar.url,
+            }),
             h("h3", null, selectedTitle),
             h(
               "p",
@@ -3127,6 +3283,25 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 ? "Group conversation"
                 : "Private conversation",
             ),
+            selectedConversation.kind === "group" &&
+              selectedConversation.groupIdentity &&
+              api &&
+              auth
+              ? h(GroupIdentityPanel, {
+                  key: selectedConversation.id,
+                  api,
+                  auth,
+                  workspace: workspaceId,
+                  conversation: selectedConversation.id,
+                  title: selectedTitle,
+                  identity: selectedConversation.groupIdentity,
+                  previewError: groupAvatar.error,
+                  previewBlob: groupAvatar.blob,
+                  onRetryPreview: groupAvatar.retry,
+                  onSaved: applyGroupIdentity,
+                  onConflict: () => void refreshConversations(),
+                })
+              : null,
             h(
               "h4",
               null,
@@ -3225,6 +3400,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               loadingOlder,
               error: messagesError,
               loadOlder: loadOlderMessages,
+              onAlbums:
+                selectedConversation.kind === "group" &&
+                selectedConversation.discoverySupported
+                  ? () =>
+                      setAlbumRequest({
+                        conversationId: selectedConversation.id,
+                      })
+                  : undefined,
               onOpen: (id) => {
                 setFinding(false);
                 setMediaJump({
@@ -3299,6 +3482,32 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             void changePreference(preferenceConversation, action),
           onClose: () => {
             if (!preferencesInFlight.current) setPreferenceId(null);
+          },
+        })
+      : null,
+    albumRequest &&
+      api &&
+      auth &&
+      selectedConversation?.kind === "group" &&
+      albumRequest.conversationId === selectedConversation.id
+      ? h(AlbumDialog, {
+          key: selectedConversation.id,
+          api,
+          auth,
+          workspaceId,
+          conversationId: selectedConversation.id,
+          messages,
+          hasMoreMessages,
+          loadingOlder,
+          loadOlder: loadOlderMessages,
+          revision: albumRevision,
+          initialSource: albumRequest.sourceId,
+          initialCreate: albumRequest.create,
+          onClose: () => setAlbumRequest(null),
+          onSources: updateAlbumSources,
+          onUploads: () => {
+            setMessageReload((n) => n + 1);
+            void refreshConversations();
           },
         })
       : null,

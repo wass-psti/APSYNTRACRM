@@ -348,6 +348,8 @@ function validateSource() {
       '20261227190000', // Board join links (wm_board_join_by_link) candidate; outside the frozen 2026-12-05 ledger.
       '20261227110548', // Exact applied Chatroom customization and reaction shortcuts; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
       '20261227110608', // Exact applied Chatroom group polls; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
+      '20261227114655', // Exact applied Chatroom group identity; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
+      '20261227114709', // Exact applied Chatroom shared albums; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
       '20261227210000', // Manage workspace people read (apsyntra_workspace_people_v1) candidate; outside the frozen 2026-12-05 ledger.
       '20261227160000', // TimeTracker automatic clock-out account allowlist; forward candidate outside the frozen 2026-12-05 production baseline.
     ].sort();
