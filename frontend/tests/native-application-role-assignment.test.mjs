@@ -355,36 +355,18 @@ test("backend failures are returned to the caller and never reported as persiste
   );
 });
 
-test("individual and native bulk UI share the same write and authoritative readback helpers", () => {
+test("native application configuration retains its independent write and authoritative readback workflow", () => {
   const app = readFileSync("frontend/app.js", "utf8");
   const individual = app.slice(
-    app.indexOf("async function applyUserRoleChange("),
-    app.indexOf("async function applyCrmPlatformRole("),
+    app.indexOf("case 'native-local-access':"),
+    app.indexOf("case 'native-local-roles':"),
   );
-  const bulk = app.slice(
-    app.indexOf("case 'user-role-native-batch-review':"),
-    app.indexOf("case 'user-role-batch-review':"),
-  );
-  assert.match(
-    individual,
-    /writeNativeApplicationRoleAssignment\(userRoleManager/,
-  );
-  assert.match(
-    individual,
-    /await import\('\.\/native-application-role-assignment\.js\?v=cp-native-access-split-02d'\)/,
-  );
+  assert.match(individual, /writeNativeApplicationRoleAssignment\\(userRoleManager/);
   assert.match(individual, /nativeApplicationRoleAssignmentPersisted/);
-  assert.match(bulk, /writeNativeApplicationRoleAssignment\(userRoleManager/);
-  assert.match(
-    bulk,
-    /await import\('\.\/native-application-role-assignment\.js\?v=cp-native-access-split-02d'\)/,
-  );
-  assert.match(bulk, /nativeApplicationRoleAssignmentPersisted/);
+  assert.match(individual, /currentNativeRoleTabModule\\(\\)/);
+  assert.doesNotMatch(app, /case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
+  assert.doesNotMatch(app, /case 'user-role-native-batch-review':|case 'user-role-batch-review':/);
   assert.doesNotMatch(app, /^import .*native-application-role-assignment/m);
-  assert.doesNotMatch(
-    bulk,
-    /userRoleManager\.set(?:Fueltrans|Charter|ScopedSix|Frt|ToolTraceability)/,
-  );
 });
 
 test("two-member multi-application assignments and revocations survive refreshed snapshot readback", async () => {
@@ -518,16 +500,10 @@ test("two-member multi-application assignments and revocations survive refreshed
   );
 });
 
-test("bulk writer is available during reconciliation and revocation requires retained role", () => {
+test("central bulk handlers are retired while revocation readback preserves the existing role", () => {
   const app = readFileSync("frontend/app.js", "utf8");
-  const block = app.slice(
-    app.indexOf("case 'user-role-native-batch-review':"),
-    app.indexOf("case 'user-role-batch-review':"),
-  );
-  assert.ok(
-    block.indexOf("const assignmentTools=await import") <
-      block.indexOf("let readbackAvailable=false"),
-  );
+  assert.doesNotMatch(app, /case 'user-role-native-batch-review':|case 'user-role-batch-review':/);
+  assert.match(app, /case 'native-local-access':/);
   assert.equal(
     nativeApplicationRoleAssignmentPersisted(
       {
