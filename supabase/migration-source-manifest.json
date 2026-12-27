@@ -1571,8 +1571,8 @@
       "version": "20261227160000",
       "name": "cp_tt_auto_clockout_account_allowlist",
       "file": "20261227160000_cp_tt_auto_clockout_account_allowlist.sql",
-      "bytes": 3111,
-      "sha256": "f129efc3300429d3ad0b50a8fcf177e03fa72220111878076973acb57c293827"
+      "bytes": 4023,
+      "sha256": "6b0a7f501881a58f9a45102b633073d0e8ec2f0343ad515822e7c2381fffec0b"
     }
   ],
   "forward_migrations": [
