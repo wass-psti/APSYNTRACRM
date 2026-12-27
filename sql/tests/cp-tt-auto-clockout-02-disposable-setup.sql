@@ -3,12 +3,6 @@
 -- NEVER run this fixture against a production database.
 \set ON_ERROR_STOP on
 
--- Minimal Auth identity surface for isolated scheduler eligibility tests.
-CREATE TABLE IF NOT EXISTS auth.users(
- id uuid PRIMARY KEY,
- email text NOT NULL UNIQUE
-);
-
 -- The production migration is intentionally bound to the existing Attendance
 -- board UUID. Recreate that exact identity in this isolated database.
 INSERT INTO public.work_boards(
@@ -94,9 +88,6 @@ BEGIN
  RETURN FOUND;
 END
 $cron$;
-CREATE FUNCTION cron.alter_job(job_id bigint,active boolean)
-RETURNS void LANGUAGE sql
-AS $cron$ UPDATE cron.job SET active=$2 WHERE jobid=$1 $cron$;
 
 -- In this disposable fixture only, identify the synthetic bootstrap approver.
 CREATE OR REPLACE FUNCTION public.apsyntra_role_is_bootstrap()
