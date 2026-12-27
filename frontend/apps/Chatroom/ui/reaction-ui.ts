@@ -1,5 +1,5 @@
 import { createElement as h, useEffect, useRef, useState } from "react";
-import { SmilePlus } from "lucide-react";
+import { SmilePlus, Plus, Minus } from "lucide-react";
 import {
   ownReaction,
   REACTIONS,
@@ -11,15 +11,26 @@ export function ReactionControls({
   state,
   userId,
   onChange,
+  shortcuts,
 }: {
   state: ReactionState;
   userId: string;
+  shortcuts?: ReactionKind[];
   onChange: (
     desired: ReactionKind | null,
     expected: ReactionKind | null,
   ) => Promise<void>;
 }) {
   const [panel, setPanel] = useState<"picker" | "people" | null>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (panel !== "picker") setMore(false);
+  }, [panel]);
+  const picks = shortcuts
+    ? more
+      ? REACTIONS
+      : shortcuts.map((kind) => REACTIONS.find((r) => r.kind === kind)!)
+    : REACTIONS.slice(0, 6);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const busyRef = useRef(false);
@@ -149,7 +160,7 @@ export function ReactionControls({
             role: "group",
             "aria-label": "Choose reaction",
           },
-          ...REACTIONS.map(({ kind, emoji, label }) =>
+          ...picks.map(({ kind, emoji, label }) =>
             h(
               "button",
               {
@@ -164,6 +175,18 @@ export function ReactionControls({
               emoji,
             ),
           ),
+          shortcuts
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  "aria-label": more ? "Fewer reactions" : "More reactions",
+                  title: more ? "Fewer reactions" : "More reactions",
+                  onClick: () => setMore((v) => !v),
+                },
+                h(more ? Minus : Plus, { size: 16, "aria-hidden": true }),
+              )
+            : null,
         )
       : null,
     panel === "people"

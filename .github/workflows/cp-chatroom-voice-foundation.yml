@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'scripts/cp-chatroom-01g-signed-browser.mjs'
+      - 'scripts/cp-chatroom-messenger-polls-browser.mjs'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql'
+      - 'frontend/apps/Chatroom/ui/poll-*.ts'
+      - 'frontend/apps/Chatroom/ui/use-poll-sync.ts'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql'
@@ -22,6 +26,8 @@ on:
       - 'supabase/migrations/20261226153037_cp_chatroom_messenger_parity_01e_archive.sql'
       - 'supabase/migrations/20261227075245_cp_chatroom_messenger_parity_01fg_preferences.sql'
       - 'supabase/migrations/20261227085617_cp_chatroom_messenger_parity_01hi_discovery.sql'
+      - 'supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql'
+      - 'supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql'
       - 'frontend/apps/Chatroom/ui/ChatroomApp.ts'
       - 'supabase/migration-candidates/cp-chatroom-01h-retire-calls.sql'
       - 'supabase/migrations/20261209140100_cp_chatroom_01h_retire_calls.sql'
@@ -76,6 +82,10 @@ jobs:
           cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql supabase/migrations/20261226072601_cp_chatroom_messenger_parity_01b_replies.sql
           cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql supabase/migrations/20261226085210_cp_chatroom_messenger_parity_01c_reactions.sql
           cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql supabase/migrations/20261226095046_cp_chatroom_messenger_parity_01d_forwarding.sql
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql
+          test "$(sha256sum supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql | cut -d' ' -f1)" = 41ecce1f64e20b9631ccc3b727a524cecefbd8996c748c7e28b6cdb501b44c13
+          test "$(sha256sum supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql | cut -d' ' -f1)" = a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c
       - name: Replay existing Chatroom contracts and registered call-state migration
         run: |
           psql -X -v ON_ERROR_STOP=1 \
@@ -251,6 +261,18 @@ jobs:
       - name: Signed pinned messages and older search
         env:
           CP_CHATROOM_DISCOVERY: '1'
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Activate exact poll candidate in disposable stack only
+        run: |
+          set -euo pipefail
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql | cut -d' ' -f1)" = a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          test -n "$db"
+          docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Signed group poll creation, vote changes and scoped realtime
+        env:
+          CP_CHATROOM_POLLS: '1'
         run: node scripts/cp-chatroom-01g-signed-browser.mjs
       - name: Stop disposable stack
         if: always() && env.SUPABASE_WORKDIR != ''

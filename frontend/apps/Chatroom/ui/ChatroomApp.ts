@@ -12,6 +12,7 @@ import {
   BellOff,
   Ellipsis,
   Pin,
+  BarChart3,
 } from "lucide-react";
 import { ConversationPreferenceDialog } from "./conversation-preference-dialog.ts";
 import {
@@ -20,14 +21,20 @@ import {
   type ConversationPreferenceAction,
 } from "./conversation-preferences.ts";
 import { DiscoveryPanel } from "./discovery-panel.ts";
+import { CustomizationPanel } from "./chat-customization-ui.ts";
+import { useChatCustomization } from "./use-chat-customization.ts";
 import { setPin } from "./message-discovery.ts";
+import { PollCard, PollComposer } from "./poll-ui.ts";
+import { POLL_BODY_PREFIX } from "./poll-contract.ts";
+import { createChatroomPoll, preserveNewerPoll } from "./poll-service.ts";
+import { usePollSync } from "./use-poll-sync.ts";
 import { ThreadSearch } from "./thread-search.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
 import { ForwardDialog } from "./forward-dialog.ts";
 import { ReactionControls } from "./reaction-ui.ts";
 import { preserveNewerReactions } from "./reaction-service.ts";
 import { useReactionSync } from "./use-reaction-sync.ts";
-import type { ReactionKind } from "./reaction-contract.ts";
+import { REACTIONS, type ReactionKind } from "./reaction-contract.ts";
 import { ReplyDraft, ReplyQuote } from "./reply-ui.ts";
 import type { ChatroomReply } from "./reply-contract.ts";
 import {
@@ -159,7 +166,10 @@ function mergeMessages(
   for (const message of incoming) {
     messages.set(
       message.id,
-      preserveNewerReactions(messages.get(message.id), message),
+      preserveNewerPoll(
+        messages.get(message.id),
+        preserveNewerReactions(messages.get(message.id), message),
+      ),
     );
   }
 
@@ -438,13 +448,19 @@ function MessageBubble({
   replyDisabled,
   userId,
   onReaction,
+  onVote,
+  nickname,
+  reactionShortcuts,
   media,
 }: {
   message: ChatroomMessage;
+  nickname?: string;
+  reactionShortcuts?: ReactionKind[];
   outgoing: boolean;
   group: boolean;
   mentionTarget: boolean;
   media?: ReactNode;
+  onVote: (desired: number, expected: number | null) => Promise<void>;
   onEdit?: () => void;
   onDelete?: () => void;
   onReply?: () => void;
@@ -477,7 +493,9 @@ function MessageBubble({
         ? h(
             "span",
             { className: "chatroom-message-sender" },
-            message.senderName,
+            nickname
+              ? nickname + " · " + message.senderName
+              : message.senderName,
           )
         : null,
       message.forwarded && !message.deletedAt
@@ -497,14 +515,25 @@ function MessageBubble({
           className:
             "chatroom-message-text" + (message.deletedAt ? " is-deleted" : ""),
         },
-        mentionMessageText(message.body, message.mentions),
+        message.poll && message.body.startsWith(POLL_BODY_PREFIX)
+          ? message.body.slice(POLL_BODY_PREFIX.length)
+          : mentionMessageText(message.body, message.mentions),
       ),
       media,
+      message.poll && !message.deletedAt
+        ? h(PollCard, {
+            messageId: message.id,
+            state: message.poll,
+            userId,
+            onVote,
+          })
+        : null,
       message.reactionState && !message.deletedAt
         ? h(ReactionControls, {
             state: message.reactionState,
             userId,
             onChange: onReaction,
+            shortcuts: reactionShortcuts,
           })
         : null,
       h(
@@ -668,6 +697,18 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null);
+  const customization = useChatCustomization(
+    api,
+    workspaceId,
+    userId,
+    conversations.some(
+      (row) => row.id === selectedConversationId && row.discoverySupported,
+    )
+      ? selectedConversationId
+      : null,
+  );
+  const customizationRef = useRef(customization);
+  customizationRef.current = customization;
   const [messages, setMessages] = useState<ChatroomMessage[]>([]);
   const [messagesStatus, setMessagesStatus] = useState<LoadStatus>("idle");
   const [messagesError, setMessagesError] = useState("");
@@ -675,6 +716,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [messageReload, setMessageReload] = useState(0);
   const [composer, setComposer] = useState("");
+  const [pollComposerOpen, setPollComposerOpen] = useState(false);
   const composerRef = useRef<HTMLFormElement>(null);
   const [forwardSource, setForwardSource] = useState<{
     conversationId: string;
@@ -796,6 +838,16 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     messagesStatus === "loading" || loadingOlder,
     setMessages,
   );
+  const pollSync = usePollSync(
+    api,
+    workspaceId,
+    userId,
+    selectedConversationRef,
+    threadGeneration,
+    messages,
+    messagesStatus === "loading" || loadingOlder,
+    setMessages,
+  );
   const sendInFlight = useRef(false);
   const conversationRead = useRef(0);
   const mentionInvalidations = useRef(new Set<string>());
@@ -863,6 +915,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         setHasMoreMessages(false);
         setLoadingOlder(false);
         setComposer("");
+        setPollComposerOpen(false);
         setForwardSource(null);
         setReplyTarget(null);
         setReplyJump(null);
@@ -1101,9 +1154,18 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             );
           return;
         }
+        if (payload.kind === "customization") {
+          customizationRef.current.invalidate(conversationId);
+          return;
+        }
         if (payload.kind === "pin") {
           if (selectedConversationRef.current === conversationId)
             setPinRevision((n) => n + 1);
+          return;
+        }
+        if (payload.kind === "poll") {
+          if (typeof payload.sequence === "number")
+            pollSync.enqueue(conversationId, payload.sequence);
           return;
         }
         if (payload.kind === "reaction") {
@@ -1126,6 +1188,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         workspaceId,
         onReconnect: () => {
           void refreshConversations(false, "all");
+          void customizationRef.current.refresh();
           if (selectedConversationRef.current) setPinRevision((n) => n + 1);
           if (selectedConversationRef.current)
             setMessageReload((current) => current + 1);
@@ -1138,6 +1201,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     workspaceId,
     refreshConversations,
     reactionSync.enqueue,
+    pollSync.enqueue,
   ]);
 
   useEffect(() => {
@@ -1209,9 +1273,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           const previous = new Map(
             current.map((message) => [message.id, message]),
           );
-          return reactionSync.reconcile(
-            page.messages.map((message) =>
-              preserveNewerReactions(previous.get(message.id), message),
+          return pollSync.reconcile(
+            reactionSync.reconcile(
+              page.messages.map((message) =>
+                preserveNewerPoll(
+                  previous.get(message.id),
+                  preserveNewerReactions(previous.get(message.id), message),
+                ),
+              ),
             ),
           );
         });
@@ -1262,6 +1331,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     messageReload,
     refreshConversations,
     reactionSync.reconcile,
+    pollSync.reconcile,
   ]);
 
   // Reuse the original authorized timeline and its existing attachment viewer.
@@ -1611,7 +1681,51 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     }
   }
 
-  async function sendMessage() {
+  async function sendPoll(
+    clientId: string,
+    question: string,
+    options: string[],
+  ) {
+    if (
+      !api ||
+      !workspaceId ||
+      !selectedConversationId ||
+      !selectedConversation?.pollSupported ||
+      selectedConversation.kind !== "group" ||
+      sendInFlight.current ||
+      recording
+    )
+      throw new Error("Poll composer is no longer available.");
+    const generation = threadGeneration.current;
+    sendInFlight.current = true;
+    setSending(true);
+    try {
+      const result = await createChatroomPoll(
+        api,
+        workspaceId,
+        selectedConversationId,
+        clientId,
+        question,
+        options,
+      );
+      if (generation !== threadGeneration.current) {
+        void refreshConversations();
+        return;
+      }
+      setPollComposerOpen(false);
+      shouldScrollToBottomRef.current = true;
+      setMessages((current) => mergeMessages(current, [result.message]));
+      setMessageReload((current) => current + 1);
+      void refreshConversations();
+    } finally {
+      if (generation === threadGeneration.current) {
+        sendInFlight.current = false;
+        setSending(false);
+      }
+    }
+  }
+
+  async function sendMessage(quickEmoji?: string) {
     if (
       !api ||
       !workspaceId ||
@@ -1624,7 +1738,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
 
     let prepared: ReturnType<typeof prepareMentionDraft>;
     try {
-      prepared = prepareMentionDraft(composer, draftMentions);
+      prepared = prepareMentionDraft(
+        quickEmoji ?? composer,
+        quickEmoji ? [] : draftMentions,
+      );
     } catch (error) {
       setSendError(errorMessage(error, "Invalid mention draft."));
       return;
@@ -2271,7 +2388,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               ? () => changeReplyTarget(message.id)
               : undefined,
           onPin:
-            selectedConversation.discoverySupported && !message.deletedAt
+            selectedConversation.discoverySupported &&
+            !message.deletedAt &&
+            !message.poll
               ? () => {
                   if (!api || pinPending.current) return;
                   pinPending.current = true;
@@ -2304,6 +2423,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           onForward:
             message.forwarded !== undefined &&
             !message.deletedAt &&
+            !message.poll &&
             message.revision !== null
               ? () =>
                   setForwardSource({
@@ -2312,10 +2432,19 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   })
               : undefined,
           onJumpReply: jumpToReplySource,
+          nickname: customization.value?.nicknames[message.senderId],
+          reactionShortcuts: customization.value?.shortcuts,
           replyDisabled: replyControlsDisabled,
           userId,
           onReaction: (desired, expected) =>
             reactionSync.change(
+              selectedConversation.id,
+              message,
+              desired,
+              expected,
+            ),
+          onVote: (desired, expected) =>
+            pollSync.change(
               selectedConversation.id,
               message,
               desired,
@@ -2336,6 +2465,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             selectedConversation.managementVersion &&
             message.senderId === userId &&
             message.revision !== null &&
+            !message.poll &&
             !message.deletedAt
               ? () =>
                   openManagement({
@@ -2372,6 +2502,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     jumpToReplySource,
     replyControlsDisabled,
     reactionSync.change,
+    pollSync.change,
+    customization.value,
   ]);
   const threadContent = !isMessagingSection
     ? h(EmptyState, {
@@ -2425,6 +2557,22 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   "div",
                   { className: "chatroom-thread-person-copy" },
                   h("h2", null, selectedTitle),
+                  selectedConversation.kind === "direct" &&
+                    customization.value?.nicknames[
+                      selectedConversation.participants.find(
+                        (p) => p.id !== userId,
+                      )?.id || ""
+                    ]
+                    ? h(
+                        "p",
+                        { className: "chatroom-thread-nickname" },
+                        customization.value.nicknames[
+                          selectedConversation.participants.find(
+                            (p) => p.id !== userId,
+                          )?.id || ""
+                        ],
+                      )
+                    : null,
                   h(
                     "p",
                     null,
@@ -2646,6 +2794,21 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   void sendMessage();
                 },
               },
+              selectedConversation.kind === "group" &&
+                selectedConversation.pollSupported
+                ? h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "chatroom-icon-button chatroom-poll-trigger",
+                      "aria-label": "Create a poll",
+                      title: "Create a poll",
+                      disabled: sending || recording,
+                      onClick: () => setPollComposerOpen(true),
+                    },
+                    h(BarChart3, { size: 20, "aria-hidden": true }),
+                  )
+                : null,
               h(MentionComposer, {
                 key: selectedConversation.id,
                 value: composer,
@@ -2660,17 +2823,50 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   recording ||
                   Boolean(mediaDraft && pendingMessageRef.current?.media),
               }),
-              h(
-                "button",
-                {
-                  type: "submit",
-                  className: "chatroom-send-button",
-                  disabled:
-                    sending || recording || (!composer.trim() && !mediaDraft),
-                  "aria-label": sending ? "Sending message" : "Send message",
-                },
-                h(Icon, { name: sending ? "loader-circle" : "send", size: 18 }),
-              ),
+              customization.value &&
+                !composer.trim() &&
+                !mediaDraft &&
+                !replyTarget &&
+                !sending &&
+                !recording
+                ? h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "chatroom-send-button chatroom-quick-emoji",
+                      "aria-label": "Send quick emoji",
+                      title: "Send quick emoji",
+                      onClick: () => {
+                        const emoji = REACTIONS.find(
+                          (r) => r.kind === customization.value?.quickEmoji,
+                        )?.emoji;
+                        if (!emoji || sendInFlight.current) return;
+                        setComposer(emoji);
+                        void sendMessage(emoji);
+                      },
+                    },
+                    REACTIONS.find(
+                      (r) => r.kind === customization.value?.quickEmoji,
+                    )?.emoji,
+                  )
+                : h(
+                    "button",
+                    {
+                      type: "submit",
+                      className: "chatroom-send-button",
+                      disabled:
+                        sending ||
+                        recording ||
+                        (!composer.trim() && !mediaDraft),
+                      "aria-label": sending
+                        ? "Sending message"
+                        : "Send message",
+                    },
+                    h(Icon, {
+                      name: sending ? "loader-circle" : "send",
+                      size: 18,
+                    }),
+                  ),
             ),
             sendError
               ? h(
@@ -2693,6 +2889,15 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       "data-directory-state": directoryStatus,
       "data-conversation-state": conversationStatus,
     },
+    pollComposerOpen &&
+      selectedConversation?.kind === "group" &&
+      selectedConversation.pollSupported
+      ? h(PollComposer, {
+          key: "poll:" + selectedConversation.id,
+          onCreate: sendPoll,
+          onClose: () => setPollComposerOpen(false),
+        })
+      : null,
     h(
       "section",
       { className: "chatroom-conversation-list" },
@@ -2878,7 +3083,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           )
         : null,
     ),
-    h("section", { className: "chatroom-thread" }, threadContent),
+    h(
+      "section",
+      {
+        className: "chatroom-thread",
+        "data-chatroom-theme": customization.value?.theme ?? "default",
+      },
+      threadContent,
+    ),
     showDetails && selectedConversation
       ? h(
           "aside",
@@ -2932,6 +3144,13 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                     "span",
                     null,
                     participant.name,
+                    customization.value?.nicknames[participant.id]
+                      ? h(
+                          "small",
+                          null,
+                          customization.value.nicknames[participant.id],
+                        )
+                      : null,
                     participant.id === userId ? h("small", null, "You") : null,
                   ),
                   selectedConversation.canManageMembers &&
@@ -2988,6 +3207,16 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   h(Pin, { size: 18, "aria-hidden": true }),
                   "Pinned messages",
                 )
+              : null,
+            customization.value
+              ? h(CustomizationPanel, {
+                  key: "customization:" + selectedConversation.id,
+                  value: customization.value,
+                  participants: selectedConversation.participants,
+                  busy: customization.busy,
+                  error: customization.error,
+                  save: customization.save,
+                })
               : null,
             h(SharedMediaPanel, {
               key: selectedConversation.id,

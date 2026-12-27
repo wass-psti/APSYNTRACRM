@@ -1,0 +1,141 @@
+name: CP Chatroom M10–M11 combined conversation customization and polls
+on:
+  pull_request:
+    paths:
+      - 'frontend/apps/Chatroom/ui/**'
+      - 'frontend/platform-sync.js'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql'
+      - 'supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql'
+      - 'supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql'
+      - 'scripts/cp-chatroom-messenger-polls-browser.mjs'
+      - 'scripts/cp-chatroom-01g-signed-browser.mjs'
+      - 'sql/tests/cp-chatroom-messenger-polls-acceptance.sql'
+      - 'frontend/tests/chatroom-polls.test.mjs'
+      - 'sql/tests/cp-chatroom-m10-customization-acceptance.sql'
+      - 'scripts/cp-chatroom-m10-signed-browser.mjs'
+      - 'frontend/tests/chatroom-customization.test.mjs'
+      - '.github/workflows/cp-chatroom-m10-customization.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres-customization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: chatroom_customization_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: chatroom_customization_disposable
+      PGPASSWORD: disposable_only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify typed customization and existing reaction contracts
+        run: node --experimental-strip-types --test frontend/tests/chatroom-customization.test.mjs frontend/tests/chatroom-reactions.test.mjs frontend/tests/chatroom-polls.test.mjs frontend/tests/platform-sync.test.mjs
+      - name: Replay exact signed persistence foundations
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-chatroom-01b-setup.sql -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql -f supabase/migrations/20261207160000_cp_chatroom_01d_batch_participants.sql -f sql/tests/cp-chatroom-01e-storage-setup.sql -f supabase/migrations/20261207170000_cp_chatroom_01e_media.sql
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migration-candidates/cp-chatroom-02a-mentions.sql -f supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql -f supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql -f supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql -f supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql -f supabase/migration-candidates/cp-chatroom-messenger-parity-01fg-preferences.sql -f supabase/migration-candidates/cp-chatroom-messenger-parity-01hi-discovery.sql -f supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql -f supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql -f sql/tests/cp-chatroom-m10-customization-acceptance.sql -f sql/tests/cp-chatroom-messenger-polls-acceptance.sql
+  signed-customization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.121.0'
+      - name: Prepare locked application assets
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:chatroom-react
+          npm run typecheck
+          npx playwright install --with-deps chromium
+      - name: Initialize isolated Auth, PostgREST and Realtime
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/cp-chatroom-m10-signed"
+          mkdir -p "$workdir"
+          cd "$workdir"
+          supabase init
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("supabase/config.toml")
+          text=p.read_text()
+          text,count=re.subn(r"(?m)^enable_confirmations\s*=\s*true\s*$","enable_confirmations = false",text)
+          p.write_text(text)
+          PY
+          echo "SUPABASE_WORKDIR=$workdir" >> "$GITHUB_ENV"
+          supabase start --exclude functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/chatroom-01g-start.log" 2>&1
+          supabase status -o env > "$RUNNER_TEMP/chatroom-01g.env"
+          set -a
+          source "$RUNNER_TEMP/chatroom-01g.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          test -n "$PUBLISHABLE_KEY"
+          echo "::add-mask::$PUBLISHABLE_KEY"
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+      - name: Replay exact registered calling migrations in disposable stack
+        run: |
+          set -euo pipefail
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          test -n "$db"
+          docker exec "$db" psql -X -U supabase_admin -d postgres -Atqc "SELECT current_user, rolsuper FROM pg_roles WHERE rolname=current_user" | grep -Fx 'supabase_admin|t'
+          for f in sql/tests/cp-chatroom-01g-signed-fixture.sql supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql supabase/migrations/20261207150000_cp_chatroom_01c_management.sql supabase/migrations/20261207170000_cp_chatroom_01e_media.sql supabase/migrations/20261209071044_cp_chatroom_01g_voice_calls.sql supabase/migrations/20261209071108_cp_chatroom_01g_voice_signaling.sql supabase/migrations/20261209140100_cp_chatroom_01h_retire_calls.sql; do
+            docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$f"
+          done
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Activate exact M1–M11 candidates in disposable stack only
+        run: |
+          set -euo pipefail
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql | cut -d' ' -f1)" = 41ecce1f64e20b9631ccc3b727a524cecefbd8996c748c7e28b6cdb501b44c13
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql | cut -d' ' -f1)" = a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          test -n "$db"
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;"
+          for f in supabase/migration-candidates/cp-chatroom-02a-mentions.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01fg-preferences.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01hi-discovery.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql; do
+            docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$f"
+          done
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Genuine two-account customization browser acceptance with both candidates active
+        run: node scripts/cp-chatroom-m10-signed-browser.mjs
+      - name: Genuine group poll browser acceptance and exact ordinary attachment bytes with both candidates active
+        env:
+          CP_CHATROOM_POLLS: '1'
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Stop disposable stack
+        if: always()
+        run: |
+          if [ -n "${SUPABASE_WORKDIR:-}" ]; then cd "$SUPABASE_WORKDIR"; supabase stop --no-backup; fi

@@ -311,7 +311,13 @@ export function DiscoveryPanel({
               "aria-label": "Go to message from " + row.senderName,
             },
             h("strong", null, row.senderName),
-            h("span", null, row.body),
+            h(
+              "span",
+              null,
+              row.isPoll && !row.body.startsWith("Poll: ")
+                ? "Poll · " + row.body
+                : row.body,
+            ),
             h("small", null, new Date(row.createdAt).toLocaleString()),
           ),
           mode === "pins"

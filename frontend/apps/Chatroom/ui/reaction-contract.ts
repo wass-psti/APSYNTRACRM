@@ -7,6 +7,12 @@ export const REACTIONS = [
   { kind: "sad", emoji: "😢", label: "Sad" },
   { kind: "angry", emoji: "😠", label: "Angry" },
   { kind: "like", emoji: "👍", label: "Like" },
+  { kind: "celebrate", emoji: "🎉", label: "Celebrate" },
+  { kind: "thanks", emoji: "🙏", label: "Thanks" },
+  { kind: "check", emoji: "✅", label: "Check" },
+  { kind: "clap", emoji: "👏", label: "Clap" },
+  { kind: "fire", emoji: "🔥", label: "Fire" },
+  { kind: "think", emoji: "🤔", label: "Think" },
 ] as const;
 export type ReactionKind = (typeof REACTIONS)[number]["kind"];
 export interface ReactionState {
