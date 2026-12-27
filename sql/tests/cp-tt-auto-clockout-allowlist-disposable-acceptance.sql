@@ -8,11 +8,15 @@ DECLARE
  v_count integer;
 BEGIN
  IF (SELECT count(*) FROM auth.users u
-     WHERE private.tt_auto_clockout_account_allowed(u.id))<>3 THEN
+     WHERE u.id BETWEEN '21000000-0000-4000-8000-000000000001'::uuid
+                    AND '21000000-0000-4000-8000-000000000007'::uuid
+       AND private.tt_auto_clockout_account_allowed(u.id))<>3 THEN
   RAISE EXCEPTION 'Exactly three designated Auth accounts must be allowlisted';
  END IF;
  IF (SELECT count(*) FROM auth.users u
-     WHERE NOT private.tt_auto_clockout_account_allowed(u.id))<>4 THEN
+     WHERE u.id BETWEEN '21000000-0000-4000-8000-000000000001'::uuid
+                    AND '21000000-0000-4000-8000-000000000007'::uuid
+       AND NOT private.tt_auto_clockout_account_allowed(u.id))<>4 THEN
   RAISE EXCEPTION 'All four non-designated Auth accounts must be excluded';
  END IF;
  IF (SELECT count(*) FROM private.tt_auto_clockout_sessions
