@@ -20,7 +20,7 @@ test('unchanged explicit workspace override is a no-op; a new explicit override 
 test('role dialog disables applying the preselected explicit role and reenables when changed',()=>{
  const source=readFileSync('frontend/app.js','utf8');
  const start=source.indexOf("case 'user-role-edit-crm-platform':");
- const end=source.indexOf("case 'user-role-edit-module':",start);
+ const end=source.indexOf("case 'native-local-access':",start);
  const block=source.slice(start,end);
  assert.ok(start>0&&end>start);
  assert.match(block,/submitDisabled:roleAlreadyAssigned/);
