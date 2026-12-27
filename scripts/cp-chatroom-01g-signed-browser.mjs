@@ -693,6 +693,7 @@ async function verifyDiscovery(){
   const download=pb.waitForEvent("download");
   await fileTarget.getByRole("link",{name:"Download",exact:true}).click();
   assert.deepEqual(readFileSync(await (await download).path()),bytes);
+  console.log("CP_CHATROOM_DISCOVERY_OLDER_ATTACHMENT_PASS",JSON.stringify({olderExactBytes:bytes.length,targetId:oldFile.id}));
   const mediaCalls=await pb.evaluate(start=>window.qa.rpcNames.slice(start),mediaStart);
   assert.equal(mediaCalls.filter(n=>n==="chatroom_list_messages_v1").length,1);
   assert.equal(mediaCalls.filter(n=>["chatroom_mark_read_v1","chatroom_mark_delivered_v1"].includes(n)).length,0);
@@ -706,6 +707,8 @@ async function verifyDiscovery(){
   await signed(a,"chatroom_edit_message_v1",{...scope,p_message_id:recent.id,p_expected_revision:recent.revision,p_body:"Updated pinned handoff"});
   await peerPins.getByText("Updated pinned handoff",{exact:true}).waitFor();
   await senderPins.getByText("Updated pinned handoff",{exact:true}).waitFor();
+  assert.equal((await signed(b,"chatroom_search_messages_v1",{...scope,p_query:"Updated pinned handoff",p_before_sequence:null})).messages[0].id,recent.id);
+  assert.equal((await signed(b,"chatroom_search_messages_v1",{...scope,p_query:"Ordinary fixture 52",p_before_sequence:null})).messages.length,0);
   assert.equal(await peerPins.getByText("Ordinary fixture 52",{exact:true}).count(),0);
   assert.equal(await peerPins.getByRole("region",{name:"Original message context"}).count(),0);
   await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);

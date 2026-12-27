@@ -1,7 +1,7 @@
 -- Existing private message storage; only additive discovery metadata.
 ALTER TABLE private.chatroom_messages ADD COLUMN pinned_at timestamptz;
 CREATE INDEX chatroom_message_pins_idx ON private.chatroom_messages(conversation_id,pinned_at DESC,id) WHERE pinned_at IS NOT NULL AND deleted_at IS NULL;
-CREATE INDEX chatroom_message_body_search_idx ON private.chatroom_messages USING gin(lower(body) extensions.gin_trgm_ops) WHERE deleted_at IS NULL;
+CREATE INDEX chatroom_message_body_search_idx ON private.chatroom_messages USING gin(lower(coalesce(edited_body,body)) extensions.gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE OR REPLACE FUNCTION public.chatroom_list_conversations_v1(p_workspace_id uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE actor uuid := private.chatroom_actor(p_workspace_id);
@@ -47,7 +47,7 @@ DECLARE actor uuid:=private.chatroom_require_participant(p_workspace_id,p_conver
   boundary bigint:=private.chatroom_discovery_floor(p_workspace_id,p_conversation_id,actor);
 BEGIN
   RETURN jsonb_build_object('workspaceId',p_workspace_id,'conversationId',p_conversation_id,'messages',coalesce((
-    SELECT jsonb_agg(jsonb_build_object('id',m.id,'sequence',m.sequence,'senderName',private.chatroom_display_name(m.sender_id),'body',left(m.body,300),'createdAt',m.created_at) ORDER BY m.pinned_at DESC,m.id)
+    SELECT jsonb_agg(jsonb_build_object('id',m.id,'sequence',m.sequence,'senderName',private.chatroom_display_name(m.sender_id),'body',left(coalesce(m.edited_body,m.body),300),'createdAt',m.created_at) ORDER BY m.pinned_at DESC,m.id)
     FROM (SELECT * FROM private.chatroom_messages WHERE conversation_id=p_conversation_id AND sequence>boundary AND pinned_at IS NOT NULL AND deleted_at IS NULL ORDER BY pinned_at DESC,id LIMIT 50) m
   ),'[]'::jsonb));
 END $$;
@@ -84,9 +84,9 @@ BEGIN
   -- Treat percent, underscore and backslash literally, rather than as wildcard syntax.
   pattern:='%'||replace(replace(replace(term,chr(92),chr(92)||chr(92)),'%',chr(92)||'%'),'_',chr(92)||'_')||'%';
   RETURN (WITH candidates AS (
-    SELECT id,sequence,sender_id,body,created_at FROM private.chatroom_messages
+    SELECT id,sequence,sender_id,coalesce(edited_body,body) AS body,created_at FROM private.chatroom_messages
       WHERE conversation_id=p_conversation_id AND sequence>boundary AND deleted_at IS NULL
-        AND (p_before_sequence IS NULL OR sequence<p_before_sequence) AND lower(body) LIKE pattern
+        AND (p_before_sequence IS NULL OR sequence<p_before_sequence) AND lower(coalesce(edited_body,body)) LIKE pattern
       ORDER BY sequence DESC LIMIT 31
   ), page AS (SELECT * FROM candidates ORDER BY sequence DESC LIMIT 30)
   SELECT jsonb_build_object('workspaceId',p_workspace_id,'conversationId',p_conversation_id,'hasMore',(SELECT count(*)>30 FROM candidates),

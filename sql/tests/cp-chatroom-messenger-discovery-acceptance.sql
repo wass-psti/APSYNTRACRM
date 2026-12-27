@@ -21,6 +21,32 @@ SELECT public.chatroom_test_assert(public.chatroom_search_messages_v1(:'w',:'cid
 SELECT public.chatroom_set_pin_v1(:'w',:'cid',:'mid',false);
 SELECT public.chatroom_test_assert(jsonb_array_length(public.chatroom_list_pins_v1(:'w',:'cid')->'messages')=0,'unpin shared');
 SELECT set_config('app.test_actor',:'a',false);
+SELECT public.chatroom_set_pin_v1(:'w',:'cid',:'mid',true);
+SELECT set_config('app.discovery_mid',:'mid',false),set_config('app.discovery_cid',:'cid',false);
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.chatroom_edit_message_v1(current_setting('app.test_workspace')::uuid,current_setting('app.discovery_cid')::uuid,current_setting('app.discovery_mid')::uuid,0,'');
+    RAISE EXCEPTION 'empty edit accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+  BEGIN
+    PERFORM public.chatroom_edit_message_v1(current_setting('app.test_workspace')::uuid,current_setting('app.discovery_cid')::uuid,current_setting('app.discovery_mid')::uuid,0,NULL);
+    RAISE EXCEPTION 'null edit accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+END $$;
+SELECT public.chatroom_edit_message_v1(:'w',:'cid',:'mid',0,'Revised handoff 10_%');
+SELECT set_config('app.test_actor',:'b',false);
+SELECT public.chatroom_test_assert(public.chatroom_list_pins_v1(:'w',:'cid')->'messages'->0->>'body'='Revised handoff 10_%','peer pin projects current edited text');
+SELECT public.chatroom_test_assert(jsonb_array_length(public.chatroom_search_messages_v1(:'w',:'cid','100%')->'messages')=0,'old edited text no longer searchable');
+SELECT public.chatroom_test_assert(public.chatroom_search_messages_v1(:'w',:'cid','10_%')->'messages'->0->>'id'=:'mid','current edited literal wildcard text searchable');
+SELECT public.chatroom_test_assert((public.chatroom_search_messages_v1(:'w',:'cid','10_%')->'messages'->0->>'body')=(public.chatroom_list_messages_v1(:'w',:'cid')->'messages'->0->>'body'),'search excerpt exact current source text');
+SELECT public.chatroom_test_assert((public.chatroom_list_pins_v1(:'w',:'cid')->'messages'->0->>'body')=(public.chatroom_list_messages_v1(:'w',:'cid')->'messages'->0->>'body'),'pin preview exact current source text');
+SELECT set_config('app.test_actor',:'a',false);
+SELECT public.chatroom_delete_message_v1(:'w',:'cid',:'mid',1);
+SELECT set_config('app.test_actor',:'b',false);
+SELECT public.chatroom_test_assert(jsonb_array_length(public.chatroom_list_pins_v1(:'w',:'cid')->'messages')=0,'deleted pin removed');
+SELECT public.chatroom_test_assert(jsonb_array_length(public.chatroom_search_messages_v1(:'w',:'cid','revised handoff')->'messages')=0,'deleted text not searchable');
+SELECT set_config('app.test_actor',:'a',false);
+
 SELECT public.chatroom_change_group_member_v1(:'w',:'cid',:'c',false);
 SELECT set_config('app.test_actor',:'c',false),set_config('app.discovery_cid',:'cid',false);
 DO $$ BEGIN
@@ -49,4 +75,10 @@ END $$;
 SELECT public.chatroom_test_assert(public.chatroom_list_messages_v1(:'w',:'bulkid',NULL,100)=:'bulk_history'::jsonb,'pin limit and search preserve history');
 RESET ROLE;
 SELECT public.chatroom_test_assert(NOT has_function_privilege('anon','public.chatroom_list_pins_v1(uuid,uuid)','EXECUTE'),'anonymous denied');
+SELECT public.chatroom_test_assert(EXISTS(
+  SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
+  WHERE c.relname='chatroom_message_body_search_idx' AND i.indisvalid
+    AND position('lower(COALESCE(edited_body, body))' in pg_get_indexdef(i.indexrelid))>0
+    AND pg_get_expr(i.indpred,i.indrelid)='(deleted_at IS NULL)'
+),'partial search index is defined on effective nondeleted text');
 \echo CP_CHATROOM_MESSENGER_DISCOVERY_SQL_PASS
