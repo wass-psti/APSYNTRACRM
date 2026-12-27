@@ -18308,6 +18308,86 @@ async function action(name,button){
    }
    break;
  }
+ case 'user-role-edit-module':
+ case 'user-role-revoke-module':
+ case 'user-role-edit-board':
+ case 'user-role-revoke-board':{
+   if(!state.adminVerified||state.userRoleBusy||!state.userRoleData)return;
+   const scope=name.includes('module')?'module':'board';
+   const resourceId=button.dataset.resource,userId=button.dataset.userId;
+   const user=state.userRoleData.users.find(u=>u.id===userId&&!u.protected);
+   if(!user||userId!==state.userRoleSelected)throw new ApiError('Protected or stale target.',403);
+   if(userId===state.context?.user_id)
+    throw new ApiError('The signed-in administrator cannot assign application or board roles to their own account.',403);
+   const enabled=!name.includes('revoke');
+   const accessOnly=scope==='module'&&state.view==='native-application-access'&&hasSeparatedNativeAccess(resourceId);
+   if(scope==='module'){
+     const workspaceCount=user.activeWorkspaceCount;
+     if(!Number.isInteger(workspaceCount)||workspaceCount<1)
+       throw new ApiError('The backend has not verified this account’s active workspace scope. Refresh role assignments before changing an application role.',409);
+     if(resourceId==='material-request-hub'&&
+        state.userRoleData.workspaceScopedMrhAvailable!==true)
+       throw new ApiError('Workspace-scoped Material Request Hub role management is not installed yet. No role was changed.',409);
+     if(resourceId==='fueltrans'&&
+        (state.userRoleData.fueltransWorkspaceAvailable!==true||
+         state.userRoleData.moduleAssignments.some(a=>a.moduleId==='fueltrans'&&
+          a.userId===userId&&a.clientManaged===true&&
+          (!accessOnly||!fueltransClientAccessAllowed(state.userRoleData,a,enabled)))))
+       throw new ApiError('FuelTrans requires an active non-client workspace membership contract.',409);
+     if(resourceId==='charter-navigator'&&state.userRoleData.charterWorkspaceAvailable!==true)
+       throw new ApiError('Charter workspace role backend is not activated.',409);
+     if(resourceId==='fund-released-tracker'&&
+       state.userRoleData.frtWorkspaceAvailable!==true)
+       throw new ApiError('Fund Tracker workspace membership is not installed yet.',409);
+     if(resourceId==='tool-traceability'&&
+       state.userRoleData.toolTraceabilityWorkspaceAvailable!==true)
+       throw new ApiError('Tool Traceability workspace membership is not installed yet.',409);
+     const scopedAllowed=(isAuxiliaryAccessApplication(resourceId)&&accessOnly&&state.userRoleData.auxiliaryAccessAvailable===true)||(resourceId==='project-leads'&&accessOnly&&state.userRoleData.projectLeadsAccessAvailable===true)||['material-request-hub','toolbox-issues','tool-traceability','fund-released-tracker'].includes(resourceId)||
+       (resourceId==='charter-navigator'&&state.userRoleData.charterWorkspaceAvailable===true)||
+       (SCOPED_SIX_MODULE_IDS.includes(resourceId)&&state.userRoleData.scopedSixAvailable===true);
+     const globalScopeBlocked=!scopedAllowed&&workspaceCount>1;
+     if(globalScopeBlocked&&
+         !(resourceId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true))
+       throw new ApiError('This application role is shared across the user’s active workspaces. It cannot be changed from a single-workspace screen.',409);
+   }
+   const record=scope==='module'?
+      state.userRoleData.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId):
+      state.userRoleData.boardAssignments.find(r=>r.userId===userId&&r.boardId===resourceId);
+   if(isAuxiliaryAccessApplication(resourceId)&&(!accessOnly||state.userRoleData.auxiliaryAccessAvailable!==true||record?.accessOnly!==true))throw new ApiError('Signed application access assignment unavailable.',409);
+   if(resourceId==='project-leads'&&(!accessOnly||state.userRoleData.projectLeadsAccessAvailable!==true||!record))throw new ApiError('Existing signed Project Leads membership required.',409);
+   if(record?.role==='owner')throw new ApiError('Board owner is protected.',403);
+   const options=scope==='module'?(resourceId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:nativeAccessRoleOptions(resourceId,MODULE_ROLE_OPTIONS[resourceId])):['viewer','editor'];
+   if(!options?.length)throw new ApiError('Unsupported role resource.');
+   if(accessOnly&&nativeAccessEnabled(resourceId,record,options)===enabled){toast('Application access is already in the requested state.');break;}
+   const current=accessOnly?nativeAccessRole(resourceId,record,options,state.userRoleData):scope==='module'?defaultModuleRoleForAssignment(resourceId,record,options):
+      (record?.role&&options.includes(record.role)?record.role:options[0]);
+   const label=scope==='module'?nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,state.userRoleData).find(m=>m[0]===resourceId)?.[1]:
+      state.userRoleData.boards.find(b=>b.id===resourceId)?.name;
+   if(!label)throw new ApiError('Unknown board or application.');
+   const roleChoices=scope==='module'?moduleRoleChoices(resourceId,options):options;
+   const selectedChoice=resourceId==='fund-released-tracker'?moduleRoleSelectedChoice(resourceId,record?.role,roleChoices):current;
+   const fields='<div class="note">Target: '+e(user.name||user.email)+' / '+e(label)+
+       '. The change is enforced immediately by the existing central backend and recorded in immutable audit history.</div>'+
+      (accessOnly?(isAuxiliaryAccessApplication(resourceId)?'<p>Only application entry is changed. Existing operational roles and domain memberships are retained.</p>':resourceId==='project-leads'?'<p>The existing mapped role is retained. Manage roles inside Project Leads.</p>':'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>')+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
+       enabled?select('Role','role',roleChoices.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),selectedChoice):'');
+   const reviewedWorkspace=state.context?.workspace_id,reviewedActor=state.context?.user_id;
+   openModal(accessOnly?(enabled?'Grant application access':'Revoke application access'):(enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
+      if(accessOnly&&(state.view!=='native-application-access'||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor||state.userRoleSelected!==userId))throw new ApiError('Application access context changed. Reopen the confirmation.',409);
+      state.userRoleBusy=true;
+      try{
+       if(accessOnly){
+        const fresh=await userRoleManager.snapshot(reviewedWorkspace,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
+        const actual=fresh.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId);
+        if(JSON.stringify(actual??null)!==JSON.stringify(record??null)||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor)
+         throw new ApiError('Application membership changed since review. Reopen the confirmation.',409);
+        state.userRoleData=fresh;
+       }
+       await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?moduleRoleForSelection(resourceId,String(fd.get('role')),record?.role):current,
+        enabled,expectedUpdatedAt:record?.updatedAt||null,expectedRevision:record?.revision,expectedProjectUserId:record?.projectUserId,operation:accessOnly?'access':'legacy'});}
+      finally{state.userRoleBusy=false;render();}
+   },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
+   break;
+ }
  case 'native-local-access':{
    const moduleId=currentNativeRoleTabModule();
    if(!state.adminVerified||!moduleId||moduleId!==button.dataset.moduleId||
