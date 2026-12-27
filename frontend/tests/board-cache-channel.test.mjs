@@ -249,7 +249,8 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,103); // Includes the scoped M4 update management mutation.
+ assert.equal(writes.length,104); // Includes the scoped M4 update management mutation and the board owner toggle.
+ assert.ok(writes.includes('wm_set_board_member_owner'));
  assert.ok(writes.includes("wm_board_update_manage_v1"));
  assert.ok(writes.includes("wm_board_update_post_mentions_v1"));
  for(const name of ["wm_board_item_updates_page_v5","wm_board_update_thread_page_v2","wm_board_update_mention_directory_v1","wm_board_update_mentions_inbox_v1","wm_board_update_mention_target_v1","wm_board_item_updates_page_v6","wm_board_update_target_v1"])assert.ok(reads.has(name));

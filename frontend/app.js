@@ -15871,7 +15871,7 @@ async function action(name,button){
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a');
+    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{
@@ -15992,6 +15992,13 @@ async function action(name,button){
     onSearchDirectory:directoryMode==='board'?query=>refreshDirectory(query):null,
     onRefreshDirectory:()=>refreshDirectory(),
     onAssignBoard:memberId=>changeAccess(memberId,'grant'),
+    // Crown in the invite dialog: owners (or platform admins) make an invited member an owner, or remove one.
+    onSetOwner:manage?async(memberId,owner)=>{
+      await assertManager();
+      if(!currentBoard())throw new ApiError('Board scope changed.',403);
+      await db.rpc('wm_set_board_member_owner',{p_board_id:boardId,p_user_id:memberId,p_owner:owner===true});
+      db.invalidateBoardCache(boardId,{invalidateContext:false});
+    }:null,
     onRemoveBoard:memberId=>changeAccess(memberId,'revoke'),
     onInviteWorkspace:()=>{
       if(!currentBoard())return;
