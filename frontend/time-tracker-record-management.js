@@ -326,9 +326,9 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       '</div><p class="tt-edit-record-gps-note">Times are Philippine Time (UTC+08:00). Changed GPS values are administrative corrections, not browser-captured evidence.</p>'+
       '<details class="tt-edit-record-advanced"'+(durationMode==='manual'?' open':'')+'><summary>Working duration (advanced)</summary>'+
       '<div class="tt-admin-grid tt-admin-grid-two">'+
-      selectField('Duration calculation','durationMode',[{value:'auto',label:'Calculate from corrected timestamps'},{value:'manual',label:'Set manual credited duration'}],durationMode)+
+      selectField('Duration calculation','durationMode',[{value:'auto',label:'Calculate from timestamps (shift policy)'},{value:'manual',label:'Set manual credited duration'}],durationMode)+
       inputField('Working duration (HH:MM:SS)','durationHours',hours,{placeholder:'00:00:00'})+
-      '</div><p>Automatic duration applies the existing Philippine Time unpaid-break policy. Manual duration is an explicit administrative override.</p></details>'+
+      '</div><p>Automatic duration follows the shift policy: paid from the paid start (Standard 6, 7 or 8 AM, or clock-in), never past the regular shift (9 paid hours, lunch excluded) plus approved OT. Manual duration is an explicit administrative override.</p></details>'+
       '<label class="tt-admin-field"><span>Reason for change <span class="tt-edit-record-optional">(optional)</span></span><textarea name="reason" maxlength="500" rows="2" placeholder="Why is this record being edited?"></textarea></label>'+
       workNoteField(record)+
       '</div></fieldset><footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">Changes are saved to the existing attendance record.</span><div>'+
@@ -365,11 +365,11 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
     '</div>'+gpsFields(record,'out',{bulk})+'</section>'+
     '<section class="tt-admin-field-section"><h4>Working duration</h4><div class="tt-admin-grid tt-admin-grid-two">'+
     selectField('Duration calculation','durationMode',[
-      {value:'auto',label:'Calculate from corrected timestamps'},
+      {value:'auto',label:'Calculate from timestamps (shift policy)'},
       {value:'manual',label:'Set manual credited duration'}
     ],bulk?'':durationMode,{bulk})+
     inputField('Working duration (HH:MM:SS)','durationHours',bulk?'':hours,{type:'text',placeholder:bulk?'Leave unchanged':'00:00:00'})+
-    '</div><p>Automatic duration applies the existing Philippine Time unpaid-break policy. Manual duration is stored as an explicit administrative override.</p></section>'+
+    '</div><p>Automatic duration follows the shift policy: paid from the paid start (Standard 6, 7 or 8 AM, or clock-in), never past the regular shift (9 paid hours, lunch excluded) plus approved OT. Manual duration is stored as an explicit administrative override.</p></section>'+
     '<section class="tt-admin-field-section"><h4>Correction note</h4><label class="tt-admin-field"><span>'+reasonLabel+'</span><textarea name="reason" maxlength="500" rows="2" placeholder="Optional explanation for the audit record"></textarea></label></section>'+
     '</div></fieldset><footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">'+
     (bulk?'Changes apply to all selected records. Blank fields are preserved.':'Changes are saved to the existing attendance record.')+
