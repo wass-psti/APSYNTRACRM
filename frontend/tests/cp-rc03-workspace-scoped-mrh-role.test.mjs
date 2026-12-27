@@ -57,11 +57,12 @@ test('UI fails closed for unknown workspace scope and permits only verified scop
  assert.match(client,/activeWorkspaceCount===null/);
  assert.match(client,/id==='material-request-hub'\|\|id==='toolbox-issues'/);
  assert.match(client,/id==='material-request-hub'&&!data\.workspaceScopedMrhAvailable/);
- assert.match(app,/const scopedAllowed=/);
- assert.match(app,/SCOPED_SIX_MODULE_IDS\.includes\(resourceId\)&&state\.userRoleData\.scopedSixAvailable===true/);
- assert.match(app,/const globalScopeBlocked=!scopedAllowed&&workspaceCount>1/);
- assert.match(app,/workspaceScopedMrhAvailable!==true/);
- assert.match(app,/cannot be changed from a single-workspace screen/);
+ assert.match(app,/case 'native-local-access':/);
+ assert.match(app,/case 'native-local-roles':/);
+ assert.match(app,/currentNativeRoleTabModule\(\)!==moduleId/);
+ assert.match(app,/currentNativeLocalRoleModule\(\)!==moduleId/);
+ assert.match(app,/await roleConfig\.adminVerified\(\)/);
+ assert.match(client,/workspaceScopedMrhAvailable/);
 });
 
 test('disposable acceptance covers two-workspace isolation, stale CAS, denials, board scope and audit',()=>{
