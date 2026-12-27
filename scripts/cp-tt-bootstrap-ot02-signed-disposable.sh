@@ -35,15 +35,6 @@ print(s)
 PY
 docker cp "/tmp/$ID-fixture.sql" "$DB:/tmp/ot-fixture.sql"; rm -f "/tmp/$ID-fixture.sql"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/ot-fixture.sql
-# Install the actual automatic clock-out project/worker prerequisites before
-# the later stored-threshold and OT-start patches are replayed.
-for migration in \
- supabase/migrations/20261119200735_cp_tt_auto_clockout_01_conditional_session_expiration.sql \
- supabase/migrations/20261119203503_cp_tt_auto_clockout_01_snapshot_overtime_cutoff.sql \
- supabase/migrations/20261119203633_cp_tt_auto_clockout_01_snapshot_overtime_cutoff_fix.sql \
- supabase/migrations/20261119204157_cp_tt_auto_clockout_01_grace_overtime_boundary.sql; do
- docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f "/repo/$migration"
-done
 for migration in \
  sql/cp-tt-ot01-staged-bootstrap-approval.sql \
  supabase/migrations/20261123160000_cp_tt_manual_ot_01_manual_submission_and_scoped_review.sql \
@@ -108,11 +99,23 @@ SET apsyntra.test_disposable='on';
 \i /repo/supabase/migrations/20261207120000_cp_tt_late_policy_01.sql
 \i /repo/supabase/migrations/20261208000000_cp_tt_late_policy_02_stored_threshold.sql
 \i /repo/supabase/migrations/20261208010000_cp_tt_late_policy_03_ot_after_shift.sql
-\i /repo/supabase/migrations/20261208020000_cp_tt_late_policy_04_ot_start.sql
 SQL
 docker cp "/tmp/$ID-duration-ot-apply.sql" "$DB:/tmp/duration-ot-apply.sql"
 rm -f "/tmp/$ID-duration-ot-apply.sql"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/duration-ot-apply.sql
+# Replace the fixture-only projection stub with the exact production function
+# body before applying the late-policy-04 credited-duration patch.
+python3 - "$ROOT/supabase/migrations/20261119200735_cp_tt_auto_clockout_01_conditional_session_expiration.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE OR REPLACE FUNCTION private.tt_auto_clockout_project(')
+end=source.index('REVOKE ALL ON FUNCTION private.tt_auto_clockout_project',start)
+print(source[start:end])
+print("REVOKE ALL ON FUNCTION private.tt_auto_clockout_project(uuid,uuid,uuid,jsonb,bigint) FROM PUBLIC,anon,authenticated,service_role;")
+PY
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
+ -f /repo/supabase/migrations/20261208020000_cp_tt_late_policy_04_ot_start.sql
 echo CP_TT_DURATION_OT_STAGED_DDL_PASS
 # Install the actual production reconciler from the same isolation migration.
 # The real worker was extracted above and its production patches were replayed verbatim.
