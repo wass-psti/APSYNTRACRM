@@ -14,7 +14,9 @@ test('backend manages only existing central module and board role storage',()=>{
 test('bootstrap scope and identity changes cannot be bypassed in frontend',()=>{
  assert.match(app,/roleConfig\.bootstrapVerified\(\)/);
  assert.match(app,/await auth\.getVerifiedUser\(\)/);
- assert.match(app,/applyUserRoleChange/);
+ assert.doesNotMatch(app,/applyUserRoleChange/);
+ assert.match(app,/case 'native-local-access':/);
+ assert.match(app,/case 'native-local-roles':/);
  assert.match(app,/state\.roleVerified===true/);
  assert.match(app,/user-role-management/);
 });
