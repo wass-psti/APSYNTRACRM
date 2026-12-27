@@ -9,6 +9,7 @@ const app=readFileSync('frontend/app.js','utf8');
 const ui=readFileSync('frontend/role-configuration-ui.js','utf8');
 const css=readFileSync('frontend/role-configuration-experience.css','utf8');
 const userRoleCss=readFileSync('frontend/user-role-experience.css','utf8');
+const nativeAccessEditor=readFileSync('frontend/native-application-access-editor.js','utf8');
 const html=readFileSync('index.html','utf8');
 const smoke=readFileSync('scripts/pages-smoke.mjs','utf8');
 const data={
@@ -116,9 +117,9 @@ test('six tabs preserve server data and original action handlers, selection and 
  assert.match(app,/case 'native-local-access'/);
  assert.doesNotMatch(app,/planNativeApplicationBatch/);
  assert.match(app,/userRoleManager\.snapshot\(ctx\.workspace_id,[\s\S]*?includeScopedSix:true/);
- assert.match(app,/Saved & verified/);
- assert.match(app,/data-user-role-batch-app/);
- assert.match(app,/data-user-role-batch-app-role/);
+ assert.match(app,/nativeApplicationRoleAssignmentPersisted/);
+ assert.match(nativeAccessEditor,/name="member"/);
+ assert.match(nativeAccessEditor,/name="access"/);
  assert.doesNotMatch(app,/case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
  assert.match(app,/case 'native-local-access':/);
  assert.match(userRoleCss,/CP-ROLE-NATIVE-APPLICATION-ACCESS-01/);
