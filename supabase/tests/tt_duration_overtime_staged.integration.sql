@@ -250,7 +250,8 @@ DECLARE
  hr constant uuid:=current_setting('apsyntra.test_hr')::uuid;
  epoch constant uuid:='40000000-0000-4000-8000-000000000001';
  rec_id constant uuid:='40000000-0000-4000-8000-000000000002';
- case_name text; phase integer; started timestamptz; base timestamptz; extended timestamptz;
+ case_name text; started timestamptz; base timestamptz; extended timestamptz;
+ approved_minutes integer; worker_minutes integer; active_found boolean;
  now_at timestamptz; d date; expected timestamptz; req_id uuid; state jsonb; actual jsonb;
  out_at timestamptz; result jsonb; session_status text; current_cutoff timestamptz; req_status text;
  rev bigint; audit_count integer; source text; expected_reason text; approved_at timestamptz;
@@ -265,22 +266,62 @@ BEGIN
  FOREACH case_name IN ARRAY ARRAY['regular','pending','rejected','withdrawn','approved-active',
   'approved-due','prefiled-manual','late','stale-epoch','historical','corrected'] LOOP
   BEGIN
-   started:=now_at-CASE WHEN case_name='approved-active' THEN INTERVAL '10 hours 30 minutes'
-      WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
+   approved_minutes:=180;
+   IF case_name IN ('approved-active','late') THEN
+    -- Relative clock-in alone does not determine the active OT window:
+    -- the PHT shift anchors can make a 180-minute extension already due,
+    -- or leave the regular threshold in the future. Select a genuine
+    -- active window before inserting any fixture or invoking the worker.
+    -- Prefer the original 180-minute entitlement and stay within 11 hours.
+    active_found:=false;
+    <<active_window>>
+    FOR candidate_minutes IN 180..660 BY 30 LOOP
+     FOR candidate_age IN 555..1080 BY 15 LOOP
+      started:=now_at-pg_catalog.make_interval(mins=>candidate_age);
+      base:=private.tt_auto_clockout_threshold(started);
+      IF pg_catalog.to_regprocedure(
+        'private.tt_late_aware_threshold(uuid,uuid,timestamptz,timestamptz)') IS NOT NULL THEN
+       base:=private.tt_late_aware_threshold(ws,emp,started,base);
+      END IF;
+      IF base>now_at-INTERVAL '5 minutes' THEN CONTINUE; END IF;
+      -- The newer shift-pay policy subtracts the unpaid break from
+      -- worker minutes on requests of at least four hours.
+      worker_minutes:=candidate_minutes;
+      IF pg_catalog.to_regprocedure('private.tt_ot_paid_minutes(integer)') IS NOT NULL THEN
+       worker_minutes:=private.tt_ot_paid_minutes(candidate_minutes);
+      END IF;
+      IF pg_catalog.to_regprocedure(
+        'private.tt_session_ot_cutoff(uuid,uuid,timestamptz,timestamptz,integer)') IS NOT NULL THEN
+       extended:=private.tt_session_ot_cutoff(ws,emp,started,base,worker_minutes);
+      ELSE
+       extended:=private.tt_duration_ot_cutoff(started,base,worker_minutes);
+      END IF;
+      IF extended>=now_at+INTERVAL '5 minutes' THEN
+       approved_minutes:=candidate_minutes;
+       active_found:=true;
+       EXIT active_window;
+      END IF;
+     END LOOP;
+    END LOOP active_window;
+    IF NOT active_found THEN
+     RAISE EXCEPTION 'Could not construct disposable active OT fixture (%) at %',case_name,now_at;
+    END IF;
+   ELSE
+    started:=now_at-CASE WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
       WHEN case_name='approved-due' THEN INTERVAL '22 hours'
       ELSE INTERVAL '17 hours' END;
-   base:=private.tt_auto_clockout_threshold(started);
-   -- Keep disposable expectations aligned with the current late-aware scheduler
-   -- threshold when the production late-policy migration is present.
-   IF pg_catalog.to_regprocedure(
-     'private.tt_late_aware_threshold(uuid,uuid,timestamptz,timestamptz)') IS NOT NULL THEN
-    base:=private.tt_late_aware_threshold(ws,emp,started,base);
-   END IF;
-   IF pg_catalog.to_regprocedure(
-     'private.tt_session_ot_cutoff(uuid,uuid,timestamptz,timestamptz,integer)') IS NOT NULL THEN
-    extended:=private.tt_session_ot_cutoff(ws,emp,started,base,180);
-   ELSE
-    extended:=private.tt_duration_ot_cutoff(started,base,180);
+    base:=private.tt_auto_clockout_threshold(started);
+    -- Keep disposable expectations aligned with the current late-aware scheduler.
+    IF pg_catalog.to_regprocedure(
+      'private.tt_late_aware_threshold(uuid,uuid,timestamptz,timestamptz)') IS NOT NULL THEN
+     base:=private.tt_late_aware_threshold(ws,emp,started,base);
+    END IF;
+    IF pg_catalog.to_regprocedure(
+      'private.tt_session_ot_cutoff(uuid,uuid,timestamptz,timestamptz,integer)') IS NOT NULL THEN
+     extended:=private.tt_session_ot_cutoff(ws,emp,started,base,approved_minutes);
+    ELSE
+     extended:=private.tt_duration_ot_cutoff(started,base,approved_minutes);
+    END IF;
    END IF;
    d:=(started AT TIME ZONE 'Asia/Manila')::date;
    source:=CASE WHEN case_name IN ('prefiled-manual','historical','corrected')
@@ -306,7 +347,7 @@ BEGIN
     INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,duration_minutes,
      reason,status,submitted_at,submitted_by,submission_source,ot_policy,decided_by,decided_at,
      attendance_record_id,attendance_clock_in_at)
-    VALUES(ws,emp,d,180,'Disposable scheduler test only',req_status,started-INTERVAL '2 minutes',
+    VALUES(ws,emp,d,approved_minutes,'Disposable scheduler test only',req_status,started-INTERVAL '2 minutes',
      emp,'employee','duration-v1',CASE WHEN req_status='Submitted' THEN NULL ELSE hr END,
      CASE WHEN req_status='Submitted' THEN NULL ELSE approved_at END,
      NULL,NULL)
@@ -331,6 +372,7 @@ BEGIN
     -- time; either active status is correct only on its corresponding side.
     IF out_at IS NOT NULL OR rev<>1 OR audit_count<>0 OR current_cutoff IS DISTINCT FROM extended
      OR (result->>'evaluatedAt') IS NULL OR (result->>'evaluatedAt')::timestamptz>=extended
+      OR (case_name IN ('approved-active','late') AND (result->>'evaluatedAt')::timestamptz<base)
      OR session_status IS DISTINCT FROM (CASE
        WHEN case_name='prefiled-manual' AND (result->>'evaluatedAt')::timestamptz<base THEN 'MONITORING'
        ELSE 'OVERTIME' END)
