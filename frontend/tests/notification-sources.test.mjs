@@ -407,3 +407,20 @@ test("overload classification neither retries stale conflicts nor treats permiss
     assert.equal(isTransientNotificationError(error),false);
   }
 });
+
+test("Chatroom mute suppresses only alert projection, not message unread state or other sources", async () => {
+  const f=fixture();
+  const original=f.api.rpc.bind(f.api);
+  for(const muteUntil of ["forever",new Date(Date.now()+60000).toISOString(),new Date(Date.now()-60000).toISOString(),null]){
+    const row={id:CONVERSATION_ID,displayName:"Operations Team",lastMessage:{sequence:9},lastMessageAt:AT,unreadCount:3,manualUnread:true,muteUntil};
+    f.api.rpc=async(name,args)=>name==="chatroom_list_conversations_v1"?{workspaceId:WORK_MANAGEMENT_WORKSPACE_ID,conversations:[row]}:original(name,args);
+    const result=await f.sources.loadAll({timeTrackerModel:{total:0,items:[]}});
+    const source=result.sources.find(x=>x.source==="chatroom");
+    const muted=muteUntil==="forever" || Date.parse(muteUntil)>Date.now();
+    assert.equal(source.unreadCount,muted?0:3);
+    assert.equal(source.nextMuteExpiryAt,muted&&muteUntil!=="forever"?Date.parse(muteUntil):undefined);
+    assert.equal(result.items.some(x=>x.source==="chatroom"),!muted);
+    assert.equal(row.unreadCount,3);
+    assert.equal(result.items.some(x=>x.source==="order-intake"),true);
+  }
+});
