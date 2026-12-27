@@ -110,10 +110,12 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $function$
 DECLARE v_session record;
 BEGIN
+ SELECT NULL::uuid AS workspace_id,NULL::uuid AS board_id,NULL::uuid AS employee_id
+ INTO v_session;
  IF NOT private.tt_auto_clockout_employee_eligible(v_session.workspace_id,v_session.board_id,v_session.employee_id) THEN
-  RETURN pg_catalog.jsonb_build_object('eligible',false);
+  RETURN pg_catalog.jsonb_build_object('processed',0,'failed',0,'busy',false,'suspended',true);
  END IF;
- RETURN pg_catalog.jsonb_build_object('eligible',true);
+ RETURN pg_catalog.jsonb_build_object('processed',0,'failed',0,'busy',false,'suspended',true);
 END;
 $function$;
 SQL
