@@ -378,13 +378,11 @@ async function main() {
   await pa
     .getByRole("textbox", { name: "Message text" })
     .fill("Original group file");
-  await pa
-    .locator('input[aria-label="Choose attachment file"]')
-    .setInputFiles({
-      name: "identity-original.txt",
-      mimeType: "text/plain",
-      buffer: ordinary,
-    });
+  await pa.locator('input[aria-label="Choose attachment file"]').setInputFiles({
+    name: "identity-original.txt",
+    mimeType: "text/plain",
+    buffer: ordinary,
+  });
   await pa.getByRole("button", { name: "Send message", exact: true }).click();
   const source = pb
     .locator(".chatroom-message-row")
@@ -470,21 +468,33 @@ async function main() {
     "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGMQSfkARAwQCgAj/gWhMUTZWQAAAABJRU5ErkJggg==",
     "base64",
   );
-  const reads = new Map([
-    [pa, 0],
-    [pb, 0],
-  ]);
-  for (const page of [pa, pb])
+  const reads = new Map();
+  const uploads = new Map();
+  const avatarResponses = new Map();
+  function trackAvatarReads(page) {
+    reads.set(page, 0);
+    uploads.set(page, 0);
+    avatarResponses.set(page, []);
+    const isAvatarGet = (req) =>
+      req.method() === "GET" &&
+      req.url().includes("/storage/v1/object/authenticated/chatroom-media/") &&
+      req.url().includes("/avatar/");
     page.on("request", (req) => {
+      if (isAvatarGet(req)) reads.set(page, reads.get(page) + 1);
       if (
-        req.method() === "GET" &&
-        req
-          .url()
-          .includes("/storage/v1/object/authenticated/chatroom-media/") &&
+        req.method() === "POST" &&
+        req.url().includes("/storage/v1/object/chatroom-media/") &&
         req.url().includes("/avatar/")
       )
-        reads.set(page, reads.get(page) + 1);
+        uploads.set(page, uploads.get(page) + 1);
     });
+    page.on("response", (response) => {
+      if (isAvatarGet(response.request()))
+        avatarResponses.get(page).push(response);
+    });
+  }
+  trackAvatarReads(pa);
+  trackAvatarReads(pb);
   await panel(pb)
     .getByLabel("Group profile photo", { exact: true })
     .setInputFiles({ name: "red.png", mimeType: "image/png", buffer: red });
@@ -504,15 +514,14 @@ async function main() {
     }, previousSrc);
     const src = await img.getAttribute("src");
     assert.ok(src.startsWith("blob:"));
-    const bytes = await page.evaluate(
-      async (src) =>
-        Array.from(new Uint8Array(await (await fetch(src)).arrayBuffer())),
-      src,
-    );
+    // Existing CSP permits image blob URLs, but not fetch(blob:).
+    // Inspect the exact authenticated response used to decode this image.
+    const response = avatarResponses.get(page).at(-1);
+    assert.ok(response?.ok());
     assert.deepEqual(
-      Buffer.from(bytes),
+      await response.body(),
       expected,
-      "rendered authenticated image bytes",
+      "authenticated image response bytes",
     );
     return src;
   }
@@ -547,6 +556,11 @@ async function main() {
     await rpcCount(pb, "chatroom_set_group_identity_v1"),
     beforeWrites + 2,
     "same photo generates zero additional mutation",
+  );
+  assert.equal(
+    uploads.get(pb),
+    1,
+    "same photo generates zero additional uploads",
   );
   const redMeta = (await getGroup(a)).groupAvatar;
   assert.equal(redMeta.sizeBytes, red.length);
@@ -595,11 +609,72 @@ async function main() {
     blue,
   );
   const signedAgain = await browser(await anotherSession(b), a.userId);
+  trackAvatarReads(signedAgain);
   await signedAgain
     .locator(".chatroom-conversation-row")
     .filter({ hasText: "Renamed group identity" })
     .click();
   await avatarBytes(signedAgain, blue);
+  // Delay the next avatar GET while navigating to a different conversation.
+  // A late authenticated response must not repopulate the direct header.
+  const directRow = signedAgain
+    .locator(".chatroom-conversation-row")
+    .filter({ hasNotText: "Renamed group identity" })
+    .first();
+  const groupRow = signedAgain
+    .locator(".chatroom-conversation-row")
+    .filter({ hasText: "Renamed group identity" });
+  await directRow.click();
+  await signedAgain
+    .locator(".chatroom-thread-person .chatroom-group-avatar-image")
+    .waitFor({ state: "hidden" });
+  let beginRead, releaseRead;
+  const startedRead = new Promise((resolve) => (beginRead = resolve));
+  const release = new Promise((resolve) => (releaseRead = resolve));
+  const routePattern =
+    /\/storage\/v1\/object\/authenticated\/chatroom-media\/.*\/avatar\//;
+  await signedAgain.route(
+    routePattern,
+    async (route) => {
+      beginRead();
+      await release;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await groupRow.click();
+  await Promise.race([
+    startedRead,
+    new Promise((_, reject) =>
+      setTimeout(
+        () => reject(new Error("Avatar request did not begin")),
+        10000,
+      ),
+    ),
+  ]);
+  await directRow.click();
+  const late = signedAgain.waitForResponse((response) =>
+    routePattern.test(response.url()),
+  );
+  releaseRead();
+  await (await late).finished();
+  await signedAgain.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  assert.equal(
+    await signedAgain
+      .locator(".chatroom-thread-person .chatroom-group-avatar-image")
+      .count(),
+    0,
+    "late group response never appears in direct conversation",
+  );
+  await groupRow.click();
+  await avatarBytes(signedAgain, blue);
+  console.log("CP_CHATROOM_M12_RAPID_NAVIGATION_PASS");
+
   // Draft persistence across peer changes: an unsubmitted name survives a peer rename.
   await panel(pb)
     .getByRole("textbox", { name: "Group name" })

@@ -32,7 +32,7 @@ export function GroupIdentityPanel({
   title,
   identity,
   previewError,
-  previewUrl,
+  previewBlob,
   onRetryPreview,
   onSaved,
   onConflict,
@@ -44,7 +44,7 @@ export function GroupIdentityPanel({
   title: string;
   identity: GroupIdentity;
   previewError: boolean;
-  previewUrl: string;
+  previewBlob: Blob | null;
   onRetryPreview: () => void;
   onSaved: (result: GroupIdentityResult) => void;
   onConflict: () => void;
@@ -107,14 +107,11 @@ export function GroupIdentityPanel({
     try {
       if (
         action.kind === "avatar" &&
-        previewUrl &&
+        previewBlob &&
         identity.avatar?.contentType === action.file.type &&
         identity.avatar.sizeBytes === action.file.size
       ) {
-        const current = await fetch(previewUrl)
-          .then((response) => response.blob())
-          .catch(() => null);
-        if (current && (await sameBytes(current, action.file))) {
+        if (await sameBytes(previewBlob, action.file)) {
           discardPending();
           if (active.current) {
             setFile(null);

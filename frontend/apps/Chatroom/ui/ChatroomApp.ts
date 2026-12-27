@@ -3008,7 +3008,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   title: selectedTitle,
                   identity: selectedConversation.groupIdentity,
                   previewError: groupAvatar.error,
-                  previewUrl: groupAvatar.url,
+                  previewBlob: groupAvatar.blob,
                   onRetryPreview: groupAvatar.retry,
                   onSaved: applyGroupIdentity,
                   onConflict: () => void refreshConversations(),

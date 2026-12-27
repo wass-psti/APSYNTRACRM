@@ -19,9 +19,11 @@ export function useGroupAvatar(
     path: string;
     actor: string;
     url: string;
+    blob: Blob | null;
     error: boolean;
   } | null>(null);
   useEffect(() => {
+    setPreview(null);
     if (
       !auth ||
       !actor ||
@@ -35,15 +37,15 @@ export function useGroupAvatar(
       return;
     let alive = true;
     let url = "";
-    setPreview(null);
     void downloadChatroomAvatar(auth, avatar, workspace, conversation)
       .then((blob) => {
         if (!alive || auth.userId !== actor || !auth.isSignedIn) return;
         url = URL.createObjectURL(blob);
-        setPreview({ path, actor, url, error: false });
+        setPreview({ path, actor, url, blob, error: false });
       })
       .catch(() => {
-        if (alive) setPreview({ path, actor, url: "", error: true });
+        if (alive)
+          setPreview({ path, actor, url: "", blob: null, error: true });
       });
     return () => {
       alive = false;
@@ -54,6 +56,7 @@ export function useGroupAvatar(
     preview?.path === path && preview.actor === actor ? preview : null;
   return {
     url: current?.url ?? "",
+    blob: current?.blob ?? null,
     error: current?.error ?? false,
     retry: () => setRetry((value) => value + 1),
   };
