@@ -27,6 +27,12 @@ import {
   type ChatroomApi,
 } from "./protocol.ts";
 
+import {
+  assertGroupAvatarScope,
+  parseGroupIdentity,
+  type GroupIdentity,
+} from "./group-identity-contract.ts";
+
 export interface ChatroomRealtimePort {
   subscribePrivateTopic(
     topic: string,
@@ -81,6 +87,7 @@ export interface ChatroomConversation {
   archiveVersion?: number;
   preferences?: ConversationPreferences;
   discoverySupported?: boolean;
+  groupIdentity?: GroupIdentity;
 }
 function participant(value: unknown): ChatroomParticipant {
   const row = record(value);
@@ -153,6 +160,9 @@ function conversation(value: unknown): ChatroomConversation {
   const participants = unique(items(row.participants).map(participant));
   const managementVersion = row.managementVersion === 1 ? 1 : 0;
   const lastMessage = row.lastMessage == null ? null : message(row.lastMessage);
+  const groupIdentity = parseGroupIdentity(row);
+  if (groupIdentity && row.kind !== "group")
+    throw new Error("Invalid direct group identity.");
   if (
     (row.kind === "direct" && participants.length !== 2) ||
     (row.kind === "group" && participants.length < (managementVersion ? 2 : 3))
@@ -190,6 +200,7 @@ function conversation(value: unknown): ChatroomConversation {
       ? { preferences: parsePreferences(row) }
       : {}),
     ...(row.discoverySupported === true ? { discoverySupported: true } : {}),
+    ...(groupIdentity ? { groupIdentity } : {}),
     unreadCount: count(row.unreadCount),
     createdAt: timestamp(row.createdAt),
   };
@@ -205,7 +216,9 @@ export async function loadChatroomConversations(
     workspaceId,
   );
   const conversations = unique(items(result.conversations).map(conversation));
-  for (const c of conversations)
+  for (const c of conversations) {
+    if (c.groupIdentity?.avatar)
+      assertGroupAvatarScope(c.groupIdentity.avatar, workspaceId, c.id);
     if (c.lastMessage?.media)
       assertMediaScope(
         c.lastMessage.media,
@@ -213,6 +226,7 @@ export async function loadChatroomConversations(
         c.id,
         c.lastMessage.senderId,
       );
+  }
   return conversations;
 }
 export async function loadChatroomMessages(

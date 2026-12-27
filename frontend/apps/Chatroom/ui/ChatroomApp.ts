@@ -22,6 +22,9 @@ import {
 import { DiscoveryPanel } from "./discovery-panel.ts";
 import { setPin } from "./message-discovery.ts";
 import { ThreadSearch } from "./thread-search.ts";
+import { GroupIdentityPanel } from "./group-identity-panel.ts";
+import { useGroupAvatar } from "./use-group-avatar.ts";
+import type { GroupIdentityResult } from "./group-identity-contract.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
 import { ForwardDialog } from "./forward-dialog.ts";
 import { ReactionControls } from "./reaction-ui.ts";
@@ -242,7 +245,15 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   );
 }
 
-function Avatar({ name, large = false }: { name: string; large?: boolean }) {
+function Avatar({
+  name,
+  large = false,
+  imageUrl = "",
+}: {
+  name: string;
+  large?: boolean;
+  imageUrl?: string;
+}) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -260,6 +271,17 @@ function Avatar({ name, large = false }: { name: string; large?: boolean }) {
       "aria-hidden": true,
     },
     initials || "?",
+    imageUrl
+      ? h("img", {
+          key: imageUrl,
+          className: "chatroom-group-avatar-image",
+          src: imageUrl,
+          alt: "",
+          onError: (event) => {
+            event.currentTarget.hidden = true;
+          },
+        })
+      : null,
   );
 }
 
@@ -343,6 +365,7 @@ function ConversationRow({
   active,
   mentionCount,
   now,
+  avatarUrl,
   onSelect,
 }: {
   conversation: ChatroomConversation;
@@ -350,6 +373,7 @@ function ConversationRow({
   active: boolean;
   mentionCount: number;
   now: number;
+  avatarUrl?: string;
   onSelect: () => void;
 }) {
   const preview = conversation.lastMessage?.body || "No messages yet";
@@ -368,7 +392,7 @@ function ConversationRow({
       onClick: onSelect,
       "aria-pressed": active,
     },
-    h(Avatar, { name: title }),
+    h(Avatar, { name: title, imageUrl: avatarUrl }),
     h(
       "span",
       { className: "chatroom-conversation-copy" },
@@ -944,7 +968,24 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       try {
         const result = await loadChatroomConversations(api, workspaceId);
         if (request !== conversationRead.current) return;
-        setConversations(result);
+        setConversations((previous) => {
+          const byId = new Map(previous.map((item) => [item.id, item]));
+          return result.map((row) => {
+            const prior = byId.get(row.id);
+            if (
+              prior?.groupIdentity &&
+              row.groupIdentity &&
+              prior.groupIdentity.version > row.groupIdentity.version
+            )
+              return {
+                ...row,
+                title: prior.title,
+                displayName: prior.displayName,
+                groupIdentity: prior.groupIdentity,
+              };
+            return row;
+          });
+        });
         const targets = [...mentionInvalidations.current];
         mentionInvalidations.current.clear();
         void refreshMentions(
@@ -1099,6 +1140,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             window.dispatchEvent(
               new CustomEvent("apsyntra:notifications:refresh-data"),
             );
+          return;
+        }
+        if (payload.kind === "identity") {
+          // Group metadata only: no history, receipt or mention refresh.
+          void refreshConversations();
           return;
         }
         if (payload.kind === "pin") {
@@ -1332,6 +1378,29 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       ) ?? null,
     [conversations, selectedConversationId],
   );
+
+  const groupAvatar = useGroupAvatar(
+    auth,
+    workspaceId,
+    selectedConversationId ?? "",
+    selectedConversation?.groupIdentity?.avatar ?? null,
+  );
+  const applyGroupIdentity = useCallback((result: GroupIdentityResult) => {
+    setConversations((rows) =>
+      rows.map((row) =>
+        row.id === result.conversationId &&
+        row.groupIdentity &&
+        row.groupIdentity.version <= result.identity.version
+          ? {
+              ...row,
+              groupIdentity: result.identity,
+              title: result.title,
+              displayName: result.title,
+            }
+          : row,
+      ),
+    );
+  }, []);
 
   const replySource = useMemo(
     () =>
@@ -2039,6 +2108,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           conversation,
           currentUserId: userId,
           active: conversation.id === selectedConversationId,
+          avatarUrl:
+            conversation.id === selectedConversationId ? groupAvatar.url : "",
           mentionCount: mentionInbox.rows[conversation.id]?.length ?? 0,
           now: preferenceClock,
           onSelect: () => selectConversation(conversation.id),
@@ -2093,6 +2164,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       filteredConversations,
       userId,
       selectedConversationId,
+      groupAvatar.url,
       mentionInbox.rows,
       selectConversation,
       archiveBusy,
@@ -2420,7 +2492,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               h(
                 "div",
                 { className: "chatroom-thread-person" },
-                h(Avatar, { name: selectedTitle, large: true }),
+                h(Avatar, {
+                  name: selectedTitle,
+                  large: true,
+                  imageUrl: groupAvatar.url,
+                }),
                 h(
                   "div",
                   { className: "chatroom-thread-person-copy" },
@@ -2906,7 +2982,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           h(
             "div",
             { className: "chatroom-details-content" },
-            h(Avatar, { name: selectedTitle, large: true }),
+            h(Avatar, {
+              name: selectedTitle,
+              large: true,
+              imageUrl: groupAvatar.url,
+            }),
             h("h3", null, selectedTitle),
             h(
               "p",
@@ -2915,6 +2995,25 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 ? "Group conversation"
                 : "Private conversation",
             ),
+            selectedConversation.kind === "group" &&
+              selectedConversation.groupIdentity &&
+              api &&
+              auth
+              ? h(GroupIdentityPanel, {
+                  key: selectedConversation.id,
+                  api,
+                  auth,
+                  workspace: workspaceId,
+                  conversation: selectedConversation.id,
+                  title: selectedTitle,
+                  identity: selectedConversation.groupIdentity,
+                  previewError: groupAvatar.error,
+                  previewBlob: groupAvatar.blob,
+                  onRetryPreview: groupAvatar.retry,
+                  onSaved: applyGroupIdentity,
+                  onConflict: () => void refreshConversations(),
+                })
+              : null,
             h(
               "h4",
               null,

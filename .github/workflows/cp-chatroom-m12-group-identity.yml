@@ -1,0 +1,141 @@
+name: CP Chatroom M12 group identity
+on:
+  pull_request:
+    paths:
+      - "frontend/apps/Chatroom/ui/**"
+      - "frontend/platform-sync.js"
+      - "frontend/chatroom-host.js"
+      - "frontend/tests/chatroom-group-identity.test.mjs"
+      - "scripts/cp-chatroom-m12-group-identity-browser.mjs"
+      - "sql/tests/cp-chatroom-m12-group-identity-acceptance.sql"
+      - "supabase/migrations/*chatroom*.sql"
+      - "supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql"
+      - ".github/workflows/cp-chatroom-m12-group-identity.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  persistence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: chatroom_identity_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: chatroom_identity_disposable
+      PGPASSWORD: disposable_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Replay M1–M8 and exact M9 discovery foundation
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-chatroom-01b-setup.sql \
+            -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql \
+            -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql \
+            -f supabase/migrations/20261207160000_cp_chatroom_01d_batch_participants.sql \
+            -f sql/tests/cp-chatroom-01e-storage-setup.sql \
+            -f supabase/migrations/20261207170000_cp_chatroom_01e_media.sql \
+            -f supabase/migrations/20261226072538_cp_chatroom_02a_mentions.sql \
+            -f supabase/migrations/20261226072601_cp_chatroom_messenger_parity_01b_replies.sql \
+            -f supabase/migrations/20261226085210_cp_chatroom_messenger_parity_01c_reactions.sql \
+            -f supabase/migrations/20261226095046_cp_chatroom_messenger_parity_01d_forwarding.sql \
+            -f supabase/migrations/20261226153037_cp_chatroom_messenger_parity_01e_archive.sql \
+            -f supabase/migrations/20261227075245_cp_chatroom_messenger_parity_01fg_preferences.sql
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261227085617_cp_chatroom_messenger_parity_01hi_discovery.sql
+      - name: Verify exact inactive candidate and signed SQL contracts
+        run: |
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql | cut -d' ' -f1)" = 691bdf018913dfd49eef4d21d2ccde0367ec9a7ca74be77aaf9c50686b1a9476
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql -f sql/tests/cp-chatroom-m12-group-identity-acceptance.sql
+  typed-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --experimental-strip-types --test frontend/tests/chatroom-group-identity.test.mjs frontend/tests/platform-sync.test.mjs
+  signed-identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: "2.121.0"
+      - name: Prepare locked application assets
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:chatroom-react
+          npm run typecheck
+          npx playwright install --with-deps chromium
+      - name: Initialize isolated Auth, PostgREST and Realtime
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/cp-chatroom-m12-signed"
+          mkdir -p "$workdir"
+          cd "$workdir"
+          supabase init
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("supabase/config.toml")
+          text=p.read_text()
+          text,count=re.subn(r"(?m)^enable_confirmations\s*=\s*true\s*$","enable_confirmations = false",text)
+          p.write_text(text)
+          PY
+          echo "SUPABASE_WORKDIR=$workdir" >> "$GITHUB_ENV"
+          supabase start --exclude functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/chatroom-m12-start.log" 2>&1
+          supabase status -o env > "$RUNNER_TEMP/chatroom-m12.env"
+          set -a
+          source "$RUNNER_TEMP/chatroom-m12.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          test -n "$PUBLISHABLE_KEY"
+          echo "::add-mask::$PUBLISHABLE_KEY"
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+      - name: Replay baseline and activate exact identity candidate in disposable stack only
+        run: |
+          set -euo pipefail
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql | cut -d' ' -f1)" = 691bdf018913dfd49eef4d21d2ccde0367ec9a7ca74be77aaf9c50686b1a9476
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          test -n "$db"
+          docker exec "$db" psql -X -U supabase_admin -d postgres -Atqc "SELECT current_user, rolsuper FROM pg_roles WHERE rolname=current_user" | grep -Fx 'supabase_admin|t'
+          for f in sql/tests/cp-chatroom-01g-signed-fixture.sql supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql supabase/migrations/20261207150000_cp_chatroom_01c_management.sql supabase/migrations/20261207160000_cp_chatroom_01d_batch_participants.sql supabase/migrations/20261207170000_cp_chatroom_01e_media.sql supabase/migrations/20261226072538_cp_chatroom_02a_mentions.sql supabase/migrations/20261226072601_cp_chatroom_messenger_parity_01b_replies.sql supabase/migrations/20261226085210_cp_chatroom_messenger_parity_01c_reactions.sql supabase/migrations/20261226095046_cp_chatroom_messenger_parity_01d_forwarding.sql supabase/migrations/20261226153037_cp_chatroom_messenger_parity_01e_archive.sql supabase/migrations/20261227075245_cp_chatroom_messenger_parity_01fg_preferences.sql; do
+            docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$f"
+          done
+          docker exec "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;"
+          for f in supabase/migrations/20261227085617_cp_chatroom_messenger_parity_01hi_discovery.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql; do
+            docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$f"
+          done
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Actual signed member name and avatar persistence, bytes and responsive layouts
+        run: node scripts/cp-chatroom-m12-group-identity-browser.mjs
+      - name: Stop disposable stack
+        if: always() && env.SUPABASE_WORKDIR != ''
+        run: supabase stop --no-backup --workdir "$SUPABASE_WORKDIR"
