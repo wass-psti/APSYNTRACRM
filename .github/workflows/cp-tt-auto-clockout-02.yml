@@ -11,8 +11,12 @@ on:
       - ".github/workflows/cp-tt-auto-clockout-02.yml"
       - "supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql"
       - "sql/tests/cp-tt-auto-clockout-allowlist-disposable-*.sql"
+      - "supabase/migrations/20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql"
+      - "sql/tests/cp-tt-auto-clockout-all-accounts-disposable-*.sql"
       - "supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql"
       - "sql/tests/cp-tt-auto-clockout-allowlist-disposable-*.sql"
+      - "supabase/migrations/20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql"
+      - "sql/tests/cp-tt-auto-clockout-all-accounts-disposable-*.sql"
   push:
     branches: [main]
     paths:
@@ -132,6 +136,15 @@ jobs:
         run: |
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-auto-clockout-allowlist-disposable-acceptance.sql
+      - name: Restore automatic clock-out for every eligible account (twice, idempotent)
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql
+      - name: Verify every eligible account is enrolled again and history is untouched
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-auto-clockout-all-accounts-disposable-acceptance.sql
 
 # Cancel superseded pull request runs; pushes to main are never cancelled.
 concurrency:

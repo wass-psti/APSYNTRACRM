@@ -4214,6 +4214,20 @@
       "file": "20261227210000_workspace_people_overview.sql",
       "bytes": 3242,
       "sha256": "956800dbebe5e274181e8a57f1fbaf9b14705a1cb7ee856bbb068a3032f71513"
+    },
+    {
+      "version": "20261227210001",
+      "name": "cp_tt_auto_clockout_all_accounts_restore",
+      "file": "20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql",
+      "bytes": 5184,
+      "sha256": "ec4197dff5cc3f13c20696b589c2abe355dd314df465a739722b2fa425ae10c3"
+    },
+    {
+      "version": "20261227210100",
+      "name": "cp_tt_shift_cap_enforcement",
+      "file": "20261227210100_cp_tt_shift_cap_enforcement.sql",
+      "bytes": 18381,
+      "sha256": "60ba675de4a52e39556444fa70c42506a616c9ad6f4c6ee2e3d6d89356f32dd3"
     }
   ],
   "applied_only": [

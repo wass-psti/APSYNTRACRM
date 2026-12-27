@@ -11,7 +11,7 @@ import { TT_LOCATIONS } from "../../../../time-tracker-policy.js";
 import { formatTimeTrackerAdminWallDateTime, formatTimeTrackerDateTime } from "../../../../time-tracker-time-format.js";
 
 const statuses = locations(["Active", "Completed"]);
-const durationModes = [{ value: "auto", label: "Calculate from corrected timestamps" }, { value: "manual", label: "Set manual credited duration" }];
+const durationModes = [{ value: "auto", label: "Calculate from timestamps (shift policy)" }, { value: "manual", label: "Set manual credited duration" }];
 function dateFields(label, prefix, timestamp, required = false) {
   const local = timeTrackerAdminDateTimeLocal(timestamp);
   return h(Fragment, null,
@@ -66,7 +66,7 @@ export function StandardAttendanceEditor({ editor, directory, departments, busy,
   const locationField = selectField("Work location", "location", locationItems, bulk ? "" : record?.clockIn?.location || "", { bulk });
   const durationFields = grid(selectField("Duration calculation", "durationMode", durationModes, bulk ? "" : durationMode, { bulk }), inputField("Working duration (HH:MM:SS)", "durationHours", bulk ? "" : hours, { placeholder: bulk ? "Leave unchanged" : "00:00:00" }));
   const clockPanel = (kind, label, prefix, value) => h("section", { className: "tt-admin-field-section tt-edit-record-clock" }, h("h4", null, label), grid(dateFields(label, prefix, value)), h(GpsFields, { record, kind, reference: true }));
-  const note = "Automatic duration applies the existing Philippine Time unpaid-break policy. Manual duration is an explicit administrative override.";
+  const note = "Automatic duration follows the shift policy: paid from the paid start (Standard 6, 7 or 8 AM, or clock-in), never past the regular shift (9 paid hours, lunch excluded) plus approved OT. Manual duration is an explicit administrative override.";
   if (!bulk) {
     const timestamp = record?.clockIn?.timestamp;
     const dateLabel = Number.isFinite(Date.parse(timestamp || "")) ? new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" }).format(new Date(timestamp)) : "Date unavailable";
