@@ -15,11 +15,10 @@ test('engineering controls require both explicit opt-in and server-verified boot
 });
 test('shared ordinary UI hides diagnostics; actionable bulk flow still probes on demand',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/function sidebar\(\)\{\s*const engineeringUi=showEngineeringDiagnostics\(location.search,state.roleVerified===true\)/);
+ // CP-SHELL-06: engineering links moved into the Manage workspace menu, still behind verified bootstrap.
+ assert.match(app,/function manageWorkspaceItems\(\)\{\s*const engineeringUi=showEngineeringDiagnostics\(location.search,state.roleVerified===true\)/);
  assert.match(app,/function boardPage\(\)\{\s*const engineeringUi=showEngineeringDiagnostics\(location.search,state.roleVerified===true\)/);
- assert.match(app,/engineeringUi\?sidebarNav\('#\/foundation'/);
- assert.match(app,/engineeringUi\?sidebarNav\('#\/security'/);
- assert.match(app,/engineeringUi\?sidebarNav\('#\/acceptance'/);
+ assert.match(app,/\.\.\.\(engineeringUi\?\[[\s\S]*?href:'#\/foundation'[\s\S]*?href:'#\/security'[\s\S]*?href:'#\/acceptance'[\s\S]*?\]:\[\]\)/);
  assert.match(app,/engineeringUi&&state.edit&&canBulkEditBoard\(b\)/);
  assert.match(app,/engineeringUi\?row01AcceptancePanel\(b\):''/);
  assert.match(app,/case 'bulk-actions':\{[\s\S]*?await ensureSignedBulkReady\(board\)/);
