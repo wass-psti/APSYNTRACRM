@@ -1,6 +1,10 @@
 -- CP-TT-AUTO-CLOCKOUT-ACCOUNT-ALLOWLIST-01
 -- Synthetic identities and scheduler metadata for disposable PostgreSQL 17 only.
 \set ON_ERROR_STOP on
+CREATE TABLE IF NOT EXISTS auth.users(
+ id uuid PRIMARY KEY,
+ email text NOT NULL UNIQUE
+);
 INSERT INTO auth.users(id,email)
 VALUES
  ('21000000-0000-4000-8000-000000000001','lmsenagan@watchdogautomation.com.ph'),
