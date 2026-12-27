@@ -143,7 +143,7 @@ echo CP_TT_DURATION_OT_STAGED_DDL_PASS
 # Install the disposable GPS raw-write fixture beneath the real signed
 # attendance RPC wrapper. The wrapper, JWT/session checks and audit are real;
 # only the lower-level state engine is isolated test storage.
-docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
 CREATE TABLE IF NOT EXISTS public.tt_test_attendance_source(
  employee_id uuid PRIMARY KEY,record jsonb NOT NULL,revision bigint NOT NULL
 );
