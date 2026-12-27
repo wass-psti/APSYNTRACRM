@@ -37,6 +37,24 @@ $function$;
 REVOKE ALL ON FUNCTION private.tt_auto_clockout_account_allowed(uuid)
   FROM PUBLIC,anon,authenticated,service_role;
 
+-- Enforce the account predicate at the actual worker boundary as well.
+-- This patches only the scheduler worker; shared OT eligibility remains unchanged.
+DO $worker_patch$
+DECLARE
+  source text;
+  target text;
+  replacement text;
+BEGIN
+  source:=pg_catalog.pg_get_functiondef('private.tt_process_auto_clockouts()'::regprocedure);
+  target:='IF NOT private.tt_auto_clockout_employee_eligible(v_session.workspace_id,v_session.board_id,v_session.employee_id) THEN';
+  replacement:='IF NOT private.tt_auto_clockout_account_allowed(v_session.employee_id) OR NOT private.tt_auto_clockout_employee_eligible(v_session.workspace_id,v_session.board_id,v_session.employee_id) THEN';
+  IF pg_catalog.strpos(source,target)=0 THEN
+    RAISE EXCEPTION 'Automatic clock-out worker eligibility baseline differs; inspect before patching';
+  END IF;
+  EXECUTE pg_catalog.replace(source,target,replacement);
+END;
+$worker_patch$;
+
 CREATE OR REPLACE FUNCTION private.tt_auto_clockout_account_allowlist_guard()
 RETURNS trigger
 LANGUAGE plpgsql
