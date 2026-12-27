@@ -20,6 +20,8 @@ import {
   type ConversationPreferenceAction,
 } from "./conversation-preferences.ts";
 import { DiscoveryPanel } from "./discovery-panel.ts";
+import { CustomizationPanel } from "./chat-customization-ui.ts";
+import { useChatCustomization } from "./use-chat-customization.ts";
 import { setPin } from "./message-discovery.ts";
 import { ThreadSearch } from "./thread-search.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
@@ -27,7 +29,7 @@ import { ForwardDialog } from "./forward-dialog.ts";
 import { ReactionControls } from "./reaction-ui.ts";
 import { preserveNewerReactions } from "./reaction-service.ts";
 import { useReactionSync } from "./use-reaction-sync.ts";
-import type { ReactionKind } from "./reaction-contract.ts";
+import { REACTIONS, type ReactionKind } from "./reaction-contract.ts";
 import { ReplyDraft, ReplyQuote } from "./reply-ui.ts";
 import type { ChatroomReply } from "./reply-contract.ts";
 import {
@@ -438,9 +440,13 @@ function MessageBubble({
   replyDisabled,
   userId,
   onReaction,
+  nickname,
+  reactionShortcuts,
   media,
 }: {
   message: ChatroomMessage;
+  nickname?: string;
+  reactionShortcuts?: ReactionKind[];
   outgoing: boolean;
   group: boolean;
   mentionTarget: boolean;
@@ -477,7 +483,7 @@ function MessageBubble({
         ? h(
             "span",
             { className: "chatroom-message-sender" },
-            message.senderName,
+            nickname ? nickname+" · "+message.senderName : message.senderName,
           )
         : null,
       message.forwarded && !message.deletedAt
@@ -505,6 +511,7 @@ function MessageBubble({
             state: message.reactionState,
             userId,
             onChange: onReaction,
+            shortcuts: reactionShortcuts,
           })
         : null,
       h(
@@ -668,6 +675,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null);
+  const customization = useChatCustomization(api,workspaceId,userId,
+    conversations.some(row=>row.id===selectedConversationId && row.discoverySupported)?selectedConversationId:null);
+  const customizationRef=useRef(customization);
+  customizationRef.current=customization;
   const [messages, setMessages] = useState<ChatroomMessage[]>([]);
   const [messagesStatus, setMessagesStatus] = useState<LoadStatus>("idle");
   const [messagesError, setMessagesError] = useState("");
@@ -1101,6 +1112,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             );
           return;
         }
+        if (payload.kind === "customization") {
+          customizationRef.current.invalidate(conversationId);
+          return;
+        }
         if (payload.kind === "pin") {
           if (selectedConversationRef.current === conversationId)
             setPinRevision((n) => n + 1);
@@ -1126,6 +1141,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         workspaceId,
         onReconnect: () => {
           void refreshConversations(false, "all");
+          void customizationRef.current.refresh();
           if (selectedConversationRef.current) setPinRevision((n) => n + 1);
           if (selectedConversationRef.current)
             setMessageReload((current) => current + 1);
@@ -1611,7 +1627,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     }
   }
 
-  async function sendMessage() {
+  async function sendMessage(quickEmoji?: string) {
     if (
       !api ||
       !workspaceId ||
@@ -1624,7 +1640,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
 
     let prepared: ReturnType<typeof prepareMentionDraft>;
     try {
-      prepared = prepareMentionDraft(composer, draftMentions);
+      prepared = prepareMentionDraft(quickEmoji ?? composer, quickEmoji ? [] : draftMentions);
     } catch (error) {
       setSendError(errorMessage(error, "Invalid mention draft."));
       return;
@@ -2312,6 +2328,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   })
               : undefined,
           onJumpReply: jumpToReplySource,
+          nickname: customization.value?.nicknames[message.senderId],
+          reactionShortcuts: customization.value?.shortcuts,
           replyDisabled: replyControlsDisabled,
           userId,
           onReaction: (desired, expected) =>
@@ -2372,6 +2390,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     jumpToReplySource,
     replyControlsDisabled,
     reactionSync.change,
+    customization.value,
   ]);
   const threadContent = !isMessagingSection
     ? h(EmptyState, {
@@ -2425,6 +2444,9 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   "div",
                   { className: "chatroom-thread-person-copy" },
                   h("h2", null, selectedTitle),
+                  selectedConversation.kind==="direct" && customization.value?.nicknames[selectedConversation.participants.find(p=>p.id!==userId)?.id||""]
+                    ? h("p",{className:"chatroom-thread-nickname"},customization.value.nicknames[selectedConversation.participants.find(p=>p.id!==userId)?.id||""])
+                    : null,
                   h(
                     "p",
                     null,
@@ -2660,7 +2682,18 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   recording ||
                   Boolean(mediaDraft && pendingMessageRef.current?.media),
               }),
-              h(
+              customization.value && !composer.trim() && !mediaDraft && !replyTarget && !sending && !recording
+                ? h("button",{
+                    type:"button",className:"chatroom-send-button chatroom-quick-emoji",
+                    "aria-label":"Send quick emoji",title:"Send quick emoji",
+                    onClick:()=>{
+                      const emoji=REACTIONS.find(r=>r.kind===customization.value?.quickEmoji)?.emoji;
+                      if(!emoji||sendInFlight.current)return;
+                      setComposer(emoji);
+                      void sendMessage(emoji);
+                    }
+                  },REACTIONS.find(r=>r.kind===customization.value?.quickEmoji)?.emoji)
+                : h(
                 "button",
                 {
                   type: "submit",
@@ -2878,7 +2911,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           )
         : null,
     ),
-    h("section", { className: "chatroom-thread" }, threadContent),
+    h("section", { className: "chatroom-thread", "data-chatroom-theme": customization.value?.theme ?? "default" }, threadContent),
     showDetails && selectedConversation
       ? h(
           "aside",
@@ -2932,6 +2965,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                     "span",
                     null,
                     participant.name,
+                    customization.value?.nicknames[participant.id] ? h("small",null,customization.value.nicknames[participant.id]) : null,
                     participant.id === userId ? h("small", null, "You") : null,
                   ),
                   selectedConversation.canManageMembers &&
@@ -2989,6 +3023,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   "Pinned messages",
                 )
               : null,
+            customization.value ? h(CustomizationPanel,{
+              key:selectedConversation.id,value:customization.value,participants:selectedConversation.participants,
+              busy:customization.busy,error:customization.error,save:customization.save,
+            }) : null,
             h(SharedMediaPanel, {
               key: selectedConversation.id,
               messages,
