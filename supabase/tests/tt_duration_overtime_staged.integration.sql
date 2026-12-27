@@ -269,6 +269,14 @@ BEGIN
       WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
       WHEN case_name='approved-due' THEN INTERVAL '22 hours'
       ELSE INTERVAL '17 hours' END;
+   -- CP-TT-SHIFT-CAP-01: a Standard clock-in 10.5 hours ago has a 6:00 PM shift end, so
+   -- after about 9:00 PM Philippine time the 3-hour OT would already be over and the worker
+   -- would (correctly) close the session. Flexible ends 9 paid hours after clock-in, which
+   -- keeps this case inside approved OT at any time of day. Rolled back with the case.
+   IF case_name='approved-active' AND pg_catalog.to_regclass('private.tt_late_policies') IS NOT NULL THEN
+    DELETE FROM private.tt_late_policies WHERE workspace_id=ws AND user_id=emp;
+    INSERT INTO private.tt_late_policies(workspace_id,user_id,rule,changed_by) VALUES(ws,emp,'flexible',hr);
+   END IF;
    base:=private.tt_auto_clockout_threshold(started);
    -- Keep disposable expectations aligned with the current late-aware scheduler
    -- threshold when the production late-policy migration is present.
