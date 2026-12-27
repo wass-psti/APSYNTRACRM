@@ -366,8 +366,8 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,selectDefaultUserRoleTarget,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole,moduleRoleChoices,moduleRoleSelectedChoice} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01';
-import {nativeAccessModuleOptions,nativeAccessSelectableModuleIds,hasSeparatedNativeAccess,nativeRoleModuleForApplication} from './native-access-policy.js?v=cp-native-access-split-02d';
+import {crmPlatformRoleChangeNeeded,UserRoleManagementClient,selectDefaultUserRoleTarget,APSYNTRA_CRM_PLATFORM_ROLES} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01';
+import {hasSeparatedNativeAccess,nativeRoleModuleForApplication} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName} from './workspace-relation-context.js?v=cp-inv-crm-01b4';
 
@@ -6320,27 +6320,9 @@ async function loadUserRoleManagement(){
  state.userRoleData=snapshot;
  if(state.systemAdminData?.workspaceId!==ctx.workspace_id||state.systemAdminData?.actorId!==ctx.user_id)
   state.systemAdminData=null;
- const batchIdentity=ctx.workspace_id+':'+ctx.user_id;
- if(state.userRoleBatchIdentity!==batchIdentity){
-  state.userRoleBatchSelected=[];
-  state.userRoleBatchResource='';
-  state.userRoleBatchRole='';
-  state.userRoleBatchModulesSelected=[];
-  state.userRoleApplicationSearch='';
-  state.userRoleBatchModuleRoles={};
-  state.userRoleNativeBatchResults=[];
-  state.userRoleBatchIdentity=batchIdentity;
- }
  state.userRoleError='';
  state.userRoleSelected=selectDefaultUserRoleTarget(
   state.userRoleData.users,state.context?.user_id,state.userRoleSelected);
- const validTargets=new Set(state.userRoleData.users.filter(user=>
-  !user.protected&&user.id!==state.context?.user_id).map(user=>user.id));
- state.userRoleBatchSelected=state.userRoleBatchSelected.filter(id=>validTargets.has(id));
- const selectable=new Set(nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData));
- const availableNativeModules=state.userRoleBatchModulesSelected.filter(id=>selectable.has(id));
- state.userRoleBatchModulesSelected=availableNativeModules;
-
 }
 async function loadSystemAdminManagement(){
  if(state.adminVerified!==true||!state.userRoleData||
