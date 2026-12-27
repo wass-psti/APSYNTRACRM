@@ -134,3 +134,8 @@ jobs:
           name: project-leads-crm-replay
           path: artifacts/
           if-no-files-found: ignore
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

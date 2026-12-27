@@ -116,3 +116,8 @@ jobs:
           test -d "$RUNNER_TEMP/board-import-parity" || exit 0
           cd "$RUNNER_TEMP/board-import-parity"
           supabase stop --no-backup
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

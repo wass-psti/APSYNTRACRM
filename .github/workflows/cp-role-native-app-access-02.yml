@@ -69,3 +69,8 @@ jobs:
         run: |
           npm run format:check
           npx prettier --check frontend/native-application-role-assignment.js frontend/tests/native-application-role-assignment.test.mjs docs/CP-ROLE-NATIVE-APP-ACCESS-02.md .github/workflows/cp-role-native-app-access-02.yml
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

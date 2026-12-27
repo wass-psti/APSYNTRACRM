@@ -130,3 +130,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d cp_tl_opt03_exact -f supabase/migrations/20261126044952_retire_apsyntra_timetracker_qa_account.sql
           psql -X -v ON_ERROR_STOP=1 -d cp_tl_opt03_exact -f sql/tests/cp-tl-opt-03-assert-exact.sql
           psql -X -v ON_ERROR_STOP=1 -d cp_tl_opt03_exact -f sql/tests/cp-tl-opt-03-assert-unrelated.sql
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

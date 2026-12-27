@@ -52,3 +52,8 @@ jobs:
           echo 'Hosted Chromium launch unavailable; retrying once with a fresh profile.'
           sleep 2
           CHROME_BIN="$BROWSER" node scripts/priority5-style-browser.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

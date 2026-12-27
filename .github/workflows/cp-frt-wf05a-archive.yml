@@ -126,3 +126,8 @@ jobs:
         run: bash scripts/cp-frt-wf05a-archive-disposable-acceptance.sh
       - name: Build production frontend
         run: npm run build
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

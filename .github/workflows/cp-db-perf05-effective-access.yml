@@ -23,3 +23,8 @@ jobs:
           node-version: '22'
       - name: Verify domain API and signed effective-access read contracts
         run: node --test frontend/tests/frontend.test.mjs frontend/tests/signed-effective-access.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

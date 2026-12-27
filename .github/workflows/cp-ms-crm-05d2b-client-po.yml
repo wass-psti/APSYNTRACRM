@@ -33,3 +33,8 @@ jobs:
           cmp sql/mrh-procurement-client-po-CANDIDATE-NOT-APPLIED.sql supabase/migrations/20261128154448_cp_ms_crm_05d2c_mrh_procurement_client_po.sql
           docker cp supabase/migrations/20261128154448_cp_ms_crm_05d2c_mrh_procurement_client_po.sql "$NAME:/tmp/mrh-client-po-candidate.sql"
           docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-procurement-client-po-compatibility.sql
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

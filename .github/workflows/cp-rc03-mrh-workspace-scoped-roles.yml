@@ -49,3 +49,8 @@ jobs:
         run: bash scripts/cp-rc03-mrh-role-disposable-acceptance.sh
       - name: Validate patch
         run: git diff --check
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -109,3 +109,8 @@ jobs:
         if: always()
         run: |
           for suffix in atomic tasks viewer pricing; do docker rm -f "ms-crm02-$suffix" >/dev/null 2>&1 || true; done
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

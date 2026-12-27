@@ -60,3 +60,8 @@ jobs:
         run: node scripts/cp-tl-pdf-description-capacity-browser.mjs
       - name: Verify complete 20,000-character PDF contents
         run: swift scripts/cp-tl-pdf-description-capacity-verify.swift /tmp/cp-tl-pdf-description-capacity
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

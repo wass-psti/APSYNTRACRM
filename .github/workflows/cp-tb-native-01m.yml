@@ -23,3 +23,8 @@ jobs:
         run: python3 -m py_compile scripts/talkbox-provider-evidence.py
       - name: Validate pagination, identifiers, media metadata, and fail-closed behavior
         run: python3 -m unittest discover -s scripts/tests -p 'test_talkbox_provider_evidence.py' -v
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

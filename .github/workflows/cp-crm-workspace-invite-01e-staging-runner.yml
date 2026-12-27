@@ -27,3 +27,8 @@ jobs:
           if env -u WS02D_STAGING_ANON_KEY -u WS02D_STAGING_INVITER_JWT -u WS02D_STAGING_RECIPIENT_JWT node scripts/cp-crm-workspace-invite-01e-staging.mjs preflight; then
             echo 'FAILED: preflight succeeded without signed accounts'; exit 1
           fi
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

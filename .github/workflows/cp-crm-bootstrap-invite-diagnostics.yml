@@ -24,3 +24,8 @@ jobs:
         run: node --test frontend/tests/cp-crm-bootstrap-invite-diagnostics.test.mjs frontend/tests/cp-crm-workspace-invite-ui-activation.test.mjs frontend/tests/ws11-invitation-management.test.mjs frontend/tests/main-workspace-owner-admin.test.mjs
       - name: Verify frontend build
         run: npm run build
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
