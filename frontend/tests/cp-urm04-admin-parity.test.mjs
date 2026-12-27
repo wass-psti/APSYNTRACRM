@@ -15,13 +15,13 @@ test('CRM Admin and designated bootstrap identity are independent verified check
  assert.deepEqual(calls,['apsyntra_role_is_admin','apsyntra_role_is_bootstrap']);
 });
 test('CRM role management uses Admin tier; bootstrap-only diagnostics retain identity check',()=>{
- assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
+ assert.doesNotMatch(app,/account-access-recovery|href="#\/native-application-access"/);
  assert.match(app,/roleConfig\.adminVerified\(\)/);
  assert.match(app,/teamsController\?\.mount\(root\.querySelector\('#teams-route-host'\)\)/);
  assert.match(app,/if\(state\.view==='user-role-management'\)/);
- assert.match(app,/if\(parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/native-application-access'/);
- assert.match(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
- assert.match(app,/applicationAccessOnly:true/);
+ assert.match(app,/if\(parts\[0\]==='native-application-access'\|\|parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/overview'/);
+ assert.doesNotMatch(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
+ assert.doesNotMatch(app,/applicationAccessOnly:true/);
  assert.doesNotMatch(app,/else if\(state\.view==='role-configuration'\)shell\(renderRoleConfiguration/);
  assert.match(app,/state\.roleVerified=bootstrapVerified/);
  assert.match(app,/showEngineeringDiagnostics\(location\.search,state\.roleVerified===true\)/);
