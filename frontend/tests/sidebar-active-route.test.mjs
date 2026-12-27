@@ -53,13 +53,13 @@ test('sidebar uses one route-selected key for primary and recent links, with mat
  const sidebar=app.slice(app.indexOf('function sidebarNav('),app.indexOf('function shell('));
  const shell=app.slice(app.indexOf('function shell('),app.indexOf('function animateTabContent('));
  assert.match(sidebar,/const selectedNav=currentSidebarNavigation\(\)/);
- assert.match(sidebar,/const active=key=>selectedNav===key/);
- assert.match(sidebar,/const active=selectedNav==='recent:'\+b\.id/);
+ assert.match(sidebar,/const active=selectedNav===key;/);
+ assert.match(app,/const active=selectedNav==='recent:'\+board\.id/);
  const shellDom=readFileSync('frontend/application-shell-dom.js','utf8');
  assert.match(app,/selectedNavigation:currentSidebarNavigation\(\)/);
  assert.match(shellDom,/const active = !!activeHref && path === activeHref/);
  assert.doesNotMatch(sidebar,/location\.hash\.startsWith\(TRADELINK_APPLICATION_ROUTE\+'\/'\)/);
- assert.match(sidebar,/const key=application\.navigationKey;[\s\S]*?active\(key\)/);
+ assert.match(sidebar,/const key=application\.navigationKey;\n const active=selectedNav===key;/);
  const tradeLink=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]).find(application=>application.id==='tradelink');
  assert.equal(tradeLink?.navigationKey,'tradelink');
  assert.equal(tradeLink?.icon,'link');

@@ -9,6 +9,7 @@
 import {sidebarIcon} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a2-20261205';
+import {filterContentTree} from './sidebar-content-ui.js?v=cp-shell-06-20261227';
 
 const svg = (path, size = 16) => '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
 const ICONS = {
@@ -50,6 +51,8 @@ export function parseAppOrder(result, workspaceId) {
 }
 
 // ---------------------------------------------------------------- sidebar
+const CONTENT_LINKS = '.aps-content .aps-content-item > a.nav-link, ' +
+  '.aps-content .aps-content-item > .aps-sidebar-app-group > .aps-sidebar-app-row > a.nav-link';
 const appLinks = (sidebar) => [...sidebar.querySelectorAll('nav[aria-label="Primary"] a.nav-link[data-global-search-application="true"]')];
 const keyOf = (link) => link.getAttribute('href') || '';
 const labelOf = (link) => link.querySelector('.nav-label')?.textContent || link.getAttribute('aria-label') || link.textContent || '';
@@ -270,7 +273,9 @@ export function mountSidebarTools(host) {
     updateDisclosure(sidebar);
     const term = keyword.trim();
     const primary = [...sidebar.querySelectorAll('nav[aria-label="Primary"] a.nav-link')];
-    const boards = [...sidebar.querySelectorAll('.sidebar-recent-list .sidebar-recent-link')];
+    // CP-SHELL-06: apps and boards listed under Content (inside folders too).
+    const content = [...sidebar.querySelectorAll(CONTENT_LINKS)];
+    const boards = [...sidebar.querySelectorAll('.sidebar-recent-list .sidebar-recent-link'), ...content];
     let visible = 0;
     for (const link of [...primary, ...boards]) {
       const group = appGroup(link);
@@ -292,6 +297,7 @@ export function mountSidebarTools(host) {
     const boardsVisible = boards.some((link) => !link.classList.contains('aps-search-hidden'));
     sidebar.querySelector('.sidebar-recent-heading')?.classList.toggle('aps-search-hidden', Boolean(term) && !boardsVisible);
     sidebar.querySelector('.sidebar-empty-recent')?.classList.toggle('aps-search-hidden', Boolean(term));
+    filterContentTree(sidebar, term, matchesQuery);
     const empty = sidebar.querySelector('[data-sidebar-search-empty]');
     if (empty) {
       // Write only on change: this node lives inside the observed sidebar, and an
@@ -305,7 +311,7 @@ export function mountSidebarTools(host) {
   }
 
   function firstMatch(sidebar) {
-    return [...sidebar.querySelectorAll('nav[aria-label="Primary"] a.nav-link, nav[aria-label="Primary"] a[data-sidebar-child], .sidebar-recent-list .sidebar-recent-link')]
+    return [...sidebar.querySelectorAll('nav[aria-label="Primary"] a.nav-link, nav[aria-label="Primary"] a[data-sidebar-child], .sidebar-recent-list .sidebar-recent-link, .aps-content a.nav-link, .aps-content a[data-sidebar-child]')]
       .find((link) => !link.closest('[hidden], .aps-search-hidden') && !link.hasAttribute('data-sidebar-context-only'));
   }
 

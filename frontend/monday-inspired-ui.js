@@ -3,8 +3,7 @@
  * No extra API, role, workspace membership, or data persistence authority.
  * Never renders fabricated notifications or activity records.
  */
-import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-crm-sidebar-controls-01-cp-platform-initial-render-01b';
-import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205';
+import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-crm-sidebar-controls-01-cp-platform-initial-render-01b-cp-shell-06';
 import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
 import {lucideMarkup} from './lucide-icons.js?v=cp-chatroom-01a-20261207';
 import {renderNotificationInbox, SOURCE_LABELS} from './notification-inbox-ui.js?v=cp-notify-02-20261225';
@@ -488,7 +487,7 @@ if (app) {
 
 /* CP-SHELL-01: sidebar app search + ordering, and the account menu. */
 mountSidebarTools(app);
-mountBoardNavigationSections(app);
+// CP-SHELL-06: personal board sections are replaced by the workspace Content tree (sidebar-content-ui.js).
 mountAccountMenu(app, {getTheme: () => theme, setTheme});
 app?.addEventListener('apsyntra:appearance', event => setTheme(event.detail));
 mountDashboardSearch(app);

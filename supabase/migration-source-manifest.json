@@ -4151,6 +4151,13 @@
       "file": "20261227085617_cp_chatroom_messenger_parity_01hi_discovery.sql",
       "bytes": 8251,
       "sha256": "9a6d7fbb2887d6cef821c5f13d391b3f032ce4b8d3cbe40957c37baddb9e00d7"
+    },
+    {
+      "version": "20261227100000",
+      "name": "cp_shell_06_workspace_content_tree",
+      "file": "20261227100000_cp_shell_06_workspace_content_tree.sql",
+      "bytes": 10768,
+      "sha256": "afd3b21c31c9566701dd39b6771367846ff16f5b9d3e89afe3f2638e27a19a36"
     }
   ],
   "applied_only": [

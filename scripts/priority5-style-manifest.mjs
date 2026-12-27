@@ -70,6 +70,7 @@ export const STYLE_SOURCES=Object.freeze([
  "frontend/workspace-system.css",
  "frontend/monday-inspired-ui.css",
  "frontend/board-navigation-sections.css",
+ "frontend/sidebar-content-tree.css",
  "frontend/login-minimal.css",
  "frontend/board-invite.css",
  "frontend/enterprise-ui-refinement.css",

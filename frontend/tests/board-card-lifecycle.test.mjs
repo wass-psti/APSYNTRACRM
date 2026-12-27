@@ -163,7 +163,7 @@ test('shared modal gives destructive actions safe initial focus and specific com
  assert.match(modal,/button\.disabled=true/);
  assert.match(modal,/if\(event\.key==='Escape'\)/);
  assert.match(modal,/closeAndRestore\(\)/);
- assert.match(app,/submitLabel:'Create board',successMessage:'Board created\.'/);
+ assert.match(app,/submitLabel:'Create board',successMessage:folder\?'Board created in '\+folder\.name\+'\.':'Board created\.'/);
 });
 
 test('concurrent same-board lifecycle writes submit a single mutation RPC',async()=>{
