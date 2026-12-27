@@ -342,6 +342,7 @@ function validateSource() {
       '20261226095046', // Exact applied Chatroom forwarding; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
       '20261226153037', // Exact applied Chatroom archive; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
       '20261227075245', // Exact applied Chatroom personal preferences; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
+      '20261227100000', // CP-SHELL-06 workspace Content tree candidate; outside the frozen 2026-12-05 ledger.
       '20261227160000', // TimeTracker automatic clock-out account allowlist; forward candidate outside the frozen 2026-12-05 production baseline.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
