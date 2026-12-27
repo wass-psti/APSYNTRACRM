@@ -24,7 +24,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: cp-inv-crm-02a1-disposable-replay
+  # Each hosted replay uses its own disposable stack and ports; do not cancel another PR's pending certification.
+  group: cp-inv-crm-02a1-disposable-replay-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
