@@ -181,7 +181,21 @@ html[data-aps-monday-theme="dark"] .aps-board-shell,
   background: transparent; text-align: left; white-space: nowrap;
 }
 #app .mb144-popup .mb144-row-menu button:hover:not([aria-disabled="true"]) { background: var(--mb144-hover); }
-#app .mb144-tip { margin: 4px 0 0; padding: 6px 8px; border-radius: 4px; background: #323338; color: #fff; font-size: 13px; }
+#app .mb144-tip-host { position: relative; display: grid; }
+#app .mb144-tip {
+  position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 4;
+  width: max-content; max-width: 220px; padding: 8px 12px; border-radius: 4px; background: #323338; color: #fff;
+  font-size: 14px; line-height: 20px; white-space: normal; pointer-events: none; visibility: hidden; opacity: 0;
+  transition: opacity .12s ease, visibility 0s linear .12s;
+}
+#app .mb144-tip::after {
+  content: ""; position: absolute; top: 100%; left: 50%; margin-left: -6px;
+  border: 6px solid transparent; border-top-color: #323338;
+}
+#app .mb144-popup .mb144-row-menu button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+#app .mb144-tip-host > button[aria-disabled="true"]:is(:hover, :focus-visible) + .mb144-tip {
+  visibility: visible; opacity: 1; transition: opacity .12s ease;
+}
 #app .mb144-description {
   box-sizing: border-box; width: 100%; min-height: 64px; padding: 8px; border: 1px solid var(--mb144-border);
   border-radius: 4px; background: var(--mb144-surface); resize: vertical;
