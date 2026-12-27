@@ -17,4 +17,4 @@ A signed group-only capability keeps earlier backends inactive until the candida
 - Genuine disposable Auth/PostgREST/Realtime signed browser on existing native Chatroom entry point: actual composer, persistence after sign-in, exact vote totals, one signed vote write, one peer poll batch, zero history or receipt writes introduced by votes, duplicate creation/vote retries, desktop/mobile light/dark, no outsider vote/read.
 - Final mainline CI, existing release workflow and 11 hosted checks remain separate promotion gates.
 
-Candidate SQL: supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql, SHA-256 `a9c441b11921ff656c1d8dee2cc7de1d711d5911236ee260796633595dfe86f3`. Inactive migration candidate only. No production change, migration registration or merge is authorized by this draft.
+Candidate SQL: supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql, SHA-256 `a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c`. Inactive migration candidate only. No production change, migration registration or merge is authorized by this draft.

@@ -92,7 +92,7 @@ BEGIN
     RAISE EXCEPTION 'Poll cannot be pinned' USING ERRCODE='22023';
   END IF;
   RETURN NEW;
-END $;
+END $$;
 CREATE TRIGGER chatroom_guard_poll_text
   BEFORE UPDATE OF edited_at,forward_source_id,pinned_at ON private.chatroom_messages
   FOR EACH ROW

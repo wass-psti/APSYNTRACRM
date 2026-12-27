@@ -259,7 +259,7 @@ jobs:
       - name: Activate exact poll candidate in disposable stack only
         run: |
           set -euo pipefail
-          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql | cut -d' ' -f1)" = a9c441b11921ff656c1d8dee2cc7de1d711d5911236ee260796633595dfe86f3
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql | cut -d' ' -f1)" = a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c
           db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
           test -n "$db"
           docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql
