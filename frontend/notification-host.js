@@ -56,6 +56,7 @@ export function startNotificationHost({
   let backgroundRetryAt = 0;
   let retryFullRefresh = false;
   let muteExpiryTimer = null;
+  let muteExpiry = null;
 
   function clearBackgroundDelay() {
     backgroundFailures = 0;
@@ -74,18 +75,41 @@ export function startNotificationHost({
   function clearMuteExpiry() {
     if (muteExpiryTimer !== null) eventTarget.clearTimeout?.(muteExpiryTimer);
     muteExpiryTimer = null;
+    muteExpiry = null;
   }
 
-  // No polling: one timer for the earliest suppressed unread conversation.
-  // The ordinary background gate preserves the recovery cooldown and scope.
+  // Retain the earliest suppressed unread deadline until a signed Chatroom
+  // refresh resolves it. Busy reads, hidden tabs and cooldowns must not lose it.
   function scheduleMuteExpiry(loaded, scope, expectedGeneration) {
+    const chatroom = loaded.sources.find(source => source.source === "chatroom");
+    if (chatroom?.transient === true) return;
     clearMuteExpiry();
-    const expiry = loaded.sources.find(source => source.source === "chatroom")?.nextMuteExpiryAt;
-    if (!Number.isFinite(expiry) || expiry <= now()) return;
-    muteExpiryTimer = eventTarget.setTimeout?.(() => {
-      muteExpiryTimer = null;
-      if (isCurrent(scope, expectedGeneration)) handleVisibility();
-    }, Math.max(expiry + 50, lastFullRefresh + 5000, backgroundRetryAt) - now()) ?? null;
+    if (chatroom?.status === "success" && Number.isFinite(chatroom.nextMuteExpiryAt)) {
+      muteExpiry = { at: chatroom.nextMuteExpiryAt, scope, expectedGeneration };
+    }
+  }
+
+  function resumeMuteExpiry() {
+    if (!muteExpiry) return;
+    const { at, scope, expectedGeneration } = muteExpiry;
+    if (!isCurrent(scope, expectedGeneration)) {
+      clearMuteExpiry();
+      return;
+    }
+    if (muteExpiryTimer !== null || polling || inFlight ||
+        eventTarget.document?.visibilityState === "hidden") return;
+
+    const delay = Math.max(at + 50, lastFullRefresh + 5000, backgroundRetryAt) - now();
+    if (delay > 0) {
+      const deadline = muteExpiry;
+      muteExpiryTimer = eventTarget.setTimeout?.(() => {
+        if (muteExpiry !== deadline) return;
+        muteExpiryTimer = null;
+        resumeMuteExpiry();
+      }, delay) ?? null;
+    } else {
+      void refresh();
+    }
   }
 
   function resetBackground() {
@@ -202,7 +226,10 @@ export function startNotificationHost({
       if (isCurrent(scope, expectedGeneration)) {
         lastFullRefresh = now();
         if (isTransientNotificationError(error)) deferBackgroundReads({ full: true });
-        else clearBackgroundDelay();
+        else {
+          clearBackgroundDelay();
+          clearMuteExpiry();
+        }
         emit(eventTarget, "apsyntra:notifications:error", {
           message: error instanceof Error ? error.message : "Unable to refresh notifications.",
         });
@@ -218,6 +245,7 @@ export function startNotificationHost({
         refreshQueued = false;
         void refresh();
       }
+      resumeMuteExpiry();
     }
   }
 
@@ -308,6 +336,7 @@ export function startNotificationHost({
       // Preserve the last signed snapshot on transient failures. Full refresh reports source errors.
     } finally {
       polling = false;
+      resumeMuteExpiry();
     }
   }
   const pollTimer = eventTarget.setInterval?.(pollFuelTrans, 30000);
@@ -347,6 +376,10 @@ export function startNotificationHost({
     // Never apply another user's cooldown to a newly signed workspace.
     if (!scope || scopeKey !== scope.userId + "|" + scope.workspaceId) {
       void refresh();
+      return;
+    }
+    if (muteExpiry && muteExpiry.at + 50 <= now()) {
+      resumeMuteExpiry();
       return;
     }
     if (polling || inFlight || now() < backgroundRetryAt || now() - lastFullRefresh < 5000) return;
