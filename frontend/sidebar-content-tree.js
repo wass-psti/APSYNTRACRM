@@ -211,7 +211,7 @@ export function moveNode(tree, key, {parentId = null, index = Infinity} = {}) {
 }
 
 /** Adds a folder (at the end of `parentId`, or the top level). Returns {tree, id} or null. */
-export function addFolder(tree, {parentId = null, name = 'New folder', color = null, id} = {}) {
+export function addFolder(tree, {parentId = null, name = 'New Folder', color = null, id} = {}) {
   const clean = cleanFolderName(name);
   if (!clean || !UUID.test(String(id || '')) || (color !== null && !COLOR.test(String(color)))) return null;
   if (folderDepth(tree, parentId) + 1 > CONTENT_MAX_FOLDER_DEPTH) return null;
