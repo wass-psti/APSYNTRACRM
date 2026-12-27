@@ -324,9 +324,9 @@ BEGIN
    IF result->>'failed'<>'0' THEN
     RAISE EXCEPTION 'Real worker failed (%): % / %',case_name,result,
      (SELECT last_error FROM private.tt_auto_clockout_sessions WHERE board_id=board AND record_id=rec_id); END IF;
-   IF case_name IN ('approved-active','prefiled-manual') THEN
+   IF case_name IN ('approved-active','prefiled-manual','late') THEN
     IF out_at IS NOT NULL OR rev<>1 OR audit_count<>0 OR current_cutoff IS DISTINCT FROM extended
-     OR session_status IS DISTINCT FROM (CASE WHEN case_name='approved-active' THEN 'OVERTIME' ELSE 'MONITORING' END)
+     OR session_status IS DISTINCT FROM (CASE WHEN case_name IN ('approved-active','late') THEN 'OVERTIME' ELSE 'MONITORING' END)
      OR (SELECT attendance_record_id FROM public.timetracker_ot_requests WHERE id=req_id) IS DISTINCT FROM rec_id
     THEN RAISE EXCEPTION 'Extended active allocation failed (%): result=%, status=%, cutoff=%, expected_extended=%, out_at=%, revision=%, audit=%, bound_record=%, cutoff_match=%',case_name,result,session_status,current_cutoff,extended,out_at,rev,audit_count,(SELECT attendance_record_id FROM public.timetracker_ot_requests WHERE id=req_id),current_cutoff IS NOT DISTINCT FROM extended; END IF;
    ELSIF case_name IN ('stale-epoch','historical') THEN
