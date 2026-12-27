@@ -265,15 +265,16 @@ BEGIN
  FOREACH case_name IN ARRAY ARRAY['regular','pending','rejected','withdrawn','approved-active',
   'approved-due','prefiled-manual','late','stale-epoch','historical','corrected'] LOOP
   BEGIN
-   started:=now_at-CASE WHEN case_name='approved-active' THEN INTERVAL '10 hours 30 minutes'
+   started:=now_at-CASE WHEN case_name IN ('approved-active','late') THEN INTERVAL '10 hours 30 minutes'
       WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
       WHEN case_name='approved-due' THEN INTERVAL '22 hours'
       ELSE INTERVAL '17 hours' END;
    -- CP-TT-SHIFT-CAP-01: a Standard clock-in 10.5 hours ago has a 6:00 PM shift end, so
    -- after about 9:00 PM Philippine time the 3-hour OT would already be over and the worker
    -- would (correctly) close the session. Flexible ends 9 paid hours after clock-in, which
-   -- keeps this case inside approved OT at any time of day. Rolled back with the case.
-   IF case_name='approved-active' AND pg_catalog.to_regclass('private.tt_late_policies') IS NOT NULL THEN
+   -- keeps these cases (OT approved before, or one minute after, the shift end) inside
+   -- approved OT at any time of day. Rolled back with the case.
+   IF case_name IN ('approved-active','late') AND pg_catalog.to_regclass('private.tt_late_policies') IS NOT NULL THEN
     DELETE FROM private.tt_late_policies WHERE workspace_id=ws AND user_id=emp;
     INSERT INTO private.tt_late_policies(workspace_id,user_id,rule,changed_by) VALUES(ws,emp,'flexible',hr);
    END IF;
