@@ -120,6 +120,14 @@ SQL
 docker cp "/tmp/$ID-clockout-worker-anchor.sql" "$DB:/tmp/clockout-worker-anchor.sql"
 rm -f "/tmp/$ID-clockout-worker-anchor.sql"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/clockout-worker-anchor.sql
+# The allowlist migration only requires the reconcile entry point to exist;
+# the complete production reconciler is verified in the dedicated PostgreSQL 17
+# acceptance workflow. Keep this OT-focused signed-session fixture isolated.
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+CREATE OR REPLACE FUNCTION private.tt_reconcile_auto_clockout_sessions()
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=''
+AS $ SELECT pg_catalog.jsonb_build_object('added',0,'skipped',0,'suspended',true) $;
+SQL
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
  -f /repo/supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql
 echo CP_TT_AUTO_CLOCKOUT_ACCOUNT_ALLOWLIST_MIGRATION_PASS
