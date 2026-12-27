@@ -43775,6 +43775,39 @@ button.aps-invite-crown:hover{background:var(--invite-hover)}
  .aps-invite-crown.is-candidate,.aps-invite-person .aps-invite-remove,.aps-invite-person .aps-invite-remove-placeholder{opacity:.7}
 }
 
+/* Board join link controls (owners only). */
+.aps-invite-link{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:6px 30px 0;padding:10px 12px;border:1px solid var(--invite-border);border-radius:8px;font-size:13px;color:var(--invite-text)}
+.aps-invite-link:empty{display:none}
+.aps-invite-link-icon{display:inline-grid;place-items:center;color:var(--invite-muted)}
+.aps-invite-link-text{flex:1 1 220px;margin:0;line-height:1.4}
+.aps-invite-link-note{margin:0;color:var(--invite-muted)}
+.aps-invite-link-note.is-error{color:#d83a52}
+.aps-invite-link-role{min-height:30px;padding:0 8px;border:1px solid var(--invite-border);border-radius:4px;background:var(--invite-input);color:inherit;font:inherit}
+.aps-invite-link-actions{display:inline-flex;flex-wrap:wrap;gap:6px}
+.aps-invite-link-button{min-height:30px;padding:0 10px;border:1px solid var(--invite-border);border-radius:4px;background:transparent;color:inherit;font:inherit;font-weight:500;cursor:pointer}
+.aps-invite-link-button:hover{background:var(--invite-hover)}
+.aps-invite-link-button.is-primary{border-color:var(--invite-accent);background:var(--invite-accent);color:#fff}
+.aps-invite-link-button.is-primary:hover{filter:brightness(1.08)}
+:is(.aps-invite-link-button,.aps-invite-link-role):focus-visible{outline:2px solid var(--invite-accent);outline-offset:2px}
+
+/* Signed-out gate for board invite links. */
+.aps-board-link-gate{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f6f7fb;color:#323338;font-family:Figtree,Poppins,system-ui,sans-serif}
+.aps-board-link-gate-card{width:min(460px,100%);padding:40px 36px;border:1px solid #e3e6ef;border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.08);text-align:center}
+.aps-board-link-gate-logo{display:block;margin:0 auto 10px;border-radius:12px}
+.aps-board-link-gate-brand{margin:0 0 22px;font-weight:700;font-size:15px;letter-spacing:.2px}
+.aps-board-link-gate-brand span{color:#0073ea;font-weight:500}
+.aps-board-link-gate h1{margin:0 0 10px;font-family:Poppins,Figtree,system-ui,sans-serif;font-size:21px;font-weight:600;line-height:1.35}
+.aps-board-link-gate-copy{margin:0 0 26px;color:#676879;font-size:14px;line-height:1.5}
+.aps-board-link-gate-button{min-width:160px;min-height:40px;padding:0 22px;border:0;border-radius:6px;background:#0073ea;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.aps-board-link-gate-button:hover{background:#0060c2}
+.aps-board-link-gate-button:focus-visible{outline:2px solid #0073ea;outline-offset:3px}
+@media (prefers-color-scheme:dark){
+ .aps-board-link-gate{background:#181b34;color:#d5d8df}
+ .aps-board-link-gate-card{border-color:#4b4e69;background:#30324e;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+ .aps-board-link-gate-copy{color:#aeb4cc}
+ .aps-board-link-gate-brand span{color:#579bfc}
+}
+
 /* frontend/enterprise-ui-refinement.css */
 /* CP-CRM-UI-REFINEMENT-01 — shared visual polish inspired by Uiverse.
  * Presentation only: no new markup, state, event handlers, dependencies, or

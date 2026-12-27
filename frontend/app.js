@@ -1329,6 +1329,17 @@ function stopAuthVisuals(){
  authVisualController?.destroy?.();
  authVisualController=null;
 }
+let boardLinkGatePassed=false;
+function renderBoardLinkGate(){
+ return '<main class="aps-board-link-gate" aria-labelledby="aps-board-link-gate-title">'+
+  '<section class="aps-board-link-gate-card">'+
+   '<img class="aps-board-link-gate-logo" src="./frontend/apsyntra-logo.webp" alt="" width="56" height="56">'+
+   '<p class="aps-board-link-gate-brand">APSYNTRA <span>CRM</span></p>'+
+   '<h1 id="aps-board-link-gate-title">To view the APSYNTRA CRM board, you must log in.</h1>'+
+   '<p class="aps-board-link-gate-copy">After you log in, the board opens. You are added to it if you belong to its workspace.</p>'+
+   '<button type="button" class="aps-board-link-gate-button" data-board-link-login>Log in</button>'+
+  '</section></main>';
+}
 function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''}={}){
  teamsController?.unmount();
  stopTimeTrackerClock();
@@ -1364,6 +1375,15 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
   void syncTradeLinkReact({container:null});
   tradeLinkReactMarkup='';tradeLinkReactAppliedMarkup=null;tradeLinkReactAppliedScreen=null;
   disposeMaterialRegistryReact();disposeFundTrackerRegistrySolid({disposeApproval:true});
+  // Signed-out visitors opening a board invite link see a short gate first; "Log in"
+  // opens the normal sign-in, and the link is used after they sign in.
+  if(mode==='login'&&!message&&!notice&&!boardLinkGatePassed&&boardJoinTokenFromHash(location.hash)){
+   root.innerHTML=renderBoardLinkGate();
+   const login=root.querySelector('[data-board-link-login]');
+   login?.addEventListener('click',()=>{boardLinkGatePassed=true;renderLogin();root.querySelector('input[type="email"],input[name="email"]')?.focus();},{once:true});
+   login?.focus();
+   return;
+  }
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
  if(state.tl03RevokedReport&&!auth.isSignedIn)
@@ -10338,6 +10358,35 @@ async function selectTimeTrackerView(next,{hydrateCurrent=false}={}){
  return true;
 }
 
+// Board join links (migration 20261227190000_board_join_links): a board owner's
+// copied link carries a join token in the hash, so it survives sign-in and is never
+// sent to the web server. The server decides everything: workspace membership,
+// selected workspace, CRM tier cap, link role, and removed people.
+const BOARD_JOIN_TOKEN=/^[0-9a-f]{64}$/;
+function boardJoinTokenFromHash(hash){
+ const query=String(hash||'').split('?').slice(1).join('?');
+ const token=query?new URLSearchParams(query).get('join'):null;
+ return BOARD_JOIN_TOKEN.test(token||'')?token:null;
+}
+async function joinBoardFromLink(boardId,token){
+ try{
+  const result=await db.rpc('wm_board_join_by_link',{p_board_id:boardId,p_token:token});
+  if(result?.contract!=='wm-board-join-v1'||result.boardId!==boardId||!['owner','editor','viewer'].includes(result.role))
+   throw new ApiError('The board link answer could not be verified.',500);
+  if(result.joined){
+   db.invalidateBoardCache(boardId,{invalidateContext:true});
+   await refreshWorkspace();
+   toast('You joined this board as '+(result.role==='editor'?'an editor':'a viewer')+'.');
+  }
+  return {ok:true,role:result.role};
+ }catch(error){
+  const message=String(error?.message||'');
+  if(/Switch to the board's workspace/.test(message))
+   return {ok:false,keepLink:true,message:'This board is in another of your workspaces. Switch to it from the workspace menu, then open the link again.'};
+  const known=/link is not valid|turned off|removed from this board|not a member of|no longer available|Sign in/.test(message);
+  return {ok:false,message:known?message:'The board link could not be used. '+(message||'Please try again.')};
+ }
+}
 // Manage workspace page (#/workspace). Read-only: apsyntra_workspace_people_v1
 // lists every active employee; invitations and owners come with the workspace backend.
 const workspacePage={tab:'content',query:'',type:'all',searchOpen:false};
@@ -10934,6 +10983,23 @@ async function onRoute(){
   return;
  }
  if(parts[0]==='boards'&&validUuid(parts[1])){
+  // Board join link (#/boards/<id>?join=<token>): join first, then open the board normally.
+  const joinToken=boardJoinTokenFromHash(hash);
+  if(joinToken){
+   if(hash.includes('?')){
+    const rest=new URLSearchParams(hash.split('?').slice(1).join('?'));rest.delete('join');
+    history.replaceState(null,'',location.pathname+location.search+routePath+(rest.toString()?'?'+rest:''));
+   }
+   const joined=await joinBoardFromLink(parts[1],joinToken);
+   // Keep the link in the address bar when the person only needs to switch workspace.
+   if(!joined.ok&&joined.keepLink)history.replaceState(null,'',location.pathname+location.search+routePath+'?join='+joinToken);
+   if(!joined.ok){
+    state.view='board';state.boardId=parts[1];state.board=null;state.boardUi=null;state.loading=false;
+    state.boardManage=false;state.edit=false;state.error=joined.message;
+    render();return;
+   }
+   return onRoute();
+  }
   // Existing bookmarks and board entry links open the application immediately.
   // Explicit legacy board administration and record links remain supported.
   if(parts[1]===MATERIAL_SOURCING_BOARD_ID&&(!parts[2]||parts[2]==='sourcing')){
@@ -11175,6 +11241,8 @@ async function login(form){
  const email=String(new FormData(form).get('email')||'');
  const password=String(new FormData(form).get('password')||'');
  const sharedUpdateHash=parseBoardUpdateLink(location.hash)?location.hash:null;
+ // A board invite link (#/boards/<id>?join=<token>) continues after sign-in and joins the board.
+ const boardJoinHash=/^#\/boards\/[0-9a-f-]{36}\?/.test(location.hash)&&boardJoinTokenFromHash(location.hash)?location.hash:null;
  const submit=form.querySelector('[type="submit"]');
  state.authBusy=true;submit.disabled=true;submit.textContent='Signing in…';
  try{
@@ -11187,7 +11255,7 @@ async function login(form){
    // Preserve only the volatile B3 row reference through the same-tab auth handoff.
    const returnToB3=state.ws02dB3HandoffPending&&hasWs02dB3ForeignRlsFixture();
    state.ws02dB3HandoffPending=false;
-   location.hash=returnToB3?'#/security':pendingInvitation?.status==='ready'?'#/invitations/accept':sharedUpdateHash||routeHome;
+   location.hash=returnToB3?'#/security':pendingInvitation?.status==='ready'?'#/invitations/accept':sharedUpdateHash||boardJoinHash||routeHome;
    await onRoute();
    toast(returnToB3?'Signed in. In B3, click Step 2 only to test the foreign row.':
     'Successfully signed in.');
@@ -16076,13 +16144,29 @@ async function action(name,button){
  }
  case 'board-copy-link':{
   if(!auth.isSignedIn||state.view!=='board'||state.board?.board?.id!==state.boardId)break;
+  const boardId=state.boardId;
   try{
    if(!navigator.clipboard?.writeText)throw new Error('Clipboard not available');
    const url=new URL(location.href);
    url.search='';
-   if(!url.hash.includes(state.boardId))throw new Error('Board route not verified');
-   await navigator.clipboard.writeText(url.href);
-   toast('Board link copied. Existing permissions still apply.');
+   if(!url.hash.includes(boardId))throw new Error('Board route not verified');
+   url.hash='#/boards/'+boardId;
+   if(state.boardManage===true){
+    // Owners copy a join link: whoever opens it, in this workspace, joins with the link's role.
+    let link=await db.rpc('wm_board_join_link_read',{p_board_id:boardId});
+    if(link?.contract==='wm-board-join-link-v1'&&!link.enabled)
+     link=await db.rpc('wm_board_join_link_set',{p_board_id:boardId,p_action:'enable',p_role:null});
+    if(link?.contract!=='wm-board-join-link-v1'||link.boardId!==boardId||!link.enabled||!BOARD_JOIN_TOKEN.test(link.token||''))
+     throw new Error('Board link not verified');
+    if(state.boardId!==boardId)break;
+    url.hash='#/boards/'+boardId+'?join='+link.token;
+    await navigator.clipboard.writeText(url.href);
+    toast('Link copied. People in '+(workspaceName()||'this workspace')+' who open it join as '+
+     (link.role==='editor'?'editors':'viewers')+'. Change or reset it in Invite.');
+   }else{
+    await navigator.clipboard.writeText(url.href);
+    toast('Board link copied. Only people invited to this board can open it.');
+   }
   }catch{toast('Board link could not be copied.',true);}
   break;
  }
@@ -16169,7 +16253,7 @@ async function action(name,button){
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01');
+    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{
@@ -16290,6 +16374,15 @@ async function action(name,button){
     onSearchDirectory:directoryMode==='board'?query=>refreshDirectory(query):null,
     onRefreshDirectory:()=>refreshDirectory(),
     onAssignBoard:memberId=>changeAccess(memberId,'grant'),
+    // Board join link (owners): the dialog reads it, changes its role, resets or turns it off.
+    boardId,
+    onLinkRead:manage?async()=>{await assertManager();return db.rpc('wm_board_join_link_read',{p_board_id:boardId});}:null,
+    onLinkSet:manage?async(action,role)=>{
+      await assertManager();
+      if(!currentBoard())throw new ApiError('Board scope changed.',403);
+      return db.rpc('wm_board_join_link_set',{p_board_id:boardId,p_action:action,p_role:role});
+    }:null,
+    linkUrl:token=>{const url=new URL(location.href);url.search='';url.hash='#/boards/'+boardId+'?join='+token;return url.href;},
     // Crown in the invite dialog: owners (or platform admins) make an invited member an owner, or remove one.
     onSetOwner:manage?async(memberId,owner)=>{
       await assertManager();
