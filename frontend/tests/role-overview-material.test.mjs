@@ -58,9 +58,9 @@ test('Native Application Access is live while Board Access remains in the existi
  assert.doesNotMatch(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
  assert.doesNotMatch(app,/case 'user-role-native-batch-review':|case 'user-role-batch-review':/);
  assert.match(app,/case 'native-local-access':/);
- assert.match(app,/planNativeApplicationBatch/);
- assert.match(app,/data-user-role-batch-app/);
- assert.match(app,/data-user-role-batch-app-role/);
+ assert.doesNotMatch(app,/planNativeApplicationBatch/);
+ assert.doesNotMatch(app,/data-user-role-batch-app/);
+ assert.doesNotMatch(app,/data-user-role-batch-app-role/);
 });
 
 test('pre-existing proposal actions and search controls remain available',()=>{
