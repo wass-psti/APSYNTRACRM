@@ -17,6 +17,7 @@ on:
       - 'supabase/migrations/20261226085210_cp_chatroom_messenger_parity_01c_reactions.sql'
       - 'supabase/migrations/20261226095046_cp_chatroom_messenger_parity_01d_forwarding.sql'
       - 'supabase/migrations/20261226153037_cp_chatroom_messenger_parity_01e_archive.sql'
+      - 'supabase/migrations/20261227075245_cp_chatroom_messenger_parity_01fg_preferences.sql'
       - 'frontend/apps/Chatroom/ui/ChatroomApp.ts'
       - 'supabase/migration-candidates/cp-chatroom-01h-retire-calls.sql'
       - 'supabase/migrations/20261209140100_cp_chatroom_01h_retire_calls.sql'
@@ -223,6 +224,7 @@ jobs:
       - name: Activate exact personal preference candidate in disposable stack only
         run: |
           set -euo pipefail
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01fg-preferences.sql supabase/migrations/20261227075245_cp_chatroom_messenger_parity_01fg_preferences.sql
           test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01fg-preferences.sql | cut -d' ' -f1)" = 994a2993ad3064294b0c929be3256f0829a20c83905e5f0357781945efc21f66
           db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
           test -n "$db"
