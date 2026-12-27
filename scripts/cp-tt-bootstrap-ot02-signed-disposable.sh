@@ -35,6 +35,15 @@ print(s)
 PY
 docker cp "/tmp/$ID-fixture.sql" "$DB:/tmp/ot-fixture.sql"; rm -f "/tmp/$ID-fixture.sql"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/ot-fixture.sql
+# Install the actual automatic clock-out project/worker prerequisites before
+# the later stored-threshold and OT-start patches are replayed.
+for migration in \
+ supabase/migrations/20261119200735_cp_tt_auto_clockout_01_conditional_session_expiration.sql \
+ supabase/migrations/20261119203503_cp_tt_auto_clockout_01_snapshot_overtime_cutoff.sql \
+ supabase/migrations/20261119203633_cp_tt_auto_clockout_01_snapshot_overtime_cutoff_fix.sql \
+ supabase/migrations/20261119204157_cp_tt_auto_clockout_01_grace_overtime_boundary.sql; do
+ docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f "/repo/$migration"
+done
 for migration in \
  sql/cp-tt-ot01-staged-bootstrap-approval.sql \
  supabase/migrations/20261123160000_cp_tt_manual_ot_01_manual_submission_and_scoped_review.sql \
