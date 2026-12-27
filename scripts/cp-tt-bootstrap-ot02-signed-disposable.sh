@@ -126,8 +126,14 @@ docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/clockout-wor
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
 CREATE OR REPLACE FUNCTION private.tt_reconcile_auto_clockout_sessions()
 RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=''
-AS $ SELECT pg_catalog.jsonb_build_object('added',0,'skipped',0,'suspended',true) $;
+AS $reconcile$ SELECT pg_catalog.jsonb_build_object('added',0,'skipped',0,'suspended',true) $reconcile$;
 SQL
+docker exec "$DB" psql -X -qAt -U postgres -c "SELECT
+ COALESCE(to_regclass('private.tt_auto_clockout_sessions')::text,'MISSING')||'|'||
+ COALESCE(to_regclass('auth.users')::text,'MISSING')||'|'||
+ COALESCE(to_regclass('private.tt_auto_clockout_config')::text,'MISSING')||'|'||
+ COALESCE(to_regprocedure('private.tt_process_auto_clockouts()')::text,'MISSING')||'|'||
+ COALESCE(to_regprocedure('private.tt_reconcile_auto_clockout_sessions()')::text,'MISSING')"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
  -f /repo/supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql
 echo CP_TT_AUTO_CLOCKOUT_ACCOUNT_ALLOWLIST_MIGRATION_PASS
