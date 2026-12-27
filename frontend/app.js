@@ -21769,44 +21769,7 @@ root.addEventListener('input',event=>{
    row.hidden=!row.dataset.boardHideOption.includes(query);
   return;
  }
- if(event.target.id==='user-role-application-search'&&state.view==='native-application-access'&&state.adminVerified){
-  const query=String(event.target.value).slice(0,120);
-  state.userRoleApplicationSearch=query;
-  const needle=query.trim().toLocaleLowerCase();
-  for(const row of root.querySelectorAll('[data-native-access-name]'))
-   row.hidden=!row.dataset.nativeAccessName.includes(needle);
-  return;
- }
- if(event.target.id==='user-role-batch-member-search'&&
-    (state.view==='user-role-management'||state.view==='native-application-access')&&
-    state.adminVerified&&state.userRoleBatchMode){
-  const query=String(event.target.value).slice(0,120);
-  state.userRoleBatchMemberSearch=query;
-  const needle=query.trim().toLocaleLowerCase();
-  let matches=0;
-  for(const row of root.querySelectorAll('[data-batch-member-row]')){
-   row.hidden=!row.dataset.searchName.includes(needle);
-   if(!row.hidden)matches++;
-  }
-  const count=root.querySelector('#user-role-batch-search-count');
-  if(count)count.textContent=matches+' matching';
-  return;
- }
- if(event.target.id==='user-role-board-filter'&&state.view==='user-role-management'&&state.adminVerified){
-  const query=String(event.target.value).slice(0,120);
-  state.userRoleBoardSearch=query;
-  const needle=query.trim().toLocaleLowerCase();
-  let matched=0;
-  for(const row of root.querySelectorAll('[data-role-board-row]')){
-   row.hidden=!row.dataset.boardName.includes(needle);
-   if(!row.hidden)matched++;
-  }
-  const status=root.querySelector('#user-role-board-filter-result');
-  if(status)status.textContent=matched.toLocaleString('en-US')+' of '+state.userRoleData.boards.length.toLocaleString('en-US')+' boards';
-  return;
- }
-
- if(event.target.id==='mrh-tracker-search'&&state.view==='board'&&
+if(event.target.id==='mrh-tracker-search'&&state.view==='board'&&
     state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)){
   const position=event.target.selectionStart;
   state.mrhTrackerFilters={...state.mrhTrackerFilters,search:String(event.target.value).slice(0,120)};
