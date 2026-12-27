@@ -84,9 +84,14 @@ export function CustomizationPanel({
             {
               key: theme.key,
               type: "button",
-              disabled: busy,
+              "aria-label": "Theme " + theme.label,
+              "data-customization-theme": theme.key,
+              "aria-disabled": busy || value.theme === theme.key,
               "aria-pressed": value.theme === theme.key,
-              onClick: () => void save({ action: "theme", value: theme.key }),
+              onClick: () => {
+                if (!busy && value.theme !== theme.key)
+                  void save({ action: "theme", value: theme.key });
+              },
             },
             h("span", {
               className: "chatroom-theme-swatch",
@@ -123,8 +128,11 @@ export function CustomizationPanel({
               title: r.label,
               "aria-label": "Quick emoji " + r.label,
               "aria-pressed": value.quickEmoji === r.kind,
-              disabled: busy,
-              onClick: () => void save({ action: "emoji", value: r.kind }),
+              "aria-disabled": busy || value.quickEmoji === r.kind,
+              onClick: () => {
+                if (!busy && value.quickEmoji !== r.kind)
+                  void save({ action: "emoji", value: r.kind });
+              },
             },
             r.emoji,
           ),

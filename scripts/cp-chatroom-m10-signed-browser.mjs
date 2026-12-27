@@ -142,9 +142,10 @@ try {
  const countWrites=page=>page.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_set_customization_v1").length);
  const details=async page=>{
   await page.getByRole("button",{name:"Conversation details",exact:true}).click();
-  const panel=page.getByRole("region",{name:"Customize conversation",exact:true});
+  const panel=page.locator("aside.chatroom-details section.chatroom-customization");
   await panel.waitFor();await waitForReplyFixtureQuiet(page);
-  assert.equal(await page.locator(".chatroom-customization").count(),1,"one customization panel");return panel;
+  assert.equal(await page.evaluate(()=>document.querySelectorAll("section.chatroom-customization").length),1,"one actual customization panel");
+  assert.equal(await panel.getAttribute("aria-label"),"Customize conversation");return panel;
  };
  const close=page=>page.getByRole("button",{name:"Close details",exact:true}).click();
  const bytes=Buffer.from("M10 exact attachment bytes\0\x01");
@@ -159,11 +160,33 @@ try {
  const controls=await details(pa);
  const baseline=await countWrites(pa);
  const peerStart=await pb.evaluate(()=>window.qa.rpcNames.length);
- await controls.getByRole("button",{name:"Violet",exact:true}).click();
+ const violet=controls.getByRole("button",{name:"Theme Violet",exact:true});
+ await violet.focus();
+ await violet.press("Enter");
  await pb.locator('.chatroom-thread[data-chatroom-theme="violet"]').waitFor();
  await waitForReplyFixtureQuiet(pa);
- assert.equal(await controls.getByRole("button",{name:"Violet",exact:true}).count(),1,"one settled theme control");
- await controls.getByRole("button",{name:"Violet",exact:true,pressed:true}).click();
+ // Inspect the actual DOM, not a selector-picked subset: one details surface,
+ // all six distinct theme buttons, one selected control and retained focus.
+ const themeEvidence=await pa.evaluate(()=>{
+  const panels=[...document.querySelectorAll("section.chatroom-customization")];
+  return {
+   panels:panels.map(p=>({visible:!!p.getClientRects().length,keys:[...p.querySelectorAll("button[data-customization-theme]")].map(b=>({key:b.dataset.customizationTheme,label:b.getAttribute("aria-label"),pressed:b.getAttribute("aria-pressed"),disabled:b.getAttribute("aria-disabled"),visible:!!b.getClientRects().length}))})),
+   details:document.querySelectorAll("aside.chatroom-details").length,
+   focused:document.activeElement?.dataset.customizationTheme
+  };
+ });
+ console.log("CP_CHATROOM_M10_THEME_DOM",JSON.stringify(themeEvidence));
+ assert.equal(themeEvidence.details,1);
+ assert.equal(themeEvidence.panels.length,1);
+ assert.equal(themeEvidence.panels[0].visible,true);
+ assert.deepEqual(themeEvidence.panels[0].keys.map(x=>x.key),["default","ocean","violet","rose","teal","twilight"]);
+ assert.ok(themeEvidence.panels[0].keys.every(x=>x.visible&&x.label?.startsWith("Theme ")));
+ assert.deepEqual(themeEvidence.panels[0].keys.filter(x=>x.pressed==="true").map(x=>x.key),["violet"]);
+ assert.equal(themeEvidence.focused,"violet","keyboard focus retained");
+ const selectedTheme=pa.locator("section.chatroom-customization button[data-customization-theme=violet]");
+ assert.equal(await selectedTheme.count(),1);
+ assert.equal(await selectedTheme.getAttribute("aria-disabled"),"true");
+ await selectedTheme.press("Enter");
  await waitForReplyFixtureQuiet(pa);
  assert.equal(await countWrites(pa),baseline+1);
  await controls.getByRole("button",{name:"Quick emoji Celebrate",exact:true}).click();
