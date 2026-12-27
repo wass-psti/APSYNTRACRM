@@ -23,7 +23,9 @@ test('retired central assignment handlers are absent while native application co
  assert.doesNotMatch(app,/applicationAccessOnly:true/);
  assert.doesNotMatch(app,/if\(state\.view==='native-application-access'\)[\s\S]*?await loadUserRoleManagement\(\)/);
  assert.doesNotMatch(app,/case 'user-role-native-batch-review':|case 'user-role-batch-review':|case 'user-role-native-select-all':|case 'user-role-native-clear-all':/);
- assert.match(app,/case 'native-local-access':/);\n assert.match(app,/case 'native-local-roles':/);\n assert.match(app,/writeNativeApplicationRoleAssignment/);
+ assert.match(app,/case 'native-local-access':/);
+ assert.match(app,/case 'native-local-roles':/);
+ assert.match(app,/writeNativeApplicationRoleAssignment/);
  assert.match(app,/nativeApplicationRoleAssignmentPersisted/);
  assert.match(app,/case 'native-local-access'/);
 });
