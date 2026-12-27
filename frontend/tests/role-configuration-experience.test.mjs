@@ -119,12 +119,11 @@ test('six tabs preserve server data and original action handlers, selection and 
  assert.match(app,/Saved & verified/);
  assert.match(app,/data-user-role-batch-app/);
  assert.match(app,/data-user-role-batch-app-role/);
- assert.match(app,/case 'user-role-edit-module':/);
- assert.match(app,/case 'user-role-revoke-module':/);
+ assert.doesNotMatch(app,/case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
+ assert.match(app,/case 'native-local-access':/);
  assert.match(userRoleCss,/CP-ROLE-NATIVE-APPLICATION-ACCESS-01/);
  assert.match(userRoleCss,/user-role-native-app-picker/);
  assert.match(userRoleCss,/user-role-native-results/);
- assert.match(app,/async function applyUserRoleChange\(/);
  const audit=renderRoleConfiguration({verified:true,data,tab:'audit'});
  assert.match(audit,/Every staged proposal produces a server-side append-only event/);
  for(const action of ['role-refresh','role-tab','role-propose-create','role-propose-edit','role-propose-activation','role-propose-permission','role-propose-assign','role-propose-workspace'])
