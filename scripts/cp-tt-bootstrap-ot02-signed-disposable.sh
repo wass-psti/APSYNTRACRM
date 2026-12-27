@@ -123,7 +123,12 @@ docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/clockout-wor
 # The allowlist migration only requires the reconcile entry point to exist;
 # the complete production reconciler is verified in the dedicated PostgreSQL 17
 # acceptance workflow. Keep this OT-focused signed-session fixture isolated.
-docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+ALTER TABLE private.tt_auto_clockout_sessions
+ ADD COLUMN IF NOT EXISTS pending_at timestamptz,
+ ADD COLUMN IF NOT EXISTS scheduled_clock_out_at timestamptz,
+ ADD COLUMN IF NOT EXISTS last_error text,
+ ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp();
 CREATE OR REPLACE FUNCTION private.tt_reconcile_auto_clockout_sessions()
 RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=''
 AS $reconcile$ SELECT pg_catalog.jsonb_build_object('added',0,'skipped',0,'suspended',true) $reconcile$;
