@@ -15,7 +15,10 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {overviewIcon} from '../frontend/overview-visuals.js';
 import {boardIcon} from '../frontend/board-icons.js';
-import {sidebarPilotGroups,renderSidebarPilotGroup} from '../frontend/app-sidebar-pilot.js';
+import {sidebarPilotGroups} from '../frontend/app-sidebar-pilot.js';
+import {orderApplications} from '../frontend/shell-navigation.js';
+import {buildContentView,readOpenFolders} from '../frontend/sidebar-content-tree.js';
+import {renderContentSection,foldersForCurrent} from '../frontend/sidebar-content-ui.js';
 
 const repo=fileURLToPath(new URL('..',import.meta.url));
 const shots=process.env.CP_SHELL_SHOTS||'';
@@ -47,10 +50,10 @@ const boardResultsMarkup=new Function('boards','e','boardIcon','overviewIcon',bo
 const sidebarMarkup=new Function('state','showEngineeringDiagnostics','location','isStandaloneApplicationBoard',
  'currentSidebarNavigation','navigationApplications','sidebarNav','renderWorkspaceSwitcher',
  'workspaceRelationLabel','workspaceName','appOrderScope','e','sidebarIcon','boardIcon',
- 'appSidebarPilotNavigation','renderSidebarPilotGroup',
+ 'appSidebarPilotNavigation','orderApplications','buildContentView','readOpenFolders','renderContentSection','foldersForCurrent',
  sidebarSource+';return sidebar();')(
  {boards:boards.slice(0,8),boardCatalogError:false,appOrder:null,context:{workspace_id:'fixture-workspace'}},
- ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',()=>'',()=>'',()=>'',()=>'',esc,()=>'',boardIcon,()=>sidebarPilotGroups(),renderSidebarPilotGroup);
+ ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',()=>'',()=>'',()=>'',()=>'',esc,()=>'',boardIcon,()=>sidebarPilotGroups(),orderApplications,buildContentView,scope=>readOpenFolders(scope,null),renderContentSection,foldersForCurrent);
 const render=new Function('state','name','e','overviewIcon','boardCard','empty','signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel',
  'TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
  'boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED','trashBoardSelection','iconColor','publicBoardDescription','displayDate','boardIcon',
@@ -280,7 +283,7 @@ assert.ok(overviewMotion.sections.every(name=>name==='none'),'Overview sections 
   if(invalid.length)console.log('BOARD_ICON_BROWSER_DIAGNOSTIC',selector,JSON.stringify(invalid));
   assert.equal(invalid.length,0,selector+' has valid visible SVG icons');
  }
- assert.equal(await page.locator('.sidebar-board-icon .board-lucide-icon').count(),8,'sidebar recent boards use Lucide');
+ assert.equal(await page.locator('.sidebar-board-icon .board-lucide-icon').count(),8,'sidebar Content boards use Lucide');
  assert.equal(await page.locator('.overview-board-grid .board-lucide-icon').count(),8,'Overview board cards use Lucide');
  assert.equal(await page.locator('.boards-catalog-grid .board-lucide-icon').count(),8,'Boards catalogue cards use Lucide');
  assert.equal(await page.locator('.dash-board-row .board-lucide-icon').count(),boards.length,'dashboard search results use Lucide');

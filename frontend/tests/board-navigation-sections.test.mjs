@@ -345,7 +345,9 @@ test('module remains local presentation state and introduces no model training o
   const app = readFileSync('frontend/app.js', 'utf8');
   assert.match(app, /data-board-nav-scope=/);
   const shell = readFileSync('frontend/monday-inspired-ui.js', 'utf8');
-  assert.match(shell, /mountBoardNavigationSections\(app\)/);
+  // CP-SHELL-06: personal sections are replaced by the workspace Content tree.
+  assert.doesNotMatch(shell, /mountBoardNavigationSections\(app\)/);
+  assert.match(shell, /replaced by the workspace Content tree/);
 });
 
 test('nested styles preserve desktop, mobile, focus, reduced-motion and dark-theme support', () => {

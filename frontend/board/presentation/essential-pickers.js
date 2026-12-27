@@ -483,11 +483,15 @@ export function openDropdownPicker(trigger, {column, value, canManage = false,
           'aria-haspopup="menu" aria-expanded="' + (menuFor === index) + '">' + icon('ellipsis', 16) + '</button>' +
       '</div>' +
       (menuFor === index
-        ? '<div class="mb144-row-menu" role="menu"><button type="button" role="menuitem" data-delete="' + index + '"' +
-            (used ? ' aria-disabled="true" title="You can\u2019t delete a label while in use"' : '') + '>' +
+        // The "in use" warning is a tooltip: it shows only while the disabled
+        // Delete label item is hovered or keyboard-focused, not when the menu opens.
+        ? '<div class="mb144-row-menu" role="menu"><span class="mb144-tip-host">' +
+            '<button type="button" role="menuitem" data-delete="' + index + '"' +
+            (used ? ' aria-disabled="true" aria-describedby="mb144-delete-tip-' + index + '"' : '') + '>' +
             icon('trash-2', 15) + '<span>Delete label</span></button>' +
-            (used ? '<p class="mb144-tip" role="note">You can\u2019t delete a label while in use</p>' : '') +
-          '</div>'
+            (used ? '<span class="mb144-tip" role="tooltip" id="mb144-delete-tip-' + index +
+              '">You can\u2019t delete a label while in use</span>' : '') +
+          '</span></div>'
         : '') + '</div>';
     }).join('') + '</div>' +
       '<button type="button" class="mb144-new-label" data-new-option' + (draftOptions.length >= 50 ? ' disabled' : '') +

@@ -603,8 +603,52 @@ async function verifyArchive(){
   await groupRow.waitFor({state:"hidden"});
   console.log("CP_CHATROOM_MESSENGER_ARCHIVE_SIGNED_PASS",JSON.stringify({personal:true,exactMediaBytes:bytes.length,restoredAcrossSessions:true,incomingRestores:true,group:true,staleDenied:true,outsiderDenied:true,desktopMobile:true,historyReadsOnArchive:0}));
 }
+async function verifyPreferences(){
+  const a=await signup(),b=await signup(),outsider=await signup();
+  const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
+  await Promise.all([openChat(pa),openChat(pb)]);
+  const rpc=(page,name,args)=>page.evaluate(({name,args})=>window.qa.api.rpc(name,args),{name,args});
+  const src=await rpc(pa,"chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:b.userId});
+  const scope={p_workspace_id:workspaceId,p_conversation_id:src.id};
+  await rpc(pb,"chatroom_send_message_v1",{...scope,p_client_message_id:randomUUID(),p_body:"Keep read receipts"});
+  await pa.getByText("Keep read receipts",{exact:true}).first().waitFor();
+  await waitForReplyFixtureQuiet(pa);
+  const snapshot=await rpc(pa,"chatroom_list_messages_v1",scope);
+  const state=async page=>(await rpc(page,"chatroom_list_conversations_v1",{p_workspace_id:workspaceId})).conversations.find(x=>x.id===src.id);
+  const row=page=>page.locator('[data-conversation-id="'+src.id+'"]');
+  const open=async page=>{await row(page).getByRole("button",{name:/^Conversation options:/}).click();return page.getByRole("dialog",{name:"Conversation options"});};
+  let dialog=await open(pa);
+  await dialog.getByRole("button",{name:"15 minutes",exact:true}).click();
+  await row(pa).locator(".chatroom-muted-icon").waitFor();
+  const muted=await state(pa);
+  assert.ok(Date.parse(muted.muteUntil)>Date.now());
+  assert.equal((await state(pb)).muteUntil,null);
+  dialog=await open(pa);
+  await dialog.getByRole("button",{name:"Mark as unread",exact:true}).click();
+  await row(pa).locator(".chatroom-manual-unread").waitFor();
+  assert.equal((await state(pa)).manualUnread,true);
+  assert.equal((await state(pb)).manualUnread,false);
+  assert.deepEqual(await rpc(pa,"chatroom_list_messages_v1",scope),snapshot);
+  const second=await browser(await anotherSession(a),b.userId);
+  await second.setViewportSize({width:390,height:844});
+  await second.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
+  await second.getByRole("tab",{name:"Unread",exact:true}).tap();
+  await row(second).locator(".chatroom-manual-unread").waitFor();
+  dialog=await open(second);
+  await dialog.getByRole("button",{name:"Unmute notifications",exact:true}).tap();
+  await row(pa).locator(".chatroom-muted-icon").waitFor({state:"hidden"});
+  assert.equal((await state(second)).muteUntil,null);
+  await row(second).locator(".chatroom-conversation-row").tap();
+  await row(pa).locator(".chatroom-manual-unread").waitFor({state:"hidden"});
+  assert.equal((await state(pa)).manualUnread,false);
+  const denied=await fetch(apiUrl.origin+"/rest/v1/rpc/chatroom_set_preference_v1",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+outsider.token,"Content-Type":"application/json"},body:JSON.stringify({...scope,p_action:"unread",p_mute_minutes:null,p_manual_unread:true,p_expected_version:0})});
+  assert.equal((await denied.json()).code,"42501");
+  console.log("CP_CHATROOM_MESSENGER_PREFERENCES_SIGNED_PASS",JSON.stringify({personalMute:true,personalUnread:true,receiptHistoryUnchanged:true,crossSession:true,desktopMobile:true,outsiderDenied:true}));
+}
 try{
-  if(process.env.CP_CHATROOM_ARCHIVE==="1"){
+  if(process.env.CP_CHATROOM_PREFERENCES==="1"){
+    await verifyPreferences();
+  }else if(process.env.CP_CHATROOM_ARCHIVE==="1"){
     await verifyArchive();
   }else if(process.env.CP_CHATROOM_FORWARDING==="1"){
     await verifyForwarding();

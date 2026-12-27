@@ -8,6 +8,8 @@ on:
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql'
       - 'sql/tests/cp-chatroom-messenger-archive-acceptance.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01fg-preferences.sql'
+      - 'sql/tests/cp-chatroom-messenger-preferences-acceptance.sql'
       - 'scripts/cp-chatroom-messenger-archive-concurrency.py'
       - 'sql/tests/cp-chatroom-messenger-forwarding-acceptance.sql'
       - 'scripts/cp-chatroom-messenger-forwarding-concurrency.py'
@@ -96,6 +98,12 @@ jobs:
 
       - name: Concurrent archive retries
         run: python3 scripts/cp-chatroom-messenger-archive-concurrency.py
+
+      - name: Verify personal mute and unread preferences
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f supabase/migration-candidates/cp-chatroom-messenger-parity-01fg-preferences.sql \
+            -f sql/tests/cp-chatroom-messenger-preferences-acceptance.sql
 
   typed-contract:
     runs-on: ubuntu-24.04
