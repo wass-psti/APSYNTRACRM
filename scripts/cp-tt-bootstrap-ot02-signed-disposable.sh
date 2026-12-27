@@ -128,6 +128,17 @@ print("REVOKE ALL ON FUNCTION private.tt_auto_clockout_project(uuid,uuid,uuid,js
 PY
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
  -f /repo/supabase/migrations/20261208020000_cp_tt_late_policy_04_ot_start.sql
+# Use the current production duration-OT worker allocation helper, including
+# record binding for an approved active employee session.
+python3 - "$ROOT/supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE OR REPLACE FUNCTION private.tt_duration_ot_worker_minutes(')
+end=source.index('REVOKE ALL ON FUNCTION private.tt_duration_ot_worker_minutes',start)
+print(source[start:end])
+print("REVOKE ALL ON FUNCTION private.tt_duration_ot_worker_minutes(uuid,uuid,uuid,timestamptz,timestamptz,jsonb) FROM PUBLIC,anon,authenticated,service_role;")
+PY
 echo CP_TT_DURATION_OT_STAGED_DDL_PASS
 # Install the actual production reconciler from the same isolation migration.
 # The real worker was extracted above and its production patches were replayed verbatim.
