@@ -100,41 +100,18 @@ docker cp "/tmp/$ID-duration-ot-apply.sql" "$DB:/tmp/duration-ot-apply.sql"
 rm -f "/tmp/$ID-duration-ot-apply.sql"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/duration-ot-apply.sql
 echo CP_TT_DURATION_OT_STAGED_DDL_PASS
-# Exercise the exact account allowlist migration in this isolated GoTrue/PostgreSQL 17 runtime.
-# The worker anchor fixture isolates the migration's replacement contract; the
-# production worker source and cutoff behavior are separately verified by the
-# current-main worker integration and the dedicated disposable acceptance.
-cat > "/tmp/$ID-clockout-worker-anchor.sql" <<'SQL'
-CREATE OR REPLACE FUNCTION private.tt_process_auto_clockouts()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
-AS $function$
-DECLARE v_session record;
-BEGIN
- SELECT NULL::uuid AS workspace_id,NULL::uuid AS board_id,NULL::uuid AS employee_id
- INTO v_session;
- IF NOT private.tt_auto_clockout_employee_eligible(v_session.workspace_id,v_session.board_id,v_session.employee_id) THEN
-  RETURN pg_catalog.jsonb_build_object('processed',0,'failed',0,'busy',false,'suspended',true);
- END IF;
- RETURN pg_catalog.jsonb_build_object('processed',0,'failed',0,'busy',false,'suspended',true);
-END;
-$function$;
-SQL
-docker cp "/tmp/$ID-clockout-worker-anchor.sql" "$DB:/tmp/clockout-worker-anchor.sql"
-rm -f "/tmp/$ID-clockout-worker-anchor.sql"
-docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/clockout-worker-anchor.sql
-# The allowlist migration only requires the reconcile entry point to exist;
-# the complete production reconciler is verified in the dedicated PostgreSQL 17
-# acceptance workflow. Keep this OT-focused signed-session fixture isolated.
-docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
-ALTER TABLE private.tt_auto_clockout_sessions
- ADD COLUMN IF NOT EXISTS pending_at timestamptz,
- ADD COLUMN IF NOT EXISTS scheduled_clock_out_at timestamptz,
- ADD COLUMN IF NOT EXISTS last_error text,
- ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp();
-CREATE OR REPLACE FUNCTION private.tt_reconcile_auto_clockout_sessions()
-RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=''
-AS $reconcile$ SELECT pg_catalog.jsonb_build_object('added',0,'skipped',0,'suspended',true) $reconcile$;
-SQL
+# Install the actual production reconciler from the same isolation migration.
+# The real worker was extracted above and its production patches were replayed verbatim.
+python3 - "$ROOT/supabase/migrations/20261125100000_cp_tt_auto_clockout_isolation.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE FUNCTION private.tt_reconcile_auto_clockout_sessions()')
+end=source.index('REVOKE ALL ON FUNCTION private.tt_reconcile_auto_clockout_sessions()',start)
+print(source[start:end])
+print("REVOKE ALL ON FUNCTION private.tt_reconcile_auto_clockout_sessions() FROM PUBLIC,anon,authenticated,service_role;")
+PY
+# Confirm the actual scheduler contracts exist before applying the allowlist.
 docker exec "$DB" psql -X -qAt -U postgres -c "SELECT
  COALESCE(to_regclass('private.tt_auto_clockout_sessions')::text,'MISSING')||'|'||
  COALESCE(to_regclass('auth.users')::text,'MISSING')||'|'||
