@@ -3,6 +3,12 @@
 -- NEVER run this fixture against a production database.
 \set ON_ERROR_STOP on
 
+-- Minimal Auth identity surface for isolated scheduler eligibility tests.
+CREATE TABLE IF NOT EXISTS auth.users(
+ id uuid PRIMARY KEY,
+ email text NOT NULL UNIQUE
+);
+
 -- The production migration is intentionally bound to the existing Attendance
 -- board UUID. Recreate that exact identity in this isolated database.
 INSERT INTO public.work_boards(
