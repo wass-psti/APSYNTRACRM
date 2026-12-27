@@ -4,10 +4,8 @@ import {readFileSync} from 'node:fs';
 import {nativeAccessCatalog,nativeAccessSelectableModuleIds} from '../native-access-policy.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
 import {ROLE_MODULE_OPTIONS} from '../role-configuration-ui.js';
-import {renderUserRoleManagement} from '../user-role-management.js';
 
 const member={id:'11111111-1111-4111-8111-111111111111',name:'Example member',email:'member@example.invalid',protected:false,activeWorkspaceCount:1};
-const actor='22222222-2222-4222-8222-222222222222';
 const data={
  workspaceId:WORK_MANAGEMENT_WORKSPACE_ID,users:[member],boards:[],modules:[],
  moduleAssignments:[],boardAssignments:[],crmPlatformRoles:[],
@@ -16,9 +14,7 @@ const data={
  scopedSixAvailable:true,projectLeadsAccessAvailable:true
 };
 const missing=['chatroom','daily-department-activity','intracom','inventory','paseo-de-lomboy'];
-const render=(props={})=>renderUserRoleManagement({
- verified:true,applicationAccessOnly:true,data,selectedUserId:member.id,actorUserId:actor,...props
-});
+
 
 test('registry coverage is 17 active navigation choices without retired apps',()=>{
  const catalog=nativeAccessCatalog(ROLE_MODULE_OPTIONS,data);
