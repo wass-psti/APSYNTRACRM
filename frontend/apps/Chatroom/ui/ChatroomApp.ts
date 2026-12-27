@@ -12,6 +12,7 @@ import {
   BellOff,
   Ellipsis,
   Pin,
+  Album,
 } from "lucide-react";
 import { ConversationPreferenceDialog } from "./conversation-preference-dialog.ts";
 import {
@@ -23,6 +24,8 @@ import { DiscoveryPanel } from "./discovery-panel.ts";
 import { setPin } from "./message-discovery.ts";
 import { ThreadSearch } from "./thread-search.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
+import { AlbumDialog } from "./album-dialog.ts";
+import { isAlbumMedia } from "./album-service.ts";
 import { ForwardDialog } from "./forward-dialog.ts";
 import { ReactionControls } from "./reaction-ui.ts";
 import { preserveNewerReactions } from "./reaction-service.ts";
@@ -434,6 +437,7 @@ function MessageBubble({
   onReply,
   onForward,
   onPin,
+  onAlbum,
   onJumpReply,
   replyDisabled,
   userId,
@@ -450,6 +454,7 @@ function MessageBubble({
   onReply?: () => void;
   onForward?: () => void;
   onPin?: () => void;
+  onAlbum?: () => void;
   onJumpReply: (
     reply: Exclude<ChatroomReply, { status: "unavailable" }>,
   ) => void;
@@ -513,7 +518,7 @@ function MessageBubble({
         formatTime(message.createdAt),
         message.editedAt && !message.deletedAt ? " · Edited" : "",
       ),
-      (onPin || onForward || onReply || (onEdit && onDelete)) &&
+      (onAlbum || onPin || onForward || onReply || (onEdit && onDelete)) &&
         !message.deletedAt
         ? h(
             "div",
@@ -530,6 +535,19 @@ function MessageBubble({
                   },
                   h(Reply, { size: 14, "aria-hidden": true }),
                   "Reply",
+                )
+              : null,
+            onAlbum
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: onAlbum,
+                    "aria-label": "Create album from attachment",
+                    title: "Create album",
+                  },
+                  h(Album, { size: 14, "aria-hidden": true }),
+                  "Album",
                 )
               : null,
             onPin
@@ -726,6 +744,20 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const findButton = useRef<HTMLButtonElement>(null);
   const detailPanel = useRef<HTMLElement>(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [albumRequest, setAlbumRequest] = useState<{
+    conversationId: string;
+    sourceId?: string;
+    create?: boolean;
+  } | null>(null);
+  const [albumRevision, setAlbumRevision] = useState(0);
+  const albumSources = useRef(new Set<number>());
+  const updateAlbumSources = useCallback((sequences: number[]) => {
+    albumSources.current = new Set(sequences);
+  }, []);
+  useEffect(() => {
+    setAlbumRequest(null);
+    albumSources.current.clear();
+  }, [selectedConversationId]);
   useEffect(() => {
     setPinsOpen(false);
   }, [selectedConversationId]);
@@ -1101,6 +1133,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             );
           return;
         }
+        if (payload.kind === "album") {
+          if (selectedConversationRef.current === conversationId)
+            setAlbumRevision((n) => n + 1);
+          return;
+        }
         if (payload.kind === "pin") {
           if (selectedConversationRef.current === conversationId)
             setPinRevision((n) => n + 1);
@@ -1116,8 +1153,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           if (
             payload.kind === "message" &&
             typeof payload.sequence === "number"
-          )
+          ) {
             discoveryMessageChange.current?.(payload.sequence);
+            if (albumSources.current.has(payload.sequence))
+              setAlbumRevision((n) => n + 1);
+          }
           setMessageReload((current) => current + 1);
         }
       },
@@ -1126,7 +1166,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         workspaceId,
         onReconnect: () => {
           void refreshConversations(false, "all");
-          if (selectedConversationRef.current) setPinRevision((n) => n + 1);
+          if (selectedConversationRef.current) {
+            setPinRevision((n) => n + 1);
+            setAlbumRevision((n) => n + 1);
+          }
           if (selectedConversationRef.current)
             setMessageReload((current) => current + 1);
         },
@@ -2270,6 +2313,18 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             message.reply !== undefined && !message.deletedAt
               ? () => changeReplyTarget(message.id)
               : undefined,
+          onAlbum:
+            selectedConversation.kind === "group" &&
+            selectedConversation.discoverySupported &&
+            isAlbumMedia(message.media) &&
+            !message.deletedAt
+              ? () =>
+                  setAlbumRequest({
+                    conversationId: selectedConversation.id,
+                    sourceId: message.id,
+                    create: true,
+                  })
+              : undefined,
           onPin:
             selectedConversation.discoverySupported && !message.deletedAt
               ? () => {
@@ -2628,6 +2683,26 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   onError: setSendError,
                   onRecordingChange: setRecording,
                 })
+              : null,
+            selectedConversation.kind === "group" &&
+              selectedConversation.discoverySupported &&
+              auth
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className:
+                      "chatroom-secondary-button chatroom-album-composer-button",
+                    disabled: sending,
+                    onClick: () =>
+                      setAlbumRequest({
+                        conversationId: selectedConversation.id,
+                        create: true,
+                      }),
+                  },
+                  h(Album, { size: 17, "aria-hidden": true }),
+                  "Create photo or video album",
+                )
               : null,
             replyTarget
               ? h(ReplyDraft, {
@@ -2996,6 +3071,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               loadingOlder,
               error: messagesError,
               loadOlder: loadOlderMessages,
+              onAlbums:
+                selectedConversation.kind === "group" &&
+                selectedConversation.discoverySupported
+                  ? () =>
+                      setAlbumRequest({
+                        conversationId: selectedConversation.id,
+                      })
+                  : undefined,
               onOpen: (id) => {
                 setFinding(false);
                 setMediaJump({
@@ -3070,6 +3153,32 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             void changePreference(preferenceConversation, action),
           onClose: () => {
             if (!preferencesInFlight.current) setPreferenceId(null);
+          },
+        })
+      : null,
+    albumRequest &&
+      api &&
+      auth &&
+      selectedConversation?.kind === "group" &&
+      albumRequest.conversationId === selectedConversation.id
+      ? h(AlbumDialog, {
+          key: selectedConversation.id,
+          api,
+          auth,
+          workspaceId,
+          conversationId: selectedConversation.id,
+          messages,
+          hasMoreMessages,
+          loadingOlder,
+          loadOlder: loadOlderMessages,
+          revision: albumRevision,
+          initialSource: albumRequest.sourceId,
+          initialCreate: albumRequest.create,
+          onClose: () => setAlbumRequest(null),
+          onSources: updateAlbumSources,
+          onUploads: () => {
+            setMessageReload((n) => n + 1);
+            void refreshConversations();
           },
         })
       : null,
