@@ -68,12 +68,14 @@ jobs:
             -f supabase/migrations/20261227075245_cp_chatroom_messenger_parity_01fg_preferences.sql
           psql -X -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;"
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261227085617_cp_chatroom_messenger_parity_01hi_discovery.sql -f supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql -f supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql
-      - name: Verify both exact inactive candidates and M10–M13 SQL contracts
+      - name: Verify both exact registered migrations and M10–M13 SQL contracts
         run: |
           set -euo pipefail
-          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql | cut -d' ' -f1)" = 0bb6d7a7bdedac9d14fbe3c8c412b0c49af895dfeff75a7907692c9f150f7800
-          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01m-albums.sql | cut -d' ' -f1)" = 698e58ee64ad5156d494ea85aa9e349e8265294eda1449d51d7779179bee0397
-          psql -X -v ON_ERROR_STOP=1 -f supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql -f supabase/migration-candidates/cp-chatroom-messenger-parity-01m-albums.sql
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql supabase/migrations/20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql
+          test "$(sha256sum supabase/migrations/20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql | cut -d' ' -f1)" = 0bb6d7a7bdedac9d14fbe3c8c412b0c49af895dfeff75a7907692c9f150f7800
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01m-albums.sql supabase/migrations/20261227114709_cp_chatroom_messenger_parity_01m_albums.sql
+          test "$(sha256sum supabase/migrations/20261227114709_cp_chatroom_messenger_parity_01m_albums.sql | cut -d' ' -f1)" = 698e58ee64ad5156d494ea85aa9e349e8265294eda1449d51d7779179bee0397
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql -f supabase/migrations/20261227114709_cp_chatroom_messenger_parity_01m_albums.sql
           for f in sql/tests/cp-chatroom-m10-customization-acceptance.sql sql/tests/cp-chatroom-messenger-polls-acceptance.sql sql/tests/cp-chatroom-m12-group-identity-acceptance.sql sql/tests/cp-chatroom-m13-albums-acceptance.sql; do
             psql -X -v ON_ERROR_STOP=1 -c BEGIN -f "$f" -c ROLLBACK
           done
@@ -134,15 +136,17 @@ jobs:
           echo "::add-mask::$PUBLISHABLE_KEY"
           echo "API_URL=$API_URL" >> "$GITHUB_ENV"
           echo "PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
-      - name: Replay exact M1–M11 and activate M12–M13 candidates in disposable stack only
+      - name: Replay exact M1–M13 registered migrations in disposable stack only
         run: |
           set -euo pipefail
           cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql
           test "$(sha256sum supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql | cut -d' ' -f1)" = 41ecce1f64e20b9631ccc3b727a524cecefbd8996c748c7e28b6cdb501b44c13
           cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql
           test "$(sha256sum supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql | cut -d' ' -f1)" = a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c
-          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql | cut -d' ' -f1)" = 0bb6d7a7bdedac9d14fbe3c8c412b0c49af895dfeff75a7907692c9f150f7800
-          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01m-albums.sql | cut -d' ' -f1)" = 698e58ee64ad5156d494ea85aa9e349e8265294eda1449d51d7779179bee0397
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql supabase/migrations/20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql
+          test "$(sha256sum supabase/migrations/20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql | cut -d' ' -f1)" = 0bb6d7a7bdedac9d14fbe3c8c412b0c49af895dfeff75a7907692c9f150f7800
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01m-albums.sql supabase/migrations/20261227114709_cp_chatroom_messenger_parity_01m_albums.sql
+          test "$(sha256sum supabase/migrations/20261227114709_cp_chatroom_messenger_parity_01m_albums.sql | cut -d' ' -f1)" = 698e58ee64ad5156d494ea85aa9e349e8265294eda1449d51d7779179bee0397
           db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
           test -n "$db"
           docker exec "$db" psql -X -U supabase_admin -d postgres -Atqc "SELECT current_user, rolsuper FROM pg_roles WHERE rolname=current_user" | grep -Fx 'supabase_admin|t'
@@ -150,7 +154,7 @@ jobs:
             docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$f"
           done
           docker exec "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;"
-          for f in supabase/migrations/20261227085617_cp_chatroom_messenger_parity_01hi_discovery.sql supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql supabase/migration-candidates/cp-chatroom-messenger-parity-01m-albums.sql; do
+          for f in supabase/migrations/20261227085617_cp_chatroom_messenger_parity_01hi_discovery.sql supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql supabase/migrations/20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql supabase/migrations/20261227114709_cp_chatroom_messenger_parity_01m_albums.sql; do
             docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$f"
           done
           docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"

@@ -18,7 +18,7 @@ Albums reference existing authorized, immutable message attachment metadata. Exi
 
 ## Acceptance gates
 
-Candidate file `supabase/migration-candidates/cp-chatroom-messenger-parity-01m-albums.sql`, SHA256 `698e58ee64ad5156d494ea85aa9e349e8265294eda1449d51d7779179bee0397`. **Inactive candidate.** Do not activate on production until verified and combined with earlier approved milestones.
+Candidate file `supabase/migration-candidates/cp-chatroom-messenger-parity-01m-albums.sql`, SHA256 `698e58ee64ad5156d494ea85aa9e349e8265294eda1449d51d7779179bee0397`. Production migration activated exactly once after the authorized combined 63/63 CI gate. Exact ledger migration `20261227114709_cp_chatroom_messenger_parity_01m_albums.sql` (10,914 UTF-8 bytes) was verified against the tested source; existing thirteen Chatroom table and Storage fingerprints/ACLs remained unchanged. Both new album tables are empty, RLS-enabled and postgres-only. Frontend deployment and 11 hosted checks remain separate.
 
 Run `CP Chatroom M13 shared albums` (dedicated PostgreSQL 17 replay, signed GoTrue/PostgREST/Storage/Realtime native React host browser). SQL fixture covers retry, duplicate references, shared add/rename/remove, unchanged history and original storage, stale conflict/invalid source, removed/rejoined/deleted source denial, private ACL. Signed browser covers actual image/video byte equality, create selected files, source-photo create, peer add/remove/rename synchronization, no extra message-history/receipt reads, original composer draft persistence and ordinary sending, rejoin denial, 1440/390 light/dark. Existing workflow/host acceptance remains mandatory. Production deployment must be separately certified by all 11 hosted checks and exact assets after staged acceptance.
 
