@@ -429,7 +429,8 @@ export function mountContentTree(host, api) {
   }
 
   host.addEventListener('click', (event) => {
-    const manage = event.target.closest?.('[data-manage-workspace]');
+    // The Manage workspace row is a link to its page; only a button form opens the menu.
+    const manage = event.target.closest?.('button[data-manage-workspace]');
     if (manage) {
       event.preventDefault();
       if (manage.getAttribute('aria-expanded') === 'true') {closeMenus({restore: true});return;}
@@ -571,4 +572,15 @@ export function filterContentTree(sidebar, term, matches = () => false) {
   };
   walk(section.querySelector('.aps-content-tree'));
   return visible;
+}
+
+/**
+ * The same accessible menu, for other surfaces (the Manage workspace page's ⋯).
+ * items: {label, icon, href} | {separator: true}
+ */
+export function openContentMenu(trigger, items, {label = 'Options', side = 'below'} = {}) {
+  if (trigger.getAttribute('aria-expanded') === 'true') {closeMenus({restore: true});return null;}
+  return openMenu(trigger, items.map((item) => item.separator ? item :
+    {label: item.label, icon: item.icon, run: item.run || (() => {if (location.hash !== item.href) location.hash = item.href;})}),
+  {label, side});
 }

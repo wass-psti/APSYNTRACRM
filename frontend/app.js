@@ -87,8 +87,9 @@ import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
 import {parseContentTree,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227';
-import {renderContentSection,mountContentTree,foldersForCurrent} from './sidebar-content-ui.js?v=cp-shell-06-20261227';
-import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent} from './member-avatars.js';
+import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-ws-manage-01';
+import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-manage-01';
+import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
@@ -1760,10 +1761,10 @@ function presentCoordinatedApplication(key,snapshot){
 }
 function sidebar(){
  const selectedNav=currentSidebarNavigation();
- const manageActive=['overview','user-role-management','settings','foundation','security','acceptance'].includes(selectedNav);
- const nav='<button type="button" class="nav-link aps-manage-workspace'+(manageActive?' active':'')+'" data-manage-workspace'+
-  ' aria-haspopup="menu" aria-expanded="false" title="Manage workspace" aria-label="Manage workspace">'+
-  '<span class="nav-ico">'+sidebarIcon('settings')+'</span><span class="nav-label">Manage workspace</span></button>';
+ const manageActive=selectedNav==='workspace';
+ const nav='<a class="nav-link aps-manage-workspace'+(manageActive?' active':'')+'" href="#/workspace" data-manage-workspace'+
+  ' title="Manage workspace" aria-label="Manage workspace"'+(manageActive?' aria-current="page"':'')+'>'+
+  '<span class="nav-ico">'+sidebarIcon('settings')+'</span><span class="nav-label">Manage workspace</span></a>';
  return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-admin-rail data-aps-dark-skip data-app-order-scope="${e(appOrderScope())}" data-board-nav-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
   <div class="sidebar-brand-wrap">
    <a href="#/overview" class="brand" aria-label="APSYNTRA CRM — Go to overview" title="Go to overview">
@@ -1846,7 +1847,8 @@ function syncContentSidebar(){
 function syncContentSelection(scope=root){
  const selectedNav=currentSidebarNavigation();
  const manage=scope.querySelector('.aps-sidebar [data-manage-workspace]');
- manage?.classList.toggle('active',['overview','user-role-management','settings','foundation','security','acceptance'].includes(selectedNav));
+ manage?.classList.toggle('active',selectedNav==='workspace');
+ if(manage)selectedNav==='workspace'?manage.setAttribute('aria-current','page'):manage.removeAttribute('aria-current');
  for(const folderId of foldersForCurrent(currentContentTree().tree,contentCurrentKey(selectedNav))){
   const folder=scope.querySelector('.aps-sidebar .aps-content-folder[data-folder-id="'+CSS.escape(folderId)+'"]');
   const toggle=folder?.querySelector(':scope > .aps-content-row > .aps-content-folder-toggle');
@@ -2173,7 +2175,7 @@ function syncOverviewScene(host){
 }
 function shell(body){
  stopAuthVisuals();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='workspace'?'Manage workspace':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
@@ -4746,6 +4748,7 @@ function render(){
  else if(state.view==='order-intake-unavailable')shell('<section class="panel aps-board-loading-error" role="alert" aria-label="Order Intake application unavailable"><div><h2>Order Intake unavailable</h2><p>'+e(state.error)+'</p><a class="secondary" href="#/boards">Return to My Boards</a></div></section>');
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));
  else if(state.view==='settings')shell(settingsPage());
+ else if(state.view==='workspace')shell(manageWorkspacePage());
  else shell(overview());
  mountTimeTrackerLeaveManagerIfNeeded();
  loadTimeTrackerReportLeaveIfNeeded();
@@ -10335,6 +10338,152 @@ async function selectTimeTrackerView(next,{hydrateCurrent=false}={}){
  return true;
 }
 
+// Manage workspace page (#/workspace). Read-only: apsyntra_workspace_people_v1
+// lists every active employee; invitations and owners come with the workspace backend.
+const workspacePage={tab:'content',query:'',type:'all',searchOpen:false};
+let workspacePeople={workspaceId:null,data:null,error:'',loading:false,serial:0};
+function workspacePersonAvatar(person){
+ const initials=memberInitials(person.name);
+ if(memberAvatarPath(person.id))return memberAvatarContent(initials,person.id);
+ const path=person.avatarPath&&verifiedBoardAvatarPath(person.avatarPath,person.id);
+ return path?avatarImageMarkup(initials,{path,userId:person.id}):e(initials);
+}
+function workspaceAssetIcon(row){
+ return row.kind==='app'?sidebarIcon(row.item?.app?.icon||'grid'):boardIcon(row.item?.board||{});
+}
+async function loadWorkspacePeople({force=false}={}){
+ const workspace=state.context?.workspace_id;
+ if(!workspace||!auth.isSignedIn)return;
+ if(!force&&workspacePeople.workspaceId===workspace&&(workspacePeople.data||workspacePeople.loading))return;
+ const serial=++workspacePeople.serial;
+ workspacePeople={workspaceId:workspace,data:null,error:'',loading:true,serial};
+ let data=null,error='';
+ try{
+  data=parseWorkspacePeople(await db.rpc('apsyntra_workspace_people_v1',{p_workspace_id:workspace}),workspace);
+  if(!data)error='Workspace members could not be verified.';
+ }catch(err){
+  error=/does not exist|Could not find|PGRST202/i.test(String(err?.message||''))?
+   'Workspace members are not available yet. Apply the workspace people migration to list them.':
+   'Workspace members could not be loaded. '+(err?.message||'Please try again.');
+ }
+ if(workspacePeople.serial!==serial||state.context?.workspace_id!==workspace)return;
+ workspacePeople={workspaceId:workspace,data,error,loading:false,serial};
+ if(state.view==='workspace')repaintWorkspacePage();
+ repaintWorkspaceInvite();
+}
+function workspacePageModel(){
+ const current=workspacePeople.workspaceId===state.context?.workspace_id?workspacePeople:{data:null,error:''};
+ const model=currentContentTree();
+ const view=buildContentView(model.tree,contentAvailable(),{showEmptyFolders:false});
+ return {
+  workspaceName:workspaceName()||current.data?.workspaceName||'Workspace',
+  people:current.error?[]:current.data?.people??null,error:current.error,
+  creators:current.data?.creators||new Map(),assets:contentAssetRows(view),
+  tab:workspacePage.tab,query:workspacePage.query,type:workspacePage.type,searchOpen:workspacePage.searchOpen,
+  renderAvatar:workspacePersonAvatar,iconFor:workspaceAssetIcon
+ };
+}
+function manageWorkspacePage(){
+ void loadWorkspacePeople();
+ return renderManageWorkspace(workspacePageModel());
+}
+function repaintWorkspacePage({focus=null}={}){
+ const page=root.querySelector('.aps-ws-page');
+ if(!page)return;
+ const caret=focus==='search'?root.querySelector('[data-aps-ws-search]')?.selectionStart:null;
+ const holder=document.createElement('div');
+ holder.innerHTML=renderManageWorkspace(workspacePageModel());
+ page.replaceWith(holder.firstElementChild);
+ avatarHydrationPromise=mountAvatarImages(root,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
+ if(focus==='search'){
+  const input=root.querySelector('[data-aps-ws-search]');
+  if(input){input.focus();if(caret!==null)input.setSelectionRange(caret,caret);}
+ }else if(focus)root.querySelector(focus)?.focus();
+}
+let workspaceInvite=null;
+function closeWorkspaceInvite(){
+ if(!workspaceInvite)return;
+ const {overlay,previous,keydown}=workspaceInvite;
+ document.removeEventListener('keydown',keydown,true);
+ overlay.remove();workspaceInvite=null;
+ if(previous?.isConnected)previous.focus();
+}
+function repaintWorkspaceInvite(){
+ if(!workspaceInvite)return;
+ const list=workspaceInvite.overlay.querySelector('[data-aps-ws-invite-list]');
+ const current=workspacePeople.workspaceId===state.context?.workspace_id?workspacePeople:{data:null,error:''};
+ if(!list)return;
+ list.innerHTML=current.error?'<p class="aps-ws-empty is-error" role="alert">'+e(current.error)+'</p>':
+  current.data?renderWorkspacePeopleList(current.data.people,workspaceInvite.query,workspacePersonAvatar):
+  '<p class="aps-ws-empty" role="status">Loading members…</p>';
+ void mountAvatarImages(workspaceInvite.overlay,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
+}
+function openWorkspaceInvite(trigger){
+ closeWorkspaceInvite();
+ const current=workspacePeople.workspaceId===state.context?.workspace_id?workspacePeople:{data:null,error:''};
+ const holder=document.createElement('div');
+ holder.innerHTML=renderWorkspaceInviteDialog({workspaceName:workspaceName(),people:current.data?.people??null,
+  error:current.error,query:'',renderAvatar:workspacePersonAvatar});
+ const overlay=holder.firstElementChild;
+ const keydown=event=>{
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeWorkspaceInvite();return;}
+  if(event.key==='Tab'){
+   const focusable=[...overlay.querySelectorAll('button:not([aria-disabled="true"]),input,[tabindex="0"]')].filter(el=>el.offsetParent!==null);
+   if(!focusable.length)return;
+   const first=focusable[0],last=focusable.at(-1);
+   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  }
+ };
+ workspaceInvite={overlay,previous:trigger,keydown,query:''};
+ overlay.addEventListener('click',event=>{
+  if(event.target===overlay||event.target.closest('[data-aps-ws-invite-close]'))closeWorkspaceInvite();
+ });
+ overlay.addEventListener('input',event=>{
+  if(event.target.id!=='aps-ws-invite-search'||!workspaceInvite)return;
+  workspaceInvite.query=event.target.value;repaintWorkspaceInvite();
+ });
+ document.addEventListener('keydown',keydown,true);
+ document.body.append(overlay);
+ void mountAvatarImages(overlay,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
+ overlay.querySelector('#aps-ws-invite-search')?.focus();
+ void loadWorkspacePeople();
+}
+root.addEventListener('click',event=>{
+ const page=event.target.closest?.('.aps-ws-page');
+ if(!page)return;
+ const tab=event.target.closest('[data-aps-ws-tab]');
+ if(tab&&WORKSPACE_TABS.includes(tab.dataset.apsWsTab)){
+  workspacePage.tab=tab.dataset.apsWsTab;repaintWorkspacePage({focus:'[data-aps-ws-tab="'+workspacePage.tab+'"]'});return;
+ }
+ const invite=event.target.closest('[data-aps-ws-invite-open]');
+ if(invite){openWorkspaceInvite(invite);return;}
+ const menu=event.target.closest('[data-aps-ws-menu]');
+ if(menu){openContentMenu(menu,manageWorkspaceItems(),{label:'Workspace options',side:'below'});return;}
+ if(event.target.closest('.aps-ws-remove[aria-disabled="true"]')){event.preventDefault();}
+});
+root.addEventListener('keydown',event=>{
+ const tab=event.target.closest?.('.aps-ws-page [data-aps-ws-tab]');
+ if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+ event.preventDefault();
+ const index=WORKSPACE_TABS.indexOf(tab.dataset.apsWsTab);
+ const next=event.key==='Home'?0:event.key==='End'?WORKSPACE_TABS.length-1:
+  (index+(event.key==='ArrowRight'?1:-1)+WORKSPACE_TABS.length)%WORKSPACE_TABS.length;
+ workspacePage.tab=WORKSPACE_TABS[next];
+ repaintWorkspacePage({focus:'[data-aps-ws-tab="'+workspacePage.tab+'"]'});
+});
+root.addEventListener('input',event=>{
+ if(!event.target.matches?.('.aps-ws-page [data-aps-ws-search]'))return;
+ workspacePage.query=event.target.value;workspacePage.searchOpen=true;repaintWorkspacePage({focus:'search'});
+});
+root.addEventListener('change',event=>{
+ if(!event.target.matches?.('.aps-ws-page [data-aps-ws-filter]'))return;
+ workspacePage.type=['app','board'].includes(event.target.value)?event.target.value:'all';
+ repaintWorkspacePage({focus:'[data-aps-ws-filter]'});
+});
+function closeWorkspaceInviteOffRoute(){if(!location.hash.startsWith('#/workspace'))closeWorkspaceInvite();}
+window.addEventListener('hashchange',closeWorkspaceInviteOffRoute);
+let boardGroupAddPending=false;
 async function onRoute(){
  if(modal?.matches('[data-tool-traceability-record],[data-employee-evaluation-record]'))hideModal();
  applicationRouteRead=null;state.nativeInitialRead=null;state.ttReadLoading=false;
@@ -10888,7 +11037,7 @@ async function onRoute(){
   return;
  }
  pendingGlobalSearchItem=null;
- routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':'overview';
+ routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':parts[0]==='workspace'?'workspace':'overview';
  if(['native-application-access','foundation','acceptance'].includes(state.view)){
    // Independent signed server checks; bootstrap is an identity label only.
    const roleAdmin=['native-application-access','user-role-management'].includes(state.view);
@@ -20261,10 +20410,21 @@ case 'bulk-export':{
  toast('Selected authorized board records exported.');break;
 }
 case 'new-group':{
+   // As in the reference boards: add a "New Group" straight away (no name prompt).
+   // Duplicate names are allowed; rename it from the group title afterwards.
+   if(boardGroupAddPending)break;
    await writeGuard();
-   openModal('Add board group',input('Group name','name','New group'),async fd=>{
-     await writeGuard();await db.addGroup(state.boardId,String(fd.get('name')||''));await loadBoard(state.boardId,'items');
-   });break;
+   boardGroupAddPending=true;button.disabled=true;
+   const boardId=state.boardId;
+   try{
+    const groupId=await db.addGroup(boardId,'New Group');
+    if(state.boardId!==boardId)break;
+    await loadBoard(boardId,'items');
+    const heading=root.querySelector('[data-group-id="'+CSS.escape(String(groupId||''))+'"]');
+    heading?.scrollIntoView({block:'nearest'});
+   }catch(error){notice(error);}
+   finally{boardGroupAddPending=false;if(button.isConnected)button.disabled=false;}
+   break;
  }
  case 'new-item':{
   if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit))return;

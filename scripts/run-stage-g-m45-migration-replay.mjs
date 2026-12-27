@@ -347,6 +347,7 @@ function validateSource() {
       '20261227110000', // Board invite owner crown (wm_set_board_member_owner) candidate; outside the frozen 2026-12-05 ledger.
       '20261227110548', // Exact applied Chatroom customization and reaction shortcuts; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
       '20261227110608', // Exact applied Chatroom group polls; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
+      '20261227210000', // Manage workspace people read (apsyntra_workspace_people_v1) candidate; outside the frozen 2026-12-05 ledger.
       '20261227160000', // TimeTracker automatic clock-out account allowlist; forward candidate outside the frozen 2026-12-05 production baseline.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
