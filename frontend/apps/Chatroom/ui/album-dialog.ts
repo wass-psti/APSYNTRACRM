@@ -246,6 +246,8 @@ export function AlbumDialog({
       } catch (error) {
         if (alive.current && readGeneration.current === read) {
           setError(errorText(error));
+          setAlbums([]);
+          setMoreAlbums(false);
           setDetail(null);
           setPreview(null);
         }
@@ -260,6 +262,7 @@ export function AlbumDialog({
   }, [selected, revision, reload]);
 
   function openEditor(mode: EditMode) {
+    if (loading || (mode !== "create" && detail?.album.id !== selected)) return;
     expectedVersion.current = detail?.album.version ?? null;
     setEditing(mode);
     setName(mode === "rename" ? (detail?.album.name ?? "") : "");
@@ -303,12 +306,15 @@ export function AlbumDialog({
     }
   }
   async function submit() {
-    if (busyRef.current || !editing) return;
+    if (busyRef.current || loading || !editing) return;
     if ((editing === "create" || editing === "rename") && !name.trim()) return;
     if (editing !== "rename" && !checked.length && !files.length) return;
     if (
       editing !== "create" &&
-      (!selected || !detail || expectedVersion.current === null)
+      (!selected ||
+        !detail ||
+        detail.album.id !== selected ||
+        expectedVersion.current === null)
     )
       return;
     const mode = editing,
@@ -385,7 +391,14 @@ export function AlbumDialog({
     createId.current = null;
   }
   async function remove(item: AlbumItem) {
-    if (!detail || !selected || busyRef.current) return;
+    if (
+      !detail ||
+      !selected ||
+      detail.album.id !== selected ||
+      busyRef.current ||
+      loading
+    )
+      return;
     busyRef.current = true;
     setBusy(true);
     setError("");
@@ -432,7 +445,14 @@ export function AlbumDialog({
     }
   }
   async function loadItemPage() {
-    if (!selected || !detail || !detail.items.length || loading) return;
+    if (
+      !selected ||
+      !detail ||
+      detail.album.id !== selected ||
+      !detail.items.length ||
+      loading
+    )
+      return;
     const read = ++readGeneration.current;
     setLoading(true);
     try {
@@ -584,6 +604,7 @@ export function AlbumDialog({
               className: "chatroom-primary-button",
               disabled:
                 busy ||
+                loading ||
                 (editing !== "add" && !name.trim()) ||
                 (editing !== "rename" && !checked.length && !files.length),
               onClick: () => void submit(),
@@ -691,7 +712,7 @@ export function AlbumDialog({
               {
                 type: "button",
                 className: "chatroom-primary-button",
-                disabled: busy,
+                disabled: busy || loading,
                 onClick: () => openEditor("create"),
               },
               h(Plus, { size: 16, "aria-hidden": true }),
@@ -710,7 +731,10 @@ export function AlbumDialog({
                         {
                           type: "button",
                           className: "chatroom-shared-media-item",
-                          onClick: () => setSelected(album.id),
+                          onClick: () => {
+                            setDetail(null);
+                            setSelected(album.id);
+                          },
                         },
                         h(Album, { size: 20, "aria-hidden": true }),
                         h(
@@ -756,13 +780,14 @@ export function AlbumDialog({
                 disabled: busy,
                 onClick: () => {
                   setSelected(null);
+                  setDetail(null);
                   setPreview(null);
                 },
               },
               h(ArrowLeft, { size: 16, "aria-hidden": true }),
               "All albums",
             ),
-            detail
+            detail && detail.album.id === selected
               ? h(
                   "div",
                   null,
@@ -775,7 +800,7 @@ export function AlbumDialog({
                       {
                         type: "button",
                         className: "chatroom-secondary-button",
-                        disabled: busy,
+                        disabled: busy || loading,
                         onClick: () => openEditor("rename"),
                       },
                       h(Pencil, { size: 16, "aria-hidden": true }),
@@ -815,6 +840,7 @@ export function AlbumDialog({
                           {
                             type: "button",
                             className: "chatroom-shared-media-item",
+                            disabled: loading,
                             onClick: () => setPreview(item),
                           },
                           h(Image, { size: 20, "aria-hidden": true }),
@@ -830,7 +856,7 @@ export function AlbumDialog({
                           {
                             type: "button",
                             className: "chatroom-secondary-button",
-                            disabled: busy,
+                            disabled: busy || loading,
                             "aria-label":
                               "Remove " + item.media.name + " from album",
                             onClick: () => void remove(item),

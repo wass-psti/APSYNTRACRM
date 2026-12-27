@@ -614,6 +614,98 @@ try {
     afterExisting.messages.map((x) => x.id),
     beforeExisting.messages.map((x) => x.id),
   );
+  const existingAlbums = await rpc(pa, "chatroom_list_albums_v1", scope);
+  const existingId = existingAlbums.albums.find(
+    (x) => x.name === "Existing photo album",
+  ).id;
+  await openAlbums(pa);
+  let releaseDelayed,
+    enteredDelayed,
+    blocked = false;
+  const delayed = new Promise((resolve) => {
+    releaseDelayed = resolve;
+  });
+  const entered = new Promise((resolve) => {
+    enteredDelayed = resolve;
+  });
+  const pattern = "**/rest/v1/rpc/chatroom_get_album_v1";
+  const holdOld = async (route) => {
+    if (!blocked && route.request().postDataJSON()?.p_album_id === albumId) {
+      blocked = true;
+      enteredDelayed();
+      await delayed;
+    }
+    await route.continue();
+  };
+  await pa.route(pattern, holdOld);
+  try {
+    await dialog(pa)
+      .getByRole("button", { name: /Inspection album/ })
+      .click();
+    await Promise.race([
+      entered,
+      new Promise((_, reject) =>
+        setTimeout(
+          () => reject(Error("Delayed album request not observed")),
+          10000,
+        ),
+      ),
+    ]);
+    await dialog(pa)
+      .getByRole("button", { name: "All albums", exact: true })
+      .click();
+    await dialog(pa)
+      .getByRole("button", { name: /Existing photo album/ })
+      .click();
+    await dialog(pa)
+      .getByRole("heading", { name: "Existing photo album", exact: true })
+      .waitFor();
+    releaseDelayed();
+    await waitForReplyFixtureQuiet(pa);
+    assert.equal(
+      await dialog(pa)
+        .getByRole("heading", { name: "Inspection album", exact: true })
+        .count(),
+      0,
+    );
+    await dialog(pa)
+      .getByRole("button", { name: "Rename album", exact: true })
+      .click();
+    await dialog(pa)
+      .getByRole("textbox", { name: "Album name" })
+      .fill("Existing photo revised");
+    await dialog(pa)
+      .getByRole("button", { name: "Save name", exact: true })
+      .click();
+    await dialog(pa)
+      .getByRole("heading", { name: "Existing photo revised", exact: true })
+      .waitFor();
+    assert.equal(
+      (
+        await rpc(pa, "chatroom_get_album_v1", {
+          ...scope,
+          p_album_id: albumId,
+        })
+      ).album.name,
+      "Inspection album",
+    );
+    assert.equal(
+      (
+        await rpc(pa, "chatroom_get_album_v1", {
+          ...scope,
+          p_album_id: existingId,
+        })
+      ).album.name,
+      "Existing photo revised",
+    );
+    console.log("CP_CHATROOM_M13_RAPID_ALBUM_SWITCH_PASS");
+  } finally {
+    releaseDelayed();
+    await pa.unroute(pattern, holdOld);
+  }
+  await dialog(pa)
+    .getByRole("button", { name: "Close albums", exact: true })
+    .click();
   // Revoked membership and rejoin must not restore pre-join album/file access.
   const signed = async (account, name, args) =>
     fetch(apiUrl.origin + "/rest/v1/rpc/" + name, {
