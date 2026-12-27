@@ -84,7 +84,10 @@ import {avatarImageMarkup,mountAvatarImages} from './profile-avatar.js';
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-form-dismissal-01a';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-native-application-discovery-01a';
-import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01';
+import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
+import {parseContentTree,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
+ recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227';
+import {renderContentSection,mountContentTree,foldersForCurrent} from './sidebar-content-ui.js?v=cp-shell-06-20261227';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
@@ -1756,31 +1759,11 @@ function presentCoordinatedApplication(key,snapshot){
  revealApplicationEntry(container,data.unavailable?'unavailable':'ready');
 }
 function sidebar(){
- const engineeringUi=showEngineeringDiagnostics(location.search,state.roleVerified===true);
- const recent=state.boards.filter(board=>!isStandaloneApplicationBoard(board));
  const selectedNav=currentSidebarNavigation();
- const active=key=>selectedNav===key;
- const applications=navigationApplications();
- const pilot=appSidebarPilotNavigation();
- const applicationNav=applications.map(application=>{
-  const key=application.navigationKey;
-  const parent=sidebarNav(application.href,application.label,application.icon,active(key),{application:true});
-  const group=sidebarGroupForApplication(key,key==='order-intake'&&state.view==='order-intake-unavailable'?null:pilot[key]);
-  return group?renderSidebarPilotGroup({key,label:application.label,parent,group,
-   active:active(key),escape:e,chevron:sidebarIcon('chevron')}):parent;
- }).join('');
- const applicationSection=applications.length?
-  '<div class="side-section sidebar-nav-section" data-app-heading>Application</div>'+applicationNav:'';
- const nav=sidebarNav('#/overview','Overview','overview',active('overview'))+
-  sidebarNav('#/boards','Boards','boards',active('boards'),{count:state.boards.filter(board=>!isStandaloneApplicationBoard(board)).length})+
-  applicationSection+
-  (engineeringUi?sidebarNav('#/foundation','12-board foundation','foundation',active('foundation')):'')+
-  (engineeringUi?sidebarNav('#/security','Access acceptance','security',active('security')):'')+
-  '<div class="side-section sidebar-nav-section">People</div>'+
-  sidebarNav('#/user-role-management','Teams','users',active('user-role-management'))+
-  '<div class="side-section sidebar-nav-section">Account</div>'+
-  sidebarNav('#/settings','Settings','settings',active('settings'))+
-  (engineeringUi?sidebarNav('#/acceptance','Pages acceptance','acceptance',active('acceptance')):'');
+ const manageActive=['overview','user-role-management','settings','foundation','security','acceptance'].includes(selectedNav);
+ const nav='<button type="button" class="nav-link aps-manage-workspace'+(manageActive?' active':'')+'" data-manage-workspace'+
+  ' aria-haspopup="menu" aria-expanded="false" title="Manage workspace" aria-label="Manage workspace">'+
+  '<span class="nav-ico">'+sidebarIcon('settings')+'</span><span class="nav-label">Manage workspace</span></button>';
  return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-admin-rail data-aps-dark-skip data-app-order-scope="${e(appOrderScope())}" data-board-nav-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
   <div class="sidebar-brand-wrap">
    <a href="#/overview" class="brand" aria-label="APSYNTRA CRM — Go to overview" title="Go to overview">
@@ -1796,25 +1779,94 @@ function sidebar(){
   <div class="ws01-context-relation" role="status">`+e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))+`</div>
 
   <div class="sidebar-nav-scroll" id="sidebar-navigation-content">
-   <div class="side-section sidebar-nav-section">Workspace</div>
    <nav class="nav-list" aria-label="Primary">`+nav+`</nav>
-   <div class="side-section sidebar-recent-heading">Recent boards
-    <span class="sidebar-recent-count" aria-hidden="true">`+recent.length+`</span>
-   </div>
-   <nav class="nav-list sidebar-recent-list" aria-label="Recent boards">`+
-    (recent.map((b,i)=>{
-     const title=String(b.name||'Untitled board');
-     const active=selectedNav==='recent:'+b.id;
-     const tone=['violet','teal','amber','rose','blue','indigo'][i%6];
-     return '<a class="nav-link sidebar-recent-link '+(active?'active':'')+
-      '" href="#/boards/'+e(b.id)+'" title="'+e(title)+'" aria-label="'+e(title)+'"'+
-      (active?' aria-current="page"':'')+'>'+
-      '<span class="sidebar-board-icon sidebar-tone-'+tone+'" aria-hidden="true">'+
-      boardIcon(b)+'</span>'+
-      '<span class="nav-label">'+e(title)+'</span></a>';
-    }).join('')||(state.boardCatalogError?'<div class="sidebar-empty-recent">Board catalog unavailable</div>':'<div class="sidebar-empty-recent">No boards yet</div>'))+`</nav>
+   `+contentSidebarMarkup(selectedNav)+`
   </div>
  </aside>`;
+}
+// CP-SHELL-06 sidebar Content helpers (pure presentation over signed state).
+function currentContentTree(){
+ const workspace=state.context?.workspace_id;
+ return state.contentTree?.workspaceId===workspace?state.contentTree:{workspaceId:workspace,tree:[],revision:0,canEdit:false};
+}
+const contentBoards=()=>state.boards.filter(board=>!isStandaloneApplicationBoard(board));
+function contentAvailable(){
+ const applications=navigationApplications();
+ const shared=state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:null;
+ const order=orderApplications(applications.map(app=>app.href),shared);
+ const byHref=new Map(applications.map(app=>[app.href,app]));
+ return {
+  apps:order.map(href=>byHref.get(href)).filter(Boolean).map(app=>({route:app.href,label:app.label,app})),
+  boards:contentBoards().map(board=>({id:String(board.id),name:String(board.name||'Untitled board'),board}))
+ };
+}
+function contentCurrentKey(selectedNav){
+ if(String(selectedNav||'').startsWith('recent:'))return 'board:'+String(selectedNav).slice(7);
+ const app=navigationApplications().find(item=>item.navigationKey===selectedNav);
+ return app?'app:'+app.href:'';
+}
+function contentBoardLink(board,selectedNav){
+ const title=String(board.name||'Untitled board');
+ const active=selectedNav==='recent:'+board.id;
+ return '<a class="nav-link sidebar-recent-link aps-content-board-link '+(active?'active':'')+
+  '" href="#/boards/'+e(board.id)+'" title="'+e(title)+'" aria-label="'+e(title)+'" data-content-board="'+e(board.id)+'"'+
+  (active?' aria-current="page"':'')+'>'+
+  '<span class="nav-ico sidebar-board-icon" aria-hidden="true">'+boardIcon(board)+'</span>'+
+  '<span class="nav-label">'+e(title)+'</span></a>';
+}
+/** CP-SHELL-06: apps and boards together under Content, filed into folders. */
+function contentSidebarMarkup(selectedNav=currentSidebarNavigation()){
+ const model=currentContentTree();
+ const pilot=appSidebarPilotNavigation();
+ const view=buildContentView(model.tree,contentAvailable(),{showEmptyFolders:model.canEdit===true});
+ return renderContentSection({
+  view,canEdit:model.canEdit===true,canCreateBoard:Boolean(state.context?.workspace_id)&&!state.workspaceTransitionPending,
+  openFolders:readOpenFolders(contentScope()),
+  forceOpen:foldersForCurrent(model.tree,contentCurrentKey(selectedNav)),
+  renderApp:(route,item)=>sidebarApplicationEntry(item.app,selectedNav,pilot),
+  renderBoard:(id,item)=>contentBoardLink(item.board,selectedNav)
+ })+(state.boardCatalogError?'<div class="sidebar-empty-recent">Board catalog unavailable</div>':'');
+}
+const contentScope=()=>appOrderScope();
+function syncContentSidebar(){
+ const section=root.querySelector(':scope > .shell .aps-sidebar .aps-content');
+ if(!section)return;
+ const focusKey=document.activeElement?.closest?.('.aps-content-node')?.dataset.contentKey;
+ const wrapper=document.createElement('div');
+ wrapper.innerHTML=contentSidebarMarkup();
+ section.parentElement.querySelectorAll(':scope > .sidebar-empty-recent').forEach(node=>node.remove());
+ section.replaceWith(...wrapper.childNodes);
+ if(focusKey){
+  const node=root.querySelector('.aps-content-node[data-content-key="'+CSS.escape(focusKey)+'"]');
+  node?.querySelector('.aps-content-folder-toggle, a[href]')?.focus({preventScroll:true});
+ }
+ root.dispatchEvent(new CustomEvent('aps:sidebar-layout'));
+}
+/** After an in-place shell update: mark Manage workspace and open the folders around the current page. */
+function syncContentSelection(scope=root){
+ const selectedNav=currentSidebarNavigation();
+ const manage=scope.querySelector('.aps-sidebar [data-manage-workspace]');
+ manage?.classList.toggle('active',['overview','user-role-management','settings','foundation','security','acceptance'].includes(selectedNav));
+ for(const folderId of foldersForCurrent(currentContentTree().tree,contentCurrentKey(selectedNav))){
+  const folder=scope.querySelector('.aps-sidebar .aps-content-folder[data-folder-id="'+CSS.escape(folderId)+'"]');
+  const toggle=folder?.querySelector(':scope > .aps-content-row > .aps-content-folder-toggle');
+  const list=folder?.querySelector(':scope > .aps-content-children');
+  if(toggle&&list&&list.hidden){toggle.setAttribute('aria-expanded','true');list.hidden=false;}
+ }
+}
+function manageWorkspaceItems(){
+ const engineeringUi=showEngineeringDiagnostics(location.search,state.roleVerified===true);
+ return [
+  {label:'Dashboard',icon:'layout-dashboard',href:'#/overview'},
+  {label:'Teams',icon:'users',href:'#/user-role-management'},
+  {label:'Settings',icon:'settings',href:'#/settings'},
+  ...(engineeringUi?[
+   {separator:true},
+   {label:'12-board foundation',icon:'layers',href:'#/foundation'},
+   {label:'Access acceptance',icon:'shield-check',href:'#/security'},
+   {label:'Pages acceptance',icon:'list-checks',href:'#/acceptance'}
+  ]:[])
+ ];
 }
 // One permission-checked application list for the sidebar and the dashboard.
 function currentProjectLeadsNavigation(){
@@ -2130,7 +2182,8 @@ function shell(body){
   state.view==='order-intake-unavailable',
   Object.fromEntries(Object.entries(appSidebarPilotNavigation()).filter(([key])=>!coordinatedApplication(key))),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
-  state.boards.map(board=>[board.id,board.name])]);
+  state.boards.map(board=>[board.id,board.name]),
+  [currentContentTree().revision,currentContentTree().canEdit,currentContentTree().unavailable===true]]);
  const route=[state.view,state.boardId,state.tab,state.ttStandalone,state.frtStandalone,state.tlStandalone,state.fuelTrackStandalone,state.fuelTransStandalone].join('|');
  // Preserve each group's horizontal position only across same-signed-view renders.
  const scrollPositions=state.view==='board'&&shellIdentity===identity&&shellRoute===route?
@@ -2217,6 +2270,7 @@ function shell(body){
    preserveContent:unchangedBackground||stableRegistry||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact||preserveFuelTrans
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
+  syncContentSelection(existing);
  }else{
   void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
@@ -2433,7 +2487,10 @@ function empty(title,description,action=''){
 // order set by administrators, CP-SHELL-04; default order otherwise).
 function dashboardApplications(){
  const applications=navigationApplications();
- const shared=state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:null;
+ // CP-SHELL-06: once administrators arrange Content, apps follow that order.
+ const tree=currentContentTree().tree;
+ const treeOrder=flattenTree(tree).filter(entry=>entry.node.k==='app').map(entry=>entry.node.r);
+ const shared=treeOrder.length?treeOrder:state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:null;
  const order=orderApplications(applications.map(app=>app.href),shared);
  return order.map(href=>applications.find(app=>app.href===href)).filter(Boolean);
 }
@@ -2554,7 +2611,7 @@ function dashboardApps(){
  return `<section class="dash-apps overview-entrance" aria-labelledby="dash-apps-title" data-dashboard-section="apps">
   <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">LAUNCHPAD</span>
    <h2 id="dash-apps-title" class="section-title">Applications <span class="dash-count">`+apps.length+`</span></h2>
-   <p class="overview-board-count">`+(state.appOrder?.canEdit===true?'Drag apps in the sidebar to set this order for everyone in the workspace.':'Your workspace administrators set this order.')+`</p></div></div>
+   <p class="overview-board-count">`+(state.contentTree?.workspaceId===state.context?.workspace_id&&state.contentTree?.canEdit===true?'Arrange apps under Content in the sidebar to set this order for everyone in the workspace.':'Your workspace administrators set this order.')+`</p></div></div>
   <div class="dash-app-grid">`+apps.map(app=>'<a class="dash-app" href="'+e(app.href)+'" data-dashboard-item data-dashboard-text="'+e(app.label)+'">'+
    '<span class="dash-app-icon" aria-hidden="true">'+sidebarIcon(app.icon)+'</span>'+
    '<span class="dash-app-name">'+e(app.label)+'</span><span class="dash-app-open" aria-hidden="true">'+overviewIcon('arrow')+'</span></a>').join('')+`</div>
@@ -5559,7 +5616,7 @@ function invalidateSignedSyncView({preserveAuth=false,error=null,contextReason=n
  boardCacheChannel.stop();db.invalidateBoardCache(null,{
   invalidateContext:contextReason!==null,reason:contextReason||'stale-view-teardown'
  });
- crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
+ crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;state.contentTree=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
  workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;state.workspaceNameSnapshot=null;
  state.board=null;state.boardUi=null;state.boards=[];state.tradeLinkDraft=initialTradeLinkDraftView();
  state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBoardAttendance=null;state.ttBoardGpsEligible=false;state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';
@@ -5987,6 +6044,96 @@ async function saveWorkspaceAppOrder(routes){
  }
 }
 root.addEventListener('aps:app-order-change',event=>{void saveWorkspaceAppOrder(event.detail?.routes);});
+// CP-SHELL-06: one workspace-wide Content tree (apps, boards and folders).
+// Read by every member; arranged only by workspace administrators. Until the
+// migration is applied the read fails and everyone sees a flat Content list.
+async function refreshWorkspaceContentTree(workspace=state.context?.workspace_id){
+ if(!auth.isSignedIn||!workspace)return;
+ let next=null;
+ try{next=parseContentTree(await db.rpc('apsyntra_content_tree_read',{p_workspace_id:workspace}),workspace);}
+ catch{next=null;}
+ if(state.context?.workspace_id!==workspace)return;
+ state.contentTree=next||{workspaceId:workspace,tree:[],revision:0,canEdit:false,unavailable:true};
+}
+function contentLabel(node){
+ const available=contentAvailable();
+ if(node?.k==='app')return available.apps.find(app=>app.route===node.r)?.label||'';
+ if(node?.k==='board')return available.boards.find(board=>board.id===node.id)?.name||'';
+ return node?.name||'';
+}
+let contentSaveTail=Promise.resolve();
+function saveWorkspaceContentTree(next,message){
+ const run=async()=>{
+  const workspace=state.context?.workspace_id,previous=currentContentTree();
+  if(!workspace||previous.canEdit!==true||!Array.isArray(next))return false;
+  state.contentTree={...previous,tree:next};
+  syncContentSidebar();
+  try{
+   const saved=parseContentTree(await db.rpc('apsyntra_content_tree_set',
+    {p_workspace_id:workspace,p_tree:next,p_revision:previous.revision}),workspace);
+   if(state.context?.workspace_id!==workspace)return false;
+   if(!saved)throw Error('Unexpected sidebar response');
+   state.contentTree=saved;
+   if(state.view==='overview')render();
+   return true;
+  }catch(error){
+   if(state.context?.workspace_id!==workspace)return false;
+   state.contentTree=previous;
+   const conflict=error?.code==='40001'||/changed by someone else/i.test(String(error?.message||''));
+   toast(conflict?'Someone else changed the sidebar. It has been refreshed; please try again.':
+    'The sidebar could not be saved. '+(error?.message||'Please try again.'),true);
+   if(conflict)await refreshWorkspaceContentTree(workspace);
+   syncContentSidebar();
+   return false;
+  }
+ };
+ const result=contentSaveTail.then(run,run);
+ contentSaveTail=result.catch(()=>false);
+ return result;
+}
+async function placeBoardInFolder(boardId,folderId){
+ const workspace=state.context?.workspace_id;
+ if(!workspace||!folderId||!boardId)return;
+ try{
+  const saved=parseContentTree(await db.rpc('apsyntra_content_place_board',
+   {p_workspace_id:workspace,p_board_id:boardId,p_folder_id:folderId}),workspace);
+  if(saved&&state.context?.workspace_id===workspace)state.contentTree=saved;
+ }catch(error){
+  toast('The board was created, but it could not be filed in the folder. '+(error?.message||''),true);
+ }
+}
+/** New board; when started from a folder's menu it is filed into that folder. */
+function openCreateBoard(folderId){
+ const folder=folderId?findFolder(currentContentTree().tree,folderId):null;
+ openModal(folder?'Create a board in '+folder.name:'Create a board',
+  input('Board name','name')+input('Description (optional)','description','','text',false),async fd=>{
+   const title=String(fd.get('name')||'').trim();if(!title)throw new ApiError('Board name is required.');
+   const id=await createItemOnlyBoard({api:db,structure:boardStructureClient,auth,
+    name:title,description:String(fd.get('description')||'')});
+   if(folder)await placeBoardInFolder(id,folder.id);
+   await refreshWorkspace();location.hash='#/boards/'+id;await onRoute();
+  },{submitLabel:'Create board',successMessage:folder?'Board created in '+folder.name+'.':'Board created.'});
+}
+function contentEditModel(){
+ const model=currentContentTree();
+ if(!state.context?.workspace_id)return null;
+ return {tree:model.canEdit===true?materializeTree(model.tree,contentAvailable()):model.tree,
+  canEdit:model.canEdit===true,canCreateBoard:!state.workspaceTransitionPending,scope:contentScope()};
+}
+mountContentTree(root,{
+ model:contentEditModel,
+ labelOf:contentLabel,
+ commit:(next,message)=>saveWorkspaceContentTree(next,message),
+ createBoard:folderId=>openCreateBoard(folderId),
+ confirmDelete:(name,run)=>openModal('Delete folder',
+  '<div class="note" role="note"><p><strong>Delete the folder '+e(name)+'?</strong></p>'+
+  '<p>Its apps, boards and folders move up to where the folder was. Nothing else is deleted.</p></div>',
+  async()=>{if(!await run())throw new ApiError('The folder could not be deleted.');},
+  {submitLabel:'Delete folder',destructive:true,successMessage:'Folder deleted.'}),
+ manageItems:manageWorkspaceItems,
+ newId:()=>crypto.randomUUID(),
+ ops:{moveNode,addFolder,renameFolder,recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,flattenTree,nodeKey}
+});
 async function refreshProjectLeadsNavigation({actor,workspace,token,generation}){
  if(!PROJECT_LEADS_ENABLED)return;
  const isCurrent=()=>generation===crmRoleReadGeneration&&auth.isSignedIn&&auth.userId===actor&&auth.accessToken===token&&state.context?.user_id===actor&&state.context?.workspace_id===workspace;
@@ -6099,7 +6246,7 @@ async function refreshVerifiedWorkspace(request){
   syncEmployeeEvaluation();
   clearOrderIntake();
   trashBoardSelection.clear();
-  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
+  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;state.contentTree=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
   workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;state.workspaceNameSnapshot=null;
   // Do not render the previous workspace's board catalog while the new
   // workspace catalog is loading. A scope transition starts from Overview.
@@ -6131,6 +6278,8 @@ async function refreshVerifiedWorkspace(request){
   }
  }
  boardCacheChannel.start({userId:state.context?.user_id,workspaceId:state.context?.workspace_id});
+ // CP-SHELL-06: the Content tree loads beside the workspace; the sidebar is patched when it arrives.
+ void refreshWorkspaceContentTree(state.context?.workspace_id).then(()=>syncContentSidebar());
  if(priorIdentity!==state.context?.user_id||priorWorkspace!==state.context?.workspace_id){
    ttWorkNoteDraft.clear();
    performanceProfileAbort?.abort();performanceProfileAbort=null;
@@ -19693,14 +19842,7 @@ async function action(name,button){
      });
    break;
  }
- case 'new-board':{
-   openModal('Create a board',input('Board name','name')+input('Description (optional)','description','','text',false),async fd=>{
-     const title=String(fd.get('name')||'').trim();if(!title)throw new ApiError('Board name is required.');
-     const id=await createItemOnlyBoard({api:db,structure:boardStructureClient,auth,
-      name:title,description:String(fd.get('description')||'')});
-     await refreshWorkspace();location.hash='#/boards/'+id;await onRoute();
-   },{submitLabel:'Create board',successMessage:'Board created.'});break;
- }
+ case 'new-board':{openCreateBoard(null);break;}
  case 'active-boards':{trashBoardSelection.clear();state.showArchived=false;state.showTrash=false;render();break;}
  case 'archived-boards':{trashBoardSelection.clear();state.showArchived=true;state.showTrash=false;try{state.archived=await db.boards('archived');}catch(err){notice(err);}render();break;}
  case 'trashed-boards':{if(!BOARD_CARD_LIFECYCLE_ENABLED)return;trashBoardSelection.clear();state.showTrash=true;state.showArchived=false;try{state.trashed=await db.boards('trashed');}catch(err){notice(err);}render();break;}

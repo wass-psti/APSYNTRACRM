@@ -220,7 +220,7 @@ test("app shell checks workspace ownership and signed application-entry access b
     app,
     /workspaceApplicationRouteAccess\(hash,state\.context\?\.workspace_id\)/,
   );
-  assert.match(app, /const applicationSection=applications\.length\?/);
+  assert.match(app, /const applications=navigationApplications\(\);[\s\S]{0,200}orderApplications\(applications\.map\(app=>app\.href\),shared\)/);
   assert.match(
     app,
     /history\.replaceState\(null,'',location\.pathname\+location\.search\+routeHome\)/,

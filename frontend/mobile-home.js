@@ -86,10 +86,12 @@ function catalog(shell) {
       link.querySelector('.nav-ico [data-lucide-icon]')?.getAttribute('data-lucide-icon') || '';
     destination.push({ href, label, type: destination === boards ? 'Board' : 'Application', icon });
   }
-  for (const link of shell.querySelectorAll('.aps-sidebar nav[aria-label="Primary"] a.nav-link')) {
+  for (const link of shell.querySelectorAll('.aps-sidebar nav[aria-label="Primary"] a.nav-link, ' +
+      '.aps-sidebar .aps-content a.nav-link[data-global-search-application="true"]')) {
     add(link, apps);
   }
-  for (const link of shell.querySelectorAll('.aps-sidebar .sidebar-recent-list a.sidebar-recent-link')) {
+  for (const link of shell.querySelectorAll('.aps-sidebar .sidebar-recent-list a.sidebar-recent-link, ' +
+      '.aps-sidebar .aps-content a[data-content-board]')) {
     add(link, boards);
   }
   return {apps, boards, all: [...apps, ...boards]};

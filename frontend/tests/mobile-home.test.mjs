@@ -70,8 +70,8 @@ test('bottom navigation reaches real CRM sections and opens the existing global 
   assert.match(script, /if \(location\.hash !== href\) location\.hash = href/);
   assert.match(script, /const homeSection = \(\) =>/);
   assert.match(script, /favoritesOnly/);
-  assert.match(app, /sidebarNav\('#\/boards','Boards'/);
-  assert.match(app, /sidebarNav\('#\/settings','Settings'/);
+  assert.match(app, /href="#\/boards\/'\+e\(board\.id\)\+'"[^\n]*data-content-board=/);
+  assert.match(app, /\{label:'Settings',icon:'settings',href:'#\/settings'\}/);
   assert.match(app, /parts\[0\]==='boards'\?'boards'/);
   assert.match(app, /parts\[0\]==='settings'\?'settings'/);
   assert.match(app, /data-global-search-open/);

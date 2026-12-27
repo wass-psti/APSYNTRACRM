@@ -40,6 +40,7 @@ test("the original shell sources and current navigation renderers remain active"
   assert.match(app, /function shell\(body\)\{/);
   assert.match(app, /function sidebar\(\)\{/);
   assert.match(app, /class="shell">\$\{sidebar\(\)\}<main class="main"/);
-  assert.match(app, /sidebarNav\('#\/boards','Boards'/);
-  assert.match(app, /sidebarNav\('#\/settings','Settings'/);
+  // CP-SHELL-06: boards are listed under Content; Settings sits in the Manage workspace menu.
+  assert.match(app, /contentSidebarMarkup\(selectedNav\)/);
+  assert.match(app, /\{label:'Settings',icon:'settings',href:'#\/settings'\}/);
 });

@@ -21,7 +21,7 @@ test('sidebar preserves accessible navigation and moves central access to Settin
  assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
  assert.match(app,/href="#\/native-application-access"/);
  assert.match(nav,/state\.roleVerified===true/);
- assert.match(nav,/Account<\/div>/);
+ assert.match(nav,/Manage workspace<\/span>/);
  assert.match(nav,/renderWorkspaceSwitcher\(/);
  // CP-SHELL-01: the top-bar Invite members launch is removed for now (owner decision).
  assert.doesNotMatch(app,/renderWorkspaceInviteLaunch\([\s\S]{0,160}?placement:'topbar'/);

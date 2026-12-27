@@ -66,7 +66,7 @@ test('all four board surfaces use the shared renderer instead of letter initials
  const sidebar=app.slice(sidebarStart,sidebarEnd);
  assert.match(card,/boardIcon\(board\)/);
  assert.match(results,/boardIcon\(board\)/);
- assert.match(sidebar,/boardIcon\(b\)/);
+ assert.match(sidebar,/boardIcon\(board\)/,'Content board links use the shared renderer');
  assert.match(app,/import \{boardIcon\} from '\.\/board-icons\.js\?v=cp-crm-boards-icon-01-20261205'/);
  assert.doesNotMatch(card,/board\.name\|\|'B'\)\.slice\(0,1\)/);
  assert.doesNotMatch(results,/title\.slice\(0,1\)/);
