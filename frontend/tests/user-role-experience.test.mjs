@@ -75,9 +75,10 @@ test('four server-sourced metrics and full twelve-module and board listings are 
  assert.match(output,/data-action="user-role-select"/);
  assert.match(output,/id="managed-user"/);
  assert.match(output,/data-action="user-role-edit-crm-platform"/);
- for(const action of ['user-role-refresh','user-role-edit-crm-platform','user-role-revert-crm-platform',
-  'user-role-edit-module','user-role-revoke-module','user-role-edit-board','user-role-revoke-board'])
+ for(const action of ['user-role-refresh','user-role-edit-crm-platform','user-role-revert-crm-platform'])
   assert.ok(app.includes("case '"+action+"'"),action);
+ assert.doesNotMatch(app,/case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
+ assert.match(app,/case 'native-local-access':/);
 });
 
 test('verified protected administrator remains immutable in all controls',()=>{
