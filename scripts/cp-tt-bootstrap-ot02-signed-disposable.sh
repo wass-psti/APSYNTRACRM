@@ -85,6 +85,18 @@ for filename,expected in [('20261125130000_cp_tt_auto_clockout_reactivation.sql'
 print(worker)
 print("REVOKE ALL ON FUNCTION private.tt_process_auto_clockouts() FROM PUBLIC,anon,authenticated,service_role;")
 PY
+# The late-policy OT cutoff uses the exact production credited-duration inverse.
+# Extract only this dependency from its migration; the complete migration has
+# unrelated prerequisites intentionally covered by the dedicated PG17 workflow.
+python3 - "$ROOT/supabase/migrations/20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE FUNCTION private.tt_attendance_instant_for_credit(')
+end=source.index('REVOKE ALL ON FUNCTION private.tt_attendance_instant_for_credit',start)
+print(source[start:end])
+print("REVOKE ALL ON FUNCTION private.tt_attendance_instant_for_credit(timestamptz,bigint) FROM PUBLIC,anon,authenticated,service_role;")
+PY
 cat > "/tmp/$ID-duration-ot-apply.sql" <<'SQL'
 SET apsyntra.test_disposable='on';
 \i /repo/supabase/migrations/20261126120000_cp_tt_duration_overtime.sql
@@ -95,11 +107,83 @@ SET apsyntra.test_disposable='on';
 \i /repo/supabase/migrations/20261203091000_cp_tt_ot_bootstrap_self_review_recovery.sql
 \i /repo/supabase/migrations/20261203100000_cp_tt_ot_overnight_01a_admin_current_day.sql
 \i /repo/supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql
+\i /repo/supabase/migrations/20261120100000_cp_tt_employee_departments_qol.sql
+\i /repo/supabase/migrations/20261207120000_cp_tt_late_policy_01.sql
+\i /repo/supabase/migrations/20261208000000_cp_tt_late_policy_02_stored_threshold.sql
+\i /repo/supabase/migrations/20261208010000_cp_tt_late_policy_03_ot_after_shift.sql
 SQL
 docker cp "/tmp/$ID-duration-ot-apply.sql" "$DB:/tmp/duration-ot-apply.sql"
 rm -f "/tmp/$ID-duration-ot-apply.sql"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/duration-ot-apply.sql
+# Replace the fixture-only projection stub with the exact production function
+# body before applying the late-policy-04 credited-duration patch.
+python3 - "$ROOT/supabase/migrations/20261119200735_cp_tt_auto_clockout_01_conditional_session_expiration.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE OR REPLACE FUNCTION private.tt_auto_clockout_project(')
+end=source.index('REVOKE ALL ON FUNCTION private.tt_auto_clockout_project',start)
+print(source[start:end])
+print("REVOKE ALL ON FUNCTION private.tt_auto_clockout_project(uuid,uuid,uuid,jsonb,bigint) FROM PUBLIC,anon,authenticated,service_role;")
+PY
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
+ -f /repo/supabase/migrations/20261208020000_cp_tt_late_policy_04_ot_start.sql
+# Use the current production duration-OT worker allocation helper, including
+# record binding for an approved active employee session.
+python3 - "$ROOT/supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE OR REPLACE FUNCTION private.tt_duration_ot_worker_minutes(')
+end=source.index('REVOKE ALL ON FUNCTION private.tt_duration_ot_worker_minutes',start)
+print(source[start:end])
+print("REVOKE ALL ON FUNCTION private.tt_duration_ot_worker_minutes(uuid,uuid,uuid,timestamptz,timestamptz,jsonb) FROM PUBLIC,anon,authenticated,service_role;")
+PY
 echo CP_TT_DURATION_OT_STAGED_DDL_PASS
+# Install the disposable GPS raw-write fixture beneath the real signed
+# attendance RPC wrapper. The wrapper, JWT/session checks and audit are real;
+# only the lower-level state engine is isolated test storage.
+docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+CREATE TABLE IF NOT EXISTS public.tt_test_attendance_source(
+ employee_id uuid PRIMARY KEY,record jsonb NOT NULL,revision bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public.timetracker_attendance_mutation_audit(
+ audit_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ workspace_id uuid,board_id uuid,actor_id uuid,record_id text,
+ action text,revision bigint,committed_at timestamptz,
+ offsite_note_supplied boolean
+);
+SQL
+python3 - "$ROOT/sql/tests/cp-tt-gps01-disposable-setup.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE FUNCTION public.timetracker_commit_attendance_raw_gps03(')
+end=source.index('$raw$;',start)+len('$raw$;')
+function=source[start:end].replace('CREATE FUNCTION','CREATE OR REPLACE FUNCTION',1)
+print(function)
+PY
+# Install the actual production reconciler from the same isolation migration.
+# The real worker was extracted above and its production patches were replayed verbatim.
+python3 - "$ROOT/supabase/migrations/20261125100000_cp_tt_auto_clockout_isolation.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE FUNCTION private.tt_reconcile_auto_clockout_sessions()')
+end=source.index('REVOKE ALL ON FUNCTION private.tt_reconcile_auto_clockout_sessions()',start)
+print(source[start:end])
+print("REVOKE ALL ON FUNCTION private.tt_reconcile_auto_clockout_sessions() FROM PUBLIC,anon,authenticated,service_role;")
+PY
+# Confirm the actual scheduler contracts exist before applying the allowlist.
+docker exec "$DB" psql -X -qAt -U postgres -c "SELECT
+ COALESCE(to_regclass('private.tt_auto_clockout_sessions')::text,'MISSING')||'|'||
+ COALESCE(to_regclass('auth.users')::text,'MISSING')||'|'||
+ COALESCE(to_regclass('private.tt_auto_clockout_config')::text,'MISSING')||'|'||
+ COALESCE(to_regprocedure('private.tt_process_auto_clockouts()')::text,'MISSING')||'|'||
+ COALESCE(to_regprocedure('private.tt_reconcile_auto_clockout_sessions()')::text,'MISSING')"
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
+ -f /repo/supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql
+echo CP_TT_AUTO_CLOCKOUT_ACCOUNT_ALLOWLIST_MIGRATION_PASS
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -c "CREATE ROLE authenticator LOGIN PASSWORD '$PASSWORD'; GRANT authenticated,anon TO authenticator; GRANT USAGE ON SCHEMA public TO authenticator,authenticated;"
 docker run -d --rm --name "$AUTH" --network "$NETWORK" -p 127.0.0.1::9999 \
  -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_DATABASE_URL="postgres://postgres:$PASSWORD@$DB:5432/postgres?sslmode=disable" \

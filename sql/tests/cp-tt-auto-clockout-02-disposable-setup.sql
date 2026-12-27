@@ -82,11 +82,12 @@ BEGIN
 END $$;
 CREATE FUNCTION cron.unschedule(bigint)
 RETURNS boolean LANGUAGE plpgsql
-AS $$
+AS $cron$
 BEGIN
  DELETE FROM cron.job WHERE jobid=$1;
  RETURN FOUND;
-END $$;
+END
+$cron$;
 
 -- In this disposable fixture only, identify the synthetic bootstrap approver.
 CREATE OR REPLACE FUNCTION public.apsyntra_role_is_bootstrap()
