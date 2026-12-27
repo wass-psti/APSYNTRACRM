@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from "react";
-import {changeCustomization,getCustomization,mergeCustomization,type Action,type Customization} from "./chat-customization.ts";
+import {changeCustomization,getCustomization,mergeCustomization,isUnchanged,type Action,type Customization} from "./chat-customization.ts";
 import type {ChatroomApi} from "./protocol.ts";
 // Read one selected thread on entry or relevant realtime hint, never per message.
 export function useChatCustomization(api: ChatroomApi | null | undefined, workspace: string, user: string, conversation: string | null) {
@@ -13,7 +13,10 @@ export function useChatCustomization(api: ChatroomApi | null | undefined, worksp
   const value=result?.scope===scope?result.value:null;
   const accept=useCallback((incoming:Customization)=>{
     if(current.current!==scope)return;
-    setResult(prev=>({scope,value:mergeCustomization(prev?.scope===scope?prev.value:null,incoming)}));
+    setResult(prev=>{
+      const merged=mergeCustomization(prev?.scope===scope?prev.value:null,incoming);
+      return prev?.scope===scope&&prev.value===merged?prev:{scope,value:merged};
+    });
   },[scope]);
   const refresh=useCallback(async ()=>{
     if(!api||!conversation||disabled.current)return;
@@ -39,7 +42,7 @@ export function useChatCustomization(api: ChatroomApi | null | undefined, worksp
     timer.current=setTimeout(()=>{timer.current=null;void refresh();},80);
   },[conversation,refresh]);
   const save=useCallback(async (change:Action)=>{
-    if(!api||!conversation||!value||pending.current)return;
+    if(!api||!conversation||!value||pending.current||isUnchanged(value,change))return;
     pending.current=true;setBusy(true);setError("");
     try{accept(await changeCustomization(api,workspace,conversation,value,change));}
     catch(e){if(current.current===scope){setError(e instanceof Error?e.message:"Unable to save customization.");void refresh();}}

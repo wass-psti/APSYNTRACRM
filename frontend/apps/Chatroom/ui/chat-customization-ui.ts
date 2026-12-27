@@ -11,9 +11,13 @@ export function CustomizationPanel({value,participants,busy,error,save}:{
  const [draft,setDraft]=useState(current);
  useEffect(()=>{if(!participants.some(p=>p.id===target))setTarget(participants[0]?.id||"");},[participants,target]);
  const previous=useRef({target,current});
+ const draftRef=useRef(draft);draftRef.current=draft;
+ const [peerChanged,setPeerChanged]=useState(false);
  useEffect(()=>{
   const old=previous.current;previous.current={target,current};
-  setDraft(d=>old.target!==target||d===old.current?current:d);
+  if(old.target!==target||draftRef.current===old.current||draftRef.current===current){
+    setDraft(current);setPeerChanged(false);
+  }else if(old.current!==current)setPeerChanged(true);
  },[target,current]);
  return h("section",{className:"chatroom-customization", "aria-label":"Customize conversation"},
   h("h4",null,h(Palette,{size:16,"aria-hidden":true}),"Customize conversation"),
@@ -35,6 +39,7 @@ export function CustomizationPanel({value,participants,busy,error,save}:{
    h("div",{className:"chatroom-custom-actions"},
     h("button",{type:"button",className:"chatroom-secondary-button",disabled:busy||!target||draft.trim()===current,onClick:()=>void save({action:"nickname",value:{id:target,nickname:draft.trim()}})},"Save nickname"),
     h("button",{type:"button",className:"chatroom-secondary-button",disabled:busy||!target||!current,onClick:()=>void save({action:"nickname",value:{id:target,nickname:""}})},"Remove nickname")),
+   peerChanged?h("p",{role:"status",className:"chatroom-custom-note"},"Nickname changed in this chat. Current: "+(current||"canonical name")+". Your draft is retained."):null,
    h("p",{className:"chatroom-custom-note"},"Names, accounts and mentions still use verified CRM identities.")),
   h("div",{className:"chatroom-custom-section"},
    h("span",{className:"chatroom-custom-label"},"My reaction shortcuts"),

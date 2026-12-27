@@ -38,6 +38,15 @@ DO $$ BEGIN
 END $$;
 SELECT public.chatroom_test_assert((public.chatroom_set_reaction_v1(:'w',:'cid',:'mid','celebrate',NULL)->>'changed')::boolean,'new validated reaction');
 SELECT public.chatroom_test_assert(NOT (public.chatroom_set_reaction_v1(:'w',:'cid',:'mid','celebrate',NULL)->>'changed')::boolean,'reaction retry no-op');
+SELECT set_config('app.m10_mid',:'mid',false);
+DO $$ DECLARE k text; old text:='celebrate'; state jsonb;
+BEGIN
+ FOREACH k IN ARRAY ARRAY['thanks','check','clap','fire','think','love','laugh','wow','sad','angry','like'] LOOP
+  state:=public.chatroom_set_reaction_v1(current_setting('app.test_workspace')::uuid,current_setting('app.m10_cid')::uuid,current_setting('app.m10_mid')::uuid,k,old);
+  IF NOT (state->>'changed')::boolean OR state->'reactionState'->'entries'->0->>'reaction' IS DISTINCT FROM k THEN RAISE EXCEPTION 'reaction projection % mismatch',k; END IF;
+  old:=k;
+ END LOOP;
+END $$;
 SELECT set_config('app.test_actor',:'c',false);
 DO $$ BEGIN
  BEGIN
@@ -55,12 +64,12 @@ SELECT public.chatroom_set_customization_v1(:'w',:'gid','nickname',jsonb_build_o
 SELECT public.chatroom_change_group_member_v1(:'w',:'gid',:'c',false);
 SELECT public.chatroom_test_assert(NOT (public.chatroom_get_customization_v1(:'w',:'gid')->'nicknames' ? :'c'),'inactive alias not projected');
 SELECT set_config('app.m10_cid',:'gid',false),set_config('app.test_actor',:'c',false);
-DO $ BEGIN
+DO $$ BEGIN
  BEGIN
   PERFORM public.chatroom_get_customization_v1(current_setting('app.test_workspace')::uuid,current_setting('app.m10_cid')::uuid);
   RAISE EXCEPTION 'removed member read accepted';
  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
-END $;
+END $$;
 RESET ROLE;
 SELECT public.chatroom_test_assert(NOT has_table_privilege('authenticated','private.chatroom_customizations','SELECT'),'private state ACL');
 SELECT public.chatroom_test_assert(NOT has_function_privilege('anon','public.chatroom_get_customization_v1(uuid,uuid)','EXECUTE'),'anonymous denied');

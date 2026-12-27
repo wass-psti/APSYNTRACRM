@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {parseCustomization,changeCustomization,mergeCustomization,swapShortcut,DEFAULT_SHORTCUTS,THEMES} from "../apps/Chatroom/ui/chat-customization.ts";
+import {REACTIONS,parseReactionState} from "../apps/Chatroom/ui/reaction-contract.ts";
 const w="00000000-0000-4000-8000-000000000001",c="00000000-0000-4000-8000-000000000002",u="00000000-0000-4000-8000-000000000003";
 const raw={workspaceId:w,conversationId:c,theme:"default",quickEmoji:"like",nicknames:{},version:0,shortcuts:DEFAULT_SHORTCUTS,shortcutVersion:0};
 const original=parseCustomization(raw,w,c);
@@ -24,3 +25,4 @@ test("swapping slots preserves unique tray, monotonic independent revisions",()=
  assert.deepEqual(mergeCustomization({...original,version:2,theme:"rose"},{...original,shortcutVersion:3,shortcuts:swapShortcut(DEFAULT_SHORTCUTS,1,"celebrate")}),{...original,version:2,theme:"rose",shortcutVersion:3,shortcuts:swapShortcut(DEFAULT_SHORTCUTS,1,"celebrate")});
  assert.equal(THEMES.length,6);
 });
+test("all twelve supported reaction keys round-trip",()=>{assert.equal(REACTIONS.length,12);for(const r of REACTIONS)assert.equal(parseReactionState({version:1,entries:[{userId:u,name:"Canonical identity",reaction:r.kind}]}).entries[0].reaction,r.kind);});

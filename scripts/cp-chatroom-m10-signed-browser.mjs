@@ -142,8 +142,9 @@ try {
  const countWrites=page=>page.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_set_customization_v1").length);
  const details=async page=>{
   await page.getByRole("button",{name:"Conversation details",exact:true}).click();
-  const panel=page.getByRole("region",{name:"Customize conversation"});
-  await panel.waitFor();return panel;
+  const panel=page.getByRole("region",{name:"Customize conversation",exact:true});
+  await panel.waitFor();await waitForReplyFixtureQuiet(page);
+  assert.equal(await page.locator(".chatroom-customization").count(),1,"one customization panel");return panel;
  };
  const close=page=>page.getByRole("button",{name:"Close details",exact:true}).click();
  const bytes=Buffer.from("M10 exact attachment bytes\0\x01");
@@ -160,13 +161,17 @@ try {
  const peerStart=await pb.evaluate(()=>window.qa.rpcNames.length);
  await controls.getByRole("button",{name:"Violet",exact:true}).click();
  await pb.locator('.chatroom-thread[data-chatroom-theme="violet"]').waitFor();
- await controls.getByRole("button",{name:"Violet",exact:true}).click();
+ await waitForReplyFixtureQuiet(pa);
+ assert.equal(await controls.getByRole("button",{name:"Violet",exact:true}).count(),1,"one settled theme control");
+ await controls.getByRole("button",{name:"Violet",exact:true,pressed:true}).click();
  await waitForReplyFixtureQuiet(pa);
  assert.equal(await countWrites(pa),baseline+1);
  await controls.getByRole("button",{name:"Quick emoji Celebrate",exact:true}).click();
+ await waitForReplyFixtureQuiet(pa);
  await controls.getByRole("combobox",{name:"Nickname participant"}).selectOption(b.userId);
  await controls.getByRole("textbox",{name:"Conversation nickname"}).fill("Project lead");
  await controls.getByRole("button",{name:"Save nickname",exact:true}).click();
+ await waitForReplyFixtureQuiet(pa);
  await controls.getByRole("combobox",{name:"Reaction slot 1"}).selectOption("celebrate");
  await controls.getByRole("combobox",{name:"Reaction slot 1"}).waitFor();
  await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
@@ -179,10 +184,30 @@ try {
  assert.equal(aState.nicknames[b.userId],"Project lead");assert.equal(bState.nicknames[b.userId],"Project lead");
  assert.equal(aState.shortcuts[0],"celebrate");assert.equal(bState.shortcuts[0],"love");
  assert.equal(bState.quickEmoji,"celebrate");
+ await controls.getByRole("textbox",{name:"Conversation nickname"}).fill("My retained draft");
+ const peerControls=await details(pb);
+ await peerControls.getByRole("combobox",{name:"Nickname participant"}).selectOption(b.userId);
+ await peerControls.getByRole("textbox",{name:"Conversation nickname"}).fill("Peer revised alias");
+ const peerWrites=await countWrites(pb);
+ await peerControls.getByRole("button",{name:"Save nickname",exact:true}).click();
+ await controls.getByRole("status").filter({hasText:"Peer revised alias"}).waitFor();
+ assert.equal(await controls.getByRole("textbox",{name:"Conversation nickname"}).inputValue(),"My retained draft");
+ assert.equal(await countWrites(pa),baseline+4);
+ assert.equal(await countWrites(pb),peerWrites+1);
+ await close(pb);
  await close(pa);
  await pb.locator('.chatroom-thread[data-chatroom-theme="violet"]').waitFor();
  await pa.getByRole("button",{name:"Send quick emoji",exact:true}).click();
  await pb.locator(".chatroom-message-row").getByText("🎉",{exact:true}).waitFor();
+ const mentionInput=pa.getByRole("textbox",{name:"Message text"});
+ await mentionInput.fill("@Disp");
+ await pa.getByRole("option",{name:"Disposable caller",exact:true}).waitFor();
+ await mentionInput.press("Enter");
+ await pa.getByRole("button",{name:"Send message",exact:true}).click();
+ await pb.locator(".chatroom-message-row").filter({hasText:"@Disposable caller"}).locator(".chatroom-mentioned-name").waitFor();
+ const mentioned=(await rpc(pa,"chatroom_list_messages_v1",scope)).messages.at(-1);
+ assert.equal(mentioned.mentions[0].userId,b.userId);
+ assert.equal(mentioned.mentions[0].displayName,"Disposable caller");
  await row(pa,original.id).getByRole("button",{name:"React to message",exact:true}).click();
  await row(pa,original.id).getByRole("button",{name:"Celebrate",exact:true}).click();
  await row(pb,original.id).getByRole("button",{name:"View 1 message reactions",exact:true}).waitFor();
@@ -209,7 +234,7 @@ try {
   const denied=await fetch(apiUrl.origin+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+outsider.token,"Content-Type":"application/json"},body:JSON.stringify({...scope,...extra})});
   assert.equal((await denied.json()).code,"42501");
  }
- console.log("CP_CHATROOM_M10_CUSTOMIZATION_SIGNED_PASS",JSON.stringify({sharedTheme:true,sharedNickname:true,sharedEmoji:true,personalShortcuts:true,changedWrites:4,unchangedWrites:0,peerHistoryReads:0,exactAttachmentBytes:bytes.length,crossSession:true,outsiderDenied:true,layouts:4}));
+ console.log("CP_CHATROOM_M10_CUSTOMIZATION_SIGNED_PASS",JSON.stringify({sharedTheme:true,sharedNickname:true,sharedEmoji:true,personalShortcuts:true,changedWrites:5,unchangedWrites:0,peerDraftRetained:true,canonicalMention:true,peerHistoryReads:0,exactAttachmentBytes:bytes.length,crossSession:true,outsiderDenied:true,layouts:4}));
 } finally {
  await Promise.allSettled(browsers.map(b=>b.close()));
  await new Promise(resolve=>server.close(resolve));
