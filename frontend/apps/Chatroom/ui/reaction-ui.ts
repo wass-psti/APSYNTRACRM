@@ -22,9 +22,15 @@ export function ReactionControls({
   ) => Promise<void>;
 }) {
   const [panel, setPanel] = useState<"picker" | "people" | null>(null);
-  const [more,setMore]=useState(false);
-  useEffect(()=>{if(panel!=="picker")setMore(false);},[panel]);
-  const picks=shortcuts?(more?REACTIONS:shortcuts.map(kind=>REACTIONS.find(r=>r.kind===kind)!)):REACTIONS.slice(0,6);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (panel !== "picker") setMore(false);
+  }, [panel]);
+  const picks = shortcuts
+    ? more
+      ? REACTIONS
+      : shortcuts.map((kind) => REACTIONS.find((r) => r.kind === kind)!)
+    : REACTIONS.slice(0, 6);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const busyRef = useRef(false);
@@ -169,7 +175,18 @@ export function ReactionControls({
               emoji,
             ),
           ),
-          shortcuts ? h("button",{type:"button","aria-label":more?"Fewer reactions":"More reactions",title:more?"Fewer reactions":"More reactions",onClick:()=>setMore(v=>!v)},h(more?Minus:Plus,{size:16,"aria-hidden":true})) : null,
+          shortcuts
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  "aria-label": more ? "Fewer reactions" : "More reactions",
+                  title: more ? "Fewer reactions" : "More reactions",
+                  onClick: () => setMore((v) => !v),
+                },
+                h(more ? Minus : Plus, { size: 16, "aria-hidden": true }),
+              )
+            : null,
         )
       : null,
     panel === "people"

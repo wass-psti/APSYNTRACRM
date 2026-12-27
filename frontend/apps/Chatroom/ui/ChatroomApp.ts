@@ -483,7 +483,9 @@ function MessageBubble({
         ? h(
             "span",
             { className: "chatroom-message-sender" },
-            nickname ? nickname+" · "+message.senderName : message.senderName,
+            nickname
+              ? nickname + " · " + message.senderName
+              : message.senderName,
           )
         : null,
       message.forwarded && !message.deletedAt
@@ -675,10 +677,18 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null);
-  const customization = useChatCustomization(api,workspaceId,userId,
-    conversations.some(row=>row.id===selectedConversationId && row.discoverySupported)?selectedConversationId:null);
-  const customizationRef=useRef(customization);
-  customizationRef.current=customization;
+  const customization = useChatCustomization(
+    api,
+    workspaceId,
+    userId,
+    conversations.some(
+      (row) => row.id === selectedConversationId && row.discoverySupported,
+    )
+      ? selectedConversationId
+      : null,
+  );
+  const customizationRef = useRef(customization);
+  customizationRef.current = customization;
   const [messages, setMessages] = useState<ChatroomMessage[]>([]);
   const [messagesStatus, setMessagesStatus] = useState<LoadStatus>("idle");
   const [messagesError, setMessagesError] = useState("");
@@ -1640,7 +1650,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
 
     let prepared: ReturnType<typeof prepareMentionDraft>;
     try {
-      prepared = prepareMentionDraft(quickEmoji ?? composer, quickEmoji ? [] : draftMentions);
+      prepared = prepareMentionDraft(
+        quickEmoji ?? composer,
+        quickEmoji ? [] : draftMentions,
+      );
     } catch (error) {
       setSendError(errorMessage(error, "Invalid mention draft."));
       return;
@@ -2444,8 +2457,21 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   "div",
                   { className: "chatroom-thread-person-copy" },
                   h("h2", null, selectedTitle),
-                  selectedConversation.kind==="direct" && customization.value?.nicknames[selectedConversation.participants.find(p=>p.id!==userId)?.id||""]
-                    ? h("p",{className:"chatroom-thread-nickname"},customization.value.nicknames[selectedConversation.participants.find(p=>p.id!==userId)?.id||""])
+                  selectedConversation.kind === "direct" &&
+                    customization.value?.nicknames[
+                      selectedConversation.participants.find(
+                        (p) => p.id !== userId,
+                      )?.id || ""
+                    ]
+                    ? h(
+                        "p",
+                        { className: "chatroom-thread-nickname" },
+                        customization.value.nicknames[
+                          selectedConversation.participants.find(
+                            (p) => p.id !== userId,
+                          )?.id || ""
+                        ],
+                      )
                     : null,
                   h(
                     "p",
@@ -2682,28 +2708,50 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   recording ||
                   Boolean(mediaDraft && pendingMessageRef.current?.media),
               }),
-              customization.value && !composer.trim() && !mediaDraft && !replyTarget && !sending && !recording
-                ? h("button",{
-                    type:"button",className:"chatroom-send-button chatroom-quick-emoji",
-                    "aria-label":"Send quick emoji",title:"Send quick emoji",
-                    onClick:()=>{
-                      const emoji=REACTIONS.find(r=>r.kind===customization.value?.quickEmoji)?.emoji;
-                      if(!emoji||sendInFlight.current)return;
-                      setComposer(emoji);
-                      void sendMessage(emoji);
-                    }
-                  },REACTIONS.find(r=>r.kind===customization.value?.quickEmoji)?.emoji)
+              customization.value &&
+                !composer.trim() &&
+                !mediaDraft &&
+                !replyTarget &&
+                !sending &&
+                !recording
+                ? h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "chatroom-send-button chatroom-quick-emoji",
+                      "aria-label": "Send quick emoji",
+                      title: "Send quick emoji",
+                      onClick: () => {
+                        const emoji = REACTIONS.find(
+                          (r) => r.kind === customization.value?.quickEmoji,
+                        )?.emoji;
+                        if (!emoji || sendInFlight.current) return;
+                        setComposer(emoji);
+                        void sendMessage(emoji);
+                      },
+                    },
+                    REACTIONS.find(
+                      (r) => r.kind === customization.value?.quickEmoji,
+                    )?.emoji,
+                  )
                 : h(
-                "button",
-                {
-                  type: "submit",
-                  className: "chatroom-send-button",
-                  disabled:
-                    sending || recording || (!composer.trim() && !mediaDraft),
-                  "aria-label": sending ? "Sending message" : "Send message",
-                },
-                h(Icon, { name: sending ? "loader-circle" : "send", size: 18 }),
-              ),
+                    "button",
+                    {
+                      type: "submit",
+                      className: "chatroom-send-button",
+                      disabled:
+                        sending ||
+                        recording ||
+                        (!composer.trim() && !mediaDraft),
+                      "aria-label": sending
+                        ? "Sending message"
+                        : "Send message",
+                    },
+                    h(Icon, {
+                      name: sending ? "loader-circle" : "send",
+                      size: 18,
+                    }),
+                  ),
             ),
             sendError
               ? h(
@@ -2911,7 +2959,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           )
         : null,
     ),
-    h("section", { className: "chatroom-thread", "data-chatroom-theme": customization.value?.theme ?? "default" }, threadContent),
+    h(
+      "section",
+      {
+        className: "chatroom-thread",
+        "data-chatroom-theme": customization.value?.theme ?? "default",
+      },
+      threadContent,
+    ),
     showDetails && selectedConversation
       ? h(
           "aside",
@@ -2965,7 +3020,13 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                     "span",
                     null,
                     participant.name,
-                    customization.value?.nicknames[participant.id] ? h("small",null,customization.value.nicknames[participant.id]) : null,
+                    customization.value?.nicknames[participant.id]
+                      ? h(
+                          "small",
+                          null,
+                          customization.value.nicknames[participant.id],
+                        )
+                      : null,
                     participant.id === userId ? h("small", null, "You") : null,
                   ),
                   selectedConversation.canManageMembers &&
@@ -3023,10 +3084,16 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   "Pinned messages",
                 )
               : null,
-            customization.value ? h(CustomizationPanel,{
-              key:selectedConversation.id,value:customization.value,participants:selectedConversation.participants,
-              busy:customization.busy,error:customization.error,save:customization.save,
-            }) : null,
+            customization.value
+              ? h(CustomizationPanel, {
+                  key: selectedConversation.id,
+                  value: customization.value,
+                  participants: selectedConversation.participants,
+                  busy: customization.busy,
+                  error: customization.error,
+                  save: customization.save,
+                })
+              : null,
             h(SharedMediaPanel, {
               key: selectedConversation.id,
               messages,
