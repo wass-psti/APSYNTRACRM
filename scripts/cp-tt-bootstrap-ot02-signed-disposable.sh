@@ -85,6 +85,18 @@ for filename,expected in [('20261125130000_cp_tt_auto_clockout_reactivation.sql'
 print(worker)
 print("REVOKE ALL ON FUNCTION private.tt_process_auto_clockouts() FROM PUBLIC,anon,authenticated,service_role;")
 PY
+# The late-policy OT cutoff uses the exact production credited-duration inverse.
+# Extract only this dependency from its migration; the complete migration has
+# unrelated prerequisites intentionally covered by the dedicated PG17 workflow.
+python3 - "$ROOT/supabase/migrations/20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE FUNCTION private.tt_attendance_instant_for_credit(')
+end=source.index('REVOKE ALL ON FUNCTION private.tt_attendance_instant_for_credit',start)
+print(source[start:end])
+print("REVOKE ALL ON FUNCTION private.tt_attendance_instant_for_credit(timestamptz,bigint) FROM PUBLIC,anon,authenticated,service_role;")
+PY
 cat > "/tmp/$ID-duration-ot-apply.sql" <<'SQL'
 SET apsyntra.test_disposable='on';
 \i /repo/supabase/migrations/20261126120000_cp_tt_duration_overtime.sql
