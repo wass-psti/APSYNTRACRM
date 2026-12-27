@@ -56,7 +56,8 @@ test('Native Application Access is live while Board Access remains in the existi
  assert.doesNotMatch(native,/data-tab="board-access"/);
  assert.match(source,/Board Access remains in its existing Teams module/);
  assert.doesNotMatch(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
- assert.doesNotMatch(app,/case 'user-role-native-batch-review':|case 'user-role-batch-review':/);\n assert.match(app,/case 'native-local-access':/);
+ assert.doesNotMatch(app,/case 'user-role-native-batch-review':|case 'user-role-batch-review':/);
+ assert.match(app,/case 'native-local-access':/);
  assert.match(app,/planNativeApplicationBatch/);
  assert.match(app,/data-user-role-batch-app/);
  assert.match(app,/data-user-role-batch-app-role/);
