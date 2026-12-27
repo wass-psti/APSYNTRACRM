@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {planUserRoleBatch,unverifiedBatchRoleAssignments} from '../user-role-batch.js';
-import {renderUserRoleManagement} from '../user-role-management.js';
 const a='11111111-1111-4111-8111-111111111111';
 const b='22222222-2222-4222-8222-222222222222';
 const owner='33333333-3333-4333-8333-333333333333';
@@ -47,40 +46,23 @@ test('MRH requires scoped contract and accepts mult-workspace target only when v
  assert.equal(planUserRoleBatch(multi,args).operations.length,1);
  assert.throws(()=>planUserRoleBatch({...multi,workspaceScopedMrhAvailable:false},args),/unavailable/);
 });
-test('batch and individual workflows are distinct; no role controls offered to protected members',()=>{
- const individual=renderUserRoleManagement({verified:true,data,selectedUserId:a});
- assert.match(individual,/data-action="user-role-mode" data-mode="batch"/);
- assert.match(individual,/data-action="user-role-edit-board"/);
- assert.doesNotMatch(individual,/data-action="user-role-batch-review"/);
- const batch=renderUserRoleManagement({verified:true,data,selectedUserId:a,batchMode:true,
-   batchSelected:[b],batchScope:'board',batchResource:board,batchRole:'editor'});
- assert.match(batch,/data-action="user-role-mode" data-mode="individual"/);
- assert.match(batch,/1 selected of 2 available workspace members/);
- assert.match(batch,/data-action="user-role-batch-review"/);
- assert.match(batch,/value="editor" selected/);
- assert.doesNotMatch(batch,/protected@example\.invalid/);
- assert.doesNotMatch(batch,/data-action="user-role-edit-board"/);
- assert.match(batch,/value="22222222-2222-4222-8222-222222222222" checked/);
- const denied=renderUserRoleManagement({verified:false,data,batchMode:true});
- assert.doesNotMatch(denied,/a@example.invalid|data-action="user-role-batch-review"/);
-});
-test('batch writes are directed through existing checked RPC; no new privileges or typed confirmation',()=>{
+test('native application configuration replaces central individual and batch assignment controls',()=>{
  const app=readFileSync('frontend/app.js','utf8');
- const block=app.slice(app.indexOf("case 'user-role-batch-review':"),app.indexOf("case 'user-role-section':"));
- assert.match(block,/planUserRoleBatch\(snapshot/);
- assert.match(block,/auth\.getVerifiedUser\(\)/);
- assert.match(block,/roleConfig\.adminVerified\(\)/);
- assert.match(block,/userRoleManager\.snapshot\(ctx\.workspace_id,\{includeFuelTrans:resourceId==='fueltrans',includeFundTracker:resourceId==='fund-released-tracker',includeScopedSix:SCOPED_SIX_MODULE_IDS\.includes\(resourceId\),includeCharter:resourceId==='charter-navigator'\}\)/);
- assert.match(block,/userRoleManager\.mutate\(\{workspaceId:ctx\.workspace_id,\.\.\.op\}\)/);
- assert.match(block,/expectedUpdatedAt/);
- assert.match(block,/if\(failed\)/);
- assert.match(block,/hideModal\(\)/);
- assert.doesNotMatch(block,/fd\.get\('ack'\)|Type APPLY/);
- const css=readFileSync('frontend/user-role-experience.css','utf8');
- assert.match(css,/CP-URM-BATCH-01/);
- assert.match(css,/\.user-role-batch-user-list/);
+ assert.doesNotMatch(app,/case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
+ assert.doesNotMatch(app,/case 'user-role-batch-review':|case 'user-role-native-batch-review':/);
+ assert.match(app,/case 'native-local-access':/);
+ assert.match(app,/case 'native-local-roles':/);
 });
-
+test('native application role and access changes use the existing application-scoped writer',()=>{
+ const app=readFileSync('frontend/app.js','utf8');
+ const writer=readFileSync('frontend/native-application-role-assignment.js','utf8');
+ assert.match(app,/case 'native-local-access':/);
+ assert.match(app,/case 'native-local-roles':/);
+ assert.match(app,/writeNativeApplicationRoleAssignment/);
+ assert.match(app,/nativeApplicationRoleAssignmentPersisted/);
+ assert.match(writer,/manager\.mutate/);
+ assert.match(writer,/nativeApplicationRoleAssignmentPersisted/);
+});
 test('Toolbox Issues first-time role assignment is valid for workspace-scoped multi-workspace member',()=>{
  const multi={...data,users:data.users.map(u=>u.id===b?{...u,activeWorkspaceCount:2}:u)};
  const plan=planUserRoleBatch(multi,{userIds:[b],scope:'module',
@@ -88,7 +70,7 @@ test('Toolbox Issues first-time role assignment is valid for workspace-scoped mu
  assert.equal(plan.operations.length,1);
  assert.equal(plan.operations[0].expectedUpdatedAt,null);
 });
-test('batch must verify refreshed assignments before announcing success',()=>{
+test('readback utility reports only assignments that are not present in the refreshed snapshot',()=>{
  const ops=[
   {userId:a,scope:'module',resourceId:'tradelink',role:'User',enabled:true},
   {userId:b,scope:'board',resourceId:board,role:'viewer',enabled:true}
@@ -101,22 +83,19 @@ test('batch must verify refreshed assignments before announcing success',()=>{
   {userId:a,scope:'board',resourceId:board,role:'viewer',enabled:false}
  ]),[a]);
  assert.throws(()=>unverifiedBatchRoleAssignments(null,ops),/unavailable/);
- const app=readFileSync('frontend/app.js','utf8');
- const block=app.slice(app.indexOf("case 'user-role-batch-review':"),app.indexOf("case 'user-role-section':"));
- assert.match(block,/unverifiedBatchRoleAssignments\(state\.userRoleData,plan\.operations\)/);
- assert.match(block,/verifiedReadback=true/);
 });
-
-test('partial batch reports verified persisted prefix, not raw RPC acknowledgement counts',()=>{
- const app=readFileSync('frontend/app.js','utf8');
- const block=app.slice(app.indexOf("case 'user-role-batch-review':"),app.indexOf("case 'user-role-section':"));
- assert.ok(block.includes('unverifiedBatchRoleAssignments(state.userRoleData,plan.operations.slice(0,completed)).length'));
- assert.ok(block.includes('const persisted=completed-unverified'));
- assert.ok(block.includes('write acknowledgement(s) remain unverified'));
- assert.ok(!block.includes('changes applied. Stopped on failure'));
- assert.ok(block.includes('verified in authoritative assignment readback'));
+test('partial operation prefixes retain explicit readback status for each completed operation',()=>{
+ const ops=[
+  {userId:a,scope:'module',resourceId:'tradelink',role:'User',enabled:true},
+  {userId:b,scope:'board',resourceId:board,role:'viewer',enabled:true}
+ ];
+ const completedPrefix=ops.slice(0,1);
+ assert.deepEqual(unverifiedBatchRoleAssignments(data,completedPrefix),[]);
+ assert.deepEqual(unverifiedBatchRoleAssignments(data,ops),[b]);
+ const confirmed={...data,boardAssignments:[...data.boardAssignments,
+  {userId:b,boardId:board,role:'viewer'}]};
+ assert.deepEqual(unverifiedBatchRoleAssignments(confirmed,ops),[]);
 });
-
 test('native application batch plans multiple apps across multiple users and records per-pair outcomes',async()=>{
  const {planNativeApplicationBatch}=await import('../user-role-batch.js');
  const expanded={...data,
