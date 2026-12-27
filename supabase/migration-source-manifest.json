@@ -1566,13 +1566,6 @@
       "file": "20261115132051_cp_board_import_sync_01_authoritative_counts.sql",
       "bytes": 4568,
       "sha256": "4ac73bd08175d7075132f8fe0ca3bdf9990d1329b825a0453f6f8ade9c6aaf5d"
-    },
-    {
-      "version": "20261227160000",
-      "name": "cp_tt_auto_clockout_account_allowlist",
-      "file": "20261227160000_cp_tt_auto_clockout_account_allowlist.sql",
-      "bytes": 4023,
-      "sha256": "99e06e2829c8bdbba08db15c803053e084bbbdb66b24cc601d2e7b98a7dab50f"
     }
   ],
   "forward_migrations": [
@@ -4144,6 +4137,13 @@
       "file": "20261226153037_cp_chatroom_messenger_parity_01e_archive.sql",
       "bytes": 6003,
       "sha256": "00b3665284dc241669694610a09c94faf1749af0baa20d1bda62af2ef28cf60b"
+    },
+    {
+      "version": "20261227160000",
+      "name": "cp_tt_auto_clockout_account_allowlist",
+      "file": "20261227160000_cp_tt_auto_clockout_account_allowlist.sql",
+      "bytes": 4023,
+      "sha256": "99e06e2829c8bdbba08db15c803053e084bbbdb66b24cc601d2e7b98a7dab50f"
     }
   ],
   "applied_only": [
