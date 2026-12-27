@@ -342,6 +342,7 @@ function validateSource() {
       '20261226095046', // Exact applied Chatroom forwarding; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
       '20261226153037', // Exact applied Chatroom archive; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
       '20261227075245', // Exact applied Chatroom personal preferences; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
+      '20261227085617', // Exact applied Chatroom pin and search discovery; dedicated signed PostgreSQL and browser acceptance after frozen historical replay.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
