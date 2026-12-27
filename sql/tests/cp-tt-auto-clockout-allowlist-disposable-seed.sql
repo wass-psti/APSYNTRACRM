@@ -13,7 +13,8 @@ VALUES
  ('21000000-0000-4000-8000-000000000004','auto-d@example.test'),
  ('21000000-0000-4000-8000-000000000005','auto-e@example.test'),
  ('21000000-0000-4000-8000-000000000006','auto-f@example.test'),
- ('21000000-0000-4000-8000-000000000007','auto-g@example.test');
+ ('21000000-0000-4000-8000-000000000007','auto-g@example.test')
+ON CONFLICT(id) DO UPDATE SET email=EXCLUDED.email;
 
 INSERT INTO private.tt_auto_clockout_sessions(
  workspace_id,board_id,record_id,employee_id,clock_in_at,threshold_at,status,last_error
