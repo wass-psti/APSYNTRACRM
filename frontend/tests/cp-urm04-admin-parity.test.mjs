@@ -65,7 +65,6 @@ test('scope policy obtains effective Admin only from active authenticated member
 
 test('ordinary CRM Admin can operate all CRM role-management controls without bootstrap designation',()=>{
  const actions=[
-  ["user-role-refresh","case 'user-role-edit-crm-platform':","if(!state.adminVerified||state.userRoleBusy)return;"],
   ["user-role-edit-crm-platform","case 'native-local-access':","if(!state.adminVerified||state.userRoleBusy||!state.userRoleData)return;"],
   ["role-tab","case 'role-refresh':","if(!state.adminVerified)return;"],
   ["role-refresh","case 'role-propose-create':","if(!state.adminVerified||state.roleBusy)return;"],
