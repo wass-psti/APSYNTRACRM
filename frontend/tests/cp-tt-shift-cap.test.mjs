@@ -12,7 +12,7 @@ const read = (name) =>
     "utf8",
   );
 const restore = read(
-  "20261227210000_cp_tt_auto_clockout_all_accounts_restore.sql",
+  "20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql",
 );
 const cap = read("20261227210100_cp_tt_shift_cap_enforcement.sql");
 

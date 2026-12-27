@@ -25,7 +25,7 @@ Lucky Ampalayohan clocked in at 07:47 (Standard rule, paid from 8:00 AM, shift e
 
 ## Fix
 
-1. **`20261227210000_cp_tt_auto_clockout_all_accounts_restore.sql`:** removes the allowlist, which is the exact inverse of #1864. The worker is back to the shared eligibility check (active member with a TimeTracker role; the shared OJT login excluded). Sessions the allowlist cancelled that are still open are monitored again.
+1. **`20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql`:** removes the allowlist, which is the exact inverse of #1864. The worker is back to the shared eligibility check (active member with a TimeTracker role; the shared OJT login excluded). Sessions the allowlist cancelled that are still open are monitored again.
 2. **`20261227210100_cp_tt_shift_cap_enforcement.sql`:** one cutoff for every write path: the session's stored shift end (`tt_auto_clockout_session_threshold`) plus approved paid OT (`tt_session_ot_cutoff`).
    - **Employee Clock out after the cutoff:** the log closes **at** the cutoff, exactly as the scheduler would have. The press time and GPS are stored as the actual clock-out (Log: "Actual 08:52 PM"), so the next clock-in is not blocked.
    - **Admin edit or admin clock-out with automatic duration:** stores the paid start → MIN(clock-out, cutoff) credit. A System Admin's explicit manual duration still wins. Edits that touch neither the times nor the duration keep the stored credit.
@@ -48,7 +48,7 @@ Lucky Ampalayohan clocked in at 07:47 (Standard rule, paid from 8:00 AM, shift e
 
 ## Apply (Supabase SQL editor, in order, outside 6–9 PM)
 
-1. Run `supabase/migrations/20261227210000_cp_tt_auto_clockout_all_accounts_restore.sql`.
+1. Run `supabase/migrations/20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql`.
 2. Run `supabase/migrations/20261227210100_cp_tt_shift_cap_enforcement.sql`.
 3. Record both versions in the migration ledger.
 4. Check:

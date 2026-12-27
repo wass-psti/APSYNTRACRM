@@ -1,5 +1,5 @@
 -- CP-TT-AUTO-CLOCKOUT-ALL-ACCOUNTS-01
--- After 20261227210000: automatic clock-out applies to every eligible account again.
+-- After 20261227210001: automatic clock-out applies to every eligible account again.
 -- Runs after the allowlist migration and its acceptance, in disposable PostgreSQL 17.
 \set ON_ERROR_STOP on
 BEGIN;

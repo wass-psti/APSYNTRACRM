@@ -4181,6 +4181,20 @@
       "sha256": "a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c"
     },
     {
+      "version": "20261227114655",
+      "name": "cp_chatroom_messenger_parity_01l_group_identity",
+      "file": "20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql",
+      "bytes": 12708,
+      "sha256": "0bb6d7a7bdedac9d14fbe3c8c412b0c49af895dfeff75a7907692c9f150f7800"
+    },
+    {
+      "version": "20261227114709",
+      "name": "cp_chatroom_messenger_parity_01m_albums",
+      "file": "20261227114709_cp_chatroom_messenger_parity_01m_albums.sql",
+      "bytes": 10914,
+      "sha256": "698e58ee64ad5156d494ea85aa9e349e8265294eda1449d51d7779179bee0397"
+    },
+    {
       "version": "20261227160000",
       "name": "cp_tt_auto_clockout_account_allowlist",
       "file": "20261227160000_cp_tt_auto_clockout_account_allowlist.sql",
@@ -4196,8 +4210,15 @@
     },
     {
       "version": "20261227210000",
+      "name": "workspace_people_overview",
+      "file": "20261227210000_workspace_people_overview.sql",
+      "bytes": 3242,
+      "sha256": "956800dbebe5e274181e8a57f1fbaf9b14705a1cb7ee856bbb068a3032f71513"
+    },
+    {
+      "version": "20261227210001",
       "name": "cp_tt_auto_clockout_all_accounts_restore",
-      "file": "20261227210000_cp_tt_auto_clockout_all_accounts_restore.sql",
+      "file": "20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql",
       "bytes": 5184,
       "sha256": "ec4197dff5cc3f13c20696b589c2abe355dd314df465a739722b2fa425ae10c3"
     },

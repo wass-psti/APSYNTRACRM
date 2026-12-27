@@ -61,6 +61,7 @@ export function SharedMediaPanel({
   error,
   loadOlder,
   onOpen,
+  onAlbums,
 }: {
   messages: readonly ChatroomMessage[];
   hasMore: boolean;
@@ -68,6 +69,7 @@ export function SharedMediaPanel({
   error: string;
   loadOlder: () => void;
   onOpen: (id: string) => void;
+  onAlbums?: () => void;
 }) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
@@ -110,6 +112,17 @@ export function SharedMediaPanel({
       ? h(
           "div",
           { id: panelId, className: "chatroom-shared-media-body" },
+          onAlbums
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  className: "chatroom-secondary-button",
+                  onClick: onAlbums,
+                },
+                "Shared albums",
+              )
+            : null,
           h(
             "div",
             {
