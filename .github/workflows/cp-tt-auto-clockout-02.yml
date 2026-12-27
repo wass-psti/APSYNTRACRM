@@ -99,8 +99,7 @@ jobs:
           AS $function$
           DECLARE v_session record;
           BEGIN
-            IF NOT private.tt_auto_clockout_employee_eligible(
-              v_session.workspace_id,v_session.board_id,v_session.employee_id) THEN
+            IF NOT private.tt_auto_clockout_employee_eligible(v_session.workspace_id,v_session.board_id,v_session.employee_id) THEN
               RETURN pg_catalog.jsonb_build_object('eligible',false);
             END IF;
             RETURN pg_catalog.jsonb_build_object('eligible',true);
