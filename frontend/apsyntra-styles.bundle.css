@@ -43653,6 +43653,35 @@ html[data-aps-monday-theme="dark"] .aps-invite-overlay{--invite-bg:#292a2e;--inv
 @media(max-width:640px){.aps-invite-overlay{padding:9px}.aps-invite-dialog{max-height:94dvh}.aps-invite-heading{padding:18px 17px 14px}.aps-invite-heading h2{font-size:19px}.aps-invite-search-region{padding:0 17px}.aps-invite-tabs{margin:8px 17px 0}.aps-invite-policy,.aps-invite-members-title{padding-left:17px;padding-right:17px}.aps-invite-members{padding:0 11px 4px 17px}.aps-invite-footer{padding:9px 17px 14px}.aps-invite-role{display:none}}
 @media(prefers-reduced-motion:reduce){.aps-invite-person.is-new{animation:none}}
 
+/* Reference refresh: blue accent, Poppins title, lock policy line, crown owner
+ * control and row actions revealed on hover or keyboard focus. */
+.aps-invite-overlay{--invite-accent:#0073ea}
+html[data-aps-monday-theme="dark"] .aps-invite-overlay{--invite-accent:#579bfc}
+.aps-invite-heading h2{font-family:Poppins,Figtree,system-ui,sans-serif;font-size:24px;font-weight:600;letter-spacing:-.2px}
+.aps-invite-tabs button{font-size:14px;font-weight:600}
+.aps-invite-policy{gap:8px;padding:18px 30px 10px;font-size:13px;color:var(--invite-text)}
+.aps-invite-policy-icon{display:inline-grid;place-items:center;color:var(--invite-muted)}
+.aps-invite-members{padding-top:4px}
+.aps-invite-person{min-height:48px;padding:4px 8px}
+.aps-invite-person-copy strong{font-size:13px;font-weight:500}
+.aps-invite-person-copy small{font-size:11.5px}
+button.aps-invite-crown{appearance:none;border:0;border-radius:5px;background:transparent;padding:0;cursor:pointer;color:var(--invite-muted)}
+button.aps-invite-crown:hover{background:var(--invite-hover)}
+.aps-invite-crown.is-owner{color:var(--invite-accent);opacity:1}
+.aps-invite-crown.is-owner svg{fill:currentColor}
+.aps-invite-crown.is-candidate{opacity:0}
+.aps-invite-person:is(:hover,:focus-within) .aps-invite-crown.is-candidate,
+.aps-invite-crown.is-candidate:focus-visible{opacity:.7}
+.aps-invite-person .aps-invite-remove,
+.aps-invite-person .aps-invite-remove-placeholder{opacity:0}
+.aps-invite-person:is(:hover,:focus-within) :is(.aps-invite-remove,.aps-invite-remove-placeholder){opacity:1}
+.aps-invite-footer{border-top:0;padding:6px 30px 18px}
+.aps-invite-footer:not(:has(.aps-invite-help,.aps-invite-status:not(:empty))){padding:0 0 14px}
+.aps-invite-search-results:popover-open > .aps-invite-request{margin:2px 0 8px}
+@media(hover:none){
+ .aps-invite-crown.is-candidate,.aps-invite-person .aps-invite-remove,.aps-invite-person .aps-invite-remove-placeholder{opacity:.7}
+}
+
 /* frontend/enterprise-ui-refinement.css */
 /* CP-CRM-UI-REFINEMENT-01 — shared visual polish inspired by Uiverse.
  * Presentation only: no new markup, state, event handlers, dependencies, or
