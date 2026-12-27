@@ -762,7 +762,10 @@ async function verifyDiscovery(){
   console.log("CP_CHATROOM_MESSENGER_DISCOVERY_SIGNED_PASS",JSON.stringify({sharedPins:true,olderSearch:true,originalContext:true,mobile:true,outsiderDenied:true,layouts:4,receiptHistoryUnchanged:true,olderAttachmentExactBytes:bytes.length,livePinEditsDeletes:true}));
 }
 try{
-  if(process.env.CP_CHATROOM_DISCOVERY==="1"){
+  if(process.env.CP_CHATROOM_POLLS==="1"){
+    const {verifyPolls}=await import("./cp-chatroom-messenger-polls-browser.mjs");
+    await verifyPolls({signup,browser,anotherSession,openChat,waitForReplyFixtureQuiet,workspaceId,apiUrl,apiKey});
+  }else if(process.env.CP_CHATROOM_DISCOVERY==="1"){
     await verifyDiscovery();
   }else if(process.env.CP_CHATROOM_PREFERENCES==="1"){
     await verifyPreferences();

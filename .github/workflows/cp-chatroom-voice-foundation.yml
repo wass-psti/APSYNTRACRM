@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'scripts/cp-chatroom-01g-signed-browser.mjs'
+      - 'scripts/cp-chatroom-messenger-polls-browser.mjs'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql'
+      - 'frontend/apps/Chatroom/ui/poll-*.ts'
+      - 'frontend/apps/Chatroom/ui/use-poll-sync.ts'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql'
@@ -251,6 +255,18 @@ jobs:
       - name: Signed pinned messages and older search
         env:
           CP_CHATROOM_DISCOVERY: '1'
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Activate exact poll candidate in disposable stack only
+        run: |
+          set -euo pipefail
+          test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql | cut -d' ' -f1)" = a9c441b11921ff656c1d8dee2cc7de1d711d5911236ee260796633595dfe86f3
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          test -n "$db"
+          docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Signed group poll creation, vote changes and scoped realtime
+        env:
+          CP_CHATROOM_POLLS: '1'
         run: node scripts/cp-chatroom-01g-signed-browser.mjs
       - name: Stop disposable stack
         if: always() && env.SUPABASE_WORKDIR != ''

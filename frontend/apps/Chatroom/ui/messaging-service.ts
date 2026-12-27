@@ -1,3 +1,4 @@
+import { parsePollState, type PollState } from "./poll-contract.ts";
 import {
   parsePreferences,
   type ConversationPreferences,
@@ -53,6 +54,7 @@ export interface ChatroomMessage {
   reactionState?: ReactionState;
   // Undefined indicates an older server without forwarding support.
   forwarded?: boolean;
+  poll?: PollState;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
@@ -81,6 +83,7 @@ export interface ChatroomConversation {
   archiveVersion?: number;
   preferences?: ConversationPreferences;
   discoverySupported?: boolean;
+  pollSupported?: boolean;
 }
 function participant(value: unknown): ChatroomParticipant {
   const row = record(value);
@@ -137,6 +140,9 @@ function message(value: unknown): ChatroomMessage {
       ? { reactionState: parseReactionState(row.reactionState) }
       : {}),
     ...(row.forwarded !== undefined ? { forwarded: flag(row.forwarded) } : {}),
+    ...(row.poll != null && !deletedAt
+      ? { poll: parsePollState(row.poll) }
+      : {}),
     createdAt: timestamp(row.createdAt),
     editedAt,
     deletedAt,
@@ -190,6 +196,9 @@ function conversation(value: unknown): ChatroomConversation {
       ? { preferences: parsePreferences(row) }
       : {}),
     ...(row.discoverySupported === true ? { discoverySupported: true } : {}),
+    ...(row.pollSupported === true && row.kind === "group"
+      ? { pollSupported: true }
+      : {}),
     unreadCount: count(row.unreadCount),
     createdAt: timestamp(row.createdAt),
   };

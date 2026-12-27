@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'supabase/migration-candidates/cp-chatroom-02a-mentions.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql'
+      - 'sql/tests/cp-chatroom-messenger-polls-acceptance.sql'
+      - 'scripts/cp-chatroom-messenger-polls-concurrency.py'
+      - 'frontend/tests/chatroom-polls.test.mjs'
+      - 'frontend/apps/Chatroom/ui/poll-*.ts'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01b-replies.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01c-reactions.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql'
@@ -114,6 +119,12 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;"
           psql -X -v ON_ERROR_STOP=1 -f supabase/migration-candidates/cp-chatroom-messenger-parity-01hi-discovery.sql -f sql/tests/cp-chatroom-messenger-discovery-acceptance.sql
 
+      - name: Verify group poll persistence, exact votes and access
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql -f sql/tests/cp-chatroom-messenger-polls-acceptance.sql
+      - name: Concurrent poll creation and vote retries
+        run: python3 scripts/cp-chatroom-messenger-polls-concurrency.py
+
   typed-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -122,4 +133,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --experimental-strip-types --test frontend/tests/chatroom-mentions.test.mjs frontend/tests/chatroom-discovery.test.mjs
+      - run: node --experimental-strip-types --test frontend/tests/chatroom-mentions.test.mjs frontend/tests/chatroom-discovery.test.mjs frontend/tests/chatroom-polls.test.mjs
