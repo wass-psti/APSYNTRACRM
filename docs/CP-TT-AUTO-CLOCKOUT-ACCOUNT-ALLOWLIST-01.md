@@ -9,7 +9,7 @@ Automatic server-side clock-out is enabled only for:
 All other TimeTracker accounts retain ordinary clock-in, manual clock-out, OT filing, OT review and approved-OT calculation. The existing nine credited-hour policy, unpaid Manila lunch handling, approved-OT extension and audit/projection behavior are unchanged.
 
 ## Enforcement
-A private database predicate checks the current Auth email against the exact three-account allowlist. A trigger on the private scheduler-session table prevents any non-allowlisted account from entering or remaining in an active automatic-clock-out state. Existing active scheduler metadata for other accounts is cancelled. Canonical attendance rows and OT requests are not modified.
+A private database predicate checks the current Auth email against the exact three-account allowlist. A trigger on the private scheduler-session table prevents any non-allowlisted account from entering or remaining in an active automatic-clock-out state. Existing active scheduler metadata for other accounts is cancelled. Canonical attendance rows and OT requests are not modified. The trigger only rewrites active scheduler states; terminal COMPLETED/CANCELLED history remains terminal and is not rewritten.
 
 ## Acceptance
 1. Exactly the three designated Auth accounts pass the allowlist predicate.
