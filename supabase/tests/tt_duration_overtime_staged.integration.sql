@@ -316,7 +316,7 @@ BEGIN
     IF out_at IS NOT NULL OR rev<>1 OR audit_count<>0 OR current_cutoff IS DISTINCT FROM extended
      OR session_status IS DISTINCT FROM (CASE WHEN case_name='approved-active' THEN 'OVERTIME' ELSE 'MONITORING' END)
      OR (SELECT attendance_record_id FROM public.timetracker_ot_requests WHERE id=req_id) IS DISTINCT FROM rec_id
-    THEN RAISE EXCEPTION 'Extended active allocation failed (%): %, %, %',case_name,result,session_status,current_cutoff; END IF;
+    THEN RAISE EXCEPTION 'Extended active allocation failed (%): result=%, status=%, cutoff=%, out_at=%, revision=%, audit=%, bound_record=%',case_name,result,session_status,current_cutoff,out_at,rev,audit_count,(SELECT attendance_record_id FROM public.timetracker_ot_requests WHERE id=req_id); END IF;
    ELSIF case_name IN ('stale-epoch','historical') THEN
     IF actual IS DISTINCT FROM state OR rev<>1 OR audit_count<>0
     THEN RAISE EXCEPTION 'Historical/stale-epoch record was modified (%)',case_name; END IF;
