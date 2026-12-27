@@ -11,6 +11,7 @@ import {
   ArchiveRestore,
   BellOff,
   Ellipsis,
+  Pin,
 } from "lucide-react";
 import { ConversationPreferenceDialog } from "./conversation-preference-dialog.ts";
 import {
@@ -18,6 +19,8 @@ import {
   setConversationPreference,
   type ConversationPreferenceAction,
 } from "./conversation-preferences.ts";
+import { DiscoveryPanel } from "./discovery-panel.ts";
+import { setPin } from "./message-discovery.ts";
 import { ThreadSearch } from "./thread-search.ts";
 import { SharedMediaPanel } from "./shared-media-panel.ts";
 import { ForwardDialog } from "./forward-dialog.ts";
@@ -430,6 +433,7 @@ function MessageBubble({
   onDelete,
   onReply,
   onForward,
+  onPin,
   onJumpReply,
   replyDisabled,
   userId,
@@ -445,6 +449,7 @@ function MessageBubble({
   onDelete?: () => void;
   onReply?: () => void;
   onForward?: () => void;
+  onPin?: () => void;
   onJumpReply: (
     reply: Exclude<ChatroomReply, { status: "unavailable" }>,
   ) => void;
@@ -508,7 +513,8 @@ function MessageBubble({
         formatTime(message.createdAt),
         message.editedAt && !message.deletedAt ? " · Edited" : "",
       ),
-      (onForward || onReply || (onEdit && onDelete)) && !message.deletedAt
+      (onPin || onForward || onReply || (onEdit && onDelete)) &&
+        !message.deletedAt
         ? h(
             "div",
             { className: "chatroom-message-management" },
@@ -524,6 +530,19 @@ function MessageBubble({
                   },
                   h(Reply, { size: 14, "aria-hidden": true }),
                   "Reply",
+                )
+              : null,
+            onPin
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: onPin,
+                    "aria-label": "Pin message",
+                    title: "Pin message",
+                  },
+                  h(Pin, { size: 14, "aria-hidden": true }),
+                  "Pin",
                 )
               : null,
             onForward
@@ -688,9 +707,15 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [sendError, setSendError] = useState("");
   const [openContactId, setOpenContactId] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
+  const [pinsOpen, setPinsOpen] = useState(false);
+  const [pinRevision, setPinRevision] = useState(0);
+  const pinPending = useRef(false);
   const findButton = useRef<HTMLButtonElement>(null);
   const detailPanel = useRef<HTMLElement>(null);
   const [showDetails, setShowDetails] = useState(false);
+  useEffect(() => {
+    setPinsOpen(false);
+  }, [selectedConversationId]);
   const [mediaJump, setMediaJump] = useState<{
     conversationId: string;
     messageId: string;
@@ -1061,6 +1086,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             window.dispatchEvent(
               new CustomEvent("apsyntra:notifications:refresh-data"),
             );
+          return;
+        }
+        if (payload.kind === "pin") {
+          if (selectedConversationRef.current === conversationId)
+            setPinRevision((n) => n + 1);
           return;
         }
         if (payload.kind === "reaction") {
@@ -2220,6 +2250,37 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
             message.reply !== undefined && !message.deletedAt
               ? () => changeReplyTarget(message.id)
               : undefined,
+          onPin:
+            selectedConversation.discoverySupported && !message.deletedAt
+              ? () => {
+                  if (!api || pinPending.current) return;
+                  pinPending.current = true;
+                  const generation = threadGeneration.current;
+                  void setPin(
+                    api,
+                    workspaceId,
+                    selectedConversation.id,
+                    message.id,
+                    true,
+                  )
+                    .then(() => {
+                      if (threadGeneration.current === generation) {
+                        setPinRevision((n) => n + 1);
+                        setPinsOpen(true);
+                        setFinding(false);
+                      }
+                    })
+                    .catch((error) => {
+                      if (threadGeneration.current === generation)
+                        setReplyNotice(
+                          errorMessage(error, "Unable to pin message."),
+                        );
+                    })
+                    .finally(() => {
+                      pinPending.current = false;
+                    });
+                }
+              : undefined,
           onForward:
             message.forwarded !== undefined &&
             !message.deletedAt &&
@@ -2280,6 +2341,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     });
   }, [
     selectedConversation,
+    api,
     messages,
     userId,
     highlightedMention,
@@ -2361,13 +2423,36 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                     type: "button",
                     className: "chatroom-icon-button",
                     ref: findButton,
-                    title: "Search loaded messages",
-                    "aria-label": "Search loaded messages",
+                    title: selectedConversation.discoverySupported
+                      ? "Search conversation"
+                      : "Search loaded messages",
+                    "aria-label": selectedConversation.discoverySupported
+                      ? "Search conversation"
+                      : "Search loaded messages",
                     "aria-expanded": finding,
-                    onClick: () => setFinding((value) => !value),
+                    onClick: () => {
+                      setPinsOpen(false);
+                      setFinding((value) => !value);
+                    },
                   },
                   h(Search, { size: 18, "aria-hidden": true }),
                 ),
+                selectedConversation.discoverySupported
+                  ? h(
+                      "button",
+                      {
+                        type: "button",
+                        className: "chatroom-icon-button",
+                        title: "Pinned messages",
+                        "aria-label": "Pinned messages",
+                        onClick: () => {
+                          setFinding(false);
+                          setPinsOpen((value) => !value);
+                        },
+                      },
+                      h(Pin, { size: 18, "aria-hidden": true }),
+                    )
+                  : null,
                 h(IconButton, {
                   label: "Conversation details",
                   icon: "info",
@@ -2381,16 +2466,35 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 }),
               ),
             ),
-            finding
-              ? h(ThreadSearch, {
-                  key: "find-" + selectedConversation.id,
-                  messages,
+            api &&
+              selectedConversation.discoverySupported &&
+              (finding || pinsOpen)
+              ? h(DiscoveryPanel, {
+                  key:
+                    workspaceId +
+                    userId +
+                    selectedConversation.id +
+                    (pinsOpen ? "pins" : "search"),
+                  api,
+                  workspace: workspaceId,
+                  conversation: selectedConversation.id,
+                  mode: pinsOpen ? "pins" : "search",
+                  revision: pinRevision,
                   close: () => {
                     setFinding(false);
-                    findButton.current?.focus();
+                    setPinsOpen(false);
                   },
                 })
-              : null,
+              : finding
+                ? h(ThreadSearch, {
+                    key: "find-" + selectedConversation.id,
+                    messages,
+                    close: () => {
+                      setFinding(false);
+                      findButton.current?.focus();
+                    },
+                  })
+                : null,
             selectedMentions.length > 0
               ? h(
                   "button",
@@ -2845,6 +2949,22 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                       }),
                   },
                   "Add participants",
+                )
+              : null,
+            selectedConversation.discoverySupported
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "chatroom-secondary-button",
+                    onClick: () => {
+                      setShowDetails(false);
+                      setFinding(false);
+                      setPinsOpen(true);
+                    },
+                  },
+                  h(Pin, { size: 18, "aria-hidden": true }),
+                  "Pinned messages",
                 )
               : null,
             h(SharedMediaPanel, {

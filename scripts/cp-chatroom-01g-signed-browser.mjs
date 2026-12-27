@@ -645,8 +645,43 @@ async function verifyPreferences(){
   assert.equal((await denied.json()).code,"42501");
   console.log("CP_CHATROOM_MESSENGER_PREFERENCES_SIGNED_PASS",JSON.stringify({personalMute:true,personalUnread:true,receiptHistoryUnchanged:true,crossSession:true,desktopMobile:true,outsiderDenied:true}));
 }
+async function verifyDiscovery(){
+  const a=await signup(),b=await signup(),outsider=await signup();
+  const signed=async(user,name,args)=>{
+    const response=await fetch(apiUrl.origin+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+user.token,"Content-Type":"application/json"},body:JSON.stringify(args)});
+    assert.ok(response.ok, name+" HTTP "+response.status);
+    return response.json();
+  };
+  const src=await signed(a,"chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:b.userId});
+  const scope={p_workspace_id:workspaceId,p_conversation_id:src.id};
+  for(let i=0;i<53;i++)await signed(a,"chatroom_send_message_v1",{...scope,p_client_message_id:randomUUID(),p_body:i===0?"Unique archived invoice reference":"Ordinary fixture "+i});
+  const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
+  await Promise.all([openChat(pa),openChat(pb)]);
+  await pa.locator(".chatroom-message-row").filter({hasText:"Ordinary fixture 52"}).waitFor();
+  assert.equal(await pa.locator(".chatroom-message-row").filter({hasText:"Unique archived invoice reference"}).count(),0);
+  await pa.locator(".chatroom-message-row").filter({hasText:"Ordinary fixture 52"}).getByRole("button",{name:"Pin message",exact:true}).click();
+  await pa.getByRole("region",{name:"Pinned messages"}).getByText("Ordinary fixture 52",{exact:true}).waitFor();
+  await pb.setViewportSize({width:390,height:844});
+  await pb.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
+  await pb.getByRole("button",{name:"Pinned messages",exact:true}).click();
+  await pb.getByRole("region",{name:"Pinned messages"}).getByText("Ordinary fixture 52",{exact:true}).waitFor();
+  await pb.getByRole("button",{name:"Unpin message",exact:true}).click();
+  await pa.getByRole("region",{name:"Pinned messages"}).getByText("No pinned messages.").waitFor();
+  await pa.getByRole("button",{name:"Search conversation",exact:true}).click();
+  const search=pa.getByRole("region",{name:"Search conversation"});
+  await search.getByRole("searchbox",{name:"Search conversation messages"}).fill("archived invoice");
+  await search.getByRole("button",{name:"Search",exact:true}).click();
+  await search.getByRole("button",{name:/Go to message from/}).click();
+  await search.getByRole("region",{name:"Original message context"}).getByText("Unique archived invoice reference",{exact:true}).waitFor();
+  assert.equal(await search.locator('[data-search-match="true"]').count(),1);
+  const denied=await fetch(apiUrl.origin+"/rest/v1/rpc/chatroom_search_messages_v1",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+outsider.token,"Content-Type":"application/json"},body:JSON.stringify({...scope,p_query:"invoice",p_before_sequence:null})});
+  assert.equal((await denied.json()).code,"42501");
+  console.log("CP_CHATROOM_MESSENGER_DISCOVERY_SIGNED_PASS",JSON.stringify({sharedPins:true,olderSearch:true,originalContext:true,mobile:true,outsiderDenied:true}));
+}
 try{
-  if(process.env.CP_CHATROOM_PREFERENCES==="1"){
+  if(process.env.CP_CHATROOM_DISCOVERY==="1"){
+    await verifyDiscovery();
+  }else if(process.env.CP_CHATROOM_PREFERENCES==="1"){
     await verifyPreferences();
   }else if(process.env.CP_CHATROOM_ARCHIVE==="1"){
     await verifyArchive();

@@ -8,6 +8,9 @@ on:
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01d-forwarding.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01fg-preferences.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01hi-discovery.sql'
+      - 'frontend/apps/Chatroom/ui/message-discovery.ts'
+      - 'frontend/apps/Chatroom/ui/discovery-panel.ts'
       - 'frontend/apps/Chatroom/ui/conversation-preference*.ts'
       - 'frontend/apps/Chatroom/ui/forward*.ts'
       - 'frontend/apps/Chatroom/ui/reaction-*.ts'
@@ -233,6 +236,17 @@ jobs:
       - name: Signed conversation mute and unread reminders
         env:
           CP_CHATROOM_PREFERENCES: '1'
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Activate discovery candidate in disposable stack
+        run: |
+          set -euo pipefail
+          db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
+          test -n "$db"
+          docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < supabase/migration-candidates/cp-chatroom-messenger-parity-01hi-discovery.sql
+          docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Signed pinned messages and older search
+        env:
+          CP_CHATROOM_DISCOVERY: '1'
         run: node scripts/cp-chatroom-01g-signed-browser.mjs
       - name: Stop disposable stack
         if: always() && env.SUPABASE_WORKDIR != ''

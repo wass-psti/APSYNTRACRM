@@ -9,6 +9,10 @@ on:
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01e-archive.sql'
       - 'sql/tests/cp-chatroom-messenger-archive-acceptance.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01fg-preferences.sql'
+      - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01hi-discovery.sql'
+      - 'sql/tests/cp-chatroom-messenger-discovery-acceptance.sql'
+      - 'frontend/tests/chatroom-discovery.test.mjs'
+      - 'frontend/apps/Chatroom/ui/message-discovery.ts'
       - 'sql/tests/cp-chatroom-messenger-preferences-acceptance.sql'
       - 'scripts/cp-chatroom-messenger-archive-concurrency.py'
       - 'sql/tests/cp-chatroom-messenger-forwarding-acceptance.sql'
@@ -105,6 +109,11 @@ jobs:
             -f supabase/migration-candidates/cp-chatroom-messenger-parity-01fg-preferences.sql \
             -f sql/tests/cp-chatroom-messenger-preferences-acceptance.sql
 
+      - name: Verify shared pins and indexed search (disposable only)
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migration-candidates/cp-chatroom-messenger-parity-01hi-discovery.sql -f sql/tests/cp-chatroom-messenger-discovery-acceptance.sql
+
   typed-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -113,4 +122,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --experimental-strip-types --test frontend/tests/chatroom-mentions.test.mjs
+      - run: node --experimental-strip-types --test frontend/tests/chatroom-mentions.test.mjs frontend/tests/chatroom-discovery.test.mjs

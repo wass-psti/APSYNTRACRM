@@ -80,6 +80,7 @@ export interface ChatroomConversation {
   archived?: boolean;
   archiveVersion?: number;
   preferences?: ConversationPreferences;
+  discoverySupported?: boolean;
 }
 function participant(value: unknown): ChatroomParticipant {
   const row = record(value);
@@ -188,6 +189,7 @@ function conversation(value: unknown): ChatroomConversation {
     ...(row.preferenceVersion !== undefined
       ? { preferences: parsePreferences(row) }
       : {}),
+    ...(row.discoverySupported === true ? { discoverySupported: true } : {}),
     unreadCount: count(row.unreadCount),
     createdAt: timestamp(row.createdAt),
   };

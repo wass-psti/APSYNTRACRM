@@ -2164,3 +2164,50 @@ button.chatroom-reply-quote {
 .chatroom-preference-dialog button:focus-visible {
   background: var(--chatroom-hover);
 }
+
+.chatroom-discovery {
+  padding: 12px;
+  border-bottom: 1px solid currentColor;
+  min-width: 0;
+  max-height: 45vh;
+  overflow: auto;
+}
+.chatroom-discovery-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chatroom-discovery-heading strong {
+  flex: 1;
+}
+.chatroom-discovery-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.chatroom-discovery-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.chatroom-discovery-result {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+button.chatroom-discovery-result:hover,
+.chatroom-discovery-result[data-search-match="true"] {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.chatroom-discovery-history {
+  border-top: 1px solid currentColor;
+}
