@@ -2211,3 +2211,59 @@ button.chatroom-discovery-result:hover,
 .chatroom-discovery-history {
   border-top: 1px solid currentColor;
 }
+
+/* Group identity controls and authenticated selected-avatar preview. */
+.chatroom-avatar {
+  position: relative;
+  overflow: hidden;
+}
+.chatroom-group-avatar-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.chatroom-group-avatar-image[hidden] {
+  display: none;
+}
+.chatroom-group-identity,
+.chatroom-group-identity form,
+.chatroom-group-photo-controls {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+.chatroom-group-identity {
+  padding-block: 12px;
+}
+.chatroom-group-identity label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  text-align: start;
+}
+.chatroom-group-identity input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.chatroom-group-identity input[type="file"] {
+  padding: 6px 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.chatroom-group-identity button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.chatroom-group-identity p,
+.chatroom-group-identity [role="alert"] {
+  overflow-wrap: anywhere;
+}
