@@ -6,6 +6,8 @@ on:
       - 'frontend/platform-sync.js'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql'
+      - 'supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql'
+      - 'supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql'
       - 'scripts/cp-chatroom-messenger-polls-browser.mjs'
       - 'scripts/cp-chatroom-01g-signed-browser.mjs'
       - 'sql/tests/cp-chatroom-messenger-polls-acceptance.sql'
@@ -118,6 +120,8 @@ jobs:
           set -euo pipefail
           test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql | cut -d' ' -f1)" = 41ecce1f64e20b9631ccc3b727a524cecefbd8996c748c7e28b6cdb501b44c13
           test "$(sha256sum supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql | cut -d' ' -f1)" = a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01j-customization.sql supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql
           db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
           test -n "$db"
           docker exec "$db" psql -X -U supabase_admin -d postgres -c "CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;"

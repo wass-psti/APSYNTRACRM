@@ -4167,6 +4167,20 @@
       "sha256": "e4ecdf0b0363c2ce10fc2905f21bc4f9688f1f97d7151ea560d352671571f141"
     },
     {
+      "version": "20261227110548",
+      "name": "cp_chatroom_messenger_parity_01j_customization",
+      "file": "20261227110548_cp_chatroom_messenger_parity_01j_customization.sql",
+      "bytes": 12220,
+      "sha256": "41ecce1f64e20b9631ccc3b727a524cecefbd8996c748c7e28b6cdb501b44c13"
+    },
+    {
+      "version": "20261227110608",
+      "name": "cp_chatroom_messenger_parity_01k_polls",
+      "file": "20261227110608_cp_chatroom_messenger_parity_01k_polls.sql",
+      "bytes": 16285,
+      "sha256": "a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c"
+    },
+    {
       "version": "20261227160000",
       "name": "cp_tt_auto_clockout_account_allowlist",
       "file": "20261227160000_cp_tt_auto_clockout_account_allowlist.sql",
