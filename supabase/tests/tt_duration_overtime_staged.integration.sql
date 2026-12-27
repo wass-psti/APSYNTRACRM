@@ -275,7 +275,12 @@ BEGIN
      'private.tt_late_aware_threshold(uuid,uuid,timestamptz,timestamptz)') IS NOT NULL THEN
     base:=private.tt_late_aware_threshold(ws,emp,started,base);
    END IF;
-   extended:=private.tt_duration_ot_cutoff(started,base,180);
+   IF pg_catalog.to_regprocedure(
+     'private.tt_session_ot_cutoff(uuid,uuid,timestamptz,timestamptz,integer)') IS NOT NULL THEN
+    extended:=private.tt_session_ot_cutoff(ws,emp,started,base,180);
+   ELSE
+    extended:=private.tt_duration_ot_cutoff(started,base,180);
+   END IF;
    d:=(started AT TIME ZONE 'Asia/Manila')::date;
    source:=CASE WHEN case_name IN ('prefiled-manual','historical','corrected')
      THEN 'admin-manual-clockin' ELSE 'browser' END;
