@@ -2518,3 +2518,154 @@ button.chatroom-discovery-result:hover,
     min-height: 44px;
   }
 }
+
+/* Group identity controls and authenticated selected-avatar preview. */
+.chatroom-avatar {
+  position: relative;
+  overflow: hidden;
+}
+.chatroom-group-avatar-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.chatroom-group-avatar-image[hidden] {
+  display: none;
+}
+.chatroom-group-identity,
+.chatroom-group-identity form,
+.chatroom-group-photo-controls {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+.chatroom-group-identity {
+  padding-block: 12px;
+}
+.chatroom-group-identity label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  text-align: start;
+}
+.chatroom-group-identity input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.chatroom-group-identity input[type="file"] {
+  padding: 6px 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.chatroom-group-identity button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.chatroom-group-identity p,
+.chatroom-group-identity [role="alert"] {
+  overflow-wrap: anywhere;
+}
+
+/* Shared albums: one selected preview, explicit bounded pages. */
+.chatroom-album-dialog {
+  width: min(100%, 570px);
+  max-height: min(84dvh, 790px);
+  overflow: auto;
+}
+.chatroom-album-list {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.chatroom-album-list button,
+.chatroom-album-toolbar button,
+.chatroom-album-toolbar a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.chatroom-album-list small {
+  display: block;
+  font-weight: normal;
+}
+.chatroom-album-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.chatroom-album-entry > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.chatroom-album-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+}
+.chatroom-album-picker {
+  display: grid;
+  gap: 4px;
+  max-height: 230px;
+  overflow: auto;
+}
+.chatroom-album-pick {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.chatroom-album-editor input[type="file"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 6px 0;
+}
+.chatroom-album-preview img,
+.chatroom-album-preview video {
+  height: auto;
+  max-height: 38dvh;
+  max-width: 100%;
+  object-fit: contain;
+}
+.chatroom-album-preview strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chatroom-album-composer-button {
+  align-self: flex-start;
+  margin: 4px 12px;
+  min-height: 36px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 520px) {
+  .chatroom-album-dialog {
+    max-height: 88dvh;
+  }
+  .chatroom-album-entry {
+    flex-wrap: wrap;
+  }
+  .chatroom-album-entry > :first-child {
+    flex-basis: 100%;
+  }
+}
