@@ -131,7 +131,7 @@ const durationSql=execFileSync('docker',['exec','-i',db,'psql','-X','-q','-v','O
 console.log(durationSql.trim());
 console.log('CP_TT_DURATION_OT_STAGED_SQL_PASS');
 sql(`INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value,revision)
- VALUES ('${workspace}','time-tracker','timetracker.attendance.v1','shared','*','{"records":[]}',1)
+ VALUES ('${workspace}','time-tracker','timetracker.attendance.v1','shared','*','{"version":"1","records":[]}',1)
  ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key)
  DO UPDATE SET value=EXCLUDED.value,revision=public.module_state_entries.revision+1`);
 console.log('GOTRUE_FIVE_REAL_SIGNED_PROFILES_AND_CANONICAL_ATTENDANCE_STATE PASS');
