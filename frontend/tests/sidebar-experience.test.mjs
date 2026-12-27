@@ -21,7 +21,7 @@ test('signed sidebar preserves the required route vocabulary and active semantic
  assert.match(sidebar,/\{label:'Access acceptance',icon:'shield-check',href:'#\/security'\}/);
  assert.match(sidebar,/\{label:'Settings',icon:'settings',href:'#\/settings'\}/);
  assert.doesNotMatch(sidebar,/sidebarNav\('#\/native-application-access'/);
- assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
+ assert.doesNotMatch(app,/account-access-recovery|href="#\/native-application-access"/);
  assert.match(sidebar,/\{label:'Pages acceptance',icon:'list-checks',href:'#\/acceptance'\}/);
  assert.doesNotMatch(sidebar,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
  assert.match(sidebar,/\{label:'Teams',icon:'users',href:'#\/user-role-management'\}/);
