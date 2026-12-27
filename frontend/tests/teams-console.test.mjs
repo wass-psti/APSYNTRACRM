@@ -43,11 +43,11 @@ test('team owner sees own teams without a synthetic System Admin team',()=>{
  assert.equal(signed.status,'VERIFIED_TEAMS');
  assert.equal(signed.canManageSystemAdmins,false);
 });
-test('UI reproduces Teams shell, two panes, users/content, crown and inherited shield',()=>{
+test('UI keeps Teams focused on platform users and team membership',()=>{
  const data=validateTeamsSnapshot(snap(),{workspaceId:ws,actorId:actor});
  const html=renderTeamsConsole({snapshot:data,selectedTeamId:general});
  for(const text of ['class="teams-backdrop"','role="dialog"','Teams','New team','Search teams',
-  'All teams','Information Technology', 'Users: 1','Content: 0','System Admin',
+  'All teams','Information Technology', 'Users: 1','System Admin',
   'Inherited from General administration','teams-owner']) {
   if(text==='Information Technology')continue;
   assert.ok(html.includes(text),'missing '+text);
@@ -56,9 +56,8 @@ test('UI reproduces Teams shell, two panes, users/content, crown and inherited s
  assert.match(html,/data-action="teams-close"/);
  assert.match(html,/data-action="teams-theme"/);
  assert.match(html,/data-teams-theme="dark"/);
- const content=renderTeamsConsole({snapshot:data,selectedTeamId:finance,tab:'content'});
- assert.match(content,/Budget board/);
- assert.match(content,/Assign content/);
+ assert.doesNotMatch(html,/data-tab="content"|Assign content|teams-content-remove|Budget board/);
+ assert.match(html,/Manage platform users and team memberships/);
 });
 test('signed Teams client rejects absent service and unconfirmed receipts',async()=>{
  const missing=new TeamsClient({rpc:async()=>{throw Object.assign(Error('Missing'),{status:404,code:'PGRST202'});}});
@@ -134,20 +133,20 @@ test('native Teams uses signed records, not employee-derived teams, and handles 
  await controller.act('teams-select',{dataset:{teamId:finance}});
  assert.equal(controller.selectedTeamId,finance);
  await controller.act('teams-tab',{dataset:{tab:'content'}});
- assert.equal(controller.tab,'content');
- assert.match(renderTeamsConsole({snapshot:controller.snapshot,selectedTeamId:finance,tab:'content'}),/Budget board/);
+ assert.equal(controller.tab,'users');
+ const html=renderTeamsConsole({snapshot:controller.snapshot,selectedTeamId:finance,tab:'content'});
+ assert.doesNotMatch(html,/data-tab="content"|Assign content|Budget board/);
  denied=true;await controller.load();assert.equal(controller.snapshot,null);assert.match(controller.error,/Denied/);
  assert.deepEqual(calls,['apsyntra_teams_snapshot','apsyntra_teams_snapshot']);
 });
-test('native content actions do not require a user row',async()=>{
+test('Teams no longer dispatches application or board content access actions',async()=>{
  const controller=controllerFor(async()=>snap());await controller.load();
  controller.selectedTeamId=finance;
  const prompts=[];controller.ask=(...args)=>prompts.push(args);
  await controller.act('teams-assign-content',{dataset:{}});
  await controller.act('teams-content-remove',{dataset:{contentType:'board',contentId:board}});
- assert.equal(prompts.length,2);
- assert.equal(prompts[0][2],'assign_content');assert.match(prompts[0][4],/Other board/);
- assert.equal(prompts[1][2],'remove_content');assert.equal(prompts[1][3].contentId,board);
+ assert.equal(prompts.length,0);
+ assert.equal(controller.tab,'users');
 });
 test('Teams route and controller do not wire a TimeTracker employee fallback',()=>{
  const app=readFileSync('frontend/app.js','utf8');
