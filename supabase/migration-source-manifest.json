@@ -1566,6 +1566,13 @@
       "file": "20261115132051_cp_board_import_sync_01_authoritative_counts.sql",
       "bytes": 4568,
       "sha256": "4ac73bd08175d7075132f8fe0ca3bdf9990d1329b825a0453f6f8ade9c6aaf5d"
+    },
+    {
+      "version": "20261227160000",
+      "name": "cp_tt_auto_clockout_account_allowlist",
+      "file": "20261227160000_cp_tt_auto_clockout_account_allowlist.sql",
+      "bytes": 3111,
+      "sha256": "f129efc3300429d3ad0b50a8fcf177e03fa72220111878076973acb57c293827"
     }
   ],
   "forward_migrations": [
