@@ -4158,6 +4158,13 @@
       "file": "20261227110000_board_member_owner_toggle.sql",
       "bytes": 3228,
       "sha256": "e4ecdf0b0363c2ce10fc2905f21bc4f9688f1f97d7151ea560d352671571f141"
+    },
+    {
+      "version": "20261227160000",
+      "name": "cp_tt_auto_clockout_account_allowlist",
+      "file": "20261227160000_cp_tt_auto_clockout_account_allowlist.sql",
+      "bytes": 4102,
+      "sha256": "5190cb67ba69f9333d9112dec498e0e39fdcc3b3cf6208bad2eb363f5840ee07"
     }
   ],
   "applied_only": [

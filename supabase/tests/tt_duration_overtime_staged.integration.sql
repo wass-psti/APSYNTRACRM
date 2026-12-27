@@ -267,9 +267,21 @@ BEGIN
   BEGIN
    started:=now_at-CASE WHEN case_name='approved-active' THEN INTERVAL '10 hours 30 minutes'
       WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
+      WHEN case_name='approved-due' THEN INTERVAL '22 hours'
       ELSE INTERVAL '17 hours' END;
    base:=private.tt_auto_clockout_threshold(started);
-   extended:=private.tt_duration_ot_cutoff(started,base,180);
+   -- Keep disposable expectations aligned with the current late-aware scheduler
+   -- threshold when the production late-policy migration is present.
+   IF pg_catalog.to_regprocedure(
+     'private.tt_late_aware_threshold(uuid,uuid,timestamptz,timestamptz)') IS NOT NULL THEN
+    base:=private.tt_late_aware_threshold(ws,emp,started,base);
+   END IF;
+   IF pg_catalog.to_regprocedure(
+     'private.tt_session_ot_cutoff(uuid,uuid,timestamptz,timestamptz,integer)') IS NOT NULL THEN
+    extended:=private.tt_session_ot_cutoff(ws,emp,started,base,180);
+   ELSE
+    extended:=private.tt_duration_ot_cutoff(started,base,180);
+   END IF;
    d:=(started AT TIME ZONE 'Asia/Manila')::date;
    source:=CASE WHEN case_name IN ('prefiled-manual','historical','corrected')
      THEN 'admin-manual-clockin' ELSE 'browser' END;
@@ -312,11 +324,11 @@ BEGIN
    IF result->>'failed'<>'0' THEN
     RAISE EXCEPTION 'Real worker failed (%): % / %',case_name,result,
      (SELECT last_error FROM private.tt_auto_clockout_sessions WHERE board_id=board AND record_id=rec_id); END IF;
-   IF case_name IN ('approved-active','prefiled-manual') THEN
+   IF case_name IN ('approved-active','prefiled-manual','late') THEN
     IF out_at IS NOT NULL OR rev<>1 OR audit_count<>0 OR current_cutoff IS DISTINCT FROM extended
-     OR session_status IS DISTINCT FROM (CASE WHEN case_name='approved-active' THEN 'OVERTIME' ELSE 'MONITORING' END)
+     OR session_status IS DISTINCT FROM (CASE WHEN case_name IN ('approved-active','late') THEN 'OVERTIME' ELSE 'MONITORING' END)
      OR (SELECT attendance_record_id FROM public.timetracker_ot_requests WHERE id=req_id) IS DISTINCT FROM rec_id
-    THEN RAISE EXCEPTION 'Extended active allocation failed (%): %, %, %',case_name,result,session_status,current_cutoff; END IF;
+    THEN RAISE EXCEPTION 'Extended active allocation failed (%): result=%, status=%, cutoff=%, expected_extended=%, out_at=%, revision=%, audit=%, bound_record=%, cutoff_match=%',case_name,result,session_status,current_cutoff,extended,out_at,rev,audit_count,(SELECT attendance_record_id FROM public.timetracker_ot_requests WHERE id=req_id),current_cutoff IS NOT DISTINCT FROM extended; END IF;
    ELSIF case_name IN ('stale-epoch','historical') THEN
     IF actual IS DISTINCT FROM state OR rev<>1 OR audit_count<>0
     THEN RAISE EXCEPTION 'Historical/stale-epoch record was modified (%)',case_name; END IF;

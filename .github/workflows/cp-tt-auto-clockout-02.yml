@@ -9,6 +9,10 @@ on:
       - "supabase/migrations/20261119204157_cp_tt_auto_clockout_01_grace_overtime_boundary.sql"
       - "sql/tests/cp-tt-auto-clockout-02-disposable-*.sql"
       - ".github/workflows/cp-tt-auto-clockout-02.yml"
+      - "supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql"
+      - "sql/tests/cp-tt-auto-clockout-allowlist-disposable-*.sql"
+      - "supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql"
+      - "sql/tests/cp-tt-auto-clockout-allowlist-disposable-*.sql"
   push:
     branches: [main]
     paths:
@@ -71,6 +75,7 @@ jobs:
             -f sql/tests/cp-tt-gps01-live-commit-baseline.sql \
             -f sql/cp-tt-gps01-atomic-board-projection.sql \
             -f sql/tests/cp-tt-admin-record-management-disposable-setup.sql \
+            -f supabase/migrations/20261116084228_cp_tt_attendance_admin_record_management_01.sql \
             -f sql/cp-tt-ot01-staged-bootstrap-approval.sql \
             -f sql/tests/cp-tt-auto-clockout-02-disposable-setup.sql
       - name: Install automatic Clock-Out migrations in isolation
@@ -85,3 +90,45 @@ jobs:
         run: |
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-auto-clockout-02-disposable-acceptance.sql
+      - name: Apply department and workspace-scope prerequisites
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120100000_cp_tt_employee_departments_qol.sql
+          psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-admin-manual-attendance-hybrid-disposable-setup.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120140000_cp_tt_department_catalog_management.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120170000_cp_tt_auto_clockout_02c_atomic_board_projection_restore.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql
+      - name: Apply live clock, manual attendance and isolated scheduler migrations
+        run: |
+          set -euo pipefail
+          for file in \
+            supabase/migrations/20261124050317_cp_tt_deferred_foreground_clockout_01.sql \
+            supabase/migrations/20261124193000_cp_tt_default_server_auto_clockout_9h.sql \
+            supabase/migrations/20261124203000_cp_tt_admin_manual_clockout.sql \
+            supabase/migrations/20261125090000_cp_tt_admin_manual_clockin.sql \
+            supabase/migrations/20261125100000_cp_tt_auto_clockout_isolation.sql \
+            supabase/migrations/20261125120000_cp_tt_company_provisioning_workspace_scope.sql \
+            supabase/migrations/20261125130000_cp_tt_auto_clockout_reactivation.sql \
+            supabase/migrations/20261126090000_cp_tt_active_clockin_scheduler_correction.sql \
+            supabase/migrations/20261126100000_cp_tt_admin_manual_clockin_scheduler_gate.sql \
+            supabase/migrations/20261126110000_cp_tt_admin_manual_attendance_hybrid.sql
+          do
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Run hybrid manual attendance acceptance with signed session claims
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/tt_admin_manual_attendance_hybrid.integration.sql
+      - name: Seed synthetic Auth accounts and scheduler rows for the allowlist migration
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-auto-clockout-allowlist-disposable-seed.sql
+      - name: Apply the exact automatic clock-out account allowlist migration
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql
+      - name: Verify allowlisted enrollment, non-allowlisted cancellation and terminal history
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-auto-clockout-allowlist-disposable-acceptance.sql

@@ -41,8 +41,8 @@ function expect(res,status,label){
  checks++;
  return res.data;
 }
-async function actor(label){
- const email=`cpttot02-${nonce}-${label}@example.invalid`;
+async function actor(label,emailOverride){
+ const email=emailOverride||`cpttot02-${nonce}-${label}@example.invalid`;
  const signup=expect(await call(auth,'/signup',{email,password}),200,`${label} signup`);
  const id=signup?.user?.id||signup?.id;
  assert.match(id,uuid);
@@ -103,7 +103,7 @@ function assertDatabase(id,status,decider,submitter=null){
 }
 await ready();
 const bootstrap=await actor('bootstrap');
-const worker=await actor('worker');
+const worker=await actor('worker','lmsenagan@watchdogautomation.com.ph');
 const worker2=await actor('worker2');
 const admin=await actor('system-admin');
 const hr=await actor('hr');
@@ -131,7 +131,7 @@ const durationSql=execFileSync('docker',['exec','-i',db,'psql','-X','-q','-v','O
 console.log(durationSql.trim());
 console.log('CP_TT_DURATION_OT_STAGED_SQL_PASS');
 sql(`INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value,revision)
- VALUES ('${workspace}','time-tracker','timetracker.attendance.v1','shared','*','{"records":[]}',1)
+ VALUES ('${workspace}','time-tracker','timetracker.attendance.v1','shared','*','{"version":"1","records":[]}',1)
  ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key)
  DO UPDATE SET value=EXCLUDED.value,revision=public.module_state_entries.revision+1`);
 console.log('GOTRUE_FIVE_REAL_SIGNED_PROFILES_AND_CANONICAL_ATTENDANCE_STATE PASS');
@@ -141,6 +141,15 @@ const durationRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',
 }),'employee duration OT submission');
 assert.equal(durationRequest.otPolicy,'duration-v1');
 assert.equal(durationRequest.durationMinutes,180);
+// Use a synthetic canonical record bound to the genuine signed employee
+// identity for OT cutoff evaluation. The OT test performs no attendance writes.
+const manualClockInAt=new Date(`${date}T04:00:00.000Z`).toISOString();
+const idHex=randomBytes(16).toString('hex');
+const otRecordId=`${idHex.slice(0,8)}-${idHex.slice(8,12)}-4${idHex.slice(13,16)}-8${idHex.slice(17,20)}-${idHex.slice(20)}`;
+const otState=JSON.stringify({version:'1',records:[{
+ id:otRecordId,ownerId:`cloud:${worker.id}`,
+ clockIn:{timestamp:manualClockInAt,location:'Office-Base Duty',department:'Information Technology'}
+}]});
 
 // Yesterday is within the employee filing window. Midnight has already passed
 // even when the runner starts during the first two hours of the Manila day.
@@ -528,6 +537,65 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
  }),'HR approves duration OT');
  assert.equal(approved.status,'Approved');
 }
+
+const extension=sql(`WITH state AS (SELECT '${otState}'::jsonb AS value),
+ threshold AS (
+  SELECT private.tt_auto_clockout_session_threshold(
+   '${board}'::uuid,'${otRecordId}'::uuid,'${workspace}'::uuid,
+   '${worker.id}'::uuid,'${manualClockInAt}'::timestamptz) AS at
+ ), minutes AS (
+  SELECT private.tt_duration_ot_worker_minutes(
+   '${workspace}'::uuid,'${worker.id}'::uuid,'${otRecordId}'::uuid,
+   '${manualClockInAt}'::timestamptz,threshold.at,state.value) AS value
+  FROM state,threshold
+ )
+ SELECT minutes.value::text||'|'||
+  (private.tt_session_ot_cutoff('${workspace}'::uuid,'${worker.id}'::uuid,
+   '${manualClockInAt}'::timestamptz,threshold.at,minutes.value)>threshold.at)::text
+ FROM minutes,threshold`);
+assert.equal(sql(`SELECT private.tt_auto_clockout_account_allowed('${worker.id}'::uuid)::text`),'true');
+assert.equal(extension,'180|true','approved signed OT must extend the allowlisted attendance threshold');
+console.log('SIGNED_GOTRUE_APPROVED_OT_EXTENDS_ALLOWLISTED_ATTENDANCE_PASS');
+
+// Exercise an ordinary employee clock-out through a genuine GoTrue JWT and
+// the production attendance RPC. The isolated raw engine persists only its
+// test source row; the signed wrapper, session check and mutation audit are real.
+sql(`INSERT INTO private.tt_employee_departments(workspace_id,user_id,department,changed_by)
+ VALUES ('${workspace}','${worker.id}','Information Technology','${admin.id}')
+ ON CONFLICT(workspace_id,user_id) DO UPDATE
+ SET department=EXCLUDED.department,changed_by=EXCLUDED.changed_by`);
+const manualRecordId=`${idHex.slice(0,8)}-${idHex.slice(8,12)}-4${idHex.slice(13,16)}-8${idHex.slice(17,20)}-${idHex.slice(20)}`;
+const signedClockInAt=new Date(Date.now()-60*60*1000).toISOString();
+const clockInGeo={status:'captured',source:'browser-geolocation',latitude:10.3157,
+ longitude:123.8854,accuracy:12,capturedAt:signedClockInAt};
+const signedManualRecord=JSON.stringify({
+ id:manualRecordId,ownerId:`cloud:${worker.id}`,
+ clockIn:{timestamp:signedClockInAt,location:'Office-Base Duty',
+  department:'Information Technology',geo:clockInGeo},clockOut:null
+}).replace(/'/g,"''");
+sql(`INSERT INTO public.tt_test_attendance_source(employee_id,record,revision)
+ VALUES ('${worker.id}','${signedManualRecord}'::jsonb,1)
+ ON CONFLICT(employee_id) DO UPDATE
+ SET record=EXCLUDED.record,revision=EXCLUDED.revision`);
+const manualClockOut=receipt(await rpc(worker,'timetracker_attendance_commit_v2',{
+ p_board_id:board,p_action:'clock-out',p_record_id:manualRecordId,
+ p_location:'Office-Base Duty',p_department:'Information Technology',
+ p_geo:{status:'captured',source:'browser-geolocation',latitude:10.3158,
+  longitude:123.8855,accuracy:9,capturedAt:new Date().toISOString()},
+ p_work_note:null
+}),'real signed employee manual clock-out');
+assert.equal(manualClockOut.action,'clock-out');
+assert.equal(manualClockOut.recordId,manualRecordId);
+const manualClockOutState=sql(`SELECT
+ (record->'clockOut' IS NOT NULL AND record->'clockOut'<>'null'::jsonb)::text||'|'||
+ (record#>>'{clockOut,geo,status}')||'|'||
+ COALESCE(record#>>'{clockOut,automatic}','false')||'|'||revision::text
+ FROM public.tt_test_attendance_source
+ WHERE employee_id='${worker.id}' AND record->>'id'='${manualRecordId}'`);
+assert.equal(manualClockOutState,'true|captured|false|2');
+assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_attendance_mutation_audit
+ WHERE actor_id='${worker.id}' AND record_id='${manualRecordId}' AND action='clock-out'`),'1');
+console.log('SIGNED_GOTRUE_MANUAL_ATTENDANCE_CLOCKOUT_PASS');
 
 if(process.env.CP_CRM_PERF_01A_MODE){
  const {runSignedPerformanceBaseline}=await import('./cp-crm-perf-01a-signed.mjs');
