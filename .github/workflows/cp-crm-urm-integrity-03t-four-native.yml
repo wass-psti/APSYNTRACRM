@@ -40,3 +40,8 @@ jobs:
         run: bash scripts/cp-crm-urm-integrity-03t-four-native.sh
       - name: Verify native role-management and TradeLink regressions
         run: node --test frontend/tests/cp-crm-urm-integrity-03s.test.mjs frontend/tests/user-role-scoped-six.test.mjs frontend/tests/user-role-frt-scoped.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

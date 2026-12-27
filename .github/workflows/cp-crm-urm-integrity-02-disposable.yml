@@ -29,3 +29,8 @@ jobs:
         run: bash scripts/cp-crm-urm-integrity-02-disposable.sh
       - name: Verify signed-scope acceptance contracts
         run: node --test frontend/tests/cp-crm-urm-integrity-02.test.mjs frontend/tests/role-configuration-client.test.mjs frontend/tests/user-role-batch.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

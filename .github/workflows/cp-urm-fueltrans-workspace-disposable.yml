@@ -42,3 +42,8 @@ jobs:
             -f sql/tests/cp-urm-app-toolbox-01-disposable-setup.sql \
             -f sql/tests/cp-urm-fueltrans-workspace-disposable.sql \
             -f sql/tests/cp-urm-fueltrans-nonbootstrap-admin-403.sql
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

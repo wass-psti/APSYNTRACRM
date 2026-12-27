@@ -56,3 +56,8 @@ jobs:
         run: node --test frontend/tests/tradelink-user-board-projection-create.test.mjs frontend/tests/tradelink-shared-document-visibility.test.mjs
       - name: Migration source manifest
         run: node scripts/verify-migration-source-manifest.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -234,3 +234,8 @@ jobs:
             artifacts/cp-intracom-attachments-01a-browser.json
           if-no-files-found: error
           retention-days: 30
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

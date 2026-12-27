@@ -82,3 +82,8 @@ jobs:
           grep -F "scope:'local'" frontend/workspace-b3-revoked-session-denial.js
           grep -F "order_intake_orders" frontend/workspace-b3-foreign-rls-denial.js
           echo 'B3_READ_ONLY_AND_LOCAL_SCOPE_GUARD_PASS'
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

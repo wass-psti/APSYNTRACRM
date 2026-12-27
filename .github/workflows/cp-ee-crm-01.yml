@@ -315,3 +315,8 @@ jobs:
             cat sql/cp-ee-crm-04-organization-baseline.sql
             cat sql/tests/cp-ee-crm-04-organization-rollback.sql
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_org_disposable -v ON_ERROR_STOP=1
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

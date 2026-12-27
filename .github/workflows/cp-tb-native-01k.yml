@@ -45,3 +45,8 @@ jobs:
       - name: Destroy synthetic staging database
         if: always()
         run: docker rm -f cp-tb-native-01k-staging 2>/dev/null || true
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

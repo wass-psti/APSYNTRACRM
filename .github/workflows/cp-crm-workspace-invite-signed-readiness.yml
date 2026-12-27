@@ -27,3 +27,8 @@ jobs:
         run: node --test server/tests/ws02d-*.test.mjs frontend/tests/workspace-invitation*.test.mjs frontend/tests/workspace-ui.test.mjs frontend/tests/cp-crm-workspace-invite-ui-activation.test.mjs
       - name: Check production bundle and migration integrity
         run: npm run build && node scripts/verify-migration-source-manifest.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -115,3 +115,8 @@ jobs:
         run: node scripts/cp-tt-clock-a11y-01-browser.mjs
       - name: Verify CP-TT-CLOCK-A11Y-02 live component stability
         run: npm run test:tt-clock-a11y-02
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

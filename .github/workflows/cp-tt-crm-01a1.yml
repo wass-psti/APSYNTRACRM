@@ -47,3 +47,8 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -c 'create database tooltrace_lifecycle_revised'
           PGDATABASE=tooltrace_lifecycle_revised node scripts/cp-tt-crm-01a-reservation.mjs --candidate --lifecycle --revised
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

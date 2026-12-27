@@ -134,3 +134,8 @@ jobs:
         with:
           node-version: '22'
       - run: node --experimental-strip-types --test frontend/tests/chatroom-mentions.test.mjs frontend/tests/chatroom-discovery.test.mjs frontend/tests/chatroom-polls.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

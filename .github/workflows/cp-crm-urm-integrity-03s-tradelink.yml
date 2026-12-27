@@ -21,3 +21,8 @@ jobs:
         run: node scripts/verify-migration-source-manifest.mjs
       - name: Verify existing native acceptance and role-aware TradeLink contracts
         run: node --test frontend/tests/cp-crm-native-access-final02.test.mjs frontend/tests/cp-crm-urm-integrity-03s.test.mjs frontend/tests/cp-crm-urm-integrity-03f.test.mjs frontend/tests/cp-crm-urm-integrity-03g.test.mjs frontend/tests/user-role-frt-scoped.test.mjs frontend/tests/user-role-scoped-six.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

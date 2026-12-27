@@ -78,3 +78,8 @@ jobs:
           fi
           grep -F "Bootstrap OT compatibility source drift" "$log"
           echo "PASS: unexpected source drift is rejected."
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

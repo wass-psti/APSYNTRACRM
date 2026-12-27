@@ -42,3 +42,8 @@ jobs:
           bash -n supabase/tests/project-leads/start-native-tender-live.sh
           node --check supabase/tests/project-leads/native-tender-live.test.mjs
           bash supabase/tests/project-leads/start-native-tender-live.sh
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

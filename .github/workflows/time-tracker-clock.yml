@@ -23,3 +23,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify elapsed clock, resume, timestamps, attendance, OT and OJT
         run: node --test frontend/tests/time-tracker-*.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

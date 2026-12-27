@@ -62,3 +62,8 @@ jobs:
           done
           docker cp sql/mrh-board-item-tasks-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-task-candidate.sql"
           docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-board-item-tasks-disposable.sql
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

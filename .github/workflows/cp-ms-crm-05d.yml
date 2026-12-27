@@ -44,3 +44,8 @@ jobs:
           docker cp sql/mrh-procurement-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-procurement.sql"
           docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-procurement-disposable.sql
           bash scripts/cp-ms-crm-05d-concurrency.sh "$NAME"
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

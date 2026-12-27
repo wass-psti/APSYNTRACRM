@@ -113,3 +113,8 @@ jobs:
         run: echo '9aa995132f28b800361e74f139aa1e35108097215ecfdef079353170b0d6e9ef  supabase/migration-candidates/project-leads-client-document-gateway.sql' | sha256sum -c -
       - name: Verify real signed browser document lifecycle
         run: bash supabase/tests/project-leads/start-signed-document-browser.sh
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

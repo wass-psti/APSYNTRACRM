@@ -31,3 +31,8 @@ jobs:
         run: node scripts/verify-native-gateway.mjs
         working-directory: ${{ github.workspace }}
       - run: npm test
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

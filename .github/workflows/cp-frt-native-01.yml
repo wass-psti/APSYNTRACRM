@@ -186,3 +186,8 @@ jobs:
             (cd "$STACK_DIR" && npx --yes "supabase@$SUPABASE_VERSION" stop --no-backup)
           fi
           rm -f "$STACK_DIR/status.json" "$STACK_DIR/start.log"
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

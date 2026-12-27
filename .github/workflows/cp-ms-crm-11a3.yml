@@ -84,3 +84,8 @@ jobs:
             -f supabase/migrations/20261005004113_material_request_hub_list_pagination_fix.sql \
             -f supabase/migrations/20261005004728_material_request_hub_capability_alignment_fix.sql \
             -f sql/tests/cp-ms-crm-11a3-request-lifecycle-acceptance.sql
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
