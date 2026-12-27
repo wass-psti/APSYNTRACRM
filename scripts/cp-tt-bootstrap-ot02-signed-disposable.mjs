@@ -558,7 +558,8 @@ assert.equal(extension,'180|true','approved signed OT must extend the allowliste
 console.log('SIGNED_GOTRUE_APPROVED_OT_EXTENDS_ALLOWLISTED_ATTENDANCE_PASS');
 
 // Exercise an ordinary employee clock-out through a genuine GoTrue JWT and
-// the production attendance RPC. This writes only the isolated disposable DB.
+// the production attendance RPC. The isolated raw engine persists only its
+// test source row; the signed wrapper, session check and mutation audit are real.
 sql(`INSERT INTO private.tt_employee_departments(workspace_id,user_id,department,changed_by)
  VALUES ('${workspace}','${worker.id}','Information Technology','${admin.id}')
  ON CONFLICT(workspace_id,user_id) DO UPDATE
@@ -567,17 +568,15 @@ const manualRecordId=`${idHex.slice(0,8)}-${idHex.slice(8,12)}-4${idHex.slice(13
 const signedClockInAt=new Date(Date.now()-60*60*1000).toISOString();
 const clockInGeo={status:'captured',source:'browser-geolocation',latitude:10.3157,
  longitude:123.8854,accuracy:12,capturedAt:signedClockInAt};
-const signedManualState=JSON.stringify({version:'1',records:[{
+const signedManualRecord=JSON.stringify({
  id:manualRecordId,ownerId:`cloud:${worker.id}`,
  clockIn:{timestamp:signedClockInAt,location:'Office-Base Duty',
   department:'Information Technology',geo:clockInGeo},clockOut:null
-}]});
-const stateLiteral=signedManualState.replace(/'/g,"''");
-sql(`UPDATE public.module_state_entries
- SET value='${stateLiteral}'::jsonb::text,revision=revision+1,
-  updated_by='${worker.id}',updated_at=clock_timestamp()
- WHERE workspace_id='${workspace}' AND module_id='time-tracker'
-  AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*'`);
+}).replace(/'/g,"''");
+sql(`INSERT INTO public.tt_test_attendance_source(employee_id,record,revision)
+ VALUES ('${worker.id}','${signedManualRecord}'::jsonb,1)
+ ON CONFLICT(employee_id) DO UPDATE
+ SET record=EXCLUDED.record,revision=EXCLUDED.revision`);
 const manualClockOut=receipt(await rpc(worker,'timetracker_attendance_commit_v2',{
  p_board_id:board,p_action:'clock-out',p_record_id:manualRecordId,
  p_location:'Office-Base Duty',p_department:'Information Technology',
@@ -588,16 +587,14 @@ const manualClockOut=receipt(await rpc(worker,'timetracker_attendance_commit_v2'
 assert.equal(manualClockOut.action,'clock-out');
 assert.equal(manualClockOut.recordId,manualRecordId);
 const manualClockOutState=sql(`SELECT
- (r->'clockOut' IS NOT NULL AND r->'clockOut'<>'null'::jsonb)::text||'|'||
- (r#>>'{clockOut,geo,status}')||'|'||
- COALESCE(r#>>'{clockOut,automatic}','false')||'|'||
- (r#>>'{clockIn,timestamp}')
- FROM public.module_state_entries e
- CROSS JOIN LATERAL jsonb_array_elements(e.value::jsonb->'records') r
- WHERE e.workspace_id='${workspace}' AND e.module_id='time-tracker'
-  AND e.state_key='timetracker.attendance.v1' AND e.scope='shared' AND e.owner_key='*'
-  AND r->>'id'='${manualRecordId}'`);
-assert.equal(manualClockOutState,`true|captured|false|${signedClockInAt}`);
+ (record->'clockOut' IS NOT NULL AND record->'clockOut'<>'null'::jsonb)::text||'|'||
+ (record#>>'{clockOut,geo,status}')||'|'||
+ COALESCE(record#>>'{clockOut,automatic}','false')||'|'||revision::text
+ FROM public.tt_test_attendance_source
+ WHERE employee_id='${worker.id}' AND record->>'id'='${manualRecordId}'`);
+assert.equal(manualClockOutState,'true|captured|false|2');
+assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_attendance_mutation_audit
+ WHERE actor_id='${worker.id}' AND record_id='${manualRecordId}' AND action='clock-out'`),'1');
 console.log('SIGNED_GOTRUE_MANUAL_ATTENDANCE_CLOCKOUT_PASS');
 
 if(process.env.CP_CRM_PERF_01A_MODE){
