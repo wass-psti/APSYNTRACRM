@@ -1,9 +1,9 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
 const STYLESHEET_VERSION =
-  "cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-ui01a-fluid-layout-01c-short-dialog-01-shared-media-01-replies-01";
+  "cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-ui01a-fluid-layout-01c-short-dialog-01-shared-media-01-replies-01-preferences-01";
 const BUNDLE_VERSION =
-  "cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-ui01a-cp-form-dismissal-01a-shared-media-01-replies-01";
+  "cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-ui01a-cp-form-dismissal-01a-shared-media-01-replies-01-preferences-01";
 
 async function loadChatroomStylesheet(container) {
   const doc = container.ownerDocument;
