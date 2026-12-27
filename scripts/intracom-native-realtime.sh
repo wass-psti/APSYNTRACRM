@@ -19,6 +19,8 @@ supabase init >/dev/null
 
 python3 - <<'PY_CONFIG'
 from pathlib import Path
+import re
+import socket
 
 path = Path("supabase/config.toml")
 lines = path.read_text().splitlines(keepends=True)
@@ -42,7 +44,22 @@ else:
     if not found_confirmations:
         section.append("enable_confirmations = false\n")
     lines = lines[:start + 1] + section + lines[end:]
-path.write_text("".join(lines))
+# Use distinct available loopback ports for this disposable project instead of
+# the CLI defaults (notably the mail service's host port 54324).
+reservations = []
+try:
+    for i, line in enumerate(lines):
+        match = re.match(r"^(\s*(?:[a-z_]+_)?port\s*=\s*)[0-9]+(.*)$", line.rstrip("\n"))
+        if match is None:
+            continue
+        reservation = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        reservation.bind(("0.0.0.0", 0))
+        reservations.append(reservation)
+        lines[i] = f"{match.group(1)}{reservation.getsockname()[1]}{match.group(2)}\n"
+    path.write_text("".join(lines))
+finally:
+    for reservation in reservations:
+        reservation.close()
 PY_CONFIG
 
 if ! supabase start --exclude functions,studio,mail,analytics,pooler >"$WORKDIR/start.log" 2>&1; then
@@ -57,7 +74,7 @@ set +a
 
 API_URL="$API_URL"
 PUBLISHABLE_KEY="$ANON_KEY"
-DB_CONTAINER=$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')
+DB_CONTAINER=$(docker ps --format '{{.ID}} {{.Names}}' | awk -v name="supabase_db_$(basename "$WORKDIR")" '$2 == name {print $1; exit}')
 
 test -n "$API_URL" || { echo "FAIL: local Supabase API URL is missing"; exit 1; }
 test -n "$PUBLISHABLE_KEY" || { echo "FAIL: local Supabase publishable key is missing"; exit 1; }
