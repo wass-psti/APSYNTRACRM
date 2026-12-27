@@ -11,9 +11,13 @@ import {
   type ChatroomMessage,
 } from "./messaging-service.ts";
 import type { ChatroomApi } from "./protocol.ts";
+import type { AuthClientPort } from "../../../react/platform/contracts.ts";
+import { MediaContent } from "./media-ui.ts";
 
 export function DiscoveryPanel({
   api,
+  auth,
+  subscribeMessageChanges,
   workspace,
   conversation,
   mode,
@@ -21,6 +25,8 @@ export function DiscoveryPanel({
   close,
 }: {
   api: ChatroomApi;
+  auth: AuthClientPort | null;
+  subscribeMessageChanges: (listener: (sequence: number) => void) => () => void;
   workspace: string;
   conversation: string;
   mode: "pins" | "search";
@@ -37,6 +43,65 @@ export function DiscoveryPanel({
   const [target, setTarget] = useState<string | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
+  const [messageRevision, setMessageRevision] = useState(0);
+  const knownPins = useRef(new Set<number>());
+  const pinListLoading = useRef(false);
+  const changesDuringList = useRef(new Set<number>());
+  const changesOverflow = useRef(false);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingContext = useRef<DiscoveryMessage | null>(null);
+  const historyRef = useRef<ChatroomMessage[]>([]);
+  historyRef.current = history;
+  function queuePinRefresh() {
+    if (refreshTimer.current !== null) return;
+    refreshTimer.current = setTimeout(() => {
+      refreshTimer.current = null;
+      setMessageRevision((value) => value + 1);
+    }, 50);
+  }
+  useEffect(() => {
+    const unsubscribe = subscribeMessageChanges((sequence) => {
+      const opening = pendingContext.current;
+      const affectsOpening =
+        !!opening &&
+        sequence <= opening.sequence + 10 &&
+        sequence >= opening.sequence - 39;
+      if (
+        affectsOpening ||
+        historyRef.current.some((message) => message.sequence === sequence)
+      ) {
+        // Drop stale context immediately; an in-flight original read must not restore it.
+        if (affectsOpening) {
+          pendingContext.current = null;
+          generation.current++;
+          pending.current = false;
+          setBusy(false);
+        }
+        setTarget(null);
+        setHistory([]);
+      }
+      if (mode !== "pins") return;
+      if (pinListLoading.current) {
+        if (changesDuringList.current.size < 256)
+          changesDuringList.current.add(sequence);
+        else changesOverflow.current = true;
+      }
+      // Ordinary incoming messages never match a tracked pin.
+      if (knownPins.current.has(sequence)) {
+        setRows((current) =>
+          current.filter((row) => row.sequence !== sequence),
+        );
+        queuePinRefresh();
+      }
+    });
+    return () => {
+      unsubscribe();
+      if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
+      refreshTimer.current = null;
+      changesDuringList.current.clear();
+      changesOverflow.current = false;
+    };
+  }, [mode, subscribeMessageChanges]);
   const run = async <T>(load: () => Promise<T>, apply: (value: T) => void) => {
     const n = ++generation.current;
     pending.current = true;
@@ -57,14 +122,44 @@ export function DiscoveryPanel({
       }
     }
   };
+  function applyPins(next: DiscoveryMessage[]) {
+    knownPins.current = new Set(next.map((row) => row.sequence));
+    const changed = changesDuringList.current;
+    const overflow = changesOverflow.current;
+    changesDuringList.current = new Set();
+    changesOverflow.current = false;
+    setRows(overflow ? [] : next.filter((row) => !changed.has(row.sequence)));
+    if (overflow || next.some((row) => changed.has(row.sequence)))
+      queuePinRefresh();
+  }
   useEffect(() => {
-    if (mode === "pins")
-      void run(() => listPins(api, workspace, conversation), setRows);
+    if (mode === "pins") {
+      pinListLoading.current = true;
+      changesDuringList.current.clear();
+      changesOverflow.current = false;
+      const request = run(
+        () => listPins(api, workspace, conversation),
+        applyPins,
+      );
+      const expected = generation.current;
+      void request.finally(() => {
+        if (generation.current === expected) pinListLoading.current = false;
+      });
+    }
     return () => {
       generation.current++;
       pending.current = false;
+      pinListLoading.current = false;
+      pendingContext.current = null;
     };
-  }, [api, workspace, conversation, mode, mode === "pins" ? revision : 0]);
+  }, [
+    api,
+    workspace,
+    conversation,
+    mode,
+    mode === "pins" ? revision : 0,
+    messageRevision,
+  ]);
   useEffect(() => {
     if (target)
       document
@@ -98,6 +193,7 @@ export function DiscoveryPanel({
   }
   function open(row: DiscoveryMessage) {
     if (pending.current) return;
+    pendingContext.current = row;
     void run(
       () =>
         loadChatroomMessages(
@@ -117,14 +213,16 @@ export function DiscoveryPanel({
         setHistory(page.messages);
         setTarget(row.id);
       },
-    );
+    ).finally(() => {
+      if (pendingContext.current === row) pendingContext.current = null;
+    });
   }
   function unpin(id: string) {
     if (pending.current) return;
     void run(async () => {
       await setPin(api, workspace, conversation, id, false);
       return listPins(api, workspace, conversation);
-    }, setRows);
+    }, applyPins);
   }
   return h(
     "section",
@@ -279,7 +377,18 @@ export function DiscoveryPanel({
               },
               h("strong", null, message.senderName),
               h("p", null, message.body),
-              message.media ? h("small", null, message.media.name) : null,
+              message.media && !message.deletedAt
+                ? message.id === target && auth
+                  ? h(MediaContent, {
+                      key: message.media.objectPath,
+                      media: message.media,
+                      auth,
+                      workspaceId: workspace,
+                      conversationId: conversation,
+                      senderId: message.senderId,
+                    })
+                  : h("small", null, message.media.name)
+                : null,
               h("small", null, new Date(message.createdAt).toLocaleString()),
             ),
           ),

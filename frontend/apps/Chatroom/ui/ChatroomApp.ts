@@ -709,6 +709,19 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [finding, setFinding] = useState(false);
   const [pinsOpen, setPinsOpen] = useState(false);
   const [pinRevision, setPinRevision] = useState(0);
+  const discoveryMessageChange = useRef<((sequence: number) => void) | null>(
+    null,
+  );
+  const subscribeDiscoveryChanges = useCallback(
+    (listener: (sequence: number) => void) => {
+      discoveryMessageChange.current = listener;
+      return () => {
+        if (discoveryMessageChange.current === listener)
+          discoveryMessageChange.current = null;
+      };
+    },
+    [],
+  );
   const pinPending = useRef(false);
   const findButton = useRef<HTMLButtonElement>(null);
   const detailPanel = useRef<HTMLElement>(null);
@@ -1100,6 +1113,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         }
         void refreshConversations(false, conversationId);
         if (selectedConversationRef.current === conversationId) {
+          if (
+            payload.kind === "message" &&
+            typeof payload.sequence === "number"
+          )
+            discoveryMessageChange.current?.(payload.sequence);
           setMessageReload((current) => current + 1);
         }
       },
@@ -1839,6 +1857,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               );
         if (generation === threadGeneration.current) {
           setMessages((current) => mergeMessages(current, [updated]));
+          discoveryMessageChange.current?.(updated.sequence);
           setMessageReload((current) => current + 1);
         }
       } else if (action.kind === "delete-conversation") {
@@ -2477,6 +2496,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                     selectedConversation.id +
                     (pinsOpen ? "pins" : "search"),
                   api,
+                  auth,
+                  subscribeMessageChanges: subscribeDiscoveryChanges,
                   workspace: workspaceId,
                   conversation: selectedConversation.id,
                   mode: pinsOpen ? "pins" : "search",

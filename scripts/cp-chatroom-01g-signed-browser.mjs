@@ -654,7 +654,19 @@ async function verifyDiscovery(){
   };
   const src=await signed(a,"chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:b.userId});
   const scope={p_workspace_id:workspaceId,p_conversation_id:src.id};
-  for(let i=0;i<53;i++)await signed(a,"chatroom_send_message_v1",{...scope,p_client_message_id:randomUUID(),p_body:i===0?"Unique archived invoice reference":"Ordinary fixture "+i});
+  await signed(a,"chatroom_send_message_v1",{...scope,p_client_message_id:randomUUID(),p_body:"Unique archived invoice reference"});
+  const uploader=await browser(a,b.userId);
+  await openChat(uploader);
+  const bytes=Buffer.from("old pinned attachment exact bytes \x00\x01");
+  await uploader.getByRole("textbox",{name:"Message text"}).fill("Older pinned attachment");
+  await uploader.locator('input[aria-label="Choose attachment file"]').setInputFiles({name:"older-pin.txt",mimeType:"text/plain",buffer:bytes});
+  await uploader.getByRole("button",{name:"Send message",exact:true}).click();
+  await uploader.locator(".chatroom-message-row").filter({hasText:"Older pinned attachment"}).waitFor();
+  const oldFile=(await signed(a,"chatroom_list_messages_v1",scope)).messages.find(m=>m.body==="Older pinned attachment");
+  assert.ok(oldFile?.media);
+  await uploader.close();
+  for(let i=1;i<53;i++)await signed(a,"chatroom_send_message_v1",{...scope,p_client_message_id:randomUUID(),p_body:"Ordinary fixture "+i});
+  await signed(a,"chatroom_set_pin_v1",{...scope,p_message_id:oldFile.id,p_pinned:true});
   const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
   await Promise.all([openChat(pa),openChat(pb)]);
   await pa.locator(".chatroom-message-row").filter({hasText:"Ordinary fixture 52"}).waitFor();
@@ -665,8 +677,54 @@ async function verifyDiscovery(){
   await pb.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
   await pb.getByRole("button",{name:"Pinned messages",exact:true}).click();
   await pb.getByRole("region",{name:"Pinned messages"}).getByText("Ordinary fixture 52",{exact:true}).waitFor();
-  await pb.getByRole("button",{name:"Unpin message",exact:true}).click();
-  await pa.getByRole("region",{name:"Pinned messages"}).getByText("No pinned messages.").waitFor();
+  const peerPins=pb.getByRole("region",{name:"Pinned messages"});
+  const senderPins=pa.getByRole("region",{name:"Pinned messages"});
+  const recent=(await signed(a,"chatroom_list_messages_v1",scope)).messages.find(m=>m.body==="Ordinary fixture 52");
+  assert.ok(recent);
+  // The older file lies outside the loaded 50-message timeline. Open it from
+  // the peer's pins, using the actual private media path and original bytes.
+  assert.equal(await pb.locator("#chatroom-message-"+oldFile.id).count(),0);
+  await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
+  const mediaStart=await pb.evaluate(()=>window.qa.rpcNames.length);
+  await peerPins.getByRole("button",{name:/Go to message from/}).filter({hasText:"Older pinned attachment"}).click();
+  const fileContext=peerPins.getByRole("region",{name:"Original message context"});
+  const fileTarget=fileContext.locator("#chatroom-discovery-"+oldFile.id);
+  await fileTarget.getByRole("button",{name:"Load attachment",exact:true}).click();
+  const download=pb.waitForEvent("download");
+  await fileTarget.getByRole("link",{name:"Download",exact:true}).click();
+  assert.deepEqual(readFileSync(await (await download).path()),bytes);
+  const mediaCalls=await pb.evaluate(start=>window.qa.rpcNames.slice(start),mediaStart);
+  assert.equal(mediaCalls.filter(n=>n==="chatroom_list_messages_v1").length,1);
+  assert.equal(mediaCalls.filter(n=>["chatroom_mark_read_v1","chatroom_mark_delivered_v1"].includes(n)).length,0);
+  await fileContext.getByRole("button",{name:"Back to results",exact:true}).click();
+  // Keep both pins panels open while the sender edits and deletes the pin.
+  // This exercises the normal message invalidation, not a new pin mutation.
+  await peerPins.getByRole("button",{name:/Go to message from/}).filter({hasText:"Ordinary fixture 52"}).click();
+  await peerPins.getByRole("region",{name:"Original message context"}).getByText("Ordinary fixture 52",{exact:true}).waitFor();
+  await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
+  const beforeEdit=await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_list_pins_v1").length);
+  await signed(a,"chatroom_edit_message_v1",{...scope,p_message_id:recent.id,p_expected_revision:recent.revision,p_body:"Updated pinned handoff"});
+  await peerPins.getByText("Updated pinned handoff",{exact:true}).waitFor();
+  await senderPins.getByText("Updated pinned handoff",{exact:true}).waitFor();
+  assert.equal(await peerPins.getByText("Ordinary fixture 52",{exact:true}).count(),0);
+  assert.equal(await peerPins.getByRole("region",{name:"Original message context"}).count(),0);
+  await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
+  assert.equal(await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_list_pins_v1").length),beforeEdit+1);
+  await signed(a,"chatroom_delete_message_v1",{...scope,p_message_id:recent.id,p_expected_revision:recent.revision+1});
+  await peerPins.getByText("Updated pinned handoff",{exact:true}).waitFor({state:"hidden"});
+  await senderPins.getByText("Updated pinned handoff",{exact:true}).waitFor({state:"hidden"});
+  await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
+  assert.equal(await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_list_pins_v1").length),beforeEdit+2);
+  // Unrelated incoming messages cannot cause an additional pin-list read.
+  const beforeOrdinary=await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_list_pins_v1").length);
+  await signed(a,"chatroom_send_message_v1",{...scope,p_client_message_id:randomUUID(),p_body:"Unrelated ordinary message"});
+  await pb.locator(".chatroom-message-row").filter({hasText:"Unrelated ordinary message"}).waitFor();
+  await waitForReplyFixtureQuiet(pb);
+  assert.equal(await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_list_pins_v1").length),beforeOrdinary);
+  // Re-use the existing unpin path for the old file; both panels reconcile.
+  await peerPins.getByRole("button",{name:"Unpin message",exact:true}).click();
+  await senderPins.getByText("No pinned messages.").waitFor();
+  console.log("CP_CHATROOM_DISCOVERY_ATTACHMENT_FRESHNESS_PASS",JSON.stringify({olderExactBytes:bytes.length,contextReads:1,receiptWrites:0,peerEditRefreshes:1,peerDeleteRefreshes:1,ordinaryPinReads:0}));
   // Isolate discovery from normal receipt invalidations before measuring.
   await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
   const oldScope={...scope,p_before_sequence:11,p_limit:10};
@@ -698,7 +756,7 @@ async function verifyDiscovery(){
   }
   const denied=await fetch(apiUrl.origin+"/rest/v1/rpc/chatroom_search_messages_v1",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+outsider.token,"Content-Type":"application/json"},body:JSON.stringify({...scope,p_query:"invoice",p_before_sequence:null})});
   assert.equal((await denied.json()).code,"42501");
-  console.log("CP_CHATROOM_MESSENGER_DISCOVERY_SIGNED_PASS",JSON.stringify({sharedPins:true,olderSearch:true,originalContext:true,mobile:true,outsiderDenied:true,layouts:4,receiptHistoryUnchanged:true}));
+  console.log("CP_CHATROOM_MESSENGER_DISCOVERY_SIGNED_PASS",JSON.stringify({sharedPins:true,olderSearch:true,originalContext:true,mobile:true,outsiderDenied:true,layouts:4,receiptHistoryUnchanged:true,olderAttachmentExactBytes:bytes.length,livePinEditsDeletes:true}));
 }
 try{
   if(process.env.CP_CHATROOM_DISCOVERY==="1"){
