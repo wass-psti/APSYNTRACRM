@@ -325,8 +325,15 @@ BEGIN
     RAISE EXCEPTION 'Real worker failed (%): % / %',case_name,result,
      (SELECT last_error FROM private.tt_auto_clockout_sessions WHERE board_id=board AND record_id=rec_id); END IF;
    IF case_name IN ('approved-active','prefiled-manual','late') THEN
+    -- The worker compares its actual evaluation instant with the stored,
+    -- late-aware base threshold. The prefiled manual fixture starts two
+    -- hours ago but may already be after that threshold depending on Manila
+    -- time; either active status is correct only on its corresponding side.
     IF out_at IS NOT NULL OR rev<>1 OR audit_count<>0 OR current_cutoff IS DISTINCT FROM extended
-     OR session_status IS DISTINCT FROM (CASE WHEN case_name IN ('approved-active','late') THEN 'OVERTIME' ELSE 'MONITORING' END)
+     OR (result->>'evaluatedAt') IS NULL OR (result->>'evaluatedAt')::timestamptz>=extended
+     OR session_status IS DISTINCT FROM (CASE
+       WHEN case_name='prefiled-manual' AND (result->>'evaluatedAt')::timestamptz<base THEN 'MONITORING'
+       ELSE 'OVERTIME' END)
      OR (SELECT attendance_record_id FROM public.timetracker_ot_requests WHERE id=req_id) IS DISTINCT FROM rec_id
     THEN RAISE EXCEPTION 'Extended active allocation failed (%): result=%, status=%, cutoff=%, expected_extended=%, out_at=%, revision=%, audit=%, bound_record=%, cutoff_match=%',case_name,result,session_status,current_cutoff,extended,out_at,rev,audit_count,(SELECT attendance_record_id FROM public.timetracker_ot_requests WHERE id=req_id),current_cutoff IS NOT DISTINCT FROM extended; END IF;
    ELSIF case_name IN ('stale-epoch','historical') THEN
@@ -346,6 +353,9 @@ BEGIN
      OR (SELECT count(*) FROM public.timetracker_attendance_mutation_audit
        WHERE workspace_id=ws AND record_id=rec_id::text)<>1
     THEN RAISE EXCEPTION 'Duplicate completion (%)',case_name; END IF;
+   END IF;
+   IF case_name='prefiled-manual' THEN
+    RAISE NOTICE 'PASS: prefiled-manual threshold=% evaluated=% status=% cutoff=%',base,result->>'evaluatedAt',session_status,extended;
    END IF;
    RAISE NOTICE 'PASS: production worker source / %',case_name;
    -- Roll back each scenario without deleting immutable audit records.
