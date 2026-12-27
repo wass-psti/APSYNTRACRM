@@ -41,8 +41,8 @@ function expect(res,status,label){
  checks++;
  return res.data;
 }
-async function actor(label){
- const email=`cpttot02-${nonce}-${label}@example.invalid`;
+async function actor(label,emailOverride){
+ const email=emailOverride||`cpttot02-${nonce}-${label}@example.invalid`;
  const signup=expect(await call(auth,'/signup',{email,password}),200,`${label} signup`);
  const id=signup?.user?.id||signup?.id;
  assert.match(id,uuid);
@@ -103,7 +103,7 @@ function assertDatabase(id,status,decider,submitter=null){
 }
 await ready();
 const bootstrap=await actor('bootstrap');
-const worker=await actor('worker');
+const worker=await actor('worker','lmsenagan@watchdogautomation.com.ph');
 const worker2=await actor('worker2');
 const admin=await actor('system-admin');
 const hr=await actor('hr');
@@ -141,6 +141,19 @@ const durationRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',
 }),'employee duration OT submission');
 assert.equal(durationRequest.otPolicy,'duration-v1');
 assert.equal(durationRequest.durationMinutes,180);
+sql(`INSERT INTO private.tt_department_catalog(workspace_id,name,created_by,changed_by)
+ VALUES ('${workspace}','Information Technology','${admin.id}','${admin.id}');
+ INSERT INTO private.tt_employee_departments(workspace_id,user_id,department,changed_by)
+ VALUES ('${workspace}','${worker.id}','Information Technology','${admin.id}')`);
+assert.equal(sql("SELECT private.tt_auto_clockout_mode()"),'active');
+const manualClockInAt=new Date(`${date}T04:00:00.000Z`).toISOString();
+const manualAttendance=receipt(await rpc(admin,'timetracker_attendance_admin_create',{
+ p_board_id:board,p_employee_id:worker.id,p_clock_in_at:manualClockInAt,
+ p_location:'Office-Base Duty',p_work_note:null,
+ p_reason:'Signed disposable manual attendance acceptance',p_expected_revision:1
+}),'signed administrator manual attendance creation');
+assert.equal(manualAttendance.mode,'COMMITTED');
+assert.match(manualAttendance.recordId,uuid);
 
 // Yesterday is within the employee filing window. Midnight has already passed
 // even when the runner starts during the first two hours of the Manila day.
@@ -529,6 +542,50 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
  assert.equal(approved.status,'Approved');
 }
 
+const extension=sql(`WITH state AS (
+ SELECT value::jsonb AS value FROM public.module_state_entries
+ WHERE workspace_id='${workspace}' AND module_id='time-tracker'
+  AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*'
+), threshold AS (
+ SELECT private.tt_auto_clockout_session_threshold(
+  '${board}'::uuid,'${manualAttendance.recordId}'::uuid,'${workspace}'::uuid,
+  '${worker.id}'::uuid,'${manualClockInAt}'::timestamptz) AS at
+), minutes AS (
+ SELECT private.tt_duration_ot_worker_minutes(
+  '${workspace}'::uuid,'${worker.id}'::uuid,'${manualAttendance.recordId}'::uuid,
+  '${manualClockInAt}'::timestamptz,threshold.at,state.value) AS value
+ FROM state,threshold
+)
+SELECT minutes.value::text||'|'||
+ (private.tt_session_ot_cutoff('${workspace}'::uuid,'${worker.id}'::uuid,
+  '${manualClockInAt}'::timestamptz,threshold.at,minutes.value)>threshold.at)::text
+FROM minutes,threshold`);
+assert.equal(extension,'180|true','approved signed OT must extend the allowlisted attendance threshold');
+console.log('SIGNED_GOTRUE_APPROVED_OT_EXTENDS_ALLOWLISTED_ATTENDANCE_PASS');
+const manualClockOut=receipt(await rpc(worker,'timetracker_attendance_commit_v2',{
+ p_board_id:board,p_action:'clock-out',p_record_id:manualAttendance.recordId,
+ p_location:'Office-Base Duty',p_department:'Information Technology',
+ p_geo:{status:'captured',source:'browser-geolocation',latitude:10.3157,
+  longitude:123.8854,accuracy:12,capturedAt:new Date().toISOString()},
+ p_work_note:null
+}),'signed employee manual clock-out');
+assert.equal(manualClockOut.action,'clock-out');
+assert.equal(manualClockOut.recordId,manualAttendance.recordId);
+const manualState=sql(`SELECT
+ (r->'clockOut' IS NOT NULL AND r->'clockOut'<>'null'::jsonb)::text||'|'||
+ (r->'manualEntry' IS NOT NULL)::text||'|'||
+ COALESCE(r#>>'{clockOut,automatic}','false')
+ FROM public.module_state_entries e
+ CROSS JOIN LATERAL jsonb_array_elements(e.value::jsonb->'records') r
+ WHERE e.workspace_id='${workspace}' AND e.module_id='time-tracker'
+  AND e.state_key='timetracker.attendance.v1' AND e.scope='shared' AND e.owner_key='*'
+  AND r->>'id'='${manualAttendance.recordId}'`);
+assert.equal(manualState,'true|true|false');
+assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_attendance_mutation_audit
+ WHERE workspace_id='${workspace}' AND board_id='${board}'
+  AND actor_id='${worker.id}' AND record_id='${manualAttendance.recordId}'
+  AND action='clock-out'`),'1');
+console.log('SIGNED_GOTRUE_MANUAL_ATTENDANCE_CLOCKOUT_PASS');
 if(process.env.CP_CRM_PERF_01A_MODE){
  const {runSignedPerformanceBaseline}=await import('./cp-crm-perf-01a-signed.mjs');
  await runSignedPerformanceBaseline({authUrl:auth,restUrl:rest,db,worker,worker2,hr,board,workspace,
