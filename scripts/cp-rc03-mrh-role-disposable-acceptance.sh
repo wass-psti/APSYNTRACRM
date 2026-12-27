@@ -4,7 +4,14 @@ umask 077
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="public.ecr.aws/supabase/postgres:17.11.0.004"
 docker info --format '{{.ServerVersion}}' >/dev/null
-docker run --rm --network none --read-only \
+# Keep the same official Supabase PostgreSQL release if ECR's public quota is exhausted.
+# Registry availability must never turn an acceptance failure into a pass.
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1 && ! docker pull "$IMAGE"; then
+  IMAGE="docker.io/supabase/postgres:17.11.0.004"
+  echo "Public ECR image unavailable; pulling the same Supabase release from Docker Hub." >&2
+  docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull "$IMAGE"
+fi
+docker run --pull=never --rm --network none --read-only \
  --tmpfs /tmp:rw,exec,nosuid,size=256m --tmpfs /run:rw,nosuid,size=16m \
  --security-opt no-new-privileges \
  --mount "type=bind,source=$ROOT/sql,target=/source-sql,readonly" \

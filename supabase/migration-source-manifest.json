@@ -4207,6 +4207,13 @@
       "file": "20261227190000_board_join_links.sql",
       "bytes": 10225,
       "sha256": "04aa3685f97c8c6b62afe7bf9ab8046a513d8a1ecf71b8a0b58c299a49128b67"
+    },
+    {
+      "version": "20261227210000",
+      "name": "workspace_people_overview",
+      "file": "20261227210000_workspace_people_overview.sql",
+      "bytes": 3242,
+      "sha256": "956800dbebe5e274181e8a57f1fbaf9b14705a1cb7ee856bbb068a3032f71513"
     }
   ],
   "applied_only": [

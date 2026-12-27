@@ -127,7 +127,31 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  await done.waitFor({state:'visible'});
  assert.equal(await done.innerText(),'Done');
  assert.equal(await done.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(0, 200, 117)');
- assert.equal(await page.locator('.mb-board-grid[data-mb125-color="#5b7cfa"]').evaluate(n=>getComputedStyle(n).borderLeftColor),'rgb(91, 124, 250)');
+ // Revision 150 keeps the group accent above summaries using a pseudo-element,
+ // rather than painting the panel border through the empty item-column footer.
+ const accent=await page.locator('.mb-board-grid[data-mb125-color="#5b7cfa"]').evaluate(n=>{
+  const summary=n.querySelector('.board-column-summaries');
+  const lead=summary?.querySelector('td.board-summary-lead');
+  const panel=getComputedStyle(n),edge=getComputedStyle(n,'::before');
+  return {hasSummary:!!summary,border:panel.borderLeftColor,edgeColor:edge.backgroundColor,
+   edgeWidth:edge.width,edgeBottom:edge.bottom,edgePosition:edge.position,
+   leadBorders:lead?['Top','Right','Bottom','Left'].map(side=>getComputedStyle(lead)['border'+side+'Width']):null,
+   leadBefore:lead?getComputedStyle(lead,'::before').display:null,
+   leadAfter:lead?getComputedStyle(lead,'::after').display:null};
+ });
+ if(owner)assert.equal(accent.hasSummary,true,'Owner fixture must exercise the revised group footer');
+ if(accent.hasSummary){
+  assert.equal(accent.border,'rgba(0, 0, 0, 0)','Panel border must not paint through the footer');
+  assert.equal(accent.edgeColor,'rgb(91, 124, 250)','Group accent must remain blue above the footer');
+  assert.equal(accent.edgePosition,'absolute');
+  assert.equal(accent.edgeWidth,'6px');
+  assert.ok(parseFloat(accent.edgeBottom)>0,'Accent must stop before the panel bottom');
+  assert.deepEqual(accent.leadBorders,['0px','0px','0px','0px'],'Item-column summary must have no borders');
+  assert.equal(accent.leadBefore,'none');
+  assert.equal(accent.leadAfter,'none');
+ }else{
+  assert.equal(accent.border,'rgb(91, 124, 250)','Group without summaries retains its normal border');
+ }
  assert.equal(await page.getByLabel('New item options').count(),owner?1:0);
  if(owner){
   const caret=page.getByLabel('New item options');
