@@ -3086,7 +3086,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               : null,
             customization.value
               ? h(CustomizationPanel, {
-                  key: selectedConversation.id,
+                  key: "customization:" + selectedConversation.id,
                   value: customization.value,
                   participants: selectedConversation.participants,
                   busy: customization.busy,
