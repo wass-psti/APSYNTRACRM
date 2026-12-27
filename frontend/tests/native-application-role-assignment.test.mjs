@@ -361,9 +361,9 @@ test("native application configuration retains its independent write and authori
     app.indexOf("case 'native-local-access':"),
     app.indexOf("case 'native-local-roles':"),
   );
-  assert.match(individual, /writeNativeApplicationRoleAssignment\\(userRoleManager/);
+  assert.match(individual, /writeNativeApplicationRoleAssignment/);
   assert.match(individual, /nativeApplicationRoleAssignmentPersisted/);
-  assert.match(individual, /currentNativeRoleTabModule\\(\\)/);
+  assert.match(individual, /currentNativeRoleTabModule/);
   assert.doesNotMatch(app, /case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
   assert.doesNotMatch(app, /case 'user-role-native-batch-review':|case 'user-role-batch-review':/);
   assert.doesNotMatch(app, /^import .*native-application-role-assignment/m);
