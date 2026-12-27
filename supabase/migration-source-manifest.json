@@ -4146,6 +4146,13 @@
       "sha256": "994a2993ad3064294b0c929be3256f0829a20c83905e5f0357781945efc21f66"
     },
     {
+      "version": "20261227100000",
+      "name": "cp_shell_06_workspace_content_tree",
+      "file": "20261227100000_cp_shell_06_workspace_content_tree.sql",
+      "bytes": 10768,
+      "sha256": "afd3b21c31c9566701dd39b6771367846ff16f5b9d3e89afe3f2638e27a19a36"
+    },
+    {
       "version": "20261227160000",
       "name": "cp_tt_auto_clockout_account_allowlist",
       "file": "20261227160000_cp_tt_auto_clockout_account_allowlist.sql",
