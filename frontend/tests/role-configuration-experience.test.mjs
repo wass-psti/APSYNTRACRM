@@ -142,7 +142,8 @@ test('Native Application Access supports individual assignments and multi-app bu
   charterWorkspaceAvailable:true,toolTraceabilityWorkspaceAvailable:true,
   workspaceScopedMrhAvailable:true,crmPlatformRoles:[],crmPlatformUnavailable:false
  };
- const individual=renderUserRoleManagement({verified:true,data:accessData,\n  selectedUserId:userId,actorUserId:actorId,applicationAccessOnly:true});
+ const individual=renderUserRoleManagement({verified:true,data:accessData,
+  selectedUserId:userId,actorUserId:actorId,applicationAccessOnly:true});
  assert.match(individual,/Native Application Access/);
  assert.match(individual,/id="managed-user"/);
  assert.match(individual,/Native Application Assignments/);
