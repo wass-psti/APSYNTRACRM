@@ -17,6 +17,7 @@ export interface DiscoveryMessage {
   senderName: string;
   body: string;
   createdAt: string;
+  isPoll?: boolean;
 }
 async function request(
   api: ChatroomApi,
@@ -52,6 +53,7 @@ function rows(
         senderName: text(row.senderName),
         body: text(row.body),
         createdAt: timestamp(row.createdAt),
+        ...(row.isPoll === true ? { isPoll: true } : {}),
       };
     }),
   );
