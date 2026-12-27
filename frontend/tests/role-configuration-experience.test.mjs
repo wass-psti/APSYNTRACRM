@@ -33,8 +33,8 @@ test('verified role configuration is route scoped and unavailable without CRM Ad
  assert.match(approved,/class="stat-grid role-stat-grid role-entrance"/);
  assert.match(approved,/class="role-config-layout"><nav class="role-config-tabs role-entrance"/);
  assert.doesNotMatch(app,/classList\.toggle\('aps-role-config-shell',state\.view==='role-configuration'\)/);
- assert.match(app,/classList\.toggle\('aps-user-roles-shell',state\.view==='user-role-management'\|\|state.view==='native-application-access'\)/);
- assert.match(app,/if\(parts\[0\]==='role-configuration'\)[\s\S]*?#\/native-application-access/);
+ assert.match(app,/classList\.toggle\('aps-user-roles-shell',state\.view==='user-role-management'\)/);
+ assert.match(app,/if\(parts\[0\]==='native-application-access'\|\|parts\[0\]==='role-configuration'\)[\s\S]*?#\/overview/);
  assert.doesNotMatch(app,/else if\(state\.view==='role-configuration'\)shell\(renderRoleConfiguration/);
  assert.match(app,/mountRoleConfigurationMotion\(root\.querySelector\('\.aps-role-configuration'\),state\.view\)/);
  assert.match(app,/stopRoleConfigurationMotion\(\)/);
@@ -110,10 +110,10 @@ test('six tabs preserve server data and original action handlers, selection and 
  assert.match(nativeTab,/aria-label="Live application access mode">Live assignments/);
  assert.match(nativeTab,/Native application workflow/);
  assert.doesNotMatch(nativeTab,/data-tab="board-access"/);
- assert.match(app,/renderUserRoleManagement\(\{[\s\S]*?applicationAccessOnly:true/);
- assert.match(app,/if\(state\.view==='native-application-access'\)[\s\S]*?await loadUserRoleManagement\(\)/);
+ assert.doesNotMatch(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
+ assert.doesNotMatch(app,/if\(state\.view==='native-application-access'\)[\s\S]*?await loadUserRoleManagement\(\)/);
  assert.match(app,/case 'user-role-native-batch-review':/);
- assert.match(app,/state\.view==='native-application-access'&&hasSeparatedNativeAccess/);
+ assert.match(app,/case 'native-local-access'/);
  assert.match(app,/planNativeApplicationBatch/);
  assert.match(app,/userRoleManager\.snapshot\(ctx\.workspace_id,[\s\S]*?includeScopedSix:true/);
  assert.match(app,/Saved & verified/);
@@ -142,7 +142,7 @@ test('Native Application Access supports individual assignments and multi-app bu
   charterWorkspaceAvailable:true,toolTraceabilityWorkspaceAvailable:true,
   workspaceScopedMrhAvailable:true,crmPlatformRoles:[],crmPlatformUnavailable:false
  };
- const individual=/doesNotMatch\(app,\/else if\\\(state\\\.view==='native-application-access'\\\)/});
+ const individual=renderUserRoleManagement({verified:true,data:accessData,\n  selectedUserId:userId,actorUserId:actorId,applicationAccessOnly:true});
  assert.match(individual,/Native Application Access/);
  assert.match(individual,/id="managed-user"/);
  assert.match(individual,/Native Application Assignments/);
@@ -172,7 +172,7 @@ test('Native Application Access supports individual assignments and multi-app bu
  for(const moduleId of ['fueltrans','fund-released-tracker','charter-navigator','tool-traceability','material-request-hub'])
   assert.match(unavailable,new RegExp('id="user-role-batch-app-'+moduleId+'"[^>]*disabled'));
  assert.match(app,/case 'user-role-native-batch-review':/);
- assert.match(app,/state\.view==='native-application-access'&&hasSeparatedNativeAccess/);
+ assert.match(app,/case 'native-local-access'/);
  assert.match(app,/planNativeApplicationBatch/);
  assert.match(app,/Saved & verified/);
 });
