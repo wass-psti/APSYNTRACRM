@@ -667,16 +667,38 @@ async function verifyDiscovery(){
   await pb.getByRole("region",{name:"Pinned messages"}).getByText("Ordinary fixture 52",{exact:true}).waitFor();
   await pb.getByRole("button",{name:"Unpin message",exact:true}).click();
   await pa.getByRole("region",{name:"Pinned messages"}).getByText("No pinned messages.").waitFor();
-  await pa.getByRole("button",{name:"Search conversation",exact:true}).click();
-  const search=pa.getByRole("region",{name:"Search conversation"});
-  await search.getByRole("searchbox",{name:"Search conversation messages"}).fill("archived invoice");
-  await search.getByRole("button",{name:"Search",exact:true}).click();
-  await search.getByRole("button",{name:/Go to message from/}).click();
-  await search.getByRole("region",{name:"Original message context"}).getByText("Unique archived invoice reference",{exact:true}).waitFor();
-  assert.equal(await search.locator('[data-search-match="true"]').count(),1);
+  // Isolate discovery from normal receipt invalidations before measuring.
+  await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
+  const oldScope={...scope,p_before_sequence:11,p_limit:10};
+  const receiptSnapshot=await signed(a,"chatroom_list_messages_v1",oldScope);
+  const layouts=[[pa,1440,"light"],[pa,1440,"dark"],[pb,390,"dark"],[pb,390,"light"]];
+  for(const [page,width,theme] of layouts){
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(theme=>document.documentElement.setAttribute("data-aps-monday-theme",theme),theme);
+    const start=await page.evaluate(()=>window.qa.rpcNames.length);
+    await page.getByRole("button",{name:"Search conversation",exact:true}).click();
+    const search=page.getByRole("region",{name:"Search conversation"});
+    await search.getByRole("searchbox",{name:"Search conversation messages"}).fill("archived invoice");
+    await search.getByRole("button",{name:"Search",exact:true}).click();
+    await search.getByRole("button",{name:/Go to message from/}).click();
+    const original=search.getByRole("region",{name:"Original message context"});
+    await original.getByText("Unique archived invoice reference",{exact:true}).waitFor();
+    assert.equal(await original.locator('[data-search-match="true"]').count(),1);
+    assert.equal(await original.locator('[data-search-match="true"]').getAttribute("id"),"chatroom-discovery-"+receiptSnapshot.messages[0].id);
+    assert.ok(await original.locator("article").count()<=40,"bounded historical context");
+    assert.equal(await page.locator("[data-chatroom-root]").evaluate(el=>el.scrollWidth-el.clientWidth),0);
+    await search.getByRole("button",{name:"Close message discovery",exact:true}).click();
+    await search.waitFor({state:"hidden"});
+    const calls=await page.evaluate(start=>window.qa.rpcNames.slice(start),start);
+    assert.equal(calls.filter(n=>n==="chatroom_search_messages_v1").length,1);
+    assert.equal(calls.filter(n=>n==="chatroom_list_messages_v1").length,1);
+    assert.equal(calls.filter(n=>["chatroom_mark_read_v1","chatroom_mark_delivered_v1"].includes(n)).length,0);
+    assert.deepEqual(await signed(a,"chatroom_list_messages_v1",oldScope),receiptSnapshot,"read receipts and original context unchanged");
+    console.log("CP_CHATROOM_DISCOVERY_LAYOUT_PASS",JSON.stringify({width,theme,searchReads:1,contextReads:1,receiptWrites:0}));
+  }
   const denied=await fetch(apiUrl.origin+"/rest/v1/rpc/chatroom_search_messages_v1",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+outsider.token,"Content-Type":"application/json"},body:JSON.stringify({...scope,p_query:"invoice",p_before_sequence:null})});
   assert.equal((await denied.json()).code,"42501");
-  console.log("CP_CHATROOM_MESSENGER_DISCOVERY_SIGNED_PASS",JSON.stringify({sharedPins:true,olderSearch:true,originalContext:true,mobile:true,outsiderDenied:true}));
+  console.log("CP_CHATROOM_MESSENGER_DISCOVERY_SIGNED_PASS",JSON.stringify({sharedPins:true,olderSearch:true,originalContext:true,mobile:true,outsiderDenied:true,layouts:4,receiptHistoryUnchanged:true}));
 }
 try{
   if(process.env.CP_CHATROOM_DISCOVERY==="1"){
