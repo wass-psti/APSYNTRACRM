@@ -21,7 +21,9 @@ test('uploaded brand asset is a small, valid WebP image',()=>{
 
 test('sidebar, login, access denied and browser favicon retain uploaded branding',()=>{
  const ref='src="./frontend/apsyntra-logo.webp"';
- assert.equal(((app+login).match(/src="\.\/frontend\/apsyntra-logo\.webp"/g)||[]).length,3);
+ // Sidebar, login and access denied, plus the signed-out board invite link gate.
+ assert.equal(((app+login).match(/src="\.\/frontend\/apsyntra-logo\.webp"/g)||[]).length,4);
+ assert.match(app,/class="aps-board-link-gate-logo" src="\.\/frontend\/apsyntra-logo\.webp" alt=""/);
  assert.doesNotMatch(app,/<span class="brand-mark(?: csp-u059)?"[^>]*>A<\/span>/);
  assert.match(app,/class="brand-mark" src="\.\/frontend\/apsyntra-logo\.webp" alt=""/);
  assert.match(login,/class="brand-mark" src="\.\/frontend\/apsyntra-logo\.webp" alt=""/);
