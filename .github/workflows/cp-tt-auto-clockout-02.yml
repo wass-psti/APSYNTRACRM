@@ -115,6 +115,10 @@ jobs:
           do
             psql -X -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Run hybrid manual attendance acceptance with signed session claims
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/tt_admin_manual_attendance_hybrid.integration.sql
       - name: Seed synthetic Auth accounts and scheduler rows for the allowlist migration
         run: |
           set -euo pipefail
