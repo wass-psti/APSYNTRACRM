@@ -140,6 +140,29 @@ print(source[start:end])
 print("REVOKE ALL ON FUNCTION private.tt_duration_ot_worker_minutes(uuid,uuid,uuid,timestamptz,timestamptz,jsonb) FROM PUBLIC,anon,authenticated,service_role;")
 PY
 echo CP_TT_DURATION_OT_STAGED_DDL_PASS
+# Install the disposable GPS raw-write fixture beneath the real signed
+# attendance RPC wrapper. The wrapper, JWT/session checks and audit are real;
+# only the lower-level state engine is isolated test storage.
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+CREATE TABLE IF NOT EXISTS public.tt_test_attendance_source(
+ employee_id uuid PRIMARY KEY,record jsonb NOT NULL,revision bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public.timetracker_attendance_mutation_audit(
+ audit_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ workspace_id uuid,board_id uuid,actor_id uuid,record_id text,
+ action text,revision bigint,committed_at timestamptz,
+ offsite_note_supplied boolean
+);
+SQL
+python3 - "$ROOT/sql/tests/cp-tt-gps01-disposable-setup.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('CREATE FUNCTION public.timetracker_commit_attendance_raw_gps03(')
+end=source.index('$raw$;',start)+len('$raw$;')
+function=source[start:end].replace('CREATE FUNCTION','CREATE OR REPLACE FUNCTION',1)
+print(function)
+PY
 # Install the actual production reconciler from the same isolation migration.
 # The real worker was extracted above and its production patches were replayed verbatim.
 python3 - "$ROOT/supabase/migrations/20261125100000_cp_tt_auto_clockout_isolation.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
