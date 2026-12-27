@@ -62,7 +62,8 @@ SECURITY DEFINER
 SET search_path=''
 AS $function$
 BEGIN
-  IF NOT private.tt_auto_clockout_account_allowed(NEW.employee_id) THEN
+  IF NEW.status IN ('MONITORING','GRACE','OVERTIME','PENDING_GPS','ERROR')
+     AND NOT private.tt_auto_clockout_account_allowed(NEW.employee_id) THEN
     NEW.status:='CANCELLED';
     NEW.pending_at:=NULL;
     NEW.scheduled_clock_out_at:=NULL;
