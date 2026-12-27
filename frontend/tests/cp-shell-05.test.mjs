@@ -13,9 +13,11 @@ test('sidebar uses one compact Monday-style workspace row and labels Boards dist
  assert.match(css,/\.workspace-switcher \.ws01-switcher-button \{[^}]*height: 38px/);
  // "Connected workspace" stays available to screen readers only.
  assert.match(css,/\.workspace-switcher \.workspace-sub \{[^}]*clip: rect\(0 0 0 0\)/);
- assert.match(app,/sidebarNav\('#\/boards','Boards','boards'/);
- assert.match(app,/sidebar-recent-heading">Recent boards/);
- assert.match(app,/aria-label="Recent boards"/);
+ // CP-SHELL-06: apps and boards are listed together under one Content heading.
+ const ui=read('sidebar-content-ui.js');
+ assert.match(ui,/<h2 class="aps-content-title" id="aps-content-heading">Content<\/h2>/);
+ assert.match(ui,/aria-label="Content"/);
+ assert.match(app,/<span class="nav-label">Manage workspace<\/span>/);
  assert.doesNotMatch(app,/My boards/);
 });
 

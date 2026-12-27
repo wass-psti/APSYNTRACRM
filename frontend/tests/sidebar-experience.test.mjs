@@ -14,27 +14,28 @@ const sidebar=app.slice(app.indexOf('function sidebarNav('),
 test('signed sidebar preserves the required route vocabulary and active semantics',()=>{
  assert.match(sidebar,/class="sidebar aps-sidebar" aria-label="Workspace sidebar"/);
  assert.match(sidebar,/' aria-current="page"'/);
- assert.match(sidebar,/sidebarNav\('#\/overview','Overview','overview'/);
- assert.match(sidebar,/sidebarNav\('#\/boards','Boards','boards'/);
- assert.match(sidebar,/sidebarNav\('#\/foundation','12-board foundation','foundation'/);
- assert.match(sidebar,/sidebarNav\('#\/security','Access acceptance','security'/);
- assert.match(sidebar,/sidebarNav\('#\/settings','Settings','settings'/);
+ // CP-SHELL-06: Dashboard, Teams, Settings and the verified diagnostics are in the Manage workspace menu.
+ assert.match(sidebar,/\{label:'Dashboard',icon:'layout-dashboard',href:'#\/overview'\}/);
+ assert.match(sidebar,/href="#\/boards\/'\+e\(board\.id\)/);
+ assert.match(sidebar,/\{label:'12-board foundation',icon:'layers',href:'#\/foundation'\}/);
+ assert.match(sidebar,/\{label:'Access acceptance',icon:'shield-check',href:'#\/security'\}/);
+ assert.match(sidebar,/\{label:'Settings',icon:'settings',href:'#\/settings'\}/);
  assert.doesNotMatch(sidebar,/sidebarNav\('#\/native-application-access'/);
  assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
- assert.match(sidebar,/sidebarNav\('#\/acceptance','Pages acceptance','acceptance'/);
+ assert.match(sidebar,/\{label:'Pages acceptance',icon:'list-checks',href:'#\/acceptance'\}/);
  assert.doesNotMatch(sidebar,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
- assert.match(sidebar,/sidebarNav\('#\/user-role-management','Teams','users'/);
+ assert.match(sidebar,/\{label:'Teams',icon:'users',href:'#\/user-role-management'\}/);
  assert.match(sidebar,/state\.roleVerified===true/);
- assert.match(sidebar,/People<\/div>/);
+ assert.match(sidebar,/aria-label="Manage workspace"/);
  assert.match(sidebar,/aria-label="Primary"/);
- assert.match(sidebar,/aria-label="Recent boards"/);
+ assert.match(sidebar,/renderContentSection\(\{/);
 });
 test('workspace and recent board lists use existing authorized state only',()=>{
  assert.match(sidebar,/renderWorkspaceSwitcher\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\}\)/);
- assert.match(sidebar,/const recent=state\.boards\.filter\(board=>!isStandaloneApplicationBoard\(board\)\);/);
- assert.match(sidebar,/const active=selectedNav==='recent:'\+b\.id/);
+ assert.match(sidebar,/const contentBoards=\(\)=>state\.boards\.filter\(board=>!isStandaloneApplicationBoard\(board\)\);/);
+ assert.match(sidebar,/const active=selectedNav==='recent:'\+board\.id/);
 
- assert.match(sidebar,/href="#\/boards\/'\+e\(b\.id\)/);
+ assert.match(sidebar,/href="#\/boards\/'\+e\(board\.id\)/);
  assert.match(sidebar,/e\(title\)/);
  assert.match(app,/href="#\/settings" class="avatar top-avatar"/);
  assert.doesNotMatch(sidebar,/class="side-bottom"/);

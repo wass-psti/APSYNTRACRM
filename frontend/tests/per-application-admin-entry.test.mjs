@@ -5,12 +5,12 @@ import {renderNativeLocalRoleEditor} from '../native-application-role-editor.js'
 import {renderUserRoleManagement} from '../user-role-management.js';
 
 const app = readFileSync('frontend/app.js', 'utf8');
-const sidebar = app.slice(app.indexOf('function sidebar(){'), app.indexOf('function sidebar(){') + 5000);
+const sidebar = app.slice(app.indexOf('function sidebar(){'), app.indexOf('// One permission-checked application list'));
 const settings = app.slice(app.indexOf('function settingsPage(){'), app.indexOf('function preserveTimeTrackerLogExpansion(){'));
 const access = app.slice(app.indexOf("case 'native-local-access':{"), app.indexOf("case 'native-local-roles':{"));
 
 test('Teams stays in the sidebar but central access moves to verified admin recovery in Settings', () => {
-  assert.match(sidebar, /sidebarNav\('#\/user-role-management','Teams'/);
+  assert.match(sidebar, /\{label:'Teams',icon:'users',href:'#\/user-role-management'\}/);
   assert.doesNotMatch(sidebar, /sidebarNav\('#\/native-application-access'/);
   assert.match(settings, /state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
   assert.match(settings, /href="#\/native-application-access"/);

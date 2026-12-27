@@ -27,10 +27,10 @@ test('native application section is generated from the canonical manifest for Wo
  assert.equal(WORK_MANAGEMENT_BOARD_APPLICATIONS.length,12);
  assert.match(sidebar,/workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards,\{/);
  assert.match(sidebar,/materialAccess:state\.crmRoleSnapshot\?\.userId===state\.context\?\.user_id/);
- assert.match(sidebar,/const applicationNav=applications\.map/);
- assert.match(sidebar,/const applicationSection=applications\.length\?/);
- assert.match(sidebar,/const key=application\.navigationKey;[\s\S]*?active\(key\)/);
- assert.match(sidebar,/sidebar-recent-list/);
+ // CP-SHELL-06: the permitted applications feed the Content tree; each keeps its signed entry markup.
+ assert.match(sidebar,/const applications=navigationApplications\(\);/);
+ assert.match(sidebar,/renderApp:\(route,item\)=>sidebarApplicationEntry\(item\.app,selectedNav,pilot\)/);
+ assert.match(app,/function sidebarApplicationEntry\(application,selectedNav,pilot\)\{\n const key=application\.navigationKey;\n const active=selectedNav===key;/);
  assert.match(sidebar,/!isStandaloneApplicationBoard\(board\)/);
  const boards=WORK_MANAGEMENT_BOARD_APPLICATIONS.map(application=>({id:application.boardId,name:application.name}));
  const navigation=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,boards);

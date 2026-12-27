@@ -24,8 +24,8 @@ test('dashboard lists the sidebar applications and searches apps and boards, wit
  const sidebar=app.slice(app.indexOf('function sidebar(){'),app.indexOf('// One permission-checked application list for the sidebar'));
  const overview=app.slice(app.indexOf('function overview(){'),app.indexOf('function boardsPage(){'));
  assert.match(sidebar,/const applications=navigationApplications\(\)/,'sidebar application list missing'+hint);
- assert.match(sidebar,/Application/,'Application section missing'+hint);
- assert.match(sidebar,/sidebarNav\(\s*application\.href/,'sidebar application links missing'+hint);
+ assert.match(sidebar,/contentSidebarMarkup\(selectedNav\)/,'Content section missing'+hint);
+ assert.match(app,/const parent=sidebarNav\(application\.href/,'sidebar application links missing'+hint);
  assert.match(overview,/dashboardApps\(\)/,'dashboard applications grid missing'+hint);
  assert.match(app,/function dashboardApplications\(\)\{\n const applications=navigationApplications\(\);/,'dashboard apps must use the same permission-checked list as the sidebar'+hint);
  assert.match(app,/orderApplications\(applications\.map\(app=>app\.href\),shared\)/,'dashboard apps must follow the sidebar order'+hint);
