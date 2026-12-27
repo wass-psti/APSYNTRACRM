@@ -9,6 +9,10 @@ on:
       - "supabase/migrations/20261119204157_cp_tt_auto_clockout_01_grace_overtime_boundary.sql"
       - "sql/tests/cp-tt-auto-clockout-02-disposable-*.sql"
       - ".github/workflows/cp-tt-auto-clockout-02.yml"
+      - "supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql"
+      - "sql/tests/cp-tt-auto-clockout-allowlist-disposable-*.sql"
+      - "supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql"
+      - "sql/tests/cp-tt-auto-clockout-allowlist-disposable-*.sql"
   push:
     branches: [main]
     paths:
@@ -85,3 +89,29 @@ jobs:
         run: |
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-auto-clockout-02-disposable-acceptance.sql
+      - name: Seed synthetic Auth accounts and scheduler rows for the allowlist migration
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-auto-clockout-allowlist-disposable-seed.sql
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE OR REPLACE FUNCTION private.tt_process_auto_clockouts()
+          RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+          AS $function$
+          DECLARE v_session record;
+          BEGIN
+            IF NOT private.tt_auto_clockout_employee_eligible(
+              v_session.workspace_id,v_session.board_id,v_session.employee_id) THEN
+              RETURN pg_catalog.jsonb_build_object('eligible',false);
+            END IF;
+            RETURN pg_catalog.jsonb_build_object('eligible',true);
+          END;
+          $function$;
+          SQL
+      - name: Apply the exact automatic clock-out account allowlist migration
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql
+      - name: Verify allowlisted enrollment, non-allowlisted cancellation and terminal history
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-auto-clockout-allowlist-disposable-acceptance.sql
