@@ -265,7 +265,15 @@ BEGIN
  FOREACH case_name IN ARRAY ARRAY['regular','pending','rejected','withdrawn','approved-active',
   'approved-due','prefiled-manual','late','stale-epoch','historical','corrected'] LOOP
   BEGIN
-   started:=now_at-CASE WHEN case_name='approved-active' THEN INTERVAL '10 hours 30 minutes'
+   -- Standard shift caps can leave no active OT window at runner wall time.
+   -- Use the real Flexible rule for these two active-allocation fixtures only;
+   -- each scenario is rolled back, and other cases retain the existing rule.
+   IF case_name IN ('approved-active','late') AND to_regclass('private.tt_late_policies') IS NOT NULL THEN
+    INSERT INTO private.tt_late_policies(workspace_id,user_id,rule,changed_by)
+     VALUES(ws,emp,'flexible',hr)
+     ON CONFLICT(workspace_id,user_id) DO UPDATE SET rule=excluded.rule,changed_by=excluded.changed_by;
+   END IF;
+   started:=now_at-CASE WHEN case_name IN ('approved-active','late') THEN INTERVAL '10 hours 30 minutes'
       WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
       WHEN case_name='approved-due' THEN INTERVAL '22 hours'
       ELSE INTERVAL '17 hours' END;
@@ -281,6 +289,10 @@ BEGIN
     extended:=private.tt_session_ot_cutoff(ws,emp,started,base,180);
    ELSE
     extended:=private.tt_duration_ot_cutoff(started,base,180);
+   END IF;
+   IF case_name IN ('approved-active','late') AND
+     (base>=now_at-INTERVAL '10 minutes' OR extended<=now_at+INTERVAL '10 minutes') THEN
+    RAISE EXCEPTION 'Active fixture must be safely between base and extended cutoff: %, %, %',base,now_at,extended;
    END IF;
    d:=(started AT TIME ZONE 'Asia/Manila')::date;
    source:=CASE WHEN case_name IN ('prefiled-manual','historical','corrected')
