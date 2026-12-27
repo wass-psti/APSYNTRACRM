@@ -272,7 +272,7 @@ BEGIN
    -- Keep disposable expectations aligned with the current late-aware scheduler
    -- threshold when the production late-policy migration is present.
    IF pg_catalog.to_regprocedure(
-     'private.tt_late_aware_threshold(uuid,uuid,timestamp with time zone,timestamp with time zone)') IS NOT NULL THEN
+     'private.tt_late_aware_threshold(uuid,uuid,timestamptz,timestamptz)') IS NOT NULL THEN
     base:=private.tt_late_aware_threshold(ws,emp,started,base);
    END IF;
    extended:=private.tt_duration_ot_cutoff(started,base,180);
