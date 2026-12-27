@@ -113,3 +113,8 @@ jobs:
             echo "B3_GATEWAY_DENIAL_PASS kind=$kind status=401"
           done
           echo 'SIGNED_USER_READ_NOT_TESTED; bearer_tokens_supplied=0; production_mutations=0'
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

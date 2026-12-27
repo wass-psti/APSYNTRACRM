@@ -181,3 +181,8 @@ jobs:
           docker rm -f ws02d-b3-local-auth >/dev/null 2>&1 || true
           rm -f "$RUNNER_TEMP/ws02d-b3-ci-jwt-secret" "$RUNNER_TEMP/ws02d-b3-ci-local.key" "$RUNNER_TEMP/ws02d-b3-ci-local.crt"
           echo 'LOCAL_GOTRUE_POSTGREST_TLS_EPHEMERAL_CLEANUP_COMPLETE'
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

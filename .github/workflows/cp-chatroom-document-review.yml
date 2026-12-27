@@ -59,3 +59,8 @@ jobs:
             sleep 1
           done
           node scripts/cp-chatroom-01e-media-browser.mjs http://127.0.0.1:8791
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

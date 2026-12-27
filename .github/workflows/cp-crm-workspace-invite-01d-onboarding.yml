@@ -61,3 +61,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-crm-workspace-invite-01d-disposable-acceptance.sql
       - name: Verify staging source boundaries
         run: node --test server/tests/ws02d-01d-source.test.mjs server/tests/ws02d-staging-readiness.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

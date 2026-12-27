@@ -33,3 +33,8 @@ jobs:
         run: node --check frontend/notification-sources.js
       - name: Test existing signed notification source contracts
         run: node --experimental-strip-types --test frontend/tests/notification-sources.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

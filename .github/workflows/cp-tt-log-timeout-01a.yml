@@ -59,3 +59,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run pretest
       - run: node --test frontend/tests/time-tracker-log-timeout.test.mjs frontend/tests/time-tracker-native.test.mjs frontend/tests/time-tracker-refined-ui.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

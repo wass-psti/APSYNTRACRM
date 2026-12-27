@@ -43,3 +43,8 @@ jobs:
         run: node --test frontend/tests/*.test.mjs
       - name: Validate PostgreSQL 17 effective Admin, workspace isolation, revocation and non-admin denial
         run: bash scripts/cp-urm04b-disposable-admin-parity.sh
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

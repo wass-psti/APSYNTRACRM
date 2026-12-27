@@ -55,3 +55,8 @@ jobs:
           node tests/randomize-browser.mjs
           node --experimental-strip-types tests/award-reveal-browser.mjs
           node tests/browser.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

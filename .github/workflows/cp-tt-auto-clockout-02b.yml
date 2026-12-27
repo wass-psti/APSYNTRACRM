@@ -103,3 +103,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 \
             -f supabase/migrations/20261120170000_cp_tt_auto_clockout_02c_atomic_board_projection_restore.sql
           psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tt-auto-clockout-02b-disposable-acceptance.sql
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

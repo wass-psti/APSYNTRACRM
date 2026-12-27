@@ -85,3 +85,8 @@ jobs:
           path: ${{ runner.temp }}/ms-visual/*.png
           if-no-files-found: error
           retention-days: 7
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
