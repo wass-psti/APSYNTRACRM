@@ -1,4 +1,8 @@
 import {
+  parsePreferences,
+  type ConversationPreferences,
+} from "./conversation-preferences.ts";
+import {
   parseMentionOccurrences,
   type MentionOccurrence,
 } from "./mention-contract.ts";
@@ -75,6 +79,7 @@ export interface ChatroomConversation {
   // Undefined means the backend has not activated personal archives.
   archived?: boolean;
   archiveVersion?: number;
+  preferences?: ConversationPreferences;
 }
 function participant(value: unknown): ChatroomParticipant {
   const row = record(value);
@@ -179,6 +184,9 @@ function conversation(value: unknown): ChatroomConversation {
           archived: flag(row.archived),
           archiveVersion: count(row.archiveVersion),
         }
+      : {}),
+    ...(row.preferenceVersion !== undefined
+      ? { preferences: parsePreferences(row) }
       : {}),
     unreadCount: count(row.unreadCount),
     createdAt: timestamp(row.createdAt),

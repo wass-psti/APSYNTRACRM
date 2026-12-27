@@ -436,3 +436,226 @@ test("healthy notifications keep Board minute cadence and hide inactive tabs; us
   assert.deepEqual([fuel,boards],[3,1]);
   host.dispose();
 });
+
+test("finite Chatroom mute schedules one scoped expiry refresh, cleared on reset", async () => {
+  const target = makeTarget();
+  let now = 100000, runs = 0, task, cleared = 0;
+  target.setTimeout = (callback, delay) => { task={callback,delay}; return 1; };
+  target.clearTimeout = () => { cleared++; task=null; };
+  const host=startNotificationHost({
+    auth:{isSignedIn:true,userId:USER}, api:{}, eventTarget:target, now:()=>now,
+    getContext:()=>({user_id:USER,workspace_id:WORKSPACE}),
+    createSources:()=>({async loadAll(){
+      runs++;
+      return {...makeSnapshot(WORKSPACE),sources:[{source:"chatroom",status:"success",items:[],unreadCount:0,pendingCount:0,...(runs===1?{nextMuteExpiryAt:110000}:{})}]};
+    }})
+  });
+  await host.refresh();
+  assert.equal(task.delay,10050);
+  const callback=task.callback;
+  now=110050; callback();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(runs,2);
+  host.dispose();
+  assert.equal(host.getSnapshot(),null);
+});
+
+
+// Fake clock: expiry callbacks are independent of the pre-existing 30s poll.
+function makeMuteExpiryFixture({expiry = 45000} = {}) {
+  const target = makeTarget();
+  target.document = Object.assign(new EventTarget(), {visibilityState: "visible"});
+  const context = {user_id: USER, workspace_id: WORKSPACE};
+  const auth = {isSignedIn: true, userId: USER};
+  let clock = 0, timerId = 0, poll, full = 0, fuel = 0, marked = 0;
+  let pollRead = async () => ({items: [], unreadCount: 0, pendingCount: 0});
+  let fullRead = async workspaceId => {
+    const muted = clock < expiry;
+    return {
+      ...makeSnapshot(workspaceId),
+      sources: [{
+        source: "chatroom", status: "success",
+        items: muted ? [] : [{
+          ...makeSnapshot(workspaceId).sources[0].items[0],
+          id: "chatroom:message-1", source: "chatroom"
+        }],
+        unreadCount: muted ? 0 : 1, pendingCount: 0,
+        ...(muted ? {nextMuteExpiryAt: expiry} : {})
+      }]
+    };
+  };
+  const timers = new Map();
+  target.setInterval = callback => (poll = callback, 1);
+  target.clearInterval = () => {};
+  target.setTimeout = (callback, delay) => {
+    timers.set(++timerId, {callback, at: clock + delay});
+    return timerId;
+  };
+  target.clearTimeout = id => timers.delete(id);
+  const host = startNotificationHost({
+    auth, api: {}, getContext: () => context, eventTarget: target,
+    now: () => clock, random: () => 0,
+    createSources: ({workspaceId}) => ({
+      async loadAll() { full++; return fullRead(workspaceId); },
+      async loadFuelTrans() { fuel++; return pollRead(); },
+      async markRead() { marked++; }
+    })
+  });
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  return {
+    host, target, context, auth, timers, settle,
+    setPoll: read => { pollRead = read; },
+    setFull: read => { fullRead = read; },
+    stats: () => ({full, fuel, marked, unread: host.getSnapshot()?.unreadCount}),
+    poll: () => poll(),
+    async advance(time) {
+      clock = time;
+      for (const [id, task] of [...timers]) {
+        if (task.at <= clock) {
+          timers.delete(id);
+          task.callback();
+        }
+      }
+      await settle();
+    }
+  };
+}
+
+test("Chatroom mute expiry survives a running FuelTrans poll without another poll or focus", async () => {
+  const f = makeMuteExpiryFixture();
+  await f.host.refresh();
+  let release;
+  f.setPoll(() => new Promise(resolve => { release = resolve; }));
+  await f.advance(30000);
+  const pending = f.poll();
+  await f.advance(45050);
+  assert.deepEqual(f.stats(), {full:1, fuel:1, marked:0, unread:0});
+  release({items: [], unreadCount: 0, pendingCount: 0});
+  await pending;
+  await f.settle();
+  assert.deepEqual(f.stats(), {full:2, fuel:1, marked:0, unread:1});
+  assert.equal(f.timers.size, 0);
+  f.host.dispose();
+});
+
+test("Chatroom mute expiry waits through a cooldown armed after the deadline timer", async () => {
+  const f = makeMuteExpiryFixture();
+  await f.host.refresh();
+  f.setPoll(async () => { throw Object.assign(new Error("busy"), {status:503}); });
+  await f.advance(30000);
+  await f.poll();
+  await f.advance(45050);
+  assert.deepEqual(f.stats(), {full:1, fuel:1, marked:0, unread:0});
+  assert.equal(f.timers.size, 1);
+  assert.equal([...f.timers.values()][0].at, 90000);
+  await f.advance(89999);
+  assert.equal(f.stats().full, 1);
+  await f.advance(90000);
+  assert.deepEqual(f.stats(), {full:2, fuel:1, marked:0, unread:1});
+  assert.equal(f.timers.size, 0);
+  f.host.dispose();
+});
+
+test("Chatroom mute expiry resumes only when a hidden tab becomes visible", async () => {
+  const f = makeMuteExpiryFixture();
+  await f.host.refresh();
+  f.target.document.visibilityState = "hidden";
+  await f.advance(45050);
+  assert.equal(f.stats().full, 1);
+  assert.equal(f.timers.size, 0);
+  f.target.document.visibilityState = "visible";
+  f.target.document.dispatchEvent(new Event("visibilitychange"));
+  f.target.dispatchEvent(new Event("focus"));
+  await f.settle();
+  assert.deepEqual(f.stats(), {full:2, fuel:0, marked:0, unread:1});
+  assert.equal(f.timers.size, 0);
+  f.host.dispose();
+});
+
+test("Chatroom mute expiry abandons an old workspace even if its poll completes", async () => {
+  const f = makeMuteExpiryFixture();
+  await f.host.refresh();
+  let release;
+  f.setPoll(() => new Promise(resolve => { release = resolve; }));
+  await f.advance(30000);
+  const pending = f.poll();
+  await f.advance(45050);
+  f.context.workspace_id = OTHER_WORKSPACE;
+  f.host.reset();
+  await f.host.refresh();
+  release({items: [], unreadCount: 0, pendingCount: 0});
+  await pending;
+  await f.settle();
+  assert.equal(f.host.getSnapshot().workspaceId, OTHER_WORKSPACE);
+  assert.deepEqual(f.stats(), {full:2, fuel:1, marked:0, unread:1});
+  assert.equal(f.timers.size, 0);
+  f.host.dispose();
+});
+
+test("Chatroom expiry is retained after a transient full refresh failure and retried once", async () => {
+  const f = makeMuteExpiryFixture();
+  await f.host.refresh();
+  f.setFull(async workspaceId => ({
+    ...makeSnapshot(workspaceId),
+    sources: [{source:"chatroom", status:"error", transient:true, items:[], unreadCount:0, pendingCount:0}]
+  }));
+  await f.advance(45050);
+  assert.equal(f.stats().full, 2);
+  assert.equal(f.timers.size, 1);
+  assert.equal([...f.timers.values()][0].at, 105050);
+  f.setFull(async workspaceId => ({
+    ...makeSnapshot(workspaceId),
+    sources: [{source:"chatroom", status:"success", unreadCount:1, pendingCount:0,
+      items:[{...makeSnapshot(workspaceId).sources[0].items[0], source:"chatroom", id:"chatroom:message-1"}]}]
+  }));
+  await f.advance(105050);
+  assert.deepEqual(f.stats(), {full:3, fuel:0, marked:0, unread:1});
+  assert.equal(f.timers.size, 0);
+  f.host.dispose();
+});
+
+
+test("Chatroom expiry is rechecked when a full refresh observed the mute before its deadline", async () => {
+  const f = makeMuteExpiryFixture();
+  await f.host.refresh();
+  let release;
+  f.setFull(workspaceId => new Promise(resolve => { release = () => resolve({
+    ...makeSnapshot(workspaceId),
+    sources:[{source:"chatroom",status:"success",nextMuteExpiryAt:45000,items:[],unreadCount:0,pendingCount:0}]
+  }); }));
+  await f.advance(44000);
+  const pending = f.host.refresh();
+  await f.settle();
+  await f.advance(45050);
+  assert.equal(f.stats().full, 2);
+  release();
+  await pending;
+  assert.equal([...f.timers.values()][0].at, 50050);
+  f.setFull(async workspaceId => ({
+    ...makeSnapshot(workspaceId),
+    sources:[{source:"chatroom",status:"success",unreadCount:1,pendingCount:0,
+      items:[{...makeSnapshot(workspaceId).sources[0].items[0],source:"chatroom",id:"chatroom:message-1"}]}]
+  }));
+  await f.advance(50050);
+  assert.deepEqual(f.stats(), {full:3, fuel:0, marked:0, unread:1});
+  assert.equal(f.timers.size, 0);
+  f.host.dispose();
+});
+
+test("Chatroom expiry reset cancels a previously queued callback without disturbing a new scope", async () => {
+  const f = makeMuteExpiryFixture();
+  await f.host.refresh();
+  const oldCallback = [...f.timers.values()][0].callback;
+  f.context.workspace_id = OTHER_WORKSPACE;
+  f.host.reset();
+  await f.host.refresh();
+  assert.equal(f.timers.size, 1);
+  oldCallback();
+  assert.equal(f.stats().full, 2);
+  assert.equal(f.timers.size, 1);
+  await f.advance(45050);
+  assert.equal(f.stats().full, 3);
+  assert.equal(f.host.getSnapshot().workspaceId, OTHER_WORKSPACE);
+  assert.equal(f.timers.size, 0);
+  f.host.dispose();
+});

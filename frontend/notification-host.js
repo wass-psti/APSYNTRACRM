@@ -1,4 +1,4 @@
-import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-db-cpu-22-20261226";
+import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-db-cpu-22-20261226-chatroom-preferences";
 import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-notify-02-20261225";
 
 function emit(target, name, detail) {
@@ -55,6 +55,8 @@ export function startNotificationHost({
   let backgroundFailures = 0;
   let backgroundRetryAt = 0;
   let retryFullRefresh = false;
+  let muteExpiryTimer = null;
+  let muteExpiry = null;
 
   function clearBackgroundDelay() {
     backgroundFailures = 0;
@@ -70,7 +72,48 @@ export function startNotificationHost({
     backgroundRetryAt = now() + Math.min(300000, Math.round(base * (1 + jitter)));
   }
 
+  function clearMuteExpiry() {
+    if (muteExpiryTimer !== null) eventTarget.clearTimeout?.(muteExpiryTimer);
+    muteExpiryTimer = null;
+    muteExpiry = null;
+  }
+
+  // Retain the earliest suppressed unread deadline until a signed Chatroom
+  // refresh resolves it. Busy reads, hidden tabs and cooldowns must not lose it.
+  function scheduleMuteExpiry(loaded, scope, expectedGeneration) {
+    const chatroom = loaded.sources.find(source => source.source === "chatroom");
+    if (chatroom?.transient === true) return;
+    clearMuteExpiry();
+    if (chatroom?.status === "success" && Number.isFinite(chatroom.nextMuteExpiryAt)) {
+      muteExpiry = { at: chatroom.nextMuteExpiryAt, scope, expectedGeneration };
+    }
+  }
+
+  function resumeMuteExpiry() {
+    if (!muteExpiry) return;
+    const { at, scope, expectedGeneration } = muteExpiry;
+    if (!isCurrent(scope, expectedGeneration)) {
+      clearMuteExpiry();
+      return;
+    }
+    if (muteExpiryTimer !== null || polling || inFlight ||
+        eventTarget.document?.visibilityState === "hidden") return;
+
+    const delay = Math.max(at + 50, lastFullRefresh + 5000, backgroundRetryAt) - now();
+    if (delay > 0) {
+      const deadline = muteExpiry;
+      muteExpiryTimer = eventTarget.setTimeout?.(() => {
+        if (muteExpiry !== deadline) return;
+        muteExpiryTimer = null;
+        resumeMuteExpiry();
+      }, delay) ?? null;
+    } else {
+      void refresh();
+    }
+  }
+
   function resetBackground() {
+    clearMuteExpiry();
     clearBackgroundDelay();
     lastFullRefresh = -Infinity;
     lastBoardPoll = -Infinity;
@@ -168,6 +211,7 @@ export function startNotificationHost({
       if (loaded.sources.some(source => source.source === "boards" && source.status === "success")) {
         lastBoardPoll = now();
       }
+      scheduleMuteExpiry(loaded, scope, expectedGeneration);
       snapshot = aggregate(loaded);
       emit(eventTarget, "apsyntra:notifications:update", snapshot);
       return snapshot;
@@ -182,7 +226,10 @@ export function startNotificationHost({
       if (isCurrent(scope, expectedGeneration)) {
         lastFullRefresh = now();
         if (isTransientNotificationError(error)) deferBackgroundReads({ full: true });
-        else clearBackgroundDelay();
+        else {
+          clearBackgroundDelay();
+          clearMuteExpiry();
+        }
         emit(eventTarget, "apsyntra:notifications:error", {
           message: error instanceof Error ? error.message : "Unable to refresh notifications.",
         });
@@ -198,6 +245,7 @@ export function startNotificationHost({
         refreshQueued = false;
         void refresh();
       }
+      resumeMuteExpiry();
     }
   }
 
@@ -288,6 +336,7 @@ export function startNotificationHost({
       // Preserve the last signed snapshot on transient failures. Full refresh reports source errors.
     } finally {
       polling = false;
+      resumeMuteExpiry();
     }
   }
   const pollTimer = eventTarget.setInterval?.(pollFuelTrans, 30000);
@@ -327,6 +376,10 @@ export function startNotificationHost({
     // Never apply another user's cooldown to a newly signed workspace.
     if (!scope || scopeKey !== scope.userId + "|" + scope.workspaceId) {
       void refresh();
+      return;
+    }
+    if (muteExpiry && muteExpiry.at + 50 <= now()) {
+      resumeMuteExpiry();
       return;
     }
     if (polling || inFlight || now() < backgroundRetryAt || now() - lastFullRefresh < 5000) return;
