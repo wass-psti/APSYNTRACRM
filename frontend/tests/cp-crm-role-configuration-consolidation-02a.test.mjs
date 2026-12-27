@@ -8,7 +8,7 @@ const sidebar=readFileSync('frontend/sidebar-active-route.js','utf8');
 const page=readFileSync('index.html','utf8');
 
 test('retired global Role Configuration and Native Application Access bookmarks redirect to Overview',()=>{
- assert.match(app,/if\(parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/native-application-access'/);
+ assert.match(app,/if\(parts\[0\]==='native-application-access'\|\|parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/overview'/);
  assert.match(app,/parts\[0\]==='native-application-access'\?'native-application-access'/);
  assert.doesNotMatch(app,/else if\(state\.view==='role-configuration'\)shell\(renderRoleConfiguration/);
  assert.doesNotMatch(sidebar,/'role-configuration'/);
