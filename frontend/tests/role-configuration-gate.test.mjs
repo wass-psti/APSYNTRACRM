@@ -34,10 +34,10 @@ test('no effective privilege grant, bootstrap reassignment, or audit update path
  assert.doesNotMatch(sql,/INSERT INTO public\.work_board_members/);
  assert.match(app,/No production access has changed/);
 });
-test('retired global role route redirects to native application access while admin verification remains authoritative',()=>{
- assert.match(app,/if\(parts\[0\]==='role-configuration'\)[\s\S]*?#\/native-application-access/);
- assert.match(app,/if\(view==='native-application-access'&&state\.adminVerified===true\)/);
- assert.match(app,/state\.adminVerified===true\?/);
+test('retired global role and access routes return to Overview while native application editors remain authoritative',()=>{
+ assert.match(app,/if\(parts\[0\]==='native-application-access'\|\|parts\[0\]==='role-configuration'\)[\s\S]*?#\/overview/);
+ assert.doesNotMatch(app,/else if\(state\.view==='native-application-access'\)/);
+ assert.match(app,/roleConfig\.adminVerified\(\)/);
  assert.match(app,/case 'role-tab':\{\s*if\(!state\.adminVerified\)return;/);
  assert.match(app,/case 'role-propose-create':\{\s*if\(!state\.adminVerified\)return;/);
  assert.match(app,/showEngineeringDiagnostics\(location\.search,state\.roleVerified===true\)/);

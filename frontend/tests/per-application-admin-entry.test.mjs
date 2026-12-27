@@ -9,13 +9,13 @@ const sidebar = app.slice(app.indexOf('function sidebar(){'), app.indexOf('// On
 const settings = app.slice(app.indexOf('function settingsPage(){'), app.indexOf('function preserveTimeTrackerLogExpansion(){'));
 const access = app.slice(app.indexOf("case 'native-local-access':{"), app.indexOf("case 'native-local-roles':{"));
 
-test('Teams stays in the sidebar but central access moves to verified admin recovery in Settings', () => {
+test('global native application access is retired and per-application configuration remains the management entry point', () => {
   assert.match(sidebar, /\{label:'Teams',icon:'users',href:'#\/user-role-management'\}/);
-  assert.doesNotMatch(sidebar, /sidebarNav\('#\/native-application-access'/);
-  assert.match(settings, /state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
-  assert.match(settings, /href="#\/native-application-access"/);
-  assert.match(app, /if\(parts\[0\]==='role-configuration'\)\{\s*const destination='#\/native-application-access';/);
-  assert.match(renderUserRoleManagement({verified:true,applicationAccessOnly:true}), /Use Role Configuration to manage roles and permissions within each application/);
+  assert.doesNotMatch(sidebar, /native-application-access/);
+  assert.doesNotMatch(settings, /account-access-recovery|native-application-access/);
+  assert.match(app, /if\(parts\[0\]==='native-application-access'\|\|parts\[0\]==='role-configuration'\)/);
+  assert.match(app, /Application roles and access are managed inside each native application/);
+  assert.match(renderUserRoleManagement({verified:true}), /Manage APSYNTRA CRM platform, application and board roles/);
 });
 
 test('local role dialog hands off to the same app’s existing signed access action', () => {

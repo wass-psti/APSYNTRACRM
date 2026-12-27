@@ -2173,7 +2173,7 @@ function syncOverviewScene(host){
 }
 function shell(body){
  stopAuthVisuals();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
@@ -2421,7 +2421,7 @@ function shell(body){
  root.querySelector('.main')?.classList.toggle('aps-boards-shell',state.view==='boards');
  root.querySelector('.main')?.classList.toggle('aps-foundation-shell',state.view==='foundation');
  root.querySelector('.main')?.classList.toggle('aps-security-shell',state.view==='security');
- root.querySelector('.main')?.classList.toggle('aps-user-roles-shell',state.view==='user-role-management'||state.view==='native-application-access');
+ root.querySelector('.main')?.classList.toggle('aps-user-roles-shell',state.view==='user-role-management');
  root.querySelector('.main')?.classList.toggle('aps-settings-shell',state.view==='settings');
  root.querySelector('.main')?.classList.toggle('aps-pages-shell',state.view==='acceptance');
  animateSidebarSelection(root.querySelector('.aps-sidebar'),currentSidebarNavigation());
@@ -4341,7 +4341,6 @@ function settingsPage(){
  <button type="button" data-settings-go="account-profile">${settingsIcon('user')}Profile</button>
  <button type="button" data-settings-go="account-appearance">${settingsIcon('palette')}Appearance</button>
  <button type="button" data-settings-go="account-security">${settingsIcon('shield')}Security</button>
- ${state.adminVerified===true?'<button type="button" data-settings-go="account-access-recovery">'+settingsIcon('shield')+'Application access recovery</button>':''}
  ${state.roleVerified===true?'<button type="button" data-settings-go="account-checks">'+settingsIcon('activity')+'Diagnostics</button>':''}
  </nav>
  <div class="account-cards">
@@ -4381,11 +4380,6 @@ function settingsPage(){
  </form></details>
  <div class="account-row"><div class="account-row-copy"><span>This device</span><strong>Signed in as ${e(String(name()).trim().split(/\s+/)[0]||'Member')}</strong></div><button type="button" class="secondary account-button account-signout" data-action="logout">Sign out</button></div>
  </section>
- ${state.adminVerified===true?`<section class="account-card" id="account-access-recovery" aria-labelledby="account-access-recovery-heading">
- <h2 id="account-access-recovery-heading">Application access recovery</h2>
- <p>Use Role Configuration inside each application for routine changes. Use this tool for bulk access changes or when you cannot open an application to configure it.</p>
- <a class="secondary account-button" href="#/native-application-access">Open Native Application Access</a>
- </section>`:''}
  ${state.roleVerified===true?`<details class="account-diagnostics" id="account-checks" ${state.performanceBusy||state.boardTtSignedBusy||state.acceptanceBusy||report||state.boardTtSignedResult||state.acceptance?'open':''}><summary>Advanced account diagnostics</summary><div class="account-diagnostics-content"><div class="account-row"><div class="account-row-copy"><span>Inherited identity role</span><strong>${e(p.platform_role||'unverified')}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>Workspace relationship</span><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>User identifier</span><strong>${e(state.context.user_id)}</strong></div></div>${performancePanel}<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
  <div class="panel-body settings-panel-body"><div class="settings-session-intro"><span class="settings-session-intro-badge" aria-hidden="true">${settingsIcon('shield')}</span><p class="muted csp-u032" >Your login uses the existing Supabase Auth project. Your session refreshes automatically and is kept in this browser tab.</p></div>
  <div class="note settings-session-callout">${settingsIcon('shield')}<span>The application never requires a database password or privileged backend key. Permissions are enforced by the existing workspace RPCs and row-level security.</span></div>
@@ -4641,15 +4635,6 @@ function render(){
    canProvision:state.roleVerified===true&&state.context?.profile?.platform_role==='admin_general_manager'
  }));
  else if(state.view==='security')shell(renderSecurityAcceptance({context:state.context,report:state.securityResult,busy:state.securityBusy,progress:state.securityProgress,writeResult:state.securityWriteResult,writeBusy:state.securityWriteBusy,frtResult:state.frtSecurityResult,frtBusy:state.frtSecurityBusy,ci07Result:state.ci07Result,ci07Busy:state.ci07Busy,sec14Result:state.sec14Result,sec14Busy:state.sec14Busy,sec14DenialResult:state.sec14DenialResult,sec14DenialBusy:state.sec14DenialBusy,sec07Result:state.sec07Result,sec07Busy:state.sec07Busy,sec09Result:state.sec09Result,sec09Busy:state.sec09Busy,sec10Result:state.sec10Result,sec10Busy:state.sec10Busy,sec10Boards:state.boards,sec10IsBootstrap:state.roleVerified===true,effectiveAccessResult:state.effectiveAccessResult,effectiveAccessBusy:state.effectiveAccessBusy,sec10BoardsError:state.securityBoardsError})+renderTradeLinkStageAAcceptance({busy:state.tl03ReadBusy,report:state.tl03ReadResult})+renderTradeLinkSessionRevocation({armed:state.tl03RevokeArmed,report:state.tl03RevokedReport})+renderWs01B2SignedAcceptance({busy:state.ws01B2Busy,report:state.ws01B2Result})+renderWs02dB3SignedPreflight({busy:state.ws02dB3Busy,report:state.ws02dB3Report})+renderWs02dB3DeployedHttpsAcceptance({busy:state.ws02dB3HttpsBusy,result:state.ws02dB3HttpsReport})+renderWs02dB3ForeignRlsDenial({busy:state.ws02dB3RlsBusy,result:state.ws02dB3RlsReport,hasFixture:hasWs02dB3ForeignRlsFixture()})+renderWs02dB3LocalRevocation({armed:state.ws02dB3RevokeArmed,report:state.ws02dB3RevokedReport})+renderB2SignedQaFixture({busy:state.b2QaBusy,result:state.b2QaReport})+renderB4SignedRecoveryPreflight({busy:state.b4QaBusy,report:state.b4QaReport})+renderPhaseBSignedDenial({busy:state.phaseBDenialBusy,report:state.phaseBDenialReport}));
- else if(state.view==='native-application-access')shell(renderUserRoleManagement({
-  verified:state.adminVerified,data:state.userRoleData,selectedUserId:state.userRoleSelected,
-  actorUserId:state.context?.user_id,busy:state.userRoleBusy,error:state.userRoleError,
-  batchMode:state.userRoleBatchMode,batchSelected:state.userRoleBatchSelected,
-  batchMemberSearch:state.userRoleBatchMemberSearch,applicationSearch:state.userRoleApplicationSearch,
-  applicationAccessOnly:true,batchModulesSelected:state.userRoleBatchModulesSelected,
-  batchModuleRoles:state.userRoleBatchModuleRoles,batchAction:state.userRoleBatchAction,
-  nativeBatchResults:state.userRoleNativeBatchResults
- }));
  else if(state.view==='user-role-management'){shell('<div id="teams-route-host"></div>');teamsController?.mount(root.querySelector('#teams-route-host'));}
  else if(state.view==='invitation')shell(renderInvitationAcceptance({
   pending:pendingInvitation,enabled:true,
@@ -5760,9 +5745,6 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   ]);
   if(!isCurrent())return false;
   if(admin!==null&&admin!==state.adminVerified){state.adminVerified=admin;state.roleData=null;state.userRoleData=null;}
-  if(admin===false&&view==='native-application-access'){
-   location.hash='#/overview';return false;
-  }
   if(verified!==null&&verified!==state.roleVerified){
    if(!verified){
     performanceProfileAbort?.abort();performanceProfileAbort=null;
@@ -5955,8 +5937,6 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   if(changedBoards||roleChanged)render();
   return refreshed===true;
  }
- if(view==='native-application-access'&&state.adminVerified===true)
-  await loadUserRoleManagement();
  if(view==='foundation'&&sensitive)await refreshFoundation();
  if(view==='boards'&&state.showArchived)state.archived=await db.boards('archived');
  if(view==='boards'&&state.showTrash)state.trashed=await db.boards('trashed');
@@ -6187,9 +6167,6 @@ async function refreshSignedCrmRole({force=false}={}){
       state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
    if(admin!==null&&admin!==state.adminVerified){
     state.adminVerified=admin;state.roleData=null;state.userRoleData=null;
-    if(!admin&&state.view==='native-application-access'){
-     location.hash='#/overview';
-    }
    }
   }
  }catch{
@@ -10376,10 +10353,11 @@ async function onRoute(){
   toast(retiredApp+' has been retired.');
   return;
  }
- if(parts[0]==='role-configuration'){
-  const destination='#/native-application-access';
+ if(parts[0]==='native-application-access'||parts[0]==='role-configuration'){
+  const destination='#/overview';
   history.replaceState(null,'',location.pathname+location.search+destination);
   approvedRouteHash=destination;
+  toast('Application roles and access are managed inside each native application.');
   return onRoute();
  }
  if(parts[0]!=='fund-tracker')frtRouteScope=null;
@@ -10888,10 +10866,10 @@ async function onRoute(){
   return;
  }
  pendingGlobalSearchItem=null;
- routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':'overview';
- if(['native-application-access','foundation','acceptance'].includes(state.view)){
+ routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='user-role-management'?'user-role-management':'overview';
+ if(['foundation','acceptance'].includes(state.view)){
    // Independent signed server checks; bootstrap is an identity label only.
-   const roleAdmin=['native-application-access','user-role-management'].includes(state.view);
+   const roleAdmin=state.view==='user-role-management';
    if(roleAdmin){try{state.adminVerified=await roleConfig.adminVerified();}
     catch{state.adminVerified=false;}}
    else{try{state.roleVerified=await roleConfig.bootstrapVerified();}
@@ -10907,11 +10885,6 @@ async function onRoute(){
   if(serial!==routeSerial||state.view!=='user-role-management'||!auth.isSignedIn||
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
   controller.bindGlobal();render();await controller.load();
- }
- if(state.view==='native-application-access'){
-   state.userRoleBusy=true;state.userRoleError='';render();
-   try{await loadUserRoleManagement();}catch(err){state.userRoleError=errorMessage(err);}
-   finally{state.userRoleBusy=false;}
  }
  if(state.view==='security'){
    // Re-read existing authenticated board grants whenever security is opened.
