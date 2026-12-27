@@ -4158,6 +4158,13 @@
       "file": "20261227100000_cp_shell_06_workspace_content_tree.sql",
       "bytes": 10768,
       "sha256": "afd3b21c31c9566701dd39b6771367846ff16f5b9d3e89afe3f2638e27a19a36"
+    },
+    {
+      "version": "20261227110000",
+      "name": "board_member_owner_toggle",
+      "file": "20261227110000_board_member_owner_toggle.sql",
+      "bytes": 3228,
+      "sha256": "e4ecdf0b0363c2ce10fc2905f21bc4f9688f1f97d7151ea560d352671571f141"
     }
   ],
   "applied_only": [

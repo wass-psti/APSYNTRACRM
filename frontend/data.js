@@ -208,6 +208,8 @@ const BOARD_MUTATION_RPC=new Set([
  'wm_update_board_group','wm_update_board_item','wm_board_bulk_mutate',
  'wm_board_card_mutate','wm_board_group_cas','wm_board_schema_mutate','wm_board_ui_save',
  'wm_r143_group_lifecycle_v2',
+ // Board ownership from the invite dialog crown.
+ 'wm_set_board_member_owner',
  // Workspace lifecycle mutations.
  'wm_ws01_config_update','wm_ws01_create','wm_ws01_select',
  // Collaboration and module writes rendered inside CRM board workspaces.

@@ -46,8 +46,10 @@ test('modal renders named members, roles, owner crown and viewer-only revoke',()
  assert.match(html,/Board owner/);
  assert.match(html,/data-aps-invite-revoke="22222222-/);
  assert.doesNotMatch(html,/data-aps-invite-revoke="11111111-/);
- assert.match(html,/Request to invite a new member by email/);
- assert.match(html,/does not grant permission/);
+ // Reference layout: the email request opens from the search dropdown; no footnote.
+ assert.doesNotMatch(html,/does not grant permission/);
+ assert.match(renderBoardInviteDialog({people,directory,manage:true,accessEnabled:true,query:'x'}),/Request to invite a new member by email/);
+ assert.match(html,/Only invited people can find this board/);
  assert.doesNotMatch(html,/>Agents<|aria-label="Invite category"/);
 });
 test('search can find an existing signed candidate, disables previously invited people',()=>{
@@ -70,12 +72,12 @@ test('search can find an existing signed candidate, disables previously invited 
 });
 test('unverified or nonmanager directory fails closed with no assignable candidates',()=>{
  const unauthorized=renderBoardInviteDialog({people,directory,manage:false,accessEnabled:true,query:'Jerome'});
- assert.match(unauthorized,/Only an authorized board manager/);
+ assert.match(unauthorized,/Only a board owner can invite people to this board/);
  assert.match(unauthorized,/id="aps-invite-search"[^>]* disabled/);
  assert.match(unauthorized,/data-aps-invite-assign="33333333-[^>]* disabled/);
  const unavailable=renderBoardInviteDialog({people,directory:{status:'UNAVAILABLE'},manage:true,
   accessEnabled:true,query:'Jerome'});
- assert.match(unavailable,/authorized workspace member directory is unavailable/);
+ assert.match(unavailable,/Workspace member lookup is not available for this account/);
  assert.doesNotMatch(unavailable,/id="aps-invite-search"[^>]* disabled/);
  assert.doesNotMatch(unavailable,/data-aps-invite-assign=/);
 });
@@ -85,7 +87,7 @@ test('untrusted names, emails and workspace labels are escaped',()=>{
  ]};
  const html=renderBoardInviteDialog({people:unsafe,directory,workspaceName:'<bad>',manage:true});
  assert.match(html,/&lt;img/);
- assert.match(html,/&lt;bad&gt;/);
+ assert.doesNotMatch(html,/<bad>/);
  assert.doesNotMatch(html,/<img src=x/);
 });
 test('board header replaces duplicate toolbar sharing without changing access feature flags',()=>{
