@@ -1108,6 +1108,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         workspaceId,
         onReconnect: () => {
           void refreshConversations(false, "all");
+          if (selectedConversationRef.current) setPinRevision((n) => n + 1);
           if (selectedConversationRef.current)
             setMessageReload((current) => current + 1);
         },
