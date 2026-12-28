@@ -350,6 +350,7 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
 }={}){
  const {access,records,active}=result;
  const autoClockoutPending=!!active&&!ojtMode&&
+  isTimeTrackerAutoClockoutAccount(access?.email)&&
   result.autoClockout?.recordId===active.id&&result.autoClockout?.status==='PENDING_GPS';
  const writeReady=ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&access?.attendanceWritesAccepted===true);
  const t=timeTrackerClockParts(now);
