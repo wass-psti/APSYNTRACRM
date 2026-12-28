@@ -28,3 +28,14 @@ test('startup diagnostic bounds untrusted message and metadata',()=>{
  assert.match(result,/stage=startup/);
  assert.doesNotMatch(result,/[<>]/);
 });
+
+test('recovery UI exposes the sanitized diagnostic without changing retry or sign-out behavior',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/startupFailureDiagnostic\(error,startupRecoveryStage\)/);
+ assert.match(app,/console\.error\('\[APSYNTRA\] Startup recovery diagnostic:'/);
+ assert.match(app,/<details class="startup-recovery-diagnostic">/);
+ assert.match(app,/diagnostic\.replace\(\/\[&<>"'\]\/g/);
+ assert.match(app,/data-action="retry-startup"/);
+ assert.match(app,/data-action="logout"/);
+});
