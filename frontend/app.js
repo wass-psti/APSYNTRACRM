@@ -74,7 +74,7 @@ import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
 import {AuthClient,ApiError} from './session.js';
 import {createTimeTrackerPendingRecovery,timeTrackerPendingKeyMatches} from './time-tracker-pending-recovery.js';
-import {formatTimeTrackerAutoClockoutTime} from './apps/TimeTracker/time-tracker-auto-clockout.js';
+import {formatTimeTrackerAutoClockoutTime,isTimeTrackerAutoClockoutAccount} from './apps/TimeTracker/time-tracker-auto-clockout.js';
 import {runPendingTimeTrackerAutoClockout} from './apps/TimeTracker/time-tracker-auto-clockout-execution.js';
 import {readTimeTrackerLocationPreference,saveTimeTrackerLocationPreference,readTimeTrackerViewPreference,saveTimeTrackerViewPreference} from './apps/TimeTracker/time-tracker-preferences.js';
 import {avatarPreviewMarkup,mountAvatarPreview,stopAvatarPreview,mergeProfileAvatarContext} from './profile-avatar.js';
@@ -86,8 +86,8 @@ import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-native-application-discovery-01a';
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
 import {parseContentTree,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
- recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227';
-import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-ws-manage-01';
+ recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01';
+import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01';
 import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-manage-01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
@@ -8978,7 +8978,12 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
    if(shouldResumeDeferredReconciliation(platformSync.lastStatus,{
     blocked:platformSyncEditInProgress()
    }))void platformSync.syncNow('manual',[]);
-   if(state.ttAttendance?.autoClockout?.status==='PENDING_GPS')
+   const scheduledAutoClockoutPending=isTimeTrackerAutoClockoutAccount(state.ttAttendance?.access?.email)&&
+    state.ttAttendance?.autoClockout?.status==='PENDING_GPS';
+   const designatedLegacyConfirmationPending=
+    isTimeTrackerAutoClockoutAccount(state.ttAttendance?.access?.email)&&
+    !!state.ttAttendance?.clockOutConfirm?.pending?.recordId;
+   if(scheduledAutoClockoutPending||designatedLegacyConfirmationPending)
     void runPendingTimeTrackerAutoClockout({state,seq,getRouteSerial:()=>routeSerial,
      identity,workspaceId:ws,boardId:state.boardId,auth,navigator,
      captureAttendanceGeo,timeTracker,render,formatTimeTrackerAutoClockoutTime,errorMessage});
