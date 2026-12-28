@@ -14,6 +14,7 @@ on:
       - 'frontend/apsyntra-styles.bundle.css'
       - 'frontend/tests/order-intake-*.test.mjs'
       - 'scripts/order-intake-reference-browser.mjs'
+      - 'scripts/cp-global-refresh-02e-browser.mjs'
       - 'scripts/order-intake-overview-performance.mjs'
       - '.github/workflows/cp-oi-ui-01.yml'
 permissions:
@@ -53,7 +54,11 @@ jobs:
       - name: Verify CSS delivery bundle
         run: node scripts/build-priority5-styles.mjs --check
       - name: Verify actual Order Intake renderers in Chromium
-        run: node scripts/order-intake-reference-browser.mjs
+        run: |
+          node scripts/order-intake-reference-browser.mjs
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'Chromium is unavailable on this runner'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-global-refresh-02e-browser.mjs
   historical-database:
     runs-on: ubuntu-latest
     timeout-minutes: 10

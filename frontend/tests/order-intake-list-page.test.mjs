@@ -279,3 +279,27 @@ test('quiet access denial clears signed data; transient error retains it without
   else assert.equal(controller.read('fixture'),previous);
  }
 });
+
+
+test('platform reconciliation only refreshes active quiet server pages and preserves edit boundaries',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const first=source.indexOf(" if(view==='order-intake'&&sensitive&&!orderIntakeRoute?.recordId");
+ const last=source.indexOf(" if(view==='foundation'&&sensitive)",first);
+ assert.ok(first>=0&&last>first);
+ const run=new Function('ctx','with(ctx){return (async()=>{'+source.slice(first,last)+'})();}');
+ let read=0,render=0,changed=false,editing=false,hold=null;
+ const ctx={view:'order-intake',sensitive:true,orderIntakeRoute:{section:'all-orders',filters:{}},
+  canPageOrderIntake,orderIntakeScope:()=>workspaceId,
+  orderIntakeTable:{page:1,selected:new Set([active[0].id])},isCurrent:()=>true,
+  platformSyncEditInProgress:()=>editing,changedBoards:false,roleChanged:false,renderBackground:()=>render++,
+  orderIntakeListRead:{read:()=>({pageData:{}}),refreshQuiet:async(scope,{canApply})=>{if(!canApply())return null;read++;await hold;return canApply()?{changed}:null;}}
+ };
+ assert.equal(await run(ctx),true);assert.equal(read,1);assert.equal(render,0);
+ ctx.sensitive=false;assert.equal(await run(ctx),undefined);assert.equal(read,1);
+ ctx.sensitive=true;ctx.orderIntakeRoute={...ctx.orderIntakeRoute,recordId:active[0].id};assert.equal(await run(ctx),undefined);assert.equal(read,1);
+ ctx.orderIntakeRoute={section:'all-orders',filters:{}};editing=true;assert.equal(await run(ctx),false);assert.equal(read,1);
+ editing=false;ctx.changedBoards=true;assert.equal(await run(ctx),true);assert.equal(render,1);
+ changed=true;assert.equal(await run(ctx),true);assert.equal(render,1);
+ let resolve;hold=new Promise(r=>resolve=r);const pending=run(ctx);ctx.orderIntakeTable.selected.add(active[1].id);resolve();assert.equal(await pending,false);assert.equal(render,1);
+});
