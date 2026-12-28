@@ -1,4 +1,4 @@
-import { createToolTraceabilityRepository } from './apps/ToolTraceability/repository.js?v=cp-global-refresh-02g';
+import { createToolTraceabilityRepository } from './apps/ToolTraceability/repository.js?v=cp-global-refresh-02g-cache';
 import { mountToolTraceability } from './apps/ToolTraceability/dashboard.js?v=cp-global-refresh-02g';
 
 // Native signed runtime; no fixture fallback.

@@ -195,7 +195,7 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId, stora
     async readQuiet(snapshot, previousPolicy, canApply = () => true) {
       const valid=()=>canApply()&&!submitting&&!pendingId();
       if(!valid()||!previousPolicy||!quietSnapshotFits(snapshot))return null;
-      const policy=validateSelfPolicy(await call('role_policy_get_v1',{p_role:null}),previousPolicy);
+      const policy=validateSelfPolicy(await call('role_policy_get_v1',{p_role:null},{requestKind:'read'}),previousPolicy);
       if(!valid())return null;
       if(policy.role!==previousPolicy.role)return {roleChanged:true};
       const next={};
