@@ -121,14 +121,15 @@ test('an already retried transport failure does not trigger another management l
 });
 
 
-test('a missing optional historical import action does not block the signed GM register',async()=>{
+test('retired historical import action is never probed during signed GM register refresh',async()=>{
  const calls=[];
  const h=harness([true],true,{role:'General Manager',rpc:async(name,payload)=>{
-  calls.push([name,payload]);throw Object.assign(new Error('Temporary action not installed'),{code:'PGRST202'});
+  calls.push([name,payload]);throw new Error('Retired temporary action must not be invoked');
  }});
  await h.loadTradeLinkDrafts(1,{recheckManage:true});
+ for(let i=0;i<20;i++)await h.loadTradeLinkDrafts(1);
  assert.equal(h.state.tradeLinkDraft.status,'AUTHORIZED_READ');
- assert.equal(h.state.tradeLinkDraft.sixImportAvailable,false);
  assert.equal(h.state.tradeLinkDraft.error,'');
- assert.deepEqual(calls,[['tl03_six_import_action',{p_execute:false}]]);
+ assert.deepEqual(calls,[]);
+ assert.doesNotMatch(source,/tl03_six_import_action|tradelink-six-import/);
 });

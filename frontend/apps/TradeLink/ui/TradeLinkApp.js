@@ -92,19 +92,29 @@ function reactStyle(element) {
   return result;
 }
 
+// A changed status message can insert a sibling before the register or preview.
+// Give these signed presentation boundaries stable keys and child paths.
+function repositoryKey(element) {
+  if (element.matches(".tl-document-list-pane")) return "document-list-pane";
+  if (element.matches(".tl-document-detail-view")) {
+    const documentId = element.getAttribute("data-document-id");
+    if (documentId) return "document-preview-" + documentId;
+  }
+  if (element.hasAttribute("data-tradelink-domain-record")) {
+    const documentId = element.getAttribute("data-document-id");
+    if (documentId) return "document-row-" + documentId;
+  }
+  return null;
+}
+
 function nodeKey(element, path) {
   if (element.id) return "id-" + element.id;
+  const stableKey = repositoryKey(element);
+  if (stableKey) return stableKey;
 
   if (element.matches?.("[data-tradelink-line-item]")) {
     const lineId = element.querySelector('[name="lineId"]')?.value;
     if (lineId) return "line-" + lineId;
-  }
-
-  // Keep each All Documents action trigger and its popover together when
-  // pagination, filtering, or sorting changes the rows in the same screen.
-  if (element.hasAttribute("data-tradelink-domain-record")) {
-    const documentId = element.getAttribute("data-document-id");
-    if (documentId) return "document-row-" + documentId;
   }
 
   const recordId = element.getAttribute("data-id") ||
@@ -221,10 +231,11 @@ function toReactNode(node, path) {
   const key = props.key;
   delete props.key;
 
+  const childPath = repositoryKey(node) || path;
   const children = VOID_TAGS.has(tagName) || tagName === "textarea"
     ? []
     : Array.from(node.childNodes)
-      .map((child, index) => toReactNode(child, path + "-" + index))
+      .map((child, index) => toReactNode(child, childPath + "-" + index))
       .filter(child => child !== null);
 
   if (tagName === "form" && node.hasAttribute("data-tradelink-draft-form")) {
