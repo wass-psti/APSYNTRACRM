@@ -4228,6 +4228,13 @@
       "file": "20261227210100_cp_tt_shift_cap_enforcement.sql",
       "bytes": 18381,
       "sha256": "60ba675de4a52e39556444fa70c42506a616c9ad6f4c6ee2e3d6d89356f32dd3"
+    },
+    {
+      "version": "20261228011800",
+      "name": "cp_tt_allowlisted_foreground_gps_clockout",
+      "file": "20261228011800_cp_tt_allowlisted_foreground_gps_clockout.sql",
+      "bytes": 9366,
+      "sha256": "590081081779cee1b740744ba5e035fe268a9aa68e8290c9b8085f255ceadef1"
     }
   ],
   "applied_only": [

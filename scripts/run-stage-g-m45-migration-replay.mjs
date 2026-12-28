@@ -354,6 +354,7 @@ function validateSource() {
       '20261227160000', // TimeTracker automatic clock-out account allowlist; forward candidate outside the frozen 2026-12-05 production baseline.
       '20261227210001', // CP-TT-AUTO-CLOCKOUT-ALL-ACCOUNTS-01 restores automatic clock-out for every eligible account; outside the frozen 2026-12-05 ledger.
       '20261227210100', // CP-TT-SHIFT-CAP-01 caps late clock-outs and admin edits at the shift end plus approved OT; outside the frozen 2026-12-05 ledger.
+      '20261228011800', // Allowlisted foreground GPS clock-out candidate; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

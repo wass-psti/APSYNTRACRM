@@ -58,6 +58,19 @@ test('wording: late, on time, later day, before the recorded time, and still wai
 
 // The React Clock and Log run the same checks in cp-tt-clockout-confirm-react.test.mjs.
 const render=(s,extra={})=>renderTimeTrackerNative({result:s,view:'clock',now:new Date(at(17,'19:00')),...extra});
+test('designated accounts never see the manual confirmation button; GPS completion is automatic',()=>{
+ const s=snapshot();
+ s.access.email='asenagan@watchdogautomation.com.ph';
+ const html=render(s);
+ assert.match(html,/Automatic clock-out pending/);
+ assert.match(html,/obtaining a fresh GPS location/);
+ assert.doesNotMatch(html,/data-action="tt-clockout-confirm"/);
+ assert.doesNotMatch(html,/You still need to clock out/);
+ const other=snapshot();
+ other.access.email='employee@example.com';
+ assert.match(render(other),/data-action="tt-clockout-confirm"/);
+});
+
 test('Clock: the only action is Clock out until it is done',()=>{
  const due=render(snapshot());
  assert.match(due,/You still need to clock out/);

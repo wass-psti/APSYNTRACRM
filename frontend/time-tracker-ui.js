@@ -10,7 +10,7 @@ import {
  TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_POLICY,timeTrackerAdminRecordedToday
 } from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
-import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js';
+import {formatTimeTrackerAutoClockoutTime,isTimeTrackerAutoClockoutAccount} from './time-tracker-auto-clockout.js';
 import {paidStartCreditedMs,TT_SHIFT_CHANGE_MARK} from './apps/TimeTracker/time-tracker-policy.js';
 import {timeTrackerArrivalCutoffMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {clockOutConfirmPrompt} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
@@ -349,21 +349,29 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
  success='',clockCorrectionNotice='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',workPlanDraft='',displayName='',referenceShell=false,gpsDiagnosticsAvailable=false,ojtMode=false
 }={}){
  const {access,records,active}=result;
+ const autoClockoutPending=!!active&&!ojtMode&&
+  result.autoClockout?.recordId===active.id&&result.autoClockout?.status==='PENDING_GPS';
  const writeReady=ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&access?.attendanceWritesAccepted===true);
  const t=timeTrackerClockParts(now);
  const today=timeTrackerManilaDay(now);
  const todayRows=records.filter(r=>timeTrackerManilaDay(r.clockIn)===today);
  const credited=todayRows.reduce((sum,r)=>sum+(r.creditedMs===null?
   (timeTrackerOjtLiveCredit(ojtMode?r.shiftPolicy:null,now)??paidStartCreditedMs(creditStart(result,r),now)):r.creditedMs||0),0);
- // CP-TT-CLOCKOUT-CONFIRM-01: closed automatically, employee's own clock-out still due.
- const clockOutDue=!active&&!ojtMode&&!clockPending?clockOutConfirmPrompt(result.clockOutConfirm?.pending,now):null;
- const status=active?'Active':clockOutDue?'Clock-out needed':'Not clocked in';
+ // Designated accounts complete legacy automatic-closure confirmations on module entry.
+ const autoClockoutConfirmPending=!active&&!ojtMode&&
+  isTimeTrackerAutoClockoutAccount(access?.email)&&
+  typeof result.clockOutConfirm?.pending?.recordId==='string';
+ // Other accounts retain the existing manual clock-out confirmation.
+ const clockOutDue=!active&&!ojtMode&&!clockPending&&!autoClockoutConfirmPending?
+  clockOutConfirmPrompt(result.clockOutConfirm?.pending,now):null;
+ const status=autoClockoutPending||autoClockoutConfirmPending?'Automatic clock-out pending':
+  active?'Active':clockOutDue?'Clock-out needed':'Not clocked in';
  // HR or a System Admin already logged today on this employee's behalf.
  const adminLogged=!active&&!ojtMode?timeTrackerAdminRecordedToday(records,now):null;
  const locationEnabled=geoPermission==='granted';
  const geoWarning=geoPermission==='denied'||geoPermission==='unavailable';
  const automaticGps=clockStage==='auto-location'||clockStage==='auto-saving';
- const selfClockOut=result.clockOutConfirm?.enabled===true&&!ojtMode;
+ const selfClockOut=result.clockOutConfirm?.enabled===true&&!ojtMode&&!autoClockoutPending&&!autoClockoutConfirmPending;
  const geoTitle=clockStage==='auto-location'?'Getting GPS for automatic clock-out…':
   clockStage==='auto-saving'?'Completing automatic clock-out…':
   clockStage==='location'?'Getting GPS for this attendance action…':
@@ -413,17 +421,17 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
   autoClockout.status==='DUE'?'Automatic clock-out due · scheduled cutoff ':
   'Automatic clock-out monitoring unavailable';
  const expected=access?.shiftChanges?.get(access.userId+'|'+(active?timeTrackerManilaDay(active.clockIn):today));
- const canChangeShift=!clockOutDue&&!ojtMode&&access?.moduleRole!=='OJT'&&!active&&!todayRows.length&&!clockPending&&writeReady&&!adminLogged;
+ const canChangeShift=!clockOutDue&&!autoClockoutConfirmPending&&!ojtMode&&access?.moduleRole!=='OJT'&&!active&&!todayRows.length&&!clockPending&&writeReady&&!adminLogged;
  // CP-TT-CHANGE-SHIFT-02: with a change set today, clock-in offers the changed or the regular shift.
  const shiftChoice=!!expected&&canChangeShift;
  const regularHint=shiftChoice?regularShiftHint(access?.userId,access?.latePolicy):'';
- return {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,noteRule,activeNoteRule,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel};
+ return {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,autoClockoutPending,autoClockoutConfirmPending,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,noteRule,activeNoteRule,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel};
 }
 
 function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-out',locationPreference='',{
  success='',clockCorrectionNotice='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',workPlanDraft='',displayName='',referenceShell=false,gpsDiagnosticsAvailable=false,ojtMode=false
 }={}){
- const {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,noteRule,activeNoteRule,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel}=timeTrackerClockModel(result,busy,now,clockPending,clockPendingAction,locationPreference,{
+ const {expected,canChangeShift,shiftChoice,regularHint,access,records,active,writeReady,clockOutDue,autoClockoutPending,autoClockoutConfirmPending,selfClockOut,t,today,todayRows,credited,status,adminLogged,locationEnabled,geoWarning,automaticGps,geoTitle,geoDescription,employeeDepartment,location,noteRule,activeNoteRule,requireHomeNote,showHomeNote,showActiveHomeNote,autoClockout,overtimeCutoff,cutoffWorkMs,goalTargetMs,goalLabel,session,autoDeadline,autoUnavailable,autoLabel}=timeTrackerClockModel(result,busy,now,clockPending,clockPendingAction,locationPreference,{
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell,gpsDiagnosticsAvailable,ojtMode
  });
  let html='<div class="tt-clock-stage tt-command-center">'+
@@ -533,7 +541,11 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
       '<span class="tt-location-indicator" aria-hidden="true">'+(locationEnabled?'✓':'⌖')+'</span>'+
       '<div class="tt-location-content"><strong>'+esc(geoTitle)+'</strong>'+
       '<p>'+esc(geoDescription)+'</p></div></div>':'')+
-     (clockPending?
+     (autoClockoutPending||autoClockoutConfirmPending?
+      '<p class="tt-clock-hint" role="status" aria-live="polite">'+
+       (autoClockoutPending?'The scheduled automatic clock-out is pending. TimeTracker is obtaining a fresh GPS location and will complete it automatically.':
+        'Automatic clock-out is pending. TimeTracker is obtaining a fresh GPS location and will complete this automatically.')+'</p>':
+      clockPending?
       '<p class="tt-clock-hint" role="status">'+(clockPendingAction==='clock-in'?'Clock-in':'Clock-out')+
       ' status needs verification. A second attendance write is blocked until a fresh signed read confirms the result.</p>'+
       '<button class="tt-start-button" type="button" data-action="'+(ojtMode?'tt-refresh':'tt-clock-verify')+'"'+
