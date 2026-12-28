@@ -28,6 +28,8 @@ on:
       - 'frontend/tests/platform-sync.test.mjs'
   pull_request:
     paths:
+      - 'frontend/platform-sync.js'
+      - 'frontend/tests/platform-sync.test.mjs'
       - '.github/workflows/cp-crm-perf-01b.yml'
       - 'scripts/cp-crm-perf-01b-fueltrans.mjs'
       - 'scripts/cp-ft-ui07-real-browser.mjs'

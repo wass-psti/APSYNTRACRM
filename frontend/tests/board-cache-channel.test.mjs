@@ -305,7 +305,8 @@ test('UI hooks source-cache invalidation into signed reconciliation and lifecycl
  assert.match(app,/boardCacheChannel\.start\(\{userId:state\.context\?\.user_id,workspaceId:state\.context\?\.workspace_id\}\)/);
  assert.match(app,/onInvalidate:\(\{boardId,revision,userId,workspaceId\}\)=>\{/);
  assert.match(app,/invalidateBoardCacheFromHint\(db,\{boardId,revision\}\)/);
- assert.match(app,/reconcilePlatformSync\(\{boardIds:/);
+ assert.match(app,/platformSync\.requestHint\(boardId\)/);
+ assert.match(app,/onInvalidate:async event=>\{[\s\S]*?await reconcilePlatformSync\(event\)/);
  assert.ok(app.includes('onMutation:()=>boardCacheChannel.publish(state.boardId,null)'));
  assert.ok(app.includes('boardCacheChannel.publish(null,null)'));
  assert.match(app,/container:root\.querySelector\('#fueltrans-native-host'\),auth,api:db/);

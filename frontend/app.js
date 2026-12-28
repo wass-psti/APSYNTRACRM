@@ -127,7 +127,7 @@ import {normalizeSignedBoardCandidates,normalizeAdminBoardCandidates,adminBoardC
  BOARD_GROUP_ACCESS_ENABLED} from './workspace-board-groups.js';
 import {CreatorAccessClient,WS10_CREATOR_POLICY_ACTIVE} from './ws10-ownership.js';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
-import {PlatformSync,shouldRefreshWorkspaceBoardList,shouldRecheckWorkspaceRoles,shouldResumeDeferredReconciliation,shouldPreserveSignedSessionOnContextFailure} from './platform-sync.js?v=cp-chatroom-01h-no-live-calls-20261209-intracom-06a1-cp-chatroom-02a3-inbox-cp-signed-context-01a-discovery-01-customization-01-polls-01-group-identity-01-albums-01';
+import {PlatformSync,shouldRefreshWorkspaceBoardList,shouldRecheckWorkspaceRoles,shouldResumeDeferredReconciliation,shouldPreserveSignedSessionOnContextFailure} from './platform-sync.js?v=cp-chatroom-01h-no-live-calls-20261209-intracom-06a1-cp-chatroom-02a3-inbox-cp-signed-context-01a-discovery-01-customization-01-polls-01-group-identity-01-albums-01-cp-global-refresh-02a';
 import {APP_NAME} from './config.js';
 import {runReadOnlyAcceptance,summarizeAcceptance} from './acceptance.js';
 import {runPagesPersistenceAcceptance,QA_BOARD_NAME} from './pages-persistence.js';
@@ -383,8 +383,7 @@ const boardCacheChannel=new BoardCacheChannel({auth,onInvalidate:({boardId,revis
  if(!invalidateBoardCacheFromHint(db,{boardId,revision}))return;
  // Reconcile the active CRM view, including the board catalog and overview.
  // A board-specific event for another open board is filtered before follow-up reads.
- void reconcilePlatformSync({boardIds:boardId?[boardId]:[],
-  reason:boardId?'broadcast':'cross-tab',userId,workspaceId}).catch(()=>{});
+ platformSync.requestHint(boardId);
 }});
 db.onBoardMutation=({boardId,revision})=>boardCacheChannel.publish(boardId,revision);
 const profileAvatarClient=new ProfileAvatarClient({auth});
@@ -4677,6 +4676,7 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
 let disposeTeamPins=null;
 function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(root);}
 function render(){
+ scheduleDeferredPlatformRefresh();
  refreshNotificationScope();
  if(modal?.dataset.mb101Profile&&!modal.mb101Authorized?.())hideModal();
  // Essential column surfaces are anchored popovers, so a re-render that
@@ -5699,6 +5699,23 @@ function platformSyncEditInProgress(){
   (state.mrhAddView&&state.tab==='sourcing')||
   (focused?.closest?.('input,textarea,select,[contenteditable="true"]')&&
    !focused.closest('#teams-route-host .teams-search,#teams-route-host .teams-side-search')));
+}
+// After a protected editor closes, reconcile the current signed view promptly
+// instead of waiting for the next periodic audit. Never interrupt another edit.
+let deferredPlatformRefreshTimer=null;
+function scheduleDeferredPlatformRefresh(){
+ if(deferredPlatformRefreshTimer!==null||platformSync.inFlight||
+    !shouldResumeDeferredReconciliation(platformSync.lastStatus))return;
+ const generation=platformSync.generation,serial=routeSerial;
+ deferredPlatformRefreshTimer=setTimeout(()=>{
+  deferredPlatformRefreshTimer=null;
+  if(generation!==platformSync.generation||serial!==routeSerial||platformSync.inFlight||
+     !shouldResumeDeferredReconciliation(platformSync.lastStatus,{
+      blocked:platformSyncEditInProgress()
+     }))return;
+  // Retain the role recheck semantics of a deferred focus/cross-tab read.
+  void platformSync.syncNow('focus',[]);
+ },150);
 }
 /**
  * Drop stale workspace data without discarding a still-valid Auth identity.
@@ -20669,12 +20686,15 @@ root.addEventListener('click',event=>{
 },true);
 
 document.addEventListener('focusout',()=>{
+ scheduleDeferredPlatformRefresh();
  if(pendingBoardContent)setTimeout(()=>flushVisibleBoardContent(),0);
 },true);
 document.addEventListener('click',()=>{
+ scheduleDeferredPlatformRefresh();
  if(pendingBoardContent)setTimeout(()=>flushVisibleBoardContent(),0);
 });
 document.addEventListener('keydown',event=>{
+ if(event.key==='Escape')scheduleDeferredPlatformRefresh();
  if(event.key==='Escape'&&pendingBoardContent)
   setTimeout(()=>flushVisibleBoardContent(),0);
 });
