@@ -12,6 +12,10 @@ const migration=readFileSync(
  'supabase/migrations/20261124050317_cp_tt_deferred_foreground_clockout_01.sql',
  'utf8'
 );
+const allowlistedMigration=readFileSync(
+ 'supabase/migrations/20261228011800_cp_tt_allowlisted_foreground_gps_clockout.sql',
+ 'utf8'
+);
 
 const user='a1208d7e-8d27-4f77-947a-9c6fcd742ed0';
 const workspace='00000000-0000-4000-8000-000000000001';
@@ -205,4 +209,19 @@ test('automatic clock-out readback preserves OT data after successful and uncert
  }});
  await sim.run();
  assert.deepEqual(options,[{clockOnly:true}]);
+});
+
+test('only the three designated accounts defer automatic clock-out for fresh foreground GPS',()=>{
+ for(const email of [
+  'lmsenagan@watchdogautomation.com.ph',
+  'asenagan@watchdogautomation.com.ph',
+  'mvasquez@watchdogautomation.com.ph'
+ ])assert.ok(allowlistedMigration.includes(email));
+ assert.match(allowlistedMigration,/tt_auto_clockout_account_allowed\(v_session\.employee_id\)/);
+ assert.match(allowlistedMigration,/v_status:='PENDING_GPS'/);
+ assert.match(allowlistedMigration,/scheduled_clock_out_at=CASE WHEN v_status='PENDING_GPS'/);
+ assert.match(allowlistedMigration,/clock_out_reason=CASE WHEN v_status='PENDING_GPS'/);
+ assert.match(allowlistedMigration,/IF v_clock_out_at IS NOT NULL AND v_status<>''PENDING_GPS'' THEN/);
+ assert.match(allowlistedMigration,/CREATE TRIGGER tt_auto_clockout_account_allowlist_guard/);
+ assert.match(allowlistedMigration,/NOT private\.tt_auto_clockout_account_allowed\(employee_id\)/);
 });
