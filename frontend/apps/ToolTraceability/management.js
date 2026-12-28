@@ -14,6 +14,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
   const footer = dialog.querySelector('[data-slot="management-actions"]');
   let saving = false;
   let sequence = 0;
+  let roleView = null;
   function node(tag, text = '') {
     const el = doc.createElement(tag);
     el.textContent = text;
@@ -51,6 +52,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
   function start(label) {
     if (saving || isBusy() || (inlineTarget && !active())) return false;
     sequence++;
+    roleView = null;
     title.textContent = label;
     error.textContent = '';
     content.replaceChildren();
@@ -150,6 +152,9 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
     }catch(err){if(!signal.aborted&&current===sequence)fields.textContent=err.message||'Role policy unavailable.';}
   }
   async function roles(search = '', offset = 0) {
+    return showRoles(search, offset);
+  }
+  async function showRoles(search, offset, prepared = null) {
     if (!start('Tool Traceability Role Configuration')) return;
     const current = sequence;
     const query = textField('Search workspace members', search, 80);
@@ -159,7 +164,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
     content.append(results);
     results.append(node('p','Loading current assignments…'));
     try {
-      const page = await repository.rolePage(search, offset);
+      const page = prepared ?? await repository.rolePage(search, offset);
       if (signal.aborted || current !== sequence || !active()) return;
       results.replaceChildren(node('p','Employee is the standard USER role. Grant or revoke application access in this application’s Application access tab. Assigning a role here never grants entry; new assignments remain disabled until access is granted.'));
       const matrix = node('section');
@@ -179,6 +184,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
         if (!member.role) choices.unshift(['','Choose role (access remains off)']);
         for (const [key,label] of choices) { const opt=node('option',label); opt.value=key; select.append(opt); }
         select.value = member.role ?? '';
+        select.dataset.currentRole=select.value;
         select.setAttribute('aria-label','Role for '+memberName);
         const save = button('Save role', async () => {
           if (!['ADMIN','LOGISTICS','USER'].includes(select.value) || select.value===member.role || saving || isBusy()) return;
@@ -192,13 +198,35 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
       }
       if (offset>0) results.append(button('Previous',()=>roles(search,Math.max(0,offset-20))));
       if (page.cursor!==null && page.cursor!==undefined) results.append(button('Next',()=>roles(search,Number(page.cursor))));
+      roleView={search,offset,query,page};
     } catch (err) {
       if (!signal.aborted && current===sequence) results.textContent=err.message || 'Role assignments unavailable.';
     }
+  }
+  function hasRoleDraft() {
+    if(!inlineTarget)return false;
+    if(content.contains(doc.activeElement))return true;
+    if(!roleView)return true; // A policy editor or a role fetch is in progress.
+    return roleView.query.value!==roleView.search||
+      [...content.querySelectorAll('select[data-current-role]')].some(select=>select.value!==select.dataset.currentRole);
+  }
+  async function refreshRolesIfIdle() {
+    if(!inlineTarget||!active()||inlineTarget.closest('[hidden]')||saving||isBusy()||hasRoleDraft())return false;
+    const view=roleView;
+    try {
+      const page=await repository.rolePage(view.search,view.offset);
+      if(!active()||inlineTarget.closest('[hidden]')||roleView!==view||saving||isBusy()||hasRoleDraft())return false;
+      if(JSON.stringify(page)!==JSON.stringify(view.page)){
+        const scroll=doc.scrollingElement,top=scroll?.scrollTop;
+        await showRoles(view.search,view.offset,page);
+        if(scroll&&top!==undefined)scroll.scrollTop=top;
+      }
+      return true;
+    } catch {return false;}
   }
   if (!inlineTarget) {
     dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); }, {signal});
     dialog.addEventListener('close',()=>{sequence++;},{signal});
   }
-  return { personnel,catalog,roles,dispose(){sequence++;if(!inlineTarget&&dialog.open) dialog.close();} };
+  return { personnel,catalog,roles,hasRoleDraft,refreshRolesIfIdle,dispose(){sequence++;if(!inlineTarget&&dialog.open) dialog.close();} };
 }

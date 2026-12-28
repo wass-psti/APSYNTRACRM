@@ -1,4 +1,4 @@
-import { createManagement } from './management.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-01';
+import { createManagement } from './management.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02';
 import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
 
 function element(doc, tag, text = '', className = '') {
@@ -114,7 +114,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   }, options);
   // The CRM Role Configuration tab hosts the same domain editor directly.
   root.addEventListener('ttr-role-configuration-inline',event=>{
-    const {target,isCurrent,registerDispose}=event.detail??{};
+    const {target,isCurrent,registerDispose,registerRefresh}=event.detail??{};
     if(!capabilities.includes('admin')||!target?.isConnected||typeof isCurrent!=='function'||!isCurrent())return;
     const controller=new AbortController();
     const stop=()=>controller.abort();
@@ -125,6 +125,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       policyAvailable:()=>!!rolePolicy,onNotice:message=>{inlineTarget.querySelector('[data-slot="inline-notice"]').textContent=message;},
       inlineTarget,inlineActive:()=>isCurrent()&&capabilities.includes('admin')});
     registerDispose?.(()=>{inlineManagement.dispose();controller.abort();abort.signal.removeEventListener('abort',stop);});
+    registerRefresh?.({refreshIfIdle:inlineManagement.refreshRolesIfIdle,hasDraft:inlineManagement.hasRoleDraft});
     void inlineManagement.roles();
   },options);
   for (const category of CATEGORIES) {

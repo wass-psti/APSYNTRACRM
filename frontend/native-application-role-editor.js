@@ -39,7 +39,7 @@ export function renderNativeLocalRoleEditor(snapshot,moduleId,actorUserId){
  const targets=nativeRoleTargets(snapshot,moduleId,actorUserId);
  const available=targets.filter(x=>!x.reason);
  const assigned=targets.filter(x=>x.record);
- const sorted=[...assigned].sort((a,b)=>registeredRoleName(a.user.name).localeCompare(registeredRoleName(b.user.name)));
+ const sorted=[...targets].sort((a,b)=>registeredRoleName(a.user.name).localeCompare(registeredRoleName(b.user.name)));
  const granted=assigned.filter(({record})=>record.enabled).length;
  const metrics=[
   ['Assigned members',assigned.length],
@@ -47,9 +47,9 @@ export function renderNativeLocalRoleEditor(snapshot,moduleId,actorUserId){
   ['Access revoked',assigned.length-granted],
   ['Role editable',available.length]
  ];
- const roster='<section aria-label="Application role assignments" class="aps-native-local-role-roster rc-command-roster"><div class="rc-roster-heading"><div><span class="rc-eyebrow">CURRENT CONFIGURATION</span><h3>Current role assignments</h3><p>Stored roles and application entry status for this workspace.</p></div><span class="rc-roster-count">'+assigned.length+' members</span></div>'+
-  '<div class="table-scroll rc-command-table-wrap" tabindex="0" role="region" aria-label="Current application role assignments, scroll horizontally for more columns"><table class="board-table rc-command-table" aria-label="Application members"><thead><tr><th scope="col">Registered name</th><th scope="col">Application role</th><th scope="col">Access</th></tr></thead><tbody>'+
-  (sorted.map(({user,record,reason})=>'<tr><td><div class="rc-command-person"><strong>'+esc(registeredRoleName(user.name))+'</strong><span class="muted">'+esc(user.email||'')+'</span></div></td><td>'+esc(moduleRoleDisplayLabel(moduleId,record.role))+'</td><td><span class="rc-grant rc-command-status" data-status="'+(record.enabled?'granted':'not-granted')+'" data-enabled="'+Boolean(record.enabled)+'">'+esc(record.enabled?'Granted':'Revoked')+'</span>'+(reason?'<div class="muted rc-command-reason">'+esc(reason)+'</div>':'')+'</td></tr>').join('')||'<tr><td colspan="3">No existing editable-scope assignments.</td></tr>')+
+ const roster='<section aria-label="Application role assignments" class="aps-native-local-role-roster rc-command-roster"><div class="rc-roster-heading"><div><span class="rc-eyebrow">CURRENT CONFIGURATION</span><h3>Current role assignments</h3><p>Workspace members, assigned roles and application entry status.</p></div><span class="rc-roster-count">'+targets.length+' members</span></div>'+
+  '<div class="table-scroll rc-command-table-wrap" tabindex="0" role="region" aria-label="Current application role assignments"><table class="board-table rc-command-table" aria-label="Application members"><thead><tr><th scope="col">Registered name</th><th scope="col">Application role</th><th scope="col">Access</th></tr></thead><tbody>'+
+  (sorted.map(({user,record,reason})=>'<tr><td><div class="rc-command-person"><strong>'+esc(registeredRoleName(user.name))+'</strong><span class="muted">'+esc(user.email||'')+'</span></div></td><td>'+esc(record?moduleRoleDisplayLabel(moduleId,record.role):'Unassigned')+'</td><td><span class="rc-grant rc-command-status" data-status="'+(record?.enabled?'granted':'not-granted')+'" data-enabled="'+Boolean(record?.enabled)+'">'+esc(record?.enabled?'Granted':record?'Revoked':'Not granted')+'</span>'+(reason?'<div class="muted rc-command-reason">'+esc(reason)+'</div>':'')+'</td></tr>').join('')||'<tr><td colspan="3">No available workspace members.</td></tr>')+
   '</tbody></table></div></section>';
  return '<section aria-label="Role Configuration" class="aps-native-local-role-editor aps-app-management-center">'+
   '<header class="rc-command-header rc-local-heading"><span class="rc-local-header">'+roleConfigurationIcon('shield')+'</span><div><span class="rc-eyebrow">APPLICATION ROLE MANAGEMENT</span><h3>Operational role management</h3><p>Manage operational roles and review application entry status in one place.</p></div></header>'+

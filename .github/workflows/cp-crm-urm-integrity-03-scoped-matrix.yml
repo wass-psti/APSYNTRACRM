@@ -8,6 +8,8 @@ on:
       - 'docs/CP-CRM-URM-INTEGRITY-03.md'
       - 'supabase/migrations/*cp_urm*'
       - 'frontend/user-role-management.js'
+      - 'frontend/native-application-role-access-workspace.js'
+      - 'frontend/native-application-role-editor.js'
       - 'frontend/data.js'
   workflow_dispatch:
 permissions:

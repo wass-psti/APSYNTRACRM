@@ -59,6 +59,7 @@ export function installUnifiedNativeRoleAccessTabs(view,{onMode=()=>{},isBusy=()
 }
 export function mountNativeRoleAccessPage(host,{label,domain=false,load,save,project,isCurrent,mountDomain=()=>{}}){
  let disposed=false,busy=false,blocked=false,mode,model,domainMounted=false,domainDispose;
+ let refreshing=false,lastChecked=0,lastDomainChecked=0;
  const active=()=>!disposed&&isCurrent();
  host.innerHTML='<section class="rc-inline-center" aria-label="Application configuration command center">'+
   '<header class="rc-page-header"><div><span class="rc-eyebrow">APPLICATION ADMINISTRATION</span><h2>'+escapeText(label)+'</h2><p>Role &amp; Access Configuration</p></div>'+
@@ -72,10 +73,15 @@ export function mountNativeRoleAccessPage(host,{label,domain=false,load,save,pro
   installUnifiedNativeRoleAccessTabs(body,{initialMode:mode,isBusy:()=>busy,onMode:next=>{
    mode=next;
    if(next==='domain'&&!domainMounted){
-    domainMounted=true;
+    domainMounted=true;lastDomainChecked=Date.now();
     domainDispose=mountDomain(body.querySelector('[data-role-domain-host]'));
    }
   }});
+ }
+ function hasDraft(){
+  if(!active())return false;
+  return (mode==='domain'&&domainDispose?.hasDraft?.())||!!body.querySelector('[data-role-access-form] :is(select,input):focus')||
+   [...body.querySelectorAll('[data-role-access-form] select')].some(select=>select.value!=='');
  }
  function lock(value){
   busy=value;refresh.disabled=value;
@@ -85,9 +91,49 @@ export function mountNativeRoleAccessPage(host,{label,domain=false,load,save,pro
  async function reload(message=''){
   if(busy||!active())return;
   blocked=false; lock(true);status('Loading current assignments…');
-  try{const next=await load();if(!active())return;model=next;busy=false;renderModel();status(message);}
+  try{const next=await load();if(!active())return;model=next;lastChecked=Date.now();busy=false;renderModel();status(message);}
   catch(err){if(active()){blocked=true;body.replaceChildren();if(domain){model={};busy=false;renderModel();}status(err.message||'Configuration unavailable. Refresh to retry.',true);}}
   finally{if(active()){busy=false;refresh.disabled=false;body.setAttribute('aria-busy','false');}}
+ }
+ // Reuse the platform's existing signed reconciliation cadence. No new
+ // timer, startup read, per-member request or background mutation.
+ async function refreshIfDue(reason,now=Date.now()){
+  const quick=['focus','visible','online','cross-tab','manual'].includes(reason);
+  const cooldown=quick?10000:90000;
+  if(reason==='broadcast'||!active()||document.hidden||navigator.onLine===false||
+   !model||busy||refreshing||blocked||hasDraft())return false;
+  if(mode==='domain'){
+   if(now-lastDomainChecked<cooldown)return false;
+   refreshing=true;lastDomainChecked=now;
+   try{return !!(await domainDispose?.refreshIfIdle?.());}finally{refreshing=false;}
+  }
+  if(now-lastChecked<cooldown)return false;
+  refreshing=true;
+  lastChecked=now;
+  const reviewed=model;
+  try{
+   const next=await load();
+   if(!active()||busy||blocked||model!==reviewed||hasDraft()||mode==='domain')return false;
+   const changed=next.roleMarkup!==model.roleMarkup||next.accessMarkup!==model.accessMarkup;
+   model=next;
+   if(changed){
+    // A roster refresh should not move the current page while reading names.
+    const scroll=document.scrollingElement,top=scroll?.scrollTop;
+    const scrolls=[...body.querySelectorAll('.rc-command-table-wrap')].map(el=>el.scrollTop);
+    const focused=body.querySelector('[data-role-access-tab]:focus')?.dataset.roleAccessTab;
+    renderModel();
+    if(focused)body.querySelector('[data-role-access-tab="'+focused+'"]')?.focus({preventScroll:true});
+    if(scroll&&top!==undefined)scroll.scrollTop=top;
+    [...body.querySelectorAll('.rc-command-table-wrap')].forEach((el,i)=>{el.scrollTop=scrolls[i]??0;});
+   }
+   return true;
+  }catch(err){
+   // A revoked signed scope must not leave a stale roster actionable.
+   if(active()&&!busy&&model===reviewed&&[401,403].includes(Number(err.status))){
+    blocked=true;body.replaceChildren();status('Application configuration access changed. Refresh to review.',true);
+   }
+   return false;
+  }finally{refreshing=false;}
  }
  refresh.addEventListener('click',()=>reload());
  body.addEventListener('submit',async event=>{
@@ -105,11 +151,14 @@ export function mountNativeRoleAccessPage(host,{label,domain=false,load,save,pro
   }finally{if(active())lock(false);}
   if(result&&active()){
    lock(true);
-   try{const updated=await project(result.snapshot);if(active()){model=updated;busy=false;renderModel();status(result.message);}}
+   try{const updated=await project(result.snapshot);if(active()){model=updated;lastChecked=Date.now();busy=false;renderModel();status(result.message);}}
    catch(err){if(active()){blocked=true;status('Save verified, but the display could not refresh. Use Refresh to review.',true);}}
    finally{if(active())lock(false);}
   }
  });
  void reload();
- return ()=>{disposed=true;domainDispose?.();};
+ const dispose=()=>{disposed=true;domainDispose?.();};
+ dispose.refreshIfDue=refreshIfDue;
+ dispose.hasDraft=hasDraft;
+ return dispose;
 }

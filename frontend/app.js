@@ -37,7 +37,7 @@ import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-2
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
-import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-01';
+import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2-directory-footer-01';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView,employeeEvaluationRecordHref,parseEmployeeEvaluationRecordHash} from './employee-evaluation-route.js';
 import {retiredApplicationForRoute} from './retired-applications.js';
@@ -405,7 +405,9 @@ const platformSync=new PlatformSync({
   if(event.reason==='broadcast'&&event.boardIds?.length){
    for(const id of event.boardIds)db.invalidateBoardCache(id);
   }else db.invalidateBoardCache(null,{invalidateContext:false,reason:'cross-tab'});
-  return reconcilePlatformSync(event);
+  const result=await reconcilePlatformSync(event);
+  if(result===true)void nativeRolePage?.dispose?.refreshIfDue?.(event.reason);
+  return result;
  }
 });
 const boardStructureClient=new BoardStructureClient(db);
@@ -2053,11 +2055,11 @@ function syncNativeRoleConfigurationPage(rolePanel,moduleId,active){
  };
  const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
  const start=async()=>{
-  const unified=await import('./native-application-role-access-workspace.js?v=cp-role-inline-center-01');
+  const unified=await import('./native-application-role-access-workspace.js?v=cp-role-inline-center-02');
   if(!isCurrent())return;
   let editors;
   const getEditors=()=>editors??=Promise.all([
-   import('./native-application-role-editor.js?v=cp-role-inline-center-01'),
+   import('./native-application-role-editor.js?v=cp-role-inline-center-02'),
    import('./native-application-access-editor.js?v=cp-role-inline-center-01')
   ]);
   const project=async snapshot=>{
@@ -2148,10 +2150,13 @@ function syncNativeRoleConfigurationPage(rolePanel,moduleId,active){
    },
    mountDomain:target=>{
     const dashboard=root.querySelector('#tool-traceability-native-host .tool-traceability');
-    let dispose;
+    let dispose,refresh;
     if(isCurrent()&&dashboard?.dataset.roleConfigurationAvailable==='true')
-     dashboard.dispatchEvent(new CustomEvent('ttr-role-configuration-inline',{detail:{target,isCurrent,registerDispose:fn=>{dispose=fn;}}}));
-    return ()=>dispose?.();
+     dashboard.dispatchEvent(new CustomEvent('ttr-role-configuration-inline',{detail:{target,isCurrent,registerDispose:fn=>{dispose=fn;},registerRefresh:callbacks=>{refresh=callbacks;}}}));
+    const cleanup=()=>dispose?.();
+    cleanup.refreshIfIdle=()=>refresh?.refreshIfIdle?.();
+    cleanup.hasDraft=()=>refresh?.hasDraft?.();
+    return cleanup;
    }
   });
  };
@@ -5685,7 +5690,7 @@ function platformSyncEditInProgress(){
  return !!(teamRecoveryBusyScope?.current()||modal?.isConnected||(state.view==='user-role-management'&&teamsController?.hasPendingEdit())||
   state.avatarMutationBusy||state.ttBusy||state.ttClockPending||
   state.inlineCell||state.inlineCellBusy||state.inlineAddBusy||
-  state.groupEditId||state.groupEditBusy||state.userRoleBusy||state.roleBusy||
+  state.groupEditId||state.groupEditBusy||state.userRoleBusy||state.roleBusy||nativeRolePage?.dispose?.hasDraft?.()||
   state.ttOtModalOpen||state.ttLogAdminDeleteConfirm||state.loading||state.loadingIssues||
   state.fuelTrackBackendBusy||state.fuelTrackActivityBusy||
   state.fuelTrackPendingSubmission||state.fuelTrackRefuelingDialog||
