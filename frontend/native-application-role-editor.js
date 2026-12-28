@@ -41,15 +41,16 @@ export function renderNativeLocalRoleEditor(snapshot,moduleId,actorUserId){
  const assigned=targets.filter(x=>x.record);
  const sorted=[...assigned].sort((a,b)=>registeredRoleName(a.user.name).localeCompare(registeredRoleName(b.user.name)));
  const granted=assigned.filter(({record})=>record.enabled).length;
- const roster='<section aria-label="Application role assignments" class="aps-native-local-role-roster"><h3>Current role assignments ('+assigned.length+')</h3>'+
-  '<div class="rc-access-summary"><span>'+granted+' granted</span><span>'+(assigned.length-granted)+' revoked</span></div>'+
-  '<div class="table-scroll" tabindex="0"><table class="board-table" aria-label="Application members"><thead><tr><th>Registered name</th><th>Application role</th><th>Access</th></tr></thead><tbody>'+
+ const roster='<section aria-label="Application role assignments" class="aps-native-local-role-roster"><div class="rc-roster-heading"><div><span class="rc-eyebrow">CURRENT CONFIGURATION</span><h3>Current role assignments</h3><p>Stored roles and application entry status for this workspace.</p></div><span class="rc-roster-count">'+assigned.length+' members</span></div>'+
+  '<div class="rc-access-summary"><span>'+granted+' with access</span><span>'+(assigned.length-granted)+' without access</span></div>'+
+  '<div class="table-scroll" tabindex="0" role="region" aria-label="Current application role assignments, scroll horizontally for more columns"><table class="board-table" aria-label="Application members"><thead><tr><th scope="col">Registered name</th><th scope="col">Application role</th><th scope="col">Access</th></tr></thead><tbody>'+
   (sorted.map(({user,record,reason})=>'<tr><td><strong>'+esc(registeredRoleName(user.name))+'</strong><div class="muted">'+esc(user.email||'')+'</div></td><td>'+esc(moduleRoleDisplayLabel(moduleId,record.role))+'</td><td><span class="rc-grant" data-enabled="'+Boolean(record.enabled)+'">'+esc(record.enabled?'Granted':'Revoked')+'</span>'+(reason?'<div class="muted">'+esc(reason)+'</div>':'')+'</td></tr>').join('')||'<tr><td colspan="3">No existing editable-scope assignments.</td></tr>')+
   '</tbody></table></div></section>';
- return '<section aria-label="Role Configuration" class="aps-native-local-role-editor"><div class="rc-local-header">'+roleConfigurationIcon('shield')+'<strong>Application role</strong></div><p>Change roles for this application only. Saving a role does not change entry access.</p><p><button class="secondary" type="button" data-action="native-local-access" data-module-id="'+esc(moduleId)+'" aria-haspopup="dialog">Open Access Configuration</button></p>'+
-  '<div class="rc-local-fields"><label>Workspace member<select name="member" required><option value="">Choose member</option>'+
+ return '<section aria-label="Role Configuration" class="aps-native-local-role-editor"><header class="rc-local-heading"><span class="rc-local-header">'+roleConfigurationIcon('shield')+'</span><div><span class="rc-eyebrow">APPLICATION ROLE MANAGEMENT</span><h3>Assign an operational role</h3><p>Change roles for this application only. Saving a role does not change entry access. Application entry access is managed separately.</p></div></header>'+
+  '<div class="rc-local-access-link"><span>Need to add or remove someone from this application?</span><button class="secondary" type="button" data-action="native-local-access" data-module-id="'+esc(moduleId)+'" aria-haspopup="dialog">Open Access Configuration</button></div>'+
+  '<div class="rc-local-fields"><label><span>Workspace member</span><select name="member" required aria-label="Workspace member"><option value="">Choose a member</option>'+
   available.map(({user,record})=>'<option value="'+esc(user.id)+'">'+esc(registeredRoleName(user.name))+' ('+esc(user.email||'')+') — '+esc(moduleRoleDisplayLabel(moduleId,record.role))+' ('+(record.enabled?'access granted':'access revoked')+')</option>').join('')+'</select></label>'+
-  '<label>New application role<select name="role" required><option value="">Choose role</option>'+
+  '<label><span>New application role</span><select name="role" required><option value="">Choose a role</option>'+
   optionsFor(moduleId).map(role=>'<option value="'+esc(role)+'">'+esc(moduleRoleDisplayLabel(moduleId,role))+'</option>').join('')+'</select></label>'+
-  '</div><p class="muted">'+available.length+' editable member(s) · '+(targets.length-available.length)+' require existing access or domain-specific management.</p></section>'+roster;
+  '</div><p class="rc-editor-footnote">'+available.length+' editable member(s) · '+(targets.length-available.length)+' require existing access or domain-specific management.</p></section>'+roster;
 }

@@ -162,3 +162,37 @@ html[data-aps-monday-theme="dark"] .aps-native-local-role-editor select { backgr
 html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .board-table th { background: #34373d; color: #ededed; border-color: #555; }
 html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .board-table td { background: #292929; color: #ededed; border-color: #555; }
 html[data-aps-monday-theme="dark"] .modal:has(.aps-native-local-role-editor) :is(.modal-close,.secondary) { background: #34373d; color: #ededed; border-color: #697180; }
+
+/* CP-ROLE-ACCESS-UI-01 — dark theme parity for the paired local settings and dialogs. */
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-setting-card {
+ background:#202a36;border-color:#3a4c61;box-shadow:none;color:#edf3fa;
+}
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-setting-card__header :is(h2,h3) {color:#f1f5fa}
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-setting-card p {color:#bdc9d8}
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-setting-card__tag {
+ background:#243b56;color:#b6d5ff;
+}
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-setting-card__action {
+ background:#243b56;border-color:#45617e;color:#c6ddff;
+}
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-setting-card__action:hover {
+ background:#315b8b;color:#fff;
+}
+html[data-aps-monday-theme="dark"] :is(.aps-native-local-role-editor,.aps-native-local-role-roster,.aps-native-local-access-editor) {
+ --rc-page:#17283d;--rc-panel:#202f43;--rc-line:#40556d;--rc-ink:#eef4fb;
+ --rc-muted:#bdcadd;--rc-brand:#a8ceff;--rc-soft:#243d5b;--rc-good:#71ddc8;
+ color:#eef4fb;
+}
+html[data-aps-monday-theme="dark"] .modal:has(:is(.aps-native-local-role-editor,.aps-native-local-access-editor)) {color-scheme:dark;background:#202a36;color:#eef4fb}
+html[data-aps-monday-theme="dark"] .modal:has(:is(.aps-native-local-role-editor,.aps-native-local-access-editor)) :is(h2,h3,p,label,span) {color:#eef4fb}
+html[data-aps-monday-theme="dark"] .modal:has(:is(.aps-native-local-role-editor,.aps-native-local-access-editor)) .rc-eyebrow {color:#bdcadd}
+html[data-aps-monday-theme="dark"] :is(.aps-native-local-role-editor,.aps-native-local-access-editor) select {
+ background:#17283d;color:#eef4fb;border-color:#536a84;color-scheme:dark;
+}
+html[data-aps-monday-theme="dark"] .aps-native-local-role-editor .rc-local-access-link,
+html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .rc-roster-count {
+ background:#17283d;border-color:#40556d;
+}
+html[data-aps-monday-theme="dark"] .modal:has(:is(.aps-native-local-role-editor,.aps-native-local-access-editor)) :is(.modal-close,.secondary) {
+ background:#29394d;color:#eef4fb;border-color:#536a84;
+}

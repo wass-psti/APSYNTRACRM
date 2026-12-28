@@ -2066,13 +2066,25 @@ function syncApplicationRoleTabs(shellElement){
   rolePanel.setAttribute('role','tabpanel');
   rolePanel.setAttribute('aria-label',label+' role configuration');
   rolePanel.tabIndex=0;
+  const settingsGrid=document.createElement('div');
+  settingsGrid.className='application-role-settings-grid';
+  const roleCard=document.createElement('section');
+  roleCard.className='application-role-setting-card application-role-setting-card--roles';
+  roleCard.setAttribute('aria-labelledby','application-role-card-title-'+moduleId);
+  const roleCardHeader=document.createElement('div');
+  roleCardHeader.className='application-role-setting-card__header';
   const heading=document.createElement('h2');
+  heading.id='application-role-card-title-'+moduleId;
   heading.textContent='Role Configuration';
+  const roleCardTag=document.createElement('span');
+  roleCardTag.className='application-role-setting-card__tag';
+  roleCardTag.textContent='Application roles';
+  roleCardHeader.append(heading,roleCardTag);
   const description=document.createElement('p');
-  description.textContent='Manage roles assigned within '+label+'. Existing application access remains unchanged.';
+  description.textContent='Assign and maintain operational roles within '+label+'. Role changes do not grant or revoke entry to this application.';
   const launch=document.createElement('button');
   launch.type='button';
-  launch.className='secondary';
+  launch.className='secondary application-role-setting-card__action';
   launch.textContent='Manage application roles';
   launch.setAttribute('aria-haspopup','dialog');
   if(moduleId==='tool-traceability'){
@@ -2090,9 +2102,15 @@ function syncApplicationRoleTabs(shellElement){
   const symbol=document.createElement('span');
   symbol.className='application-role-symbol';
   symbol.innerHTML=sidebarIcon('roles');
-  rolePanel.append(symbol,heading,description);
-  if(moduleId==='tool-traceability'||currentNativeLocalRoleModule()===moduleId)rolePanel.append(launch);
-  else description.textContent='Configure application entry. Existing operational roles and domain memberships remain unchanged.';
+  roleCardHeader.prepend(symbol);
+  roleCard.append(roleCardHeader,description);
+  if(moduleId==='tool-traceability'||currentNativeLocalRoleModule()===moduleId)roleCard.append(launch);
+  else {
+   description.textContent='Configure entry to this application. Existing operational roles and domain memberships remain unchanged.';
+   roleCardTag.textContent='Access management';
+  }
+  settingsGrid.append(roleCard);
+  rolePanel.append(settingsGrid);
   content.after(rolePanel);
  }
 
@@ -2104,24 +2122,31 @@ function syncApplicationRoleTabs(shellElement){
  }else if(!accessSection){
   const access=document.createElement('section');
   access.dataset.applicationAccessSection='true';
-  access.className='panel';
+  access.className='application-role-setting-card application-role-setting-card--access';
+  access.setAttribute('aria-labelledby','application-access-card-title-'+moduleId);
+  const accessHeader=document.createElement('div');
+  accessHeader.className='application-role-setting-card__header';
   const accessHeading=document.createElement('h3');
-  accessHeading.className='panel-header';
+  accessHeading.id='application-access-card-title-'+moduleId;
   accessHeading.textContent='Access Configuration';
+  const accessTag=document.createElement('span');
+  accessTag.className='application-role-setting-card__tag';
+  accessTag.textContent='Application entry';
+  accessHeader.append(accessHeading,accessTag);
   const accessBody=document.createElement('div');
-  accessBody.className='panel-body';
+  accessBody.className='application-role-setting-card__body';
   const accessDescription=document.createElement('p');
-  accessDescription.textContent='Grant or revoke entry to this application without changing existing operational roles.';
+  accessDescription.textContent='Manage who can enter this application. Existing operational roles are retained when access changes.';
   const accessLaunch=document.createElement('button');
   accessLaunch.type='button';
-  accessLaunch.className='secondary';
+  accessLaunch.className='secondary application-role-setting-card__action';
   accessLaunch.textContent='Manage application access';
   accessLaunch.dataset.action='native-local-access';
   accessLaunch.dataset.moduleId=moduleId;
   accessLaunch.setAttribute('aria-haspopup','dialog');
   accessBody.append(accessDescription,accessLaunch);
-  access.append(accessHeading,accessBody);
-  rolePanel.append(access);
+  access.append(accessHeader,accessBody);
+  settingsGrid.append(access);
  }
  placeApplicationRoleTabs(main,nav,content);
  const label=nativeRoleApplicationLabel(moduleId);
