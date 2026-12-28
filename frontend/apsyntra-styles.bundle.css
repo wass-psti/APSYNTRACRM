@@ -9604,6 +9604,21 @@ body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-mana
   #modal-form > .aps-app-management-center * { transition: none; scroll-behavior: auto; }
 }
 
+/* CP-ROLE-UNIFIED-02 — role and entry access stay in one modal workspace. */
+#modal-form .rc-unified-tabs{display:flex;gap:4px;padding:4px;margin:0 0 18px;border:1px solid var(--crm-app-stroke,#dce3ed);border-radius:11px;background:var(--crm-app-muted,#f5f7fb)}
+#modal-form .rc-unified-tab{flex:1;min-height:42px;padding:9px 14px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+#modal-form .rc-unified-tab.is-active{border-color:var(--crm-app-stroke-strong,#cbd5e1);background:var(--crm-app-surface,#fff);box-shadow:0 1px 3px rgb(16 24 40 / 9%)}
+#modal-form .rc-unified-tab:focus-visible{outline:2px solid var(--crm-app-focus,#2872df);outline-offset:2px}
+#modal-form .rc-unified-panel[hidden]{display:none!important}
+#modal-form .rc-unified-panel>.aps-native-local-role-editor,
+#modal-form .rc-unified-panel>.aps-native-local-access-editor{margin:0}
+#modal-form .rc-unified-panel .rc-command-header{margin-top:0}
+#modal-form .rc-unified-panel .rc-command-layout{align-items:start}
+@media(max-width:700px){#modal-form .rc-unified-tabs{position:sticky;top:0;z-index:2}#modal-form .rc-unified-tab{min-height:44px;padding-inline:8px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){#modal-form .rc-unified-tabs *{transition:none!important;scroll-behavior:auto!important}}
+html[data-aps-monday-theme="dark"] #modal-form .rc-unified-tabs{background:color-mix(in srgb,currentColor 7%,transparent);border-color:color-mix(in srgb,currentColor 18%,transparent)}
+html[data-aps-monday-theme="dark"] #modal-form .rc-unified-tab.is-active{background:color-mix(in srgb,currentColor 13%,transparent);border-color:color-mix(in srgb,currentColor 25%,transparent)}
+
 /* frontend/user-role-experience.css */
 /* CP-USER-ROLE-VIS01 — visual-only signed User Role Management surface.
    All selectors are scoped to #/user-role-management; never override shared RBAC UI. */
