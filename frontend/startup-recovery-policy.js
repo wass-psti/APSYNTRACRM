@@ -49,7 +49,7 @@ export function startupFailureDiagnostic(error,stage='startup'){
   .replace(/Bearer\s+[^\s,;]+/gi,'Bearer [redacted]')
   .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]{8,})?/g,'[redacted token]')
   .replace(/\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g,'[redacted email]')
-  .replace(/([?&](?:access_token|refresh_token|token|apikey|api_key|code)=)[^&#\s]+/gi,'$1[redacted]')
+  .replace(/((?:[?&]|\b)(?:access_token|refresh_token|token|apikey|api_key|code)=)[^&#\s]+/gi,'$1[redacted]')
   .replace(/https?:\/\/[^\s)]+/gi,'[redacted URL]')
   .replace(/[\r\n\t]+/g,' ')
   .replace(/\s{2,}/g,' ').trim().slice(0,180);
