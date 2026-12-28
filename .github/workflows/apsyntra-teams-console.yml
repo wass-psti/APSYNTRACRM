@@ -37,3 +37,8 @@ jobs:
           name: apsyntra-teams-layout-preview
           path: artifacts/teams-console/*.png
           if-no-files-found: ignore
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

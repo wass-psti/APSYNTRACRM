@@ -41,3 +41,8 @@ jobs:
       - run: node scripts/cp-tt-crm-01a4-postgrest.mjs
       - if: always()
         run: docker rm -f tt-conflict-gateway || true
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

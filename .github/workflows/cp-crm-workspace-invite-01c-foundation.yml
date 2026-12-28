@@ -21,3 +21,8 @@ jobs:
         run: node scripts/verify-migration-source-manifest.mjs
       - name: Verify staging-only foundation and existing trusted invitation transport
         run: node --test server/tests/ws02d-01c-staging-foundation.test.mjs server/tests/ws02d-staging-readiness.test.mjs server/tests/ws02d-dormant-edge-handlers.test.mjs server/tests/ws02d-invitation-http-boundary.test.mjs server/tests/ws02d-invitation-accept-http-boundary.test.mjs server/tests/ws02d-resend-transport.test.mjs frontend/tests/workspace-invitation-client.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

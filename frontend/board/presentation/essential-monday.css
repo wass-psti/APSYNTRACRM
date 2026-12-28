@@ -1126,3 +1126,18 @@ html[data-aps-monday-theme="dark"] body > .board-updates-backdrop :is(.bu-tab-me
 html[data-aps-monday-theme="dark"] body > .board-updates-backdrop .bu-attach-menu button[aria-disabled="true"] { color: #aeb8ca; }
 html[data-aps-monday-theme="dark"] body > .board-updates-backdrop .bu-emoji-panel input { background: #1c1f3b; border-color: #4b4e69; }
 html[data-aps-monday-theme="dark"] body > .board-updates-backdrop :is(.bu-tab-menu, .bu-attach-menu, .bu-emoji-panel) button:hover { background: #3a3f63; }
+
+/* ---------------------------------------------------------- Revision 150 ---
+ * Footer as in the reference boards: the group's coloured edge stops at the
+ * "+ Add item" row, and nothing is drawn under the item (name) column. */
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .panel.board-group-panel.mb-board-grid:has(.board-column-summaries) {
+  position: relative; border-left-color: transparent !important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .panel.board-group-panel.mb-board-grid:has(.board-column-summaries)::before {
+  content: ""; position: absolute; z-index: 3; top: 0; left: -6px; width: 6px;
+  bottom: var(--mb150-footer-h, 37px); border-radius: 5px 0 0 5px; background: var(--mb-group-current); pointer-events: none;
+}
+#app#app#app .aps-board-shell .board-column-summaries td.board-summary-lead::before,
+#app#app#app .aps-board-shell .board-column-summaries td.board-summary-lead::after { content: none !important; display: none !important; }
+#app#app#app .aps-board-shell .board-column-summaries td.board-summary-lead { border: 0 !important; }
+#app#app .aps-board-shell .board-group-scroll:has(> .board-table .board-column-summaries) { border-bottom-color: transparent !important; }

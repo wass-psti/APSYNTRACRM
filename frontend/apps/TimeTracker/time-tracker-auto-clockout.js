@@ -7,6 +7,14 @@ import {
   timeTrackerManilaDay,
 } from "./time-tracker-policy.js";
 
+export function isTimeTrackerAutoClockoutAccount(email) {
+  return [
+    'lmsenagan@watchdogautomation.com.ph',
+    'asenagan@watchdogautomation.com.ph',
+    'mvasquez@watchdogautomation.com.ph',
+  ].includes(String(email || '').trim().toLowerCase());
+}
+
 export const TT_AUTO_CLOCKOUT_POLICY = Object.freeze({
   requiredWorkMs: 9 * 60 * 60 * 1000,
   gracePeriodMs: 0,

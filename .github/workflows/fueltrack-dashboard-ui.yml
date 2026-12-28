@@ -125,3 +125,8 @@ jobs:
         run: node scripts/fueltrack-react-01c-browser.mjs
       - name: Run FuelTrack seven-section React and responsive acceptance
         run: node scripts/fueltrack-react-02a-browser.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -54,3 +54,8 @@ jobs:
           set -euo pipefail
           node --test frontend/tests/*.test.mjs
           echo 'WS01_CREATE_MODAL_FULL_FRONTEND_PASS'
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

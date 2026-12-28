@@ -40,3 +40,8 @@ jobs:
           node --check frontend/monday-inspired-ui.js
       - name: Test unified notification inbox presentation
         run: node --test frontend/tests/notification-inbox-ui.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

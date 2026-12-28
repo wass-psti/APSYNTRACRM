@@ -55,3 +55,8 @@ jobs:
           for f in mrh-fx-snapshots mrh-pricing-persistence mrh-pricing-interface mrh-forex-board-pricing; do
             docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < "sql/tests/$f-disposable.sql"
           done
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

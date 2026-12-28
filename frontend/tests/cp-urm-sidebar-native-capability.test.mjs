@@ -53,7 +53,8 @@ test('CRM tier change revalidates signed administrator capability without profil
  assert.match(scope,/state\.adminVerified=admin/);
  assert.match(scope,/generation!==crmRoleReadGeneration/);
  assert.match(scope,/auth\.accessToken!==token/);
- assert.match(app,/if\(!(roleAdmin\?state\.adminVerified:state\.roleVerified)\)/);\n assert.match(app,/location\.hash=routeHome/);
+ assert.ok(app.includes('if(!(roleAdmin?state.adminVerified:state.roleVerified))'));
+ assert.ok(app.includes('location.hash=routeHome'));
  assert.doesNotMatch(scope,/\.mutate\(|role_set|UPDATE public/);
 });
 

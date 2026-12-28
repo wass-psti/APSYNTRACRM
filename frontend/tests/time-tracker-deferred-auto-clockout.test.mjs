@@ -12,6 +12,10 @@ const migration=readFileSync(
  'supabase/migrations/20261124050317_cp_tt_deferred_foreground_clockout_01.sql',
  'utf8'
 );
+const allowlistedMigration=readFileSync(
+ 'supabase/migrations/20261228011800_cp_tt_allowlisted_foreground_gps_clockout.sql',
+ 'utf8'
+);
 
 const user='a1208d7e-8d27-4f77-947a-9c6fcd742ed0';
 const workspace='00000000-0000-4000-8000-000000000001';
@@ -24,17 +28,22 @@ const geo={status:'captured',source:'browser-geolocation',latitude:10.2,
 
 function pendingSnapshot(){
  return {status:'VERIFIED_READ',active:{id:recordId},
+  access:{email:'lmsenagan@watchdogautomation.com.ph'},
   autoClockout:{recordId,status:'PENDING_GPS',scheduledClockOutAt:scheduled,
    pendingAt:'2026-11-20T10:31:00.000Z'},
   records:[{id:recordId,status:'Active',automatic:false}]};
 }
-function harness({capture,complete,snapshot,ttView='clock'}={}){
+function harness({capture,complete,confirm, snapshot,ttView='clock',legacyConfirm=false}={}){
  const state={view:'board',tab:'attendance',ttView,boardId:board,
   context:{user_id:user,workspace_id:workspace},
-  ttAttendance:pendingSnapshot(),ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,
+  ttAttendance:legacyConfirm?{
+   ...pendingSnapshot(),active:null,autoClockout:null,
+   access:{email:'asenagan@watchdogautomation.com.ph'},
+   clockOutConfirm:{enabled:true,pending:{recordId,clockInAt:'2026-11-20T00:00:00.000Z',clockOutAt:scheduled}}
+  }:pendingSnapshot(),ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,
   ttBusy:false,ttClockPending:null,ttGeoPromptVisible:false,ttGeoPermission:'unknown',
   ttGeoMessage:'',ttClockStage:'idle',ttError:'',ttSuccess:''};
- let captures=0,completions=0,reads=0,renders=0,captureOptions=null;
+ let captures=0,completions=0,confirmations=0,reads=0,renders=0,captureOptions=null;
  const captureGps=async(_geo,options)=>{
   captures++;captureOptions=options;
   if(capture)return capture(_geo,options);
@@ -45,6 +54,8 @@ function harness({capture,complete,snapshot,ttView='clock'}={}){
   async completeAutomaticClockOut(...args){completions++;return complete?
    complete(...args):{mode:'COMMITTED',scheduledClockOutAt:scheduled,
     gpsCapturedAt:geo.capturedAt,recordId};},
+  async confirmClockOut(...args){confirmations++;return confirm?
+   confirm(...args):{mode:'COMMITTED',confirmedAt:geo.capturedAt,clockOutAt:scheduled,recordId};},
   async snapshot(...args){reads++;return snapshot?snapshot(...args):{
    status:'VERIFIED_READ',active:null,
    records:[{id:recordId,status:'Completed',automatic:true,clockOut:scheduled}]
@@ -57,7 +68,7 @@ function harness({capture,complete,snapshot,ttView='clock'}={}){
   formatTimeTrackerAutoClockoutTime:value=>value===scheduled?'06:30 PM':'06:45 PM',
   errorMessage:error=>String(error?.message||error)
  });
- return {state,run,counters:()=>({captures,completions,reads,renders,captureOptions})};
+ return {state,run,counters:()=>({captures,completions,confirmations,reads,renders,captureOptions})};
 }
 
 test('TimeTracker module entry invokes automatic completion only for a persisted PENDING_GPS session',()=>{
@@ -156,6 +167,8 @@ test('pending state is visible in the Clock UI without a stale countdown',()=>{
  });
  assert.match(html,/Automatic clock-out pending · fresh foreground GPS required/);
  assert.match(html,/Getting GPS for automatic clock-out/);
+ assert.doesNotMatch(html,/End session/);
+ assert.doesNotMatch(html,/Clock out yourself when you finish/);
  assert.doesNotMatch(html,/data-tt-auto-clockout-countdown/);
 });
 
@@ -205,4 +218,45 @@ test('automatic clock-out readback preserves OT data after successful and uncert
  }});
  await sim.run();
  assert.deepEqual(options,[{clockOnly:true}]);
+});
+
+test('only the three designated accounts defer automatic clock-out for fresh foreground GPS',()=>{
+ for(const email of [
+  'lmsenagan@watchdogautomation.com.ph',
+  'asenagan@watchdogautomation.com.ph',
+  'mvasquez@watchdogautomation.com.ph'
+ ])assert.ok(allowlistedMigration.includes(email));
+ assert.match(allowlistedMigration,/tt_auto_clockout_account_allowed\(v_session\.employee_id\)/);
+ assert.match(allowlistedMigration,/v_status:='PENDING_GPS'/);
+ assert.match(allowlistedMigration,/scheduled_clock_out_at=CASE WHEN v_status='PENDING_GPS'/);
+ assert.match(allowlistedMigration,/clock_out_reason=CASE WHEN v_status='PENDING_GPS'/);
+ assert.match(allowlistedMigration,/IF v_clock_out_at IS NOT NULL AND v_status<>''PENDING_GPS'' THEN/);
+ assert.match(allowlistedMigration,/CREATE TRIGGER tt_auto_clockout_account_allowlist_guard/);
+ assert.match(allowlistedMigration,/NOT private\.tt_auto_clockout_account_allowed\(employee_id\)/);
+});
+
+test('non-designated account cannot run foreground automatic clock-out even if a pending row is supplied',async()=>{
+ const sim=harness();
+ sim.state.ttAttendance.access.email='employee@example.com';
+ await sim.run();
+ assert.equal(sim.counters().captures,0);
+ assert.equal(sim.counters().completions,0);
+ assert.equal(sim.counters().confirmations,0);
+ assert.equal(sim.state.ttAutoClockoutBusy,false);
+});
+test('designated account automatically confirms an already-closed legacy session on TimeTracker entry',async()=>{
+ const sim=harness({legacyConfirm:true,snapshot:()=>({
+  status:'VERIFIED_READ',active:null,
+  clockOutConfirm:{enabled:true,pending:null},
+  records:[{id:recordId,status:'Completed',automatic:true,clockOut:scheduled}]
+ })});
+ await sim.run();
+ assert.equal(sim.counters().captures,1);
+ assert.equal(sim.counters().confirmations,1);
+ assert.equal(sim.counters().completions,0);
+ assert.equal(sim.counters().reads,1);
+ assert.equal(sim.state.ttAttendance.clockOutConfirm.pending,null);
+ assert.match(sim.state.ttSuccess,/Automatic clock-out confirmed/);
+ assert.equal(sim.state.ttError,'');
+ assert.equal(sim.state.ttGeoPromptVisible,false);
 });

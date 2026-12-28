@@ -45,3 +45,8 @@ jobs:
         run: |
           npx eslint scripts/cp-native-app-access-03-employee-browser-acceptance.mjs frontend/tests/cp-native-app-access-03-acceptance.test.mjs
           npx prettier --check scripts/cp-native-app-access-03-employee-browser-acceptance.mjs frontend/tests/cp-native-app-access-03-acceptance.test.mjs docs/CP-NATIVE-APP-ACCESS-03.md
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

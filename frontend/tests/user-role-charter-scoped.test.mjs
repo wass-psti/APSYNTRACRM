@@ -96,5 +96,5 @@ test('unsupported legacy Charter role is shown as ineffective and never offered 
  assert.equal(defaultModuleRoleForAssignment('charter-navigator',
   {...legacy,role:'admin'},MODULE_ROLE_OPTIONS['charter-navigator']),'admin');
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(roleManagement,/defaultModuleRoleForAssignment\(resourceId,assignment,options\)/);
+ assert.match(roleManagement,/defaultModuleRoleForAssignment\(resourceId,assignment,options=/);
 });

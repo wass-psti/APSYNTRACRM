@@ -25,3 +25,8 @@ jobs:
         run: node --test frontend/tests/cp-crm-workspace-invite-ui-activation.test.mjs frontend/tests/cp-crm-workspace-invite-preflight.test.mjs frontend/tests/workspace-ui.test.mjs frontend/tests/workspace-invitation-client.test.mjs frontend/tests/ws11-invitation-management.test.mjs
       - name: Verify production bundle and syntax
         run: npm run build && node --check frontend/app.js && node --check frontend/workspace-ui.js
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

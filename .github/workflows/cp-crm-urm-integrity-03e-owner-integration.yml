@@ -45,3 +45,8 @@ jobs:
             -f sql/cp-crm-urm-integrity-03d-owner-native-role-candidate.sql \
             -f sql/cp-crm-urm-integrity-03e-owner-native-integration-candidate.sql \
             -f sql/tests/cp-crm-urm-integrity-03e-owner-integration.sql
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -39,3 +39,8 @@ jobs:
         run: |
           set -euo pipefail
           psql -h 127.0.0.1 -U postgres -d late_policy_disposable -v ON_ERROR_STOP=1 -f sql/cp-tt-late-policy-01-test.sql | grep -F 'CP-TT-LATE-POLICY-01: PASS'
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

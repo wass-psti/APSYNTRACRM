@@ -4181,11 +4181,60 @@
       "sha256": "a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c"
     },
     {
+      "version": "20261227114655",
+      "name": "cp_chatroom_messenger_parity_01l_group_identity",
+      "file": "20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql",
+      "bytes": 12708,
+      "sha256": "0bb6d7a7bdedac9d14fbe3c8c412b0c49af895dfeff75a7907692c9f150f7800"
+    },
+    {
+      "version": "20261227114709",
+      "name": "cp_chatroom_messenger_parity_01m_albums",
+      "file": "20261227114709_cp_chatroom_messenger_parity_01m_albums.sql",
+      "bytes": 10914,
+      "sha256": "698e58ee64ad5156d494ea85aa9e349e8265294eda1449d51d7779179bee0397"
+    },
+    {
       "version": "20261227160000",
       "name": "cp_tt_auto_clockout_account_allowlist",
       "file": "20261227160000_cp_tt_auto_clockout_account_allowlist.sql",
       "bytes": 4102,
       "sha256": "5190cb67ba69f9333d9112dec498e0e39fdcc3b3cf6208bad2eb363f5840ee07"
+    },
+    {
+      "version": "20261227190000",
+      "name": "board_join_links",
+      "file": "20261227190000_board_join_links.sql",
+      "bytes": 10225,
+      "sha256": "04aa3685f97c8c6b62afe7bf9ab8046a513d8a1ecf71b8a0b58c299a49128b67"
+    },
+    {
+      "version": "20261227210000",
+      "name": "workspace_people_overview",
+      "file": "20261227210000_workspace_people_overview.sql",
+      "bytes": 3242,
+      "sha256": "956800dbebe5e274181e8a57f1fbaf9b14705a1cb7ee856bbb068a3032f71513"
+    },
+    {
+      "version": "20261227210001",
+      "name": "cp_tt_auto_clockout_all_accounts_restore",
+      "file": "20261227210001_cp_tt_auto_clockout_all_accounts_restore.sql",
+      "bytes": 5184,
+      "sha256": "ec4197dff5cc3f13c20696b589c2abe355dd314df465a739722b2fa425ae10c3"
+    },
+    {
+      "version": "20261227210100",
+      "name": "cp_tt_shift_cap_enforcement",
+      "file": "20261227210100_cp_tt_shift_cap_enforcement.sql",
+      "bytes": 18381,
+      "sha256": "60ba675de4a52e39556444fa70c42506a616c9ad6f4c6ee2e3d6d89356f32dd3"
+    },
+    {
+      "version": "20261228011800",
+      "name": "cp_tt_allowlisted_foreground_gps_clockout",
+      "file": "20261228011800_cp_tt_allowlisted_foreground_gps_clockout.sql",
+      "bytes": 9366,
+      "sha256": "590081081779cee1b740744ba5e035fe268a9aa68e8290c9b8085f255ceadef1"
     }
   ],
   "applied_only": [

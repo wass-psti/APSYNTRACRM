@@ -14,6 +14,11 @@ import {
   type MediaDraft,
 } from "./media-contract.ts";
 
+import {
+  assertGroupAvatarScope,
+  type GroupAvatar,
+} from "./group-identity-contract.ts";
+
 const BUCKET = "chatroom-media";
 
 async function signedTransfer(
@@ -55,7 +60,7 @@ async function signedTransfer(
   return response;
 }
 
-async function sameBytes(left: Blob, right: Blob) {
+export async function sameBytes(left: Blob, right: Blob) {
   if (left.size !== right.size) return false;
   const [a, b] = await Promise.all([left.arrayBuffer(), right.arrayBuffer()]);
   const aa = new Uint8Array(a),
@@ -193,4 +198,38 @@ export async function discardChatroomMedia(
     mediaObjectPath(workspaceId, conversationId, auth.userId, clientId),
     "DELETE",
   );
+}
+
+/** Group identity shares immutable authenticated transfers but uses a distinct five-part path. */
+export async function uploadChatroomAvatar(
+  auth: AuthClientPort,
+  path: string,
+  file: File,
+  mime: string,
+) {
+  await uploadImmutableChatroomObject(auth, path, file, mime);
+}
+
+export async function discardChatroomAvatar(
+  auth: AuthClientPort,
+  path: string,
+) {
+  await signedTransfer(auth, path, "DELETE");
+}
+
+export async function downloadChatroomAvatar(
+  auth: AuthClientPort,
+  avatar: GroupAvatar,
+  workspace: string,
+  conversation: string,
+) {
+  assertGroupAvatarScope(avatar, workspace, conversation);
+  const actor = auth.userId;
+  const response = await signedTransfer(auth, avatar.objectPath, "GET");
+  const bytes = await response.arrayBuffer();
+  if (auth.userId !== actor || !auth.isSignedIn)
+    throw new Error("CRM session changed.");
+  if (bytes.byteLength !== avatar.sizeBytes)
+    throw new Error("Group avatar size does not match its saved metadata.");
+  return new Blob([bytes], { type: avatar.contentType });
 }

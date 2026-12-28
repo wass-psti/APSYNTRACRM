@@ -86,6 +86,10 @@ jobs:
           cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql
           test "$(sha256sum supabase/migrations/20261227110548_cp_chatroom_messenger_parity_01j_customization.sql | cut -d' ' -f1)" = 41ecce1f64e20b9631ccc3b727a524cecefbd8996c748c7e28b6cdb501b44c13
           test "$(sha256sum supabase/migrations/20261227110608_cp_chatroom_messenger_parity_01k_polls.sql | cut -d' ' -f1)" = a8783e26013d5e2a0872c87ffeae9334b1d21f0375db9d10783e1f670aef498c
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01l-group-identity.sql supabase/migrations/20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql
+          test "$(sha256sum supabase/migrations/20261227114655_cp_chatroom_messenger_parity_01l_group_identity.sql | cut -d' ' -f1)" = 0bb6d7a7bdedac9d14fbe3c8c412b0c49af895dfeff75a7907692c9f150f7800
+          cmp supabase/migration-candidates/cp-chatroom-messenger-parity-01m-albums.sql supabase/migrations/20261227114709_cp_chatroom_messenger_parity_01m_albums.sql
+          test "$(sha256sum supabase/migrations/20261227114709_cp_chatroom_messenger_parity_01m_albums.sql | cut -d' ' -f1)" = 698e58ee64ad5156d494ea85aa9e349e8265294eda1449d51d7779179bee0397
       - name: Replay existing Chatroom contracts and registered call-state migration
         run: |
           psql -X -v ON_ERROR_STOP=1 \
@@ -277,3 +281,8 @@ jobs:
       - name: Stop disposable stack
         if: always() && env.SUPABASE_WORKDIR != ''
         run: supabase stop --no-backup --workdir "$SUPABASE_WORKDIR"
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

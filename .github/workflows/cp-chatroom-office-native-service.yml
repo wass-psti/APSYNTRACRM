@@ -24,3 +24,8 @@ jobs:
           cache: false
       - name: Qualify native HTTP service without production access
         run: bash scripts/chatroom-office-converter/qualify-service.sh
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

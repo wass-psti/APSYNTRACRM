@@ -47,3 +47,8 @@ jobs:
             -f sql/tests/cp-crm-urm-integrity-03d-owner-native-policy.sql
       - name: Verify nondeployable proposal boundaries
         run: node --test frontend/tests/cp-crm-urm-integrity-03d-owner-policy.test.mjs
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

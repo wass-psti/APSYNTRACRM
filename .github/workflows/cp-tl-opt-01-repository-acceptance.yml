@@ -99,3 +99,8 @@ jobs:
 
       - name: Verify shared visibility, global search, inclusive UTC dates, sorting, cursors and 50+10 pagination
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tl-opt-01-disposable.sql
+
+# Cancel superseded pull request runs; pushes to main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

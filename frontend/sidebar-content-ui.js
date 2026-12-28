@@ -9,7 +9,7 @@ import {lucideMarkup} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {
   CONTENT_FOLDER_COLORS, ancestorsOf, moveTargets, readOpenFolders, writeOpenFolders
-} from './sidebar-content-tree.js?v=cp-shell-06-20261227';
+} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
   ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -43,7 +43,8 @@ export function renderContentSection({view, canEdit = false, canCreateBoard = fa
     const attrs = ' data-content-key="' + esc(key) + '" data-content-kind="' + entry.kind +
       '" data-content-parent="' + esc(parentId || '') + '"' + (canEdit ? ' draggable="true"' : '');
     if (entry.kind === 'folder') {
-      const expanded = open.has(entry.id) && entry.children.length > 0;
+      // An empty folder can show open (as a new folder does in the reference); it simply lists nothing.
+      const expanded = open.has(entry.id);
       const menu = canEdit || canCreateBoard;
       const tone = colorIndex(entry.color);
       return '<li class="aps-content-node aps-content-folder"' + attrs + ' data-folder-id="' + esc(entry.id) + '"' +
@@ -64,8 +65,7 @@ export function renderContentSection({view, canEdit = false, canCreateBoard = fa
         '</div>' +
         '<ul class="aps-content-children" id="aps-content-folder-' + esc(entry.id) + '" role="group"' +
           ' aria-label="' + esc(entry.name) + '"' + (expanded ? '' : ' hidden') + '>' +
-          (entry.children.length ? entry.children.map((child) => node(child, entry.id, depth + 1)).join('') :
-            '<li class="aps-content-empty">This folder is empty</li>') +
+          entry.children.map((child) => node(child, entry.id, depth + 1)).join('') +
         '</ul></li>';
     }
     const markup = entry.kind === 'app' ? renderApp(entry.route, entry.item) : renderBoard(entry.id, entry.item);
@@ -310,9 +310,16 @@ export function mountContentTree(host, api) {
     input.maxLength = 60;
     input.value = name.textContent;
     input.setAttribute('aria-label', 'Folder name');
+    input.spellcheck = false;
+    // Edited in place inside the row, as in the reference: no field chrome from the shared form enhancer.
+    input.setAttribute('data-aps-input-native', '');
+    const fit = () => {input.size = Math.max(4, Math.min(60, input.value.length + 1));};
+    fit();
+    input.addEventListener('input', fit);
     const row = folder.querySelector(':scope > .aps-content-row');
     row.classList.add('is-renaming');
     row.append(input);
+    row.scrollIntoView?.({block: 'nearest'});
     input.focus();
     input.select();
     let done = false;
@@ -340,13 +347,13 @@ export function mountContentTree(host, api) {
   async function newFolder(parentId) {
     const model = api.model();
     if (!model?.canEdit) return;
-    const created = api.ops.addFolder(model.tree, {parentId, name: 'New folder', id: api.newId()});
+    const created = api.ops.addFolder(model.tree, {parentId, name: 'New Folder', id: api.newId()});
     if (!created) {announce(host.querySelector('.aps-content'), 'Folders can be nested up to 5 levels.');return;}
-    if (parentId) {
-      const set = readOpenFolders(model.scope);
-      set.add(parentId);
-      writeOpenFolders(model.scope, set);
-    }
+    // The parent opens to show it, and the new (empty) folder shows open, as in the reference.
+    const set = readOpenFolders(model.scope);
+    if (parentId) set.add(parentId);
+    set.add(created.id);
+    writeOpenFolders(model.scope, set);
     if (await save(created.tree, 'Folder created')) startRename(created.id);
   }
 
@@ -429,7 +436,8 @@ export function mountContentTree(host, api) {
   }
 
   host.addEventListener('click', (event) => {
-    const manage = event.target.closest?.('[data-manage-workspace]');
+    // The Manage workspace row is a link to its page; only a button form opens the menu.
+    const manage = event.target.closest?.('button[data-manage-workspace]');
     if (manage) {
       event.preventDefault();
       if (manage.getAttribute('aria-expanded') === 'true') {closeMenus({restore: true});return;}
@@ -571,4 +579,15 @@ export function filterContentTree(sidebar, term, matches = () => false) {
   };
   walk(section.querySelector('.aps-content-tree'));
   return visible;
+}
+
+/**
+ * The same accessible menu, for other surfaces (the Manage workspace page's ⋯).
+ * items: {label, icon, href} | {separator: true}
+ */
+export function openContentMenu(trigger, items, {label = 'Options', side = 'below'} = {}) {
+  if (trigger.getAttribute('aria-expanded') === 'true') {closeMenus({restore: true});return null;}
+  return openMenu(trigger, items.map((item) => item.separator ? item :
+    {label: item.label, icon: item.icon, run: item.run || (() => {if (location.hash !== item.href) location.hash = item.href;})}),
+  {label, side});
 }

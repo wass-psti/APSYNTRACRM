@@ -7,12 +7,13 @@ const app=readFileSync('frontend/app.js','utf8');
 const sidebar=readFileSync('frontend/sidebar-active-route.js','utf8');
 const page=readFileSync('index.html','utf8');
 
-test('retired global Role Configuration and Native Application Access bookmarks redirect to Overview',()=>{
+test('retired global Role Configuration redirects while the native access route remains registered',()=>{
  assert.match(app,/if\(parts\[0\]==='native-application-access'\|\|parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/overview'/);
  assert.match(app,/toast\('Application roles and access are managed inside each native application\.'/);
  assert.doesNotMatch(app,/else if\(state\.view==='role-configuration'\)shell\(renderRoleConfiguration/);
  assert.doesNotMatch(sidebar,/'role-configuration'/);
- assert.doesNotMatch(sidebar,/'native-application-access'/);
+ assert.match(sidebar,/'native-application-access'/);
+ assert.match(app,/parts\[0\]==='native-application-access'\?'native-application-access'/);
  assert.match(page,/app\.js\?v=[^"]*cp-crm-role-config-consolidation-02a/);
 });
 
