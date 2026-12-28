@@ -135,3 +135,34 @@ test('native role and access settings support responsive, dark, focus-visible an
  assert.match(dark,/aps-native-local-role-editor/);
  assert.match(dark,/aps-native-local-access-editor/);
 });
+
+test('command center summaries and rosters reflect the existing application-scoped assignments',()=>{
+ const moduleId='time-tracker',actor='actor';
+ const granted={id:'member-a',name:'Registered <Member>',email:'a@example.invalid',activeWorkspaceCount:1};
+ const revoked={id:'member-b',name:'Other Member',email:'b@example.invalid',activeWorkspaceCount:1};
+ const missing={id:'member-c',name:'New Member',email:'c@example.invalid',activeWorkspaceCount:1};
+ const snapshot={workspaceId:ws,users:[granted,revoked,missing,{id:'actor',name:'Self Actor',activeWorkspaceCount:1},{id:'protected',protected:true,name:'Protected Actor',activeWorkspaceCount:1}],
+  boards:[],boardAssignments:[],scopedSixAvailable:true,moduleAssignments:[
+  {userId:granted.id,moduleId,role:MODULE_ROLE_OPTIONS[moduleId][0],enabled:true,scopedSource:true},
+  {userId:revoked.id,moduleId,role:MODULE_ROLE_OPTIONS[moduleId][0],enabled:false,scopedSource:true}
+ ]};
+ const role=renderNativeLocalRoleEditor(snapshot,moduleId,actor);
+ const access=renderLocalApplicationAccess(snapshot,moduleId,actor);
+ for(const markup of [role,access]){
+  assert.match(markup,/aps-app-management-center/);
+  assert.match(markup,/rc-command-metrics/);
+  assert.match(markup,/rc-command-person/);
+  assert.match(markup,/Registered &lt;Member&gt;/);
+  assert.doesNotMatch(markup,/Self Actor|Protected Actor|Registered <Member>/);
+  assert.ok(markup.indexOf('rc-command-actions')<markup.indexOf('rc-command-roster'));
+ }
+ assert.match(role,/<dt>Assigned members<\/dt><dd>2<\/dd>/);
+ assert.match(role,/<dt>Access granted<\/dt><dd>1<\/dd>/);
+ assert.match(role,/<dt>Access revoked<\/dt><dd>1<\/dd>/);
+ assert.match(access,/<dt>Granted<\/dt><dd>1<\/dd>/);
+ assert.match(access,/<dt>Not granted<\/dt><dd>2<\/dd>/);
+ assert.match(role,/name="role" required/);
+ assert.doesNotMatch(role,/name="access"/);
+ assert.match(access,/name="access" required/);
+ assert.doesNotMatch(access,/name="role"/);
+});

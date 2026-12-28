@@ -196,3 +196,26 @@ html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .rc-roster-coun
 html[data-aps-monday-theme="dark"] .modal:has(:is(.aps-native-local-role-editor,.aps-native-local-access-editor)) :is(.modal-close,.secondary) {
  background:#29394d;color:#eef4fb;border-color:#536a84;
 }
+
+/* CP-ROLE-COMMAND-01 — maintain the shared neutral command centre in dark mode. */
+html[data-aps-monday-theme="dark"] body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) {
+  --rc-command-surface: #202730;
+  --rc-command-canvas: #171e27;
+  --rc-command-line: #374250;
+  --rc-command-ink: #e9eff7;
+  --rc-command-muted: #b7c4d5;
+  --rc-command-accent: #a8c8ff;
+  --rc-command-accent-soft: #293d59;
+  --rc-command-positive: #7be3c7;
+  --rc-command-positive-bg: #173c36;
+  --rc-command-neutral-bg: #2c3745;
+  --rc-command-warning: #ffdb91;
+  --rc-command-warning-bg: #473812;
+  color-scheme: dark;
+  background: var(--rc-command-surface);
+  color: var(--rc-command-ink);
+  border-color: var(--rc-command-line);
+}
+html[data-aps-monday-theme="dark"] #modal-form > .aps-app-management-center .rc-command-actions select {
+  color-scheme: dark;
+}
