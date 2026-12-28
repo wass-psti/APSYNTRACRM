@@ -129,7 +129,7 @@ test('native application settings launch one unified role and access workspace',
  assert.match(app,/renderUnifiedNativeRoleAccessWorkspace/);
  assert.match(app,/Role & Access Configuration/);
  assert.match(app,/installUnifiedNativeRoleAccessTabs/);
- assert.match(app,/data-role-access-mode/);
+ assert.match(app,/roleAccessMode/);
  assert.match(app,/planLocalApplicationAccess/);
  assert.match(app,/planNativeLocalRoleChange/);
  assert.match(app,/Application access saved and verified/);
