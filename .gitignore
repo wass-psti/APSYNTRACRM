@@ -1,10 +1,13 @@
 node_modules/
 dist/
 .DS_Store
+.tmp/
+.cache/
 supabase/.temp/
 !frontend/vendor/
 frontend/vendor/*
 !frontend/vendor/supabase-auth.js
+frontend/apsyntra-styles.bundle.min.css
 /.cloudflare-build/
 /.github-pages-build/
 
@@ -23,3 +26,9 @@ frontend/board/inline/ui/generated/
 
 # Lazy Board rich composer build output
 frontend/board/collaboration/ui/generated/
+
+# Generated React micro-host and vendor outputs
+frontend/apps/Chatroom/ui/generated/
+frontend/apps/CrmShell/ui/generated/
+frontend/apps/FundTracker/react-ui/generated/
+frontend/apps/TimeTracker/ui/generated/

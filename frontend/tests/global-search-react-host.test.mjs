@@ -120,19 +120,17 @@ test("the stylesheet uses prefixed Tailwind utilities without global Preflight",
 });
 
 test("the self-contained bundle is built and shipped with the Cloudflare runtime", () => {
+  const cachedBuilder = read("scripts/build-hosts-if-changed.mjs");
   for (const name of ["prebuild", "predev", "pretest"]) {
-    assert.match(packageJson.scripts[name], /build:global-search-react/);
+    assert.match(packageJson.scripts[name], /build:global-search-react|build:hosts:cached/);
   }
   assert.equal(
     packageJson.scripts["build:global-search-react"],
     "node scripts/build-global-search-react-host.mjs",
   );
   assert.match(tsconfig, /frontend\/apps\/CrmShell\/ui\/\*\*\/\*\.tsx/);
-  assert.match(cloudflare, /build-global-search-react-host\.mjs/);
-  assert.equal(
-    (cloudflare.match(/build-global-search-react-host\.mjs/g) || []).length,
-    1,
-  );
+  assert.match(cachedBuilder, /build-global-search-react-host\.mjs/);
+  assert.match(cloudflare, /runCachedHostBuilds/);
   assert.match(
     cloudflare,
     /frontend\/apps\/CrmShell\/ui\/generated\/global-search-react-host\.js/,

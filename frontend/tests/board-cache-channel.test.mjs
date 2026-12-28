@@ -249,7 +249,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,106); // Includes the two reviewed spreadsheet creation/batch mutations.
+ assert.equal(writes.length,122); // Includes reviewed spreadsheet mutations + categorized active board/workspace writes.
  assert.ok(reads.has('wm_spreadsheet_board_progress'));
  for(const name of ['wm_spreadsheet_board_create_once','wm_spreadsheet_board_batch_once'])assert.ok(writes.includes(name)&&!reads.has(name));
  assert.ok(writes.includes('wm_set_board_member_owner'));

@@ -39,6 +39,12 @@ import {
   sortRegistryRows,
 } from "../registry-model.js";
 import { frtRoleDisplayLabel } from "../../../frt-role-choices.js";
+import type {
+  FrtReferenceActionItem,
+  FrtRegistryModel,
+  FrtRequestRow,
+  FrtResult,
+} from "./types";
 
 const count = (value: unknown) =>
   Number.isSafeInteger(value) && Number(value) >= 0 ? String(value) : "—";
@@ -87,14 +93,17 @@ function RequestActions({
   role,
   detailBusy,
 }: {
-  row: any;
+  row: FrtRequestRow;
   role: string;
   detailBusy?: boolean;
 }) {
-  const actions = frtReferenceActions(row, role, detailBusy);
+  const actions = frtReferenceActions(row, role, detailBusy) as {
+    quick: FrtReferenceActionItem[];
+    menu: FrtReferenceActionItem[];
+  };
   const requestId = row.requestId || "";
 
-  const renderAction = (item: any, quick = false) => (
+  const renderAction = (item: FrtReferenceActionItem, quick = false) => (
     <button
       type="button"
       data-slot="button"
@@ -128,7 +137,7 @@ function RequestActions({
 
   return (
     <div className="frt-ref-row-actions">
-      {actions.quick.map((item: any) => renderAction(item, true))}
+      {actions.quick.map((item: FrtReferenceActionItem) => renderAction(item, true))}
       <details className="frt-ref-more">
         <summary aria-label="Request actions">
           <AppIcon
@@ -137,7 +146,7 @@ function RequestActions({
           />
         </summary>
         <div className="frt-ref-more-menu">
-          {actions.menu.map((item: any) => renderAction(item))}
+          {actions.menu.map((item: FrtReferenceActionItem) => renderAction(item))}
         </div>
       </details>
     </div>
@@ -152,9 +161,9 @@ function RegistryRow({
   selected,
   onSelect,
 }: {
-  row: any;
-  result: any;
-  model: any;
+  row: FrtRequestRow;
+  result: FrtResult;
+  model: FrtRegistryModel;
   detailBusy?: boolean;
   selected: boolean;
   onSelect: (selected: boolean) => void;
@@ -300,19 +309,19 @@ function RegistryRow({
   );
 }
 
-const archiveStatusLabel = (value: string) => friendlyStatus(value || "—");
-const archiveDateLabel = (value: string) => {
+const archiveStatusLabel = (value?: string) => friendlyStatus(value || "—");
+const archiveDateLabel = (value?: string) => {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
 };
 
-function ArchivedRequests({ model, role }: { model: any; role: string }) {
+function ArchivedRequests({ model, role }: { model: FrtRegistryModel; role: string }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const requests = model.archive?.requests || [];
   const query = search.trim().toLowerCase();
-  const rows = requests.filter((row: any) => {
+  const rows = requests.filter((row: FrtRequestRow) => {
     const rowStatus = String(row.status || "").toUpperCase();
     const text = [
       row.title,
@@ -328,11 +337,11 @@ function ArchivedRequests({ model, role }: { model: any; role: string }) {
       (!query || text.includes(query)) && (!status || rowStatus === status)
     );
   });
-  const detailed = requests.some((row: any) => row.amount !== undefined);
+  const detailed = requests.some((row: FrtRequestRow) => row.amount !== undefined);
   const statuses = Array.from(
     new Set<string>(
       requests
-        .map((row: any) => String(row.status || "").toUpperCase())
+        .map((row: FrtRequestRow) => String(row.status || "").toUpperCase())
         .filter(Boolean),
     ),
   ).sort();
@@ -453,7 +462,7 @@ function ArchivedRequests({ model, role }: { model: any; role: string }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row: any) => (
+            {rows.map((row: FrtRequestRow) => (
               <tr
                 data-frt-archive-row
                 data-frt-origin-company={row.companyCode}
@@ -576,8 +585,8 @@ export function FundTrackerReactRegistry({
   detailBusy,
   busy,
 }: {
-  result: any;
-  model: any;
+  result: FrtResult;
+  model: FrtRegistryModel;
   detailBusy?: boolean;
   busy?: boolean;
 }) {
@@ -590,18 +599,18 @@ export function FundTrackerReactRegistry({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const defaultOrder = sort.key === "date" && sort.direction === "desc";
 
-  const shown = useMemo(() => {
+  const shown: FrtRequestRow[] = useMemo(() => {
     if (defaultOrder) return model.shown || [];
     const start = model.currentPage * model.pageSize;
-    return sortRegistryRows(
+    return (sortRegistryRows(
       model.filteredRows || [],
       sort.key,
       sort.direction,
       result.role,
-    ).slice(start, start + model.pageSize);
+    ) as FrtRequestRow[]).slice(start, start + model.pageSize);
   }, [defaultOrder, model, result.role, sort]);
 
-  const chosen = shown.filter((row: any) => selected.has(row.requestId)).length;
+  const chosen = shown.filter((row: FrtRequestRow) => selected.has(row.requestId)).length;
   const changeSort = (key: SortKey) =>
     setSort((current) =>
       current.key === key
@@ -735,7 +744,7 @@ export function FundTrackerReactRegistry({
                       disabled={!shown.length}
                       onChange={(event) =>
                         select(
-                          shown.map((row: any) => row.requestId),
+                          shown.map((row: FrtRequestRow) => row.requestId),
                           event.currentTarget.checked,
                         )
                       }
@@ -792,7 +801,7 @@ export function FundTrackerReactRegistry({
               </thead>
               <tbody>
                 {shown.length > 0 ? (
-                  shown.map((row: any) => (
+                  shown.map((row: FrtRequestRow) => (
                     <RegistryRow
                       key={row.requestId}
                       row={row}

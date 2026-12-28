@@ -1,8 +1,9 @@
 import {startPresentationScopes} from './presentation-scope.js';
+import {createLifecycleScope} from './diagnostics/lifecycle-listeners.js';
 import {parseBoardUpdateLink,boardUpdateLinkHash} from './board/collaboration/board-update-link.js';
 import {renderGroupMenu} from './board/presentation/group-menu.js';
 const pinnedGroupCounts=new Set();
-import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
+const loadFRTBulkApproval=()=>import('./frt-bulk-approval.js');
 import {FORM_DISMISS_EVENT,isOverlayDismissClick} from './form-dismissal.js';
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 import {captureTradeLinkBackgroundView,refreshTradeLinkBackgroundView} from './tradelink-background-refresh.js?v=cp-global-refresh-02c';
@@ -18,7 +19,7 @@ import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,reanch
 import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
 import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeline-picker.js';
 import {openStatusSummaryPopup} from './board/presentation/column-summary.js';
-import {openColumnCenter} from './board/presentation/column-center.js';
+const loadColumnCenter=()=>import('./board/presentation/column-center.js');
 import {savedHeaderSort,saveHeaderSort} from './board/presentation/column-sort.js';
 import {openFilesPicker,filesCellMarkup,filesList,selectColumnFiles,BoardFilesColumnStorage} from './board/presentation/files-column.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
@@ -29,7 +30,7 @@ import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-ui-28-20261225';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j-cp-crm-interaction-perf-01c-cp-global-refresh-02f';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
-import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
+const loadProjectLeadsRepository=()=>import('./apps/ProjectLeads/native-repository.js');
 import {createTradeLinkPartyDirectory} from './apps/TradeLink/party-directory.js?v=cp-tl-party-picker-01';
 import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b-cp-global-refresh-02f';
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
@@ -207,7 +208,7 @@ import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerR
 import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-mobile-register-01';
 import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-12a-cp-ms-register-requestor';
 import {prepareMaterialRegistryReact,mountMaterialRegistryReact,disposeMaterialRegistryReact} from './material-sourcing-react-host.js?v=cp-ms-mobile-register-01';
-import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-ui-redesign-02a';
+const loadMaterialRequestLifecycle=()=>import('./apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-ui-redesign-02a');
 import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js?v=cp-ms-register-requestor';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
@@ -303,9 +304,9 @@ import {loadFRTAttachmentCounts,loadFRTAttachmentPage,resolveFRTAttachmentReques
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js?v=cp-frt-cross-company-attachments-01a-20261216';
 import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {canEditFRTRequest,canDeleteFRTRequest,needsDeadline,resolveFRTRequestActionScope} from './apps/FundTracker/registry-model.js?v=cp-frt-wizard-navigation-03a-20261217';
-import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
-import {renderFRTBatchSelection,renderFRTBatchLiquidationForm,enhanceFRTBatchLiquidationForm,collectFRTBatchLiquidationForm,updateFRTBatchRequestStatus,setFRTBatchLiquidationBusy} from './frt-liquidation-batch-ui.js?v=cp-frt-liquidation-01b-20261216';
-import {renderFRTBulkImport,bindFRTBulkImport} from './frt-bulk-import.js?v=cp-frt-wizard-navigation-03a-20261217';
+const loadFRTLiquidationUi=()=>import('./frt-liquidation-ui.js');
+const loadFRTLiquidationBatchUi=()=>import('./frt-liquidation-batch-ui.js?v=cp-frt-liquidation-01b-20261216');
+const loadFRTBulkImport=()=>import('./frt-bulk-import.js?v=cp-frt-wizard-navigation-03a-20261217');
 import {FRT_FINANCE_ROLES,FRT_REGISTER_MAX,FRT_REGISTER_STEP} from './frt-request-controls.js';
 import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
@@ -321,7 +322,7 @@ import {readFundTrackerRouteContext} from './apps/FundTracker/native-route-conte
 import {renderFundTrackerNative} from './fund-tracker-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFundTrackerRegistrySolid,createFRTAttachmentZip,prepareFundTrackerRequestWizard,mountPreparedFundTrackerRequestWizard} from './fund-tracker-solid-host.js?v=cp-frt-react-dashboard-01a-20261219-cp-crm-button-align-01';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
-import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
+const loadTimeTrackerLeave=()=>import('./apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217');
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
 import {renderTimeTrackerNative,refreshReferenceReportSearch,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-log-holiday-col-01-range-02-20261225-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-global-refresh-02h';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft,timeTrackerWorkNoteRule,isTimeTrackerFieldLocation,timeTrackerWorkNoteLabel} from './time-tracker-offsite-note.js';
@@ -1186,7 +1187,23 @@ async function refreshTimeTrackerEmployeeDirectory({onFocus=false,onEntry=false}
  }
  finally{ttEmployeeDirectoryInFlight=false;}
 }
-setInterval(()=>{void refreshTimeTrackerEmployeeDirectory();},TT_EMPLOYEE_DIRECTORY_POLL_MS);
+const signedSessionLifecycle=createLifecycleScope();
+let signedSessionTimersActive=false;
+function startSignedSessionTimers(){
+ if(signedSessionTimersActive)return;
+ signedSessionTimersActive=true;
+ signedSessionLifecycle.setInterval(()=>{void refreshTimeTrackerEmployeeDirectory();},TT_EMPLOYEE_DIRECTORY_POLL_MS);
+ signedSessionLifecycle.setInterval(()=>{
+  const drawer=document.getElementById('aps-monday-notifications');
+  if(document.visibilityState!=='hidden'&&drawer&&!drawer.hidden)
+   window.dispatchEvent(new CustomEvent('apsyntra:notifications:background-refresh'));
+ },60000);
+}
+function stopSignedSessionTimers(){
+ if(!signedSessionTimersActive)return;
+ signedSessionTimersActive=false;
+ signedSessionLifecycle.reset();
+}
 function maintainTimeTrackerClock(){
  const mounted=state.view==='board'&&state.tab==='attendance'&&
   state.ttAttendance?.status==='VERIFIED_READ'&&
@@ -3568,7 +3585,10 @@ function mountTimeTrackerLeaveManagerIfNeeded(){
   (state.ttAttendance?.access?.moduleRole||'')===leaveRole;
  if(!isCurrent())return;
  leaveHost.dataset.lrmMounted='true';
- void mountLeaveManager(leaveHost,{api:db,scope,isCurrent}).catch(error=>{
+ void loadTimeTrackerLeave().then(({mountLeaveManager})=>{
+  if(!isCurrent())return;
+  return mountLeaveManager(leaveHost,{api:db,scope,isCurrent});
+ }).catch(error=>{
   if(leaveHost.isConnected)delete leaveHost.dataset.lrmMounted;
   console.error('[TimeTracker] Leave Manager mount failed',error);
  });
@@ -4098,8 +4118,15 @@ function mountSourcingOperationalReads(force=false,pricingOnly=false){
     userId:snapshot.userId,workspaceId:snapshot.workspaceId});
   }
  }
- mountMaterialRequestLifecycle(host,{api:db,auth,workspaceId:snapshot.workspaceId,
-  role:state.board?.materialRole,capabilities:materialSourcingFeatureProjection(),isCurrent:requestCurrent});
+ const mrhLifecycleRole=state.board?.materialRole;
+ const mrhLifecycleCapabilities=materialSourcingFeatureProjection();
+ void loadMaterialRequestLifecycle().then(({mountMaterialRequestLifecycle})=>{
+  if(!requestCurrent()||!host.isConnected)return;
+  mountMaterialRequestLifecycle(host,{api:db,auth,workspaceId:snapshot.workspaceId,
+   role:mrhLifecycleRole,capabilities:mrhLifecycleCapabilities,isCurrent:requestCurrent});
+ }).catch(error=>{
+  console.error('[MaterialSourcing] Request lifecycle mount failed',error);
+ });
  if(ordinaryMaterialEntry(state.board)||(!force&&mountedSourcingReads.has(host)))return;
  const previous=mountedSourcingReads.get(host);
  const generation={pricing:Symbol('sourcing-pricing'),commercial:pricingOnly&&previous?previous.commercial:Symbol('sourcing-commercial')};
@@ -4639,6 +4666,7 @@ const notificationHost=startNotificationHost({
  onOpen:openUnifiedNotification,
 });
 function resetNotificationScope(){
+ stopSignedSessionTimers();
  notificationScope='';
  ttNotifyScope='';ttNotifyBoardId=null;ttNotifyModel=null;ttNotifyDisabled=false;
  window.dispatchEvent(new CustomEvent('apsyntra:notifications:reset'));
@@ -4651,14 +4679,11 @@ function refreshNotificationScope(){
  if(nextScope===notificationScope)return;
  notificationScope=nextScope;
  window.dispatchEvent(new CustomEvent('apsyntra:boards:feed-scope',{detail:nextScope}));
- if(nextScope)window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh'));
- else resetNotificationScope();
+ if(nextScope){
+  startSignedSessionTimers();
+  window.dispatchEvent(new CustomEvent('apsyntra:notifications:refresh'));
+ }else resetNotificationScope();
 }
-setInterval(()=>{
- const drawer=document.getElementById('aps-monday-notifications');
- if(document.visibilityState!=='hidden'&&drawer&&!drawer.hidden)
-  window.dispatchEvent(new CustomEvent('apsyntra:notifications:background-refresh'));
-},60000);
 document.addEventListener('click',event=>{
  const item=event.target.closest?.('[data-tt-notification-view]');
  if(item){
@@ -6367,6 +6392,8 @@ async function refreshProjectLeadsNavigation({actor,workspace,token,generation})
  if(workspace!==WORK_MANAGEMENT_WORKSPACE_ID||!isCurrent())return;
  let repository;let next={userId:actor,workspaceId:workspace,allowed:false,role:null};
  try{
+  const {createProjectLeadsRepository}=await loadProjectLeadsRepository();
+  if(!isCurrent())return;
   repository=createProjectLeadsRepository({auth,api:db,workspaceId:workspace,isCurrent});
   const result=await repository.context();
   next={...next,allowed:true,role:result.actor.role};
@@ -7292,6 +7319,8 @@ async function withTradeLinkPartyDirectory(use){
   workspace===state.context?.workspace_id&&seq===routeSerial&&tradeLinkDraftRoute()&&
   state.tradeLinkDraft.mode==='create'&&tradeLinkCanCreate()&&!state.tradeLinkDraft.busy&&
   !state.tradeLinkDraft.pendingSave;
+ if(!isCurrent())throw Error('TradeLink directory session changed.');
+ const {createProjectLeadsRepository}=await loadProjectLeadsRepository();
  if(!isCurrent())throw Error('TradeLink directory session changed.');
  const repository=createProjectLeadsRepository({auth,api:db,workspaceId:workspace,isCurrent});
  try{return await use(repository);}finally{repository.close();}
@@ -14466,10 +14495,12 @@ function openBoardQuickColumnPicker(trigger){
    // Revision 147: "More columns" opens the Column Center.
    const afterKey=picker.dataset.afterKey||null;
    closeBoardQuickColumnPicker();
-   openColumnCenter(document,{returnFocus:trigger,
-    available:new Set([...BOARD_STANDARD_COLUMN_CATALOG.map(x=>x.type),'priority_preset']),
-    onAdd:type=>{boardQuickPickerAfterKey=afterKey;
-     void createBoardQuickColumn(type).catch(notice).finally(()=>{boardQuickPickerAfterKey=null;});}});
+   void loadColumnCenter().then(({openColumnCenter})=>{
+    openColumnCenter(document,{returnFocus:trigger,
+     available:new Set([...BOARD_STANDARD_COLUMN_CATALOG.map(x=>x.type),'priority_preset']),
+     onAdd:type=>{boardQuickPickerAfterKey=afterKey;
+      void createBoardQuickColumn(type).catch(notice).finally(()=>{boardQuickPickerAfterKey=null;});}});
+   }).catch(notice);
    return;
   }
   const tile=event.target.closest('[data-board-quick-type]');
@@ -19186,6 +19217,8 @@ case 'native-local-access':{
     if(!requestIds.length){out.textContent='Select at least one request.';return;}
     running=true;for(const field of form.elements)field.disabled=true;
     try{
+     const {runFRTBulkApproval,refreshFRTBulkResults}=await loadFRTBulkApproval();
+     if(!current())return;
      const outcomes=await runFRTBulkApproval({auth,api:db,workspaceId,companyCode,role,allowedRequestIds,requestIds,requestCompanies,reference:String(fields.get('reference')||''),action:String(fields.get('action')),remarks:String(fields.get('remarks')||''),isCurrent:current});
      if(!current())return;
      out.innerHTML='<ul>'+outcomes.map(item=>'<li>'+e(rows.find(row=>row.requestId===item.requestId)?.voucher||item.requestId)+': '+e(item.status)+'</li>').join('')+'</ul><p>Uncertain outcomes must be checked, not retried automatically.</p>';
@@ -19206,6 +19239,8 @@ case 'native-local-access':{
    const selectionCurrent=()=>modal===selectionModal&&seq===routeSerial&&
     state.boardId===boardId&&state.tab==='finance'&&auth.userId===actor&&
     state.context?.workspace_id===workspaceId&&state.frtFinance?.companyCode===companyCode;
+   const {renderFRTBatchSelection,renderFRTBatchLiquidationForm,enhanceFRTBatchLiquidationForm,collectFRTBatchLiquidationForm,updateFRTBatchRequestStatus,setFRTBatchLiquidationBusy}=await loadFRTLiquidationBatchUi();
+   if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||auth.userId!==actor||state.context?.workspace_id!==workspaceId)return;
    openModal('Select requests for batch liquidation',renderFRTBatchSelection(requests,companyCode),async form=>{
     if(!selectionCurrent())throw new ApiError('FRT session or company changed. Reopen batch liquidation.',409);
     const selectedIds=[...new Set(form.getAll('requestIds').map(value=>String(value)))];
@@ -19300,6 +19335,8 @@ case 'native-local-access':{
    if(seq!==routeSerial||state.boardId!==boardId||auth.userId!==actor||
       state.context?.workspace_id!==workspaceId)return;
    if(!snapshot.eligible){toast('This request is not eligible for liquidation.');break;}
+   const {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm}=await loadFRTLiquidationUi();
+   if(seq!==routeSerial||state.boardId!==boardId||auth.userId!==actor||state.context?.workspace_id!==workspaceId)return;
    const submissionKey=crypto.randomUUID();
    openModal('Submit fund liquidation',renderFRTLiquidationForm(snapshot),async()=>{
     if(seq!==routeSerial||state.boardId!==boardId||state.tab!=='finance'||
@@ -19422,6 +19459,8 @@ case 'native-local-access':{
      !FRT_FINANCE_ROLES.includes(state.frtFinance.role))return;
   const workspaceId=state.context?.workspace_id,actor=auth.userId,seq=routeSerial,viewCompanyCode=state.frtFinance.companyCode;
   const now=new Date(),requestDate=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  const {renderFRTBulkImport,bindFRTBulkImport}=await loadFRTBulkImport();
+  if(seq!==routeSerial||auth.userId!==actor||state.context?.workspace_id!==workspaceId||modal)return;
   let run=null,key='',keyedRows=null;
   openModal('Bulk Import Fund Requests',renderFRTBulkImport(),async()=>{
    if(seq!==routeSerial||auth.userId!==actor||state.context?.workspace_id!==workspaceId)throw new ApiError('The view changed. Open Bulk Import again.',409);

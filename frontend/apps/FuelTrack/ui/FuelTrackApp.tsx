@@ -135,7 +135,7 @@ function FuelTrackSectionContent({ screen }: { screen: FuelTrackReactScreen }) {
     return <FuelTrackActivity model={screen.activityModel ?? null}
       busy={screen.activityBusy === true} error={screen.activityError ?? ""} />;
   }
-  return <div dangerouslySetInnerHTML={{ __html: screen.contentHtml }} />;
+  return <p className="ft3-new-boundary" role="status">Select a FuelTrack+ section to continue.</p>;
 }
 
 /**

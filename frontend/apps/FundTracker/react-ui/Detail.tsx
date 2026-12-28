@@ -33,10 +33,20 @@ import {
   frtEventLabel,
   frtAuditDetailEntries,
 } from "../../../frt-collaboration.js";
+import type {
+  FrtAuditDetailEntry,
+  FrtAuditEvent,
+  FrtComment,
+  FrtDetailResult,
+  FrtRequestRow,
+  FrtResult,
+  FrtWorkflowAction,
+  FrtWorkflowStage,
+} from "./types";
 
 type Props = {
-  result: any;
-  detailResult: any;
+  result: FrtResult;
+  detailResult: FrtDetailResult;
   detailBusy?: boolean;
   selectedRequestId?: string;
 };
@@ -433,7 +443,7 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
   const onBehalfOf =
     metadata?.onBehalfOf ??
     ((result.register?.requests || result.requests || []).find(
-      (row: any) => row.requestId === selectedRequestId,
+      (row: FrtRequestRow) => row.requestId === selectedRequestId,
     )?.onBehalfOf || "");
   const approvalStage = projectFRTApprovalStage(detail, bank);
   const status =
@@ -464,10 +474,10 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
   const financeEligible =
     approvalStage === "pending_finance_approval" &&
     workflow.some(
-      (item: any) => item.code === "approve" && item.candidate === true,
+      (item: FrtWorkflowAction) => item.code === "approve" && item.candidate === true,
     );
   const gmEligible = workflow.some(
-    (item: any) => item.code === "transfer" && item.candidate === true,
+    (item: FrtWorkflowAction) => item.code === "transfer" && item.candidate === true,
   );
   const bankEligible =
     !!bank &&
@@ -500,12 +510,12 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
       " · Recorded evidence, not independently bank-verified."
     );
   })();
-  const stages = projectFRTWorkflowProgress(detail) || [];
+  const stages: FrtWorkflowStage[] = (projectFRTWorkflowProgress(detail) as FrtWorkflowStage[]) || [];
   const audit = collaboration.audit;
-  const auditEvents = Array.isArray(audit?.events) ? audit.events : [];
-  const requestMap = new Map<string, any>(
+  const auditEvents: FrtAuditEvent[] = Array.isArray(audit?.events) ? audit.events : [];
+  const requestMap = new Map<string, FrtRequestRow>(
     (Array.isArray(audit?.requests) ? audit.requests : []).map(
-      (request: any) => [request.requestId, request] as [string, any],
+      (request: FrtRequestRow) => [request.requestId, request] as [string, FrtRequestRow],
     ),
   );
   const comments = Array.isArray(collaboration.comments)
@@ -579,12 +589,12 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
             aria-label="Signed fund request lifecycle"
           >
             <ol>
-              {stages.map((stage: any, index: number) => {
+              {stages.map((stage: FrtWorkflowStage, index: number) => {
                 const active = stages.some(
-                  (item: any) => item.state === "stopped",
+                  (item: FrtWorkflowStage) => item.state === "stopped",
                 )
                   ? -1
-                  : stages.findIndex((item: any) =>
+                  : stages.findIndex((item: FrtWorkflowStage) =>
                       ["pending", "in-progress", "attention"].includes(
                         item.state,
                       ),
@@ -764,7 +774,7 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    {workflow.map((item: any) => (
+                    {workflow.map((item: FrtWorkflowAction) => (
                       <tr key={item.code}>
                         <td>{item.label}</td>
                         <td>
@@ -841,9 +851,9 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
                   </p>
                 ) : (
                   <ol className="frt-collab-events frt-collab-timeline">
-                    {auditEvents.map((event: any) => {
+                    {auditEvents.map((event: FrtAuditEvent) => {
                       const request = requestMap.get(event.requestId);
-                      const details = frtAuditDetailEntries(event.details);
+                      const details = frtAuditDetailEntries(event.details) as FrtAuditDetailEntry[];
                       return (
                         <li
                           className="frt-collab-event"
@@ -878,7 +888,7 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
                             </div>
                             {details.length > 0 && (
                               <dl>
-                                {details.map((entry: any) => (
+                                {details.map((entry: FrtAuditDetailEntry) => (
                                   <div key={entry.label}>
                                     <dt>{entry.label}</dt>
                                     <dd>{entry.value}</dd>
@@ -922,7 +932,7 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
                   </p>
                 ) : comments.length > 0 ? (
                   <ol className="frt-collab-thread">
-                    {comments.map((comment: any) => (
+                    {comments.map((comment: FrtComment) => (
                       <li
                         className="frt-collab-comment"
                         key={comment.id || comment.createdAt}

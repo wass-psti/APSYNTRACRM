@@ -3,12 +3,18 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
+import { sharedReactRuntimePlugin } from "./react-shared-runtime-plugin.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(root, "frontend/apps/TimeTracker/ui/generated");
 
 await build({
   configFile: false,
+  plugins: [
+    sharedReactRuntimePlugin({
+      runtimeImportPath: "../../../../vendor/react-runtime.js",
+    }),
+  ],
   root,
   base: "./",
   logLevel: "warn",

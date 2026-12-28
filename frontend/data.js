@@ -1,5 +1,6 @@
 import {ApiError} from './session.js';
 import {normalizeNativeApplicationBoardContext} from './native-application-access.js';
+import {reportNonFatalError} from './diagnostics/error-reporter.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const BOARD_ITEM_PAGE_SIZE=200;
 export function validUuid(v){return typeof v==='string'&&uuid.test(v);}
@@ -195,6 +196,28 @@ const BOARD_READ_RPC=new Set([
  'fm1_notification_inbox_v1','fm1_deadline_warning_policy_v1','fm1_operational_report_v1',
  'inventory_snapshot_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_metrics_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1','inventory_identifier_lookup_v1','inventory_replenishment_policy_v1',
  'chatroom_directory_v1','chatroom_list_conversations_v1','chatroom_list_messages_v1',
+ // CP-APSYNTRACRM-AUDIT-01: categorized active read-only RPCs (previously uncategorized).
+ 'wm_board_views_read','wm_board_group_view_read','wm_board_invitable_users',
+ 'wm_board_item_workspace_v2','wm_board_join_link_read','wm_board_recovery_history',
+ 'wm_board_update_feed_v2','wm_board_update_schedule_list_v2','wm_list_board_item_files',
+ 'wm_list_board_item_updates','wm_list_recoverable_board_columns','wm_r143_column_history_v1',
+ 'wm_ws01_config_read','wm_ws10_creator_access',
+ 'apsyntra_content_tree_read','apsyntra_workspace_people_v1',
+ 'apsyntra_board_team_invite_candidates','apsyntra_org_teams_ojt_snapshot',
+ 'apsyntra_system_admin_snapshot',
+ 'timetracker_attendance_admin_create_capability','timetracker_attendance_admin_snapshot',
+ 'timetracker_auto_clockout_snapshot','timetracker_clockout_confirm_snapshot',
+ 'timetracker_employee_department_for_clock','timetracker_geofence_snapshot',
+ 'timetracker_holidays_snapshot','timetracker_late_policy_snapshot',
+ 'timetracker_lrm_snapshot','timetracker_ojt_admin_snapshot',
+ 'timetracker_ojt_roster','timetracker_shared_read_snapshot',
+ 'tl03_analytics_summary','tl03_attachment_list','tl03_document_read_assigned',
+ 'tl03_document_review_stages','tl03_documents_list','tl03_documents_query',
+ 'tl03_pdf_approval_stages','tl03_quotation_configuration',
+ 'tl04_document_render_snapshot','tl05_payment_banks',
+ 'chatroom_get_album_v1','chatroom_get_customization_v1','chatroom_list_albums_v1',
+ 'chatroom_list_mentions_v1','chatroom_read_polls_v1','chatroom_read_reactions_v1',
+ 'frt_liquidation_followup_company','frt_sec14_auto_foreign_denials',
 ]);
 // Exact, reviewed write contracts only. Partial-prefix regular expressions
 // can silently miss full RPC names, preventing successful writes from
@@ -249,7 +272,15 @@ const BOARD_MUTATION_RPC=new Set([
  'apsyntra_role_fueltrans_workspace_set','apsyntra_role_tooltrace_workspace_set',
  'apsyntra_role_frt_workspace_set','apsyntra_role_scoped_six_set','apsyntra_auxiliary_access_set_v1',
  'apsyntra_role_charter_workspace_set',
- 'apsyntra_role_configuration_propose','update_own_profile'
+ 'apsyntra_role_configuration_propose','update_own_profile',
+ // CP-APSYNTRACRM-AUDIT-01: categorized active board & workspace mutations.
+ 'wm_board_view_save','wm_board_view_delete','wm_duplicate_board_column',
+ 'wm_board_join_by_link','wm_board_join_link_set','wm_r143_column_purge_v1',
+ 'wm_set_board_item_archived','apsyntra_board_invite_team_viewer',
+ 'apsyntra_content_place_board','apsyntra_content_tree_set',
+ 'apsyntra_role_fueltrans_separated_set','apsyntra_role_toolbox_role_only_set',
+ 'apsyntra_system_admin_change','tl03_document_create','tl03_documents_bulk_action',
+ 'tl03_quotation_decide'
 ]);
 
 // Domain writes outside the board data model must not flush unrelated board
@@ -268,6 +299,33 @@ const DOMAIN_MUTATION_RPC=new Set([
  'material_request_hub_register_attachment',
  'inventory_save_item_v1','inventory_archive_item_v1','inventory_save_reference_v1','inventory_post_movement_v1','inventory_transfer_command_v1','inventory_requisition_command_v1','inventory_batch_command_v1','inventory_purchase_command_v1','inventory_stocktake_command_v1','inventory_set_replenishment_policy_v1',
  'chatroom_open_direct_v1','chatroom_create_group_v1','chatroom_send_message_v1','chatroom_send_media_v1','chatroom_mark_delivered_v1','chatroom_mark_read_v1','chatroom_set_archived_v1','chatroom_set_preference_v1',
+ // CP-APSYNTRACRM-AUDIT-01: categorized non-board domain mutations.
+ 'wm_board_feed_mark_all_v1','wm_board_feed_subscription_v1',
+ 'wm_board_group_view_set','wm_board_group_view_set_all',
+ 'wm_board_item_feed_subscription_v1','wm_board_item_rich_update_post_v1',
+ 'wm_board_item_update_checklist_v1','wm_board_item_update_post_files_v1',
+ 'wm_board_item_upload_files_v1','wm_board_schedule_pending_files_v1',
+ 'wm_board_update_schedule_publish_v1',
+ 'chatroom_change_album_v1','chatroom_create_poll_v1','chatroom_forward_message_v1',
+ 'chatroom_mark_mention_read_v1','chatroom_set_customization_v1',
+ 'chatroom_set_group_identity_v1','chatroom_set_reaction_v1','chatroom_vote_poll_v1',
+ 'apsyntra_org_teams_ojt_change','apsyntra_teams_change',
+ 'employee_evaluation_review_transition','employee_evaluation_save_v3',
+ 'employee_evaluation_update_settings',
+ 'frt_save_request_accounting_lines','frt_send_liquidation_reminders',
+ 'project_leads_rfq_apply_v1','project_leads_rfq_finalize_v1','project_leads_rfq_reply_v1',
+ 'timetracker_attendance_admin_create','timetracker_attendance_admin_create_historical',
+ 'timetracker_auto_clockout_complete','timetracker_change_shift',
+ 'timetracker_clockout_confirm','timetracker_department_catalog_mutate',
+ 'timetracker_employee_department_set','timetracker_geofence_assign',
+ 'timetracker_geofence_site_delete','timetracker_geofence_site_set',
+ 'timetracker_holiday_delete','timetracker_holiday_save',
+ 'timetracker_late_policy_set','timetracker_ojt_admin_attendance',
+ 'timetracker_ojt_delete_ot','timetracker_ojt_edit_ot',
+ 'timetracker_ojt_file_ot_admin','timetracker_ot_delete_request',
+ 'timetracker_ot_edit_decision','timetracker_ot_edit_request',
+ 'timetracker_ot_place_request','timetracker_ot_withdraw',
+ 'timetracker_use_regular_shift',
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([
@@ -522,7 +580,7 @@ export class DomainApi {
      try{
       const revision=typeof result?.board?.updated_at==='string'?result.board.updated_at:null;
       this.onBoardMutation?.({boardId,revision});
-     }catch{/* A cross-tab hint must never affect a signed mutation receipt. */}
+     }catch(error){reportNonFatalError('data.board-mutation-broadcast',error,{context:name});}
     }
     return result;
    });
@@ -995,7 +1053,7 @@ export class DomainApi {
      throw new ApiError('Native transaction receipt verification failed.');
    // Publish only after every server receipt confirms the signed transaction.
    this.invalidateBoardCache(id);
-   try{this.onBoardMutation?.({boardId:id,revision:null});}catch{}
+   try{this.onBoardMutation?.({boardId:id,revision:null});}catch(error){reportNonFatalError('data.native-tx-broadcast',error);}
    return response;
  }
  async commit(boardId,workspaceId,operations){

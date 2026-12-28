@@ -50,6 +50,12 @@ export default [
       "scripts/cp-crm-fe-mod-02a-worker-browser.mjs",
       "frontend/tests/material-sourcing-react-host.test.mjs",
       "frontend/tests/cp-crm-fe-mod-02a-react.test.mjs",
+      "frontend/diagnostics/**/*.js",
+      "frontend/tests/audit-remediation-01.test.mjs",
+      "scripts/build-hosts-if-changed.mjs",
+      "scripts/build-react-runtime-vendor.mjs",
+      "scripts/react-shared-runtime-plugin.mjs",
+      "scripts/minify-css.mjs",
     ],
     languageOptions: {
       ecmaVersion: "latest",

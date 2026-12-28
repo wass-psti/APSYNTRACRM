@@ -139,10 +139,9 @@ test("React GM release presentation follows the existing workflow candidate with
     "utf8",
   );
   assert.match(source, /const gmEligible = workflow\.some\(/);
-  assert.ok(
-    source.includes(
-      '(item: any) => item.code === "transfer" && item.candidate === true',
-    ),
+  assert.match(
+    source,
+    /\(item:\s*(?:any|FrtWorkflowAction)\)\s*=>\s*item\.code === "transfer" && item\.candidate === true/,
   );
   assert.doesNotMatch(source, /gmEligible = \(\) => approvalStage\(\)/);
 });
