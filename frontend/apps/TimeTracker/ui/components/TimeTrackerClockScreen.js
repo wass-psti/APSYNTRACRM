@@ -173,7 +173,7 @@ function ClockForm({ model, screen }) {
       : h("button", { className: "tt-start-button", ...(ojtMode ? { type: "button", "data-action": "tt-ojt-clock" } : { type: "submit", name: "tt-action" }),
         "data-tt-shift": shiftChoice ? "changed" : undefined,
         value: active ? "clock-out" : "clock-in", disabled: Boolean(busy || !writeReady || (!active && !employeeDepartment) || adminLogged) }, label),
-    shiftChoice && h(Fragment, null,
+    shiftChoice && !automaticPending && h(Fragment, null,
       h("small", { className: "tt-clock-hint" }, "Late after " + start + ". Ends 10 hours after the later of this time or clock-in (1-hour break)."),
       h("button", { className: "tt-secondary-button", type: "submit", name: "tt-action", value: "clock-in",
         "data-tt-shift": "regular", disabled: Boolean(busy || !writeReady || !employeeDepartment || adminLogged) }, "Start regular shift"),
