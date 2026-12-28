@@ -1,10 +1,10 @@
 name: CP-PL-PDE-01H-UAT.2A native registry
 on:
   pull_request:
-    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-*.test.mjs','frontend/tests/fixtures/project-leads-registry.*','frontend/tests/fixtures/project-leads-boq-signed.*','frontend/project-leads-host.js','scripts/build-project-leads-react-host.mjs','scripts/cp-pl-pde-registry-browser.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
+    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-*.test.mjs','frontend/tests/fixtures/project-leads-registry.*','frontend/tests/fixtures/project-leads-boq-signed.*','frontend/project-leads-host.js','scripts/build-project-leads-react-host.mjs','scripts/cp-pl-pde-registry-browser.mjs','scripts/cp-global-refresh-02f-project-leads-browser.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
   push:
     branches: [main]
-    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-*.test.mjs','frontend/tests/fixtures/project-leads-registry.*','frontend/tests/fixtures/project-leads-boq-signed.*','frontend/project-leads-host.js','scripts/build-project-leads-react-host.mjs','scripts/cp-pl-pde-registry-browser.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
+    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-*.test.mjs','frontend/tests/fixtures/project-leads-registry.*','frontend/tests/fixtures/project-leads-boq-signed.*','frontend/project-leads-host.js','scripts/build-project-leads-react-host.mjs','scripts/cp-pl-pde-registry-browser.mjs','scripts/cp-global-refresh-02f-project-leads-browser.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -98,6 +98,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build:project-leads-react
       - run: node scripts/cp-pl-pde-registry-browser.mjs
+      - name: Verify bounded quiet registry refresh
+        run: node scripts/cp-global-refresh-02f-project-leads-browser.mjs
   boq-signed-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

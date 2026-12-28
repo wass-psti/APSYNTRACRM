@@ -37,8 +37,9 @@ export function createProjectLeadsHost({enabled=PROJECT_LEADS_ENABLED,lifecycleE
      }
     },select:null,pendingView:null
    }:null;
-   const mounted=mount(container,ProjectLeadsRegistry,{repository,accessRepository,actorUserId:auth.userId,lifecycleEnabled,crmAdminVerified,...(navigation?{navigation}:{})});
-   active={container,auth,api,workspaceId,userId:auth.userId,repository,accessRepository,mounted,crmAdminVerified,navigation,isCurrent};
+   const refreshBridge={run:null};
+   const mounted=mount(container,ProjectLeadsRegistry,{registerRefresh:run=>{refreshBridge.run=run;},repository,accessRepository,actorUserId:auth.userId,lifecycleEnabled,crmAdminVerified,...(navigation?{navigation}:{})});
+   active={container,auth,api,workspaceId,userId:auth.userId,repository,accessRepository,mounted,crmAdminVerified,navigation,isCurrent,refreshBridge};
    return mounted;
   }catch(error){repository.close();accessRepository.close();throw error;}
  }
@@ -47,5 +48,11 @@ export function createProjectLeadsHost({enabled=PROJECT_LEADS_ENABLED,lifecycleE
   if(!active.navigation.select){active.navigation.pendingView=view;return true;}
   return active.navigation.select(view);
  }
- return {sync,dispose,select};
+ async function refreshQuiet(canApply=()=>true){
+  const request=active;
+  const valid=()=>active===request&&request?.isCurrent()&&canApply();
+  if(!valid()||!request.refreshBridge.run)return false;
+  return request.refreshBridge.run(valid);
+ }
+ return {sync,dispose,select,refreshQuiet};
 }

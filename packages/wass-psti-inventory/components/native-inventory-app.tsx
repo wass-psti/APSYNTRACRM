@@ -8,6 +8,7 @@ import {Select} from "@/components/ui/select";
 import {Card} from "@/components/ui/card";
 import {csvCell} from "@/lib/inventory";
 import {inventoryErrorMessage,referencePath,type CompanyFilter,type Item,type ReferenceKind,type ReferenceRecord,type Snapshot,type NativeInventoryRepository,type InventoryMetrics,type StockOverview,type ItemLabel,type PurchaseMetrics} from "@/lib/native-inventory";
+import {mergeVisibleStock} from "@/lib/inventory-quiet-refresh";
 import {IdentifierScanner} from "@/components/identifier-scanner";
 import {ReplenishmentEditor} from "@/components/replenishment-editor";
 import {OperationalDashboard} from "@/components/operational-dashboard";
@@ -21,7 +22,7 @@ type Page=(typeof INVENTORY_VIEWS)[number]["label"];
 export type InventoryNavigation={
   initialView: InventoryView;
   onViewChange?: (view:InventoryView)=>void;
-  register: (navigation:{select:(view:InventoryView)=>boolean}|null)=>void;
+  register: (navigation:{select:(view:InventoryView)=>boolean;refreshQuiet:(canApply:()=>boolean)=>Promise<boolean>}|null)=>void;
 };
 type Editor={kind:"item";record?:Item}|{kind:ReferenceKind;record?:ReferenceRecord};
 const currency=new Intl.NumberFormat("en-PH",{style:"currency",currency:"PHP",maximumFractionDigits:4});
@@ -116,10 +117,6 @@ export function NativeInventoryApp({repository,hostTheme,navigation}:{repository
     if(!fromHost)navigation?.onViewChange?.(next);
     return true;
   }
-  useLayoutEffect(()=>{
-    navigation?.register({select:next=>selectView(next,true)});
-    return()=>navigation?.register(null);
-  });
   useEffect(()=>{
     let active=true;setMetricsError("");
     if(!snapshot){setMetrics(null);return;}
@@ -144,16 +141,18 @@ export function NativeInventoryApp({repository,hostTheme,navigation}:{repository
     return()=>{active=false;};
   },[repository,metrics,snapshot,page]);
   const [overview,setOverview]=useState<StockOverview[]>([]),[overviewError,setOverviewError]=useState("");
+  const overviewLoading=useRef(false);
   useEffect(()=>{
-    let active=true;setOverview([]);setOverviewError("");
+    let active=true;overviewLoading.current=false;setOverview([]);setOverviewError("");
     if(!metrics||!snapshot||page!=="Inventory")return;
+    overviewLoading.current=true;
     async function loadOverview(){
       const result:StockOverview[]=[];const items=snapshot!.items;
       for(let i=0;i<items.length;i+=100){result.push(...await repository.stockOverview(items.slice(i,i+100),company));if(!active)return;}
       if(active)setOverview(result);
     }
-    void loadOverview().catch(e=>{if(active)setOverviewError(inventoryErrorMessage(e));});
-    return()=>{active=false;};
+    void loadOverview().catch(e=>{if(active)setOverviewError(inventoryErrorMessage(e));}).finally(()=>{if(active)overviewLoading.current=false;});
+    return()=>{active=false;overviewLoading.current=false;};
   },[repository,company,snapshot,page,metrics]);
   const stockById=useMemo(()=>{
     const index=new Map<string,StockOverview>();
@@ -203,6 +202,46 @@ export function NativeInventoryApp({repository,hostTheme,navigation}:{repository
   const pageCount=Math.max(1,Math.ceil(filteredRows.length/pageSize));
   const currentPage=Math.min(listPage,pageCount-1);
   const pageRows=useMemo(()=>filteredRows.slice(currentPage*pageSize,(currentPage+1)*pageSize),[filteredRows,currentPage]);
+  const quietBusy=useRef(false),quietRevision=useRef(0);
+  useLayoutEffect(()=>{
+    const revision=++quietRevision.current;
+    function eligible(canApply:()=>boolean){
+      const root=rootRef.current;
+      const tree=root?.getRootNode();
+      const focus=tree instanceof ShadowRoot?tree.activeElement:root?.ownerDocument.activeElement;
+      return !!root?.isConnected&&root.ownerDocument.visibilityState!=="hidden"&&
+        root.ownerDocument.defaultView?.navigator.onLine!==false&&canApply()&&
+        quietRevision.current===revision&&selectedView.current===view&&page==="Inventory"&&
+        !!snapshot&&!!metrics&&!loading&&!overviewLoading.current&&!error&&!locked&&!writing.current&&
+        !editor&&!selected&&!scannerOpen&&!confirmArchive&&
+        ![...editedForms.current].some(form=>form.isConnected)&&
+        !(focus instanceof HTMLElement&&focus.matches("input,textarea,select,[contenteditable=true]"));
+    }
+    async function refreshQuiet(canApply:()=>boolean){
+      if(quietBusy.current||!pageRows.length||!eligible(canApply))return false;
+      const request=generation.current;
+      quietBusy.current=true;
+      try{
+        const latest=await repository.stockOverview(pageRows.map(row=>row.item),company);
+        if(generation.current!==request||!eligible(canApply))return false;
+        const merged=mergeVisibleStock(overview,latest);
+        if(merged===overview)return false;
+        setOverview(merged);
+        return true;
+      }catch(e){
+        if(generation.current!==request||!eligible(canApply))return false;
+        const failure=e as {code?:string;status?:number}|null;
+        if(failure?.status===401||failure?.status===403||failure?.code==="42501"||failure?.code==="28000"){
+          generation.current++;
+          setSnapshot(null);setMetrics(null);setOverview([]);setError(inventoryErrorMessage(e));
+          return false;
+        }
+        throw e;
+      }finally{quietBusy.current=false;}
+    }
+    navigation?.register({select:next=>selectView(next,true),refreshQuiet});
+    return()=>{quietRevision.current++;navigation?.register(null);};
+  });
   const openItemDetails=useCallback((item:Item)=>{setWriteError("");setSelected(item);},[]);
   function directory(kind:ReferenceKind,records:ReferenceRecord[]){
     return <Card key={kind} className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{referenceLabels[kind]} directory</h2><Button disabled={busy||loading} onClick={()=>openEditor({kind})}>New {referenceLabels[kind].toLowerCase()}</Button></div>

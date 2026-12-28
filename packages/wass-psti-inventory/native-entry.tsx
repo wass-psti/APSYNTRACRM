@@ -24,5 +24,5 @@ export function mountInventory(container:HTMLElement,scope:InventoryScope,option
   observer.observe(html,{attributes:true,attributeFilter:["data-aps-monday-theme"]});
   media?.addEventListener("change",render);
   flushSync(render);
-  return {select:(view:InventoryNavigation["initialView"])=>controls?.select(view)??null,dispose:()=>{if(disposed)return;disposed=true;observer.disconnect();media?.removeEventListener("change",render);root.unmount();}};
+  return {refreshQuiet:(canApply:()=>boolean)=>controls?.refreshQuiet(canApply)??Promise.resolve(false),select:(view:InventoryNavigation["initialView"])=>controls?.select(view)??null,dispose:()=>{if(disposed)return;disposed=true;observer.disconnect();media?.removeEventListener("change",render);root.unmount();}};
 }

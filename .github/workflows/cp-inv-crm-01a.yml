@@ -71,7 +71,7 @@ jobs:
         run: node scripts/cp-inv-crm-01b-host-browser.mjs
       - name: Verify loaded-list input latency, exact search and CSV
         working-directory: .
-        run: node scripts/inventory-input-performance-browser.mjs
+        run: INVENTORY_QUIET_REFRESH=1 INVENTORY_PERF_ROWS=500 node scripts/inventory-input-performance-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

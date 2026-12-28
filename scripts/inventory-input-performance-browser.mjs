@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 
-const origin = "http://inv-fixture.test";
+const origin = "https://inv-fixture.test";
 const candidate =
   process.env.INVENTORY_PERF_GENERATED ||
   ".cloudflare-build/APSYNTRACRM/frontend/inventory-generated";
@@ -18,6 +18,9 @@ const layouts = [
   { width: 1440, host: 1068, theme: "dark", compact: false },
   { width: 390, host: 366, theme: "light", compact: true },
   { width: 820, host: 513, theme: "dark", compact: true },
+  ...(process.env.INVENTORY_QUIET_REFRESH==="1"
+    ? [{ width: 390, host: 366, theme: "dark", compact: true }]
+    : []),
 ];
 const launch = {
   headless: true,
@@ -111,6 +114,11 @@ async function measure(layout, legacy) {
         ...extra,
       });
       const calls = (window.calls = []);
+      window.stockCalls=[];
+      window.stockDelta=null;
+      window.allowRefresh=true;
+      window.refreshQuiet=(canApply=true)=>syncInventory.refreshQuiet({userId,workspaceId,canApply:()=>canApply&&window.allowRefresh});
+      window.wrongScope=()=>syncInventory.refreshQuiet({userId:id(12345),workspaceId,canApply:()=>true});
       window.fixtureOk = await syncInventory({
         container: document.querySelector("#host"),
         auth: { isSignedIn: true, userId },
@@ -166,7 +174,11 @@ async function measure(layout, legacy) {
                 openRequisitions: 0,
                 recent: [],
               };
-            if (name === "inventory_stock_overview_v1")
+            if (name === "inventory_stock_overview_v1") {
+              window.stockCalls.push([...a.p_item_ids]);
+              if(window.stockHold)await new Promise(resolve=>window.releaseStock=resolve);
+              if(window.stockFailure)throw Object.assign(Error("Simulated signed stock read failure"),window.stockFailure);
+              const delta=window.stockDelta;
               return {
                 ...signed,
                 companyCode: a.p_company_code,
@@ -175,13 +187,14 @@ async function measure(layout, legacy) {
                   .map((i) => ({
                     item_id: i.id,
                     company_code: i.company_code,
-                    on_hand: "5.000",
-                    available: "5.000",
+                    on_hand: delta===i.id?"6.125":"5.000",
+                    available: delta===i.id?"6.125":"5.000",
                     reserved: "0.000",
                     inbound_in_transit: "0.000",
                     outbound_in_transit: "0.000",
                   })),
               };
+            }
             throw Error("Unexpected RPC " + name);
           },
         },
@@ -335,6 +348,79 @@ async function measure(layout, legacy) {
       before,
       "Typing, filtering, resizing and export must not issue RPCs",
     );
+    if(!legacy && process.env.INVENTORY_QUIET_REFRESH==="1"){
+      await page.setViewportSize({width,height:900});
+      await page.locator("#host").evaluate((node,host)=>node.style.width=host+"px",host);
+      await page.locator(compact?".inventory-mobile-layout":".inventory-table-layout").waitFor();
+      await search.fill("bearing assembly");
+      const nav=page.getByRole("navigation",{name:"Loaded inventory result pages"});
+      await nav.getByRole("button",{name:"Next"}).click();
+      await page.getByText(/Page 2 of/).waitFor();
+      const expected=await resultRows(page, compact);
+      await page.evaluate(()=>{
+        const shadow=document.querySelector("#host").shadowRoot;
+        shadow.activeElement?.blur();
+        const table=shadow.querySelector(".inventory-table-layout,.inventory-mobile-layout");
+        table.scrollLeft=25;
+        window.listNode=table;
+        window.firstRow=table.querySelector("tbody tr,article");
+        window.startScroll=table.scrollLeft;
+        window.stockCalls.length=0;window.calls.length=0;
+        window.domMutations=0;
+        window.observer=new MutationObserver(records=>window.domMutations+=records.length);
+        window.observer.observe(table,{subtree:true,childList:true,characterData:true,attributes:true});
+      });
+      await page.waitForTimeout(100);
+      const unchanged=await page.evaluate(async()=>{
+        for(let i=0;i<20;i++)if(await window.refreshQuiet())throw Error("Unchanged refresh applied");
+        await new Promise(requestAnimationFrame);
+        return {calls:window.calls,stock:window.stockCalls,mutations:window.domMutations,focus:document.querySelector("#host").shadowRoot.activeElement?.tagName,visibility:document.visibilityState,online:navigator.onLine};
+      });
+      assert.deepEqual(unchanged.calls,Array(20).fill("inventory_stock_overview_v1"),JSON.stringify({calls:unchanged.calls.length,stock:unchanged.stock.length,focus:unchanged.focus}));
+      assert.equal(unchanged.stock.every(ids=>ids.length===50&&JSON.stringify(ids)===JSON.stringify(unchanged.stock[0])),true);
+      assert.equal(unchanged.mutations,0);
+      await search.focus();
+      assert.equal(await page.evaluate(()=>window.refreshQuiet()),false);
+      assert.equal(await page.evaluate(()=>window.calls.length),20);
+      await page.evaluate(()=>{
+        document.querySelector("#host").shadowRoot.activeElement?.blur();
+        window.stockDelta=window.stockCalls[0][0];
+      });
+      assert.equal(await page.evaluate(()=>window.refreshQuiet(false)),false);
+      assert.equal(await page.evaluate(()=>window.calls.length),20);
+      assert.equal(await page.evaluate(()=>window.refreshQuiet()),true);
+      await page.getByText(/6\.125 on hand/).filter({visible:true}).waitFor();
+      assert.equal(await page.evaluate(()=>window.calls.length),21);
+      assert.deepEqual(await resultRows(page,compact),expected);
+      assert.equal(await search.inputValue(),"bearing assembly");
+      assert.equal(await page.evaluate(()=>{
+        const table=document.querySelector("#host").shadowRoot.querySelector(".inventory-table-layout,.inventory-mobile-layout");
+        window.observer.disconnect();
+        return table===window.listNode&&table.querySelector("tbody tr,article")===window.firstRow&&table.scrollLeft===window.startScroll;
+      }),true);
+      assert.equal(await page.evaluate(()=>window.wrongScope()),false);
+      // Revocation or route change while the signed response is pending must
+      // discard it, while an eligible transient error must reach shared backoff.
+      await page.evaluate(()=>{window.stockHold=true;window.stockDelta=null;window.pendingStock=window.refreshQuiet();});
+      await page.waitForFunction(()=>typeof window.releaseStock==="function");
+      await page.evaluate(()=>{window.allowRefresh=false;window.releaseStock();window.stockHold=false;});
+      assert.equal(await page.evaluate(()=>window.pendingStock),false);
+      await page.getByText(/6\.125 on hand/).filter({visible:true}).waitFor();
+      await page.evaluate(()=>{window.allowRefresh=true;window.stockFailure={status:503};});
+      assert.equal(await page.evaluate(async()=>{try{await window.refreshQuiet();return false;}catch(e){return e.status===503;}}),true);
+      await page.getByText(/6\.125 on hand/).filter({visible:true}).waitFor();
+      await page.getByRole("button",{name:"New item",exact:true}).click();
+      assert.equal(await page.evaluate(()=>window.refreshQuiet()),false);
+      await page.waitForFunction(()=>!!document.querySelector("#host").shadowRoot.querySelector("dialog[open]"));
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(()=>!document.querySelector("#host").shadowRoot.querySelector("dialog[open]"));
+      await page.evaluate(()=>document.querySelector("#host").shadowRoot.activeElement?.blur());
+      await page.evaluate(()=>{window.stockFailure={status:403,code:"42501"};});
+      assert.equal(await page.evaluate(()=>window.refreshQuiet()),false);
+      await page.getByText("Your current CRM session or workspace is unavailable. Reopen Inventory.").waitFor();
+      assert.equal(await page.locator(".inventory-table-layout,.inventory-mobile-layout").count(),0);
+      console.log("CP_GLOBAL_REFRESH_02F_INVENTORY_PASS",JSON.stringify({layout,width,theme,unchanged:20,changed:1,requests:21,maxIds:50,unchangedMutations:0}));
+    }
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     const receipt = {
