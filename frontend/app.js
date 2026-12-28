@@ -18308,7 +18308,7 @@ case 'native-local-access':{
     }
     const target={moduleId,actorUserId:actorId,userId:String(fd.get('roleMember')||''),role:String(fd.get('roleValue')||'')};
     const planned=roleEditor.planNativeLocalRoleChange(snapshot,target);
-    if(!planned)return;
+    if(!planned){toast('This application role is already assigned. No changes were made.');return;}
     const current=await readSnapshot();
     const fresh=roleEditor.planNativeLocalRoleChange(current,target);
     if(JSON.stringify(planned)!==JSON.stringify(fresh))throw new ApiError('Membership changed since review. Reopen this workspace.',409);
