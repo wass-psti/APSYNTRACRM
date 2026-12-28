@@ -127,13 +127,15 @@ function ClockForm({ model, screen }) {
     if (!requireHomeNote || draft.trim()) setInvalid(false);
   }, [requireHomeNote, draft, noteRule.message]);
   const { busy, clockPending, clockPendingAction, ojtMode, geoPromptVisible, clockStage } = screen;
-  const { expected, canChangeShift, shiftChoice, regularHint } = model;
+  const { expected, canChangeShift, shiftChoice, regularHint, autoClockoutPending, autoClockoutConfirmPending } = model;
+  const automaticPending = autoClockoutPending || autoClockoutConfirmPending;
   const start = expected && formatTimeTrackerAutoClockoutTime(expected);
   const label = busy && ({
     "auto-location": "Getting GPS for automatic clock-out…", "auto-saving": "Completing automatic clock-out…",
     location: "Getting GPS…", saving: "Saving securely…", verifying: "Verifying record…",
   })[clockStage] || (clockOutDue ? "Clock out" : active ? "End session" : shiftChoice ? "Start my " + start + " shift" : "Start session");
   return h("form", { id: "tt-clock-form", ref: formRef },
+    automaticPending ? status("tt-clock-hint", "Automatic clock-out is pending. TimeTracker is obtaining a fresh GPS location and will complete this without a manual action.") :
     clockOutDue ? null : active ? h("div", { className: "tt-active-session-context", "aria-label": "Active attendance details" },
       h("div", null, h("span", null, "⌖ Location"), h("strong", null, active.location === "Offsite (Home)" ? "Offsite · Home" : active.location)),
       h("div", null, h("span", null, "▦ Department"), h("strong", null, active.department)))
@@ -148,7 +150,7 @@ function ClockForm({ model, screen }) {
         h("div", { className: "tt-employee-department", "aria-label": "Assigned employee department" },
           h("span", null, "Department"), h("strong", null, employeeDepartment || "Not assigned"),
           !employeeDepartment && h("small", null, "Ask your TimeTracker administrator to assign your department before clocking in."))),
-    h("label", { htmlFor: "tt-note", className: "tt-note-field", id: "tt-note-wrap", hidden: !(active ? showActiveHomeNote : requireHomeNote), "data-tt-note-kind": noteRuleShown.kind || "" },
+    h("label", { htmlFor: "tt-note", className: "tt-note-field", id: "tt-note-wrap", hidden: automaticPending || !(active ? showActiveHomeNote : requireHomeNote), "data-tt-note-kind": noteRuleShown.kind || "" },
       h("span", { id: "tt-note-label" }, noteRuleShown.label), !active && h("span", { id: "tt-note-requirement" }, requireHomeNote ? " (required)" : " (optional)"),
       h("textarea", { id: "tt-note", required: !active && requireHomeNote, readOnly: Boolean(active),
         ref: noteRef, value: noteValue, "aria-invalid": invalid ? true : undefined,
@@ -161,7 +163,8 @@ function ClockForm({ model, screen }) {
     geoPromptVisible && h("div", { className: "tt-location-readiness " + (model.locationEnabled ? "is-ready" : model.geoWarning ? "needs-action" : "needs-permission"), role: "status", "aria-live": "polite" },
       h("span", { className: "tt-location-indicator", "aria-hidden": true }, model.locationEnabled ? "✓" : "⌖"),
       div("tt-location-content", h("strong", null, model.geoTitle), h("p", null, model.geoDescription))),
-    clockPending ? h(Fragment, null,
+    automaticPending ? null
+      : clockPending ? h(Fragment, null,
       status("tt-clock-hint", (clockPendingAction === "clock-in" ? "Clock-in" : "Clock-out") + " status needs verification. A second attendance write is blocked until a fresh signed read confirms the result."),
       button("Verify session status", ojtMode ? "tt-refresh" : "tt-clock-verify", { className: "tt-start-button", disabled: busy }))
       : clockOutDue ? h(Fragment, null,
@@ -179,22 +182,27 @@ function ClockForm({ model, screen }) {
     canChangeShift && h(Fragment, null,
       button("Change Shift", "tt-change-shift", { className: "tt-secondary-button", disabled: Boolean(busy) }),
       h("small", { className: "tt-clock-hint" }, "For today only. Pick a later start time. Saving the change requires GPS.")),
-    adminLogged && !clockOutDue && h("p", { className: "tt-write-restriction", role: "status", "data-tt-admin-logged": "" },
+    adminLogged && !clockOutDue && !automaticPending && h("p", { className: "tt-write-restriction", role: "status", "data-tt-admin-logged": "" },
       "HR or a System Admin already recorded your attendance for today (", formatTimeTrackerAutoClockoutTime(adminLogged.clockIn),
       adminLogged.clockOut ? " – " + formatTimeTrackerAutoClockoutTime(adminLogged.clockOut) : "", "). Ask them to correct that log if it needs changes."),
     !writeReady && status("tt-write-restriction", "Live writes remain disabled until server-side offsite work-note, dedicated-board authorization and audit logging are accepted."));
 }
 
 function ClockConsole({ model, screen }) {
-  const { active, clockOutDue, selfClockOut } = model;
+  const { active, clockOutDue, selfClockOut, autoClockoutPending, autoClockoutConfirmPending } = model;
+  const automaticPending = autoClockoutPending || autoClockoutConfirmPending;
   return h("section", { className: "tt-clock-card tt-attendance-console" + (active ? " tt-compact-active" : ""), "aria-label": "Attendance clock form" },
     screen.success && h("div", { className: "tt-clock-confirmed", role: "status", "aria-live": "polite" },
       h("span", { className: "tt-clock-confirmed-icon", "aria-hidden": true }, "✓"),
       h("div", null, h("strong", null, /^clock out/i.test(screen.success) || screen.success.startsWith("Attendance closed on the server.") ? "Successfully clocked out" : "Successfully clocked in"), h("p", null, screen.success))),
     screen.clockCorrectionNotice && status("tt-clock-sync-status", screen.clockCorrectionNotice),
     div("tt-console-kicker", h("span", { className: "tt-console-kicker-mark", "aria-hidden": true }), " ATTENDANCE CONTROL"),
-    !active && div("tt-clock-card-head", h("h4", null, clockOutDue ? clockOutDue.title : "Ready to start")),
-    h("p", { className: "tt-console-description", role: clockOutDue ? "status" : undefined }, clockOutDue ? clockOutDue.description : active ? (selfClockOut ? TT_SELF_CLOCK_OUT_NOTE : "End the current signed attendance session using a fresh GPS fix.") : "GPS is requested when you change shift, start or end a session."),
+    !active && div("tt-clock-card-head", h("h4", null, automaticPending ? "Automatic clock-out pending" : clockOutDue ? clockOutDue.title : "Ready to start")),
+    h("p", { className: "tt-console-description", role: clockOutDue || automaticPending ? "status" : undefined },
+      automaticPending ? (autoClockoutPending ?
+        "The scheduled automatic clock-out is pending. A fresh GPS fix will complete it without a manual action." :
+        "The previous automatic clock-out is awaiting GPS confirmation. TimeTracker will complete it automatically.") :
+      clockOutDue ? clockOutDue.description : active ? (selfClockOut ? TT_SELF_CLOCK_OUT_NOTE : "End the current signed attendance session using a fresh GPS fix.") : "GPS is requested when you change shift, start or end a session."),
     h(ClockForm, { key: (screen.identityKey || "") + ":" + (active?.id || "idle"), model, screen }));
 }
 
