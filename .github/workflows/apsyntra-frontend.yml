@@ -18,6 +18,7 @@ on:
       - "scripts/run-release-browser-checks.mjs"
       - "scripts/cp-oi-react-01a-worker-browser.mjs"
       - "scripts/native-application-command-center-browser.mjs"
+      - "scripts/native-application-inline-command-center-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
       - ".prettierignore"
       - "eslint.config.js"
@@ -266,6 +267,7 @@ on:
       - "scripts/run-release-browser-checks.mjs"
       - "scripts/cp-oi-react-01a-worker-browser.mjs"
       - "scripts/native-application-command-center-browser.mjs"
+      - "scripts/native-application-inline-command-center-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
   workflow_dispatch:
 jobs:
@@ -561,6 +563,7 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" COMMAND_CENTER_SCREENSHOTS=/tmp/role-command-center node scripts/native-application-command-center-browser.mjs
+          CHROME_BIN="$BROWSER" COMMAND_CENTER_SCREENSHOTS=/tmp/role-command-center node scripts/native-application-inline-command-center-browser.mjs
 
       - name: Retain synthetic command center visual evidence
         if: always()

@@ -37,7 +37,7 @@ import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-2
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
-import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
+import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2-directory-footer-01';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView,employeeEvaluationRecordHref,parseEmployeeEvaluationRecordHash} from './employee-evaluation-route.js';
 import {retiredApplicationForRoute} from './retired-applications.js';
@@ -2021,6 +2021,142 @@ function placeApplicationRoleTabs(main,nav,content){
  else if(nav.parentElement!==main||nav.nextElementSibling!==content)content.before(nav);
  nav.dataset.placement=inTopbar?'topbar':'content';
 }
+// Only the active, signed application page may load or change its own assignments.
+let nativeRolePage=null;
+function syncNativeRoleConfigurationPage(rolePanel,moduleId,active){
+ const host=rolePanel.querySelector(':scope > .application-role-settings-grid');
+ if(!host)return;
+ const actorId=state.context?.user_id,workspaceId=state.context?.workspace_id;
+ const roles=currentNativeLocalRoleModule()===moduleId;
+ const access=state.adminVerified===true&&hasSeparatedNativeAccess(moduleId);
+ const domain=moduleId==='tool-traceability'&&state.toolTraceabilityRoleAvailable===true;
+ const key=JSON.stringify([workspaceId,actorId,moduleId,roles,access,domain]);
+ if(active!=='roles'){
+  if(nativeRolePage?.host===host){nativeRolePage.dispose?.();nativeRolePage=null;host.replaceChildren();}
+  return;
+ }
+ if(nativeRolePage?.host===host&&nativeRolePage.key===key)return;
+ nativeRolePage?.dispose?.();
+ const page={host,key,dispose:null};
+ nativeRolePage=page;
+ host.textContent='Loading application configuration…';
+ const isCurrent=()=>nativeRolePage===page&&host.isConnected&&!rolePanel.hidden&&
+  state.applicationRoleTab==='roles'&&state.context?.user_id===actorId&&state.context?.workspace_id===workspaceId&&
+  currentNativeRoleTabModule()===moduleId;
+ const assertScope=async(mode)=>{
+  if(!isCurrent()||currentNativeRoleTabModule()!==moduleId||!state.adminVerified||(mode==='roles'&&currentNativeLocalRoleModule()!==moduleId))
+   throw new ApiError('Application configuration context changed.',403);
+  const actor=await auth.getVerifiedUser(),ctx=await db.context();
+  if(!isCurrent()||actor?.id!==actorId||ctx.user_id!==actorId||ctx.workspace_id!==workspaceId||
+     !(await roleConfig.adminVerified())||!isCurrent())
+   throw new ApiError('Application configuration context changed.',403);
+ };
+ const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
+ const start=async()=>{
+  const unified=await import('./native-application-role-access-workspace.js?v=cp-role-inline-center-01');
+  if(!isCurrent())return;
+  let editors;
+  const getEditors=()=>editors??=Promise.all([
+   import('./native-application-role-editor.js?v=cp-role-inline-center-01'),
+   import('./native-application-access-editor.js?v=cp-role-inline-center-01')
+  ]);
+  const project=async snapshot=>{
+   const [roleEditor,accessEditor]=await getEditors();
+   return {roleMarkup:roles?roleEditor.renderNativeLocalRoleEditor(snapshot,moduleId,actorId):null,
+    accessMarkup:access?accessEditor.renderLocalApplicationAccess(snapshot,moduleId,actorId):null,snapshot};
+  };
+  page.dispose=unified.mountNativeRoleAccessPage(host,{
+   label:nativeRoleApplicationLabel(moduleId),roles,access,domain,isCurrent,project,
+   load:async()=>{
+    if(!roles&&!access)return {roleMarkup:null,accessMarkup:null};
+    await assertScope(roles?'roles':'access');
+    const snapshot=await readSnapshot();
+    await assertScope(roles?'roles':'access');
+    return project(snapshot);
+   },
+   save:async(mode,fd,snapshot)=>{
+    if(state.userRoleBusy)throw new ApiError('Another application assignment is in progress.',409);
+    if((mode==='roles'&&!roles)||(mode==='access'&&!access))throw new ApiError('Configuration unavailable.',403);
+    state.userRoleBusy=true;
+    try{
+     await assertScope(mode);
+     const [roleEditor,accessEditor]=await getEditors();
+     if(mode==='access'){
+     const access=String(fd.get('accessValue')||'');
+     if(!['grant','revoke'].includes(access))throw new ApiError('Choose an application access change.',400);
+     const target={moduleId,actorUserId:actorId,userId:String(fd.get('accessMember')||''),enabled:access==='grant'};
+     const planned=accessEditor.planLocalApplicationAccess(snapshot,target);
+      const current=await readSnapshot();
+      const fresh=accessEditor.planLocalApplicationAccess(current,target);
+      if(JSON.stringify(planned)!==JSON.stringify(fresh))
+       throw new ApiError('Application assignment changed since review. Refresh this configuration page.',409);
+      await assertScope();
+      if(!planned)return {snapshot:current,message:'Application access is already in the requested state.'};
+      const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
+      await assertScope(mode);
+      let persisted;
+      try{
+       await writer.writeNativeApplicationRoleAssignment(userRoleManager,{
+        workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
+        expectedUpdatedAt:planned.expectedUpdatedAt,expectedRevision:planned.expectedRevision,
+        expectedProjectUserId:planned.expectedProjectUserId,snapshot:current,operation:'access'
+       });
+       persisted=await readSnapshot();
+       if(!writer.nativeApplicationRoleAssignmentPersisted(persisted,{
+        userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
+        clientManaged:planned.clientManaged,expectedRevision:planned.expectedRevision===undefined?undefined:planned.expectedRevision+1,
+        expectedProjectUserId:planned.expectedProjectUserId
+       }))throw new ApiError('Application access write could not be verified. Refresh to review.',409);
+       await assertScope();
+      }catch(error){
+       if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
+       throw error;
+      }
+      return {snapshot:persisted,message:'Application access saved and verified.'};
+
+     }
+    const target={moduleId,actorUserId:actorId,userId:String(fd.get('roleMember')||''),role:String(fd.get('roleValue')||'')};
+    const planned=roleEditor.planNativeLocalRoleChange(snapshot,target);
+    if(!planned)return {snapshot,message:'This application role is already assigned. No changes were made.'};
+    const current=await readSnapshot();
+    const fresh=roleEditor.planNativeLocalRoleChange(current,target);
+    if(JSON.stringify(planned)!==JSON.stringify(fresh))throw new ApiError('Membership changed since review. Refresh this configuration page.',409);
+    await assertScope();
+    const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
+    await assertScope(mode);
+    let persisted;
+    try{
+     await writer.writeNativeApplicationRoleAssignment(userRoleManager,{
+      workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
+      expectedUpdatedAt:planned.expectedUpdatedAt,snapshot:current,operation:'role'
+     });
+     persisted=await readSnapshot();
+     const row=persisted.moduleAssignments.find(r=>r.userId===planned.userId&&r.moduleId===moduleId);
+     const before=current.moduleAssignments.find(r=>r.userId===planned.userId&&r.moduleId===moduleId);
+     if(row?.role!==planned.role||row.enabled!==planned.enabled||
+      (moduleId==='fueltrans'&&current.fueltransSeparatedAvailable===true&&
+       (row.status!==before.status||row.rawEnabled!==before.rawEnabled||row.clientManaged!==before.clientManaged)))
+      throw new ApiError('Role write outcome unverified. Refresh to review.',409);
+     await assertScope();
+    }catch(error){
+     if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
+     throw error;
+    }
+    return {snapshot:persisted,message:'Application role verified; access unchanged.'};
+
+    }finally{state.userRoleBusy=false;}
+   },
+   mountDomain:target=>{
+    const dashboard=root.querySelector('#tool-traceability-native-host .tool-traceability');
+    let dispose;
+    if(isCurrent()&&dashboard?.dataset.roleConfigurationAvailable==='true')
+     dashboard.dispatchEvent(new CustomEvent('ttr-role-configuration-inline',{detail:{target,isCurrent,registerDispose:fn=>{dispose=fn;}}}));
+    return ()=>dispose?.();
+   }
+  });
+ };
+ start().catch(err=>{if(isCurrent())host.textContent=errorMessage(err);});
+}
 function syncApplicationRoleTabs(shellElement){
  const main=shellElement?.querySelector('.main');
  const content=main?.querySelector(':scope > .main-content');
@@ -2029,6 +2165,7 @@ function syncApplicationRoleTabs(shellElement){
  let nav=main.querySelector('[data-application-role-tabs]');
  let rolePanel=main.querySelector(':scope > [data-application-role-panel="roles"]');
  if(!moduleId){
+  nativeRolePage?.dispose?.();nativeRolePage=null;
   nav?.remove();
   rolePanel?.remove();
   content.hidden=false;
@@ -2068,57 +2205,9 @@ function syncApplicationRoleTabs(shellElement){
   rolePanel.tabIndex=0;
   const settingsGrid=document.createElement('div');
   settingsGrid.className='application-role-settings-grid';
-  const roleCard=document.createElement('section');
-  roleCard.className='application-role-setting-card application-role-setting-card--roles';
-  roleCard.setAttribute('aria-labelledby','application-role-card-title-'+moduleId);
-  const roleCardHeader=document.createElement('div');
-  roleCardHeader.className='application-role-setting-card__header';
-  const heading=document.createElement('h2');
-  heading.id='application-role-card-title-'+moduleId;
-  heading.textContent='Role Configuration';
-  const roleCardTag=document.createElement('span');
-  roleCardTag.className='application-role-setting-card__tag';
-  roleCardTag.textContent='Application roles';
-  roleCardHeader.append(heading,roleCardTag);
-  const description=document.createElement('p');
-  description.textContent='Assign and maintain operational roles within '+label+'. Role changes do not grant or revoke entry to this application.';
-  const launch=document.createElement('button');
-  launch.type='button';
-  launch.className='secondary application-role-setting-card__action';
-  launch.textContent='Manage application roles';
-  launch.setAttribute('aria-haspopup','dialog');
-  if(moduleId==='tool-traceability'){
-   launch.dataset.action='tool-traceability-role-open';
-   launch.addEventListener('click',()=>{
-    if(rolePanel.hidden||main.dataset.applicationRoleModule!=='tool-traceability')return;
-    const dashboard=root.querySelector('#tool-traceability-native-host .tool-traceability');
-    if(dashboard?.dataset.roleConfigurationAvailable==='true')
-     dashboard.dispatchEvent(new Event('ttr-role-configuration-open',{bubbles:true}));
-   });
-  }else{
-   launch.dataset.action='native-local-roles';
-   launch.dataset.moduleId=moduleId;
-  }
-  const symbol=document.createElement('span');
-  symbol.className='application-role-symbol';
-  symbol.innerHTML=sidebarIcon('roles');
-  roleCardHeader.prepend(symbol);
-  roleCard.append(roleCardHeader,description);
-  if(moduleId==='tool-traceability'||currentNativeLocalRoleModule()===moduleId)roleCard.append(launch);
-  else {
-   description.textContent='Configure entry to this application. Existing operational roles and domain memberships remain unchanged.';
-   roleCardTag.textContent='Access management';
-  }
-  settingsGrid.append(roleCard);
   rolePanel.append(settingsGrid);
   content.after(rolePanel);
  }
-
- const toolRoleLaunch=rolePanel.querySelector('[data-action="tool-traceability-role-open"]');
- if(toolRoleLaunch)toolRoleLaunch.hidden=state.toolTraceabilityRoleAvailable!==true;
- // Application entry management is integrated into the unified Role & Access dialog.
- // Keep the existing access writer and planner; do not expose a second launcher.
- rolePanel.querySelector('[data-application-access-section]')?.remove();
  placeApplicationRoleTabs(main,nav,content);
  const label=nativeRoleApplicationLabel(moduleId);
  if(!content.id||content.id.startsWith('application-role-application-'))
@@ -2152,6 +2241,7 @@ function syncApplicationRoleTabs(shellElement){
  rolePanel.hidden=active!=='roles';
  main.dataset.applicationRoleModule=moduleId;
  main.dataset.applicationRoleTab=active;
+ syncNativeRoleConfigurationPage(rolePanel,moduleId,active);
 }
 // The React scene is optional: never delay or replace the signed dashboard.
 let overviewSceneHost=null,disposeOverviewScene=null,overviewSceneStyles=null;
@@ -18182,160 +18272,17 @@ case 'user-role-grant-system-admin':
  }
 case 'native-local-access':{
    const moduleId=currentNativeRoleTabModule();
-   if(!state.adminVerified||!moduleId||moduleId!==button.dataset.moduleId||
-      state.applicationRoleTab!=='roles'||state.userRoleBusy)break;
-   const roleDialog=button.closest('.aps-native-local-role-editor');
-   const canSwitchDialog=()=>!roleDialog||(
-    modal?.contains(roleDialog)&&modal.querySelector('button[type="submit"]:not([disabled])')
-   );
-   if(!canSwitchDialog())break;
-   const workspaceId=state.context.workspace_id,actorId=state.context.user_id;
-   const assertScope=async()=>{
-    const actor=await auth.getVerifiedUser(),ctx=await db.context();
-    if(!state.adminVerified||actor?.id!==actorId||ctx.user_id!==actorId||ctx.workspace_id!==workspaceId||
-       currentNativeRoleTabModule()!==moduleId||state.applicationRoleTab!=='roles'||!(await roleConfig.adminVerified()))
-      throw new ApiError('Application access configuration context changed.',403);
-   };
-   const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
-   await assertScope();
-   const editor=await import('./native-application-access-editor.js?v=cp-crm-app-access-03c');
-   const snapshot=await readSnapshot();
-   await assertScope();
-   if(!canSwitchDialog())break;
-   openModal(nativeRoleApplicationLabel(moduleId)+' — Access Configuration',editor.renderLocalApplicationAccess(snapshot,moduleId,actorId),async fd=>{
-    await assertScope();
-    if(state.userRoleBusy)throw new ApiError('Another application assignment is in progress.',409);
-    const access=String(fd.get('access')||'');
-    if(!['grant','revoke'].includes(access))throw new ApiError('Choose an application access change.',400);
-    const target={moduleId,actorUserId:actorId,userId:String(fd.get('member')||''),enabled:access==='grant'};
-    const planned=editor.planLocalApplicationAccess(snapshot,target);
-    state.userRoleBusy=true;
-    try{
-     const current=await readSnapshot();
-     const fresh=editor.planLocalApplicationAccess(current,target);
-     if(JSON.stringify(planned)!==JSON.stringify(fresh))
-      throw new ApiError('Application assignment changed since review. Reopen Access Configuration.',409);
-     await assertScope();
-     if(!planned){toast('Application access is already in the requested state.');return;}
-     const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
-     try{
-      await writer.writeNativeApplicationRoleAssignment(userRoleManager,{
-       workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
-       expectedUpdatedAt:planned.expectedUpdatedAt,expectedRevision:planned.expectedRevision,
-       expectedProjectUserId:planned.expectedProjectUserId,snapshot:current,operation:'access'
-      });
-      const persisted=await readSnapshot();
-      if(!writer.nativeApplicationRoleAssignmentPersisted(persisted,{
-       userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
-       clientManaged:planned.clientManaged,expectedRevision:planned.expectedRevision===undefined?undefined:planned.expectedRevision+1,
-       expectedProjectUserId:planned.expectedProjectUserId
-      }))throw new ApiError('Application access write could not be verified. Reopen to refresh.',409);
-      await assertScope();
-     }catch(error){
-      if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
-      throw error;
-     }
-     toast('Application access saved and verified.');
-    }finally{state.userRoleBusy=false;}
-   },{submitLabel:'Apply access change',successMessage:'',disableOnConflict:true,recoveryLabel:'Close and reopen Access Configuration',
-    returnFocus:()=>root.querySelector('[data-application-access-section] [data-action="native-local-access"]')});
+   if(!state.adminVerified||!moduleId||moduleId!==button.dataset.moduleId||state.userRoleBusy)break;
+   state.applicationRoleTab='roles';
+   render();
+   root.querySelector('[data-role-access-tab="access"]')?.click();
    break;
  }
-
  case 'native-local-roles':{
    const moduleId=currentNativeLocalRoleModule();
    if(!moduleId||moduleId!==button.dataset.moduleId||state.userRoleBusy)break;
-   const workspaceId=state.context.workspace_id,actorId=state.context.user_id;
-   const assertScope=async()=>{
-    const actor=await auth.getVerifiedUser(),ctx=await db.context();
-    if(actor?.id!==actorId||ctx.user_id!==actorId||ctx.workspace_id!==workspaceId||
-       currentNativeLocalRoleModule()!==moduleId||!(await roleConfig.adminVerified()))
-      throw new ApiError('Application role configuration context changed.',403);
-   };
-   const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
-   await assertScope();
-   const [roleEditor,accessEditor,unified]=await Promise.all([
-    import('./native-application-role-editor.js?v=cp-role-unified-02'),
-    import('./native-application-access-editor.js?v=cp-role-unified-02'),
-    import('./native-application-role-access-workspace.js?v=cp-role-unified-02')
-   ]);
-   const snapshot=await readSnapshot();
-   await assertScope();
-   const label=ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1];
-   if(!label)throw new ApiError('Unknown application role configuration.',400);
-   const body=unified.renderUnifiedNativeRoleAccessWorkspace({
-    roleMarkup:roleEditor.renderNativeLocalRoleEditor(snapshot,moduleId,actorId),
-    accessMarkup:accessEditor.renderLocalApplicationAccess(snapshot,moduleId,actorId)
-   });
-   openModal(label+' — Role & Access Configuration',body,async fd=>{
-    await assertScope();
-    const mode=modal?.dataset.roleAccessMode||'roles';
-    if(mode==='access'){
-     if(state.userRoleBusy)throw new ApiError('Another application assignment is in progress.',409);
-     const access=String(fd.get('accessValue')||'');
-     if(!['grant','revoke'].includes(access))throw new ApiError('Choose an application access change.',400);
-     const target={moduleId,actorUserId:actorId,userId:String(fd.get('accessMember')||''),enabled:access==='grant'};
-     const planned=accessEditor.planLocalApplicationAccess(snapshot,target);
-     state.userRoleBusy=true;
-     try{
-      const current=await readSnapshot();
-      const fresh=accessEditor.planLocalApplicationAccess(current,target);
-      if(JSON.stringify(planned)!==JSON.stringify(fresh))
-       throw new ApiError('Application assignment changed since review. Reopen this workspace.',409);
-      await assertScope();
-      if(!planned){toast('Application access is already in the requested state.');return;}
-      const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
-      try{
-       await writer.writeNativeApplicationRoleAssignment(userRoleManager,{
-        workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
-        expectedUpdatedAt:planned.expectedUpdatedAt,expectedRevision:planned.expectedRevision,
-        expectedProjectUserId:planned.expectedProjectUserId,snapshot:current,operation:'access'
-       });
-       const persisted=await readSnapshot();
-       if(!writer.nativeApplicationRoleAssignmentPersisted(persisted,{
-        userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
-        clientManaged:planned.clientManaged,expectedRevision:planned.expectedRevision===undefined?undefined:planned.expectedRevision+1,
-        expectedProjectUserId:planned.expectedProjectUserId
-       }))throw new ApiError('Application access write could not be verified. Reopen to refresh.',409);
-       await assertScope();
-      }catch(error){
-       if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
-       throw error;
-      }
-      toast('Application access saved and verified.');
-     }finally{state.userRoleBusy=false;}
-     return;
-    }
-    const target={moduleId,actorUserId:actorId,userId:String(fd.get('roleMember')||''),role:String(fd.get('roleValue')||'')};
-    const planned=roleEditor.planNativeLocalRoleChange(snapshot,target);
-    if(!planned){toast('This application role is already assigned. No changes were made.');return;}
-    const current=await readSnapshot();
-    const fresh=roleEditor.planNativeLocalRoleChange(current,target);
-    if(JSON.stringify(planned)!==JSON.stringify(fresh))throw new ApiError('Membership changed since review. Reopen this workspace.',409);
-    await assertScope();
-    const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
-    state.userRoleBusy=true;
-    try{
-     await writer.writeNativeApplicationRoleAssignment(userRoleManager,{
-      workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
-      expectedUpdatedAt:planned.expectedUpdatedAt,snapshot:current,operation:'role'
-     });
-     const persisted=await readSnapshot();
-     const row=persisted.moduleAssignments.find(r=>r.userId===planned.userId&&r.moduleId===moduleId);
-     const before=current.moduleAssignments.find(r=>r.userId===planned.userId&&r.moduleId===moduleId);
-     if(row?.role!==planned.role||row.enabled!==planned.enabled||
-      (moduleId==='fueltrans'&&current.fueltransSeparatedAvailable===true&&
-       (row.status!==before.status||row.rawEnabled!==before.rawEnabled||row.clientManaged!==before.clientManaged)))
-      throw new ApiError('Role write outcome unverified. Reopen and refresh.',409);
-     await assertScope();
-    }catch(error){
-     if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
-     throw error;
-    }finally{state.userRoleBusy=false;}
-    toast('Application role verified; access unchanged.');
-   },{submitLabel:'Save application role',successMessage:'',disableOnConflict:true,recoveryLabel:'Close and reopen role & access configuration'});
-   const view=modal;
-   unified.installUnifiedNativeRoleAccessTabs(view);
+   state.applicationRoleTab='roles';
+   render();
    break;
  }
 

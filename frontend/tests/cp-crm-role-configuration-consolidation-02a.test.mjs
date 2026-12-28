@@ -36,7 +36,7 @@ test('application-specific Role Configuration tabs remain mapped and unchanged',
  assert.ok(APPLICATION_ROLE_TAB_MODULES.some(row=>row.moduleId==='fund-released-tracker'));
  assert.match(app,/function syncApplicationRoleTabs/);
  assert.match(app,/data-application-role-tab/);
- assert.match(app,/launch\.dataset\.action='native-local-roles'/);
+ assert.match(app,/syncNativeRoleConfigurationPage\(rolePanel,moduleId,active\)/);
  assert.doesNotMatch(app,/accessLaunch\.dataset\.action='native-local-access'/);
  assert.match(app,/case 'native-local-roles'/);
  assert.match(app,/case 'native-local-access'/);
