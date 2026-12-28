@@ -32,13 +32,17 @@ function pendingSnapshot(){
    pendingAt:'2026-11-20T10:31:00.000Z'},
   records:[{id:recordId,status:'Active',automatic:false}]};
 }
-function harness({capture,complete,snapshot,ttView='clock'}={}){
+function harness({capture,complete,confirm, snapshot,ttView='clock',legacyConfirm=false}={}){
  const state={view:'board',tab:'attendance',ttView,boardId:board,
   context:{user_id:user,workspace_id:workspace},
-  ttAttendance:pendingSnapshot(),ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,
+  ttAttendance:legacyConfirm?{
+   ...pendingSnapshot(),active:null,
+   access:{email:'asenagan@watchdogautomation.com.ph'},
+   clockOutConfirm:{enabled:true,pending:{recordId,clockInAt:'2026-11-20T00:00:00.000Z',clockOutAt:scheduled}}
+  }:pendingSnapshot(),ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,
   ttBusy:false,ttClockPending:null,ttGeoPromptVisible:false,ttGeoPermission:'unknown',
   ttGeoMessage:'',ttClockStage:'idle',ttError:'',ttSuccess:''};
- let captures=0,completions=0,reads=0,renders=0,captureOptions=null;
+ let captures=0,completions=0,confirmations=0,reads=0,renders=0,captureOptions=null;
  const captureGps=async(_geo,options)=>{
   captures++;captureOptions=options;
   if(capture)return capture(_geo,options);
@@ -49,6 +53,8 @@ function harness({capture,complete,snapshot,ttView='clock'}={}){
   async completeAutomaticClockOut(...args){completions++;return complete?
    complete(...args):{mode:'COMMITTED',scheduledClockOutAt:scheduled,
     gpsCapturedAt:geo.capturedAt,recordId};},
+  async confirmClockOut(...args){confirmations++;return confirm?
+   confirm(...args):{mode:'COMMITTED',confirmedAt:geo.capturedAt,clockOutAt:scheduled,recordId};},
   async snapshot(...args){reads++;return snapshot?snapshot(...args):{
    status:'VERIFIED_READ',active:null,
    records:[{id:recordId,status:'Completed',automatic:true,clockOut:scheduled}]
@@ -61,7 +67,7 @@ function harness({capture,complete,snapshot,ttView='clock'}={}){
   formatTimeTrackerAutoClockoutTime:value=>value===scheduled?'06:30 PM':'06:45 PM',
   errorMessage:error=>String(error?.message||error)
  });
- return {state,run,counters:()=>({captures,completions,reads,renders,captureOptions})};
+ return {state,run,counters:()=>({captures,completions,confirmations,reads,renders,captureOptions})};
 }
 
 test('TimeTracker module entry invokes automatic completion only for a persisted PENDING_GPS session',()=>{
@@ -224,4 +230,21 @@ test('only the three designated accounts defer automatic clock-out for fresh for
  assert.match(allowlistedMigration,/IF v_clock_out_at IS NOT NULL AND v_status<>''PENDING_GPS'' THEN/);
  assert.match(allowlistedMigration,/CREATE TRIGGER tt_auto_clockout_account_allowlist_guard/);
  assert.match(allowlistedMigration,/NOT private\.tt_auto_clockout_account_allowed\(employee_id\)/);
+});
+
+test('designated account automatically confirms an already-closed legacy session on TimeTracker entry',async()=>{
+ const sim=harness({legacyConfirm:true,snapshot:()=>({
+  status:'VERIFIED_READ',active:null,
+  clockOutConfirm:{enabled:true,pending:null},
+  records:[{id:recordId,status:'Completed',automatic:true,clockOut:scheduled}]
+ })});
+ await sim.run();
+ assert.equal(sim.counters().captures,1);
+ assert.equal(sim.counters().confirmations,1);
+ assert.equal(sim.counters().completions,0);
+ assert.equal(sim.counters().reads,1);
+ assert.equal(sim.state.ttAttendance.clockOutConfirm.pending,null);
+ assert.match(sim.state.ttSuccess,/Automatic clock-out confirmed/);
+ assert.equal(sim.state.ttError,'');
+ assert.equal(sim.state.ttGeoPromptVisible,false);
 });
