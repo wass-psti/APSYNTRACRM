@@ -11158,7 +11158,7 @@ function renderBootstrapFailure(error){
  const description=startupFailureDescription(error,startupRecoveryStage);
  const diagnostic=startupFailureDiagnostic(error,startupRecoveryStage);
  console.error('[APSYNTRA] Startup recovery diagnostic:',diagnostic);
- const diagnosticMarkup='<details class="startup-recovery-diagnostic"><summary>Technical details</summary><code>'+diagnostic.replace(/[&<>\"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[char]))+'</code></details>';
+ const diagnosticMarkup='<details class="startup-recovery-diagnostic"><summary>Technical details</summary><code>'+diagnostic.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))+'</code></details>';
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
