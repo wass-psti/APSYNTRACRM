@@ -6,12 +6,14 @@ on:
       - 'frontend/apps/DailyDepartmentActivity/**'
       - 'frontend/tests/dda-native-*.test.mjs'
       - 'scripts/dda-native-screen-browser.mjs'
+      - 'scripts/dda-bounded-refresh-browser.mjs'
       - '.github/workflows/cp-dda-fe-03a-native-domain.yml'
   pull_request:
     paths:
       - 'frontend/apps/DailyDepartmentActivity/**'
       - 'frontend/tests/dda-native-*.test.mjs'
       - 'scripts/dda-native-screen-browser.mjs'
+      - 'scripts/dda-bounded-refresh-browser.mjs'
       - '.github/workflows/cp-dda-fe-03a-native-domain.yml'
   workflow_dispatch:
 permissions:
@@ -42,6 +44,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: node scripts/dda-native-screen-browser.mjs
+      - run: node scripts/dda-bounded-refresh-browser.mjs
 
 # Cancel superseded pull request runs; pushes to main are never cancelled.
 concurrency:

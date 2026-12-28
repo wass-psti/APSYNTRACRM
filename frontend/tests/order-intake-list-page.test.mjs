@@ -292,7 +292,8 @@ test('platform reconciliation only refreshes active quiet server pages and prese
  const {INVENTORY_SECTION}=await import('../inventory-host.js');
  const {PROJECT_LEADS_SECTION}=await import('../project-leads-host.js');
  const {TOOL_TRACEABILITY_SECTION}=await import('../tool-traceability-route.js');
- const ctx={INVENTORY_SECTION,PROJECT_LEADS_SECTION,TOOL_TRACEABILITY_SECTION,view:'order-intake',sensitive:true,orderIntakeRoute:{section:'all-orders',filters:{}},
+ const {DDA_ROUTE_SECTION}=await import('../dda-release.js');
+ const ctx={INVENTORY_SECTION,PROJECT_LEADS_SECTION,TOOL_TRACEABILITY_SECTION,DDA_ROUTE_SECTION,view:'order-intake',sensitive:true,orderIntakeRoute:{section:'all-orders',filters:{}},
   canPageOrderIntake,orderIntakeScope:()=>workspaceId,
   orderIntakeTable:{page:1,selected:new Set([active[0].id])},isCurrent:()=>true,
   platformSyncEditInProgress:()=>editing,changedBoards:false,roleChanged:false,renderBackground:()=>render++,

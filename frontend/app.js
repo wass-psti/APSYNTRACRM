@@ -44,7 +44,7 @@ import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATIO
 import {retiredApplicationForRoute} from './retired-applications.js';
 import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP,toolTraceabilityRecordHref,parseToolTraceabilityRecordHash} from './tool-traceability-route.js';
-import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a';
+import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a-cp-global-refresh-02g-worktracer';
 import {parseWorkTracerView,workTracerHref} from './worktracer-route.js';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
 import {createLinkedExpenseRefresh} from './order-intake-expense-refresh.js';
@@ -115,7 +115,7 @@ import {createSidebarResize} from './sidebar-resize.js';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -6092,15 +6092,21 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  }
  // Native registries refresh their current bounded projections in place.
  // Board broadcasts are not evidence of a change in either native domain.
- if(view===INVENTORY_SECTION||view===PROJECT_LEADS_SECTION||view===TOOL_TRACEABILITY_SECTION){
+ if(view===INVENTORY_SECTION||view===PROJECT_LEADS_SECTION||view===TOOL_TRACEABILITY_SECTION||view===DDA_ROUTE_SECTION){
   const canApply=()=>isCurrent()&&!platformSyncEditInProgress()&&!state.workspaceTransitionPending;
   if(!canApply())return false;
+  // Respect an explicit signed revocation even when the WorkTracer capacity
+  // guard has suspended domain reads. Reuse the existing route denial flow.
+  if(view===DDA_ROUTE_SECTION&&normalizeAuxiliaryApplicationAccess(state.context?.auxiliary_application_access)?.[DDA_ROUTE_SECTION]===false){
+   syncDda();await onRoute();return false;
+  }
   // Preserve the existing shell's independent catalog and authorization updates.
   if(changedBoards||roleChanged||roleRecheck)renderBackground();
   if(!canApply())return false;
   if(sensitive){
    const host=view===INVENTORY_SECTION?syncInventory:
-    view===PROJECT_LEADS_SECTION?syncProjectLeads:syncToolTraceability;
+    view===PROJECT_LEADS_SECTION?syncProjectLeads:
+    view===TOOL_TRACEABILITY_SECTION?syncToolTraceability:syncDda;
    await host.refreshQuiet({userId,workspaceId,canApply});
   }
   // An inactive registry intentionally skips its local read; the verified

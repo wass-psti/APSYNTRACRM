@@ -46,6 +46,19 @@ export function createActivityController({repository, workspaceId, userId, draft
   let busy = false;
   let disposed = false;
   let requiresReload = false;
+  let quietPending=false,quietBlocked=false,quietDigest=null,operationRevision=0;
+  const clearQuiet=()=>{quietBlocked=false;quietDigest=null;};
+  function sameValue(a,b) {
+    if(a===b)return true;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameValue(a[k],b[k]));
+  }
+  const presentation=value=>({
+    workspaceId:value.workspaceId,revision:value.revision,directory:value.directory,categories:value.categories,records:value.records,
+    taskManagementEnabled:value.taskManagementEnabled,multiTaskOwnersEnabled:value.multiTaskOwnersEnabled,
+    organizationalReferenceReady:value.organizationalReferenceReady
+  });
 
   function checkActive() {
     if (disposed) throw new Error('DDA controller disposed');
@@ -55,6 +68,7 @@ export function createActivityController({repository, workspaceId, userId, draft
     checkActive();
     if (busy) throw new Error('DDA operation already in progress');
     busy = true;
+    operationRevision++;
     try { return await work(); }
     finally { busy = false; }
   }
@@ -75,7 +89,7 @@ export function createActivityController({repository, workspaceId, userId, draft
       checkActive();
       if (snapshot && next.revision < snapshot.revision) throw new Error('Stale DDA snapshot');
       snapshot = next;
-      requiresReload = false;
+      requiresReload = false;clearQuiet();
       return structuredClone(snapshot);
     });
   }
@@ -94,7 +108,7 @@ export function createActivityController({repository, workspaceId, userId, draft
       requiresReload = true;
       throw error;
     }
-    snapshot = next;
+    snapshot = next;clearQuiet();
     let draftWarning = next.draftWarning || null;
     if (draftScope && draftStorage && !repository.managesDraftRecovery) {
       try { clearActivityDraft(draftStorage, draftScope); }
@@ -148,8 +162,37 @@ export function createActivityController({repository, workspaceId, userId, draft
     });
   }
 
+  async function refreshQuiet(canApply=()=>true,onResult=value=>value) {
+    if(disposed||busy||quietPending||quietBlocked||requiresReload||!snapshot||typeof repository.readQuiet!=='function'||!canApply())return null;
+    const previous=snapshot,operation=operationRevision;
+    const current=()=>!disposed&&!busy&&!requiresReload&&operation===operationRevision&&snapshot===previous&&canApply();
+    quietPending=true;
+    try{
+      const receipt=await repository.readQuiet(workspaceId,previous.revision,quietDigest);
+      if(!current()||!receipt)return null;
+      if(receipt.state==='manual'){
+        quietBlocked=true;
+        return onResult({state:'manual'});
+      }
+      if(receipt.state==='unchanged')return null;
+      const next=validateSnapshot(receipt.snapshot,workspaceId);
+      if(next.revision<previous.revision)throw Error('Stale DDA refresh snapshot');
+      quietDigest=receipt.directoryDigest;
+      if(sameValue(presentation(previous),presentation(next)))return null;
+      snapshot=next;
+      return onResult({state:'changed',snapshot:structuredClone(next)});
+    }catch(error){
+      if(!current())return null;
+      if([401,403].includes(error?.status)||['42501','28000'].includes(error?.code)){
+        snapshot=null;quietBlocked=true;requiresReload=true;
+        return onResult({state:'denied'});
+      }
+      throw error;
+    }finally{quietPending=false;}
+  }
+
   return {
-    load, save, remove, saveCategory:saveActivityCategory,saveDepartment:changeDepartment,savePerson:changePerson,
+    refreshQuiet,load, save, remove, saveCategory:saveActivityCategory,saveDepartment:changeDepartment,savePerson:changePerson,
     getSnapshot:() => structuredClone(current()),
     getRecords:filters => structuredClone(filterActivities(current().records, filters, current().directory.departments)),
     get busy() { return busy; },

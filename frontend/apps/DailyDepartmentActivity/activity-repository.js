@@ -22,9 +22,9 @@ export function createActivityRepository({auth,api,workspaceId,storage,loadOrgan
   function checkSession() {
     if(!auth.isSignedIn||auth.userId!==userId)throw new Error('DDA session changed');
   }
-  async function rpc(name,args) {
+  async function rpc(name,args,options) {
     checkSession();
-    const result=await api.rpc(name,args);
+    const result=await api.rpc(name,args,options);
     checkSession();
     return result;
   }
@@ -73,6 +73,14 @@ export function createActivityRepository({auth,api,workspaceId,storage,loadOrgan
     return {snapshot:result,recovery:{outcome:accepted?'committed':'rejected',scope:draftScope??null,
       record:command.record,action:command.action,reason:rejected?result.rejectionReason:null,warning}};
   }
+  let organizationReference=null;
+  function decorate(snapshot,reference){
+    if(!loadOrganization||!Array.isArray(snapshot.directory.unassigned))return snapshot;
+    const scope={actorId:userId,workspaceId,idKey:'id'};
+    return {...snapshot,organizationalReferenceReady:!!reference,directory:{...snapshot.directory,
+      people:decorateOrganizationalPeople(snapshot.directory.people,reference,scope),
+      unassigned:decorateOrganizationalPeople(snapshot.directory.unassigned,reference,scope)}};
+  }
   async function withOrganization(snapshot){
     // Only the existing management projection contains unassigned personnel.
     // Never add people or alter reporting department IDs on an activity.
@@ -80,10 +88,13 @@ export function createActivityRepository({auth,api,workspaceId,storage,loadOrgan
     let reference=null;
     try{reference=await loadOrganization();}catch{/* optional signed reference */}
     checkSession();
-    const scope={actorId:userId,workspaceId,idKey:'id'};
-    return {...snapshot,organizationalReferenceReady:!!reference,directory:{...snapshot.directory,
-      people:decorateOrganizationalPeople(snapshot.directory.people,reference,scope),
-      unassigned:decorateOrganizationalPeople(snapshot.directory.unassigned,reference,scope)}};
+    organizationReference=reference;
+    return decorate(snapshot,reference);
+  }
+  // This path is read-only. Foreground load() deliberately settles journals;
+  // scheduled refresh must not dispatch or clean up any pending command.
+  function journalFree(){
+    try{return journalEntries().length===0;}catch{return false;}
   }
   return {
     managesDraftRecovery:true,
@@ -99,6 +110,33 @@ export function createActivityRepository({auth,api,workspaceId,storage,loadOrgan
       }
       if(!snapshot)snapshot=validateSnapshot(await rpc('dda_snapshot_v1',{p_workspace_id:workspaceId}),workspaceId);
       return {...await withOrganization(snapshot),recoveries};
+    },
+    async readQuiet(id,revision,directoryDigest) {
+      checkSession();
+      if(id!==workspaceId||!journalFree())return null;
+      const receipt=await rpc('dda_refresh_v1',{p_workspace_id:workspaceId,p_known_revision:revision,p_known_directory_digest:directoryDigest},{requestKind:'read'});
+      if(!journalFree())return null;
+      if(!receipt||receipt.contract!=='dda-refresh-v1'||receipt.workspaceId!==workspaceId||receipt.actorId!==userId||
+         !Number.isSafeInteger(receipt.revision)||receipt.revision<0||!['unchanged','changed','manual'].includes(receipt.state))
+        throw Error('Invalid DDA refresh response');
+      if(receipt.state==='manual'){
+        if(Object.hasOwn(receipt,'snapshot')||!['directory-capacity','task-capacity','history-capacity','record-capacity','payload-capacity'].includes(receipt.reason))
+          throw Error('Invalid DDA refresh capacity receipt');
+        return {state:'manual'};
+      }
+      if(typeof receipt.directoryDigest!=='string'||!/^[0-9a-f]{64}$/.test(receipt.directoryDigest))throw Error('Invalid DDA refresh directory digest');
+      if(receipt.state==='unchanged'){
+        if(Object.hasOwn(receipt,'snapshot')||receipt.revision!==revision||receipt.directoryDigest!==directoryDigest)
+          throw Error('Invalid DDA unchanged receipt');
+        return {state:'unchanged',directoryDigest:receipt.directoryDigest};
+      }
+      const snapshot=validateSnapshot(receipt.snapshot,workspaceId);
+      if(snapshot.revision!==receipt.revision||snapshot.records.length>50||
+         new TextEncoder().encode(JSON.stringify(receipt.snapshot)).length>262144)
+        throw Error('Invalid DDA bounded snapshot');
+      // Reuse only the existing verified organizational reference. This does
+      // not fetch Teams or fabricate organizational labels for new people.
+      return {state:'changed',directoryDigest:receipt.directoryDigest,snapshot:decorate(snapshot,organizationReference)};
     },
     async mutate(command,{draftScope=null}={}) {
       checkSession();

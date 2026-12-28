@@ -8,9 +8,9 @@ const end=app.indexOf(" if(view==='foundation'&&sensitive)await refreshFoundatio
 assert.ok(start>=0&&end>start);
 const routeBranch=app.slice(start,end);
 
-function fixture({view='inventory',sensitive=true,changedBoards=false,roleChanged=false,roleRecheck=false}={}){
- const state={workspaceTransitionPending:false};
- let current=true,blocked=false,renders=0;
+function fixture({view='inventory',sensitive=true,changedBoards=false,roleChanged=false,roleRecheck=false,auxiliaryAccess=true}={}){
+ const state={workspaceTransitionPending:false,context:{auxiliary_application_access:{'daily-department-activity':auxiliaryAccess}}};
+ let current=true,blocked=false,renders=0,disposed=0,reroutes=0;
  const reads=[];
  let read=async()=>true;
  const host=name=>({refreshQuiet:async args=>{
@@ -21,20 +21,20 @@ function fixture({view='inventory',sensitive=true,changedBoards=false,roleChange
  }});
  const run=new Function('env',`return (async()=>{
   const {view,sensitive,changedBoards,roleChanged,roleRecheck,state,isCurrent,
-  platformSyncEditInProgress,renderBackground,syncInventory,syncProjectLeads,syncToolTraceability}=env;
-  const INVENTORY_SECTION='inventory',PROJECT_LEADS_SECTION='project-leads',TOOL_TRACEABILITY_SECTION='tool-traceability';
+  platformSyncEditInProgress,renderBackground,syncInventory,syncProjectLeads,syncToolTraceability,syncDda,normalizeAuxiliaryApplicationAccess,onRoute}=env;
+  const INVENTORY_SECTION='inventory',PROJECT_LEADS_SECTION='project-leads',TOOL_TRACEABILITY_SECTION='tool-traceability',DDA_ROUTE_SECTION='daily-department-activity';
   const userId='actor',workspaceId='workspace';
   ${routeBranch}
   return 'other route';
  })()`);
- return {reads,state,renders:()=>renders,setRead:fn=>{read=fn;},
+ return {reads,state,renders:()=>renders,disposed:()=>disposed,reroutes:()=>reroutes,setRead:fn=>{read=fn;},
   setCurrent:value=>{current=value;},setBlocked:value=>{blocked=value;},
   run:()=>run({view,sensitive,changedBoards,roleChanged,roleRecheck,state,
    isCurrent:()=>current,platformSyncEditInProgress:()=>blocked,
-   renderBackground:()=>{renders++;},syncInventory:host('inventory'),syncProjectLeads:host('project-leads'),syncToolTraceability:host('tool-traceability')})};
+   renderBackground:()=>{renders++;},syncInventory:host('inventory'),syncProjectLeads:host('project-leads'),syncToolTraceability:host('tool-traceability'),syncDda:Object.assign(()=>{disposed++;},host('daily-department-activity')),normalizeAuxiliaryApplicationAccess:x=>x,onRoute:async()=>{reroutes++;}})};
 }
 
-for(const view of ['inventory','project-leads','tool-traceability']){
+for(const view of ['inventory','project-leads','tool-traceability','daily-department-activity']){
  test(view+' uses only its mounted quiet registry on authoritative refresh',async()=>{
   const f=fixture({view});f.setRead(async({canApply})=>{assert.equal(canApply(),true);return false;});
   for(let i=0;i<20;i++)assert.equal(await f.run(),true);
@@ -64,4 +64,9 @@ for(const view of ['inventory','project-leads','tool-traceability']){
 }
 test('unrelated routes do not invoke any registry',async()=>{
  const f=fixture({view:'board'});assert.equal(await f.run(),'other route');assert.equal(f.reads.length,0);
+});
+
+test('explicit WorkTracer revocation uses existing route denial, even when reads would be suspended',async()=>{
+ const f=fixture({view:'daily-department-activity',auxiliaryAccess:false});
+ assert.equal(await f.run(),false);assert.equal(f.disposed(),1);assert.equal(f.reroutes(),1);assert.equal(f.reads.length,0);
 });
