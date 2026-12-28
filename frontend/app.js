@@ -18283,19 +18283,64 @@ case 'native-local-access':{
    };
    const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
    await assertScope();
-   const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01');
+   const [roleEditor,accessEditor,unified]=await Promise.all([
+    import('./native-application-role-editor.js?v=cp-role-unified-02'),
+    import('./native-application-access-editor.js?v=cp-role-unified-02'),
+    import('./native-application-role-access-workspace.js?v=cp-role-unified-02')
+   ]);
    const snapshot=await readSnapshot();
    await assertScope();
    const label=ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1];
    if(!label)throw new ApiError('Unknown application role configuration.',400);
-   openModal(label+' — Role Configuration',editor.renderNativeLocalRoleEditor(snapshot,moduleId,actorId),async fd=>{
+   const body=unified.renderUnifiedNativeRoleAccessWorkspace({
+    roleMarkup:roleEditor.renderNativeLocalRoleEditor(snapshot,moduleId,actorId),
+    accessMarkup:accessEditor.renderLocalApplicationAccess(snapshot,moduleId,actorId)
+   });
+   openModal(label+' — Role & Access Configuration',body,async fd=>{
     await assertScope();
-    const target={moduleId,actorUserId:actorId,userId:String(fd.get('member')||''),role:String(fd.get('role')||'')};
-    const planned=editor.planNativeLocalRoleChange(snapshot,target);
+    const mode=modal?.dataset.roleAccessMode||'roles';
+    if(mode==='access'){
+     if(state.userRoleBusy)throw new ApiError('Another application assignment is in progress.',409);
+     const access=String(fd.get('accessValue')||'');
+     if(!['grant','revoke'].includes(access))throw new ApiError('Choose an application access change.',400);
+     const target={moduleId,actorUserId:actorId,userId:String(fd.get('accessMember')||''),enabled:access==='grant'};
+     const planned=accessEditor.planLocalApplicationAccess(snapshot,target);
+     state.userRoleBusy=true;
+     try{
+      const current=await readSnapshot();
+      const fresh=accessEditor.planLocalApplicationAccess(current,target);
+      if(JSON.stringify(planned)!==JSON.stringify(fresh))
+       throw new ApiError('Application assignment changed since review. Reopen this workspace.',409);
+      await assertScope();
+      if(!planned){toast('Application access is already in the requested state.');return;}
+      const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
+      try{
+       await writer.writeNativeApplicationRoleAssignment(userRoleManager,{
+        workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
+        expectedUpdatedAt:planned.expectedUpdatedAt,expectedRevision:planned.expectedRevision,
+        expectedProjectUserId:planned.expectedProjectUserId,snapshot:current,operation:'access'
+       });
+       const persisted=await readSnapshot();
+       if(!writer.nativeApplicationRoleAssignmentPersisted(persisted,{
+        userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
+        clientManaged:planned.clientManaged,expectedRevision:planned.expectedRevision===undefined?undefined:planned.expectedRevision+1,
+        expectedProjectUserId:planned.expectedProjectUserId
+       }))throw new ApiError('Application access write could not be verified. Reopen to refresh.',409);
+       await assertScope();
+      }catch(error){
+       if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
+       throw error;
+      }
+      toast('Application access saved and verified.');
+     }finally{state.userRoleBusy=false;}
+     return;
+    }
+    const target={moduleId,actorUserId:actorId,userId:String(fd.get('roleMember')||''),role:String(fd.get('roleValue')||'')};
+    const planned=roleEditor.planNativeLocalRoleChange(snapshot,target);
     if(!planned)return;
     const current=await readSnapshot();
-    const fresh=editor.planNativeLocalRoleChange(current,target);
-    if(JSON.stringify(planned)!==JSON.stringify(fresh))throw new ApiError('Membership changed since review. Reopen the editor.',409);
+    const fresh=roleEditor.planNativeLocalRoleChange(current,target);
+    if(JSON.stringify(planned)!==JSON.stringify(fresh))throw new ApiError('Membership changed since review. Reopen this workspace.',409);
     await assertScope();
     const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
     state.userRoleBusy=true;
@@ -18316,15 +18361,12 @@ case 'native-local-access':{
      if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
      throw error;
     }finally{state.userRoleBusy=false;}
-   },{submitLabel:'Save application role',successMessage:'Application role verified; access unchanged.',disableOnConflict:true,recoveryLabel:'Close and reopen role configuration'});
-   // openModal mounts under document.body; the shell's click delegation cannot see this button.
-   modal.querySelector('.aps-native-local-role-editor [data-action="native-local-access"]')?.addEventListener('click',event=>{
-    event.preventDefault();
-    event.stopPropagation();
-    Promise.resolve(action('native-local-access',event.currentTarget)).catch(notice);
-   });
+   },{submitLabel:'Save application role',successMessage:'',disableOnConflict:true,recoveryLabel:'Close and reopen role & access configuration'});
+   const view=modal;
+   unified.installUnifiedNativeRoleAccessTabs(view);
    break;
  }
+
  case 'role-tab':{
    if(!state.adminVerified)return;
    const tab=button.dataset.tab;
