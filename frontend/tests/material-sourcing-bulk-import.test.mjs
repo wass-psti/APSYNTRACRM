@@ -52,7 +52,7 @@ test('interrupted creation resumes same receipt without repeating the first writ
  await assert.rejects(executeMaterialImport({...f.options,review,approvedDigest}),/lost response/);
  const key=importRecoveryKey(userId,workspaceId),marker=readMaterialImportRecovery(f.storage,key);
  assert.equal(marker.rows.length,2);assert.equal(f.writes.length,1);
- assert.doesNotMatch(f.storage.getItem(key),/BATCH-A|Synthetic brand|100.5/);
+ assert.doesNotMatch(f.storage.getItem(key),/BATCH-A|Synthetic brand|100\.5/);
  review=reviewMaterialImport(source,f.detail,workspaceId);
  assert.equal(review[0].state,'skipped');
  assert.equal(await importReviewDigest(review,webcrypto),approvedDigest);
