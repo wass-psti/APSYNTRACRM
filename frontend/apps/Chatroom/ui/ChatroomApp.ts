@@ -70,8 +70,6 @@ import {
   setChatroomArchived,
   changeChatroomGroupMember,
   addChatroomGroupMembers,
-  markChatroomDelivered,
-  markChatroomRead,
   openChatroomDirect,
   sendChatroomMessage,
   type ChatroomConversation,
@@ -79,6 +77,10 @@ import {
   type ChatroomRealtimePort,
 } from "./messaging-service.ts";
 import { MediaComposer, MediaContent } from "./media-ui.ts";
+import {
+  createChatroomForegroundGate,
+  createChatroomReceiptCoordinator,
+} from "./foreground-refresh.ts";
 import { sendChatroomMedia, discardChatroomMedia } from "./media-service.ts";
 import type { MediaDraft } from "./media-contract.ts";
 import type { MentionOccurrence, UnreadMention } from "./mention-contract.ts";
@@ -884,6 +886,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     replyToMessageId: string | null;
   } | null>(null);
   const threadGeneration = useRef(0);
+  const receiptCoordinator = useMemo(createChatroomReceiptCoordinator, []);
   const reactionSync = useReactionSync(
     api,
     workspaceId,
@@ -1298,27 +1301,34 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       return;
     }
 
-    const refreshVisibleChatroom = () => {
-      if (!isDocumentVisible()) {
-        return;
-      }
-
-      void refreshConversations(false, "all");
-      if (selectedConversationRef.current) {
-        setMessageReload((current) => current + 1);
-      }
+    const gate = createChatroomForegroundGate({
+      visible: isDocumentVisible,
+      online: () => window.navigator.onLine !== false,
+      refresh: () => {
+        void refreshConversations(false, "all");
+        if (selectedConversationRef.current) {
+          setMessageReload((current) => current + 1);
+        }
+      },
+    });
+    const refreshVisibleChatroom = () => gate.wake();
+    const visibilityChanged = () => {
+      if (isDocumentVisible()) gate.wake();
+      else gate.pause();
     };
-
+    const offline = () => gate.pause();
     const interval = window.setInterval(refreshVisibleChatroom, 30000);
     window.addEventListener("focus", refreshVisibleChatroom);
     window.addEventListener("online", refreshVisibleChatroom);
-    document.addEventListener("visibilitychange", refreshVisibleChatroom);
+    window.addEventListener("offline", offline);
+    document.addEventListener("visibilitychange", visibilityChanged);
 
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", refreshVisibleChatroom);
       window.removeEventListener("online", refreshVisibleChatroom);
-      document.removeEventListener("visibilitychange", refreshVisibleChatroom);
+      window.removeEventListener("offline", offline);
+      document.removeEventListener("visibilitychange", visibilityChanged);
     };
   }, [api, workspaceId, refreshConversations]);
 
@@ -1381,23 +1391,17 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
 
         const latestMessage = page.messages[page.messages.length - 1];
         if (latestMessage) {
-          await markChatroomDelivered(
+          const acknowledged = await receiptCoordinator.acknowledge({
             api,
             workspaceId,
-            selectedConversationId,
-            latestMessage.sequence,
-          ).catch(() => undefined);
-
-          if (isCurrent() && isDocumentVisible()) {
-            await markChatroomRead(
-              api,
-              workspaceId,
-              selectedConversationId,
-              latestMessage.sequence,
-            ).catch(() => undefined);
-          }
-
-          if (isCurrent()) void refreshConversations();
+            userId,
+            conversationId: selectedConversationId,
+            generation,
+            sequence: latestMessage.sequence,
+            visible: isDocumentVisible,
+            isCurrent,
+          });
+          if (isCurrent() && acknowledged) void refreshConversations();
         }
       })
       .catch((error) => {
@@ -1418,6 +1422,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     workspaceId,
     selectedConversationId,
     messageReload,
+    userId,
+    receiptCoordinator,
     refreshConversations,
     reactionSync.reconcile,
     pollSync.reconcile,
