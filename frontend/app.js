@@ -38,7 +38,7 @@ import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-2
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
-import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02';
+import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02-cp-global-refresh-02g';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2-directory-footer-01';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView,employeeEvaluationRecordHref,parseEmployeeEvaluationRecordHash} from './employee-evaluation-route.js';
 import {retiredApplicationForRoute} from './retired-applications.js';
@@ -6092,14 +6092,15 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  }
  // Native registries refresh their current bounded projections in place.
  // Board broadcasts are not evidence of a change in either native domain.
- if(view===INVENTORY_SECTION||view===PROJECT_LEADS_SECTION){
+ if(view===INVENTORY_SECTION||view===PROJECT_LEADS_SECTION||view===TOOL_TRACEABILITY_SECTION){
   const canApply=()=>isCurrent()&&!platformSyncEditInProgress()&&!state.workspaceTransitionPending;
   if(!canApply())return false;
   // Preserve the existing shell's independent catalog and authorization updates.
   if(changedBoards||roleChanged||roleRecheck)renderBackground();
   if(!canApply())return false;
   if(sensitive){
-   const host=view===INVENTORY_SECTION?syncInventory:syncProjectLeads;
+   const host=view===INVENTORY_SECTION?syncInventory:
+    view===PROJECT_LEADS_SECTION?syncProjectLeads:syncToolTraceability;
    await host.refreshQuiet({userId,workspaceId,canApply});
   }
   // An inactive registry intentionally skips its local read; the verified

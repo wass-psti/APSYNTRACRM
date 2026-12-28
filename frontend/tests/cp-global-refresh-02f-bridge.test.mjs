@@ -21,8 +21,8 @@ function fixture({view='inventory',sensitive=true,changedBoards=false,roleChange
  }});
  const run=new Function('env',`return (async()=>{
   const {view,sensitive,changedBoards,roleChanged,roleRecheck,state,isCurrent,
-  platformSyncEditInProgress,renderBackground,syncInventory,syncProjectLeads}=env;
-  const INVENTORY_SECTION='inventory',PROJECT_LEADS_SECTION='project-leads';
+  platformSyncEditInProgress,renderBackground,syncInventory,syncProjectLeads,syncToolTraceability}=env;
+  const INVENTORY_SECTION='inventory',PROJECT_LEADS_SECTION='project-leads',TOOL_TRACEABILITY_SECTION='tool-traceability';
   const userId='actor',workspaceId='workspace';
   ${routeBranch}
   return 'other route';
@@ -31,10 +31,10 @@ function fixture({view='inventory',sensitive=true,changedBoards=false,roleChange
   setCurrent:value=>{current=value;},setBlocked:value=>{blocked=value;},
   run:()=>run({view,sensitive,changedBoards,roleChanged,roleRecheck,state,
    isCurrent:()=>current,platformSyncEditInProgress:()=>blocked,
-   renderBackground:()=>{renders++;},syncInventory:host('inventory'),syncProjectLeads:host('project-leads')})};
+   renderBackground:()=>{renders++;},syncInventory:host('inventory'),syncProjectLeads:host('project-leads'),syncToolTraceability:host('tool-traceability')})};
 }
 
-for(const view of ['inventory','project-leads']){
+for(const view of ['inventory','project-leads','tool-traceability']){
  test(view+' uses only its mounted quiet registry on authoritative refresh',async()=>{
   const f=fixture({view});f.setRead(async({canApply})=>{assert.equal(canApply(),true);return false;});
   for(let i=0;i<20;i++)assert.equal(await f.run(),true);
@@ -62,6 +62,6 @@ for(const view of ['inventory','project-leads']){
   assert.equal(f.renders(),0);
  });
 }
-test('unrelated routes do not invoke either registry',async()=>{
+test('unrelated routes do not invoke any registry',async()=>{
  const f=fixture({view:'board'});assert.equal(await f.run(),'other route');assert.equal(f.reads.length,0);
 });

@@ -7,6 +7,7 @@ import { createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
+import { createToolTraceabilityRepository } from '../frontend/apps/ToolTraceability/repository.js';
 import { WORK_MANAGEMENT_BOARD_IDS } from '../frontend/workspace-application-ownership.js';
 const boardId=WORK_MANAGEMENT_BOARD_IDS.tools;
 import { WORK_MANAGEMENT_WORKSPACE_ID as workspaceId } from '../frontend/workspace-identity.js';
@@ -117,6 +118,81 @@ async function rpc(session, name, data, expected=200) {
   return result;
 }
 
+// Keep these tests within the existing loopback-only GoTrue/PostgREST replay.
+const quietProjectionKeys=['tools','requests','myRequests','personnel'];
+const quietRpcNames=[
+  'tool_traceability_role_policy_get_v1',
+  'tool_traceability_list_tools','tool_traceability_list_requests',
+  'tool_traceability_list_my_requests_v1','tool_traceability_personnel_list_v2',
+];
+async function operationalFingerprint() {
+  const tables=[
+    'public.tool_traceability_memberships','public.tool_traceability_tools','public.tool_traceability_requests',
+    'public.tool_traceability_request_tools','public.tool_traceability_personnel_v2',
+    'public.tool_traceability_updates','public.tool_traceability_attachments','public.tool_traceability_activity',
+    'public.tool_traceability_reference_counters','private.tool_traceability_role_policy03a',
+  ];
+  const result={};
+  for(const table of tables){
+    const {rows}=await db.query(
+      "select count(*)::integer as count,md5(coalesce(string_agg(to_jsonb(record_row)::text,'|' order by to_jsonb(record_row)::text),'')) as digest from "+table+" as record_row where workspace_id=$1",
+      [workspaceId],
+    );
+    result[table]=rows[0];
+  }
+  return result;
+}
+function signedQuietRepository(session,userId) {
+  const calls=[];
+  const storage={getItem:()=>null,setItem(){throw Error('Unexpected quiet pending-marker write');},removeItem(){throw Error('Unexpected quiet pending-marker removal');}};
+  const repo=createToolTraceabilityRepository({
+    auth:{isSignedIn:true,userId},workspaceId,storage,
+    api:{async rpc(name,args,options){
+      calls.push({name,args,options});
+      const response=await session.context.request.post(api+'/rest/v1/rpc/'+name,{headers:session.headers,data:args});
+      const result=await response.json();
+      if(!response.ok())throw Object.assign(Error(String(result?.message||'Signed RPC rejected')),{status:response.status(),code:result?.code});
+      return result;
+    }},
+  });
+  return {repo,calls};
+}
+async function verifySignedQuiet(session,user,role) {
+  const {repo,calls}=signedQuietRepository(session,user.id);
+  const before=await operationalFingerprint();
+  const baseline=await repo.load();
+  const access=await repo.access(); // Existing membership; verify the actual foreground role/policy.
+  assert.equal(access.role,role);
+  assert.equal(access.rolePolicy?.role,role);
+  for(const group of ['sections','actions','actionLimits']){
+    assert.ok(Object.keys(access.rolePolicy[group]).length>0);
+    assert.ok(Object.values(access.rolePolicy[group]).every(value=>typeof value==='boolean'));
+  }
+  assert.deepEqual(Object.keys(access.rolePolicy.actionLimits).sort(),Object.keys(access.rolePolicy.actions).sort());
+  calls.length=0;
+  const result=await repo.readQuiet(baseline,access.rolePolicy);
+  assert.deepEqual(result?.snapshot,Object.fromEntries(quietProjectionKeys.map(key=>[key,baseline[key]])));
+  assert.deepEqual(result.policy,access.rolePolicy);
+  assert.deepEqual(calls.map(call=>call.name),quietRpcNames);
+  assert.deepEqual(calls.map(call=>call.args.p_limit??null),[null,200,200,50,null]);
+  assert.equal(calls[0].args.p_role,null);
+  assert.ok(calls.every(call=>call.args.p_workspace_id===workspaceId&&call.args.p_cursor==null&&call.options.requestKind!=='mutation'));
+  assert.equal(repo.pendingSubmission(),null);
+  assert.deepEqual(await operationalFingerprint(),before,'Signed quiet phase changed operational records');
+  console.log('TOOL_TRACEABILITY_SIGNED_QUIET_PASS '+JSON.stringify({role,finiteReads:calls.length,matchingProjections:quietProjectionKeys.length,counts:Object.fromEntries(quietProjectionKeys.map(key=>[key,result.snapshot[key].length])),exactPolicy:true,unchangedOperationalTables:Object.keys(before).length}));
+  return {snapshot:baseline,policy:access.rolePolicy};
+}
+async function verifyDeniedQuiet(session,user,baseline) {
+  const {repo,calls}=signedQuietRepository(session,user.id);
+  const before=await operationalFingerprint();
+  await assert.rejects(repo.readQuiet(baseline.snapshot,baseline.policy),error=>error.status===403&&error.code==='42501');
+  assert.deepEqual(calls.map(call=>call.name),[quietRpcNames[0]]);
+  assert.equal(calls[0].args.p_role,null);
+  assert.equal(repo.pendingSubmission(),null);
+  assert.deepEqual(await operationalFingerprint(),before,'Denied background read must not provision membership or modify records');
+  console.log('TOOL_TRACEABILITY_DENIED_QUIET_PASS '+JSON.stringify({reads:1,noProvision:true,unchangedOperationalTables:Object.keys(before).length}));
+}
+
 const home='#/tool-traceability';
 const legacy=(scope,id)=>`#/boards/${boardId}/native/tools/${id}/${scope}`;
 const record=(scope,id)=>`${home}/record/${scope}/${id}`;
@@ -224,6 +300,8 @@ try{
     await expectRecord(readOnly.page,record(scope,id),title,'VIEWER native cold '+scope);
   }
   console.log('PASS: existing Viewer can open both native saved records');
+  const signedQuietBaseline=await verifySignedQuiet(regular,user,'USER');
+  await verifySignedQuiet(readOnly,viewer,'VIEWER');
 
   const noMembership=await signIn(boardOnly);
   assert.equal(await access(noMembership,boardId),true);
@@ -245,6 +323,8 @@ try{
     await noLegacy(noAccess.page);
   }
   console.log('PASS: Board-only and unassigned accounts cannot open either record');
+  await verifyDeniedQuiet(noMembership,boardOnly,signedQuietBaseline);
+  await verifyDeniedQuiet(noAccess,neither,signedQuietBaseline);
   await coldOpen(regular.page,'#/boards/'+standaloneId+'/items');
   await regular.page.waitForFunction(()=>globalThis.toolLegacyEntryCalls.length>0);
   assert.deepEqual(await regular.page.evaluate(()=>globalThis.toolLegacyEntryCalls),[{boardId:standaloneId,tab:'items'}]);

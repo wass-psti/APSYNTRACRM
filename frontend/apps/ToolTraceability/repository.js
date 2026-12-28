@@ -1,3 +1,4 @@
+import {QUIET_LIMITS,quietSnapshotFits,completeQuietPage,validateSelfPolicy} from './quiet-refresh.js?v=cp-global-refresh-02g';
 // Existing signed native RPCs; reservation migration 20261129124430 is applied.
 const PREFIX = 'tool_traceability_';
 
@@ -189,6 +190,27 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId, stora
         uncertain.mayHaveCommitted = true;
         throw uncertain;
       } finally { submitting = false; }
+    },
+    // Never call bootstrap or ordinary load here: both can mutate recovery state.
+    async readQuiet(snapshot, previousPolicy, canApply = () => true) {
+      const valid=()=>canApply()&&!submitting&&!pendingId();
+      if(!valid()||!previousPolicy||!quietSnapshotFits(snapshot))return null;
+      const policy=validateSelfPolicy(await call('role_policy_get_v1',{p_role:null}),previousPolicy);
+      if(!valid())return null;
+      if(policy.role!==previousPolicy.role)return {roleChanged:true};
+      const next={};
+      for(const [key,name] of [['tools','list_tools'],['requests','list_requests'],['myRequests','list_my_requests_v1'],['personnel','personnel_list_v2']]){
+        if(!valid())return null;
+        const limit=QUIET_LIMITS[key];
+        const args=key==='personnel'?{p_include_inactive:false}:{p_limit:limit,p_cursor:null};
+        let page;
+        try{page=await call(name,args);}catch(error){if(key==='personnel'&&error?.code==='54000')return {capacityExceeded:true};throw error;}
+        if(!valid())return null;
+        const items=completeQuietPage(page,limit);
+        if(items===null)return {capacityExceeded:true};
+        next[key]=items;
+      }
+      return {snapshot:next,policy};
     },
     async load() {
       const [tools, requests, roster, myRequests] = await Promise.all([
