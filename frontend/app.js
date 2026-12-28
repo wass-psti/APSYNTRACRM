@@ -2066,8 +2066,8 @@ function syncApplicationRoleTabs(shellElement){
   rolePanel.setAttribute('role','tabpanel');
   rolePanel.setAttribute('aria-label',label+' role configuration');
   rolePanel.tabIndex=0;
-  const settingsGrid=document.createElement('div');
-  settingsGrid.className='application-role-settings-grid';
+  const newSettingsGrid=document.createElement('div');
+  newSettingsGrid.className='application-role-settings-grid';
   const roleCard=document.createElement('section');
   roleCard.className='application-role-setting-card application-role-setting-card--roles';
   roleCard.setAttribute('aria-labelledby','application-role-card-title-'+moduleId);
@@ -2109,11 +2109,17 @@ function syncApplicationRoleTabs(shellElement){
    description.textContent='Configure entry to this application. Existing operational roles and domain memberships remain unchanged.';
    roleCardTag.textContent='Access management';
   }
-  settingsGrid.append(roleCard);
-  rolePanel.append(settingsGrid);
+  newSettingsGrid.append(roleCard);
+  rolePanel.append(newSettingsGrid);
   content.after(rolePanel);
  }
 
+ let settingsGrid=rolePanel.querySelector('.application-role-settings-grid');
+ if(!settingsGrid){
+  settingsGrid=document.createElement('div');
+  settingsGrid.className='application-role-settings-grid';
+  rolePanel.append(settingsGrid);
+ }
  const toolRoleLaunch=rolePanel.querySelector('[data-action="tool-traceability-role-open"]');
  if(toolRoleLaunch)toolRoleLaunch.hidden=state.toolTraceabilityRoleAvailable!==true;
  const accessSection=rolePanel.querySelector('[data-application-access-section]');
