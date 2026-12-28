@@ -16,6 +16,9 @@ export const SYNC_FOCUS_COOLDOWN_MS=3000;
 export const SYNC_ROLE_RECHECK_COOLDOWN_MS=10000;
 export const SYNC_CONNECT_TIMEOUT_MS=12000;
 export const SYNC_JOIN_TIMEOUT_MS=12000;
+export const SYNC_HINT_DEBOUNCE_MS=250;
+export const SYNC_HINT_MIN_INTERVAL_MS=1000;
+export const SYNC_RETRY_MAX_MS=300000;
 const ROLE_RECHECK_REASONS=new Set(['focus','visible','cross-tab','online']);
 export function shouldRecheckWorkspaceRoles({reason,roleChanged=false,lastReadAt=0,now=Date.now(),
  cooldownMs=SYNC_ROLE_RECHECK_COOLDOWN_MS}={}){
@@ -41,9 +44,8 @@ export function shouldResumeDeferredReconciliation(status,{blocked=false}={}){
   status?.detail==='Pending authoritative reconciliation';
 }
 const noop=()=>{};
-/** Decode only the documented v2 server-side JSON User Broadcast used by Chatroom.
- * Chatroom and INTRACOM share the existing private per-user topic. Board transport remains unchanged.
- */
+// Protocol v2 can deliver JSON broadcasts in binary envelopes. Only accept
+// the existing private Board and per-user event families; neither carries trusted data.
 function decodePrivateUserBroadcast(raw){
  if(!(raw instanceof ArrayBuffer))return null;
  const bytes=new Uint8Array(raw);
@@ -55,7 +57,9 @@ function decodePrivateUserBroadcast(raw){
  const decoder=new TextDecoder('utf-8',{fatal:true});
  const topic=decoder.decode(bytes.subarray(5,topicEnd));
  const event=decoder.decode(bytes.subarray(topicEnd,eventEnd));
- if(!topic.startsWith('realtime:chatroom:user:')||!['chatroom-change','intracom-change'].includes(event))return null;
+ const board=topic.startsWith('realtime:board:')&&event==='board-change';
+ const user=topic.startsWith('realtime:chatroom:user:')&&['chatroom-change','intracom-change'].includes(event);
+ if(!board&&!user)return null;
  const payload=JSON.parse(decoder.decode(bytes.subarray(payloadStart)));
  return [null,null,topic,'broadcast',{event,payload}];
 }
@@ -84,6 +88,8 @@ export class PlatformSync {
   this.scope=null;this.lastStatus=null;this.boardIds=[];
   this.lastFocusSyncAt=null;this.queuedSync=null;
   this.pollRecoveryAt=null;this.lastLocalAuditAt=null;
+  this.pendingFullHint=false;this.lastHintAt=null;
+  this.retryAt=0;this.retryAttempts=0;this.retryTimer=null;this.deferredReason=null;
  }
  status(phase,detail=''){
   if(!PHASES.has(phase))throw new Error('Invalid sync state');
@@ -103,9 +109,14 @@ export class PlatformSync {
    this.stop();return;
   }
   const ids=[...new Set([priorityBoardId,...boardIds].filter(id=>UUID.test(id||'')))];
-  const unchanged=this.sameScope(userId,workspaceId)&&
-   ids.join('|')===this.boardIds.join('|');
-  if(unchanged)return;
+  // Priority affects which boards fit inside the cap, not the order of an
+  // already-authorized set. Navigation within that set must not reconnect.
+  const previous=this.boardIds.slice(0,SYNC_MAX_BOARD_CHANNELS);
+  const next=ids.slice(0,SYNC_MAX_BOARD_CHANNELS);
+  if(this.sameScope(userId,workspaceId)&&previous.length===next.length&&
+     next.every(id=>previous.includes(id))){
+   this.boardIds=ids;return;
+  }
   const saved=this.chatroomSubscription;
   this.stop();
   if(saved?.userId===userId&&saved?.workspaceId===workspaceId)this.chatroomSubscription=saved;
@@ -123,7 +134,10 @@ export class PlatformSync {
   if(this.timer!==null)this.clearIntervalFn?.(this.timer);
   if(this.reconnectTimer!==null)this.clearTimeoutFn?.(this.reconnectTimer);
   if(this.flushTimer!==null)this.clearTimeoutFn?.(this.flushTimer);
+  if(this.retryTimer!==null)this.clearTimeoutFn?.(this.retryTimer);
   this.timer=null;this.reconnectTimer=null;this.flushTimer=null;this.connectPending=null;
+  this.retryTimer=null;this.retryAt=0;this.retryAttempts=0;this.deferredReason=null;
+  this.pendingFullHint=false;this.lastHintAt=null;
   this.pending.clear();this.boardIds=[];this.scope=null;this.chatroomSubscription=null;
   this.closeSocket();this.inFlight=false;this.lastTransport='none';
   this.lastSyncAt=null;this.lastCheckAt=null;this.attempt=0;
@@ -364,11 +378,31 @@ export class PlatformSync {
   const id=topic.slice(prefix.length),change=payload?.payload;
   if(!this.joined.has(id)||!this.boardIds.includes(id)||!UUID.test(id)||
    change?.board_id!==id||!ENTITIES.has(change?.entity))return;
-  this.pending.add(id);
-  if(this.flushTimer===null)this.flushTimer=this.setTimeoutFn?.(()=>{
-   this.flushTimer=null;const ids=[...this.pending];this.pending.clear();
-   void this.syncNow('broadcast',ids);
-  },250);
+  this.requestHint(id);
+ }
+ /** Coalesce same-scope Board events from Realtime and BroadcastChannel.
+  * Let the first change through quickly, but bound sustained bursts.
+  */
+ requestHint(boardId=null){
+  if(!this.scope||!this.sameScope(this.scope.userId,this.scope.workspaceId)||
+     (boardId!==null&&!UUID.test(boardId)))return false;
+  if(boardId===null||this.pending.size>=SYNC_MAX_BOARD_CHANNELS*2){
+   this.pendingFullHint=true;this.pending.clear();
+  }else if(!this.pendingFullHint)this.pending.add(boardId);
+  if(this.flushTimer===null){
+   const gen=this.generation;
+   const delay=Math.max(SYNC_HINT_DEBOUNCE_MS,
+    this.lastHintAt===null?0:SYNC_HINT_MIN_INTERVAL_MS-(this.now()-this.lastHintAt));
+   this.flushTimer=this.setTimeoutFn?.(()=>{
+    this.flushTimer=null;
+    if(gen!==this.generation)return;
+    const ids=[...this.pending],full=this.pendingFullHint;
+    this.pending.clear();this.pendingFullHint=false;this.lastHintAt=this.now();
+    if(full)void this.syncNow('cross-tab',[]);
+    else void this.syncNow('broadcast',ids);
+   },delay)??null;
+  }
+  return true;
  }
  reconnect(gen){
   if(gen!==this.generation||!this.running)return;
@@ -426,18 +460,62 @@ export class PlatformSync {
  }
  queueSync(reason,boardIds=[]){
   const full=reason!=='broadcast';
-  if(!this.queuedSync||full){
-   if(full)this.queuedSync={reason,boardIds:new Set()};
-   else this.queuedSync={reason,boardIds:new Set(boardIds)};
+  // A poll or join must not replace a queued focus/role reconciliation.
+  const priority=value=>ROLE_RECHECK_REASONS.has(value)?3:value==='manual'?2:value==='broadcast'?0:1;
+  if(!this.queuedSync||(full&&priority(reason)>priority(this.queuedSync.reason))){
+   this.queuedSync={reason,boardIds:new Set(full?[]:boardIds)};
   }
-  if(!full)for(const id of boardIds)this.queuedSync.boardIds.add(id);
+  if(!full&&this.queuedSync.reason==='broadcast')
+   for(const id of boardIds)this.queuedSync.boardIds.add(id);
+ }
+ drainQueued(){
+  if(!this.queuedSync||this.inFlight||!this.running||!this.visible()||!this.online())return;
+  const remaining=this.retryAt-this.now();
+  if(remaining>0){
+   if(this.retryTimer===null){
+    const gen=this.generation;
+    this.retryTimer=this.setTimeoutFn?.(()=>{
+     this.retryTimer=null;
+     if(gen===this.generation)this.drainQueued();
+    },remaining)??null;
+   }
+   return;
+  }
+  const queued=this.queuedSync;
+  void this.syncNow(queued.reason,[...queued.boardIds]);
+ }
+ backoff(error,reason){
+  const failure=classifyAuthFailure(error);
+  if(!failure.retryable)return;
+  const base=Math.min(SYNC_RETRY_MAX_MS,SYNC_POLL_INTERVAL_MS*2**Math.min(this.retryAttempts++,4));
+  const delay=Math.min(SYNC_RETRY_MAX_MS,Math.max(failure.retryAfterMs??0,
+   base+Math.round(base*0.2*this.random())));
+  this.retryAt=this.now()+delay;
+  // A full read after a failure also recovers any hints missed in the interval.
+  this.queueSync(ROLE_RECHECK_REASONS.has(reason)?reason:'poll');
  }
  async syncNow(reason='manual',boardIds=[]){
   if(!this.running||!this.visible()||!this.online())return false;
   if(this.inFlight){this.queueSync(reason,boardIds);return false;}
   const gen=this.generation,scope=this.scope;
   if(!scope||!this.sameScope(scope.userId,scope.workspaceId))return false;
-  this.inFlight=true;this.lastCheckAt=this.now();
+  if(reason!=='manual'&&this.retryAt>this.now()){
+   this.queueSync(reason,boardIds);this.drainQueued();return false;
+  }
+  // A deferred full reconciliation cannot be marked complete by an unrelated
+  // targeted hint. Retry it on the next eligible trigger, not in a busy loop.
+  if(this.deferredReason){
+   this.queueSync(this.deferredReason);
+   this.deferredReason=null;
+  }
+  // Merge retained work before starting, including after visibility recovery.
+  if(this.queuedSync){
+   this.queueSync(reason,boardIds);
+   ({reason,boardIds}=this.queuedSync);boardIds=[...boardIds];this.queuedSync=null;
+  }
+  if(this.retryTimer!==null){this.clearTimeoutFn?.(this.retryTimer);this.retryTimer=null;}
+  this.inFlight=true;
+  if(reason!=='broadcast')this.lastCheckAt=this.now();
   this.status('synchronizing',reason==='broadcast'?'Board changes detected':'Checking authorized updates');
   try{
    const ok=await this.onInvalidate(Object.freeze({
@@ -446,26 +524,32 @@ export class PlatformSync {
    }));
    if(gen!==this.generation||!this.sameScope(scope.userId,scope.workspaceId))return false;
    if(ok===true){
+    this.retryAt=0;this.retryAttempts=0;
     this.lastSyncAt=this.now();
     this.status('synchronized',this.lastTransport==='realtime'?
      'Authorized Realtime connected':'Authorized polling fallback');
     return true;
    }
+   this.deferredReason=reason==='broadcast'?'poll':reason;
    this.status('reconnecting','Pending authoritative reconciliation');
    return false;
   }catch(error){
    if(gen===this.generation){
-    if(error?.code==='SIGNED_CONTEXT_INVALIDATED'||error?.code==='WORKSPACE_REFRESH_SUPERSEDED')
+    if(error?.code==='SIGNED_CONTEXT_INVALIDATED'||error?.code==='WORKSPACE_REFRESH_SUPERSEDED'){
+     this.deferredReason=reason==='broadcast'?'poll':reason;
      this.status('reconnecting','Pending authoritative reconciliation');
-    else this.status('error','Signed refresh unavailable');
+    }else{
+     this.backoff(error,reason);
+     this.status('error','Signed refresh unavailable');
+    }
    }
    return false;
   }finally{
    if(gen===this.generation){
     this.inFlight=false;
-    const queued=this.queuedSync;this.queuedSync=null;
-    if(queued&&this.running&&this.visible()&&this.online())
-     Promise.resolve().then(()=>this.syncNow(queued.reason,[...queued.boardIds]));
+    if(this.queuedSync)Promise.resolve().then(()=>{
+     if(gen===this.generation)this.drainQueued();
+    });
    }
   }
  }
@@ -484,6 +568,7 @@ export class PlatformSync {
    this.closeSocket();this.status('connecting','Paused while tab is hidden');
   }else if(this.online()){
    if(this.reconnectTimer!==null){this.clearTimeoutFn?.(this.reconnectTimer);this.reconnectTimer=null;}
+   this.lastFocusSyncAt=this.now();
    this.status('connecting','Restoring authorized updates');
    void this.connect(this.generation);
    void this.syncNow('visible',[]);
@@ -497,6 +582,7 @@ export class PlatformSync {
    if(this.reconnectTimer!==null){
     this.clearTimeoutFn?.(this.reconnectTimer);this.reconnectTimer=null;
    }
+   this.lastFocusSyncAt=this.now();
    this.status('reconnecting','Reconnecting authenticated updates');
    void this.connect(this.generation);
    void this.syncNow('online',[]);

@@ -391,7 +391,8 @@ test('Chatroom handles production v2 binary JSON message and receipt invalidatio
  emit(new Uint8Array([4,1,1]).buffer);
  emit(chatroomBinaryFrame(topic,'chatroom-change',hint).slice(0,-2));
  assert.equal(received.length,2);
- const n=x.invalidations.length;await x.flush(250);assert.equal(x.invalidations.length,n);
+ const n=x.invalidations.length;await x.flush(250);assert.equal(x.invalidations.length,n+1);
+ assert.deepEqual(x.invalidations.at(-1).boardIds,[b1]);
  // Unsubscribed and stale socket deliveries are ignored.
  dispose();emit(chatroomBinaryFrame(topic,'chatroom-change',hint));
  assert.equal(received.length,2);
@@ -564,4 +565,134 @@ test('Chatroom identity hints accept zero sequence and strip payload data',async
  socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-change',{...hint,body:'untrusted'})});
  socket.onmessage?.({data:chatroomBinaryFrame(topic,'chatroom-change',{...hint,sequence:-1})});
  assert.deepEqual(received,[hint]);x.ctl.stop();
+});
+
+// Global auto-refresh regression cases. Existing signed scope and read contracts remain unchanged.
+test('moving between already subscribed boards does not reconnect or reauthorize',async()=>{
+ const x=fake(),boards=Array.from({length:30},(_,i)=>id(i+1));
+ x.ctl.start({userId:uid,workspaceId:wid,boardIds:boards});
+ await x.wait();await x.join(x.sockets[0]);
+ const socket=x.sockets[0],generation=x.ctl.generation,count=x.invalidations.length;
+ for(let i=1;i<=20;i++){
+  x.ctl.start({userId:uid,workspaceId:wid,boardIds:boards,priorityBoardId:boards[i]});
+  await x.wait();
+  if(x.sockets.at(-1).readyState===0)await x.join(x.sockets.at(-1));
+ }
+ assert.equal(x.sockets.length,1);
+ assert.equal(x.ctl.generation,generation);
+ assert.equal(x.ctl.socket,socket);
+ assert.equal(x.invalidations.length,count);
+ // A board outside the authorized subscription window must still be joined.
+ x.ctl.start({userId:uid,workspaceId:wid,boardIds:boards,priorityBoardId:boards[29]});
+ await x.wait();await x.join(x.sockets.at(-1));
+ assert.equal(x.sockets.length,2);
+ assert.ok(x.ctl.joined.has(boards[29]));
+ x.ctl.stop();
+});
+test('resume and focus from the same foreground transition issue one initial signed reconciliation',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
+ await x.wait();await x.join(x.sockets[0]);
+ x.setVisible(false);x.ctl.visibilityChanged();
+ const count=x.invalidations.length;
+ x.setVisible(true);x.ctl.visibilityChanged();x.ctl.focusChanged();await x.wait();
+ assert.equal(x.invalidations.length,count+1);
+ assert.equal(x.invalidations.at(-1).reason,'visible');
+ // Keep post-join catch-up to close the subscribe/read gap.
+ await x.join(x.sockets.at(-1));assert.equal(x.invalidations.length,count+2);
+ x.ctl.stop();
+});
+test('a later poll cannot replace a queued role-refresh reason',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});await x.wait();await x.join(x.sockets[0]);
+ let release;const gate=new Promise(resolve=>{release=resolve;});
+ x.ctl.onInvalidate=async event=>{x.invalidations.push(event);if(event.reason==='broadcast')await gate;return true;};
+ const pending=x.ctl.syncNow('broadcast',[b1]);
+ await x.ctl.syncNow('cross-tab',[]);await x.ctl.syncNow('poll',[]);
+ release();await pending;await x.wait();
+ assert.equal(x.invalidations.at(-1).reason,'cross-tab');x.ctl.stop();
+});
+test('transient signed read failures preserve queued work and honor retry-after',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});await x.wait();await x.join(x.sockets[0]);
+ let calls=0;x.ctl.onInvalidate=async()=>{calls++;throw Object.assign(Error('rate limited'),{status:429,retryAfterMs:60000});};
+ await x.ctl.syncNow('broadcast',[b1]);
+ for(let i=0;i<10;i++)await x.ctl.syncNow('broadcast',[b1]);
+ assert.equal(calls,1);assert.equal(x.statuses.at(-1).phase,'error');
+ x.advance(30000);await x.ctl.pollTick(x.ctl.generation);assert.equal(calls,1);
+ x.ctl.onInvalidate=async event=>{calls++;x.invalidations.push(event);return true;};
+ x.advance(30000);await x.flush(60000);await x.wait();
+ assert.equal(calls,2);assert.equal(x.statuses.at(-1).phase,'synchronized');
+ x.ctl.stop();assert.equal(x.timeouts.size,0);
+});
+
+test('binary board events and cross-window hints share one bounded signed read',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1,b2]});await x.wait();await x.join(x.sockets[0]);
+ const count=x.invalidations.length,socket=x.sockets[0];
+ for(let i=0;i<100;i++){
+  x.ctl.requestHint(b1);
+  socket.onmessage({data:chatroomBinaryFrame('realtime:board:'+b1,'board-change',{board_id:b1,entity:'cell'})});
+ }
+ // Malformed or unjoined board events must not enter the batch.
+ socket.onmessage({data:chatroomBinaryFrame('realtime:board:'+id(9),'board-change',{board_id:id(9),entity:'cell'})});
+ socket.onmessage({data:chatroomBinaryFrame('realtime:board:'+b2,'board-change',{board_id:b1,entity:'cell'})});
+ await x.flush(250);
+ assert.equal(x.invalidations.length,count+1);
+ assert.deepEqual(x.invalidations.at(-1).boardIds,[b1]);
+ x.advance(100);x.ctl.requestHint(b1);x.ctl.requestHint(b2);x.ctl.requestHint(null);
+ await x.flush(250);assert.equal(x.invalidations.length,count+1);
+ x.advance(900);await x.flush(900);
+ assert.equal(x.invalidations.length,count+2);assert.equal(x.invalidations.at(-1).reason,'cross-tab');
+ x.ctl.stop();
+});
+
+test('frequent targeted broadcasts do not postpone the full periodic reconciliation',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1,b2]});await x.wait();await x.join(x.sockets[0]);
+ for(let i=0;i<3;i++){x.advance(30000);await x.ctl.syncNow('broadcast',[b1]);}
+ await x.ctl.pollTick(x.ctl.generation);
+ assert.equal(x.invalidations.at(-1).reason,'poll');x.ctl.stop();
+});
+
+test('hidden, offline and stopped scopes do not issue delayed recovery reads',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});await x.wait();await x.join(x.sockets[0]);
+ let calls=0;
+ x.ctl.onInvalidate=async()=>{calls++;throw Object.assign(Error('network'),{status:503});};
+ await x.ctl.syncNow('broadcast',[b1]);assert.equal(calls,1);
+ x.setVisible(false);x.ctl.visibilityChanged();
+ x.advance(30000);await x.flush(30000);assert.equal(calls,1);
+ x.ctl.onInvalidate=async()=>{calls++;return true;};
+ x.setVisible(true);x.ctl.visibilityChanged();await x.wait();assert.equal(calls,2);
+ x.ctl.requestHint(b1);x.ctl.stop();await x.flush(250);assert.equal(calls,2);
+ assert.equal(x.timeouts.size,0);
+});
+
+test('manual verification remains available during automatic backoff',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});await x.wait();await x.join(x.sockets[0]);
+ x.ctl.onInvalidate=async()=>{throw Object.assign(Error('timeout'),{status:408});};
+ await x.ctl.syncNow('broadcast',[b1]);
+ x.ctl.onInvalidate=async event=>{x.invalidations.push(event);return true;};
+ assert.equal(await x.ctl.syncNow('manual',[]),true);
+ assert.equal(x.ctl.retryAt,0);assert.equal(x.ctl.retryTimer,null);x.ctl.stop();
+});
+
+test('cross-window bursts of many distinct board IDs collapse into one full reconciliation',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});await x.wait();await x.join(x.sockets[0]);
+ for(let i=1;i<=1000;i++)x.ctl.requestHint(id(i));
+ assert.equal(x.ctl.pending.size,0);
+ await x.flush(250);
+ assert.equal(x.invalidations.at(-1).reason,'cross-tab');
+ assert.deepEqual(x.invalidations.at(-1).boardIds,[]);
+ x.ctl.stop();
+});
+
+test('an unrelated targeted hint cannot dismiss a deferred full role reconciliation',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1,b2]});
+ await x.wait();await x.join(x.sockets[0]);
+ x.ctl.onInvalidate=async event=>{x.invalidations.push(event);return event.reason==='broadcast';};
+ await x.ctl.syncNow('cross-tab',[]);
+ assert.equal(x.ctl.lastStatus.detail,'Pending authoritative reconciliation');
+ await x.ctl.syncNow('broadcast',[b2]);
+ assert.equal(x.invalidations.at(-1).reason,'cross-tab');
+ assert.equal(x.ctl.lastStatus.detail,'Pending authoritative reconciliation');
+ x.ctl.onInvalidate=async()=>true;
+ await x.ctl.syncNow('focus',[]);
+ assert.equal(x.ctl.lastStatus.phase,'synchronized');
+ x.ctl.stop();
 });
