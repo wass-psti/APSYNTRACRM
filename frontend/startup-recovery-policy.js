@@ -37,6 +37,37 @@ export async function startupVerifiedRead(read,{
  }
  throw new Error('Startup read exhausted.'); // unreachable
 }
+/**
+ * Produce a compact, user-shareable startup diagnostic without exposing
+ * credentials, personal identifiers, request URLs, or full stack traces.
+ */
+export function startupFailureDiagnostic(error,stage='startup'){
+ const safeStage=['authentication','workspace','route'].includes(stage)?stage:'startup';
+ const safeToken=value=>String(value??'').replace(/[^A-Za-z0-9_.-]/g,'').slice(0,80);
+ const rawMessage=typeof error?.message==='string'?error.message:'';
+ const message=rawMessage
+  .replace(/Bearer\\s+[^\\s,;]+/gi,'Bearer [redacted]')
+  .replace(/eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}(?:\\.[A-Za-z0-9_-]{8,})?/g,'[redacted token]')
+  .replace(/\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b/g,'[redacted email]')
+  .replace(/([?&](?:access_token|refresh_token|token|apikey|api_key|code)=)[^&#\\s]+/gi,'$1[redacted]')
+  .replace(/https?:\\/\\/[^\\s)]+/gi,'[redacted URL]')
+  .replace(/[\\r\\n\\t]+/g,' ')
+  .replace(/\\s{2,}/g,' ').trim().slice(0,180);
+ const stack=typeof error?.stack==='string'?error.stack:'';
+ const location=stack.match(/\\/([^/\\s()?#]+\\.js)(?:\\?[^:\\s)]*)?:(\\d+)(?::\\d+)?/);
+ const name=safeToken(error?.name)||'Error';
+ const code=safeToken(error?.code);
+ const status=Number.isInteger(error?.status)?String(error.status):'';
+ return [
+  'stage='+safeStage,
+  name,
+  message,
+  location?location[1]+':'+location[2]:'',
+  code?'code='+code:'',
+  status?'status='+status:''
+ ].filter(Boolean).join(' | ').slice(0,420);
+}
+
 export function startupFailureDescription(error,stage='authentication'){
  if(error?.code==='SIGNED_CONTEXT_INVALIDATED'||error?.code==='WORKSPACE_REFRESH_SUPERSEDED')
   return 'A newer workspace check replaced this one. Retry the connection to load the current signed workspace.';
