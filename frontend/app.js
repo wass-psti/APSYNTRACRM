@@ -74,7 +74,7 @@ import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
 import {AuthClient,ApiError} from './session.js';
 import {createTimeTrackerPendingRecovery,timeTrackerPendingKeyMatches} from './time-tracker-pending-recovery.js';
-import {formatTimeTrackerAutoClockoutTime} from './apps/TimeTracker/time-tracker-auto-clockout.js';
+import {formatTimeTrackerAutoClockoutTime,isTimeTrackerAutoClockoutAccount} from './apps/TimeTracker/time-tracker-auto-clockout.js';
 import {runPendingTimeTrackerAutoClockout} from './apps/TimeTracker/time-tracker-auto-clockout-execution.js';
 import {readTimeTrackerLocationPreference,saveTimeTrackerLocationPreference,readTimeTrackerViewPreference,saveTimeTrackerViewPreference} from './apps/TimeTracker/time-tracker-preferences.js';
 import {avatarPreviewMarkup,mountAvatarPreview,stopAvatarPreview,mergeProfileAvatarContext} from './profile-avatar.js';
@@ -8978,7 +8978,11 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
    if(shouldResumeDeferredReconciliation(platformSync.lastStatus,{
     blocked:platformSyncEditInProgress()
    }))void platformSync.syncNow('manual',[]);
-   if(state.ttAttendance?.autoClockout?.status==='PENDING_GPS')
+   const scheduledAutoClockoutPending=state.ttAttendance?.autoClockout?.status==='PENDING_GPS';
+   const designatedLegacyConfirmationPending=
+    isTimeTrackerAutoClockoutAccount(state.ttAttendance?.access?.email)&&
+    !!state.ttAttendance?.clockOutConfirm?.pending?.recordId;
+   if(scheduledAutoClockoutPending||designatedLegacyConfirmationPending)
     void runPendingTimeTrackerAutoClockout({state,seq,getRouteSerial:()=>routeSerial,
      identity,workspaceId:ws,boardId:state.boardId,auth,navigator,
      captureAttendanceGeo,timeTracker,render,formatTimeTrackerAutoClockoutTime,errorMessage});
