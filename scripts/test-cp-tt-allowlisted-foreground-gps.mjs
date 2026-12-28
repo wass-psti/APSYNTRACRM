@@ -70,7 +70,7 @@ try {
       container,
       "--env",
       "POSTGRES_PASSWORD=disposable-only",
-      "postgres:17",
+      "postgres:17.11",
     ],
     "Start disposable PostgreSQL 17",
   );
