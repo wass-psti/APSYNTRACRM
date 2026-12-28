@@ -135,3 +135,16 @@ test('native role and access settings support responsive, dark, focus-visible an
  assert.match(dark,/aps-native-local-role-editor/);
  assert.match(dark,/aps-native-local-access-editor/);
 });
+
+test('command-center role and access presentation remains scoped, responsive and reduced-motion aware',()=>{
+ const css=readFileSync(new URL('../role-configuration-experience.css',import.meta.url),'utf8');
+ assert.match(css,/CP-CRM-ROLE-ACCESS-UI-02/);
+ assert.match(css,/#app \.application-role-configuration-panel \.application-role-settings-grid/);
+ assert.match(css,/\.application-role-setting-card__body/);
+ assert.match(css,/\.modal:has\(\.aps-native-local-role-editor\)/);
+ assert.match(css,/\.modal:has\(\.aps-native-local-access-editor\)/);
+ assert.match(css,/@media\(max-width:700px\)/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/html\[data-aps-monday-theme="dark"\]/);
+ assert.match(css,/No new/);
+});
