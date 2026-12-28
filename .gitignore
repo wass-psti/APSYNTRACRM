@@ -28,6 +28,7 @@ frontend/board/inline/ui/generated/
 frontend/board/collaboration/ui/generated/
 
 # Generated React micro-host and vendor outputs
+!frontend/vendor/react-runtime.js
 frontend/apps/Chatroom/ui/generated/
 frontend/apps/CrmShell/ui/generated/
 frontend/apps/FundTracker/react-ui/generated/
