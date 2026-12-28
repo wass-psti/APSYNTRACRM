@@ -30,8 +30,10 @@ test('local role dialog hands off to the same app’s existing signed access act
   assert.match(access, /nativeApplicationRoleAssignmentPersisted\(persisted/);
 });
 
-test('portal-mounted role dialog forwards the access button to the existing action', () => {
+test('portal-mounted role dialog installs integrated role and access tabs without a second launcher', () => {
   const roles = app.slice(app.indexOf("case 'native-local-roles':{"), app.indexOf("case 'role-tab':{"));
-  assert.match(roles, /modal\.querySelector\('\.aps-native-local-role-editor \[data-action="native-local-access"\]'\)\?\.addEventListener\('click'/);
-  assert.match(roles, /action\('native-local-access',event\.currentTarget\)/);
+  assert.match(roles, /renderUnifiedNativeRoleAccessWorkspace/);
+  assert.match(roles, /unified\.installUnifiedNativeRoleAccessTabs\(view\)/);
+  assert.match(roles, /data-role-access-mode/);
+  assert.doesNotMatch(roles, /action\('native-local-access',event\.currentTarget\)/);
 });
