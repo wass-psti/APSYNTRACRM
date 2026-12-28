@@ -149,3 +149,14 @@ test('migrated role panels use matching native route and view, not a board ID',(
  assert.equal(nativeRoleModuleForMountedRoute({view:'board',tab:'sourcing'},materials,materials.route),'material-request-hub');
  assert.equal(nativeRoleModuleForMountedRoute({view:'board',tab:'items'},materials,materials.route),null);
 });
+
+test('application role settings grid remains available when adding access configuration', () => {
+  const start = app.indexOf('function syncApplicationRoleTabs(shellElement)');
+  const end = app.indexOf('// The React scene is optional', start);
+  const sync = app.slice(start, end);
+  assert.match(sync, /const newSettingsGrid=document\.createElement\('div'\)/);
+  assert.match(sync, /newSettingsGrid\.append\(roleCard\)/);
+  assert.match(sync, /let settingsGrid=rolePanel\.querySelector\('\.application-role-settings-grid'\)/);
+  assert.match(sync, /if\(!settingsGrid\)\{[\s\S]*?rolePanel\.append\(settingsGrid\)/);
+  assert.match(sync, /settingsGrid\.append\(access\)/);
+});
