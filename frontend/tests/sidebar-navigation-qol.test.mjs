@@ -6,7 +6,7 @@ const app=readFileSync('frontend/app.js','utf8');
 const css=readFileSync('frontend/sidebar-experience.css','utf8');
 const workspace=readFileSync('frontend/workspace-ui.js','utf8');
 
-test('sidebar preserves accessible navigation and moves central access to Settings recovery',()=>{
+test('sidebar preserves accessible navigation without a duplicate global application-access destination',()=>{
  const nav=app.slice(app.indexOf('function sidebarNav('),
   app.indexOf('/** Signed session-local basemap opt-in.'));
  assert.match(nav,/data-action="sidebar-toggle"/);
@@ -18,8 +18,7 @@ test('sidebar preserves accessible navigation and moves central access to Settin
   assert.ok(nav.includes(path),path);
  assert.doesNotMatch(nav,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
  assert.doesNotMatch(nav,/sidebarNav\('#\/native-application-access'/);
- assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
- assert.match(app,/href="#\/native-application-access"/);
+ assert.doesNotMatch(app,/account-access-recovery|href="#\/native-application-access"/);
  assert.match(nav,/state\.roleVerified===true/);
  assert.match(nav,/Manage workspace<\/span>/);
  assert.match(nav,/renderWorkspaceSwitcher\(/);

@@ -367,8 +367,8 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole,moduleRoleChoices,moduleRoleSelectedChoice,moduleRoleForSelection} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01';
-import {nativeAccessModuleOptions,nativeAccessRoleOptions,nativeAccessSelectableModuleIds,hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
+import {crmPlatformRoleChangeNeeded,UserRoleManagementClient,selectDefaultUserRoleTarget,APSYNTRA_CRM_PLATFORM_ROLES} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01';
+import {hasSeparatedNativeAccess,nativeRoleModuleForApplication} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName} from './workspace-relation-context.js?v=cp-inv-crm-01b4';
 
@@ -579,7 +579,7 @@ async function getSystemAdminClient(){
 let performanceProfileAbort=null;
 const startupCriticalPath=createStartupCriticalPath();
 const state={workspaceTransitionPending:false,workspaceTransitionTargetId:null,workspaceTransitionTargetName:'',performanceBusy:false,performanceReport:null,context:null,boardCatalogError:'',crmRoleSnapshot:null,workspaceRelationSnapshot:null,workspaceNameSnapshot:null,avatarMutationBusy:false,user:null,boards:[],archived:[],trashed:[],showArchived:false,showTrash:false,boardSearch:'',boardItemSearch:'',mrhTrackerFilters:{...MATERIAL_TRACKER_DEFAULT_FILTERS},mrhTrackerScope:'',mrhAddView:false,mrhAddBusy:false,groupEditId:null,groupEditBusy:false,inlineCell:null,inlineCellBusy:false,inlineAddBusy:false,row01Busy:false,row01Result:null,bulk02Busy:false,bulk02Result:null,bulk02Access:null,boardLifecycleBusy:false,columnOrderBusy:false,board:null,boardUi:null,boardPageBusy:false,boardPageError:'',issues:[],edit:false,boardManage:false,
-  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackDeleteSelectedIds:[],fuelTrackDeleteConfirm:null,fuelTrackDeleteCleanupPaths:[],fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtArchivedView:false,frtRegisterCompany:'',frtRegisterArchive:null,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttReportLeave:null,ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttGeofence:null,ttGeofenceDraft:{},ttGeofenceAssignDraft:{},ttGeofenceBusy:false,ttGeofenceError:'',ttGeofenceSuccess:'',ttGeofenceRunId:0,ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityRunId:0,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleApplicationSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
+  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackDeleteSelectedIds:[],fuelTrackDeleteConfirm:null,fuelTrackDeleteCleanupPaths:[],fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtArchivedView:false,frtRegisterCompany:'',frtRegisterArchive:null,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttReportLeave:null,ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttGeofence:null,ttGeofenceDraft:{},ttGeofenceAssignDraft:{},ttGeofenceBusy:false,ttGeofenceError:'',ttGeofenceSuccess:'',ttGeofenceRunId:0,ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityRunId:0,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
 // Reuse the current signed Fund Tracker board context only for same-session route transitions.
 let frtRouteScope=null;
 let deferredBoardCatalog=false;
@@ -2443,7 +2443,7 @@ function shell(body){
  root.querySelector('.main')?.classList.toggle('aps-boards-shell',state.view==='boards');
  root.querySelector('.main')?.classList.toggle('aps-foundation-shell',state.view==='foundation');
  root.querySelector('.main')?.classList.toggle('aps-security-shell',state.view==='security');
- root.querySelector('.main')?.classList.toggle('aps-user-roles-shell',state.view==='user-role-management'||state.view==='native-application-access');
+ root.querySelector('.main')?.classList.toggle('aps-user-roles-shell',state.view==='user-role-management');
  root.querySelector('.main')?.classList.toggle('aps-settings-shell',state.view==='settings');
  root.querySelector('.main')?.classList.toggle('aps-pages-shell',state.view==='acceptance');
  animateSidebarSelection(root.querySelector('.aps-sidebar'),currentSidebarNavigation());
@@ -4363,7 +4363,6 @@ function settingsPage(){
  <button type="button" data-settings-go="account-profile">${settingsIcon('user')}Profile</button>
  <button type="button" data-settings-go="account-appearance">${settingsIcon('palette')}Appearance</button>
  <button type="button" data-settings-go="account-security">${settingsIcon('shield')}Security</button>
- ${state.adminVerified===true?'<button type="button" data-settings-go="account-access-recovery">'+settingsIcon('shield')+'Application access recovery</button>':''}
  ${state.roleVerified===true?'<button type="button" data-settings-go="account-checks">'+settingsIcon('activity')+'Diagnostics</button>':''}
  </nav>
  <div class="account-cards">
@@ -4403,11 +4402,6 @@ function settingsPage(){
  </form></details>
  <div class="account-row"><div class="account-row-copy"><span>This device</span><strong>Signed in as ${e(String(name()).trim().split(/\s+/)[0]||'Member')}</strong></div><button type="button" class="secondary account-button account-signout" data-action="logout">Sign out</button></div>
  </section>
- ${state.adminVerified===true?`<section class="account-card" id="account-access-recovery" aria-labelledby="account-access-recovery-heading">
- <h2 id="account-access-recovery-heading">Application access recovery</h2>
- <p>Use Role Configuration inside each application for routine changes. Use this tool for bulk access changes or when you cannot open an application to configure it.</p>
- <a class="secondary account-button" href="#/native-application-access">Open Native Application Access</a>
- </section>`:''}
  ${state.roleVerified===true?`<details class="account-diagnostics" id="account-checks" ${state.performanceBusy||state.boardTtSignedBusy||state.acceptanceBusy||report||state.boardTtSignedResult||state.acceptance?'open':''}><summary>Advanced account diagnostics</summary><div class="account-diagnostics-content"><div class="account-row"><div class="account-row-copy"><span>Inherited identity role</span><strong>${e(p.platform_role||'unverified')}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>Workspace relationship</span><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>User identifier</span><strong>${e(state.context.user_id)}</strong></div></div>${performancePanel}<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
  <div class="panel-body settings-panel-body"><div class="settings-session-intro"><span class="settings-session-intro-badge" aria-hidden="true">${settingsIcon('shield')}</span><p class="muted csp-u032" >Your login uses the existing Supabase Auth project. Your session refreshes automatically and is kept in this browser tab.</p></div>
  <div class="note settings-session-callout">${settingsIcon('shield')}<span>The application never requires a database password or privileged backend key. Permissions are enforced by the existing workspace RPCs and row-level security.</span></div>
@@ -4663,15 +4657,6 @@ function render(){
    canProvision:state.roleVerified===true&&state.context?.profile?.platform_role==='admin_general_manager'
  }));
  else if(state.view==='security')shell(renderSecurityAcceptance({context:state.context,report:state.securityResult,busy:state.securityBusy,progress:state.securityProgress,writeResult:state.securityWriteResult,writeBusy:state.securityWriteBusy,frtResult:state.frtSecurityResult,frtBusy:state.frtSecurityBusy,ci07Result:state.ci07Result,ci07Busy:state.ci07Busy,sec14Result:state.sec14Result,sec14Busy:state.sec14Busy,sec14DenialResult:state.sec14DenialResult,sec14DenialBusy:state.sec14DenialBusy,sec07Result:state.sec07Result,sec07Busy:state.sec07Busy,sec09Result:state.sec09Result,sec09Busy:state.sec09Busy,sec10Result:state.sec10Result,sec10Busy:state.sec10Busy,sec10Boards:state.boards,sec10IsBootstrap:state.roleVerified===true,effectiveAccessResult:state.effectiveAccessResult,effectiveAccessBusy:state.effectiveAccessBusy,sec10BoardsError:state.securityBoardsError})+renderTradeLinkStageAAcceptance({busy:state.tl03ReadBusy,report:state.tl03ReadResult})+renderTradeLinkSessionRevocation({armed:state.tl03RevokeArmed,report:state.tl03RevokedReport})+renderWs01B2SignedAcceptance({busy:state.ws01B2Busy,report:state.ws01B2Result})+renderWs02dB3SignedPreflight({busy:state.ws02dB3Busy,report:state.ws02dB3Report})+renderWs02dB3DeployedHttpsAcceptance({busy:state.ws02dB3HttpsBusy,result:state.ws02dB3HttpsReport})+renderWs02dB3ForeignRlsDenial({busy:state.ws02dB3RlsBusy,result:state.ws02dB3RlsReport,hasFixture:hasWs02dB3ForeignRlsFixture()})+renderWs02dB3LocalRevocation({armed:state.ws02dB3RevokeArmed,report:state.ws02dB3RevokedReport})+renderB2SignedQaFixture({busy:state.b2QaBusy,result:state.b2QaReport})+renderB4SignedRecoveryPreflight({busy:state.b4QaBusy,report:state.b4QaReport})+renderPhaseBSignedDenial({busy:state.phaseBDenialBusy,report:state.phaseBDenialReport}));
- else if(state.view==='native-application-access')shell(renderUserRoleManagement({
-  verified:state.adminVerified,data:state.userRoleData,selectedUserId:state.userRoleSelected,
-  actorUserId:state.context?.user_id,busy:state.userRoleBusy,error:state.userRoleError,
-  batchMode:state.userRoleBatchMode,batchSelected:state.userRoleBatchSelected,
-  batchMemberSearch:state.userRoleBatchMemberSearch,applicationSearch:state.userRoleApplicationSearch,
-  applicationAccessOnly:true,batchModulesSelected:state.userRoleBatchModulesSelected,
-  batchModuleRoles:state.userRoleBatchModuleRoles,batchAction:state.userRoleBatchAction,
-  nativeBatchResults:state.userRoleNativeBatchResults
- }));
  else if(state.view==='user-role-management'){shell('<div id="teams-route-host"></div>');teamsController?.mount(root.querySelector('#teams-route-host'));}
  else if(state.view==='invitation')shell(renderInvitationAcceptance({
   pending:pendingInvitation,enabled:true,
@@ -5783,9 +5768,6 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   ]);
   if(!isCurrent())return false;
   if(admin!==null&&admin!==state.adminVerified){state.adminVerified=admin;state.roleData=null;state.userRoleData=null;}
-  if(admin===false&&view==='native-application-access'){
-   location.hash='#/overview';return false;
-  }
   if(verified!==null&&verified!==state.roleVerified){
    if(!verified){
     performanceProfileAbort?.abort();performanceProfileAbort=null;
@@ -5978,8 +5960,6 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   if(changedBoards||roleChanged)render();
   return refreshed===true;
  }
- if(view==='native-application-access'&&state.adminVerified===true)
-  await loadUserRoleManagement();
  if(view==='foundation'&&sensitive)await refreshFoundation();
  if(view==='boards'&&state.showArchived)state.archived=await db.boards('archived');
  if(view==='boards'&&state.showTrash)state.trashed=await db.boards('trashed');
@@ -6210,9 +6190,6 @@ async function refreshSignedCrmRole({force=false}={}){
       state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
    if(admin!==null&&admin!==state.adminVerified){
     state.adminVerified=admin;state.roleData=null;state.userRoleData=null;
-    if(!admin&&state.view==='native-application-access'){
-     location.hash='#/overview';
-    }
    }
   }
  }catch{
@@ -6366,27 +6343,9 @@ async function loadUserRoleManagement(){
  state.userRoleData=snapshot;
  if(state.systemAdminData?.workspaceId!==ctx.workspace_id||state.systemAdminData?.actorId!==ctx.user_id)
   state.systemAdminData=null;
- const batchIdentity=ctx.workspace_id+':'+ctx.user_id;
- if(state.userRoleBatchIdentity!==batchIdentity){
-  state.userRoleBatchSelected=[];
-  state.userRoleBatchResource='';
-  state.userRoleBatchRole='';
-  state.userRoleBatchModulesSelected=[];
-  state.userRoleApplicationSearch='';
-  state.userRoleBatchModuleRoles={};
-  state.userRoleNativeBatchResults=[];
-  state.userRoleBatchIdentity=batchIdentity;
- }
  state.userRoleError='';
  state.userRoleSelected=selectDefaultUserRoleTarget(
   state.userRoleData.users,state.context?.user_id,state.userRoleSelected);
- const validTargets=new Set(state.userRoleData.users.filter(user=>
-  !user.protected&&user.id!==state.context?.user_id).map(user=>user.id));
- state.userRoleBatchSelected=state.userRoleBatchSelected.filter(id=>validTargets.has(id));
- const selectable=new Set(nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData));
- const availableNativeModules=state.userRoleBatchModulesSelected.filter(id=>selectable.has(id));
- state.userRoleBatchModulesSelected=availableNativeModules;
-
 }
 async function loadSystemAdminManagement(){
  if(state.adminVerified!==true||!state.userRoleData||
@@ -6406,39 +6365,6 @@ async function loadSystemAdminManagement(){
   {status:'UNAVAILABLE',roles:[],canManage:false,workspaceId:ctx.workspace_id,actorId:ctx.user_id};
  state.systemAdminError='';
  return state.systemAdminData;
-}
-async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expectedUpdatedAt,expectedRevision,expectedProjectUserId,operation='legacy'}){
- if(state.adminVerified!==true||!(await roleConfig.adminVerified()))throw new ApiError('CRM Administrator required.',403);
- const identity=await auth.getVerifiedUser(),ctx=await db.context();
- if(identity?.id!==ctx.user_id||ctx.user_id!==state.context?.user_id||
-    ctx.workspace_id!==state.context?.workspace_id)throw new ApiError('Signed identity or workspace changed.',403);
- const assignmentTools=scope==='module'?
-  await import('./native-application-role-assignment.js?v=cp-native-access-split-02d'):null;
- const clientManaged=scope==='module'&&resourceId==='fueltrans'&&
-  state.userRoleData?.moduleAssignments.some(a=>a.userId===userId&&a.moduleId===resourceId&&a.clientManaged===true)?true:undefined;
- if(scope==='module'){
-  await assignmentTools.writeNativeApplicationRoleAssignment(userRoleManager,{
-   workspaceId:ctx.workspace_id,userId,moduleId:resourceId,role,enabled,
-   expectedUpdatedAt,expectedRevision,expectedProjectUserId,snapshot:state.userRoleData,operation
-  });
- }else{
-  await userRoleManager.mutate({workspaceId:ctx.workspace_id,userId,scope,
-   resourceId,role,enabled,expectedUpdatedAt});
- }
- if(scope==='board')await loadBoardAccessConfiguration();
- else await loadUserRoleManagement();
- const persisted=scope==='module'?
-  assignmentTools.nativeApplicationRoleAssignmentPersisted(state.userRoleData,{userId,
-   moduleId:resourceId,role,enabled,clientManaged,expectedRevision:expectedRevision===undefined?undefined:expectedRevision+1,expectedProjectUserId}):
-  (()=>{
-   const actual=state.userRoleData?.boardAssignments.find(r=>
-    r.userId===userId&&r.boardId===resourceId);
-   return enabled?actual?.role===role:!actual;
-  })();
- if(!persisted)
-   throw new ApiError('The role write was acknowledged, but the refreshed workspace assignment could not be verified. Refresh before trying again.',409);
- toast('Authoritative user role updated and audited.');
- render();
 }
 async function applyCrmPlatformRole({userId,role,expectedUpdatedAt}){
  if(state.adminVerified!==true||!(await roleConfig.adminVerified()))
@@ -6473,22 +6399,6 @@ async function applyCrmPlatformRole({userId,role,expectedUpdatedAt}){
    throw new ApiError('The CRM role write was acknowledged, but its refreshed assignment could not be verified. Refresh assignments and inspect the current role before attempting another change.',409);
  toast('APSYNTRA CRM platform role updated and verified. WatchdogWorkspace identity is unchanged.');
  render();
-}
-async function loadBoardAccessConfiguration(){
- if(state.adminVerified!==true||!(await roleConfig.adminVerified()))
-  throw new ApiError('CRM administrator board access verification required.',403);
- const context=await db.context();
- if(context.user_id!==state.context?.user_id||context.workspace_id!==state.context?.workspace_id)
-  throw new ApiError('Identity or active workspace changed.',403);
- const data=await userRoleManager.snapshot(context.workspace_id);
- const identity=await auth.getVerifiedUser(),current=await db.context();
- if(identity?.id!==context.user_id||current.user_id!==context.user_id||
-    current.workspace_id!==context.workspace_id||current.user_id!==state.context?.user_id||
-    current.workspace_id!==state.context?.workspace_id)
-  throw new ApiError('Identity or active workspace changed during board-access loading.',403);
- state.userRoleData=data;
- state.userRoleSelected=selectDefaultUserRoleTarget(data.users,context.user_id,state.userRoleSelected);
- state.userRoleError='';
 }
 async function loadRoleConfiguration(){
  if(state.adminVerified!==true)throw new ApiError('CRM Administrator verification required.',403);
@@ -10579,10 +10489,11 @@ async function onRoute(){
   toast(retiredApp+' has been retired.');
   return;
  }
- if(parts[0]==='role-configuration'){
-  const destination='#/native-application-access';
+ if(parts[0]==='native-application-access'||parts[0]==='role-configuration'){
+  const destination='#/overview';
   history.replaceState(null,'',location.pathname+location.search+destination);
   approvedRouteHash=destination;
+  toast('Application roles and access are managed inside each native application.');
   return onRoute();
  }
  if(parts[0]!=='fund-tracker')frtRouteScope=null;
@@ -11111,7 +11022,7 @@ async function onRoute(){
  routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':parts[0]==='workspace'?'workspace':'overview';
  if(['native-application-access','foundation','acceptance'].includes(state.view)){
    // Independent signed server checks; bootstrap is an identity label only.
-   const roleAdmin=['native-application-access','user-role-management'].includes(state.view);
+   const roleAdmin=state.view==='user-role-management';
    if(roleAdmin){try{state.adminVerified=await roleConfig.adminVerified();}
     catch{state.adminVerified=false;}}
    else{try{state.roleVerified=await roleConfig.bootstrapVerified();}
@@ -11127,11 +11038,6 @@ async function onRoute(){
   if(serial!==routeSerial||state.view!=='user-role-management'||!auth.isSignedIn||
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
   controller.bindGlobal();render();await controller.load();
- }
- if(state.view==='native-application-access'){
-   state.userRoleBusy=true;state.userRoleError='';render();
-   try{await loadUserRoleManagement();}catch(err){state.userRoleError=errorMessage(err);}
-   finally{state.userRoleBusy=false;}
  }
  if(state.view==='security'){
    // Re-read existing authenticated board grants whenever security is opened.
@@ -18150,314 +18056,7 @@ async function action(name,button){
   if(!['all','Late','Active','Completed'].includes(status))return;
   state.ttReportFilters={...state.ttReportFilters,status,page:0};render();break;
  }
- case 'user-role-mode':{
-   if(!state.adminVerified||state.userRoleBusy||
-      !(state.view==='user-role-management'||state.view==='native-application-access'))break;
-   const mode=button.dataset.mode;
-   if(!['individual','batch'].includes(mode))break;
-   state.userRoleBatchMode=mode==='batch';
-   render();break;
- }
- case 'user-role-batch-clear':{
-   if(!state.adminVerified||state.userRoleBusy||!state.userRoleBatchMode)break;
-   state.userRoleBatchSelected=[];render();break;
- }
- case 'user-role-batch-select-eligible':{
-   if(!state.adminVerified||state.userRoleBusy||!state.userRoleBatchMode||
-      !state.userRoleData)break;
-   if(state.view==='native-application-access'){
-    state.userRoleBatchSelected=state.userRoleData.users.filter(user=>
-     !user.protected&&user.id!==state.context?.user_id).map(user=>user.id);
-    render();break;
-   }
-   const {planUserRoleBatch}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
-   const data=state.userRoleData,scope=state.userRoleBatchScope;
-   const choices=scope==='module'?ROLE_MODULE_OPTIONS:data.boards.map(b=>[b.id,b.name]);
-   const resourceId=choices.some(([id])=>id===state.userRoleBatchResource)?
-     state.userRoleBatchResource:choices[0]?.[0];
-   const roles=scope==='module'?(resourceId==='fueltrans'?(data.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):moduleRoleChoices(resourceId,MODULE_ROLE_OPTIONS[resourceId]||[])):['viewer','editor'];
-   const role=moduleRoleSelectedChoice(resourceId,state.userRoleBatchRole,roles);
-   const selected=[];
-   for(const user of data.users){
-    if(user.protected||user.id===state.context?.user_id)continue;
-    try{
-     planUserRoleBatch(data,{userIds:[user.id],actorUserId:state.context?.user_id,
-      scope,resourceId,role,enabled:state.userRoleBatchAction!=='revoke'});
-     selected.push(user.id);
-    }catch{/* Keep source permissions unchanged; only eligible members are selected. */}
-   }
-   state.userRoleBatchSelected=selected;
-   render();break;
- }
- case 'user-role-native-select-all':
- case 'user-role-native-clear-all':{
-   if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
-      !state.userRoleBatchMode||state.view!=='native-application-access')break;
-   state.userRoleBatchModulesSelected=name==='user-role-native-select-all'?
-    nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData):[];
-   render();break;
- }
- case 'user-role-native-batch-review':{
-   if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
-      !state.userRoleBatchMode||state.view!=='native-application-access')break;
-   const {planNativeApplicationBatch}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
-   const snapshot=state.userRoleData;
-   const selectedIds=[...state.userRoleBatchSelected];
-   const moduleIds=[...state.userRoleBatchModulesSelected];
-   const enabled=state.userRoleBatchAction!=='revoke';
-   const applications=moduleIds.map(moduleId=>{
-    const options=moduleId==='fueltrans'&&snapshot.fueltransWorkspaceAvailable===true?
-     FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId]||[];
-    const selectedRole=state.userRoleBatchModuleRoles[moduleId];
-    return {moduleId,role:hasSeparatedNativeAccess(moduleId)?null:nativeBatchRole(moduleId,selectedRole,options)};
-   });
-   const plan=planNativeApplicationBatch(snapshot,{userIds:selectedIds,
-    actorUserId:state.context?.user_id,applications,enabled});
-   if(!plan.operations.length){
-    state.userRoleNativeBatchResults=[
-     ...plan.unchanged.map(item=>({userId:item.userId,moduleId:item.moduleId,status:'Unchanged',detail:'Already at the requested application state.'})),
-     ...plan.skipped.map(item=>({userId:item.userId,moduleId:item.moduleId,email:item.email,status:'Skipped',detail:item.reason}))
-    ];
-    render();
-    toast('No application assignments needed changing. Review the unchanged and skipped results.');
-    break;
-   }
-   const targetEmails=selectedIds.map(id=>snapshot.users.find(user=>user.id===id)?.email).filter(Boolean);
-   const appLabels=applications.map(item=>{
-    const name=nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,snapshot).find(([id])=>id===item.moduleId)?.[1]||item.moduleId;
-    return '<li>'+e(name)+' — '+e(isAuxiliaryAccessApplication(item.moduleId)?(enabled?'Grant entry (retain domain memberships)':'Revoke entry (retain domain memberships)'):(enabled?'Grant access (retain existing role or use application default)':'Revoke access (retain role)'))+'</li>';
-   }).join('');
-   const fields='<div class="note">Review '+plan.operations.length+' planned member/application changes across '+
-    applications.length+' selected application(s). '+plan.unchanged.length+' unchanged pair(s) will be skipped and '+
-    plan.skipped.length+' unsupported or ineligible pair(s) will not be modified. Each application assignment is saved independently and checked against a refreshed workspace snapshot.</div>'+
-    '<div class="user-role-batch-confirm-targets"><strong>Selected members ('+targetEmails.length+')</strong><ul>'+targetEmails.map(email=>'<li>'+e(email)+'</li>').join('')+'</ul></div>'+
-    '<div class="user-role-batch-confirm-targets"><strong>Selected applications and access changes</strong><ul>'+appLabels+'</ul></div>'+
-    (plan.skipped.length?'<p class="note">Skipped pairs: '+plan.skipped.map(item=>e(item.email||item.userId)+' / '+e(ROLE_MODULE_OPTIONS.find(([id])=>id===item.moduleId)?.[1]||item.moduleId)+': '+e(item.reason)).join('; ')+'</p>':'')+
-    '<p class="muted">The operation records an individual result for each member/application pair. Successful writes are not silently rolled back if another pair fails.</p>';
-   openModal(enabled?'Review native application assignments':'Review native application revocations',fields,async()=>{
-    if(!state.adminVerified||state.userRoleBusy||state.userRoleData!==snapshot||
-       state.view!=='native-application-access')
-     throw new ApiError('Application assignments changed. Reopen and review the batch again.',409);
-    const actor=await auth.getVerifiedUser(),ctx=await db.context();
-    if(actor?.id!==ctx.user_id||ctx.user_id!==state.context?.user_id||
-       ctx.workspace_id!==state.context?.workspace_id||!(await roleConfig.adminVerified()))
-     throw new ApiError('Verified CRM Administrator and active workspace are required.',403);
-    state.userRoleBusy=true;state.userRoleError='';render();
-    const writeResults=[];
-    const assignmentTools=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
-    let readbackAvailable=false;
-    try{
-     const current=await userRoleManager.snapshot(ctx.workspace_id,{
-      includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true
-     });
-     const freshPlan=planNativeApplicationBatch(current,{userIds:selectedIds,
-      actorUserId:ctx.user_id,applications,enabled});
-     const sameOperations=freshPlan.operations.length===plan.operations.length&&
-      freshPlan.operations.every((op,index)=>{
-       const previous=plan.operations[index];
-       return op.userId===previous.userId&&op.resourceId===previous.resourceId&&
-        op.role===previous.role&&op.enabled===previous.enabled&&
-        op.expectedUpdatedAt===previous.expectedUpdatedAt&&op.expectedRevision===previous.expectedRevision&&op.expectedProjectUserId===previous.expectedProjectUserId&&op.clientManaged===previous.clientManaged;
-      });
-     if(!sameOperations||JSON.stringify(freshPlan.unchanged)!==JSON.stringify(plan.unchanged)||
-        JSON.stringify(freshPlan.skipped)!==JSON.stringify(plan.skipped))
-      throw new ApiError('Application assignments changed since review. Refresh and review the batch again.',409);
-     const currentIdentity=await auth.getVerifiedUser(),currentContext=await db.context();
-     if(currentIdentity?.id!==ctx.user_id||currentContext.user_id!==ctx.user_id||
-        currentContext.workspace_id!==ctx.workspace_id)
-      throw new ApiError('Signed identity or active workspace changed before application writes.',403);
-     for(const op of plan.operations){
-      try{
-       await assignmentTools.writeNativeApplicationRoleAssignment(userRoleManager,{
-        workspaceId:ctx.workspace_id,userId:op.userId,moduleId:op.resourceId,
-        role:op.role,enabled:op.enabled,expectedUpdatedAt:op.expectedUpdatedAt,expectedRevision:op.expectedRevision,expectedProjectUserId:op.expectedProjectUserId,
-        snapshot:current,operation:'access'
-       });
-       writeResults.push({op,error:''});
-      }catch(error){
-       writeResults.push({op,error:errorMessage(error)});
-       if(error?.status===401||error?.status===403)break;
-      }
-     }
-    }finally{
-     try{await loadUserRoleManagement();readbackAvailable=true;}
-     catch(error){state.userRoleError=errorMessage(error);}
-     state.userRoleBusy=false;
-     const results=[
-      ...plan.unchanged.map(item=>({userId:item.userId,moduleId:item.moduleId,
-       email:snapshot.users.find(user=>user.id===item.userId)?.email||'',
-       status:'Unchanged',detail:'Already at the requested application state.'})),
-      ...plan.skipped.map(item=>({userId:item.userId,moduleId:item.moduleId,email:item.email,
-       status:'Skipped',detail:item.reason}))
-     ];
-     for(const {op,error} of writeResults){
-      const persisted=readbackAvailable&&assignmentTools.nativeApplicationRoleAssignmentPersisted(
-       state.userRoleData,{userId:op.userId,moduleId:op.resourceId,
-        role:op.role,enabled:op.enabled,clientManaged:op.clientManaged,expectedRevision:op.expectedRevision===undefined?undefined:op.expectedRevision+1,expectedProjectUserId:op.expectedProjectUserId});
-      results.push({userId:op.userId,moduleId:op.resourceId,
-       email:state.userRoleData?.users.find(user=>user.id===op.userId)?.email||
-        snapshot.users.find(user=>user.id===op.userId)?.email||'',
-       status:persisted?'Saved & verified':readbackAvailable&&error?'Failed':'Unverified',
-       detail:persisted?'Persisted application role confirmed by refreshed readback.':
-        !readbackAvailable?'Readback unavailable; the write outcome could not be verified.':
-        error||'Write acknowledgement could not be confirmed by refreshed assignment readback.'});
-     }
-     const attempted=new Set(writeResults.map(result=>result.op));
-     for(const op of plan.operations){
-      if(!attempted.has(op))results.push({userId:op.userId,moduleId:op.resourceId,
-       email:snapshot.users.find(user=>user.id===op.userId)?.email||'',
-       status:'Not attempted',detail:'Processing stopped before this pair was written.'});
-     }
-     state.userRoleNativeBatchResults=results;
-     render();
-    }
-    const saved=state.userRoleNativeBatchResults.filter(result=>result.status==='Saved & verified').length;
-    const unchanged=state.userRoleNativeBatchResults.filter(result=>result.status==='Unchanged').length;
-    const skipped=state.userRoleNativeBatchResults.filter(result=>result.status==='Skipped').length;
-    const unresolved=state.userRoleNativeBatchResults.length-saved-unchanged-skipped;
-    toast('Bulk application access: '+saved+' saved and verified, '+unchanged+' unchanged, '+skipped+' skipped, '+unresolved+' failed or unverified.');
-   },{submitLabel:enabled?'Apply '+plan.operations.length+' assignments':'Confirm '+plan.operations.length+' revocations',
-     destructive:!enabled,successMessage:''});
-   break;
- }
- case 'user-role-batch-review':{
-   if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
-      !state.userRoleBatchMode||!(state.view==='user-role-management'||
-       (state.view==='native-application-access')))break;
-   const {planUserRoleBatch,unverifiedBatchRoleAssignments}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
-   const snapshot=state.userRoleData;
-   const scope=state.userRoleBatchScope;
-   const choices=scope==='module'?ROLE_MODULE_OPTIONS:
-     snapshot.boards.map(board=>[board.id,board.name]);
-   const resourceId=choices.some(([id])=>id===state.userRoleBatchResource)?
-     state.userRoleBatchResource:choices[0]?.[0];
-   const roles=scope==='module'?(resourceId==='fueltrans'?(snapshot.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):moduleRoleChoices(resourceId,MODULE_ROLE_OPTIONS[resourceId]||[])):['viewer','editor'];
-   const role=moduleRoleSelectedChoice(resourceId,state.userRoleBatchRole,roles);
-   const enabled=state.userRoleBatchAction!=='revoke';
-   const selectedIds=[...state.userRoleBatchSelected];
-   const plan=planUserRoleBatch(snapshot,{userIds:selectedIds,
-    actorUserId:state.context?.user_id,scope,resourceId,role,enabled});
-   if(!plan.operations.length){toast('No changes needed: selected users already have the requested access.');break;}
-   const resourceLabel=choices.find(([id])=>id===resourceId)?.[1]||resourceId;
-   const targets=selectedIds.map(id=>snapshot.users.find(user=>user.id===id)?.email).filter(Boolean);
-   const fields='<div class="note">Review '+plan.operations.length+' change'+
-     (plan.operations.length===1?'':'s')+' for '+e(resourceLabel)+
-     '. '+plan.unchanged.length+' unchanged account'+(plan.unchanged.length===1?'':'s')+
-     ' will be skipped. Each change is individually authorized, audited, and can succeed independently.</div>'+
-     '<div class="user-role-batch-confirm-targets"><strong>Selected accounts</strong><ul>'+
-     targets.map(email=>'<li>'+e(email)+'</li>').join('')+'</ul></div>'+
-     '<p class="muted">The first failure stops the remaining operations. Successful changes are not rolled back automatically.</p>';
-   openModal(enabled?'Review batch role assignments':'Review batch revocations',fields,async()=>{
-    // Refresh before any writes to catch changes to membership, scope, or role.
-    // Do not silently rebase a stale plan: require the operator to review again.
-    if(!state.adminVerified||state.userRoleBusy||state.userRoleData!==snapshot)
-     throw new ApiError('Role configuration changed. Review the batch again.',409);
-    const actor=await auth.getVerifiedUser(),ctx=await db.context();
-    if(actor?.id!==ctx.user_id||ctx.user_id!==state.context?.user_id||
-      ctx.workspace_id!==state.context?.workspace_id||
-      !(await roleConfig.adminVerified()))
-     throw new ApiError('Verified CRM Administrator and workspace are required.',403);
-    state.userRoleBusy=true;
-    let completed=0,failed=null,verifiedReadback=false;
-    try{
-     const current=await userRoleManager.snapshot(ctx.workspace_id,{includeFuelTrans:resourceId==='fueltrans',includeFundTracker:resourceId==='fund-released-tracker',includeScopedSix:SCOPED_SIX_MODULE_IDS.includes(resourceId),includeCharter:resourceId==='charter-navigator'});
-     const refreshed=planUserRoleBatch(current,{userIds:selectedIds,
-       actorUserId:ctx.user_id,scope,resourceId,role,enabled});
-     if(refreshed.operations.length!==plan.operations.length||
-       refreshed.unchanged.length!==plan.unchanged.length||
-       refreshed.operations.some((op,i)=>op.userId!==plan.operations[i].userId||
-         op.expectedUpdatedAt!==plan.operations[i].expectedUpdatedAt||
-         op.role!==plan.operations[i].role))
-      throw new ApiError('Assignments changed since review. Refresh and review the batch again.',409);
-     for(const op of plan.operations){
-      try{
-       if(scope==='module'&&resourceId==='fueltrans')
-        await userRoleManager.setFueltransWorkspaceRole({workspaceId:ctx.workspace_id,
-         ...op});
-       else if(scope==='module'&&resourceId==='charter-navigator')
-        await userRoleManager.setCharterWorkspaceRole({
-         workspaceId:ctx.workspace_id,userId:op.userId,role:op.role,enabled:op.enabled,
-         expectedUpdatedAt:current.moduleAssignments.some(a=>
-           a.userId===op.userId&&a.moduleId===resourceId&&a.scopedSource===true)?
-           op.expectedUpdatedAt:null});
-       else if(scope==='module'&&SCOPED_SIX_MODULE_IDS.includes(resourceId)&&
-         current.scopedSixAvailable===true)
-        await userRoleManager.setScopedSixRole({
-         workspaceId:ctx.workspace_id,userId:op.userId,moduleId:resourceId,
-         role:op.role,enabled:op.enabled,
-         expectedUpdatedAt:current.moduleAssignments.some(a=>
-          a.userId===op.userId&&a.moduleId===resourceId&&a.scopedSource===true)?
-          op.expectedUpdatedAt:null});
-       else if(scope==='module'&&resourceId==='fund-released-tracker')
-        await userRoleManager.setFrtWorkspaceRole({
-         workspaceId:ctx.workspace_id,...op,
-         expectedUpdatedAt:current.moduleAssignments.some(a=>
-           a.userId===op.userId&&a.moduleId==='fund-released-tracker'&&
-           a.scopedSource===true)?op.expectedUpdatedAt:null});
-       else if(scope==='module'&&resourceId==='tool-traceability')
-        await userRoleManager.setToolTraceabilityWorkspaceRole({
-         workspaceId:ctx.workspace_id,...op});
-       else await userRoleManager.mutate({workspaceId:ctx.workspace_id,...op});
-       completed++;
-      }catch(err){failed=err;break;}
-     }
-    }finally{
-     try{await loadUserRoleManagement();verifiedReadback=true;}
-     catch(err){state.userRoleError=errorMessage(err);}
-     state.userRoleBusy=false;render();
-    }
-    if(!failed&&(!verifiedReadback||
-       unverifiedBatchRoleAssignments(state.userRoleData,plan.operations).length>0)){
-     hideModal();
-     throw new ApiError('The role writes returned success, but refreshed assignment readback could not confirm every target. Review current assignments before retrying.',409);
-    }
-    if(failed){
-     // RPC acknowledgements are not persistence proof. Verify the successful
-     // prefix independently after partial failure, never recommend blind retry.
-     const unverified=verifiedReadback?
-      unverifiedBatchRoleAssignments(state.userRoleData,plan.operations.slice(0,completed)).length:
-      completed;
-     const persisted=completed-unverified;
-     hideModal();
-     throw new ApiError(persisted+' of '+plan.operations.length+
-      ' changes verified in authoritative readback; '+unverified+
-      ' write acknowledgement(s) remain unverified. Stopped on failure: '+errorMessage(failed)+
-      '. Inspect refreshed assignments before any retry.',failed.status||409);
-    }
-    toast('Batch complete: '+completed+' role change'+(completed===1?'':'s')+' verified in authoritative assignment readback.');
-   },{submitLabel:enabled?'Apply '+plan.operations.length+' changes':'Confirm '+plan.operations.length+' revocations',
-     destructive:!enabled,successMessage:''});
-   break;
- }
- case 'user-role-section':{
-   if(!state.adminVerified||state.view!=='user-role-management')break;
-   const section=button.dataset.section;
-   if(!['applications','boards','system-admins'].includes(section)||
-      state.userRoleSection===section)break;
-   state.userRoleSection=section;
-   render();
-   if(section==='system-admins'){
-    state.systemAdminBusy=true;render();
-    try{await loadSystemAdminManagement();}
-    catch(err){
-     state.systemAdminData=null;
-     state.systemAdminError='Unable to verify the System Admin backend. No role assignments were changed.';
-     notice(err);
-    }finally{state.systemAdminBusy=false;render();}
-   }
-   break;
- }
- case 'user-role-refresh':{
-   if(!state.adminVerified||state.userRoleBusy)return;
-   state.userRoleBusy=true;render();
-   try{
-    await loadUserRoleManagement();
-    if(state.userRoleSection==='system-admins')await loadSystemAdminManagement();
-   }catch(err){state.userRoleError=errorMessage(err);notice(err);}
-   finally{state.userRoleBusy=false;render();}
-   break;
- }
- case 'user-role-grant-system-admin':
+case 'user-role-grant-system-admin':
  case 'user-role-revoke-system-admin':{
    if(state.view!=='user-role-management'||state.adminVerified!==true||
       state.userRoleBusy||state.systemAdminBusy||!state.userRoleData)return;
@@ -18582,87 +18181,7 @@ async function action(name,button){
    }
    break;
  }
- case 'user-role-edit-module':
- case 'user-role-revoke-module':
- case 'user-role-edit-board':
- case 'user-role-revoke-board':{
-   if(!state.adminVerified||state.userRoleBusy||!state.userRoleData)return;
-   const scope=name.includes('module')?'module':'board';
-   const resourceId=button.dataset.resource,userId=button.dataset.userId;
-   const user=state.userRoleData.users.find(u=>u.id===userId&&!u.protected);
-   if(!user||userId!==state.userRoleSelected)throw new ApiError('Protected or stale target.',403);
-   if(userId===state.context?.user_id)
-    throw new ApiError('The signed-in administrator cannot assign application or board roles to their own account.',403);
-   const enabled=!name.includes('revoke');
-   const accessOnly=scope==='module'&&state.view==='native-application-access'&&hasSeparatedNativeAccess(resourceId);
-   if(scope==='module'){
-     const workspaceCount=user.activeWorkspaceCount;
-     if(!Number.isInteger(workspaceCount)||workspaceCount<1)
-       throw new ApiError('The backend has not verified this account’s active workspace scope. Refresh role assignments before changing an application role.',409);
-     if(resourceId==='material-request-hub'&&
-        state.userRoleData.workspaceScopedMrhAvailable!==true)
-       throw new ApiError('Workspace-scoped Material Request Hub role management is not installed yet. No role was changed.',409);
-     if(resourceId==='fueltrans'&&
-        (state.userRoleData.fueltransWorkspaceAvailable!==true||
-         state.userRoleData.moduleAssignments.some(a=>a.moduleId==='fueltrans'&&
-          a.userId===userId&&a.clientManaged===true&&
-          (!accessOnly||!fueltransClientAccessAllowed(state.userRoleData,a,enabled)))))
-       throw new ApiError('FuelTrans requires an active non-client workspace membership contract.',409);
-     if(resourceId==='charter-navigator'&&state.userRoleData.charterWorkspaceAvailable!==true)
-       throw new ApiError('Charter workspace role backend is not activated.',409);
-     if(resourceId==='fund-released-tracker'&&
-       state.userRoleData.frtWorkspaceAvailable!==true)
-       throw new ApiError('Fund Tracker workspace membership is not installed yet.',409);
-     if(resourceId==='tool-traceability'&&
-       state.userRoleData.toolTraceabilityWorkspaceAvailable!==true)
-       throw new ApiError('Tool Traceability workspace membership is not installed yet.',409);
-     const scopedAllowed=(isAuxiliaryAccessApplication(resourceId)&&accessOnly&&state.userRoleData.auxiliaryAccessAvailable===true)||(resourceId==='project-leads'&&accessOnly&&state.userRoleData.projectLeadsAccessAvailable===true)||['material-request-hub','toolbox-issues','tool-traceability','fund-released-tracker'].includes(resourceId)||
-       (resourceId==='charter-navigator'&&state.userRoleData.charterWorkspaceAvailable===true)||
-       (SCOPED_SIX_MODULE_IDS.includes(resourceId)&&state.userRoleData.scopedSixAvailable===true);
-     const globalScopeBlocked=!scopedAllowed&&workspaceCount>1;
-     if(globalScopeBlocked&&
-         !(resourceId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true))
-       throw new ApiError('This application role is shared across the user’s active workspaces. It cannot be changed from a single-workspace screen.',409);
-   }
-   const record=scope==='module'?
-      state.userRoleData.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId):
-      state.userRoleData.boardAssignments.find(r=>r.userId===userId&&r.boardId===resourceId);
-   if(isAuxiliaryAccessApplication(resourceId)&&(!accessOnly||state.userRoleData.auxiliaryAccessAvailable!==true||record?.accessOnly!==true))throw new ApiError('Signed application access assignment unavailable.',409);
-   if(resourceId==='project-leads'&&(!accessOnly||state.userRoleData.projectLeadsAccessAvailable!==true||!record))throw new ApiError('Existing signed Project Leads membership required.',409);
-   if(record?.role==='owner')throw new ApiError('Board owner is protected.',403);
-   const options=scope==='module'?(resourceId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:nativeAccessRoleOptions(resourceId,MODULE_ROLE_OPTIONS[resourceId])):['viewer','editor'];
-   if(!options?.length)throw new ApiError('Unsupported role resource.');
-   if(accessOnly&&nativeAccessEnabled(resourceId,record,options)===enabled){toast('Application access is already in the requested state.');break;}
-   const current=accessOnly?nativeAccessRole(resourceId,record,options,state.userRoleData):scope==='module'?defaultModuleRoleForAssignment(resourceId,record,options):
-      (record?.role&&options.includes(record.role)?record.role:options[0]);
-   const label=scope==='module'?nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,state.userRoleData).find(m=>m[0]===resourceId)?.[1]:
-      state.userRoleData.boards.find(b=>b.id===resourceId)?.name;
-   if(!label)throw new ApiError('Unknown board or application.');
-   const roleChoices=scope==='module'?moduleRoleChoices(resourceId,options):options;
-   const selectedChoice=resourceId==='fund-released-tracker'?moduleRoleSelectedChoice(resourceId,record?.role,roleChoices):current;
-   const fields='<div class="note">Target: '+e(user.name||user.email)+' / '+e(label)+
-       '. The change is enforced immediately by the existing central backend and recorded in immutable audit history.</div>'+
-      (accessOnly?(isAuxiliaryAccessApplication(resourceId)?'<p>Only application entry is changed. Existing operational roles and domain memberships are retained.</p>':resourceId==='project-leads'?'<p>The existing mapped role is retained. Manage roles inside Project Leads.</p>':'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>')+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
-       enabled?select('Role','role',roleChoices.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),selectedChoice):'');
-   const reviewedWorkspace=state.context?.workspace_id,reviewedActor=state.context?.user_id;
-   openModal(accessOnly?(enabled?'Grant application access':'Revoke application access'):(enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
-      if(accessOnly&&(state.view!=='native-application-access'||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor||state.userRoleSelected!==userId))throw new ApiError('Application access context changed. Reopen the confirmation.',409);
-      state.userRoleBusy=true;
-      try{
-       if(accessOnly){
-        const fresh=await userRoleManager.snapshot(reviewedWorkspace,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true,includeAuxiliaryAccess:true});
-        const actual=fresh.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId);
-        if(JSON.stringify(actual??null)!==JSON.stringify(record??null)||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor)
-         throw new ApiError('Application membership changed since review. Reopen the confirmation.',409);
-        state.userRoleData=fresh;
-       }
-       await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?moduleRoleForSelection(resourceId,String(fd.get('role')),record?.role):current,
-        enabled,expectedUpdatedAt:record?.updatedAt||null,expectedRevision:record?.revision,expectedProjectUserId:record?.projectUserId,operation:accessOnly?'access':'legacy'});}
-      finally{state.userRoleBusy=false;render();}
-   },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
-   break;
- }
- case 'native-local-access':{
+case 'native-local-access':{
    const moduleId=currentNativeRoleTabModule();
    if(!state.adminVerified||!moduleId||moduleId!==button.dataset.moduleId||
       state.applicationRoleTab!=='roles'||state.userRoleBusy)break;
@@ -18783,7 +18302,6 @@ async function action(name,button){
    const tab=button.dataset.tab;
    if(['roles','users','matrix','application-access','workspace','audit'].includes(tab)&&tab!==state.roleTab){
     state.roleTab=tab;
-    if(tab==='application-access')state.userRoleBatchScope='module';
     render();
     animateTabContent('.aps-role-configuration');
    }
@@ -21630,84 +21148,7 @@ root.addEventListener('change',event=>{
   }
   return;
  }
- if((state.view==='user-role-management'||state.view==='native-application-access')&&
-   state.adminVerified&&state.userRoleBatchMode&&!state.userRoleBusy&&state.userRoleData){
-  const element=event.target;
-  if(element.matches('[data-user-role-batch-member]')){
-   const eligible=state.userRoleData.users.some(u=>u.id===element.value&&
-     !u.protected&&u.id!==state.context?.user_id);
-   if(!eligible)return;
-   const ids=new Set(state.userRoleBatchSelected);
-   if(element.checked)ids.add(element.value);else ids.delete(element.value);
-   state.userRoleBatchSelected=[...ids];
-   const count=root.querySelector('.user-role-batch-count');
-   const eligibleCount=state.userRoleData.users.filter(u=>
-     !u.protected&&u.id!==state.context?.user_id).length;
-   if(count)count.textContent=ids.size+' selected of '+eligibleCount+' available workspace members';
-   const summaryCount=root.querySelector('#user-role-batch-summary-count');
-   if(summaryCount)summaryCount.textContent=ids.size+' selected';
-   const nativeAccess=state.view==='native-application-access';
-   const review=root.querySelector(nativeAccess?
-    '[data-action="user-role-native-batch-review"]':'[data-action="user-role-batch-review"]');
-   if(review){
-    const applicationCount=nativeAccess?state.userRoleBatchModulesSelected.length:0;
-    review.disabled=ids.size===0||(nativeAccess&&applicationCount===0);
-    review.textContent=nativeAccess?'Review '+(ids.size*applicationCount)+' member/application pairs':
-     'Review batch changes ('+ids.size+')';
-   }
-   const clear=root.querySelector('[data-action="user-role-batch-clear"]');
-   if(clear)clear.disabled=ids.size===0;
-   return;
-  }
-  if(element.matches('[data-user-role-batch-app]')&&
-     state.view==='native-application-access'){
-   const moduleId=String(element.value||'');
-   if(!nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,state.userRoleData).includes(moduleId))return;
-   const selected=new Set(state.userRoleBatchModulesSelected);
-   if(element.checked)selected.add(moduleId);else selected.delete(moduleId);
-   state.userRoleBatchModulesSelected=[...selected];
-   const count=state.userRoleBatchModulesSelected.length;
-   const clearApps=root.querySelector('[data-action="user-role-native-clear-all"]');
-   if(clearApps)clearApps.disabled=!count||state.userRoleBusy;
-   const pairs=state.userRoleBatchSelected.length*count;
-   const review=root.querySelector('[data-action="user-role-native-batch-review"]');
-   if(review){review.disabled=!pairs;review.textContent='Review '+pairs+' member/application pairs';}
-   const summary=root.querySelector('.user-role-batch-summary dl');
-   if(summary){
-    const values=summary.querySelectorAll('dd');
-    if(values[1])values[1].textContent=count+' selected';
-    if(values[2])values[2].textContent=String(pairs);
-   }
-   return;
-  }
-  if(element.matches('[data-user-role-batch-app-role]')&&
-     state.view==='native-application-access'){
-   const moduleId=String(element.dataset.moduleId||'');
-   const options=moduleId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?
-    FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId]||[];
-   if(!options.includes(element.value))return;
-   state.userRoleBatchModuleRoles={...state.userRoleBatchModuleRoles,[moduleId]:element.value};
-   return;
-  }
-  if(element.name==='user-role-batch-scope'&&['module','board'].includes(element.value)){
-   state.userRoleBatchScope=element.value;
-   state.userRoleBatchResource='';
-   state.userRoleBatchRole='';
-   render();return;
-  }
-  if(element.id==='user-role-batch-resource'){
-   state.userRoleBatchResource=element.value;state.userRoleBatchRole='';
-   render();return;
-  }
-  if(element.id==='user-role-batch-role'){
-   state.userRoleBatchRole=element.value;render();return;
-  }
-  if(element.id==='user-role-batch-action'&&['assign','revoke'].includes(element.value)){
-   state.userRoleBatchAction=element.value;render();return;
-  }
- }
-
- if(event.target.id==='frt-status-filter'&&isFundTrackerFinanceView()){
+if(event.target.id==='frt-status-filter'&&isFundTrackerFinanceView()){
   // The register form owns all five draft filters until Apply filters submits them.
   // Re-rendering on a select change discards the other unsaved inputs.
   if(event.target.closest('[data-frt-search-form]'))return;
@@ -22585,44 +22026,7 @@ root.addEventListener('input',event=>{
    row.hidden=!row.dataset.boardHideOption.includes(query);
   return;
  }
- if(event.target.id==='user-role-application-search'&&state.view==='native-application-access'&&state.adminVerified){
-  const query=String(event.target.value).slice(0,120);
-  state.userRoleApplicationSearch=query;
-  const needle=query.trim().toLocaleLowerCase();
-  for(const row of root.querySelectorAll('[data-native-access-name]'))
-   row.hidden=!row.dataset.nativeAccessName.includes(needle);
-  return;
- }
- if(event.target.id==='user-role-batch-member-search'&&
-    (state.view==='user-role-management'||state.view==='native-application-access')&&
-    state.adminVerified&&state.userRoleBatchMode){
-  const query=String(event.target.value).slice(0,120);
-  state.userRoleBatchMemberSearch=query;
-  const needle=query.trim().toLocaleLowerCase();
-  let matches=0;
-  for(const row of root.querySelectorAll('[data-batch-member-row]')){
-   row.hidden=!row.dataset.searchName.includes(needle);
-   if(!row.hidden)matches++;
-  }
-  const count=root.querySelector('#user-role-batch-search-count');
-  if(count)count.textContent=matches+' matching';
-  return;
- }
- if(event.target.id==='user-role-board-filter'&&state.view==='user-role-management'&&state.adminVerified){
-  const query=String(event.target.value).slice(0,120);
-  state.userRoleBoardSearch=query;
-  const needle=query.trim().toLocaleLowerCase();
-  let matched=0;
-  for(const row of root.querySelectorAll('[data-role-board-row]')){
-   row.hidden=!row.dataset.boardName.includes(needle);
-   if(!row.hidden)matched++;
-  }
-  const status=root.querySelector('#user-role-board-filter-result');
-  if(status)status.textContent=matched.toLocaleString('en-US')+' of '+state.userRoleData.boards.length.toLocaleString('en-US')+' boards';
-  return;
- }
-
- if(event.target.id==='mrh-tracker-search'&&state.view==='board'&&
+if(event.target.id==='mrh-tracker-search'&&state.view==='board'&&
     state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)){
   const position=event.target.selectionStart;
   state.mrhTrackerFilters={...state.mrhTrackerFilters,search:String(event.target.value).slice(0,120)};

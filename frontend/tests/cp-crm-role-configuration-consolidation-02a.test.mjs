@@ -7,25 +7,28 @@ const app=readFileSync('frontend/app.js','utf8');
 const sidebar=readFileSync('frontend/sidebar-active-route.js','utf8');
 const page=readFileSync('index.html','utf8');
 
-test('the retired global Role Configuration bookmark redirects to the separate Native Application Access route',()=>{
- assert.match(app,/if\(parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/native-application-access'/);
- assert.match(app,/parts\[0\]==='native-application-access'\?'native-application-access'/);
+test('retired global Role Configuration redirects while the native access route remains registered',()=>{
+ assert.match(app,/if\(parts\[0\]==='native-application-access'\|\|parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/overview'/);
+ assert.match(app,/toast\('Application roles and access are managed inside each native application\.'/);
  assert.doesNotMatch(app,/else if\(state\.view==='role-configuration'\)shell\(renderRoleConfiguration/);
  assert.doesNotMatch(sidebar,/'role-configuration'/);
  assert.match(sidebar,/'native-application-access'/);
+ assert.match(app,/parts\[0\]==='native-application-access'\?'native-application-access'/);
  assert.match(page,/app\.js\?v=[^"]*cp-crm-role-config-consolidation-02a/);
 });
 
-test('Native Application Access preserves existing individual and batch assignment services',()=>{
- assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
- assert.match(app,/href="#\/native-application-access"/);
- assert.match(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
- assert.match(app,/applicationAccessOnly:true/);
- assert.match(app,/if\(state\.view==='native-application-access'\)[\s\S]*?await loadUserRoleManagement\(\)/);
- assert.match(app,/case 'user-role-native-batch-review':/);
+test('retired central assignment handlers are absent while native application configuration remains',()=>{
+ assert.doesNotMatch(app,/account-access-recovery|href="#\/native-application-access"/);
+ 
+ assert.doesNotMatch(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
+ assert.doesNotMatch(app,/applicationAccessOnly:true/);
+ assert.doesNotMatch(app,/if\(state\.view==='native-application-access'\)[\s\S]*?await loadUserRoleManagement\(\)/);
+ assert.doesNotMatch(app,/case 'user-role-native-batch-review':|case 'user-role-batch-review':|case 'user-role-native-select-all':|case 'user-role-native-clear-all':/);
+ assert.match(app,/case 'native-local-access':/);
+ assert.match(app,/case 'native-local-roles':/);
  assert.match(app,/writeNativeApplicationRoleAssignment/);
  assert.match(app,/nativeApplicationRoleAssignmentPersisted/);
- assert.match(app,/state\.view==='native-application-access'&&hasSeparatedNativeAccess/);
+ assert.match(app,/case 'native-local-access'/);
 });
 
 test('application-specific Role Configuration tabs remain mapped and unchanged',()=>{

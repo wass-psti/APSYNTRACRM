@@ -17,7 +17,7 @@ test('Monday presentation must preserve host-authorized applications and admin c
  assert.ok(start>0&&end>start);
  assert.doesNotMatch(presentation.slice(start,end),/\.remove\(|\.hidden\s*=\s*true/);
  assert.match(presentation.slice(start,end),/a\[href="#\/overview"\]/);
- assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
+ assert.doesNotMatch(app,/account-access-recovery|href="#\/native-application-access"/);
  assert.doesNotMatch(sidebar,/sidebarNav\('#\/role-configuration'/);
  assert.match(sidebar,/user-role-management/);
 });
@@ -53,7 +53,8 @@ test('CRM tier change revalidates signed administrator capability without profil
  assert.match(scope,/state\.adminVerified=admin/);
  assert.match(scope,/generation!==crmRoleReadGeneration/);
  assert.match(scope,/auth\.accessToken!==token/);
- assert.match(scope,/location\.hash='#\/overview'/);
+ assert.ok(app.includes('if(!(roleAdmin?state.adminVerified:state.roleVerified))'));
+ assert.ok(app.includes('location.hash=routeHome'));
  assert.doesNotMatch(scope,/\.mutate\(|role_set|UPDATE public/);
 });
 

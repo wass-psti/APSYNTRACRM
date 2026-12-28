@@ -472,8 +472,7 @@ export class TeamsController {
    this.addUsersOpen=false;this.tab='users';this.userSearch='';this.render();return;}
   if(action==='teams-select'){this.selectedTeamId=button.dataset.teamId||null;this.directoryView=false;
    this.addUsersOpen=false;this.tab='users';this.userSearch='';this.render();return;}
-  if(action==='teams-tab'){this.tab=button.dataset.tab==='content'&&this.snapshot?.mode!=='organizational'?'content':'users';
-   this.addUsersOpen=false;this.render();return;}
+  if(action==='teams-tab'){this.tab='users';this.addUsersOpen=false;this.render();return;}
   if(action==='teams-filter'){if(this.snapshot?.mode==='organizational')return;this.filterOpen=!this.filterOpen;this.render();if(this.filterOpen)this.host.querySelector('#teams-filter-select')?.focus();return;}
   if(this.busy)throw Error('A Teams change is being verified. Please wait.');
   const {s,team}=this.scope();
@@ -548,19 +547,6 @@ export class TeamsController {
   }
   if(action==='teams-member-add'&&manage&&s.directory.some(p=>p.userId===userId))
    return this.mutate('add_member',{teamId:team.id,userId});
-  if(action==='teams-assign-content'&&manage&&!org){
-   const boards=(this.getBoards()||[]).filter(b=>uuid.test(b.id||'')&&
-    !s.content.some(c=>c.teamId===team.id&&c.contentType==='board'&&c.contentId===b.id));
-   if(!boards.length)throw Error('No additional accessible boards are available.');
-   return this.ask('Assign content','Give this team Viewer or Editor access to a board.',
-    'assign_content',{teamId:team.id,contentType:'board'},
-    choice('Board','contentId',boards.map(b=>[b.id,b.name]))+
-    choice('Access level','accessLevel',[['viewer','Viewer'],['editor','Editor']]),'Assign');
-  }
-  if(action==='teams-content-remove'&&manage&&!org)
-   return this.ask('Remove content','Remove this team permission?',
-    'remove_content',{teamId:team.id,contentType:button.dataset.contentType,
-     contentId:button.dataset.contentId},'','Remove',true);
   if(!member)return;
   if(action==='teams-owner-add'&&manage&&!org&&!member.isOwner)
    return this.mutate('make_owner',{teamId:team.id,userId});

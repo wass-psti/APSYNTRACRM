@@ -15,13 +15,13 @@ test('CRM Admin and designated bootstrap identity are independent verified check
  assert.deepEqual(calls,['apsyntra_role_is_admin','apsyntra_role_is_bootstrap']);
 });
 test('CRM role management uses Admin tier; bootstrap-only diagnostics retain identity check',()=>{
- assert.match(app,/state\.adminVerified===true\?\x60<section[^>]+id="account-access-recovery"/);
+ assert.doesNotMatch(app,/account-access-recovery|href="#\/native-application-access"/);
  assert.match(app,/roleConfig\.adminVerified\(\)/);
  assert.match(app,/teamsController\?\.mount\(root\.querySelector\('#teams-route-host'\)\)/);
  assert.match(app,/if\(state\.view==='user-role-management'\)/);
- assert.match(app,/if\(parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/native-application-access'/);
- assert.match(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
- assert.match(app,/applicationAccessOnly:true/);
+ assert.match(app,/if\(parts\[0\]==='native-application-access'\|\|parts\[0\]==='role-configuration'\)[\s\S]*?const destination='#\/overview'/);
+ assert.doesNotMatch(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
+ assert.doesNotMatch(app,/applicationAccessOnly:true/);
  assert.doesNotMatch(app,/else if\(state\.view==='role-configuration'\)shell\(renderRoleConfiguration/);
  assert.match(app,/state\.roleVerified=bootstrapVerified/);
  assert.match(app,/showEngineeringDiagnostics\(location\.search,state\.roleVerified===true\)/);
@@ -65,9 +65,7 @@ test('scope policy obtains effective Admin only from active authenticated member
 
 test('ordinary CRM Admin can operate all CRM role-management controls without bootstrap designation',()=>{
  const actions=[
-  ["user-role-refresh","case 'user-role-edit-crm-platform':","if(!state.adminVerified||state.userRoleBusy)return;"],
-  ["user-role-edit-crm-platform","case 'user-role-edit-module':","if(!state.adminVerified||state.userRoleBusy||!state.userRoleData)return;"],
-  ["user-role-edit-module","case 'role-tab':","if(!state.adminVerified||state.userRoleBusy||!state.userRoleData)return;"],
+  ["user-role-edit-crm-platform","case 'native-local-access':","if(!state.adminVerified||state.userRoleBusy||!state.userRoleData)return;"],
   ["role-tab","case 'role-refresh':","if(!state.adminVerified)return;"],
   ["role-refresh","case 'role-propose-create':","if(!state.adminVerified||state.roleBusy)return;"],
   ["role-propose-create","case 'role-propose-edit':","if(!state.adminVerified)return;"],
@@ -86,6 +84,8 @@ test('ordinary CRM Admin can operate all CRM role-management controls without bo
   assert.ok(block.includes(guard),action+' must use CRM Admin verification');
   assert.doesNotMatch(block,/state\.roleVerified/,action+' must not require bootstrap identity');
  }
+ assert.doesNotMatch(app,/case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
+ assert.match(app,/case 'native-local-access':/);
  assert.match(app,/event\.target\.id==='managed-user'&&state\.adminVerified&&state\.userRoleData/);
  assert.doesNotMatch(app,/!u\.protected&&u\.platformRole!=='admin_general_manager'/);
  assert.doesNotMatch(app,/u\.id===userId&&!u\.protected&&u\.platformRole!=='admin_general_manager'/);

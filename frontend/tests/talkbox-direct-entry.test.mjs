@@ -10,7 +10,7 @@ const applicationCss=readFileSync('frontend/talkbox-application.css','utf8');
 
 test('retired TalkBox bookmarks return to Overview instead of loading the app or its backing board',()=>{
  const start=app.indexOf('const retiredApp=');
- const end=app.indexOf("if(parts[0]==='role-configuration')",start);
+ const end=app.indexOf("if(parts[0]==='native-application-access'||parts[0]==='role-configuration')",start);
  assert.ok(start >= 0 && end > start,'retirement guard precedes route dispatch');
  const guard=app.slice(start,end);
  assert.match(guard,/retiredApplicationForRoute\(parts\)/);

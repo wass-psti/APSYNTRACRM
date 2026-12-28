@@ -31,7 +31,7 @@ test('history and application transitions switch selection without retaining sta
   ['#/time-tracker','time-tracker'],['#/fund-tracker','fund-tracker'],
   ['#/fueltrack/requests','fueltrack'],['#/boards','boards'],
   ['#/boards/ordinary-board/items','recent:ordinary-board'],
-  ['#/settings','settings'],['#/native-application-access','native-application-access'],['#/user-role-management','user-role-management'],
+  ['#/settings','settings'],['#/user-role-management','user-role-management'],
   ['#/tradelink/drafts/quotation','tradelink']
  ];
  for(const [route,expected] of journey)assert.equal(selected(route),expected,route);

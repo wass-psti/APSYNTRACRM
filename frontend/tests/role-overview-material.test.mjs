@@ -55,11 +55,12 @@ test('Native Application Access is live while Board Access remains in the existi
  assert.match(native,/Native Application Access workflow/);
  assert.doesNotMatch(native,/data-tab="board-access"/);
  assert.match(source,/Board Access remains in its existing Teams module/);
- assert.match(app,/renderUserRoleManagement\(\{[\s\S]*?applicationAccessOnly:true/);
- assert.match(app,/case 'user-role-native-batch-review':/);
- assert.match(app,/planNativeApplicationBatch/);
- assert.match(app,/data-user-role-batch-app/);
- assert.match(app,/data-user-role-batch-app-role/);
+ assert.doesNotMatch(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
+ assert.doesNotMatch(app,/case 'user-role-native-batch-review':|case 'user-role-batch-review':/);
+ assert.match(app,/case 'native-local-access':/);
+ assert.doesNotMatch(app,/planNativeApplicationBatch/);
+ assert.doesNotMatch(app,/data-user-role-batch-app/);
+ assert.doesNotMatch(app,/data-user-role-batch-app-role/);
 });
 
 test('pre-existing proposal actions and search controls remain available',()=>{

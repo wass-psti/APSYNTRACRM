@@ -11,6 +11,7 @@ const updatedAt='2026-11-18T05:00:00Z';
 const user={id:member,name:'Member',email:'member@example.invalid',protected:false,activeWorkspaceCount:2};
 const base={workspaceId:workspace,users:[user],modules:[],moduleAssignments:[],
  boards:[],boardAssignments:[],crmPlatformRoles:[],adminVerified:true};
+const roleManagement=readFileSync('frontend/user-role-management.js','utf8');
 const button=(html)=>html.match(/<button[^>]*data-action="user-role-edit-module"[^>]*data-resource="charter-navigator"[^>]*>/)?.[0];
 test('Charter selector uses real operational roles, never fictitious Viewer or Supervisor',()=>{
  assert.deepEqual(MODULE_ROLE_OPTIONS['charter-navigator'],['admin','user']);
@@ -95,5 +96,5 @@ test('unsupported legacy Charter role is shown as ineffective and never offered 
  assert.equal(defaultModuleRoleForAssignment('charter-navigator',
   {...legacy,role:'admin'},MODULE_ROLE_OPTIONS['charter-navigator']),'admin');
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/defaultModuleRoleForAssignment\(resourceId,record,options\)/);
+ assert.match(roleManagement,/defaultModuleRoleForAssignment\(resourceId,assignment,options=/);
 });

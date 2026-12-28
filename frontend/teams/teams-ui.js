@@ -52,6 +52,8 @@ function rowMenu(member,team,snapshot){
 }
 const uniqueMembers=members=>[...new Map(members.map(m=>[m.userId,m])).values()];
 export function renderTeamsConsole({snapshot=null,loading=false,error='',selectedTeamId=null,directoryView=true,teamSearch='',teamFilter='all',tab='users',userSearch='',memberFilter='all',memberSort='default',contentSearch='',systemAdminsOnly=false,addUsersOpen=false,addUsersSearch='',theme='dark',filterOpen=false}={}){
+  // Teams manages platform users and team membership, never application or board access.
+  tab='users';
  const ready=snapshot?.status==='VERIFIED_TEAMS';
  const org=ready&&snapshot.mode==='organizational';
  if(org){tab='users';teamFilter='all';systemAdminsOnly=false;}
@@ -119,7 +121,7 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
  const title=selected?.name||(directory?'All users':'All teams');
  const memberCount=currentMembers.length+(selected?ojtCount(selected.id):0);
  const contentCount=currentContent.length;
- const header='<div class="teams-modal-head"><div class="teams-brand">'+icon('people')+'</div><div class="teams-intro"><h1 id="teams-title">Teams</h1><p>'+(org?'Organize workspace people into independent teams. Membership does not grant application or board access. Manage application roles and access inside the application.':'Organize your account users into teams and assign them to content.')+' <a href="https://github.com/wass-psti/APSYNTRACRM/blob/main/docs/'+(org?'cp-crm-teams-03a-organizational-contract.md':'CP-SYSADMIN-01-IMPLEMENTATION-AND-ACTIVATION.md')+'" target="_blank" rel="noopener noreferrer">Learn more</a></p><p class="teams-operation-status" role="status" aria-live="polite" aria-atomic="true"></p></div>'+
+ const header='<div class="teams-modal-head"><div class="teams-brand">'+icon('people')+'</div><div class="teams-intro"><h1 id="teams-title">Teams</h1><p>'+(org?'Organize workspace people into independent teams. Membership does not grant application or board access. Manage application roles and access inside the application.':'Manage platform users and team memberships. Configure application and board access in their respective native areas.')+' <a href="https://github.com/wass-psti/APSYNTRACRM/blob/main/docs/'+(org?'cp-crm-teams-03a-organizational-contract.md':'CP-SYSADMIN-01-IMPLEMENTATION-AND-ACTIVATION.md')+'" target="_blank" rel="noopener noreferrer">Learn more</a></p><p class="teams-operation-status" role="status" aria-live="polite" aria-atomic="true"></p></div>'+
   '<div class="teams-header-actions"><button type="button" class="teams-theme" data-action="teams-theme" data-aps-monday-theme-toggle aria-label="Switch CRM to '+(theme==='dark'?'light':'dark')+' mode" title="Switch CRM to '+(theme==='dark'?'light':'dark')+' mode">'+(theme==='dark'?'☀':'☾')+'</button><button type="button" class="teams-close" data-action="teams-close" aria-label="Close Teams">'+icon('close')+'</button></div></div>';
  const aside='<aside class="teams-sidebar" aria-label="Teams list">'+
   '<button type="button" class="teams-new" data-action="teams-create"'+(!ready||!(org?snapshot.canCreateTeams===true:snapshot.canManageSystemAdmins)?' disabled':'')+'>'+icon('plus')+' New team</button>'+
@@ -142,7 +144,7 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
    '<button data-action="teams-rename">Rename team</button>'+
    (org?'':'<button data-action="teams-change-cover">Change avatar and cover</button><button data-action="teams-duplicate">Duplicate team</button>')+'<button data-action="teams-delete"'+(selected.isSystem?' disabled title="General administration cannot be deleted"':'')+'>Delete team</button></div></details>':'')+'</div></div>';
  const tabs='<div class="teams-tabs" role="tablist" aria-label="Team details"><button role="tab" tabindex="'+(tab==='users'?0:-1)+'" aria-selected="'+(tab==='users')+'" data-action="teams-tab" data-tab="users" class="'+(tab==='users'?'active':'')+'">Users: '+memberCount+'</button>'+
- (org?'':'<button role="tab" tabindex="'+(tab==='content'?0:-1)+'" aria-selected="'+(tab==='content')+'" data-action="teams-tab" data-tab="content" class="'+(tab==='content'?'active':'')+'">Content: '+contentCount+'</button>')+'</div>';
+ '</div>';
  const toolbar=tab==='users'?
   '<div class="teams-toolbar"><label class="teams-search">'+icon('search')+'<input id="teams-user-search" type="text" placeholder="'+(org?'Search name, email, department or team':'Search by name or email')+'" autocomplete="off" value="'+esc(userSearch)+'" aria-label="'+(org?'Search name, email, department or team':'Search by name or email')+'"></label>'+
   memberControls(filters,filter,memberSort)+

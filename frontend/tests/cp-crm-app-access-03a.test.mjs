@@ -4,10 +4,8 @@ import {readFileSync} from 'node:fs';
 import {nativeAccessCatalog,nativeAccessSelectableModuleIds} from '../native-access-policy.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
 import {ROLE_MODULE_OPTIONS} from '../role-configuration-ui.js';
-import {renderUserRoleManagement} from '../user-role-management.js';
 
 const member={id:'11111111-1111-4111-8111-111111111111',name:'Example member',email:'member@example.invalid',protected:false,activeWorkspaceCount:1};
-const actor='22222222-2222-4222-8222-222222222222';
 const data={
  workspaceId:WORK_MANAGEMENT_WORKSPACE_ID,users:[member],boards:[],modules:[],
  moduleAssignments:[],boardAssignments:[],crmPlatformRoles:[],
@@ -16,9 +14,7 @@ const data={
  scopedSixAvailable:true,projectLeadsAccessAvailable:true
 };
 const missing=['chatroom','daily-department-activity','intracom','inventory','paseo-de-lomboy'];
-const render=(props={})=>renderUserRoleManagement({
- verified:true,applicationAccessOnly:true,data,selectedUserId:member.id,actorUserId:actor,...props
-});
+
 
 test('registry coverage is 17 active navigation choices without retired apps',()=>{
  const catalog=nativeAccessCatalog(ROLE_MODULE_OPTIONS,data);
@@ -46,40 +42,10 @@ test('bulk select-all uses only existing available assignment services and never
  assert.deepEqual(nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,null),[]);
 });
 
-test('individual coverage exposes nonintegrated choices without inventing effective access or mutation controls',()=>{
- const html=render();
- assert.match(html,/12 of 17 registered application choices/);
- for(const app of nativeAccessCatalog(ROLE_MODULE_OPTIONS,data).filter(a=>!a.integrated)){
-  assert.ok(html.includes('<strong>'+app.name+'</strong></td><td>Not centrally managed</td>'));
- }
- assert.equal((html.match(/data-resource="/g)||[]).length,12);
- assert.match(html,/id="user-role-application-search"/);
- const filtered=render({applicationSearch:'inventory'});
- assert.match(filtered,/data-native-access-name="wass\/psti inventory"><td>/);
- assert.doesNotMatch(filtered,/data-native-access-name="fm1 ticketing"/);
-});
-
-test('bulk selection and search retain the existing review boundary',()=>{
- const all=nativeAccessSelectableModuleIds(ROLE_MODULE_OPTIONS,data);
- const html=render({batchMode:true,batchSelected:[member.id],batchModulesSelected:all,applicationSearch:'inventory'});
- assert.match(html,/data-action="user-role-native-select-all"/);
- assert.match(html,/data-action="user-role-native-clear-all"/);
- assert.match(html,/Review 12 member\/application pairs/);
- assert.equal((html.match(/data-user-role-batch-app value=/g)||[]).length,12);
- assert.match(html,/data-native-access-name="wass\/psti inventory"><strong>/);
- assert.doesNotMatch(html,/data-native-access-name="fm1 ticketing"/);
- assert.equal((html.match(/Not centrally managed · existing access unchanged/g)||[]).length,5);
- assert.ok(!html.includes('data-user-role-batch-app value="inventory"'));
-});
-
-test('existing shell delegates selection and search without dispatching assignment mutations',()=>{
+test('native application configuration remains integrated and central access assignment UI is retired',()=>{
  const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const selection=source.slice(source.indexOf(" case 'user-role-native-select-all':"),source.indexOf(" case 'user-role-native-batch-review':"));
- assert.match(selection,/nativeAccessSelectableModuleIds\(ROLE_MODULE_OPTIONS,state.userRoleData\)/);
- assert.match(selection,/render\(\);break/);
- assert.doesNotMatch(selection,/\.rpc\(|\.mutate\(|\.setAccess\(/);
- assert.match(source,/userRoleApplicationSearch=query/);
- assert.match(source,/row\.hidden=!row\.dataset\.nativeAccessName\.includes\(needle\)/);
- const css=readFileSync(new URL('../user-role-experience.css',import.meta.url),'utf8');
- assert.match(css,/\.user-role-native-app-row\[hidden\]\{display:none!important\}/);
+ assert.match(source,/case 'native-local-access'/);
+ assert.match(source,/case 'native-local-roles'/);
+ assert.doesNotMatch(source,/case 'user-role-native-batch-review':|case 'user-role-batch-review':/);
+ assert.doesNotMatch(source,/case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
 });

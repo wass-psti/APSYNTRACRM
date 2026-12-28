@@ -9,6 +9,7 @@ const app=readFileSync('frontend/app.js','utf8');
 const ui=readFileSync('frontend/role-configuration-ui.js','utf8');
 const css=readFileSync('frontend/role-configuration-experience.css','utf8');
 const userRoleCss=readFileSync('frontend/user-role-experience.css','utf8');
+const nativeAccessEditor=readFileSync('frontend/native-application-access-editor.js','utf8');
 const html=readFileSync('index.html','utf8');
 const smoke=readFileSync('scripts/pages-smoke.mjs','utf8');
 const data={
@@ -33,8 +34,8 @@ test('verified role configuration is route scoped and unavailable without CRM Ad
  assert.match(approved,/class="stat-grid role-stat-grid role-entrance"/);
  assert.match(approved,/class="role-config-layout"><nav class="role-config-tabs role-entrance"/);
  assert.doesNotMatch(app,/classList\.toggle\('aps-role-config-shell',state\.view==='role-configuration'\)/);
- assert.match(app,/classList\.toggle\('aps-user-roles-shell',state\.view==='user-role-management'\|\|state.view==='native-application-access'\)/);
- assert.match(app,/if\(parts\[0\]==='role-configuration'\)[\s\S]*?#\/native-application-access/);
+ assert.match(app,/classList\.toggle\('aps-user-roles-shell',state\.view==='user-role-management'\)/);
+ assert.match(app,/if\(parts\[0\]==='native-application-access'\|\|parts\[0\]==='role-configuration'\)[\s\S]*?#\/overview/);
  assert.doesNotMatch(app,/else if\(state\.view==='role-configuration'\)shell\(renderRoleConfiguration/);
  assert.match(app,/mountRoleConfigurationMotion\(root\.querySelector\('\.aps-role-configuration'\),state\.view\)/);
  assert.match(app,/stopRoleConfigurationMotion\(\)/);
@@ -110,72 +111,33 @@ test('six tabs preserve server data and original action handlers, selection and 
  assert.match(nativeTab,/aria-label="Live application access mode">Live assignments/);
  assert.match(nativeTab,/Native application workflow/);
  assert.doesNotMatch(nativeTab,/data-tab="board-access"/);
- assert.match(app,/renderUserRoleManagement\(\{[\s\S]*?applicationAccessOnly:true/);
- assert.match(app,/if\(state\.view==='native-application-access'\)[\s\S]*?await loadUserRoleManagement\(\)/);
- assert.match(app,/case 'user-role-native-batch-review':/);
- assert.match(app,/state\.view==='native-application-access'&&hasSeparatedNativeAccess/);
- assert.match(app,/planNativeApplicationBatch/);
+ assert.doesNotMatch(app,/else if\(state\.view==='native-application-access'\)shell\(renderUserRoleManagement\(/);
+ assert.doesNotMatch(app,/if\(state\.view==='native-application-access'\)[\s\S]*?await loadUserRoleManagement\(\)/);
+ assert.doesNotMatch(app,/case 'user-role-native-batch-review':|case 'user-role-batch-review':/);
+ assert.match(app,/case 'native-local-access'/);
+ assert.doesNotMatch(app,/planNativeApplicationBatch/);
  assert.match(app,/userRoleManager\.snapshot\(ctx\.workspace_id,[\s\S]*?includeScopedSix:true/);
- assert.match(app,/Saved & verified/);
- assert.match(app,/data-user-role-batch-app/);
- assert.match(app,/data-user-role-batch-app-role/);
- assert.match(app,/case 'user-role-edit-module':/);
- assert.match(app,/case 'user-role-revoke-module':/);
+ assert.match(app,/nativeApplicationRoleAssignmentPersisted/);
+ assert.match(nativeAccessEditor,/name="member"/);
+ assert.match(nativeAccessEditor,/name="access"/);
+ assert.doesNotMatch(app,/case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
+ assert.match(app,/case 'native-local-access':/);
  assert.match(userRoleCss,/CP-ROLE-NATIVE-APPLICATION-ACCESS-01/);
  assert.match(userRoleCss,/user-role-native-app-picker/);
  assert.match(userRoleCss,/user-role-native-results/);
- assert.match(app,/async function applyUserRoleChange\(/);
  const audit=renderRoleConfiguration({verified:true,data,tab:'audit'});
  assert.match(audit,/Every staged proposal produces a server-side append-only event/);
  for(const action of ['role-refresh','role-tab','role-propose-create','role-propose-edit','role-propose-activation','role-propose-permission','role-propose-assign','role-propose-workspace'])
   assert.ok(app.includes("case '"+action+"'"),action);
 });
 
-test('Native Application Access supports individual assignments and multi-app bulk configuration',()=>{
- const userId='22222222-2222-4222-8222-222222222222';
- const actorId='77777777-7777-4777-8777-777777777777';
- const accessData={
-  users:[{id:userId,name:'Example user',email:'user@example.invalid',protected:false,activeWorkspaceCount:1}],
-  modules:[],boards:[],boardAssignments:[],
-  moduleAssignments:[{userId,moduleId:'time-tracker',role:'Employee',enabled:true,updatedAt:'2026-11-20T10:00:00Z'}],
-  fueltransWorkspaceAvailable:true,frtWorkspaceAvailable:true,scopedSixAvailable:true,
-  charterWorkspaceAvailable:true,toolTraceabilityWorkspaceAvailable:true,
-  workspaceScopedMrhAvailable:true,crmPlatformRoles:[],crmPlatformUnavailable:false
- };
- const individual=renderUserRoleManagement({verified:true,data:accessData,
-  selectedUserId:userId,actorUserId:actorId,applicationAccessOnly:true});
- assert.match(individual,/Native Application Access/);
- assert.match(individual,/id="managed-user"/);
- assert.match(individual,/Native Application Assignments/);
- assert.equal((individual.match(/data-action="user-role-edit-module"/g)||[]).length,ROLE_MODULE_OPTIONS.length-1);
- assert.match(individual,/data-action="user-role-revoke-module"/);
- assert.doesNotMatch(individual,/data-action="user-role-edit-board"|Board access \(/);
- const bulk=renderUserRoleManagement({verified:true,data:accessData,actorUserId:actorId,
-  applicationAccessOnly:true,batchMode:true,batchSelected:[userId],
-  batchModulesSelected:['time-tracker','tradelink'],batchModuleRoles:{},batchAction:'assign',
-  nativeBatchResults:[{userId,email:'user@example.invalid',moduleId:'time-tracker',
-   status:'Saved & verified',detail:'Persisted application role confirmed by refreshed readback.'}]});
- assert.match(bulk,/Configure multiple applications/);
- assert.equal((bulk.match(/data-user-role-batch-app value=/g)||[]).length,ROLE_MODULE_OPTIONS.length);
- assert.equal((bulk.match(/data-user-role-batch-app-role/g)||[]).length,0);
- assert.doesNotMatch(bulk,/id="user-role-batch-app-role-tool-traceability"/);
- assert.match(bulk,/Access only · roles managed in application/);
- assert.match(bulk,/data-action="user-role-native-batch-review"/);
- assert.match(bulk,/2 selected/);
- assert.match(bulk,/Latest bulk operation results/);
- assert.match(bulk,/Saved &amp; verified|Saved & verified/);
- assert.match(bulk,/Persisted application role confirmed by refreshed readback/);
- assert.doesNotMatch(bulk,/user-role-batch-scope|Board access/);
- const unavailable=renderUserRoleManagement({verified:true,data:{...accessData,
-  fueltransWorkspaceAvailable:false,frtWorkspaceAvailable:false,scopedSixAvailable:false,
-  charterWorkspaceAvailable:false,toolTraceabilityWorkspaceAvailable:false,
-  workspaceScopedMrhAvailable:false},actorUserId:actorId,applicationAccessOnly:true,batchMode:true});
- for(const moduleId of ['fueltrans','fund-released-tracker','charter-navigator','tool-traceability','material-request-hub'])
-  assert.match(unavailable,new RegExp('id="user-role-batch-app-'+moduleId+'"[^>]*disabled'));
- assert.match(app,/case 'user-role-native-batch-review':/);
- assert.match(app,/state\.view==='native-application-access'&&hasSeparatedNativeAccess/);
- assert.match(app,/planNativeApplicationBatch/);
- assert.match(app,/Saved & verified/);
+test('native application roles and access remain available through integrated application configuration',()=>{
+ assert.match(app,/case 'native-local-access':/);
+ assert.match(app,/case 'native-local-roles':/);
+ assert.match(app,/writeNativeApplicationRoleAssignment/);
+ assert.match(app,/nativeApplicationRoleAssignmentPersisted/);
+ assert.doesNotMatch(app,/case 'user-role-native-batch-review':|case 'user-role-batch-review':/);
+ assert.doesNotMatch(app,/case 'user-role-edit-module':|case 'user-role-revoke-module':|case 'user-role-edit-board':|case 'user-role-revoke-board':/);
 });
 
 test('Assignments rows render four intact cells, including correct staged-only account actions',()=>{

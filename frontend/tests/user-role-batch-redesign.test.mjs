@@ -1,54 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {renderUserRoleManagement} from '../user-role-management.js';
 
-const a='11111111-1111-4111-8111-111111111111';
-const b='22222222-2222-4222-8222-222222222222';
-const data={
- users:[{id:a,name:'Alex Example',email:'alex@example.invalid',platformRole:'employee',protected:false,activeWorkspaceCount:1},
-  {id:b,name:'Blair Example',email:'blair@example.invalid',platformRole:'employee',protected:false,activeWorkspaceCount:1}],
- boards:[{id:'33333333-3333-4333-8333-333333333333',name:'Example Board'}],
- crmPlatformRoles:[],moduleAssignments:[],boardAssignments:[],workspaceScopedMrhAvailable:true
-};
-test('redesigned batch interface has explicit stages, review summary, and preserves role actions',()=>{
- const html=renderUserRoleManagement({verified:true,data,batchMode:true,batchSelected:[b],
-  batchScope:'board',batchRole:'editor',batchResource:data.boards[0].id});
- for(const label of ['Select members','Configure access','Review &amp; apply',
-  'Application access','Board access','1 selected','Example Board'])
-  assert.ok(html.includes(label),label);
- assert.match(html,/user-role-batch-layout/);
- assert.match(html,/class="user-role-batch-summary" aria-label="Batch review summary"/);
- assert.match(html,/<div class="user-role-batch-main">[\s\S]*?<\/div><aside class="user-role-batch-summary"/);
- assert.match(html,/data-action="user-role-batch-review"/);
- assert.match(html,/name="userRoleBatchMember"/);
- assert.match(html,/data-action="user-role-batch-select-eligible"/);
- assert.match(html,/data-action="user-role-batch-clear"/);
- assert.match(html,/aria-describedby="user-role-batch-search-count"/);
- assert.doesNotMatch(html,/data-action="user-role-edit-board"/);
+const app=readFileSync('frontend/app.js','utf8');
+const teamsUi=readFileSync('frontend/teams/teams-ui.js','utf8');
+const roleEditor=readFileSync('frontend/native-application-role-editor.js','utf8');
+const accessEditor=readFileSync('frontend/native-application-access-editor.js','utf8');
+
+test('retired central batch assignment interface is absent from Teams and app event handlers',()=>{
+ assert.match(teamsUi,/Teams manages platform users and team membership, never application or board access/);
+ assert.doesNotMatch(teamsUi,/user-role-batch|user-role-edit-module|user-role-edit-board/);
+ for(const action of ['user-role-batch-review','user-role-batch-select-eligible','user-role-batch-clear',
+  'user-role-native-batch-review','user-role-native-select-all','user-role-native-clear-all'])
+  assert.equal(app.includes("case '"+action+"':"),false,action);
+ assert.doesNotMatch(app,/userRoleBatchMode|userRoleBatchSelected|userRoleBatchMemberSearch|userRoleBatchScope/);
 });
-test('search narrows presentation only and preserves selected accounts',()=>{
- const html=renderUserRoleManagement({verified:true,data,batchMode:true,batchSelected:[b],
-  batchMemberSearch:' alex '});
- assert.match(html,/value=" alex "/);
- assert.match(html,/1 matching/);
- assert.match(html,/data-search-name="alex example alex@example.invalid"/);
- assert.match(html,/data-search-name="blair example blair@example.invalid" hidden/);
- assert.match(html,/value="22222222-2222-4222-8222-222222222222" checked/);
- assert.match(html,/1 selected of 2 available workspace members/);
- const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/event\.target\.id==='user-role-batch-member-search'/);
- assert.match(app,/state\.userRoleBatchMemberSearch=query/);
- assert.match(app,/row\.hidden=!row\.dataset\.searchName\.includes\(needle\)/);
+
+test('native role editor is scoped to one application and a single member selection',()=>{
+ assert.match(roleEditor,/Change roles for this application only/);
+ assert.match(roleEditor,/name="member"/);
+ assert.match(roleEditor,/name="role"/);
+ assert.match(roleEditor,/planNativeLocalRoleChange/);
+ assert.doesNotMatch(roleEditor,/name="userRoleBatchMember"|user-role-batch-review/);
+ assert.match(app,/case 'native-local-roles':/);
 });
-test('redesign styles remain section scoped, responsive, accessible and low overhead',()=>{
- const css=readFileSync('frontend/user-role-experience.css','utf8');
- for(const selector of ['user-role-batch-heading','user-role-batch-layout','user-role-batch-main',
-  'user-role-batch-summary','user-role-batch-toolbar','user-role-batch-user-list label:focus-within'])
-  assert.ok(css.includes(selector),selector);
- assert.match(css,/@media\(max-width:1040px\)/);
- assert.match(css,/@media\(max-width:650px\)/);
- assert.match(css,/@media\(prefers-contrast:more\)/);
- assert.match(css,/user-role-batch-user-list label\[hidden\]/);
- assert.doesNotMatch(css,/@import|url\(\s*https?:|animation:.*infinite/);
+
+test('native access editor is scoped to one application and retains existing operational roles',()=>{
+ assert.match(accessEditor,/Manage entry to this application only/);
+ assert.match(accessEditor,/Existing operational roles are retained/);
+ assert.match(accessEditor,/name="member"/);
+ assert.match(accessEditor,/name="access"/);
+ assert.match(accessEditor,/planLocalApplicationAccess/);
+ assert.doesNotMatch(accessEditor,/user-role-batch-review|userRoleBatchMember/);
+ assert.match(app,/case 'native-local-access':/);
 });
