@@ -83,9 +83,17 @@ try{
    const layout=await panel.evaluate(el=>{
     const a=el.querySelector('.rc-command-actions').getBoundingClientRect(),r=el.querySelector('.rc-command-roster').getBoundingClientRect();
     const metrics=el.querySelector('.rc-command-metrics'),center=el.closest('.rc-inline-center'),s=el.querySelector('.rc-command-status');
-    return {a:{top:a.top,left:a.left,right:a.right},r:{top:r.top,left:r.left,right:r.right},columns:getComputedStyle(metrics).gridTemplateColumns.split(' ').length,centerWidth:center.clientWidth,bodyOverflow:document.documentElement.scrollWidth>innerWidth+2,nowrap:getComputedStyle(s).whiteSpace,modal:document.querySelectorAll('.modal-backdrop, [aria-modal="true"]').length};
+    const color=getComputedStyle(el.querySelector('button[type="submit"]'));
+    const luminance=value=>{
+     const rgb=(value.match(/[\d.]+/g)||[]).slice(0,3).map(Number).map(n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+     return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+    };
+    const l=[luminance(color.color),luminance(color.backgroundColor)].sort((a,b)=>b-a);
+    const contrast=(l[0]+.05)/(l[1]+.05);
+
+    return {a:{top:a.top,left:a.left,right:a.right},r:{top:r.top,left:r.left,right:r.right},columns:getComputedStyle(metrics).gridTemplateColumns.split(' ').length,centerWidth:center.clientWidth,contrast,bodyOverflow:document.documentElement.scrollWidth>innerWidth+2,nowrap:getComputedStyle(s).whiteSpace,modal:document.querySelectorAll('.modal-backdrop, [aria-modal="true"]').length};
    });
-   assert.equal(layout.modal,0);assert.equal(layout.bodyOverflow,false);assert.equal(layout.nowrap,'nowrap');
+   assert.equal(layout.modal,0);assert.equal(layout.bodyOverflow,false);assert.equal(layout.nowrap,'nowrap');assert.ok(layout.contrast>=4.5,'primary action contrast: '+layout.contrast);
    if(width===1440){assert.equal(layout.columns,4);assert.ok(layout.r.right<=layout.a.left+1);}
    if(width<=390){assert.equal(layout.columns,2);assert.ok(layout.a.top<layout.r.top);}
    if(shotDir&&[1440,390].includes(width))await page.screenshot({path:shotDir+'/inline-'+mode+'-'+theme+'-'+width+'.png',fullPage:false});

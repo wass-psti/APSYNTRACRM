@@ -1978,3 +1978,60 @@ html[data-aps-monday-theme="dark"] #app .main > .application-role-configuration-
   #app .rc-inline-center .rc-command-layout {grid-template-columns:minmax(0,1fr);grid-template-areas:"actions" "roster";}
   #app .rc-inline-center .rc-command-table-wrap {max-height:none;}
 }
+
+/* The page is a peer of the application, not a nested settings card. */
+#app .main > .application-role-configuration-panel:not([hidden]) {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #f5f7fa !important;
+}
+html[data-aps-monday-theme="dark"] #app .main > .application-role-configuration-panel:not([hidden]) {
+  background: #171e27 !important;
+}
+#app .rc-inline-center .rc-page-submit button.primary {
+  background-color: #1057dc !important;
+  border-color: #1057dc !important;
+  color: #fff !important;
+}
+#app .rc-inline-center .rc-page-submit button.primary:hover:not(:disabled) {
+  background-color: #104abb !important;
+  border-color: #104abb !important;
+  color: #fff !important;
+}
+html[data-aps-monday-theme="dark"] #app .rc-inline-center .rc-page-refresh {
+  background: var(--rc-command-surface);
+  color: var(--rc-command-ink);
+  border-color: var(--rc-command-line);
+}
+@container command-center (max-width: 760px) {
+  #app .rc-inline-center .aps-app-management-center .rc-command-layout {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "actions" "roster";
+  }
+  #app .rc-inline-center .aps-app-management-center .rc-command-metrics {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  #app .rc-inline-center .aps-app-management-center .rc-command-table-wrap {max-height:none;}
+}
+@container command-center (max-width: 500px) {
+  #app .rc-inline-center .rc-unified-tabs {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  #app .rc-inline-center .rc-unified-tab {
+    padding: 6px;
+    min-height: 44px;
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #app .rc-inline-center .rc-unified-tab:only-child {grid-column:1 / -1;}
+  #app .rc-inline-center .rc-page-header {
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+}
