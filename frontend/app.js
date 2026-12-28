@@ -34,7 +34,7 @@ import {createTradeLinkPartyDirectory} from './apps/TradeLink/party-directory.js
 import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b';
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d-cp-ic-feed-latest-01';
-import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a-shared-media-01-replies-01-preferences-01-discovery-01-customization-01-polls-01-group-identity-01-albums-01';
+import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a-shared-media-01-replies-01-preferences-01-discovery-01-customization-01-polls-01-group-identity-01-albums-01-cp-global-refresh-02d';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
@@ -66,7 +66,7 @@ import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js?v=cp-oi-overview-read-01';
 import {canReadOrderIntakeOverview,readOrderIntakeOverview} from './order-intake-overview-read.js';
 import {renderOrderIntake,renderOrderIntakeSavedRecord} from './order-intake-ui.js?v=cp-oi-saved-record-01';
-import {canPageOrderIntake,createOrderIntakeListState,readAllMatchingOrderIntakeRows} from './order-intake-list-page.js';
+import {canPageOrderIntake,createOrderIntakeListState,readAllMatchingOrderIntakeRows} from './order-intake-list-page.js?v=cp-global-refresh-02e';
 import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
 import {applySearchVisibility} from './interaction-search.js';
@@ -5690,6 +5690,7 @@ function platformSyncEditInProgress(){
  const focused=document.activeElement;
  return !!(teamRecoveryBusyScope?.current()||modal?.isConnected||(state.view==='user-role-management'&&teamsController?.hasPendingEdit())||
   state.avatarMutationBusy||state.ttBusy||state.ttClockPending||
+  (state.view==='order-intake'&&(orderIntakeTable.busy||orderIntakeLifecycleBusy))||
   state.inlineCell||state.inlineCellBusy||state.inlineAddBusy||
   state.groupEditId||state.groupEditBusy||state.userRoleBusy||state.roleBusy||nativeRolePage?.dispose?.hasDraft?.()||
   state.ttOtModalOpen||state.ttLogAdminDeleteConfirm||state.loading||state.loadingIssues||
@@ -6075,6 +6076,19 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   // Shell metadata may change independently; the same-scope Teams host is retained.
   if(changedBoards||roleChanged)render();
   return refreshed===true;
+ }
+ if(view==='order-intake'&&sensitive&&!orderIntakeRoute?.recordId&&
+    canPageOrderIntake(orderIntakeRoute)&&orderIntakeListRead.read(orderIntakeScope())?.pageData){
+  const scope=orderIntakeScope(),route=orderIntakeRoute,page=orderIntakeTable.page;
+  const selected=JSON.stringify([...orderIntakeTable.selected]);
+  const result=await orderIntakeListRead.refreshQuiet(scope,{canApply:()=>isCurrent()&&
+   orderIntakeRoute===route&&orderIntakeTable.page===page&&
+   JSON.stringify([...orderIntakeTable.selected])===selected&&!platformSyncEditInProgress()});
+  if(!isCurrent()||!result)return false;
+  // The read-state renders changed rows once; unchanged reads only need a
+  // shell update when its independently verified catalog or role changed.
+  if(!result.changed&&(changedBoards||roleChanged))renderBackground();
+  return true;
  }
  if(view==='foundation'&&sensitive)await refreshFoundation();
  if(view==='boards'&&state.showArchived)state.archived=await db.boards('archived');
