@@ -723,8 +723,12 @@ function ClockConsole({ model, screen }) {
             /^automatic clock[- ]out/i.test(screen.success)
               ? "Automatic clock-out confirmed"
               : /^clock out/i.test(screen.success) ||
-                  screen.success.startsWith("Attendance closed on the server.") ||
-                  screen.success.startsWith("This attendance session was closed manually")
+                  screen.success.startsWith(
+                    "Attendance closed on the server.",
+                  ) ||
+                  screen.success.startsWith(
+                    "This attendance session was closed manually",
+                  )
                 ? "Successfully clocked out"
                 : "Successfully clocked in",
           ),
