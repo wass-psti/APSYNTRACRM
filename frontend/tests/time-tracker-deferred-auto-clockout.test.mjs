@@ -166,6 +166,7 @@ test('pending state is visible in the Clock UI without a stale countdown',()=>{
  });
  assert.match(html,/Automatic clock-out pending · fresh foreground GPS required/);
  assert.match(html,/Getting GPS for automatic clock-out/);
+ assert.doesNotMatch(html,/End session/);
  assert.doesNotMatch(html,/data-tt-auto-clockout-countdown/);
 });
 
