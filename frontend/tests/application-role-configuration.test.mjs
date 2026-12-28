@@ -52,6 +52,22 @@ test('all eleven shared editors display registered name and role, not UUID text;
   assert.doesNotMatch(html,/name="enabled"/);
  }
 });
+test('unified role and access workspace keeps both workflows in one modal with independent submit modes',async()=>{
+ const {renderUnifiedNativeRoleAccessWorkspace,installUnifiedNativeRoleAccessTabs}=await import('../native-application-role-access-workspace.js');
+ const roles=renderNativeLocalRoleEditor({users:[{id:'member-a',name:'Member A'}],moduleAssignments:[{userId:'member-a',moduleId:'time-tracker',role:'Employee',enabled:true}]},'time-tracker','actor');
+ const access=renderLocalApplicationAccess({users:[{id:'member-a',name:'Member A'}],moduleAssignments:[{userId:'member-a',moduleId:'time-tracker',role:'Employee',enabled:true}]},'time-tracker','actor');
+ const html=renderUnifiedNativeRoleAccessWorkspace({roleMarkup:roles,accessMarkup:access});
+ assert.match(html,/data-role-access-tab="roles"/);
+ assert.match(html,/data-role-access-tab="access"/);
+ assert.match(html,/name="roleMember"/);
+ assert.match(html,/name="roleValue"/);
+ assert.match(html,/name="accessMember"/);
+ assert.match(html,/name="accessValue"/);
+ assert.doesNotMatch(html,/Open Access Configuration/);
+ assert.match(html,/data-role-access-panel="access" hidden/);
+ assert.equal(typeof installUnifiedNativeRoleAccessTabs,'function');
+});
+
 test('existing domain editors keep their role writes and use registered names in presentation',()=>{
  const fuel=readFileSync(new URL('../fueltrans/app.js',import.meta.url),'utf8');
  const host=readFileSync(new URL('../fueltrans-native.js',import.meta.url),'utf8');
@@ -108,21 +124,17 @@ test('application access dialog presents a distinct entry workflow without role 
  assert.doesNotMatch(html,/Unavailable Member/);
 });
 
-test('native application settings render separate role and access cards while preserving local workflows',()=>{
+test('native application settings launch one unified role and access workspace',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- const start=app.indexOf('function syncApplicationRoleTabs(');
- const end=app.indexOf('\nfunction shell(',start);
- const sync=app.slice(start,end);
- assert.match(sync,/application-role-settings-grid/);
- assert.match(sync,/application-role-setting-card--roles/);
- assert.match(sync,/application-role-setting-card--access/);
- assert.match(sync,/Manage application roles/);
- assert.match(sync,/Manage application access/);
- assert.match(sync,/launch\.dataset\.action='native-local-roles'/);
- assert.match(sync,/accessLaunch\.dataset\.action='native-local-access'/);
- assert.match(sync,/state\.adminVerified/);
+ assert.match(app,/renderUnifiedNativeRoleAccessWorkspace/);
+ assert.match(app,/Role & Access Configuration/);
+ assert.match(app,/installUnifiedNativeRoleAccessTabs/);
+ assert.match(app,/data-role-access-mode/);
+ assert.match(app,/planLocalApplicationAccess/);
+ assert.match(app,/planNativeLocalRoleChange/);
+ assert.match(app,/Application access saved and verified/);
+ assert.match(app,/Application role verified/);
 });
-
 
 test('native role and access settings support responsive, dark, focus-visible and reduced-motion presentation',()=>{
  const light=readFileSync(new URL('../role-configuration-experience.css',import.meta.url),'utf8');
