@@ -1414,3 +1414,194 @@ html[data-aps-monday-theme="dark"] :is(.aps-role-configuration,.aps-native-local
  #app .application-role-configuration-panel .application-role-setting-card,
  #app .application-role-configuration-panel .application-role-setting-card__action {transition:none;transform:none}
 }
+
+/* CP-CRM-ROLE-ACCESS-UI-02 — administration command-center refinement.
+ * Presentation only: the two native settings remain separate workflows and
+ * continue to invoke their existing signed assignment services.
+ */
+#app .application-role-configuration-panel {
+ --rc-command-ink:#18243a;
+ --rc-command-muted:#65738a;
+ --rc-command-line:#dce4ee;
+ --rc-command-surface:#fff;
+ min-width:0;
+}
+#app .application-role-configuration-panel .application-role-settings-grid {
+ align-items:stretch;
+ gap:16px;
+}
+#app .application-role-configuration-panel .application-role-setting-card {
+ position:relative;
+ min-height:210px;
+ gap:14px;
+ padding:22px;
+ border:1px solid var(--rc-command-line);
+ border-radius:14px;
+ background:var(--rc-command-surface);
+ box-shadow:0 2px 5px rgb(20 35 58 / 3%),0 10px 24px rgb(20 35 58 / 4%);
+ transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+#app .application-role-configuration-panel .application-role-setting-card::before {
+ content:"";
+ position:absolute;
+ inset:0 auto 0 0;
+ width:3px;
+ border-radius:14px 0 0 14px;
+ background:var(--crm-app-accent,#3869a8);
+ opacity:.78;
+}
+#app .application-role-configuration-panel .application-role-setting-card__header {
+ display:grid;
+ grid-template-columns:auto minmax(0,1fr) auto;
+ align-items:center;
+ gap:12px;
+}
+#app .application-role-configuration-panel .application-role-symbol {
+ display:grid;
+ place-items:center;
+ width:40px;
+ height:40px;
+ border:1px solid var(--rc-command-line);
+ border-radius:11px;
+ background:#f2f6fb;
+ color:#315d91;
+}
+#app .application-role-configuration-panel .application-role-symbol svg {
+ width:19px;
+ height:19px;
+}
+#app .application-role-configuration-panel .application-role-setting-card__header h2,
+#app .application-role-configuration-panel .application-role-setting-card__header h3 {
+ min-width:0;
+ font-size:15px;
+ line-height:1.35;
+ letter-spacing:-.015em;
+}
+#app .application-role-configuration-panel .application-role-setting-card__tag {
+ white-space:nowrap;
+ border:1px solid #dce6f2;
+ background:#f4f7fb;
+ color:#49627f;
+ font-size:10px;
+ letter-spacing:.02em;
+}
+#app .application-role-configuration-panel .application-role-setting-card__body {
+ display:flex;
+ flex:1;
+ flex-direction:column;
+ align-items:flex-start;
+ gap:16px;
+ min-width:0;
+}
+#app .application-role-configuration-panel .application-role-setting-card p {
+ max-width:46ch;
+ color:var(--rc-command-muted);
+ font-size:12px;
+ line-height:1.65;
+}
+#app .application-role-configuration-panel .application-role-setting-card__action {
+ min-height:42px;
+ margin-top:auto;
+ padding-inline:15px;
+ border-radius:9px;
+ font-size:12px;
+ font-weight:750;
+}
+@media(hover:hover) and (pointer:fine) {
+ #app .application-role-configuration-panel .application-role-setting-card:hover {
+  transform:translateY(-1px);
+  border-color:#bdcddd;
+  box-shadow:0 5px 12px rgb(20 35 58 / 5%),0 14px 30px rgb(20 35 58 / 6%);
+ }
+}
+.modal:has(.aps-native-local-role-editor),
+.modal:has(.aps-native-local-access-editor) {
+ width:min(760px,calc(100vw - 32px));
+ max-width:760px;
+ max-height:min(86dvh,900px);
+ overflow:auto;
+ overscroll-behavior:contain;
+}
+.modal:has(.aps-native-local-role-editor) .aps-native-local-role-editor,
+.modal:has(.aps-native-local-role-editor) .aps-native-local-role-roster,
+.modal:has(.aps-native-local-access-editor) .aps-native-local-access-editor {
+ padding:2px;
+}
+.modal:has(.aps-native-local-role-editor) .aps-native-local-role-roster {
+ margin-top:22px;
+ padding-top:19px;
+ border-top:1px solid var(--rc-line,#d9e3f1);
+}
+.aps-native-local-role-roster .table-scroll {
+ border:1px solid var(--rc-line,#d9e3f1);
+ border-radius:10px;
+}
+.aps-native-local-role-roster .board-table {
+ min-width:560px;
+}
+.aps-native-local-role-roster .board-table th {
+ position:sticky;
+ top:0;
+ z-index:1;
+ background:var(--rc-page,#f3f7fd);
+}
+.aps-native-local-role-roster .board-table tbody tr {
+ transition:background-color .12s ease;
+}
+.aps-native-local-role-roster .board-table tbody tr:hover {
+ background:color-mix(in srgb,var(--rc-brand,#1057dc) 5%,transparent);
+}
+.aps-native-local-role-editor .rc-local-access-link {
+ border-radius:11px;
+}
+.aps-native-local-role-editor .rc-local-fields select,
+.aps-native-local-access-editor .rc-access-fields select {
+ min-height:46px;
+}
+.aps-native-local-role-editor :is(button,select),
+.aps-native-local-access-editor :is(button,select) {
+ font:inherit;
+}
+@media(max-width:700px) {
+ #app .application-role-configuration-panel .application-role-setting-card {
+  min-height:0;
+  padding:17px 16px 17px 19px;
+ }
+ #app .application-role-configuration-panel .application-role-setting-card__header {
+  grid-template-columns:auto minmax(0,1fr);
+ }
+ #app .application-role-configuration-panel .application-role-setting-card__tag {
+  grid-column:2;
+  justify-self:start;
+ }
+ #app .application-role-configuration-panel .application-role-setting-card__action {
+  width:100%;
+ }
+ .modal:has(.aps-native-local-role-editor),
+ .modal:has(.aps-native-local-access-editor) {
+  width:calc(100vw - 20px);
+  max-height:90dvh;
+ }
+ .aps-native-local-role-roster .board-table {min-width:520px}
+}
+@media(prefers-reduced-motion:reduce) {
+ #app .application-role-configuration-panel .application-role-setting-card,
+ .aps-native-local-role-roster .board-table tbody tr {transition:none}
+ #app .application-role-configuration-panel .application-role-setting-card:hover {transform:none}
+}
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-setting-card {
+ border-color:#40536a;
+ background:#202a36;
+ box-shadow:none;
+}
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-setting-card::before {background:#8dbaff}
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-symbol {
+ border-color:#40536a;background:#26384e;color:#b9d6ff;
+}
+html[data-aps-monday-theme="dark"] #app .application-role-configuration-panel .application-role-setting-card__tag {
+ border-color:#40536a;background:#26384e;color:#c7dcf7;
+}
+html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .table-scroll {border-color:#40536a}
+html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .board-table tbody tr:hover {
+ background:#2b3c51;
+}
