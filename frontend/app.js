@@ -18332,6 +18332,7 @@ case 'native-local-access':{
      if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;
      throw error;
     }finally{state.userRoleBusy=false;}
+    toast('Application role verified; access unchanged.');
    },{submitLabel:'Save application role',successMessage:'',disableOnConflict:true,recoveryLabel:'Close and reopen role & access configuration'});
    const view=modal;
    unified.installUnifiedNativeRoleAccessTabs(view);
