@@ -14,9 +14,18 @@ try{
   const page=await browser.newPage({viewport:{width,height:900},isMobile:width===390,hasTouch:width===390,colorScheme:theme});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/favicon.ico',route=>route.fulfill({status:204,body:''}));
-  await page.goto(url);
+  // A font swap can shrink the horizontal scroll range before any refresh.
+  // Delay font delivery deliberately and establish the baseline after actual
+  // layout readiness, rather than accepting scroll drift or retrying tests.
+  await page.route('**/*.woff2*',async route=>{await new Promise(resolve=>setTimeout(resolve,250));await route.continue();});
+  await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.ready===true);
-  await page.evaluate(()=>window.prepareUi());
+  await page.evaluate(async theme=>{
+   document.documentElement.dataset.apsMondayTheme=theme;
+   const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   await frames();await document.fonts.ready;await frames();
+   window.prepareUi();await frames();
+  },theme);
   const initial=await page.evaluate(()=>window.snapshot());
   assert.match(initial.page,/Page 2/);assert.equal(initial.query,'unapplied draft search');assert.equal(initial.checked,true);
   assert.match(initial.selection,/2 selected/);assert.match(initial.historical,/Revision/);assert.equal(initial.busy,false);assert.ok(initial.advancedOpen&&initial.previewFocused);
