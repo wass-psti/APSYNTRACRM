@@ -66,3 +66,24 @@ test('outer host refresh verifies signed mount and canApply',async()=>{
  assert.equal(await sync.refreshQuiet(target),true);assert.equal(calls,1);
  auth.isSignedIn=false;assert.equal(await sync.refreshQuiet(target),false);
 });
+
+test('actual DomainApi quiet cycle preserves Board and signed context caches',async()=>{
+ const {DomainApi}=await import('../data.js');
+ const rows={tools:[{id:'t'}],requests:[{id:'r'}],myRequests:[{id:'r'}],personnel:[{id:'p'}]};
+ const calls=[];
+ const auth={isSignedIn:true,userId:'u',accessToken:'signed-fixture',authorized:async(path,options)=>{
+  const name=path.split('/').at(-1);calls.push({name,options});
+  if(name==='tool_traceability_role_policy_get_v1')return policy;
+  const key=({tool_traceability_list_tools:'tools',tool_traceability_list_requests:'requests',tool_traceability_list_my_requests_v1:'myRequests',tool_traceability_personnel_list_v2:'personnel'})[name];
+  assert.ok(key);return {items:rows[key],total:rows[key].length,cursor:null};
+ }};
+ const api=new DomainApi(auth),board='11111111-1111-4111-8111-111111111111';
+ api.boardReadCache.set(board,{value:{board:{id:board}}});
+ const before=[api.boardReadGeneration,api.contextReadGeneration];const events=[];api.onBoardMutation=hint=>events.push(hint);
+ const repo=createToolTraceabilityRepository({auth,api,workspaceId:'w',storage:{getItem:()=>null}});
+ for(let i=0;i<20;i++)assert.deepEqual(await repo.readQuiet(rows,policy),{snapshot:rows,policy});
+ assert.equal(calls.length,100);assert.equal(api.boardReadCache.has(board),true);
+ assert.deepEqual([api.boardReadGeneration,api.contextReadGeneration],before);assert.deepEqual(events,[]);
+ assert.equal(api.uncategorizedPending.size,0);
+ assert.equal(calls[0].options.requestKind,'read');assert.equal(calls[0].options.retryableRead,false);
+});
