@@ -46,15 +46,15 @@ export function startupFailureDiagnostic(error,stage='startup'){
  const safeToken=value=>String(value??'').replace(/[^A-Za-z0-9_.-]/g,'').slice(0,80);
  const rawMessage=typeof error?.message==='string'?error.message:'';
  const message=rawMessage
-  .replace(/Bearer\\s+[^\\s,;]+/gi,'Bearer [redacted]')
-  .replace(/eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}(?:\\.[A-Za-z0-9_-]{8,})?/g,'[redacted token]')
-  .replace(/\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b/g,'[redacted email]')
-  .replace(/([?&](?:access_token|refresh_token|token|apikey|api_key|code)=)[^&#\\s]+/gi,'$1[redacted]')
-  .replace(/https?:\\/\\/[^\\s)]+/gi,'[redacted URL]')
-  .replace(/[\\r\\n\\t]+/g,' ')
-  .replace(/\\s{2,}/g,' ').trim().slice(0,180);
+  .replace(/Bearer\s+[^\s,;]+/gi,'Bearer [redacted]')
+  .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]{8,})?/g,'[redacted token]')
+  .replace(/\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g,'[redacted email]')
+  .replace(/([?&](?:access_token|refresh_token|token|apikey|api_key|code)=)[^&#\s]+/gi,'$1[redacted]')
+  .replace(/https?:\/\/[^\s)]+/gi,'[redacted URL]')
+  .replace(/[\r\n\t]+/g,' ')
+  .replace(/\s{2,}/g,' ').trim().slice(0,180);
  const stack=typeof error?.stack==='string'?error.stack:'';
- const location=stack.match(/\\/([^/\\s()?#]+\\.js)(?:\\?[^:\\s)]*)?:(\\d+)(?::\\d+)?/);
+ const location=stack.match(/\/([^/\s()?#]+\.js)(?:\?[^:\s)]*)?:(\d+)(?::\d+)?/);
  const name=safeToken(error?.name)||'Error';
  const code=safeToken(error?.code);
  const status=Number.isInteger(error?.status)?String(error.status):'';
