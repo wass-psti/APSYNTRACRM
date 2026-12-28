@@ -40,7 +40,7 @@ test('the module graph cache-busts the shared description editor', () => {
   ]) {
     const tag = tagFor(source, 'tradelink-draft-workspace');
     assert.ok(tag, name + ' imports tradelink-draft-workspace.js with a version tag');
-    assert.ok(tag.endsWith(RELEASE), name + ' carries this release: ' + tag.slice(-80));
+    assert.ok(tag.endsWith(RELEASE + '-cp-global-refresh-02b'), name + ' carries this release: ' + tag.slice(-80));
   }
 });
 
