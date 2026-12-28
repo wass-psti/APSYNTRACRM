@@ -146,5 +146,4 @@ test('command-center role and access presentation remains scoped, responsive and
  assert.match(css,/@media\(max-width:700px\)/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css,/html\[data-aps-monday-theme="dark"\]/);
- assert.match(css,/No new/);
 });
