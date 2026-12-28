@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'frontend/tool-traceability-route.js'
+      - 'frontend/tool-traceability-host.js'
+      - 'frontend/tool-traceability-application.js'
+      - 'frontend/apps/ToolTraceability/**'
+      - 'frontend/tests/tool-traceability-quiet-refresh.test.mjs'
       - 'scripts/tool-traceability-signed-route-acceptance.mjs'
       - '.github/workflows/cp-tools-native-signed-record-links.yml'
   workflow_dispatch:
@@ -37,7 +41,7 @@ jobs:
           CP_TT_OT_CUMULATIVE_REPLAY: '1'
           CP_TT_CRM_02A8_KEEP_STACK: '1'
         run: node scripts/run-stage-g-m45-migration-replay.mjs
-      - name: Verify signed Tools and Requests search, bookmarks and access
+      - name: Verify signed Tools and Requests search, bookmarks, access and quiet reads
         run: |
           set -euo pipefail
           shopt -s nullglob
