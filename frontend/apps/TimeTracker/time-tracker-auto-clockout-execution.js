@@ -8,10 +8,11 @@ export async function runPendingTimeTrackerAutoClockout({
  state,seq,getRouteSerial,identity,workspaceId,boardId,auth,navigator,
  captureAttendanceGeo,timeTracker,render,formatTimeTrackerAutoClockoutTime,errorMessage
 }={}){
- const scheduledPending=state?.ttAttendance?.autoClockout;
+ const designatedAccount=isTimeTrackerAutoClockoutAccount(state?.ttAttendance?.access?.email);
+ const scheduledPending=designatedAccount?state?.ttAttendance?.autoClockout:null;
  const confirmPending=state?.ttAttendance?.clockOutConfirm?.pending;
  const legacyConfirm=!(scheduledPending?.status==='PENDING_GPS'&&scheduledPending?.recordId)&&
-  isTimeTrackerAutoClockoutAccount(state?.ttAttendance?.access?.email)&&
+  designatedAccount&&
   typeof confirmPending?.recordId==='string'&&confirmPending.recordId.length>0;
  const pending=scheduledPending?.status==='PENDING_GPS'&&scheduledPending.recordId?
   scheduledPending:legacyConfirm?{recordId:confirmPending.recordId,status:'PENDING_GPS'}:null;

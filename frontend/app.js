@@ -8978,7 +8978,8 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
    if(shouldResumeDeferredReconciliation(platformSync.lastStatus,{
     blocked:platformSyncEditInProgress()
    }))void platformSync.syncNow('manual',[]);
-   const scheduledAutoClockoutPending=state.ttAttendance?.autoClockout?.status==='PENDING_GPS';
+   const scheduledAutoClockoutPending=isTimeTrackerAutoClockoutAccount(state.ttAttendance?.access?.email)&&
+    state.ttAttendance?.autoClockout?.status==='PENDING_GPS';
    const designatedLegacyConfirmationPending=
     isTimeTrackerAutoClockoutAccount(state.ttAttendance?.access?.email)&&
     !!state.ttAttendance?.clockOutConfirm?.pending?.recordId;
