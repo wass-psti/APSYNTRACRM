@@ -337,3 +337,15 @@ test('signed LightFuels mounts two-step refueling dialog for Admin and request o
  const adminScreen=fuelTrackV3ApplicationView({detail:fixture(),section:'lightfuels',backend:{snapshot}});
  assert.equal(adminScreen.lightFuelsDeleteEnabled,true);
 });
+
+test('legacy FuelTrack board renderer remains bound to the existing application module', async () => {
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const binding=app.match(/import\s*\{([^}]+)\}\s*from\s*['"]\.\/fueltrack-v3-ui\.js[^'"]*['"]/);
+ assert.ok(binding,'FuelTrack facade import missing');
+ assert.ok(binding[1].split(',').map(name=>name.trim()).includes('renderFuelTrackV3Application'),
+  'retained board rendering branch must have a lexical renderer binding');
+ const facade=await import('../fueltrack-v3-ui.js');
+ assert.equal(typeof facade.renderFuelTrackV3Application,'function');
+ assert.equal(facade.renderFuelTrackV3Application({detail:fixture(),section:'dashboard'}),
+  renderFuelTrackV3Application({detail:fixture(),section:'dashboard'}));
+});

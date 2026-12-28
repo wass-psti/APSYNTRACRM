@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import {
   APPLICATION_ROLE_TAB_MODULES,
   applicationRoleModuleForState,
@@ -148,4 +149,124 @@ test('migrated role panels use matching native route and view, not a board ID',(
  assert.equal(nativeRoleModuleForMountedRoute({view:'board',frtStandalone:true},fund,'#/fund-tracker?company=WAO'),'fund-released-tracker');
  assert.equal(nativeRoleModuleForMountedRoute({view:'board',tab:'sourcing'},materials,materials.route),'material-request-hub');
  assert.equal(nativeRoleModuleForMountedRoute({view:'board',tab:'items'},materials,materials.route),null);
+});
+
+test('application role settings mount and resync without an out-of-scope grid reference', () => {
+  class Element {
+    constructor(tag = 'div') {
+      this.tagName = tag;
+      this.children = [];
+      this.dataset = {};
+      this.attrs = {};
+      this.className = '';
+      this.id = '';
+      this.hidden = false;
+      this.parentElement = null;
+    }
+    append(...nodes) {
+      for (const node of nodes) {
+        node.remove();
+        node.parentElement = this;
+        this.children.push(node);
+      }
+    }
+    prepend(node) {
+      node.remove();
+      node.parentElement = this;
+      this.children.unshift(node);
+    }
+    after(node) {
+      const parent = this.parentElement;
+      node.remove();
+      node.parentElement = parent;
+      parent.children.splice(parent.children.indexOf(this) + 1, 0, node);
+    }
+    remove() {
+      if (!this.parentElement) return;
+      const siblings = this.parentElement.children;
+      siblings.splice(siblings.indexOf(this), 1);
+      this.parentElement = null;
+    }
+    replaceChildren(...nodes) {
+      for (const child of [...this.children]) child.remove();
+      this.append(...nodes);
+    }
+    setAttribute(key, value) { this.attrs[key] = value; }
+    removeAttribute(key) { delete this.attrs[key]; }
+    addEventListener() {}
+    querySelector(selector) {
+      const direct = selector.startsWith(':scope > ');
+      const query = selector.replace(/^:scope > /, '');
+      const match = (node) => {
+        if (query.startsWith('.')) return node.className.split(' ').includes(query.slice(1));
+        const data = query.match(/^\[data-([a-z-]+)(?:="([^"]+)")?\]$/);
+        assert.ok(data, 'unexpected selector: ' + query);
+        const key = data[1].replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        return Object.hasOwn(node.dataset, key) && (data[2] === undefined || node.dataset[key] === data[2]);
+      };
+      for (const child of this.children) {
+        if (match(child)) return child;
+        if (!direct) {
+          const nested = child.querySelector(query);
+          if (nested) return nested;
+        }
+      }
+      return null;
+    }
+  }
+  const shell = new Element();
+  const main = new Element();
+  main.className = 'main';
+  const content = new Element();
+  content.className = 'main-content';
+  shell.append(main);
+  main.append(content);
+  let moduleId = 'tradelink';
+  const state = { adminVerified: true, applicationRoleTab: 'application' };
+  const start = app.indexOf('function syncApplicationRoleTabs(shellElement){');
+  const end = app.indexOf('// The React scene is optional:', start);
+  assert.ok(start >= 0 && end > start);
+  const sync = runInNewContext(app.slice(start, end) + '\n syncApplicationRoleTabs;', {
+    state,
+    document: { createElement: tag => new Element(tag) },
+    TOOL_TRACEABILITY_SECTION,
+    currentNativeRoleTabModule: () => moduleId,
+    currentNativeLocalRoleModule: () => moduleId,
+    nativeRoleApplicationLabel: id => id,
+    sidebarIcon: () => '',
+    placeApplicationRoleTabs: (parent, nav) => parent.append(nav),
+  });
+  const grid = () => main.querySelector('.application-role-settings-grid');
+  const access = () => main.querySelector('[data-application-access-section]');
+  sync(shell);
+  assert.equal(grid().children.length, 2);
+  assert.equal(access().querySelector('[data-action="native-local-access"]').dataset.moduleId, 'tradelink');
+  state.applicationRoleTab = 'roles';
+  sync(shell);
+  assert.equal(grid().children.length, 2);
+  assert.equal(content.hidden, true);
+  state.adminVerified = false;
+  sync(shell);
+  assert.equal(access(), null);
+  assert.equal(grid().children.length, 1);
+  state.adminVerified = true;
+  sync(shell);
+  assert.equal(grid().children.length, 2);
+  grid().remove();
+  sync(shell);
+  assert.equal(grid().children.length, 2);
+  moduleId = 'order-intake';
+  sync(shell);
+  assert.equal(access().querySelector('[data-action="native-local-access"]').dataset.moduleId, 'order-intake');
+  assert.equal(grid().children.length, 2);
+  assert.equal(content.hidden, false);
+  moduleId = null;
+  sync(shell);
+  assert.equal(grid(), null);
+  assert.equal(content.hidden, false);
+  state.adminVerified = false;
+  moduleId = 'tradelink';
+  sync(shell);
+  assert.equal(grid().children.length, 1);
+  assert.equal(access(), null);
 });
