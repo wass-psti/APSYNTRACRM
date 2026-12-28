@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 const paths = new Map([
   ["/frontend/chatroom-host.js", "frontend/chatroom-host.js"],
   ["/frontend/workspace-identity.js", "frontend/workspace-identity.js"],
+  ["/frontend/vendor/react-runtime.js", "frontend/vendor/react-runtime.js"],
   ...["js", "css"].map((ext) => [
     "/frontend/apps/Chatroom/ui/generated/chatroom-react-host." + ext,
     "frontend/apps/Chatroom/ui/generated/chatroom-react-host." + ext,
