@@ -2116,38 +2116,9 @@ function syncApplicationRoleTabs(shellElement){
 
  const toolRoleLaunch=rolePanel.querySelector('[data-action="tool-traceability-role-open"]');
  if(toolRoleLaunch)toolRoleLaunch.hidden=state.toolTraceabilityRoleAvailable!==true;
- const accessSection=rolePanel.querySelector('[data-application-access-section]');
- if(!state.adminVerified){
-  accessSection?.remove();
- }else if(!accessSection){
-  const access=document.createElement('section');
-  access.dataset.applicationAccessSection='true';
-  access.className='application-role-setting-card application-role-setting-card--access';
-  access.setAttribute('aria-labelledby','application-access-card-title-'+moduleId);
-  const accessHeader=document.createElement('div');
-  accessHeader.className='application-role-setting-card__header';
-  const accessHeading=document.createElement('h3');
-  accessHeading.id='application-access-card-title-'+moduleId;
-  accessHeading.textContent='Access Configuration';
-  const accessTag=document.createElement('span');
-  accessTag.className='application-role-setting-card__tag';
-  accessTag.textContent='Application entry';
-  accessHeader.append(accessHeading,accessTag);
-  const accessBody=document.createElement('div');
-  accessBody.className='application-role-setting-card__body';
-  const accessDescription=document.createElement('p');
-  accessDescription.textContent='Manage who can enter this application. Existing operational roles are retained when access changes.';
-  const accessLaunch=document.createElement('button');
-  accessLaunch.type='button';
-  accessLaunch.className='secondary application-role-setting-card__action';
-  accessLaunch.textContent='Manage application access';
-  accessLaunch.dataset.action='native-local-access';
-  accessLaunch.dataset.moduleId=moduleId;
-  accessLaunch.setAttribute('aria-haspopup','dialog');
-  accessBody.append(accessDescription,accessLaunch);
-  access.append(accessHeader,accessBody);
-  rolePanel.querySelector(':scope > .application-role-settings-grid').append(access);
- }
+ // Application entry management is integrated into the unified Role & Access dialog.
+ // Keep the existing access writer and planner; do not expose a second launcher.
+ rolePanel.querySelector('[data-application-access-section]')?.remove();
  placeApplicationRoleTabs(main,nav,content);
  const label=nativeRoleApplicationLabel(moduleId);
  if(!content.id||content.id.startsWith('application-role-application-'))
