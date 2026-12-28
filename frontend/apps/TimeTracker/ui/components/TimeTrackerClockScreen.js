@@ -606,9 +606,9 @@ function ClockForm({ model, screen }) {
                 value: active ? "clock-out" : "clock-in",
                 disabled: Boolean(
                   busy ||
-                    !writeReady ||
-                    (!active && !employeeDepartment) ||
-                    adminLogged,
+                  !writeReady ||
+                  (!active && !employeeDepartment) ||
+                  adminLogged,
                 ),
               },
               label,
