@@ -19,7 +19,7 @@ async function loadBundle(container){
   doc.head.append(link);
  }
  if(link.projectLeadsReady)await link.projectLeadsReady;
- return import("./apps/ProjectLeads/generated/project-leads-react-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b");
+ return import("./apps/ProjectLeads/generated/project-leads-react-host.js?v=cp-global-refresh-02f");
 }
 
 export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecycleEnabled=PROJECT_LEADS_LIFECYCLE_ENABLED,load=loadBundle,documentBinding=null,nativeTenderDocumentsEnabled=false,nativeLeadDocumentsEnabled=false,nativeProcurementEnabled=false}={}){
@@ -33,7 +33,7 @@ export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecy
      workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||!isCurrent()){dispose();return Promise.resolve(false);}
   if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===auth.userId&&active.workspaceId===workspaceId&&active.crmAdminVerified===crmAdminVerified)return active.ready;
   dispose();
-  const request={container,auth,api,userId:auth.userId,workspaceId,crmAdminVerified,host:null,pendingView:null,navigationEnabled:typeof onNavigation==="function",ready:null};
+  const request={container,auth,api,userId:auth.userId,workspaceId,crmAdminVerified,isCurrent,host:null,pendingView:null,navigationEnabled:typeof onNavigation==="function",ready:null};
   active=request;
   const valid=()=>active===request&&container.isConnected&&auth.isSignedIn&&auth.userId===request.userId&&isCurrent();
   container.textContent="Loading Project Leads…";
@@ -64,6 +64,12 @@ export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecy
      request.auth.userId!==userId||request.userId!==userId||request.workspaceId!==workspaceId)return null;
   if(!request.host){request.pendingView=view;return true;}
   return request.host.select?.(view)??null;
+ };
+ sync.refreshQuiet=async({userId,workspaceId,canApply=()=>true}={})=>{
+  const request=active;
+  const valid=()=>active===request&&!!request?.container.isConnected&&request.auth.isSignedIn&&request.auth.userId===userId&&request.userId===userId&&request.workspaceId===workspaceId&&request.isCurrent()&&canApply();
+  if(!valid()||!request.host?.refreshQuiet)return false;
+  return request.host.refreshQuiet(valid);
  };
  return sync;
 }

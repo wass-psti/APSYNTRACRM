@@ -105,7 +105,7 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
   const result=await api.rpc(name,{p_workspace_id:workspaceId,...args});
   check();
   if(result?.contract!==contract||result.workspaceId!==workspaceId||result.crmUserId!==userId||!isWorkspaceId(result.actor?.id)||!roles.has(result.actor?.role)||result.actor.commercial!==["admin","sales_estimator"].includes(result.actor.role))throw Error("Unexpected Project Leads signed contract.");
-  if(actorId!==null&&(actorId!==result.actor.id||role!==result.actor.role)){closed=true;throw Error("Project Leads access changed. Reopen the application.");}
+  if(actorId!==null&&(actorId!==result.actor.id||role!==result.actor.role)){closed=true;throw Object.assign(Error("Project Leads access changed. Reopen the application."),{code:"PL_ACCESS_CHANGED"});}
   actorId=result.actor.id;role=result.actor.role;
   return result;
  }

@@ -15,6 +15,7 @@ import { RegistryViews } from "./RegistryViews.js";
 import { ClientDetail } from "./ClientDetail.js";
 import { ClientMasterEditor,canWriteClient } from "./ClientForms.js";
 import { clientRegistryColumns,clientRegistryValue } from "./ClientPresentation.js";
+import {createRegistryRefresh,registryRefreshBlocked} from "./registry-refresh.js";
 
 const leadColumns=[
  ["Lead no.",row=>row.leadNo],["Lead",row=>row.name],["Client",row=>row.client?.name],
@@ -35,7 +36,7 @@ function RegistryTable({directory,items,onClientFilter,onClientDetail,onLeadDeta
   items.length===0?h("p",null,"No records found."):null);
 }
 
-export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,onReady,lifecycleEnabled=false,crmAdminVerified=false,navigation=null}){
+export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,onReady,lifecycleEnabled=false,crmAdminVerified=false,navigation=null,registerRefresh=null}){
  const [state,setState]=useState({loading:true,items:[],error:"",cursor:null,actor:null});
  const [drawer,setDrawer]=useState(null);
  const [directory,setDirectory]=useState("registry");
@@ -57,6 +58,16 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  const [pages,setPages]=useState([null]);
  const [reload,setReload]=useState(0);
  const cursor=pages[pages.length-1];
+ const loadedKey=JSON.stringify([directory,search,cursor,stage,filters,reload]);
+ const currentPage=useRef(null);
+ const refresh=useRef(null);
+ if(!refresh.current)refresh.current=createRegistryRefresh({getCurrent:()=>currentPage.current,apply:setState});
+ useLayoutEffect(()=>{
+  currentPage.current={state,eligible:()=>["registry","clients"].includes(directory)&&!!state.actor&&!state.loading&&!state.error&&state.loadedKey===loadedKey&&!drawer&&!creatingClient&&!selectedClient&&!requestedView&&!registryRefreshBlocked(registryRoot.current,editedForms.current),
+   read:()=>repository[directory]({limit:25,query:search,cursor,...(directory==="registry"?{stage:stage||null,filters}:{})})};
+  return()=>{currentPage.current=null;};
+ });
+ useLayoutEffect(()=>{registerRefresh?.(refresh.current);return()=>registerRefresh?.(null);},[registerRefresh]);
  const roleView=directory==="roles";
  const canManageRoles=state.actor?.role==="admin"&&!!accessRepository;
  const canManageAccess=!!state.actor&&!!accessRepository&&crmAdminVerified===true;
@@ -81,7 +92,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
   async function load(){
    try{
     const result=await repository[directory]({query:search,cursor,...(directory==="registry"?{stage:stage||null,filters}:{})});
-    if(active)setState({loading:false,items:result.items,cursor:result.nextCursor,actor:result.actor,error:""});
+    if(active)setState({loading:false,items:result.items,cursor:result.nextCursor,actor:result.actor,error:"",loadedKey});
    }catch{if(active)setState({loading:false,items:[],cursor:null,actor:null,error:"Project Leads data unavailable. Reopen the application or retry."});}
    finally{if(active)onReady?.();}
   }

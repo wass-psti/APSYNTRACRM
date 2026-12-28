@@ -26,12 +26,12 @@ import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
 import {createTradeLinkPaymentBankDirectory} from './tradelink/payment-bank-directory.js?v=cp-tl-payment-banks-01';
 import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-ui-28-20261225';
-import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j-cp-crm-interaction-perf-01c';
+import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j-cp-crm-interaction-perf-01c-cp-global-refresh-02f';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
 import {createTradeLinkPartyDirectory} from './apps/TradeLink/party-directory.js?v=cp-tl-party-picker-01';
-import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b';
+import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b-cp-global-refresh-02f';
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d-cp-ic-feed-latest-01';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a-shared-media-01-replies-01-preferences-01-discovery-01-customization-01-polls-01-group-identity-01-albums-01-cp-global-refresh-02d';
@@ -6089,6 +6089,23 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   // shell update when its independently verified catalog or role changed.
   if(!result.changed&&(changedBoards||roleChanged))renderBackground();
   return true;
+ }
+ // Native registries refresh their current bounded projections in place.
+ // Board broadcasts are not evidence of a change in either native domain.
+ if(view===INVENTORY_SECTION||view===PROJECT_LEADS_SECTION){
+  const canApply=()=>isCurrent()&&!platformSyncEditInProgress()&&!state.workspaceTransitionPending;
+  if(!canApply())return false;
+  // Preserve the existing shell's independent catalog and authorization updates.
+  if(changedBoards||roleChanged||roleRecheck)renderBackground();
+  if(!canApply())return false;
+  if(sensitive){
+   const host=view===INVENTORY_SECTION?syncInventory:syncProjectLeads;
+   await host.refreshQuiet({userId,workspaceId,canApply});
+  }
+  // An inactive registry intentionally skips its local read; the verified
+  // workspace reconciliation still completed. Transient failures propagate to
+  // platformSync's existing backoff, not an app-specific retry loop.
+  return canApply();
  }
  if(view==='foundation'&&sensitive)await refreshFoundation();
  if(view==='boards'&&state.showArchived)state.archived=await db.boards('archived');
