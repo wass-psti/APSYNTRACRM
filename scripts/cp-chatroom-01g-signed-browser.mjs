@@ -700,7 +700,7 @@ async function verifyDiscovery(){
   await fileContext.getByRole("button",{name:"Back to results",exact:true}).click();
   // Keep both pins panels open while the sender edits and deletes the pin.
   // This exercises the normal message invalidation, not a new pin mutation.
-  await peerPins.getByRole("button",{name:/Go to message from/}).filter({has:peerPins.getByText("Ordinary fixture 52",{exact:true})}).click();
+  await peerPins.getByRole("button",{name:/Go to message from/}).filter({has:pb.getByText("Ordinary fixture 52",{exact:true})}).click();
   await peerPins.getByRole("region",{name:"Original message context"}).getByText("Ordinary fixture 52",{exact:true}).waitFor();
   await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
   const beforeEdit=await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_list_pins_v1").length);
