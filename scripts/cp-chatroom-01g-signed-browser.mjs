@@ -669,9 +669,9 @@ async function verifyDiscovery(){
   await signed(a,"chatroom_set_pin_v1",{...scope,p_message_id:oldFile.id,p_pinned:true});
   const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
   await Promise.all([openChat(pa),openChat(pb)]);
-  await pa.locator(".chatroom-message-row").filter({hasText:"Ordinary fixture 52"}).waitFor();
+  await pa.locator(".chatroom-message-row").filter({has:pa.getByText("Ordinary fixture 52",{exact:true})}).waitFor();
   assert.equal(await pa.locator(".chatroom-message-row").filter({hasText:"Unique archived invoice reference"}).count(),0);
-  await pa.locator(".chatroom-message-row").filter({hasText:"Ordinary fixture 52"}).getByRole("button",{name:"Pin message",exact:true}).click();
+  await pa.locator(".chatroom-message-row").filter({has:pa.getByText("Ordinary fixture 52",{exact:true})}).getByRole("button",{name:"Pin message",exact:true}).click();
   await pa.getByRole("region",{name:"Pinned messages"}).getByText("Ordinary fixture 52",{exact:true}).waitFor();
   await pb.setViewportSize({width:390,height:844});
   await pb.evaluate(()=>document.documentElement.setAttribute("data-aps-monday-theme","dark"));
@@ -700,7 +700,7 @@ async function verifyDiscovery(){
   await fileContext.getByRole("button",{name:"Back to results",exact:true}).click();
   // Keep both pins panels open while the sender edits and deletes the pin.
   // This exercises the normal message invalidation, not a new pin mutation.
-  await peerPins.getByRole("button",{name:/Go to message from/}).filter({hasText:"Ordinary fixture 52"}).click();
+  await peerPins.getByRole("button",{name:/Go to message from/}).filter({has:pb.getByText("Ordinary fixture 52",{exact:true})}).click();
   await peerPins.getByRole("region",{name:"Original message context"}).getByText("Ordinary fixture 52",{exact:true}).waitFor();
   await Promise.all([waitForReplyFixtureQuiet(pa),waitForReplyFixtureQuiet(pb)]);
   const beforeEdit=await pb.evaluate(()=>window.qa.rpcNames.filter(n=>n==="chatroom_list_pins_v1").length);
