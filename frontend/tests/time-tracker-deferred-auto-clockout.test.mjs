@@ -36,7 +36,7 @@ function harness({capture,complete,confirm, snapshot,ttView='clock',legacyConfir
  const state={view:'board',tab:'attendance',ttView,boardId:board,
   context:{user_id:user,workspace_id:workspace},
   ttAttendance:legacyConfirm?{
-   ...pendingSnapshot(),active:null,
+   ...pendingSnapshot(),active:null,autoClockout:null,
    access:{email:'asenagan@watchdogautomation.com.ph'},
    clockOutConfirm:{enabled:true,pending:{recordId,clockInAt:'2026-11-20T00:00:00.000Z',clockOutAt:scheduled}}
   }:pendingSnapshot(),ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,
