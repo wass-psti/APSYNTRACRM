@@ -257,7 +257,7 @@ import {BoardPreferenceStore} from './board/services/preferences-idb.js';
 import {createStartupCriticalPath} from './performance-critical-path.js';
 import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
-import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js?v=cp-signed-context-01a';
+import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
 import {syncTeamBoardTheme,syncEssentialColumnsTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf';
@@ -11156,6 +11156,9 @@ function renderBootstrapFailure(error){
  state.roleVerified=false;
  const denied=error?.status===403;
  const description=startupFailureDescription(error,startupRecoveryStage);
+ const diagnostic=startupFailureDiagnostic(error,startupRecoveryStage);
+ console.error('[APSYNTRA] Startup recovery diagnostic:',diagnostic);
+ const diagnosticMarkup='<details class="startup-recovery-diagnostic"><summary>Technical details</summary><code>'+diagnostic.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))+'</code></details>';
  void syncTimeTrackerReact({container:null});
   void syncFuelTrackReact({container:null});
   void syncTradeLinkReact({container:null});
@@ -11165,7 +11168,7 @@ function renderBootstrapFailure(error){
   '<div class="denied-panel">'+
    '<img class="brand-mark csp-u059" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>'+
    '<h1>'+(denied?'Workspace access unavailable':'Connection interrupted')+'</h1>'+
-   '<p>'+description+'</p>'+
+   '<p>'+description+'</p>'+diagnosticMarkup+
    '<div class="startup-recovery-actions">'+
     '<button type="button" class="primary" data-action="retry-startup">Retry connection</button>'+
     (auth.isSignedIn?'<button type="button" class="secondary" data-action="logout">Sign out</button>':'')+
