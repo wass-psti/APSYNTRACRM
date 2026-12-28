@@ -4235,6 +4235,13 @@
       "file": "20261228011800_cp_tt_allowlisted_foreground_gps_clockout.sql",
       "bytes": 9366,
       "sha256": "590081081779cee1b740744ba5e035fe268a9aa68e8290c9b8085f255ceadef1"
+    },
+    {
+      "version": "20261228151812",
+      "name": "cp_global_refresh_02g_worktracer_bounded",
+      "file": "20261228151812_cp_global_refresh_02g_worktracer_bounded.sql",
+      "bytes": 6455,
+      "sha256": "551833bb34109d8ab7c94143d5a6f5bacc63d70ffb174ac507b12b7bd87ec8c7"
     }
   ],
   "applied_only": [
