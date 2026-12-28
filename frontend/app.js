@@ -4676,8 +4676,8 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
 let disposeTeamPins=null;
 function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(root);}
 function render(){
- scheduleDeferredPlatformRefresh();
  refreshNotificationScope();
+ scheduleDeferredPlatformRefresh();
  if(modal?.dataset.mb101Profile&&!modal.mb101Authorized?.())hideModal();
  // Essential column surfaces are anchored popovers, so a re-render that
  // replaces their trigger must dismiss them rather than leave them floating.

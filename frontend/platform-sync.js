@@ -398,7 +398,8 @@ export class PlatformSync {
     if(gen!==this.generation)return;
     const ids=[...this.pending],full=this.pendingFullHint;
     this.pending.clear();this.pendingFullHint=false;this.lastHintAt=this.now();
-    void this.syncNow(full?'cross-tab':'broadcast',full?[]:ids);
+    if(full)void this.syncNow('cross-tab',[]);
+    else void this.syncNow('broadcast',ids);
    },delay)??null;
   }
   return true;
