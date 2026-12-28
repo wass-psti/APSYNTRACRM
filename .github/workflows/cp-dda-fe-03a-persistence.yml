@@ -12,6 +12,8 @@ on:
       - 'supabase/migration-candidates/dda-multiple-task-owners.sql'
       - 'supabase/migrations/20261211032617_cp_wt_enh_02a_multiple_task_owners.sql'
       - 'scripts/sql/dda-multiple-task-owners-test.sql'
+      - 'supabase/migration-candidates/dda-bounded-refresh.sql'
+      - 'scripts/sql/dda-bounded-refresh-test.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
       - 'frontend/apps/DailyDepartmentActivity/**'
@@ -29,6 +31,8 @@ on:
       - 'supabase/migration-candidates/dda-multiple-task-owners.sql'
       - 'supabase/migrations/20261211032617_cp_wt_enh_02a_multiple_task_owners.sql'
       - 'scripts/sql/dda-multiple-task-owners-test.sql'
+      - 'supabase/migration-candidates/dda-bounded-refresh.sql'
+      - 'scripts/sql/dda-bounded-refresh-test.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
       - 'frontend/apps/DailyDepartmentActivity/**'
@@ -83,6 +87,10 @@ jobs:
         env:
           PGPASSWORD: fixture-only
         run: psql -h localhost -U postgres -d dda_fixture -v ON_ERROR_STOP=1 -f scripts/sql/dda-multiple-task-owners-test.sql
+      - name: Run bounded signed refresh acceptance (candidate only)
+        env:
+          PGPASSWORD: fixture-only
+        run: psql -h localhost -U postgres -d dda_fixture -v ON_ERROR_STOP=1 -f scripts/sql/dda-bounded-refresh-test.sql
 
 # Cancel superseded pull request runs; pushes to main are never cancelled.
 concurrency:

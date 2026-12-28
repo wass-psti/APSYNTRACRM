@@ -1,5 +1,5 @@
 // Demand-load the DDA screen only after the host enters its native route.
-export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a')}={}){
+export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a-cp-global-refresh-02g')}={}){
   let active=null,module=null,pending=null;
   function dispose(){
     const previous=active;
@@ -49,6 +49,13 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
     if(active.mounted?.setView?.(view)===false)return false;
     active.view=view;
     return true;
+  };
+  sync.refreshQuiet=({userId,workspaceId,canApply=()=>true}={})=>{
+    const current=active;
+    const valid=()=>active===current&&!!current?.container?.isConnected&&current.auth.isSignedIn&&
+      current.auth.userId===userId&&current.userId===userId&&current.workspaceId===workspaceId&&canApply();
+    if(!valid()||!current.mounted)return Promise.resolve(false);
+    return current.mounted.refreshQuiet?.(valid)??Promise.resolve(false);
   };
   return sync;
 }

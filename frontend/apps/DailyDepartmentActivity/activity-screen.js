@@ -437,7 +437,7 @@ export function mountDailyDepartmentActivity(host,controller,{
   let filters={date:today,departmentId:'',personId:'',status:'',categoryId:'',query:'',ownerId:'',deadline:'',today};
   let directoryFilters={query:'',departmentId:''};
   let view=views.some(item=>item.id===initialView)?initialView:'activities';
-  let organizationView='personnel',groupBy='person',setupEditor=null;
+  let organizationView='personnel',groupBy='person',setupEditor=null,paintRevision=0;
   function switchOrganizationView(next) {
     if(!snapshot||!organizationTabs.some(tab=>tab.id===next))return;
     organizationView=next;
@@ -449,7 +449,7 @@ export function mountDailyDepartmentActivity(host,controller,{
     if(disposed||!views.some(item=>item.id===next))return false;
     if(view===next)return true;
     if(editor||setupEditor||(busy&&snapshot))return false;
-    view=next;
+    view=next;paintRevision++;
     const app=host.querySelector('.dda-app');
     if(app)app.dataset.view=view;
     for(const region of host.querySelectorAll('[data-dda-views]')){
@@ -465,6 +465,7 @@ export function mountDailyDepartmentActivity(host,controller,{
   }
   function paint() {
     if (disposed) return;
+    paintRevision++;
     const focused=host.ownerDocument?.activeElement;
     const searchForm=focused?.name==='query'&&host.contains(focused)?focused.closest?.('form[data-dda-form="search"],form[data-dda-form="directory"]'):null;
     const keepSearch=searchForm?{form:searchForm.dataset.ddaForm,start:focused.selectionStart,end:focused.selectionEnd}:null;
@@ -564,17 +565,18 @@ export function mountDailyDepartmentActivity(host,controller,{
     paint();
   }
   let searchTimer=null;
+  function cancelSearchTimer(){clearTimeout(searchTimer);searchTimer=null;}
   function onInput(event) {
     if(event.target.name==='query'&&event.target.closest('form[data-dda-form="directory"]')){
-      clearTimeout(searchTimer);
+      cancelSearchTimer();
       const value=event.target.value;
-      searchTimer=setTimeout(()=>{if(!disposed&&!busy&&snapshot&&directoryFilters.query!==value){directoryFilters={...directoryFilters,query:value};paint();}},220);
+      searchTimer=setTimeout(()=>{searchTimer=null;if(!disposed&&!busy&&snapshot&&directoryFilters.query!==value){directoryFilters={...directoryFilters,query:value};paint();}},220);
       return;
     }
     if(event.target.name==='query'&&event.target.closest('form[data-dda-form="search"]')){
-      clearTimeout(searchTimer);
+      cancelSearchTimer();
       const value=event.target.value;
-      searchTimer=setTimeout(()=>{if(!disposed&&!busy&&snapshot&&filters.query!==value)applyFilters({query:value});},220);
+      searchTimer=setTimeout(()=>{searchTimer=null;if(!disposed&&!busy&&snapshot&&filters.query!==value)applyFilters({query:value});},220);
       return;
     }
     const form=event.target.closest('form[data-dda-form="activity"]');
@@ -588,8 +590,8 @@ export function mountDailyDepartmentActivity(host,controller,{
     const data=Object.fromEntries(new FormData(form));
     const kind=form.dataset.ddaForm;
     if(kind==='filters'){applyFilters(data);return;}
-    if(kind==='search'){clearTimeout(searchTimer);applyFilters({query:data.query||''});return;}
-    if(kind==='directory'){clearTimeout(searchTimer);directoryFilters={...directoryFilters,query:data.query||''};paint();return;}
+    if(kind==='search'){cancelSearchTimer();applyFilters({query:data.query||''});return;}
+    if(kind==='directory'){cancelSearchTimer();directoryFilters={...directoryFilters,query:data.query||''};paint();return;}
     if(kind==='directory-scope')return;
     if(kind==='new'){openNewTask('');return;}
     if(kind==='activity'&&editor){
@@ -645,7 +647,7 @@ export function mountDailyDepartmentActivity(host,controller,{
     if(action==='organization-view'||action==='org-jump'){switchOrganizationView(button.dataset.orgView);return;}
     if(action==='setup-edit'&&snapshot&&['person','department','category'].includes(button.dataset.kind)){editor=null;setupEditor={kind:button.dataset.kind,id:button.dataset.id||''};error='';paint();host.querySelector('dialog[data-dda-modal] input:not([type=hidden]):not([readonly])')?.focus();return;}
     if(action==='clear-filters'){
-      clearTimeout(searchTimer);
+      cancelSearchTimer();
       filters={...filters,departmentId:'',personId:'',status:'',categoryId:'',query:'',ownerId:'',deadline:''};
       paint();return;
     }
@@ -667,6 +669,38 @@ export function mountDailyDepartmentActivity(host,controller,{
   host.addEventListener('change',onChange);
   host.addEventListener('submit',onSubmit);
   host.addEventListener('click',onClick);
+  async function refreshQuiet(canApply=()=>true){
+    const revision=paintRevision,activeView=view;
+    const current=()=>{
+      const doc=host.ownerDocument;
+      const focus=doc?.activeElement;
+      return !disposed&&host.isConnected&&!!snapshot&&!busy&&!editor&&!setupEditor&&searchTimer===null&&!controller.requiresReload&&
+        ['activities','insights'].includes(view)&&view===activeView&&revision===paintRevision&&
+        doc.visibilityState!=='hidden'&&doc.defaultView?.navigator.onLine!==false&&!(focus&&host.contains(focus))&&canApply();
+    };
+    if(!current())return false;
+    // Controller calls this synchronously after its final scope check, so
+    // its accepted snapshot and the presentation cannot diverge on a late wake.
+    return (await controller.refreshQuiet(current,result=>{
+    if(result.state==='manual'){
+      notice='This workspace exceeds the background refresh budget. Use Refresh for the complete task register.';
+      messages();
+      return false;
+    }
+    if(result.state==='denied'){
+      snapshot=null;notice='';error='Current WorkTracer access is unavailable. Reopen the application or refresh your signed access.';
+      paint();return false;
+    }
+    if(result.state!=='changed')return false;
+    // Preserve scroll containers and the existing filter/grouping state while
+    // applying the complete changed result. No controls are focused/editing.
+    const positions=[...host.querySelectorAll('.dda-rail,.dda-rail-list,.dda-insight-table-scroll')].map(node=>({top:node.scrollTop,left:node.scrollLeft}));
+    snapshot=result.snapshot;
+    paint();
+    host.querySelectorAll('.dda-rail,.dda-rail-list,.dda-insight-table-scroll').forEach((node,i)=>{if(positions[i]){node.scrollTop=positions[i].top;node.scrollLeft=positions[i].left;}});
+    return true;
+    }))??false;
+  }
   const ready=run(async()=>{acceptLoaded(await controller.load());});
-  return {ready,setView:switchView,currentView:()=>view,dispose(){disposed=true;clearTimeout(searchTimer);host.removeEventListener('input',onInput);host.removeEventListener('change',onChange);host.removeEventListener('submit',onSubmit);host.removeEventListener('click',onClick);controller.dispose();host.replaceChildren();}};
+  return {refreshQuiet,ready,setView:switchView,currentView:()=>view,dispose(){disposed=true;cancelSearchTimer();host.removeEventListener('input',onInput);host.removeEventListener('change',onChange);host.removeEventListener('submit',onSubmit);host.removeEventListener('click',onClick);controller.dispose();host.replaceChildren();}};
 }
