@@ -131,3 +131,19 @@ test("React Log details show the actual clock-out only when there is one", () =>
   );
   assert.doesNotMatch(details(row), /data-tt-clockout-confirm/);
 });
+
+test("React Clock: automatic clock-out success uses an accurate confirmation heading", () => {
+  const legacy = render({
+    success:
+      "Automatic clock-out confirmed. Scheduled: 06:00 PM. GPS captured: 10:08 AM.",
+  });
+  assert.match(legacy, /<strong>Automatic clock-out confirmed<\/strong>/);
+  assert.doesNotMatch(legacy, /Successfully clocked in/);
+
+  const scheduled = render({
+    success:
+      "Automatic Clock Out completed. Scheduled: 06:00 PM. GPS captured: 06:01 PM.",
+  });
+  assert.match(scheduled, /<strong>Automatic clock-out confirmed<\/strong>/);
+  assert.doesNotMatch(scheduled, /Successfully clocked in/);
+});
