@@ -17,6 +17,7 @@ on:
       - ".github/workflows/apsyntra-frontend.yml"
       - "scripts/run-release-browser-checks.mjs"
       - "scripts/cp-oi-react-01a-worker-browser.mjs"
+      - "scripts/native-application-command-center-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
       - ".prettierignore"
       - "eslint.config.js"
@@ -233,6 +234,11 @@ on:
       - "scripts/cp-shell-02-dashboard-splash-browser.mjs"
       - "frontend/apps/FundTracker/**"
       - "frontend/app.js"
+      - "frontend/native-application-role-editor.js"
+      - "frontend/native-application-access-editor.js"
+      - "frontend/role-configuration-experience.css"
+      - "frontend/dark-role-configuration.css"
+      - "frontend/tests/application-role-configuration.test.mjs"
       - "frontend/frt-finance-ui.js"
       - "frontend/frt-archive-ui.js"
       - "frontend/fund-tracker-ui.js"
@@ -259,6 +265,7 @@ on:
       - ".github/workflows/apsyntra-frontend.yml"
       - "scripts/run-release-browser-checks.mjs"
       - "scripts/cp-oi-react-01a-worker-browser.mjs"
+      - "scripts/native-application-command-center-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
   workflow_dispatch:
 jobs:
@@ -547,6 +554,22 @@ jobs:
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/cp-crm-notification-center-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-profile-dropdown-browser.mjs
+
+      - name: Verify native application command center layouts in Chromium
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" COMMAND_CENTER_SCREENSHOTS=/tmp/role-command-center node scripts/native-application-command-center-browser.mjs
+
+      - name: Retain synthetic command center visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-command-center-visuals
+          path: /tmp/role-command-center/*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Verify mobile Application navigation and theme acceptance
         run: |

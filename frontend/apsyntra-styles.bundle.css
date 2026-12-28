@@ -9117,6 +9117,493 @@ html[data-aps-monday-theme="dark"] :is(.aps-role-configuration,.aps-native-local
  #app .application-role-configuration-panel .application-role-setting-card__action {transition:none;transform:none}
 }
 
+/* CP-ROLE-COMMAND-01 — a shared, application-scoped administration workspace.
+   The existing modal, forms and signed assignments remain authoritative. */
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) {
+  --rc-command-surface: #ffffff;
+  --rc-command-canvas: #f5f7fa;
+  --rc-command-line: #dce3ed;
+  --rc-command-ink: #152238;
+  --rc-command-muted: #536379;
+  --rc-command-accent: #1057dc;
+  --rc-command-accent-soft: #eaf1ff;
+  --rc-command-positive: #087568;
+  --rc-command-positive-bg: #e2f3ef;
+  --rc-command-neutral-bg: #edf1f6;
+  --rc-command-warning: #825408;
+  --rc-command-warning-bg: #fff2d6;
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, calc(100vw - 36px));
+  max-width: 1120px;
+  height: min(86dvh, 790px);
+  max-height: calc(100dvh - 36px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--rc-command-line);
+  border-radius: 16px;
+  background: var(--rc-command-surface);
+  color: var(--rc-command-ink);
+  box-shadow: 0 24px 72px rgb(16 25 44 / 26%);
+}
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) > .modal-head {
+  flex: 0 0 auto;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--rc-command-line);
+  background: var(--rc-command-surface);
+  min-width: 0;
+}
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) > .modal-head h2 {
+  margin: 0;
+  color: var(--rc-command-ink);
+  font-size: clamp(14px, 1.6vw, 18px);
+  font-weight: 740;
+  line-height: 1.35;
+  letter-spacing: -.015em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) .modal-close {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  flex: none;
+  border: 1px solid var(--rc-command-line);
+  border-radius: 8px;
+  color: var(--rc-command-muted);
+  background: var(--rc-command-surface);
+  font-size: 24px;
+  line-height: 1;
+}
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) > #modal-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  gap: 0;
+}
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) > #modal-form > .aps-app-management-center {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: 14px;
+  margin: 0;
+  padding: 18px 24px 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--rc-command-canvas);
+  color: var(--rc-command-ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) .modal-actions {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 24px;
+  border-top: 1px solid var(--rc-command-line);
+  background: var(--rc-command-surface);
+}
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) .modal-actions button {
+  min-height: 44px;
+  padding: 9px 16px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: normal;
+}
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) .modal-actions .primary {
+  background: #1057dc;
+  border-color: #1057dc;
+  color: #fff;
+}
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) .modal-actions .secondary {
+  background: var(--rc-command-surface);
+  border-color: var(--rc-command-line);
+  color: var(--rc-command-ink);
+}
+#modal-form > .aps-app-management-center .rc-command-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  margin: 0;
+}
+#modal-form > .aps-app-management-center .rc-command-header :is(.rc-local-header,.rc-access-heading__icon) {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 11px;
+  background: var(--rc-command-accent-soft);
+  color: var(--rc-command-accent);
+}
+#modal-form > .aps-app-management-center .rc-command-header svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+}
+#modal-form > .aps-app-management-center :is(.rc-command-header,.rc-command-actions,.rc-command-roster) h3 {
+  margin: 0;
+  color: var(--rc-command-ink);
+  font-size: 16px;
+  font-weight: 740;
+  line-height: 1.35;
+  letter-spacing: -.015em;
+}
+#modal-form > .aps-app-management-center :is(.rc-command-header,.rc-command-actions,.rc-command-roster) p {
+  margin: 3px 0 0;
+  color: var(--rc-command-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#modal-form > .aps-app-management-center .rc-eyebrow {
+  display: block;
+  margin: 0 0 3px;
+  color: var(--rc-command-muted);
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: .075em;
+}
+#modal-form > .aps-app-management-center .rc-command-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+#modal-form > .aps-app-management-center .rc-command-metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 66px;
+  gap: 4px;
+  padding: 10px 13px;
+  border: 1px solid var(--rc-command-line);
+  border-radius: 10px;
+  background: var(--rc-command-surface);
+}
+#modal-form > .aps-app-management-center .rc-command-metric dt {
+  color: var(--rc-command-muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+#modal-form > .aps-app-management-center .rc-command-metric dd {
+  margin: 0;
+  color: var(--rc-command-ink);
+  font-size: 24px;
+  font-weight: 760;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+}
+#modal-form > .aps-app-management-center .rc-command-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 300px);
+  grid-template-areas: "roster actions";
+  gap: 14px;
+  align-items: start;
+  min-width: 0;
+}
+#modal-form > .aps-app-management-center .rc-command-actions,
+#modal-form > .aps-app-management-center .rc-command-roster {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--rc-command-line);
+  border-radius: 11px;
+  background: var(--rc-command-surface);
+  color: var(--rc-command-ink);
+  box-shadow: none;
+}
+#modal-form > .aps-app-management-center .rc-command-actions {
+  grid-area: actions;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 15px;
+}
+#modal-form > .aps-app-management-center .rc-command-roster {
+  grid-area: roster;
+  padding: 0;
+  overflow: hidden;
+}
+#modal-form > .aps-app-management-center .rc-command-actions :is(.rc-local-fields,.rc-access-fields) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  min-width: 0;
+}
+#modal-form > .aps-app-management-center .rc-command-actions label {
+  display: grid;
+  gap: 6px;
+  color: var(--rc-command-ink);
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 0;
+}
+#modal-form > .aps-app-management-center .rc-command-actions label > span {
+  color: var(--rc-command-ink);
+}
+#modal-form > .aps-app-management-center .rc-command-actions select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--rc-command-line);
+  border-radius: 8px;
+  background: var(--rc-command-surface);
+  color: var(--rc-command-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+#modal-form > .aps-app-management-center .rc-editor-footnote {
+  margin: 0;
+  color: var(--rc-command-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+#modal-form > .aps-app-management-center .rc-local-access-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--rc-command-line);
+  border-radius: 0;
+  background: transparent;
+}
+#modal-form > .aps-app-management-center .rc-local-access-link span {
+  color: var(--rc-command-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+#modal-form > .aps-app-management-center .rc-local-access-link .secondary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--rc-command-accent);
+  background: var(--rc-command-accent-soft);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: normal;
+}
+#modal-form > .aps-app-management-center .rc-command-roster .rc-roster-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--rc-command-line);
+}
+#modal-form > .aps-app-management-center .rc-roster-count {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid var(--rc-command-line);
+  border-radius: 999px;
+  background: var(--rc-command-canvas);
+  color: var(--rc-command-muted);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#modal-form > .aps-app-management-center .rc-command-table-wrap {
+  max-width: 100%;
+  max-height: min(49dvh, 445px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#modal-form > .aps-app-management-center .rc-command-table {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+  background: var(--rc-command-surface);
+  color: var(--rc-command-ink);
+}
+#modal-form > .aps-app-management-center .rc-command-table :is(th,td) {
+  min-width: 0;
+  height: auto;
+  padding: 10px 13px;
+  text-align: left;
+  vertical-align: middle;
+  border: 0;
+  border-bottom: 1px solid var(--rc-command-line);
+  background: var(--rc-command-surface);
+  color: var(--rc-command-ink);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#modal-form > .aps-app-management-center .rc-command-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--rc-command-canvas);
+  color: var(--rc-command-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#modal-form > .aps-native-local-role-editor.aps-app-management-center .rc-command-table th:first-child { width: 48%; }
+#modal-form > .aps-native-local-role-editor.aps-app-management-center .rc-command-table th:nth-child(2) { width: 25%; }
+#modal-form > .aps-native-local-role-editor.aps-app-management-center .rc-command-table th:nth-child(3) { width: 27%; }
+#modal-form > .aps-native-local-access-editor.aps-app-management-center .rc-command-table th:first-child { width: 54%; }
+#modal-form > .aps-app-management-center .rc-command-table tbody tr:hover td { background: var(--rc-command-canvas); }
+#modal-form > .aps-app-management-center .rc-command-table tbody tr:last-child td { border-bottom: 0; }
+#modal-form > .aps-app-management-center .rc-command-person {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+#modal-form > .aps-app-management-center .rc-command-person strong {
+  color: var(--rc-command-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+#modal-form > .aps-app-management-center .rc-command-person span,
+#modal-form > .aps-app-management-center :is(.rc-command-status-detail,.rc-command-reason) {
+  display: block;
+  color: var(--rc-command-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#modal-form > .aps-app-management-center :is(.rc-command-status-detail,.rc-command-reason) { margin-top: 4px; }
+#modal-form > .aps-app-management-center .rc-command-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--rc-command-neutral-bg);
+  color: var(--rc-command-muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+#modal-form > .aps-app-management-center .rc-command-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+#modal-form > .aps-app-management-center .rc-command-status[data-status="granted"] {
+  background: var(--rc-command-positive-bg);
+  color: var(--rc-command-positive);
+}
+#modal-form > .aps-app-management-center .rc-command-status[data-status="review"] {
+  background: var(--rc-command-warning-bg);
+  color: var(--rc-command-warning);
+}
+#modal-form > .aps-app-management-center .rc-command-empty { color: var(--rc-command-muted); }
+body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) :is(button,select,[tabindex]):focus-visible {
+  outline: 2px solid var(--rc-command-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  body > .modal-backdrop:has(> .modal[role="dialog"] > #modal-form > .aps-app-management-center) { padding: 12px; }
+  body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px);
+    border-radius: 12px;
+  }
+  body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) > .modal-head,
+  body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) .modal-actions {
+    padding: 10px 14px;
+  }
+  body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) > #modal-form > .aps-app-management-center {
+    padding: 13px;
+    gap: 12px;
+  }
+  #modal-form > .aps-app-management-center .rc-command-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  #modal-form > .aps-app-management-center .rc-command-layout {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "actions" "roster";
+    gap: 12px;
+  }
+  #modal-form > .aps-app-management-center .rc-command-table-wrap { max-height: none; }
+  #modal-form > .aps-app-management-center .rc-command-table,
+  #modal-form > .aps-app-management-center .rc-command-table tbody { display: block; width: 100%; }
+  #modal-form > .aps-app-management-center .rc-command-table thead {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+  }
+  #modal-form > .aps-app-management-center .rc-command-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 6px;
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--rc-command-line);
+  }
+  #modal-form > .aps-app-management-center .rc-command-table tbody tr:last-child { border-bottom: 0; }
+  #modal-form > .aps-app-management-center .rc-command-table td {
+    display: block;
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+  #modal-form > .aps-native-local-role-editor.aps-app-management-center .rc-command-table td:nth-child(2)::before {
+    content: "Role: ";
+    color: var(--rc-command-muted);
+    font-weight: 650;
+  }
+  #modal-form > .aps-app-management-center .rc-command-table td:first-child .rc-command-person { padding-bottom: 2px; }
+  #modal-form > .aps-app-management-center .rc-command-table tbody tr:hover td { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #modal-form > .aps-app-management-center * { transition: none; scroll-behavior: auto; }
+}
+
 /* frontend/user-role-experience.css */
 /* CP-USER-ROLE-VIS01 — visual-only signed User Role Management surface.
    All selectors are scoped to #/user-role-management; never override shared RBAC UI. */
@@ -46012,6 +46499,29 @@ html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .rc-roster-coun
 }
 html[data-aps-monday-theme="dark"] .modal:has(:is(.aps-native-local-role-editor,.aps-native-local-access-editor)) :is(.modal-close,.secondary) {
  background:#29394d;color:#eef4fb;border-color:#536a84;
+}
+
+/* CP-ROLE-COMMAND-01 — maintain the shared neutral command centre in dark mode. */
+html[data-aps-monday-theme="dark"] body > .modal-backdrop > .modal[role="dialog"]:has(> #modal-form > .aps-app-management-center) {
+  --rc-command-surface: #202730;
+  --rc-command-canvas: #171e27;
+  --rc-command-line: #374250;
+  --rc-command-ink: #e9eff7;
+  --rc-command-muted: #b7c4d5;
+  --rc-command-accent: #a8c8ff;
+  --rc-command-accent-soft: #293d59;
+  --rc-command-positive: #7be3c7;
+  --rc-command-positive-bg: #173c36;
+  --rc-command-neutral-bg: #2c3745;
+  --rc-command-warning: #ffdb91;
+  --rc-command-warning-bg: #473812;
+  color-scheme: dark;
+  background: var(--rc-command-surface);
+  color: var(--rc-command-ink);
+  border-color: var(--rc-command-line);
+}
+html[data-aps-monday-theme="dark"] #modal-form > .aps-app-management-center .rc-command-actions select {
+  color-scheme: dark;
 }
 
 /* frontend/dark-overview-legibility.css */
