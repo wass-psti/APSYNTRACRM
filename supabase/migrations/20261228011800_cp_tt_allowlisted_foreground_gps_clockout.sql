@@ -13,11 +13,7 @@ BEGIN
   IF to_regclass('private.tt_auto_clockout_sessions') IS NULL
      OR to_regclass('auth.users') IS NULL
      OR to_regclass('private.tt_auto_clockout_config') IS NULL
-     OR to_regprocedure('private.tt_process_auto_clockouts()') IS NOT NULL
-       IS NOT NULL THEN
-    NULL;
-  END IF;
-  IF to_regprocedure('private.tt_process_auto_clockouts()')' IS NULL
+     OR to_regprocedure('private.tt_process_auto_clockouts()') IS NULL
      OR to_regprocedure('private.tt_auto_clockout_employee_eligible(uuid,uuid,uuid)') IS NULL
      OR to_regprocedure('public.timetracker_auto_clockout_snapshot(uuid)') IS NULL
      OR to_regprocedure('public.timetracker_auto_clockout_complete(uuid,uuid,jsonb)') IS NULL THEN
