@@ -22,6 +22,8 @@ const files = new Map([
   [
     "/chatroom-react-host.js",
     "frontend/apps/Chatroom/ui/generated/chatroom-react-host.js",
+    "/frontend/vendor/react-runtime.js",
+    "frontend/vendor/react-runtime.js",
   ],
   [
     "/chatroom-react-host.css",

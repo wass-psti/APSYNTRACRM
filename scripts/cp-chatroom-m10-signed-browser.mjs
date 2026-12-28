@@ -14,6 +14,7 @@ const files=new Map([
   ["/platform-sync.js","frontend/platform-sync.js"],
   ["/auth/failure-classification.js","frontend/auth/failure-classification.js"],
   ["/chatroom-react-host.js","frontend/apps/Chatroom/ui/generated/chatroom-react-host.js"],
+  ["/frontend/vendor/react-runtime.js","frontend/vendor/react-runtime.js"],
   ["/chatroom-react-host.css","frontend/apps/Chatroom/ui/generated/chatroom-react-host.css"],
 ]);
 const html=readFileSync("index.html","utf8");
