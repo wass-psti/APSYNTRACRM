@@ -196,3 +196,86 @@ test('the app loads matching rows only for all-set actions and drops a result af
   assert.equal(downloads.length,1);
   assert.equal(ctx.orderIntakeTable.busy,false);
 });
+
+test('quiet active page refresh preserves page, filters, selection owner and bounded facet audit',async()=>{
+ const {client,calls}=fixture();
+ const current=route({industry:'Water'});
+ let page=2,changed=0,now=1000000;
+ const controller=createOrderIntakeListState({
+  clientFor:()=>client,routeFor:()=>current,pageFor:()=>page,setPage:value=>{page=value;},
+  isCurrent:()=>true,onChange:()=>{changed++;},now:()=>now,
+  fallback:{open:()=>{throw Error('Unexpected full registry fallback');}}
+ });
+ await controller.open('fixture');
+ const snapshot=controller.read('fixture');
+ const baselineRender=changed,baselineCalls=calls.length;
+ for(let i=0;i<20;i++){
+  now+=10000;assert.deepEqual(await controller.refreshQuiet('fixture'),{changed:false});
+  assert.equal(controller.read('fixture'),snapshot);
+ }
+ assert.equal(changed,baselineRender);
+ assert.equal(calls.length-baselineCalls,20);
+ assert.ok(calls.slice(baselineCalls).every(({p,count})=>p.get('offset')==='100'&&p.get('industry')&&count&&!p.has('select')));
+ now+=70000;
+ const before=calls.length;
+ await controller.refreshQuiet('fixture');
+ assert.equal(calls.length-before,3);
+ assert.equal(calls.slice(before).filter(({p})=>p.has('select')).length,2);
+ assert.equal(page,2);
+});
+
+test('a changed record quietly updates the existing page once without foreground loading',async()=>{
+ const {client,calls}=fixture();
+ let page=1,renders=0;
+ const controller=createOrderIntakeListState({
+  clientFor:()=>client,routeFor:()=>all,pageFor:()=>page,setPage:value=>{page=value;},
+  isCurrent:()=>true,onChange:()=>{renders++;},
+  fallback:{open:()=>{throw Error('Unexpected fallback');}}
+ });
+ await controller.open('fixture');
+ const previous=active[50].notes;
+ try{
+  active[50].notes='Changed signed order';
+  const before=renders,start=calls.length;
+  assert.deepEqual(await controller.refreshQuiet('fixture'),{changed:true});
+  assert.equal(renders,before+1);assert.equal(calls.length,start+1);
+  assert.equal(controller.read('fixture').rows[0].notes,'Changed signed order');
+  assert.equal(controller.read('fixture').busy,false);assert.equal(page,1);
+ }finally{active[50].notes=previous;}
+});
+
+test('in-flight quiet page never replaces a newer page or an active edit',async()=>{
+ let phase='initial',release,allow=true,page=1;
+ const held=new Promise(resolve=>{release=resolve;});
+ const {client,calls}=fixture({modify:(params,options)=>phase==='holding'&&options.exactCount?held:undefined});
+ const controller=createOrderIntakeListState({
+  clientFor:()=>client,routeFor:()=>all,pageFor:()=>page,setPage:value=>{page=value;},
+  isCurrent:()=>true,onChange:()=>{},
+  fallback:{open:()=>{throw Error('Unexpected fallback');}}
+ });
+ await controller.open('fixture');const initial=controller.read('fixture');
+ phase='holding';const before=calls.length;
+ const a=controller.refreshQuiet('fixture',{canApply:()=>allow}),b=controller.refreshQuiet('fixture',{canApply:()=>allow});
+ await Promise.resolve();await Promise.resolve();
+ allow=false;release();
+ assert.equal(await a,null);assert.equal(await b,null);
+ assert.equal(calls.length-before,1);
+ assert.equal(controller.read('fixture'),initial);
+});
+
+test('quiet access denial clears signed data; transient error retains it without broad fallback',async()=>{
+ for(const status of [403,503]){
+  let blocked=false,fallback=0;
+  const {client}=fixture({modify:()=>{if(blocked)throw Object.assign(Error('Unavailable'),{status});}});
+  const controller=createOrderIntakeListState({
+   clientFor:()=>client,routeFor:()=>all,pageFor:()=>0,setPage:()=>{},
+   isCurrent:()=>true,onChange:()=>{},fallback:{open:()=>{fallback++;}}
+  });
+  await controller.open('fixture');const previous=controller.read('fixture');
+  blocked=true;
+  await assert.rejects(controller.refreshQuiet('fixture'),/Unavailable/);
+  assert.equal(fallback,0);
+  if(status===403){assert.deepEqual(controller.read('fixture').rows,[]);assert.equal(controller.read('fixture').pageData,null);}
+  else assert.equal(controller.read('fixture'),previous);
+ }
+});
