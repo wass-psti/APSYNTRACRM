@@ -411,6 +411,60 @@ try {
     await page.waitForFunction(() =>
       window.fixture.calls.some((c) => c.name === "chatroom_mark_read_v1"),
     );
+    // The initial signed read receipt must finish before testing an unchanged
+    // wake burst. Read advances delivered and read together on this contract.
+    await page.waitForFunction(
+      () =>
+        window.fixture.calls.filter(
+          (c) => c.name === "chatroom_list_conversations_v1",
+        ).length >= 2,
+    );
+    const wakeStart = await page.evaluate(() => window.fixture.calls.length);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("offline"));
+      for (let i = 0; i < 20; i++) {
+        window.dispatchEvent(new Event("online"));
+        window.dispatchEvent(new Event("focus"));
+        document.dispatchEvent(new Event("visibilitychange"));
+      }
+    });
+    await page.waitForFunction(
+      (start) =>
+        window.fixture.calls
+          .slice(start)
+          .some((c) => c.name === "chatroom_list_messages_v1"),
+      wakeStart,
+    );
+    await page.waitForTimeout(150);
+    const wakeCalls = await page.evaluate(
+      (start) => window.fixture.calls.slice(start).map((c) => c.name),
+      wakeStart,
+    );
+    assert.equal(
+      wakeCalls.filter((name) => name === "chatroom_list_conversations_v1")
+        .length,
+      1,
+    );
+    assert.equal(
+      wakeCalls.filter((name) => name === "chatroom_list_messages_v1").length,
+      1,
+    );
+    assert.equal(
+      wakeCalls.filter((name) =>
+        ["chatroom_mark_read_v1", "chatroom_mark_delivered_v1"].includes(name),
+      ).length,
+      0,
+    );
+    console.log(
+      "CHATROOM_REFRESH_BURST_PASS",
+      JSON.stringify({
+        theme,
+        wakeEvents: 60,
+        conversations: 1,
+        historyReads: 1,
+        duplicateReceipts: 0,
+      }),
+    );
     const react = source.getByRole("button", { name: "React to message" });
     const baseline = await page.evaluate(() => window.fixture.calls.length);
     await react.click();

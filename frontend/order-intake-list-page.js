@@ -1,6 +1,7 @@
 import {filterOrderIntakeRows} from './order-intake-read-state.js';
 
 export const ORDER_INTAKE_LIST_LIMIT = 50;
+export const ORDER_INTAKE_FACET_AUDIT_MS = 270000;
 const pageOrder = 'date_received.desc.nullslast,id.desc,record_kind.asc';
 const facetFields = [
   'id','workspace_id','record_kind','revision','source_key','archived',
@@ -109,9 +110,9 @@ export function readAllMatchingOrderIntakeRows(client,route,isCurrent) {
 
 /** Keep a signed server page separate from the established complete reader. */
 export function createOrderIntakeListState({
-  clientFor, routeFor, pageFor, setPage, isCurrent, onChange, fallback,
+  clientFor, routeFor, pageFor, setPage, isCurrent, onChange, fallback, now=Date.now,
 }) {
-  let state=null, facets=null, generation=0, pending=null;
+  let state=null, facets=null, generation=0, pending=null, quietPending=null;
   const emit=next=>{state=next;onChange();};
   const same=scope=>state?.scope===scope;
   async function load(scope,refresh=false){
@@ -131,12 +132,13 @@ export function createOrderIntakeListState({
     const promise=(async()=>{
       try{
         const client=clientFor(scope);
+        const reuseFacets=!refresh&&facets?.scope===scope;
         const [pageData,choices]=await Promise.all([
           readOrderIntakeListPage(client,route,page),
-          !refresh&&facets?.scope===scope?facets.rows:readOrderIntakeListFacets(client,current),
+          reuseFacets?facets.rows:readOrderIntakeListFacets(client,current),
         ]);
         if(!current()||!choices)return;
-        facets={scope,rows:choices};
+        facets={scope,rows:choices,checkedAt:reuseFacets?facets.checkedAt:now()};
         setPage(pageData.page);
         emit({...start,rows:pageData.rows,pageData,page:pageData.page,facets:choices,busy:false});
       }catch(error){
@@ -157,16 +159,64 @@ export function createOrderIntakeListState({
     pending={scope,route,key,page,run,promise};
     return promise;
   }
+  /** A loaded server page can be verified quietly without reading the full
+   * registry or resetting selection. Refresh the lightweight global choices
+   * only when the matching count changes or their bounded audit is due. */
+  async function refreshQuiet(scope,{canApply=()=>true}={}){
+    const route=routeFor(),page=pageFor(),previous=state,key=JSON.stringify(route?.filters??{});
+    if(!isCurrent(scope)||!canPageOrderIntake(route)||route.recordId||
+       !same(scope)||previous.fallback||previous.busy||previous.error||
+       !previous.pageData||previous.page!==page||previous.key!==key||pending||!canApply())return null;
+    if(quietPending)return quietPending.promise;
+    const run=generation;
+    const current=()=>generation===run&&isCurrent(scope)&&state===previous&&
+      routeFor()===route&&pageFor()===page&&JSON.stringify(route.filters??{})===key&&canApply();
+    const work=Promise.resolve().then(async()=>{
+      try{
+        const client=clientFor(scope);
+        const pageData=await readOrderIntakeListPage(client,route,page);
+        if(!current())return null;
+        const needsFacets=facets?.scope!==scope||!Number.isFinite(facets.checkedAt)||
+          now()-facets.checkedAt>=ORDER_INTAKE_FACET_AUDIT_MS||
+          pageData.total!==previous.pageData.total;
+        const choices=needsFacets?await readOrderIntakeListFacets(client,current):previous.facets;
+        if(!current()||!choices)return null;
+        if(needsFacets)facets={scope,rows:choices,checkedAt:now()};
+        const changed=JSON.stringify(pageData)!==JSON.stringify(previous.pageData)||
+          JSON.stringify(choices)!==JSON.stringify(previous.facets);
+        if(changed){
+          setPage(pageData.page);
+          emit({...previous,rows:pageData.rows,pageData,page:pageData.page,facets:choices,busy:false});
+        }
+        return {changed};
+      }catch(error){
+        if(!current())return null;
+        if([401,403].includes(Number(error?.status))||error?.code==='42501'){
+          facets=null;
+          emit({...previous,rows:[],pageData:null,facets:null,busy:false,
+            error:error?.message||'Signed order registry access unavailable.'});
+        }
+        // Do not trigger a broad fallback or remove the last signed view on
+        // a transient background failure; the shared scheduler owns retry.
+        throw error;
+      }finally{
+        if(quietPending?.promise===work)quietPending=null;
+      }
+    });
+    quietPending={promise:work};
+    return work;
+  }
   return {
     open:scope=>load(scope),
     refresh:scope=>load(scope,true),
+    refreshQuiet,
     more:()=>undefined,
     read:scope=>same(scope)?state.fallback?fallback.read(scope):state:null,
     resetPage(){
-      generation++;state=null;pending=null;
+      generation++;state=null;pending=null;quietPending=null;
     },
     clear(){
-      generation++;state=null;facets=null;pending=null;
+      generation++;state=null;facets=null;pending=null;quietPending=null;
     },
   };
 }
