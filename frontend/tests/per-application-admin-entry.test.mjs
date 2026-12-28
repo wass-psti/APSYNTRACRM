@@ -34,6 +34,6 @@ test('portal-mounted role dialog installs integrated role and access tabs withou
   const roles = app.slice(app.indexOf("case 'native-local-roles':{"), app.indexOf("case 'role-tab':{"));
   assert.match(roles, /renderUnifiedNativeRoleAccessWorkspace/);
   assert.match(roles, /unified\.installUnifiedNativeRoleAccessTabs\(view\)/);
-  assert.match(roles, /data-role-access-mode/);
+  assert.match(roles, /roleAccessMode/);
   assert.doesNotMatch(roles, /action\('native-local-access',event\.currentTarget\)/);
 });
