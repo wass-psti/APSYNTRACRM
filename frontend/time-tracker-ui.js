@@ -371,7 +371,7 @@ export function timeTrackerClockModel(result,busy,now,clockPending=false,clockPe
  const locationEnabled=geoPermission==='granted';
  const geoWarning=geoPermission==='denied'||geoPermission==='unavailable';
  const automaticGps=clockStage==='auto-location'||clockStage==='auto-saving';
- const selfClockOut=result.clockOutConfirm?.enabled===true&&!ojtMode&&!autoClockoutConfirmPending;
+ const selfClockOut=result.clockOutConfirm?.enabled===true&&!ojtMode&&!autoClockoutPending&&!autoClockoutConfirmPending;
  const geoTitle=clockStage==='auto-location'?'Getting GPS for automatic clock-out…':
   clockStage==='auto-saving'?'Completing automatic clock-out…':
   clockStage==='location'?'Getting GPS for this attendance action…':
