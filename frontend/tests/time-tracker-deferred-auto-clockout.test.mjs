@@ -28,6 +28,7 @@ const geo={status:'captured',source:'browser-geolocation',latitude:10.2,
 
 function pendingSnapshot(){
  return {status:'VERIFIED_READ',active:{id:recordId},
+  access:{email:'lmsenagan@watchdogautomation.com.ph'},
   autoClockout:{recordId,status:'PENDING_GPS',scheduledClockOutAt:scheduled,
    pendingAt:'2026-11-20T10:31:00.000Z'},
   records:[{id:recordId,status:'Active',automatic:false}]};
@@ -234,6 +235,15 @@ test('only the three designated accounts defer automatic clock-out for fresh for
  assert.match(allowlistedMigration,/NOT private\.tt_auto_clockout_account_allowed\(employee_id\)/);
 });
 
+test('non-designated account cannot run foreground automatic clock-out even if a pending row is supplied',async()=>{
+ const sim=harness();
+ sim.state.ttAttendance.access.email='employee@example.com';
+ await sim.run();
+ assert.equal(sim.counters().captures,0);
+ assert.equal(sim.counters().completions,0);
+ assert.equal(sim.counters().confirmations,0);
+ assert.equal(sim.state.ttAutoClockoutBusy,false);
+});
 test('designated account automatically confirms an already-closed legacy session on TimeTracker entry',async()=>{
  const sim=harness({legacyConfirm:true,snapshot:()=>({
   status:'VERIFIED_READ',active:null,
