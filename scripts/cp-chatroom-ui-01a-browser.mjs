@@ -16,6 +16,7 @@ const generated = "frontend/apps/Chatroom/ui/generated/chatroom-react-host.";
 const assets = [
   "frontend/chatroom-host.js",
   "frontend/workspace-identity.js",
+  "frontend/vendor/react-runtime.js",
   "frontend/apsyntra-styles.bundle.css",
   generated + "js",
   generated + "css",
