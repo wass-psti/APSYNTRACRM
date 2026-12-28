@@ -165,6 +165,10 @@ test('command center summaries and rosters reflect the existing application-scop
  assert.match(role,/<dt>Assigned members<\/dt><dd>2<\/dd>/);
  assert.match(role,/<dt>Access granted<\/dt><dd>1<\/dd>/);
  assert.match(role,/<dt>Access revoked<\/dt><dd>1<\/dd>/);
+ assert.match(role,/New Member[\s\S]*?Unassigned[\s\S]*?Not granted/);
+ assert.doesNotMatch(role,/value="member-c"/,'a new workspace member is visible but not an eligible role write target');
+ assert.match(access,/value="member-c"/,'existing access workflow owns the grant');
+
  assert.match(access,/<dt>Granted<\/dt><dd>1<\/dd>/);
  assert.match(access,/<dt>Not granted<\/dt><dd>2<\/dd>/);
  assert.match(role,/name="role" required/);

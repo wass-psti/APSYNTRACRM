@@ -63,7 +63,9 @@ try{
   hold(){let resolve;const promise=new Promise(r=>{resolve=r});hold={promise,resolve};},
   release(){hold?.resolve();hold=null;},
   setFail(value){fail=value;},
-  result(){return{writes,reads};},
+  result(){return{writes,reads,assignments:data.moduleAssignments};},
+  addMember(){data.users.push({id:"ffffffff-ffff-4fff-8fff-ffffffffffff",name:"Newly Joined Member",email:"joined@example.invalid",activeWorkspaceCount:1});},
+  refresh(now){return nativeRolePage?.dispose?.refreshIfDue("poll",now);},
   resync(){render();}
  };
  `});
@@ -100,6 +102,65 @@ try{
   }
   assert.equal(await page.evaluate(()=>fixture.result().reads),1,'one snapshot for both tabs');
  }
+ // Exercise real touch gestures on the mobile destination shell, not just resized screenshots.
+ const cdp=await page.context().newCDPSession(page);
+ await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+ async function swipeFrom(locator,delta){
+  const box=await locator.boundingBox();
+  assert.ok(box,'visible swipe target');
+  const x=Math.round(box.x+Math.min(box.width/2,100)),y=Math.round(box.y+box.height/2);
+  assert.ok(y>65&&y<innerHeightForSwipe,'swipe starts within viewport');
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  for(let i=1;i<=12;i++){
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:Math.round(y+delta*i/12)}]});
+   await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForTimeout(300);
+ }
+ let innerHeightForSwipe=780;
+ for(const width of [390,320])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:innerHeightForSwipe});
+  await page.evaluate(theme=>{
+   document.documentElement.dataset.apsMondayTheme=theme;
+   fixture.reset();
+   const shell=document.querySelector('.shell');
+   shell.classList.add('apsm-shell','apsm-destination-route','aps-destination-route');
+   shell.querySelector('.sidebar').classList.add('aps-sidebar');
+   shell.querySelector('.main').classList.add('aps-time-tracker-shell','aps-board-shell');
+   const header=document.createElement('header');header.className='apsm-app-header';header.innerHTML='<strong>TimeTracker</strong>';shell.prepend(header);
+   window.scrollTo(0,0);
+  },theme);
+  await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+  for(const mode of ['roles','access']){
+   if(mode==='access')await page.locator('[data-role-access-tab="access"]').click();
+   const panel=page.locator('[data-role-access-panel="'+mode+'"]');
+   const name=panel.locator('.rc-command-person strong').nth(2);
+   await name.waitFor();
+   await name.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   const position=()=>name.evaluate(el=>el.getBoundingClientRect().top);
+   const before=await position();
+   await swipeFrom(name,-180);
+   const after=await position();
+   console.log('TOUCH_SWIPE',width,theme,mode,before,after,await panel.locator('.rc-command-table-wrap').evaluate(el=>({scroll:el.scrollTop,client:el.clientHeight,height:el.scrollHeight,over:getComputedStyle(el).overscrollBehaviorY,overflow:getComputedStyle(el).overflowY})));
+   const scrollStyle=await panel.locator('.rc-command-table-wrap').evaluate(el=>({overflow:getComputedStyle(el).overflowY,overscroll:getComputedStyle(el).overscrollBehaviorY,pan:getComputedStyle(el).touchAction,roster:getComputedStyle(el.closest('.rc-command-roster')).overflowY}));
+   assert.deepEqual(scrollStyle,{overflow:'visible',overscroll:'auto',pan:'pan-y pinch-zoom',roster:'clip'},'mobile roster must not create a nested scroll trap');
+   assert.ok(before-after>=80,'upward swipe over member name must advance page: '+(before-after));
+   const nextName=panel.locator('.rc-command-person strong').nth(5);
+   await nextName.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   const beforeReverse=await nextName.evaluate(el=>el.getBoundingClientRect().top);
+   await swipeFrom(nextName,180);
+   const afterReverse=await nextName.evaluate(el=>el.getBoundingClientRect().top);
+   assert.ok(afterReverse-beforeReverse>=80,'downward swipe over member name must move page back: '+(afterReverse-beforeReverse));
+   const finalName=panel.locator('.rc-command-person strong').last();
+   await finalName.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   assert.ok(await finalName.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=57&&r.bottom<=innerHeight;}),'last member remains reachable in viewport');
+   assert.equal(await page.evaluate(()=>fixture.result().writes.length),0,'touch scrolling never writes');
+  }
+  assert.equal(await page.evaluate(()=>fixture.result().reads),1,'touch gestures never reload the roster');
+ }
+ await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+ await cdp.detach();
  // Verify non-shared apps retain a usable access page; tool domain remains distinct.
  for(const [id,domain] of [['chatroom',false],['inventory',false],['intracom',false],['paseo-de-lomboy',false],['daily-department-activity',false],['tool-traceability',true]]){
   await page.evaluate(([id,domain])=>fixture.reset(id,false,domain),[id,domain]);
@@ -109,6 +170,71 @@ try{
   await page.locator('[data-role-access-tab="access"]').click();
   await page.locator('[data-role-access-form="access"] button[type="submit"]').waitFor();
  }
+ // Tool Traceability has its own existing paginated role RPC, not the shared
+ // role writer. Exercise its real controller with a scoped disposable fixture.
+ await page.evaluate(async()=>{
+  const {createManagement}=await import('/frontend/apps/ToolTraceability/management.js');
+  const root=document.querySelector('#app');
+  const host=document.createElement('section');
+  host.innerHTML='<h2></h2><div data-slot="management-content"></div><p data-slot="management-error"></p><div data-slot="management-actions"></div>';
+  root.append(host);
+  const controller=new AbortController();
+  let memberPage={items:[{user_id:'fixture-member',display_name:'Tool Member',role:'USER',enabled:true,status:'active'}],total:1,cursor:null,capability_matrix:{}};
+  let calls=0;
+  const management=createManagement({root,inlineTarget:host,inlineActive:()=>true,signal:controller.signal,
+   repository:{rolePage:async()=>{calls++;return structuredClone(memberPage);}},isBusy:()=>false,policyAvailable:()=>false});
+  await management.roles();
+  window.toolRoleFixture={host,management,add(){memberPage.items.push({user_id:'fixture-joined',display_name:'Joined Tool Member',role:null,enabled:false,status:'unassigned'});memberPage.total++;},calls:()=>calls,
+   close(){management.dispose();controller.abort();host.remove();}};
+ });
+ await page.evaluate(()=>{toolRoleFixture.add();const select=toolRoleFixture.host.querySelector('select');select.value='LOGISTICS';});
+ assert.equal(await page.evaluate(()=>toolRoleFixture.management.refreshRolesIfIdle()),false,'domain draft retained');
+ assert.equal(await page.evaluate(()=>toolRoleFixture.calls()),1);
+ await page.evaluate(()=>{toolRoleFixture.host.querySelector('select').value='USER';});
+ assert.equal(await page.evaluate(()=>toolRoleFixture.management.refreshRolesIfIdle()),true);
+ await page.getByText('Joined Tool Member',{exact:true}).waitFor();
+ assert.match(await page.getByText('Joined Tool Member',{exact:true}).locator('..').textContent(),/Unassigned/);
+ assert.equal(await page.evaluate(()=>toolRoleFixture.calls()),2,'one scoped domain read, no duplicate refresh');
+ await page.evaluate(()=>{toolRoleFixture.host.querySelector('[data-slot="management-content"]').firstElementChild.dataset.retained='yes';});
+ assert.equal(await page.evaluate(()=>toolRoleFixture.management.refreshRolesIfIdle()),true);
+ assert.equal(await page.evaluate(()=>toolRoleFixture.host.querySelector('[data-slot="management-content"]').firstElementChild.dataset.retained),'yes');
+ await page.evaluate(()=>toolRoleFixture.close());
+ console.log('TOOL_ROLE_REFRESH_PASS: newly joined member, unchanged DOM, draft preserved');
+ // A membership accepted in another session is visible on the next bounded
+ // platform reconciliation, without an automatic grant or a discarded draft.
+ await page.setViewportSize({width:1440,height:900});
+ await page.evaluate(()=>fixture.reset());
+ await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+ const joined='ffffffff-ffff-4fff-8fff-ffffffffffff';
+ const joiningRole=page.locator('[data-role-access-panel="roles"]');
+ const joiningAccess=page.locator('[data-role-access-panel="access"]');
+ await joiningRole.locator('.rc-command-metric').first().waitFor();
+ await page.evaluate(()=>fixture.addMember());
+ assert.equal(await page.evaluate(()=>fixture.refresh(Date.now()+1000)),false,'no early background read');
+ await joiningRole.locator('[name=roleMember]').selectOption(users[0].id);
+ await joiningRole.locator('[name=roleMember]').blur();
+ assert.equal(await page.evaluate(()=>fixture.refresh(Date.now()+120000)),false,'pending draft defers background refresh');
+ assert.equal(await joiningRole.locator('[name=roleMember]').inputValue(),users[0].id);
+ assert.equal(await page.evaluate(()=>fixture.result().reads),1);
+ await joiningRole.locator('[name=roleMember]').selectOption('');
+ await joiningRole.locator('[name=roleMember]').blur();
+ assert.equal(await page.evaluate(()=>fixture.refresh(Date.now()+120000)),true,'one fresh signed snapshot on bounded reconciliation');
+ await joiningRole.getByText('Newly Joined Member',{exact:true}).waitFor();
+ const newRoleRow=joiningRole.locator('tr').filter({hasText:'Newly Joined Member'});
+ assert.match(await newRoleRow.textContent(),/Unassigned.*Not granted/);
+ assert.equal(await joiningRole.locator('[name=roleMember] option[value="'+joined+'"]').count(),0,'no invented role or access');
+ await page.locator('[data-role-access-tab="access"]').click();
+ await joiningAccess.getByText('Newly Joined Member',{exact:true}).waitFor();
+ assert.match(await joiningAccess.locator('tr').filter({hasText:'Newly Joined Member'}).textContent(),/Not granted/);
+ assert.equal(await joiningAccess.locator('[name=accessMember] option[value="'+joined+'"]').count(),1);
+ assert.equal(await page.evaluate(()=>fixture.result().writes.length),0);
+ assert.equal(await page.evaluate(()=>fixture.result().reads),2);
+ const accessRoster=joiningAccess.locator('.rc-command-roster');
+ await accessRoster.evaluate(el=>el.dataset.retained='yes');
+ assert.equal(await page.evaluate(()=>fixture.refresh(Date.now()+240000)),true);
+ assert.equal(await accessRoster.getAttribute('data-retained'),'yes','unchanged snapshots retain DOM');
+ assert.equal(await page.evaluate(()=>fixture.result().reads),3);
+ console.log('MEMBERSHIP_REFRESH_PASS: newly joined member visible without grant, draft retained, no unnecessary reads or DOM replacement');
  // Test capture before a deliberately delayed signed scope check.
  await page.setViewportSize({width:1440,height:900});
  await page.evaluate(()=>fixture.reset());
@@ -137,8 +263,12 @@ try{
  await page.getByText('Application access saved and verified.').waitFor();
  const result=await page.evaluate(()=>fixture.result());
  assert.equal(result.writes.length,2);
+ assert.equal(result.writes[0].userId,users[0].id);
+ assert.equal(result.writes[1].userId,users[0].id);
+ assert.equal(result.assignments.find(row=>row.userId===users[0].id).role,result.writes[0].role);
+ assert.equal(result.assignments.find(row=>row.userId===users[1].id).role,'Employee','another member unchanged');
  assert.equal(result.writes[0].enabled,true);assert.equal(result.writes[1].enabled,false);
  assert.equal(result.writes[0].role,result.writes[1].role,'access revocation preserves role');
  assert.deepEqual(errors,[]);
- console.log('INLINE_COMMAND_CENTER_PASS: 24 layouts, 6 auxiliary/domain routes, delayed scope and independent saves, zero modal, one initial snapshot, draft retained');
+ console.log('INLINE_COMMAND_CENTER_PASS: 24 layouts, 16 touch swipes, membership refresh, 6 auxiliary/domain routes, delayed scope and independent saves, zero modal, one initial snapshot, draft retained');
 }finally{await browser.close();}

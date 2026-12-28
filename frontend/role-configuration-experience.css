@@ -2035,3 +2035,32 @@ html[data-aps-monday-theme="dark"] #app .rc-inline-center .rc-page-refresh {
     padding-bottom: 10px;
   }
 }
+
+/* CP-ROLE-INLINE-CENTER-02: stacked rosters share the page's vertical scroll.
+   Desktop retains its bounded table; mobile must not trap touch gestures. */
+@container command-center (max-width: 760px) {
+  #app .rc-inline-center .aps-app-management-center .rc-command-roster {
+    overflow: visible;
+    overflow: clip;
+    overscroll-behavior: auto;
+  }
+  #app .rc-inline-center .aps-app-management-center .rc-command-table-wrap {
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+    touch-action: pan-y pinch-zoom;
+  }
+}
+@media (max-width: 810px) {
+  #app .rc-inline-center .aps-app-management-center .rc-command-roster {
+    overflow: visible;
+    overflow: clip;
+    overscroll-behavior: auto;
+  }
+  #app .rc-inline-center .aps-app-management-center .rc-command-table-wrap {
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+    touch-action: pan-y pinch-zoom;
+  }
+}
