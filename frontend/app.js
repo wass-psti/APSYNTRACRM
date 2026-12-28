@@ -5,6 +5,7 @@ const pinnedGroupCounts=new Set();
 import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
 import {FORM_DISMISS_EVENT,isOverlayDismissClick} from './form-dismissal.js';
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
+import {captureTradeLinkBackgroundView,refreshTradeLinkBackgroundView} from './tradelink-background-refresh.js?v=cp-global-refresh-02c';
 import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tradelink-activity-request.js';
 import './brand-fonts.js?v=cp-shell-04-20261204';
 import {currentOrganizationalDepartment} from './organization/department-directory.js';
@@ -162,8 +163,8 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01-cp-tl-rich-desc-01-cp-crm-button-align-01-cp-tl-rich-desc-all-01-20261223';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-global-refresh-02b-cp-global-refresh-02c';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01-cp-tl-rich-desc-01-cp-crm-button-align-01-cp-tl-rich-desc-all-01-20261223-cp-global-refresh-02c';
 import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01-cp-tl-rich-desc-01';
@@ -178,7 +179,7 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,updateTradeLinkPaymentInstrumentFields,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-tl-rich-desc-all-01-20261223';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-tl-rich-desc-all-01-20261223-cp-global-refresh-02b-cp-global-refresh-02c';
 import {withoutQuotationManualApprovers,quotationDecisionAvailable} from './tradelink/quotation-approval-projection.js';
 import {reviewStageOriginalAt,reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
@@ -5695,6 +5696,8 @@ function platformSyncEditInProgress(){
   state.fuelTrackBackendBusy||state.fuelTrackActivityBusy||
   state.fuelTrackPendingSubmission||state.fuelTrackRefuelingDialog||
   state.tradeLinkDraft?.busy||
+  (state.tradeLinkSection==='documents'&&state.tab==='tradelink'&&
+   root.querySelector('.tl-document-repository [aria-haspopup="menu"][aria-expanded="true"]'))||
   (tradeLinkDraftRoute()&&tradeLinkDraftHasUnsavedChanges(state.tradeLinkDraft))||
   (state.mrhAddView&&state.tab==='sourcing')||
   (focused?.closest?.('input,textarea,select,[contenteditable="true"]')&&
@@ -6027,19 +6030,24 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
      pendingNativeSearchSelection:null;
     const selectedDocument=state.tradeLinkSection==='documents'?
      (pendingSelection?.recordId||state.tradeLinkDraft.documentPreview?.documentId||null):null;
-    await loadTradeLinkDrafts(serial);
-    if(!isCurrent()||platformSyncEditInProgress())return false;
-    if(selectedDraft&&tradeLinkCanEditExisting()){
-     const latest=state.tradeLinkDraft.rows.find(row=>row.documentId===selectedDraft);
-     if(!latest||latest.archived||!['draft','for-approval','revision-required','approved'].includes(latest.workflowState)){
-      state.tradeLinkDraft={...state.tradeLinkDraft,mode:'list',selected:null,
-       documentPreview:null,error:'The selected document is no longer an editable Draft. The signed list has been refreshed.'};
-      render();
-     }else await openTradeLinkDraft(selectedDraft);
-    }else if(selectedDocument){
-     await openSharedTradeLinkDocument(selectedDocument);
-     if(pendingSelection&&pendingNativeSearchSelection===pendingSelection)
-      pendingNativeSearchSelection=null;
+    if(state.tradeLinkSection==='documents'&&!pendingSelection&&
+       captureTradeLinkBackgroundView(state.tradeLinkDraft)){
+     if(!await refreshTradeLinkDocumentsQuietly(serial))return false;
+    }else{
+     await loadTradeLinkDrafts(serial);
+     if(!isCurrent()||platformSyncEditInProgress())return false;
+     if(selectedDraft&&tradeLinkCanEditExisting()){
+      const latest=state.tradeLinkDraft.rows.find(row=>row.documentId===selectedDraft);
+      if(!latest||latest.archived||!['draft','for-approval','revision-required','approved'].includes(latest.workflowState)){
+       state.tradeLinkDraft={...state.tradeLinkDraft,mode:'list',selected:null,
+        documentPreview:null,error:'The selected document is no longer an editable Draft. The signed list has been refreshed.'};
+       render();
+      }else await openTradeLinkDraft(selectedDraft);
+     }else if(selectedDocument){
+      await openSharedTradeLinkDocument(selectedDocument);
+      if(pendingSelection&&pendingNativeSearchSelection===pendingSelection)
+       pendingNativeSearchSelection=null;
+     }
     }
    }
   }
@@ -7212,34 +7220,38 @@ async function readTradeLinkManagementAccess(){
 // missing-function response; never label a partial legacy page as global results.
 let pendingTradeLinkRepeat=null;
 let tradeLinkDocumentsQueryRpcUnavailable=false;
-function tradeLinkSixImportEligible(){
- return tradeLinkAuthorizedListRoute()&&state.tradeLinkSection==='documents'&&
-  state.boardManage===true&&state.tradeLinkModuleRole==='General Manager';
-}
-async function runTradeLinkSixImport(){
- if(!tradeLinkSixImportEligible()||state.tradeLinkDraft.sixImportAvailable!==true||state.tradeLinkDraft.sixImportBusy)return;
- const seq=routeSerial,actor=auth.userId,workspace=state.context?.workspace_id;
+/** The current authorized register stays mounted during background reads. */
+async function refreshTradeLinkDocumentsQuietly(seq=routeSerial){
+ const view=state.tradeLinkDraft,actor=auth.userId,workspace=state.context?.workspace_id;
+ const manage=state.boardManage,role=state.tradeLinkModuleRole;
+ const captured=captureTradeLinkBackgroundView(view);
+ if(!captured)return false;
  const same=()=>seq===routeSerial&&auth.userId===actor&&state.context?.workspace_id===workspace&&
-  tradeLinkSixImportEligible();
- state.tradeLinkDraft={...state.tradeLinkDraft,sixImportBusy:true,sixImportMessage:''};
- render();
+  tradeLinkAuthorizedListRoute()&&state.tradeLinkSection==='documents'&&
+  state.boardManage===manage&&state.tradeLinkModuleRole===role&&
+  captured(state.tradeLinkDraft)&&!platformSyncEditInProgress();
+ if(!same())return false;
  try{
-  const receipt=await db.rpc('tl03_six_import_action',{p_execute:true},{requestKind:'mutation'});
-  if(!same())return;
-  if(receipt?.available!==true||!Number.isInteger(receipt.inserted)||!Number.isInteger(receipt.replayed)||
-     receipt.inserted<0||receipt.replayed<0||receipt.inserted+receipt.replayed!==6)
-   throw new Error('The approved batch is unavailable or the receipt could not be verified.');
-  if(receipt.inserted>0)db.invalidateBoardCache(TRADELINK_BOARD_ID,{invalidateContext:false});
-  state.tradeLinkDraft.sixImportMessage=receipt.inserted+' imported; '+receipt.replayed+' already present.';
-  await loadTradeLinkDrafts(seq);
+  const next=await refreshTradeLinkBackgroundView({
+   view,readPage:request=>tradeLinkDraftWorkspace.searchPage(request),
+   readPreview:request=>readVerifiedTradeLinkPreview({...request,refreshRelated:true,isCurrent:same}),
+   mergeSelection:mergeTradeLinkDocumentSelection,isCurrent:same,canManage:manage===true
+  });
+  if(!same()||!next)return false;
+  if(next!==view)state.tradeLinkDraft=next;
+  return true;
  }catch(error){
-  if(!same())return;
-  state.tradeLinkDraft.sixImportMessage='The import could not be confirmed. Refresh, then retry the same batch.';
- }finally{
-  if(same()){state.tradeLinkDraft.sixImportBusy=false;render();}
+  if(!same())return false;
+  if([401,403,404].includes(Number(error?.status))||error?.code==='42501'){
+   // A denied signed register read must not retain actionable old records.
+   state.tradeLinkDraft={...view,status:'READ_FAILED',rows:[],selected:null,
+    documentPreview:null,listPage:null,selectedDocumentIds:[],selectedDocuments:[],busy:false,
+    error:'Signed TradeLink access could not be verified. Refresh to continue.'};
+   renderBackground();
+  }
+  throw error;
  }
 }
-
 async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
  if(!tradeLinkAuthorizedListRoute()||!TL03_DOMAIN_READS_ENABLED||
   state.tradeLinkDraft.busy||(!tradeLinkCanCreate()&&state.tradeLinkSection!=='documents'&&!state.tradeLinkDraft.editRequestId))return;
@@ -7280,13 +7292,6 @@ async function loadTradeLinkDrafts(seq=routeSerial,pageRequest=null){
      pageIndex:pageRequest?.pageIndex??0};
    }
    result={...result,assignedOnly:false,sharedVisibility:true};
-   result.sixImportAvailable=false;
-   if(same()&&state.boardManage===true&&state.tradeLinkModuleRole==='General Manager'){
-    try{
-     const batch=await db.rpc('tl03_six_import_action',{p_execute:false},{requestKind:'read'});
-     result.sixImportAvailable=batch?.available===true;
-    }catch{/* The temporary action can be absent; register reads remain independent. */}
-   }
 
   }else{
    result=await tradeLinkDraftWorkspace.list();
@@ -7462,6 +7467,51 @@ async function openSharedTradeLinkDocument(documentId){
 }
 
 /** Read the exact Board-linked authoritative revision, never local Draft state. */
+async function readVerifiedTradeLinkPreview({
+ documentId,revision=null,listed,previous,refreshRelated=false,isCurrent
+}){
+ const canReadOwnedHistory=state.boardManage===true||
+  (tradeLinkCanCreate()&&listed.createdByActor===true);
+ const [bundle,events,attachments]=await Promise.all([
+  tradeLinkDraftWorkspace.revisionBundle(documentId,revision),
+  (revision===null||refreshRelated)&&canReadOwnedHistory&&TL03_WORKFLOW_REVIEW_ENABLED?
+   tradeLinkDraftWorkspace.history(documentId):Promise.resolve(canReadOwnedHistory?previous?.events??null:null),
+  (revision===null||refreshRelated)&&canReadOwnedHistory&&TL03_ATTACHMENTS_ENABLED?
+   tradeLinkAttachments.list(documentId):Promise.resolve(canReadOwnedHistory?previous?.attachments??null:null)
+ ]);
+ if(!isCurrent())return null;
+ const record=bundle?.selected,target=revision??listed.revision;
+ if(!bundle||bundle.currentRevision!==listed.revision||!record||
+  record.revision!==target||record.board_item_id!==listed.boardItemId||
+  record.document_type!==listed.documentType||
+  (target===listed.revision&&
+   (record.document_number!==listed.documentNumber||record.workflow_state!==listed.workflowState)))
+  throw new ApiError('Document revision history changed; refresh the signed list.',409);
+ if((revision===null||refreshRelated)&&canReadOwnedHistory&&TL03_WORKFLOW_REVIEW_ENABLED&&
+   (!Array.isArray(events)||events[0]?.revision!==listed.revision))
+  throw new ApiError('Signed document history does not match the saved revision.',409);
+ let chequeClearance=null;
+ if(state.boardManage&&target===listed.revision&&record.document_type==='payment'&&
+    ['closed','completed'].includes(record.workflow_state)&&Number(record.content?.chequeAmount)>0){
+  try{chequeClearance=await tradeLinkDraftWorkspace.chequeClearance({documentId,expectedRevision:record.revision});}
+  catch{ /* Older backend or unavailable status: keep document preview usable. */ }
+ }
+ if(!isCurrent())return null;
+ const preview={
+  documentId,record,chequeClearance,verifiedListRow:listed,
+  latestRecord:{
+   board_item_id:listed.boardItemId,document_number:listed.documentNumber,revision:listed.revision
+  },
+  revisions:bundle.revisions,events,attachments
+ };
+ const message=bundle.historyAvailable===false?
+  'Showing the current signed document. Historical revision history is not yet deployed.':
+  'Showing immutable revision '+tradeLinkDisplayRevision(record.revision,record.created_at)+
+  (bundle.revisions.find(row=>row.revision===record.revision)?.approved?
+   ' · approved and eligible for reprinting.':' · not approved for printing.');
+ return {preview,message};
+}
+
 async function openTradeLinkDocument(documentId,revision=null,verifiedListRow=null){
  if(!tradeLinkAuthorizedListRoute()||state.tradeLinkSection!=='documents'||
   !TL03_DOMAIN_READS_ENABLED||state.tradeLinkDraft.sharedVisibility!==true||
@@ -7478,46 +7528,11 @@ async function openTradeLinkDocument(documentId,revision=null,verifiedListRow=nu
   state.tradeLinkSection==='documents'&&auth.userId===actor&&state.context.workspace_id===ws;
  state.tradeLinkDraft.busy=true;render();
  try{
-  const canReadOwnedHistory=state.boardManage===true||
-   (tradeLinkCanCreate()&&listed.createdByActor===true);
-  const [bundle,events,attachments]=await Promise.all([
-   tradeLinkDraftWorkspace.revisionBundle(documentId,revision),
-   revision===null&&canReadOwnedHistory&&TL03_WORKFLOW_REVIEW_ENABLED?
-    tradeLinkDraftWorkspace.history(documentId):Promise.resolve(canReadOwnedHistory?previous?.events??null:null),
-   revision===null&&canReadOwnedHistory&&TL03_ATTACHMENTS_ENABLED?
-    tradeLinkAttachments.list(documentId):Promise.resolve(canReadOwnedHistory?previous?.attachments??null:null)
-  ]);
-  if(!same())return;
-  const record=bundle?.selected,target=revision??listed.revision;
-  if(!bundle||bundle.currentRevision!==listed.revision||!record||
-   record.revision!==target||record.board_item_id!==listed.boardItemId||
-   record.document_type!==listed.documentType||
-   (target===listed.revision&&
-    (record.document_number!==listed.documentNumber||record.workflow_state!==listed.workflowState)))
-   throw new ApiError('Document revision history changed; refresh the signed list.',409);
-  if(revision===null&&canReadOwnedHistory&&TL03_WORKFLOW_REVIEW_ENABLED&&
-    (!Array.isArray(events)||events[0]?.revision!==listed.revision))
-   throw new ApiError('Signed document history does not match the saved revision.',409);
-  let chequeClearance=null;
-  if(state.boardManage&&target===listed.revision&&record.document_type==='payment'&&
-     ['closed','completed'].includes(record.workflow_state)&&Number(record.content?.chequeAmount)>0){
-   try{chequeClearance=await tradeLinkDraftWorkspace.chequeClearance({documentId,expectedRevision:record.revision});}
-   catch{ /* Older backend or unavailable status: keep document preview usable. */ }
-  }
-  if(!same())return;
-  state.tradeLinkDraft.documentPreview={
-   documentId,record,chequeClearance,verifiedListRow:listed,
-   latestRecord:{
-    board_item_id:listed.boardItemId,document_number:listed.documentNumber,revision:listed.revision
-   },
-   revisions:bundle.revisions,events,attachments
-  };
+  const refreshed=await readVerifiedTradeLinkPreview({documentId,revision,listed,previous,isCurrent:same});
+  if(!same()||!refreshed)return;
+  state.tradeLinkDraft.documentPreview=refreshed.preview;
   state.tradeLinkDraft.error='';
-  state.tradeLinkDraft.message=bundle.historyAvailable===false?
-   'Showing the current signed document. Historical revision history is not yet deployed.':
-   'Showing immutable revision '+tradeLinkDisplayRevision(record.revision,record.created_at)+
-   (bundle.revisions.find(row=>row.revision===record.revision)?.approved?
-    ' · approved and eligible for reprinting.':' · not approved for printing.');
+  state.tradeLinkDraft.message=refreshed.message;
  }catch{
   if(same()){
    state.tradeLinkDraft.documentPreview=previous;
@@ -15768,7 +15783,6 @@ async function action(name,button){
  case 'tradelink-operational-reopen':{
   await operateTradeLinkDocument(button.dataset.id,'reopen');break;
  }
- case 'tradelink-six-import':{await runTradeLinkSixImport();break;}
  case 'tradelink-documents-refresh':{
   if(tradeLinkAuthorizedListRoute()&&state.tradeLinkSection==='documents'){
    const page=state.tradeLinkDraft.listPage;

@@ -20,6 +20,7 @@ on:
       - "scripts/native-application-command-center-browser.mjs"
       - "scripts/native-application-inline-command-center-browser.mjs"
       - "scripts/cp-global-refresh-02a-browser.mjs"
+      - "scripts/cp-global-refresh-02c-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
       - ".prettierignore"
       - "eslint.config.js"
@@ -270,6 +271,7 @@ on:
       - "scripts/native-application-command-center-browser.mjs"
       - "scripts/native-application-inline-command-center-browser.mjs"
       - "scripts/cp-global-refresh-02a-browser.mjs"
+      - "scripts/cp-global-refresh-02c-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
   workflow_dispatch:
 jobs:
@@ -466,6 +468,7 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/cp-tl-react-02a-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-global-refresh-02c-browser.mjs
       - name: Verify CRM Global Search React presentation and browser interactions
         run: |
           set -euo pipefail

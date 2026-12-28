@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../apsyntra-styles.bundle.css"><title>TradeLink quiet refresh acceptance</title></head>
+<body><div id="app"><div id="tradelink-react-host" data-tl-react-host></div></div>
+<script type="module">
+import {createTradeLinkReactSync} from '../../tradelink-react-host.js';
+import {initialTradeLinkDraftView,renderTradeLinkDocumentRepository,normalizeTradeLinkDraftListFilters,mergeTradeLinkDocumentSelection} from '../../tradelink-draft-workspace.js';
+import {captureTradeLinkBackgroundView,refreshTradeLinkBackgroundView} from '../../tradelink-background-refresh.js';
+import {TRADELINK_BOARD_ID} from '../../tradelink-board-items.js';
+const host=document.querySelector('#tradelink-react-host'),sync=createTradeLinkReactSync();
+const workspace='11111111-1111-4111-8111-111111111111',id=n=>'10000000-aaaa-4000-8000-'+String(n).padStart(12,'0');
+const stamp='2026-12-20T00:00:00.000Z';
+const row=(n,revision=2)=>({documentId:id(n),boardItemId:id(n+100),documentType:'quotation',documentNumber:'Q-999'+n,
+ workflowState:'draft',revision,createdAt:stamp,updatedAt:stamp,archived:false,clientName:'Client '+n});
+const rows=Array.from({length:20},(_,i)=>row(i+1));
+const revisionRecord={id:id(1),board_id:TRADELINK_BOARD_ID,workspace_id:workspace,board_item_id:id(101),document_type:'quotation',
+ document_number:row(1).documentNumber,workflow_state:'draft',revision:1,created_at:stamp,updated_at:stamp,
+ content:{documentType:'quotation',documentNumber:row(1).documentNumber,customerName:'Historical client',currency:'PHP',items:[]}};
+const preview=latest=>({documentId:id(1),record:revisionRecord,latestRecord:{board_item_id:id(101),document_number:row(1).documentNumber,revision:latest},
+ verifiedListRow:row(1,latest),revisions:Array.from({length:latest},(_,i)=>({revision:latest-i,workflowState:'draft',current:i===0,approved:false,revisionAt:stamp,snapshotSource:'captured'})),events:null,attachments:[]});
+const filters=normalizeTradeLinkDraftListFilters({query:'Q',documentType:'quotation'}),cursor={id:'second-page'};
+const listPage={server:true,limit:50,cursor,history:[null],pageIndex:1,appliedFilters:filters,hasMore:true,nextCursor:{id:'third-page'},totalCount:120};
+const detail={board:{id:TRADELINK_BOARD_ID,workspace_id:workspace,name:'TradeLink',status:'active',description:'[APSYNTRA:MODULE:tradelink:v1]'},groups:[],columns:[],items:[]};
+let view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows,listPage,listFilters:{...filters,query:'unapplied draft search'},
+ selectedDocuments:[rows[0],row(99)],selectedDocumentIds:[id(1),id(99)],documentPreview:preview(2)};
+const calls=[];
+async function render(){
+ return sync({container:host,html:'<div class="aps-tradelink-app tl-reference-portal">'+renderTradeLinkDocumentRepository({
+  detail,workspaceId:workspace,view,canManage:true})+'</div>',screen:'documents:new:0',userId:'test-user',workspaceId:workspace});
+}
+await render();
+const original={row:host.querySelector('[data-document-id="'+id(1)+'"][data-tradelink-domain-record]'),
+ checkbox:host.querySelector('#tl-select-'+id(1)),close:host.querySelector('[data-action="tradelink-document-preview-close"]'),
+ input:host.querySelector('input[name="query"]')};
+window.prepareUi=()=>{
+ const scroll=host.querySelector('.tl-records-scroll');
+ scroll.scrollLeft=Math.min(80,scroll.scrollWidth-scroll.clientWidth);
+ host.querySelector('.tl-ref-advanced-filters').open=true;
+ original.close.focus({preventScroll:true});
+ window.scrollTo(0,Math.min(200,document.documentElement.scrollHeight-window.innerHeight));
+};
+const currentPage=()=>host.querySelector('.tl-draft-pagination-controls [role="status"]')?.textContent;
+window.snapshot=()=>({page:currentPage(),query:host.querySelector('input[name="query"]')?.value,
+ checked:host.querySelector('#tl-select-'+id(1))?.checked,
+ selection:host.querySelector('[data-tl-selected-count]')?.textContent,
+ historical:host.querySelector('.tl-revision-history-item.is-selected strong')?.textContent,
+ sameRow:original.row===host.querySelector('[data-document-id="'+id(1)+'"][data-tradelink-domain-record]'),
+ sameCheckbox:original.checkbox===host.querySelector('#tl-select-'+id(1)),
+ samePreview:original.close===host.querySelector('[data-action="tradelink-document-preview-close"]'),
+ sameInput:original.input===host.querySelector('input[name="query"]'),
+ scrollLeft:host.querySelector('.tl-records-scroll')?.scrollLeft,
+ scrollY:window.scrollY,advancedOpen:host.querySelector('.tl-ref-advanced-filters')?.open,
+ previewFocused:document.activeElement===original.close,
+ busy:host.querySelector('[data-action="tradelink-documents-refresh"]')?.disabled,
+ current:host.querySelector('.tl-revision-current')?.closest('li')?.querySelector('strong')?.textContent,
+ readCalls:calls.filter(c=>c.kind==='page').length,
+ previewCalls:calls.filter(c=>c.kind==='preview').length,
+ selectionIds:view.selectedDocumentIds.length});
+window.refresh=async changes=>{
+ const prior=view,captured=captureTradeLinkBackgroundView(prior);
+ const candidate=await refreshTradeLinkBackgroundView({view:prior,isCurrent:()=>captured(view),canManage:true,mergeSelection:mergeTradeLinkDocumentSelection,
+  readPage:async request=>{calls.push({kind:'page',request});
+   if(JSON.stringify(request.filters)!==JSON.stringify(filters)||JSON.stringify(request.cursor)!==JSON.stringify(cursor))throw Error('wrong page or unapplied filter');
+   return {status:'AUTHORIZED_READ',rows:changes?[row(1,3),...rows.slice(1)]:rows,listPage:{...listPage,pageIndex:0,history:[]}};
+  },
+  readPreview:async request=>{calls.push({kind:'preview',revision:request.revision});if(request.revision!==1)throw Error('historical revision unexpectedly changed');
+   return {preview:preview(changes?3:2),message:'Current authorized revision refreshed'};
+  }});
+ if(!candidate)throw Error('refresh not applied');
+ view=candidate;await render();return candidate===prior;
+};
+window.ready=true;
+</script></body></html>
