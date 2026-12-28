@@ -13,6 +13,7 @@ on:
       - 'supabase/migrations/20261211032617_cp_wt_enh_02a_multiple_task_owners.sql'
       - 'scripts/sql/dda-multiple-task-owners-test.sql'
       - 'supabase/migration-candidates/dda-bounded-refresh.sql'
+      - 'supabase/migrations/20261228151812_cp_global_refresh_02g_worktracer_bounded.sql'
       - 'scripts/sql/dda-bounded-refresh-test.sql'
       - 'scripts/dda-bounded-refresh-gotrue.sh'
       - 'scripts/dda-bounded-refresh-gotrue.mjs'
@@ -40,6 +41,7 @@ on:
       - 'supabase/migrations/20261211032617_cp_wt_enh_02a_multiple_task_owners.sql'
       - 'scripts/sql/dda-multiple-task-owners-test.sql'
       - 'supabase/migration-candidates/dda-bounded-refresh.sql'
+      - 'supabase/migrations/20261228151812_cp_global_refresh_02g_worktracer_bounded.sql'
       - 'scripts/sql/dda-bounded-refresh-test.sql'
       - 'scripts/dda-bounded-refresh-gotrue.sh'
       - 'scripts/dda-bounded-refresh-gotrue.mjs'
@@ -80,6 +82,8 @@ jobs:
         run: cmp supabase/migration-candidates/dda-task-management.sql supabase/migrations/20261210075059_cp_wt_cert_01a_task_management.sql
       - name: Verify registered multiple-owner migration equals qualified candidate
         run: cmp supabase/migration-candidates/dda-multiple-task-owners.sql supabase/migrations/20261211032617_cp_wt_enh_02a_multiple_task_owners.sql
+      - name: Verify registered bounded refresh migration equals qualified candidate
+        run: cmp supabase/migration-candidates/dda-bounded-refresh.sql supabase/migrations/20261228151812_cp_global_refresh_02g_worktracer_bounded.sql
       - name: Run disposable SQL acceptance
         env:
           PGPASSWORD: fixture-only
