@@ -7,7 +7,7 @@ import {renderUserRoleManagement} from '../user-role-management.js';
 const app = readFileSync('frontend/app.js', 'utf8');
 const sidebar = app.slice(app.indexOf('function sidebar(){'), app.indexOf('// One permission-checked application list'));
 const settings = app.slice(app.indexOf('function settingsPage(){'), app.indexOf('function preserveTimeTrackerLogExpansion(){'));
-const access = app.slice(app.indexOf("case 'native-local-access':{"), app.indexOf("case 'native-local-roles':{"));
+const access = app.slice(app.indexOf("function syncNativeRoleConfigurationPage("), app.indexOf("function syncApplicationRoleTabs("));
 
 test('global native application access is retired and per-application configuration remains the management entry point', () => {
   assert.match(sidebar, /\{label:'Teams',icon:'users',href:'#\/user-role-management'\}/);
@@ -18,22 +18,24 @@ test('global native application access is retired and per-application configurat
   assert.match(renderUserRoleManagement({verified:true}), /Manage APSYNTRA CRM platform, application and board roles/);
 });
 
-test('local role dialog hands off to the same app’s existing signed access action', () => {
+test('direct application page preserves independent role and access scopes and authoritative readback', () => {
   const html = renderNativeLocalRoleEditor({users:[],moduleAssignments:[]}, 'fund-released-tracker', 'actor');
-  assert.match(html, /type="button" data-action="native-local-access" data-module-id="fund-released-tracker"/);
   assert.doesNotMatch(html, /Native Application Access/);
-  assert.match(access, /!state\.adminVerified\|\|!moduleId\|\|moduleId!==button\.dataset\.moduleId/);
+  assert.match(access, /currentNativeRoleTabModule\(\)!==moduleId/);
   assert.match(access, /ctx\.workspace_id!==workspaceId/);
-  assert.match(access, /modal\?\.contains\(roleDialog\)&&modal\.querySelector\('button\[type="submit"\]:not\(\[disabled\]\)'\)/);
-  assert.equal(access.match(/if\(!canSwitchDialog\(\)\)break;/g)?.length, 2);
+  assert.match(access, /actor\?\.id!==actorId/);
   assert.match(access, /operation:'access'/);
+  assert.match(access, /operation:'role'/);
   assert.match(access, /nativeApplicationRoleAssignmentPersisted\(persisted/);
+  assert.match(access, /persisted\.moduleAssignments/);
+  assert.match(access, /roleConfig\.adminVerified\(\)/);
 });
 
-test('portal-mounted role dialog installs integrated role and access tabs without a second launcher', () => {
-  const roles = app.slice(app.indexOf("case 'native-local-roles':{"), app.indexOf("case 'role-tab':{"));
-  assert.match(roles, /renderUnifiedNativeRoleAccessWorkspace/);
-  assert.match(roles, /unified\.installUnifiedNativeRoleAccessTabs\(view\)/);
-  assert.match(roles, /roleAccessMode/);
-  assert.doesNotMatch(roles, /action\('native-local-access',event\.currentTarget\)/);
+test('application tab mounts the command center directly, without a modal or second launcher', () => {
+  const sync=app.slice(app.indexOf('function syncApplicationRoleTabs('),app.indexOf('// The React scene is optional:',app.indexOf('function syncApplicationRoleTabs(')));
+  assert.match(sync,/syncNativeRoleConfigurationPage\(rolePanel,moduleId,active\)/);
+  assert.match(access,/mountNativeRoleAccessPage/);
+  assert.doesNotMatch(sync,/openModal|Manage application roles/);
+  assert.doesNotMatch(access,/openModal/);
+  assert.match(access,/save:async\(mode,fd,snapshot\)/);
 });

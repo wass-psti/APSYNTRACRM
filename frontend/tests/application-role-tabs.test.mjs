@@ -112,7 +112,7 @@ test('Tool Traceability uses its existing role editor from the application role 
   assert.match(toolTraceability, /ttr-role-configuration-open/);
   assert.match(toolTraceability, /management\.roles\(\)/);
   assert.match(toolTraceability, /roleConfigurationAvailable/);
-  assert.match(app, /tool-traceability-role-open/);
+  assert.match(app, /ttr-role-configuration-inline/);
   assert.match(app, /ttr-role-configuration-availability/);
 });
 
@@ -227,7 +227,8 @@ test('application role settings mount and resync without an out-of-scope grid re
   const end = app.indexOf('// The React scene is optional:', start);
   assert.ok(start >= 0 && end > start);
   const sync = runInNewContext(app.slice(start, end) + '\n syncApplicationRoleTabs;', {
-    state,
+    state,nativeRolePage:null,
+    syncNativeRoleConfigurationPage:()=>{},
     document: { createElement: tag => new Element(tag) },
     TOOL_TRACEABILITY_SECTION,
     currentNativeRoleTabModule: () => moduleId,
@@ -239,26 +240,26 @@ test('application role settings mount and resync without an out-of-scope grid re
   const grid = () => main.querySelector('.application-role-settings-grid');
   const access = () => main.querySelector('[data-application-access-section]');
   sync(shell);
-  assert.equal(grid().children.length, 1);
+  assert.equal(grid().children.length, 0);
   assert.equal(access(), null);
   state.applicationRoleTab = 'roles';
   sync(shell);
-  assert.equal(grid().children.length, 1);
+  assert.equal(grid().children.length, 0);
   assert.equal(content.hidden, true);
   state.adminVerified = false;
   sync(shell);
   assert.equal(access(), null);
-  assert.equal(grid().children.length, 1);
+  assert.equal(grid().children.length, 0);
   state.adminVerified = true;
   sync(shell);
-  assert.equal(grid().children.length, 1);
+  assert.equal(grid().children.length, 0);
   grid().remove();
   sync(shell);
-  assert.equal(grid().children.length, 1);
+  assert.equal(grid().children.length, 0);
   moduleId = 'order-intake';
   sync(shell);
   assert.equal(access(), null);
-  assert.equal(grid().children.length, 1);
+  assert.equal(grid().children.length, 0);
   assert.equal(content.hidden, false);
   moduleId = null;
   sync(shell);
@@ -267,6 +268,6 @@ test('application role settings mount and resync without an out-of-scope grid re
   state.adminVerified = false;
   moduleId = 'tradelink';
   sync(shell);
-  assert.equal(grid().children.length, 1);
+  assert.equal(grid().children.length, 0);
   assert.equal(access(), null);
 });

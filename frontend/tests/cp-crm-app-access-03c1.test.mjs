@@ -51,5 +51,5 @@ test('Tool Traceability separates CRM access configuration from operational admi
  const app=readFileSync('frontend/app.js','utf8');
  assert.ok(app.includes("if(state.toolTraceabilityRoleAvailable===true)return 'tool-traceability';"));
  assert.ok(app.includes("if(state.adminVerified!==true||applicationRouteRead)return null;"));
- assert.ok(app.includes("toolRoleLaunch.hidden=state.toolTraceabilityRoleAvailable!==true"));
+ assert.ok(app.includes("const domain=moduleId==='tool-traceability'&&state.toolTraceabilityRoleAvailable===true"));
 });

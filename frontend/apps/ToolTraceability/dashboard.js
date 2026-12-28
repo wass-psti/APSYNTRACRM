@@ -1,4 +1,4 @@
-import { createManagement } from './management.js?v=cp-crm-role-ui-01a4-theme-01';
+import { createManagement } from './management.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-01';
 import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
 
 function element(doc, tag, text = '', className = '') {
@@ -112,6 +112,21 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   root.addEventListener('ttr-role-configuration-open',()=>{
     if (capabilities.includes('admin')) management.roles();
   }, options);
+  // The CRM Role Configuration tab hosts the same domain editor directly.
+  root.addEventListener('ttr-role-configuration-inline',event=>{
+    const {target,isCurrent,registerDispose}=event.detail??{};
+    if(!capabilities.includes('admin')||!target?.isConnected||typeof isCurrent!=='function'||!isCurrent())return;
+    const controller=new AbortController();
+    const stop=()=>controller.abort();
+    abort.signal.addEventListener('abort',stop,{once:true});
+    target.innerHTML='<section class="tool-traceability rc-domain-role-workspace"><h2>Tool Traceability roles</h2><div data-slot="management-content"></div><p role="alert" data-slot="management-error"></p><div class="ttr-actions" data-slot="management-actions"></div><p role="status" data-slot="inline-notice"></p></section>';
+    const inlineTarget=target.firstElementChild;
+    const inlineManagement=createManagement({root,repository,signal:controller.signal,refresh,isBusy:()=>busy,getSnapshot:()=>snapshot,
+      policyAvailable:()=>!!rolePolicy,onNotice:message=>{inlineTarget.querySelector('[data-slot="inline-notice"]').textContent=message;},
+      inlineTarget,inlineActive:()=>isCurrent()&&capabilities.includes('admin')});
+    registerDispose?.(()=>{inlineManagement.dispose();controller.abort();abort.signal.removeEventListener('abort',stop);});
+    void inlineManagement.roles();
+  },options);
   for (const category of CATEGORIES) {
     const option = element(doc, 'option', category);
     option.value = category;

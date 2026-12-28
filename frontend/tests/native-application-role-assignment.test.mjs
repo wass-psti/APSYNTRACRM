@@ -358,8 +358,8 @@ test("backend failures are returned to the caller and never reported as persiste
 test("native application configuration retains its independent write and authoritative readback workflow", () => {
   const app = readFileSync("frontend/app.js", "utf8");
   const individual = app.slice(
-    app.indexOf("case 'native-local-access':"),
-    app.indexOf("case 'native-local-roles':"),
+    app.indexOf("function syncNativeRoleConfigurationPage("),
+    app.indexOf("function syncApplicationRoleTabs("),
   );
   assert.match(individual, /writeNativeApplicationRoleAssignment/);
   assert.match(individual, /nativeApplicationRoleAssignmentPersisted/);

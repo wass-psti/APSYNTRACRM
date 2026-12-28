@@ -51,9 +51,9 @@ test('local editor shows access, not role selection, and escapes member names',(
 test('shared role panel binds the access editor to the active application and verifies readback',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(app,/case 'native-local-access'/);
- assert.match(app,/renderUnifiedNativeRoleAccessWorkspace/);
+ assert.match(app,/mountNativeRoleAccessPage/);
  assert.match(app,/renderLocalApplicationAccess\(snapshot,moduleId,actorId\)/);
- assert.match(app,/Role & Access Configuration/);
+ assert.match(app,/syncNativeRoleConfigurationPage/);
  assert.match(app,/currentNativeRoleTabModule\(\)!==moduleId/);
  assert.match(app,/planLocalApplicationAccess/);
  assert.match(app,/nativeApplicationRoleAssignmentPersisted/);

@@ -4,9 +4,10 @@ import {registeredRoleName} from '../../registered-role-name.js';
 
 import { TOOL_ROLE_LABELS as roleLabels, CONFIGURABLE_TOOL_ROLES, toolPolicyDraft, validateToolPolicyDraft, toolPolicyFields } from './role-policy.js';
 
-export function createManagement({ root, repository, signal, refresh, isBusy, getSnapshot, policyAvailable, onNotice }) {
+export function createManagement({ root, repository, signal, refresh, isBusy, getSnapshot, policyAvailable, onNotice, inlineTarget, inlineActive=()=>true }) {
   const doc = root.ownerDocument;
-  const dialog = root.querySelector('.ttr-management');
+  const dialog = inlineTarget || root.querySelector('.ttr-management');
+  const active = () => !signal.aborted && (inlineTarget ? inlineTarget.isConnected && inlineActive() : dialog.open);
   const title = dialog.querySelector('h2');
   const content = dialog.querySelector('[data-slot="management-content"]');
   const error = dialog.querySelector('[data-slot="management-error"]');
@@ -48,28 +49,32 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
     return field(label, el);
   }
   function start(label) {
-    if (saving || isBusy()) return false;
+    if (saving || isBusy() || (inlineTarget && !active())) return false;
     sequence++;
     title.textContent = label;
     error.textContent = '';
     content.replaceChildren();
-    footer.replaceChildren(button('Close', () => { if (!saving) dialog.close(); }));
-    if (!dialog.open) dialog.showModal();
+    footer.replaceChildren();
+    if (!inlineTarget) {
+      footer.append(button('Close', () => { if (!saving) dialog.close(); }));
+      if (!dialog.open) dialog.showModal();
+    }
     return true;
   }
   async function commit(control, work, message) {
-    if (saving || isBusy()) return;
+    if (saving || isBusy() || !active()) return;
     saving = true;
     control.disabled = true;
     error.textContent = '';
     try {
       await work();
       if (signal.aborted) return;
-      dialog.close();
+      if (!inlineTarget) dialog.close();
       await refresh();
       if (!signal.aborted) onNotice(message);
+      if (inlineTarget && active()) { saving=false; await roles(); }
     } catch (err) {
-      if (signal.aborted) return;
+      if (signal.aborted || (inlineTarget && !active())) return;
       error.textContent = (err.message || 'Save failed') + ' Check the latest records before retrying.';
       // A failed receipt is never automatically replayed. A terminal
       // validation or permission rejection is safe to correct in the form.
@@ -125,7 +130,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
     fields.append(node('p','Loading role configuration…'));
     try {
       const policy = await repository.rolePolicy(role);
-      if (signal.aborted || current!==sequence || !dialog.open) return;
+      if (signal.aborted || current!==sequence || !active()) return;
       fields.replaceChildren(node('p','Section switches control display. Action switches control supported native operations within the existing role permissions.'));
       const draft = toolPolicyDraft(policy);
       for(const group of ['sections','actions']){
@@ -155,8 +160,8 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
     results.append(node('p','Loading current assignments…'));
     try {
       const page = await repository.rolePage(search, offset);
-      if (signal.aborted || current !== sequence || !dialog.open) return;
-      results.replaceChildren(node('p','Employee is the standard USER role. Grant or revoke application access in Native Application Access. Assigning a role here never grants entry; new assignments remain disabled until access is granted.'));
+      if (signal.aborted || current !== sequence || !active()) return;
+      results.replaceChildren(node('p','Employee is the standard USER role. Grant or revoke application access in this application’s Application access tab. Assigning a role here never grants entry; new assignments remain disabled until access is granted.'));
       const matrix = node('section');
       matrix.append(node('h3','Existing server role boundaries (read-only)'));
       for (const key of ['ADMIN','LOGISTICS','USER']) {
@@ -191,7 +196,9 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
       if (!signal.aborted && current===sequence) results.textContent=err.message || 'Role assignments unavailable.';
     }
   }
-  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); }, {signal});
-  dialog.addEventListener('close',()=>{sequence++;},{signal});
-  return { personnel,catalog,roles,dispose(){if(dialog.open) dialog.close();} };
+  if (!inlineTarget) {
+    dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); }, {signal});
+    dialog.addEventListener('close',()=>{sequence++;},{signal});
+  }
+  return { personnel,catalog,roles,dispose(){sequence++;if(!inlineTarget&&dialog.open) dialog.close();} };
 }

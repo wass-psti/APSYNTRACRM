@@ -52,7 +52,7 @@ test('all eleven shared editors display registered name and role, not UUID text;
   assert.doesNotMatch(html,/name="enabled"/);
  }
 });
-test('unified role and access workspace keeps both workflows in one modal with independent submit modes',async()=>{
+test('unified role and access workspace keeps both workflows in one page with independent submit forms',async()=>{
  const {renderUnifiedNativeRoleAccessWorkspace,installUnifiedNativeRoleAccessTabs}=await import('../native-application-role-access-workspace.js');
  const roles=renderNativeLocalRoleEditor({users:[{id:'member-a',name:'Member A'}],moduleAssignments:[{userId:'member-a',moduleId:'time-tracker',role:'Employee',enabled:true}]},'time-tracker','actor');
  const access=renderLocalApplicationAccess({users:[{id:'member-a',name:'Member A'}],moduleAssignments:[{userId:'member-a',moduleId:'time-tracker',role:'Employee',enabled:true}]},'time-tracker','actor');
@@ -66,6 +66,8 @@ test('unified role and access workspace keeps both workflows in one modal with i
  assert.doesNotMatch(html,/Open Access Configuration/);
  assert.match(html,/data-role-access-panel="access" hidden/);
  assert.equal(typeof installUnifiedNativeRoleAccessTabs,'function');
+ assert.equal((html.match(/type="submit"/g)||[]).length,2);
+ assert.doesNotMatch(html,/role="dialog"|modal-backdrop/);
 });
 
 test('existing domain editors keep their role writes and use registered names in presentation',()=>{
@@ -86,21 +88,14 @@ test('existing domain editors keep their role writes and use registered names in
  assert.doesNotMatch(app,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
 });
 
-test('Tool Traceability role editor launch is directly bound to its selected role panel and retains the dashboard admin check',()=>{
+test('Tool Traceability role editor mounts directly within the selected role panel and retains the dashboard admin check',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const dashboard=readFileSync(new URL('../apps/ToolTraceability/dashboard.js',import.meta.url),'utf8');
  const management=readFileSync(new URL('../apps/ToolTraceability/management.js',import.meta.url),'utf8');
- const start=app.indexOf('function syncApplicationRoleTabs(');
- const end=app.indexOf('\nfunction shell(',start);
- assert.ok(start>=0&&end>start,'application role tab renderer exists');
- const sync=app.slice(start,end);
- assert.match(sync,/launch\.addEventListener\('click'/);
- assert.match(sync,/rolePanel\.hidden/);
- assert.match(sync,/main\.dataset\.applicationRoleModule!=='tool-traceability'/);
- assert.match(sync,/dashboard\?\.dataset\.roleConfigurationAvailable==='true'/);
- assert.match(sync,/dashboard\.dispatchEvent\(new Event\('ttr-role-configuration-open'/);
- assert.doesNotMatch(app,/const toolRole=event\.target\.closest\?\.\('\[data-action="tool-traceability-role-open"\]'\)/);
- assert.match(dashboard,/if \(capabilities\.includes\('admin'\)\) management\.roles\(\)/);
+ assert.match(app,/dashboard\?\.dataset\.roleConfigurationAvailable==='true'/);
+ assert.match(app,/dashboard\.dispatchEvent\(new CustomEvent\('ttr-role-configuration-inline'/);
+ assert.match(dashboard,/!capabilities\.includes\('admin'\)/);
+ assert.match(dashboard,/inlineManagement\.roles\(\)/);
  assert.match(management,/async function roles\(search = '', offset = 0\)/);
  assert.match(management,/repository\.rolePage\(search, offset\)/);
  assert.match(management,/repository\.saveRole\(member,select\.value\)/);
@@ -126,10 +121,9 @@ test('application access dialog presents a distinct entry workflow without role 
 
 test('native application settings launch one unified role and access workspace',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/renderUnifiedNativeRoleAccessWorkspace/);
- assert.match(app,/Role & Access Configuration/);
- assert.match(app,/installUnifiedNativeRoleAccessTabs/);
- assert.match(app,/roleAccessMode/);
+ assert.match(app,/mountNativeRoleAccessPage/);
+ assert.match(app,/syncNativeRoleConfigurationPage\(rolePanel,moduleId,active\)/);
+ assert.match(app,/save:async\(mode,fd,snapshot\)/);
  assert.match(app,/planLocalApplicationAccess/);
  assert.match(app,/planNativeLocalRoleChange/);
  assert.match(app,/Application access saved and verified/);
