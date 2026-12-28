@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {registeredRoleName,registeredRoleNameMap} from '../registered-role-name.js';
 import {renderNativeLocalRoleEditor} from '../native-application-role-editor.js';
+import {renderLocalApplicationAccess} from '../native-application-access-editor.js';
 import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES} from '../user-role-management.js';
 import {NATIVE_ACCESS_DEFAULTS,nativeRoleModuleForApplication} from '../native-access-policy.js';
 const id='12345678-1234-4234-8234-123456789abc';
@@ -42,7 +43,10 @@ test('all eleven shared editors display registered name and role, not UUID text;
   const html=renderNativeLocalRoleEditor(snapshot,moduleId,'actor');
   assert.match(html,/aria-label="Role Configuration"/);
   assert.match(html,/Registered Member/);
-  assert.match(html,/Current role assignments \(1\)/);
+  assert.match(html,/Current role assignments/);
+  assert.match(html,/APPLICATION ROLE MANAGEMENT/);
+  assert.match(html,/rc-local-access-link/);
+  assert.match(html,/rc-roster-count/);
   assert.ok(html.includes('value="'+id+'"'));
   assert.ok(!html.includes('>'+id+'<'));
   assert.doesNotMatch(html,/name="enabled"/);
@@ -84,4 +88,50 @@ test('Tool Traceability role editor launch is directly bound to its selected rol
  assert.match(management,/async function roles\(search = '', offset = 0\)/);
  assert.match(management,/repository\.rolePage\(search, offset\)/);
  assert.match(management,/repository\.saveRole\(member,select\.value\)/);
+});
+
+
+test('application access dialog presents a distinct entry workflow without role mutation controls',()=>{
+ const moduleId='time-tracker';
+ const snapshot={users:[
+  {id,name:'Registered Member',email:'member@example.test'},
+  {id:'22222222-2222-4222-8222-222222222222',name:'Unavailable Member',email:'unavailable@example.test',protected:true}
+ ],moduleAssignments:[{userId:id,moduleId,role:'Employee',enabled:true}]};
+ const html=renderLocalApplicationAccess(snapshot,moduleId,'actor');
+ assert.match(html,/aria-label="Access Configuration"/);
+ assert.match(html,/Manage application access/);
+ assert.match(html,/name="member"/);
+ assert.match(html,/name="access"/);
+ assert.match(html,/Grant access/);
+ assert.match(html,/Revoke access/);
+ assert.doesNotMatch(html,/name="role"/);
+ assert.doesNotMatch(html,/Unavailable Member/);
+});
+
+test('native application settings render separate role and access cards while preserving local workflows',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const start=app.indexOf('function syncApplicationRoleTabs(');
+ const end=app.indexOf('\nfunction shell(',start);
+ const sync=app.slice(start,end);
+ assert.match(sync,/application-role-settings-grid/);
+ assert.match(sync,/application-role-setting-card--roles/);
+ assert.match(sync,/application-role-setting-card--access/);
+ assert.match(sync,/Manage application roles/);
+ assert.match(sync,/Manage application access/);
+ assert.match(sync,/launch\.dataset\.action='native-local-roles'/);
+ assert.match(sync,/accessLaunch\.dataset\.action='native-local-access'/);
+ assert.match(sync,/state\.adminVerified/);
+});
+
+
+test('native role and access settings support responsive, dark, focus-visible and reduced-motion presentation',()=>{
+ const light=readFileSync(new URL('../role-configuration-experience.css',import.meta.url),'utf8');
+ const dark=readFileSync(new URL('../dark-role-configuration.css',import.meta.url),'utf8');
+ assert.match(light,/application-role-settings-grid/);
+ assert.match(light,/@media\s*\(max-width:\s*700px\)/);
+ assert.match(light,/focus-visible/);
+ assert.match(light,/prefers-reduced-motion/);
+ assert.match(dark,/application-role-setting-card/);
+ assert.match(dark,/aps-native-local-role-editor/);
+ assert.match(dark,/aps-native-local-access-editor/);
 });
