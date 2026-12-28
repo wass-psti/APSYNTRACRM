@@ -81,3 +81,23 @@ test('reject wrong actor receipt, no data replacement',async()=>{
  await assert.rejects(c.refreshQuiet(),/Invalid DDA refresh response/);
  assert.equal(c.getSnapshot().revision,0);
 });
+
+test('actual DomainApi bounded WorkTracer reads preserve Board and context caches',async()=>{
+ const {DomainApi}=await import('../data.js');
+ const source=fixture();const calls=[];const data=new Map();
+ const storage={get length(){return data.size;},key:i=>[...data.keys()][i],getItem:k=>data.get(k)??null,setItem(){throw Error('Unexpected write')},removeItem(){throw Error('Unexpected remove')}};
+ const auth={isSignedIn:true,userId,accessToken:'signed-fixture',authorized:async(path,options)=>{
+  const name=path.split('/').at(-1);calls.push({name,options});
+  if(name==='dda_snapshot_v1')return structuredClone(source.server);
+  assert.equal(name,'dda_refresh_v1');
+  const common={contract:'dda-refresh-v1',actorId:userId,workspaceId,revision:source.server.revision,directoryDigest:digest};
+  return options.body.p_known_directory_digest===digest?{...common,state:'unchanged'}:{...common,state:'changed',snapshot:structuredClone(source.server)};
+ }};
+ const api=new DomainApi(auth),board='11111111-1111-4111-8111-111111111111';
+ const repository=createActivityRepository({auth,api,workspaceId,storage});const controller=createActivityController({repository,workspaceId,userId,draftStorage:storage});
+ await controller.load();api.boardReadCache.set(board,{value:{board:{id:board}}});
+ const before=[api.boardReadGeneration,api.contextReadGeneration],events=[];api.onBoardMutation=event=>events.push(event);calls.length=0;
+ for(let i=0;i<20;i++)assert.equal(await controller.refreshQuiet(),null);
+ assert.equal(calls.length,20);assert.ok(calls.every(c=>c.name==='dda_refresh_v1'&&c.options.requestKind==='read'&&c.options.retryableRead===false));
+ assert.equal(api.boardReadCache.has(board),true);assert.deepEqual([api.boardReadGeneration,api.contextReadGeneration],before);assert.deepEqual(events,[]);assert.equal(api.uncategorizedPending.size,0);
+});

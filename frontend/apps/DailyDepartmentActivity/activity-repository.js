@@ -22,9 +22,9 @@ export function createActivityRepository({auth,api,workspaceId,storage,loadOrgan
   function checkSession() {
     if(!auth.isSignedIn||auth.userId!==userId)throw new Error('DDA session changed');
   }
-  async function rpc(name,args) {
+  async function rpc(name,args,options) {
     checkSession();
-    const result=await api.rpc(name,args);
+    const result=await api.rpc(name,args,options);
     checkSession();
     return result;
   }
@@ -114,7 +114,7 @@ export function createActivityRepository({auth,api,workspaceId,storage,loadOrgan
     async readQuiet(id,revision,directoryDigest) {
       checkSession();
       if(id!==workspaceId||!journalFree())return null;
-      const receipt=await rpc('dda_refresh_v1',{p_workspace_id:workspaceId,p_known_revision:revision,p_known_directory_digest:directoryDigest});
+      const receipt=await rpc('dda_refresh_v1',{p_workspace_id:workspaceId,p_known_revision:revision,p_known_directory_digest:directoryDigest},{requestKind:'read'});
       if(!journalFree())return null;
       if(!receipt||receipt.contract!=='dda-refresh-v1'||receipt.workspaceId!==workspaceId||receipt.actorId!==userId||
          !Number.isSafeInteger(receipt.revision)||receipt.revision<0||!['unchanged','changed','manual'].includes(receipt.state))

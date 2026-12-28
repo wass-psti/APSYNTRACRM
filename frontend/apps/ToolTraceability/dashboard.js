@@ -1,3 +1,4 @@
+import {sameProjection,quietSnapshotFits,quietDenied} from './quiet-refresh.js?v=cp-global-refresh-02g';
 import { createManagement } from './management.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02';
 import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
 
@@ -65,6 +66,11 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   let capabilities = [];
   let roleConfigurationAvailable = false;
   let rolePolicy = null;
+  let quietBusy = false;
+  let quietGeneration = 0;
+  let quietOversized = false;
+  let dragging = false;
+  let emptyDraft = newDraft(draft.start);
   const visible = key => rolePolicy?.sections?.[key] !== false;
   const allowed = key => rolePolicy?.actions?.[key] !== false;
   root.innerHTML = `
@@ -106,7 +112,10 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   const dialog = root.querySelector('dialog');
   const details = root.querySelector('.ttr-detail');
   const management = createManagement({ root, repository, signal: abort.signal, refresh, isBusy:()=>busy, getSnapshot:()=>snapshot, policyAvailable:()=>!!rolePolicy, onNotice:message=>{slot('notice').textContent=message;} });
-  const managementDialogHost = createToolTraceabilityDialogHost(root, root.querySelector('.ttr-management'));
+  const managementDialog = root.querySelector('.ttr-management');
+  const managementDialogHost = createToolTraceabilityDialogHost(root, managementDialog);
+  root.addEventListener('dragstart',()=>{dragging=true;quietGeneration++;},options);
+  root.addEventListener('dragend',()=>{dragging=false;},options);
   action('add-personnel').addEventListener('click',()=>management.personnel(),options);
   action('add-catalog').addEventListener('click',()=>management.catalog(),options);
   root.addEventListener('ttr-role-configuration-open',()=>{
@@ -393,15 +402,15 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   action('close-detail').addEventListener('click', () => { if (!detailBusy) details.close(); }, options);
   details.addEventListener('cancel', event => { if (detailBusy) event.preventDefault(); }, options);
   details.addEventListener('close', () => { detailSequence++; }, options);
-  function renderLedger() {
+  function renderLedger({preserveControls=false}={}) {
     if (!visible('traceability_log')) personalOnly = true;
     else if (!visible('my_requests')) personalOnly = false;
     root.querySelector('.ttr-ledger').hidden = !visible('traceability_log') && !visible('my_requests');
     action('my').hidden = !visible('traceability_log') || !visible('my_requests');
     slot('ledger-title').textContent = personalOnly ? 'My Requests' : 'Traceability Log';
     action('my').textContent = personalOnly ? 'All Requests' : 'My Requests';
-    slot('filters').replaceChildren();
-    for (const status of ['All','Pending Approval','Borrowed','Overdue','Extension Requested','Returned','Rejected']) {
+    if(!preserveControls)slot('filters').replaceChildren();
+    if(!preserveControls)for (const status of ['All','Pending Approval','Borrowed','Overdue','Extension Requested','Returned','Rejected']) {
       const node = button(status, () => { requestFilter = status; renderLedger(); });
       node.setAttribute('aria-pressed', String(status === requestFilter));
       slot('filters').append(node);
@@ -428,11 +437,11 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     }
     if (!rows.length) target.append(element(doc, 'p', 'No matching requests.'));
   }
-  function render() {
+  function render({preserveControls=false}={}) {
     for (const section of root.querySelectorAll('[data-section]')) section.hidden = !visible(section.dataset.section);
     action('add-personnel').hidden = !capabilities.includes('manage_personnel') || !allowed('add_personnel');
     action('add-catalog').hidden = !capabilities.includes('manage_tools') || !allowed('add_catalog');
-    renderMetrics(); renderPeople(); renderCatalog(); renderDraft(); renderInspection(); renderLedger();
+    renderMetrics(); renderPeople(); renderCatalog(); renderDraft(); renderInspection(); renderLedger({preserveControls});
     const available = capabilities.includes('admin');
     root.dataset.roleConfigurationAvailable = String(available);
     if (available !== roleConfigurationAvailable) {
@@ -445,6 +454,8 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   }
   async function refresh() {
     if (busy) return;
+    quietGeneration++;
+    quietOversized=false;
     busy = true;
     action('refresh').disabled = true;
     updateValidation();
@@ -465,6 +476,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       render();
       if (next.recoveredRequest) {
         draft = newDraft(today);
+        emptyDraft = newDraft(draft.start);
         personalOnly = true;
         requestFilter = 'All';
         render();
@@ -489,6 +501,63 @@ export function mountToolTraceability(container, repository, { today } = {}) {
         updateValidation();
       }
     }
+  }
+  function quietEligible(){
+    const active=root.getRootNode()?.activeElement??doc.activeElement;
+    return repository.mode==='signed'&&typeof repository.readQuiet==='function'&&loaded&&!!rolePolicy&&
+      !busy&&!detailBusy&&!submitting&&!dragging&&!quietOversized&&quietSnapshotFits(snapshot)&&!abort.signal.aborted&&
+      root.isConnected&&root.getClientRects().length>0&&!root.closest('[hidden]')&&doc.visibilityState!=='hidden'&&doc.defaultView?.navigator?.onLine!==false&&
+      !details.open&&!dialog.open&&!managementDialog.open&&!repository.pendingSubmission?.()&&sameProjection(draft,emptyDraft)&&
+      !(root.contains(active)&&active?.closest?.("input,textarea,select,[contenteditable='true'],[data-slot='catalog'],[data-slot='people'],[data-slot='inspections'],[data-slot='inspection-actions'],[data-slot='requests']"));
+  }
+  function invalidateQuiet(message){
+    quietGeneration++;
+    loaded=false;capabilities=[];rolePolicy=null;canInspect=false;
+    snapshot={tools:[],requests:[],myRequests:[],personnel:[]};
+    render();
+    slot('notice').textContent=message;
+  }
+  async function refreshQuiet(canApply=()=>true){
+    if(quietBusy||!canApply()||!quietEligible())return false;
+    quietBusy=true;
+    const previous=snapshot,generation=quietGeneration;
+    const valid=()=>canApply()&&snapshot===previous&&quietGeneration===generation&&quietEligible();
+    try{
+      const next=await repository.readQuiet(previous,rolePolicy,valid);
+      if(!valid()||!next)return false;
+      if(next.capacityExceeded){quietOversized=true;return false;}
+      if(next.roleChanged){invalidateQuiet('Tool Traceability access changed. Refresh to verify current access.');return true;}
+      const policyChanged=!sameProjection(rolePolicy,next.policy);
+      const toolsChanged=!sameProjection(previous.tools,next.snapshot.tools);
+      const requestsChanged=!sameProjection(previous.requests,next.snapshot.requests);
+      const mineChanged=!sameProjection(previous.myRequests,next.snapshot.myRequests);
+      const personnelChanged=!sameProjection(previous.personnel,next.snapshot.personnel);
+      if(!policyChanged&&!toolsChanged&&!requestsChanged&&!mineChanged&&!personnelChanged)return false;
+      const metricsChanged=!sameProjection(dashboardMetrics(previous),dashboardMetrics(next.snapshot));
+      // Keep existing scroll hosts in place; no scroll/focus restoration if no DOM change.
+      const scrollHosts=new Set([doc.scrollingElement,root,root.querySelector('.ttr-inspections')]);
+      for(let node=root.parentElement;node;node=node.parentElement)scrollHosts.add(node);
+      const scroll=[...scrollHosts].filter(Boolean).map(node=>[node,node.scrollTop,node.scrollLeft]);
+      snapshot={...previous,...next.snapshot};
+      if(policyChanged){
+        rolePolicy=next.policy;
+        canInspect=capabilities.includes('manage_tools')&&allowed('inspection_release');
+        render({preserveControls:true});
+      }else{
+        if(metricsChanged)renderMetrics();
+        if(toolsChanged){renderCatalog();renderInspection();}
+        if(personnelChanged)renderPeople();
+        if(personalOnly?mineChanged:requestsChanged)renderLedger({preserveControls:true});
+        if(toolsChanged||personnelChanged)updateValidation();
+      }
+      for(const [node,top,left] of scroll){if(node.scrollTop!==top)node.scrollTop=top;if(node.scrollLeft!==left)node.scrollLeft=left;}
+      return true;
+    }catch(error){
+      if(!valid())return false;
+      if(!quietDenied(error))throw error;
+      invalidateQuiet('Tool Traceability access unavailable. Refresh to verify current access.');
+      return true;
+    }finally{quietBusy=false;}
   }
   for (const zone of root.querySelectorAll('[data-drop]')) {
     zone.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }, options);
@@ -539,6 +608,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       const receipt = await repository.submit(reviewed);
       if (abort.signal.aborted) return;
       draft = newDraft(today);
+      emptyDraft = newDraft(draft.start);
       reviewed = null;
       dialog.close();
       if (!preview) { personalOnly = true; requestFilter = 'All'; }
@@ -572,5 +642,5 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   }, options);
   renderDraft();
   const ready = refresh();
-  return { ready, dispose() { abort.abort(); if (dialog.open) dialog.close(); if (details.open) details.close(); management.dispose(); managementDialogHost.dispose(); root.remove(); } };
+  return { ready, refreshQuiet, dispose() { abort.abort(); if (dialog.open) dialog.close(); if (details.open) details.close(); management.dispose(); managementDialogHost.dispose(); root.remove(); } };
 }

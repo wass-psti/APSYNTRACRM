@@ -1,5 +1,5 @@
 // Demand-load the Tool Traceability screen only after the host enters its native route.
-export function createToolTraceabilityHostSync({load=()=>import('./tool-traceability-application.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02')}={}){
+export function createToolTraceabilityHostSync({load=()=>import('./tool-traceability-application.js?v=cp-global-refresh-02g-cache')}={}){
   let active=null,module=null,pending=null;
   function dispose(){
     const previous=active;
@@ -40,6 +40,13 @@ export function createToolTraceabilityHostSync({load=()=>import('./tool-traceabi
     });
     return current.ready;
   }
+  sync.refreshQuiet=async({userId,workspaceId,canApply=()=>true}={})=>{
+    const current=active;
+    const valid=()=>active===current&&!!current?.container.isConnected&&current.auth.isSignedIn&&
+      current.auth.userId===userId&&current.userId===userId&&current.workspaceId===workspaceId&&canApply();
+    if(!valid()||!current.mounted?.refreshQuiet)return false;
+    return current.mounted.refreshQuiet(valid);
+  };
   return sync;
 }
 export const syncToolTraceability=createToolTraceabilityHostSync();
