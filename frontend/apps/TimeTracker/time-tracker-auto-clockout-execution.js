@@ -1,4 +1,5 @@
 import {recordTimeTrackerGpsDiagnostic} from '../../time-tracker-gps-diagnostics.js';
+import {isTimeTrackerAutoClockoutAccount} from './time-tracker-auto-clockout.js';
 /**
  * Complete one persisted automatic clock-out when the TimeTracker module is
  * foregrounded. All state and services are injected to keep this workflow testable.
@@ -7,13 +8,19 @@ export async function runPendingTimeTrackerAutoClockout({
  state,seq,getRouteSerial,identity,workspaceId,boardId,auth,navigator,
  captureAttendanceGeo,timeTracker,render,formatTimeTrackerAutoClockoutTime,errorMessage
 }={}){
- const pending=state?.ttAttendance?.autoClockout;
- if(!pending||pending.status!=='PENDING_GPS'||!pending.recordId||
+ const scheduledPending=state?.ttAttendance?.autoClockout;
+ const confirmPending=state?.ttAttendance?.clockOutConfirm?.pending;
+ const legacyConfirm=!(scheduledPending?.status==='PENDING_GPS'&&scheduledPending?.recordId)&&
+  isTimeTrackerAutoClockoutAccount(state?.ttAttendance?.access?.email)&&
+  typeof confirmPending?.recordId==='string'&&confirmPending.recordId.length>0;
+ const pending=scheduledPending?.status==='PENDING_GPS'&&scheduledPending.recordId?
+  scheduledPending:legacyConfirm?{recordId:confirmPending.recordId,status:'PENDING_GPS'}:null;
+ if(!pending||!pending.recordId||
     state.ttAutoClockoutBusy||state.ttBusy||state.ttClockPending||
     state.view!=='board'||state.tab!=='attendance'||state.boardId!==boardId||
     state.context?.user_id!==identity||state.context?.workspace_id!==workspaceId||
-    state.ttAttendance?.active?.id!==pending.recordId)return;
- // Clock-only reads omit OT and other secondary-view data.
+    (legacyConfirm?!!state.ttAttendance?.active:state.ttAttendance?.active?.id!==pending.recordId))return;
+ // Clock-only reads include both the scheduler row and any legacy confirmation.
  const readAttendance=()=>timeTracker.snapshot(boardId,{clockOnly:state.ttView==='clock'});
  const attempt=++state.ttAutoClockoutRunId;
  const sameSession=()=>attempt===state.ttAutoClockoutRunId&&seq===getRouteSerial()&&
@@ -45,9 +52,9 @@ export async function runPendingTimeTrackerAutoClockout({
   state.ttClockStage='auto-saving';render();
   recordTimeTrackerGpsDiagnostic({phase:'attendance-commit-start',action:'automatic-clock-out'});
   commitAttempted=true;
-  const receipt=await timeTracker.completeAutomaticClockOut(boardId,{
-   recordId:pending.recordId,geo
-  });
+  const receipt=legacyConfirm?
+   await timeTracker.confirmClockOut(boardId,{recordId:pending.recordId,geo}):
+   await timeTracker.completeAutomaticClockOut(boardId,{recordId:pending.recordId,geo});
   commitSucceeded=true;
   recordTimeTrackerGpsDiagnostic({phase:'attendance-commit-success',action:'automatic-clock-out',
    result:receipt.mode||'committed'});
@@ -66,7 +73,14 @@ export async function runPendingTimeTrackerAutoClockout({
   }
   state.ttAttendance=snapshot;
   const completed=snapshot.records.find(row=>row.id===pending.recordId);
-  if(receipt.mode==='ALREADY_CLOSED'){
+  if(legacyConfirm){
+   if(snapshot.clockOutConfirm?.pending?.recordId===pending.recordId||
+      !completed||completed.status!=='Completed')
+    throw new Error('The automatic clock-out GPS confirmation was not cleared in the signed attendance read-back.');
+   state.ttSuccess='Automatic clock-out confirmed. Scheduled: '+
+    formatTimeTrackerAutoClockoutTime(receipt.clockOutAt)+
+    '. GPS captured: '+formatTimeTrackerAutoClockoutTime(receipt.confirmedAt)+'.';
+  }else if(receipt.mode==='ALREADY_CLOSED'){
    state.ttSuccess=completed?.automatic===true?
     'Automatic Clock Out was already completed and confirmed in attendance history.':
     'This attendance session was closed manually before automatic completion. No duplicate clock-out was created.';
@@ -92,7 +106,13 @@ export async function runPendingTimeTrackerAutoClockout({
     if(!sameSession())return;
     state.ttAttendance=latest;
     const reconciled=latest.records.find(row=>row.id===pending.recordId);
-    if(reconciled?.status==='Completed'){
+    if(legacyConfirm&&latest.clockOutConfirm?.pending?.recordId!==pending.recordId&&
+       reconciled?.status==='Completed'){
+     state.ttSuccess='Automatic clock-out GPS confirmation was committed and verified from the signed attendance record.';
+     state.ttGeoPromptVisible=false;state.ttGeoMessage='';state.ttError='';
+     return;
+    }
+    if(!legacyConfirm&&reconciled?.status==='Completed'){
      state.ttSuccess=reconciled.automatic===true?
       'Automatic Clock Out was committed and verified from the signed attendance record.':
       'This attendance session was closed manually before automatic completion. No duplicate clock-out was created.';
