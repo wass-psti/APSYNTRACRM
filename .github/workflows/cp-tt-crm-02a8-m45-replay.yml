@@ -13,7 +13,7 @@ on:
       - 'supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json'
       - 'supabase/migrations/20261205153336_cp_tt_ot_cumulative_exact_minutes.sql'
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
-      - 'supabase/migrations/20261229142000_cp_crm_db_cpu_m1_sidebar_idempotency.sql'
+      - 'supabase/migrations/20261229064114_cp_crm_db_cpu_m1_sidebar_idempotency.sql'
       - 'supabase/tests/m45-replay/fixtures/cp_tt_lrm_lifecycle_disposable_acceptance.sql'
   push:
     branches: [main]

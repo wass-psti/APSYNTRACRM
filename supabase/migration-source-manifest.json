@@ -4258,6 +4258,13 @@
       "sha256": "874b240293f1ce657ba373ec6cc10ba7d755471f3ab2952ce68730f14b769d94"
     },
     {
+      "version": "20261229064114",
+      "name": "cp_crm_db_cpu_m1_sidebar_idempotency",
+      "file": "20261229064114_cp_crm_db_cpu_m1_sidebar_idempotency.sql",
+      "bytes": 3536,
+      "sha256": "95af1e7ac41b01893876c36c9ef7dd8c2a0fb7106744ac895b13f8917ba08739"
+    },
+    {
       "version": "20261229110000",
       "name": "board_admins_default_owners",
       "file": "20261229110000_board_admins_default_owners.sql",
@@ -4270,13 +4277,6 @@
       "file": "20261229131000_workspace_invite_admin_managers.sql",
       "bytes": 3559,
       "sha256": "9b2fe2063a0f339cde75f91313b5edbc7a0492a277dfd1ca14b296de9ce27fe5"
-    },
-    {
-      "version": "20261229142000",
-      "name": "cp_crm_db_cpu_m1_sidebar_idempotency",
-      "file": "20261229142000_cp_crm_db_cpu_m1_sidebar_idempotency.sql",
-      "bytes": 3536,
-      "sha256": "95af1e7ac41b01893876c36c9ef7dd8c2a0fb7106744ac895b13f8917ba08739"
     }
   ],
   "applied_only": [
