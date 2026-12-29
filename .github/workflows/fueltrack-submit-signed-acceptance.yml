@@ -1,0 +1,60 @@
+name: FuelTrack signed mobile submission acceptance
+on:
+  pull_request:
+    paths:
+      - 'frontend/app.js'
+      - 'frontend/apps/FuelTrack/ui/components/FuelTrackNewRequest.tsx'
+      - 'frontend/tests/fueltrack-submit-delegation.test.mjs'
+      - 'scripts/fueltrack-submit-signed-acceptance.mjs'
+      - '.github/workflows/fueltrack-submit-signed-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      FUELTRACK_TEST_DEPS: /tmp/fueltrack-submit-signed-deps
+      TMPDIR: /tmp
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prepare CRM and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          node --test frontend/tests/fueltrack-submit-delegation.test.mjs
+          npm run pretest
+          npx playwright install --with-deps chromium
+          npm install --prefix "$FUELTRACK_TEST_DEPS" --no-audit --no-fund pg@8.16.3
+      - name: Replay existing migrations on disposable Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        run: node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Verify genuine signed vehicle and container submissions
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/fueltrack-submit-stack-status.json"
+          node scripts/fueltrack-submit-signed-acceptance.mjs "$RUNNER_TEMP/fueltrack-submit-stack-status.json"
+      - name: Remove disposable services and credentials
+        if: always()
+        run: |
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/fueltrack-submit-stack-status.json"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
