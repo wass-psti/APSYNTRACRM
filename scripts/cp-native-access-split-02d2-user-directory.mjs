@@ -46,6 +46,9 @@ const boot='import {mountFuelTrans} from "/frontend/fueltrans/app.js";const shad
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined});
 try{
  const page=await browser.newPage({serviceWorkers:'block'});
+ // Keep the existing 20-second background role poll deterministic during this
+ // action-level fixture; timers still run and the initial signed read is counted.
+ await page.clock.setFixedTime(new Date('2026-12-29T00:00:00Z'));
  const errors=[];const dialogs=[];
  let decision='dismiss';
  page.on('pageerror',e=>errors.push(e.message));
@@ -123,9 +126,13 @@ try{
  await form.locator('[name=client_code]').selectOption('UNIOIL');
  assert.equal(await form.locator('[name=status]').inputValue(),'inactive');
  assert.equal(await form.locator('[name=enabled]').isChecked(),false);
+ // Account for the existing initial navigation role refresh before measuring
+ // the four independently authorized membership submissions.
+ await page.waitForFunction(()=>qa.reads===1);
+ const initialReads=await page.evaluate(()=>qa.reads);
  // Cancel confirmation: no mutation and the form remains available.
  await save.click();
- await page.waitForFunction(()=>qa.reads===1);
+ await page.waitForFunction(expected=>qa.reads===expected,initialReads+1);
  await save.waitFor({state:'visible'});
  await page.waitForFunction(()=>!document.querySelector('#fixture').shadowRoot.querySelector('form.member-edit button[type=submit]').disabled);
  assert.equal(dialogs.length,1);
@@ -136,6 +143,7 @@ try{
  decision='accept';
  await save.click();
  await page.waitForFunction(()=>qa.writes.length===1);
+ assert.equal(await page.evaluate(()=>qa.reads),initialReads+2);
  await status.waitFor({state:'visible'});
  assert.equal(await status.textContent(),'Membership change saved.');
  assert.deepEqual(await page.evaluate(()=>qa.writes[0]),{
@@ -152,13 +160,14 @@ try{
  await form.locator('[name=client_code]').selectOption('ARAMCO');
  await save.click();
  await page.waitForFunction(()=>qa.writes.length===2);
+ assert.equal(await page.evaluate(()=>qa.reads),initialReads+3);
  await status.waitFor({state:'visible'});
  assert.equal(await status.textContent(),'Membership changed or permission denied. Refresh and retry.');
  assert.equal(await page.evaluate(()=>qa.current().client_code),'UNIOIL');
  // Fresh administrator authorization is checked before showing confirmation.
  await page.evaluate(()=>{qa.fail=false;qa.adminActive=false;});
  await save.click();
- await page.waitForFunction(()=>qa.reads===4);
+ await page.waitForFunction(expected=>qa.reads===expected,initialReads+4);
  assert.equal(await status.textContent(),'Administrator authorization is no longer active.');
  assert.equal(await page.evaluate(()=>qa.writes.length),2);
  assert.equal(dialogs.length,3);
