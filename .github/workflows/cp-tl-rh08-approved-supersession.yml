@@ -1,5 +1,7 @@
 name: CP-TL-RH08 Approved Supersession Disposable Acceptance
 on:
+  schedule:
+    - cron: '57 2 * * 0'
   workflow_dispatch:
   pull_request:
     paths:
@@ -8,8 +10,12 @@ on:
       - 'sql/tests/cp-tl-rh08-*.sql'
       - 'frontend/tradelink-domain-client.js'
       - 'frontend/tradelink-draft-workspace.js'
-      - 'frontend/app.js'
       - 'frontend/tests/tradelink-approved-supersession.test.mjs'
+      - 'frontend/tests/tradelink-revision-history.test.mjs'
+      - 'sql/tests/cp-tl03-disposable-setup.sql'
+      - 'sql/cp-tl03-staged-domain.sql'
+      - 'sql/tests/cp-tl-revision-history-fixture.sql'
+      - 'supabase/migrations/*tradelink*'
 permissions:
   contents: read
 concurrency:

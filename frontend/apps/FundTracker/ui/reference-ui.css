@@ -9,7 +9,7 @@
   --fr-green:#15803d; --fr-green-bg:#dcfce7; --fr-amber:#9a3412; --fr-amber-bg:#ffedd5; --fr-sky:#1e40af; --fr-sky-bg:#dbeafe;
   --fr-shadow:0 1px 3px rgb(15 23 42 / 6%),0 8px 24px rgb(15 23 42 / 5%);
   --fr-edge:linear-gradient(90deg,#6366f1,#9333ea 55%,#06b6d4);
-  --fr-font:"Plus Jakarta Sans","Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fr-font: var(--aps-font-ui-stack);
   --fr-mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
 }
 html[data-aps-monday-theme="dark"] {
@@ -22,7 +22,7 @@ html[data-aps-monday-theme="dark"] {
 }
 #app#app#app .main.aps-fund-tracker-shell,#app#app#app .aps-fund-tracker-shell .main-content {background:var(--fr-page)}
 #app#app#app .frt-native {
-  --aps-font-body:var(--fr-font); --aps-font-heading:var(--fr-font);
+  --aps-font-body:var(--fr-font); --aps-font-heading:var(--aps-font-title-stack);
   color:var(--fr-ink); font-size:14px; letter-spacing:-.01em;
   & svg text {font-family:var(--fr-font)}
 

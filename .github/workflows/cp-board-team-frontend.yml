@@ -76,6 +76,7 @@ on:
       - 'scripts/board-team-*-browser.mjs'
       - 'scripts/board-team-recovery-signed-disposable.mjs'
       - 'sql/tests/board-team-recovery-disposable.sql'
+      - 'sql/tests/cp-shell-content-persistence-disposable.sql'
       - 'sql/tests/board-team-item-id-disposable.sql'
       - 'sql/tests/board-team-updates-disposable.sql'
       - '.github/workflows/cp-board-team-frontend.yml'
@@ -154,6 +155,7 @@ on:
       - 'scripts/board-team-*-browser.mjs'
       - 'scripts/board-team-recovery-signed-disposable.mjs'
       - 'sql/tests/board-team-recovery-disposable.sql'
+      - 'sql/tests/cp-shell-content-persistence-disposable.sql'
       - 'sql/tests/board-team-item-id-disposable.sql'
       - 'sql/tests/board-team-updates-disposable.sql'
       - '.github/workflows/cp-board-team-frontend.yml'
@@ -258,6 +260,8 @@ jobs:
           [[ "$DB_URL" =~ ^postgresql://[^/]+@127\.0\.0\.1:54322/postgres$ ]]
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$CHROME_BIN"
+          psql -X -v ON_ERROR_STOP=1 "$DB_URL" -c 'CREATE DATABASE cp_shell_content_persistence TEMPLATE template0'
+          psql -X -v ON_ERROR_STOP=1 "${DB_URL%/postgres}/cp_shell_content_persistence" -f sql/tests/cp-shell-content-persistence-disposable.sql
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-recovery-disposable.sql
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-item-id-disposable.sql
           PGOPTIONS="-c apsyntra.fixture=team-board-recovery-local" psql -X -v ON_ERROR_STOP=1 "$DB_URL" -f sql/tests/board-team-updates-disposable.sql

@@ -65,10 +65,25 @@ REVOKE ALL ON FUNCTION public.has_module_access(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.has_module_access(text) TO authenticated;
 SQL
   JWT_SECRET=$(openssl rand -hex 48)
+  # Use the same immutable PostgREST 16.4 manifest as the other signed browser
+  # acceptance runners; fall back to ECR only for that identical digest.
+  pull_verified_image(){
+    local image
+    for image in "$@"; do
+      if docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image" >&2; then
+        printf '%s\n' "$image"
+        return 0
+      fi
+    done
+    return 1
+  }
+  POSTGREST_IMAGE=$(pull_verified_image \
+    'docker.io/postgrest/postgrest:v16.4@sha256:d155c6718ed9a9f990d159a2ab7c0a3f16944dbb6d0a0344557421042acfe0df' \
+    'public.ecr.aws/supabase/postgrest:v16.4@sha256:d155c6718ed9a9f990d159a2ab7c0a3f16944dbb6d0a0344557421042acfe0df')
   docker run -d --network "$NET" --name "$REST" -p 127.0.0.1::3000 \
     -e PGRST_DB_URI="postgres://authenticator:$DB_PASSWORD@$DB:5432/postgres" \
     -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT_SECRET" \
-    public.ecr.aws/supabase/postgrest:v16.4 >/dev/null
+    "$POSTGREST_IMAGE" >/dev/null
   REST_PORT=$(docker port "$REST" 3000/tcp | tail -1 | sed 's/.*://')
   OI_FIXTURE_JWT_SECRET="$JWT_SECRET" OI_OVERVIEW_FIXTURE="$DB" \
     node scripts/order-intake-overview-performance.mjs "$REST_PORT"

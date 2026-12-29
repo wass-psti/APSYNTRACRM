@@ -24,7 +24,7 @@ dialog.tt-shift-dialog {
   background: var(--shift-surface);
   color: var(--shift-text);
   box-shadow: 0 24px 60px rgb(20 18 58 / 22%), 0 2px 8px rgb(20 18 58 / 8%);
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--aps-font-body);
   font-size: 14px;
   line-height: 1.45;
   color-scheme: light;
@@ -44,7 +44,7 @@ dialog.tt-shift-dialog[open] { animation: tt-shift-in .16s ease-out; }
 }
 .tt-shift-dialog .tt-shift-badge .tt-shift-icon { width: 20px; height: 20px; }
 .tt-shift-dialog h2 {
-  margin: 0; color: var(--shift-ink); font-family: Montserrat, Inter, system-ui, sans-serif;
+  margin: 0; color: var(--shift-ink); font-family: var(--aps-font-heading);
   font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: 0;
 }
 .tt-shift-dialog #tt-shift-intro { margin: 2px 0 0; color: var(--shift-muted); font-size: 13px; }

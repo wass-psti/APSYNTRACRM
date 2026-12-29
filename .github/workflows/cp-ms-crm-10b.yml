@@ -7,7 +7,6 @@ on:
     paths:
       - 'frontend/apps/MaterialSourcing/pricing-panel.js'
       - 'frontend/apps/MaterialSourcing/operational-pricing-panel.js'
-      - 'frontend/app.js'
       - 'frontend/apps/MaterialSourcing/pricing-projection.js'
       - 'frontend/tests/material-sourcing-pricing-panel.test.mjs'
       - 'frontend/tests/material-sourcing-board-pricing.test.mjs'
@@ -28,6 +27,12 @@ on:
       - 'docs/CP-MS-CRM-10C-LIVE-PRICING-PROJECTION.md'
       - 'docs/CP-MS-CRM-10B-LEGACY-FORMULA-PARITY.md'
       - '.github/workflows/cp-ms-crm-10b.yml'
+      - 'sql/mrh-fx-snapshots-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/mrh-pricing-interface-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/mrh-pricing-board-projection-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/mrh-atomic-material-edit-CANDIDATE-NOT-APPLIED.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'scripts/verify-migration-source-manifest.mjs'
   push:
     branches: [main]
     paths:

@@ -114,6 +114,8 @@ jobs:
       - name: Install Chromium for responsive browser acceptance
         run: npx playwright install --with-deps chromium
       - name: Run signed dashboard renderer and workflow regressions
+        # Pull requests run this exact full test inventory in Shared Frontend Validation.
+        if: github.event_name != 'pull_request'
         run: node --test frontend/tests/*.test.mjs
       - name: Verify deterministic production CSS bundle
         run: node scripts/build-priority5-styles.mjs --check

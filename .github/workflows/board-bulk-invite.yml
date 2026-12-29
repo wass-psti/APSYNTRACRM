@@ -1,0 +1,120 @@
+name: Board department and workspace invitation acceptance
+on:
+  pull_request:
+    paths:
+      - 'frontend/board/collaboration/*invite.js'
+      - 'frontend/board-invite.css'
+      - 'frontend/app.js'
+      - 'frontend/data.js'
+      - 'frontend/tests/board-invite*.test.mjs'
+      - 'supabase/migration-candidates/board-invite-departments.sql'
+      - 'supabase/migrations/*_board_invite_departments.sql'
+      - 'sql/tests/board-bulk-invite-disposable*.sql'
+      - 'scripts/board-bulk-invite-browser.mjs'
+      - 'scripts/board-bulk-invite-signed.mjs'
+      - '.github/workflows/board-bulk-invite.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/board/collaboration/*invite.js'
+      - 'frontend/board-invite.css'
+      - 'frontend/app.js'
+      - 'frontend/data.js'
+      - 'frontend/tests/board-invite*.test.mjs'
+      - 'supabase/migration-candidates/board-invite-departments.sql'
+      - 'supabase/migrations/*_board_invite_departments.sql'
+      - 'sql/tests/board-bulk-invite-disposable*.sql'
+      - 'scripts/board-bulk-invite-browser.mjs'
+      - 'scripts/board-bulk-invite-signed.mjs'
+      - '.github/workflows/board-bulk-invite.yml'
+permissions:
+  contents: read
+jobs:
+  disposable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.5
+        env:
+          POSTGRES_PASSWORD: disposable-only
+          POSTGRES_DB: board_invite_fixture
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d board_invite_fixture"
+          --health-interval 3s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify signed-claim transaction, role retention and Board list
+        env:
+          PGPASSWORD: disposable-only
+        run: |
+          cmp supabase/migration-candidates/board-invite-departments.sql supabase/migrations/20261229035143_board_invite_departments.sql
+          psql -X -h 127.0.0.1 -p 55432 -U postgres -d board_invite_fixture -v ON_ERROR_STOP=1 \
+            -f sql/tests/board-bulk-invite-disposable-setup.sql \
+            -f supabase/migrations/20261229035143_board_invite_departments.sql \
+            -f sql/tests/board-bulk-invite-disposable.sql
+      - name: Verify invitation client and existing paths
+        run: node --test frontend/tests/board-invite*.test.mjs frontend/tests/board-cache-channel.test.mjs
+      - name: Install locked browser-test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify actual Invite dialog with isolated fixture callbacks
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME_BIN"
+          node scripts/board-bulk-invite-browser.mjs
+  genuine-signed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.121.0'
+      - name: Start blank disposable Auth and PostgREST
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID DATABASE_URL
+          stack="$RUNNER_TEMP/board-bulk-invite"
+          mkdir -p "$stack"
+          cd "$stack"
+          supabase init
+          supabase start --exclude realtime,functions,studio,mail,analytics,pooler > "$RUNNER_TEMP/board-bulk-invite-start.log" 2>&1
+          supabase status -o env > "$RUNNER_TEMP/board-bulk-invite.env"
+      - name: Verify actual signed admin and Viewer RPCs
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/board-bulk-invite.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          [[ "$DB_URL" =~ ^postgresql://[^/]+@127\.0\.0\.1:54322/postgres$ ]]
+          cmp supabase/migration-candidates/board-invite-departments.sql supabase/migrations/20261229035143_board_invite_departments.sql
+          node scripts/board-bulk-invite-signed.mjs
+      - name: Remove disposable stack
+        if: always()
+        shell: bash
+        run: |
+          test -d "$RUNNER_TEMP/board-bulk-invite" || exit 0
+          cd "$RUNNER_TEMP/board-bulk-invite"
+          supabase stop --no-backup
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}

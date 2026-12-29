@@ -14,16 +14,17 @@ on:
       - "supabase/migrations/20261209085646_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql"
       - "scripts/cp-tt-attendance-stale-prelock.sh"
       - "frontend/time-tracker-native.js"
-      - "frontend/app.js"
       - "frontend/data.js"
       - "frontend/tests/board-cache-channel.test.mjs"
       - "frontend/tests/board-session-cache.test.mjs"
       - "frontend/tests/time-tracker-admin-client.test.mjs"
       - "frontend/tests/time-tracker-admin-migration.test.mjs"
-      - "index.html"
       - "sql/tests/cp-tt-admin-record-management-disposable-setup.sql"
       - "sql/tests/cp-tt-admin-record-management-disposable-acceptance.sql"
       - ".github/workflows/apsyntra-tt-gps01.yml"
+      - "sql/tests/cp-board-collab01-disposable-setup.sql"
+      - "scripts/verify-migration-source-manifest.mjs"
+      - "supabase/migration-source-manifest.json"
   push:
     branches: [main]
     paths:

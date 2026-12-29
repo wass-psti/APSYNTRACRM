@@ -1,20 +1,14 @@
 name: Shared Frontend Validation
 
 on:
+  # Always report the same commit's core validation, including CI-only and SQL PRs.
   pull_request:
-    paths:
-      - "frontend/**"
-      - "package.json"
-      - "package-lock.json"
-      - "vite.config.*"
-      - "tsconfig*.json"
-      - "scripts/build-*.mjs"
-      - "scripts/build-priority5-styles.mjs"
-      - ".github/workflows/shared-frontend-validation.yml"
   push:
     branches: [main]
     paths:
       - "frontend/**"
+      - "index.html"
+      - "scripts/tests/ci-optimization-01.test.mjs"
       - "package.json"
       - "package-lock.json"
       - "vite.config.*"
@@ -23,6 +17,8 @@ on:
       - "scripts/build-priority5-styles.mjs"
       - ".github/workflows/shared-frontend-validation.yml"
   workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 0'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -47,6 +43,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Validate CI routing and delegation contracts
+        run: node --test scripts/tests/ci-optimization-01.test.mjs
       - name: Validate shared and application JavaScript
         run: npm run check
       - name: Verify generated shared stylesheet bundle
@@ -87,3 +85,22 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Build production frontend
         run: npm run build
+
+  core-merge-gate:
+    name: Core CI merge gate
+    if: ${{ always() }}
+    needs: [shared-syntax, frontend-regression, production-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all core checks to succeed
+        env:
+          SYNTAX: ${{ needs.shared-syntax.result }}
+          REGRESSION: ${{ needs.frontend-regression.result }}
+          BUILD: ${{ needs.production-build.result }}
+        run: |
+          set -euo pipefail
+          printf 'Syntax: %s\nRegression: %s\nBuild: %s\n' "$SYNTAX" "$REGRESSION" "$BUILD"
+          test "$SYNTAX" = success
+          test "$REGRESSION" = success
+          test "$BUILD" = success

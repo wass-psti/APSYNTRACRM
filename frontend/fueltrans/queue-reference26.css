@@ -279,7 +279,7 @@
 .ft-timeline-head {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ft-timeline-head strong {font-size:14.5px;color:var(--q-ink)}
 .ft-timeline-head time {margin-left:auto;color:var(--q-ink);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
-.ft-timeline-head time span {color:var(--q-sub);font-family:Inter,system-ui,sans-serif}
+.ft-timeline-head time span {color:var(--q-sub);font-family:var(--aps-font-body)}
 .ft-badge-origin,.ft-badge-latest {display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:5px;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
 .ft-badge-origin {border:1px solid #c9d7f6;color:var(--q-blue);background:#f4f7ff}
 .ft-badge-latest {background:var(--q-blue);color:#fff}

@@ -10,7 +10,7 @@ test('a new folder is created at once as "New Folder", with no name prompt', () 
   const created = addFolder([], {id: 'f0000000-0000-4000-8000-000000000009'});
   assert.equal(created.tree[0].name, 'New Folder');
   assert.match(ui, /api\.ops\.addFolder\(model\.tree, \{parentId, name: 'New Folder', id: api\.newId\(\)\}\)/);
-  assert.match(ui, /if \(await save\(created\.tree, 'Folder created'\)\) startRename\(created\.id\);/);
+  assert.match(ui, /if \(await save\(created\.tree, 'Folder created', \(tree\) => api\.ops\.addFolder\(tree, folderSpec\)\?\.tree \|\| null\)\) startRename\(created\.id\);/);
   assert.doesNotMatch(ui, /openModal|prompt\(/);
 });
 

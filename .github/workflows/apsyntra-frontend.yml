@@ -23,6 +23,7 @@ on:
       - "scripts/cp-global-refresh-02c-browser.mjs"
       - "scripts/cp-global-refresh-02g-tool-traceability-browser.mjs"
       - "scripts/cp-global-refresh-02h-shell-browser.mjs"
+      - "scripts/cp-shell-content-persistence-browser.mjs"
       - "scripts/cp-global-refresh-02i-activity-browser.mjs"
       - "scripts/cp-global-refresh-02i-frt-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
@@ -239,6 +240,7 @@ on:
       - "scripts/cp-crm-profile-dropdown-browser.mjs"
       - "frontend/overview-experience.css"
       - "scripts/cp-shell-02-dashboard-splash-browser.mjs"
+      - "scripts/cp-shell-content-persistence-browser.mjs"
       - "frontend/apps/FundTracker/**"
       - "frontend/app.js"
       - "frontend/native-application-role-editor.js"
@@ -605,6 +607,7 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/cp-shell-02-dashboard-splash-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-shell-content-persistence-browser.mjs
 
       - name: Verify INTRACOM frontend workflow in desktop and mobile Chromium
         run: |

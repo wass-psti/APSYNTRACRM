@@ -5,12 +5,15 @@ on:
       - "supabase/migration-candidates/cp_tb_independent_native_02c_server_timer.sql"
       - "scripts/tests/talkbox-native-02c-pg.test.mjs"
       - "frontend/talkbox-native.js"
-      - "frontend/app.js"
       - "frontend/data.js"
       - "frontend/tests/talkbox-native-02c.test.mjs"
       - "frontend/tests/talkbox-native-02-backend.test.mjs"
       - "frontend/tests/board-cache-channel.test.mjs"
       - ".github/workflows/cp-tb-independent-native-02c.yml"
+      - "supabase/migration-candidates/cp_tb_independent_native_02_thread_and_media.sql"
+      - "scripts/tests/talkbox-native-02b-pg.test.mjs"
+      - "frontend/tests/talkbox-native-02.test.mjs"
+      - "supabase/migrations/*_toolbox_issues_*.sql"
   push:
     branches: [main]
     paths:
@@ -47,7 +50,9 @@ jobs:
         run: node --test frontend/tests/talkbox-native-02c.test.mjs frontend/tests/talkbox-native-02.test.mjs frontend/tests/board-cache-channel.test.mjs
       - name: Full frontend regression and production build
         run: |
-          npm test
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            npm test
+          fi
           npm run build
           node scripts/build-priority5-styles.mjs --check
 
