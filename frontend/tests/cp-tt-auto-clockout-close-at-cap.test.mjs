@@ -134,6 +134,9 @@ test("the staged real-worker acceptance replays the fix before its closure check
   const allowlist = harness.indexOf("20261227160000_cp_tt_auto_clockout_account_allowlist.sql");
   const closeAtCap = harness.indexOf("20261229190000_cp_tt_auto_clockout_close_at_cap.sql");
   assert.ok(allowlist > 0 && closeAtCap > allowlist);
+  const deferral = harness.indexOf("20261228011800_cp_tt_allowlisted_foreground_gps_clockout.sql");
+  assert.ok(deferral > allowlist && closeAtCap > deferral, "production order: account list, deferral, fix");
+  assert.match(harness, /CP_TT_FOREGROUND_GPS_DEFERRAL_REPRODUCED/);
   assert.match(harness, /CP_TT_AUTO_CLOCKOUT_CLOSE_AT_CAP_MIGRATION_PASS/);
   const workflow = readFileSync(
     new URL("../../.github/workflows/cp-tt-bootstrap-ot03.yml", import.meta.url),

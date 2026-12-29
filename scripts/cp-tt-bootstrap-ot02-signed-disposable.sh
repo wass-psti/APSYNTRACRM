@@ -187,7 +187,20 @@ echo CP_TT_AUTO_CLOCKOUT_ACCOUNT_ALLOWLIST_MIGRATION_PASS
 # CP-TT-AUTO-CLOCKOUT-CLOSE-AT-CAP-01: every employee is clocked out at the cap
 # again (no account list, no foreground-GPS deferral). The real-worker
 # integration test below then requires COMPLETED with the capped clock-out.
-# Applied twice: the second run must be a no-op.
+# First reproduce production: replay the foreground-GPS migration's worker patch
+# (its $worker$ block, verbatim) so the worker defers in PENDING_GPS. Its other
+# prerequisites are outside this harness. Then apply the fix twice: the second
+# run must be a no-op.
+python3 - "$ROOT/supabase/migrations/20261228011800_cp_tt_allowlisted_foreground_gps_clockout.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('DO $worker$')
+end=source.index('$worker$;',start+len('DO $worker$'))+len('$worker$;')
+print(source[start:end])
+PY
+test "$(docker exec "$DB" psql -X -qAt -U postgres -c "SELECT pg_catalog.strpos(pg_catalog.pg_get_functiondef('private.tt_process_auto_clockouts()'::regprocedure),'v_status:=''PENDING_GPS''')>0")" = t
+echo CP_TT_FOREGROUND_GPS_DEFERRAL_REPRODUCED
 for pass in 1 2; do
  docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
   -f /repo/supabase/migrations/20261229190000_cp_tt_auto_clockout_close_at_cap.sql
