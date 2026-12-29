@@ -98,7 +98,7 @@ import {WorkspaceInvitationManagementClient} from './workspace-invitation-manage
 import {WorkspaceInvitationAcceptanceClient,captureInvitationLink,renderInvitationAcceptance} from './workspace-invitation-acceptance.js';
 import {startInitialization,setInitializationPhase,finishInitialization} from './initialization-core.js';
 import {resolveApplicationLoadingState,isCurrentApplicationRouteRead} from './application-loading.js';
-import {updateExistingApplicationShell} from './application-shell-dom.js';
+import {updateExistingApplicationShell} from './application-shell-dom.js?v=cp-global-refresh-02h';
 import {preserveNavigation} from './navigation/navigation-state.js';
 import {reconcileRegistryPresentation} from './navigation/stable-registry-presentation.js';
 import {renderAuthMarkup} from './auth/markup.js';
@@ -111,7 +111,7 @@ import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-crm-role-config-consolidation-02a';
 import {sidebarPilotGroups,renderSidebarPilotGroup,sidebarGroupForApplication} from './app-sidebar-pilot.js?v=cp-platform-initial-render-01b-cp-ft-layout-ticketid-39-20261216';
 import {coordinatedApplication,applicationFirstRenderFrame,revealApplicationEntry,observeApplicationEntry,patchApplicationSections} from './application-first-render.js?v=cp-platform-initial-render-01b';
-import {createSidebarResize} from './sidebar-resize.js';
+import {createSidebarResize} from './sidebar-resize.js?v=cp-global-refresh-02h';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
@@ -198,7 +198,7 @@ import {createB2SignedQaFixture,inspectB2SignedQaFixture,renderB2SignedQaFixture
 import {runB4SignedRecoveryPreflight,renderB4SignedRecoveryPreflight,sanitizeB4SignedRecoveryReport} from './board/acceptance/col-delete-b4-signed-preflight.js';
 import {runPhaseBSignedDenial,renderPhaseBSignedDenial,sanitizePhaseBDenialReport} from './board/acceptance/col-delete-phase-b-signed-denial.js';
 import {updateTradeLinkFinancePreview} from './tradelink-finance.js';
-import {captureBoardGroupScroll,restoreBoardGroupScroll} from './board/scroll-state.js';
+import {captureBoardGroupScroll,restoreBoardGroupScroll} from './board/scroll-state.js?v=cp-global-refresh-02h';
 import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services/background-update.js';
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
@@ -323,7 +323,7 @@ import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFun
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
-import {renderTimeTrackerNative,refreshReferenceReportSearch,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-log-holiday-col-01-range-02-20261225-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b';
+import {renderTimeTrackerNative,refreshReferenceReportSearch,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-log-holiday-col-01-range-02-20261225-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-global-refresh-02h';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft,timeTrackerWorkNoteRule,isTimeTrackerFieldLocation,timeTrackerWorkNoteLabel} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
@@ -1424,9 +1424,10 @@ function syncSidebarLayout(){
  if(toggle){
   const mobile=window.matchMedia('(max-width:810px)').matches;
   const expanded=mobile?sidebarMobileOpen:!sidebarManualCollapsed;
-  toggle.setAttribute('aria-expanded',String(expanded));
-  toggle.setAttribute('aria-label',expanded?'Collapse navigation':'Expand navigation');
-  toggle.setAttribute('title',expanded?'Collapse navigation':'Expand navigation');
+  const label=expanded?'Collapse navigation':'Expand navigation';
+  if(toggle.getAttribute('aria-expanded')!==String(expanded))toggle.setAttribute('aria-expanded',String(expanded));
+  if(toggle.getAttribute('aria-label')!==label)toggle.setAttribute('aria-label',label);
+  if(toggle.getAttribute('title')!==label)toggle.setAttribute('title',label);
  }
  syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',
   expanded:!window.matchMedia('(max-width:820px)').matches&&!sidebarManualCollapsed});
@@ -1870,7 +1871,10 @@ function syncContentSelection(scope=root){
  const selectedNav=currentSidebarNavigation();
  const manage=scope.querySelector('.aps-sidebar [data-manage-workspace]');
  manage?.classList.toggle('active',selectedNav==='workspace');
- if(manage)selectedNav==='workspace'?manage.setAttribute('aria-current','page'):manage.removeAttribute('aria-current');
+ if(manage){
+  if(selectedNav==='workspace'){if(manage.getAttribute('aria-current')!=='page')manage.setAttribute('aria-current','page');}
+  else if(manage.hasAttribute('aria-current'))manage.removeAttribute('aria-current');
+ }
  for(const folderId of foldersForCurrent(currentContentTree().tree,contentCurrentKey(selectedNav))){
   const folder=scope.querySelector('.aps-sidebar .aps-content-folder[data-folder-id="'+CSS.escape(folderId)+'"]');
   const toggle=folder?.querySelector(':scope > .aps-content-row > .aps-content-folder-toggle');
@@ -2021,7 +2025,8 @@ function placeApplicationRoleTabs(main,nav,content){
  const inTopbar=!!trail&&window.matchMedia?.(APPLICATION_ROLE_TABS_TOPBAR_QUERY)?.matches!==false;
  if(inTopbar){if(nav.parentElement!==trail)trail.append(nav);}
  else if(nav.parentElement!==main||nav.nextElementSibling!==content)content.before(nav);
- nav.dataset.placement=inTopbar?'topbar':'content';
+ const placement=inTopbar?'topbar':'content';
+ if(nav.dataset.placement!==placement)nav.dataset.placement=placement;
 }
 // Only the active, signed application page may load or change its own assignments.
 let nativeRolePage=null;
@@ -2173,7 +2178,7 @@ function syncApplicationRoleTabs(shellElement){
   nativeRolePage?.dispose?.();nativeRolePage=null;
   nav?.remove();
   rolePanel?.remove();
-  content.hidden=false;
+  if(content.hidden)content.hidden=false;
   content.removeAttribute('role');
   content.removeAttribute('aria-label');
   content.removeAttribute('aria-labelledby');
@@ -2215,37 +2220,41 @@ function syncApplicationRoleTabs(shellElement){
  }
  placeApplicationRoleTabs(main,nav,content);
  const label=nativeRoleApplicationLabel(moduleId);
- if(!content.id||content.id.startsWith('application-role-application-'))
-  content.id='application-role-application-'+moduleId;
- content.setAttribute('role','tabpanel');
- content.setAttribute('aria-label',label+' application');
- content.tabIndex=0;
+ const contentId='application-role-application-'+moduleId;
+ if((!content.id||content.id.startsWith('application-role-application-'))&&content.id!==contentId)content.id=contentId;
+ const setAttr=(node,key,value)=>{if(node.getAttribute(key)!==value)node.setAttribute(key,value);};
+ setAttr(content,'role','tabpanel');
+ setAttr(content,'aria-label',label+' application');
+ if(content.tabIndex!==0)content.tabIndex=0;
  const active=state.applicationRoleTab==='roles'?'roles':'application';
- nav.replaceChildren();
  const tabDefinitions=[
   ['application','Application',content.id],
   ['roles','Role Configuration',rolePanel.id]
  ];
+ // Retain both tab buttons (and keyboard focus) during same-module refreshes.
+ if(nav.children.length!==2||tabDefinitions.some(([key])=>!nav.querySelector('[data-application-role-tab="'+key+'"]')))nav.replaceChildren();
  for(const [key,label,controls] of tabDefinitions){
-  const tab=document.createElement('button');
-  tab.type='button';
-  tab.className='application-role-tab'+(active===key?' is-active':'');
-  tab.id='application-role-tab-'+moduleId+'-'+key;
-  tab.dataset.applicationRoleTab=key;
-  tab.dataset.moduleId=moduleId;
-  tab.setAttribute('role','tab');
-  tab.setAttribute('aria-controls',controls);
-  tab.setAttribute('aria-selected',String(active===key));
-  tab.tabIndex=active===key?0:-1;
-  tab.textContent=label;
-  nav.append(tab);
+  let tab=nav.querySelector('[data-application-role-tab="'+key+'"]');
+  if(!tab){
+   tab=document.createElement('button');tab.type='button';
+   tab.id='application-role-tab-'+moduleId+'-'+key;
+   tab.dataset.applicationRoleTab=key;tab.dataset.moduleId=moduleId;
+   tab.setAttribute('role','tab');nav.append(tab);
+  }
+  const selected=active===key;
+  const css='application-role-tab'+(selected?' is-active':'');
+  if(tab.className!==css)tab.className=css;
+  setAttr(tab,'aria-controls',controls);
+  setAttr(tab,'aria-selected',String(selected));
+  if(tab.tabIndex!==(selected?0:-1))tab.tabIndex=selected?0:-1;
+  if(tab.textContent!==label)tab.textContent=label;
  }
- content.setAttribute('aria-labelledby','application-role-tab-'+moduleId+'-application');
- rolePanel.setAttribute('aria-labelledby','application-role-tab-'+moduleId+'-roles');
- content.hidden=active!=='application';
- rolePanel.hidden=active!=='roles';
- main.dataset.applicationRoleModule=moduleId;
- main.dataset.applicationRoleTab=active;
+ setAttr(content,'aria-labelledby','application-role-tab-'+moduleId+'-application');
+ setAttr(rolePanel,'aria-labelledby','application-role-tab-'+moduleId+'-roles');
+ if(content.hidden!==(active!=='application'))content.hidden=active!=='application';
+ if(rolePanel.hidden!==(active!=='roles'))rolePanel.hidden=active!=='roles';
+ if(main.dataset.applicationRoleModule!==moduleId)main.dataset.applicationRoleModule=moduleId;
+ if(main.dataset.applicationRoleTab!==active)main.dataset.applicationRoleTab=active;
  syncNativeRoleConfigurationPage(rolePanel,moduleId,active);
 }
 // The React scene is optional: never delay or replace the signed dashboard.
@@ -2379,6 +2388,7 @@ function shell(body){
    selectedNavigation:currentSidebarNavigation(),
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
+   avatarInitials:initials(name()),
    body:shellBody,
    preserveContent:unchangedBackground||stableRegistry||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads||preserveFuelTrackReact||preserveTradeLinkReact||preserveFuelTrans
   });
@@ -2489,9 +2499,9 @@ function shell(body){
   // Patch the open menu in place after existing signed context reconciliation.
   const label=shellElement.querySelector('[data-account-department-label]');
   if(label){
-   label.textContent=department;
+   if(label.textContent!==department)label.textContent=department;
    const row=label.closest('[data-account-department-row]');
-   row.hidden=!department;row.classList.toggle('aps-account-workspace',!!department);
+   if(row.hidden!==!department)row.hidden=!department;row.classList.toggle('aps-account-workspace',!!department);
   }
  }
  syncSidebarLayout();
@@ -5674,14 +5684,16 @@ function updatePlatformSyncIndicator(status){
  if(!element||!status)return;
  const labels={connecting:'Connecting',synchronized:status.transport==='realtime'?'Live synced':'Checked',
   synchronizing:'Syncing',reconnecting:'Reconnecting',offline:'Offline',error:'Sync issue'};
- element.dataset.syncState=status.phase;
- element.querySelector('.aps-sync-caption').textContent=labels[status.phase]||'Checking';
+ if(element.dataset.syncState!==status.phase)element.dataset.syncState=status.phase;
+ const caption=element.querySelector('.aps-sync-caption');
+ const nextCaption=labels[status.phase]||'Checking';
+ if(caption.textContent!==nextCaption)caption.textContent=nextCaption;
  const time=status.lastSyncAt?new Intl.DateTimeFormat('en-PH',{
   hour:'numeric',minute:'2-digit',second:'2-digit',timeZone:'Asia/Manila'
  }).format(status.lastSyncAt):'Not yet verified';
  const label=labels[status.phase]+' · '+(status.detail||'')+' · Last authoritative check: '+time;
- element.setAttribute('aria-label',label);
- element.title=label;
+ if(element.getAttribute('aria-label')!==label)element.setAttribute('aria-label',label);
+ if(element.title!==label)element.title=label;
 }
 /** Protect active forms, selections, modals and local unsaved edits from background
  * DOM replacement; the controller will reconcile again on the next poll/focus.

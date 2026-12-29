@@ -191,6 +191,7 @@ test('application role settings mount and resync without an out-of-scope grid re
       for (const child of [...this.children]) child.remove();
       this.append(...nodes);
     }
+    getAttribute(key) { return this.attrs[key] ?? null; }
     setAttribute(key, value) { this.attrs[key] = value; }
     removeAttribute(key) { delete this.attrs[key]; }
     addEventListener() {}
@@ -240,6 +241,11 @@ test('application role settings mount and resync without an out-of-scope grid re
   const grid = () => main.querySelector('.application-role-settings-grid');
   const access = () => main.querySelector('[data-application-access-section]');
   sync(shell);
+  const applicationTab=main.querySelector('[data-application-role-tab="application"]');
+  const rolesTab=main.querySelector('[data-application-role-tab="roles"]');
+  sync(shell);
+  assert.equal(main.querySelector('[data-application-role-tab="application"]'),applicationTab);
+  assert.equal(main.querySelector('[data-application-role-tab="roles"]'),rolesTab);
   assert.equal(grid().children.length, 0);
   assert.equal(access(), null);
   state.applicationRoleTab = 'roles';

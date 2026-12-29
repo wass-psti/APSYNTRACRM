@@ -43,18 +43,19 @@ export function createSidebarResize(host){
   }catch{/* This session still supports resizing without storage access. */}
  }
  function paint(){
-  if(!active()){handle.hidden=true;return;}
+  if(!active()){if(!handle.hidden)handle.hidden=true;return;}
   const custom=drag?.value??desired;
   const next=custom===null?null:clamp(custom);
-  if(next!==null)shell.dataset.sidebarWidthCustom=String(next);
+  if(next!==null){if(shell.dataset.sidebarWidthCustom!==String(next))shell.dataset.sidebarWidthCustom=String(next);}
   else delete shell.dataset.sidebarWidthCustom;
   const boundary=rail.getBoundingClientRect();
   const {min,max}=sidebarWidthBounds(shell.clientWidth);
-  handle.setAttribute('aria-valuemin',String(Math.min(min,Math.round(boundary.width))));
-  handle.setAttribute('aria-valuemax',String(Math.max(max,Math.round(boundary.width))));
-  handle.setAttribute('aria-valuenow',String(Math.round(boundary.width)));
-  handle.setAttribute('aria-valuetext',Math.round(boundary.width)+' pixels');
-  handle.hidden=false;
+  const set=(key,value)=>{if(handle.getAttribute(key)!==value)handle.setAttribute(key,value);};
+  set('aria-valuemin',String(Math.min(min,Math.round(boundary.width))));
+  set('aria-valuemax',String(Math.max(max,Math.round(boundary.width))));
+  set('aria-valuenow',String(Math.round(boundary.width)));
+  set('aria-valuetext',Math.round(boundary.width)+' pixels');
+  if(handle.hidden)handle.hidden=false;
  }
  function end(commit){
   if(!drag)return;

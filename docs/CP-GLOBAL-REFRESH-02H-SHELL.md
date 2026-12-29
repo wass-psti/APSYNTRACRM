@@ -1,0 +1,11 @@
+# CP-GLOBAL-REFRESH-02H — shared shell reconciliation
+
+Baseline: `082605fe0cb05ac5369a402e480fc2cbb9b61546`.
+
+The same-scope shell retained native hosts but reinstalled a hydrated profile image, rewrote navigation ARIA/scroll state, rebuilt role tabs, repainted sidebar sizing and wrote repeated sync status values. These changes only reconcile presentation. Existing signed scope checks, background timers, refresh sources, native role page authorization and record APIs remain unchanged.
+
+The mounted Chromium fixture uses the actual shell helper, extracted application presentation functions, actual avatar hydration/resize/board-scroll/TimeTracker sidebar helpers and a disposable signed-contract avatar response. It is not an authenticated production session. Four cases (1440/390px, light/dark browser color schemes) each perform 20 refreshes during draft input. Baseline recorded 620/620/560/560 mutations, 20+20 redundant scroll writes per layout and 21 avatar URL resolutions. Candidate recorded zero mutations, scroll writes or additional network requests, one initial avatar resolution, retained avatar/role-tab/draft identities, focus and scroll, and p95 input-to-two-animation-frame delay less than 50ms. Baseline input latency already satisfied this gate; do not claim latency improvement from this fixture. Updated avatar path/initials, role tab, breadcrumb and selected navigation applied correctly, with photo removal and unchanged fallback verified. Existing sidebar and signed release checks remain intact.
+
+Further independent, extracted-function audit (synthetic immutable signed responses; not live latency or mutation counts): 20 TradeLink Activity refreshes call foreground render 40 times; FuelTrack Activity 40 times plus 20 context and 20 audit reads; Fund Tracker registry 40 background render calls, 20 snapshot loads and 20 attachment hydration calls. These are separate candidate paths, not changed by this milestone. Profile them on mounted native surfaces before proposing a quiet read contract. Existing dedicated quiet paths remain in place.
+
+Run `CHROME_BIN=<installed chromium> node scripts/cp-global-refresh-02h-shell-browser.mjs` and the established frontend validation. All 11 hosted production tests and exact deployed artifacts remain required.

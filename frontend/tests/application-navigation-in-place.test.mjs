@@ -100,7 +100,7 @@ test('app shell delegates same-scope DOM reconciliation to the tested helper',()
  const end = app.indexOf('function animateTabContent(',start);
  const shell = app.slice(start,end);
  assert.ok(start>=0&&end>start);
- assert.match(app,/import \{updateExistingApplicationShell\} from '\.\/application-shell-dom\.js';/);
+ assert.match(app,/import \{updateExistingApplicationShell\} from '\.\/application-shell-dom\.js\?v=cp-global-refresh-02h';/);
  assert.match(shell,/const reusable=existing&&shellIdentity===identity/);
  assert.match(shell,/updateExistingApplicationShell\(\{/);
  assert.match(shell,/renderedSidebarSignature:shellSidebarSignature/);

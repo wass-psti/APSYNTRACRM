@@ -15,6 +15,6 @@ export function restoreBoardGroupScroll(container,positions){
  if(!container||!positions?.size)return;
  for(const scroller of container.querySelectorAll('.board-group-scroll')){
   const id=scroller.querySelector('table[data-group-id]')?.dataset.groupId;
-  if(id&&positions.has(id))scroller.scrollLeft=positions.get(id);
+  if(id&&positions.has(id)&&scroller.scrollLeft!==positions.get(id))scroller.scrollLeft=positions.get(id);
  }
 }
