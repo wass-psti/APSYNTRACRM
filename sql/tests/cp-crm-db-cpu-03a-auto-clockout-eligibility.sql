@@ -134,7 +134,7 @@ BEGIN
 END;
 $baseline$;
 
-\ir ../../supabase/migrations/20261229160000_cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check.sql
+\ir ../../supabase/migrations/20261229080205_cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check.sql
 
 DO $metadata$
 DECLARE
