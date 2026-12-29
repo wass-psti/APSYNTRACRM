@@ -20,7 +20,7 @@ function instrument(s){
  const render='function render(){';
  const preferences='async function readBoardGroupPreferences(snapshot){';
  assert.ok(s.includes(render)&&s.includes(preferences));
- return s.replace(render,render+"if(state.view==='board'&&!state.loading&&state.board?.items?.length===138)globalThis.__mounts++;return renderFixture();}\nfunction renderFixture(){")
+ return s.replace(render,render+"if(state.view==='board'&&!state.loading&&state.board?.items?.length===138){globalThis.__mounts++;globalThis.__themeAtMount=[...document.head.querySelectorAll('link[data-aps-board-team-theme],link[data-aps-board-essentials]')].filter(link=>!!link.sheet).length;}return renderFixture();}\nfunction renderFixture(){")
   .replace(preferences,preferences+"try{return await readPreferencesFixture(snapshot)}finally{globalThis.__preferencesDone++}}\nasync function readPreferencesFixture(snapshot){");
 }
 const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'};
@@ -28,13 +28,17 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{e
 try{
  for(const width of [1440,390]){
  const context=await browser.newContext({viewport:{width,height:860},serviceWorkers:'block'});
- await context.addInitScript(({actor,email})=>{globalThis.__mounts=0;globalThis.__preferencesDone=0;localStorage.setItem('apsyntra.crm.auth.v1',JSON.stringify({access_token:'disposable-signed-access',refresh_token:'disposable-signed-refresh',expires_at:Math.floor(Date.now()/1e3)+3600,user:{id:actor,email}}));},{actor,email});
+ await context.addInitScript(({actor,email})=>{globalThis.__mounts=0;globalThis.__preferencesDone=0;globalThis.__themeAtMount=0;localStorage.setItem('apsyntra.crm.auth.v1',JSON.stringify({access_token:'disposable-signed-access',refresh_token:'disposable-signed-refresh',expires_at:Math.floor(Date.now()/1e3)+3600,user:{id:actor,email}}));},{actor,email});
  const calls=[],errors=[];let loaded=false;
  await context.route('**/*',async route=>{
   const req=route.request(), u=new URL(req.url());
   if(u.origin===origin){
    const path=resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!path.startsWith(root+sep))return route.abort();
    try{const bytes=await readFile(path);
+    // Delay Board-only styles independently of signed reads to exercise the
+    // bounded readiness gate, rather than relying on cached network timing.
+    if(/\/(monday-board|essential-columns|essential-monday)\.css$/.test(path))
+     await new Promise(r=>setTimeout(r,120));
     return route.fulfill({status:200,contentType:mime[extname(path)]||'application/octet-stream',body:path.endsWith('/frontend/app.js')?instrument(source):bytes});
    }catch{return route.fulfill({status:404,body:'Local fixture asset unavailable'});}
   }
@@ -68,12 +72,13 @@ try{
  await page.evaluate(b=>{window.__mounts=0;window.__preferencesDone=0;location.hash='#/boards/'+b;},boardId);
  await page.waitForFunction(()=>window.__preferencesDone>0&&document.querySelector('[data-board-horizontal-rail-slot].is-scrollable'),null,{timeout:25000});
  const actual=await page.evaluate(()=>({
-  mounts:window.__mounts,rows:document.querySelectorAll('table.board-table-custom tbody tr[aria-rowindex]').length,
+  mounts:window.__mounts,themeAtMount:window.__themeAtMount,rows:document.querySelectorAll('table.board-table-custom tbody tr[aria-rowindex]').length,
   rail:document.querySelector('[data-board-horizontal-rail]')?.scrollWidth-document.querySelector('[data-board-horizontal-rail]')?.clientWidth,
   widest:Math.max(...[...document.querySelectorAll('.board-group-scroll')].map(e=>e.scrollWidth-e.clientWidth)),
   narrow:document.querySelector('table.board-table-custom')?.hasAttribute('data-mb-narrow-scroll')
  }));
  assert.equal(actual.mounts,1,'Matching signed group defaults must not remount the populated Board');
+ assert.equal(actual.themeAtMount,3,'All Board-only styles must be ready at the first populated render');
  assert.equal(actual.rows,56);
  assert.ok(Math.abs(actual.rail-actual.widest)<=1,'Rail must still cover the widest table');
  assert.equal(actual.narrow,width===390);
@@ -83,6 +88,9 @@ try{
  assert.deepEqual(errors,[]);
  await page.locator('[data-board-horizontal-rail]').evaluate(el=>el.scrollLeft=el.scrollWidth-el.clientWidth);
  await page.waitForFunction(()=>[...document.querySelectorAll('.board-group-scroll')].every(e=>e.scrollLeft>=Math.max(0,e.scrollWidth-e.clientWidth)-1));
+ await page.evaluate(()=>location.hash='#/overview');
+ await page.waitForFunction(()=>!document.head.querySelector('link[data-aps-board-team-theme],link[data-aps-board-essentials]'));
+ assert.equal(await page.locator('link[data-aps-board-team-theme],link[data-aps-board-essentials]').count(),0);
  console.log('BOARD_TEAM_LAYOUT_MOUNT_PASS '+JSON.stringify({width,...actual,reads:reads.length}));
  }catch(e){console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25).map(x=>x.rpc)),errors);throw e}finally{await context.close();}
  }
