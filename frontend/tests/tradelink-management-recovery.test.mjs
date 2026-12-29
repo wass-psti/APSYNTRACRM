@@ -96,20 +96,25 @@ test('initial permission fan-out preserves the four signed result slots for nati
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const run=new AsyncFunction('nativeModuleId','nativeContext','db','boardId','tab',
   'readVisibleBoardSnapshot','readTradeLinkManagementAccess','boardStructureClient','viewRead',
-  'seq','routeSerial','boardPreferences','state','ApiError',
-  snippet+'return {detail,edit,manage,boardUi};');
+  'seq','routeSerial','boardPreferences','state','ApiError','usesTeamBoardDesign','prepareTeamBoardTheme','boardThemeReady',
+  snippet+'return {detail,edit,manage,boardUi,boardThemeReady};');
  const detail={board:{id:'board'}};
  for(const native of [true,false]){
   for(const permitted of [true,false]){
    const nativeContext={detail};
    const ui={layout:'table'};
-   const calls=[];
+   const calls=[],themeCalls=[];
+   const ready=Promise.resolve(true);
+   const board={id:'board'};
    const result=await run(native?'tradelink':null,native?nativeContext:null,
     {allowed:async(id,kind)=>{calls.push(kind);return kind==='edit'?!permitted:permitted;}},
     'board','items',async()=>detail,async()=>{calls.push('manage');return permitted;},
-    {read:async()=>ui},Promise.resolve(true),1,1,{hydrate:async()=>true},{context:{}},Error);
-   assert.deepEqual(result,{detail,edit:!permitted,manage:permitted,boardUi:native?null:ui});
+    {read:async()=>ui},Promise.resolve(true),1,1,{hydrate:async()=>true},{context:{},boards:[board]},Error,
+    (candidate,tab)=>candidate===board&&tab==='items',()=>{themeCalls.push('prepare');return ready;},null);
+   assert.deepEqual(result,{detail,edit:!permitted,manage:permitted,boardUi:native?null:ui,
+    boardThemeReady:native?null:ready});
    assert.deepEqual(calls,['edit','manage']);
+   assert.deepEqual(themeCalls,native?[]:['prepare']);
   }
  }
 });
