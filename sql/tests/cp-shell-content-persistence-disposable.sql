@@ -91,16 +91,16 @@ DO $fixture$ DECLARE
  r jsonb;
  ws uuid:='11111111-1111-4111-8111-111111111111';
  original_tree jsonb:='[{"k":"folder","id":"f0000000-0000-4000-8000-000000000001","name":"Operations","color":null,"children":[{"k":"folder","id":"f0000000-0000-4000-8000-000000000002","name":"Projects","color":null,"children":[]}]}]'::jsonb;
- saved_at timestamptz;
+ saved_at text;
 BEGIN
  r:=public.apsyntra_content_tree_set(ws,original_tree,0);
  ASSERT (r->>'revision')::bigint=1;
- SELECT updated_at INTO saved_at FROM private.apsyntra_workspace_content_tree WHERE workspace_id=ws;
+ saved_at:=r->>'updatedAt';
 
  -- A stale identical replay is idempotent: no conflict, revision bump or timestamp write.
  r:=public.apsyntra_content_tree_set(ws,original_tree,0);
  ASSERT (r->>'revision')::bigint=1;
- ASSERT (SELECT updated_at=saved_at FROM private.apsyntra_workspace_content_tree WHERE workspace_id=ws);
+ ASSERT r->>'updatedAt'=saved_at;
 
  -- A stale but different tree remains a genuine conflict.
  BEGIN
