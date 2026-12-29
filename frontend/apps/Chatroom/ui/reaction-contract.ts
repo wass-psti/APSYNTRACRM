@@ -46,3 +46,30 @@ export function ownReaction(state: ReactionState, userId: string) {
     state.entries.find((entry) => entry.userId === userId)?.reaction ?? null
   );
 }
+
+export interface PendingOwnReaction {
+  userId: string;
+  expected: ReactionKind | null;
+  desired: ReactionKind | null;
+}
+export function pendingReactionEntries(
+  state: ReactionState,
+  userId: string,
+  pending: PendingOwnReaction | null,
+): ReactionState["entries"] {
+  if (
+    !pending ||
+    pending.userId !== userId ||
+    ownReaction(state, userId) !== pending.expected ||
+    pending.expected === pending.desired
+  )
+    return state.entries;
+  if (!pending.desired)
+    return state.entries.filter((entry) => entry.userId !== userId);
+  const desired = pending.desired;
+  if (pending.expected)
+    return state.entries.map((entry) =>
+      entry.userId === userId ? { ...entry, reaction: desired } : entry,
+    );
+  return [...state.entries, { userId, name: "You", reaction: desired }];
+}

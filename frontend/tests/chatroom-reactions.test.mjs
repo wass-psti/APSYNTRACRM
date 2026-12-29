@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   parseReactionState,
   ownReaction,
+  pendingReactionEntries,
 } from "../apps/Chatroom/ui/reaction-contract.ts";
 import {
   applyReactionUpdates,
@@ -110,4 +111,38 @@ test("reaction deltas preserve unrelated object identity and never resurrect del
     preserveNewerReactions(next[0], deleted[0]).reactionState.entries,
     [],
   );
+});
+
+test("pending own feedback preserves signed state, version, and peer order", () => {
+  const peer = { userId: other, name: "Peer", reaction: "like" };
+  const base = { version: 5, entries: [peer, entry] };
+  assert.deepEqual(
+    pendingReactionEntries(base, u, {
+      userId: u,
+      expected: "love",
+      desired: "wow",
+    }),
+    [peer, { ...entry, reaction: "wow" }],
+  );
+  assert.deepEqual(
+    pendingReactionEntries(base, u, {
+      userId: u,
+      expected: "love",
+      desired: null,
+    }),
+    [peer],
+  );
+  assert.deepEqual(base, { version: 5, entries: [peer, entry] });
+});
+test("pending overlay cannot hide conflicting authoritative actor or cross-account state", () => {
+  const intent = { userId: u, expected: null, desired: "love" };
+  assert.equal(pendingReactionEntries(state, u, intent), state.entries);
+  assert.equal(
+    pendingReactionEntries({ version: 0, entries: [] }, other, intent).length,
+    0,
+  );
+  const base = { version: 0, entries: [] };
+  assert.deepEqual(pendingReactionEntries(base, u, intent), [
+    { userId: u, name: "You", reaction: "love" },
+  ]);
 });

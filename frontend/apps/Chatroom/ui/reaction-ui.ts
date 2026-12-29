@@ -2,6 +2,8 @@ import { createElement as h, useEffect, useRef, useState } from "react";
 import { SmilePlus, Plus, Minus } from "lucide-react";
 import {
   ownReaction,
+  pendingReactionEntries,
+  type PendingOwnReaction,
   REACTIONS,
   type ReactionKind,
   type ReactionState,
@@ -33,10 +35,26 @@ export function ReactionControls({
     : REACTIONS.slice(0, 6);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const busyRef = useRef(false);
+  const [pending, setPending] = useState<PendingOwnReaction | null>(null);
+  const [failed, setFailed] = useState<PendingOwnReaction | null>(null);
+  const operation = useRef<symbol | null>(null);
+  useEffect(() => {
+    operation.current = null;
+    setPending(null);
+    setFailed(null);
+    setBusy(false);
+    setError("");
+    return () => {
+      operation.current = null;
+    };
+  }, [userId]);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const own = ownReaction(state, userId);
+  const entries = pendingReactionEntries(state, userId, pending);
+  const displayedOwn =
+    entries.find((entry) => entry.userId === userId)?.reaction ?? null;
+  const isPending = pending?.userId === userId;
   useEffect(() => {
     if (!panel) return;
     const outside = (event: PointerEvent) => {
@@ -87,20 +105,36 @@ export function ReactionControls({
         bubble.removeEventListener(event, cancel);
     };
   }, []);
-  async function choose(kind: ReactionKind) {
-    if (busyRef.current) return;
+  async function saveIntent(desired: ReactionKind | null) {
+    if (operation.current) return;
     setError("");
-    busyRef.current = true;
+    setFailed(null);
+    if (desired === own) {
+      setPanel(null);
+      return;
+    }
+    const token = Symbol();
+    const intent = { userId, desired, expected: own };
+    operation.current = token;
+    setPending(intent);
     setBusy(true);
     try {
-      await onChange(own === kind ? null : kind, own);
-      setPanel(null);
+      await onChange(desired, own);
+      if (operation.current === token) setPanel(null);
     } catch (err) {
+      if (operation.current !== token) return;
       setError(err instanceof Error ? err.message : "Unable to save reaction.");
+      setFailed(intent);
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      if (operation.current === token) {
+        operation.current = null;
+        setPending(null);
+        setBusy(false);
+      }
     }
+  }
+  function choose(kind: ReactionKind) {
+    return saveIntent(own === kind ? null : kind);
   }
   return h(
     "div",
@@ -123,7 +157,10 @@ export function ReactionControls({
         {
           ref: trigger,
           type: "button",
-          className: "chatroom-reaction-trigger",
+          className:
+            "chatroom-reaction-trigger" +
+            (isPending ? " is-pending-reaction" : ""),
+          "aria-busy": isPending,
           "aria-label": "React to message",
           "aria-expanded": panel === "picker",
           title: "React to message",
@@ -131,24 +168,25 @@ export function ReactionControls({
         },
         h(SmilePlus, { size: 16, "aria-hidden": true }),
       ),
-      state.entries.length
+      entries.length
         ? h(
             "button",
             {
               type: "button",
               className:
-                "chatroom-reaction-badge" + (own ? " is-own-reaction" : ""),
-              "aria-label":
-                "View " + state.entries.length + " message reactions",
+                "chatroom-reaction-badge" +
+                (displayedOwn ? " is-own-reaction" : "") +
+                (isPending ? " is-pending-reaction" : ""),
+              "aria-label": "View " + entries.length + " message reactions",
               "aria-expanded": panel === "people",
               onClick: () => setPanel(panel === "people" ? null : "people"),
             },
             ...REACTIONS.filter(({ kind }) =>
-              state.entries.some((entry) => entry.reaction === kind),
+              entries.some((entry) => entry.reaction === kind),
             ).map(({ kind, emoji }) =>
               h("span", { key: kind, "aria-hidden": true }, emoji),
             ),
-            h("span", null, state.entries.length),
+            h("span", null, entries.length),
           )
         : null,
     ),
@@ -168,7 +206,7 @@ export function ReactionControls({
                 key: kind,
                 disabled: busy,
                 "aria-label": label,
-                "aria-pressed": own === kind,
+                "aria-pressed": displayedOwn === kind,
                 title: own === kind ? "Remove " + label : label,
                 onClick: () => void choose(kind),
               },
@@ -197,7 +235,7 @@ export function ReactionControls({
             role: "group",
             "aria-label": "People who reacted",
           },
-          ...state.entries.map((entry) =>
+          ...entries.map((entry) =>
             h(
               "div",
               { key: entry.userId },
@@ -211,11 +249,30 @@ export function ReactionControls({
           ),
         )
       : null,
+    isPending
+      ? h(
+          "span",
+          { role: "status", className: "chatroom-reaction-pending" },
+          pending.desired === null ? "Removing reaction…" : "Saving reaction…",
+        )
+      : null,
     error
       ? h(
           "span",
           { role: "alert", className: "chatroom-reaction-error" },
           error,
+          failed?.userId === userId
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  disabled: busy,
+                  className: "chatroom-reaction-retry",
+                  onClick: () => void saveIntent(failed.desired),
+                },
+                "Retry",
+              )
+            : null,
         )
       : null,
   );
