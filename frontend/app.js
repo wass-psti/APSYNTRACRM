@@ -145,13 +145,13 @@ import {boardGroupArchiveSuffix,boardGroupCountLabel} from './board/presentation
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
 import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView,renderFuelTrackV3Application} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223-cp-global-refresh-02i';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot,mergeFuelTrackSharedSummary,projectFuelTrackLightFuels} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
 import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTrackAnalyticsRange,normalizeFuelTrackAnalyticsMetric} from './fueltrack-v3-analytics.js?v=cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
-import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
+import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv,fuelTrackActivityTimeSignature} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223-cp-global-refresh-02i';
 import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from './fueltrack-v3-native.js?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-monday-parity-02-20261223';
 import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-ft-ops-01a-m2-idempotency-01-20261210';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js?v=cp-ft-vis-04-2-5-1-20261219';
@@ -5827,7 +5827,9 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  }
  // Fund Tracker refreshes only signed app data, never a board snapshot/catalog.
  if(view==='fund-tracker'){
-  state.context=mergeProfileAvatarContext(state.context,current);state.user=auth.session?.user;
+  const nextContext=mergeProfileAvatarContext(state.context,current);
+  const shellChanged=JSON.stringify(nextContext)!==JSON.stringify(state.context);
+  state.context=nextContext;state.user=auth.session?.user;
   if(reason==='broadcast')return true;
   try{
    const scope=await readFundTrackerRouteContext({auth,api:db,currentContext:()=>state.context});
@@ -5842,6 +5844,12 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    render();return false;
   }
   if(platformSyncEditInProgress())return false;
+  if(state.frtFinanceView==='tracker'&&!state.frtArchivedView&&
+     !parseFundTrackerApplicationRoute(location.hash)?.record&&!state.frtFinanceDetailId&&!state.frtFinanceDetailBusy&&
+     state.frtFinance?.status==='PASS'&&!state.frtFinanceBusy&&
+     state.frtFinanceScopeKey===userId+'|'+workspaceId&&
+     state.frtFinance.companyCode===state.frtRouteCompanyCode)
+   return refreshFundTrackerRegistryQuiet(serial,{shellChanged});
   state.error=null;
   await loadFRTFinance(state.frtRouteCompanyCode,serial,state.frtSearchQuery,{background:true});
   return isCurrent();
@@ -5865,6 +5873,12 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  // Authorization reads must occur even while an unsaved editor is open.
  if(platformSyncEditInProgress())return false;
  const roleChanged=current.profile?.platform_role!==state.context.profile?.platform_role;
+ const activityRouteAtRead=view==='board'&&((tab==='fueltrack'&&boardId===FUELTRACK_V3_ID&&state.fuelTrackSection==='activity')||
+  (tab==='tradelink'&&boardId===TRADELINK_BOARD_ID&&state.tradeLinkSection==='activity'));
+ const activityShellMetadata=()=>JSON.stringify([name(),workspaceName(),state.context?.profile?.email,state.context?.profile?.avatar_path,
+  state.context?.profile?.platform_role,state.context?.auxiliary_application_access,state.adminVerified,state.roleVerified,
+  state.crmRoleSnapshot?.effectiveRole,state.workspaceRelationSnapshot?.relation]);
+ const activityShellBefore=activityRouteAtRead?activityShellMetadata():null;
  // Native application refresh is resolved through its module-scoped canonical
  // context. A generic board catalog refresh must never evict an application
  // route whose signed module assignment is already valid.
@@ -5958,6 +5972,9 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    state.boards=nextBoards;
   }
   const changed=JSON.stringify(state.board)!==JSON.stringify(detail);
+  const quietActivity=activityRouteAtRead&&((tab==='fueltrack'&&state.fuelTrackSection==='activity')||
+   (tab==='tradelink'&&state.tradeLinkSection==='activity'));
+  const activityBefore=quietActivity?boardActivityPresentation(tab):null;
   const presentationBefore=JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance,timeTrackerBackgroundSnapshotSignature(state.ttAttendance)]);
   state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
    if(nativeModuleId==='tradelink')state.tradeLinkModuleRole=resolvedNative?.role||'';
@@ -6021,16 +6038,22 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   // Module-owned records are not all part of the board snapshot. Refresh their
   // signed projections explicitly so a cross-window board hint cannot leave
   // FuelTrack or TradeLink showing an old list/activity/detail revision.
+  let activityBackendDenial=null;
   if(tab==='fueltrack'&&boardId===FUELTRACK_V3_ID){
-   if(!state.fuelTrackBackendBusy)await loadFuelTrackBackend(serial,{background:true});
-   if(!isCurrent()||platformSyncEditInProgress())return false;
-   if(state.fuelTrackSection==='activity'&&!state.fuelTrackActivityBusy)
-    await loadFuelTrackActivity(serial);
+   const pendingAtRead=quietActivity?pendingNativeSearchSelection:null;
+   if(!state.fuelTrackBackendBusy)activityBackendDenial=await loadFuelTrackBackend(serial,{background:true,deferPresentation:quietActivity});
+   if(!isCurrent())return false;
+   if(!quietActivity&&platformSyncEditInProgress())return false;
+   if(!quietActivity&&state.fuelTrackSection==='activity'&&!state.fuelTrackActivityBusy)await loadFuelTrackActivity(serial);
+   if(quietActivity&&state.fuelTrackSection!=='activity'){
+    if(pendingAtRead&&pendingNativeSearchSelection===null&&!platformSyncEditInProgress())renderBackground();
+    return true;
+   }
   }
   if(tab==='tradelink'&&boardId===TRADELINK_BOARD_ID){
-   if(state.tradeLinkSection==='activity'&&!state.tradeLinkActivityBusy)
-    await loadTradeLinkActivity(serial);
-   else if(state.tradeLinkSection==='analytics'&&!state.tradeLinkAnalyticsBusy&&
+   if(quietActivity&&state.tradeLinkSection!=='activity')return false;
+   if(!quietActivity&&state.tradeLinkSection==='activity'&&!state.tradeLinkActivityBusy)await loadTradeLinkActivity(serial);
+   else if(!quietActivity&&state.tradeLinkSection==='analytics'&&!state.tradeLinkAnalyticsBusy&&
       !state.tradeLinkAnalytics&&!state.tradeLinkAnalyticsError)
     await loadTradeLinkAnalytics(serial);
    else if(['drafts','documents'].includes(state.tradeLinkSection)&&
@@ -6063,6 +6086,20 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
      }
     }
    }
+  }
+  if(quietActivity){
+   const outcome=await refreshBoardActivityQuietly({tab,resolvedNative,isCurrent,backendDenial:activityBackendDenial});
+   if(!outcome||!isCurrent())return false;
+   if(!outcome.denied&&platformSyncEditInProgress())return false;
+   const metadataChanged=presentationBefore!==JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance,timeTrackerBackgroundSnapshotSignature(state.ttAttendance)]);
+   const time=tab==='fueltrack'?fuelTrackActivityTimeSignature(state.fuelTrackActivity):null;
+   const timeChanged=time!==null&&time!==fuelTrackActivityPresentationTime;
+   if(changed||changedBoards||roleChanged||roleRecheck||metadataChanged||outcome.changed||
+      activityBefore!==boardActivityPresentation(tab)||activityShellBefore!==activityShellMetadata()||timeChanged){
+    if(time!==null)fuelTrackActivityPresentationTime=time;
+    renderBackground();
+   }
+   return true;
   }
   if(!isCurrent()||platformSyncEditInProgress())return false;
   if(tab==='sourcing')mountSourcingOperationalReads(true,!changed);
@@ -8738,7 +8775,7 @@ async function mutateFuelTrackBackend(operation,requestId,{reason=null,amount=nu
  }
 }
 
-async function loadFuelTrackBackend(seq=routeSerial,{background=false}={}){
+async function loadFuelTrackBackend(seq=routeSerial,{background=false,deferPresentation=false}={}){
  const userId=state.context?.user_id,ws=state.context?.workspace_id;
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===userId&&
   state.context?.user_id===userId&&state.context?.workspace_id===ws&&
@@ -8747,6 +8784,7 @@ async function loadFuelTrackBackend(seq=routeSerial,{background=false}={}){
   state.board?.board?.workspace_id===ws;
  if(!same())return;
  if(!background)state.fuelTrackBackend=null;
+ const priorError=state.fuelTrackBackendError;
  state.fuelTrackBackendError='';
  state.fuelTrackBackendBusy=true;if(!background)render();
  try{
@@ -8796,12 +8834,71 @@ async function loadFuelTrackBackend(seq=routeSerial,{background=false}={}){
   }
  }catch(err){
   if(same()){
+   if(deferPresentation){
+    const denied=[401,403,404].includes(Number(err?.status))||err?.code==='42501';
+    if(!denied){state.fuelTrackBackendError=priorError;throw err;}
+    state.fuelTrackBackend=null;state.fuelTrackBackendError=errorMessage(err);
+    return {denied:true,error:state.fuelTrackBackendError};
+   }
    if(!background||[401,403,404].includes(Number(err?.status)))state.fuelTrackBackend=null;
    state.fuelTrackBackendError=errorMessage(err);
   }
- }finally{if(same()){state.fuelTrackBackendBusy=false;if(background)renderBackground();else render();}}
+ }finally{if(same()){state.fuelTrackBackendBusy=false;if(!deferPresentation){if(background)renderBackground();else render();}}}
 }
 
+let fuelTrackActivityEpoch=0;
+let fuelTrackActivityPresentationTime='';
+function boardActivityPresentation(tab){
+ return JSON.stringify(tab==='fueltrack'?
+  [state.fuelTrackActivity,state.fuelTrackActivityError,state.fuelTrackBackend,state.fuelTrackBackendError]:
+  [state.tradeLinkActivity,state.tradeLinkActivityError,state.tradeLinkModuleRole]);
+}
+async function refreshBoardActivityQuietly({tab,resolvedNative,isCurrent,backendDenial=null}){
+ const fuel=tab==='fueltrack';
+ const epoch=fuel?fuelTrackActivityEpoch:state.tradeLinkActivityRunId;
+ const same=()=>isCurrent()&&(fuel?
+  state.fuelTrackSection==='activity'&&fuelTrackActivityEpoch===epoch&&!state.fuelTrackActivityBusy:
+  state.tradeLinkSection==='activity'&&state.tradeLinkActivityRunId===epoch&&!state.tradeLinkActivityBusy);
+ const dataKey=fuel?'fuelTrackActivity':'tradeLinkActivity';
+ const errorKey=fuel?'fuelTrackActivityError':'tradeLinkActivityError';
+ if(!same())return null;
+ const commit=(data,error,denied=false)=>{
+  if(!same()||(!denied&&platformSyncEditInProgress()))return null;
+  const changed=(state[dataKey]!==data&&JSON.stringify(state[dataKey])!==JSON.stringify(data))||state[errorKey]!==error;
+  if(changed){state[dataKey]=data;state[errorKey]=error;}
+  return {changed,denied};
+ };
+ try{
+  if(fuel){
+   if(backendDenial?.denied)return commit(null,backendDenial.error,true);
+   if(resolvedNative?.board?.id!==FUELTRACK_V3_ID||
+      resolvedNative.workspaceId!==state.context?.workspace_id)
+    throw new ApiError('FuelTrack native application activity scope is unavailable.',403);
+   if(resolvedNative.role!=='Admin'||(state.fuelTrackBackend?.snapshot?.role&&state.fuelTrackBackend.snapshot.role!=='Admin'))return commit(null,'',true);
+   if(platformSyncEditInProgress())return null;
+   const workspaceId=state.context.workspace_id;
+   const rows=(await new FuelTrackV3DomainClient({api:db,auth,
+    boardId:FUELTRACK_V3_ID,workspaceId}).audit({limit:200})).events;
+   if(!Array.isArray(rows))throw new ApiError('Unexpected FuelTrack activity response.',502);
+   const snapshot={status:'VERIFIED_READ',boardId:FUELTRACK_V3_ID,workspaceId,events:rows};
+   // An identical previously verified payload needs no date/grouping rebuild.
+   if(JSON.stringify(state.fuelTrackActivity)===JSON.stringify(snapshot))return commit(state.fuelTrackActivity,'');
+   if(!fuelTrackActivityModel({snapshot,boardId:FUELTRACK_V3_ID,workspaceId}))
+    throw new ApiError('Invalid FuelTrack activity response.',502);
+   return commit(snapshot,'');
+  }
+  if(platformSyncEditInProgress())return null;
+  const events=await db.rpc('tl03_native_activity',{p_limit:100});
+  if(!Array.isArray(events)||events.length>100)
+   throw new ApiError('TradeLink application activity response is invalid.',502);
+  return commit(events,'');
+ }catch(error){
+  if(!same())return null;
+  if([401,403,404].includes(Number(error?.status))||error?.code==='42501')
+   return commit(null,errorMessage(error),true);
+  throw error;
+ }
+}
 async function loadFuelTrackActivity(seq=routeSerial){
  const userId=state.context?.user_id,workspaceId=state.context?.workspace_id;
  const same=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===userId&&
@@ -8810,6 +8907,7 @@ async function loadFuelTrackActivity(seq=routeSerial){
    state.boardId===FUELTRACK_V3_ID&&isFuelTrackV3ApplicationBoard(state.board?.board)&&
    state.board?.board?.workspace_id===workspaceId;
  if(!same()||state.fuelTrackActivityBusy)return;
+ fuelTrackActivityEpoch++;
  state.fuelTrackActivityBusy=true;state.fuelTrackActivityError='';render();
  try{
   const native=await db.nativeApplicationBoardContext('fueltrack-plus');
@@ -8834,7 +8932,7 @@ async function loadFuelTrackActivity(seq=routeSerial){
   state.fuelTrackActivity=snapshot;
  }catch(err){
   if(same()){state.fuelTrackActivity=null;state.fuelTrackActivityError=errorMessage(err);}
- }finally{if(same()){state.fuelTrackActivityBusy=false;render();}}
+ }finally{if(same()){state.fuelTrackActivityBusy=false;fuelTrackActivityPresentationTime=fuelTrackActivityTimeSignature(state.fuelTrackActivity);render();}}
 }
 
 async function loadTradeLinkActivity(seq=routeSerial){
@@ -10083,6 +10181,73 @@ function finishFundTrackerRouteActions(){
   const clean=fundTrackerApplicationHref(currentFundTrackerNavigationOptions());
   history.replaceState(null,'',location.pathname+location.search+clean);
  }
+}
+// Quiet polling is deliberately separate from foreground and explicit-refresh
+// loading: it never paints a busy state or changes the current register depth.
+async function refreshFundTrackerRegistryQuiet(seq,{shellChanged=false}={}){
+ const previous=state.frtFinance;
+ const identity=state.context?.user_id,workspace=state.context?.workspace_id;
+ const companyCode=state.frtRouteCompanyCode,searchQuery=state.frtSearchQuery;
+ const registerLimit=frtRegisterLimit(searchQuery),runId=++state.frtFinanceRunId;
+ const scope=frtRouteScope,hash=location.hash,token=auth.accessToken;
+ const current=()=>runId===state.frtFinanceRunId&&seq===routeSerial&&
+  auth.isSignedIn&&auth.userId===identity&&auth.accessToken===token&&
+  state.context?.user_id===identity&&state.context?.workspace_id===workspace&&state.frtFinance===previous&&
+  frtRouteScope===scope&&location.hash===hash&&isFundTrackerFinanceView()&&
+  state.frtFinanceView==='tracker'&&!state.frtArchivedView&&
+  !parseFundTrackerApplicationRoute(location.hash)?.record&&!state.frtFinanceDetailId&&!state.frtFinanceDetailBusy&&
+  state.frtRouteCompanyCode===companyCode&&state.frtSearchQuery===searchQuery&&
+  frtRegisterLimit(searchQuery)===registerLimit&&!state.frtFinanceBusy;
+ const result=await fundTracker.snapshot({companyCode,includeIntercompany:false,
+  searchQuery,includeAllCompanies:true,includeOpex:false,
+  opexRange:state.frtOpexRange||null,registerLimit});
+ if(!current())return false;
+ // A blocked signed result is not interchangeable with an unchanged one.
+ // Fail closed even if an editor opened during the signed read.
+ if(result?.status!=='PASS'){
+  state.frtFinance=result;state.frtFinanceScopeKey='';
+  state.frtFinanceDetail=null;state.frtFinanceDetailId=null;
+  state.frtFinanceDetailBusy=false;state.frtFinanceDetailRevision++;
+  if(modal?.querySelector('[data-frt-collab-close]'))hideModal();
+  renderBackground();return false;
+ }
+ const accessChanged=result.role!==previous.role||
+  result.companyCode!==previous.companyCode||
+  JSON.stringify(result.companies)!==JSON.stringify(previous.companies);
+ if(!accessChanged&&platformSyncEditInProgress())return false;
+ // Modern signed register rows already contain attachment counts. Legacy
+ // projections lack that evidence, so continue the original signed count read.
+ const rows=['PASS','PARTIAL'].includes(result.register?.status)&&Array.isArray(result.register.requests)?
+  result.register.requests:result.requests||[];
+ let refreshed=result;
+ if(rows.every(row=>Number.isSafeInteger(row.attachmentCount)&&row.attachmentCount>=0)){
+  refreshed={...result,attachmentCounts:Object.fromEntries(rows.map(row=>[row.requestId,row.attachmentCount]))};
+ }else{
+  try{refreshed=await hydrateFRTAttachmentCounts({api:db,workspaceId:workspace,result});}
+  catch{/* Unverified counts remain unknown, never reuse older counts. */}
+ }
+ if(!current())return false;
+ if(!accessChanged&&platformSyncEditInProgress())return false;
+ // The overdue UI depends on the clock even if the signed rows are identical.
+ // Missing legacy deadlines may still need their existing secondary read.
+ const now=Date.now();
+ const overdueChanged=JSON.stringify(fundTrackerOverdueIds(state.frtFinanceUpdatedAt||now))!==
+  JSON.stringify(fundTrackerOverdueIds(now));
+ const missingDeadline=rows.some(row=>needsDeadline(row)&&row.deadlineAt===undefined&&
+  !frtDeadlines.has(frtDeadlineScope()+'|'+row.requestId));
+ const unchanged=JSON.stringify(previous)===JSON.stringify(refreshed)&&
+  !overdueChanged&&!missingDeadline&&!state.error&&!shellChanged;
+ if(unchanged){loadFundTrackerSecondaryReads();return true;}
+ state.error=null;state.frtFinance=refreshed;
+ state.frtRouteCompanyCode=result.companyCode;
+ state.frtFinanceScopeKey=identity+'|'+workspace;
+ state.frtFinanceUpdatedAt=now;
+ if(accessChanged){
+  state.frtFinanceDetail=null;state.frtFinanceDetailId=null;
+  state.frtFinanceDetailBusy=false;state.frtFinanceDetailRevision++;
+  if(modal?.querySelector('[data-frt-collab-close]'))hideModal();
+ }
+ renderBackground();return true;
 }
 async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state.frtSearchQuery||'',{background=false}={}){
  if(!isFundTrackerFinanceView())return;
