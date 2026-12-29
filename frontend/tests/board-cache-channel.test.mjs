@@ -249,7 +249,9 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,104); // Includes the scoped M4 update management mutation and the board owner toggle.
+ assert.equal(writes.length,106); // Includes the two reviewed spreadsheet creation/batch mutations.
+ assert.ok(reads.has('wm_spreadsheet_board_progress'));
+ for(const name of ['wm_spreadsheet_board_create_once','wm_spreadsheet_board_batch_once'])assert.ok(writes.includes(name)&&!reads.has(name));
  assert.ok(writes.includes('wm_set_board_member_owner'));
  assert.ok(writes.includes("wm_board_update_manage_v1"));
  assert.ok(writes.includes("wm_board_update_post_mentions_v1"));
@@ -475,4 +477,24 @@ test('group recovery invalidates only after a successful mutation and never afte
  await assert.rejects(api.rpc('wm_r143_group_lifecycle_v2',{p_board_id:boardId,p_action:'restore'}),/Denied/);
  assert.equal(api.boardReadGeneration,generation+1);
  assert.equal(hints.length,1);
+});
+
+test('spreadsheet Board intent and batch invalidate after success, progress never invalidates',async()=>{
+ const hints=[],calls=[];let deny=false;
+ const api=new DomainApi({userId:user,accessToken:'signed',authorized:async(path,options)=>{
+  const name=path.split('/').at(-1);calls.push([name,options.requestKind]);
+  if(deny)throw Object.assign(Error('denied'),{status:403});
+  return name==='wm_spreadsheet_board_create_once'?boardId:name==='wm_spreadsheet_board_progress'?2:{created:2};
+ }});
+ api.onBoardMutation=hint=>hints.push(hint);
+ const generation=api.boardReadGeneration;
+ assert.equal(await api.rpc('wm_spreadsheet_board_progress',{p_board_id:boardId}),2);
+ assert.equal(api.boardReadGeneration,generation);assert.equal(hints.length,0);
+ await api.rpc('wm_spreadsheet_board_create_once',{p_workspace_id:workspace});
+ await api.rpc('wm_spreadsheet_board_batch_once',{p_board_id:boardId});
+ assert.deepEqual(hints.map(h=>h.boardId),[null,boardId]);
+ const committed=api.boardReadGeneration;deny=true;
+ await assert.rejects(api.rpc('wm_spreadsheet_board_batch_once',{p_board_id:boardId}));
+ assert.equal(api.boardReadGeneration,committed);assert.equal(hints.length,2);
+ assert.deepEqual(calls.map(c=>c[1]),['read','mutation','mutation','mutation']);
 });
