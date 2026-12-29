@@ -4312,6 +4312,13 @@
       "file": "20261229170000_cp_ws_teams_directory_01.sql",
       "bytes": 12167,
       "sha256": "e32d1b6d8ec7cc0f6a102f0b957120364151487ff425011ff5dc5ac2273b9ce2"
+    },
+    {
+      "version": "20261229190000",
+      "name": "cp_tt_auto_clockout_close_at_cap",
+      "file": "20261229190000_cp_tt_auto_clockout_close_at_cap.sql",
+      "bytes": 4688,
+      "sha256": "26b2f4a71cb88cde3f92ef616c6bd4d8d4aa27eeef793d723dbdda20d110e1fc"
     }
   ],
   "applied_only": [
