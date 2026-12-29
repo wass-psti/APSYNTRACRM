@@ -1,6 +1,6 @@
 /**
  * Manage workspace page (reference layout): workspace header with members and
- * "Invite / N", tabs (Recents, Content, Collaborators, Permissions), the Content
+ * "Invite / N", tabs (Recents, Content, Collaborators, Teams, Permissions), the Content
  * asset table, and the "Invite to this workspace" dialog.
  *
  * Read-only for now: every active employee is listed (apsyntra_workspace_people_v1).
@@ -10,7 +10,9 @@
 import {lucideMarkup} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
 export const WORKSPACE_PEOPLE_CONTRACT = 'apsyntra-workspace-people-v1';
-export const WORKSPACE_TABS = Object.freeze(['recents', 'content', 'collaborators']);
+export const WORKSPACE_TABS = Object.freeze(['recents', 'content', 'collaborators', 'teams']);
+/** Employees without a department are listed under this heading in Teams. */
+export const NO_DEPARTMENT = 'No department';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
@@ -40,20 +42,88 @@ export function parseWorkspacePeople(result, workspaceId) {
   for (const raw of result.people) {
     if (!raw || !UUID.test(String(raw.id || '')) || ids.has(raw.id)) return null;
     ids.add(raw.id);
+    const department = typeof raw.department === 'string' && raw.department.trim() ? raw.department.trim().slice(0, 60) : null;
+    const jobTitle = typeof raw.jobTitle === 'string' && raw.jobTitle.trim() ? raw.jobTitle.trim().slice(0, 80) : null;
     people.push({
       id: raw.id,
       name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 120) : 'Employee',
       avatarPath: typeof raw.avatarPath === 'string' ? raw.avatarPath : null,
-      subtitle: personSubtitle(raw.department, raw.teams),
+      subtitle: [jobTitle, personSubtitle(department, raw.teams)].filter(Boolean).join(' · '),
+      department,
+      jobTitle,
       admin: raw.admin === true
     });
+  }
+  const departments = [];
+  for (const name of Array.isArray(result.departments) ? result.departments : []) {
+    if (typeof name === 'string' && name.trim() && !departments.includes(name.trim())) departments.push(name.trim());
   }
   const creators = new Map();
   const map = result.boardCreators && typeof result.boardCreators === 'object' ? result.boardCreators : {};
   for (const [boardId, userId] of Object.entries(map)) {
     if (UUID.test(boardId) && UUID.test(String(userId || ''))) creators.set(boardId, userId);
   }
-  return {workspaceId, workspaceName: typeof result.workspaceName === 'string' ? result.workspaceName : '', people, creators};
+  return {workspaceId, workspaceName: typeof result.workspaceName === 'string' ? result.workspaceName : '', people, creators,
+    departments, canManageTeams: result.canManageTeams === true};
+}
+
+/** Department -> people, catalog order first, then any other stored department, then "No department". */
+export function groupByDepartment(people, departments = []) {
+  const groups = new Map(departments.map((name) => [name, []]));
+  const none = [];
+  for (const person of people || []) {
+    if (!person.department) {none.push(person);continue;}
+    if (!groups.has(person.department)) groups.set(person.department, []);
+    groups.get(person.department).push(person);
+  }
+  const list = [...groups].map(([name, members]) => ({name, members}));
+  if (none.length) list.push({name: NO_DEPARTMENT, members: none, none: true});
+  return list;
+}
+
+function teamsPersonRow(person, {renderAvatar, canManage, departments, saving}) {
+  const busy = saving === person.id;
+  const copy = '<span class="aps-ws-person-copy"><strong>' + esc(person.name) + '</strong>' +
+    '<small>' + esc(person.jobTitle || 'No job title') + '</small></span>';
+  if (!canManage) {
+    return '<li class="aps-ws-person aps-ws-team-person"><span class="aps-ws-avatar">' + renderAvatar(person) + '</span>' + copy + '</li>';
+  }
+  const options = (person.department && !departments.includes(person.department) ? [person.department, ...departments] : departments);
+  return '<li class="aps-ws-person aps-ws-team-person"><span class="aps-ws-avatar">' + renderAvatar(person) + '</span>' + copy +
+    '<form class="aps-ws-team-edit" data-aps-ws-team-edit="' + esc(person.id) + '" aria-label="Edit ' + esc(person.name) + '">' +
+      '<label class="aps-ws-sr" for="aps-ws-dept-' + esc(person.id) + '">Department for ' + esc(person.name) + '</label>' +
+      '<select id="aps-ws-dept-' + esc(person.id) + '" name="department"' + (busy ? ' disabled' : '') + '>' +
+        (person.department ? '' : '<option value="" selected>Choose department</option>') +
+        options.map((name) => '<option value="' + esc(name) + '"' + (name === person.department ? ' selected' : '') + '>' + esc(name) + '</option>').join('') +
+      '</select>' +
+      '<label class="aps-ws-sr" for="aps-ws-title-' + esc(person.id) + '">Job title for ' + esc(person.name) + '</label>' +
+      '<input id="aps-ws-title-' + esc(person.id) + '" name="jobTitle" type="text" maxlength="80" autocomplete="off" placeholder="Job title" value="' +
+        esc(person.jobTitle || '') + '"' + (busy ? ' disabled' : '') + '>' +
+      '<button type="submit" class="aps-ws-team-save"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + (busy ? 'Saving…' : 'Save') + '</button>' +
+    '</form></li>';
+}
+
+/** Teams: every employee grouped by department, with job titles. Admins edit both here. */
+export function renderTeamsPanel({people = [], departments = [], canManage = false, query = '', saving = null, status = '', renderAvatar}) {
+  const words = String(query || '').trim().toLowerCase();
+  const match = (p) => !words || p.name.toLowerCase().includes(words) || (p.jobTitle || '').toLowerCase().includes(words) ||
+    (p.department || '').toLowerCase().includes(words);
+  const groups = groupByDepartment(people.filter(match), departments).filter((g) => g.members.length || !words);
+  const options = {renderAvatar, canManage, departments, saving};
+  return '<div class="aps-ws-tools">' +
+      '<label class="aps-ws-search is-open">' + icon('search', 18) +
+        '<input id="aps-ws-teams-search" type="text" inputmode="search" role="searchbox" data-aps-ws-teams-search value="' + esc(query) +
+        '" placeholder="Search people, job titles or departments" aria-label="Search teams"></label>' +
+      '<span class="aps-ws-count" role="status" data-aps-ws-teams-status>' + esc(status || (departments.length + ' departments · ' + people.length + ' people')) + '</span></div>' +
+    '<p class="aps-ws-panel-note">Departments here are used across the workspace: board invitations, TimeTracker and the other apps.' +
+      (canManage ? ' Change a department or job title and select Save.' : '') + '</p>' +
+    (groups.length ? groups.map((g) =>
+      '<section class="aps-ws-team' + (g.none ? ' is-unassigned' : '') + '" aria-label="' + esc(g.name) + '">' +
+        '<h3 class="aps-ws-team-head">' + icon(g.none ? 'users' : 'building-2', 18) + '<span>' + esc(g.name) + '</span><small>' + g.members.length + '</small></h3>' +
+        (g.members.length ? '<ul class="aps-ws-people">' + g.members.map((p) => teamsPersonRow(p, options)).join('') + '</ul>' :
+          '<p class="aps-ws-empty">No one in this department yet.</p>') +
+      '</section>').join('') :
+      '<p class="aps-ws-empty">No one matches this search.</p>');
 }
 
 /**
@@ -165,7 +235,8 @@ function assetTable(rows, {renderAvatar, peopleById, creators, iconFor, emptyTex
  * @param {(row)=>string} o.iconFor
  */
 export function renderManageWorkspace({workspaceName = '', people = null, error = '', creators = new Map(), assets = [],
-  tab = 'content', query = '', type = 'all', searchOpen = false, renderAvatar, iconFor}) {
+  tab = 'content', query = '', type = 'all', searchOpen = false, renderAvatar, iconFor,
+  departments = [], canManageTeams = false, teamsQuery = '', teamsSaving = null, teamsStatus = ''}) {
   const list = Array.isArray(people) ? people : [];
   const peopleById = new Map(list.map((p) => [p.id, p]));
   const initial = (workspaceName.trim()[0] || 'W').toUpperCase();
@@ -181,6 +252,11 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
       people === null ? '<p class="aps-ws-empty" role="status">Loading members…</p>' :
         '<p class="aps-ws-panel-note">' + list.length + ' people in ' + esc(workspaceName || 'this workspace') + '</p>' +
         peopleList(list, '', {renderAvatar});
+  } else if (tab === 'teams') {
+    panel = error ? '<p class="aps-ws-empty is-error" role="alert">' + esc(error) + '</p>' :
+      people === null ? '<p class="aps-ws-empty" role="status">Loading teams…</p>' :
+        renderTeamsPanel({people: list, departments, canManage: canManageTeams, query: teamsQuery,
+          saving: teamsSaving, status: teamsStatus, renderAvatar});
   } else if (tab === 'recents') {
     const recent = assets.filter((row) => row.kind === 'board' && row.item?.board?.updated_at)
       .sort((a, b) => Date.parse(b.item.board.updated_at) - Date.parse(a.item.board.updated_at)).slice(0, 20);
@@ -215,6 +291,7 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
     '<div class="aps-ws-tabs" role="tablist" aria-label="Workspace sections">' +
       tabButton('recents', 'Recents', 'history') + tabButton('content', 'Content', 'file-text') +
       tabButton('collaborators', 'Collaborators', 'users') +
+      tabButton('teams', 'Teams', 'users-round') +
       '<span class="aps-ws-tab is-disabled" aria-disabled="true" data-aps-board-tip="Workspace permissions come with workspace management">' +
         icon('lock', 16) + '<span>Permissions</span></span>' +
     '</div>' +
