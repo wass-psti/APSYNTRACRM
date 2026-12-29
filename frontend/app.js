@@ -88,7 +88,7 @@ import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
 import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
-import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
+import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
 import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-manage-01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
@@ -1851,7 +1851,9 @@ function contentSidebarMarkup(selectedNav=currentSidebarNavigation()){
  return renderContentSection({
   view,canEdit:model.canEdit===true,canCreateBoard:Boolean(state.context?.workspace_id)&&!state.workspaceTransitionPending,
   openFolders:readOpenFolders(contentScope()),
-  forceOpen:foldersForCurrent(model.tree,contentCurrentKey(selectedNav)),
+  // As in the reference sidebar, opening an app or board never unfolds the folder that holds it:
+  // folders open and close only when the person toggles them.
+  forceOpen:[],
   renderApp:(route,item)=>sidebarApplicationEntry(item.app,selectedNav,pilot),
   renderBoard:(id,item)=>contentBoardLink(item.board,selectedNav)
  })+(state.boardCatalogError?'<div class="sidebar-empty-recent">Board catalog unavailable</div>':'');
@@ -1886,12 +1888,7 @@ function syncContentSelection(scope=root){
   if(selectedNav==='workspace'){if(manage.getAttribute('aria-current')!=='page')manage.setAttribute('aria-current','page');}
   else if(manage.hasAttribute('aria-current'))manage.removeAttribute('aria-current');
  }
- for(const folderId of foldersForCurrent(currentContentTree().tree,contentCurrentKey(selectedNav))){
-  const folder=scope.querySelector('.aps-sidebar .aps-content-folder[data-folder-id="'+CSS.escape(folderId)+'"]');
-  const toggle=folder?.querySelector(':scope > .aps-content-row > .aps-content-folder-toggle');
-  const list=folder?.querySelector(':scope > .aps-content-children');
-  if(toggle&&list&&list.hidden){toggle.setAttribute('aria-expanded','true');list.hidden=false;}
- }
+ // Folders are left as the person set them when an app or board opens (as in the reference sidebar).
 }
 function manageWorkspaceItems(){
  const engineeringUi=showEngineeringDiagnostics(location.search,state.roleVerified===true);
