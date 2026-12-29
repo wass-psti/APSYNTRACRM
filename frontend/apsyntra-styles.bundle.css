@@ -44082,6 +44082,94 @@ html[data-aps-monday-theme="dark"] .aps-content-swatch[aria-checked="true"] { bo
 /* Fallback when the browser has no top layer: the menu opens in flow under its trigger. */
 .aps-content-menu.aps-content-menu-inline { position: absolute; inset-inline-end: 0; top: 100%; z-index: 30; }
 
+/* Monday-style sidebar text (2026-12-29): item labels in a soft neutral gray, section
+   headings such as "Content" near-black, so the tree reads calmer. The active item keeps
+   the accent colour and coloured folders keep their colour. */
+html body #app#app .shell > .sidebar.aps-sidebar {
+  --side-ink: #565b65;
+  --rail-ink: #565b65;
+  --side-section-ink: #26282d;
+}
+html[data-aps-monday-theme="dark"] body #app#app .shell > .sidebar.aps-sidebar {
+  --side-ink: #c2c8d2;
+  --rail-ink: #c2c8d2;
+  --side-section-ink: #f3f5f8;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .aps-content-title {
+  color: var(--side-section-ink) !important;
+  font-weight: 600;
+}
+html body #app#app .shell > .sidebar.aps-sidebar .aps-content-folder:not([data-content-tone]) > .aps-content-row .aps-content-folder-toggle {
+  color: var(--side-ink);
+}
+
+/* Motion, as in the reference: folders slide open, a moved item glows briefly. */
+@keyframes aps-content-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes aps-content-moved { 0% { background: var(--side-selected); } 100% { background: transparent; } }
+#app .aps-sidebar .aps-content-children:not([hidden]) { animation: aps-content-open 160ms ease-out; }
+#app .aps-sidebar .aps-content-node.is-just-moved > :is(.aps-content-row, a, .aps-sidebar-app-group) {
+  border-radius: 8px;
+  animation: aps-content-moved 1200ms ease-out;
+}
+
+/* Delete folder confirmation, as in the reference: a plain message with Cancel and Delete. */
+.aps-content-confirm-overlay {
+  position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: start center; padding: 96px 16px 16px;
+  background: rgb(15 23 42 / .32); animation: aps-content-fade 140ms ease-out;
+}
+.aps-content-confirm {
+  width: min(600px, 100%); box-sizing: border-box; padding: 24px 24px 20px; border-radius: 10px;
+  background: #fff; color: #323338; box-shadow: 0 16px 48px rgb(15 23 42 / .22);
+  font: 400 15px/1.55 var(--aps-font, inherit); animation: aps-content-pop 160ms ease-out;
+}
+.aps-content-confirm-message { margin: 0 0 22px; padding-bottom: 18px; border-bottom: 1px solid #e6e9ef; }
+.aps-content-confirm-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.aps-content-confirm-actions button {
+  min-width: 96px; min-height: 40px; padding: 0 18px; border-radius: 6px; font: 500 15px/1 var(--aps-font, inherit); cursor: pointer;
+}
+.aps-content-confirm-cancel { border: 0; background: transparent; color: #323338; }
+.aps-content-confirm-cancel:hover { background: #f0f2f5; }
+.aps-content-confirm-delete { border: 0; background: #0073ea; color: #fff; }
+.aps-content-confirm-delete:hover { background: #0060c2; }
+.aps-content-confirm button:focus-visible { outline: 2px solid #0073ea; outline-offset: 2px; }
+html[data-aps-monday-theme="dark"] .aps-content-confirm { background: #1f2a3d; color: #e8edf5; }
+html[data-aps-monday-theme="dark"] .aps-content-confirm-message { border-color: #33425c; }
+html[data-aps-monday-theme="dark"] .aps-content-confirm-cancel { color: #e8edf5; }
+html[data-aps-monday-theme="dark"] .aps-content-confirm-cancel:hover { background: #2b3953; }
+
+/* Undo toast, as in the reference: green, top centre, with Undo and close. */
+.aps-undo-toast {
+  position: fixed; top: 10px; left: 50%; z-index: 2147483001; display: flex; align-items: center; gap: 14px;
+  max-width: calc(100vw - 24px); box-sizing: border-box; padding: 8px 10px 8px 16px; border-radius: 6px;
+  background: #00854d; color: #fff; box-shadow: 0 8px 24px rgb(15 23 42 / .2);
+  font: 500 14px/1.3 var(--aps-font, inherit); transform: translateX(-50%); animation: aps-undo-in 200ms ease-out;
+}
+.aps-undo-toast.is-leaving { animation: aps-undo-out 160ms ease-in forwards; }
+.aps-undo-toast-icon { display: inline-grid; place-items: center; }
+.aps-undo-toast-icon svg { width: 18px; height: 18px; }
+.aps-undo-toast-message { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aps-undo-toast-undo {
+  min-height: 32px; padding: 0 12px; border: 1px solid rgb(255 255 255 / .85); border-radius: 4px;
+  background: transparent; color: #fff; font: 500 14px/1 var(--aps-font, inherit); cursor: pointer;
+}
+.aps-undo-toast-undo:hover { background: rgb(255 255 255 / .14); }
+.aps-undo-toast-close {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 4px;
+  background: transparent; color: #fff; cursor: pointer;
+}
+.aps-undo-toast-close:hover { background: rgb(255 255 255 / .14); }
+.aps-undo-toast :is(button):focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+@keyframes aps-content-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes aps-content-pop { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes aps-undo-in { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes aps-undo-out { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -12px); } }
+@media (prefers-reduced-motion: reduce) {
+  #app .aps-sidebar .aps-content-children:not([hidden]),
+  #app .aps-sidebar .aps-content-node.is-just-moved > *,
+  .aps-content-confirm-overlay, .aps-content-confirm, .aps-undo-toast, .aps-undo-toast.is-leaving { animation: none; }
+}
+
 /* frontend/manage-workspace.css */
 /* Manage workspace page (reference layout). */
 #app .aps-ws-page{--ws-text:#323338;--ws-muted:#676879;--ws-line:#e3e6ef;--ws-hover:#f5f6f8;--ws-accent:#0073ea;--ws-surface:#fff;

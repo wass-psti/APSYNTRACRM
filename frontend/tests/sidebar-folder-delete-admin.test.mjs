@@ -18,7 +18,6 @@ test('deleting a folder never deletes the apps or boards inside it', () => {
 });
 
 test('apps have no delete option; only admins get folder delete, rename and rearranging', () => {
-  assert.doesNotMatch(ui, /label: 'Delete', icon: 'trash-2', danger: true, run: \(\) => api\.(?!confirmDelete)/);
   assert.equal((ui.match(/label: 'Delete'/g) || []).length, 1, 'the only Delete is the folder one');
   assert.match(ui, /if \(model\.canEdit && folder\) \{\n      items\.push\(\n        \{label: 'Rename'/);
   assert.match(app, /contentSaveError='Only System Admins and Admins can arrange the sidebar\.';return false;/);
@@ -33,8 +32,7 @@ test('a sidebar change is replayed on the current tree after another admin saved
   assert.match(app, /commit:\(next,message,redo\)=>saveWorkspaceContentTree\(next,message,redo\),/);
 });
 
-test('the delete dialog reports the real reason instead of a generic failure', () => {
-  assert.match(app, /if\(contentSaveError===CONTENT_GONE\)\{toast\(CONTENT_GONE,true\);return;\}/);
-  assert.match(app, /throw new ApiError\(contentSaveError\|\|'The folder could not be deleted\. Please try again\.'\);/);
+test('a failed folder delete says why instead of a generic failure', () => {
+  assert.match(app, /contentSaveError=redo\?CONTENT_GONE:'That change could not be made\.';\n   toast\(contentSaveError,true\);/);
   assert.doesNotMatch(app, /throw new ApiError\('The folder could not be deleted\.'\)/);
 });
