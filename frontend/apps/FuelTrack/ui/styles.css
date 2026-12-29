@@ -2161,6 +2161,7 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ftx-detail-row > td { 
   text-align: center;
 }
 #fueltrack-react-host .ftx-receipt-row .ft3-lucide { inline-size: 14px; block-size: 14px; }
+#fueltrack-react-host .ftx-submission-status:empty { display: none; }
 #fueltrack-react-host .ftx-submit {
   inline-size: 100%;
   min-block-size: 44px;
