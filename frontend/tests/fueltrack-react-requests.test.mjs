@@ -13,6 +13,7 @@ import {
   getFuelTrackSubmissionKey,
   clearFuelTrackSubmissionKey,
   replaceFuelTrackSubmissionKey,
+  isFuelTrackTerminalRequestState,
 } from "../fueltrack-v3-submission-key.js";
 
 const workspaceId = "00000000-0000-4000-8000-000000000001";
@@ -471,4 +472,12 @@ test("FuelTrack rotates a stale idempotency key when an earlier request is termi
   assert.equal(first.key,firstKey);
   assert.equal(replacement.key,replacementKey);
   assert.equal(retry.key,replacementKey);
+});
+
+test("FuelTrack only rotates idempotency keys for terminal request states",()=>{
+  assert.equal(isFuelTrackTerminalRequestState("completed"),true);
+  assert.equal(isFuelTrackTerminalRequestState("rejected"),true);
+  assert.equal(isFuelTrackTerminalRequestState("submitted"),false);
+  assert.equal(isFuelTrackTerminalRequestState("approved"),false);
+  assert.equal(isFuelTrackTerminalRequestState("refueling_done"),false);
 });
