@@ -284,14 +284,14 @@ $baseline$;
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
 SELECT pg_catalog.set_config('test.count_visibility_calls','on',false);
-SELECT pg_catalog.setval('public.test_visibility_calls_seq',0,false);
+SELECT pg_catalog.setval('public.test_visibility_calls_seq',0,true);
 
 CREATE TEMP TABLE baseline_result AS
 SELECT * FROM public.list_module_state_baseline('time-tracker');
 CREATE TEMP TABLE m3_eval_counts (name text PRIMARY KEY, calls bigint NOT NULL);
 INSERT INTO m3_eval_counts SELECT 'baseline',last_value FROM public.test_visibility_calls_seq;
 
-SELECT pg_catalog.setval('public.test_visibility_calls_seq',0,false);
+SELECT pg_catalog.setval('public.test_visibility_calls_seq',0,true);
 CREATE TEMP TABLE optimized_result AS
 SELECT * FROM public.list_module_state('time-tracker');
 INSERT INTO m3_eval_counts SELECT 'optimized',last_value FROM public.test_visibility_calls_seq;
