@@ -261,7 +261,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-crm-perf-02b';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -2533,8 +2533,17 @@ function shell(body){
  const designBoard=state.board?.board;
  const useTeamBoard=state.view==='board'&&usesTeamBoardDesign(designBoard,state.tab);
  root.querySelector('.main')?.classList.toggle('aps-board-reference-design',useTeamBoard);
- syncTeamBoardTheme(useTeamBoard);
- syncEssentialColumnsTheme(useTeamBoard);
+ const ordinaryBoardLoading=state.view==='board'&&state.loading&&
+  usesTeamBoardDesign(state.boards.find(board=>board.id===state.boardId),state.tab);
+ // An already-started theme may finish while the ordinary Board skeleton is
+ // still visible. Native, protected and departed routes still unload it.
+ if(ordinaryBoardLoading&&document.head.querySelector('link[data-aps-board-team-theme]')){
+  syncTeamBoardTheme(true);
+  syncEssentialColumnsTheme(true);
+ }else{
+  syncTeamBoardTheme(useTeamBoard);
+  syncEssentialColumnsTheme(useTeamBoard);
+ }
  closeInvalidArchiveHistory(document);
  root.querySelector('.main')?.classList.toggle('aps-time-tracker-shell',state.ttStandalone===true);
   root.querySelector('.main')?.classList.toggle('aps-fund-tracker-shell',state.frtStandalone===true||
@@ -7217,6 +7226,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   return;
  }
  showBoardBackedRouteLoading(boardId,tab,preserveFRTNavigation);
+ let boardThemeReady=null;
  try{
    const viewRead=nativeModuleId?Promise.resolve(true):db.allowed(boardId,'view');
    const remainingReads=Promise.all([
@@ -7232,6 +7242,8 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    const view=await viewRead;
    if(!view)throw new ApiError('Board view access changed.',403);
    if(seq!==routeSerial)return;
+   if(!nativeModuleId&&usesTeamBoardDesign(state.boards.find(board=>board.id===boardId),tab))
+    boardThemeReady=prepareTeamBoardTheme();
    const preferencesRead=nativeModuleId?Promise.resolve(false):
     boardPreferences.hydrate(state.context,boardId).catch(()=>false);
    const [readResult]=await Promise.all([remainingReads,preferencesRead]);
@@ -7249,6 +7261,11 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
     throw new ApiError('Signed board cache scope changed.',403);
    if(seq!==routeSerial||!auth.isSignedIn||auth.userId!==state.context?.user_id||
       detail.board.workspace_id!==state.context?.workspace_id)return;
+   if(!nativeModuleId&&usesTeamBoardDesign(detail.board,tab)){
+    await (boardThemeReady||prepareTeamBoardTheme());
+    if(seq!==routeSerial||!auth.isSignedIn||auth.userId!==state.context?.user_id||
+       detail.board.workspace_id!==state.context?.workspace_id)return;
+   }
    state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
    if(tab==='items'&&!nativeModuleId&&canManuallyEditBoard(detail.board,edit))void prepareBoardInlineReact();
    if(tab==='items'&&!nativeModuleId)

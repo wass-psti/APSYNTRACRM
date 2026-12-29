@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {syncTeamBoardTheme} from '../board/presentation/team-board-theme.js';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from '../board/presentation/team-board-theme.js';
 import {boardTable} from '../board/presentation/presentation.js';
 
 test('ordinary board theme is inserted once and removed on route exit', () => {
@@ -128,4 +128,46 @@ test('narrow ordinary board scrollers temporarily release pins without changing 
  assert.deepEqual(widths,original);
  assert.deepEqual(pinFit([290],296),{scrollAll:true,offsets:[null]});
  assert.deepEqual(pinFit([160],296),{scrollAll:false,offsets:[0]});
+});
+
+function themeDocument(){
+ const links=[];
+ const doc={head:{
+  querySelector(selector){
+   if(selector==='link[data-aps-board-team-theme]')return links.find(l=>l.dataset.apsBoardTeamTheme)||null;
+   const key=selector.match(/data-aps-board-essentials="([^"]+)"/)?.[1];
+   return links.find(l=>l.dataset.apsBoardEssentials===key&&key)||null;
+  },
+  append(link){links.push(link);}
+ },createElement(){
+  const link=new EventTarget();link.dataset={};link.sheet=null;
+  link.remove=()=>{const i=links.indexOf(link);if(i>=0)links.splice(i,1);};
+  return link;
+ }};
+ return {doc,links};
+}
+test('Board theme readiness waits for the three existing styles in cascade order',async()=>{
+ const {doc,links}=themeDocument();
+ let settled=false;
+ const ready=prepareTeamBoardTheme(doc,1000).then(result=>{settled=true;return result;});
+ const duplicate=prepareTeamBoardTheme(doc,1000);
+ assert.equal(links.length,3);
+ assert.deepEqual(links.map(l=>l.href.split('/').pop().split('?')[0]),['monday-board.css','essential-columns.css','essential-monday.css']);
+ for(const link of links.slice(0,2)){link.sheet={};link.dispatchEvent(new Event('load'));}
+ await Promise.resolve();assert.equal(settled,false);
+ links[2].sheet={};links[2].dispatchEvent(new Event('load'));
+ assert.equal(await ready,true);assert.equal(await duplicate,true);
+ assert.equal(await prepareTeamBoardTheme(doc,1000),true);
+ syncTeamBoardTheme(false,doc);syncEssentialColumnsTheme(false,doc);
+ assert.equal(links.length,0);
+});
+test('Board theme readiness fails open at a finite deadline and allows normal retry',async()=>{
+ const {doc,links}=themeDocument();
+ const ready=prepareTeamBoardTheme(doc,1000);
+ links[1].dispatchEvent(new Event('error'));
+ assert.equal(await ready,false);assert.equal(links.length,2);
+ syncEssentialColumnsTheme(true,doc);assert.equal(links.length,3);
+ assert.equal(await prepareTeamBoardTheme(doc,5),false);
+ syncTeamBoardTheme(false,doc);syncEssentialColumnsTheme(false,doc);
+ assert.equal(links.length,0);
 });
