@@ -177,6 +177,8 @@ const BOARD_READ_RPC=new Set([
  'has_module_access','list_module_directory','list_module_state',
  // Signed STABLE, self-only FuelTrans edit receipt; never invalidate board reads.
  'apsyntra_fueltrans_native_edit_access',
+ // CP-CRM-CACHE-01A: installed STABLE, signed read-only clock references.
+ 'timetracker_auto_clockout_snapshot','timetracker_employee_department_for_clock','timetracker_late_policy_snapshot',
  'timetracker_clock_snapshot',
  'timetracker_ot_snapshot','timetracker_attendance_capabilities',
  'timetracker_board_private_snapshot','timetracker_team_directory_snapshot',
@@ -291,6 +293,12 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'dda_snapshot_v1','dda_submit_v1','dda_refresh_v1',
  // Verified STABLE self-policy getter. Quiet reads must not evict workspace/Board caches.
  'tool_traceability_role_policy_get_v1',
+ // Verified signed STABLE application projections: preserve the existing
+ // independent transport and freshness policy without evicting Boards.
+ 'tl03_quotation_configuration','project_leads_context_v1','project_leads_configuration_v1',
+ 'project_leads_registry_filtered_v1',
+ 'intracom_directory_v1','mrh_native_ordinary_page','chatroom_read_reactions_v1',
+ 'chatroom_read_polls_v1','chatroom_list_mentions_v1',
  'employee_evaluation_link_personnel_v1','employee_evaluation_assign_department_v1','employee_evaluation_linked_lifecycle_v1',
  'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1','tool_traceability_create_request_with_team_v2'
 ]);
@@ -341,27 +349,46 @@ export class DomainApi {
   * workspace + access-token generation. Never cache permissions or failures.
   * Server-side view authorization is always rechecked by the route caller.
   */
- async boardCached(boardId,{userId,workspaceId,maxAgeMs=8000,retryInvalidated=true,includeItems=true}={}){
+ boardCached(boardId,options={}){
+  return this.#boardCached(boardId,options);
+ }
+ async #boardCached(boardId,{userId,workspaceId,maxAgeMs=8000,retryInvalidated=true,includeItems=true}={},copy=true){
   requireUuid(boardId);requireUuid(userId);requireUuid(workspaceId);
   const token=this.auth?.accessToken;
   if(!token||this.auth?.userId!==userId)
    throw new ApiError('Signed board cache scope is unavailable.',403);
+  const result=(detail,entry)=>{
+   if(!includeItems&&entry.includeItems){
+    // Native application views need only the Board shell, even if its item
+    // data was loaded by a prior Board view. Preserve authoritative counts.
+    const {pagination}=detail;
+    const shellPagination={page_size:BOARD_ITEM_PAGE_SIZE,has_more:false,
+     next_cursor:null,loaded_count:0,loaded:false};
+    if(Number.isSafeInteger(pagination?.total_count))Object.assign(shellPagination,{
+     total_count:pagination.total_count,active_count:pagination.active_count,
+     archived_count:pagination.archived_count,group_counts:pagination.group_counts,
+     loaded_active_count:0,loaded_archived_count:0,remaining_count:pagination.total_count
+    });
+    detail={...detail,items:[],values:[],pagination:shellPagination};
+   }
+   return copy?structuredClone(detail):{detail,entry};
+  };
   const finish=async (promise,entry)=>{
    let detail;
    try{detail=await promise;}
    catch(error){
     if(retryInvalidated&&error?.code==='BOARD_READ_INVALIDATED')
-     return this.boardCached(boardId,{userId,workspaceId,maxAgeMs,retryInvalidated:false,includeItems});
+     return this.#boardCached(boardId,{userId,workspaceId,maxAgeMs,retryInvalidated:false,includeItems},copy);
     throw error;
    }
    if(this.auth?.userId!==userId||this.auth?.accessToken!==token)
     throw new ApiError('Signed board session changed during loading.',403);
    if(this.boardReadCache.get(boardId)!==entry){
-    if(retryInvalidated)return this.boardCached(boardId,{
-     userId,workspaceId,maxAgeMs,retryInvalidated:false,includeItems});
+    if(retryInvalidated)return this.#boardCached(boardId,{
+     userId,workspaceId,maxAgeMs,retryInvalidated:false,includeItems},copy);
     throw new ApiError('Board changed during loading. Reload to reconcile.',409);
    }
-   return structuredClone(detail);
+   return result(detail,entry);
   };
   const previous=this.boardReadCache.get(boardId);
   const now=Date.now();
@@ -369,7 +396,7 @@ export class DomainApi {
     previous.token!==token||previous.expiresAt<=now))this.boardReadCache.delete(boardId);
   else if(previous&&(previous.includeItems===true||includeItems!==true)){
    if(previous.pending)return finish(previous.pending,previous);
-   return structuredClone(previous.value);
+   return result(previous.value,previous);
   }else if(previous)this.boardReadCache.delete(boardId);
   const entry={userId,workspaceId,token,includeItems:includeItems===true,expiresAt:now+maxAgeMs,pending:null,value:null};
   const pending=this.board(boardId,{complete:false,includeItems:includeItems===true}).then(detail=>{
@@ -397,25 +424,48 @@ export class DomainApi {
   itemCount=BOARD_ITEM_PAGE_SIZE
  }={}){
   const target=itemCount===Infinity?Infinity:Math.max(0,Math.floor(Number(itemCount)||0));
-  let detail=await this.boardCached(boardId,{userId,workspaceId,maxAgeMs});
-  while(detail.pagination?.has_more===true&&detail.items.length<target)
-   detail=await this.boardNextPage(boardId,{userId,workspaceId,maxAgeMs});
-  return detail;
+  // Internal hydration keeps the cache-owned references private until the
+  // final return, avoiding repeated clones of the growing item/value arrays.
+  const token=this.auth?.accessToken;
+  let {detail,entry}=await this.#boardCached(boardId,{userId,workspaceId,maxAgeMs},false);
+  const assertCurrent=()=>{
+   if(this.auth?.userId!==userId||this.auth?.accessToken!==token)
+    throw new ApiError('Signed board session changed during loading.',403);
+   if(this.boardReadCache.get(boardId)!==entry)
+    throw new ApiError('Board changed during hydration. Reload to reconcile.',409,'BOARD_PAGE_INVALIDATED');
+  };
+  assertCurrent();
+  while(detail.pagination?.has_more===true&&detail.items.length<target){
+   detail=await this.#boardNextPage(boardId,{userId,workspaceId,maxAgeMs},false,entry);
+   assertCurrent();
+  }
+  return structuredClone(detail);
  }
- async boardNextPage(boardId,{userId,workspaceId,maxAgeMs=8000}={}){
+ boardNextPage(boardId,options={}){
+  return this.#boardNextPage(boardId,options);
+ }
+ async #boardNextPage(boardId,{userId,workspaceId,maxAgeMs=8000}={},copy=true,expectedEntry=null){
   requireUuid(boardId);requireUuid(userId);requireUuid(workspaceId);
   const token=this.auth?.accessToken;
   if(!token||this.auth?.userId!==userId)
    throw new ApiError('Signed board page scope is unavailable.',403);
   const entry=this.boardReadCache.get(boardId);
+  if(expectedEntry&&entry!==expectedEntry)
+   throw new ApiError('Board changed during hydration. Reload to reconcile.',409,'BOARD_PAGE_INVALIDATED');
   if(!entry||entry.userId!==userId||entry.workspaceId!==workspaceId||
      entry.token!==token||!entry.value)
    throw new ApiError('Board page snapshot expired. Refresh the board before loading more.',409,'BOARD_PAGE_CACHE_EXPIRED');
   if(entry.includeItems!==true)throw new ApiError('Board items were not requested for this view.',409,'BOARD_ITEMS_NOT_LOADED');
-  if(entry.nextPending)return structuredClone(await entry.nextPending);
+  const result=detail=>{
+   if(this.auth?.userId!==userId||this.auth?.accessToken!==token||
+      this.boardReadCache.get(boardId)!==entry)
+    throw new ApiError('Board changed while the next page was loading.',409,'BOARD_PAGE_INVALIDATED');
+   return copy?structuredClone(detail):detail;
+  };
+  if(entry.nextPending)return result(await entry.nextPending);
   if(entry.expiresAt<=Date.now())
    throw new ApiError('Board page snapshot expired. Refresh the board before loading more.',409,'BOARD_PAGE_CACHE_EXPIRED');
-  if(entry.value.pagination?.has_more!==true)return structuredClone(entry.value);
+  if(entry.value.pagination?.has_more!==true)return result(entry.value);
   const cursor=entry.value.pagination.next_cursor;
   if(!cursor||!Number.isInteger(cursor.position)||!validUuid(cursor.id))
    throw new ApiError('Board page continuation cursor is unavailable.',409,'INVALID_BOARD_CURSOR');
@@ -469,7 +519,7 @@ export class DomainApi {
    return value;
   })();
   entry.nextPending=pending;
-  try{return structuredClone(await pending);}
+  try{return result(await pending);}
   finally{if(entry.nextPending===pending)entry.nextPending=null;}
  }
  rpc(name,args={},options={}){
