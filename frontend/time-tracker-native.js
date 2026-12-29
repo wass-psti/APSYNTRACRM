@@ -274,6 +274,30 @@ function isMissingClockSnapshot(error){
  return /PGRST202|Could not find the function|Unexpected RPC timetracker_clock_snapshot|function public\.timetracker_clock_snapshot.*does not exist/i
   .test(String(error?.message||error));
 }
+const nativeStatePairRpc='timetracker_native_state_pair_v1';
+function isMissingNativeStatePair(error){
+ const code=String(error?.code||'');
+ const status=Number(error?.status);
+ // An access or session failure must never try a second state endpoint.
+ if(status===401||status===403||code==='42501')return false;
+ return code==='PGRST202'||(code==='42883'&&
+  /function (?:public\.)?timetracker_native_state_pair_v1\b.*does not exist/i.test(String(error?.message||'')));
+}
+/** One signed bounded read for the two keys consumed by native non-Clock views.
+ * The existing full-state endpoint stays available only before deployment. */
+export async function readTimeTrackerNativeStatePair(api,boardId){
+ let raw;
+ try{
+  raw=await api.rpc(nativeStatePairRpc,{p_board_id:boardId});
+ }catch(error){
+  if(!isMissingNativeStatePair(error))throw error;
+  return api.rpc('list_module_state',{p_module_id:moduleId});
+ }
+ if(!Array.isArray(raw)||raw.some(row=>!row||row.scope!=='shared'||
+  ![stateKey,'timetracker.ot.v1'].includes(row.state_key)))
+  deny('TimeTracker native state pair API contract invalid');
+ return raw;
+}
 function normalizeClockSnapshot(response,access,boardId){
  if(!isRecord(response)||response.contract!=='tt-clock-snapshot-1'||
     response.actorId!==access.userId||response.workspaceId!==access.workspaceId||
@@ -503,7 +527,7 @@ export class TimeTrackerNativeClient{
     row=raw.find(x=>x?.state_key===stateKey&&x.scope==='shared');
    }
   }else{
-   raw=await this.api.rpc('list_module_state',{p_module_id:moduleId});
+   raw=await readTimeTrackerNativeStatePair(this.api,boardId);
    if(!Array.isArray(raw))deny('TimeTracker state API contract invalid');
    row=raw.find(x=>x?.state_key===stateKey&&x.scope==='shared');
   }

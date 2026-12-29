@@ -8,7 +8,7 @@ import {formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 import {
  TT_LOCATIONS,creditedAttendanceMs,filterMyAttendancePeriod,
  TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_POLICY,timeTrackerAdminRecordedToday
-} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225';
+} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225-cp-crm-db-query-01a';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
 import {formatTimeTrackerAutoClockoutTime,isTimeTrackerAutoClockoutAccount} from './time-tracker-auto-clockout.js';
 import {paidStartCreditedMs,TT_SHIFT_CHANGE_MARK} from './apps/TimeTracker/time-tracker-policy.js';
@@ -16,7 +16,7 @@ import {timeTrackerArrivalCutoffMinutes} from './apps/TimeTracker/time-tracker-l
 import {clockOutConfirmPrompt} from './apps/TimeTracker/time-tracker-clockout-confirm.js';
 import {renderTimeTrackerHolidayManager} from './apps/TimeTracker/time-tracker-holidays.js';
 import {renderTimeTrackerOverview,projectTimeTrackerOverview,mergeTimeTrackerOjtOverview} from './time-tracker-overview.js';
-import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave} from './time-tracker-log.js?v=cp-tt-log-row-undefined-01-20261226';
+import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave} from './time-tracker-log.js?v=cp-tt-log-row-undefined-01-20261226-cp-crm-db-query-01a';
 import {renderTimeTrackerReports} from './time-tracker-reports.js';
 import {renderTimeTrackerCalendar} from './time-tracker-calendar.js?v=cp-tt-holidays-2027-44-20261217';
 import {ojtClosureLabel,timeTrackerOjtArrival} from './apps/TimeTracker/time-tracker-ojt.js';
@@ -26,7 +26,7 @@ import {renderTimeTrackerTeam} from './time-tracker-team.js';
 import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {renderTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {renderTimeTrackerGps} from './time-tracker-gps.js';
-import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor,refreshReferenceReportSearch} from './time-tracker-reference-pages.js?v=cp-tt-holidays-2027-44-20261217-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b';
+import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor,refreshReferenceReportSearch} from './time-tracker-reference-pages.js?v=cp-tt-holidays-2027-44-20261217-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-crm-db-query-01a';
 
 export {refreshReferenceReportSearch};
 

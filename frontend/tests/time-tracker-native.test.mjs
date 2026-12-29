@@ -23,7 +23,8 @@ const example=(ownerId=user)=>({
 function setup({grant=true,view=true,role='Employee',activeUser=user,ctxWs=workspace,
  records=[],malformed=false,writeReady=false,foreignCapability=false,autoClockoutSnapshot=null,
  departmentValue='HR',email='employee@example.test',clockSnapshotUnavailable=false,
- clockSnapshotError=null,clockSnapshotOverride=null,sharedReadResponse=null,sharedReadError=null}={}){
+ clockSnapshotError=null,clockSnapshotOverride=null,sharedReadResponse=null,sharedReadError=null,
+ statePairError=null,statePairOverride=null}={}){
  let commitCount=0,lastWrite=null,autoCompleteCount=0,autoCompleteArgs=null;
  let contextReadCount=0,nativeContextReadCount=0,moduleAccessReadCount=0;
  let directoryReadCount=0,stateReadCount=0,clockSnapshotReadCount=0;
@@ -61,6 +62,12 @@ function setup({grant=true,view=true,role='Employee',activeUser=user,ctxWs=works
      directoryReadCount++;
      return [{id:activeUser,status:'active',module_role:role,
       display_name:'Test signed employee'}];
+    case 'timetracker_native_state_pair_v1':
+     assert.equal(args.p_board_id,board);
+     if(statePairError)throw statePairError;
+     if(statePairOverride!==null)return statePairOverride;
+     return [{state_key:'timetracker.attendance.v1',
+      scope:'shared',revision:2,value:malformed?'not-json':JSON.stringify({version:1,records:currentRecords})}];
     case 'list_module_state':
      stateReadCount++;
      return [{state_key:'timetracker.attendance.v1',
@@ -281,7 +288,7 @@ test('Clock-only empty state preserves the zero-revision empty contract',async()
  assert.equal(snapshot.active,null);
 });
 
-test('full TimeTracker views retain directory and complete state retrieval',async()=>{
+test('full TimeTracker views retain directory and use one bounded state retrieval',async()=>{
  const s=setup({records:[example(),example(other)]});
  const snapshot=await s.client.snapshot(board,{nativeContext:s.nativeContext()});
  assert.equal(snapshot.clockOnly,false);
@@ -290,7 +297,8 @@ test('full TimeTracker views retain directory and complete state retrieval',asyn
  assert.ok(snapshot.log);
  assert.equal(snapshot.records.length,1);
  assert.equal(s.directoryReads(),1);
- assert.equal(s.stateReads(),1);
+ assert.equal(s.stateReads(),0);
+ assert.equal(s.rpcCalls('timetracker_native_state_pair_v1'),1);
  assert.equal(s.clockSnapshotReads(),0);
 });
 
@@ -1079,4 +1087,29 @@ test('CP-TT-OT-SNAPSHOT-PERF-01 migration keeps the OT snapshot contract and rem
  assert.match(sql,/private\.tt_ot_can_decide\(v_user,v_ws,q\.owner_id\) AS can_decide/);
  assert.match(sql,/NOTIFY pgrst,'reload schema'/);
  assert.doesNotMatch(sql,/DROP FUNCTION|GRANT |REVOKE /);
+});
+
+test('non-Clock compatibility state read keeps complete signed Log and OT projection unchanged',async()=>{
+ const records=[example(),example(other)];
+ const normal=setup({records});
+ const missing=setup({records,statePairError:Object.assign(new Error('Missing deployed pair'),{status:404,code:'PGRST202'})});
+ const [paired,legacy]=await Promise.all([normal.client.snapshot(board),missing.client.snapshot(board)]);
+ assert.deepEqual(paired.records,legacy.records);
+ assert.deepEqual(paired.log,legacy.log);
+ assert.deepEqual(paired.overview,legacy.overview);
+ assert.deepEqual(paired.otRequests,legacy.otRequests);
+ assert.equal(paired.revision,legacy.revision);
+ assert.equal(normal.stateReads(),0);
+ assert.equal(normal.rpcCalls('timetracker_native_state_pair_v1'),1);
+ assert.equal(missing.stateReads(),1);
+ assert.equal(missing.rpcCalls('timetracker_native_state_pair_v1'),1);
+ assert.equal(normal.clockSnapshotReads(),0);
+});
+
+test('a denied non-Clock pair cannot fall back to an alternate state read',async()=>{
+ const error=Object.assign(new Error('Signed TimeTracker access denied'),{status:403,code:'42501'});
+ const s=setup({statePairError:error});
+ await assert.rejects(()=>s.client.snapshot(board),found=>found===error);
+ assert.equal(s.stateReads(),0);
+ assert.equal(s.rpcCalls('timetracker_native_state_pair_v1'),1);
 });

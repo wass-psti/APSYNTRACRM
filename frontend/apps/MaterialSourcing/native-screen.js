@@ -7,7 +7,7 @@ import {materialIcon,materialNavigation,materialOverview} from './presentation.j
 import {COMMERCIAL_FIELDS} from './reconcile.js';
 import {projectMaterialRegistry,nativeColumns,operationalColumns,publicCell,accountName,compareMaterialSortValues} from './registry-model.js';
 export {nativeColumns,operationalColumns};
-import {readProtectedSourcingItem} from '../../material-sourcing-application.js';
+import {readProtectedSourcingItem,readProtectedSourcingItems,MATERIAL_COMMERCE_BATCH_LIMIT,MaterialCommerceBatchUnavailable} from '../../material-sourcing-application.js';
 import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-ui-redesign-02a';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -152,28 +152,38 @@ export function sortNativeMaterials(button){
  const tbody=table.tBodies[0];for(const row of rows)tbody.append(row);
  return true;
 }
+function beginCommercialRow(button,isCurrent){
+ const row=button.closest('tr[data-ms-item]'),itemId=button.dataset.id;
+ if(!row||row.dataset.msItem!==itemId||(button.disabled&&!button.hasAttribute?.('data-ms-auto-commercial'))||!isCurrent())return null;
+ const status=row.querySelector('[data-ms-row-status]');
+ const current=()=>row.isConnected&&button.isConnected&&row.dataset.msItem===itemId&&button.dataset.id===itemId&&isCurrent();
+ const clear=()=>{for(const cell of row.querySelectorAll('[data-ms-commercial]')){cell.textContent='—';cell.title='Stored material cost';}};
+ const automatic=button.hasAttribute?.('data-ms-auto-commercial');
+ clear();button.disabled=true;status.textContent='Loading…';
+ return {
+  itemId,
+  paint(cells){
+   if(!current())return false;
+   if(cells===null){this.fail();return false;}
+   for(const cell of row.querySelectorAll('[data-ms-commercial]')){
+    const key=cell.dataset.msCommercial,value=cells[COMMERCIAL_FIELDS[key]]?.value;
+    cell.textContent=value===undefined?'—':moneyKeys.has(key)?money(value):String(value);
+    cell.title=value===undefined?'Not recorded':'Stored signed value; not a calculated total';
+   }
+   status.textContent=automatic?'':Object.keys(cells).length?'Stored values loaded':'Signed read verified; no stored commercial values.';
+   button.textContent='Reload costs';return true;
+  },
+  fail(){if(current()){clear();status.textContent=automatic?'Commercial values unavailable.':'Commercial values unavailable. Retry.';}},
+  finish(){if(current())button.disabled=false;}
+ };
+}
 /** Explicit signed single-item request. Never cache or persist commercial values. */
 export async function loadNativeCommercialRow(button,{api,auth,workspaceId,boardId,isCurrent}){
- const row=button.closest('tr[data-ms-item]'),itemId=button.dataset.id;
- if(!row||row.dataset.msItem!==itemId||(button.disabled&&!button.hasAttribute?.('data-ms-auto-commercial'))||!isCurrent())return false;
- const status=row.querySelector('[data-ms-row-status]');
- const current=()=>row.isConnected&&button.isConnected&&isCurrent();
- const clear=()=>{for(const cell of row.querySelectorAll('[data-ms-commercial]')){cell.textContent='—';cell.title='Stored material cost';}};
- clear();button.disabled=true;status.textContent='Loading…';
- try{
-  const cells=await readProtectedSourcingItem({api,auth,workspaceId,boardId,itemId});
-  if(!current())return false;
-  for(const cell of row.querySelectorAll('[data-ms-commercial]')){
-   const key=cell.dataset.msCommercial,value=cells[COMMERCIAL_FIELDS[key]]?.value;
-   cell.textContent=value===undefined?'—':moneyKeys.has(key)?money(value):String(value);
-   cell.title=value===undefined?'Not recorded':'Stored signed value; not a calculated total';
-  }
-  status.textContent=button.hasAttribute?.('data-ms-auto-commercial')?'':Object.keys(cells).length?'Stored values loaded':'Signed read verified; no stored commercial values.';
-  button.textContent='Reload costs';return true;
- }catch{
-  if(current()){clear();status.textContent=button.hasAttribute?.('data-ms-auto-commercial')?'Commercial values unavailable.':'Commercial values unavailable. Retry.';}
-  return false;
- }finally{if(current())button.disabled=false;}
+ const pending=beginCommercialRow(button,isCurrent);
+ if(!pending)return false;
+ try{return pending.paint(await readProtectedSourcingItem({api,auth,workspaceId,boardId,itemId:pending.itemId}));}
+ catch{pending.fail();return false;}
+ finally{pending.finish();}
 }
 
 // The already-authorized MRH directory covers eligible creators not in the board shell.
@@ -192,14 +202,44 @@ export async function loadRequestorAccountNames(host,{api,workspaceId,isCurrent}
  }catch{/* Keep the explicit unavailable label; commercial reads continue independently. */}
 }
 
-// Bounded concurrent signed reads; no durable cache or new permission.
-export async function loadOperationalCommercial(host,scope){
- const rows=[...host.querySelectorAll('[data-ms-auto-commercial]')];
+// Compatibility with a pre-migration/rolled back server only. Keep the same
+// explicit signed single-item reads and three-worker bound, never reuse after
+// stale access, a generic service error or an invalid batch.
+async function loadCommercialWithoutBatch(rows,host,scope){
+ const actor=scope.auth.userId,token=scope.auth.accessToken;
+ const current=()=>host.isConnected&&scope.isCurrent()&&scope.auth.isSignedIn&&
+  scope.auth.userId===actor&&scope.auth.accessToken===token;
  let next=0;
  async function worker(){
-  while(next<rows.length&&host.isConnected&&scope.isCurrent()){
-   const row=rows[next++];await loadNativeCommercialRow(row,scope);
+  while(next<rows.length&&current()){
+   await loadNativeCommercialRow(rows[next++],{...scope,isCurrent:current});
   }
  }
- await Promise.all([loadRequestorAccountNames(host,scope),...Array.from({length:Math.min(3,rows.length)},worker)]);
+ await Promise.all(Array.from({length:Math.min(3,rows.length)},worker));
+}
+
+// One signed projection per bounded page, without caching commercial values.
+export async function loadOperationalCommercial(host,scope){
+ const rows=[...host.querySelectorAll('[data-ms-auto-commercial]')];
+ async function loadCommercial(){
+  for(let offset=0;offset<rows.length&&host.isConnected&&scope.isCurrent();offset+=MATERIAL_COMMERCE_BATCH_LIMIT){
+   const pending=rows.slice(offset,offset+MATERIAL_COMMERCE_BATCH_LIMIT)
+    .map(button=>beginCommercialRow(button,scope.isCurrent)).filter(Boolean);
+   if(!pending.length)continue;
+   let unavailable=false;
+   try{
+    const itemIds=[...new Set(pending.map(row=>row.itemId.toLowerCase()))];
+    const cells=await readProtectedSourcingItems({...scope,itemIds});
+    for(const row of pending)row.paint(cells.get(row.itemId.toLowerCase())??null);
+   }catch(error){
+    unavailable=error instanceof MaterialCommerceBatchUnavailable&&error.matches(scope.auth)&&scope.isCurrent();
+    if(!unavailable)for(const row of pending)row.fail();
+   }finally{for(const row of pending)row.finish();}
+   if(unavailable){
+    await loadCommercialWithoutBatch(rows.slice(offset),host,scope);
+    return;
+   }
+  }
+ }
+ await Promise.all([loadRequestorAccountNames(host,scope),loadCommercial()]);
 }

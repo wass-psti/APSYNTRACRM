@@ -143,7 +143,7 @@ test('native signed snapshot wires sanitized all-date Log without weakening pers
    if(name==='list_module_directory')return directory.map(u=>({
      ...u,module_role:u.id===manager?'HR':'Employee'
    }));
-   if(name==='list_module_state')return [{state_key:'timetracker.attendance.v1',
+   if(name==='list_module_state'||name==='timetracker_native_state_pair_v1')return [{state_key:'timetracker.attendance.v1',
      scope:'shared',revision:2,value:JSON.stringify(state)}];
    if(name==='timetracker_employee_department_for_clock')return {
     contract:'tt-department-1',actorId:manager,workspaceId:workspace,

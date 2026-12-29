@@ -115,7 +115,7 @@ function setup({role='System Admin',snapshot=null,rpcHandlers={},platformRole=ro
    if(name==='list_module_directory')return [
     {id:admin,status:'active',module_role:role,display_name:'Administrator'},
     {id:worker,status:'active',module_role:'Employee',display_name:'Worker One'}];
-   if(name==='list_module_state')return [];
+   if(name==='list_module_state'||name==='timetracker_native_state_pair_v1')return [];
    if(name==='timetracker_ot_snapshot'){
     if(snapshot===null)throw Error('PGRST202: Could not find the function');
     return snapshot;
