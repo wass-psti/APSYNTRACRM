@@ -4242,6 +4242,13 @@
       "file": "20261228151812_cp_global_refresh_02g_worktracer_bounded.sql",
       "bytes": 6455,
       "sha256": "551833bb34109d8ab7c94143d5a6f5bacc63d70ffb174ac507b12b7bd87ec8c7"
+    },
+    {
+      "version": "20261229020242",
+      "name": "cp_board_import_parity_01b_spreadsheet",
+      "file": "20261229020242_cp_board_import_parity_01b_spreadsheet.sql",
+      "bytes": 9190,
+      "sha256": "ea168bc2adf08175e9234e08afddc78d039cd77a99c477f059bd4d01e80f6314"
     }
   ],
   "applied_only": [

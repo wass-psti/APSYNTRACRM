@@ -17,6 +17,8 @@ on:
       - 'frontend/board-import-*.js'
       - 'frontend/board/import/**'
       - 'sql/candidates/cp-board-import-parity-01a.sql'
+      - 'supabase/migration-candidates/board-spreadsheet-create-once.sql'
+      - 'supabase/migrations/20261229020242_cp_board_import_parity_01b_spreadsheet.sql'
       - 'frontend/tests/board-import*.test.mjs'
   push:
     branches: [main]
@@ -31,6 +33,8 @@ on:
       - 'sql/tests/cp-board-config01-disposable-*.sql'
       - 'frontend/board/import/**'
       - 'sql/candidates/cp-board-import-parity-01a.sql'
+      - 'supabase/migration-candidates/board-spreadsheet-create-once.sql'
+      - 'supabase/migrations/20261229020242_cp_board_import_parity_01b_spreadsheet.sql'
   workflow_dispatch:
 
 permissions:
@@ -100,3 +104,12 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 \
             -f sql/candidates/cp-board-import-parity-01a.sql \
             -f sql/tests/bimp02-board-import-parity-disposable.sql
+
+      - name: Verify new spreadsheet Board creation replay and folder rollback
+        run: |
+          cmp supabase/migration-candidates/board-spreadsheet-create-once.sql supabase/migrations/20261229020242_cp_board_import_parity_01b_spreadsheet.sql
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/bimp02-new-spreadsheet-fixture.sql \
+            -f supabase/migrations/20261227100000_cp_shell_06_workspace_content_tree.sql \
+            -f supabase/migrations/20261229020242_cp_board_import_parity_01b_spreadsheet.sql \
+            -f sql/tests/bimp02-new-spreadsheet-acceptance.sql

@@ -10,6 +10,9 @@ on:
       - 'frontend/tests/board-import-durable.test.mjs'
       - 'scripts/bimp15-durable-browser.mjs'
       - 'scripts/board-import-parity-signed-browser.mjs'
+      - 'scripts/board-import-new-spreadsheet-browser.mjs'
+      - 'supabase/migration-candidates/board-spreadsheet-create-once.sql'
+      - 'sql/tests/bimp02-new-spreadsheet-*.sql'
       - 'sql/candidates/cp-board-import-parity-01a.sql'
       - '.github/workflows/bimp15-durable-browser.yml'
   push:
@@ -23,6 +26,9 @@ on:
       - 'frontend/tests/board-import-durable.test.mjs'
       - 'scripts/bimp15-durable-browser.mjs'
       - 'scripts/board-import-parity-signed-browser.mjs'
+      - 'scripts/board-import-new-spreadsheet-browser.mjs'
+      - 'supabase/migration-candidates/board-spreadsheet-create-once.sql'
+      - 'sql/tests/bimp02-new-spreadsheet-*.sql'
       - 'sql/candidates/cp-board-import-parity-01a.sql'
       - '.github/workflows/bimp15-durable-browser.yml'
   workflow_dispatch:
@@ -60,6 +66,12 @@ jobs:
           echo 'Chromium debugging startup unavailable; retrying once with a fresh profile.'
           sleep 2
           CHROME_BIN="$BROWSER" node scripts/bimp15-durable-browser.mjs
+
+      - name: Verify new Board spreadsheet preview and commit in four layouts
+        run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER"
+          CHROME_BIN="$BROWSER" node scripts/board-import-new-spreadsheet-browser.mjs
 
   genuine-signed-import:
     name: Real signed import against disposable GoTrue and PostgREST
