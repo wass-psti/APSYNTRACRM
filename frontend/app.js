@@ -88,7 +88,7 @@ import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
 import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
-import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
+import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01';
 import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-manage-01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
@@ -1761,12 +1761,17 @@ function sidebarApplicationEntry(application,selectedNav,pilot){
  const key=application.navigationKey;
  const active=selectedNav===key;
  const parent=sidebarNav(application.href,application.label,application.icon,active,{application:true});
- const SIDEBAR_APP_PAGE_LISTS=false;
- const topTabs=['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','employee-evaluation','daily-department-activity','material-sourcing'];
- if(!SIDEBAR_APP_PAGE_LISTS&&topTabs.includes(key))return parent;
+ if(!sidebarApplicationListsPages(key))return parent;
  const group=sidebarGroupForApplication(key,key==='order-intake'&&state.view==='order-intake-unavailable'?null:pilot[key]);
  return group?renderSidebarPilotGroup({key,label:application.label,parent,group,
   active,escape:e,chevron:sidebarIcon('chevron')}):parent;
+}
+/** Whether an app shows its own page list in the sidebar. Top-tab apps keep their
+ * pages in a bar at the top, so their sidebar entry is one plain link. */
+function sidebarApplicationListsPages(key){
+ const SIDEBAR_APP_PAGE_LISTS=false;
+ const topTabs=['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','employee-evaluation','daily-department-activity','material-sourcing'];
+ return SIDEBAR_APP_PAGE_LISTS||!topTabs.includes(key);
 }
 function syncCoordinatedSidebar(key){
  const application=navigationApplications().find(item=>item.navigationKey===key);
@@ -2302,9 +2307,13 @@ function shell(body){
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
-  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing',DDA_ROUTE_SECTION,INTRACOM_SECTION,INVENTORY_SECTION,PROJECT_LEADS_SECTION].includes(currentSidebarNavigation())?currentSidebarNavigation():null,
+  // Moving between pages of an app must leave the sidebar untouched, as in Monday.
+  // Only apps that list their pages in the sidebar take part in this signature;
+  // a top-tab app's entry is one plain link whose highlight is updated in place.
+  ['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','fueltrans','employee-evaluation','material-sourcing',DDA_ROUTE_SECTION,INTRACOM_SECTION,INVENTORY_SECTION,PROJECT_LEADS_SECTION].includes(currentSidebarNavigation())&&
+   sidebarApplicationListsPages(currentSidebarNavigation())?currentSidebarNavigation():null,
   state.view==='order-intake-unavailable',
-  Object.fromEntries(Object.entries(appSidebarPilotNavigation()).filter(([key])=>!coordinatedApplication(key))),
+  Object.fromEntries(Object.entries(appSidebarPilotNavigation()).filter(([key])=>!coordinatedApplication(key)&&sidebarApplicationListsPages(key))),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name]),
   [currentContentTree().revision,currentContentTree().canEdit,currentContentTree().unavailable===true]]);
