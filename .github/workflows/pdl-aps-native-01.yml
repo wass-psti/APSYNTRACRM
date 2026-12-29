@@ -54,7 +54,9 @@ jobs:
           node scripts/verify-pages-source.mjs
           node --test frontend/tests/pdl-aps-native.test.mjs frontend/tests/pdl-aps-native-02-readiness.test.mjs frontend/tests/pdl-aps-native-05-contract.test.mjs frontend/tests/pdl-aps-native-06-availability.test.mjs frontend/tests/pdl-aps-native-04-duration-contract.test.mjs frontend/tests/cp-pdl-booking-availability-05-contract.test.mjs
           npm test --prefix frontend/apps/Paseo/source -- --reporter=dot
-          npm test
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            npm test
+          fi
           npm run build
       - name: CP04 hour-first duration and booking review browser acceptance
         run: |

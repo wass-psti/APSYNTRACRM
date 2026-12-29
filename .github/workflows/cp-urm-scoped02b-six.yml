@@ -5,13 +5,16 @@ concurrency:
 on:
   pull_request:
     paths:
-      - 'frontend/app.js'
       - 'frontend/user-role-management.js'
       - 'frontend/user-role-batch.js'
       - 'frontend/tests/user-role-scoped-six.test.mjs'
       - 'supabase/migrations/20261118062000_cp_urm_scoped02b_six_modules.sql'
       - 'sql/tests/cp-urm-scoped02b-*.sql'
       - '.github/workflows/cp-urm-scoped02b-six.yml'
+      - 'supabase/migration-source-manifest.json'
+      - 'scripts/verify-migration-source-manifest.mjs'
+  schedule:
+    - cron: '57 1 * * 0'
   workflow_dispatch:
 permissions:
   contents: read

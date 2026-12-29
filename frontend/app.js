@@ -88,7 +88,7 @@ import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
 import {parseContentTree,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01';
-import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01';
+import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-x-sidebar-monday-01';
 import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-manage-01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
@@ -1755,10 +1755,15 @@ function appSidebarPilotNavigation(){
   }:null
  });
 }
+// The eight top-tab apps use a plain sidebar link. Keep the original grouping for
+// coordinated and local-sidebar apps so their first-render and navigation remain intact.
 function sidebarApplicationEntry(application,selectedNav,pilot){
  const key=application.navigationKey;
  const active=selectedNav===key;
  const parent=sidebarNav(application.href,application.label,application.icon,active,{application:true});
+ const SIDEBAR_APP_PAGE_LISTS=false;
+ const topTabs=['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','employee-evaluation','daily-department-activity','material-sourcing'];
+ if(!SIDEBAR_APP_PAGE_LISTS&&topTabs.includes(key))return parent;
  const group=sidebarGroupForApplication(key,key==='order-intake'&&state.view==='order-intake-unavailable'?null:pilot[key]);
  return group?renderSidebarPilotGroup({key,label:application.label,parent,group,
   active,escape:e,chevron:sidebarIcon('chevron')}):parent;
@@ -6268,29 +6273,66 @@ function contentLabel(node){
  return node?.name||'';
 }
 let contentSaveTail=Promise.resolve();
-function saveWorkspaceContentTree(next,message){
+// Why the last sidebar save did not land, for dialogs that report it (for example Delete folder).
+let contentSaveError='';
+const CONTENT_GONE='That folder was already removed or moved by someone else. The sidebar has been refreshed.';
+function contentEditTree(model=currentContentTree()){
+ return model.canEdit===true?materializeTree(model.tree,contentAvailable()):model.tree;
+}
+/**
+ * Saves the sidebar. `redo(tree)` re-applies the same change to a newer tree: when another
+ * administrator saved a moment earlier (revision conflict) or this screen was out of date,
+ * the sidebar is re-read and the change is applied once more, instead of failing.
+ */
+function saveWorkspaceContentTree(next,message,redo=null){
  const run=async()=>{
-  const workspace=state.context?.workspace_id,previous=currentContentTree();
-  if(!workspace||previous.canEdit!==true||!Array.isArray(next))return false;
-  state.contentTree={...previous,tree:next};
-  syncContentSidebar();
-  try{
-   const saved=parseContentTree(await db.rpc('apsyntra_content_tree_set',
-    {p_workspace_id:workspace,p_tree:next,p_revision:previous.revision}),workspace);
-   if(state.context?.workspace_id!==workspace)return false;
-   if(!saved)throw Error('Unexpected sidebar response');
-   state.contentTree=saved;
-   if(state.view==='overview')render();
-   return true;
-  }catch(error){
-   if(state.context?.workspace_id!==workspace)return false;
-   state.contentTree=previous;
-   const conflict=error?.code==='40001'||/changed by someone else/i.test(String(error?.message||''));
-   toast(conflict?'Someone else changed the sidebar. It has been refreshed; please try again.':
-    'The sidebar could not be saved. '+(error?.message||'Please try again.'),true);
-   if(conflict)await refreshWorkspaceContentTree(workspace);
+  contentSaveError='';
+  const workspace=state.context?.workspace_id;
+  if(!workspace||currentContentTree().canEdit!==true){
+   contentSaveError='Only System Admins and Admins can arrange the sidebar.';return false;
+  }
+  const rebase=async()=>{
+   await refreshWorkspaceContentTree(workspace);
+   if(state.context?.workspace_id!==workspace||currentContentTree().canEdit!==true)return null;
+   return typeof redo==='function'?redo(contentEditTree()):null;
+  };
+  if(!Array.isArray(next))next=redo?await rebase():null;
+  if(!Array.isArray(next)){
+   contentSaveError=redo?CONTENT_GONE:'That change could not be made.';
+   toast(contentSaveError,true);syncContentSidebar();return false;
+  }
+  for(let attempt=0;;attempt++){
+   const previous=currentContentTree();
+   state.contentTree={...previous,tree:next};
    syncContentSidebar();
-   return false;
+   try{
+    const saved=parseContentTree(await db.rpc('apsyntra_content_tree_set',
+     {p_workspace_id:workspace,p_tree:next,p_revision:previous.revision}),workspace);
+    if(state.context?.workspace_id!==workspace)return false;
+    if(!saved)throw Error('Unexpected sidebar response');
+    state.contentTree=saved;
+    if(state.view==='overview')render();
+    return true;
+   }catch(error){
+    if(state.context?.workspace_id!==workspace)return false;
+    state.contentTree=previous;
+    const conflict=error?.code==='40001'||/changed by someone else/i.test(String(error?.message||''));
+    if(conflict&&redo&&attempt===0){
+     next=await rebase();
+     if(Array.isArray(next))continue;
+     contentSaveError=CONTENT_GONE;
+    }else if(conflict){
+     contentSaveError='Someone else changed the sidebar. It has been refreshed; please try again.';
+     await refreshWorkspaceContentTree(workspace);
+    }else{
+     contentSaveError=/administrator|42501/i.test(String(error?.message||'')+' '+String(error?.code||''))?
+      'Only System Admins and Admins can arrange the sidebar.':
+      'The sidebar could not be saved. '+(error?.message||'Please try again.');
+    }
+    toast(contentSaveError,true);
+    syncContentSidebar();
+    return false;
+   }
   }
  };
  const result=contentSaveTail.then(run,run);
@@ -6344,19 +6386,14 @@ function openCreateBoard(folderId){
 function contentEditModel(){
  const model=currentContentTree();
  if(!state.context?.workspace_id)return null;
- return {tree:model.canEdit===true?materializeTree(model.tree,contentAvailable()):model.tree,
+ return {tree:contentEditTree(model),
   canEdit:model.canEdit===true,canCreateBoard:!state.workspaceTransitionPending,scope:contentScope()};
 }
 mountContentTree(root,{
  model:contentEditModel,
  labelOf:contentLabel,
- commit:(next,message)=>saveWorkspaceContentTree(next,message),
+ commit:(next,message,redo)=>saveWorkspaceContentTree(next,message,redo),
  createBoard:folderId=>openCreateBoard(folderId),
- confirmDelete:(name,run)=>openModal('Delete folder',
-  '<div class="note" role="note"><p><strong>Delete the folder '+e(name)+'?</strong></p>'+
-  '<p>Its apps, boards and folders move up to where the folder was. Nothing else is deleted.</p></div>',
-  async()=>{if(!await run())throw new ApiError('The folder could not be deleted.');},
-  {submitLabel:'Delete folder',destructive:true,successMessage:'Folder deleted.'}),
  manageItems:manageWorkspaceItems,
  newId:()=>crypto.randomUUID(),
  ops:{moveNode,addFolder,renameFolder,recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,flattenTree,nodeKey}

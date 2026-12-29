@@ -110,6 +110,8 @@ jobs:
       - name: Build shared test hosts
         run: npm run pretest
       - name: Run complete frontend regression suite
+        # Pull requests run this exact full test inventory in Shared Frontend Validation.
+        if: github.event_name != 'pull_request'
         run: node --experimental-strip-types --test --test-reporter=dot frontend/tests/*.test.mjs
       - name: Qualify WAO, WASS and PSTI attachment reads in disposable PostgreSQL
         run: bash scripts/cp-frt-flow03b-disposable-acceptance.sh

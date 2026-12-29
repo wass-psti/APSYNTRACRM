@@ -4249,6 +4249,13 @@
       "file": "20261229020242_cp_board_import_parity_01b_spreadsheet.sql",
       "bytes": 9190,
       "sha256": "ea168bc2adf08175e9234e08afddc78d039cd77a99c477f059bd4d01e80f6314"
+    },
+    {
+      "version": "20261229110000",
+      "name": "board_admins_default_owners",
+      "file": "20261229110000_board_admins_default_owners.sql",
+      "bytes": 10104,
+      "sha256": "2caa7082ffaf42c27813facb59c3f987db20e84cb7c88b7d34d08dd61ee6191b"
     }
   ],
   "applied_only": [

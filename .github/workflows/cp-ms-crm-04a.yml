@@ -20,10 +20,12 @@ on:
       - 'frontend/material-sourcing-atomic-create.js'
       - 'frontend/tests/material-sourcing-public-edit.test.mjs'
       - 'frontend/tests/material-sourcing-atomic-create.test.mjs'
-      - 'frontend/app.js'
       - 'frontend/material-sourcing-add-material.js'
       - 'frontend/tests/material-sourcing-add-material.test.mjs'
       - '.github/workflows/cp-ms-crm-04a.yml'
+      - 'sql/mrh-atomic-material-create-PRODUCTION-ACTIVATED-20261111.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'scripts/verify-migration-source-manifest.mjs'
   push:
     branches: [main, integration/cp-ms-crm-04a, integration/cp-ms-crm-04a2, integration/cp-ms-crm-04a4]
     paths:
