@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {DomainApi} from '../data.js';
 import {
- NATIVE_APPLICATIONS,normalizeNativeApplicationBoardContext,
+ NATIVE_APPLICATIONS,normalizeNativeApplicationBoardContext,nativeApplicationContextMatches,
  nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,
  nativeApplicationModuleForRoute,workspaceRouteAllowsBoardCatalogFallback
 } from '../native-application-access.js';
@@ -213,4 +214,27 @@ test('native context bounds invalidation retries at one attempt',async()=>{
  await new Promise(resolve=>setImmediate(resolve));
  api.invalidateBoardCache();pending.shift()(make('tradelink'));
  await assert.rejects(result,/Signed native application context changed/);
+});
+
+
+test('native route refresh discards stale snapshots and resolves a fresh signed context',()=>{
+ const context=normalizeNativeApplicationBoardContext(make('fueltrack-plus'),{
+  moduleId:'fueltrack-plus',userId,workspaceId
+ });
+ const expected={moduleId:'fueltrack-plus',userId,workspaceId,
+  boardId:NATIVE_APPLICATIONS['fueltrack-plus'].boardId};
+ assert.equal(nativeApplicationContextMatches(context,expected),true);
+ assert.equal(nativeApplicationContextMatches(null,expected),false);
+ assert.equal(nativeApplicationContextMatches({...context,userId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'},expected),false);
+ assert.equal(nativeApplicationContextMatches({...context,workspaceId:'00000000-0000-4000-8000-000000000002'},expected),false);
+ assert.equal(nativeApplicationContextMatches({...context,board:{...context.board,id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'}},expected),false);
+ assert.equal(nativeApplicationContextMatches({...context,detail:{...context.detail,board:{...context.detail.board,workspace_id:'00000000-0000-4000-8000-000000000002'}}},expected),false);
+ const app=readFileSync('frontend/app.js','utf8');
+ const start=app.indexOf('async function loadBoard(');
+ const end=app.indexOf('async function loadFuelTrackBackend',start);
+ const loader=app.slice(start,end);
+ assert.match(loader,/nativeApplicationContextMatches\(nativeContext/);
+ assert.match(loader,/\)nativeContext=null;/);
+ assert.match(loader,/nativeContext\?Promise\.resolve\(nativeContext\):db\.nativeApplicationBoardContext\(nativeModuleId\)/);
+ assert.doesNotMatch(loader,/Native application context changed before route initialization/);
 });
