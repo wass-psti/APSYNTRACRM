@@ -60,7 +60,7 @@ psql(`
  REVOKE ALL ON FUNCTION public.work_board_access(uuid,text),public.wm_list_boards(text) FROM PUBLIC,anon;
  GRANT EXECUTE ON FUNCTION public.work_board_access(uuid,text),public.wm_list_boards(text) TO authenticated;
 `);
-psql(await readFile('supabase/migration-candidates/board-invite-departments.sql','utf8'));
+psql(await readFile('supabase/migrations/20261229035143_board_invite_departments.sql','utf8'));
 psql("NOTIFY pgrst,'reload schema';");
 const workspace=uid(100),board=uid(200);
 const args={p_workspace_id:workspace,p_board_id:board};

@@ -59,8 +59,11 @@ test("baseline Overview keeps live board totals, role context and existing actio
     assert.ok(renderer.includes(action.replaceAll("\\", "")));
   }
   assert.match(renderer, /recent\.map\(boardCard\)/);
-  assert.match(renderer, /state\.roleVerified===true/);
-  assert.match(renderer, /Workspace essentials/);
+  assert.doesNotMatch(
+    renderer,
+    /Workspace essentials|overview-essentials|FOUNDATION/,
+  );
+  assert.match(app, /roleConfig\.bootstrapVerified\(\)/);
 });
 
 test("restored CSS bundle excludes both superseded redesign layers and remains deterministic", () => {

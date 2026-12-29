@@ -397,3 +397,33 @@ test('native-only sidebar catalog hydrates after startup, once per minute with n
  assert.deepEqual(state.activeForm,{draft:'preserve this'});
  assert.ok(treeReads>0);
 });
+
+test('reconciled sidebar write retries one signed conflict without losing another administrator change', async()=>{
+ const source=readFileSync('frontend/app.js','utf8');
+ const start=source.indexOf('let contentSaveTail=Promise.resolve();'),end=source.indexOf('function placeBoardInFolder(',start);
+ const original={workspaceId:WS,tree:tree(),revision:12,canEdit:true};
+ const remote={...original,tree:renameFolder(original.tree,F1,'Operations'),revision:13};
+ const signed={actor:'owner',workspace:WS,token:'signed'};
+ let scope=signed,server=remote,reads=0,locks=0;
+ const state={contentTree:original,view:'board'},writes=[];
+ const injected=new Function('state','db','contentSignedScope','contentScopeIsCurrent','currentContentTree','materializeTree','contentAvailable','refreshWorkspaceContentTree','contentTreeRefresh','parseContentTree','syncContentSidebar','toast','render',
+  source.slice(start,end)+'\nreturn saveWorkspaceContentTree;')(
+  state,{rpc:async(name,args)=>{
+   assert.equal(name,'apsyntra_content_tree_set');assert.equal(locks,1);writes.push(args.p_revision);
+   if(args.p_revision!==server.revision)throw Object.assign(Error('Conflict'),{code:'PT409'});
+   server={...server,tree:args.p_tree,revision:server.revision+1};
+   return {contract:'apsyntra-content-tree-v1',...server};
+  }},()=>scope,v=>v===scope,()=>state.contentTree,materializeTree,()=>available,
+  async()=>{assert.equal(locks,0);reads++;state.contentTree=server;},
+  {beginWrite:()=>{locks++;let done=false;return()=>{if(!done){locks--;done=true;}};}},
+  parseContentTree,()=>{},()=>{},()=>{});
+ const redo=t=>moveNode(t,'board:'+B1,{parentId:F2});
+ assert.equal(await injected(redo(original.tree),'Moved',redo),true);
+ assert.deepEqual(writes,[12,13]);assert.equal(reads,1);assert.equal(locks,0);
+ assert.equal(server.tree[0].name,'Operations');
+ assert.deepEqual(ancestorsOf(server.tree,'board:'+B1),[F1,F2]);
+ const next=renameFolder(server.tree,F1,'Changed');
+ const pending=injected(next,'Rename');scope={...scope,actor:'other',token:'changed'};
+ assert.equal(await pending,false);
+ assert.deepEqual(writes,[12,13]);assert.equal(locks,0);
+});

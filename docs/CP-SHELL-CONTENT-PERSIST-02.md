@@ -27,8 +27,10 @@ deferred the Board catalog and did not hydrate it until navigation away.
   workspace or local write changes. An unchanged result does not patch DOM.
 - Persist only through existing server-authorized arrangement and placement
   contracts; locally serialize both. Menu operations use the current model.
-  A queued edit with a changed baseline is rejected rather than overwriting a
-  newer arrangement. Spreadsheet-created Board placement invalidates any
+  A queued edit with a changed baseline replays the current menu operation
+  once when a safe redo callback exists, otherwise it is rejected. Undo is
+  offered only for an exact saved arrangement and cannot overwrite an
+  intervening change or cross workspace/account scopes. Spreadsheet-created Board placement invalidates any
   pre-commit read before its existing workspace refresh.
 - The native-app route catalog is hydrated only during the existing periodic
   reconciliation or an explicit manual refresh for routes that otherwise skip

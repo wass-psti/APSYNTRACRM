@@ -57,9 +57,10 @@ jobs:
         env:
           PGPASSWORD: disposable-only
         run: |
+          cmp supabase/migration-candidates/board-invite-departments.sql supabase/migrations/20261229035143_board_invite_departments.sql
           psql -X -h 127.0.0.1 -p 55432 -U postgres -d board_invite_fixture -v ON_ERROR_STOP=1 \
             -f sql/tests/board-bulk-invite-disposable-setup.sql \
-            -f supabase/migration-candidates/board-invite-departments.sql \
+            -f supabase/migrations/20261229035143_board_invite_departments.sql \
             -f sql/tests/board-bulk-invite-disposable.sql
       - name: Verify invitation client and existing paths
         run: node --test frontend/tests/board-invite*.test.mjs frontend/tests/board-cache-channel.test.mjs
@@ -105,6 +106,7 @@ jobs:
           set +a
           test "$API_URL" = "http://127.0.0.1:54321"
           [[ "$DB_URL" =~ ^postgresql://[^/]+@127\.0\.0\.1:54322/postgres$ ]]
+          cmp supabase/migration-candidates/board-invite-departments.sql supabase/migrations/20261229035143_board_invite_departments.sql
           node scripts/board-bulk-invite-signed.mjs
       - name: Remove disposable stack
         if: always()
