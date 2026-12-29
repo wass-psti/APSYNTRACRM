@@ -116,7 +116,7 @@ import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTr
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01';
-import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
+import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
 import {BoardTrashPermanentDeleteClient,eligibleTrashBoard} from './board/crud/trash-permanent-delete.js';
@@ -153,7 +153,7 @@ import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTr
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
 import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv,fuelTrackActivityTimeSignature} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223-cp-global-refresh-02i';
 import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from './fueltrack-v3-native.js?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-monday-parity-02-20261223';
-import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-ft-ops-01a-m2-idempotency-01-20261210';
+import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey,replaceFuelTrackSubmissionKey,isFuelTrackTerminalRequestState} from './fueltrack-v3-submission-key.js?v=cp-ft-new-request-after-completion-02-20261229';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js?v=cp-ft-vis-04-2-5-1-20261219';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126-cp-ft-user-own-refueling-01a3-20261219';
 import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,cleanupFuelTrackReceiptPaths,ensureFuelTrackCompletionReceipt} from './fueltrack-v3-receipt-storage.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
@@ -7141,17 +7141,13 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
  const timeTrackerView=tab==='attendance'?parseTimeTrackerSectionRoute(location.hash):null;
  const nativeModuleId=nativeApplicationModuleForBoardRoute(boardId,tab);
  const preserveFRTNavigation=tab==='finance'&&state.frtStandalone===true;
- if(nativeModuleId&&(!nativeContext||nativeContext.moduleId!==nativeModuleId||
-    nativeContext.userId!==state.context?.user_id||
-    nativeContext.workspaceId!==state.context?.workspace_id||
-    nativeContext.board?.id!==boardId||
-    nativeContext.detail?.board?.workspace_id!==state.context?.workspace_id)){
-  boardCacheChannel.stop();pendingBoardContent=null;
-  state.view='board';state.boardId=boardId;state.tab=tab;state.loading=false;
-  state.board=null;state.boardUi=null;state.boardManage=false;state.edit=false;
-  state.error='Native application context changed before route initialization.';
-  render();return;
- }
+ // A native route may be re-entered by a refresh while its previous context
+ // snapshot is absent or stale. Discard only that snapshot and let the existing
+ // signed resolver below obtain a fresh, fully validated context for this route.
+ if(nativeModuleId&&!nativeApplicationContextMatches(nativeContext,{
+  moduleId:nativeModuleId,userId:state.context?.user_id,
+  workspaceId:state.context?.workspace_id,boardId
+ }))nativeContext=null;
  if(!nativeModuleId&&canRetainVisibleBoard(state,{boardId,tab,userId:auth.userId,signed:auth.isSignedIn}))
   return refreshVisibleBoard(boardId,tab);
  // Native application routes use their module-scoped canonical board resolver;
@@ -21869,7 +21865,22 @@ root.addEventListener('submit',event=>{
   state.fuelTrackBackendBusy=true;
   button.disabled=true;button.textContent='Submitting…';
   const client=new FuelTrackV3DomainClient({api:db,auth,boardId:FUELTRACK_V3_ID,workspaceId});
-  Promise.resolve(client.submit({clientKey:key,...payload})).then(async result=>{
+  Promise.resolve(client.submit({clientKey:key,...payload})).then(async initialResult=>{
+   let result=initialResult;
+   // A retained idempotency key may resolve to an already-terminal request
+   // after an earlier ambiguous submission/readback. That is not a new request.
+   // Rotate only when the server explicitly confirms an idempotent replay.
+   if(result?.idempotent===true&&isFuelTrackTerminalRequestState(result.state)){
+    const replacement=replaceFuelTrackSubmissionKey({
+     fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,
+     createId:()=>crypto.randomUUID()
+    });
+    state.fuelTrackPendingSubmission={fingerprint,key:replacement.key,userId,
+     workspaceId,boardId:FUELTRACK_V3_ID};
+    result=await client.submit({clientKey:replacement.key,...payload});
+   }
+   if(result?.state!=='submitted')
+    throw new Error('This request key belongs to an existing fuel request. A new submission could not be confirmed. Please refresh and try again.');
    if(!same())return;
    const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
    if(!same())return;

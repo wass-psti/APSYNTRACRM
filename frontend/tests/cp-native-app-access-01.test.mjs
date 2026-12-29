@@ -45,7 +45,7 @@ test('native application route initialization no longer depends on generic board
  assert.match(data,/native_application_board_context/);
  assert.match(data,/normalizeNativeApplicationBoardContext/);
  assert.match(app,/nativeApplicationModuleForBoardRoute\(boardId,tab\)/);
- assert.match(app,/nativeContext\.detail\?\.board\?\.workspace_id!==state\.context\?\.workspace_id/);
+ assert.match(app,/nativeApplicationContextMatches\(nativeContext/);
  assert.match(app,/nativeModuleId\?Promise\.resolve\(true\):db\.allowed\(boardId,'view'\)/);
  assert.match(app,/nativeModuleId\?Promise\.resolve\(null\):boardStructureClient\.read\(boardId\)/);
 });

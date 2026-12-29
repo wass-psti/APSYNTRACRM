@@ -12,6 +12,8 @@ import {
 import {
   getFuelTrackSubmissionKey,
   clearFuelTrackSubmissionKey,
+  replaceFuelTrackSubmissionKey,
+  isFuelTrackTerminalRequestState,
 } from "../fueltrack-v3-submission-key.js";
 
 const workspaceId = "00000000-0000-4000-8000-000000000001";
@@ -456,4 +458,26 @@ test("FuelTrack request submission restores and clears its scoped pending key in
   assert.match(app,/pending\.workspaceId===workspaceId/);
   assert.match(app,/pending\.boardId===FUELTRACK_V3_ID/);
   assert.match(index,/cp-ft-ops-01a-m2-idempotency-01-20261210/);
+});
+
+test("FuelTrack rotates a stale idempotency key when an earlier request is terminal",()=>{
+  const storage=createFuelTrackMemoryStorage();
+  const fingerprint=JSON.stringify({kind:"vehicle",details:{plate:"TEST-01",purpose:"Repeat trip request"}});
+  const firstKey="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const replacementKey="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const context={fingerprint,userId:"user-a",workspaceId,boardId:FUELTRACK_V3_ID,storage};
+  const first=getFuelTrackSubmissionKey({...context,createId:()=>firstKey});
+  const replacement=replaceFuelTrackSubmissionKey({...context,createId:()=>replacementKey});
+  const retry=getFuelTrackSubmissionKey({...context,createId:()=> "cccccccc-cccc-4ccc-8ccc-cccccccccccc"});
+  assert.equal(first.key,firstKey);
+  assert.equal(replacement.key,replacementKey);
+  assert.equal(retry.key,replacementKey);
+});
+
+test("FuelTrack only rotates idempotency keys for terminal request states",()=>{
+  assert.equal(isFuelTrackTerminalRequestState("completed"),true);
+  assert.equal(isFuelTrackTerminalRequestState("rejected"),true);
+  assert.equal(isFuelTrackTerminalRequestState("submitted"),false);
+  assert.equal(isFuelTrackTerminalRequestState("approved"),false);
+  assert.equal(isFuelTrackTerminalRequestState("refueling_done"),false);
 });
