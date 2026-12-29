@@ -251,7 +251,7 @@ GRANT SELECT ON public.tt_timeout_test_actors TO authenticated;
 SET ROLE authenticated;
 SET statement_timeout='60s';
 DO $test$
-DECLARE a record; old_result jsonb; new_result jsonb; replayed_result jsonb; t timestamptz; baseline_ms numeric; candidate_ms numeric; replayed_ms numeric;
+DECLARE a record; old_result jsonb; new_result jsonb; replayed_result jsonb; t timestamptz; baseline_ms numeric; candidate_ms numeric; replayed_ms numeric; replayed_total numeric; candidate_total numeric; i integer;
  board constant uuid:='46bf4ee7-368a-4c35-842c-8593ea1f6ac3';
 BEGIN
  PERFORM set_config('harness.ws','11111111-1111-1111-1111-111111111111',false);
@@ -284,8 +284,23 @@ BEGIN
   IF NOT (candidate_ms < baseline_ms * 0.5 AND candidate_ms < 3000) THEN
    RAISE EXCEPTION 'Latency regression for %: baseline %. candidate %.',a.role,baseline_ms,candidate_ms;
   END IF;
-  IF candidate_ms > replayed_ms * 1.05 THEN
-   RAISE EXCEPTION 'M2 snapshot latency regression exceeded 5%% for %: replayed %. M2 %.',a.role,replayed_ms,candidate_ms;
+  replayed_total:=0; candidate_total:=0;
+  FOR i IN 1..3 LOOP
+   IF i%2=1 THEN
+    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot_replayed(board);
+    replayed_total:=replayed_total+extract(epoch from clock_timestamp()-t)*1000;
+    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot(board);
+    candidate_total:=candidate_total+extract(epoch from clock_timestamp()-t)*1000;
+   ELSE
+    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot(board);
+    candidate_total:=candidate_total+extract(epoch from clock_timestamp()-t)*1000;
+    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot_replayed(board);
+    replayed_total:=replayed_total+extract(epoch from clock_timestamp()-t)*1000;
+   END IF;
+  END LOOP;
+  RAISE NOTICE 'M2 interleaved snapshot timing for %: replayed %ms / M2 %ms',a.role,round(replayed_total/3,2),round(candidate_total/3,2);
+  IF candidate_total > replayed_total * 1.05 THEN
+   RAISE EXCEPTION 'M2 snapshot latency regression exceeded 5%% for %: replayed %. M2 %.',a.role,replayed_total,candidate_total;
   END IF;
   RAISE NOTICE 'Signed snapshot % rows: baseline %ms / replayed %ms / M2 %ms; JSON identical',jsonb_array_length(new_result->'rows'),round(baseline_ms,2),round(replayed_ms,2),round(candidate_ms,2);
  END LOOP;
