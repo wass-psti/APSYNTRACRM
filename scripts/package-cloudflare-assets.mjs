@@ -6,6 +6,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, lstatSync, writeFileSync
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENTRY_PAGES, stampAssetVersions } from './cloudflare-asset-versions.mjs';
+import { runCachedHostBuilds } from './build-hosts-if-changed.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const output = resolve(root, '.cloudflare-build');
@@ -15,6 +16,7 @@ const maxBytes = 25 * 1024 * 1024;
 const inventoryRoot = resolve(root, 'packages/wass-psti-inventory');
 const inventoryAssets = new Map();
 const generatedPaths = [
+  "frontend/vendor/react-runtime.js",
   "frontend/board/inline/ui/generated/board-inline-react-host.js",
   "frontend/board/collaboration/ui/generated/board-update-rich-host.js",
   "frontend/board/collaboration/ui/generated/board-update-rich-host.css",
@@ -68,32 +70,10 @@ function sha256(bytes) {
 
 execFileSync(
   process.execPath,
-  [join(root, "scripts/build-intracom-react-host.mjs")],
+  [join(root, "scripts/build-react-runtime-vendor.mjs")],
   { cwd: root, stdio: "inherit" },
 );
-execFileSync(
-  process.execPath,
-  [join(root, "scripts/build-timetracker-react-host.mjs")],
-  { cwd: root, stdio: "inherit" },
-);
-execFileSync(
-  process.execPath,
-  [join(root, "scripts/build-chatroom-react-host.mjs")],
-  { cwd: root, stdio: "inherit" },
-);
-
-execFileSync(process.execPath,[join(root,'scripts/build-material-registry-react-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-solid-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-wizard.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-dashboard.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-order-intake-react-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-project-leads-react-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-fueltrack-react-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-tradelink-react-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-global-search-react-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-overview-three-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-board-inline-react-host.mjs')],{cwd:root,stdio:'inherit'});
-execFileSync(process.execPath,[join(root,'scripts/build-board-update-rich-host.mjs')],{cwd:root,stdio:'inherit'});
+await runCachedHostBuilds({ force: process.env.CF_USE_HOST_CACHE !== '1' });
 execFileSync(process.execPath,[join(root,'scripts/build-tradelink-use-time-now.mjs'),'--check'],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-inventory-host.mjs')],{cwd:root,stdio:'inherit'});
 // Include only the PDF assets produced by the pinned Chatroom build.
@@ -117,9 +97,32 @@ function collectInventory(source, destination) {
 }
 collectInventory(join(inventoryRoot,'out'),'inventory-preview');
 for(const name of ['inventory-host.js','inventory-host.css']) inventoryAssets.set('frontend/inventory-generated/'+name,join(inventoryRoot,'.native-build',name));
-const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
-  .split('\0').filter(Boolean);
-const paths = [...new Set(tracked.filter(isRuntime))].sort();
+function listTrackedFiles() {
+  try {
+    return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      .split('\0').filter(Boolean);
+  } catch {
+    // Fallback for unzipped release archives without a .git directory.
+    const generatedSet = new Set(generatedPaths);
+    const results = [];
+    for (const file of ['index.html', '404.html']) results.push(file);
+    const walk = (relDir) => {
+      for (const entry of readdirSync(join(root, relDir), { withFileTypes: true })) {
+        if (entry.name === 'generated' || entry.name === 'node_modules' || entry.name === '.git') continue;
+        const rel = relDir + '/' + entry.name;
+        if (entry.isDirectory()) walk(rel);
+        else if (entry.isFile() && !generatedSet.has(rel) && rel !== 'frontend/apsyntra-styles.bundle.min.css') {
+          results.push(rel);
+        }
+      }
+    };
+    walk('frontend');
+    walk('paseo');
+    return results;
+  }
+}
+const tracked = listTrackedFiles();
+const paths = [...new Set(tracked.filter(isRuntime))].filter(p => !generatedPaths.includes(p)).sort();
 const required = [
   'index.html', '404.html', 'frontend/app.js',
   'frontend/startup-guard.js', 'frontend/apsyntra-styles.bundle.css',

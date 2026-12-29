@@ -27,10 +27,16 @@ import {
   FundTrackerReactStatusDistribution,
 } from "./ExecutiveDashboard";
 import { RegistryFilters } from "./RegistryFilters";
+import type {
+  FrtCompanyOption,
+  FrtRegistryModel,
+  FrtRequestRow,
+  FrtResult,
+} from "./types";
 
 type Props = {
-  result: any;
-  model: any;
+  result: FrtResult;
+  model: FrtRegistryModel;
   busy?: boolean;
   searchQuery?: string;
 };
@@ -71,7 +77,7 @@ const metrics = [
   },
 ];
 
-function CompanyMenu({ result, busy }: { result: any; busy?: boolean }) {
+function CompanyMenu({ result, busy }: { result: FrtResult; busy?: boolean }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const close = () => {
     if (menu.current) menu.current.open = false;
@@ -86,7 +92,7 @@ function CompanyMenu({ result, busy }: { result: any; busy?: boolean }) {
         {result.companyCode}
       </summary>
       <div className="frt-toolbar-menu-panel" onClick={close}>
-        {(result.companies || []).map((company: any) => (
+        {(result.companies || []).map((company: FrtCompanyOption) => (
           <button
             type="button"
             data-frt-local
@@ -126,14 +132,17 @@ export function FundTrackerReactOverview({
   const summary = model.summary || {};
   const filter = model.filter || "all";
   const aging = result.agingStatus === "PASS" ? result.aging : null;
-  const overdue = Number.isSafeInteger(aging?.overdue) ? aging.overdue : 0;
-  const dueSoon = Number.isSafeInteger(aging?.due_soon) ? aging.due_soon : 0;
+  const overdue =
+    aging && Number.isSafeInteger(aging.overdue) ? Number(aging.overdue) : 0;
+  const dueSoon =
+    aging && Number.isSafeInteger(aging.due_soon) ? Number(aging.due_soon) : 0;
   const pendingLiquidation = Number.isSafeInteger(
     summary.pending_liquidation_count,
   )
-    ? summary.pending_liquidation_count
+    ? Number(summary.pending_liquidation_count)
     : 0;
   const attention = overdue > 0 || dueSoon > 0 || pendingLiquidation > 0;
+  const pendingLiquidationTotal = pesoWhole(result.totals?.pendingLiquidation);
   const alertText =
     [
       pendingLiquidation
@@ -142,8 +151,8 @@ export function FundTrackerReactOverview({
           (pendingLiquidation === 1 ? "item" : "items") +
           " awaiting liquidation"
         : "",
-      pendingLiquidation && pesoWhole(result.totals?.pendingLiquidation)
-        ? pesoWhole(result.totals.pendingLiquidation) + " to liquidate"
+      pendingLiquidation && pendingLiquidationTotal
+        ? pendingLiquidationTotal + " to liquidate"
         : "",
       dueSoon ? dueSoon + " due within 24 hours" : "",
     ]
@@ -158,17 +167,12 @@ export function FundTrackerReactOverview({
       return pesoWhole(totals?.requested || result.analytics?.requestedTotal);
     }
     if (key === "blocked" && !totals?.blockedCount) return "";
-    return totals
-      ? pesoWhole(
-          (
-            {
-              completed: totals.completed,
-              in_progress: totals.inProgress,
-              blocked: totals.blocked,
-            } as any
-          )[key],
-        )
-      : "";
+    const byKey: Record<string, string | undefined> = {
+      completed: totals?.completed,
+      in_progress: totals?.inProgress,
+      blocked: totals?.blocked,
+    };
+    return totals ? pesoWhole(byKey[key]) : "";
   };
   const exportRegister = () =>
     downloadCsv("fund-requests-" + today() + ".csv", [
@@ -184,7 +188,7 @@ export function FundTrackerReactOverview({
         "Requestor",
         "On behalf of",
       ],
-      ...model.filteredRows.map((row: any) => {
+      ...model.filteredRows.map((row: FrtRequestRow) => {
         const amount = registryAmountLabel(row, result.role);
         const liquidation = registryLiquidationLabel(row);
         return [
@@ -331,7 +335,7 @@ export function FundTrackerReactOverview({
             title="Open archived requests"
           >
             <Archive size={20} />
-            {model.archiveCount > 0 && (
+            {(model.archiveCount ?? 0) > 0 && (
               <span className="frt-ref-badge" aria-hidden="true">
                 {model.archiveCount}
               </span>

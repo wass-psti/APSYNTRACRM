@@ -14,6 +14,7 @@ const files=new Map([
   ["/platform-sync.js","frontend/platform-sync.js"],
   ["/auth/failure-classification.js","frontend/auth/failure-classification.js"],
   ["/chatroom-react-host.js","frontend/apps/Chatroom/ui/generated/chatroom-react-host.js"],
+  ["/frontend/vendor/react-runtime.js","frontend/vendor/react-runtime.js"],
   ["/chatroom-react-host.css","frontend/apps/Chatroom/ui/generated/chatroom-react-host.css"],
 ]);
 const html=readFileSync("index.html","utf8");
@@ -21,7 +22,7 @@ const config=readFileSync("frontend/config.js","utf8");
 const productionUrl=config.match(/SUPABASE_URL\s*=\s*['"]([^'"]+)['"]/)?.[1];
 const productionKey=config.match(/SUPABASE_PUBLISHABLE_KEY\s*=\s*['"]([^'"]+)['"]/)?.[1];
 assert.ok(productionUrl&&productionKey);
-const originalBundle=readFileSync(files.get("/chatroom-react-host.js"),"utf8");
+const originalBundle=readFileSync(files.get("/chatroom-react-host.js"),"utf8").replaceAll("../../../../vendor/react-runtime.js","/frontend/vendor/react-runtime.js");
 assert.ok(originalBundle.includes(productionUrl)&&originalBundle.includes(productionKey));
 const disposableBundle=originalBundle.replaceAll(productionUrl,apiUrl.origin).replaceAll(productionKey,apiKey);
 assert.ok(!disposableBundle.includes(productionUrl)&&!disposableBundle.includes(productionKey));
@@ -30,7 +31,7 @@ assert.ok(csp);
 // Only disposable origin is added; production CSP is unchanged.
 const localCsp=csp.replace(/connect-src ([^;]+)/,(_,sources)=>"connect-src "+sources+" "+apiUrl.origin+" "+apiUrl.origin.replace(/^http:/,"ws:"));
 const server=createServer((req,res)=>{
-  const file=files.get(req.url);
+  const reqPath=new URL(req.url,"http://127.0.0.1").pathname;const file=files.get(reqPath);
   if(file){res.writeHead(200,{"Content-Type":file.endsWith(".css")?"text/css":"application/javascript"});res.end(req.url==="/chatroom-react-host.js"?disposableBundle:readFileSync(file));return;}
   res.writeHead(200,{"Content-Type":"text/html","Content-Security-Policy":localCsp});
   res.end('<!doctype html><html><head><link rel="stylesheet" href="/chatroom-react-host.css"></head><body><div id="host"></div></body></html>');

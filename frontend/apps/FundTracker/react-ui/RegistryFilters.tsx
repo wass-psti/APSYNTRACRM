@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Filter } from "lucide-react";
 import { friendlyStatus } from "../registry-model.js";
+import type { FrtCompanyOption, FrtRegistryModel } from "./types";
 
-type Props = { model: any; searchQuery?: string };
+type Props = { model: FrtRegistryModel; searchQuery?: string };
 
 const filingOptions = [
   ["all", "All filing states"],
@@ -86,7 +87,7 @@ export function RegistryFilters({ model, searchQuery = "" }: Props) {
           onChange={(event) => setCompany(event.currentTarget.value)}
         >
           <option value="">All companies</option>
-          {(model.companies || []).map((item: any) => (
+          {(model.companies || []).map((item: FrtCompanyOption) => (
             <option value={item.code} key={item.code}>
               {item.code}
             </option>

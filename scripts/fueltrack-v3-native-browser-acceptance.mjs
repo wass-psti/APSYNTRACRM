@@ -189,7 +189,10 @@ try {
  assert.deepEqual(errors,[]);
  checks++;
  // Mount the production React host bundle and update one root through all seven sections.
- const reactBundle=readFileSync('frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.js','utf8');
+ const runtimeBundle=readFileSync('frontend/vendor/react-runtime.js','utf8');
+ const runtimeDataUrl='data:text/javascript;base64,'+Buffer.from(runtimeBundle).toString('base64');
+ const reactBundle=readFileSync('frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.js','utf8')
+  .replaceAll('../../../../vendor/react-runtime.js',runtimeDataUrl);
  const reactStyles=readFileSync('frontend/apps/FuelTrack/ui/generated/fueltrack-react-host.css','utf8');
  const bundleDataUrl='data:text/javascript;base64,'+Buffer.from(reactBundle).toString('base64');
  await page.setContent('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main id="app"><div id="fueltrack-react-host"></div></main></body></html>');

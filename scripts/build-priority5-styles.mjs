@@ -1,14 +1,26 @@
-/** Deterministic CSS concatenation; no rewrites, dependencies or CSS minification. */
+/** Deterministic CSS concatenation; supports optional --minify production artifact. */
 import {readFileSync,writeFileSync} from 'node:fs';
 import {STYLE_SOURCES,STYLE_BUNDLE} from './priority5-style-manifest.mjs';
+import {minifyCss} from './minify-css.mjs';
 const header='/* APSYNTRA CRM CSS delivery bundle. Generated; run node scripts/build-priority5-styles.mjs */\n';
+const minBundle=STYLE_BUNDLE.replace(/\.css$/,'.min.css');
 export function generateStyleBundle(){
  return header+STYLE_SOURCES.map(path=>'/* '+path+' */\n'+
   readFileSync(path,'utf8')+'\n').join('').trimEnd()+'\n';
 }
+export function generateMinifiedStyleBundle(){
+ return header+minifyCss(generateStyleBundle());
+}
 const output=generateStyleBundle();
 if(process.argv[1]?.endsWith('build-priority5-styles.mjs')){
- if(process.argv.includes('--check')){
+ if(process.argv.includes('--minify')){
+  const minified=generateMinifiedStyleBundle();
+  writeFileSync(minBundle,minified);
+  const rawBytes=Buffer.byteLength(output);
+  const minBytes=Buffer.byteLength(minified);
+  const savedPct=(((rawBytes-minBytes)/rawBytes)*100).toFixed(1);
+  console.log('CSS_BUNDLE_MINIFIED: '+STYLE_SOURCES.length+' files, '+minBytes+' bytes (was '+rawBytes+' bytes, -'+savedPct+'%)');
+ }else if(process.argv.includes('--check')){
   const actual=readFileSync(STYLE_BUNDLE,'utf8');
   if(actual!==output){
    let offset=0;

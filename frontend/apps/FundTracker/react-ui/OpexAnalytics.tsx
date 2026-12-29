@@ -31,6 +31,16 @@ import {
   FundTrackerLiquidationAgingReact,
   FundTrackerTrendReact,
 } from "./ExecutiveDashboard";
+import type {
+  FrtCategoryPoint,
+  FrtDepartmentPoint,
+  FrtFollowupRow,
+  FrtIcEntityRow,
+  FrtIcLoanRow,
+  FrtIcObligationRow,
+  FrtMonthlyTrendPoint,
+  FrtResult,
+} from "./types";
 
 type CompanyCode = { code: string };
 type MatrixAmount = {
@@ -186,7 +196,7 @@ function IntercompanyMatrixTable({
   );
 }
 
-function IntercompanyMatrix({ result }: { result: any }) {
+function IntercompanyMatrix({ result }: { result: FrtResult }) {
   const snapshot = result.icSnapshot;
   const canWrite = [
     "GENERAL_MANAGER",
@@ -349,7 +359,7 @@ function IntercompanyMatrix({ result }: { result: any }) {
               </tr>
             </thead>
             <tbody>
-              {entities.map((row: any) => (
+              {entities.map((row: FrtIcEntityRow) => (
                 <tr key={row.companyCode}>
                   <th scope="row">{row.companyCode}</th>
                   <td>₱{formatAmount(row.receivables)}</td>
@@ -411,7 +421,7 @@ function IntercompanyMatrix({ result }: { result: any }) {
             </thead>
             <tbody>
               {loans.length ? (
-                loans.map((row: any) => (
+                loans.map((row: FrtIcLoanRow) => (
                   <tr key={row.id || row.reference}>
                     <td>
                       <strong>{row.lenderCode}</strong>
@@ -474,7 +484,7 @@ function IntercompanyMatrix({ result }: { result: any }) {
             </thead>
             <tbody>
               {obligations.length ? (
-                obligations.map((row: any) => (
+                obligations.map((row: FrtIcObligationRow) => (
                   <tr key={row.id}>
                     <td>
                       <strong>{row.reference}</strong>
@@ -684,28 +694,32 @@ const ranges = [
   ["6 Months", 6],
 ] as const;
 
-const deadlineLabel = (row: any) =>
+const deadlineLabel = (row: FrtFollowupRow) =>
   row.deadlineState === "OVERDUE"
-    ? row.daysOverdue > 0
+    ? (row.daysOverdue ?? 0) > 0
       ? row.daysOverdue + (row.daysOverdue === 1 ? " day" : " days") + " overdue"
       : "Overdue"
     : row.deadlineState === "DUE_SOON"
       ? "Due within 24 hours"
       : "On track";
 
-const liquidationLabel = (status: string) =>
-  ({
-    NOT_SUBMITTED: "Not submitted",
-    SUBMITTED: "Submitted, awaiting review",
-    UNDER_REVIEW: "Under review",
-    APPROVED: "Approved, balance open",
-    RETURNED: "Returned for correction",
-  })[status] || status;
+const liquidationLabel = (status?: string) =>
+  (status
+    ? {
+        NOT_SUBMITTED: "Not submitted",
+        SUBMITTED: "Submitted, awaiting review",
+        UNDER_REVIEW: "Under review",
+        APPROVED: "Approved, balance open",
+        RETURNED: "Returned for correction",
+      }[status]
+    : undefined) ||
+  status ||
+  "—";
 
 /** Finance follow-up: pending liquidations with reconciliation and reminders. */
-function PendingLiquidations({ result }: { result: any }) {
+function PendingLiquidations({ result }: { result: FrtResult }) {
   const status = result.followupStatus;
-  const rows: any[] =
+  const rows: FrtFollowupRow[] =
     status === "PASS" && Array.isArray(result.followup?.rows)
       ? result.followup.rows
       : [];
@@ -840,7 +854,7 @@ function PendingLiquidations({ result }: { result: any }) {
                       {deadlineLabel(row)}
                     </span>
                     <div className="muted">
-                      {new Date(row.deadlineAt).toLocaleString()}
+                      {row.deadlineAt ? new Date(row.deadlineAt).toLocaleString() : "—"}
                     </div>
                   </td>
                   <td>{liquidationLabel(row.liquidationStatus)}</td>
@@ -870,7 +884,7 @@ function PendingLiquidations({ result }: { result: any }) {
   );
 }
 
-export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
+export function FundTrackerReactOpexAnalytics({ result }: { result: FrtResult }) {
   const summary = result.summary || {};
   const analytics = result.analytics;
   const opex = result.opex;
@@ -928,7 +942,7 @@ export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
   const trendCsv = () =>
     downloadCsv("opex-trend-" + code + "-" + today() + ".csv", [
       ["Month", "Requested (PHP)", "Liquidated (PHP)"],
-      ...months.map((month: any) => [
+      ...months.map((month: FrtMonthlyTrendPoint) => [
         month.month,
         month.requestedAmount,
         month.spentAmount,
@@ -937,12 +951,12 @@ export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
   const categoryCsv = () =>
     downloadCsv("opex-categories-" + code + "-" + today() + ".csv", [
       ["Category", "Requested (PHP)"],
-      ...categories.map((item: any) => [item.category, item.requestedAmount]),
+      ...categories.map((item: FrtCategoryPoint) => [item.category, item.requestedAmount]),
     ]);
   const departmentCsv = () =>
     downloadCsv("opex-departments-" + code + "-" + today() + ".csv", [
       ["Department", "Requests", "Requested (PHP)", "Liquidated (PHP)"],
-      ...departments.map((row: any) => [
+      ...departments.map((row: FrtDepartmentPoint) => [
         row.department,
         row.count,
         row.requestedAmount,
@@ -965,7 +979,7 @@ export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
         "Due",
         "Risk",
       ],
-      ...obligations.map((row: any) => [
+      ...obligations.map((row: FrtIcObligationRow) => [
         row.reference,
         row.kind,
         row.creditorCode,
@@ -995,7 +1009,7 @@ export function FundTrackerReactOpexAnalytics({ result }: { result: any }) {
         </div>
         <div className="frt-opex-tools">
           {finance ? (
-            <OpexRange from={opex.from} to={opex.to} />
+            <OpexRange from={opex.from ?? ""} to={opex.to ?? ""} />
           ) : (
             <div
               className="frt-segments"

@@ -22,6 +22,7 @@ const allowedModules=new Set([
  '/frontend/profile-avatar.js',
  '/frontend/board/collaboration/people.js',
  '/frontend/data.js',
+ '/frontend/diagnostics/error-reporter.js',
  '/frontend/session.js',
  '/frontend/native-application-access.js',
  '/frontend/config.js',

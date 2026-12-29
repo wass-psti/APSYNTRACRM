@@ -12,13 +12,19 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { copyPortablePdfAssets } from "./copy-portable-pdf-assets.mjs";
+import { sharedReactRuntimePlugin } from "./react-shared-runtime-plugin.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(root, "frontend/apps/Chatroom/ui/generated");
 
 await build({
   configFile: false,
-  plugins: [tailwindcss()],
+  plugins: [
+    tailwindcss(),
+    sharedReactRuntimePlugin({
+      runtimeImportPath: "../../../../vendor/react-runtime.js",
+    }),
+  ],
   root,
   base: "./",
   logLevel: "warn",

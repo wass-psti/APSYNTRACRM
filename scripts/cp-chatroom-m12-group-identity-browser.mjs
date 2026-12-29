@@ -24,6 +24,10 @@ const files = new Map([
     "frontend/apps/Chatroom/ui/generated/chatroom-react-host.js",
   ],
   [
+    "/frontend/vendor/react-runtime.js",
+    "frontend/vendor/react-runtime.js",
+  ],
+  [
     "/chatroom-react-host.css",
     "frontend/apps/Chatroom/ui/generated/chatroom-react-host.css",
   ],
@@ -38,7 +42,7 @@ assert.ok(productionUrl && productionKey);
 const originalBundle = readFileSync(
   files.get("/chatroom-react-host.js"),
   "utf8",
-);
+).replaceAll("../../../../vendor/react-runtime.js", "/frontend/vendor/react-runtime.js");
 assert.ok(
   originalBundle.includes(productionUrl) &&
     originalBundle.includes(productionKey),
@@ -66,7 +70,8 @@ const localCsp = csp.replace(
     apiUrl.origin.replace(/^http:/, "ws:"),
 );
 const server = createServer((req, res) => {
-  const file = files.get(req.url);
+  const reqPath = new URL(req.url, "http://127.0.0.1").pathname;
+  const file = files.get(reqPath);
   if (file) {
     res.writeHead(200, {
       "Content-Type": file.endsWith(".css")

@@ -4,13 +4,19 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import tailwindcss from "@tailwindcss/vite";
+import { sharedReactRuntimePlugin } from "./react-shared-runtime-plugin.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(root, "frontend/apps/FuelTrack/ui/generated");
 
 await build({
   configFile: false,
-  plugins: [tailwindcss()],
+  plugins: [
+    tailwindcss(),
+    sharedReactRuntimePlugin({
+      runtimeImportPath: "../../../../vendor/react-runtime.js",
+    }),
+  ],
   root,
   base: "./",
   logLevel: "warn",
