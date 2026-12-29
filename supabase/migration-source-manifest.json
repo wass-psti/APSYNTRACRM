@@ -4275,8 +4275,8 @@
       "version": "20261229142000",
       "name": "cp_crm_db_cpu_m1_sidebar_idempotency",
       "file": "20261229142000_cp_crm_db_cpu_m1_sidebar_idempotency.sql",
-      "bytes": 3354,
-      "sha256": "4ab728db7dbac2f491c7de1e17ca476592c6d79fb6a49f5e18e1197ec135ba26"
+      "bytes": 3536,
+      "sha256": "95af1e7ac41b01893876c36c9ef7dd8c2a0fb7106744ac895b13f8917ba08739"
     }
   ],
   "applied_only": [
