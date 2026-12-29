@@ -282,10 +282,19 @@ $baseline$;
 
 \ir ../../supabase/migrations/20261229160000_cp_crm_db_cpu_m3_module_state_single_evaluation.sql
 
+SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+SELECT pg_catalog.set_config('test.count_visibility_calls','on',true);
+SELECT pg_catalog.setval('public.test_visibility_calls_seq',0,false);
+
 CREATE TEMP TABLE baseline_result AS
 SELECT * FROM public.list_module_state_baseline('time-tracker');
+CREATE TEMP TABLE m3_eval_counts (name text PRIMARY KEY, calls bigint NOT NULL);
+INSERT INTO m3_eval_counts SELECT 'baseline',last_value FROM public.test_visibility_calls_seq;
+
+SELECT pg_catalog.setval('public.test_visibility_calls_seq',0,false);
 CREATE TEMP TABLE optimized_result AS
 SELECT * FROM public.list_module_state('time-tracker');
+INSERT INTO m3_eval_counts SELECT 'optimized',last_value FROM public.test_visibility_calls_seq;
 
 DO $parity$
 DECLARE
@@ -305,21 +314,16 @@ BEGIN
     AND module_id='time-tracker'
     AND (scope='shared' OR (scope='user' AND owner_key='00000000-0000-4000-8000-000000000002'));
   SELECT count(*) INTO visible_rows FROM baseline_result;
-  SELECT last_value INTO optimized_calls FROM public.test_visibility_calls_seq;
-  -- The optimized query has run once after the fixture reset below.
-  IF optimized_calls <> candidate_rows THEN
-    RAISE EXCEPTION 'M3 should evaluate visibility once per candidate row; expected %, observed %',
-      candidate_rows,optimized_calls;
-  END IF;
+  SELECT calls INTO baseline_calls FROM m3_eval_counts WHERE name='baseline';
+  SELECT calls INTO optimized_calls FROM m3_eval_counts WHERE name='optimized';
 
-  PERFORM pg_catalog.setval('public.test_visibility_calls_seq',0,false);
-  PERFORM pg_catalog.set_config('test.count_visibility_calls','on',true);
-  TRUNCATE baseline_result;
-  INSERT INTO baseline_result SELECT * FROM public.list_module_state_baseline('time-tracker');
-  SELECT last_value INTO baseline_calls FROM public.test_visibility_calls_seq;
   IF baseline_calls <> candidate_rows + visible_rows THEN
     RAISE EXCEPTION 'Baseline evaluation count unexpected; expected %, observed %',
       candidate_rows + visible_rows,baseline_calls;
+  END IF;
+  IF optimized_calls <> candidate_rows THEN
+    RAISE EXCEPTION 'M3 should evaluate visibility once per candidate row; expected %, observed %',
+      candidate_rows,optimized_calls;
   END IF;
 END;
 $parity$;
@@ -342,6 +346,7 @@ TRUNCATE baseline_result, optimized_result;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 INSERT INTO baseline_result SELECT * FROM public.list_module_state_baseline('fueltrack-plus');
 INSERT INTO optimized_result SELECT * FROM public.list_module_state('fueltrack-plus');
+SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 DO $fueltrack$
 BEGIN
   IF EXISTS (SELECT * FROM baseline_result EXCEPT ALL SELECT * FROM optimized_result)
