@@ -6,8 +6,18 @@ import {resolve} from 'node:path';
 import {chromium} from 'playwright';
 
 const repoRoot=resolve(import.meta.dirname,'..');
+// CP-TT-OT-ROW-MENU-01: row actions sit in a "More actions" menu; open it before clicking.
+async function openOtRowMenu(card) {
+  const trigger = card.locator('.tt-ot-row-menu-trigger');
+  if (await trigger.count()) {
+    await trigger.click();
+    await card.locator('.tt-ot-row-menu-panel').waitFor({ state: 'visible' });
+  }
+}
+
 const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Isolated signed OT acceptance</title></head><body><main id="ot-root"></main><script type="module">
 import {renderTimeTrackerOvertime,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtWeekOffsetForDate} from '/frontend/time-tracker-overtime.js';
+
 window.renderSignedOt=(rows,access,status='Submitted',targetId)=>{const now=new Date();const target=rows.find(row=>row.id===targetId);if(targetId&&!target)throw Error('Signed snapshot missing target OT fixture');const weekOffset=target?timeTrackerOtWeekOffsetForDate(target.date,now):0;document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:rows,access,filters:{status,weekOffset},now});};
 window.renderDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:true,now:new Date()});};
 window.renderManualDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:'manual',now:new Date()});};
@@ -167,6 +177,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   },{token:bootstrap.token,board,durationId:bootstrapDurationRequest.id,
    manualDurationId:bootstrapManualDurationRequest.id,
    otherManualDurationId:bootstrapOtherManualDurationRequest.id});
+  await openOtRowMenu(selfCard);
   await selfCard.locator('[data-action="tt-ot-approve"]').click();
   await adminPage.waitForFunction(()=>window.__otLastDecision?.status===200);
   assert.equal((await adminPage.evaluate(()=>window.__otLastDecision.result)).status,'Approved');
@@ -183,6 +194,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.equal(await ownDurationCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownDurationCard.locator('[data-action="tt-ot-approve"]').count(),1);
   assert.equal(await ownDurationCard.locator('[data-action="tt-ot-reject"]').count(),1);
+  await openOtRowMenu(ownDurationCard);
   await ownDurationCard.locator('[data-action="tt-ot-approve"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,bootstrapDurationRequest.id);
   const ownDurationDecision=await adminPage.evaluate(()=>window.__otLastDecision.result);
@@ -202,6 +214,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.equal(await ownManualCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownManualCard.locator('[data-action="tt-ot-approve"]').count(),1);
   assert.equal(await ownManualCard.locator('[data-action="tt-ot-reject"]').count(),1);
+  await openOtRowMenu(ownManualCard);
   await ownManualCard.locator('[data-action="tt-ot-reject"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,bootstrapManualDurationRequest.id);
   const ownManualDecision=await adminPage.evaluate(()=>window.__otLastDecision.result);
@@ -222,6 +235,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.equal(await otherManualCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
   assert.equal(await otherManualCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await otherManualCard.locator('[data-action="tt-ot-approve"]').count(),1);
+  await openOtRowMenu(otherManualCard);
   await otherManualCard.locator('[data-action="tt-ot-approve"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,bootstrapOtherManualDurationRequest.id);
   const otherManualDecision=await adminPage.evaluate(()=>window.__otLastDecision.result);
@@ -239,6 +253,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.doesNotMatch(await rowTextWithoutTimestamps(pendingCard),/\b\d{1,2}:\d{2}\b/,
    'legacy OT review rows show hours, never clock-time ranges');
   assert.match(await pendingCard.locator('.tt-ot-filed').innerText(),/^Filed /);
+  await openOtRowMenu(pendingCard);
   await pendingCard.locator('[data-action="tt-ot-reject"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,workerPending.id);
   assert.equal((await adminPage.evaluate(()=>window.__otLastDecision.result)).status,'Rejected');
@@ -318,6 +333,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await durationCard.waitFor({state:'visible'});
   assert.equal(await durationCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
   assert.equal(await durationCard.locator('.tt-ot-reference-hours').isVisible(),true);
+  await openOtRowMenu(durationCard);
   await durationCard.locator('[data-action="tt-ot-approve"]').click();
   await hrPage.waitForFunction(()=>window.__otDurationDecision?.status===200);
   assert.equal((await hrPage.evaluate(()=>window.__otDurationDecision.result)).status,'Approved');

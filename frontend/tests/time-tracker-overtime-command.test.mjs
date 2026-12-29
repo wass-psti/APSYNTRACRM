@@ -76,10 +76,10 @@ test('existing OT navigation, role checks, search and staged write restrictions 
   assert.ok(employee.includes(token),token);
  assert.doesNotMatch(employee,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(employee,/type="submit" disabled/);
- assert.doesNotMatch(employee,/tt-ot-review-actions/);
+ assert.doesNotMatch(employee,/data-action="tt-ot-approve"/);
  const bootstrap=render({requests:[{...rows[0],canReviewOt:true},...rows.slice(1)],access:{bootstrapApprover:true},filters:{status:'Submitted'}});
  assert.match(bootstrap,/Read-only workflow/);
- assert.match(bootstrap,/tt-ot-review-actions/);
+ assert.match(bootstrap,/data-action="tt-ot-approve"/);
  assert.match(bootstrap,/data-action="tt-ot-approve"[^>]* disabled/);
  assert.match(bootstrap,/data-action="tt-ot-reject"[^>]* disabled/);
  assert.equal(TT_OT_WRITES_ACCEPTED,true);
