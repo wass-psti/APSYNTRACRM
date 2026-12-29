@@ -82,6 +82,11 @@
 /* Fullscreen: the portal fills the screen and scrolls itself. */
 :host(:fullscreen) { overflow: auto; background: #f4f6fb; }
 :host(:fullscreen) .ft-application { min-height: 100vh; border-radius: 0; }
+/* Fullscreen with a long page (e.g. Station Manager): the layout grows with its content instead of
+   being squeezed to the screen height, so the sticky sidebar stays in view (with "Collapse sidebar")
+   while the page scrolls. */
+:host(:fullscreen) { display: block; }
+:host(:fullscreen) .ft-root, :host(:fullscreen) .ft-application { flex: none; height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
  .ft-application[data-nav-collapsed] .ft-sidebar { transition: none; }
