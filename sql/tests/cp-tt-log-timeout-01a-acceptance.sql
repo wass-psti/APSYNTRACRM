@@ -80,6 +80,22 @@ REVOKE ALL ON FUNCTION public.timetracker_ot_snapshot(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.timetracker_ot_snapshot(uuid) TO authenticated;
 \ir ../candidates/cp-tt-log-timeout-01a.sql
 
+-- Retain the exact pre-M2 helper body for isolated before/after benchmarking.
+DO $capture_original$
+DECLARE helper_def text;
+BEGIN
+ helper_def:=pg_catalog.pg_get_functiondef(
+  'private.tt_duration_ot_completed_credit(jsonb,uuid,date,uuid,timestamptz,integer,timestamptz)'::regprocedure);
+ helper_def:=pg_catalog.replace(helper_def,
+  'FUNCTION private.tt_duration_ot_completed_credit(',
+  'FUNCTION private.tt_duration_ot_completed_credit_original(');
+ IF pg_catalog.strpos(helper_def,'tt_duration_ot_completed_credit_original')=0 THEN
+  RAISE EXCEPTION 'Could not capture the original M2 credit helper';
+ END IF;
+ EXECUTE helper_def;
+END;
+$capture_original$;
+
 -- Capture exact pre-M2 attendance-credit results before applying the single-scan helper.
 CREATE TEMP TABLE tt_m2_attendance_groups AS
 WITH source AS MATERIALIZED (
@@ -136,6 +152,72 @@ WHERE r.workspace_id='11111111-1111-1111-1111-111111111111'
  AND r.ot_policy IN ('duration-v1','manual-duration-v1');
 INSERT INTO tt_m2_timing(label,elapsed_ms)
 SELECT 'current',extract(epoch FROM clock_timestamp()-:'m2_current_started_at'::timestamptz)*1000;
+
+-- Compare the isolated helper across the same approved request population.
+-- Alternate execution order to reduce cache-warmup bias.
+DO $m2_helper_benchmark$
+DECLARE
+ old_ms numeric:=0; new_ms numeric:=0; t timestamptz;
+ old_checksum bigint; new_checksum bigint; i integer;
+BEGIN
+ FOR i IN 1..5 LOOP
+  IF i%2=1 THEN
+   t:=clock_timestamp();
+   SELECT COALESCE(sum(length(private.tt_duration_ot_completed_credit_original(
+    a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
+    private.tt_ot_paid_minutes(r.duration_minutes),r.decided_at)::text)),0)
+   INTO old_checksum
+   FROM public.timetracker_ot_requests r
+   LEFT JOIN tt_m2_attendance_groups a
+    ON a.owner_key='cloud:'||r.owner_id::text AND a.day=r.ot_date
+   WHERE r.workspace_id='11111111-1111-1111-1111-111111111111'
+    AND r.status='Approved' AND r.ot_policy IN ('duration-v1','manual-duration-v1');
+   old_ms:=old_ms+extract(epoch from clock_timestamp()-t)*1000;
+   t:=clock_timestamp();
+   SELECT COALESCE(sum(length(private.tt_duration_ot_completed_credit(
+    a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
+    private.tt_ot_paid_minutes(r.duration_minutes),r.decided_at)::text)),0)
+   INTO new_checksum
+   FROM public.timetracker_ot_requests r
+   LEFT JOIN tt_m2_attendance_groups a
+    ON a.owner_key='cloud:'||r.owner_id::text AND a.day=r.ot_date
+   WHERE r.workspace_id='11111111-1111-1111-1111-111111111111'
+    AND r.status='Approved' AND r.ot_policy IN ('duration-v1','manual-duration-v1');
+   new_ms:=new_ms+extract(epoch from clock_timestamp()-t)*1000;
+  ELSE
+   t:=clock_timestamp();
+   SELECT COALESCE(sum(length(private.tt_duration_ot_completed_credit(
+    a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
+    private.tt_ot_paid_minutes(r.duration_minutes),r.decided_at)::text)),0)
+   INTO new_checksum
+   FROM public.timetracker_ot_requests r
+   LEFT JOIN tt_m2_attendance_groups a
+    ON a.owner_key='cloud:'||r.owner_id::text AND a.day=r.ot_date
+   WHERE r.workspace_id='11111111-1111-1111-1111-111111111111'
+    AND r.status='Approved' AND r.ot_policy IN ('duration-v1','manual-duration-v1');
+   new_ms:=new_ms+extract(epoch from clock_timestamp()-t)*1000;
+   t:=clock_timestamp();
+   SELECT COALESCE(sum(length(private.tt_duration_ot_completed_credit_original(
+    a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
+    private.tt_ot_paid_minutes(r.duration_minutes),r.decided_at)::text)),0)
+   INTO old_checksum
+   FROM public.timetracker_ot_requests r
+   LEFT JOIN tt_m2_attendance_groups a
+    ON a.owner_key='cloud:'||r.owner_id::text AND a.day=r.ot_date
+   WHERE r.workspace_id='11111111-1111-1111-1111-111111111111'
+    AND r.status='Approved' AND r.ot_policy IN ('duration-v1','manual-duration-v1');
+   old_ms:=old_ms+extract(epoch from clock_timestamp()-t)*1000;
+  END IF;
+  IF old_checksum IS DISTINCT FROM new_checksum THEN
+   RAISE EXCEPTION 'M2 helper benchmark output checksum mismatch';
+  END IF;
+ END LOOP;
+ RAISE NOTICE 'M2 helper average: original %ms / single-scan %ms',round(old_ms/5,3),round(new_ms/5,3);
+ IF new_ms>=old_ms*0.95 THEN
+  RAISE EXCEPTION 'M2 helper did not improve isolated runtime by 5%%: original %ms / single-scan %ms',old_ms,new_ms;
+ END IF;
+END;
+$m2_helper_benchmark$;
 
 DO $m2_credit_parity$
 DECLARE mismatches integer; baseline_ms numeric; current_ms numeric;
@@ -201,6 +283,9 @@ BEGIN
   RAISE NOTICE 'M2 timing sample for %: baseline %ms / replayed %ms / M2 %ms',a.role,round(baseline_ms,2),round(replayed_ms,2),round(candidate_ms,2);
   IF NOT (candidate_ms < baseline_ms * 0.5 AND candidate_ms < 3000) THEN
    RAISE EXCEPTION 'Latency regression for %: baseline %. candidate %.',a.role,baseline_ms,candidate_ms;
+  END IF;
+  IF candidate_ms > replayed_ms * 1.05 THEN
+   RAISE EXCEPTION 'M2 snapshot latency regression exceeded 5%% for %: replayed %. M2 %.',a.role,replayed_ms,candidate_ms;
   END IF;
   RAISE NOTICE 'Signed snapshot % rows: baseline %ms / replayed %ms / M2 %ms; JSON identical',jsonb_array_length(new_result->'rows'),round(baseline_ms,2),round(replayed_ms,2),round(candidate_ms,2);
  END LOOP;
