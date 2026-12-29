@@ -36,24 +36,33 @@ $old$)) <> 2 THEN
   ON od.owner_id=r.owner_id
 $old$,
       $new$
- -- CP-CRM-DB-CPU-RECOVERY-01A M2: reuse actor authority calculated once above.
- JOIN (SELECT q.owner_id,
-  CASE
-   WHEN q.owner_id IS NULL THEN v_ot_approver
-   WHEN NOT v_ot_approver THEN false
-   WHEN q.owner_id=v_user THEN v_self
-   ELSE EXISTS(
-    SELECT 1 FROM private.tt_ot_approval_authority a
-    WHERE a.workspace_id=v_ws AND a.user_id=v_user AND a.enabled
-     AND (a.scope='all' OR (a.scope='department' AND EXISTS(
-      SELECT 1 FROM private.tt_employee_departments d
-      WHERE d.workspace_id=v_ws AND d.user_id=q.owner_id
-       AND pg_catalog.lower(pg_catalog.btrim(d.department))=
-           pg_catalog.lower(pg_catalog.btrim(a.department)))))
-   )
-  END AS can_decide
-  FROM (SELECT DISTINCT x.owner_id FROM public.timetracker_ot_requests x WHERE x.workspace_id=v_ws) q OFFSET 0) od
-  ON od.owner_id=r.owner_id
+ -- CP-CRM-DB-CPU-RECOVERY-01A M2: materialize one actor decision per distinct owner.
+ JOIN (
+  WITH owner_ids AS MATERIALIZED (
+   SELECT DISTINCT x.owner_id
+   FROM public.timetracker_ot_requests x
+   WHERE x.workspace_id=v_ws
+  ),
+  owner_decisions AS MATERIALIZED (
+   SELECT q.owner_id,
+    CASE
+     WHEN q.owner_id IS NULL THEN v_ot_approver
+     WHEN NOT v_ot_approver THEN false
+     WHEN q.owner_id=v_user THEN v_self
+     ELSE EXISTS(
+      SELECT 1 FROM private.tt_ot_approval_authority a
+      WHERE a.workspace_id=v_ws AND a.user_id=v_user AND a.enabled
+       AND (a.scope='all' OR (a.scope='department' AND EXISTS(
+        SELECT 1 FROM private.tt_employee_departments d
+        WHERE d.workspace_id=v_ws AND d.user_id=q.owner_id
+         AND pg_catalog.lower(pg_catalog.btrim(d.department))=
+             pg_catalog.lower(pg_catalog.btrim(a.department)))))
+     )
+    END AS can_decide
+   FROM owner_ids q
+  )
+  SELECT owner_id,can_decide FROM owner_decisions
+ ) od ON od.owner_id=r.owner_id
 $new$);
 
     IF pg_catalog.strpos(snapshot_def, 'WHEN q.owner_id=v_user THEN v_self') = 0
@@ -94,10 +103,11 @@ $old$)) <> 2 THEN
 $old$,
       $new$
  -- CP-CRM-DB-CPU-RECOVERY-01A M2: count and retain the match in one JSON scan.
- SELECT count(*),(pg_catalog.jsonb_agg(r)->0) INTO v_count,v_row
+ SELECT r,count(*) OVER() INTO v_row,v_count
  FROM private.tt_duration_ot_matching_records(p_state,p_owner,p_day) r
- WHERE r->>'id'=p_id::text;
- IF v_count<>1 THEN RETURN NULL; END IF;
+ WHERE r->>'id'=p_id::text
+ LIMIT 1;
+ IF v_count IS DISTINCT FROM 1 THEN RETURN NULL; END IF;
 $new$);
 
     IF pg_catalog.cardinality(pg_catalog.string_to_array(credit_def,
