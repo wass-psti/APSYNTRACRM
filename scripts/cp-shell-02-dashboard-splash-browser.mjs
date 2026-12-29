@@ -97,10 +97,10 @@ assert.ok(overviewMotion.sections.every(name=>name==='none'),'Overview sections 
  assert.equal(await welcome.innerText(),'Welcome to APSYNTRA CRM, Lucky!');
  assert.equal(await page.locator('.overview-wave').count(),0);
  assert.equal(await welcome.evaluate(el=>getComputedStyle(el).textAlign),'start');
- assert.match(await welcome.evaluate(el=>getComputedStyle(el).fontFamily),/^Montserrat/);
+ assert.match(await welcome.evaluate(el=>getComputedStyle(el).fontFamily),/^Poppins/);
  const wb=await welcome.boundingBox(),hb=await page.locator('.dash-hero').boundingBox();
  assert.ok(wb.x-hb.x>=16 && wb.x-hb.x<=55,'welcome aligns with the launch controls');
- assert.match(await page.locator('.dash-search input').evaluate(el=>getComputedStyle(el).fontFamily),/^Roboto/);
+ assert.match(await page.locator('.dash-search input').evaluate(el=>getComputedStyle(el).fontFamily),/^Figtree/);
  // The dashboard search keeps its own single magnifier; the generic decorator stays out.
  await page.waitForTimeout(300);
  assert.equal(await page.locator('#dashboard-search[data-aps-search-native]').count(),1);
@@ -315,7 +315,7 @@ assert.ok(overviewMotion.sections.every(name=>name==='none'),'Overview sections 
  assert.deepEqual(await reduced.evaluate(()=>document.getAnimations().map(a=>a.animationName)),[]);
  await reduced.close();
  assert.deepEqual(errors,[]);
- console.log('PASS: left-aligned Montserrat welcome, embedded single-icon search, responsive launchpad, app tiles in sidebar order, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile light/dark fit; stable Overview first paint, logo splash animation and reduced motion');
+ console.log('PASS: left-aligned Poppins welcome, embedded single-icon search, responsive launchpad, app tiles in sidebar order, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile light/dark fit; stable Overview first paint, logo splash animation and reduced motion');
 }finally{
  try{await browser?.close();}finally{await new Promise(r=>server.close(r));}
 }

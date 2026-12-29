@@ -95,7 +95,7 @@ html[data-aps-monday-theme="dark"] .aps-invite-overlay{--invite-bg:#292a2e;--inv
  * control and row actions revealed on hover or keyboard focus. */
 .aps-invite-overlay{--invite-accent:#0073ea}
 html[data-aps-monday-theme="dark"] .aps-invite-overlay{--invite-accent:#579bfc}
-.aps-invite-heading h2{font-family:Poppins,Figtree,system-ui,sans-serif;font-size:24px;font-weight:600;letter-spacing:-.2px}
+.aps-invite-heading h2{font-family:var(--aps-font-heading);font-size:24px;font-weight:600;letter-spacing:-.2px}
 .aps-invite-tabs button{font-size:14px;font-weight:600}
 .aps-invite-policy{gap:8px;padding:18px 30px 10px;font-size:13px;color:var(--invite-text)}
 .aps-invite-policy-icon{display:inline-grid;place-items:center;color:var(--invite-muted)}
@@ -136,12 +136,12 @@ button.aps-invite-crown:hover{background:var(--invite-hover)}
 :is(.aps-invite-link-button,.aps-invite-link-role):focus-visible{outline:2px solid var(--invite-accent);outline-offset:2px}
 
 /* Signed-out gate for board invite links. */
-.aps-board-link-gate{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f6f7fb;color:#323338;font-family:Figtree,Poppins,system-ui,sans-serif}
+.aps-board-link-gate{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f6f7fb;color:#323338;font-family:var(--aps-font-body)}
 .aps-board-link-gate-card{width:min(460px,100%);padding:40px 36px;border:1px solid #e3e6ef;border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.08);text-align:center}
 .aps-board-link-gate-logo{display:block;margin:0 auto 10px;border-radius:12px}
 .aps-board-link-gate-brand{margin:0 0 22px;font-weight:700;font-size:15px;letter-spacing:.2px}
 .aps-board-link-gate-brand span{color:#0073ea;font-weight:500}
-.aps-board-link-gate h1{margin:0 0 10px;font-family:Poppins,Figtree,system-ui,sans-serif;font-size:21px;font-weight:600;line-height:1.35}
+.aps-board-link-gate h1{margin:0 0 10px;font-family:var(--aps-font-heading);font-size:21px;font-weight:600;line-height:1.35}
 .aps-board-link-gate-copy{margin:0 0 26px;color:#676879;font-size:14px;line-height:1.5}
 .aps-board-link-gate-button{min-width:160px;min-height:40px;padding:0 22px;border:0;border-radius:6px;background:#0073ea;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .aps-board-link-gate-button:hover{background:#0060c2}

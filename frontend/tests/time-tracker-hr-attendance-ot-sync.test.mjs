@@ -320,11 +320,11 @@ test('OT table actions are compact icon buttons with accessible labels',async()=
  }
 });
 
-test('every signed page except Clock gets one centered Montserrat title',()=>{
+test('every signed page except Clock gets one centered title in the shared title font',()=>{
  const ui=readFileSync(new URL('../time-tracker-ui.js',import.meta.url),'utf8');
  assert.match(ui,/const pageTitle=verified&&selected!=='clock'/);
  for(const title of ['Overview','Employees','Attendance Log','Overtime','Leave Manager','Reports','Calendar','My Hours','Monitor'])
   assert.match(ui,new RegExp("'"+title+"'"));
  const css=readFileSync(new URL('../apps/TimeTracker/time-tracker-reference-shell.css',import.meta.url),'utf8');
- assert.match(css,/\.tt-page-title \{[^}]*color: #2b2170;[^}]*text-align: center; font-family: Montserrat/);
+ assert.match(css,/\.tt-page-title \{[^}]*color: #2b2170;[^}]*text-align: center; font-family: var\(--aps-font-heading\)/);
 });

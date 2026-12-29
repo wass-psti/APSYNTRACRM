@@ -1839,7 +1839,7 @@ try {
       now: new Date("2026-11-24T09:15:00Z"),
     });
     syncTimeTrackerSidebar(shell, { enabled: true, expanded: true });
-    const faces = await document.fonts.load("600 38px Montserrat");
+    const faces = await document.fonts.load("600 38px Poppins");
     const nav = shell.querySelector(".main-content .tt-navigation-scroll");
     const tabs = [...nav.querySelectorAll(".tt-nav-tab")];
     const greeting = shell.querySelector(".tt-reference-welcome");
@@ -1868,7 +1868,7 @@ try {
   });
   assert.equal(referenceLayout.header, false);
   assert.equal(referenceLayout.greeting, "Good evening, Example!");
-  assert.match(referenceLayout.font, /^Montserrat/);
+  assert.match(referenceLayout.font, /^Poppins/);
   assert.equal(referenceLayout.loadedFont, true);
   assert.equal(referenceLayout.textAlign, "center");
   assert.equal(referenceLayout.navDisplay, "flex");

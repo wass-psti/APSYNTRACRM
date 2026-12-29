@@ -479,7 +479,7 @@ html[data-aps-monday-theme="dark"] .dda-app .dda-modal-alert p {color:#f0a3ae}
   --dda-ink:var(--tt-ink);--dda-muted:var(--tt-muted);--dda-border:var(--tt-line);--dda-accent:var(--tt-accent);
   --dda-surface:var(--tt-surface);--dda-soft:#f7f6fb;--dda-shadow:0 1px 2px rgba(20,18,58,.04);
   --aps-select-border:var(--tt-line);--aps-select-hover-border:#c9c3e6;--aps-select-focus:var(--tt-accent);--aps-select-ink:var(--tt-ink);
-  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:var(--c-font);
+  font-family:var(--aps-font-body);font-size:var(--c-font);
   gap:20px;max-width:1480px;
 }
 html[data-aps-monday-theme="dark"] .dda-app.dda-app {
@@ -493,7 +493,7 @@ html[data-aps-monday-theme="dark"] .dda-app.dda-app {
 
 /* --- Header: centred Montserrat title, as in TimeTracker --- */
 .dda-app.dda-app .dda-heading {display:grid;justify-items:center;text-align:center;gap:6px;padding:6px 0 2px}
-.dda-app.dda-app .dda-title {margin:0;font-family:Montserrat,Inter,system-ui,sans-serif;font-weight:600;font-size:clamp(24px,3vw,34px);line-height:1.22;letter-spacing:-.02em;color:var(--tt-title)}
+.dda-app.dda-app .dda-title {margin:0;font-family:var(--aps-font-heading);font-weight:600;font-size:clamp(24px,3vw,34px);line-height:1.22;letter-spacing:-.02em;color:var(--tt-title)}
 .dda-app.dda-app .dda-subtitle {font-size:14px;color:var(--tt-muted)}
 .dda-app.dda-app .dda-header-actions {display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;width:auto}
 .dda-app.dda-app .dda-view-nav {display:flex;gap:2px;padding:3px;height:var(--c-h);background:var(--tt-surface);border:1px solid var(--tt-line);border-radius:var(--c-r);flex:none}

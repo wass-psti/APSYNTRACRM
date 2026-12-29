@@ -347,10 +347,9 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ft3-react-app :is(.ft3
      `font-family: var(--aps-font-body) !important` to every element, so
      rebinding both tokens inside this subtree is what actually changes the
      family. Text stays readable in the CRM stack if the font cannot load. */
-  --ft3-font-ui: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui,
-    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ft3-font-ui: var(--aps-font-ui-stack);
   --aps-font-body: var(--ft3-font-ui);
-  --aps-font-heading: var(--ft3-font-ui);
+  --aps-font-heading: var(--aps-font-title-stack);
   font-family: var(--ft3-font-ui);
   font-variant-numeric: tabular-nums;
 
@@ -2753,4 +2752,41 @@ html[data-aps-monday-theme="dark"] #fueltrack-react-host .ftx-detail-row > td { 
 #fueltrack-react-host .ftx-dialog-foot button { width: 100%; min-width: 0; min-height: 44px; padding-inline: 6px; white-space: normal; }
 @media (max-width: 640px) {
   #fueltrack-react-host .ftx-quick button { min-height: 44px; }
+}
+
+/* The signed registry's larger shared font metrics need the stacked layout
+   at tablet widths as well as phones. Keep overflow inside the table wrapper. */
+#fueltrack-react-host .ftx-page:has(.ftx-log) :is(.ftx-card,.ftx-card-body,.ftx-table-wrap,.ftx-filters,.ftx-search,.ftx-dates,.ftx-date-range,.ftx-head-actions,.ftx-filter-actions) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+#fueltrack-react-host .ftx-page:has(.ftx-log) .ftx-table-wrap {
+  inline-size: 100%;
+  overflow-x: auto;
+}
+@media (max-width: 860px) {
+  #fueltrack-react-host .ftx-page:has(.ftx-log) .ftx-filters { flex-direction: column; align-items: stretch; }
+  #fueltrack-react-host .ftx-page:has(.ftx-log) .ftx-search { flex: 0 0 auto; }
+  #fueltrack-react-host .ftx-page:has(.ftx-log) .ftx-date-range input { inline-size: auto; flex: 1 1 0; }
+  #fueltrack-react-host .ftx-page:has(.ftx-log) .ftx-head-actions { flex-wrap: wrap; }
+  #fueltrack-react-host .ftx-log thead { display: none; }
+  #fueltrack-react-host .ftx-log,
+  #fueltrack-react-host .ftx-log tbody,
+  #fueltrack-react-host .ftx-log tr,
+  #fueltrack-react-host .ftx-log td { display: block; inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; }
+  #fueltrack-react-host .ftx-log tbody > tr { padding: 8px 0; border-block-end: 1px solid var(--ftx-line-soft); }
+  #fueltrack-react-host .ftx-log td {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 5px 14px !important; border: 0; text-align: end; overflow-wrap: anywhere;
+  }
+  #fueltrack-react-host .ftx-log td::before {
+    content: attr(data-label); flex: 0 0 auto; color: var(--ftx-faint); font-size: 12px; text-align: start;
+  }
+  #fueltrack-react-host .ftx-log td[data-label="Requestor"],
+  #fueltrack-react-host .ftx-log td.is-full { justify-content: flex-start; text-align: start; }
+  #fueltrack-react-host .ftx-log td[data-label="Requestor"]::before,
+  #fueltrack-react-host .ftx-log td.is-full::before { content: none; }
+  #fueltrack-react-host .ftx-log td[data-label="Details"] { display: none; }
+  #fueltrack-react-host .ftx-log .ftx-detail { inline-size: 100%; min-inline-size: 0; }
+  #fueltrack-react-host .ftx-log .ftx-detail-row > td { padding: 4px 12px 14px !important; }
 }
