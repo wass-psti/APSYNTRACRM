@@ -553,9 +553,10 @@ const extension=sql(`WITH state AS (SELECT '${otState}'::jsonb AS value),
   (private.tt_session_ot_cutoff('${workspace}'::uuid,'${worker.id}'::uuid,
    '${manualClockInAt}'::timestamptz,threshold.at,minutes.value)>threshold.at)::text
  FROM minutes,threshold`);
-assert.equal(sql(`SELECT private.tt_auto_clockout_account_allowed('${worker.id}'::uuid)::text`),'true');
-assert.equal(extension,'180|true','approved signed OT must extend the allowlisted attendance threshold');
-console.log('SIGNED_GOTRUE_APPROVED_OT_EXTENDS_ALLOWLISTED_ATTENDANCE_PASS');
+// CP-TT-AUTO-CLOCKOUT-CLOSE-AT-CAP-01: automatic clock-out has no account list.
+assert.equal(sql(`SELECT (to_regprocedure('private.tt_auto_clockout_account_allowed(uuid)') IS NULL)::text`),'true');
+assert.equal(extension,'180|true','approved signed OT must extend the attendance threshold');
+console.log('SIGNED_GOTRUE_APPROVED_OT_EXTENDS_ATTENDANCE_PASS');
 
 // Exercise an ordinary employee clock-out through a genuine GoTrue JWT and
 // the production attendance RPC. The isolated raw engine persists only its

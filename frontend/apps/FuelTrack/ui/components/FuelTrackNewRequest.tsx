@@ -266,10 +266,13 @@ export function FuelTrackNewRequest({ model }: { model: FuelTrackNewRequestModel
             </Section>
         </fieldset>
 
+        {model.enabled ? <p id="ft3-new-catalog-note" className="ftx-submission-status ftx-banner is-red" role="status" aria-live="polite" /> : null}
         <Button variant="default" type="submit" className="ftx-submit"
+          aria-describedby={model.enabled ? "ft3-new-catalog-note" : undefined}
+          aria-busy={model.busy}
           disabled={!model.enabled || model.busy}>
           <FuelTrackIcon name="send" />
-          {model.busy ? "Submitting…" : "Submit for Approval"}
+          <span data-ft3-submit-label>{model.busy ? "Submitting…" : "Submit for Approval"}</span>
         </Button>
 
         {!model.enabled ? (
