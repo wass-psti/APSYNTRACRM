@@ -33,11 +33,11 @@ function requireWrite(result){
  * An unverified read is an ambiguous commit; callers retain their client key.
  */
 export function verifyFuelTrackSubmission(result,snapshot){
- if(!result||!isUuid(result.id)||!revision(Number(result.revision))||
+ if(!result||!isUuid(result.id)||result.state!=='submitted'||!revision(Number(result.revision))||
     !snapshot||snapshot.status!=='VERIFIED_READ'||!Array.isArray(snapshot.rows))
   throw new Error('Fuel request submission could not be reconciled. Refresh before retrying.');
  const row=snapshot.rows.find(r=>r.id===result.id);
- if(!row||row.state!==result.state||Number(row.revision)!==Number(result.revision))
+ if(!row||row.state!=='submitted'||row.state!==result.state||Number(row.revision)!==Number(result.revision))
   throw new Error('Fuel request submission could not be reconciled. Refresh before retrying.');
  return row;
 }

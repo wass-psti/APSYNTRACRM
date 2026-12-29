@@ -87,3 +87,38 @@ export function clearFuelTrackSubmissionKey({
  }
  return true;
 }
+
+/** Replace a stale pending key after the server confirms it replays a terminal
+ * request. This preserves retry idempotency while allowing a new request with
+ * identical details after the earlier request has completed or been rejected.
+ */
+export function replaceFuelTrackSubmissionKey({
+ fingerprint,userId,workspaceId,boardId,storage,createId
+}={}){
+ if(typeof fingerprint!=='string'||!fingerprint||
+  typeof userId!=='string'||!userId||
+  typeof workspaceId!=='string'||!workspaceId||
+  typeof boardId!=='string'||!boardId||
+  typeof createId!=='function')
+  throw new TypeError('Invalid FuelTrack submission identity.');
+ const key=createId();
+ if(typeof key!=='string'||!UUID.test(key))
+  throw new TypeError('Invalid FuelTrack idempotency key.');
+ const scope=submissionScope({userId,workspaceId,boardId});
+ const keyFingerprint=fingerprintKey(fingerprint);
+ const activeStorage=resolveStorage(storage);
+ const entries=readEntries(activeStorage).filter(entry=>
+  !(entry.scope===scope&&entry.fingerprintKey===keyFingerprint));
+ const next=[...entries,{scope,fingerprintKey:keyFingerprint,key}].slice(-MAX_PENDING);
+ if(activeStorage&&typeof activeStorage.setItem==='function'){
+  try{activeStorage.setItem(STORAGE_KEY,JSON.stringify(next));}catch{}
+ }
+ return {fingerprint,key,scope};
+}
+
+/** Only completed and rejected requests are terminal for repeat submission.
+ * Approved and refueling_done requests must retain their original idempotency key.
+ */
+export function isFuelTrackTerminalRequestState(state){
+ return state==='completed'||state==='rejected';
+}
