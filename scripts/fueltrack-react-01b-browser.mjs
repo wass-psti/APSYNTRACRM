@@ -209,6 +209,7 @@ const server = createServer((request, response) => {
   const assets = {
     ...referenceFontAssets,
     "/fueltrack-react-adapter.js": [hostAdapter, "text/javascript; charset=utf-8"],
+    "/vendor/react-runtime.js": [readFileSync("frontend/vendor/react-runtime.js"), "text/javascript; charset=utf-8"],
     "/apps/FuelTrack/ui/generated/fueltrack-react-host.js": [reactBundle, "text/javascript; charset=utf-8"],
     "/apps/FuelTrack/ui/generated/fueltrack-react-host.css": [reactStyles, "text/css; charset=utf-8"],
     "/application.css": [applicationStyles, "text/css; charset=utf-8"],
