@@ -237,6 +237,26 @@ test('workspace and TradeLink read RPCs cannot invalidate an in-flight board hyd
  assert.equal(api.boardReadGeneration,generation);
 });
 
+test('the shared sidebar read cannot invalidate concurrent signed Board catalog hydration',async()=>{
+ let complete;
+ const pending=new Promise(resolve=>{complete=resolve;});
+ const calls=[];
+ const api=new DomainApi({userId:user,accessToken:'token',authorized:async(path,options)=>{
+  calls.push({path,kind:options.requestKind});
+  if(path.endsWith('/wm_list_boards'))return pending;
+  if(path.endsWith('/apsyntra_content_tree_read'))return {workspaceId:workspace,tree:[]};
+  throw Error('Unexpected RPC: '+path);
+ }});
+ const boards=api.boards('active');
+ const generation=api.boardReadGeneration,contextGeneration=api.contextReadGeneration;
+ await api.rpc('apsyntra_content_tree_read',{p_workspace_id:workspace});
+ complete([{id:boardId}]);
+ assert.deepEqual(await boards,[{id:boardId}]);
+ assert.equal(api.boardReadGeneration,generation);
+ assert.equal(api.contextReadGeneration,contextGeneration);
+ assert.deepEqual(calls.map(x=>x.kind),['read','read']);
+});
+
 test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  const source=readFileSync(new URL('../data.js',import.meta.url),'utf8');
  const names=key=>{
@@ -249,7 +269,9 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,106); // Includes the two reviewed spreadsheet creation/batch mutations.
+ assert.equal(writes.length,107); // Includes reviewed spreadsheet mutations and bulk Board invitations.
+ assert.ok(reads.has('wm_board_invite_bulk_preview'));
+ assert.ok(writes.includes('wm_board_invite_bulk_commit'));
  assert.ok(reads.has('wm_spreadsheet_board_progress'));
  for(const name of ['wm_spreadsheet_board_create_once','wm_spreadsheet_board_batch_once'])assert.ok(writes.includes(name)&&!reads.has(name));
  assert.ok(writes.includes('wm_set_board_member_owner'));

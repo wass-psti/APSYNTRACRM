@@ -9,7 +9,7 @@ import {lucideMarkup} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {
   CONTENT_FOLDER_COLORS, ancestorsOf, moveTargets, readOpenFolders, writeOpenFolders
-} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01';
+} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
   ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -365,11 +365,11 @@ export function mountContentTree(host, api) {
     const targets = api.ops.moveTargets(model.tree, key);
     return [
       {label: 'Top level of Content', icon: 'layout-dashboard', disabled: parentOf === null,
-        run: () => save(api.ops.moveNode(model.tree, key, {parentId: null}), 'Moved to the top level')},
+        run: () => save(api.ops.moveNode(api.model()?.tree || [], key, {parentId: null}), 'Moved to the top level')},
       ...(targets.length ? [{separator: true}] : []),
       ...targets.map((target) => ({label: target.name, icon: 'folder', depth: target.depth,
         disabled: target.id === parentOf,
-        run: () => save(api.ops.moveNode(model.tree, key, {parentId: target.id}), 'Moved to ' + target.name)}))
+        run: () => save(api.ops.moveNode(api.model()?.tree || [], key, {parentId: target.id}), 'Moved to ' + target.name)}))
     ];
   }
 
@@ -384,7 +384,7 @@ export function mountContentTree(host, api) {
       items.push(
         {label: 'Rename', icon: 'pencil', keepFocus: true, run: () => startRename(folderId)},
         {label: 'Change color', icon: 'palette', submenu: [{colors: {current: folder.color,
-          run: (color) => save(api.ops.recolorFolder(model.tree, folderId, color), 'Folder colour changed')}}]},
+          run: (color) => save(api.ops.recolorFolder(api.model()?.tree || [], folderId, color), 'Folder colour changed')}}]},
         {separator: true},
         {label: 'Move to', icon: 'folder-input', submenu: moveSubmenu(model, key)},
         {label: 'Create in folder', icon: 'folder-plus', submenu: [
@@ -421,7 +421,7 @@ export function mountContentTree(host, api) {
     const items = [{label: 'Collapse all folders', icon: 'chevrons-down-up', run: () => collapseAll(section)}];
     if (model?.canEdit) {
       items.push({label: 'Sort by alphabetical order', icon: 'arrow-down-a-z',
-        run: () => save(api.ops.sortTreeAlphabetically(model.tree, api.labelOf), 'Content sorted alphabetically')});
+        run: () => save(api.ops.sortTreeAlphabetically(api.model()?.tree || [], api.labelOf), 'Content sorted alphabetically')});
     }
     menuItems(openMenu(trigger, items, {label: 'Content options', side: 'below'}))[0]?.focus();
   }

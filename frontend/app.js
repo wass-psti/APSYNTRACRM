@@ -86,9 +86,9 @@ import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelecto
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-native-application-discovery-01a';
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
-import {parseContentTree,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
- recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01';
-import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01';
+import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
+ recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02';
+import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02';
 import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-manage-01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
@@ -115,7 +115,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-global-refresh-02h';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -1856,10 +1856,16 @@ function syncContentSidebar(){
  const section=root.querySelector(':scope > .shell .aps-sidebar .aps-content');
  if(!section)return;
  const focusKey=document.activeElement?.closest?.('.aps-content-node')?.dataset.contentKey;
+ const scrollContainer=section.closest('.sidebar-nav-scroll');
+ const scrollTop=scrollContainer?.scrollTop,scrollLeft=scrollContainer?.scrollLeft;
  const wrapper=document.createElement('div');
  wrapper.innerHTML=contentSidebarMarkup();
  section.parentElement.querySelectorAll(':scope > .sidebar-empty-recent').forEach(node=>node.remove());
  section.replaceWith(...wrapper.childNodes);
+ if(scrollContainer){
+  if(scrollContainer.scrollTop!==scrollTop)scrollContainer.scrollTop=scrollTop;
+  if(scrollContainer.scrollLeft!==scrollLeft)scrollContainer.scrollLeft=scrollLeft;
+ }
  if(focusKey){
   const node=root.querySelector('.aps-content-node[data-content-key="'+CSS.escape(focusKey)+'"]');
   node?.querySelector('.aps-content-folder-toggle, a[href]')?.focus({preventScroll:true});
@@ -4924,6 +4930,12 @@ function render(){
   priorityBoardId:state.view==='board'?state.boardId:null,
   boardIds:state.boards.map(board=>board.id)
  });
+ // An initially deferred Fund Tracker catalog is needed only after the
+ // signed app panel is ready. It is not part of the cold-start critical path.
+ if(deferredBoardCatalog&&state.view==='fund-tracker'&&state.frtFinance?.status==='PASS'&&
+    !state.frtFinanceBusy&&!state.workspaceTransitionPending&&!platformSyncEditInProgress()){
+  void reconcileWorkspaceSidebar(state.context?.workspace_id,{includeCatalog:true});
+ }
  globalSearchController?.syncScope();
 }
 function findBoardCard(id){
@@ -5825,7 +5837,13 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   });
   return false;
  }
- // Fund Tracker refreshes only signed app data, never a board snapshot/catalog.
+ // Reconcile the shared arrangement on the existing bounded signed rhythm;
+ // neither repeated Board broadcasts nor an active editor cause extra reads.
+ if(reason!=='broadcast'&&!platformSyncEditInProgress()&&!contentInteractionInProgress()){
+  void reconcileWorkspaceSidebar(workspaceId,{includeCatalog:view==='fund-tracker'||Boolean(nativeModuleId)});
+ }
+ // Fund Tracker refreshes only signed app data. Its independent sidebar
+ // catalog is hydrated off the cold-entry path by reconciliation above.
  if(view==='fund-tracker'){
   const nextContext=mergeProfileAvatarContext(state.context,current);
   const shellChanged=JSON.stringify(nextContext)!==JSON.stringify(state.context);
@@ -6250,16 +6268,64 @@ async function saveWorkspaceAppOrder(routes){
  }
 }
 root.addEventListener('aps:app-order-change',event=>{void saveWorkspaceAppOrder(event.detail?.routes);});
-// CP-SHELL-06: one workspace-wide Content tree (apps, boards and folders).
-// Read by every member; arranged only by workspace administrators. Until the
-// migration is applied the read fails and everyone sees a flat Content list.
-async function refreshWorkspaceContentTree(workspace=state.context?.workspace_id){
- if(!auth.isSignedIn||!workspace)return;
- let next=null;
- try{next=parseContentTree(await db.rpc('apsyntra_content_tree_read',{p_workspace_id:workspace}),workspace);}
- catch{next=null;}
- if(state.context?.workspace_id!==workspace)return;
- state.contentTree=next||{workspaceId:workspace,tree:[],revision:0,canEdit:false,unavailable:true};
+// CP-SHELL-06: one signed workspace-wide arrangement, independent of Board access.
+function contentSignedScope(){
+ const actor=state.context?.user_id,workspace=state.context?.workspace_id,token=auth.accessToken;
+ return auth.isSignedIn&&actor&&workspace&&token&&auth.userId===actor?{actor,workspace,token}:null;
+}
+function contentScopeIsCurrent(scope){
+ const current=contentSignedScope();
+ return Boolean(scope&&current&&scope.actor===current.actor&&scope.workspace===current.workspace&&scope.token===current.token);
+}
+function contentInteractionInProgress(){
+ return Boolean(document.querySelector('.aps-content-menu,.aps-content-rename,.aps-content-node.is-dragging'));
+}
+const contentTreeRefresh=createContentTreeRefresh({
+ scope:contentSignedScope,model:()=>state.contentTree,apply:next=>{state.contentTree=next;},
+ canApply:()=>!contentInteractionInProgress(),
+ fetchTree:workspace=>db.rpc('apsyntra_content_tree_read',{p_workspace_id:workspace})
+});
+async function refreshWorkspaceContentTree(workspace=state.context?.workspace_id,{force=true}={}){
+ if(!workspace)return false;
+ return contentTreeRefresh.refresh(workspace,{force});
+}
+// Native routes intentionally skip generic Board reads on their app startup
+// path. Discover invited Boards during the already-running reconciliation,
+// at most once a minute, with no new timer or per-Board requests.
+let sidebarCatalogRead=null,sidebarCatalogPending=null;
+async function refreshIndependentSidebarCatalog(workspace){
+ const signed=contentSignedScope(),serial=routeSerial;
+ if(!signed||signed.workspace!==workspace||contentInteractionInProgress())return false;
+ const isCurrent=()=>contentScopeIsCurrent(signed)&&serial===routeSerial;
+ if(sidebarCatalogPending&&contentScopeIsCurrent(sidebarCatalogPending.scope))return false;
+ if(sidebarCatalogRead&&contentScopeIsCurrent(sidebarCatalogRead.scope)&&Date.now()-sidebarCatalogRead.at<60000)return false;
+ const request={scope:signed};
+ sidebarCatalogPending=request;sidebarCatalogRead={scope:signed,at:Date.now()};
+ try{
+  const boards=await db.boards('active');
+  if(!isCurrent()||sidebarCatalogPending!==request||contentInteractionInProgress())return false;
+  const signature=JSON.stringify(contentBoards().map(board=>[board.id,board.name]));
+  const hadError=Boolean(state.boardCatalogError);
+  state.boards=boards;state.boardCatalogError='';deferredBoardCatalog=false;
+  return hadError||signature!==JSON.stringify(contentBoards().map(board=>[board.id,board.name]));
+ }catch(error){
+  if(!isCurrent()||sidebarCatalogPending!==request)return false;
+  if([401,403].includes(Number(error?.status))||error?.code==='42501'){
+   state.boards=[];state.boardCatalogError=errorMessage(error);deferredBoardCatalog=false;
+   return true;
+  }
+  // Keep a previously authorized same-scope catalog on transport failure.
+  return false;
+ }finally{if(sidebarCatalogPending===request)sidebarCatalogPending=null;}
+}
+async function reconcileWorkspaceSidebar(workspace,{includeCatalog=false}={}){
+ const signed=contentSignedScope();
+ if(!signed||signed.workspace!==workspace)return;
+ const [treeChanged,catalogChanged]=await Promise.all([
+  refreshWorkspaceContentTree(workspace,{force:false}),
+  includeCatalog?refreshIndependentSidebarCatalog(workspace):Promise.resolve(false)
+ ]);
+ if(contentScopeIsCurrent(signed)&&(treeChanged||catalogChanged))syncContentSidebar();
 }
 function contentLabel(node){
  const available=contentAvailable();
@@ -6269,44 +6335,64 @@ function contentLabel(node){
 }
 let contentSaveTail=Promise.resolve();
 function saveWorkspaceContentTree(next,message){
+ const signed=contentSignedScope(),baseline=currentContentTree();
  const run=async()=>{
-  const workspace=state.context?.workspace_id,previous=currentContentTree();
-  if(!workspace||previous.canEdit!==true||!Array.isArray(next))return false;
-  state.contentTree={...previous,tree:next};
-  syncContentSidebar();
+  const workspace=signed?.workspace,previous=currentContentTree();
+  if(!contentScopeIsCurrent(signed)||previous.canEdit!==true||!Array.isArray(next))return false;
+  if(baseline.revision!==previous.revision||JSON.stringify(baseline.tree)!==JSON.stringify(previous.tree)){
+   toast('The sidebar changed while you were arranging it. Please try again.',true);
+   return false;
+  }
+  const finishWrite=contentTreeRefresh.beginWrite();
   try{
+   state.contentTree={...previous,tree:next};
+   syncContentSidebar();
    const saved=parseContentTree(await db.rpc('apsyntra_content_tree_set',
     {p_workspace_id:workspace,p_tree:next,p_revision:previous.revision}),workspace);
-   if(state.context?.workspace_id!==workspace)return false;
+   if(!contentScopeIsCurrent(signed))return false;
    if(!saved)throw Error('Unexpected sidebar response');
    state.contentTree=saved;
    if(state.view==='overview')render();
    return true;
   }catch(error){
-   if(state.context?.workspace_id!==workspace)return false;
+   if(!contentScopeIsCurrent(signed))return false;
    state.contentTree=previous;
-   const conflict=error?.code==='40001'||/changed by someone else/i.test(String(error?.message||''));
+   const conflict=['40001','PT409'].includes(error?.code)||/changed by someone else/i.test(String(error?.message||''));
    toast(conflict?'Someone else changed the sidebar. It has been refreshed; please try again.':
     'The sidebar could not be saved. '+(error?.message||'Please try again.'),true);
-   if(conflict)await refreshWorkspaceContentTree(workspace);
+   if(conflict){
+    finishWrite();
+    await refreshWorkspaceContentTree(workspace);
+    if(contentScopeIsCurrent(signed))syncContentSidebar();
+    return false;
+   }
    syncContentSidebar();
    return false;
-  }
+  }finally{finishWrite();}
  };
  const result=contentSaveTail.then(run,run);
  contentSaveTail=result.catch(()=>false);
  return result;
 }
-async function placeBoardInFolder(boardId,folderId){
- const workspace=state.context?.workspace_id;
- if(!workspace||!folderId||!boardId)return;
- try{
-  const saved=parseContentTree(await db.rpc('apsyntra_content_place_board',
-   {p_workspace_id:workspace,p_board_id:boardId,p_folder_id:folderId}),workspace);
-  if(saved&&state.context?.workspace_id===workspace)state.contentTree=saved;
- }catch(error){
-  toast('The board was created, but it could not be filed in the folder. '+(error?.message||''),true);
- }
+function placeBoardInFolder(boardId,folderId){
+ const signed=contentSignedScope(),workspace=signed?.workspace;
+ if(!signed||!folderId||!boardId)return;
+ const run=async()=>{
+  if(!contentScopeIsCurrent(signed))return;
+  const finishWrite=contentTreeRefresh.beginWrite();
+  try{
+   const saved=parseContentTree(await db.rpc('apsyntra_content_place_board',
+    {p_workspace_id:workspace,p_board_id:boardId,p_folder_id:folderId}),workspace);
+   if(saved&&contentScopeIsCurrent(signed))state.contentTree=saved;
+  }catch(error){
+   if(contentScopeIsCurrent(signed))toast('The board was created, but it could not be filed in the folder. '+(error?.message||''),true);
+  }finally{finishWrite();}
+ };
+ // Placement and admin arrangement share one local serialization boundary;
+ // both still execute the existing signed server transactions.
+ const result=contentSaveTail.then(run,run);
+ contentSaveTail=result.catch(()=>false);
+ return result;
 }
 /** New board; when started from a folder's menu it is filed into that folder. */
 function openCreateBoard(folderId){
@@ -6332,6 +6418,9 @@ function openCreateBoard(folderId){
     folderId:folder?.id||null,folderLabel:folder?.name||'',onComplete:async result=>{
      if(auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
      toast(result.rows+' items imported into the new Board.');
+     // The signed wrapper committed placement atomically. Ignore any tree
+     // read that began before that commit, then refresh its persisted path.
+     contentTreeRefresh.invalidate();
      try{
       await refreshWorkspace();
       if(auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
@@ -6503,7 +6592,7 @@ async function refreshVerifiedWorkspace(request){
  }
  boardCacheChannel.start({userId:state.context?.user_id,workspaceId:state.context?.workspace_id});
  // CP-SHELL-06: the Content tree loads beside the workspace; the sidebar is patched when it arrives.
- void refreshWorkspaceContentTree(state.context?.workspace_id).then(()=>syncContentSidebar());
+ void refreshWorkspaceContentTree(state.context?.workspace_id).then(changed=>{if(changed)syncContentSidebar();});
  if(priorIdentity!==state.context?.user_id||priorWorkspace!==state.context?.workspace_id){
    ttWorkNoteDraft.clear();
    performanceProfileAbort?.abort();performanceProfileAbort=null;
@@ -16525,7 +16614,7 @@ async function action(name,button){
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01');
+    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{
@@ -16618,8 +16707,24 @@ async function action(name,button){
    db.invalidateBoardCache(boardId,{invalidateContext:false});
    return receipt;
   };
+  // Bulk invitations use the current signed Teams department directory and
+  // the same CRM administrator scope as individual Board invitations.
+  let bulkInviteClient=null;
+  if(directoryMode==='admin'){
+   const {BulkBoardInviteClient}=await import('./board/collaboration/bulk-invite.js?v=department-invite-01');
+   bulkInviteClient=new BulkBoardInviteClient(db,{workspaceId,boardId,actorId:userId});
+  }
+  if(!currentBoard())break;
   openBoardInviteDialog({
     board,workspaceId,manage,
+    bulkInviteEnabled:!!bulkInviteClient,
+    onBulkInvitePreview:bulkInviteClient?async()=>{await assertManager();return bulkInviteClient.preview();}:null,
+    onBulkInviteCommit:bulkInviteClient?async(selection)=>{
+     await assertManager();
+     const result=await bulkInviteClient.commit(selection);
+     db.invalidateBoardCache(boardId,{invalidateContext:false});
+     return result;
+    }:null,
     people,peopleDirectory,workspaceName:workspaceName(),currentUserId:userId,
     teamDirectory:verifiedTeamDirectory,teamInviteEnabled:!!boardTeamClient,
     onSearchTeams:boardTeamClient?searchBoardTeams:null,

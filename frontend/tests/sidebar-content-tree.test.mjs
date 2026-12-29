@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
-  validContentTree, parseContentTree, buildContentView, materializeTree, moveNode, addFolder, renameFolder,
+  validContentTree, parseContentTree, createContentTreeRefresh, buildContentView, materializeTree, moveNode, addFolder, renameFolder,
   recolorFolder, deleteFolder, sortTreeAlphabetically, moveTargets, ancestorsOf, readOpenFolders, writeOpenFolders,
   flattenTree, nodeKey
 } from '../sidebar-content-tree.js';
@@ -182,4 +182,218 @@ test('the shell wires Content in place of Application, Boards and Recent boards'
   assert.doesNotMatch(ui, /\.style\s*[.=]|fetch\(|\.rpc\(/);
   const manifest = readFileSync('scripts/priority5-style-manifest.mjs', 'utf8');
   assert.match(manifest, /"frontend\/sidebar-content-tree\.css"/);
+});
+
+function treeRefreshFixture(){
+  let signed = {actor: 'owner', workspace: WS, token: 'token-owner'};
+  let current = null;
+  let time = 1000;
+  let reads = 0;
+  let applyCount = 0;
+  let responder = async () => receipt(tree(), 12, true);
+  let interaction = false;
+  const reader = createContentTreeRefresh({
+    scope: () => signed, model: () => current,
+    apply: value => {current = value; applyCount++;},
+    fetchTree: async () => {reads++; return responder();},
+    canApply:()=>!interaction,
+    now: () => time
+  });
+  return {reader, get current(){return current;}, get reads(){return reads;}, get applyCount(){return applyCount;},
+    respond: fn => {responder = fn;}, setScope: (value,{retain=false}={}) => {signed = value;if(!retain)current = null;},
+    interaction: value => {interaction=value;},
+    setModel: value => {current = value;}, tick: n => {time += n;}};
+}
+const receipt = (nodes, revision, canEdit=false, workspaceId=WS) =>
+  ({contract:'apsyntra-content-tree-v1', workspaceId, tree:nodes, revision, canEdit});
+
+test('same-scope transient failures preserve persisted nested paths; a real denial clears the arrangement', async () => {
+  const f = treeRefreshFixture();
+  assert.equal(await f.reader.refresh(WS, {force:true}), true);
+  assert.deepEqual(ancestorsOf(f.current.tree, 'board:'+B2), [F1,F2]);
+  f.respond(async () => {throw Object.assign(Error('temporarily unavailable'), {status:503});});
+  assert.equal(await f.reader.refresh(WS, {force:true}), false);
+  assert.equal(f.applyCount,1);
+  f.respond(async () => ({contract:'malformed',tree:[]}));
+  assert.equal(await f.reader.refresh(WS, {force:true}), false);
+  assert.deepEqual(ancestorsOf(f.current.tree, 'board:'+B2), [F1,F2]);
+  f.respond(async () => {throw Object.assign(Error('membership revoked'), {status:403,code:'42501'});});
+  assert.equal(await f.reader.refresh(WS, {force:true}), true);
+  assert.deepEqual(f.current, {workspaceId:WS,tree:[],revision:0,canEdit:false,unavailable:true});
+});
+
+test('background refresh is bounded, coalesces overlapping reads, and leaves unchanged DOM projection untouched', async () => {
+  const f = treeRefreshFixture();
+  assert.equal(await f.reader.refresh(WS), true);
+  for(let i=0;i<20;i++)assert.equal(await f.reader.refresh(WS),false);
+  assert.equal(f.reads,1);
+  f.tick(60000);
+  let resolve;
+  f.respond(() => new Promise(r=>resolve=r));
+  const active=f.reader.refresh(WS);
+  assert.equal(await f.reader.refresh(WS,{force:true}),false);
+  resolve(receipt(tree(),13,true));
+  assert.equal(await active,false,'revision-only update must not replace sidebar nodes');
+  assert.equal(f.current.revision,13);
+  f.tick(60000);
+  f.respond(async()=>receipt(tree(),13,true));
+  assert.equal(await f.reader.refresh(WS),false);
+  assert.equal(f.reads,3);
+  assert.equal(f.applyCount,2);
+});
+
+test('a pre-write response cannot overwrite the saved placement; actor/workspace changes discard late results', async () => {
+  const f = treeRefreshFixture();
+  await f.reader.refresh(WS,{force:true});
+  let resolve;
+  f.respond(()=>new Promise(r=>resolve=r));
+  const stale=f.reader.refresh(WS,{force:true});
+  const finish=f.reader.beginWrite();
+  const newTree=moveNode(tree(),'board:'+B2,{parentId:F1});
+  f.setModel(parseContentTree(receipt(newTree,13,true),WS));
+  assert.equal(await f.reader.refresh(WS,{force:true}),false);
+  finish();finish(); // release once even on conflict recovery
+  resolve(receipt(tree(),12,true));
+  assert.equal(await stale,false);
+  assert.deepEqual(ancestorsOf(f.current.tree,'board:'+B2),[F1]);
+  f.respond(()=>new Promise(r=>resolve=r));
+  const staleActor=f.reader.refresh(WS,{force:true});
+  f.setScope({actor:'viewer',workspace:WS,token:'token-viewer'});
+  resolve(receipt(newTree,13,true));
+  assert.equal(await staleActor,false);
+  assert.equal(f.current,null);
+  f.respond(async()=>receipt(newTree,13,false));
+  assert.equal(await f.reader.refresh(WS),true);
+  assert.equal(f.current.canEdit,false);
+  f.respond(()=>new Promise(r=>resolve=r));
+  const staleWorkspace=f.reader.refresh(WS,{force:true});
+  f.setScope({actor:'viewer',workspace:'foreign',token:'token-viewer'});
+  resolve(receipt(newTree,13,false));
+  assert.equal(await staleWorkspace,false);
+  assert.equal(f.current,null);
+});
+
+test('persisted arrangement is identical after reload and newly invited members resolve nested access only',async()=>{
+  const f=treeRefreshFixture();
+  await f.reader.refresh(WS,{force:true});
+  const arranged=moveNode(tree(),'board:'+B1,{parentId:F2});
+  f.respond(async()=>receipt(arranged,14,true));
+  f.tick(60000);
+  assert.equal(await f.reader.refresh(WS),true);
+  // A member only sees the signed catalog subset, not all saved references.
+  const before=buildContentView(f.current.tree,{apps:[],boards:[]});
+  assert.deepEqual(before,[]);
+  const invited={apps:[],boards:[{id:B1,name:'Hiring'}]};
+  const view=buildContentView(f.current.tree,invited);
+  assert.equal(view[0].id,F1);
+  assert.equal(view[0].children[0].id,F2);
+  assert.deepEqual(view[0].children[0].children.map(n=>n.id),[B1]);
+  const member=renderContentSection({view,canEdit:false,openFolders:new Set([F1,F2]),
+    renderApp:()=>'',renderBoard:id=>'<a href="#/boards/'+id+'">Hiring</a>'});
+  assert.match(member,new RegExp('#/boards/'+B1));
+  assert.doesNotMatch(member,new RegExp(B2+'|draggable="true"'));
+  // Reload/authenticated re-read recreates the exact persisted path.
+  f.setScope({actor:'viewer',workspace:WS,token:'member-token'});
+  f.respond(async()=>receipt(arranged,14,false));
+  assert.equal(await f.reader.refresh(WS),true);
+  assert.deepEqual(buildContentView(f.current.tree,invited),view);
+  assert.deepEqual(buildContentView(f.current.tree,{apps:[],boards:[]}),[]);
+  // A legitimate reset must be accepted even though its revision is zero.
+  f.respond(async()=>receipt([],0,false));
+  f.tick(60000);
+  assert.equal(await f.reader.refresh(WS),true);
+  assert.equal(f.current.revision,0);
+  assert.equal(buildContentView(f.current.tree,invited)[0].kind,'board');
+});
+
+test('same workspace account or token change never keeps stale edit authority on a failed read',async()=>{
+ const f=treeRefreshFixture();
+ await f.reader.refresh(WS,{force:true});
+ assert.equal(f.current.canEdit,true);
+ // Deliberately retain the model to prove the reader itself will not rely
+ // merely on the workspace identifier when the signed actor changes.
+ f.setScope({actor:'viewer',workspace:WS,token:'member-token'},{retain:true});
+ f.respond(async()=>{throw Object.assign(Error('offline'),{status:503});});
+ assert.equal(await f.reader.refresh(WS,{force:true}),true);
+ assert.equal(f.current.canEdit,false);
+ assert.deepEqual(f.current.tree,[]);
+ f.respond(async()=>receipt(tree(),14,false));
+ assert.equal(await f.reader.refresh(WS,{force:true}),true);
+ f.setScope({actor:'viewer',workspace:WS,token:'renewed-token'},{retain:true});
+ f.respond(async()=>{throw Object.assign(Error('offline'),{status:503});});
+ assert.equal(await f.reader.refresh(WS,{force:true}),true);
+ assert.deepEqual(f.current.tree,[]);
+});
+
+test('a sidebar interaction delays a changed read; an access denial is never deferred',async()=>{
+ const f=treeRefreshFixture();
+ await f.reader.refresh(WS,{force:true});
+ let resolve;
+ f.respond(()=>new Promise(r=>resolve=r));
+ const pending=f.reader.refresh(WS,{force:true});
+ f.interaction(true);
+ resolve(receipt([],0,false));
+ assert.equal(await pending,false);
+ assert.equal(f.current.revision,12);
+ f.interaction(false);
+ f.respond(async()=>receipt([],0,false));
+ assert.equal(await f.reader.refresh(WS),true);
+ f.interaction(true);
+ f.respond(async()=>{throw Object.assign(Error('revoked'),{status:403});});
+ assert.equal(await f.reader.refresh(WS,{force:true}),true);
+ assert.equal(f.current.unavailable,true);
+});
+
+test('committed spreadsheet placement supersedes an earlier tree request',async()=>{
+ const f=treeRefreshFixture();
+ await f.reader.refresh(WS,{force:true});
+ let resolve;
+ f.respond(()=>new Promise(r=>resolve=r));
+ const preCommit=f.reader.refresh(WS,{force:true});
+ const nextTree=moveNode(tree(),'board:'+B1,{parentId:F2});
+ f.reader.invalidate();
+ f.respond(async()=>receipt(nextTree,13,true));
+ assert.equal(await f.reader.refresh(WS,{force:true}),true);
+ resolve(receipt(tree(),12,true));
+ assert.equal(await preCommit,false);
+ assert.deepEqual(ancestorsOf(f.current.tree,'board:'+B1),[F1,F2]);
+});
+
+test('native-only sidebar catalog hydrates after startup, once per minute with no writes or changed app state',async()=>{
+ const source=readFileSync('frontend/app.js','utf8');
+ const from=source.indexOf('let sidebarCatalogRead=null,sidebarCatalogPending=null;');
+ const to=source.indexOf('function contentLabel(node)',from);
+ const scope={actor:'viewer',workspace:WS,token:'signed'};
+ let tick=100000,reads=0,treeReads=0,patches=0,active=true,serial=4,interaction=false;
+ let response=async()=>[{id:B1,name:'Hiring'}],treeChanged=false;
+ const state={boards:[],boardCatalogError:'',activeForm:{draft:'preserve this'}};
+ const injected = new Function('state','db','Date','contentSignedScope','contentScopeIsCurrent','contentInteractionInProgress',
+  'contentBoards','refreshWorkspaceContentTree','syncContentSidebar','serialValue','errorMessage',
+  'let deferredBoardCatalog=true;let routeSerial=serialValue();'+source.slice(from,to)+
+   ';return {refresh:reconcileWorkspaceSidebar,routeChange:()=>{routeSerial=serialValue();}};')(
+  state,{boards:async()=>{reads++;return response();}},{now:()=>tick},()=>active?scope:null,
+  s=>active&&s===scope,()=>interaction,()=>state.boards,
+  async()=>{treeReads++;return treeChanged;},()=>{patches++;},()=>serial,e=>e.message);
+ await injected.refresh(WS,{includeCatalog:false});
+ assert.equal(reads,0);
+ await injected.refresh(WS,{includeCatalog:true});
+ assert.equal(reads,1);assert.equal(patches,1);
+ assert.deepEqual(state.boards,[{id:B1,name:'Hiring'}]);
+ for(let i=0;i<20;i++)await injected.refresh(WS,{includeCatalog:true});
+ assert.equal(reads,1);assert.equal(patches,1);
+ tick+=60000;await injected.refresh(WS,{includeCatalog:true});
+ assert.equal(reads,2);assert.equal(patches,1,'unchanged catalog must not replace sidebar');
+ response=async()=>{throw Object.assign(Error('offline'),{status:503});};
+ tick+=60000;await injected.refresh(WS,{includeCatalog:true});
+ assert.equal(patches,1);assert.equal(state.boards[0].id,B1);
+ response=async()=>{throw Object.assign(Error('revoked'),{status:403});};
+ tick+=60000;await injected.refresh(WS,{includeCatalog:true});
+ assert.deepEqual(state.boards,[]);assert.equal(patches,2);
+ response=async()=>[{id:B2,name:'Secret'}];interaction=true;
+ tick+=60000;await injected.refresh(WS,{includeCatalog:true});
+ assert.deepEqual(state.boards,[]);
+ interaction=false;active=false;
+ await injected.refresh(WS,{includeCatalog:true});
+ assert.deepEqual(state.activeForm,{draft:'preserve this'});
+ assert.ok(treeReads>0);
 });

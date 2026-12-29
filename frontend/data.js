@@ -144,6 +144,8 @@ const BOARD_READ_RPC=new Set([
  'wm_ws01_list',
  // CP-INV-CRM-01B.4: reviewed STABLE presentation RPCs must not invalidate context.
  'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
+ // Shared sidebar arrangement is read-only; never evict concurrent signed Board lists.
+ 'apsyntra_content_tree_read',
  'wm_search_workspace_content',
  'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page','wm_get_board_item_workspace','wm_board_file_comments_read_v1','wm_board_file_comments_read_v2','wm_board_update_schedule_list_v1','wm_board_update_feed_v1','wm_board_update_reminders_inbox_v1','wm_board_update_inbox_v2','wm_board_update_mention_details_v1',
  'wm_r143_group_history_v2',
@@ -179,7 +181,7 @@ const BOARD_READ_RPC=new Set([
  'timetracker_ot_snapshot','timetracker_attendance_capabilities',
  'timetracker_board_private_snapshot','timetracker_team_directory_snapshot',
  // Organizational snapshot and canonical department projections are signed reads.
- 'apsyntra_org_teams_snapshot','apsyntra_teams_snapshot',
+ 'apsyntra_org_teams_snapshot','apsyntra_teams_snapshot','wm_board_invite_bulk_preview',
  'timetracker_employee_department_directory_snapshot',
  'timetracker_gps_snapshot','timetracker_monitor_snapshot',
  // Existing read-only native application search and detail contracts.
@@ -244,7 +246,7 @@ const BOARD_MUTATION_RPC=new Set([
  'frt_set_request_filing_status','frt_submit_liquidation_v2','frt_update_request_date_cas',
  'frt_correct_request_payee_cas','frt_register_attachment','frt_edit_request_cas',
  'frt_file_request','frt_revise_request','frt_delete_request','frt_archive_request','frt_bulk_import_requests',
- 'apsyntra_crm_platform_role_set','apsyntra_role_manage_user_access',
+ 'apsyntra_crm_platform_role_set','apsyntra_role_manage_user_access','wm_board_invite_bulk_commit',
  // Scoped role writes must invalidate caches only after successful commits.
  'apsyntra_role_fueltrans_workspace_set','apsyntra_role_tooltrace_workspace_set',
  'apsyntra_role_frt_workspace_set','apsyntra_role_scoped_six_set','apsyntra_auxiliary_access_set_v1',
