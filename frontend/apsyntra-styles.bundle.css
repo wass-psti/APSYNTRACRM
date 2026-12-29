@@ -1,10 +1,10 @@
 /* APSYNTRA CRM CSS delivery bundle. Generated; run node scripts/build-priority5-styles.mjs */
 /* frontend/styles.css */
 /* ==========================================================================
-   CP-SHELL-04 typography (owner decision 2026-12-04): Montserrat for headers and
-   titles, Roboto for body text, across every page and application.
-   Self-hosted (CSP font-src 'self'), Latin subset, variable weights. OFL 1.1:
-   frontend/assets/fonts/Montserrat-OFL.txt, Roboto-OFL.txt.
+   CRM typography (2026-12-29): Poppins for headers and titles, Figtree
+   for body text; printed document typography remains independent.
+   Self-hosted (CSP font-src 'self'), Latin subsets. OFL 1.1 licenses:
+   frontend/assets/fonts/.
    !important is deliberate: app stylesheets hard-code ~340 font stacks
    (Inter, Segoe UI, Arial) in `font:` shorthands; this keeps one system.
    ========================================================================== */

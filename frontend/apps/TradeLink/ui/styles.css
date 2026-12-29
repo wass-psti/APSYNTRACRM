@@ -3971,3 +3971,14 @@ html[data-aps-monday-theme="dark"]
   width: 30px;
   height: 30px;
 }
+
+/* Keep shared button skins from mixing light and dark refresh colors. */
+html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(button[data-action="tradelink-activity-refresh"],button[data-action="tradelink-analytics-refresh"]) {
+  color: #ededed !important;
+  background-color: #353535 !important;
+  border-color: #626262;
+}
+html[data-aps-monday-theme="dark"] :is(#app#app .aps-app-reference .tl-react-app-root, .tl-react-screen) .tl-reference-portal :is(button[data-action="tradelink-activity-refresh"],button[data-action="tradelink-analytics-refresh"]):hover:not(:disabled) {
+  color: #fff !important;
+  background-color: #464646 !important;
+}

@@ -388,6 +388,12 @@ async function assertResponsive(label) {
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
+    if (overflow) {
+      const offenders = await page.evaluate(() => [...document.querySelectorAll("#fueltrack-react-host *")]
+        .map(el => ({ element: el.tagName, className: String(el.className), right: Math.round(el.getBoundingClientRect().right) }))
+        .filter(el => el.right > window.innerWidth + 1).slice(0, 15));
+      console.error("FuelTrack overflow diagnostics", JSON.stringify(offenders));
+    }
     assert.equal(overflow, false, label + " must not overflow at " + width + "px");
     checks += 1;
   }
