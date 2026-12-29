@@ -262,10 +262,13 @@ export function mountContentTree(host, api) {
     const live = section?.querySelector('[data-content-live]');
     if (live) live.textContent = text;
   };
-  const save = async (next, message) => {
-    if (!next) return false;
+  // `redo` re-applies the same change to a newer tree, so a change still lands when another
+  // administrator saved the sidebar a moment earlier (a revision conflict).
+  const save = async (next, message, redo = null) => {
+    // A change made on an out-of-date tree is retried by `commit` against the current one.
+    if (!next && typeof redo !== 'function') return false;
     const focusKey = document.activeElement?.closest?.('.aps-content-node')?.dataset.contentKey;
-    const ok = await api.commit(next, message);
+    const ok = await api.commit(next, message, redo);
     if (ok) announce(host.querySelector('.aps-content'), message);
     // The sidebar re-renders after a save; keep keyboard focus on the item that moved.
     if (focusKey && !document.activeElement?.closest?.('.aps-content, .aps-content-menu, .modal-backdrop')) {
@@ -334,7 +337,8 @@ export function mountContentTree(host, api) {
         return;
       }
       const model = api.model();
-      if (model) await save(api.ops.renameFolder(model.tree, folderId, value), 'Folder renamed');
+      if (model) await save(api.ops.renameFolder(model.tree, folderId, value), 'Folder renamed',
+        (tree) => api.ops.renameFolder(tree, folderId, value));
       host.querySelector('.aps-content-folder[data-folder-id="' + CSS.escape(folderId) + '"] .aps-content-folder-toggle')?.focus();
     };
     input.addEventListener('keydown', (event) => {
@@ -354,7 +358,8 @@ export function mountContentTree(host, api) {
     if (parentId) set.add(parentId);
     set.add(created.id);
     writeOpenFolders(model.scope, set);
-    if (await save(created.tree, 'Folder created')) startRename(created.id);
+    const folderSpec = {parentId, name: 'New Folder', id: created.id};
+    if (await save(created.tree, 'Folder created', (tree) => api.ops.addFolder(tree, folderSpec)?.tree || null)) startRename(created.id);
   }
 
   const position = (tree, key) => api.ops.flattenTree(tree).find((entry) =>
@@ -365,11 +370,13 @@ export function mountContentTree(host, api) {
     const targets = api.ops.moveTargets(model.tree, key);
     return [
       {label: 'Top level of Content', icon: 'layout-dashboard', disabled: parentOf === null,
-        run: () => save(api.ops.moveNode(model.tree, key, {parentId: null}), 'Moved to the top level')},
+        run: () => save(api.ops.moveNode(model.tree, key, {parentId: null}), 'Moved to the top level',
+          (tree) => api.ops.moveNode(tree, key, {parentId: null}))},
       ...(targets.length ? [{separator: true}] : []),
       ...targets.map((target) => ({label: target.name, icon: 'folder', depth: target.depth,
         disabled: target.id === parentOf,
-        run: () => save(api.ops.moveNode(model.tree, key, {parentId: target.id}), 'Moved to ' + target.name)}))
+        run: () => save(api.ops.moveNode(model.tree, key, {parentId: target.id}), 'Moved to ' + target.name,
+          (tree) => api.ops.moveNode(tree, key, {parentId: target.id}))}))
     ];
   }
 
@@ -384,7 +391,8 @@ export function mountContentTree(host, api) {
       items.push(
         {label: 'Rename', icon: 'pencil', keepFocus: true, run: () => startRename(folderId)},
         {label: 'Change color', icon: 'palette', submenu: [{colors: {current: folder.color,
-          run: (color) => save(api.ops.recolorFolder(model.tree, folderId, color), 'Folder colour changed')}}]},
+          run: (color) => save(api.ops.recolorFolder(model.tree, folderId, color), 'Folder colour changed',
+            (tree) => api.ops.recolorFolder(tree, folderId, color))}}]},
         {separator: true},
         {label: 'Move to', icon: 'folder-input', submenu: moveSubmenu(model, key)},
         {label: 'Create in folder', icon: 'folder-plus', submenu: [
@@ -394,7 +402,8 @@ export function mountContentTree(host, api) {
         {separator: true},
         {label: 'Collapse all folders', icon: 'chevrons-down-up', run: () => collapseAll(sectionOf(folderNode))},
         {label: 'Delete', icon: 'trash-2', danger: true, run: () => api.confirmDelete(folder.name,
-          () => save(api.ops.deleteFolder(api.model()?.tree || model.tree, folderId), 'Folder deleted; its contents moved up'))}
+          () => save(api.ops.deleteFolder(api.model()?.tree || model.tree, folderId), 'Folder deleted; its contents moved up',
+            (tree) => api.ops.deleteFolder(tree, folderId)), folderId)}
       );
     } else if (model.canCreateBoard) {
       items.push({label: 'New board in this folder', icon: 'plus', run: () => api.createBoard(folderId)},
@@ -421,7 +430,8 @@ export function mountContentTree(host, api) {
     const items = [{label: 'Collapse all folders', icon: 'chevrons-down-up', run: () => collapseAll(section)}];
     if (model?.canEdit) {
       items.push({label: 'Sort by alphabetical order', icon: 'arrow-down-a-z',
-        run: () => save(api.ops.sortTreeAlphabetically(model.tree, api.labelOf), 'Content sorted alphabetically')});
+        run: () => save(api.ops.sortTreeAlphabetically(model.tree, api.labelOf), 'Content sorted alphabetically',
+          (tree) => api.ops.sortTreeAlphabetically(tree, api.labelOf))});
     }
     menuItems(openMenu(trigger, items, {label: 'Content options', side: 'below'}))[0]?.focus();
   }
@@ -532,7 +542,7 @@ export function mountContentTree(host, api) {
       set.add(target.dataset.folderId);
       writeOpenFolders(model.scope, set);
     }
-    await save(next, 'Moved');
+    await save(next, 'Moved', (tree) => api.ops.moveNode(tree, key, destination));
   }, {signal});
   host.addEventListener('dragend', () => {
     if (drag) drag.node.classList.remove('is-dragging');
