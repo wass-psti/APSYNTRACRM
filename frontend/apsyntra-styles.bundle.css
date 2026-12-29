@@ -18292,6 +18292,30 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-delet
   font-weight: 650;
 }
 
+/* CP-TT-OT-ROW-MENU-01: one "More actions" button per row; actions open in its menu.
+   The panel opens in the top layer through the shared dropdown manager. */
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row{grid-template-columns:minmax(140px,1.35fr) minmax(84px,.7fr) minmax(140px,1.4fr) minmax(70px,.55fr) minmax(76px,.6fr) minmax(100px,.95fr) minmax(124px,1.05fr) minmax(76px,.6fr) 56px}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-actions{justify-content:center}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu{position:relative;display:inline-block}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;color:var(--ot-muted);cursor:pointer;list-style:none;transition:background .15s,color .15s}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger::-webkit-details-marker{display:none}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger svg{width:20px;height:20px;pointer-events:none}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger:hover,#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu[open]>.tt-ot-row-menu-trigger{background:var(--ot-soft);color:var(--ot-ink)}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger:focus-visible{outline:2px solid var(--ot-primary);outline-offset:2px}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-panel{position:absolute;z-index:40;top:calc(100% + 4px);right:0;display:grid;min-width:184px;padding:6px;border:1px solid var(--ot-line);border-radius:10px;background:var(--ot-bg);box-shadow:0 12px 32px #14123a29}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--ot-ink);font:500 13px Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item svg{flex:none;width:16px;height:16px;pointer-events:none}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item:hover:not(:disabled),#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item:focus-visible{background:var(--ot-soft);outline:none}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item:disabled{opacity:.45;cursor:not-allowed}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-approve{color:#17703d}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-reject{color:#c2410c}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-delete,#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-withdraw{color:#c0392b}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-delete:not(:first-child),#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-withdraw:not(:first-child){margin-top:4px;border-top:1px solid var(--ot-line);border-radius:0 0 7px 7px}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-approve{color:#6fd39a}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-reject{color:#f59e6b}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-delete,html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-withdraw{color:#f08b80}
+@media (max-width:760px){ #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger,#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-item{min-height:44px} #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-row-menu-trigger{width:44px;height:44px} #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-actions{justify-content:flex-end} }
+
 /* frontend/time-tracker-my-hours-command.css */
 /* CP-TT-HOURS-VIS01: Personal My Hours presentation only.
  * Signed self-only data and original 45h credit policy are unchanged.
