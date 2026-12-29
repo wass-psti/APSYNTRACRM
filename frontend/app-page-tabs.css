@@ -1,0 +1,61 @@
+/* App pages in one centred bar at the top of each app (2026-12-29).
+   The CRM sidebar no longer expands an app into a list of its pages; each app's own page
+   bar is shown instead, centred, on desktop and mobile alike. When a bar is wider than the
+   screen it scrolls sideways ("safe center" keeps its first tab reachable).
+   Apps with a sidebar of their own keep it: FuelTrans Support, Intracom, Project Leads
+   and Inventory. */
+
+/* Order Intake */
+#app .main-content .oi-tabs { justify-content: safe center; margin-inline: auto; max-width: 100%; }
+
+/* TimeTracker (the reference look) */
+#app .main-content .tt-navigation { justify-content: safe center; }
+#app#app .main-content .tt-navigation-scroll { justify-content: safe center; margin-inline: auto; max-width: 100%; }
+
+/* Fund Tracker: already a centred pill; keep it centred in narrow layouts too. */
+html body #app#app .aps-app-reference .frt-ref .frt-ref-nav { margin-inline: auto; justify-content: safe center; }
+
+/* FuelTrack+ */
+#app .main-content .ft3-app-tabs { justify-content: safe center; }
+
+/* TradeLink (its stylesheet loads later, so these rules carry more weight): brand on the left,
+   page bar centred across the whole top bar; on phones the bar sits centred under the brand. */
+html body #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+html body #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-topbar > .tl-reference-portal-links {
+  grid-column: 2;
+  margin-inline: auto;
+}
+@media (max-width: 650px) {
+  html body #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-topbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html body #app#app .aps-app-reference .tl-react-app-root .tl-react-screen .tl-reference-portal[data-tl-section] .tl-reference-topbar > .tl-reference-portal-links {
+    grid-column: 1;
+  }
+}
+
+/* Employee Evaluation */
+#app .ee-app [data-ee-tabs] { display: flex; flex-wrap: wrap; justify-content: center; }
+
+/* WorkTracer (daily department activity): title left, views centred, refresh right. */
+#app .dda-app.dda-app .dda-appbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+#app .dda-app.dda-app .dda-appbar .dda-title { justify-self: start; }
+#app .dda-app.dda-app .dda-appbar .dda-header-actions { display: contents; }
+#app .dda-app.dda-app .dda-appbar .dda-view-nav { grid-column: 2; justify-content: center; }
+#app .dda-app.dda-app .dda-appbar .dda-refresh { grid-column: 3; justify-self: end; }
+@media (max-width: 760px) {
+  #app .dda-app.dda-app .dda-appbar { grid-template-columns: minmax(0, 1fr) auto; }
+  #app .dda-app.dda-app .dda-appbar .dda-refresh { grid-column: 2; grid-row: 1; }
+  #app .dda-app.dda-app .dda-appbar .dda-view-nav { grid-column: 1 / -1; grid-row: 2; justify-self: center; max-width: 100%; }
+}
+
+/* Material Sourcing */
+#app .main-content .mrh-tracker-viewtabs { justify-content: center; }
