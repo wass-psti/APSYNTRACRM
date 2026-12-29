@@ -674,18 +674,23 @@ html[data-aps-monday-theme="dark"] body #app .shell {
   --topbar-search-bg: #2f3036;
   --topbar-search-hover: #393a41;
 }
-@media (min-width: 811px) {
+/* Below 1200 px the original flex row stays (the breadcrumb may shrink); the search is the
+   flexible middle item. From 1200 px the search is centred in a three-column grid. */
+html body #app#app .shell .topbar > .top-search { flex: 1 1 0; max-width: 480px; margin-inline: auto; }
+@media (min-width: 1200px) {
   html body #app .shell .topbar {
     display: grid;
-    /* Centred whenever the actions fit; otherwise the search gives way instead of overlapping. */
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 480px) minmax(max-content, 1fr);
+    /* The breadcrumb (with any app tabs) and the actions keep their natural width; the
+       search takes what is left, centred whenever both sides fit, and never overlaps them. */
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 480px) minmax(max-content, 1fr);
     align-items: center;
     column-gap: 16px;
   }
-  html body #app .shell .topbar > .breadcrumb { justify-self: start; min-width: 0; overflow: hidden; }
-  html body #app .shell .topbar > .top-actions { justify-self: end; min-width: 0; }
+  html body #app .shell .topbar > .breadcrumb { grid-column: 1; justify-self: start; }
+  html body #app#app .shell .topbar > .top-search { grid-column: 2; max-width: none; margin-inline: 0; }
+  html body #app .shell .topbar > .top-actions { grid-column: 3; justify-self: end; }
 }
-html body #app#app .shell .topbar > .top-search { display: flex; justify-content: center; min-width: 0; }
+html body #app#app .shell .topbar > .top-search { display: flex; justify-content: center; min-width: var(--shell-h); container-type: inline-size; }
 html body #app#app .shell .topbar > .top-search > .aps-global-search-trigger {
   box-sizing: border-box; width: 100%; height: var(--shell-h); min-height: var(--shell-h); margin: 0; padding: 0 12px;
   display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px;
@@ -697,8 +702,17 @@ html body #app#app .shell .topbar > .top-search > .aps-global-search-trigger:foc
 html body #app#app .shell .topbar > .top-search .aps-global-search-trigger-icon { display: inline-flex; font-size: 16px; color: var(--shell-muted); }
 html body #app#app .shell .topbar > .top-search .aps-global-search-trigger-label { overflow: hidden; text-overflow: ellipsis; color: var(--shell-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; }
 html body #app#app .shell .topbar > .top-search .aps-global-search-trigger kbd { margin-left: auto; height: 20px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--shell-line); background: transparent; font-size: 11px; line-height: 18px; color: var(--shell-muted); }
+/* When the room left for the search is small, show the symbol only. */
+@container (max-width: 150px) {
+  html body #app#app .shell .topbar > .top-search > .aps-global-search-trigger { width: var(--shell-h); padding: 0; justify-content: center; }
+  html body #app#app .shell .topbar > .top-search .aps-global-search-trigger-label,
+  html body #app#app .shell .topbar > .top-search .aps-global-search-trigger kbd { display: none; }
+}
+@container (max-width: 260px) {
+  html body #app#app .shell .topbar > .top-search .aps-global-search-trigger kbd { display: none; }
+}
 @media (max-width: 810px) {
-  html body #app#app .shell .topbar > .top-search { flex: none; margin-left: auto; }
+  html body #app#app .shell .topbar > .top-search { flex: none; margin-left: auto; container-type: normal; }
   html body #app#app .shell .topbar > .top-search > .aps-global-search-trigger { width: var(--shell-h); padding: 0; justify-content: center; background: transparent; }
 }
 /* Symbols only: no border or fill until hover, like Monday. 36 px hit area kept. */
