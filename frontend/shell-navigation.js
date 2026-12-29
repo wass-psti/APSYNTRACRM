@@ -349,7 +349,10 @@ export function mountSidebarTools(host) {
     const input = slot.querySelector('input');
     input.value = keyword;
     showSearch(sidebar, searchOpen || Boolean(keyword));
-    input.addEventListener('blur', () => {
+    input.addEventListener('blur', (event) => {
+      // A click on the header toggle will close search itself. Closing on its preceding blur
+      // would cause the click handler to reopen it instead.
+      if (event.relatedTarget?.closest?.('[data-action="ws-m-search"]')) return;
       if (!input.value.trim() && searchOpen) {searchOpen = false;showSearch(sidebar, false);}
     });
     input.addEventListener('input', () => {keyword = input.value;filter(sidebar);});

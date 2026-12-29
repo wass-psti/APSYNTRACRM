@@ -249,6 +249,11 @@ body > .ws-m-layer .ws-m-input:focus,body > .ws-m-layer .ws-m-input:focus-visibl
 }
 #app .aps-ws-title-menu:hover,#app .aps-ws-title-menu[aria-expanded="true"]{background:var(--ws-hover,#f5f6f8)}
 
+@media (max-width:810px){
+ #app .ws-m-trigger,#app .ws-m-add{min-height:44px}
+ #app .ws-m-head .ws-m-icon-button{min-width:44px;min-height:44px}
+ #app .ws-m-head{height:44px}
+}
 @media (max-width:760px){
  .ws-m-browse{height:calc(100vh - 24px)}
  body > .ws-m-layer.ws-m-layer-browse{padding:12px}

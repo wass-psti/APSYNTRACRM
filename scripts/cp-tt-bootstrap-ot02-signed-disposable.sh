@@ -184,6 +184,42 @@ docker exec "$DB" psql -X -qAt -U postgres -c "SELECT
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
  -f /repo/supabase/migrations/20261227160000_cp_tt_auto_clockout_account_allowlist.sql
 echo CP_TT_AUTO_CLOCKOUT_ACCOUNT_ALLOWLIST_MIGRATION_PASS
+# CP-TT-AUTO-CLOCKOUT-CLOSE-AT-CAP-01: every employee is clocked out at the cap
+# again (no account list, no foreground-GPS deferral). The real-worker
+# integration test below then requires COMPLETED with the capped clock-out.
+# First reproduce production: replay the foreground-GPS migration's worker patch
+# (its $worker$ block, verbatim) so the worker defers in PENDING_GPS. Its other
+# prerequisites are outside this harness. Then apply the fix twice: the second
+# run must be a no-op.
+python3 - "$ROOT/supabase/migrations/20261228011800_cp_tt_allowlisted_foreground_gps_clockout.sql" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index('DO $worker$')
+end=source.index('$worker$;',start+len('DO $worker$'))+len('$worker$;')
+print(source[start:end])
+PY
+test "$(docker exec "$DB" psql -X -qAt -U postgres -c "SELECT pg_catalog.strpos(pg_catalog.pg_get_functiondef('private.tt_process_auto_clockouts()'::regprocedure),'v_status:=''PENDING_GPS''')>0")" = t
+echo CP_TT_FOREGROUND_GPS_DEFERRAL_REPRODUCED
+for pass in 1 2; do
+ docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
+  -f /repo/supabase/migrations/20261229190000_cp_tt_auto_clockout_close_at_cap.sql
+done
+docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+DO $close_at_cap$
+DECLARE s text:=pg_catalog.pg_get_functiondef('private.tt_process_auto_clockouts()'::regprocedure);
+BEGIN
+ IF to_regprocedure('private.tt_auto_clockout_account_allowed(uuid)') IS NOT NULL
+  OR EXISTS(SELECT 1 FROM pg_catalog.pg_trigger WHERE tgname='tt_auto_clockout_account_allowlist_guard')
+  OR pg_catalog.strpos(s,'tt_auto_clockout_account_allowed')>0
+  OR pg_catalog.strpos(s,'v_status:=''PENDING_GPS''')>0
+  OR pg_catalog.strpos(s,'CLOSE-AT-CAP-01')=0 THEN
+  RAISE EXCEPTION 'close-at-cap worker contract failed';
+ END IF;
+END;
+$close_at_cap$;
+SQL
+echo CP_TT_AUTO_CLOCKOUT_CLOSE_AT_CAP_MIGRATION_PASS
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -c "CREATE ROLE authenticator LOGIN PASSWORD '$PASSWORD'; GRANT authenticated,anon TO authenticator; GRANT USAGE ON SCHEMA public TO authenticator,authenticated;"
 docker run -d --rm --name "$AUTH" --network "$NETWORK" -p 127.0.0.1::9999 \
  -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_DATABASE_URL="postgres://postgres:$PASSWORD@$DB:5432/postgres?sslmode=disable" \
