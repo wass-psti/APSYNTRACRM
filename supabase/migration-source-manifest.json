@@ -4270,6 +4270,13 @@
       "file": "20261229131000_workspace_invite_admin_managers.sql",
       "bytes": 3559,
       "sha256": "9b2fe2063a0f339cde75f91313b5edbc7a0492a277dfd1ca14b296de9ce27fe5"
+    },
+    {
+      "version": "20261229142000",
+      "name": "cp_crm_db_cpu_m1_sidebar_idempotency",
+      "file": "20261229142000_cp_crm_db_cpu_m1_sidebar_idempotency.sql",
+      "bytes": 3354,
+      "sha256": "c950f8262626de89ade7bbe1e640f60185a33c82984371bb482a3822c7f01ebc"
     }
   ],
   "applied_only": [
