@@ -4284,6 +4284,13 @@
       "file": "20261229150000_cp_crm_db_cpu_m2_ot_snapshot_performance.sql",
       "bytes": 2286,
       "sha256": "7b4d0e164d25914a122ccc6a551663fa7fa7dd78e888f890b4eb31affbce623c"
+    },
+    {
+      "version": "20261229160000",
+      "name": "cp_crm_db_cpu_m3_module_state_single_evaluation",
+      "file": "20261229160000_cp_crm_db_cpu_m3_module_state_single_evaluation.sql",
+      "bytes": 4809,
+      "sha256": "bda5f14e8af503c799ef4dff75e1a8f46ee89520fc15cd22da640f7a595f9f49"
     }
   ],
   "applied_only": [
