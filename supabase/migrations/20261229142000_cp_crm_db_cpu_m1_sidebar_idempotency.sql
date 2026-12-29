@@ -17,7 +17,7 @@ BEGIN
     RETURN;
   END IF;
 
-  IF pg_catalog.md5(d) <> '6b1655ad4711434c33ddc5ec79f96db1' THEN
+  IF pg_catalog.md5(d) <> '442a8393bee3b04b992fcaaae7af2daa' THEN
     RAISE EXCEPTION 'Sidebar content-tree function drifted; inspect the live definition before patching.'
       USING ERRCODE = '55000';
   END IF;
