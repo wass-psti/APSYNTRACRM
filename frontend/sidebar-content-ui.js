@@ -317,6 +317,14 @@ export function mountContentTree(host, api) {
     const list = folderNode.querySelector(':scope > .aps-content-children');
     if (!toggle || !list) return;
     toggle.setAttribute('aria-expanded', String(open));
+    // Slide open only when the person opens a closed folder, never when the
+    // sidebar is redrawn, so navigation leaves open folders perfectly still.
+    if (open && list.hidden) {
+      list.classList.add('is-opening');
+      const done = () => list.classList.remove('is-opening');
+      list.addEventListener('animationend', done, {once: true});
+      setTimeout(done, 400);
+    }
     list.hidden = !open;
     if (!persist) return;
     const model = api.model();

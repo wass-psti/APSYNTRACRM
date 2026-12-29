@@ -44081,6 +44081,7 @@ html[data-aps-monday-theme="dark"] .aps-content-swatch[aria-checked="true"] { bo
 
 @media (prefers-reduced-motion: reduce) {
   #app .aps-sidebar .aps-content-caret svg { transition: none; }
+  #app .aps-sidebar .aps-content-children.is-opening:not([hidden]) { animation: none; }
 }
 
 /* Fallback when the browser has no top layer: the menu opens in flow under its trigger. */
@@ -44110,7 +44111,7 @@ html body #app#app .shell > .sidebar.aps-sidebar .aps-content-folder:not([data-c
 /* Motion, as in the reference: folders slide open, a moved item glows briefly. */
 @keyframes aps-content-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes aps-content-moved { 0% { background: var(--side-selected); } 100% { background: transparent; } }
-#app .aps-sidebar .aps-content-children:not([hidden]) { animation: aps-content-open 160ms ease-out; }
+#app .aps-sidebar .aps-content-children.is-opening:not([hidden]) { animation: aps-content-open 160ms ease-out; }
 #app .aps-sidebar .aps-content-node.is-just-moved > :is(.aps-content-row, a, .aps-sidebar-app-group) {
   border-radius: 8px;
   animation: aps-content-moved 1200ms ease-out;
