@@ -103,6 +103,8 @@ SELECT owner_key,day,pg_catalog.jsonb_build_object(
 FROM parsed WHERE day IS NOT NULL
 GROUP BY owner_key,day;
 
+CREATE TEMP TABLE tt_m2_timing(label text PRIMARY KEY,elapsed_ms numeric NOT NULL);
+SELECT clock_timestamp() AS started_at \\gset m2_baseline_
 CREATE TEMP TABLE tt_m2_credit_baseline AS
 SELECT r.id,private.tt_duration_ot_completed_credit(
  a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
@@ -114,10 +116,13 @@ LEFT JOIN tt_m2_attendance_groups a
 WHERE r.workspace_id='11111111-1111-1111-1111-111111111111'
  AND r.status='Approved'
  AND r.ot_policy IN ('duration-v1','manual-duration-v1');
+INSERT INTO tt_m2_timing(label,elapsed_ms)
+SELECT 'baseline',extract(epoch FROM clock_timestamp()-:'m2_baseline_started_at'::timestamptz)*1000;
 
 -- Apply M2 to the same candidate snapshot and helper used by signed acceptance.
 \ir ../../supabase/migrations/20261229150000_cp_crm_db_cpu_m2_ot_snapshot_performance.sql
 
+SELECT clock_timestamp() AS started_at \\gset m2_current_
 CREATE TEMP TABLE tt_m2_credit_current AS
 SELECT r.id,private.tt_duration_ot_completed_credit(
  a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
@@ -129,9 +134,11 @@ LEFT JOIN tt_m2_attendance_groups a
 WHERE r.workspace_id='11111111-1111-1111-1111-111111111111'
  AND r.status='Approved'
  AND r.ot_policy IN ('duration-v1','manual-duration-v1');
+INSERT INTO tt_m2_timing(label,elapsed_ms)
+SELECT 'current',extract(epoch FROM clock_timestamp()-:'m2_current_started_at'::timestamptz)*1000;
 
 DO $m2_credit_parity$
-DECLARE mismatches integer;
+DECLARE mismatches integer; baseline_ms numeric; current_ms numeric;
 BEGIN
  SELECT count(*) INTO mismatches
  FROM tt_m2_credit_baseline b
@@ -140,6 +147,12 @@ BEGIN
  IF mismatches<>0 THEN
   RAISE EXCEPTION 'M2 attendance-credit parity failed for % approved requests',mismatches;
  END IF;
+ SELECT elapsed_ms INTO baseline_ms FROM tt_m2_timing WHERE label='baseline';
+ SELECT elapsed_ms INTO current_ms FROM tt_m2_timing WHERE label='current';
+ IF current_ms>=baseline_ms*0.95 THEN
+  RAISE EXCEPTION 'M2 single-scan helper did not improve lookup time by 5%%: baseline %ms current %ms',baseline_ms,current_ms;
+ END IF;
+ RAISE NOTICE 'M2 helper timing: baseline %ms / single-scan %ms',round(baseline_ms,2),round(current_ms,2);
 
  IF pg_catalog.cardinality(pg_catalog.string_to_array(
    pg_catalog.pg_get_functiondef(
@@ -156,7 +169,7 @@ GRANT SELECT ON public.tt_timeout_test_actors TO authenticated;
 SET ROLE authenticated;
 SET statement_timeout='60s';
 DO $test$
-DECLARE a record; old_result jsonb; new_result jsonb; replayed_result jsonb; t timestamptz; baseline_ms numeric; candidate_ms numeric; replayed_ms numeric; replayed_total numeric; candidate_total numeric; i integer;
+DECLARE a record; old_result jsonb; new_result jsonb; replayed_result jsonb; t timestamptz; baseline_ms numeric; candidate_ms numeric; replayed_ms numeric;
  board constant uuid:='46bf4ee7-368a-4c35-842c-8593ea1f6ac3';
 BEGIN
  PERFORM set_config('harness.ws','11111111-1111-1111-1111-111111111111',false);
@@ -188,19 +201,6 @@ BEGIN
   RAISE NOTICE 'M2 timing sample for %: baseline %ms / replayed %ms / M2 %ms',a.role,round(baseline_ms,2),round(replayed_ms,2),round(candidate_ms,2);
   IF NOT (candidate_ms < baseline_ms * 0.5 AND candidate_ms < 3000) THEN
    RAISE EXCEPTION 'Latency regression for %: baseline %. candidate %.',a.role,baseline_ms,candidate_ms;
-  END IF;
-  replayed_total:=0; candidate_total:=0;
-  FOR i IN 1..3 LOOP
-   IF i%2=1 THEN
-    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot_replayed(board); replayed_total:=replayed_total+extract(epoch from clock_timestamp()-t)*1000;
-    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot(board); candidate_total:=candidate_total+extract(epoch from clock_timestamp()-t)*1000;
-   ELSE
-    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot(board); candidate_total:=candidate_total+extract(epoch from clock_timestamp()-t)*1000;
-    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot_replayed(board); replayed_total:=replayed_total+extract(epoch from clock_timestamp()-t)*1000;
-   END IF;
-  END LOOP;
-  IF candidate_total>=replayed_total*0.95 THEN
-   RAISE EXCEPTION 'M2 snapshot optimization did not improve latency by 5%% for %: replayed %. M2 %.',a.role,replayed_total,candidate_total;
   END IF;
   RAISE NOTICE 'Signed snapshot % rows: baseline %ms / replayed %ms / M2 %ms; JSON identical',jsonb_array_length(new_result->'rows'),round(baseline_ms,2),round(replayed_ms,2),round(candidate_ms,2);
  END LOOP;
