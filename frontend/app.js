@@ -153,7 +153,7 @@ import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTr
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
 import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv,fuelTrackActivityTimeSignature} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223-cp-global-refresh-02i';
 import {FuelTrackV3DomainClient,verifyFuelTrackSubmission,verifyFuelTrackDecision} from './fueltrack-v3-native.js?v=cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-monday-parity-02-20261223';
-import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey,replaceFuelTrackSubmissionKey} from './fueltrack-v3-submission-key.js?v=cp-ft-new-request-after-completion-01-20261229';
+import {getFuelTrackSubmissionKey,clearFuelTrackSubmissionKey,replaceFuelTrackSubmissionKey,isFuelTrackTerminalRequestState} from './fueltrack-v3-submission-key.js?v=cp-ft-new-request-after-completion-02-20261229';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js?v=cp-ft-vis-04-2-5-1-20261219';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126-cp-ft-user-own-refueling-01a3-20261219';
 import {FuelTrackV3ReceiptStorageClient,validFuelTrackReceiptFile,cleanupFuelTrackReceiptPaths,ensureFuelTrackCompletionReceipt} from './fueltrack-v3-receipt-storage.js?v=cp-ft-delete-01a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
@@ -21870,7 +21870,7 @@ root.addEventListener('submit',event=>{
    // A retained idempotency key may resolve to an already-terminal request
    // after an earlier ambiguous submission/readback. That is not a new request.
    // Rotate only when the server explicitly confirms an idempotent replay.
-   if(result?.idempotent===true&&result.state!=='submitted'){
+   if(result?.idempotent===true&&isFuelTrackTerminalRequestState(result.state)){
     const replacement=replaceFuelTrackSubmissionKey({
      fingerprint,userId,workspaceId,boardId:FUELTRACK_V3_ID,
      createId:()=>crypto.randomUUID()
