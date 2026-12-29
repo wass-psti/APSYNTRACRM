@@ -106,7 +106,7 @@ BEGIN
  BEGIN
   PERFORM public.apsyntra_content_tree_set(ws,jsonb_set(original_tree,'{0,name}','"Stale"'),0);
   RAISE EXCEPTION 'Expected a stale different-tree conflict' USING ERRCODE='P0099';
- EXCEPTION WHEN SQLSTATE '40001' THEN NULL;
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
  END;
 
  r:=public.apsyntra_content_place_board(ws,'10000000-0000-4000-8000-000000000001','f0000000-0000-4000-8000-000000000002');
