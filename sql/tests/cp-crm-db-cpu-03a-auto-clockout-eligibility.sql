@@ -144,6 +144,23 @@ $baseline$;
 
 \ir ../../supabase/migrations/20261229160000_cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check.sql
 
+DO $metadata$
+DECLARE
+  v_volatility "char";
+  v_security_definer boolean;
+  v_config text[];
+BEGIN
+  SELECT p.provolatile,p.prosecdef,p.proconfig
+    INTO v_volatility,v_security_definer,v_config
+  FROM pg_catalog.pg_proc p
+  WHERE p.oid='private.tt_auto_clockout_employee_eligible(uuid,uuid,uuid)'::regprocedure;
+  IF v_volatility<>'s' OR v_security_definer IS DISTINCT FROM false
+     OR NOT ('search_path=""'=ANY(v_config)) THEN
+    RAISE EXCEPTION 'M3 changed eligibility function volatility, security-definer status, or search_path';
+  END IF;
+END;
+$metadata$;
+
 CREATE TEMP TABLE m3_cases (
   case_name text PRIMARY KEY,
   workspace_id uuid NOT NULL,
