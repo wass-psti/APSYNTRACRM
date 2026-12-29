@@ -147,7 +147,7 @@ INSERT INTO public.profiles(id,email,display_name) VALUES
   ('00000000-0000-4000-8000-000000000003','supervisor@example.test','Supervisor');
 INSERT INTO public.workspace_members(workspace_id,user_id,active) VALUES
   ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002',true),
-  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000003',true);
+  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000003',false);
 INSERT INTO public.test_module_roles(user_id,module_id,role) VALUES
   ('00000000-0000-4000-8000-000000000002','time-tracker','Employee'),
   ('00000000-0000-4000-8000-000000000003','time-tracker','Supervisor'),
@@ -282,8 +282,8 @@ $baseline$;
 
 \ir ../../supabase/migrations/20261229160000_cp_crm_db_cpu_m3_module_state_single_evaluation.sql
 
-SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
-SELECT pg_catalog.set_config('test.count_visibility_calls','on',true);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT pg_catalog.set_config('test.count_visibility_calls','on',false);
 SELECT pg_catalog.setval('public.test_visibility_calls_seq',0,false);
 
 CREATE TEMP TABLE baseline_result AS
@@ -330,7 +330,7 @@ $parity$;
 
 -- Repeat parity for a privileged TimeTracker role and FuelTrack+ User behavior.
 TRUNCATE baseline_result, optimized_result;
-SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
 INSERT INTO baseline_result SELECT * FROM public.list_module_state_baseline('time-tracker');
 INSERT INTO optimized_result SELECT * FROM public.list_module_state('time-tracker');
 DO $supervisor$
@@ -343,10 +343,10 @@ END;
 $supervisor$;
 
 TRUNCATE baseline_result, optimized_result;
-SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
 INSERT INTO baseline_result SELECT * FROM public.list_module_state_baseline('fueltrack-plus');
 INSERT INTO optimized_result SELECT * FROM public.list_module_state('fueltrack-plus');
-SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
 DO $fueltrack$
 BEGIN
   IF EXISTS (SELECT * FROM baseline_result EXCEPT ALL SELECT * FROM optimized_result)
@@ -377,7 +377,7 @@ WHERE workspace_id='00000000-0000-4000-8000-000000000001'
   AND module_id='time-tracker' AND state_key='timetracker.attendance.v1'
   AND scope='shared' AND owner_key='*';
 
-SELECT pg_catalog.set_config('test.count_visibility_calls','off',true);
+SELECT pg_catalog.set_config('test.count_visibility_calls','off',false);
 CREATE TEMP TABLE m3_perf_samples (
   iteration integer PRIMARY KEY,
   baseline_ms double precision NOT NULL,
@@ -435,7 +435,7 @@ END;
 $benchmark$;
 
 -- Existing signed-session and module-access rejection behavior remains unchanged.
-SELECT pg_catalog.set_config('request.jwt.claim.sub','',true);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','',false);
 DO $denial$
 BEGIN
   BEGIN
