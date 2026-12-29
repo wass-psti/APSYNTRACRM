@@ -58,6 +58,7 @@ REVOKE ALL ON FUNCTION public.work_board_access(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.work_board_access(uuid,text) TO authenticated;
 \i supabase/migrations/20261208024100_cp_shell_04_workspace_app_order.sql
 \i supabase/migrations/20261227100000_cp_shell_06_workspace_content_tree.sql
+\i supabase/migrations/20261229142000_cp_crm_db_cpu_m1_sidebar_idempotency.sql
 INSERT INTO public.workspaces VALUES
  ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222');
 INSERT INTO public.profiles VALUES
@@ -86,9 +87,28 @@ GRANT EXECUTE ON FUNCTION public.fixture_expect_denied(text,text) TO authenticat
 SET test.uid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 SET test.session='1';
 SET ROLE authenticated;
-DO $$ DECLARE r jsonb; ws uuid:='11111111-1111-4111-8111-111111111111'; BEGIN
- r:=public.apsyntra_content_tree_set(ws,'[{"k":"folder","id":"f0000000-0000-4000-8000-000000000001","name":"Operations","color":null,"children":[{"k":"folder","id":"f0000000-0000-4000-8000-000000000002","name":"Projects","color":null,"children":[]}]}]'::jsonb,0);
+DO $ DECLARE
+ r jsonb;
+ ws uuid:='11111111-1111-4111-8111-111111111111';
+ original_tree jsonb:='[{"k":"folder","id":"f0000000-0000-4000-8000-000000000001","name":"Operations","color":null,"children":[{"k":"folder","id":"f0000000-0000-4000-8000-000000000002","name":"Projects","color":null,"children":[]}]}]'::jsonb;
+ saved_at timestamptz;
+BEGIN
+ r:=public.apsyntra_content_tree_set(ws,original_tree,0);
  ASSERT (r->>'revision')::bigint=1;
+ SELECT updated_at INTO saved_at FROM private.apsyntra_workspace_content_tree WHERE workspace_id=ws;
+
+ -- A stale identical replay is idempotent: no conflict, revision bump or timestamp write.
+ r:=public.apsyntra_content_tree_set(ws,original_tree,0);
+ ASSERT (r->>'revision')::bigint=1;
+ ASSERT (SELECT updated_at=saved_at FROM private.apsyntra_workspace_content_tree WHERE workspace_id=ws);
+
+ -- A stale but different tree remains a genuine conflict.
+ BEGIN
+  PERFORM public.apsyntra_content_tree_set(ws,jsonb_set(original_tree,'{0,name}','"Stale"'),0);
+  RAISE EXCEPTION 'Expected a stale different-tree conflict' USING ERRCODE='P0099';
+ EXCEPTION WHEN SQLSTATE '40001' THEN NULL;
+ END;
+
  r:=public.apsyntra_content_place_board(ws,'10000000-0000-4000-8000-000000000001','f0000000-0000-4000-8000-000000000002');
  ASSERT (r->>'revision')::bigint=2;
  ASSERT r#>>'{tree,0,children,0,children,0,id}'='10000000-0000-4000-8000-000000000001';
