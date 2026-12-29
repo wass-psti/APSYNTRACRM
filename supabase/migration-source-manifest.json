@@ -4287,10 +4287,10 @@
     },
     {
       "version": "20261229160000",
-      "name": "cp_crm_db_cpu_m3_module_state_single_evaluation",
-      "file": "20261229160000_cp_crm_db_cpu_m3_module_state_single_evaluation.sql",
-      "bytes": 4809,
-      "sha256": "bda5f14e8af503c799ef4dff75e1a8f46ee89520fc15cd22da640f7a595f9f49"
+      "name": "cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check",
+      "file": "20261229160000_cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check.sql",
+      "bytes": 2026,
+      "sha256": "c6cf987e011580e730734b9f14fdc1f53e7f09f9278b36a623f8c57a141ca07d"
     }
   ],
   "applied_only": [
