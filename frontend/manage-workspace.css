@@ -89,3 +89,20 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-page{--ws-text:#d5d8df;--ws-mute
 }
 #app#app .aps-ws-page .aps-ws-tab{background:transparent;box-shadow:none}
 #app#app .aps-ws-page .aps-ws-tab:hover:not(.is-disabled){background:var(--ws-hover)}
+/* Teams tab (CP-WS-TEAMS-DIRECTORY-01): employees by department, job titles. */
+#app .aps-ws-team{margin-top:18px;border:1px solid var(--ws-line);border-radius:8px;padding:6px 10px 8px}
+#app .aps-ws-team-head{display:flex;align-items:center;gap:8px;margin:6px 0 4px;padding:0 6px;font-size:16px;font-weight:600;color:var(--ws-text)}
+#app .aps-ws-team-head small{margin-left:auto;color:var(--ws-muted);font-size:13px;font-weight:400}
+#app .aps-ws-team.is-unassigned .aps-ws-team-head{color:var(--ws-muted)}
+#app .aps-ws-team .aps-ws-people{margin:0;padding:0;list-style:none}
+#app .aps-ws-team-person .aps-ws-person-copy{flex:1;min-width:0}
+#app .aps-ws-team-edit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#app .aps-ws-team-edit select,#app .aps-ws-team-edit input{min-height:32px;padding:0 8px;border:1px solid var(--ws-line);border-radius:4px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:14px}
+#app .aps-ws-team-edit select{max-width:210px}
+#app .aps-ws-team-edit input{width:200px}
+#app .aps-ws-team-save{min-height:32px;padding:0 14px;border:0;border-radius:4px;background:var(--ws-accent);color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+#app .aps-ws-team-save:disabled{opacity:.6;cursor:progress}
+#app :is(.aps-ws-team-edit select,.aps-ws-team-edit input,.aps-ws-team-save):focus-visible{outline:2px solid var(--ws-accent);outline-offset:2px}
+#app .aps-ws-search.is-open #aps-ws-teams-search{width:300px;max-width:100%}
+#app .aps-ws-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:760px){#app .aps-ws-team-person{flex-wrap:wrap}#app .aps-ws-team-edit{width:100%;justify-content:flex-start}#app .aps-ws-team-edit input{flex:1;width:auto}}

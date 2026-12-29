@@ -89,7 +89,8 @@ import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-a
 import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
 import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01';
-import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-manage-01';
+import {setWorkspaceDirectory} from './organization/workspace-directory.js';
+import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
@@ -5738,7 +5739,7 @@ function invalidateSignedSyncView({preserveAuth=false,error=null,contextReason=n
  boardCacheChannel.stop();db.invalidateBoardCache(null,{
   invalidateContext:contextReason!==null,reason:contextReason||'stale-view-teardown'
  });
- crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;state.contentTree=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
+ crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;state.contentTree=null;setMemberAvatars(null);setWorkspaceDirectory(null);memberAvatarRead={workspace:null,at:0};
  workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;state.workspaceNameSnapshot=null;
  state.board=null;state.boardUi=null;state.boards=[];state.tradeLinkDraft=initialTradeLinkDraftView();
  state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBoardAttendance=null;state.ttBoardGpsEligible=false;state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';
@@ -6563,7 +6564,7 @@ async function refreshVerifiedWorkspace(request){
   syncEmployeeEvaluation();
   clearOrderIntake();
   trashBoardSelection.clear();
-  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;state.contentTree=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
+  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;state.contentTree=null;setMemberAvatars(null);setWorkspaceDirectory(null);memberAvatarRead={workspace:null,at:0};
   workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;state.workspaceNameSnapshot=null;
   // Do not render the previous workspace's board catalog while the new
   // workspace catalog is loading. A scope transition starts from Overview.
@@ -10752,7 +10753,7 @@ async function joinBoardFromLink(boardId,token){
 }
 // Manage workspace page (#/workspace). Read-only: apsyntra_workspace_people_v1
 // lists every active employee; invitations and owners come with the workspace backend.
-const workspacePage={tab:'content',query:'',type:'all',searchOpen:false};
+const workspacePage={tab:'content',query:'',type:'all',searchOpen:false,teamsQuery:'',teamsSaving:null,teamsStatus:''};
 let workspacePeople={workspaceId:null,data:null,error:'',loading:false,serial:0};
 function workspacePersonAvatar(person){
  const initials=memberInitials(person.name);
@@ -10780,6 +10781,7 @@ async function loadWorkspacePeople({force=false}={}){
  }
  if(workspacePeople.serial!==serial||state.context?.workspace_id!==workspace)return;
  workspacePeople={workspaceId:workspace,data,error,loading:false,serial};
+ if(data)setWorkspaceDirectory(data);
  if(state.view==='workspace')repaintWorkspacePage();
  repaintWorkspaceInvite();
 }
@@ -10792,7 +10794,9 @@ function workspacePageModel(){
   people:current.error?[]:current.data?.people??null,error:current.error,
   creators:current.data?.creators||new Map(),assets:contentAssetRows(view),
   tab:workspacePage.tab,query:workspacePage.query,type:workspacePage.type,searchOpen:workspacePage.searchOpen,
-  renderAvatar:workspacePersonAvatar,iconFor:workspaceAssetIcon
+  renderAvatar:workspacePersonAvatar,iconFor:workspaceAssetIcon,
+  departments:current.data?.departments||[],canManageTeams:current.data?.canManageTeams===true,
+  teamsQuery:workspacePage.teamsQuery,teamsSaving:workspacePage.teamsSaving,teamsStatus:workspacePage.teamsStatus
  };
 }
 function manageWorkspacePage(){
@@ -10802,13 +10806,14 @@ function manageWorkspacePage(){
 function repaintWorkspacePage({focus=null}={}){
  const page=root.querySelector('.aps-ws-page');
  if(!page)return;
- const caret=focus==='search'?root.querySelector('[data-aps-ws-search]')?.selectionStart:null;
+ const searchSelector=focus==='teams-search'?'[data-aps-ws-teams-search]':'[data-aps-ws-search]';
+ const caret=focus==='search'||focus==='teams-search'?root.querySelector(searchSelector)?.selectionStart:null;
  const holder=document.createElement('div');
  holder.innerHTML=renderManageWorkspace(workspacePageModel());
  page.replaceWith(holder.firstElementChild);
  avatarHydrationPromise=mountAvatarImages(root,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
- if(focus==='search'){
-  const input=root.querySelector('[data-aps-ws-search]');
+ if(focus==='search'||focus==='teams-search'){
+  const input=root.querySelector(searchSelector);
   if(input){input.focus();if(caret!==null)input.setSelectionRange(caret,caret);}
  }else if(focus)root.querySelector(focus)?.focus();
 }
@@ -10887,6 +10892,44 @@ root.addEventListener('keydown',event=>{
 root.addEventListener('input',event=>{
  if(!event.target.matches?.('.aps-ws-page [data-aps-ws-search]'))return;
  workspacePage.query=event.target.value;workspacePage.searchOpen=true;repaintWorkspacePage({focus:'search'});
+});
+root.addEventListener('input',event=>{
+ if(!event.target.matches?.('.aps-ws-page [data-aps-ws-teams-search]'))return;
+ workspacePage.teamsQuery=event.target.value;repaintWorkspacePage({focus:'teams-search'});
+});
+// Teams (CP-WS-TEAMS-DIRECTORY-01): an administrator sets an employee's department and
+// job title. The server re-checks the role, the catalog and the target, and audits it.
+root.addEventListener('submit',async event=>{
+ const form=event.target.closest?.('.aps-ws-page [data-aps-ws-team-edit]');
+ if(!form)return;
+ event.preventDefault();
+ const workspace=state.context?.workspace_id,userId=form.dataset.apsWsTeamEdit;
+ const person=workspacePeople.data?.people.find(p=>p.id===userId);
+ if(!workspace||!person||workspacePage.teamsSaving||workspacePeople.data?.canManageTeams!==true)return;
+ const department=String(form.elements.department?.value||'');
+ const jobTitle=String(form.elements.jobTitle?.value||'').trim().replace(/\s+/g,' ');
+ const deptChange=department&&department!==person.department?department:null;
+ const titleChange=jobTitle!==(person.jobTitle||'')?jobTitle:null;
+ if(deptChange===null&&titleChange===null){
+  workspacePage.teamsStatus='No changes for '+person.name+'.';repaintWorkspacePage();return;
+ }
+ if(titleChange&&titleChange.length>80){workspacePage.teamsStatus='Job titles can be up to 80 characters.';repaintWorkspacePage();return;}
+ workspacePage.teamsSaving=userId;workspacePage.teamsStatus='Saving '+person.name+'…';repaintWorkspacePage();
+ try{
+  const result=await db.rpc('apsyntra_workspace_employee_set_v1',{p_workspace_id:workspace,p_user_id:userId,
+   p_department:deptChange,p_job_title:titleChange});
+  if(result?.contract!=='apsyntra-workspace-employee-set-v1'||result.userId!==userId||result.workspaceId!==workspace)
+   throw new Error('The change could not be verified.');
+  workspacePage.teamsStatus='Saved '+person.name+'.';
+ }catch(err){
+  workspacePage.teamsStatus=/does not exist|Could not find|PGRST202/i.test(String(err?.message||''))?
+   'Saving needs the Teams directory migration (20261229170000).':
+   'Could not save '+person.name+'. '+(err?.message||'Please try again.');
+ }finally{
+  workspacePage.teamsSaving=null;
+  if(state.context?.workspace_id===workspace)await loadWorkspacePeople({force:true});
+  repaintWorkspacePage();
+ }
 });
 root.addEventListener('change',event=>{
  if(!event.target.matches?.('.aps-ws-page [data-aps-ws-filter]'))return;
@@ -12941,7 +12984,7 @@ function openWorkspaceUpdateFeed(){
   const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(node=>node.getClientRects().length);
   if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
  });
- if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-10d-pdf',import.meta.url).href;document.head.append(style);}
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-10d-pdf-invite-tabs-01',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
  void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
   if(!current())return;
@@ -16611,10 +16654,12 @@ async function action(name,button){
       }catch{/* The server did not authorize this directory; stay fail-closed. */}
     }
   }
+  // Department and job title per person come from Manage workspace -> Teams.
+  try{await loadWorkspacePeople();}catch{/* labels are optional */}
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01');
+    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01-invite-tabs-01-ws-teams-01');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{

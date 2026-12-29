@@ -362,7 +362,10 @@ function validateSource() {
       '20261229071354', // CP-CRM-DB-CPU-RECOVERY-01A M2 TimeTracker candidate; outside frozen historical replay.
       '20261229110000', // Admins and System Admins own every board by default; outside the frozen 2026-12-05 ledger.
       '20261229131000', // Workspace invitation Admin/System Admin authority candidate; outside the frozen 2026-12-05 ledger.
+      '20261229170000', // Workspace Teams employee directory candidate; outside the frozen 2026-12-05 ledger.
       '20261229080205', // CP-CRM-DB-CPU-03A M3 auto-clockout single-role-lookup migration; applied after the frozen 2026-12-05 baseline.
+      '20261229094000', // Exact applied Material Sourcing batch read; outside the frozen historical baseline.
+      '20261229094006', // Exact applied TimeTracker state pair; outside the frozen historical baseline.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

@@ -6,6 +6,8 @@ import {isOverlayDismissClick} from '../../form-dismissal.js';
  */
 import {showForegroundPopover} from '../../foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {avatarImageMarkup} from '../../profile-avatar.js';
+import {memberAvatarPath} from '../../member-avatars.js';
+import {workspaceEmployeeLabel} from '../../organization/workspace-directory.js';
 import {boardInviteCount} from './people.js';
 import {bulkInviteSelection,renderBulkInvitePanel} from './bulk-invite.js?v=department-invite-01';
 import {lucideMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01d-20261204';
@@ -27,7 +29,7 @@ function teamSuggestions(data,query,{enabled=false}={}){
   (matches.length?matches.map(t=>
    '<button type="button" role="option" class="aps-invite-candidate" data-aps-invite-team="'+esc(t.teamId)+'"'+
     (!enabled||t.hasAccess?' disabled':'')+' aria-selected="false">'+
-   '<span class="aps-invite-avatar" aria-hidden="true">♧</span>'+
+   '<span class="aps-invite-avatar" aria-hidden="true">'+lucide('users',16)+'</span>'+
    '<span class="aps-invite-candidate-copy"><strong>'+highlight(t.name,q)+'</strong><small>'+t.memberCount+
     ' member'+(t.memberCount===1?'':'s')+' · Viewer access for the team</small></span>'+
    '<span class="aps-invite-candidate-state">'+(t.hasAccess?'Already invited':enabled?'Invite team':'Unavailable')+'</span></button>'
@@ -36,7 +38,9 @@ function teamSuggestions(data,query,{enabled=false}={}){
 const cap=v=>v.charAt(0).toUpperCase()+v.slice(1);
 
 function avatar(person){
- const path=person.avatarPath||null;
+ // Board membership only carries the signed-in user's own photo; fall back to the
+ // workspace's signed co-member avatars (same source as the top-right account icon).
+ const path=person.avatarPath||memberAvatarPath(person.id)||null;
  return '<span class="aps-invite-avatar" aria-hidden="true">'+
   avatarImageMarkup(initials(person.name),{path,userId:path?person.id:null})+'</span>';
 }
@@ -90,7 +94,7 @@ function personLine(person,{canRemove=false,highlight=false,currentUserId=null,c
  return '<div class="aps-invite-person'+(highlight?' is-new':'')+'">'+
   '<button type="button" class="aps-invite-profile-trigger" data-r99-profile="'+esc(person.id)+'" aria-expanded="false" aria-label="View profile for '+esc(person.name)+'">'+avatar(person)+
   '<span class="aps-invite-person-copy"><strong>'+esc(person.name)+'</strong>'+
-  '<small>'+esc(role==='owner'?'Board owner':'Board '+cap(role))+'</small></span></button>'+
+  '<small>'+esc([role==='owner'?'Board owner':'Board '+cap(role),workspaceEmployeeLabel(person.id)].filter(Boolean).join(' · '))+'</small></span></button>'+
   crownControl(person,{canOwn,ownerCount})+
   (removable?
    '<button type="button" class="aps-invite-remove" data-aps-invite-revoke="'+esc(person.id)+
@@ -109,13 +113,13 @@ function suggestions(directory,query,{enabled=false}={}){
  const q=query.trim().toLocaleLowerCase();
  if(!q)return '';
  const matches=directory.members.filter(p=>p.name.toLocaleLowerCase().includes(q)||
-  p.email.toLocaleLowerCase().includes(q)).slice(0,6);
+  p.email.toLocaleLowerCase().includes(q)||workspaceEmployeeLabel(p.id).toLocaleLowerCase().includes(q)).slice(0,6);
  return requestButton+'<div class="aps-invite-suggestions" role="listbox" id="aps-invite-matches" aria-label="Workspace people">'+
   '<div class="aps-invite-suggestion-head">People</div>'+
   (matches.length?matches.map(p=>
    '<button type="button" role="option" class="aps-invite-candidate" data-aps-invite-assign="'+esc(p.id)+'"'+
    (!enabled||p.boardRole||p.protected?' disabled':'')+' aria-selected="false">'+
-   avatar(p)+'<span class="aps-invite-candidate-copy"><strong>'+highlight(p.name,q)+'</strong><small>'+esc(p.email)+'</small></span>'+
+   avatar(p)+'<span class="aps-invite-candidate-copy"><strong>'+highlight(p.name,q)+'</strong><small>'+esc([workspaceEmployeeLabel(p.id),p.email].filter(Boolean).join(' · '))+'</small></span>'+
    '<span class="aps-invite-candidate-state">'+(p.boardRole?'Already invited':p.protected?'Protected':enabled?'Invite':'Unavailable')+'</span></button>'
   ).join(''):'<p class="aps-invite-none">No matching people</p>')+
   '</div>';
