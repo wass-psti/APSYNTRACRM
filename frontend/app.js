@@ -12941,7 +12941,7 @@ function openWorkspaceUpdateFeed(){
   const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(node=>node.getClientRects().length);
   if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
  });
- if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-10d-pdf',import.meta.url).href;document.head.append(style);}
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-10d-pdf-invite-tabs-01',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
  void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
   if(!current())return;
@@ -16614,7 +16614,7 @@ async function action(name,button){
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01');
+    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01-invite-tabs-01');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{

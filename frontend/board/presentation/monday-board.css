@@ -2871,8 +2871,9 @@ body .r99-invite .aps-invite-search-region{padding:0 32px;z-index:3;}
 body .r99-invite #aps-invite-search{height:36px!important;min-height:36px!important;padding:0 8px!important;border:1px solid var(--invite-border)!important;border-radius:3px!important;background:var(--invite-input)!important;box-shadow:none!important;font-size:14px!important;font-weight:400!important;}
 body .r99-invite #aps-invite-search:hover:not(:disabled){border-color:var(--invite-text)!important;}
 body .r99-invite #aps-invite-search:focus{border-color:var(--invite-accent)!important;outline:none!important;}
-body .r99-invite .aps-invite-tabs{display:grid;grid-template-columns:1fr;margin:8px 32px 0;border-bottom:1px solid var(--invite-border);}
-body .r99-invite .aps-invite-tabs button{font-size:14px!important;font-weight:600;min-height:40px;padding:0 8px!important;border:0!important;border-bottom:2px solid var(--invite-accent)!important;border-radius:0!important;background:transparent!important;color:var(--invite-text)!important;box-shadow:none!important;}
+body .r99-invite .aps-invite-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin:8px 32px 0;border-bottom:1px solid var(--invite-border);}
+body .r99-invite .aps-invite-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px!important;font-weight:600;min-height:40px;padding:0 8px!important;border:0!important;border-bottom:2px solid transparent!important;margin-bottom:-1px;border-radius:0!important;background:transparent!important;color:var(--invite-muted)!important;box-shadow:none!important;}
+body .r99-invite .aps-invite-tabs button[aria-selected="true"]{border-bottom-color:var(--invite-accent)!important;color:var(--invite-text)!important;}
 body .r99-invite .aps-invite-tabs button:hover{background:var(--invite-hover)!important;}
 body .r99-invite .aps-invite-policy{padding:22px 32px 12px;gap:8px;font-size:14px;line-height:20px;color:var(--invite-text);}
 body .r99-invite .aps-invite-policy>span{display:flex;align-items:center;flex:none;color:var(--invite-muted);}

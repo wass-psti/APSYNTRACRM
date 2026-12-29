@@ -6,6 +6,7 @@ import {isOverlayDismissClick} from '../../form-dismissal.js';
  */
 import {showForegroundPopover} from '../../foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {avatarImageMarkup} from '../../profile-avatar.js';
+import {memberAvatarPath} from '../../member-avatars.js';
 import {boardInviteCount} from './people.js';
 import {bulkInviteSelection,renderBulkInvitePanel} from './bulk-invite.js?v=department-invite-01';
 import {lucideMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01d-20261204';
@@ -27,7 +28,7 @@ function teamSuggestions(data,query,{enabled=false}={}){
   (matches.length?matches.map(t=>
    '<button type="button" role="option" class="aps-invite-candidate" data-aps-invite-team="'+esc(t.teamId)+'"'+
     (!enabled||t.hasAccess?' disabled':'')+' aria-selected="false">'+
-   '<span class="aps-invite-avatar" aria-hidden="true">♧</span>'+
+   '<span class="aps-invite-avatar" aria-hidden="true">'+lucide('users',16)+'</span>'+
    '<span class="aps-invite-candidate-copy"><strong>'+highlight(t.name,q)+'</strong><small>'+t.memberCount+
     ' member'+(t.memberCount===1?'':'s')+' · Viewer access for the team</small></span>'+
    '<span class="aps-invite-candidate-state">'+(t.hasAccess?'Already invited':enabled?'Invite team':'Unavailable')+'</span></button>'
@@ -36,7 +37,9 @@ function teamSuggestions(data,query,{enabled=false}={}){
 const cap=v=>v.charAt(0).toUpperCase()+v.slice(1);
 
 function avatar(person){
- const path=person.avatarPath||null;
+ // Board membership only carries the signed-in user's own photo; fall back to the
+ // workspace's signed co-member avatars (same source as the top-right account icon).
+ const path=person.avatarPath||memberAvatarPath(person.id)||null;
  return '<span class="aps-invite-avatar" aria-hidden="true">'+
   avatarImageMarkup(initials(person.name),{path,userId:path?person.id:null})+'</span>';
 }
