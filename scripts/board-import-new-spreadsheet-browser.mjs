@@ -1,0 +1,120 @@
+/** Real Chromium, synthetic signed API, no production access. */
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {chromium} from 'playwright';
+const base=resolve(import.meta.dirname,'..');
+const server=createServer(async(req,res)=>{
+ const path=new URL(req.url,'http://localhost').pathname;
+ if(path==='/fixture'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/board-import.css"></head><body><main>Disposable spreadsheet Board import</main></body></html>');}
+ if(!/^\/frontend\/[\w/.-]+\.(?:js|css)$/.test(path))return res.writeHead(404).end();
+ const file=resolve(base,'.'+path);
+ if(!file.startsWith(resolve(base,'frontend')+'/'))return res.writeHead(403).end();
+ res.setHeader('Content-Type',extname(file)==='.js'?'text/javascript':'text/css');
+ try{res.end(await readFile(file));}catch{res.writeHead(404).end();}
+});
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+const xlsx=execFileSync('python3',['-c',`
+import io,zipfile,sys
+out=io.BytesIO()
+with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as f:
+ f.writestr('xl/workbook.xml','<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Import" sheetId="1" r:id="rId1"/><sheet name="Invalid" sheetId="2" r:id="rId2"/></sheets></workbook>')
+ f.writestr('xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>')
+ f.writestr('xl/worksheets/sheet1.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Report</t></is></c><c r="B1" t="inlineStr"><is><t>December</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Amount</t></is></c><c r="B2" t="inlineStr"><is><t>Name</t></is></c><c r="C2" t="inlineStr"><is><t>Status</t></is></c></row><row r="3"><c r="A3"><v>7</v></c><c r="B3" t="inlineStr"><is><t>First</t></is></c><c r="C3" t="inlineStr"><is><t>Open</t></is></c></row><row r="5"><c r="A5"><v>9</v></c><c r="B5" t="inlineStr"><is><t>Second</t></is></c><c r="C5" t="inlineStr"><is><t>Done</t></is></c></row></sheetData></worksheet>')
+ f.writestr('xl/worksheets/sheet2.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Only one cell</t></is></c></row></sheetData></worksheet>')
+sys.stdout.buffer.write(out.getvalue())
+`]);
+const csv=Buffer.from('Report,December\nAmount,Name,Status\n7,First,Open\n9,Second,Done');
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',args:['--no-sandbox']});
+try{
+ for(const [width,theme,ext] of [[1440,'light','csv'],[1440,'dark','xlsx'],[390,'light','xlsx'],[390,'dark','csv']]){
+  const context=await browser.newContext({viewport:{width,height:850},colorScheme:theme});
+  const page=await context.newPage();const errors=[];page.on('pageerror',err=>errors.push(err.message));
+  await page.goto('http://127.0.0.1:'+server.address().port+'/fixture');
+  await page.evaluate(async theme=>{
+   document.documentElement.dataset.apsMondayTheme=theme;
+   const uid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
+   const [workspace,userId,boardId,groupId,folder]=[1,2,3,4,5].map(uid);
+   let current,writes=0,creates=0,done=null,rejectFresh=false;
+   const api={context:async()=>({user_id:userId,workspace_id:workspace,profile:{status:'active'}}),allowed:async()=>true,
+    board:async()=>structuredClone(current),rpc:async(name,args)=>{
+     if(name==='wm_board_ui_read')return {board_id:boardId};
+     if(name==='wm_spreadsheet_board_progress')return current.items.length;
+     if(name==='wm_spreadsheet_board_create_once'){
+      if(rejectFresh){rejectFresh=false;const error=Error('Invalid folder fixture');error.status=400;throw error;}
+      creates++;if(args.p_folder_id!==folder)throw Error('Folder mismatch');
+      current={board:{id:boardId,status:'active',workspace_id:workspace,name:args.p_name,description:args.p_description,updated_at:'2026-12-25T00:00:00Z'},
+       columns:args.p_columns.map((c,i)=>({...c,id:uid(20+i),column_key:'col_'+i,position:i,system_key:null})),groups:[{id:groupId,title:'Main group'}],items:[],values:[]};
+      return boardId;
+     }
+     if(name!=='wm_spreadsheet_board_batch_once')throw Error('Unexpected RPC '+name);
+     writes++;for(const row of args.p_payload.rows){
+      const position=current.items.length,id=uid(100+position);
+      current.items.push({id,board_id:boardId,group_id:groupId,title:row.title,position,archived_at:null,updated_at:current.board.updated_at});
+      for(const m of args.p_payload.mappings)if(m.action==='existing'&&Object.hasOwn(row.values,m.source))
+       current.values.push({item_id:id,column_id:m.columnId,value:row.values[m.source]});
+     }
+     current.board.updated_at='2026-12-25T00:00:01Z';
+     return {created:args.p_payload.rows.length,updated:0,skipped:0,columnsCreated:0,groupsCreated:0};
+    }};
+   const auth={userId,getVerifiedUser:async()=>({id:userId})};
+   const {openSpreadsheetBoardWizard}=await import('/frontend/board/import/spreadsheet-board-ui.js');
+   window.openFixture=()=>openSpreadsheetBoardWizard({api,auth,workspaceId:workspace,workspaceLabel:'QA workspace',folderId:folder,folderLabel:'QA folder',onComplete:async result=>{done=result;}});
+   window.checkState=()=>({writes,creates,done,current});
+   window.rejectNextCreate=()=>{rejectFresh=true;};
+   await window.openFixture();
+  },theme);
+  const upload=async()=>{
+   await page.locator('[data-spreadsheet-file]').setInputFiles({name:'fixture.'+ext,mimeType:ext==='csv'?'text/csv':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:ext==='csv'?csv:xlsx});
+   await page.getByRole('heading',{name:'Select the header row and item names'}).waitFor();
+   assert.equal(await page.getByLabel('Header row').inputValue(),'1');
+   assert.match(await page.getByRole('alert').innerText(),/values beyond/);
+   assert.equal(await page.getByRole('button',{name:'Next'}).isDisabled(),true);
+   if(ext==='xlsx'){
+    await page.getByLabel('Worksheet').selectOption('1');
+    assert.match(await page.getByRole('alert').innerText(),/No valid header/);
+    assert.equal(await page.getByRole('button',{name:'Next'}).isDisabled(),true);
+    await page.getByLabel('Worksheet').selectOption('0');
+    assert.match(await page.getByRole('alert').innerText(),/values beyond/);
+   }
+   await page.getByLabel('Header row').selectOption('2');
+   assert.equal(await page.getByRole('alert').count(),0);
+   assert.equal(await page.getByLabel('Header row').inputValue(),'2');
+   assert.equal(await page.getByLabel('Item name column').inputValue(),'1');
+   await page.getByRole('button',{name:'Next'}).click();
+   await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
+   assert.equal(await page.getByLabel('Type for Amount').inputValue(),'number');
+   assert.equal(await page.getByLabel('Type for Status').inputValue(),'status');
+   await page.getByRole('button',{name:'Next'}).click();
+   await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();
+   assert.match(await page.locator('.aps-import-body').innerText(),/2 items · 2 columns/);
+   const box=await page.locator('.aps-import-dialog').boundingBox();
+   assert.ok(box.x>=0&&box.x+box.width<=width+1,'Dialog overflow '+JSON.stringify(box));
+   const scroll=await page.locator('.aps-import-body').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));assert.ok(scroll.scroll<=scroll.width+1,'Body horizontal overflow');
+  };
+  await upload();
+  assert.equal((await page.evaluate(()=>window.checkState())).creates,0);
+  await page.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.equal((await page.evaluate(()=>window.checkState())).creates,0);
+  await page.evaluate(()=>window.openFixture());await upload();
+  await page.evaluate(()=>window.rejectNextCreate());
+  await page.getByRole('button',{name:'Create Board',exact:true}).click();
+  await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
+  assert.match(await page.getByRole('alert').innerText(),/Invalid folder fixture/);
+  assert.equal((await page.evaluate(()=>window.checkState())).creates,0);
+  await page.getByLabel('Board name').fill('Corrected board');
+  await page.getByRole('button',{name:'Next'}).click();
+  await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();
+  await page.getByRole('button',{name:'Create Board',exact:true}).click();
+  await page.waitForFunction(()=>window.checkState().done!==null);
+  const state=await page.evaluate(()=>window.checkState());
+  assert.equal(state.creates,1);assert.equal(state.writes,1);assert.equal(state.current.board.name,'Corrected board');
+  assert.deepEqual(state.current.items.map(i=>i.title),['First','Second']);
+  assert.deepEqual(state.current.values.map(v=>v.value),[7,'import_1',9,'import_2']);
+  assert.equal(errors.length,0);
+  console.log('BOARD_SPREADSHEET_BROWSER_PASS',JSON.stringify({width,theme,ext,cancelNoWrites:true,creates:state.creates,batches:state.writes,rows:2}));
+  await context.close();
+ }
+}finally{await browser.close();server.close();}

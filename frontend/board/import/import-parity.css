@@ -51,3 +51,12 @@
 .aps-import-overlay,.aps-import-overlay *{box-sizing:border-box}
 .aps-import-overlay{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .aps-import-dialog{min-width:0;min-height:0}
+
+.spreadsheet-board-dialog .aps-import-head strong{display:flex;align-items:center;gap:.45rem}
+.spreadsheet-board-dialog .aps-import-config>label{display:block;margin:0 0 12px}
+.spreadsheet-board-dialog .aps-import-config>label>input:not([type=checkbox]),.spreadsheet-board-dialog .aps-import-config>label>select,.spreadsheet-board-dialog textarea{display:block;width:100%;margin-top:5px}
+.spreadsheet-board-dialog .spreadsheet-table-wrap{max-height:220px;overflow:auto}
+.spreadsheet-board-dialog table{border-collapse:collapse;width:100%;font-size:13px}
+.spreadsheet-board-dialog th,.spreadsheet-board-dialog td{padding:8px;text-align:left;white-space:nowrap;border-bottom:1px solid currentColor}
+.spreadsheet-board-dialog progress{max-width:100%;margin-right:.6rem}
+@media(max-width:600px){.spreadsheet-board-dialog .aps-import-steps{flex-wrap:wrap;row-gap:6px}.spreadsheet-board-dialog .aps-import-map-row{grid-template-columns:1fr}}

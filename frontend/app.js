@@ -115,7 +115,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-global-refresh-02h';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -6275,13 +6275,34 @@ async function placeBoardInFolder(boardId,folderId){
 function openCreateBoard(folderId){
  const folder=folderId?findFolder(currentContentTree().tree,folderId):null;
  openModal(folder?'Create a board in '+folder.name:'Create a board',
-  input('Board name','name')+input('Description (optional)','description','','text',false),async fd=>{
+  input('Board name','name')+input('Description (optional)','description','','text',false)+
+  '<button type="button" class="secondary" data-create-board-spreadsheet>Import from spreadsheet</button>',async fd=>{
    const title=String(fd.get('name')||'').trim();if(!title)throw new ApiError('Board name is required.');
    const id=await createItemOnlyBoard({api:db,structure:boardStructureClient,auth,
     name:title,description:String(fd.get('description')||'')});
    if(folder)await placeBoardInFolder(id,folder.id);
    await refreshWorkspace();location.hash='#/boards/'+id;await onRoute();
   },{submitLabel:'Create board',successMessage:folder?'Board created in '+folder.name+'.':'Board created.'});
+ modal?.querySelector('[data-create-board-spreadsheet]')?.addEventListener('click',async()=>{
+  const workspaceId=state.context?.workspace_id,actorId=auth.userId;
+  const workspaceLabel=workspaceName()||'Current workspace';
+  const sourceModal=modal;
+  try{
+   const {openSpreadsheetBoardWizard}=await import('./board/import/spreadsheet-board-ui.js?v=cp-board-import-parity-01b');
+   if(modal!==sourceModal||auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
+   hideModal();
+   await openSpreadsheetBoardWizard({api:db,auth,workspaceId,workspaceLabel,
+    folderId:folder?.id||null,folderLabel:folder?.name||'',onComplete:async result=>{
+     if(auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
+     toast(result.rows+' items imported into the new Board.');
+     try{
+      await refreshWorkspace();
+      if(auth.userId!==actorId||state.context?.workspace_id!==workspaceId)return;
+      location.hash='#/boards/'+result.boardId;await onRoute();
+     }catch(error){notice(new ApiError('Board and '+result.rows+' rows were verified. Navigation could not finish; refresh Boards to open it. Do not repeat the import.',503,'SPREADSHEET_BOARD_NAVIGATION_FAILED'));}
+    }});
+  }catch(error){notice(error);}
+ });
 }
 function contentEditModel(){
  const model=currentContentTree();

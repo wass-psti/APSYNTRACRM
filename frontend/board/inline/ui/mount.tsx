@@ -52,3 +52,10 @@ export function mountBoardImportReact(container:HTMLElement){
   dispose(){clearSlots();root.unmount();}
  };
 }
+
+import {SpreadsheetBoardWizard} from "../../import/ui/SpreadsheetBoardWizard";
+export function mountSpreadsheetBoardReact(container:HTMLElement,props:React.ComponentProps<typeof SpreadsheetBoardWizard>){
+ const root=createRoot(container);
+ flushSync(()=>root.render(<SpreadsheetBoardWizard {...props}/>));
+ return ()=>root.unmount();
+}

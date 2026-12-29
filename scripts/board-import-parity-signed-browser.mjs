@@ -49,7 +49,10 @@ for(const file of [
  'sql/bimp02-session-enforcement-candidate.sql',
  'sql/bimp14-extended-references-DISPOSABLE-CANDIDATE.sql',
  'sql/tests/bimp02-disposable-setup.sql',
- 'sql/candidates/cp-board-import-parity-01a.sql'
+ 'sql/candidates/cp-board-import-parity-01a.sql',
+ 'sql/tests/bimp02-new-spreadsheet-fixture.sql',
+ 'supabase/migrations/20261227100000_cp_shell_06_workspace_content_tree.sql',
+ 'supabase/migration-candidates/board-spreadsheet-create-once.sql'
 ])psql(substitute(await readFile(file,'utf8')));
 psql(`
  INSERT INTO public.work_board_groups(id,board_id,title) VALUES('${other}','${board}','Original group');
@@ -164,4 +167,63 @@ try{
  assert.equal(await viewer.page.evaluate(()=>window.fixtureWrites()),0);
  await viewer.context.close();
  console.log('BOARD_IMPORT_REAL_SIGNED_VIEWER_DENIED');
+ const folder=randomUUID();
+ psql(`INSERT INTO private.apsyntra_workspace_content_tree(workspace_id,tree,updated_by)
+  VALUES('${workspace}',jsonb_build_array(jsonb_build_object('k','folder','id','${folder}','name','QA spreadsheet','color',NULL,'children','[]'::jsonb)),'${users.owner.id}')`);
+ for(const [i,width,theme] of [[1,1440,'light'],[2,390,'dark']]){
+  const ctx=await browser.newContext({viewport:{width,height:850},colorScheme:theme});
+  const page=await ctx.newPage();
+  try{
+   await page.goto('http://127.0.0.1:'+server.address().port+'/fixture');
+   await page.evaluate(async c=>{
+    document.documentElement.dataset.apsMondayTheme=c.theme;
+    let attempts={create:0,batch:0},done=null;
+    const request=async(path,body)=>{
+     const response=await fetch(c.base+path,{method:body===undefined?'GET':'POST',headers:{apikey:c.key,Authorization:'Bearer '+c.token,...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
+     const data=response.status===204?null:await response.json();
+     if(!response.ok)throw Object.assign(Error('Signed new Board HTTP '+response.status),{status:response.status,code:data?.code});
+     return data;
+    };
+    const rpc=async(name,body)=>{
+     const value=await request('/rest/v1/rpc/'+name,body);
+     const kind=name==='wm_spreadsheet_board_create_once'?'create':name==='wm_spreadsheet_board_batch_once'?'batch':null;
+     // Genuine server commits; lose one acknowledgement of each action.
+     if(kind&&++attempts[kind]===1)throw Error('Simulated lost committed acknowledgement');
+     return value;
+    };
+    const verified=await request('/auth/v1/user');if(verified.id!==c.userId)throw Error('Unexpected identity');
+    const api={extendedRefsSupported:true,context:async()=>({user_id:verified.id,workspace_id:c.workspace,profile:{status:'active'}}),
+     allowed:(id,permission)=>rpc('work_board_access',{p_board_id:id,p_required:permission}),
+     board:id=>rpc('import_parity_fixture_snapshot',{p_board_id:id}),rpc};
+    const auth={userId:c.userId,getVerifiedUser:()=>request('/auth/v1/user')};
+    const {openSpreadsheetBoardWizard}=await import('/frontend/board/import/spreadsheet-board-ui.js');
+    window.openNewSpreadsheet=()=>openSpreadsheetBoardWizard({api,auth,workspaceId:c.workspace,workspaceLabel:'Disposable',folderId:c.folder,folderLabel:'QA spreadsheet',onComplete:async result=>{done=result;}});
+    window.newSpreadsheetState=()=>({attempts,done});await window.openNewSpreadsheet();
+   },{base:base.origin,key,token:users.owner.token,userId:users.owner.id,workspace,folder,theme});
+   const file={name:'signed-new-'+i+'.csv',mimeType:'text/csv',buffer:Buffer.from('Report title\nAmount,Name,Status\n7,First,Open\n9,Second,Done')};
+   const preview=async()=>{
+    await page.locator('[data-spreadsheet-file]').setInputFiles(file);
+    await page.getByRole('heading',{name:'Select the header row and item names'}).waitFor();
+    await page.getByRole('button',{name:'Next'}).click();
+    await page.getByRole('heading',{name:'Configure the new Board'}).waitFor();
+    await page.getByRole('button',{name:'Next'}).click();
+    await page.getByRole('heading',{name:'Review before creating the Board'}).waitFor();
+   };
+   await preview();await page.getByRole('button',{name:'Cancel',exact:true}).click();
+   assert.deepEqual((await page.evaluate(()=>window.newSpreadsheetState())).attempts,{create:0,batch:0});
+   await page.evaluate(()=>window.openNewSpreadsheet());await preview();
+   await page.getByRole('button',{name:'Create Board',exact:true}).click();
+   await page.waitForFunction(()=>window.newSpreadsheetState().done!==null);
+   const result=await page.evaluate(()=>window.newSpreadsheetState());
+   assert.deepEqual(result.attempts,{create:2,batch:2});
+   const newBoard=await req('/rest/v1/rpc/import_parity_fixture_snapshot',{token:users.owner.token,body:{p_board_id:result.done.boardId}});
+   assert.equal(newBoard.board.name,'signed-new-'+i);
+   assert.deepEqual(newBoard.items.sort((a,b)=>a.position-b.position).map(r=>r.title),['First','Second']);
+   assert.deepEqual(newBoard.values.map(v=>v.value).sort(),[7,9,'import_1','import_2'].sort());
+   const count=psql(`SELECT count(*) FROM public.work_boards WHERE name='signed-new-${i}';`).toString();
+   assert.match(count,/\n\s+1\s*\n/);
+   console.log('BOARD_SPREADSHEET_REAL_SIGNED_PASS',JSON.stringify({width,theme,createRetries:1,batchRetries:1,boards:1,rows:2,folder}));
+  }finally{await ctx.close();}
+ }
+
 }finally{await browser.close();server.close();}

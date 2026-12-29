@@ -21,7 +21,7 @@ export function validateImportSheet(headers,rows){
  }
  return {headers:names,rows};
 }
-export function parseDelimited(text,delimiter,{includeRowNumbers=false}={}){
+export function parseDelimited(text,delimiter,{includeRowNumbers=false,rawRows=false}={}){
  if(typeof text!=='string')invalid('CSV content is not text.');
  text=text.replace(/^\uFEFF/,'');
  if(text.length>MAX_BYTES)invalid('CSV exceeds the supported limit.');
@@ -57,6 +57,7 @@ export function parseDelimited(text,delimiter,{includeRowNumbers=false}={}){
  if(value||row.length||(!text.endsWith('\n')&&!text.endsWith('\r')))endRow();
  while(matrix.length&&matrix.at(-1).every(x=>!String(x??'').trim()))matrix.pop();
  if(!matrix.length)invalid('CSV has no header.');
+ if(rawRows)return {entries:matrix.map((values,index)=>({number:index+1,values})),formulaWarnings:[]};
  const headers=matrix.shift().map(x=>String(x).trim());
  const indexed=matrix.map((row,index)=>({row,number:index+2})).filter(x=>x.row.some(v=>String(v??'').trim()));
  const data=indexed.map(x=>x.row);
@@ -407,7 +408,7 @@ export function splitWorksheetSections(entries,sheetName,formulaWarnings=[]){
  // If a sheet contains multiple sections, each is selectable in the UI.
  return tables;
 }
-function sheetRows(xml,shared,dates,date1904,sheetName){
+function sheetRows(xml,shared,dates,date1904,sheetName,rawRows=false){
  const sheetData=first(xml,'sheetData');
  if(!sheetData)return [];
  const rows=[],formulaWarnings=[];
@@ -477,9 +478,9 @@ function sheetRows(xml,shared,dates,date1904,sheetName){
   if(rows.length>MAX_ROWS+70)
    throw new Error('Worksheet "'+sheetName+'" exceeds the 20,000-row source limit.');
  }
- return splitWorksheetSections(rows,sheetName,formulaWarnings);
+ return rawRows?(rows.length?[{name:sheetName,worksheet:sheetName,entries:rows,formulaWarnings}]:[]):splitWorksheetSections(rows,sheetName,formulaWarnings);
 }
-async function parseWorkbook(buffer){
+async function parseWorkbook(buffer,rawRows=false){
  const zip=zipDirectory(buffer);
  if(!zip.entries.has('xl/workbook.xml'))invalid('Not an XLSX workbook.');
  const wb=xmlDocument(await unzipEntry(zip,'xl/workbook.xml'));
@@ -512,22 +513,22 @@ async function parseWorkbook(buffer){
    invalid('Workbook contains an unexpected worksheet path.');
   const worksheetName=sheet.getAttribute('name')||'Sheet '+(sheets.length+1);
   const parsed=sheetRows(xmlDocument(await unzipEntry(zip,path)),
-   shared,styles,offset===1462,worksheetName);
+   shared,styles,offset===1462,worksheetName,rawRows);
   // Blank sheets are ignored. Each populated report section is selectable.
   sheets.push(...parsed);
  }
  if(!sheets.length)invalid('Workbook contains no populated worksheets to import.');
  return sheets;
 }
-export async function parseImportFile(file,{includeRowNumbers=false}={}){
+export async function parseImportFile(file,{includeRowNumbers=false,rawRows=false}={}){
  if(!file||typeof file.name!=='string'||!Number.isFinite(file.size)||
     file.size<=0||file.size>MAX_BYTES)invalid('Choose a nonempty file no larger than 8 MB.');
  const extension=file.name.toLowerCase().split('.').pop();
  if(!['csv','xlsx'].includes(extension))invalid('Only CSV and XLSX files are supported.');
  const buffer=await file.arrayBuffer();
  const sheets=extension==='csv'?
-  [{name:'CSV',...parseDelimited(decodedText(buffer),undefined,{includeRowNumbers})}]:
-  await parseWorkbook(buffer);
+  [{name:'CSV',...parseDelimited(decodedText(buffer),undefined,{includeRowNumbers,rawRows})}]:
+  await parseWorkbook(buffer,rawRows);
  return {name:file.name,type:extension,sheets};
 }
 
