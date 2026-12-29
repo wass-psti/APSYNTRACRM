@@ -67,6 +67,12 @@ on:
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
       - 'frontend/board/presentation/presentation.js'
+      - 'frontend/board/presentation/layout-frame.js'
+      - 'frontend/board/presentation/horizontal-rail.js'
+      - 'frontend/board/presentation/window.js'
+      - 'frontend/sidebar-resize.js'
+      - 'frontend/board/preferences/group-state-client.js'
+      - 'frontend/tests/board-layout-frame.test.mjs'
       - 'frontend/board/presentation/toolbar-*.js'
       - 'frontend/board/services/team-group-*.js'
       - 'frontend/tests/board-r143e6-*.test.mjs'
@@ -146,6 +152,12 @@ on:
       - 'scripts/board-inline-title-geometry.mjs'
       - 'frontend/board/presentation/monday-board.css'
       - 'frontend/board/presentation/presentation.js'
+      - 'frontend/board/presentation/layout-frame.js'
+      - 'frontend/board/presentation/horizontal-rail.js'
+      - 'frontend/board/presentation/window.js'
+      - 'frontend/sidebar-resize.js'
+      - 'frontend/board/preferences/group-state-client.js'
+      - 'frontend/tests/board-layout-frame.test.mjs'
       - 'frontend/board/presentation/toolbar-*.js'
       - 'frontend/board/services/team-group-*.js'
       - 'frontend/tests/board-r143e6-*.test.mjs'
@@ -178,7 +190,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Verify Board scope, rendering, and recovery contracts
-        run: node --test frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs frontend/tests/board-team-update-history.test.mjs frontend/tests/board-r143e6-*.test.mjs frontend/tests/board-r143e7-*.test.mjs
+        run: node --test frontend/tests/board-layout-frame.test.mjs frontend/tests/board-group-counts.test.mjs frontend/tests/board-team-theme.test.mjs frontend/tests/board-team-recovery.test.mjs frontend/tests/board-team-query.test.mjs frontend/tests/board-team-update-history.test.mjs frontend/tests/board-r143e6-*.test.mjs frontend/tests/board-r143e7-*.test.mjs
       - name: Verify the team layout and scoped recovery UI with synthetic data
         shell: bash
         run: |
@@ -193,6 +205,7 @@ jobs:
           node scripts/board-inline-autosave-browser.mjs
           node --test frontend/tests/board-interaction-performance.test.mjs
           node scripts/board-interaction-performance-browser.mjs
+          node scripts/board-team-layout-mount-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/board-team-updates-browser.mjs
           node --experimental-strip-types --test frontend/tests/board-team-rich-document.test.mjs frontend/tests/board-team-rich-service.test.mjs frontend/tests/board-team-update-table.test.mjs
           node scripts/board-team-rich-editor-browser.mjs

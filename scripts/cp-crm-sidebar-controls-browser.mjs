@@ -152,6 +152,13 @@ try{
  const defaults=await size();
  assert.equal(defaults.rail,280);
  await width(280);
+ const unchangedGeometry=await page.evaluate(()=>{
+  const rail=document.querySelector('.aps-sidebar'),original=rail.getBoundingClientRect;let calls=0;
+  rail.getBoundingClientRect=function(...args){calls++;return original.apply(this,args);};
+  try{for(let i=0;i<20;i++)window.fixture.sync();return calls;}
+  finally{rail.getBoundingClientRect=original;}
+ });
+ assert.equal(unchangedGeometry,0,'Unchanged sidebar sync must not repeatedly measure the rail');
  await chevrons();
  await byKey('order-intake').click();
  assert.equal(await byKey('order-intake').getAttribute('aria-expanded'),'false');

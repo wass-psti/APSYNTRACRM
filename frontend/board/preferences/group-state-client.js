@@ -15,6 +15,26 @@ function verify(payload,boardId){
   throw new Error('Duplicated group preference IDs');
  return payload.groups;
 }
+// The ordinary Board's default presentation remains the first group open
+// when there are more than five groups; otherwise all groups are open.
+export function defaultBoardGroupCollapsed(groups,groupId){
+ return groups.length>5&&groups[0]?.id!==groupId;
+}
+/** Reconcile only verified preferences for the caller's current signed scope.
+ * Always retain revisions; return true only when the saved view changes. */
+export function reconcileBoardGroupPreferences(groups,preferences,{keyFor,collapsed,revisions}){
+ const allowed=new Set(groups.map(group=>group.id));
+ let changed=false;
+ for(const group of preferences){
+  if(!allowed.has(group.group_id))continue;
+  const key=keyFor(group.group_id);
+  const previous=collapsed.has(key)?collapsed.get(key):defaultBoardGroupCollapsed(groups,group.group_id);
+  if(previous!==group.collapsed)changed=true;
+  collapsed.set(key,group.collapsed);
+  revisions.set(key,group.revision);
+ }
+ return changed;
+}
 export class BoardGroupStateClient {
  constructor(api){this.api=api;}
  async read(boardId){

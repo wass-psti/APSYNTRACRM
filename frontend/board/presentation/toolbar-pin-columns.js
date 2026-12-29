@@ -1,6 +1,7 @@
 /** Personal, temporary pinning for ordinary board item tables. No record writes. */
 import {heightMenu,renderColorPanel,defaultDisplay} from './toolbar-display-options.js';
 import {normalizeLayout} from './presentation.js';
+import {scheduleBoardGeometry} from './layout-frame.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=k=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${({pin:'<path d="m15 3 6 6-4 2-3 6-3-3-6 6-1-1 6-6-3-3 6-3z"/>',header:'<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',item:'<path d="M6 3v18M3 6l3-3 3 3M3 18l3 3 3-3M13 5h8M13 12h8M13 19h8"/>',color:'<path d="m3 13 9-9 9 9-8 8H9zM8 8l9 9M21 16c0 0-3 3-3 4a3 3 0 0 0 6 0c0-1-3-4-3-4"/>',edit:'<path d="m14 5 5 5M5 19l1-5L17 3l4 4-11 11zM3 21h18"/>'})[k]}</svg>`;
 export function pinChoices(columns,layout){const p=normalizeLayout(layout||{},[],columns.map(c=>c.key));const by=new Map(columns.map(c=>[c.key,c]));const visible=p.columns.filter(k=>!p.hidden.includes(k));const stop=visible.indexOf('actions');return (stop<0?visible:visible.slice(0,stop)).map(k=>by.get(k));}
@@ -41,23 +42,28 @@ export function pinFit(widths,viewport){
 export function observePinOffsets(root){
  const tables=[...root.querySelectorAll('table[data-mb81-pin-count],table[data-mb-selection="true"]')];
  const R=root.ownerDocument.defaultView.ResizeObserver;
- const observers=[];
+ const observers=[],pending=new Map(),win=root.ownerDocument.defaultView;
  for(const table of tables){
   const headers=[...table.querySelectorAll('thead tr:first-child > th')];
   const n=Math.max(1,Number(table.dataset.mb81PinCount)||0);
   const scroll=table.closest('.board-group-scroll');
-  const sync=()=>{
+  const measure=()=>{
+   if(!table.isConnected)return;
    const widths=Array.from({length:n},(_,i)=>headers[i]?.getBoundingClientRect().width||0);
    const {scrollAll,offsets}=pinFit(widths,scroll?.clientWidth||Infinity);
-   table.toggleAttribute('data-mb-narrow-scroll',scrollAll);
-   const set=(key,value)=>{if(table.style.getPropertyValue(key)!==value)table.style.setProperty(key,value);};
-   offsets.forEach((left,i)=>{
-    const fits=left!==null;
-    set('--mb81-offset-'+i,fits?left+'px':'auto');
-    set('--mb81-layer-'+i,fits?'3':'1');
-    set('--mb81-head-layer-'+i,fits?'6':'2');
-   });
+   return ()=>{
+    if(!table.isConnected)return;
+    table.toggleAttribute('data-mb-narrow-scroll',scrollAll);
+    const set=(key,value)=>{if(table.style.getPropertyValue(key)!==value)table.style.setProperty(key,value);};
+    offsets.forEach((left,i)=>{
+     const fits=left!==null;
+     set('--mb81-offset-'+i,fits?left+'px':'auto');
+     set('--mb81-layer-'+i,fits?'3':'1');
+     set('--mb81-head-layer-'+i,fits?'6':'2');
+    });
+   };
   };
+  const sync=()=>pending.set(table,scheduleBoardGeometry(win,table,measure));
   sync();
   if(R){
    const obs=new R(sync);
@@ -66,5 +72,5 @@ export function observePinOffsets(root){
    observers.push(obs);
   }
  }
- return ()=>observers.forEach(obs=>obs.disconnect());
+ return ()=>{observers.forEach(obs=>obs.disconnect());for(const cancel of pending.values())cancel();pending.clear();};
 }

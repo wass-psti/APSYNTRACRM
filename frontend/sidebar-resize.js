@@ -21,7 +21,7 @@ export function createSidebarResize(host){
  handle.setAttribute('aria-orientation','vertical');
  handle.setAttribute('aria-controls','sidebar-navigation-content');
  handle.title='Drag to resize. Double-click to reset.';
- let shell=null,rail=null,key=null,desired=null,drag=null,frame=0;
+ let shell=null,rail=null,key=null,desired=null,drag=null,frame=0,lastGeometry=null;
  const width=()=>Math.round(rail?.getBoundingClientRect().width??0);
  const active=()=>desktop.matches&&shell?.isConnected&&rail?.isConnected&&
    !shell.classList.contains('sidebar-user-collapsed');
@@ -71,10 +71,17 @@ export function createSidebarResize(host){
   const nextKey=userId?KEY+userId:null;
   if(drag&&(shell!==nextShell||rail!==nextRail||key!==nextKey||
      !desktop.matches||nextShell.classList.contains('sidebar-user-collapsed')))end(false);
+  const sameNodes=shell===nextShell&&rail===nextRail&&key===nextKey;
   shell=nextShell;rail=nextRail;
   if(key!==nextKey){key=nextKey;desired=key?read():null;}
-  if(handle.parentElement!==shell)shell.append(handle);
+  const attached=handle.parentElement===shell;
+  if(!attached)shell.append(handle);
+  const geometry=[win.innerWidth,desktop.matches,shell.classList.contains('sidebar-user-collapsed'),shell.dataset.sidebarWidthCustom||''].join('|');
+  // Same signed shell/rail and viewport: the application content redraw cannot
+  // change the fixed sidebar width. Avoid forcing layout of the new Board.
+  if(sameNodes&&attached&&!drag&&lastGeometry===geometry)return;
   paint();
+  lastGeometry=[win.innerWidth,desktop.matches,shell.classList.contains('sidebar-user-collapsed'),shell.dataset.sidebarWidthCustom||''].join('|');
  }
  handle.addEventListener('pointerdown',event=>{
   if(!active()||event.button!==0||drag)return;

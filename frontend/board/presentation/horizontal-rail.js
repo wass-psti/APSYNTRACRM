@@ -2,8 +2,9 @@
  * Presentation only. Scroll positions are synchronized by the existing app-level
  * board scroll handler; no record data or preferences are changed.
  */
+import {scheduleBoardGeometry} from './layout-frame.js';
 const SCROLLERS='.aps-board-shell .board-group-scroll,.aps-board-shell .board-collapsed-rollup-scroll';
-let observer=null;
+let observer=null,cancelPending=null;
 
 export function boardHorizontalMetrics(scrollers,viewportWidth){
  const contentWidth=Math.ceil(Math.max(0,...Array.from(scrollers||[],node=>
@@ -25,28 +26,32 @@ export function boardHorizontalRange(scrollers){
  */
 export function mountBoardHorizontalRail(root){
  observer?.disconnect();
- observer=null;
+ observer=null;cancelPending?.();cancelPending=null;
  const slot=root?.querySelector?.('[data-board-horizontal-rail-slot]');
  if(!slot)return;
  const rail=slot.querySelector('[data-board-horizontal-rail]');
  const spacer=slot.querySelector('[data-board-horizontal-rail-spacer]');
  if(!rail||!spacer)return;
- const update=()=>{
+ const measure=()=>{
   if(!slot.isConnected)return;
   const scrollers=[...root.querySelectorAll(SCROLLERS)].filter(node=>node.isConnected);
   const viewport=slot.getBoundingClientRect().width||
    slot.parentElement?.getBoundingClientRect().width||0;
   const {overflow}=boardHorizontalMetrics(scrollers,viewport);
-  // Revision 148: the rail scrolls exactly as far as the widest table, so its
-  // end and the table's end meet (the rail can be wider than a table that
-  // starts after the group's colour edge).
+  // The end of the rail and the widest group remain exactly aligned.
   const range=boardHorizontalRange(scrollers);
-  spacer.style.width=Math.max(0,Math.ceil(rail.clientWidth+range))+'px';
-  slot.classList.toggle('is-scrollable',overflow);
+  const width=Math.max(0,Math.ceil(rail.clientWidth+range))+'px';
   const active=scrollers.find(node=>node.scrollLeft>0)||scrollers[0];
-  if(active&&Math.abs(rail.scrollLeft-active.scrollLeft)>1)
-   rail.scrollLeft=active.scrollLeft;
+  const left=active?.scrollLeft;
+  const railLeft=rail.scrollLeft;
+  return ()=>{
+   if(!slot.isConnected)return;
+   if(spacer.style.width!==width)spacer.style.width=width;
+   slot.classList.toggle('is-scrollable',overflow);
+   if(left!==undefined&&Math.abs(railLeft-left)>1)rail.scrollLeft=left;
+  };
  };
+ const update=()=>{cancelPending=scheduleBoardGeometry(root.ownerDocument.defaultView,slot,measure);};
  update();
  if(typeof ResizeObserver!=='undefined'){
   observer=new ResizeObserver(update);

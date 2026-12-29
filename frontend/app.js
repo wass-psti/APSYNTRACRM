@@ -112,7 +112,7 @@ import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-crm-role-config-consolidation-02a';
 import {sidebarPilotGroups,renderSidebarPilotGroup,sidebarGroupForApplication} from './app-sidebar-pilot.js?v=cp-platform-initial-render-01b-cp-ft-layout-ticketid-39-20261216';
 import {coordinatedApplication,applicationFirstRenderFrame,revealApplicationEntry,observeApplicationEntry,patchApplicationSections} from './application-first-render.js?v=cp-platform-initial-render-01b';
-import {createSidebarResize} from './sidebar-resize.js?v=cp-global-refresh-02h';
+import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mount';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
@@ -143,7 +143,7 @@ import {mountFoundationMotion,stopFoundationMotion} from './foundation-visuals.j
 import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/grid.js';
 import {boardGroupArchiveSuffix,boardGroupCountLabel} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
-import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
+import {BoardGroupStateClient,defaultBoardGroupCollapsed,reconcileBoardGroupPreferences} from './board/preferences/group-state-client.js?v=cp-crm-perf-02-board-mount';
 import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView,renderFuelTrackV3Application} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
 import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223-cp-global-refresh-02i-cp-ft-submit-binding-01';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
@@ -3196,16 +3196,10 @@ async function readBoardGroupPreferences(snapshot){
  try{
   const result=await new BoardGroupStateClient(db).read(snapshot.boardId);
   if(!boardGroupScopeMatches(snapshot))return false;
-  const allowed=new Set((state.board.groups||[]).map(g=>g.id));
-  let changed=false;
-  for(const group of result){
-   if(!allowed.has(group.group_id))continue;
-   const key=boardGroupCollapseKey(group.group_id);
-   if(boardGroupCollapsedByScope.get(key)!==group.collapsed)changed=true;
-   boardGroupCollapsedByScope.set(key,group.collapsed);
-   boardGroupRevisions.set(key,group.revision);
-  }
-  // Foreground focus must not discard an inline editor when preferences are unchanged.
+  const changed=reconcileBoardGroupPreferences(state.board.groups||[],result,{
+   keyFor:boardGroupCollapseKey,collapsed:boardGroupCollapsedByScope,revisions:boardGroupRevisions
+  });
+  // Preserve existing handling of every actually changed saved preference.
   if(changed)render();
   return true;
  }catch{
@@ -3226,7 +3220,7 @@ function boardGroupCollapsed(groupId,count){
  if(boardGroupTransientExpanded.has(key))return false;
  if(boardGroupCollapsedByScope.has(key))return boardGroupCollapsedByScope.get(key);
  const groups=state.board?.groups||[];
- return groups.length>5&&groups[0]?.id!==groupId;
+ return defaultBoardGroupCollapsed(groups,groupId);
 }
 async function persistBoardGroupCollapsed(groupId,collapsed){
  const snapshot={userId:state.context?.user_id,workspaceId:state.context?.workspace_id,

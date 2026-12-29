@@ -1,6 +1,7 @@
 /** Ephemeral board-table windows: DOM optimization, never an authorization cache.
  * Only full, already-authorized board groups are eligible. No persistence.
  */
+import {scheduleBoardGeometry} from './layout-frame.js';
 export const BOARD_WINDOW_THRESHOLD=120;
 export const BOARD_WINDOW_ROW_HEIGHT=36;
 export const BOARD_WINDOW_SIZE=48;
@@ -8,7 +9,7 @@ const OVERSCAN=12;
 let models=new Map();
 let mounted=[];
 let dispose=null;
-let pendingFrame=0;
+let cancelPending=null;
 export function boardWindowSlice(total,top=0,viewport=900,rowHeight=BOARD_WINDOW_ROW_HEIGHT){
  if(![36,72,108].includes(rowHeight))rowHeight=BOARD_WINDOW_ROW_HEIGHT;
  if(!Number.isSafeInteger(total)||total<0)throw Error('Invalid board window total');
@@ -41,8 +42,7 @@ function renderWindow(model,top,viewport){
 }
 export function resetBoardWindows(){
  dispose?.();dispose=null;
- if(pendingFrame&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(pendingFrame);
- pendingFrame=0;mounted=[];models.clear();
+ cancelPending?.();cancelPending=null;mounted=[];models.clear();
 }
 export function visibleBoardWindowIds(groupId){
  const model=models.get(groupId);
@@ -65,15 +65,22 @@ function replaceWindow(model,tbody,top,viewport){
   next?.querySelectorAll(FOCUSABLE)[focusedIndex]?.focus({preventScroll:true});
  }
 }
-function updateTable(model,table,{force=false,resetView=false}={}){
- const tbody=table.tBodies[0];if(!tbody)return false;
+function measureTable(model,table,{force=false,resetView=false}={}){
+ const tbody=table.tBodies[0];if(!tbody)return null;
  const top=resetView?0:-tbody.getBoundingClientRect().top;
- const view=boardWindowSlice(model.filtered.length,top,window.innerHeight||900,model.rowHeight);
- if(!force&&view.start===model.start&&view.end===model.end)return false;
+ const viewport=window.innerHeight||900;
+ const view=boardWindowSlice(model.filtered.length,top,viewport,model.rowHeight);
+ if(!force&&view.start===model.start&&view.end===model.end)return null;
  const focus=document.activeElement;
- if(focus&&tbody.contains(focus)&&focus.matches('input:not([type="checkbox"]),textarea,select,[contenteditable="true"]'))return false;
- replaceWindow(model,tbody,top,window.innerHeight||900);
- return true;
+ if(focus&&tbody.contains(focus)&&focus.matches('input:not([type="checkbox"]),textarea,select,[contenteditable="true"]'))return null;
+ return ()=>{
+  if(!table.isConnected||table.tBodies[0]!==tbody)return false;
+  replaceWindow(model,tbody,top,viewport);
+  return true;
+ };
+}
+function updateTable(model,table,options){
+ return measureTable(model,table,options)?.()||false;
 }
 function keyboardAdvance(event){
  if(event.key!=='Tab'||event.defaultPrevented)return;
@@ -109,29 +116,30 @@ function keyboardAdvance(event){
 export function mountBoardWindows(root,onUpdate=()=>{}){
  if(models.size===0)return;
  dispose?.();dispose=null;
- if(pendingFrame)cancelAnimationFrame(pendingFrame);pendingFrame=0;
+ cancelPending?.();cancelPending=null;
  mounted=[...root.querySelectorAll('table[data-board-virtual]')]
   .map(table=>({table,model:models.get(table.dataset.groupId)}))
   .filter(pair=>pair.model);
  let initial=true;
- const refresh=()=>{
-  pendingFrame=0;
-  let changed=initial;initial=false;
-  for(const {table,model} of mounted){
-   if(!table.isConnected)continue;
-   if(updateTable(model,table))changed=true;
-  }
-  if(changed)onUpdate();
+ const measure=()=>{
+  const writes=mounted.filter(({table})=>table.isConnected)
+   .map(({table,model})=>measureTable(model,table)).filter(Boolean);
+  return ()=>{
+   let changed=initial;initial=false;
+   for(const write of writes)if(write())changed=true;
+   if(changed)onUpdate();
+  };
  };
  const onKeydown=event=>{if(keyboardAdvance(event))onUpdate();};
  const schedule=()=>{
-  if(!pendingFrame)pendingFrame=requestAnimationFrame(refresh);
+  cancelPending=scheduleBoardGeometry(window,root,measure);
  };
  window.addEventListener('scroll',schedule,{passive:true});
  root.addEventListener('keydown',onKeydown);
  root.addEventListener('focusout',schedule);
  window.addEventListener('resize',schedule,{passive:true});
  dispose=()=>{
+  cancelPending?.();cancelPending=null;
   window.removeEventListener('scroll',schedule);
   root.removeEventListener('keydown',onKeydown);
   root.removeEventListener('focusout',schedule);
