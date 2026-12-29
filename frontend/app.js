@@ -4930,12 +4930,6 @@ function render(){
   priorityBoardId:state.view==='board'?state.boardId:null,
   boardIds:state.boards.map(board=>board.id)
  });
- // An initially deferred Fund Tracker catalog is needed only after the
- // signed app panel is ready. It is not part of the cold-start critical path.
- if(deferredBoardCatalog&&state.view==='fund-tracker'&&state.frtFinance?.status==='PASS'&&
-    !state.frtFinanceBusy&&!state.workspaceTransitionPending&&!platformSyncEditInProgress()){
-  void reconcileWorkspaceSidebar(state.context?.workspace_id,{includeCatalog:true});
- }
  globalSearchController?.syncScope();
 }
 function findBoardCard(id){
@@ -5840,7 +5834,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
  // Reconcile the shared arrangement on the existing bounded signed rhythm;
  // neither repeated Board broadcasts nor an active editor cause extra reads.
  if(reason!=='broadcast'&&!platformSyncEditInProgress()&&!contentInteractionInProgress()){
-  void reconcileWorkspaceSidebar(workspaceId,{includeCatalog:view==='fund-tracker'||Boolean(nativeModuleId)});
+  void reconcileWorkspaceSidebar(workspaceId,{includeCatalog:(reason==='poll'||reason==='manual')&&(view==='fund-tracker'||Boolean(nativeModuleId))});
  }
  // Fund Tracker refreshes only signed app data. Its independent sidebar
  // catalog is hydrated off the cold-entry path by reconciliation above.

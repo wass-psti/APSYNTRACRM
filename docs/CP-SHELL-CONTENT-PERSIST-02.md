@@ -30,10 +30,10 @@ deferred the Board catalog and did not hydrate it until navigation away.
   A queued edit with a changed baseline is rejected rather than overwriting a
   newer arrangement. Spreadsheet-created Board placement invalidates any
   pre-commit read before its existing workspace refresh.
-- The native-app route catalog is hydrated asynchronously after the signed
-  Fund Tracker panel is ready and on the existing bounded reconciliation
-  rhythm for routes that otherwise skip generic catalog reads. This preserves
-  the cold-entry critical path. Ordinary routes reuse their existing catalog.
+- The native-app route catalog is hydrated only during the existing periodic
+  reconciliation or an explicit manual refresh for routes that otherwise skip
+  generic catalog reads. Initial renders and socket joins do not read the
+  Board catalog, preserving the native cold-entry contract. Ordinary routes reuse their existing catalog.
   New invites or arrangement changes are visible on the next eligible signed
   reconciliation or explicit refresh, not claimed instantaneous across devices.
 - Continue intersecting saved references with the independently signed Board

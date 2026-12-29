@@ -82,7 +82,8 @@ const server=createServer(async(req,res)=>{
   const path=resolve(root,'.'+url.pathname);
   if(!path.startsWith(root+'/'))throw Error('outside fixture');
   const mime=extname(path)==='.js'?'text/javascript':extname(path)==='.css'?'text/css':'application/octet-stream';
-  res.writeHead(200,{'content-type':mime});res.end(await readFile(path));
+  const bytes=await readFile(path);
+  res.writeHead(200,{'content-type':mime});res.end(bytes);
  }catch{res.writeHead(404);res.end();}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

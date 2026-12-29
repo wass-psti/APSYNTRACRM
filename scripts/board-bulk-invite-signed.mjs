@@ -40,7 +40,7 @@ const seed=setup.slice(seedStart);
 setup=setup.slice(0,seedStart);
 const fixtureFunction=/CREATE FUNCTION public\.fixture_user\(n integer\)[^;]+;/;
 assert.match(setup,fixtureFunction);
-setup=setup.replace(fixtureFunction,`CREATE FUNCTION public.fixture_user(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$SELECT CASE n ${Object.entries(users).map(([n,u])=>"WHEN "+n+" THEN '"+u.id+"'::uuid").join(' ')} ELSE ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid END$$;`);
+setup=setup.replace(fixtureFunction,()=>`CREATE FUNCTION public.fixture_user(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$SELECT CASE n ${Object.entries(users).map(([n,u])=>"WHEN "+n+" THEN '"+u.id+"'::uuid").join(' ')} ELSE ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid END$$;`);
 psql('CREATE SCHEMA IF NOT EXISTS private;\n'+setup+seed);
 const sessionSource=await readFile('supabase/migrations/20261103024034_cp_board_config01_protected_columns_views_v2.sql','utf8');
 const wsSource=await readFile('supabase/migrations/20261106090007_cp_ws01c_b3_dormant_signed_create_contract_20261106.sql','utf8');
