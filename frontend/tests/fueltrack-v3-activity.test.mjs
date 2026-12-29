@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {fuelTrackActivityModel,renderFuelTrackActivity,fuelTrackActivityCsv,FUELTRACK_ACTIVITY_MAX} from '../fueltrack-v3-activity.js';
+import {fuelTrackActivityModel,renderFuelTrackActivity,fuelTrackActivityCsv,FUELTRACK_ACTIVITY_MAX,fuelTrackActivityTimeSignature,fuelTrackRelativeTime} from '../fueltrack-v3-activity.js';
 const board='7af78b3f-67bf-4600-9aa1-9006d19d486e';const workspace='11111111-1111-4111-8111-111111111111';const now=new Date('2026-11-11T12:00:00Z');
 const a={event_id:'evt-1',event_type:'request_approved',occurred_at:'2026-11-11T10:00:00Z',actor_name:'Alex',title:'Approved request',message:'Vehicle GBA 8424',request_id:'r-1'};
 const b={event_id:'evt-2',event_type:'refueling_completed',occurred_at:'2026-11-09T00:00:00Z',actor_name:'Chris',title:'Completed refueling',message:'Another vehicle',request_id:'r-2'};
@@ -13,3 +13,16 @@ test('untrusted event text is HTML-escaped; CSV prevents spreadsheet formula inj
 test('activity search renders the selected event type once and keeps rows for broader queries',()=>{const html=renderFuelTrackActivity(args(base,{query:'gba',type:'all'}));assert.match(html,/data-search-text="alex approved request vehicle gba 8424 r-1 request_approved"/);assert.match(html,/data-search-text="chris completed refueling another vehicle r-2 refueling_completed" hidden/);assert.match(html,/data-ft3-activity-empty[^>]*hidden/);const model=fuelTrackActivityModel(args(base,{query:'gba',type:'all'}));assert.equal(model.searchGroups.today.length,1);assert.equal(model.searchGroups.week.length,1);assert.equal(model.visible.length,1);});
 test('Activity Center exposes accessible timeline controls and structured event detail',()=>{const html=renderFuelTrackActivity(args(base,{expandedId:'evt-1'}));for(const marker of ['ft3-activity-command','ft3-activity-hero','ft3-activity-pulse-grid','ft3-activity-layout','ft3-activity-explorer','ft3-activity-insights','ft3-activity-integrity','aria-label="Search and filter audit events"','aria-label="Hourly activity for today in Manila time','aria-expanded="true"','EVENT RECORD','Request reference','Event ID','Audit Export'])assert.ok(html.includes(marker),marker);assert.equal((html.match(/ft3-hour-height-/g)||[]).length,24);assert.match(html,/data-action="ft3-activity-filter" data-type="approved"/);assert.match(html,/data-action="ft3-activity-expand" data-id="evt-1"/);});
 test('Activity Center styles cover responsive layouts, dark mode, focus and reduced motion',()=>{const css=readFileSync(new URL('../fueltrack-v3-application.css',import.meta.url),'utf8');const manifest=readFileSync(new URL('../../scripts/priority5-style-manifest.mjs',import.meta.url),'utf8');const bundle=readFileSync(new URL('../apsyntra-styles.bundle.css',import.meta.url),'utf8');for(const selector of ['@media(max-width:1050px)','@media(max-width:820px)','@media(max-width:620px)','@media(max-width:390px)','prefers-reduced-motion:reduce','html[data-aps-monday-theme="dark"] #app .ft3-activity',':focus-visible','.ft3-activity-event-marker','.ft3-activity-detail'])assert.ok(css.includes(selector),selector);assert.match(css,/CP-FT-ACTIVITY-UI-01/);assert.match(manifest,/frontend\/fueltrack-v3-application\.css/);assert.doesNotMatch(manifest,/fueltrack-v3-activity-redesign/);assert.ok(bundle.includes('/* frontend/fueltrack-v3-application.css */\n'+css.trimEnd()));assert.ok(!bundle.includes('/* frontend/fueltrack-v3-activity-redesign.css */'));assert.ok(manifest.indexOf('frontend/dark-simplified-system.css')<manifest.indexOf('frontend/board-overhaul-experience.css')&&manifest.indexOf('frontend/board-overhaul-experience.css')<manifest.indexOf('frontend/fueltrack-v3-all-requests-redesign.css')&&manifest.indexOf('frontend/fueltrack-v3-all-requests-redesign.css')<manifest.indexOf('frontend/fueltrack-v3-new-request-redesign.css'));});
+
+test('quiet activity refresh detects real Manila day and exact relative-label boundaries',()=>{
+ const midnight=Date.parse('2026-12-28T16:00:00Z');
+ const sameRows={...base,events:[{...a,occurred_at:'2026-12-28T01:30:00Z'}]};
+ assert.notEqual(fuelTrackActivityTimeSignature(sameRows,midnight-1),fuelTrackActivityTimeSignature(sameRows,midnight));
+ const start=Date.parse('2026-12-28T12:00:00Z');
+ const recent={...base,events:[{...a,occurred_at:new Date(start).toISOString()}]};
+ assert.equal(fuelTrackActivityTimeSignature(recent,start+1000),fuelTrackActivityTimeSignature(recent,start+59000));
+ assert.notEqual(fuelTrackActivityTimeSignature(recent,start+59000),fuelTrackActivityTimeSignature(recent,start+60000));
+ for(const [elapsed,label] of [[0,'Just now'],[60000,'1m ago'],[3600000,'1h ago'],[86400000,'1d ago'],[7*86400000,'1w ago'],[30*86400000,'1mo ago'],[365*86400000,'1y ago']])
+  assert.equal(fuelTrackRelativeTime(new Date(start).toISOString(),start+elapsed),label);
+ assert.equal(fuelTrackRelativeTime('invalid',start),'');
+});

@@ -3,6 +3,26 @@ const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const fmt=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const dayFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'});
 function localDay(input){const d=new Date(input);if(!Number.isFinite(d.getTime()))return null;const parts=Object.fromEntries(dayFmt.formatToParts(d).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
+/** Exact relative labels shared by the native React activity and refresh gate. */
+export function fuelTrackRelativeTime(value,now=Date.now()){
+ const parsed=value?Date.parse(value):NaN;
+ if(!Number.isFinite(parsed))return '';
+ const minutes=Math.max(0,Math.floor((now-parsed)/60000));
+ if(minutes<1)return 'Just now';
+ if(minutes<60)return minutes+'m ago';
+ const hours=Math.floor(minutes/60);
+ if(hours<24)return hours+'h ago';
+ const days=Math.floor(hours/24);
+ if(days<7)return days+'d ago';
+ if(days<30)return Math.floor(days/7)+'w ago';
+ if(days<365)return Math.floor(days/30)+'mo ago';
+ return Math.floor(days/365)+'y ago';
+}
+/** A day rollover or a changed displayed relative label is a real UI change. */
+export function fuelTrackActivityTimeSignature(snapshot,now=Date.now()){
+ if(!snapshot)return '';
+ return JSON.stringify([localDay(now),...(snapshot.events||[]).map(row=>fuelTrackRelativeTime(row.occurred_at,now))]);
+}
 const MATCHERS=Object.freeze({submitted:/(^|[ _.-])(submitted|submit)(?=$|[ _.-])/i,approved:/(^|[ _.-])(approved|approve)(?=$|[ _.-])/i,rejected:/(^|[ _.-])(rejected|reject)(?=$|[ _.-])/i,completed:/(^|[ _.-])(completed|complete)(?=$|[ _.-])/i});
 export const FUELTRACK_ACTIVITY_MAX=250;
 export const FUELTRACK_ACTIVITY_FILTER_DEFAULTS=Object.freeze({query:'',type:'all',expandedId:null});

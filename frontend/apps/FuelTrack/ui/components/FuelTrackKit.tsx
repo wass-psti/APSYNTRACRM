@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { fuelTrackRelativeTime } from "../../../../fueltrack-v3-activity.js";
 import { cn } from "../../../../react/ui/utils";
 import { FuelTrackIcon, type FuelTrackIconName } from "./FuelTrackIcon";
 
@@ -56,18 +57,7 @@ export function formatDateTime(value: string | null | undefined) {
 
 /** "Just now", "12h ago", "5d ago", "2w ago", "3mo ago" — as in the reference. */
 export function timeAgo(value: string | null | undefined, now = Date.now()) {
-  const parsed = value ? Date.parse(value) : NaN;
-  if (!Number.isFinite(parsed)) return "";
-  const minutes = Math.max(0, Math.floor((now - parsed) / 60000));
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return minutes + "m ago";
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return hours + "h ago";
-  const days = Math.floor(hours / 24);
-  if (days < 7) return days + "d ago";
-  if (days < 30) return Math.floor(days / 7) + "w ago";
-  if (days < 365) return Math.floor(days / 30) + "mo ago";
-  return Math.floor(days / 365) + "y ago";
+  return fuelTrackRelativeTime(value, now);
 }
 
 export function hoursSince(value: string | null | undefined, now = Date.now()) {
