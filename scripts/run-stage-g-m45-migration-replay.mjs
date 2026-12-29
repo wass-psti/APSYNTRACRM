@@ -360,6 +360,7 @@ function validateSource() {
       '20261229035143', // Exact applied Board department invite; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
       '20261229110000', // Admins and System Admins own every board by default; outside the frozen 2026-12-05 ledger.
       '20261229131000', // Workspace invitation Admin/System Admin authority candidate; outside the frozen 2026-12-05 ledger.
+      '20261229142000', // CP-CRM-DB-CPU-RECOVERY-01A M1 sidebar PT409/idempotency candidate; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
