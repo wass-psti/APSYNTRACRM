@@ -87,7 +87,7 @@ GRANT EXECUTE ON FUNCTION public.fixture_expect_denied(text,text) TO authenticat
 SET test.uid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 SET test.session='1';
 SET ROLE authenticated;
-DO $ DECLARE
+DO $fixture$ DECLARE
  r jsonb;
  ws uuid:='11111111-1111-4111-8111-111111111111';
  original_tree jsonb:='[{"k":"folder","id":"f0000000-0000-4000-8000-000000000001","name":"Operations","color":null,"children":[{"k":"folder","id":"f0000000-0000-4000-8000-000000000002","name":"Projects","color":null,"children":[]}]}]'::jsonb;
@@ -116,7 +116,8 @@ BEGIN
  ASSERT (r->>'revision')::bigint=3;
  ASSERT r=public.apsyntra_content_tree_read(ws);
  ASSERT r=public.apsyntra_content_place_board(ws,'10000000-0000-4000-8000-000000000001','f0000000-0000-4000-8000-000000000001');
-END $$;
+
+END $fixture$;;
 RESET ROLE;
 SET test.uid='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 SET ROLE authenticated;
