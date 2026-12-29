@@ -116,7 +116,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-global-refresh-02h';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -205,7 +205,7 @@ import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} fr
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {materialSourcingView,materialSourcingHref} from './material-sourcing-route.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-mobile-register-01';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-mobile-register-01-cp-crm-perf-nplus1-01a';
 import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-12a-cp-ms-register-requestor';
 import {prepareMaterialRegistryReact,mountMaterialRegistryReact,disposeMaterialRegistryReact} from './material-sourcing-react-host.js?v=cp-ms-mobile-register-01';
 import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-ui-redesign-02a';
@@ -218,7 +218,7 @@ import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.j
 import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-ui-redesign-02a';
 import {readMaterialBoardItemTasks,saveMaterialBoardItemTask,renderMaterialBoardItemTasks} from './material-sourcing-board-tasks.js';
 import {planMaterialSourcingPublicChanges,saveMaterialSourcingPublicChange,verifyMaterialSourcingPublicChanges,saveMaterialSourcingAtomic,MATERIAL_SOURCING_ATOMIC_EDIT_ENABLED} from './material-sourcing-public-edit.js';
-import {isMaterialSourcingBoard,readProtectedSourcingItem,writeProtectedSourcingField,planProtectedSourcingChanges,renderProtectedSourcingEditor,createMaterialSourcingPart} from './material-sourcing-application.js?v=cp-ms-crm-04b4';
+import {isMaterialSourcingBoard,readProtectedSourcingItem,writeProtectedSourcingField,planProtectedSourcingChanges,renderProtectedSourcingEditor,createMaterialSourcingPart} from './material-sourcing-application.js?v=cp-ms-crm-04b4-cp-crm-perf-nplus1-01a';
 import {mountOperationalPricingPanel} from './apps/MaterialSourcing/operational-pricing-panel.js?v=cp-ms-crm-07a';
 import {activateApprovedPublicSourcingColumns,MATERIAL_SOURCING_ACTIVATION_ACK} from './material-sourcing-controlled-activation.js';
 import {BOARD_STRUCTURE_ADMIN_ENABLED,BOARD_STRUCTURE_TYPES,BoardStructureClient,
@@ -313,7 +313,7 @@ import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './f
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-ot-row-menu-01-20261229';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217';
@@ -324,7 +324,7 @@ import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFun
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
-import {renderTimeTrackerNative,refreshReferenceReportSearch,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-log-holiday-col-01-range-02-20261225-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-global-refresh-02h-cp-tt-ot-row-menu-01-20261229';
+import {renderTimeTrackerNative,refreshReferenceReportSearch,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-log-holiday-col-01-range-02-20261225-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-global-refresh-02h-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft,timeTrackerWorkNoteRule,isTimeTrackerFieldLocation,timeTrackerWorkNoteLabel} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
@@ -336,7 +336,7 @@ import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
-import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,TT_LOG_PERIODS,timeTrackerLogRange,startTimeTrackerLogColumnResize} from './time-tracker-log.js?v=cp-tt-log-row-undefined-01-20261226-cp-tt-ot-row-menu-01-20261229';
+import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,TT_LOG_PERIODS,timeTrackerLogRange,startTimeTrackerLogColumnResize} from './time-tracker-log.js?v=cp-tt-log-row-undefined-01-20261226-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a';
 import {readTimeTrackerSortPreference,saveTimeTrackerSortPreference,toggleTimeTrackerSort} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';

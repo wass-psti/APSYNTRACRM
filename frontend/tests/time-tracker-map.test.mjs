@@ -60,7 +60,8 @@ test('nonessential signed TimeTracker reads are concurrent but access checks rem
  assert.match(body,/const clockRead=this\.attendanceCapability\(boardId,access\)/);
  assert.match(body,/let raw=null,row=null/);
  assert.match(body,/this\.api\.rpc\('timetracker_clock_snapshot'/);
- assert.match(body,/raw=await this\.api\.rpc\('list_module_state'/);
+ assert.match(body,/raw=await this\.api\.rpc\('list_module_state'/); // Clock-only compatibility
+ assert.match(body,/raw=await readTimeTrackerNativeStatePair\(this\.api,boardId\)/);
  assert.ok(body.indexOf('const access=await')<body.indexOf('const otRead='));
  assert.ok(body.indexOf('const otRead=')<body.indexOf('let raw=null,row=null'));
  assert.match(body,/await checkIdentity\(this\.auth,this\.api,access,boardId\)/);

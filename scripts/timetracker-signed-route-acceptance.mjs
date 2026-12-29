@@ -7,6 +7,8 @@ import { createReadStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
+import {certifyTimeTrackerStatePairBrowser,certifyTimeTrackerStatePairSignedQueries,pairRpc} from './cp-crm-db-query-01a-signed-acceptance.mjs';
+const statePairMode=process.env.CP_CRM_DB_QUERY_01A==='1';
 import { WORK_MANAGEMENT_BOARD_IDS } from '../frontend/workspace-application-ownership.js';
 import { TIMETRACKER_SHARED_OJT_USER_ID } from '../frontend/apps/TimeTracker/time-tracker-ojt.js';
 const boardId=WORK_MANAGEMENT_BOARD_IDS.timetracker;
@@ -73,7 +75,7 @@ async function actor(label, fixedId) {
 }
 
 async function signIn(user, internId) {
-  const context=await browser.newContext({serviceWorkers:'block'});
+  const context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
   await context.addInitScript(()=>{globalThis.timeTrackerLegacyCalls=[];});
   await context.route('**/*',route=>[origin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
   const page=await context.newPage();
@@ -174,6 +176,18 @@ try{
   origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({headless:true});
 
+  if(statePairMode){
+    stage='state pair signed browser parity';
+    // Use an independent signed browser context: the parity views intentionally
+    // persist the last view in sessionStorage, while the next test verifies
+    // the default Clock launch in a fresh session.
+    const paritySigned=await signIn(employee);
+    try{
+      await certifyTimeTrackerStatePairBrowser({db,api,signed:paritySigned,coldOpen,home,attendanceId,otId,boardId});
+    }finally{
+      await paritySigned.context.close();
+    }
+  }
   stage='employee native launch';
   const signed=await signIn(employee),page=signed.page;
   const authority=await rpc(signed,'native_application_board_context',{p_module_id:'time-tracker'});
@@ -217,14 +231,20 @@ try{
   console.log('PASS: signed Employee Clock and old bookmarks; attendance and OT selected via native and old record paths; zero legacy loader calls');
 
   stage='warm OT to Log';
-  let stateReads=0;
-  page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/rpc/list_module_state'))stateReads++;});
+  let stateReads=0,legacyStateReads=0;
+  const stateRpc=statePairMode?pairRpc:'list_module_state';
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(path.endsWith('/rpc/'+stateRpc))stateReads++;
+    if(path.endsWith('/rpc/list_module_state'))legacyStateReads++;
+  });
   await coldOpen(page,home+'/view/ot');
   await view(page,'ot').locator('[data-request-id="'+otId+'"]').waitFor();
   const directReads=stateReads;
-  assert.ok(directReads>0,'Direct OT must get the full signed snapshot');
+  assert.ok(directReads>0,'Direct OT must get the signed state snapshot');
+  if(statePairMode)assert.equal(legacyStateReads,0,'Deployed pair must avoid full-state reads');
   const start=Date.now();
-  await page.locator('a[href="'+home+'/view/log"]:visible').first().click();
+  await view(page,'ot').locator('.tt-navigation [role="tab"][data-target="log"]').click();
   await view(page,'log').locator('[data-record-id="'+attendanceId+'"]').first().waitFor();
   assert.equal(stateReads,directReads,'OT → Log must not repeat the signed module-state snapshot');
   await noLegacy(page);
@@ -244,7 +264,7 @@ try{
   const intern=await signIn(ojt,internId);
   await coldOpen(intern.page,old);
   await view(intern.page,'clock').waitFor();
-  assert.equal(await intern.page.locator('a[href="'+home+'/view/employees"]').count(),0);
+  assert.equal(await view(intern.page,'clock').locator('.tt-navigation [role="tab"][data-target="employees"]').count(),0);
   await noLegacy(intern.page);
   console.log('PASS: shared OJT kept its signed intern identity on an old bookmark');
 
@@ -260,6 +280,10 @@ try{
   await page.getByText('Standalone TimeTracker route control',{exact:true}).first().waitFor();
   assert.ok((await page.evaluate(()=>globalThis.timeTrackerLegacyCalls)).some(call=>call.boardId===standalone));
   console.log('PASS: Board-only account remains denied; standalone Board still uses its original loader');
+  if(statePairMode){
+    stage='state pair genuine signed roles and paired performance';
+    await certifyTimeTrackerStatePairSignedQueries({db,api,anon,workspaceId,boardId,foreignBoardId:standalone,actor,applicationRole});
+  }
 }catch(error){
   console.error('TimeTracker signed acceptance failed at: '+stage);
   throw error;

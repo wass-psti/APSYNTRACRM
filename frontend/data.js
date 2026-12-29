@@ -179,7 +179,7 @@ const BOARD_READ_RPC=new Set([
  'apsyntra_fueltrans_native_edit_access',
  // CP-CRM-CACHE-01A: installed STABLE, signed read-only clock references.
  'timetracker_auto_clockout_snapshot','timetracker_employee_department_for_clock','timetracker_late_policy_snapshot',
- 'timetracker_clock_snapshot',
+ 'timetracker_clock_snapshot','timetracker_native_state_pair_v1',
  'timetracker_ot_snapshot','timetracker_attendance_capabilities',
  'timetracker_board_private_snapshot','timetracker_team_directory_snapshot',
  // Organizational snapshot and canonical department projections are signed reads.
@@ -192,7 +192,7 @@ const BOARD_READ_RPC=new Set([
  'toolbox_issues_native_v2_capabilities',
  'material_request_hub_list_requests','material_request_hub_get_request','material_request_hub_directory',
  // Verified STABLE, item-scoped commercial read; never invalidates a parallel board read.
- 'mrh_sourcing_board_viewer_read',
+ 'mrh_sourcing_board_viewer_read','mrh_sourcing_board_viewer_batch_read_v1',
  'employee_evaluation_management_snapshot','employee_evaluation_my_snapshot','employee_evaluation_personnel_snapshot_v1',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
  'fueltrans_notification_inbox_v1',

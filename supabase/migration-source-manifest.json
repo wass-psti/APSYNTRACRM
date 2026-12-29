@@ -4279,6 +4279,20 @@
       "sha256": "c6cf987e011580e730734b9f14fdc1f53e7f09f9278b36a623f8c57a141ca07d"
     },
     {
+      "version": "20261229094000",
+      "name": "cp_crm_nplus1_01a_mrh_commercial_batch",
+      "file": "20261229094000_cp_crm_nplus1_01a_mrh_commercial_batch.sql",
+      "bytes": 2645,
+      "sha256": "3c7640843a0b7213bd3ed801f67abbfcf2ae95214068bffa4949f532c26461a0"
+    },
+    {
+      "version": "20261229094006",
+      "name": "cp_crm_db_query_01a_timetracker_state_pair",
+      "file": "20261229094006_cp_crm_db_query_01a_timetracker_state_pair.sql",
+      "bytes": 3235,
+      "sha256": "38ac2b1c567b839386023ea4353dbcfd71c30d7d5dbb4ebe75e7e4da949730e5"
+    },
+    {
       "version": "20261229110000",
       "name": "board_admins_default_owners",
       "file": "20261229110000_board_admins_default_owners.sql",

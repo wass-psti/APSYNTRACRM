@@ -7,7 +7,7 @@ import {formatTimeTrackerDurationMs as hours,formatTimeTrackerHoursMinutes} from
 import {formatTimeTrackerClock as clock,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 import {classifyTimeTrackerMonitor,formatMonitorDuration,summarizeTimeTrackerMonitorHistory} from './time-tracker-monitor.js';
 import {memberAvatarContent} from './member-avatars.js';
-import {timeTrackerLogRowsForSnapshot,timeTrackerLogHours,timeTrackerLogOtDays} from './time-tracker-log.js?v=cp-tt-log-row-undefined-01-20261226-cp-tt-ot-row-menu-01-20261229';
+import {timeTrackerLogRowsForSnapshot,timeTrackerLogHours,timeTrackerLogOtDays} from './time-tracker-log.js?v=cp-tt-log-row-undefined-01-20261226-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a';
 import {TT_HOLIDAY_KINDS,timeTrackerHolidayTitle} from './apps/TimeTracker/time-tracker-holidays.js';
 import {timeTrackerSortHeader,timeTrackerSortIconMarkup} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {timeTrackerReportLeaveRows,timeTrackerReportLeaveHours,timeTrackerReportLeaveLabel} from './apps/TimeTracker/time-tracker-report-leave.js';

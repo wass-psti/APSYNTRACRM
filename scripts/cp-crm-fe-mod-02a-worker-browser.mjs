@@ -131,7 +131,7 @@ try {
               profile: { status: "active" },
             }),
             allowed: async () => true,
-            rpc: async (name, args) => {
+            rpc: async (name, args, options) => {
               calls.push(name);
               if (name === "material_request_hub_directory")
                 return [
@@ -141,15 +141,35 @@ try {
                     email: "synthetic@example.invalid",
                   },
                 ];
-              if (name === "mrh_sourcing_board_viewer_read")
+              if (name === "mrh_sourcing_board_viewer_batch_read_v1") {
+                const ids = [...host().querySelectorAll("[data-ms-auto-commercial]")].map(
+                  (button) => button.dataset.id,
+                );
+                if (
+                  args.p_board_id !== boardId ||
+                  options?.freshRead !== true ||
+                  ids.length < 1 ||
+                  ids.length > 200 ||
+                  JSON.stringify(args.p_item_ids) !== JSON.stringify(ids)
+                )
+                  throw Error("Wrong signed commercial batch");
                 return {
-                  "Buying Price": { value: 123.45, revision: 1 },
-                  Currency: { value: "USD", revision: 1 },
-                  "Vendor Details": {
-                    value: "<synthetic vendor>",
-                    revision: 1,
-                  },
+                  boardId,
+                  workspaceId,
+                  rows: ids.map((itemId) => ({
+                    itemId,
+                    allowed: true,
+                    cells: {
+                      "Buying Price": { value: 123.45, revision: 1 },
+                      Currency: { value: "USD", revision: 1 },
+                      "Vendor Details": {
+                        value: "<synthetic vendor>",
+                        revision: 1,
+                      },
+                    },
+                  })),
                 };
+              }
               if (name === "mrh_pricing_board_projection")
                 return {
                   boardId,
@@ -474,6 +494,9 @@ try {
               )?.textContent,
               creator: element.querySelector("[data-ms-requestor-id]")
                 ?.textContent,
+              commercialBuying: [...element.querySelectorAll('[data-ms-commercial="buyingPrice"]')].map(
+                (cell) => cell.textContent,
+              ),
             };
           }
           slot.addEventListener("click", (event) => {
@@ -622,7 +645,14 @@ try {
           assert.deepEqual(react, legacy);
           assert.equal(react.buying, "₱25.00");
           assert.equal(react.creator, "Fixture Directory Creator");
-          assert.equal(react.calls.length, 6);
+          assert.deepEqual(react.calls, [
+            "material_request_hub_directory",
+            "mrh_pricing_board_projection",
+            "mrh_read_forex_board_rates",
+            "mrh_sourcing_board_viewer_batch_read_v1",
+          ]);
+          assert.ok(react.commercialBuying.length > 0);
+          assert.ok(react.commercialBuying.every((value) => value === "123.45"));
           const after = await page.evaluate(() =>
             window.registryFixture.sortCheck(),
           );

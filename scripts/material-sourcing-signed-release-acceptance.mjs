@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
@@ -139,6 +140,27 @@ try{
   if(!(await db.query("select to_regprocedure('public.mrh_requestor_register_create_v1(uuid,text,jsonb)') is not null as installed")).rows[0].installed){
     await db.query(await readFile(resolve(root,'supabase/migrations/20261214042825_cp_ms_register_requestor_create.sql'),'utf8'));
   }
+  // Candidate qualification is deliberately a disposable overlay until its
+  // exact SQL is approved and registered through the real migration ledger.
+  // Match the established cumulative replay identity and Docker DB mapping,
+  // not merely a caller-provided URL that happens to be local.
+  if(!(await db.query("select to_regprocedure('public.mrh_sourcing_board_viewer_batch_read_v1(uuid,uuid[])') is not null as installed")).rows[0].installed){
+    const replay=JSON.parse(await readFile(resolve(root,'artifacts/cp-tt-crm-02a8-replay-result.json'),'utf8'));
+    assert.equal(replay.status,'PASS');
+    assert.equal(replay.runtime.project_id,'cp-tt-crm-02a8-replay');
+    assert.equal(replay.cumulative_candidate?.status,'PASS');
+    assert.equal(replay.safety?.production_database_modified,false);
+    assert.equal(replay.safety?.production_credentials_used,false);
+    const dbEndpoint=new URL(dbUrl),apiEndpoint=new URL(api);
+    assert.equal(dbEndpoint.port,'55432');assert.equal(dbEndpoint.pathname,'/postgres');
+    assert.equal(apiEndpoint.protocol,'http:');assert.equal(apiEndpoint.port,'54321');
+    const mapping=execFileSync('docker',['port','supabase_db_cp-tt-crm-02a8-replay','5432/tcp'],{encoding:'utf8'});
+    assert.ok(mapping.split(/\r?\n/).some(line=>line.endsWith(':55432')),'Expected disposable replay DB port mapping');
+    const identity=(await db.query('select current_database() as db,current_user as actor')).rows[0];
+    assert.deepEqual(identity,{db:'postgres',actor:'postgres'});
+    await db.query(await readFile(resolve(root,'supabase/migration-candidates/mrh-commercial-batch.sql'),'utf8'));
+    console.log('Installed exact commercial batch candidate on disposable M45 replay only.');
+  }
   const requestor=await actor('requestor','REQUESTOR');
   const editor=await actor('editor','ADMIN');
   const denied=await actor('denied',null);
@@ -273,10 +295,35 @@ try{
   const editorPage=await rpc(manager,'mrh_native_ordinary_page',{});
   assert.equal(editorPage.role,'ADMIN');
   assert.equal(editorPage.boardView,true);
+  const commercialIdList=editorPage.items.map(item=>item.id).slice(0,200);
+  assert.ok(commercialIdList.length>=6,'Expected at least six disposable register items');
+  const commercialBatch=ids=>({p_board_id:boardId,p_item_ids:ids});
+  const selected=commercialIdList.slice(0,6);
+  const readOne=id=>rpc(manager,'mrh_sourcing_board_viewer_read',{p_board_id:boardId,p_item_id:id});
+  for(const ids of [[selected[0]],selected]){
+    const result=await rpc(manager,'mrh_sourcing_board_viewer_batch_read_v1',commercialBatch(ids));
+    assert.equal(result.boardId,boardId);assert.equal(result.workspaceId,workspaceId);
+    assert.deepEqual(result.rows.map(row=>row.itemId),ids);
+    for(const row of result.rows){
+      assert.equal(row.allowed,true);
+      assert.deepEqual(row.cells,await readOne(row.itemId),'Exact signed values and revisions');
+    }
+  }
+  const absent=randomUUID(),mixed=await rpc(manager,'mrh_sourcing_board_viewer_batch_read_v1',commercialBatch([selected[0],absent]));
+  assert.deepEqual(mixed.rows[1],{itemId:absent,allowed:false,cells:null});
+  await rpc(requester,'mrh_sourcing_board_viewer_batch_read_v1',commercialBatch(selected),403);
+  for(const ids of [[],[selected[0],selected[0]],Array.from({length:201},()=>randomUUID())]){
+    await rpc(manager,'mrh_sourcing_board_viewer_batch_read_v1',commercialBatch(ids),400);
+  }
   await openWithoutLegacy(manager,'#/boards/'+boardId+'/sourcing',registerRow(manager.page));
 
   const unassigned=await signIn(denied);
   await rpc(unassigned,'mrh_native_ordinary_page',{},403);
+  await rpc(unassigned,'mrh_sourcing_board_viewer_batch_read_v1',commercialBatch(selected),403);
+  // Existing signed account loses its board entitlement; never serve a retained batch.
+  await db.query('update public.workspace_members set active=false where workspace_id=$1 and user_id=$2',[workspaceId,editor.id]);
+  await rpc(manager,'mrh_sourcing_board_viewer_batch_read_v1',commercialBatch(selected),403);
+  await db.query('update public.workspace_members set active=true where workspace_id=$1 and user_id=$2',[workspaceId,editor.id]);
   await rpc(unassigned,'material_request_hub_create_request',{...args,p_fields:{name:'must deny'}},403);
   await rpc(unassigned,'material_request_hub_update_request',{...args,...id,p_fields:{name:'must deny'},p_expected_version:2},403);
   const blockedStorage=await unassigned.context.request.get(api+'/storage/v1/object/authenticated/'+bucket+'/'+object,{headers:unassigned.headers});

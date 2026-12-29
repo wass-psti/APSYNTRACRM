@@ -136,6 +136,58 @@ export async function readProtectedSourcingItem({api,auth,boardId,workspaceId,it
  await revalidateMaterialSourcingSession(input,actor);
  return normalizeProtectedSourcingRead(raw);
 }
+export const MATERIAL_COMMERCE_BATCH_LIMIT=200;
+const COMMERCIAL_BATCH_RPC='mrh_sourcing_board_viewer_batch_read_v1';
+export class MaterialCommerceBatchUnavailable extends Error {
+ #actor;#token;
+ constructor(actor,token){
+  super('Commercial batch endpoint is not installed.');
+  this.#actor=actor;this.#token=token;
+ }
+ matches(auth){return auth?.isSignedIn&&auth.userId===this.#actor&&auth.accessToken===this.#token;}
+}
+function missingCommercialBatch(error){
+ if(error?.status!==404)return false;
+ const message=String(error.message||'');
+ return (error.code==='PGRST202'&&
+  message.startsWith('Could not find the function public.'+COMMERCIAL_BATCH_RPC+'(')&&message.includes('in the schema cache'))||
+  (error.code==='42883'&&message.startsWith('function public.'+COMMERCIAL_BATCH_RPC+'(')&&message.endsWith(') does not exist'));
+}
+
+/** Fresh, bounded signed projection. Never retain commercial records in a completed-result cache. */
+export async function readProtectedSourcingItems({api,auth,boardId,workspaceId,itemIds}){
+ if(!Array.isArray(itemIds)||itemIds.length<1||itemIds.length>MATERIAL_COMMERCE_BATCH_LIMIT||
+    itemIds.some(id=>typeof id!=='string'||!UUID.test(id))||
+    new Set(itemIds.map(id=>id.toLowerCase())).size!==itemIds.length)
+  deny('Provide 1–200 distinct sourcing item IDs.',400);
+ const ids=itemIds.map(id=>id.toLowerCase());
+ const input={api,auth,boardId,workspaceId,itemId:ids[0]};
+ const actor=await authorizeMaterialSourcingViewer(input);
+ const signedToken=auth.accessToken;
+ let raw;
+ try{
+  raw=await api.rpc(COMMERCIAL_BATCH_RPC,{
+   p_board_id:boardId,p_item_ids:ids
+  },{freshRead:true});
+ }catch(error){
+  if(!missingCommercialBatch(error))throw error;
+  await revalidateMaterialSourcingSession(input,actor);
+  if(auth.accessToken!==signedToken)deny('Sourcing session changed.');
+  throw new MaterialCommerceBatchUnavailable(actor,signedToken);
+ }
+ await revalidateMaterialSourcingSession(input,actor);
+ if(auth.accessToken!==signedToken)deny('Sourcing session changed.');
+ if(raw?.boardId!==boardId||raw?.workspaceId!==workspaceId||
+    !Array.isArray(raw.rows)||raw.rows.length!==ids.length)
+  deny('Invalid protected sourcing batch response.',502);
+ const result=new Map();
+ for(const [index,row] of raw.rows.entries()){
+  if(row?.itemId!==ids[index]||typeof row.allowed!=='boolean'||
+     (!row.allowed&&row.cells!==null))deny('Invalid protected sourcing batch row.',502);
+  result.set(ids[index],row.allowed?normalizeProtectedSourcingRead(row.cells):null);
+ }
+ return result;
+}
 export async function writeProtectedSourcingField({
  api,auth,boardId,workspaceId,itemId,fieldName,value,expectedRevision=null
 }){

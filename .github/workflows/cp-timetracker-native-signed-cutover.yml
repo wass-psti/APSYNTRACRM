@@ -4,6 +4,10 @@ on:
     paths:
       - 'frontend/tests/time-tracker-native-route-cutover.test.mjs'
       - 'scripts/timetracker-signed-route-acceptance.mjs'
+      - 'scripts/cp-crm-db-query-01a-signed-acceptance.mjs'
+      - 'sql/candidates/cp-crm-db-query-01a.sql'
+      - 'frontend/time-tracker-native.js'
+      - 'frontend/tests/time-tracker-native-state-pair.test.mjs'
       - '.github/workflows/cp-timetracker-native-signed-cutover.yml'
   workflow_dispatch:
 
@@ -37,7 +41,9 @@ jobs:
           CP_TT_OT_CUMULATIVE_REPLAY: '1'
           CP_TT_CRM_02A8_KEEP_STACK: '1'
         run: node scripts/run-stage-g-m45-migration-replay.mjs
-      - name: Verify signed TimeTracker Clock, Attendance, Overtime and old bookmarks
+      - name: Verify signed TimeTracker Clock, Attendance, Overtime, Reports and state pair
+        env:
+          CP_CRM_DB_QUERY_01A: '1'
         run: |
           set -euo pipefail
           shopt -s nullglob
