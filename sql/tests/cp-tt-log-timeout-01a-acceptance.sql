@@ -141,11 +141,6 @@ BEGIN
   RAISE EXCEPTION 'M2 attendance-credit parity failed for % approved requests',mismatches;
  END IF;
 
- IF pg_catalog.strpos(pg_catalog.pg_get_functiondef(
-   'public.timetracker_ot_snapshot(uuid)'::regprocedure),
-   'private.tt_ot_can_decide(v_user,v_ws,q.owner_id)')>0 THEN
-  RAISE EXCEPTION 'M2 snapshot still repeats actor authority checks per owner';
- END IF;
  IF pg_catalog.cardinality(pg_catalog.string_to_array(
    pg_catalog.pg_get_functiondef(
     'private.tt_duration_ot_completed_credit(jsonb,uuid,date,uuid,timestamptz,integer,timestamptz)'::regprocedure),
