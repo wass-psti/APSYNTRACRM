@@ -136,7 +136,7 @@ INSERT INTO tt_m2_timing(label,elapsed_ms)
 SELECT 'baseline',extract(epoch FROM clock_timestamp()-:'m2_baseline_started_at'::timestamptz)*1000;
 
 -- Apply M2 to the same candidate snapshot and helper used by signed acceptance.
-\ir ../../supabase/migrations/20261229150000_cp_crm_db_cpu_m2_ot_snapshot_performance.sql
+\ir ../../supabase/migrations/20261229071354_cp_crm_db_cpu_m2_ot_snapshot_performance.sql
 
 SELECT clock_timestamp() AS started_at \gset m2_current_
 CREATE TEMP TABLE tt_m2_credit_current AS
