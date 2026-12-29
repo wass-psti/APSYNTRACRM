@@ -11,6 +11,7 @@ export function updateExistingApplicationShell({
  selectedNavigation,
  breadcrumb,
  avatarMarkup,
+ avatarInitials,
  body,
  preserveContent = false
 } = {}) {
@@ -40,15 +41,24 @@ export function updateExistingApplicationShell({
    const path = link.getAttribute('href') || '';
    const active = !!activeHref && path === activeHref;
    link.classList.toggle('active', active);
-   if (active && !link.closest('.aps-sidebar-app-group')?.querySelector('[data-sidebar-child][aria-current="page"]')) link.setAttribute('aria-current', 'page');
-   else link.removeAttribute('aria-current');
+   const current = active && !link.closest('.aps-sidebar-app-group')?.querySelector('[data-sidebar-child][aria-current="page"]');
+   if (current) {
+    if (link.getAttribute('aria-current') !== 'page') link.setAttribute('aria-current', 'page');
+   } else if (link.hasAttribute('aria-current')) link.removeAttribute('aria-current');
   }
-  if (oldNavScroll) oldNavScroll.scrollTop = scrollTop;
+  if (oldNavScroll && oldNavScroll.scrollTop !== scrollTop) oldNavScroll.scrollTop = scrollTop;
  }
 
  const crumb=existing.querySelector('.breadcrumb strong');
  if(crumb.textContent!==breadcrumb)crumb.textContent=breadcrumb;
  const avatar=existing.querySelector('.top-avatar');
- if(avatar.innerHTML!==avatarMarkup)avatar.innerHTML=avatarMarkup;
+ // A hydrated avatar has a signed src and visibility state that intentionally
+ // differs from the initial markup. Keep its nodes; the avatar hydrator owns
+ // the image reference, cancellation and fallback for the current signed user.
+ const fallback=avatar.querySelector('[data-avatar-initials]');
+ const image=avatar.querySelector('img[data-avatar-current]');
+ if(avatarInitials!==undefined&&fallback&&image){
+  if(fallback.textContent!==avatarInitials)fallback.textContent=avatarInitials;
+ }else if(avatar.innerHTML!==avatarMarkup)avatar.innerHTML=avatarMarkup;
  if (!preserveContent) existing.querySelector('.main-content').innerHTML = body;
 }

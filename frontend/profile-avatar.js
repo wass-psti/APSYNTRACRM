@@ -125,8 +125,9 @@ export async function mountAvatarImages(container,client,path,userId,{loadTimeou
   if(!key||!client){
    avatarHydrationStates.delete(img);
    img.onload=null;img.onerror=null;
-   img.hidden=true;img.removeAttribute('src');
-   if(fallback)fallback.hidden=false;
+   if(!img.hidden)img.hidden=true;
+   if(img.src)img.removeAttribute('src');
+   if(fallback?.hidden)fallback.hidden=false;
    continue;
   }
   avatarHydrationStates.set(img,{key,status:'loading',retryAfter:0});
@@ -150,8 +151,8 @@ export async function mountAvatarImages(container,client,path,userId,{loadTimeou
       if(settled)return;
       settled=true;
       clearTimeout(timeout);
-      img.onload=null;img.onerror=null;
       if(!isCurrent()){releaseStale();resolve(false);return;}
+      img.onload=null;img.onerror=null;
       if(loaded){
        avatarHydrationStates.set(img,{key,status:'loaded',retryAfter:0});
        img.hidden=false;

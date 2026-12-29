@@ -253,7 +253,7 @@ export function syncTimeTrackerSidebar(shell,{enabled=false,expanded=false,fresh
  // Retire the former sidebar submenu disclosure on the TimeTracker link.
  for(const attr of ['aria-expanded','aria-controls','role','data-action'])parent?.removeAttribute(attr);
  if(nav){
-  nav.hidden=false;
+  if(nav.hidden)nav.hidden=false;
   nav.removeAttribute?.('id');
   nav.querySelector('[role="tablist"]')?.removeAttribute('aria-orientation');
  }
@@ -270,8 +270,8 @@ export function syncTimeTrackerSidebar(shell,{enabled=false,expanded=false,fresh
  const label=enabled?nav?.querySelector('[aria-selected="true"]')?.textContent:'';
  if(label&&breadcrumb){
   const item=old||breadcrumb.ownerDocument.createElement('span');
-  item.className='tt-section-crumb';
-  item.textContent='› '+label;
+  if(item.className!=='tt-section-crumb')item.className='tt-section-crumb';
+  if(item.textContent!=='› '+label)item.textContent='› '+label;
   // Keep the compact Application / Role Configuration switch last in the crumb.
   const roleTabs=old?null:breadcrumb.querySelector('.application-role-tabs');
   if(roleTabs)roleTabs.before(item);else if(!old)breadcrumb.append(item);
