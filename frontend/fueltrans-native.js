@@ -46,7 +46,7 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  const layoutStyles=document.createElement('link');layoutStyles.rel='stylesheet';
  layoutStyles.href=new URL('./fueltrans/layout39.css?v=cp-ft-layout-ticketid-39b-20261216',import.meta.url).href;
  const shellStyles=document.createElement('link');shellStyles.rel='stylesheet';
- shellStyles.href=new URL('./fueltrans/shell46.css?v=cp-ft-shell-46-20261217',import.meta.url).href;
+ shellStyles.href=new URL('./fueltrans/shell46.css?v=cp-ft-shell-46-20261217-sticky-01',import.meta.url).href;
  const clientBrandStyles=document.createElement('link');clientBrandStyles.rel='stylesheet';
  clientBrandStyles.href=new URL('./fueltrans/client-brand39.css?v=cp-ft-layout-ticketid-39b-20261216',import.meta.url).href;
  const adminStyles=document.createElement('link');adminStyles.rel='stylesheet';
