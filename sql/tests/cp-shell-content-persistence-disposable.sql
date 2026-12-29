@@ -58,7 +58,7 @@ REVOKE ALL ON FUNCTION public.work_board_access(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.work_board_access(uuid,text) TO authenticated;
 \i supabase/migrations/20261208024100_cp_shell_04_workspace_app_order.sql
 \i supabase/migrations/20261227100000_cp_shell_06_workspace_content_tree.sql
-\i supabase/migrations/20261229142000_cp_crm_db_cpu_m1_sidebar_idempotency.sql
+\i supabase/migrations/20261229064114_cp_crm_db_cpu_m1_sidebar_idempotency.sql
 INSERT INTO public.workspaces VALUES
  ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222');
 INSERT INTO public.profiles VALUES
