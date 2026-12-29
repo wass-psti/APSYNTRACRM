@@ -363,6 +363,7 @@ function validateSource() {
       '20261229110000', // Admins and System Admins own every board by default; outside the frozen 2026-12-05 ledger.
       '20261229131000', // Workspace invitation Admin/System Admin authority candidate; outside the frozen 2026-12-05 ledger.
       '20261229080205', // CP-CRM-DB-CPU-03A M3 auto-clockout single-role-lookup migration; applied after the frozen 2026-12-05 baseline.
+      '20261229100000', // CP-CRM-DB-CPU-04A effective-access projection reuse candidate; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
