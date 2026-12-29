@@ -100,7 +100,7 @@ BEGIN
  -- A stale identical replay is idempotent: no conflict, revision bump or timestamp write.
  r:=public.apsyntra_content_tree_set(ws,original_tree,0);
  ASSERT (r->>'revision')::bigint=1;
- ASSERT r->>'updatedAt'=saved_at;
+ ASSERT (r->>'updatedAt')=saved_at;
 
  -- A stale but different tree remains a genuine conflict.
  BEGIN
