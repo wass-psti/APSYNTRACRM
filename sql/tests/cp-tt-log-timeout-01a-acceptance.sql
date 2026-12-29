@@ -104,7 +104,7 @@ FROM parsed WHERE day IS NOT NULL
 GROUP BY owner_key,day;
 
 CREATE TEMP TABLE tt_m2_timing(label text PRIMARY KEY,elapsed_ms numeric NOT NULL);
-SELECT clock_timestamp() AS started_at \\gset m2_baseline_
+SELECT clock_timestamp() AS started_at \gset m2_baseline_
 CREATE TEMP TABLE tt_m2_credit_baseline AS
 SELECT r.id,private.tt_duration_ot_completed_credit(
  a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
@@ -122,7 +122,7 @@ SELECT 'baseline',extract(epoch FROM clock_timestamp()-:'m2_baseline_started_at'
 -- Apply M2 to the same candidate snapshot and helper used by signed acceptance.
 \ir ../../supabase/migrations/20261229150000_cp_crm_db_cpu_m2_ot_snapshot_performance.sql
 
-SELECT clock_timestamp() AS started_at \\gset m2_current_
+SELECT clock_timestamp() AS started_at \gset m2_current_
 CREATE TEMP TABLE tt_m2_credit_current AS
 SELECT r.id,private.tt_duration_ot_completed_credit(
  a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
