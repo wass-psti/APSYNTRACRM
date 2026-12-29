@@ -104,10 +104,19 @@ try{
  async function palette(width){
   for(const theme of ['light','dark']){
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   assert.equal(await page.getByRole('button',{name:'Browse workspace: Production Operations and Logistics'}).count(),1);
+   const workspace=page.getByRole('button',{name:'Workspace: Production Operations and Logistics. Choose a workspace',exact:true});
+   assert.equal(await workspace.count(),1);
+   assert.ok(await workspace.isVisible(),'workspace switcher remains visible');
+   const searchToggle=page.getByRole('button',{name:'Search in workspace',exact:true});
+   const searchInput=page.getByRole('searchbox',{name:'Search apps and boards'});
+   assert.equal(await searchToggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await searchInput.isVisible(),false);
+   await searchToggle.click();
+   assert.equal(await searchToggle.getAttribute('aria-expanded'),'true');
+   assert.ok(await searchInput.isVisible(),'workspace search expands from the header');
    const nav=await page.locator('.aps-sidebar').evaluate(rail=>{
     const style=el=>getComputedStyle(el);
-    const workspace=rail.querySelector('.ws01-switcher-button');
+    const workspace=rail.querySelector('.ws-m-trigger');
     const current=rail.querySelector('.aps-sidebar-app-group.is-current-app .aps-sidebar-app-row');
     return {
      background:style(rail).backgroundColor, pattern:style(rail).backgroundImage,
@@ -121,7 +130,7 @@ try{
    const surface=theme==='light'?'rgb(255, 255, 255)':'rgb(32, 32, 32)';
    assert.equal(nav.background,surface,'sidebar uses an achromatic surface');
    assert.equal(nav.pattern,'none','sidebar has no colored gradient');
-   assert.equal(nav.workspace,surface,'workspace button has the same neutral surface');
+   assert.equal(nav.workspace,'rgba(0, 0, 0, 0)','workspace button is transparent over the neutral sidebar surface');
    assert.equal(nav.search,theme==='light'?'rgb(244, 244, 244)':'rgb(44, 44, 44)','search has a neutral fill');
    assert.equal(nav.chrome,'rgba(0, 0, 0, 0)','header is visually part of the sidebar');
    const channels=nav.selected.match(/[0-9]+/g)||[];
@@ -129,6 +138,9 @@ try{
    assert.ok(nav.rowHeight>=(width<=810?44:32),'navigation targets suit the input size');
    assert.ok(nav.selectorHeight>=(width<=810?44:32),'workspace selector remains easy to activate');
    assert.equal(nav.overflow,false);
+   await searchToggle.click();
+   assert.equal(await searchToggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await searchInput.isVisible(),false);
    console.log('CRM_SIDEBAR_PALETTE',width,theme,JSON.stringify(nav));
   }
   await page.evaluate(()=>delete document.documentElement.dataset.apsMondayTheme);

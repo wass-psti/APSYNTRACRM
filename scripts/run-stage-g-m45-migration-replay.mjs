@@ -367,6 +367,7 @@ function validateSource() {
       '20261229080205', // CP-CRM-DB-CPU-03A M3 auto-clockout single-role-lookup migration; applied after the frozen 2026-12-05 baseline.
       '20261229094000', // Exact applied Material Sourcing batch read; outside the frozen historical baseline.
       '20261229094006', // Exact applied TimeTracker state pair; outside the frozen historical baseline.
+      '20261229200000', // CP-WS-MGMT-01 workspace management candidate; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

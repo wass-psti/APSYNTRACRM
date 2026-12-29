@@ -32,7 +32,9 @@ test('unverified or malformed membership never implies ownership',()=>{
 });
 test('signed workspace picker never labels an owner as Member',()=>{
  const source=readFileSync('frontend/workspace-ui.js','utf8');
- assert.match(source,/escape\(workspaceEntryRoleBadge\(row,options\)\)/);
+ // The relation chip is the server-supplied relation (owner/member/collaborator).
+ assert.match(source,/'<span class="ws-m-chip">'\+relationLabel\(row\.relation\)\+'<\/span>'/);
+ assert.match(source,/const relationLabel=relation=>RELATIONS\.has\(relation\)\?relation\[0\]\.toUpperCase\(\)\+relation\.slice\(1\):''/);
  assert.doesNotMatch(source, /row\.active\?'Current':'Member'/);
 });
 test('CRM admin or workspace owner labels do not alter bootstrap permission checks',()=>{

@@ -11,7 +11,7 @@ const accountFlows = readFileSync(
 
 test("ordinary application logout explicitly ends only the current device session", () => {
   const start = app.indexOf("case 'logout':{");
-  const end = app.indexOf("case 'ws01-open':{", start + 1);
+  const end = app.indexOf("case 'ws01-open':", start + 1);
   assert.notEqual(start, -1, "logout action exists");
   assert.ok(end > start, "logout action boundary exists");
 

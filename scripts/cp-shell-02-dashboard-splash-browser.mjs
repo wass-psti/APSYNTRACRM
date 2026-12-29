@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {overviewIcon} from '../frontend/overview-visuals.js';
 import {boardIcon} from '../frontend/board-icons.js';
+import {renderWorkspaceSwitcher} from '../frontend/workspace-ui.js';
 import {sidebarPilotGroups} from '../frontend/app-sidebar-pilot.js';
 import {orderApplications} from '../frontend/shell-navigation.js';
 import {buildContentView,readOpenFolders} from '../frontend/sidebar-content-tree.js';
@@ -32,6 +33,7 @@ const boardResults=app.slice(boardResultsStart,boardResultsEnd);
 const sidebarStart=app.indexOf('function sidebar(){');
 const sidebarEnd=app.indexOf('// One permission-checked application list',sidebarStart);
 const sidebarSource=app.slice(sidebarStart,sidebarEnd);
+const workspaceDirectorySource=slice('function currentWorkspaceDirectory(){','let workspaceDirectoryReadGeneration=');
 const glyph=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
 const apps=['TimeTracker','Fund Tracker','FuelTrack+','TradeLink','Paseo de Lomboy','TalkBox','Tool Traceability','Order Intake','Employee Evaluation','Task Traceability']
  .map((label,i)=>({label,href:'#/'+label.toLowerCase().replace(/[^a-z]+/g,'-'),icon:['clock','fund','fuel','trade','map','chat','tool','order','eval','task'][i]}));
@@ -51,9 +53,9 @@ const sidebarMarkup=new Function('state','showEngineeringDiagnostics','location'
  'currentSidebarNavigation','navigationApplications','sidebarNav','renderWorkspaceSwitcher',
  'workspaceRelationLabel','workspaceName','appOrderScope','e','sidebarIcon','boardIcon',
  'appSidebarPilotNavigation','orderApplications','buildContentView','readOpenFolders','renderContentSection','foldersForCurrent',
- sidebarSource+';return sidebar();')(
- {boards:boards.slice(0,8),boardCatalogError:false,appOrder:null,context:{workspace_id:'fixture-workspace'}},
- ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',()=>'',()=>'',()=>'',()=>'',esc,()=>'',boardIcon,()=>sidebarPilotGroups(),orderApplications,buildContentView,scope=>readOpenFolders(scope,null),renderContentSection,foldersForCurrent);
+ workspaceDirectorySource+'\n'+sidebarSource+';return sidebar();')(
+ {boards:boards.slice(0,8),boardCatalogError:false,appOrder:null,context:{workspace_id:'11111111-1111-4111-8111-111111111111',user_id:'22222222-2222-4222-8222-222222222222'},workspaceDirectory:null},
+ ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',renderWorkspaceSwitcher,()=>'',()=> 'Fixture workspace',()=> 'fixture-workspace',esc,()=>'',boardIcon,()=>sidebarPilotGroups(),orderApplications,buildContentView,scope=>readOpenFolders(scope,null),renderContentSection,foldersForCurrent);
 const render=new Function('state','name','e','overviewIcon','boardCard','empty','signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel',
  'TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
  'boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED','trashBoardSelection','iconColor','publicBoardDescription','displayDate','boardIcon',
@@ -264,6 +266,8 @@ assert.ok(overviewMotion.sections.every(name=>name==='none'),'Overview sections 
  // Board identity uses the same Lucide registry in sidebar, Overview, catalogue and search results.
  await page.setViewportSize({width:1440,height:1000});
  await page.goto(origin+'/board-icons');
+ assert.equal(await page.getByRole('button',{name:'Workspace: Fixture workspace. Choose a workspace',exact:true}).count(),1,'dashboard sidebar renders the real workspace switcher');
+ assert.equal(await page.getByRole('button',{name:'Add workspace',exact:true}).count(),0,'no create affordance without a verified signed directory');
  const iconSelectors=[
   '.sidebar-board-icon .board-lucide-icon',
   '.overview-board-grid .board-symbol .board-lucide-icon',
