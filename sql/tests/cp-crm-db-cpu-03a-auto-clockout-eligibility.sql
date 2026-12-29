@@ -306,10 +306,10 @@ BEGIN
     INSERT INTO m3_perf_samples VALUES(i,baseline_ms,optimized_ms);
   END LOOP;
 
-  SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY baseline_ms),
-         percentile_cont(0.5) WITHIN GROUP (ORDER BY optimized_ms)
+  SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY s.baseline_ms),
+         percentile_cont(0.5) WITHIN GROUP (ORDER BY s.optimized_ms)
     INTO baseline_median,optimized_median
-  FROM m3_perf_samples;
+  FROM m3_perf_samples AS s;
 
   RAISE NOTICE 'M3 auto-clockout eligibility median: baseline % ms; optimized % ms; improvement % percent',
     round(baseline_median::numeric,2),
