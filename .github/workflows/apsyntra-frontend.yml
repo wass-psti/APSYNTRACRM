@@ -23,6 +23,8 @@ on:
       - "scripts/cp-global-refresh-02c-browser.mjs"
       - "scripts/cp-global-refresh-02g-tool-traceability-browser.mjs"
       - "scripts/cp-global-refresh-02h-shell-browser.mjs"
+      - "scripts/cp-global-refresh-02i-activity-browser.mjs"
+      - "scripts/cp-global-refresh-02i-frt-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
       - ".prettierignore"
       - "eslint.config.js"
@@ -276,6 +278,8 @@ on:
       - "scripts/cp-global-refresh-02c-browser.mjs"
       - "scripts/cp-global-refresh-02g-tool-traceability-browser.mjs"
       - "scripts/cp-global-refresh-02h-shell-browser.mjs"
+      - "scripts/cp-global-refresh-02i-activity-browser.mjs"
+      - "scripts/cp-global-refresh-02i-frt-browser.mjs"
       - "scripts/run-release-browser-checks.test.mjs"
   workflow_dispatch:
 jobs:
@@ -560,6 +564,8 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-global-refresh-02a-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-global-refresh-02g-tool-traceability-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-global-refresh-02h-shell-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-global-refresh-02i-activity-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-global-refresh-02i-frt-browser.mjs
 
       - name: Verify redesigned top-bar panels in Chromium
         run: |
