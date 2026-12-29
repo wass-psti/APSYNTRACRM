@@ -1,3 +1,10 @@
+import {isColumnAccessTarget,readColumnAccessIndicators,readColumnAccessPolicy,saveColumnAccessPolicy,duplicateColumn} from './board/columns/column-access.js';
+import {readStatusViewPolicy,saveStatusViewPolicy} from './board/columns/status-view-settings.js';
+import {usesStatusViewProjection,sameBoardColumnProjection} from './board/status-view-projection.js';
+import {statusHeaderIndicators,statusEditorChoices,editorPickerMarkup,STATUS_PROVIDERS,providerSetupMarkup} from './board/columns/status-settings-ui.js';
+import {TeamsClient as StatusTeamsClient} from './teams/teams-client.js';
+import {STATUS_POLICY_ACTIONS,readStatusPolicy,saveStatusPolicy,statusPolicyFields,statusPolicyFormValue,policyConfig} from './board/columns/status-settings.js';
+import {STATUS_CONVERSION_TYPES,statusTemplateConfig,uniqueStatusCopyName,readStatusTemplate,saveStatusTemplate,runStatusColumnOperation} from './board/columns/status-menu-operations.js';
 import {startPresentationScopes} from './presentation-scope.js';
 import {parseBoardUpdateLink,boardUpdateLinkHash} from './board/collaboration/board-update-link.js';
 import {renderGroupMenu} from './board/presentation/group-menu.js';
@@ -3063,7 +3070,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
    // Revision 147: team boards follow the reference, where columns with no
    // visual summary (text, date, people...) leave their footer cell blank.
    teamDesign?Object.fromEntries(columns.map(c=>[c.key,''])):groupColumnSummaries({items,columns,detail}),
-  summaryMarkup:teamDesign&&detail?.pagination?.loaded===true&&detail?.pagination?.has_more!==true?groupColumnSummaryMarkup({items,columns,detail,statusModes:boardStatusSummaryModes(detail?.board?.id)}):null,
+  summaryMarkup:teamDesign&&detail?.pagination?.loaded===true&&detail?.pagination?.has_more!==true?filterColumnSummaries(groupColumnSummaryMarkup({items,columns,detail,statusModes:boardStatusSummaryModes(detail?.board?.id)})):null,
   addColumn:writable&&state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED,minimal,
   virtualize:true,primaryEditable,
   teamDesign,headerSort:teamDesign?{key:boardSortKey,direction:boardSortDirection,unsaved:boardHeaderSortUnsaved,
@@ -3150,6 +3157,8 @@ const teamBoardQueryView={searchField:'',sortField:'',sortDirection:'asc',groupF
 let boardViewFilterScope='';
 let boardFilters=defaultFilters(),boardFilterMode='quick',boardFilterColumns=[];
 let boardQuickPanelView=null;
+const hiddenColumnSummaries=new Map();
+let statusIndicators=null,statusIndicatorsPending=null,statusEditorPicker=null,statusPolicySaving=false;
 let boardPinThrough='',boardPinKeys=[],boardDisplay=defaultDisplay();
 let boardGrouping={key:'',direction:'asc',showEmpty:false,scope:'board'},boardGroupingColumns=[];
 let boardHeaderSortUnsaved=false,boardSortableKeys=new Set();
@@ -4679,6 +4688,7 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
 let disposeTeamPins=null;
 function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(root);}
 function render(){
+ closeStatusEditorPicker();
  refreshNotificationScope();
  scheduleDeferredPlatformRefresh();
  if(modal?.dataset.mb101Profile&&!modal.mb101Authorized?.())hideModal();
@@ -4900,7 +4910,7 @@ function render(){
   mountBoardWindows(root,syncBoardSelectionUi);
   applyBoardItemFilter(state.boardItemSearch);
   syncBoardSelectionUi();
-  mountTeamColumnMetadata();mountTeamItemOrdinals();mountBoardUpdateCounts();
+  mountTeamColumnMetadata();mountTeamItemOrdinals();mountBoardUpdateCounts();void syncStatusIndicators();
   mountRetainedInlineEditor();
   mountBoardPaginationUi();
  }
@@ -5484,6 +5494,7 @@ document.addEventListener('pointerdown',event=>{
  cell.leaveFocus=true;form.requestSubmit();
 },true);
 async function startBoardInlineEdit(itemId,key){
+ if(columnEditDenied(key)){toast('You do not have permission to edit this column.',true);return;}
  if(!validUuid(itemId)||state.tab!=='items'||!activeBoardLayout()||
   !canManuallyEditBoard(state.board?.board,state.edit))return;
  const boardId=state.boardId,item=state.board.items?.find(x=>x.id===itemId),col=cellColumn(state.board,key);
@@ -6829,7 +6840,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   '[data-board-live-content] [contenteditable="true"]');
  const lifecyclePanel=root.querySelector('.ms-native-sourcing [data-ms-request-lifecycle]');
  if(lifecyclePanel&&!lifecyclePanel.hidden)return false;
- if(modal?.isConnected||state.inlineCell||state.inlineCellBusy||
+ if(statusEditorPicker?.current?.()||statusPolicySaving||modal?.isConnected||state.inlineCell||state.inlineCellBusy||
     state.inlineAddBusy||state.groupEditId||state.groupEditBusy||
     state.mrhAddBusy||state.mrhAddView&&state.tab==='sourcing'||state.ttBusy||
     root.querySelector('[data-board-live-content] details[open],'+
@@ -6841,7 +6852,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
   reconcileRegistryPresentation(root.querySelector('.main-content'),nextBody,shellBodyMarkup);
  if(stablePresentation){
   if(state.tab==='sourcing')mountSourcingOperationalReads();
-  if(state.tab==='items'){mountTeamColumnMetadata();mountTeamItemOrdinals();mountBoardUpdateCounts();}
+  if(state.tab==='items'){mountTeamColumnMetadata();mountTeamItemOrdinals();mountBoardUpdateCounts();void syncStatusIndicators();}
   shellBodyMarkup=nextBody;return true;
  }
  disposeMaterialRegistryReact();disposeFundTrackerRegistrySolid({disposeApproval:true});
@@ -6854,7 +6865,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     mountBoardWindows(root,syncBoardSelectionUi);
     applyBoardItemFilter(state.boardItemSearch);
     syncBoardSelectionUi();
-    mountTeamColumnMetadata();mountTeamItemOrdinals();mountBoardUpdateCounts();
+    mountTeamColumnMetadata();mountTeamItemOrdinals();mountBoardUpdateCounts();void syncStatusIndicators();
     mountBoardPaginationUi();
     mountBoardHorizontalRail(root);
     mountTeamPins();
@@ -6936,16 +6947,21 @@ async function refreshVisibleBoard(boardId,tab){
    state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;
    location.hash='#/boards';return false;
   }
+  const projectionChanged=usesStatusViewProjection(detail)&&!sameBoardColumnProjection(state.board,detail);
   const changed=JSON.stringify(state.board)!==JSON.stringify(detail)||
    JSON.stringify(state.boardUi)!==JSON.stringify(boardUi)||
    state.edit!==edit||state.boardManage!==manage;
   state.board=detail;state.boardUi=boardUi;state.edit=edit;state.boardManage=manage;state.boardPageError='';
-  if(changed)deferVisibleBoardContent();
-  mountBoardUpdateCounts();
+  if(projectionChanged){
+   pendingBoardContent=null;state.inlineCell=null;statusIndicators=null;closeStatusEditorPicker();
+   closeBoardColumnContext();hideModal();closeEssentialPicker();closeTeamSubitems();
+   globalSearchController?.close?.({restoreFocus:false});render();
+  }else if(changed)deferVisibleBoardContent();
+  mountBoardUpdateCounts();void syncStatusIndicators();
   return true;
  }catch(error){
   if(!current())return false;
-  if([401,403,404].includes(Number(error?.status))||error?.code==='42501'){
+  if([401,403,404].includes(Number(error?.status))||['42501','BOARD_PROJECTION_CHANGED'].includes(error?.code)){
    state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;
    location.hash='#/boards';return false;
   }
@@ -6989,7 +7005,7 @@ async function loadMoreBoardItems(){
   return true;
  }catch(error){
   if(!current())return false;
-  if([401,403,404].includes(Number(error?.status))||error?.code==='42501'){
+  if([401,403,404].includes(Number(error?.status))||['42501','BOARD_PROJECTION_CHANGED'].includes(error?.code)){
    state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;
    location.hash='#/boards';
    return false;
@@ -7474,7 +7490,7 @@ async function refreshTradeLinkDocumentsQuietly(seq=routeSerial){
   return true;
  }catch(error){
   if(!same())return false;
-  if([401,403,404].includes(Number(error?.status))||error?.code==='42501'){
+  if([401,403,404].includes(Number(error?.status))||['42501','BOARD_PROJECTION_CHANGED'].includes(error?.code)){
    // A denied signed register read must not retain actionable old records.
    state.tradeLinkDraft={...view,status:'READ_FAILED',rows:[],selected:null,
     documentPreview:null,listPage:null,selectedDocumentIds:[],selectedDocuments:[],busy:false,
@@ -12781,6 +12797,7 @@ async function exportTeamGroup(groupId){
  await scope.verify();if(!await db.allowed(scope.boardId,'view'))return;
  scope.assertCurrent();
  const detail=state.board,group=detail.groups.find(row=>row.id===groupId);
+ await db.verifyBoardProjection(detail);scope.assertCurrent();
  const wholeBoard=groupId===null;
  if(wholeBoard?!canExportCompleteBoard():!group)return;
  const data=boardExcelXlsx(wholeBoard?detail:{...detail,items:detail.items.filter(row=>row.group_id===groupId)},{primaryTitle:state.boardUi?.primaryLabel||'Item',columnLabels:state.boardUi?.columnLabels||{},minimal:isItemOnlyBoard(detail,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual||[]});
@@ -13018,7 +13035,7 @@ function openWorkspaceUpdateFeed(){
   const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(node=>node.getClientRects().length);
   if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
  });
- if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-updates-10d-pdf-invite-tabs-01',import.meta.url).href;document.head.append(style);}
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-column-menu-discussion-parity-09',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
  void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
   if(!current())return;
@@ -14184,6 +14201,7 @@ function hydrateEssentialAvatars(node){
  * reloads and the picker re-opens on the fresh cell, so the next pick compares
  * against the value just stored. */
 function openEssentialCellPicker(itemId,key,trigger,extra={}){
+ if(columnEditDenied(key)){toast('You do not have permission to edit this column.',true);return true;}
  const col=cellColumn(state.board,key);
  if(!['status','people','date','dropdown','timeline','files'].includes(col?.data_type)||col.virtual||!key?.startsWith('col:'))return false;
  if(!activeBoardLayout()||!canManuallyEditBoard(state.board?.board,state.edit))return false;
@@ -17252,9 +17270,18 @@ async function action(name,button){
  case 'board-column-rename':{const key=button.dataset.key;closeBoardColumnContext();
   if(state.boardManage)beginColumnHeaderRename(key);break;}
  case 'board-column-duplicate':{const key=button.dataset.key;
-  closeBoardColumnContext();await duplicateBoardColumn(key,button.dataset.mode==='values');break;}
+  closeBoardColumnContext();const withValues=button.dataset.mode==='values';
+  if(isDedicatedColumn(key)){
+   if(cellColumn(state.board,key)?.data_type==='status')await openStatusColumnOperation(key,withValues?'status-duplicate-values':'status-duplicate-only');
+   else await openGenericColumnDuplicate(key,withValues);
+  }else await duplicateBoardColumn(key,withValues);
+  break;}
  case 'board-column-change-type':{const key=button.dataset.key,type=button.dataset.type;
-  closeBoardColumnContext();await changeBoardColumnType(key,type);break;}
+  closeBoardColumnContext();
+  if(cellColumn(state.board,key)?.data_type==='status'&&isDedicatedColumn(key)){
+   if(STATUS_CONVERSION_TYPES.includes(type))await openStatusColumnOperation(key,'status-convert:'+type);
+  }else await changeBoardColumnType(key,type);
+  break;}
  case 'board-column-add-right-type':{const key=button.dataset.key,type=button.dataset.type;
   closeBoardColumnContext();
   boardQuickPickerAfterKey=key;
@@ -17267,6 +17294,26 @@ async function action(name,button){
   if(!anchor?.isConnected)break;
   boardQuickPickerAfterKey=key;openBoardQuickColumnPicker(anchor);
   break;}
+ case 'status-view-choose':{
+  if(statusEditorPicker?.anchor===button){closeStatusEditorPicker({restoreFocus:true,flush:true});break;}
+  showStatusViewInfo(button);break;
+ }
+ case 'status-edit-choose':{
+  if(statusEditorPicker?.anchor===button){closeStatusEditorPicker({restoreFocus:true,flush:true});break;}
+  if(state.boardManage){if(cellColumn(state.board,button.dataset.key)?.data_type==='status')await openStatusPolicy(button.dataset.key,'status-edit-choose',button);else await openGenericColumnAccess(button.dataset.key,'edit','choose',button);}break;
+ }
+ case 'column-access-edit':
+ case 'column-access-view':{
+  const key=button.dataset.key,anchor=boardColumnMenuTrigger,mode=name==='column-access-edit'?'edit':'view';closeBoardColumnContext();
+  if(cellColumn(state.board,key)?.data_type==='status'){if(mode==='edit')await openStatusPolicy(key,'status-edit-restrict',anchor);else await openStatusViewPolicy(key,'toggle',anchor);}
+  else await openGenericColumnAccess(key,mode,'toggle',anchor);
+  break;
+ }
+ case 'column-status-configure':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();openBoardStatusSettings(key,anchor);break;}
+ case 'column-status-required':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();await openStatusPolicy(key,'status-required',anchor);break;}
+ case 'column-status-notifications':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();await openStatusPolicy(key,'status-provider:catalog',anchor);break;}
+ case 'column-status-template':{const key=button.dataset.key;closeBoardColumnContext();await openStatusColumnOperation(key,'status-template-save');break;}
+ case 'column-summary-toggle':{const key=button.dataset.key;closeBoardColumnContext();toggleColumnSummary(key);break;}
  case 'board-column-essential-settings':{const key=button.dataset.key;const anchor=boardColumnMenuTrigger;
   closeBoardColumnContext();openEssentialColumnSettings(key,anchor);break;}
  case 'board-column-timeline-settings':{const key=button.dataset.key;const anchor=boardColumnMenuTrigger;
@@ -20666,6 +20713,355 @@ root.addEventListener('toggle',event=>{
   void mountSignedTimeTrackerMaps();
 },true);
 
+function positionDuplicateRight(key,id){
+ if(!validUuid(id))throw new ApiError('Column creation receipt could not be verified.',409);
+ const created='col:'+id;
+ if(persistBoardLayout(pref=>{const columns=pref.columns.filter(k=>k!==created),at=columns.indexOf(key);if(at<0)return pref;columns.splice(at+1,0,created);return {...pref,columns};}))render();
+ revealNewBoardColumn(created);
+}
+function summaryScope(){return [auth.userId,state.context?.workspace_id,state.boardId].join('|');}
+function summaryHidden(key){return hiddenColumnSummaries.get(summaryScope())?.has(key)===true;}
+function filterColumnSummaries(markup){return Object.fromEntries(Object.entries(markup||{}).filter(([k])=>!summaryHidden(k)));}
+function toggleColumnSummary(key){
+ const scope=summaryScope(),hidden=new Set(hiddenColumnSummaries.get(scope)||[]);
+ if(hidden.has(key))hidden.delete(key);else hidden.add(key);
+ hiddenColumnSummaries.set(scope,hidden);render();
+}
+function columnPolicyFor(key){
+ return key?.startsWith('col:')&&statusIndicators?.scope===statusIndicatorScope()?statusIndicators.flags.get(key.slice(4)):null;
+}
+function columnEditDenied(key){return columnPolicyFor(key)?.editing_allowed===false;}
+function isDedicatedColumn(key){return isColumnAccessTarget(cellColumn(state.board,key));}
+function openBoardStatusSettings(key,trigger){
+ const snapshot=inlineColumnSnapshot(),col=cellColumn(state.board,key);
+ if(!snapshot||!col?.id||col.data_type!=='status'||col.virtual||
+    !state.boardManage||!BOARD_STRUCTURE_ADMIN_ENABLED||
+    !canManuallyEditBoard(state.board?.board,true))return;
+ const sameScope=()=>auth.isSignedIn&&auth.userId===snapshot.userId&&
+  state.boardId===snapshot.boardId&&state.context?.user_id===snapshot.userId&&
+  state.context?.workspace_id===snapshot.workspaceId&&state.tab==='items'&&
+  state.boardManage===true&&canManuallyEditBoard(state.board?.board,true);
+ openStatusPicker(trigger,{column:col,value:null,canManage:true,initialEditing:true,
+  onApply:async(labels,defaultId)=>{
+   const fresh=await verifyInlineColumnBoard(snapshot),definition=cellColumn(fresh,key);
+   if(!sameScope()||definition?.id!==col.id||definition.data_type!=='status')
+    throw new ApiError('Status column changed. Refresh before saving.',409);
+   let result;
+   try{result=await db.rpc('wm_set_board_status_labels',{
+    p_column_id:col.id,p_labels:labels,p_default_label_id:defaultId
+   });}catch(error){
+    const code=Number(error?.status);
+    if(!Number.isInteger(code)||code>=500)
+     throw new ApiError('Status label save outcome is uncertain. Refresh before retrying.',409);
+    throw error;
+   }
+   if(!Array.isArray(result?.labels)||result.labels.length!==labels.length||
+      labels.some(label=>!result.labels.some(saved=>saved.id===label.id&&
+       saved.name===label.name&&saved.color===label.color&&saved.active===label.active&&
+       String(saved.description||'')===label.description)))
+    throw new ApiError('Status label save outcome is uncertain. Refresh before retrying.',409);
+   if(sameScope())await loadBoard(snapshot.boardId,'items');
+  }
+ });
+}
+// Header state is independently authorized and tied to the visible signed board revision.
+function statusIndicatorScope(){
+ const b=state.board?.board;
+ if(!auth.isSignedIn||state.workspaceTransitionPending||state.view!=='board'||state.tab!=='items'||state.loading||state.error||
+ !b||state.context?.user_id!==auth.userId||b.workspace_id!==state.context?.workspace_id||
+ !canManuallyEditBoard(b,true)||!(state.board.columns||[]).some(c=>isColumnAccessTarget(c)||c.data_type==='status'&&!c.system_key&&!c.required))return null;
+ return [auth.userId,state.context.workspace_id,b.id,b.updated_at,routeSerial].join('|');
+}
+function paintStatusIndicators(flags){
+ for(const btn of root.querySelectorAll('[data-action="inline-cell-start"][data-column-key^="col:"]')){
+  const locked=flags?.get(btn.dataset.columnKey.slice(4))?.editing_allowed===false;
+  if(locked&&!btn.disabled){btn.disabled=true;btn.dataset.columnPolicyDisabled='true';}
+  else if(!locked&&btn.dataset.columnPolicyDisabled==='true'){btn.disabled=false;delete btn.dataset.columnPolicyDisabled;}
+ }
+ for(const header of root.querySelectorAll('th[data-column-key^="col:"]')){
+  const key=header.dataset.columnKey,policy=flags?.get(key.slice(4)),mark=statusHeaderIndicators(policy,key,state.boardManage);
+  const previous=header.querySelector('.aps-status-header-marks'),fingerprint=policy?[policy.required,policy.editing_restricted,policy.view_restricted,state.boardManage].join('|'):'';
+  if(previous&&mark&&previous.dataset.statusFingerprint===fingerprint)continue;
+  previous?.remove();
+  if(!mark)continue;
+  const label=header.querySelector('.mb118-heading-content')||header.querySelector('.board-heading-label');
+  if(!label)continue;
+  const span=document.createElement('span');span.className='aps-status-header-marks';span.dataset.statusFingerprint=fingerprint;span.innerHTML=mark;
+  const info=label.querySelector('.mb118-column-info');
+  if(info)info.before(span);else label.append(span);
+ }
+}
+async function syncStatusIndicators(){
+ const scope=statusIndicatorScope();
+ if(!scope){statusIndicators=null;paintStatusIndicators(null);return null;}
+ if(statusIndicators?.scope===scope){paintStatusIndicators(statusIndicators.flags);return statusIndicators.flags;}
+ if(statusIndicatorsPending?.scope===scope)return statusIndicatorsPending.promise;
+ statusIndicators=null;paintStatusIndicators(null);
+ const detail=state.board;
+ const promise=readColumnAccessIndicators(db,detail).then(flags=>{
+  if(statusIndicatorScope()!==scope)return null;
+  statusIndicators={scope,flags};paintStatusIndicators(flags);return flags;
+ }).catch(()=>null).finally(()=>{if(statusIndicatorsPending?.scope===scope)statusIndicatorsPending=null;});
+ statusIndicatorsPending={scope,promise};return promise;
+}
+function closeStatusEditorPicker({restoreFocus=false,flush=false}={}){
+ const picker=statusEditorPicker;if(!picker)return;
+ statusEditorPicker=null;picker.abort.abort();try{picker.node.hidePopover();}catch{}picker.node.remove();
+ if(restoreFocus&&picker.anchor?.isConnected)picker.anchor.focus();
+ if(flush)flushVisibleBoardContent();
+}
+function statusColumnHeaderAnchor(key,previous,mode='edit'){
+ const group=previous?.closest('table')?.dataset.groupId;
+ const matches=[...root.querySelectorAll('th[data-column-key]')].filter(h=>h.dataset.columnKey===key);
+ const header=matches.find(h=>h.closest('table')?.dataset.groupId===group)||matches[0];
+ return header?.querySelector(mode==='view'?'.aps-status-view':'.aps-status-locked')||header?.querySelector('.board-column-more')||null;
+}
+async function openStatusEditorPicker(key,snapshot,detail,column,policy,trigger,mode='edit'){
+ const viewing=mode==='view',generic=column.type!=='status',allowed=(viewing||generic)?(policy.allowed_user_ids??[]):policy.edit_allowed_user_ids;
+ if(allowed===null)return;
+ const teamSnapshot=await new StatusTeamsClient(db).snapshot({workspaceId:snapshot.workspaceId,actorId:snapshot.userId}).catch(()=>null);
+ const current=()=>boardHistoryAuthorized(snapshot)&&state.boardManage&&state.tab==='items'&&!state.workspaceTransitionPending&&
+ state.board?.board?.updated_at===snapshot.boardRevision;
+ if(!current())return;
+ const choices=statusEditorChoices(detail.members,teamSnapshot,mode),anchor=statusColumnHeaderAnchor(key,trigger,mode);
+ if(!anchor)return;
+ closeStatusEditorPicker();
+ const node=document.createElement('section'),abort=new AbortController(),signal=abort.signal;
+ node.className='aps-status-editor-picker';node.setAttribute('role','dialog');node.setAttribute('aria-label','Choose who can '+mode+' this column');
+ node.innerHTML=editorPickerMarkup(choices,allowed,mode);
+ document.body.append(node);
+ const picker={node,abort,anchor,current};statusEditorPicker=picker;
+ try{node.setAttribute('popover','manual');node.showPopover();}catch{node.removeAttribute('popover');}
+ const position=()=>{
+  if(!anchor.isConnected){closeStatusEditorPicker();return;}
+  const r=anchor.getBoundingClientRect(),w=node.offsetWidth,h=node.offsetHeight;
+  node.style.left=Math.max(8,Math.min(r.left+r.width/2-w/2,innerWidth-w-8))+'px';
+  node.style.top=Math.max(8,Math.min(r.bottom+8,innerHeight-h-8))+'px';
+ };
+ position();
+ const boxes=[...node.querySelectorAll('[data-status-editor]:not(:disabled)')],search=node.querySelector('[data-status-editor-search]'),save=node.querySelector('[data-status-picker-save]');
+ const count=()=>{node.querySelector('[data-status-selection-count]').textContent=boxes.filter(b=>b.checked).length+' additional '+(viewing?'viewer(s)':'editor(s)');};
+ count();
+ search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();let found=0;for(const row of node.querySelectorAll('[data-status-choice]')){row.hidden=!row.dataset.search.includes(q);if(!row.hidden)found++;}node.querySelector('[data-status-no-results]').hidden=found>0;},{signal});
+ node.addEventListener('change',count,{signal});
+ node.addEventListener('click',event=>{
+  const btn=event.target.closest('button');if(!btn)return;
+  if(btn.hasAttribute('data-status-picker-close'))closeStatusEditorPicker({restoreFocus:true,flush:true});
+  if(btn.dataset.statusTeam){const team=choices.teams.find(t=>t.id===btn.dataset.statusTeam);for(const box of boxes)if(team?.ids.includes(box.value))box.checked=true;count();}
+ },{signal});
+ save.addEventListener('click',async()=>{
+  if(save.disabled)return;
+  if(!current()){closeStatusEditorPicker({flush:true});toast('Board access changed. Reopen the column menu.',true);return;}
+  save.disabled=true;const controls=[...node.querySelectorAll('input,button')].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
+  const error=node.querySelector('.aps-status-picker-error');error.hidden=true;
+  try{
+   const fresh=await verifyInlineColumnBoard(snapshot),target=resolveInlineColumn(fresh,key,{canManage:true});
+   if(!current()||target.id!==column.id)throw new ApiError('Board changed. Reopen the editor.',409);
+   const ownerIds=choices.people.filter(p=>p.role==='owner').map(p=>p.id);
+   const selected=[...new Set([...allowed.filter(id=>ownerIds.includes(id)),...boxes.filter(b=>b.checked).map(b=>b.value)])];
+   if(generic)await saveColumnAccessPolicy(db,fresh,target,policy,selected,mode);
+   else if(viewing)await saveStatusViewPolicy(db,fresh,target,policy,selected);
+   else {const next={...policyConfig(policy),edit_allowed_user_ids:selected};await saveStatusPolicy(db,fresh,target,policy,next);}
+   closeStatusEditorPicker();
+   if(boardHistoryAuthorized(snapshot)){await loadBoard(snapshot.boardId,'items');flushVisibleBoardContent({afterLocalSave:true});toast(viewing?'Column view access saved.':'Column editing access saved.');}
+  }catch(err){
+   if(statusEditorPicker!==picker)return;
+   error.textContent=errorMessage(err);error.hidden=false;
+   controls.forEach(el=>el.disabled=false);
+   save.disabled=err?.schemaOutcomeUncertain===true||Number(err?.status)===409||!current();
+  }
+ },{signal});
+ document.addEventListener('pointerdown',event=>{if(!save.disabled&&!node.contains(event.target)&&!anchor.contains(event.target))closeStatusEditorPicker({flush:true});},{capture:true,signal});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&statusEditorPicker===picker){event.preventDefault();event.stopPropagation();closeStatusEditorPicker({restoreFocus:true,flush:true});}},{capture:true,signal});
+ window.addEventListener('resize',position,{signal});window.addEventListener('scroll',position,{capture:true,signal});
+ search.focus({preventScroll:true});
+}
+function showStatusViewInfo(anchor){
+ closeStatusEditorPicker();
+ const node=document.createElement('section'),abort=new AbortController();
+ node.className='aps-status-editor-picker aps-status-view-info';node.setAttribute('role','dialog');node.setAttribute('aria-label','Hidden Column');
+ node.innerHTML='<header><h3>Hidden Column</h3><button type="button" aria-label="Close">×</button></header><p>This column is hidden for some users.</p>'+(state.boardManage?'<footer><button type="button" data-status-view-manage>Manage viewers</button></footer>':'');
+ document.body.append(node);statusEditorPicker={node,abort,anchor,current:()=>anchor.isConnected};
+ try{node.setAttribute('popover','manual');node.showPopover();}catch{node.removeAttribute('popover');}
+ const r=anchor.getBoundingClientRect();node.style.left=Math.max(8,Math.min(r.left+r.width/2-node.offsetWidth/2,innerWidth-node.offsetWidth-8))+'px';
+ node.style.top=Math.max(8,Math.min(r.bottom+8,innerHeight-node.offsetHeight-8))+'px';
+ const close=()=>closeStatusEditorPicker({restoreFocus:true,flush:true});
+ node.querySelector('button').addEventListener('click',close,{signal:abort.signal});
+ node.querySelector('[data-status-view-manage]')?.addEventListener('click',()=>{closeStatusEditorPicker();void openStatusViewPolicy(anchor.dataset.key,'choose',anchor).catch(notice);},{signal:abort.signal});
+ document.addEventListener('pointerdown',e=>{if(!node.contains(e.target)&&!anchor.contains(e.target))close();},{capture:true,signal:abort.signal});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}},{signal:abort.signal});
+}
+async function openStatusViewPolicy(key,action,trigger){
+ if(cellColumn(state.board,key)?.data_type!=='status')return openGenericColumnAccess(key,'view',action,trigger);
+ const snapshot=inlineColumnSnapshot();
+ if(!snapshot||!state.boardManage||statusPolicySaving)return;
+ const detail=await verifyInlineColumnBoard(snapshot),column=resolveInlineColumn(detail,key,{canManage:true});
+ if(!boardHistoryAuthorized(snapshot)||column.type!=='status')return;
+ const policy=await readStatusViewPolicy(db,detail,column);
+ if(!boardHistoryAuthorized(snapshot))return;
+ if(action==='toggle'&&policy.restricted){
+  openModal('Remove view restriction?', '<p>All users who can view this board will be able to see this Status column and its values.</p>', async()=>{
+   const fresh=await verifyInlineColumnBoard(snapshot),target=resolveInlineColumn(fresh,key,{canManage:true});
+   if(!boardHistoryAuthorized(snapshot)||target.id!==column.id)throw new ApiError('Board changed. Refresh before saving.',409);
+   await saveStatusViewPolicy(db,fresh,target,policy,null);
+   if(boardHistoryAuthorized(snapshot)){await loadBoard(snapshot.boardId,'items');flushVisibleBoardContent({afterLocalSave:true});}
+  },{submitLabel:'Remove restriction',disableOnConflict:true,recoveryAction:()=>loadBoard(snapshot.boardId,'items')});
+  return;
+ }
+ await openStatusEditorPicker(key,snapshot,detail,column,policy,trigger,'view');
+}
+async function openStatusPolicy(key,action,trigger){
+ const snapshot=inlineColumnSnapshot();
+ const provider=action.startsWith('status-provider:')?action.slice('status-provider:'.length):null;
+ if(!snapshot||!state.boardManage||statusPolicySaving||(!Object.hasOwn(STATUS_POLICY_ACTIONS,action)&&action!=='status-edit-choose'&&provider!=='catalog'&&!Object.hasOwn(STATUS_PROVIDERS,provider)))return;
+ const detail=await verifyInlineColumnBoard(snapshot),column=resolveInlineColumn(detail,key,{canManage:true});
+ const raw=cellColumn(detail,key);
+ if(!boardHistoryAuthorized(snapshot)||column.type!=='status'||raw?.required||raw?.virtual)return;
+ const policy=await readStatusPolicy(db,detail,column);
+ if(!boardHistoryAuthorized(snapshot))return;
+ if(provider){
+  const showProvider=kind=>{
+   if(!boardHistoryAuthorized(snapshot)||!state.boardManage||state.workspaceTransitionPending)return;
+   const catalog=kind==='catalog';
+   if(!catalog&&!Object.hasOwn(STATUS_PROVIDERS,kind))return;
+   const title=catalog?'Notification integrations':'Status notifications · '+STATUS_PROVIDERS[kind].name;
+   openModal(title,providerSetupMarkup(kind),async()=>{},
+    {submitLabel:catalog?'Connect provider':'Connect',submitDisabled:true,successMessage:'',returnFocus:()=>statusColumnHeaderAnchor(key,trigger)});
+   const view=modal;view?.addEventListener('click',event=>{const target=event.target.closest('[data-status-provider-screen]');if(target&&modal===view)showProvider(target.dataset.statusProviderScreen);});
+  };
+  showProvider(provider);return;
+ }
+ if(action==='status-edit-choose'){await openStatusEditorPicker(key,snapshot,detail,column,policy,trigger);return;}
+ const saveAndRefresh=async(config,fillBlanks=false)=>{
+  const fresh=await verifyInlineColumnBoard(snapshot),target=resolveInlineColumn(fresh,key,{canManage:true});
+  if(!boardHistoryAuthorized(snapshot)||target.id!==column.id||target.type!=='status')throw new ApiError('Status column changed. Refresh first.',409);
+  const receipt=await saveStatusPolicy(db,fresh,target,policy,config,{fillBlanks});
+  if(boardHistoryAuthorized(snapshot)){
+   await loadBoard(snapshot.boardId,'items');flushVisibleBoardContent({afterLocalSave:true});
+   if(receipt.filled_rows)toast(receipt.filled_rows+' blank Status cells filled.');
+  }
+  return receipt;
+ };
+ if(action==='status-required'||action==='status-edit-restrict'){
+  const next=policyConfig(policy),enable=action==='status-required'?!policy.required:policy.edit_allowed_user_ids===null;
+  if(action==='status-required')next.required=enable;
+  else next.edit_allowed_user_ids=enable?[]:null;
+  statusPolicySaving=true;
+  try{
+   await saveAndRefresh(next);
+   if(boardHistoryAuthorized(snapshot)){
+    await syncStatusIndicators();
+    if(action==='status-edit-restrict'&&enable)await openStatusPolicyAfterLock(key,trigger);
+    else toast(action==='status-required'?(enable?'Column is now required.':'Requirement removed.'):'Editing restriction removed.');
+   }
+  }catch(err){
+   if(action==='status-required'&&enable&&err?.code==='22023'&&/Blank Status cells exist/i.test(err.message)){
+    openModal('Require '+column.name+'?','<p>Some active items have blank Status values. To make this column required, fill those cells with its configured default. No notification will be sent for this initial fill.</p>',async()=>{await saveAndRefresh(next,true);},
+     {submitLabel:'Fill blanks and require',disableOnConflict:true,recoveryAction:()=>loadBoard(snapshot.boardId,'items')});
+   }else throw err;
+  }finally{statusPolicySaving=false;}
+  return;
+ }
+ openModal(STATUS_POLICY_ACTIONS[action]+' · '+column.name,statusPolicyFields(action,column,detail.members,policy),async fd=>{
+  const {config,fillBlanks}=statusPolicyFormValue(action,policy,fd);
+  await saveAndRefresh(config,fillBlanks);
+ },{disableOnConflict:true,recoveryAction:()=>loadBoard(snapshot.boardId,'items'),returnFocus:()=>trigger?.isConnected?trigger:null});
+}
+async function openStatusPolicyAfterLock(key,trigger){
+ const snapshot=inlineColumnSnapshot();
+ if(!snapshot||!boardHistoryAuthorized(snapshot)||!state.boardManage)return;
+ const detail=await verifyInlineColumnBoard(snapshot),column=resolveInlineColumn(detail,key,{canManage:true});
+ const policy=await readStatusPolicy(db,detail,column);
+ if(boardHistoryAuthorized(snapshot))await openStatusEditorPicker(key,snapshot,detail,column,policy,trigger);
+}
+async function openGenericColumnAccess(key,mode,action,trigger){
+ const snapshot=inlineColumnSnapshot();
+ if(!snapshot||!state.boardManage||statusPolicySaving)return;
+ const detail=await verifyInlineColumnBoard(snapshot),column=resolveInlineColumn(detail,key,{canManage:true});
+ if(!boardHistoryAuthorized(snapshot)||column.type==='status'||!isColumnAccessTarget(cellColumn(detail,key)))return;
+ const policy=await readColumnAccessPolicy(db,detail,column,mode);
+ if(!boardHistoryAuthorized(snapshot))return;
+ if(action==='toggle'&&policy.restricted){
+  openModal('Remove '+mode+' restriction?', '<p>All users with board '+mode+' permission will have access to this column.</p>',async()=>{
+   const fresh=await verifyInlineColumnBoard(snapshot),target=resolveInlineColumn(fresh,key,{canManage:true});
+   if(!boardHistoryAuthorized(snapshot)||target.id!==column.id)throw new ApiError('Board changed. Refresh before saving.',409);
+   await saveColumnAccessPolicy(db,fresh,target,policy,null,mode);
+   if(boardHistoryAuthorized(snapshot)){await loadBoard(snapshot.boardId,'items');flushVisibleBoardContent({afterLocalSave:true});}
+  },{submitLabel:'Remove restriction',disableOnConflict:true,recoveryAction:()=>loadBoard(snapshot.boardId,'items')});
+  return;
+ }
+ await openStatusEditorPicker(key,snapshot,detail,column,policy,trigger,mode);
+}
+async function openGenericColumnDuplicate(key,withValues){
+ const snapshot=inlineColumnSnapshot();
+ if(!snapshot||!state.boardManage||!canManuallyEditBoard(state.board?.board,true))return;
+ const detail=await verifyInlineColumnBoard(snapshot),column=resolveInlineColumn(detail,key,{canManage:true});
+ if(!boardHistoryAuthorized(snapshot)||column.type==='status'||!isColumnAccessTarget(cellColumn(detail,key)))return;
+ openModal('Duplicate '+column.name+' column?', '<p class="aps-column-confirm-message">'+e(withValues?'Copy the column configuration and all stored cell values into a new column.':'Copy the column configuration into a new empty column.')+'</p>',async()=>{
+  const fresh=await verifyInlineColumnBoard(snapshot),target=resolveInlineColumn(fresh,key,{canManage:true});
+  if(!boardHistoryAuthorized(snapshot)||target.id!==column.id||target.type!==column.type||target.name!==column.name)throw new ApiError('Column changed. Refresh and review.',409);
+  const receipt=await duplicateColumn(db,fresh,target,withValues);
+  if(!boardHistoryAuthorized(snapshot))return;
+  await loadBoard(snapshot.boardId,'items');
+  if(boardHistoryAuthorized(snapshot)){
+   try{positionDuplicateRight(key,receipt.column_id);}
+   catch{toast('Column created, but positioning it to the right was not confirmed. Refresh and reorder manually.',true);}
+  }
+ },{submitLabel:'Duplicate',successMessage:'Column created.',disableOnConflict:true,recoveryAction:()=>loadBoard(snapshot.boardId,'items')});
+}
+async function openStatusColumnOperation(key,action){
+ const snapshot=inlineColumnSnapshot();
+ if(!snapshot||!state.boardManage||!canManuallyEditBoard(state.board?.board,true))return;
+ const detail=await verifyInlineColumnBoard(snapshot);
+ const column=resolveInlineColumn(detail,key,{canManage:true}),definition=cellColumn(detail,key);
+ if(!boardHistoryAuthorized(snapshot)||column.type!=='status'||definition?.required||definition?.virtual)return;
+ const conversion=action.startsWith('status-convert:')?action.slice('status-convert:'.length):null;
+ if(conversion&&!STATUS_CONVERSION_TYPES.includes(conversion))return;
+ const duplicateValues=action==='status-duplicate-values',duplicateOnly=action==='status-duplicate-only';
+ const saveTemplate=action==='status-template-save',createTemplate=action==='status-template-create';
+ if(!conversion&&!duplicateValues&&!duplicateOnly&&!saveTemplate&&!createTemplate)return;
+ const template=createTemplate?await readStatusTemplate(db,snapshot.workspaceId):null;
+ if(!boardHistoryAuthorized(snapshot))return;
+ if(createTemplate&&!template)throw new ApiError('No saved Status template in this workspace. Save a Status column as a template first.',400);
+ const targetLabel=conversion?BOARD_STANDARD_COLUMN_CATALOG.find(c=>c.type===conversion)?.label:'';
+ const title=conversion?'Change '+column.name+' to '+targetLabel+'?':
+  saveTemplate?'Save '+column.name+' as a template?':
+  createTemplate?'Create a Status column from template?':'Duplicate '+column.name+' column?';
+ const message=conversion?(conversion==='dropdown'?
+  'Status labels become Dropdown options with the same names, colors and IDs. Existing cell selections and validation are preserved. Active Status-specific rules must be removed first.':
+  'Status values become their label names. Existing validation is preserved. Original Status metadata and values are retained in a private conversion snapshot. Active Status-specific rules must be removed first.'):
+  duplicateValues?'Copy the Status configuration and all stored cell values into a new column. Status-specific restrictions and notification settings are not copied.':
+  duplicateOnly?'Copy the Status configuration into a new empty column. Status-specific restrictions and notification settings are not copied.':
+  saveTemplate?'Save just the label configuration to your signed account and workspace. This replaces your previously saved Status template and is available across devices.':
+  'Create an empty column using your saved Status label configuration.';
+ openModal(title,'<p class="aps-column-confirm-message">'+e(message)+'</p>',async()=>{
+  const fresh=await verifyInlineColumnBoard(snapshot);
+  const target=resolveInlineColumn(fresh,key,{canManage:true}),raw=cellColumn(fresh,key);
+  if(!boardHistoryAuthorized(snapshot)||target.id!==column.id||target.type!=='status'||target.name!==column.name||raw?.required||raw?.virtual)
+   throw new ApiError('Status column changed. Refresh and review.',409);
+  if(saveTemplate){await saveStatusTemplate(db,fresh,target,snapshot.workspaceId);return;}
+  let receipt;
+  if(conversion)receipt=await runStatusColumnOperation(db,fresh,target,'convert',conversion);
+  else if(duplicateValues||duplicateOnly)receipt=await runStatusColumnOperation(db,fresh,target,duplicateValues?'duplicate-values':'duplicate-only');
+  else{
+   const latest=await readStatusTemplate(db,snapshot.workspaceId);
+   if(!boardHistoryAuthorized(snapshot)||!latest||latest.revision!==template.revision||latest.updated_at!==template.updated_at||
+    latest.name!==template.name||JSON.stringify(latest.config)!==JSON.stringify(template.config))
+    throw new ApiError('Saved Status template changed. Reopen the menu and review.',409);
+   receipt=await boardStructureClient.mutate(fresh,{action:'create',name:uniqueStatusCopyName(fresh.columns,latest.name),
+    type:'status',config:statusTemplateConfig(latest.config),visible:true},{verifiedManagerPreflight:true});
+  }
+  if(!boardHistoryAuthorized(snapshot))return;
+  await loadBoard(snapshot.boardId,'items');
+  if(!conversion&&boardHistoryAuthorized(snapshot)){
+   try{positionDuplicateRight(key,receipt.column_id);}
+   catch{toast('Column created, but positioning it to the right was not confirmed. Refresh and reorder manually.',true);}
+  }
+ },{submitLabel:conversion?'Change type':saveTemplate?'Save template':createTemplate?'Create':'Duplicate',
+  successMessage:conversion?'Column type changed.':saveTemplate?'Status template saved to your workspace.':'Column created.',
+  disableOnConflict:true,recoveryAction:()=>loadBoard(snapshot.boardId,'items')});
+}
+
 let boardColumnMenuNode=null,boardColumnMenuTrigger=null,boardColumnMenuCleanup=null;
 function closeBoardColumnContext({restoreFocus=false}={}){
  boardColumnMenuCleanup?.();boardColumnMenuCleanup=null;
@@ -20679,13 +21075,14 @@ function closeBoardColumnContext({restoreFocus=false}={}){
  }
 }
 function openBoardColumnContext(trigger){
+ const indicatorRead=syncStatusIndicators();
  const layout=activeBoardLayout(),key=trigger?.dataset.columnKey;
  if(!layout?.columns.includes(key)||!trigger.closest('th[data-column-key]'))return;
  if(boardColumnMenuTrigger===trigger&&boardColumnMenuNode?.isConnected){
   closeBoardColumnContext({restoreFocus:true});return;
  }
  closeBoardColumnContext();
- const name=trigger.closest('th')?.querySelector('.board-heading-label')?.textContent?.trim()||key;
+ const name=cellColumn(state.board,key)?.name||trigger.closest('th')?.querySelector('.board-heading-label')?.textContent?.trim()||key;
  const customId=key.startsWith('col:')?key.slice(4):null;
  const editableCustom=state.boardManage&&customId&&
   describeBoardColumns(state.board).some(c=>c.id===customId&&c.deletable);
@@ -20694,6 +21091,12 @@ function openBoardColumnContext(trigger){
  const manageable=state.boardManage&&(key==='record'||editableCustom)&&!isItemId(generated);
  const writable=state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,state.edit);
  const teamDesign=usesTeamBoardDesign(state.board?.board,state.tab);
+ const dedicated=!!(teamDesign&&editableCustom&&isColumnAccessTarget(generated));
+ const status=dedicated&&generated.data_type==='status';
+ const flags=columnPolicyFor(key);
+ const signed=!!(dedicated&&flags&&statusIndicators?.flags?.columnAccessVersion===1);
+ const accessReady=signed&&flags.access_supported===true;
+ const duplicateReady=signed&&flags.duplicate_supported===true;
  const essentialSettings={number:'Customize Numbers column',people:'Customize People column',
   date:'Customize Date column',dropdown:'Customize Dropdown column'};
  // Revision 145: the reference column menu: Settings, Duplicate, Add column to
@@ -20701,10 +21104,14 @@ function openBoardColumnContext(trigger){
  const settings=[
   ...(editableCustom&&essentialSettings[generated?.data_type]?[['board-column-essential-settings',essentialSettings[generated.data_type]]]:[]),
   ...(editableCustom&&generated?.data_type==='timeline'?[['board-column-timeline-settings','Customize Timeline column']]:[]),
-  ...(manageable&&key!=='record'?[['board-column-manage',generated?.data_type==='status'?'Edit labels and column':'Column settings']]:[]),
-  ...(editableCustom&&teamDesign?[['team-column-description','Edit column description']]:[]),
+  ...(status?[['column-status-configure','Customize Status column','align-left']]:manageable&&key!=='record'?[['board-column-manage','Column settings','settings']]:[]),
+  ...(editableCustom&&teamDesign?[['team-column-description','Add column description','align-left']]:[]),
+  ...(status?[['column-status-notifications','Set status notifications','bell',!signed,'Signed Status settings required'],['column-status-required',flags?.required?'Remove requirement':'Set column as required',flags?.required?'ban':'asterisk',!signed]]:[]),
+  ...(dedicated?[['column-access-edit',flags?.editing_restricted?'Remove restriction':'Restrict column editing',flags?.editing_restricted?'lock-open':'lock',status?!signed:!accessReady,'Signed eligible column backend required'],['column-access-view',flags?.view_restricted?'Remove view restriction':'Restrict column view',flags?.view_restricted?'eye':'eye-off',!accessReady,'View restrictions require an eligible board and signed backend']]:[]),
+  ...(teamDesign&&key.startsWith('col:')&&!isItemId(generated)?[['column-summary-toggle',summaryHidden(key)?'Show column summary':'Hide column summary','eye-off']]:[]),
+  ...(status?[['column-status-template','Save column as a template','star',!signed]]:[]),
   ...(idSettings?[['team-item-id-settings','Generated Item ID settings']]:[]),
-  ...(editableCustom?[['board-column-validation','Validation rules']]:[]),
+  ...(!teamDesign&&editableCustom?[['board-column-validation','Validation rules']]:[]),
   ['board-column-set-width','Set width'],['board-column-reset-width','Reset width']];
  const types=[...BOARD_PICKER_ESSENTIALS,...BOARD_PICKER_SUPER_USEFUL]
   .map(type=>BOARD_STANDARD_COLUMN_CATALOG.find(entry=>entry.type===type)).filter(Boolean)
@@ -20714,8 +21121,10 @@ function openBoardColumnContext(trigger){
  node.setAttribute('role','menu');node.setAttribute('aria-label','Column options: '+name);
  node.innerHTML=renderColumnMenu({key,name,type:generated?.data_type||'',types,settings,
   storedValues:customId?columnStoredValueCount(state.board,customId):0,
+  duplicateBlocked:dedicated&&!duplicateReady,duplicateTip:flags?.editing_restricted||flags?.view_restricted?'Remove column restrictions before duplicating.':'Signed column duplication is unavailable until the backend confirms eligibility.',
+  statusConversion:status?STATUS_CONVERSION_TYPES:null,
   can:{duplicate:writable&&editableCustom&&!isItemId(generated),addRight:writable,
-   changeType:writable&&editableCustom&&!isItemId(generated),
+   changeType:writable&&editableCustom&&!isItemId(generated)&&(!status||signed),
    rename:manageable,hide:!BOARD_REQUIRED_COLUMNS.includes(key),sort:teamDesign&&key!=='actions',
    filter:teamDesign&&key!=='actions'&&!!root.querySelector('details.mb90-filter'),
    collapse:teamDesign&&key!=='record'&&key!=='actions',collapsed:collapsedColumnWidth(key)!==null,
@@ -20731,6 +21140,7 @@ function openBoardColumnContext(trigger){
  });
  const stopSubmenus=installColumnSubmenus(node);
  boardColumnMenuCleanup=()=>{stopSubmenus();stopMenu?.();};
+ if(dedicated&&!flags)void indicatorRead.then(result=>{if(result&&boardColumnMenuNode===node&&trigger.isConnected){closeBoardColumnContext();openBoardColumnContext(trigger);}});
  node.querySelector('[role="menuitem"]')?.focus();
 }
 let boardDrag=null,boardResize=null,boardTouch=null,boardSuppressedClick=false;

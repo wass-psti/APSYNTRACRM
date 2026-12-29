@@ -56,7 +56,7 @@ const tile = type => {
  * @param {number} [o.storedValues] stored cell count, for Change column type
  */
 /** Revision 148 adds Filter, Collapse/Expand and Group by, in the reference order. */
-export function renderColumnMenu({key, name, type = '', types = [], can = {}, settings = [], storedValues = 0}) {
+export function renderColumnMenu({key, name, type = '', types = [], can = {}, settings = [], storedValues = 0, duplicateBlocked=false, duplicateTip='', statusConversion=null}) {
   const k = esc(key);
   const leaf = (action, label, glyph, extra = '') =>
     '<button type="button" role="menuitem" data-action="' + action + '" data-key="' + k + '"' + extra + '>' +
@@ -75,7 +75,7 @@ export function renderColumnMenu({key, name, type = '', types = [], can = {}, se
     '<section class="mb145-column-submenu" data-mb145-panel="' + id + '" role="menu" aria-label="' + esc(title) +
     '" hidden>' + body + '</section>';
 
-  const changeBlocked = storedValues > 0;
+  const changeBlocked = storedValues > 0&&!statusConversion;
   const changeTip = changeBlocked
     ? 'Clear this column\u2019s ' + storedValues + ' stored value' + (storedValues === 1 ? '' : 's') +
       ' to change its type'
@@ -104,9 +104,9 @@ export function renderColumnMenu({key, name, type = '', types = [], can = {}, se
 
   const panels = [];
   if (settings.length) {
-    panels.push(panel('settings', 'Settings for ' + name, settings.map(([action, label]) =>
+    panels.push(panel('settings', 'Settings for ' + name, settings.map(([action, label, glyph, disabled=false, tip='']) =>
       '<button type="button" role="menuitem" class="mb145-sub-option" data-action="' + action + '" data-key="' + k +
-      '"><span>' + esc(label) + '</span></button>').join('')));
+      '"'+(disabled?' disabled aria-disabled="true"':'')+(tip&&disabled?' title="'+esc(tip)+'"':'')+'>'+svg(glyph||'settings')+'<span>' + esc(label) + '</span></button>').join('')));
   }
   if (can.sort) {
     panels.push(panel('sort', 'Sort by ' + name,
@@ -118,9 +118,9 @@ export function renderColumnMenu({key, name, type = '', types = [], can = {}, se
   if (can.duplicate) {
     panels.push(panel('duplicate', 'Duplicate ' + name,
       '<button type="button" role="menuitem" class="mb145-sub-option" data-action="board-column-duplicate" ' +
-        'data-key="' + k + '" data-mode="column"><span>Column only</span></button>' +
+        'data-key="' + k + '" data-mode="column"'+(duplicateBlocked?' disabled aria-disabled="true" title="'+esc(duplicateTip)+'"':'')+'><span>Column only</span></button>' +
       '<button type="button" role="menuitem" class="mb145-sub-option" data-action="board-column-duplicate" ' +
-        'data-key="' + k + '" data-mode="values"><span>Column and cell values</span></button>'));
+        'data-key="' + k + '" data-mode="values"'+(duplicateBlocked?' disabled aria-disabled="true" title="'+esc(duplicateTip)+'"':'')+'><span>Column and cell values</span></button>'));
   }
   if (can.addRight && types.length) {
     panels.push(panel('add-right', 'Add a column to the right of ' + name,
@@ -130,7 +130,7 @@ export function renderColumnMenu({key, name, type = '', types = [], can = {}, se
     panels.push(panel('change-type', 'Change ' + name + ' column type',
       '<p class="mb145-sub-title">Change ' + esc(name) + ' column to</p>' +
       (changeBlocked ? '<p class="mb145-sub-note">' + esc(changeTip) + '.</p>' : '') +
-      types.map(entry => typeOption('board-column-change-type', entry, entry.type === type,
+      types.filter(entry=>!statusConversion||statusConversion.includes(entry.type)).map(entry => typeOption('board-column-change-type', entry, entry.type === type,
         changeBlocked || entry.type === type, entry.type === type ? 'Current type' : changeTip)).join('')));
   }
   return rows.join('') + panels.join('');
