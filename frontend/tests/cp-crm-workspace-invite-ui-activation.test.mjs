@@ -40,7 +40,9 @@ test('all invite launch points use a live list gate before provider submission, 
  const app=readFileSync('frontend/app.js','utf8');
  const ui=readFileSync('frontend/workspace-ui.js','utf8');
  assert.equal((app.match(/checkInvitationAvailability:checkWorkspaceInvitationAvailability/g)||[]).length,3);
- assert.match(ui,/checkInvitationAvailability:options\.checkInvitationAvailability/);
+ // CP-WS-MGMT-01: the Monday dropdown has no invite entry; the dialog opens from
+ // the app's own launch points, which pass the same live gate.
+ assert.match(ui,/typeof options\.checkInvitationAvailability==='function'/);
  assert.match(ui,/const readiness=await options\.checkInvitationAvailability\(row\.id\)/);
  assert.match(app,/workspaceInvitationLiveManager\.readiness\(workspaceId\)/);
  assert.ok(ui.indexOf('const readiness=await options.checkInvitationAvailability(row.id)') <

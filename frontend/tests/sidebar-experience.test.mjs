@@ -31,7 +31,7 @@ test('signed sidebar preserves the required route vocabulary and active semantic
  assert.match(sidebar,/renderContentSection\(\{/);
 });
 test('workspace and recent board lists use existing authorized state only',()=>{
- assert.match(sidebar,/renderWorkspaceSwitcher\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\}\)/);
+ assert.match(sidebar,/renderWorkspaceSwitcher\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\},\{directory:currentWorkspaceDirectory\(\)\}\)/);
  assert.match(sidebar,/const contentBoards=\(\)=>state\.boards\.filter\(board=>!isStandaloneApplicationBoard\(board\)\);/);
  assert.match(sidebar,/const active=selectedNav==='recent:'\+board\.id/);
 

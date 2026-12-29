@@ -71,10 +71,13 @@ test('account menu offers profile, workspace, theme and Log Out with escaped ide
  assert.match(accountMenuMarkup({name:'A',teams:true,theme:'light'}),/href="#\/user-role-management"/);
 });
 
-test('shell: no workspace creation, no top-bar invite or sign-out, avatar opens the account menu',()=>{
+test('shell: admin-only workspace creation, no top-bar invite or sign-out, avatar opens the account menu',()=>{
  const app=read('../app.js'),ws=read('../workspace-ui.js'),monday=read('../monday-inspired-ui.js');
+ // CP-WS-MGMT-01 (2026-12-29): "Add workspace" returns for System Admins and
+ // Admins only, from the server-computed directory flag.
  assert.doesNotMatch(ws,/data-ws01-action="create"/);
- assert.doesNotMatch(ws,/Add workspace/);
+ assert.match(ws,/directory\.canCreate===true&&directory\.workspaceId===row\?\.id\?/);
+ assert.match(ws,/session\.directory\.canCreate===true&&typeof session\.options\.lifecycle\?\.create==='function'/);
  assert.doesNotMatch(monday,/add\.dataset\.action\s*=\s*'new-board'/);
  assert.match(app,/class="avatar top-avatar"[^>]*aria-haspopup="menu"[^>]*data-account-menu-trigger/);
  assert.match(app,/data-app-order-scope=/);

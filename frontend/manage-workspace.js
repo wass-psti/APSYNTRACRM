@@ -280,7 +280,8 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
     '<div class="aps-ws-cover" aria-hidden="true"></div>' +
     '<header class="aps-ws-header">' +
       '<span class="aps-ws-logo" aria-hidden="true">' + esc(initial) + '</span>' +
-      '<div class="aps-ws-titles"><h1 id="aps-ws-title">' + esc(workspaceName || 'Workspace') + '</h1>' +
+      '<div class="aps-ws-titles"><div class="aps-ws-title-row"><h1 id="aps-ws-title">' + esc(workspaceName || 'Workspace') + '</h1>' +
+        '<button type="button" class="aps-ws-title-menu" data-action="ws-m-more" aria-haspopup="menu" aria-expanded="false" aria-label="Workspace actions" title="Workspace actions">' + icon('chevron-down', 20) + '</button></div>' +
         '<p>' + (people === null ? 'Loading workspace…' : list.length + ' members · ' +
           assets.filter((r) => r.kind === 'app').length + ' apps · ' + assets.filter((r) => r.kind === 'board').length + ' boards') + '</p></div>' +
       '<div class="aps-ws-actions">' +

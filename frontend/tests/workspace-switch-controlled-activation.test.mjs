@@ -17,7 +17,8 @@ test('staged frontend selects only by signed CAS with authoritative context rere
  assert.match(lifecycle,/after\.workspaceId!==targetWorkspaceId/);
  assert.match(ui,/requestSignedWorkspaceSwitch\(/);
  assert.match(ui,/row\.verifiedScope==='SIGNED_MEMBER_RPC'/);
- assert.match(ui,/typeof options\.onWorkspaceSwitched==='function'/);
+ assert.match(ui,/typeof options\.onWorkspaceSwitched!=='function'/);
+ assert.match(lifecycle,/this\.api\.rpc\('wm_ws_mgmt_enter'/);
  assert.match(app,/onWorkspaceSwitched:async\(receipt,targetWorkspace\)=>\{/);
  assert.match(app,/writeWorkspacePreference\(actor,receipt\.workspaceId\)/);
  assert.match(app,/await refreshWorkspace\(\)/);

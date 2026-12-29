@@ -73,6 +73,7 @@ export const STYLE_SOURCES=Object.freeze([
  "frontend/sidebar-content-tree.css",
  "frontend/manage-workspace.css",
  "frontend/app-page-tabs.css",
+ "frontend/workspace-monday.css",
  "frontend/login-minimal.css",
  "frontend/board-invite.css",
  "frontend/enterprise-ui-refinement.css",

@@ -147,6 +147,8 @@ function navigateSections(event) {
 export function mountSidebarTools(host) {
   if (!host) return () => {};
   let keyword = '';
+  // CP-WS-MGMT-01: Monday's sidebar search opens from the Workspace header icon.
+  let searchOpen = false;
   const foldedScopes = new Set();
   function updateDisclosure(sidebar) {
     const title = sidebar.querySelector('[data-app-heading]');
@@ -315,6 +317,24 @@ export function mountSidebarTools(host) {
       .find((link) => !link.closest('[hidden], .aps-search-hidden') && !link.hasAttribute('data-sidebar-context-only'));
   }
 
+  function showSearch(sidebar, open) {
+    const slot = sidebar.querySelector('.aps-sidebar-search');
+    // Without the Workspace header (older shells) the search stays visible.
+    const toggle = sidebar.querySelector('[data-action="ws-m-search"]');
+    if (slot) slot.hidden = Boolean(toggle) && !open;
+    sidebar.classList.toggle('aps-sidebar-search-open', Boolean(toggle) && open);
+    if (toggle && toggle.getAttribute('aria-expanded') !== String(open)) toggle.setAttribute('aria-expanded', String(open));
+  }
+  host.addEventListener('click', (event) => {
+    const toggle = event.target.closest?.('[data-action="ws-m-search"]');
+    const sidebar = toggle?.closest('.aps-sidebar');
+    if (!sidebar) return;
+    searchOpen = !(searchOpen || Boolean(keyword));
+    if (!searchOpen && keyword) {keyword = '';const input = sidebar.querySelector('#aps-sidebar-board-search');if (input) input.value = '';filter(sidebar);}
+    showSearch(sidebar, searchOpen);
+    if (searchOpen) sidebar.querySelector('#aps-sidebar-board-search')?.focus();
+  }, {signal});
+
   function mountSearch(sidebar) {
     sidebar.querySelectorAll('.aps-board-search-v3, .sidebar-search-slot, .aps-inline-board-search, .aps-workspace-add-board, .sidebar-aside-search').forEach((el) => el.remove());
     const switcher = sidebar.querySelector('.workspace-switcher');
@@ -324,10 +344,17 @@ export function mountSidebarTools(host) {
     slot.innerHTML = '<label class="aps-board-search-field">' +
       sidebarIcon('search') + '<input type="search" id="aps-sidebar-board-search" placeholder="Search apps and boards…" aria-label="Search apps and boards" data-aps-search-native="true" autocomplete="off" enterkeyhint="go"></label>' +
       '<p class="aps-sidebar-search-empty" data-sidebar-search-empty hidden role="status"></p>';
-    if (switcher) switcher.before(slot);
+    if (switcher) switcher.after(slot);
     else sidebar.querySelector('.sidebar-brand-wrap')?.after(slot);
     const input = slot.querySelector('input');
     input.value = keyword;
+    showSearch(sidebar, searchOpen || Boolean(keyword));
+    input.addEventListener('blur', (event) => {
+      // A click on the header toggle will close search itself. Closing on its preceding blur
+      // would cause the click handler to reopen it instead.
+      if (event.relatedTarget?.closest?.('[data-action="ws-m-search"]')) return;
+      if (!input.value.trim() && searchOpen) {searchOpen = false;showSearch(sidebar, false);}
+    });
     input.addEventListener('input', () => {keyword = input.value;filter(sidebar);});
     input.addEventListener('keydown', (event) => {
       if (event.isComposing) return;
@@ -336,6 +363,10 @@ export function mountSidebarTools(host) {
         if (target) {event.preventDefault();target.focus();}
       }
       if (event.key === 'Escape' && input.value) {event.preventDefault();input.value = '';keyword = '';filter(sidebar);}
+      else if (event.key === 'Escape' && searchOpen) {
+        event.preventDefault();searchOpen = false;showSearch(sidebar, false);
+        sidebar.querySelector('[data-action="ws-m-search"]')?.focus();
+      }
       if (event.key === 'Enter') {
         const target = firstMatch(sidebar);
         if (target && keyword.trim()) {event.preventDefault();target.click();}
