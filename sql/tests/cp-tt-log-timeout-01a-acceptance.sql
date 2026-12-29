@@ -190,6 +190,7 @@ BEGIN
     AND x->>'attendanceFound'='false') THEN RAISE EXCEPTION 'Missing attendance coverage not exercised'; END IF;
    IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(new_result->'rows') x WHERE x->>'status'='Rejected') THEN RAISE EXCEPTION 'Rejected OT not covered'; END IF;
   END IF;
+  RAISE NOTICE 'M2 timing sample for %: baseline %ms / replayed %ms / M2 %ms',a.role,round(baseline_ms,2),round(replayed_ms,2),round(candidate_ms,2);
   IF NOT (candidate_ms < baseline_ms * 0.5 AND candidate_ms < 3000) THEN
    RAISE EXCEPTION 'Latency regression for %: baseline %. candidate %.',a.role,baseline_ms,candidate_ms;
   END IF;
