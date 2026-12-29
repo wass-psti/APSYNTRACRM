@@ -133,7 +133,7 @@ test('enabled create sends exactly one caller-scoped RPC and independently reche
    context:async()=>{contextChecks++;return {user_id:actor,
     workspace_id:primary,profile:{status:'active'}};},
    rpc:async(method,args)=>{
-    rpcCalls++;assert.equal(method,'wm_ws01_create');
+    rpcCalls++;assert.equal(method,'wm_ws_mgmt_create'); // CP-WS-MGMT-01 admin-only entry point
     assert.deepEqual(args,{p_name:'Authorized Workspace',
      p_privacy:'closed',p_request_id:requestId});
     return {schemaVersion:1,workspaceId:foreign,relation:'owner',

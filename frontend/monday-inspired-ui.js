@@ -3,7 +3,7 @@
  * No extra API, role, workspace membership, or data persistence authority.
  * Never renders fabricated notifications or activity records.
  */
-import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-crm-sidebar-controls-01-cp-platform-initial-render-01b-cp-shell-06';
+import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-crm-sidebar-controls-01-cp-platform-initial-render-01b-cp-shell-06-cp-ws-mgmt-01';
 import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
 import {lucideMarkup} from './lucide-icons.js?v=cp-crm-topbar-02-20261229';
 import {renderNotificationInbox, SOURCE_LABELS} from './notification-inbox-ui.js?v=cp-notify-02-20261225';

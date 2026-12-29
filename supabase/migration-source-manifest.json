@@ -4312,6 +4312,13 @@
       "file": "20261229170000_cp_ws_teams_directory_01.sql",
       "bytes": 12167,
       "sha256": "e32d1b6d8ec7cc0f6a102f0b957120364151487ff425011ff5dc5ac2273b9ce2"
+    },
+    {
+      "version": "20261229200000",
+      "name": "cp_ws_mgmt_01_monday_workspaces",
+      "file": "20261229200000_cp_ws_mgmt_01_monday_workspaces.sql",
+      "bytes": 17959,
+      "sha256": "2995a2bb07a737cd5c1b2a85bf650a4576fcff85def923f1ceceb4d00b20bfa8"
     }
   ],
   "applied_only": [

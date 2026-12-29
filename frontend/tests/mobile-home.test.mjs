@@ -103,5 +103,6 @@ test('mobile workspace switching is reachable from home and application headers'
   assert.match(css, /min-height:\s*44px/);
   assert.match(css, /\.apsm-app-header button:focus-visible/);
   assert.match(app, /case 'ws01-open'/);
-  assert.match(app, /openWorkspaceSelector\(/);
+  assert.match(app, /'ws01-open':openWorkspaceSelector/);
+  assert.match(app, /openPanel\(\{id:workspaceId,name:workspaceName\(\)\}/);
 });

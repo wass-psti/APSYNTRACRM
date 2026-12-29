@@ -81,8 +81,8 @@ test('Access acceptance is signed-only; read-only member discovery is UI enabled
  assert.match(expired,/state\.frtSecurityResult=null;state\.sec07Result=null;state\.ws01B2RunId\+\+;/);
  assert.match(app,/renderWs01B2SignedAcceptance/);
  assert.match(ui,/WS01_DISCOVERY_ENABLED=true/);
- assert.match(ui,/options\.lifecycle\.discover\(\)/);
- assert.match(ui,/result\?\.status!=='SIGNED_MEMBER_DISCOVERY'/);
+ assert.match(ui,/options\.lifecycle\.directory\(session\.current\?\.id\)/);
+ assert.match(ui,/result\?\.status!=='SIGNED_DIRECTORY'/);
  assert.match(ui,/WS01_CREATION_ENABLED=true/);
  assert.match(ui,/WS01_SWITCHING_ENABLED=true/);
  assert.match(smoke,/frontend\/workspace-b2-signed-acceptance\.js/);

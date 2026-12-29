@@ -1,10 +1,10 @@
 import {isOverlayDismissClick} from './form-dismissal.js';
-/** Signed workspace catalog and lifecycle interface.
+/** Signed workspace catalog and lifecycle interface (CP-WS-MGMT-01: Monday-style UI).
  * Discovery and creation use separately authorized server contracts; selection,
  * configuration and invitation delivery retain their explicit safety boundaries.
  * No fabricated memberships, independent auth or browser-persisted scope.
  */
-import {lucideMarkup} from './lucide-icons.js';
+import {lucideMarkup} from './lucide-icons.js?v=cp-ws-mgmt-01';
 import {validUuid} from './data.js';
 import {workspaceCreatorUiAllowed} from './ws10-ownership.js';
 
@@ -210,62 +210,6 @@ export function renderWorkspaceInviteLaunch(current,{placement='sidebar'}={}){
   '<span aria-hidden="true" class="ws02-invite-glyph">'+workspaceIcon('plus')+'</span>'+
   '<span>Invite members</span></button>';
 }
-export function renderWorkspaceSwitcher(current){
- const row=workspaceFromSignedContext(current);
- const title=escape(row?.name||'Workspace unavailable');
- return '<div class="workspace-switcher ws01-trigger-wrap">'+
-  '<button type="button" class="ws01-switcher-button" data-action="ws01-open"'+
-  ' aria-label="Browse workspace: '+title+'" aria-haspopup="dialog">'+
-  '<span class="workspace-icon" aria-hidden="true">'+
-   escape((row?.name||'W').slice(0,1).toUpperCase())+'</span>'+
-  '<span class="sidebar-workspace-copy"><span class="workspace-name">'+title+'</span>'+
-  '<span class="workspace-sub">'+(row?'<span class="sidebar-workspace-dot" aria-hidden="true"></span>Connected workspace':'No workspace selected')+'</span></span>'+
-  '<span class="ws01-chevron" aria-hidden="true">'+workspaceIcon('chevrons-down')+'</span></button></div>';
-}
-let activeOverlay=null,returnFocus=null;
-export function closeWorkspacePanels(){
- const old=activeOverlay;
- activeOverlay=null;
- old?.remove();
- if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
- returnFocus=null;
-}
-function panel(html,kind){
- // Modal transitions retain the original invoker for focus restoration.
- activeOverlay?.remove();
- activeOverlay=null;
- const layer=document.createElement('div');
- layer.className='ws01-overlay ws01-'+kind;
- layer.dataset.workspacePanel=kind;
- layer.innerHTML=html;
- activeOverlay=layer;
- document.body.append(layer);
- layer.addEventListener('click',e=>{
-  if(isOverlayDismissClick(e,layer,'[data-ws01-close]',{allowBackdrop:!layer.querySelector('form')}))closeWorkspacePanels();
- });
- layer.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||e.isComposing)return;
-  if(e.key==='Escape'){
-   e.preventDefault();e.stopPropagation();closeWorkspacePanels();return;
-  }
-  if(e.key!=='Tab')return;
-  const allowed=[...layer.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[href]')]
-   .filter(el=>el.offsetParent!==null);
-  if(!allowed.length)return;
-  if(e.shiftKey&&document.activeElement===allowed[0]){
-   e.preventDefault();allowed.at(-1).focus();
-  }else if(!e.shiftKey&&document.activeElement===allowed.at(-1)){
-   e.preventDefault();allowed[0].focus();
-  }
- });
- return layer;
-}
-function switchingUiReady(options={}){
- return options.switchingEnabled===true&&
-  typeof options.lifecycle?.discover==='function'&&
-  typeof options.lifecycle?.select==='function'&&
-  typeof options.onWorkspaceSwitched==='function';
-}
 export function workspaceEntryRoleBadge(row,options={}){
  if(!['owner','member','collaborator'].includes(row?.relation))return '';
  const relationship=row.relation[0].toUpperCase()+row.relation.slice(1);
@@ -274,24 +218,6 @@ export function workspaceEntryRoleBadge(row,options={}){
   row.id===crm?.workspaceId&&['admin','supervisor','employee','viewer'].includes(crm.effectiveRole)?
   ' · CRM '+crm.effectiveRole[0].toUpperCase()+crm.effectiveRole.slice(1):'';
  return (row.active?'Current · ':'')+relationship+effective;
-}
-function rowMarkup(row,options={}){
- // Row interaction opens signed metadata, not an unauthorized workspace switch.
- const escapedBadge=escape(workspaceEntryRoleBadge(row,options));
- const state=row.active?'Current workspace':switchingUiReady(options)?'Available to switch':'Switching unavailable';
- return '<div class="ws01-entry" data-current="'+row.active+'"><button type="button" class="ws01-entry-button"'+
-  ' data-ws01-action="details" data-ws01-workspace="'+escape(row.id)+'"'+
-  ' aria-label="View details for '+escape(row.name)+', '+escapedBadge+', '+state+'">'+
-  '<span class="ws01-entry-icon" aria-hidden="true">'+
-  escape(row.name.slice(0,1).toUpperCase())+'</span><span class="ws01-entry-copy">'+
-  '<strong>'+escape(row.name)+'</strong><small>'+state+'</small></span>'+
-  '<span class="ws01-entry-badge">'+escapedBadge+'</span>'+
-  workspaceIcon(row.active?'circle-check':'chevron-right')+'</button></div>';
-}
-function resultsMarkup(catalog,tab,query,options={}){
- const rows=visibleWorkspaces(catalog,{tab,query});
- return rows.length?rows.map(row=>rowMarkup(row,options)).join(''):
-  '<p class="ws01-empty" role="status">No matches. Try another name or filter.</p>';
 }
 /** A detail action may only resolve a row from the validated signed catalog.
  * It never changes the authoritative active workspace or expands membership. */
@@ -324,554 +250,739 @@ export async function requestSignedWorkspaceSwitch({lifecycle,workspaceId,expect
   throw Error('Authoritative workspace selection could not be verified.');
  return receipt;
 }
-function detailsContent(row,{canSwitch=false}={}){
- const name=escape(row.name);
- return '<section class="ws01-details-card" role="dialog" aria-modal="true"'+
-  ' aria-labelledby="ws01-details-title">'+
-  '<header class="ws01-details-heading"><h2 id="ws01-details-title">'+name+'</h2>'+
-  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close workspace details">'+workspaceIcon('x')+'</button></header>'+
-  '<p class="ws01-details-description">Your membership and workspace settings</p>'+
-  '<dl class="ws01-details-fields"><div><dt>Membership</dt><dd>'+escape(row.relation)+'</dd></div>'+
-  '<div><dt>Privacy</dt><dd>'+escape(row.privacy||'Not provided by current context')+'</dd></div>'+
-  '<div><dt>Session</dt><dd>'+(row.active?'Current workspace':canSwitch?'Available to switch':'Not active · switching unavailable')+'</dd></div></dl>'+
-  '<p class="ws01-details-note" role="status">'+(row.active?
-   'You are already working in this workspace.':
-   (canSwitch?'Your access will be checked again before this workspace opens.':
-   'You can view this membership. Switching is currently unavailable.'))+'</p>'+
-  (row.relation==='owner'?
-   '<p class="ws01-details-note">Ownership transfers will be limited to the current owner or a server-approved IT Admin. The recipient must already be a verified workspace member.</p>'+
-   '<button type="button" disabled title="Ownership transfer requires approved signed backend">Transfer workspace ownership — pending activation</button>':'')+
-  '<div class="ws01-details-actions"><button type="button" data-ws01-action="back">Back to workspaces</button>'+
-  '<button type="button" data-ws01-action="configure">Configuration</button>'+
-  (row.active?'<button type="button" class="ws01-details-primary" data-ws01-action="open-current">Open current workspace</button>':
-   (canSwitch?'<button type="button" class="ws01-details-primary" data-ws01-action="select">Switch workspace</button>':
-   '<button type="button" disabled title="Workspace switching is not activated">Switch workspace — unavailable</button>'))+
-  '</div>'+(canSwitch?'<p class="ws01-config-feedback" data-ws01-switch-feedback role="status" aria-live="polite"></p>':'')+'</section>';
-}
-/** A configuration becomes editable only after a fresh signed read receipt.
- * Until server activation, keep the existing owner draft validation behavior. */
-function configurationContent(row,{live=false,settings=null,loading=false,error=''}={}){
- const ownerDraft=row.relation==='owner'&&row.verifiedScope==='SIGNED_MEMBER_RPC';
- const verifiedEdit=live&&ownerDraft&&settings?.workspaceId===row.id&&settings.canEdit===true;
- const editable=live?verifiedEdit:ownerDraft;
- const name=live&&settings?settings.name:row.name;
- const privacy=live&&settings?settings.privacy:row.privacy;
- return '<section class="ws01-details-card" role="dialog" aria-modal="true" aria-labelledby="ws01-config-title">'+
-  '<header class="ws01-details-heading"><h2 id="ws01-config-title">Workspace configuration</h2>'+
-  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close configuration">'+workspaceIcon('x')+'</button></header>'+
-  '<p class="ws01-details-description">Review settings for '+escape(row.name)+'. '+
-   (live?'Settings require fresh server-authorized owner access.':
-    'No configuration writes are activated.')+'</p>'+
-  '<form id="ws01-config-preview" novalidate>'+
-  '<label for="ws01-config-name">Workspace name</label>'+
-  '<input id="ws01-config-name" name="name" type="text" minlength="2" maxlength="80" value="'+escape(name)+'"'+(editable?'':' disabled')+'/>'+
-  '<fieldset><legend>Privacy</legend>'+
-  '<label><input type="radio" name="privacy" value="closed"'+(privacy==='closed'?' checked':'')+(editable?'':' disabled')+'/> Closed</label>'+
-  '<label><input type="radio" name="privacy" value="open"'+(privacy==='open'?' checked':'')+(editable?'':' disabled')+'/> Open</label></fieldset>'+
-  '<p class="ws01-details-note">'+(live?
-   'Saving uses a server-supplied revision and rechecks the signed configuration; switching is unchanged.':
-   'Only owners can validate a settings draft. Saving configuration requires a separate server-authorized update contract. Nothing entered here is saved.')+'</p>'+
-  '<p class="ws01-config-feedback" role="status" aria-live="polite">'+
-   escape(error||(loading?'Checking signed configuration access…':''))+'</p>'+
-  '<div class="ws01-details-actions"><button type="button" data-ws01-action="back-details">Back to details</button>'+
-  (editable?'<button type="submit" class="ws01-details-primary">'+
-   (live?'Save workspace settings':'Validate settings draft')+'</button>':
-   (live&&error?'<button type="button" data-ws01-action="retry-config">Retry signed configuration read</button>':
-    '<button type="button" disabled>'+(loading?'Checking access…':'Owner permissions required')+'</button>'))+
-  '</div></form></section>';
-}
-function openDetails(catalog,workspaceId,options={}){
- const row=workspaceDetailsFor(catalog,workspaceId);
- if(!row)return;
- // This is a presentation gate, never an authorization grant. Production
- // activation also requires the reviewed signed selection RPC and DB flag.
- const canSwitch=switchingUiReady(options)&&!row.active&&
-  row.verifiedScope==='SIGNED_MEMBER_RPC';
- const layer=panel(detailsContent(row,{canSwitch}),'details');
- let selecting=false;
- layer.addEventListener('click',async event=>{
-  const action=event.target.closest('[data-ws01-action]')?.dataset.ws01Action;
-  if(selecting)return; // Prevent overlapping requests and navigation while pending.
-  if(action==='select'&&canSwitch&&!event.target.closest('[data-ws01-action=select]').disabled){
-   selecting=true;
-   const button=layer.querySelector('[data-ws01-action="select"]');
-   const feedback=layer.querySelector('[data-ws01-switch-feedback]');
-   button.disabled=true;
-   button.textContent='Switching…';
-   button.setAttribute('aria-busy','true');
-   feedback.textContent='Checking your workspace access…';
-   try{
-    const known=options.selectorSession?.catalog||catalog;
-    const current=known?.rows?.find(item=>item.active===true&&
-      item.verifiedScope==='SIGNED_MEMBER_RPC');
-    if(!current)throw Error('Current workspace unavailable');
-    const selectionReceipt=await requestSignedWorkspaceSwitch({
-     lifecycle:options.lifecycle,workspaceId:row.id,
-     expectedWorkspaceId:current.id
-    });
-    // The app reconciles workspace-scoped state in place after the verified
-    // server transition; no full page reload is required.
-    await options.onWorkspaceSwitched(selectionReceipt,row);
-   }catch(error){
-    if(activeOverlay!==layer||!layer.isConnected)return;
-    const code=Number.isInteger(error?.status)?error.status:0;
-    feedback.textContent=code===401?
-     'Your signed session expired. Sign in again before switching.':
-     code===403||code===404?
-     'Server access to that workspace could not be confirmed. Refresh the workspace list before retrying.':
-     code===409?
-     'Your workspace selection changed in another session. Refresh the workspace list and try again.':
-     'The workspace switch could not be confirmed. Refresh the workspace list before trying again.';
-    // A request may have committed. Keep this submit disabled, but let the
-    // user navigate back to discover the authoritative selection again.
-    selecting=false;
-    button.removeAttribute('aria-busy');
-    button.textContent='Switch unavailable';
-    layer.querySelector('[data-ws01-action="back"]').focus();
-    // Never automatically retry a potentially committed selection RPC.
-   }
-   return;
-  }
-  if(action==='back'){
-   openBrowse(options.selectorSession?.catalog||catalog,options);
-   if(layer.querySelector('[data-ws01-action="select"]')?.disabled)
-    void options.selectorSession?.load?.();
-  }
-  if(action==='configure')openConfiguration(catalog,row.id,options);
-  if(action==='open-current'&&row.active){
-   closeWorkspacePanels();
-   options.onOpenCurrent?.();
-  }
- });
- layer.querySelector('[data-ws01-action="back"]').focus();
-}
-function openConfiguration(catalog,workspaceId,options={}){
- const row=workspaceDetailsFor(catalog,workspaceId);
- if(!row)return;
- // Flag is supplied from the typed lifecycle module by the application shell.
- // Never infer activation from a visible owner badge or an available method.
- const live=options.configurationEnabled===true&&
-  typeof options.lifecycle?.readConfiguration==='function'&&
-  typeof options.lifecycle?.updateConfiguration==='function';
- const layer=panel(configurationContent(row,{live,loading:live}),'configuration');
- let signed=null,busy=false,completed=false,readRun=0;
- const active=()=>activeOverlay===layer&&layer.isConnected;
- const focusForm=()=>{
-  (layer.querySelector('#ws01-config-name:not([disabled])')||
-   layer.querySelector('[data-ws01-action="retry-config"]')||
-   layer.querySelector('[data-ws01-action="back-details"]'))?.focus();
- };
- const load=async()=>{
-  if(!live||busy||completed)return;
-  const id=++readRun;
-  layer.firstElementChild.outerHTML=configurationContent(row,{live,loading:true});
-  try{
-   const result=await options.lifecycle.readConfiguration(row.id);
-   if(!active()||readRun!==id)return;
-   if(result?.workspaceId!==row.id)throw Error('Unexpected signed settings scope');
-   signed=result;
-   layer.firstElementChild.outerHTML=configurationContent(row,{live,settings:signed});
-  }catch{
-   if(!active()||readRun!==id)return;
-   signed=null;
-   layer.firstElementChild.outerHTML=configurationContent(row,{live,
-    error:'Could not verify signed workspace configuration. No changes can be saved. Retry the authorized read.'});
-  }
-  focusForm();
- };
- layer.addEventListener('click',event=>{
-  if(event.target.closest('[data-ws01-action="back-details"]')){
-   readRun++;
-   openDetails(options.selectorSession?.catalog||catalog,row.id,options);
-  }
-  if(event.target.closest('[data-ws01-action="retry-config"]'))void load();
- });
- layer.addEventListener('submit',async event=>{
-  if(!event.target.matches('#ws01-config-preview'))return;
-  event.preventDefault();
-  if(busy||completed)return;
-  const form=event.target;
-  const field=form.querySelector('#ws01-config-name');
-  const data=new FormData(form);
-  const proposal=validateWorkspaceProposal({name:data.get('name'),privacy:data.get('privacy')});
-  field.setAttribute('aria-invalid',String(!proposal.valid));
-  const feedback=form.querySelector('.ws01-config-feedback');
-  if(!proposal.valid){feedback.textContent=proposal.reason;return;}
-  if(!live){
-   feedback.textContent='Settings draft validated. No changes were saved; workspace updates require server authorization.';
-   return;
-  }
-  if(!signed?.canEdit||signed.workspaceId!==row.id)return;
-  busy=true;
-  const submit=form.querySelector('button[type="submit"]');
-  submit.disabled=true;
-  field.disabled=true;
-  for(const radio of form.querySelectorAll('input[name="privacy"]'))radio.disabled=true;
-  feedback.textContent='Requesting signed owner authorization…';
-  let saved=null,confirmed=null,error=null;
-  try{
-   saved=await options.lifecycle.updateConfiguration({
-    workspaceId:row.id,name:proposal.name,privacy:proposal.privacy,
-    expectedRevision:signed.revision
-   });
-   // Mutation receipts alone are insufficient. Re-read the server state
-   // before reporting persistence or refreshing the visible membership list.
-   confirmed=await options.lifecycle.readConfiguration(row.id);
-   if(confirmed?.workspaceId!==row.id||
-      confirmed?.name!==saved.name||confirmed?.privacy!==saved.privacy||
-      confirmed?.revision!==saved.revision)
-    throw Error('Configuration commit could not be independently verified.');
-  }catch(cause){error=cause;}
-  busy=false;
-  if(!active()||!form.isConnected)return;
-  if(!error){
-   completed=true;signed=confirmed;
-   feedback.textContent=saved.updated?
-    'Workspace settings saved and verified through the signed server.':
-    'Workspace settings are already up to date and verified.';
-   void options.selectorSession?.load?.();
-   return;
-  }
-  submit.disabled=false;field.disabled=false;
-  for(const radio of form.querySelectorAll('input[name="privacy"]'))radio.disabled=false;
-  const code=Number.isInteger(error?.status)?error.status:0;
-  feedback.textContent=code===401?
-   'Your signed session expired. Sign in again before configuring workspaces.':
-   code===403||code===404?
-   'Your account no longer has permission to configure this workspace.':
-   code===409?
-   'Workspace settings changed in another session. Reopen the configuration to review the current revision.':
-   code===400||code===422?
-   'The server rejected these workspace settings.':
-   'The server did not confirm this save. Reopen and verify current settings before trying again.';
-  // On an uncertain outcome never retry automatically with a stale revision.
-  submit.disabled=true;
- });
- if(live)void load();
- else focusForm();
-}
-function currentFootnote(catalog,options={}){
- const status=options.selectorSession?.status;
- let message='Only your current workspace is available.';
- if(status==='loading')message='Loading your workspaces…';
- else if(status==='error')message='Could not load your workspace list. Your current workspace is still available.';
- else if(catalog?.status==='SIGNED_MEMBER_DISCOVERY')
-  message=catalog.rows.length+' authorized workspace'+(catalog.rows.length===1?'':'s')+
-   ' available. '+(switchingUiReady(options)?
-   'Select a workspace to review its details.':'Workspace switching is not yet activated.');
- return '<div data-ws01-feedback><p class="ws01-note" data-ws01-note role="status">'+escape(message)+'</p>'+
-  (status==='error'?'<button type="button" class="ws01-retry" data-ws01-action="retry">Retry loading workspaces</button>':'')+'</div>';
-}
-function menuContent(catalog,options={}){
- return '<section class="ws01-menu-card" role="dialog" aria-modal="true" aria-label="Browse workspaces">'+
-  '<header class="ws01-menu-heading">'+workspaceIcon('building-2')+'<strong>Workspaces</strong>'+
-  '<button class="ws01-close" type="button" data-ws01-close aria-label="Close workspace selector">'+workspaceIcon('x')+'</button></header>'+
-  '<label class="ws01-search-label" for="ws01-menu-search">Find a workspace</label>'+
-  '<div class="ws01-menu-search-field" data-aps-search-native>'+
-  '<svg class="ws01-menu-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">'+lucideMarkup('search')+'</svg>'+
-  '<input id="ws01-menu-search" type="search" placeholder="Search by workspace name" autocomplete="off" maxlength="120"/>'+
-  '</div>'+
-  '<p class="ws01-eyebrow" aria-live="polite">Authorized workspaces · '+visibleWorkspaces(catalog).length+'</p>'+
-  '<div data-ws01-results>'+resultsMarkup(catalog,'all','',options)+'</div>'+
-  '<div class="ws01-menu-actions" role="group" aria-label="Workspace actions"><button type="button" data-ws01-action="browse">Browse all workspaces'+workspaceIcon('compass')+'</button>'+
-  '<button type="button" data-ws01-action="invite">'+workspaceIcon('users')+'Invite members</button></div>'+
-  currentFootnote(catalog,options)+'</section>';
-}
-// Keep focus and scroll stable on asynchronous discovery. The same set of
-// matches needs no DOM changes when a query is refined.
-function bindWorkspaceResults(layer,input,options){
- const results=layer.querySelector('[data-ws01-results]');
- let feedback=layer.querySelector('[data-ws01-feedback]');
- let previous=null;
- let previousStatus=options.selectorSession?.status;
- layer.addEventListener('keydown',event=>{
-  if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
-  const fromSearch=event.target===input;
-  const fromRow=event.target.closest('.ws01-entry-button');
-  if(!fromSearch&&!fromRow)return;
-  if(!['ArrowUp','ArrowDown'].includes(event.key))return;
-  const buttons=[...results.querySelectorAll('.ws01-entry-button')];
-  if(!buttons.length)return;
-  event.preventDefault();
-  const index=buttons.indexOf(fromRow);
-  const next=event.key==='ArrowDown'?index+1:(fromSearch?buttons.length-1:index-1);
-  (buttons[next]||input).focus();
- });
- return (html,catalog)=>{
-  const status=options.selectorSession?.status;
-  const focused=document.activeElement;
-  results.setAttribute('aria-busy',String(status==='loading'));
-  if(html!==previous){
-   const id=focused?.dataset?.ws01Workspace;
-   results.innerHTML=html;
-   previous=html;
-   if(id){
-    const match=[...results.querySelectorAll('[data-ws01-workspace]')].find(el=>el.dataset.ws01Workspace===id);
-    (match||input).focus({preventScroll:true});
-   }
-  }
-  if(feedback&&status!==previousStatus){
-   const wasFocused=feedback.contains(focused);
-   feedback.outerHTML=currentFootnote(catalog,options);
-   feedback=layer.querySelector('[data-ws01-feedback]');
-   previousStatus=status;
-   if(wasFocused)input.focus();
-  }
- };
-}
-function openMenu(catalog,options={}){
- const read=()=>options.selectorSession?.catalog||catalog;
- const layer=panel(menuContent(read(),options),'menu');
- const input=layer.querySelector('#ws01-menu-search');
- const update=bindWorkspaceResults(layer,input,options);
- const redraw=()=>{
-  if(activeOverlay!==layer||!layer.isConnected)return;
-  update(resultsMarkup(read(),'all',input.value,options),read());
-  const summary=layer.querySelector('.ws01-eyebrow');
-  const text=input.value.trim()?visibleWorkspaces(read(),{query:input.value}).length+' shown':
-   'Authorized workspaces · '+visibleWorkspaces(read()).length;
-  if(summary.textContent!==text)summary.textContent=text;
+// ---------------------------------------------------------------------------
+// CP-WS-MGMT-01 — Monday-style workspace management.
+// The signed directory (wm_ws_mgmt_directory) is the only data source. Admin
+// controls are shown from its server-computed flags and are refused again by
+// the server; the browser never decides who may create or open a workspace.
+// ---------------------------------------------------------------------------
+const RELATIONS=new Set(['owner','member','collaborator']);
+const PRIVACY=new Set(['open','closed']);
+export const BROWSE_TABS=Object.freeze({
+ all:'All workspaces',recent:'Recent workspaces',owner:'Workspaces owned by me',
+ member:'Workspaces I’m a member of',collaborator:'Workspaces I collaborate in'
+});
+const EMPTY_STATES=Object.freeze({
+ all:['No workspaces yet','Create a workspace to get started'],
+ recent:['No recent workspaces','Workspaces you open will show up here'],
+ owner:['You don’t own any workspace','Start your work by joining or creating a new workspace'],
+ member:['You are not a member in any workspace','Start your work by joining or creating a new workspace'],
+ collaborator:['You are not a collaborator in any workspace','Start your work by joining or creating a new workspace']
+});
+// Monday's workspace tile colours.
+const WORKSPACE_COLORS=Object.freeze(['#e2445c','#00c875','#579bfc','#a25ddd','#fdab3d','#ff642e',
+ '#0086c0','#9d50dd','#ff158a','#037f4c','#784bd1','#bb3354','#175a63','#ff5ac4','#cab641','#401694']);
+const MAX_DIRECTORY_ROWS=500;
+const INVALID_DIRECTORY=Object.freeze({status:'INVALID',rows:Object.freeze([]),isAdmin:false,canCreate:false,canManage:false});
 
- };
- if(options.selectorSession)options.selectorSession.refresh=redraw;
- input.addEventListener('input',redraw);
- layer.addEventListener('click',event=>{
-  const command=event.target.closest('[data-ws01-action]')?.dataset.ws01Action;
-  if(command==='details'){
-   const workspaceId=event.target.closest('[data-ws01-workspace]')?.dataset.ws01Workspace;
-   openDetails(read(),workspaceId,options);
+/** Stable tile tone (0-15) for a workspace id or name. CSS owns the colours
+ * (.ws-m-tone-N), because the CSP forbids style attributes. */
+export function workspaceTone(seed){
+ const text=String(seed??'');
+ let hash=0;
+ for(let i=0;i<text.length;i++)hash=(hash*31+text.charCodeAt(i))>>>0;
+ return hash%WORKSPACE_COLORS.length;
+}
+export function workspaceColor(seed){return WORKSPACE_COLORS[workspaceTone(seed)];}
+const toneClass=seed=>'ws-m-tone-'+workspaceTone(seed);
+function setTone(element,seed){
+ for(const name of [...element.classList])if(name.startsWith('ws-m-tone-'))element.classList.remove(name);
+ element.classList.add(toneClass(seed));
+}
+export function workspaceInitial(name){
+ const first=[...String(name??'').trim()][0];
+ return first?first.toLocaleUpperCase():'W';
+}
+function avatar(row,size='sm'){
+ return '<span class="ws-m-avatar ws-m-avatar-'+size+' '+toneClass(row?.id||row?.name)+
+  '" aria-hidden="true">'+escape(workspaceInitial(row?.name))+'</span>';
+}
+const relationLabel=relation=>RELATIONS.has(relation)?relation[0].toUpperCase()+relation.slice(1):'';
+
+/** Strict parser for wm_ws_mgmt_directory. A non-admin response may only hold
+ * the caller's own memberships, and exactly one row is the signed current one. */
+export function normalizeWorkspaceDirectory(raw,{userId,workspaceId}={}){
+ const rows=raw?.rows;
+ if(raw?.schemaVersion!==1||!validUuid(userId)||!validUuid(workspaceId)||
+    raw.userId!==userId||raw.activeWorkspaceId!==workspaceId||
+    typeof raw.isAdmin!=='boolean'||typeof raw.canCreate!=='boolean'||typeof raw.canManage!=='boolean'||
+    !Array.isArray(rows)||!rows.length||rows.length>MAX_DIRECTORY_ROWS)return INVALID_DIRECTORY;
+ const seen=new Set(),out=[];
+ for(const row of rows){
+  const opened=row?.lastOpenedAt;
+  if(!validUuid(row?.id)||seen.has(row.id)||typeof row.name!=='string'||!row.name.trim()||row.name.length>120||
+     typeof row.isMember!=='boolean'||
+     (row.isMember?!RELATIONS.has(row.relation):row.relation!==null)||
+     !PRIVACY.has(row.privacy)||typeof row.active!=='boolean'||row.active!==(row.id===workspaceId)||
+     (row.active&&!row.isMember)||(!raw.isAdmin&&!row.isMember)||typeof row.pinned!=='boolean'||
+     !(opened===null||opened===undefined||(typeof opened==='string'&&Number.isFinite(Date.parse(opened)))))
+   return INVALID_DIRECTORY;
+  seen.add(row.id);
+  out.push(Object.freeze({id:row.id,name:row.name.trim(),relation:row.isMember?row.relation:null,
+   isMember:row.isMember,privacy:row.privacy,active:row.active,pinned:row.pinned,
+   lastOpenedAt:typeof opened==='string'?opened:null,verifiedScope:'SIGNED_DIRECTORY'}));
+ }
+ if(!seen.has(workspaceId))return INVALID_DIRECTORY;
+ return Object.freeze({status:'SIGNED_DIRECTORY',userId,workspaceId,isAdmin:raw.isAdmin,
+  canCreate:raw.isAdmin&&raw.canCreate,canManage:raw.isAdmin&&raw.canManage,rows:Object.freeze(out)});
+}
+/** Compatibility view while wm_ws_mgmt_directory is not deployed: the signed
+ * membership catalog, with no admin capability. */
+export function directoryFromMemberCatalog(catalog,{userId,workspaceId}={}){
+ if(catalog?.status!=='SIGNED_MEMBER_DISCOVERY'||!validUuid(userId)||!validUuid(workspaceId))return INVALID_DIRECTORY;
+ const rows=catalog.rows.filter(row=>row.verifiedScope==='SIGNED_MEMBER_RPC').map(row=>Object.freeze({
+  id:row.id,name:row.name,relation:row.relation,isMember:true,privacy:row.privacy||'closed',
+  active:row.active,pinned:false,lastOpenedAt:null,verifiedScope:'SIGNED_DIRECTORY'}));
+ if(!rows.some(row=>row.id===workspaceId&&row.active))return INVALID_DIRECTORY;
+ return Object.freeze({status:'SIGNED_DIRECTORY',userId,workspaceId,isAdmin:false,canCreate:false,
+  canManage:false,rows:Object.freeze(rows),compatibility:true});
+}
+const byName=(a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'})||a.id.localeCompare(b.id);
+const openedAt=row=>row.lastOpenedAt?Date.parse(row.lastOpenedAt):row.active?Number.MAX_SAFE_INTEGER:0;
+const byRecent=(a,b)=>(b.active-a.active)||(openedAt(b)-openedAt(a))||byName(a,b);
+const matches=(row,term)=>!term||row.name.toLocaleLowerCase().includes(term);
+const normalTerm=query=>String(query||'').trim().toLocaleLowerCase().slice(0,120);
+function directoryRows(directory){
+ return directory?.status==='SIGNED_DIRECTORY'&&Array.isArray(directory.rows)?
+  directory.rows.filter(row=>row.verifiedScope==='SIGNED_DIRECTORY'&&validUuid(row.id)):[];
+}
+/** The workspace dropdown: Pinned, Recent and My workspaces (Monday's sections). */
+export function workspaceMenuSections(directory,query=''){
+ const term=normalTerm(query);
+ const rows=directoryRows(directory).filter(row=>matches(row,term));
+ const pinned=rows.filter(row=>row.pinned).sort(byName);
+ const recent=rows.filter(row=>!row.pinned&&row.isMember&&(row.lastOpenedAt||row.active)).sort(byRecent).slice(0,5);
+ const mine=rows.filter(row=>row.isMember).sort(byName);
+ const sections=[['pinned','Pinned workspaces',pinned],['recent','Recent workspaces',recent],['mine','My workspaces',mine]];
+ // An admin searching also finds workspaces they have not joined yet.
+ if(term&&directory?.isAdmin)sections.push(['others','Other workspaces',rows.filter(row=>!row.isMember).sort(byName)]);
+ return sections.filter(([, ,list])=>list.length).map(([id,label,list])=>Object.freeze({id,label,rows:list}));
+}
+const relationRank=row=>({owner:0,member:1,collaborator:2}[row.relation]??3);
+/** Browse all workspaces: tab, search and the Filter popover (membership, privacy). */
+export function browseWorkspaces(directory,{tab='all',query='',filters={}}={}){
+ const segment=Object.hasOwn(BROWSE_TABS,tab)?tab:'all';
+ const term=normalTerm(query);
+ const membership=new Set((filters.membership||[]).filter(value=>RELATIONS.has(value)));
+ const privacy=new Set((filters.privacy||[]).filter(value=>PRIVACY.has(value)));
+ let rows=directoryRows(directory).filter(row=>matches(row,term)&&
+  (!membership.size||membership.has(row.relation))&&(!privacy.size||privacy.has(row.privacy)));
+ if(segment==='recent')return rows.filter(row=>row.isMember&&(row.lastOpenedAt||row.active)).sort(byRecent).slice(0,10);
+ if(segment!=='all')rows=rows.filter(row=>row.relation===segment);
+ return rows.sort((a,b)=>relationRank(a)-relationRank(b)||byName(a,b));
+}
+
+// ---------------------------------------------------------------------------
+// Sidebar header and switcher (Monday: "Workspace  ⋯ ⌕", then [tile name ⌄] [+])
+// ---------------------------------------------------------------------------
+export function renderWorkspaceSwitcher(current,{directory=null}={}){
+ const row=workspaceFromSignedContext(current);
+ const name=row?.name||'Workspace unavailable';
+ const title=escape(name);
+ return '<div class="workspace-switcher ws-m-switcher" data-ws-m-switcher>'+
+  '<div class="ws-m-head"><span class="ws-m-head-title">Workspace</span>'+
+  '<span class="ws-m-head-actions">'+
+  '<button type="button" class="ws-m-icon-button" data-action="ws-m-more" aria-haspopup="menu" aria-expanded="false" aria-label="Workspace options" title="Workspace options">'+workspaceIcon('ellipsis')+'</button>'+
+  '<button type="button" class="ws-m-icon-button" data-action="ws-m-search" aria-expanded="false" aria-controls="aps-sidebar-board-search" aria-label="Search in workspace" title="Search in workspace">'+workspaceIcon('search')+'</button>'+
+  '</span></div>'+
+  '<div class="ws-m-row">'+
+  '<button type="button" class="ws-m-trigger" data-action="ws01-open"'+
+  ' aria-label="Workspace: '+title+'. Choose a workspace" aria-haspopup="dialog" aria-expanded="false" title="'+title+'">'+
+  avatar(row||{name},'xs')+
+  '<span class="ws-m-trigger-name">'+title+'</span>'+
+  '<span class="ws-m-chevron" aria-hidden="true">'+workspaceIcon('chevron-down')+'</span></button>'+
+  (directory?.status==='SIGNED_DIRECTORY'&&directory.canCreate===true&&directory.workspaceId===row?.id?
+   '<button type="button" class="ws-m-add" data-action="ws-m-create" aria-label="Add workspace" title="Add workspace">'+workspaceIcon('plus')+'</button>':'')+
+  '</div></div>';
+}
+
+let activeOverlay=null,returnFocus=null;
+export function closeWorkspacePanels(){
+ const old=activeOverlay;
+ activeOverlay=null;
+ clearPlacement();
+ old?.remove();
+ for(const trigger of document.querySelectorAll('[data-action="ws01-open"][aria-expanded="true"],[data-action="ws-m-more"][aria-expanded="true"]'))
+  trigger.setAttribute('aria-expanded','false');
+ if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
+ returnFocus=null;
+}
+function focusables(layer){
+ return [...layer.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[href]')]
+  .filter(el=>el.offsetParent!==null||el===document.activeElement);
+}
+function panel(html,kind,{backdrop=true}={}){
+ activeOverlay?.remove();
+ activeOverlay=null;
+ clearPlacement();
+ for(const trigger of document.querySelectorAll('[data-action="ws01-open"][aria-expanded="true"],[data-action="ws-m-more"][aria-expanded="true"]'))
+  trigger.setAttribute('aria-expanded','false');
+ const layer=document.createElement('div');
+ // The invitation dialog keeps its existing ws01/ws02 styling.
+ layer.className=kind==='invite'?'ws01-overlay ws01-invite':'ws-m-layer ws-m-layer-'+kind;
+ layer.dataset.workspacePanel=kind;
+ layer.innerHTML=html;
+ activeOverlay=layer;
+ document.body.append(layer);
+ layer.addEventListener('click',e=>{
+  if(isOverlayDismissClick(e,layer,'[data-ws01-close]',{allowBackdrop:backdrop}))closeWorkspacePanels();
+ });
+ layer.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.isComposing)return;
+  if(e.key==='Escape'){
+   const filter=layer.querySelector('.ws-m-filter-pop:not([hidden])');
+   e.preventDefault();e.stopPropagation();
+   if(filter){filter.hidden=true;layer.querySelector('[data-ws-m-filter]')?.focus();return;}
+   closeWorkspacePanels();return;
   }
-  if(command==='retry')options.selectorSession?.load?.();
-  if(command==='browse')openBrowse(read(),options);
-  // Workspace creation is disabled in the UI for now (owner decision, 2026-12-04).
-  if(command==='invite')openInvites(read().rows.find(row=>row.active),{
-   enabled:options.invitationEnabled,sendInvitation:options.sendInvitation,
-   checkInvitationAvailability:options.checkInvitationAvailability,
-   managementEnabled:options.managementEnabled,
-   listInvitations:options.listInvitations,
-   revokeInvitation:options.revokeInvitation
-  });
+  if(e.key!=='Tab')return;
+  const allowed=focusables(layer);
+  if(!allowed.length)return;
+  if(e.shiftKey&&document.activeElement===allowed[0]){e.preventDefault();allowed.at(-1).focus();}
+  else if(!e.shiftKey&&document.activeElement===allowed.at(-1)){e.preventDefault();allowed[0].focus();}
+ });
+ return layer;
+}
+// Measured placement under the trigger. The CSP forbids style attributes, so the
+// numeric position goes into one rule of the same-origin bundle stylesheet (the
+// approach foreground-overlay.js uses) and is removed when the panel closes.
+let placementRule=null;
+function clearPlacement(){
+ const current=placementRule;placementRule=null;
+ if(!current)return;
+ try{const index=[...current.sheet.cssRules].indexOf(current.rule);if(index>=0)current.sheet.deleteRule(index);}
+ catch{/* Never touch another rule during cleanup. */}
+}
+function placementSheet(){
+ for(const sheet of document.styleSheets||[]){
+  let url;
+  try{url=new URL(String(sheet.href||''),document.baseURI);}catch{continue;}
+  if(url.origin!==location.origin||!/^\/(?:APSYNTRACRM\/)?frontend\/apsyntra-styles\.bundle\.css$/.test(url.pathname))continue;
+  try{if(sheet.cssRules&&typeof sheet.insertRule==='function')return sheet;}catch{/* restricted sheet */}
+ }
+ return null;
+}
+function placeUnder(card,anchor,{width=0,gap=6}={}){
+ clearPlacement();
+ const rect=anchor?.getBoundingClientRect?.();
+ const sheet=placementSheet();
+ const w=Math.round(width||Math.max(rect?.width||0,280));
+ const left=Math.round(Math.min(Math.max(8,rect?.left||0),Math.max(8,innerWidth-w-8)));
+ const top=Math.round(Math.min((rect?.bottom||0)+gap,innerHeight-160));
+ const maxHeight=Math.round(Math.max(220,innerHeight-top-16));
+ if(!rect?.width||!sheet||![w,left,top,maxHeight].every(Number.isFinite)){card.classList.add('ws-m-centered');return;}
+ card.id='ws-m-floating';
+ try{
+  const index=sheet.insertRule('body > .ws-m-layer #ws-m-floating{left:'+left+'px;top:'+top+'px;width:'+w+
+   'px;max-height:'+maxHeight+'px}',sheet.cssRules.length);
+  placementRule={sheet,rule:sheet.cssRules[index]};
+ }catch{card.classList.add('ws-m-centered');}
+}
+globalThis.addEventListener?.('resize',()=>{
+ if(placementRule&&activeOverlay?.matches?.('.ws-m-layer-dropdown,.ws-m-layer-options'))closeWorkspacePanels();
+});
+
+/** A session-scoped view of the directory, shared by every open panel. */
+function createDirectorySession(current,options){
+ const session={directory:null,status:'loading',listeners:new Set(),busy:false,
+  current:workspaceFromSignedContext(current),options};
+ const fallback=()=>{
+  const row=session.current;
+  return row?Object.freeze({status:'SIGNED_DIRECTORY',userId:options.signedUserId,workspaceId:row.id,
+   isAdmin:false,canCreate:false,canManage:false,rows:Object.freeze([Object.freeze({
+    id:row.id,name:row.name,relation:'member',isMember:true,privacy:'closed',active:true,pinned:false,
+    lastOpenedAt:null,verifiedScope:'SIGNED_DIRECTORY'})])}):INVALID_DIRECTORY;
+ };
+ session.directory=options.initialDirectory?.status==='SIGNED_DIRECTORY'&&
+  options.initialDirectory.workspaceId===session.current?.id?options.initialDirectory:fallback();
+ session.notify=()=>{for(const listener of session.listeners)listener();};
+ session.load=async()=>{
+  if(typeof options.lifecycle?.directory!=='function'){session.status='error';session.notify();return;}
+  session.status='loading';session.notify();
+  try{
+   const result=await options.lifecycle.directory(session.current?.id);
+   if(result?.status!=='SIGNED_DIRECTORY')throw Error('Invalid signed workspace directory');
+   session.directory=result;session.status='ready';
+   options.onDirectory?.(result);
+  }catch{
+   session.status='error';
+  }
+  session.notify();
+ };
+ session.setPinned=(id,pinned)=>{
+  const rows=session.directory.rows.map(row=>row.id===id?Object.freeze({...row,pinned}):row);
+  session.directory=Object.freeze({...session.directory,rows:Object.freeze(rows)});
+  session.notify();
+ };
+ return session;
+}
+const switchErrorMessage=error=>{
+ const code=Number.isInteger(error?.status)?error.status:0;
+ return code===401?'Your session expired. Sign in again before switching workspaces.':
+  code===403||code===404?'You don’t have access to that workspace.':
+  code===409?'Your workspace changed in another tab. Try again.':
+  'The workspace could not be opened. Try again.';
+};
+/** Switch through the signed enter RPC. Admins who are not members join first
+ * (server side). The app reconciles state in place once the receipt is verified. */
+async function enterWorkspace(session,row,{onBusy}={}){
+ const {options}=session;
+ if(session.busy||!row||row.active)return false;
+ if(typeof options.lifecycle?.enter!=='function'||typeof options.onWorkspaceSwitched!=='function'||
+    options.switchingEnabled!==true){
+  options.notify?.('Workspace switching is not available.',true);return false;
+ }
+ const expected=session.directory.rows.find(item=>item.active)?.id;
+ if(!validUuid(expected))return false;
+ session.busy=true;onBusy?.(true);
+ try{
+  const receipt=await options.lifecycle.enter(row.id,expected);
+  closeWorkspacePanels();
+  await options.onWorkspaceSwitched(receipt,row);
+  return true;
+ }catch(error){
+  options.notify?.(switchErrorMessage(error),true);
+  return false;
+ }finally{
+  session.busy=false;onBusy?.(false);
+ }
+}
+
+// ---------------------------- dropdown -------------------------------------
+function menuRow(row,{canPin}){
+ return '<li class="ws-m-menu-item" role="none"><button type="button" role="option" class="ws-m-menu-row" data-ws-m-open="'+escape(row.id)+'"'+
+  ' aria-selected="'+row.active+'"'+(row.active?' aria-current="true"':'')+' title="'+escape(row.name)+'">'+
+  avatar(row,'xs')+'<span class="ws-m-menu-name">'+escape(row.name)+'</span>'+
+  (row.active?'<span class="ws-m-menu-current" aria-hidden="true">'+workspaceIcon('check')+'</span>':'')+
+  '</button>'+(canPin?'<button type="button" class="ws-m-pin'+(row.pinned?' is-pinned':'')+'" data-ws-m-pin="'+escape(row.id)+'"'+
+  ' aria-pressed="'+row.pinned+'" aria-label="'+(row.pinned?'Unpin ':'Pin ')+escape(row.name)+'" title="'+(row.pinned?'Unpin':'Pin')+'">'+
+  workspaceIcon('pin')+'</button>':'')+'</li>';
+}
+function menuListMarkup(session,query){
+ const sections=workspaceMenuSections(session.directory,query);
+ const canPin=typeof session.options.lifecycle?.pin==='function'&&!session.directory.compatibility;
+ if(!sections.length)return '<p class="ws-m-menu-empty" role="status">'+
+  (normalTerm(query)?'No workspaces match “'+escape(String(query).trim())+'”':'No workspaces available')+'</p>';
+ return sections.map(section=>'<div class="ws-m-menu-section" role="group" aria-label="'+escape(section.label)+'">'+
+  '<p class="ws-m-menu-label">'+escape(section.label)+'</p><ul class="ws-m-menu-list" role="presentation">'+
+  section.rows.map(row=>menuRow(row,{canPin})).join('')+'</ul></div>').join('')+
+  (session.status==='error'?'<p class="ws-m-menu-note" role="status">Couldn’t refresh workspaces. <button type="button" class="ws-m-link" data-ws-m-retry>Retry</button></p>':'');
+}
+function menuContent(session){
+ const canCreate=session.directory.canCreate===true&&typeof session.options.lifecycle?.create==='function';
+ return '<section class="ws-m-menu" role="dialog" aria-modal="true" aria-label="Choose a workspace">'+
+  '<div class="ws-m-menu-search">'+workspaceIcon('search')+
+  '<input id="ws01-menu-search" type="search" placeholder="Search for a workspace" aria-label="Search for a workspace" autocomplete="off" maxlength="120" data-aps-search-native/></div>'+
+  '<div class="ws-m-menu-scroll" data-ws01-results role="listbox" aria-label="Workspaces">'+menuListMarkup(session,'')+'</div>'+
+  '<div class="ws-m-menu-footer">'+
+  '<button type="button" class="ws-m-menu-action" data-ws-m-action="browse">'+workspaceIcon('layout-grid')+'<span>Browse all</span></button>'+
+  (canCreate?'<button type="button" class="ws-m-menu-action" data-ws-m-action="create">'+workspaceIcon('plus')+'<span>Add workspace</span></button>':'')+
+  '</div></section>';
+}
+function openMenu(session,anchor){
+ const layer=panel(menuContent(session),'dropdown');
+ const card=layer.querySelector('.ws-m-menu');
+ placeUnder(card,anchor,{width:Math.max(anchor?.getBoundingClientRect?.().width||0,288)});
+ anchor?.setAttribute?.('aria-expanded','true');
+ const input=card.querySelector('#ws01-menu-search');
+ const results=card.querySelector('[data-ws01-results]');
+ let previous='';
+ const redraw=()=>{
+  if(activeOverlay!==layer)return;
+  const html=menuListMarkup(session,input.value);
+  if(html===previous)return;
+  const focusedId=document.activeElement?.dataset?.wsMOpen;
+  const focusedPin=document.activeElement?.dataset?.wsMPin;
+  const hadFocus=results.contains(document.activeElement);
+  results.innerHTML=html;previous=html;
+  if(focusedId)[...results.querySelectorAll('[data-ws-m-open]')].find(el=>el.dataset.wsMOpen===focusedId)?.focus();
+  else if(focusedPin)[...results.querySelectorAll('[data-ws-m-pin]')].find(el=>el.dataset.wsMPin===focusedPin)?.focus();
+  if(hadFocus&&!results.contains(document.activeElement))input.focus();
+  const footer=card.querySelector('.ws-m-menu-footer');
+  const create=footer.querySelector('[data-ws-m-action="create"]');
+  const canCreate=session.directory.canCreate===true&&typeof session.options.lifecycle?.create==='function';
+  if(canCreate&&!create)footer.insertAdjacentHTML('beforeend','<button type="button" class="ws-m-menu-action" data-ws-m-action="create">'+workspaceIcon('plus')+'<span>Add workspace</span></button>');
+  if(!canCreate&&create)create.remove();
+ };
+ previous=results.innerHTML;
+ session.listeners.add(redraw);
+ input.addEventListener('input',redraw);
+ layer.addEventListener('keydown',event=>{
+  if(event.isComposing||!['ArrowDown','ArrowUp'].includes(event.key))return;
+  const rows=[...results.querySelectorAll('[data-ws-m-open]')];
+  if(!rows.length)return;
+  event.preventDefault();
+  const index=rows.indexOf(document.activeElement);
+  const next=event.key==='ArrowDown'?(index+1)%rows.length:index<=0?rows.length-1:index-1;
+  rows[next].focus();
+ });
+ input.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'||event.isComposing)return;
+  const first=results.querySelector('[data-ws-m-open]');
+  if(first){event.preventDefault();first.click();}
+ });
+ layer.addEventListener('click',async event=>{
+  const pin=event.target.closest('[data-ws-m-pin]');
+  if(pin){
+   const row=session.directory.rows.find(item=>item.id===pin.dataset.wsMPin);
+   if(!row||pin.disabled)return;
+   pin.disabled=true;
+   try{
+    const receipt=await session.options.lifecycle.pin(row.id,!row.pinned);
+    session.setPinned(row.id,receipt.pinned);
+   }catch{session.options.notify?.('The workspace could not be pinned. Try again.',true);}
+   finally{pin.disabled=false;}
+   return;
+  }
+  const open=event.target.closest('[data-ws-m-open]');
+  if(open){
+   const row=session.directory.rows.find(item=>item.id===open.dataset.wsMOpen);
+   if(row?.active){closeWorkspacePanels();session.options.onOpenCurrent?.();return;}
+   await enterWorkspace(session,row,{onBusy:busy=>{
+    open.setAttribute('aria-busy',String(busy));open.classList.toggle('is-busy',busy);
+   }});
+   return;
+  }
+  if(event.target.closest('[data-ws-m-retry]')){void session.load();return;}
+  const action=event.target.closest('[data-ws-m-action]')?.dataset.wsMAction;
+  if(action==='browse')openBrowse(session);
+  if(action==='create')openCreate(session);
  });
  input.focus();
 }
-function browseContent(catalog,options={}){
- const tabs=[['all','All workspaces'],['recent','Current workspace'],
-  ['owner','Owner'],['member','Member'],['collaborator','Collaborator']];
- return '<section class="ws01-browser-card" role="dialog" aria-modal="true"'+
-  ' aria-labelledby="ws01-browser-title"><header class="ws01-browser-top">'+
-  '<h2 id="ws01-browser-title">Browse all workspaces</h2>'+
-  '<label class="ws01-search-label" for="ws01-browser-search">Search authorized workspaces</label>'+
-  '<div class="ws01-browser-search-field" data-aps-search-native>'+
-  '<svg class="ws01-browser-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">'+lucideMarkup('search')+'</svg>'+
-  '<input id="ws01-browser-search" type="search" placeholder="Search by workspace name" maxlength="120" autocomplete="off"/>'+
-  '</div>'+
-  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close browse workspaces">'+workspaceIcon('x')+'</button></header>'+
-  '<div class="ws01-browser-body"><nav class="ws01-browser-tabs" aria-label="Workspace categories">'+
-  tabs.map(([id,label])=>'<button type="button" data-ws01-filter="'+id+
-   '" aria-pressed="'+(id==='all')+'">'+workspaceIcon({all:'building-2',recent:'circle-check',
-    owner:'shield-check',member:'user',collaborator:'users'}[id])+escape(label)+'</button>').join('')+
-  '</nav>'+
-  '<div class="ws01-browser-results"><div class="ws01-browser-results-head"><h3 data-ws01-title>All workspaces</h3>'+
-  '<span class="ws01-browser-count" aria-live="polite" data-ws01-count>'+visibleWorkspaces(catalog).length+' authorized</span></div>'+
-  '<div data-ws01-results class="ws01-browser-grid">'+resultsMarkup(catalog,'all','',options)+'</div>'+
-  currentFootnote(catalog,options)+'</div></div></section>';
-}
-function openBrowse(catalog,options={}){
- const read=()=>options.selectorSession?.catalog||catalog;
- const layer=panel(browseContent(read(),options),'browse');
- const session=options.selectorSession;
- let tab=session?.tab||'all';
- const input=layer.querySelector('#ws01-browser-search');
- const update=bindWorkspaceResults(layer,input,options);
- input.value=session?.query||'';
- const redraw=()=>{
-  if(activeOverlay!==layer||!layer.isConnected)return;
-  if(session){session.tab=tab;session.query=input.value;}
-  update(resultsMarkup(read(),tab,input.value,options),read());
-  const count=layer.querySelector('[data-ws01-count]');
-  if(count)count.textContent=visibleWorkspaces(read(),{tab,query:input.value}).length+' shown';
 
-  for(const btn of layer.querySelectorAll('[data-ws01-filter]'))
-   btn.setAttribute('aria-pressed',String(btn.dataset.ws01Filter===tab));
-  layer.querySelector('[data-ws01-title]').textContent={
-   all:'All authorized workspaces',recent:'Current workspace',owner:'Workspaces owned by me',
-   member:'Workspaces I am a member of',collaborator:'Workspaces I collaborate in'
-  }[tab];
- };
- if(options.selectorSession)options.selectorSession.refresh=redraw;
- input.addEventListener('input',redraw);
- layer.addEventListener('click',event=>{
-  const filter=event.target.closest('[data-ws01-filter]')?.dataset.ws01Filter;
-  if(TABS.has(filter)){tab=filter;redraw();}
-  const detail=event.target.closest('[data-ws01-action="details"]');
-  if(detail){
-   if(session)session.returnId=detail.dataset.ws01Workspace;
-   openDetails(read(),detail.dataset.ws01Workspace,options);
+// ----------------------------- browse ---------------------------------------
+const NAV=[['all','All workspaces','layout-grid'],['recent','Recent workspaces','clock']];
+const MINE=[['owner','Owner','crown'],['member','Member','user'],['collaborator','Collaborator','users']];
+function browseCard(row){
+ return '<button type="button" class="ws-m-card" data-ws-m-open="'+escape(row.id)+'"'+(row.active?' aria-current="true"':'')+
+  ' aria-label="'+escape(row.name)+(row.relation?', '+relationLabel(row.relation):'')+(row.active?', current workspace':'')+'">'+
+  avatar(row,'md')+'<span class="ws-m-card-copy"><span class="ws-m-card-name">'+escape(row.name)+'</span>'+
+  '<span class="ws-m-card-product"><img src="./frontend/apsyntra-logo.webp" alt="" width="14" height="14" decoding="async"/>APSYNTRA CRM</span></span>'+
+  (row.relation?'<span class="ws-m-chip">'+relationLabel(row.relation)+'</span>':'')+'</button>';
+}
+function browseResults(session,state){
+ const rows=browseWorkspaces(session.directory,state);
+ const term=String(state.query||'').trim();
+ const title=term?rows.length+' result'+(rows.length===1?'':'s')+' found for “'+escape(term)+'”':escape(BROWSE_TABS[state.tab]);
+ if(!rows.length){
+  const [heading,sub]=term?['No results found','Try a different search or clear the filters']:EMPTY_STATES[state.tab];
+  return '<h2 class="ws-m-browse-title" id="ws-m-browse-title">'+title+'</h2>'+
+   '<div class="ws-m-empty" role="status"><span class="ws-m-empty-art" aria-hidden="true">'+workspaceIcon('users-round')+'</span>'+
+   '<p class="ws-m-empty-title">'+escape(heading)+'</p><p class="ws-m-empty-sub">'+escape(sub)+'</p></div>';
+ }
+ return '<h2 class="ws-m-browse-title" id="ws-m-browse-title">'+title+'</h2>'+
+  '<div class="ws-m-grid" data-ws01-results>'+rows.map(browseCard).join('')+'</div>'+
+  (session.status==='loading'?'<p class="ws-m-browse-note" role="status">Refreshing workspaces…</p>':
+   session.status==='error'?'<p class="ws-m-browse-note" role="status">Couldn’t refresh workspaces. <button type="button" class="ws-m-link" data-ws-m-retry>Retry</button></p>':'');
+}
+function filterChip(group,value,label,state){
+ const on=state.filters[group].includes(value);
+ return '<button type="button" class="ws-m-filter-chip'+(on?' is-on':'')+'" data-ws-m-filter-group="'+group+'" data-ws-m-filter-value="'+value+'" aria-pressed="'+on+'">'+escape(label)+'</button>';
+}
+function filterPopover(state){
+ const any=state.filters.membership.length+state.filters.privacy.length>0;
+ return '<div class="ws-m-filter-pop" role="dialog" aria-label="Filter workspaces" hidden>'+
+  '<div class="ws-m-filter-head"><span>Filter by</span><button type="button" class="ws-m-link ws-m-filter-clear" data-ws-m-filter-clear'+(any?'':' disabled')+'>Clear all</button></div>'+
+  '<div class="ws-m-filter-cols">'+
+  '<div class="ws-m-filter-col" role="group" aria-label="Membership"><p>Membership</p>'+
+   filterChip('membership','owner','Owner',state)+filterChip('membership','member','Member',state)+filterChip('membership','collaborator','Collaborator',state)+'</div>'+
+  '<div class="ws-m-filter-col" role="group" aria-label="Privacy"><p>Privacy</p>'+
+   filterChip('privacy','closed','Closed',state)+filterChip('privacy','open','Open',state)+'</div>'+
+  '</div></div>';
+}
+function browseContent(session,state){
+ const canCreate=session.directory.canCreate===true&&typeof session.options.lifecycle?.create==='function';
+ const nav=([id,label,icon])=>'<button type="button" class="ws-m-nav-item" data-ws01-filter="'+id+'" aria-pressed="'+(state.tab===id)+'">'+workspaceIcon(icon)+'<span>'+escape(label)+'</span></button>';
+ return '<section class="ws-m-browse" role="dialog" aria-modal="true" aria-labelledby="ws-m-browse-heading">'+
+  '<header class="ws-m-browse-top"><h1 id="ws-m-browse-heading">Browse all workspaces</h1>'+
+  '<div class="ws-m-browse-search">'+workspaceIcon('search')+
+  '<input id="ws01-browser-search" type="search" placeholder="Search for a workspace" aria-label="Search for a workspace" maxlength="120" autocomplete="off" data-aps-search-native/></div>'+
+  '<div class="ws-m-filter-wrap"><button type="button" class="ws-m-filter-button" data-ws-m-filter aria-haspopup="dialog" aria-expanded="false">'+workspaceIcon('filter')+'<span>Filter</span><span class="ws-m-filter-count" data-ws-m-filter-count hidden></span></button>'+
+  filterPopover(state)+'</div>'+
+  '<button type="button" class="ws-m-icon-button ws-m-close" data-ws01-close aria-label="Close">'+workspaceIcon('x')+'</button></header>'+
+  '<div class="ws-m-browse-body"><nav class="ws-m-browse-nav" aria-label="Workspace categories">'+
+  NAV.map(nav).join('')+'<p class="ws-m-nav-label">My workspaces</p>'+MINE.map(nav).join('')+
+  (canCreate?'<button type="button" class="ws-m-primary ws-m-nav-create" data-ws-m-action="create">'+workspaceIcon('plus')+'<span>Create workspace</span></button>':'')+
+  '</nav><div class="ws-m-browse-main" data-ws-m-browse-main aria-live="polite">'+browseResults(session,state)+'</div></div></section>';
+}
+function openBrowse(session){
+ const state=session.browse||(session.browse={tab:'all',query:'',filters:{membership:[],privacy:[]}});
+ const layer=panel(browseContent(session,state),'browse');
+ const input=layer.querySelector('#ws01-browser-search');
+ const main=layer.querySelector('[data-ws-m-browse-main]');
+ const pop=layer.querySelector('.ws-m-filter-pop');
+ const filterButton=layer.querySelector('[data-ws-m-filter]');
+ input.value=state.query;
+ const redraw=()=>{
+  if(activeOverlay!==layer)return;
+  main.innerHTML=browseResults(session,state);
+  for(const btn of layer.querySelectorAll('[data-ws01-filter]'))btn.setAttribute('aria-pressed',String(btn.dataset.ws01Filter===state.tab));
+  for(const chip of pop.querySelectorAll('[data-ws-m-filter-value]')){
+   const on=state.filters[chip.dataset.wsMFilterGroup].includes(chip.dataset.wsMFilterValue);
+   chip.classList.toggle('is-on',on);chip.setAttribute('aria-pressed',String(on));
   }
-  if(event.target.closest('[data-ws01-action="retry"]'))options.selectorSession?.load?.();
-  // Workspace creation is disabled in the UI for now (owner decision, 2026-12-04).
+  const count=state.filters.membership.length+state.filters.privacy.length;
+  const badge=layer.querySelector('[data-ws-m-filter-count]');
+  badge.hidden=!count;badge.textContent=count?String(count):'';
+  filterButton.classList.toggle('is-active',count>0);
+  pop.querySelector('[data-ws-m-filter-clear]').disabled=!count;
+ };
+ session.listeners.add(redraw);
+ input.addEventListener('input',()=>{state.query=input.value;redraw();});
+ layer.addEventListener('click',async event=>{
+  if(event.target.closest('[data-ws-m-filter]')){
+   pop.hidden=!pop.hidden;filterButton.setAttribute('aria-expanded',String(!pop.hidden));
+   if(!pop.hidden)pop.querySelector('button:not([disabled])')?.focus();
+   return;
+  }
+  const chip=event.target.closest('[data-ws-m-filter-value]');
+  if(chip){
+   const list=state.filters[chip.dataset.wsMFilterGroup];
+   const value=chip.dataset.wsMFilterValue;
+   state.filters[chip.dataset.wsMFilterGroup]=list.includes(value)?list.filter(item=>item!==value):[...list,value];
+   redraw();chip.focus();return;
+  }
+  if(event.target.closest('[data-ws-m-filter-clear]')){state.filters={membership:[],privacy:[]};redraw();return;}
+  if(!event.target.closest('.ws-m-filter-wrap')&&!pop.hidden){pop.hidden=true;filterButton.setAttribute('aria-expanded','false');}
+  const tab=event.target.closest('[data-ws01-filter]')?.dataset.ws01Filter;
+  if(tab&&Object.hasOwn(BROWSE_TABS,tab)){state.tab=tab;redraw();return;}
+  if(event.target.closest('[data-ws-m-retry]')){void session.load();return;}
+  if(event.target.closest('[data-ws-m-action="create"]')){openCreate(session);return;}
+  const open=event.target.closest('[data-ws-m-open]');
+  if(open){
+   const row=session.directory.rows.find(item=>item.id===open.dataset.wsMOpen);
+   if(row?.active){closeWorkspacePanels();session.options.onOpenCurrent?.();return;}
+   await enterWorkspace(session,row,{onBusy:busy=>{open.classList.toggle('is-busy',busy);open.setAttribute('aria-busy',String(busy));}});
+  }
  });
- if(session?.returnId){
-  redraw();
-  const match=[...layer.querySelectorAll('[data-ws01-workspace]')].find(el=>el.dataset.ws01Workspace===session.returnId);
-  session.returnId=null;
-  (match||input).focus();
- }else input.focus();
+ input.focus();
 }
-function createContent({enabled=WS01_CREATION_ENABLED,restrictedReason=''}={}){
- const active=enabled===true;
- return '<section class="ws01-create-card" role="dialog" aria-modal="true"'+
-  ' aria-labelledby="ws01-create-title" aria-describedby="ws01-create-description">'+
-  '<header class="ws01-create-heading"><div><h2 id="ws01-create-title">Add new workspace</h2>'+
-  '<p class="ws01-create-subtitle" id="ws01-create-description">'+
-   (active?'Create a workspace with your existing verified account. New workspaces are not automatically selected.':
-    'Workspace creation is restricted to approved IT Admins and workspace owners. Nothing will be saved until the signed server policy is active.')+
-   '</p></div>'+
-  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close create workspace">'+workspaceIcon('x')+'</button></header>'+
-  '<div class="ws01-create-intro"><div class="ws01-create-symbol" aria-hidden="true">W</div>'+
-  '<p>Choose a name and privacy preference. Your existing account and server policy determine creation access.</p></div>'+
+
+// ----------------------------- create ---------------------------------------
+const PRIVACY_HELP=Object.freeze({
+ open:'Every team member in the account can join',
+ closed:'Team members can only join by request or invite'
+});
+function createContent(){
+ return '<section class="ws-m-modal ws-m-create" role="dialog" aria-modal="true" aria-labelledby="ws01-create-title">'+
+  '<button type="button" class="ws-m-icon-button ws-m-modal-close" data-ws01-close aria-label="Close">'+workspaceIcon('x')+'</button>'+
+  '<h2 id="ws01-create-title" class="ws-m-modal-title">Add new workspace</h2>'+
   '<form id="ws01-proposal" novalidate>'+
-  '<label for="ws01-name">Workspace name</label>'+
-  '<input id="ws01-name" type="text" name="name" maxlength="80" minlength="2"'+
-   ' autocomplete="off" spellcheck="false" required placeholder="New Workspace"'+
-   ' aria-describedby="ws01-name-hint"/>'+
-  '<p id="ws01-name-hint" class="ws01-field-hint">2–80 characters.'+(active?'':' Draft only.')+'</p>'+
-  '<fieldset><legend>Workspace privacy</legend>'+
-   '<label><input type="radio" name="privacy" value="closed" checked/> Closed</label>'+
-   '<label><input type="radio" name="privacy" value="open"/> Open</label></fieldset>'+
-  '<p class="ws01-create-safety">Closed is selected by default. Open is workspace metadata only; '+
-   'it does not permit unrestricted discovery, joining or access. Server-enforced membership '+
-   'and workspace isolation remain mandatory.</p>'+
-  '<p class="ws01-create-state">'+(active?
-   'Creation requires a valid signed session and explicit server authorization.':
-   'Creation unavailable — '+escape(restrictedReason||'pending authorized backend activation')+'.')+'</p>'+
-  '<p class="ws01-form-feedback" role="status" aria-live="polite" aria-atomic="true"></p>'+
-  '<footer class="ws01-create-footer">'+
-   '<button type="button" class="ws01-create-cancel" data-ws01-close>Cancel</button>'+
-   '<button type="submit" class="ws01-primary">'+(active?'Create workspace':'Validate draft')+'</button>'+
-  '</footer></form></section>';
+  '<div class="ws-m-create-avatar '+toneClass('New Workspace')+'" data-ws-m-preview aria-hidden="true">N</div>'+
+  '<label class="ws-m-label" for="ws01-name">Workspace name</label>'+
+  '<input id="ws01-name" class="ws-m-input" type="text" name="name" maxlength="80" minlength="2" autocomplete="off" spellcheck="false" required value="New Workspace"/>'+
+  '<fieldset class="ws-m-privacy"><legend class="ws-m-label">Privacy</legend>'+
+  '<label class="ws-m-radio" title="'+PRIVACY_HELP.open+'"><input type="radio" name="privacy" value="open" checked/><span>Open</span></label>'+
+  '<label class="ws-m-radio" title="'+PRIVACY_HELP.closed+'"><input type="radio" name="privacy" value="closed"/><span>Closed</span>'+
+  '<span class="ws-m-privacy-icon" aria-hidden="true">'+workspaceIcon('lock')+'</span></label></fieldset>'+
+  '<p class="ws-m-help" data-ws-m-privacy-help>'+PRIVACY_HELP.open+'</p>'+
+  '<p class="ws01-form-feedback ws-m-feedback" role="status" aria-live="polite" aria-atomic="true"></p>'+
+  '<footer class="ws-m-modal-footer"><button type="button" class="ws-m-tertiary" data-ws01-close>Cancel</button>'+
+  '<button type="submit" class="ws-m-primary">Add workspace</button></footer></form></section>';
 }
-function openCreate(catalog,options={}){
- const {lifecycle,selectorSession}=options;
- const current=selectorSession?.catalog||catalog;
- const activeRow=current?.rows?.find(row=>row.active===true);
- const creatorPolicy=workspaceCreatorUiAllowed({
-  catalog:current,workspaceId:activeRow?.id,userId:options.signedUserId,
-  adminReceipt:options.creatorReceipt
- });
- const enabled=WS01_CREATION_ENABLED&&creatorPolicy.allowed&&
-   typeof lifecycle?.create==='function';
- const layer=panel(createContent({enabled,restrictedReason:creatorPolicy.reason}),'create');
+function openCreate(session){
+ const {options}=session;
+ if(session.directory.canCreate!==true||typeof options.lifecycle?.create!=='function'){
+  options.notify?.('Only System Admins and Admins can add workspaces.',true);return;
+ }
+ const layer=panel(createContent(),'create',{backdrop:false});
  const form=layer.querySelector('#ws01-proposal');
- const feedback=layer.querySelector('.ws01-form-feedback');
  const field=form.querySelector('#ws01-name');
+ const preview=form.querySelector('[data-ws-m-preview]');
+ const help=form.querySelector('[data-ws-m-privacy-help]');
+ const feedback=form.querySelector('.ws01-form-feedback');
  const submit=form.querySelector('button[type="submit"]');
- let busy=false,completed=false,requestId=null,requestDraft=null;
+ let busy=false,requestId=null,requestDraft=null;
+ const sync=()=>{
+  preview.textContent=workspaceInitial(field.value||'N');
+  setTone(preview,field.value.trim()||'New Workspace');
+  help.textContent=PRIVACY_HELP[new FormData(form).get('privacy')]||'';
+  submit.disabled=busy||!validateWorkspaceProposal({name:field.value,privacy:new FormData(form).get('privacy')}).valid;
+ };
+ form.addEventListener('input',()=>{if(busy)return;feedback.textContent='';field.removeAttribute('aria-invalid');sync();});
  form.addEventListener('submit',async event=>{
   event.preventDefault();
-  if(busy||completed)return;
+  if(busy)return;
   const values=new FormData(form);
-  const proposal={name:values.get('name'),privacy:values.get('privacy')};
-  if(!enabled){
-   const assessed=assessWorkspaceCreationReadiness(proposal);
-   feedback.textContent=assessed.message;
-   feedback.dataset.status=assessed.status;
-   field.setAttribute('aria-invalid',String(!assessed.valid));
-   return;
-  }
-  const validated=validateWorkspaceProposal(proposal);
-  if(!validated.valid){
-   feedback.textContent=validated.reason;
-   feedback.dataset.status='INVALID_DRAFT';
-   field.setAttribute('aria-invalid','true');
-   return;
-  }
+  const validated=validateWorkspaceProposal({name:values.get('name'),privacy:values.get('privacy')});
+  if(!validated.valid){feedback.textContent=validated.reason;field.setAttribute('aria-invalid','true');return;}
   const fingerprint=JSON.stringify([validated.name,validated.privacy]);
-  if(requestDraft!==fingerprint){
-   requestId=null;requestDraft=fingerprint;
+  if(requestDraft!==fingerprint){requestId=null;requestDraft=fingerprint;}
+  requestId||=globalThis.crypto?.randomUUID?.()||null;
+  if(!validUuid(requestId)){feedback.textContent='Could not prepare this request. No workspace was created.';return;}
+  busy=true;sync();field.disabled=true;
+  submit.textContent='Adding…';
+  const result=await submitWorkspaceCreation({proposal:validated,lifecycle:options.lifecycle,requestId,enabled:true});
+  if(activeOverlay!==layer){busy=false;return;}
+  if(!result.ok){
+   busy=false;field.disabled=false;submit.textContent='Add workspace';sync();
+   feedback.textContent=result.status==='SERVER_DENIED'?'Only System Admins and Admins can add workspaces.':result.message;
+   if(result.status==='REQUEST_CONFLICT'){requestId=null;requestDraft=null;}
+   return;
   }
-  if(!requestId){
-   const generated=globalThis.crypto?.randomUUID?.();
-   if(!validUuid(generated)){
-    feedback.textContent='Secure request identifiers are unavailable. Creation was not attempted.';
-    feedback.dataset.status='CLIENT_NOT_READY';
-    return;
-   }
-   requestId=generated;
-  }
-  busy=true;submit.disabled=true;field.disabled=true;
-  for(const radio of form.querySelectorAll('input[name="privacy"]'))radio.disabled=true;
-  feedback.textContent='Requesting signed server authorization…';
-  feedback.dataset.status='PENDING';
-  let result;
-  try{
-   result=await submitWorkspaceCreation({proposal:validated,
-    lifecycle,requestId,enabled});
-  }finally{
+  feedback.textContent='Workspace created. Opening it…';
+  await session.load();
+  const created=session.directory.rows.find(row=>row.id===result.receipt.workspaceId)||
+   Object.freeze({id:result.receipt.workspaceId,name:validated.name,relation:'owner',isMember:true,
+    privacy:validated.privacy,active:false,pinned:false,lastOpenedAt:null,verifiedScope:'SIGNED_DIRECTORY'});
+  const opened=await enterWorkspace(session,created);
+  if(!opened&&activeOverlay===layer){
    busy=false;
-   if(activeOverlay===layer&&layer.isConnected){
-    submit.disabled=false;field.disabled=false;
-    for(const radio of form.querySelectorAll('input[name="privacy"]'))radio.disabled=false;
-   }
-  }
-  if(activeOverlay!==layer||!layer.isConnected)return;
-  feedback.textContent=result.message;
-  feedback.dataset.status=result.status;
-  field.setAttribute('aria-invalid',String(!result.valid));
-  if(result.ok){
-   completed=true;submit.disabled=true;
-   field.disabled=true;
-   for(const radio of form.querySelectorAll('input[name="privacy"]'))radio.disabled=true;
-   submit.textContent='Created';
-   // Refresh only through the signed membership endpoint after server receipt.
-   // A newly created workspace is never silently made active.
-   void selectorSession?.load?.();
-   const browse=document.createElement('button');
-   browse.type='button';
-   browse.textContent='Browse authorized workspaces';
-   browse.addEventListener('click',()=>openBrowse(selectorSession?.catalog||catalog,options));
-   const open=document.createElement('button');
-   open.type='button';
-   open.textContent='Open new workspace';
-   // Only authoritative session selection may enter a newly created
-   // workspace. The creation receipt deliberately reports active:false.
-   const ready=switchingUiReady(options)&&validUuid(result.receipt.workspaceId);
-   open.disabled=!ready;
-   if(!ready)open.title='Signed workspace switching is not active.';
-   open.addEventListener('click',async()=>{
-    if(!ready||open.disabled||!validUuid(result.receipt.workspaceId))return;
-    open.disabled=true;
-    feedback.textContent='Verifying ownership and switching your signed workspace…';
-    try{
-     const verified=await lifecycle.discover();
-     const target=verified?.rows?.find(row=>
-      row.id===result.receipt.workspaceId&&row.relation==='owner'&&
-      row.verifiedScope==='SIGNED_MEMBER_RPC'&&row.active===false);
-     const current=verified?.rows?.find(row=>
-      row.active===true&&row.verifiedScope==='SIGNED_MEMBER_RPC');
-     if(!target||!current)throw Error('New workspace not verified in signed catalog');
-     const selectionReceipt=await requestSignedWorkspaceSwitch({
-      lifecycle,workspaceId:target.id,expectedWorkspaceId:current.id
-     });
-     await options.onWorkspaceSwitched?.(selectionReceipt,target);
-    }catch{
-     feedback.textContent='Workspace created, but verified switching is unavailable. No workspace was changed.';
-     open.disabled=false;
-    }
-   });
-   form.querySelector('.ws01-create-footer').prepend(open,browse);
-  }else if(result.status==='REQUEST_CONFLICT'){
-   requestId=null;requestDraft=null;
+   feedback.textContent='Workspace created. Open it from Browse all workspaces.';
+   submit.textContent='Created';submit.disabled=true;
   }
  });
- form.addEventListener('input',()=>{
-  if(busy||completed)return;
-  feedback.textContent='';
-  delete feedback.dataset.status;
-  field.removeAttribute('aria-invalid');
- });
+ field.addEventListener('focus',()=>field.select(),{once:true});
+ sync();
  field.focus();
 }
+
+// ------------------------- edit (rename / privacy) ---------------------------
+function settingsContent(row){
+ return '<section class="ws-m-modal ws-m-settings" role="dialog" aria-modal="true" aria-labelledby="ws-m-settings-title">'+
+  '<button type="button" class="ws-m-icon-button ws-m-modal-close" data-ws01-close aria-label="Close">'+workspaceIcon('x')+'</button>'+
+  '<h2 id="ws-m-settings-title" class="ws-m-modal-title">Edit workspace</h2>'+
+  '<form id="ws-m-settings-form" novalidate>'+
+  '<div class="ws-m-create-avatar '+toneClass(row.id)+'" data-ws-m-preview aria-hidden="true">'+escape(workspaceInitial(row.name))+'</div>'+
+  '<label class="ws-m-label" for="ws-m-settings-name">Workspace name</label>'+
+  '<input id="ws-m-settings-name" class="ws-m-input" type="text" name="name" maxlength="80" minlength="2" autocomplete="off" spellcheck="false" required value="'+escape(row.name)+'"/>'+
+  '<fieldset class="ws-m-privacy"><legend class="ws-m-label">Privacy</legend>'+
+  '<label class="ws-m-radio"><input type="radio" name="privacy" value="open"'+(row.privacy==='open'?' checked':'')+'/><span>Open</span></label>'+
+  '<label class="ws-m-radio"><input type="radio" name="privacy" value="closed"'+(row.privacy!=='open'?' checked':'')+'/><span>Closed</span>'+
+  '<span class="ws-m-privacy-icon" aria-hidden="true">'+workspaceIcon('lock')+'</span></label></fieldset>'+
+  '<p class="ws-m-help" data-ws-m-privacy-help>'+PRIVACY_HELP[row.privacy==='open'?'open':'closed']+'</p>'+
+  '<p class="ws-m-feedback" role="status" aria-live="polite"></p>'+
+  '<footer class="ws-m-modal-footer"><button type="button" class="ws-m-tertiary" data-ws01-close>Cancel</button>'+
+  '<button type="submit" class="ws-m-primary" disabled>Save</button></footer></form></section>';
+}
+function openSettings(session,workspaceId){
+ const {options}=session;
+ const row=session.directory.rows.find(item=>item.id===workspaceId);
+ if(!row||session.directory.canManage!==true||typeof options.lifecycle?.update!=='function'){
+  options.notify?.('Only System Admins and Admins can edit workspaces.',true);return;
+ }
+ const layer=panel(settingsContent(row),'settings',{backdrop:false});
+ const form=layer.querySelector('#ws-m-settings-form');
+ const field=form.querySelector('#ws-m-settings-name');
+ const submit=form.querySelector('[type="submit"]');
+ const feedback=form.querySelector('.ws-m-feedback');
+ const preview=form.querySelector('[data-ws-m-preview]');
+ let busy=false;
+ const sync=()=>{
+  const privacy=new FormData(form).get('privacy');
+  preview.textContent=workspaceInitial(field.value||row.name);
+  form.querySelector('[data-ws-m-privacy-help]').textContent=PRIVACY_HELP[privacy]||'';
+  const proposal=validateWorkspaceProposal({name:field.value,privacy});
+  submit.disabled=busy||!proposal.valid||(proposal.name===row.name&&privacy===row.privacy);
+ };
+ form.addEventListener('input',()=>{if(!busy){feedback.textContent='';sync();}});
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(busy)return;
+  const proposal=validateWorkspaceProposal({name:field.value,privacy:new FormData(form).get('privacy')});
+  if(!proposal.valid){feedback.textContent=proposal.reason;return;}
+  busy=true;sync();submit.textContent='Saving…';
+  try{
+   const receipt=await options.lifecycle.update({workspaceId:row.id,name:proposal.name,privacy:proposal.privacy});
+   if(activeOverlay!==layer)return;
+   closeWorkspacePanels();
+   options.notify?.(receipt.updated?'Workspace updated.':'No changes to save.');
+   await options.onWorkspaceUpdated?.(receipt);
+  }catch(error){
+   if(activeOverlay!==layer)return;
+   busy=false;submit.textContent='Save';sync();
+   const code=Number.isInteger(error?.status)?error.status:0;
+   feedback.textContent=code===401?'Your session expired. Sign in again.':
+    code===403||code===404?'Only System Admins and Admins can edit workspaces.':
+    code===400||code===422?'Choose a workspace name (2–80 characters).':'The change was not confirmed. Try again.';
+  }
+ });
+ sync();field.focus();
+}
+
+// ------------------------- header "⋯" options menu --------------------------
+function moreItems(session){
+ const {options}=session;
+ const current=session.directory.rows.find(row=>row.active);
+ const items=[['browse','layout-grid','Browse all workspaces']];
+ if(session.directory.canCreate===true&&typeof options.lifecycle?.create==='function')items.push(['create','plus','Add workspace']);
+ if(session.directory.canManage===true&&current&&typeof options.lifecycle?.update==='function')items.push(['settings','pencil','Edit workspace']);
+ items.push(['manage','settings','Manage workspace']);
+ return items.map(([id,icon,label])=>'<button type="button" role="menuitem" class="ws-m-menu-action" data-ws-m-action="'+id+'">'+workspaceIcon(icon)+'<span>'+escape(label)+'</span></button>').join('');
+}
+function openMore(session,anchor){
+ const layer=panel('<section class="ws-m-options" role="menu" aria-label="Workspace options">'+moreItems(session)+'</section>','options');
+ const card=layer.querySelector('.ws-m-options');
+ placeUnder(card,anchor,{width:232});
+ anchor?.setAttribute?.('aria-expanded','true');
+ const redraw=()=>{
+  if(activeOverlay!==layer)return;
+  const html=moreItems(session);
+  if(card.dataset.items===html)return;
+  const focused=document.activeElement?.dataset?.wsMAction;
+  card.innerHTML=html;card.dataset.items=html;
+  (card.querySelector('[data-ws-m-action="'+focused+'"]')||card.querySelector('[role="menuitem"]'))?.focus();
+ };
+ card.dataset.items=card.innerHTML;
+ session.listeners.add(redraw);
+ layer.addEventListener('keydown',event=>{
+  if(!['ArrowDown','ArrowUp'].includes(event.key))return;
+  const items=[...layer.querySelectorAll('[role="menuitem"]')];
+  event.preventDefault();
+  const index=items.indexOf(document.activeElement);
+  items[event.key==='ArrowDown'?(index+1)%items.length:(index-1+items.length)%items.length]?.focus();
+ });
+ layer.addEventListener('click',event=>{
+  const action=event.target.closest('[data-ws-m-action]')?.dataset.wsMAction;
+  if(action==='browse')openBrowse(session);
+  if(action==='create')openCreate(session);
+  if(action==='settings')openSettings(session,session.directory.rows.find(row=>row.active)?.id);
+  if(action==='manage'){closeWorkspacePanels();options.onManageWorkspace?.();}
+ });
+ layer.querySelector('[role="menuitem"]')?.focus();
+}
+
+function startSession(current,options,anchor){
+ const session=createDirectorySession(current,options);
+ returnFocus=anchor||document.activeElement;
+ return session;
+}
+/** Workspace dropdown under the sidebar trigger (also used by the mobile header). */
+export function openWorkspaceSelector(current,options={}){
+ if(activeOverlay){closeWorkspacePanels();return;}
+ const anchor=options.anchor||document.activeElement;
+ const session=startSession(current,options,anchor);
+ openMenu(session,anchor?.closest?.('[data-action="ws01-open"]')||anchor);
+ void session.load();
+}
+export function openWorkspaceBrowser(current,options={}){
+ const session=startSession(current,options,options.anchor);
+ openBrowse(session);void session.load();
+}
+export function openWorkspaceCreate(current,options={}){
+ const session=startSession(current,options,options.anchor);
+ if(session.directory.canCreate===true)openCreate(session);
+ void session.load().then(()=>{
+  if(activeOverlay)return;
+  if(session.directory.canCreate===true)openCreate(session);
+  else options.notify?.('Only System Admins and Admins can add workspaces.',true);
+ });
+}
+export function openWorkspaceSettings(current,options={}){
+ const session=startSession(current,options,options.anchor);
+ const id=session.current?.id;
+ if(session.directory.canManage===true)openSettings(session,id);
+ else void session.load().then(()=>openSettings(session,id));
+}
+export function openWorkspaceOptions(current,options={}){
+ if(activeOverlay){closeWorkspacePanels();return;}
+ const anchor=options.anchor||document.activeElement;
+ const session=startSession(current,options,anchor);
+ openMore(session,anchor);
+ void session.load();
+}
+
 function inviteContent(current,{enabled=false}={}){
  const title=escape(current.name);
  return '<section class="ws02-invite-card" role="dialog" aria-modal="true"'+
@@ -1104,35 +1215,4 @@ export function openWorkspaceInvitationDialog(current,options={}){
  if(!row)return;
  returnFocus=document.activeElement;
  openInvites(row,options);
-}
-export function openWorkspaceSelector(current,options={}){
- if(activeOverlay){closeWorkspacePanels();return;}
- const session={catalog:workspaceCatalog(current),status:'loading',refresh:null,load:null};
- returnFocus=document.activeElement;
- openMenu(session.catalog,{...options,selectorSession:session});
- // Never substitute a global workspace count for the caller's signed
- // membership list. Every discovery is scoped and verified by the server.
- session.load=async()=>{
-  if(session.status==='loading'&&session.started)return;
-  session.started=true;
-  if(!WS01_DISCOVERY_ENABLED||typeof options.lifecycle?.discover!=='function'){
-   session.status='unavailable';
-   session.refresh?.();
-   return;
-  }
-  session.status='loading';
-  session.refresh?.();
-  try{
-   const result=await options.lifecycle.discover();
-   if(result?.status!=='SIGNED_MEMBER_DISCOVERY')throw Error('Invalid signed catalog');
-   session.catalog=result;
-   session.status='ready';
-  }catch{
-   session.catalog=workspaceCatalog(current);
-   session.status='error';
-  }
-  session.refresh?.();
- };
- // Read-only signed RPC, no cross-user cache and no implicit workspace switch.
- void session.load();
 }

@@ -82,7 +82,7 @@ import {avatarPreviewMarkup,mountAvatarPreview,stopAvatarPreview,mergeProfileAva
 import {ProfileAvatarClient} from './profile-avatar-client.js';
 import {avatarImageMarkup,mountAvatarImages} from './profile-avatar.js';
 
-import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-wm-invitation-workflow-01';
+import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceOptions,openWorkspaceCreate,openWorkspaceBrowser,openWorkspaceSettings,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-wm-invitation-workflow-01-cp-ws-mgmt-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-native-application-discovery-01a';
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
@@ -90,9 +90,9 @@ import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTr
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
 import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01';
 import {setWorkspaceDirectory} from './organization/workspace-directory.js';
-import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01';
+import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
-import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
+import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a-cp-ws-mgmt-01';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js?v=cp-wm-invitation-workflow-01';
 import {WorkspaceInvitationManagementClient} from './workspace-invitation-management.js?v=cp-wm-invitation-workflow-01';
@@ -116,7 +116,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-global-refresh-02h';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -127,7 +127,6 @@ import {openBoardSharePreview,closeBoardSharePreview} from './board/collaboratio
 let closeBoardInviteDialog=()=>{};
 import {normalizeSignedBoardCandidates,normalizeAdminBoardCandidates,adminBoardChangeTarget,BoardGroupAccessClient,
  BOARD_GROUP_ACCESS_ENABLED} from './workspace-board-groups.js';
-import {CreatorAccessClient,WS10_CREATOR_POLICY_ACTIVE} from './ws10-ownership.js';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
 import {PlatformSync,shouldRefreshWorkspaceBoardList,shouldRecheckWorkspaceRoles,shouldResumeDeferredReconciliation,shouldPreserveSignedSessionOnContextFailure} from './platform-sync.js?v=cp-chatroom-01h-no-live-calls-20261209-intracom-06a1-cp-chatroom-02a3-inbox-cp-signed-context-01a-discovery-01-customization-01-polls-01-group-identity-01-albums-01-cp-global-refresh-02a';
 import {APP_NAME} from './config.js';
@@ -1810,8 +1809,7 @@ function sidebar(){
     aria-label="Expand navigation" title="Expand navigation" aria-expanded="false"
     aria-controls="sidebar-navigation-content"><span aria-hidden="true" class="sidebar-layout-toggle-glyph">${sidebarIcon('chevron')}</span></button>
   </div>
-  `+renderWorkspaceSwitcher({id:state.context?.workspace_id,name:workspaceName()})+`
-  <div class="ws01-context-relation" role="status">`+e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))+`</div>
+  `+renderWorkspaceSwitcher({id:state.context?.workspace_id,name:workspaceName()},{directory:currentWorkspaceDirectory()})+`
 
   <div class="sidebar-nav-scroll" id="sidebar-navigation-content">
    <nav class="nav-list" aria-label="Primary">`+nav+`</nav>
@@ -6169,7 +6167,32 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
 }
 
 let workspaceRelationReadGeneration=0;
+/** The signed workspace directory for the current scope (CP-WS-MGMT-01), or null. */
+function currentWorkspaceDirectory(){
+ const d=state.workspaceDirectory;
+ return d?.status==='SIGNED_DIRECTORY'&&d.userId===state.context?.user_id&&
+  d.workspaceId===state.context?.workspace_id?d:null;
+}
+let workspaceDirectoryReadGeneration=0;
+async function refreshWorkspaceDirectory(){
+ const actor=state.context?.user_id,workspace=state.context?.workspace_id;
+ if(!actor||!workspace||!auth.isSignedIn||auth.userId!==actor)return;
+ const generation=++workspaceDirectoryReadGeneration;
+ try{
+  const directory=await workspaceLifecycleClient.directory(workspace);
+  if(generation!==workspaceDirectoryReadGeneration||auth.userId!==actor||
+     state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
+  const changed=state.workspaceDirectory?.canCreate!==directory.canCreate||
+   state.workspaceDirectory?.workspaceId!==directory.workspaceId;
+  state.workspaceDirectory=directory;
+  if(changed&&!platformSyncEditInProgress())renderBackground();
+ }catch{
+  if(generation===workspaceDirectoryReadGeneration&&state.workspaceDirectory?.workspaceId!==workspace)
+   state.workspaceDirectory=null;
+ }
+}
 async function refreshSignedWorkspaceRelation(){
+ void refreshWorkspaceDirectory();
  const actor=state.context?.user_id,workspace=state.context?.workspace_id;
  if(!actor||!workspace||!auth.isSignedIn||auth.userId!==actor)return;
  const token=auth.accessToken,generation=++workspaceRelationReadGeneration;
@@ -15168,18 +15191,37 @@ async function action(name,button){
     clearOrderIntake();paseoReadRunId++;state.paseoManagement=null;    state.row01Busy=false;state.row01Result=null;inlineSaves.clear();state.inlineCell=null;inlineCellView?.dispose?.();inlineCellView=null;state.inlineAddBusy=false;state.inlineCellBusy=false;if(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff)await auth.signOut({scope:'local'});ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtExpandedRequestIds=[];state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';boardCacheChannel.stop();db.invalidateBoardCache();state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.tl03ReadRunId++;state.tl03ReadBusy=false;state.tl03ReadResult=null;state.context=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.ws02dB3RevokeArmed=false;state.ws02dB3RevokedReport=revoked;state.b2QaRunId++;state.b2QaBusy=false;state.b2QaReport=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];state.board=null;state.securityResult=null;state.securityProgress=[];state.securityWriteResult=null;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;location.hash='#/login';state.tl03RevokeArmed=false;state.tl03RevokedReport=isTl03LocalRevoke?state.tl03RevokedReport:null;renderLogin();toast(isB3RlsHandoff?'Local sign-out complete. Sign in as another existing user in another workspace; then click B3 Step 2 without refreshing.':
      isTl03LocalRevoke?'Signed out of this session only. TradeLink revocation: '+(state.tl03RevokedReport?.status||'BLOCKED')+'.':
      isB3LocalRevoke?'Signed out of this session only. B3 revocation: '+(revoked?.status||'BLOCKED')+'.':isMobileSwitch?'Sign in to the existing account to continue.':'Signed out successfully.');break;}
- case 'ws01-open':{
+ case 'ws01-open':
+ case 'ws-m-more':
+ case 'ws-m-create':
+ case 'ws-m-browse':
+ case 'ws-m-settings':{
    if(!auth.isSignedIn||!state.context)break;
    const actor=auth.userId,workspaceId=state.context.workspace_id;
-   let creatorReceipt=null;
-   if(WS10_CREATOR_POLICY_ACTIVE){
-    try{creatorReceipt=await new CreatorAccessClient({auth,api:db}).read();}
-    catch{creatorReceipt=null;}
-   }
-   if(!auth.isSignedIn||auth.userId!==actor||
-      state.context?.workspace_id!==workspaceId)break;
-   openWorkspaceSelector({id:workspaceId,name:workspaceName()},
-    {lifecycle:workspaceLifecycleClient,signedUserId:actor,creatorReceipt,
+   // CP-WS-MGMT-01: Monday-style dropdown, browser, add and edit dialogs. The
+   // signed directory decides which admin controls appear; the server refuses
+   // every admin action again.
+   const openPanel={'ws01-open':openWorkspaceSelector,'ws-m-more':openWorkspaceOptions,
+    'ws-m-create':openWorkspaceCreate,'ws-m-browse':openWorkspaceBrowser,
+    'ws-m-settings':openWorkspaceSettings}[name];
+   openPanel({id:workspaceId,name:workspaceName()},
+    {lifecycle:workspaceLifecycleClient,signedUserId:actor,anchor:button,
+     initialDirectory:currentWorkspaceDirectory(),
+     notify:(message,error=false)=>toast(message,error),
+     onDirectory:directory=>{
+      if(auth.userId!==actor||state.context?.workspace_id!==directory?.workspaceId)return;
+      const before=state.workspaceDirectory;
+      state.workspaceDirectory=directory;
+      if(before?.canCreate!==directory.canCreate)renderBackground();
+     },
+     onManageWorkspace:()=>{location.hash='#/workspace';},
+     onWorkspaceUpdated:async receipt=>{
+      if(auth.userId!==actor||state.context?.workspace_id!==workspaceId)return;
+      if(receipt?.workspaceId===workspaceId)
+       state.workspaceNameSnapshot={userId:actor,workspaceId,name:receipt.name};
+      await refreshSignedWorkspaceRelation();
+      render();
+     },
      activeCrmRole:currentSignedCrmRole(state.crmRoleSnapshot,state.context),
      onOpenCurrent:()=>{location.hash='#/overview';},
      configurationEnabled:WS01_CONFIGURATION_ENABLED,
@@ -15214,7 +15256,7 @@ async function action(name,button){
       platformSync.stop();
       state.workspaceTransitionTargetId=receipt.workspaceId;
       state.workspaceTransitionTargetName=targetWorkspace?.id===receipt.workspaceId&&
-       targetWorkspace.verifiedScope==='SIGNED_MEMBER_RPC'&&typeof targetWorkspace.name==='string'?
+       ['SIGNED_MEMBER_RPC','SIGNED_DIRECTORY'].includes(targetWorkspace.verifiedScope)&&typeof targetWorkspace.name==='string'?
        targetWorkspace.name.trim().slice(0,120):'';
       routeSerial++;
       crmRoleReadGeneration++;crmRoleLastReadAt=0;
@@ -15273,7 +15315,7 @@ async function action(name,button){
        state.workspaceTransitionPending=true;
        state.workspaceTransitionTargetId=receipt.workspaceId;
        state.workspaceTransitionTargetName=targetWorkspace?.id===receipt.workspaceId&&
-        targetWorkspace.verifiedScope==='SIGNED_MEMBER_RPC'&&typeof targetWorkspace.name==='string'?
+        ['SIGNED_MEMBER_RPC','SIGNED_DIRECTORY'].includes(targetWorkspace.verifiedScope)&&typeof targetWorkspace.name==='string'?
         targetWorkspace.name.trim().slice(0,120):'';
        closeWorkspacePanels();
        render();

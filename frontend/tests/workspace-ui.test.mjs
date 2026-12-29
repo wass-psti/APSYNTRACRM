@@ -47,23 +47,22 @@ test('unverified or forged foreign workspace entries never render',()=>{
  const injected={...c,rows:[...c.rows,{id:foreignWorkspace,name:'Secret',relation:'owner'}]};
  assert.deepEqual(visibleWorkspaces(injected).map(x=>x.id),[signedWorkspace]);
 });
-test('general workspace selector uses authorized member discovery and signed server switching',()=>{
+test('general workspace selector uses the signed directory and signed server switching',()=>{
  const source=readFileSync('frontend/workspace-ui.js','utf8');
  assert.match(source,/WS01_DISCOVERY_ENABLED=true/);
- assert.match(source,/options\.lifecycle\.discover\(\)/);
- assert.match(source,/result\?\.status!=='SIGNED_MEMBER_DISCOVERY'/);
- assert.match(source,/session\.catalog=result/);
- assert.match(source,/data-ws01-note/);
- assert.match(source,/Authorized workspaces/);
- assert.match(source,/resultsMarkup\(read\(\),'all',input\.value,options\)/);
- assert.match(source,/openInvites\(read\(\)\.rows\.find\(row=>row\.active\),\{/);
- assert.match(source,/Workspace switching is not yet activated/);
+ assert.match(source,/await options\.lifecycle\.directory\(session\.current\?\.id\)/);
+ assert.match(source,/result\?\.status!=='SIGNED_DIRECTORY'/);
+ assert.match(source,/session\.directory=result;session\.status='ready'/);
  assert.match(source,/session\.status='error'/);
+ assert.match(source,/Pinned workspaces/);
+ assert.match(source,/Recent workspaces/);
+ assert.match(source,/My workspaces/);
  assert.match(source,/WS01_SWITCHING_ENABLED=true/);
+ assert.match(source,/await options\.lifecycle\.enter\(row\.id,expected\)/);
+ assert.match(source,/options\.switchingEnabled!==true/);
+ // The kept CAS helper still binds a switch to the signed selection RPC.
  assert.match(source,/await lifecycle\.select\(workspaceId,expectedWorkspaceId\)/);
- assert.match(source,/options\.switchingEnabled===true/);
 });
-
 test('signed member discovery is visible only for validated server-supplied membership',()=>{
  const actor='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  const catalog=normalizeServerWorkspaceCatalog({
@@ -117,31 +116,26 @@ test('workspace creation readiness does not override the server authorization bo
  }
 });
 
-test('create modal explains blocked lifecycle and defaults privacy closed without misleading save action',()=>{
+test('Add new workspace modal mirrors Monday and is offered only from server-granted capability',()=>{
  const module=readFileSync('frontend/workspace-ui.js','utf8');
- const css=readFileSync('frontend/workspace-ui.css','utf8');
- assert.match(module,/function createContent\(\{enabled=WS01_CREATION_ENABLED,restrictedReason/);
- assert.match(module,/aria-labelledby="ws01-create-title" aria-describedby="ws01-create-description/);
+ const css=readFileSync('frontend/workspace-monday.css','utf8');
+ assert.match(module,/aria-labelledby="ws01-create-title"/);
+ assert.match(module,/>Add new workspace</);
  assert.match(module,/id="ws01-proposal" novalidate/);
- assert.match(module,/name="privacy" value="closed" checked/);
- assert.match(module,/name="privacy" value="open"/);
- assert.match(module,/Open is workspace metadata only/);
- assert.match(module,/Creation unavailable — /);
- assert.match(module,/type="submit" class="ws01-primary"/);
- assert.match(module,/active\?'Create workspace':'Validate draft'/);
- assert.match(module,/if\(!enabled\)\{/);
- assert.match(module,/ws01-create-footer/);
+ assert.match(module,/value="New Workspace"/);
+ assert.match(module,/name="privacy" value="open" checked/);
+ assert.match(module,/name="privacy" value="closed"/);
+ assert.match(module,/Every team member in the account can join/);
+ assert.match(module,/Team members can only join by request or invite/);
+ assert.match(module,/type="submit" class="ws-m-primary">Add workspace/);
+ assert.match(module,/session\.directory\.canCreate!==true\|\|typeof options\.lifecycle\?\.create!=='function'/);
  assert.match(module,/aria-live="polite"/);
- assert.match(module,/assessWorkspaceCreationReadiness\(proposal\)/);
  assert.match(module,/field\.focus\(\)/);
  assert.doesNotMatch(module,/api\.rpc\(['\"]wm_ws01_create/);
- assert.match(css,/\.ws01-create-card \.ws01-create-footer\{/);
- assert.match(css,/\.ws01-create-card \.ws01-create-footer button\{/);
- assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(css,/max-height:min\(90dvh,calc\(100dvh - 24px\)\)/);
- assert.match(css,/overflow-wrap:anywhere/);
+ assert.match(css,/\.ws-m-create-avatar\{/);
+ assert.match(css,/\.ws-m-modal-footer\{display:flex;justify-content:flex-end/);
+ assert.match(css,/font:500 24px\/32px var\(--ws-m-title\)/);
 });
-
 test('explicit local disable remains fail-closed without invoking creation RPC',async()=>{
  let calls=0;
  const lifecycle={create:async()=>{calls++;throw Error('MUST_NOT_WRITE');}};
@@ -216,25 +210,20 @@ test('creation handler never mistakes denial, malformed receipt or ambiguous tim
  assert.equal(badId.status,'CLIENT_NOT_READY');
 });
 
-test('signed create UI is enabled with guarded server-denial and idempotency branches',()=>{
+test('signed create UI keeps guarded server-denial and idempotency branches',()=>{
  const module=readFileSync('frontend/workspace-ui.js','utf8');
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(module,/WS01_CREATION_ENABLED=true/);
- assert.match(module,/function createContent\(\{enabled=WS01_CREATION_ENABLED,restrictedReason/);
- assert.match(module,/if\(!enabled\)\{/);
- assert.match(module,/await submitWorkspaceCreation\(\{proposal:validated/);
+ assert.match(module,/await submitWorkspaceCreation\(\{proposal:validated,lifecycle:options\.lifecycle,requestId,enabled:true\}\)/);
  assert.match(module,/globalThis\.crypto\?\.randomUUID\?\.\(\)/);
  assert.match(module,/requestDraft!==fingerprint/);
- assert.match(module,/if\(busy\|\|completed\)return/);
- assert.match(module,/activeOverlay!==layer\|\|!layer\.isConnected/);
- assert.match(module,/data\.status|dataset\.status/);
- assert.match(module,/Create workspace/);
- assert.match(module,/Validate draft/);
+ assert.match(module,/result\.status==='REQUEST_CONFLICT'/);
+ assert.match(module,/Only System Admins and Admins can add workspaces\./);
+ assert.match(module,/activeOverlay!==layer/);
  assert.match(app,/new WorkspaceLifecycleClient\(\{auth,api:db\}\)/);
- assert.match(app,/lifecycle:workspaceLifecycleClient,signedUserId:actor,creatorReceipt,\s*activeCrmRole:currentSignedCrmRole\(state\.crmRoleSnapshot,state\.context\),\s*onOpenCurrent:/);
+ assert.match(app,/lifecycle:workspaceLifecycleClient,signedUserId:actor,anchor:button,/);
  assert.doesNotMatch(module,/fetch\(|localStorage|sessionStorage/);
 });
-
 test('workspace switcher escapes signed workspace name and exposes an accessible action',()=>{
  const markup=renderWorkspaceSwitcher({
   id:signedWorkspace,name:'<script>alert("x")</script>'});
@@ -250,17 +239,17 @@ test('integration is limited to authorized workspace context and never executes 
  const app=readFileSync('frontend/app.js','utf8');
  const index=readFileSync('index.html','utf8');
  const smoke=readFileSync('scripts/pages-smoke.mjs','utf8');
- assert.doesNotMatch(module,/[.]rpc\(['"](?:wm_create_workspace|wm_switch_workspace|wm_ws01_create|wm_ws01_switch)/);
+ assert.doesNotMatch(module,/[.]rpc\(['"]/);
  assert.match(module,/WS01_CREATION_ENABLED=true/);
  assert.match(module,/No workspace was created/);
- assert.match(app,/renderWorkspaceSwitcher\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\}\)/);
- assert.match(app,/openWorkspaceSelector\(\{id:workspaceId,name:workspaceName\(\)\},\s*\{lifecycle:workspaceLifecycleClient,signedUserId:actor,creatorReceipt,\s*activeCrmRole:currentSignedCrmRole\(state\.crmRoleSnapshot,state\.context\),\s*onOpenCurrent:/);
+ assert.match(app,/renderWorkspaceSwitcher\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\},\{directory:currentWorkspaceDirectory\(\)\}\)/);
+ assert.match(app,/openPanel\(\{id:workspaceId,name:workspaceName\(\)\},\s*\{lifecycle:workspaceLifecycleClient,signedUserId:actor,anchor:button,/);
  assert.match(app,/closeWorkspacePanels\(\);clearBulkActivation\(\)/);
  assert.match(index,/frontend\/workspace-ui\.css/);
+ assert.match(index,/frontend\/workspace-monday\.css/);
  assert.match(smoke,/frontend\/workspace-ui\.js/);
  assert.match(smoke,/frontend\/workspace-ui\.css/);
 });
-
 test('future server catalog validates exact identity, active workspace, no duplicate or forged roles',()=>{
  const alice='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  const good={schemaVersion:1,userId:alice,activeWorkspaceId:signedWorkspace,rows:[
@@ -401,17 +390,12 @@ test('invitation panel offers signed server-checked send without client-side mem
 });
 
 
-test('workspace selector uses signed catalog counts and permits a read-only retry',()=>{
+test('workspace selector refreshes the signed directory and permits a read-only retry',()=>{
  const source=readFileSync('frontend/workspace-ui.js','utf8');
- const css=readFileSync('frontend/workspace-ui.css','utf8');
- assert.match(source,/Authorized workspaces · /);
- assert.match(source,/visibleWorkspaces\(read\(\)\)\.length/);
- assert.match(source,/data-ws01-action="retry"/);
- assert.match(source,/selectorSession\?\.load\?\.\(\)/);
- assert.match(source,/session\.catalog=workspaceCatalog\(current\)/);
- assert.match(source,/if\(session\.status==='loading'&&session\.started\)return/);
- assert.match(source,/data-ws01-feedback/);
- assert.match(css,/\.ws01-retry:focus-visible/);
+ assert.match(source,/data-ws-m-retry/);
+ assert.match(source,/void session\.load\(\)/);
+ assert.match(source,/Couldn’t refresh workspaces\./);
+ assert.match(source,/options\.initialDirectory\?\.status==='SIGNED_DIRECTORY'/);
  assert.match(source,/WS01_SWITCHING_ENABLED=true/);
 });
 test('frontend entrypoint refreshes workspace-related module assets together',()=>{
@@ -459,50 +443,26 @@ test('workspace cards open signed details without selecting another active works
 test('workspace controls are actionable for verified rows and fail closed for unavailable writes',()=>{
  const source=readFileSync('frontend/workspace-ui.js','utf8');
  const app=readFileSync('frontend/app.js','utf8');
- const css=readFileSync('frontend/workspace-ui.css','utf8');
- assert.match(source,/class="ws01-entry-button"/);
- assert.match(source,/data-ws01-action="details"/);
- assert.match(source,/function openDetails\(catalog,workspaceId,options=\{\}\)/);
- assert.match(source,/workspaceDetailsFor\(catalog,workspaceId\)/);
- assert.match(source,/data-ws01-action="configure"/);
- assert.match(source,/data-ws01-action="open-current"/);
+ const css=readFileSync('frontend/workspace-monday.css','utf8');
+ assert.match(source,/class="ws-m-menu-row" data-ws-m-open=/);
+ assert.match(source,/class="ws-m-card" data-ws-m-open=/);
+ assert.match(source,/session\.directory\.rows\.find\(item=>item\.id===open\.dataset\.wsMOpen\)/);
  assert.match(source,/options\.onOpenCurrent\?\.\(\)/);
- assert.match(source,/data-ws01-action="back-details"/);
- assert.match(source,/Validate settings draft/);
- assert.match(source,/No changes were saved/);
- assert.match(source,/Switch workspace — unavailable/);
- assert.match(source,/void selectorSession\?\.load\?\.\(\)/);
- assert.match(source,/Browse authorized workspaces/);
+ assert.match(source,/Workspace switching is not available\./);
+ assert.match(source,/Only System Admins and Admins can edit workspaces\./);
  assert.match(app,/onOpenCurrent:\(\)=>\{location\.hash='#\/overview';\}/);
- assert.match(css,/\.ws01-entry-button:focus-visible/);
- assert.match(css,/\.ws01-details-card/);
- assert.match(source,/WS01_SWITCHING_ENABLED=true/);
+ assert.match(css,/:focus-visible\{\s*outline:2px solid var\(--ws-m-primary\)/);
  assert.doesNotMatch(source,/WS02_INVITATIONS_ENABLED/);
  assert.match(source,/Send invitation/);
  assert.match(source,/\(enabled\?'':'disabled'\)/);
 });
-
-
-test('workspace configuration UI follows the new server revision contract and remains default-off',()=>{
+test('legacy configuration RPC stays default-off; admin edits go through wm_ws_mgmt_update',()=>{
  const source=readFileSync('frontend/workspace-ui.js','utf8');
- const app=readFileSync('frontend/app.js','utf8');
  const lifecycle=readFileSync('frontend/workspace-lifecycle-client.js','utf8');
  assert.match(lifecycle,/export const WS01_CONFIGURATION_ENABLED=false/);
- assert.match(app,/import \{WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED\}/);
- assert.match(app,/configurationEnabled:WS01_CONFIGURATION_ENABLED/);
- assert.match(source,/options\.configurationEnabled===true/);
- assert.match(source,/options\.lifecycle\.readConfiguration\(row\.id\)/);
- assert.match(source,/options\.lifecycle\.updateConfiguration\(\{/);
- assert.match(source,/expectedRevision:signed\.revision/);
- assert.match(source,/confirmed\?\.revision!==saved\.revision/);
- assert.match(source,/confirmed\?\.name!==saved\.name/);
- assert.match(source,/signed\?\.canEdit/);
- assert.match(source,/busy\|\|completed/);
- assert.match(source,/readRun!==id/);
- assert.match(source,/No changes were saved/);
- assert.match(source,/Retry the authorized read/);
- assert.match(source,/submit\.disabled=true/);
+ assert.match(lifecycle,/this\.api\.rpc\('wm_ws_mgmt_update',\{p_workspace_id:workspaceId,p_name:proposal\.name,p_privacy:proposal\.privacy\}\)/);
+ assert.match(source,/await options\.lifecycle\.update\(\{workspaceId:row\.id,name:proposal\.name,privacy:proposal\.privacy\}\)/);
+ assert.match(source,/session\.directory\.canManage!==true/);
+ assert.match(source,/proposal\.name===row\.name&&privacy===row\.privacy/);
  assert.doesNotMatch(source,/\.rpc\('wm_ws01_config_update'/);
- const fallback=readFileSync('frontend/workspace-ui.js','utf8');
- assert.match(fallback,/live\?'Save workspace settings':'Validate settings draft'/);
 });
