@@ -9,7 +9,7 @@
 import {sidebarIcon} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a2-20261205';
-import {filterContentTree} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01';
+import {filterContentTree} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-x-folder-delete-01';
 
 const svg = (path, size = 16) => '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
 const ICONS = {
