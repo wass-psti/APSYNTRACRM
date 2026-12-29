@@ -1,26 +1,19 @@
 -- CP-WS-MGMT-01 disposable acceptance. See cp-ws-mgmt-01-disposable-setup.sql.
 -- Expected: every check prints true / ok <code>; see the handover for the full list.
 \set ON_ERROR_STOP 1
-INSERT INTO public.profiles(id,platform_role) VALUES
- ('a0000000-0000-4000-8000-000000000001','admin_general_manager'),
- ('a0000000-0000-4000-8000-000000000002','employee'),
- ('a0000000-0000-4000-8000-000000000003','employee');
-INSERT INTO auth.users(id) SELECT id FROM public.profiles;
-INSERT INTO auth.sessions(id,user_id) VALUES
- ('50000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000001'),
- ('50000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-000000000002'),
- ('50000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-000000000003');
-INSERT INTO public.workspaces VALUES ('b0000000-0000-4000-8000-000000000001','Work Management'),
- ('b0000000-0000-4000-8000-000000000002','APSGroup of Companies'),('b0000000-0000-4000-8000-000000000003','Emp Personal');
-INSERT INTO public.workspace_members(workspace_id,user_id) VALUES
- ('b0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000001'),
- ('b0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000002'),
- ('b0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000003');
-INSERT INTO public.workspace_members(workspace_id,user_id,created_at) VALUES
- ('b0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-000000000003',now()+interval '1 min');
-INSERT INTO private.ws01_member_roles VALUES ('b0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-000000000003','owner');
-INSERT INTO public.apsyntra_crm_platform_roles VALUES ('a0000000-0000-4000-8000-000000000002','b0000000-0000-4000-8000-000000000001','admin');
-GRANT USAGE ON SCHEMA public TO authenticated;
+\echo '0 duplicate session choices seed only the latest eligible recent'
+DO $check$
+BEGIN
+ IF (SELECT count(*) FROM private.ws_mgmt_recents) <> 1
+    OR NOT EXISTS (
+      SELECT 1 FROM private.ws_mgmt_recents
+      WHERE user_id='a0000000-0000-4000-8000-000000000003'
+        AND workspace_id='b0000000-0000-4000-8000-000000000001'
+        AND opened_at='2026-12-28 08:00:00+00'::timestamptz
+    ) THEN
+  RAISE EXCEPTION 'Recent workspace seed must keep the latest active membership session only';
+ END IF;
+END $check$;
 
 CREATE FUNCTION pg_temp.act(n int) RETURNS void LANGUAGE sql AS $$
  SELECT set_config('fx.actor','a0000000-0000-4000-8000-00000000000'||n,false), set_config('fx.sid','50000000-0000-4000-8000-00000000000'||n,false) $$;

@@ -354,9 +354,10 @@ GRANT EXECUTE ON FUNCTION public.wm_ws_mgmt_pin(uuid, boolean) TO authenticated;
 -- Seed recents with each person's current membership history so the first
 -- "Recent workspaces" list is not empty.
 INSERT INTO private.ws_mgmt_recents (user_id, workspace_id, opened_at)
-SELECT c.actor_id, c.workspace_id, coalesce(c.updated_at, now())
+SELECT c.actor_id, c.workspace_id, max(coalesce(c.updated_at, now()))
 FROM private.ws01_session_choices c
 JOIN public.workspace_members m ON m.workspace_id = c.workspace_id AND m.user_id = c.actor_id AND m.active
+GROUP BY c.actor_id, c.workspace_id
 ON CONFLICT (user_id, workspace_id) DO UPDATE SET opened_at = greatest(private.ws_mgmt_recents.opened_at, excluded.opened_at);
 
 DO $ws_mgmt_verify$

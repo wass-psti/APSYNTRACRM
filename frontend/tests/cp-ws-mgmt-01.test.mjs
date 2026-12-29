@@ -175,6 +175,7 @@ test('migration: admin-only creation, join-on-open for admins, grants and audit'
  assert.match(sql,/v_receipt := public\.wm_ws01_select\(p_workspace_id, p_expected_workspace_id\);/);
  assert.match(sql,/'workspace\.admin_joined'/);
  assert.doesNotMatch(sql,/GRANT (SELECT|INSERT|UPDATE|DELETE) ON/i);
+ assert.match(sql,/SELECT c\.actor_id, c\.workspace_id, max\(coalesce\(c\.updated_at, now\(\)\)\)[\s\S]*?GROUP BY c\.actor_id, c\.workspace_id\s+ON CONFLICT \(user_id, workspace_id\) DO UPDATE/);
  assert.match(sql,/^BEGIN;/m);
  assert.match(sql,/^COMMIT;/m);
 });

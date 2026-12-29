@@ -4317,8 +4317,8 @@
       "version": "20261229200000",
       "name": "cp_ws_mgmt_01_monday_workspaces",
       "file": "20261229200000_cp_ws_mgmt_01_monday_workspaces.sql",
-      "bytes": 17959,
-      "sha256": "2995a2bb07a737cd5c1b2a85bf650a4576fcff85def923f1ceceb4d00b20bfa8"
+      "bytes": 18000,
+      "sha256": "0eeadab0d1711e0d51a9d0ca6b6b0db4f930974aaf05ee546fe5d85033a09b9d"
     }
   ],
   "applied_only": [
