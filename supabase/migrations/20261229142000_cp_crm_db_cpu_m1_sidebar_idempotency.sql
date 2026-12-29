@@ -1,6 +1,5 @@
--- CP-CRM-DB-CPU-RECOVERY-01A M1: suppress stale and unchanged sidebar writes.
--- A retry carrying the exact persisted tree is idempotent even when its revision is old.
--- A different tree with a stale revision still receives SQLSTATE 40001.
+-- CP-CRM-DB-CPU-RECOVERY-01A M1: stop PostgREST 14 retries for application-level conflicts.
+-- Identical persisted trees are idempotent; genuinely stale different trees return HTTP 409 (PT409).
 BEGIN;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='30s';
@@ -26,6 +25,7 @@ BEGIN
      OR pg_catalog.cardinality(pg_catalog.string_to_array(d,
        ' SELECT revision INTO current_revision
  FROM private.apsyntra_workspace_content_tree WHERE workspace_id = p_workspace_id FOR UPDATE;')) <> 2
+     OR pg_catalog.cardinality(pg_catalog.string_to_array(d, '''40001''')) <> 2
      OR pg_catalog.cardinality(pg_catalog.string_to_array(d,
        ' IF coalesce(current_revision, 0) IS DISTINCT FROM coalesce(p_revision, -1) THEN
   RAISE EXCEPTION ''The sidebar was changed by someone else. Refresh and try again.'' USING ERRCODE = ''40001'';
@@ -56,9 +56,13 @@ BEGIN
     ||E'  RAISE EXCEPTION ''The sidebar was changed by someone else. Refresh and try again.'' USING ERRCODE = ''40001'';\n'
     ||E' END IF;');
 
+  d := pg_catalog.replace(d, '''40001''', '''PT409''');
+
   IF pg_catalog.strpos(d, 'current_tree IS NOT DISTINCT FROM p_tree') = 0
      OR pg_catalog.strpos(d, 'CP-CRM-DB-CPU-RECOVERY-01A M1') = 0
      OR pg_catalog.strpos(d, 'coalesce(current_revision, 0) IS DISTINCT FROM coalesce(p_revision, -1)') = 0
+     OR pg_catalog.strpos(d, '''40001''') > 0
+     OR pg_catalog.strpos(d, '''PT409''') = 0
      OR pg_catalog.length(d) <= 0 THEN
     RAISE EXCEPTION 'Sidebar idempotency rewrite incomplete; no changes applied.'
       USING ERRCODE = '55000';
