@@ -33,6 +33,8 @@
       </main>
     </div>
     <script type="module">
+      // Match the production shell: the CSS tokens require the self-hosted FontFace registration.
+      import "../../brand-fonts.js";
       import { renderTimeTrackerNative } from "../../time-tracker-ui.js";
 
       const result = {
