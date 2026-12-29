@@ -69,6 +69,15 @@ export function normalizeNativeApplicationBoardContext(payload,{
  };
 }
 
+export function nativeApplicationContextMatches(context,{moduleId,userId,workspaceId,boardId}={}){
+ return Boolean(NATIVE_APPLICATIONS[moduleId]&&context&&
+  context.moduleId===moduleId&&context.userId===userId&&
+  context.workspaceId===workspaceId&&context.board?.id===boardId&&
+  context.board?.workspace_id===workspaceId&&
+  context.detail?.board?.id===boardId&&
+  context.detail?.board?.workspace_id===workspaceId);
+}
+
 const NATIVE_APPLICATION_ROUTE_MODULES=Object.freeze({
  'time-tracker':'time-tracker',
  'fund-tracker':'fund-released-tracker',
