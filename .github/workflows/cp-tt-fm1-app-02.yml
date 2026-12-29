@@ -84,6 +84,8 @@ jobs:
           node --check scripts/cp-tt-clock-a11y-01-browser.mjs
           node --check scripts/cp-tt-clock-a11y-02-browser.mjs
       - name: Run complete frontend regression suite
+        # Pull requests run this exact full test inventory in Shared Frontend Validation.
+        if: github.event_name != 'pull_request'
         run: |
           if npm test > "$RUNNER_TEMP/frontend-regression.log" 2>&1; then
             tail -n 80 "$RUNNER_TEMP/frontend-regression.log"

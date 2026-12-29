@@ -56,6 +56,8 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/priority5f-module-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/material-sourcing-native-route-browser.mjs
       - name: Full existing CRM frontend regression
+        # Pull requests run this exact full test inventory in Shared Frontend Validation.
+        if: github.event_name != 'pull_request'
         run: |
           node --test frontend/tests/*.test.mjs > /tmp/ms-crm03-regression.log 2>&1 || { grep -E '^(not ok |# tests |# pass |# fail |  location:|  error:)' /tmp/ms-crm03-regression.log | head -n 120; exit 1; }
           tail -n 20 /tmp/ms-crm03-regression.log

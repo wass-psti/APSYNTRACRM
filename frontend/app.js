@@ -1755,10 +1755,15 @@ function appSidebarPilotNavigation(){
   }:null
  });
 }
+// The eight top-tab apps use a plain sidebar link. Keep the original grouping for
+// coordinated and local-sidebar apps so their first-render and navigation remain intact.
 function sidebarApplicationEntry(application,selectedNav,pilot){
  const key=application.navigationKey;
  const active=selectedNav===key;
  const parent=sidebarNav(application.href,application.label,application.icon,active,{application:true});
+ const SIDEBAR_APP_PAGE_LISTS=false;
+ const topTabs=['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','employee-evaluation','daily-department-activity','material-sourcing'];
+ if(!SIDEBAR_APP_PAGE_LISTS&&topTabs.includes(key))return parent;
  const group=sidebarGroupForApplication(key,key==='order-intake'&&state.view==='order-intake-unavailable'?null:pilot[key]);
  return group?renderSidebarPilotGroup({key,label:application.label,parent,group,
   active,escape:e,chevron:sidebarIcon('chevron')}):parent;

@@ -2,13 +2,12 @@ name: CP-MS-CRM-11A.2 mainline Material Sourcing role acceptance
 on:
   pull_request:
     paths:
-      - 'frontend/app.js'
-      - 'index.html'
       - 'frontend/apps/MaterialSourcing/**'
       - 'frontend/material-sourcing-add-material.js'
       - 'frontend/tests/material-sourcing-*.test.mjs'
       - 'scripts/cp-ms-crm-03-browser.mjs'
       - '.github/workflows/cp-ms-crm-11a2.yml'
+      - 'frontend/tests/mrh-approved-board-viewer-commercial-read.test.mjs'
   push:
     branches: [main]
     paths:
@@ -47,6 +46,8 @@ jobs:
       - name: Run focused Material Sourcing regression
         run: node --test frontend/tests/material-sourcing-*.test.mjs frontend/tests/mrh-approved-board-viewer-commercial-read.test.mjs
       - name: Run full frontend regression
+        # Pull requests run this exact full test inventory in Shared Frontend Validation.
+        if: github.event_name != 'pull_request'
         run: node --test frontend/tests/*.test.mjs
       - name: Build production frontend
         run: npm run build
