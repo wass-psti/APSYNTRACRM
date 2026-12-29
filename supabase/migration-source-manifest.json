@@ -4282,8 +4282,8 @@
       "version": "20261229150000",
       "name": "cp_crm_db_cpu_m2_ot_snapshot_performance",
       "file": "20261229150000_cp_crm_db_cpu_m2_ot_snapshot_performance.sql",
-      "bytes": 4467,
-      "sha256": "ae5f57b35f7749cbfafbb0a943c9aa65da0ba4598b9ad1cc837a4d9da9ffe95b"
+      "bytes": 2286,
+      "sha256": "7b4d0e164d25914a122ccc6a551663fa7fa7dd78e888f890b4eb31affbce623c"
     }
   ],
   "applied_only": [
