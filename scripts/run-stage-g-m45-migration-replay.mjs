@@ -357,6 +357,7 @@ function validateSource() {
       '20261228011800', // Allowlisted foreground GPS clock-out candidate; outside the frozen 2026-12-05 ledger.
       '20261228151812', // Exact applied WorkTracer bounded refresh; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
       '20261229020242', // Exact applied spreadsheet Board import; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
+      '20261229035143', // Exact applied Board department invite; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
       '20261229110000', // Admins and System Admins own every board by default; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length

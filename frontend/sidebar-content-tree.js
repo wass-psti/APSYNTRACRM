@@ -83,6 +83,70 @@ export function parseContentTree(result, workspaceId) {
   return {workspaceId, tree: result.tree, revision, canEdit: result.canEdit === true};
 }
 
+/** Signed, same-scope background reconciliation without a new timer.
+ * A presentation read is not an access grant: the Board catalog independently
+ * resolves the tree. Transient failures cannot flatten a verified arrangement.
+ * A pre-write read is discarded even when the returned revision is valid.
+ */
+export function createContentTreeRefresh({scope, model, apply, fetchTree, canApply = () => true, now = Date.now, intervalMs = 60000}) {
+  let pending = null;
+  let lastRead = null;
+  let verifiedScope = null;
+  let epoch = 0;
+  let writes = 0;
+  const sameScope = (a, b) => Boolean(a && b && a.actor === b.actor &&
+    a.workspace === b.workspace && a.token === b.token);
+  const invalidate = () => { epoch++; pending = null; lastRead = null; };
+  const beginWrite = () => {
+    writes++;
+    invalidate();
+    let finished = false;
+    return () => { if (finished) return; finished = true; writes--; epoch++; lastRead = null; };
+  };
+  async function refresh(workspace, {force = false} = {}) {
+    const signed = scope();
+    if (!signed || signed.workspace !== workspace || writes) return false;
+    if (sameScope(pending?.scope, signed)) return false;
+    if (!force && sameScope(lastRead?.scope, signed) && now() - lastRead.at < intervalMs) return false;
+    const request = {scope: signed, epoch};
+    pending = request;
+    lastRead = {scope: signed, at: now()};
+    let next = null;
+    let denied = false;
+    try {
+      next = parseContentTree(await fetchTree(workspace), workspace);
+    } catch (error) {
+      denied = [401, 403].includes(Number(error?.status)) || error?.code === '42501';
+    }
+    if (pending !== request || epoch !== request.epoch || !sameScope(scope(), signed)) {
+      if (pending === request) pending = null;
+      return false;
+    }
+    pending = null;
+    if (!canApply() && !denied) {
+      // A folder menu/drag may have started after the request was sent.
+      // Do not replace its DOM or change its edit baseline under it.
+      lastRead = null;
+      return false;
+    }
+    const previous = model();
+    if (!next) {
+      if (!denied && sameScope(verifiedScope, signed) && previous?.workspaceId === workspace && !previous.unavailable) return false;
+      next = {workspaceId: workspace, tree: [], revision: 0, canEdit: false, unavailable: true};
+    }
+    // Revision may legitimately reset to zero when an admin empties the tree.
+    // Compare the complete current model rather than assuming a monotonic revision.
+    verifiedScope = next.unavailable ? null : signed;
+    if (JSON.stringify(previous) === JSON.stringify(next)) return false;
+    apply(next);
+    // A fresh revision of identical visible content is still authoritative,
+    // but must not replace the existing sidebar nodes.
+    const appearance = value => JSON.stringify([value?.tree, value?.canEdit, value?.unavailable === true]);
+    return appearance(previous) !== appearance(next);
+  }
+  return {refresh, beginWrite, invalidate};
+}
+
 const cloneTree = (tree) => JSON.parse(JSON.stringify(tree || []));
 
 /** Every node of the tree, depth first, with its parent folder id (null at the top level). */
