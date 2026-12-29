@@ -4291,6 +4291,13 @@
       "file": "20261229131000_workspace_invite_admin_managers.sql",
       "bytes": 3559,
       "sha256": "9b2fe2063a0f339cde75f91313b5edbc7a0492a277dfd1ca14b296de9ce27fe5"
+    },
+    {
+      "version": "20261229170000",
+      "name": "cp_ws_teams_directory_01",
+      "file": "20261229170000_cp_ws_teams_directory_01.sql",
+      "bytes": 12167,
+      "sha256": "e32d1b6d8ec7cc0f6a102f0b957120364151487ff425011ff5dc5ac2273b9ce2"
     }
   ],
   "applied_only": [
