@@ -79,11 +79,89 @@ ALTER FUNCTION public.timetracker_ot_snapshot(uuid) RENAME TO timetracker_ot_sna
 REVOKE ALL ON FUNCTION public.timetracker_ot_snapshot(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.timetracker_ot_snapshot(uuid) TO authenticated;
 \ir ../candidates/cp-tt-log-timeout-01a.sql
+
+-- Capture exact pre-M2 attendance-credit results before applying the single-scan helper.
+CREATE TEMP TABLE tt_m2_attendance_groups AS
+WITH source AS MATERIALIZED (
+ SELECT value::jsonb AS state FROM public.module_state_entries
+ WHERE workspace_id='11111111-1111-1111-1111-111111111111'
+  AND module_id='time-tracker' AND state_key='timetracker.attendance.v1'
+  AND scope='shared' AND owner_key='*'
+),
+parsed AS MATERIALIZED (
+ SELECT a.elem,a.ord,a.elem->>'ownerId' AS owner_key,
+  CASE WHEN pg_catalog.pg_input_is_valid(a.elem#>>'{clockIn,timestamp}','timestamp with time zone')
+   THEN ((a.elem#>>'{clockIn,timestamp}')::timestamptz AT TIME ZONE 'Asia/Manila')::date END AS day
+ FROM source s CROSS JOIN LATERAL pg_catalog.jsonb_array_elements(
+  CASE WHEN pg_catalog.jsonb_typeof(s.state->'records')='array'
+   THEN s.state->'records' ELSE '[]'::jsonb END
+ ) WITH ORDINALITY a(elem,ord)
+)
+SELECT owner_key,day,pg_catalog.jsonb_build_object(
+ 'records',pg_catalog.jsonb_agg(elem ORDER BY ord)
+) AS state
+FROM parsed WHERE day IS NOT NULL
+GROUP BY owner_key,day;
+
+CREATE TEMP TABLE tt_m2_credit_baseline AS
+SELECT r.id,private.tt_duration_ot_completed_credit(
+ a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
+ private.tt_ot_paid_minutes(r.duration_minutes),r.decided_at
+) AS credit
+FROM public.timetracker_ot_requests r
+LEFT JOIN tt_m2_attendance_groups a
+ ON a.owner_key='cloud:'||r.owner_id::text AND a.day=r.ot_date
+WHERE r.workspace_id='11111111-1111-1111-1111-111111111111'
+ AND r.status='Approved'
+ AND r.ot_policy IN ('duration-v1','manual-duration-v1');
+
+-- Apply M2 to the same candidate snapshot and helper used by signed acceptance.
+\ir ../../supabase/migrations/20261229150000_cp_crm_db_cpu_m2_ot_snapshot_performance.sql
+
+CREATE TEMP TABLE tt_m2_credit_current AS
+SELECT r.id,private.tt_duration_ot_completed_credit(
+ a.state,r.owner_id,r.ot_date,r.attendance_record_id,r.attendance_clock_in_at,
+ private.tt_ot_paid_minutes(r.duration_minutes),r.decided_at
+) AS credit
+FROM public.timetracker_ot_requests r
+LEFT JOIN tt_m2_attendance_groups a
+ ON a.owner_key='cloud:'||r.owner_id::text AND a.day=r.ot_date
+WHERE r.workspace_id='11111111-1111-1111-1111-111111111111'
+ AND r.status='Approved'
+ AND r.ot_policy IN ('duration-v1','manual-duration-v1');
+
+DO $m2_credit_parity$
+DECLARE mismatches integer;
+BEGIN
+ SELECT count(*) INTO mismatches
+ FROM tt_m2_credit_baseline b
+ FULL JOIN tt_m2_credit_current c USING(id)
+ WHERE b.id IS NULL OR c.id IS NULL OR b.credit IS DISTINCT FROM c.credit;
+ IF mismatches<>0 THEN
+  RAISE EXCEPTION 'M2 attendance-credit parity failed for % approved requests',mismatches;
+ END IF;
+
+ IF pg_catalog.strpos(pg_catalog.pg_get_functiondef(
+   'public.timetracker_ot_snapshot(uuid)'::regprocedure),
+   'private.tt_ot_can_decide(v_user,v_ws,q.owner_id)')>0 THEN
+  RAISE EXCEPTION 'M2 snapshot still repeats actor authority checks per owner';
+ END IF;
+ IF pg_catalog.cardinality(pg_catalog.string_to_array(
+   pg_catalog.pg_get_functiondef(
+    'private.tt_duration_ot_completed_credit(jsonb,uuid,date,uuid,timestamptz,integer,timestamptz)'::regprocedure),
+   'tt_duration_ot_matching_records'))<>2 THEN
+  RAISE EXCEPTION 'M2 attendance-credit helper is not a single scan';
+ END IF;
+ RAISE NOTICE 'M2 helper parity passed for % approved duration requests',(
+  SELECT count(*) FROM tt_m2_credit_baseline);
+END;
+$m2_credit_parity$;
+
 GRANT SELECT ON public.tt_timeout_test_actors TO authenticated;
 SET ROLE authenticated;
 SET statement_timeout='60s';
 DO $test$
-DECLARE a record; old_result jsonb; new_result jsonb; t timestamptz; baseline_ms numeric; candidate_ms numeric;
+DECLARE a record; old_result jsonb; new_result jsonb; replayed_result jsonb; t timestamptz; baseline_ms numeric; candidate_ms numeric; replayed_ms numeric; replayed_total numeric; candidate_total numeric; i integer;
  board constant uuid:='46bf4ee7-368a-4c35-842c-8593ea1f6ac3';
 BEGIN
  PERFORM set_config('harness.ws','11111111-1111-1111-1111-111111111111',false);
@@ -91,8 +169,9 @@ BEGIN
  LOOP
   PERFORM set_config('harness.uid',a.actor_id::text,false); PERFORM set_config('harness.session',a.session_id::text,false);
   t:=clock_timestamp(); old_result:=public.timetracker_ot_snapshot_original(board); baseline_ms:=extract(epoch from clock_timestamp()-t)*1000;
+  t:=clock_timestamp(); replayed_result:=public.timetracker_ot_snapshot_replayed(board); replayed_ms:=extract(epoch from clock_timestamp()-t)*1000;
   t:=clock_timestamp(); new_result:=public.timetracker_ot_snapshot(board); candidate_ms:=extract(epoch from clock_timestamp()-t)*1000;
-  IF public.timetracker_ot_snapshot_replayed(board) IS DISTINCT FROM new_result THEN RAISE EXCEPTION 'Historical replay and live correction differ'; END IF;
+  IF replayed_result IS DISTINCT FROM new_result THEN RAISE EXCEPTION 'Historical replay and M2 live correction differ'; END IF;
   IF old_result IS DISTINCT FROM new_result THEN
    RAISE EXCEPTION 'Snapshot output changed for %: metadata=% row-values=%',a.role,
     (old_result-'rows') IS NOT DISTINCT FROM (new_result-'rows'),
@@ -114,7 +193,20 @@ BEGIN
   IF NOT (candidate_ms < baseline_ms * 0.5 AND candidate_ms < 3000) THEN
    RAISE EXCEPTION 'Latency regression for %: baseline %. candidate %.',a.role,baseline_ms,candidate_ms;
   END IF;
-  RAISE NOTICE 'Signed snapshot % rows: baseline %ms / candidate %ms; JSON identical',jsonb_array_length(new_result->'rows'),round(baseline_ms,2),round(candidate_ms,2);
+  replayed_total:=0; candidate_total:=0;
+  FOR i IN 1..3 LOOP
+   IF i%2=1 THEN
+    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot_replayed(board); replayed_total:=replayed_total+extract(epoch from clock_timestamp()-t)*1000;
+    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot(board); candidate_total:=candidate_total+extract(epoch from clock_timestamp()-t)*1000;
+   ELSE
+    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot(board); candidate_total:=candidate_total+extract(epoch from clock_timestamp()-t)*1000;
+    t:=clock_timestamp(); PERFORM public.timetracker_ot_snapshot_replayed(board); replayed_total:=replayed_total+extract(epoch from clock_timestamp()-t)*1000;
+   END IF;
+  END LOOP;
+  IF candidate_total>=replayed_total*0.95 THEN
+   RAISE EXCEPTION 'M2 snapshot optimization did not improve latency by 5%% for %: replayed %. M2 %.',a.role,replayed_total,candidate_total;
+  END IF;
+  RAISE NOTICE 'Signed snapshot % rows: baseline %ms / replayed %ms / M2 %ms; JSON identical',jsonb_array_length(new_result->'rows'),round(baseline_ms,2),round(replayed_ms,2),round(candidate_ms,2);
  END LOOP;
  IF has_function_privilege('anon','public.timetracker_ot_snapshot(uuid)','EXECUTE') THEN RAISE EXCEPTION 'Anonymous execute permitted'; END IF;
  PERFORM set_config('harness.session','',false);
