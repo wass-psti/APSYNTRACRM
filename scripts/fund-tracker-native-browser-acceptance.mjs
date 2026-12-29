@@ -621,8 +621,8 @@ try {
       await page.setViewportSize({width:1440,height:1000});
       await page.setContent('<html><head><style>'+styles+'</style></head><body><div id="app"><div class="frt-native"><div class="frt-ref"><div id="solid"></div></div></div></div></body></html>');
       await page.evaluate(async ({solidSource,reactSource})=>{
-        const importSource=async (source,isDashboard=false)=>{const rUrl=URL.createObjectURL(new Blob([runtimeSource],{type:"text/javascript"}));const code=isDashboard?source.replaceAll("../../../../vendor/react-runtime.js",rUrl):source;const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
-        const [solid,react]=await Promise.all([importSource(solidSource),importSource(reactSource,true)]);
+        const importSource=async (source,rSource)=>{const code=rSource?source.replaceAll("../../../../vendor/react-runtime.js",URL.createObjectURL(new Blob([rSource],{type:"text/javascript"}))):source;const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
+        const [solid,react]=await Promise.all([importSource(solidSource,null),importSource(reactSource,runtimeSource)]);
         window.__mountSolidRegister=solid.mountFundTrackerHost;
         window.__loadReactDashboard=()=>Promise.resolve(react);
       },{solidSource:solidBundle,reactSource:reactDashboardBundle,runtimeSource:readFileSync("frontend/vendor/react-runtime.js","utf8")});
@@ -676,8 +676,8 @@ try {
     const expected=stageCases.filter(([stage])=>filter==="all"||stage===filter).map(row=>row[2]);
     await page.setContent('<div id="native">'+renderFundTrackerNative({result:stageReport,statusFilter:filter,view:"tracker"})+'</div><div id="solid"></div>');
     await page.evaluate(async ({solidSource,reactSource})=>{
-      const importSource=async (source,isDashboard=false)=>{const rUrl=URL.createObjectURL(new Blob([runtimeSource],{type:"text/javascript"}));const code=isDashboard?source.replaceAll("../../../../vendor/react-runtime.js",rUrl):source;const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
-      const [solid,react]=await Promise.all([importSource(solidSource),importSource(reactSource,true)]);
+      const importSource=async (source,rSource)=>{const code=rSource?source.replaceAll("../../../../vendor/react-runtime.js",URL.createObjectURL(new Blob([rSource],{type:"text/javascript"}))):source;const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
+      const [solid,react]=await Promise.all([importSource(solidSource,null),importSource(reactSource,runtimeSource)]);
       window.__mountStageRegistry=solid.mountFundTrackerHost;
       window.__loadReactDashboard=()=>Promise.resolve(react);
     },{solidSource:solidBundle,reactSource:reactDashboardBundle,runtimeSource:readFileSync("frontend/vendor/react-runtime.js","utf8")});
