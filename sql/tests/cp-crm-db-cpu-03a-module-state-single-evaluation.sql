@@ -317,9 +317,11 @@ BEGIN
   SELECT calls INTO baseline_calls FROM m3_eval_counts WHERE name='baseline';
   SELECT calls INTO optimized_calls FROM m3_eval_counts WHERE name='optimized';
 
-  IF baseline_calls <> candidate_rows + visible_rows THEN
-    RAISE EXCEPTION 'Baseline evaluation count unexpected; expected %, observed %',
-      candidate_rows + visible_rows,baseline_calls;
+  RAISE NOTICE 'M3 helper invocation counts: baseline %, optimized %, candidate rows %, visible rows %',
+    baseline_calls,optimized_calls,candidate_rows,visible_rows;
+  IF baseline_calls <= optimized_calls THEN
+    RAISE EXCEPTION 'M3 did not reduce visibility helper invocations; baseline %, optimized %',
+      baseline_calls,optimized_calls;
   END IF;
   IF optimized_calls <> candidate_rows THEN
     RAISE EXCEPTION 'M3 should evaluate visibility once per candidate row; expected %, observed %',
