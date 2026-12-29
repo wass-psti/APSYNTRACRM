@@ -8,7 +8,12 @@ import {validUuid} from './data.js';
 
 export const WS02D_INVITE_CLIENT_ENABLED=false;
 const EMAIL=/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
-const deny=(message,status=403)=>{throw new ApiError(message,status)};
+const deny=(message,status=403,code='')=>{throw new ApiError(message,status,code)};
+// Definitive SQL refusals that happen before any invitation row or email exists.
+const DEFINITIVE=new Map([
+ ['INVITATION_ALREADY_MEMBER',403],['INVITATION_ALREADY_PENDING',403],
+ ['INVITATION_RATE_LIMITED',429],['INVITATION_MANAGER_REQUIRED',403],
+ ['INVITATION_FEATURE_DISABLED',403]]);
 
 export function normalizeInvitationDeliveryReceipt(raw){
   if(!validUuid(raw?.invitationId)||
@@ -33,7 +38,7 @@ export class WorkspaceInvitationClient{
     if(!validUuid(user?.id)||user.id!==this.auth.userId||
           context?.user_id!==user.id||context?.workspace_id!==workspaceId||
           context?.profile?.status!=='active')
-      deny('The signed workspace identity changed.',403);
+      deny('The signed workspace identity changed.',403,'WORKSPACE_CONTEXT_CHANGED');
     return user.id;
   }
   async send({workspaceId,requestId,email,role='member',message=''}={}){
@@ -54,6 +59,9 @@ export class WorkspaceInvitationClient{
     }catch(error){
       // A network timeout may follow a server commit. Never retry automatically.
       const status=Number.isInteger(error?.status)?error.status:0;
+      const reason=typeof error?.code==='string'?error.code:'';
+      if(DEFINITIVE.has(reason)&&DEFINITIVE.get(reason)===status)
+        deny('The server refused this invitation. No email was sent.',status,reason);
       if(status===401)deny('Your session must be verified again before inviting.',401);
       if(status===403||status===404)deny('The server denied invitation issuance.',403);
       if(status===400||status===422)deny('The server rejected the invitation request.',400);

@@ -9,6 +9,11 @@ export const WS11_INVITATION_MANAGEMENT_ENABLED=false;
 const STATES=new Set(['pending','accepted','revoked','expired','declined']);
 const EMAIL=/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/u;
 const deny=(message,status=403,code='')=>{throw new ApiError(message,status,code);};
+// Stable reason codes the trusted route may attach to a definitive refusal.
+const SERVER_REASONS=new Set(['INVITATION_MANAGER_REQUIRED','INVITATION_ALREADY_MEMBER',
+ 'INVITATION_ALREADY_PENDING','INVITATION_RATE_LIMITED','INVITATION_FEATURE_DISABLED']);
+export const invitationServerReason=error=>
+ typeof error?.code==='string'&&SERVER_REASONS.has(error.code)?error.code:'';
 function verifiedDate(value){
   if(typeof value!=='string'||value.length>40||!/^\d{4}-\d\d-\d\dT/.test(value)||
         !Number.isFinite(Date.parse(value)))deny('Invalid signed invitation timestamp.',409);
@@ -72,7 +77,7 @@ export class WorkspaceInvitationManagementClient{
       ctx=await this.api.context();
     if(!validUuid(user?.id)||user.id!==this.auth.userId||
           ctx?.user_id!==user.id||ctx?.workspace_id!==workspaceId||
-          ctx?.profile?.status!=='active')deny('Signed workspace changed.',403);
+          ctx?.profile?.status!=='active')deny('Signed workspace changed.',403,'WORKSPACE_CONTEXT_CHANGED');
     return user.id;
   }
   async readiness(workspaceId){
@@ -85,7 +90,8 @@ export class WorkspaceInvitationManagementClient{
       });
     }catch(error){
       if(error?.status===401)deny('Reauthenticate before sending invitations.',401);
-      if(error?.status===403)deny('This workspace cannot issue invitations.',403);
+      if(error?.status===403)deny('This workspace cannot issue invitations.',403,
+        invitationServerReason(error)||'INVITATION_MANAGER_REQUIRED');
       if(error?.status===404)deny('The trusted invitation service is not deployed.',503,'INVITATION_BACKEND_NOT_DEPLOYED');
       deny('The invitation service is not active or available.',503);
     }
@@ -104,7 +110,11 @@ export class WorkspaceInvitationManagementClient{
       });
     }catch(error){
       if(error?.status===401)deny('Reauthenticate to view invitations.',401);
-      if(error?.status===403||error?.status===404)deny('Invitation listing denied.',403);
+      // A missing route is a deployment gap, never an authorization result.
+      if(error?.status===404)deny('The trusted invitation service is not deployed.',503,'INVITATION_BACKEND_NOT_DEPLOYED');
+      if(error?.status===403)deny('Invitation listing denied.',403,
+        invitationServerReason(error)||'INVITATION_MANAGER_REQUIRED');
+      if(error?.status===503)deny('Invitation history is temporarily unavailable.',503);
       deny('Invitation status could not be verified.',409);
     }
     const listing=normalizeInvitationListing(result,{workspaceId});
@@ -123,7 +133,9 @@ export class WorkspaceInvitationManagementClient{
       });
     }catch(error){
       if(error?.status===401)deny('Reauthenticate to revoke invitations.',401);
-      if(error?.status===403||error?.status===404)deny('Invitation revocation denied.',403);
+      if(error?.status===404)deny('The trusted invitation service is not deployed.',503,'INVITATION_BACKEND_NOT_DEPLOYED');
+      if(error?.status===403)deny('Invitation revocation denied.',403,
+        invitationServerReason(error)||'INVITATION_MANAGER_REQUIRED');
       deny('Revocation outcome unconfirmed; refresh before retrying.',409);
     }
     const verified=normalizeInvitationRevocation(receipt,{workspaceId,invitationId});

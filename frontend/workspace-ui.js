@@ -902,6 +902,30 @@ function inviteContent(current,{enabled=false}={}){
   '<p class="ws11-manage-feedback" role="status" aria-live="polite">Loading invitations…</p>'+
   '<div class="ws11-invite-list" aria-live="polite"></div></section></section>';
 }
+/** Text for a failed invitation history request. An empty history is never an error. */
+export function invitationHistoryErrorMessage(error){
+ const status=error?.status,code=error?.code;
+ if(code==='INVITATION_BACKEND_NOT_DEPLOYED')
+  return 'The invitation history service is not deployed yet.';
+ if(code==='WORKSPACE_CONTEXT_CHANGED')
+  return 'Your selected workspace changed. Reopen invitations from the workspace you want to manage.';
+ if(status===503)return 'Invitation history is temporarily unavailable.';
+ if(status===401)return 'Sign in again to view invitations.';
+ if(status===403)return 'Invitation history is unavailable for this workspace: only workspace owners and admins can view it.';
+ return 'Invitation status could not be refreshed. Try again.';
+}
+/** Text for a definitive refusal that happened before any invitation or email existed. */
+export function invitationRefusalMessage(error){
+ switch(error?.code){
+  case 'INVITATION_ALREADY_MEMBER':return 'This person is already a member of this workspace. No email was sent.';
+  case 'INVITATION_ALREADY_PENDING':return 'A pending invitation already exists for this email. Revoke it below to send a new one. No email was sent.';
+  case 'INVITATION_RATE_LIMITED':return 'Invitation limits were reached (5 per hour per sender, 2 per day per email). Try again later. No email was sent.';
+  case 'INVITATION_MANAGER_REQUIRED':return 'Only workspace owners and admins can send invitations. No email was sent.';
+  case 'INVITATION_FEATURE_DISABLED':return 'Invitations are turned off for this workspace. No email was sent.';
+  case 'WORKSPACE_CONTEXT_CHANGED':return 'Your selected workspace changed. Reopen invitations from the workspace you want to invite to. No email was sent.';
+  default:return '';
+ }
+}
 function openInvites(current,options={}){
  const row=workspaceFromSignedContext(current);
  if(!row)return;
@@ -917,6 +941,8 @@ function openInvites(current,options={}){
  const manageList=layer.querySelector('.ws11-invite-list');
  const refresh=layer.querySelector('[data-ws11-refresh]');
  refresh.disabled=!canManage;
+ // Never leave "Loading invitations…" on screen when no history request will run.
+ if(!canManage)manageFeedback.textContent='Invitation history is not available in this view.';
  const draw=listing=>{
   if(!listing||listing.status!=='SIGNED_MANAGER_LIST'||listing.workspaceId!==row.id){
    manageList.replaceChildren();return;
@@ -956,11 +982,7 @@ function openInvites(current,options={}){
   }catch(error){
    if(activeOverlay===layer&&layer.isConnected){
     manageList.replaceChildren();
-    manageFeedback.textContent=error?.status===503?
-     'Invitation history is temporarily unavailable.':
-     error?.status===401?'Sign in again to view invitations.':
-     error?.status===403?'Invitation history is unavailable for this workspace.':
-     'Invitation status could not be refreshed. Try again.';
+    manageFeedback.textContent=invitationHistoryErrorMessage(error);
    }
   }finally{
    managementBusy=false;
@@ -1050,6 +1072,15 @@ function openInvites(current,options={}){
    void load();
   }catch(error){
    if(activeOverlay!==layer||!layer.isConnected)return;
+   const refusal=invitationRefusalMessage(error);
+   if(refusal){
+    // A definitive server refusal: nothing was issued and no email was sent.
+    feedback.textContent=refusal;
+    form.querySelector('#ws02-invite-email').setAttribute('aria-invalid','true');
+    requestDraft='';
+    if(serviceReady)void load();
+    return;
+   }
    if(serviceReady){
     completed=true;
     button.textContent='Check invitations';

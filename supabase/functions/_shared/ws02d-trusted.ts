@@ -24,8 +24,25 @@ const userId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v
 const dataObject = (v: unknown): v is ObjectMap =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 class RouteError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
+  constructor(readonly status: number, message: string, readonly code = '') { super(message); }
 }
+// Definitive refusals raised by the private SQL routines before anything is issued
+// or changed. They keep their HTTP status, and add a stable reason code so the
+// browser can say why ("already a member") instead of a generic denial.
+// Exact SQL messages only; anything else stays a generic, detail-free error.
+const SQL_REASONS: ReadonlyMap<string, [number, string, string]> = new Map([
+  ['Invitation sender denied', [403, 'INVITATION_MANAGER_REQUIRED', 'Only workspace owners and admins can send invitations']],
+  ['Invitation listing denied', [403, 'INVITATION_MANAGER_REQUIRED', 'Only workspace owners and admins can view invitations']],
+  ['Delivery listing denied', [403, 'INVITATION_MANAGER_REQUIRED', 'Only workspace owners and admins can view invitations']],
+  ['Invitation revocation denied', [403, 'INVITATION_MANAGER_REQUIRED', 'Invitation revocation denied']],
+  ['Already-member invitation disallowed', [403, 'INVITATION_ALREADY_MEMBER', 'This person is already a member of the workspace']],
+  ['Pending invitation already exists', [403, 'INVITATION_ALREADY_PENDING', 'A pending invitation already exists for this email']],
+  ['Invitation rate limit reached', [429, 'INVITATION_RATE_LIMITED', 'Invitation limits were reached']],
+  ['Invitation issuance disabled', [403, 'INVITATION_FEATURE_DISABLED', 'Invitations are disabled']],
+  ['Invitation recipient denied', [403, 'INVITATION_RECIPIENT_MISMATCH', 'This invitation was sent to a different email address']],
+  ['Invalid or expired invitation', [403, 'INVITATION_INVALID_OR_EXPIRED', 'This invitation is invalid or has expired']],
+  ['Existing workspace membership cannot be reassigned', [403, 'INVITATION_ALREADY_MEMBER', 'You are already a member of this workspace']],
+]);
 const fail = (status: number, msg: string): never => { throw new RouteError(status, msg); };
 
 function isAllowedOrigin(origin: string | null): boolean {
@@ -144,7 +161,8 @@ async function trustedSql(actor: VerifiedActor, route: Route, body: ObjectMap): 
       const authorized = await tx`SELECT private.ws02d_sender_authorized(
         ${body.workspaceId}::uuid, ${actor.id}::uuid) AS allowed`;
       if (authorized[0]?.allowed !== true)
-        return fail(403, 'Workspace invitation access denied');
+        throw new RouteError(403, 'Only workspace owners and admins can send invitations',
+          'INVITATION_MANAGER_REQUIRED');
       const feature = await tx`SELECT enabled FROM private.ws02d_invitation_flags WHERE id IS TRUE`;
       if (typeof feature[0]?.enabled !== 'boolean')
         return fail(503, 'Invitation feature state unavailable');
@@ -335,6 +353,9 @@ async function deliver(
 function status(error: unknown): RouteError {
   if (error instanceof RouteError) return error;
   const code = dataObject(error) ? error.code : null;
+  const message = error instanceof Error ? error.message : '';
+  const reason = (code === '42501' || code === 'P0001') ? SQL_REASONS.get(message) : undefined;
+  if (reason) return new RouteError(reason[0], reason[2], reason[1]);
   if (code === '42501') return new RouteError(403, 'Operation denied');
   if (code === '22023' || code === '22P02') return new RouteError(400, 'Invalid request');
   if (code === '23505' || code === '40001') return new RouteError(409, 'Conflicting request');
@@ -408,7 +429,7 @@ export function serveInvitationRoute(route: Route) {
       return respond(req, 200, receipt);
     } catch (error) {
       const e = status(error);
-      return respond(req, e.status, { error: e.message });
+      return respond(req, e.status, e.code ? { error: e.message, code: e.code } : { error: e.message });
     }
   });
 }
