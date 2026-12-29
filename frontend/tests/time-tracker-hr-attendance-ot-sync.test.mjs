@@ -305,7 +305,7 @@ test('intern OT rows expose edit/delete to reviewers in the migration',()=>{
  assert.match(sql,/IF NOT private\.tt_ojt_ot_manager\(ws\)/);
 });
 
-test('OT table actions are compact icon buttons with accessible labels',async()=>{
+test('OT row actions open from one More actions menu, with accessible labels (CP-TT-OT-ROW-MENU-01)',async()=>{
  const {renderTimeTrackerOvertime}=await import('../time-tracker-overtime.js');
  const html=renderAll({
   requests:[{id:'r1',ownerId:'cloud:u1',name:'Ana Cruz',date:'2026-11-02',task:'Month-end close',
@@ -316,8 +316,22 @@ test('OT table actions are compact icon buttons with accessible labels',async()=
   assert.ok(button,action+' rendered');
   assert.match(button[0],new RegExp('aria-label="'+label+' · Ana Cruz"'));
   assert.match(button[1],/<svg[^>]*aria-hidden="true"/);
-  assert.match(button[1],new RegExp('class="tt-ot-icon-label">'+label+'<'));
+  assert.match(button[0],/role="menuitem"/);
+  assert.match(button[1],new RegExp('<span>'+label+'</span>$'));
  }
+ // One trigger per row; every action sits inside its menu panel.
+ assert.equal((html.match(/<details class="tt-ot-row-menu">/g)||[]).length,1);
+ assert.match(html,/<summary class="tt-ot-row-menu-trigger" aria-label="More actions · Ana Cruz" title="More actions"><svg/);
+ const panel=html.slice(html.indexOf('class="tt-ot-row-menu-panel"'),html.indexOf('</details>'));
+ for(const action of ['tt-ot-approve','tt-ot-reject','tt-ot-edit-request','tt-ot-delete'])assert.match(panel,new RegExp('data-action="'+action+'"'));
+ assert.doesNotMatch(html,/tt-ot-icon-button|tt-ot-review-actions/);
+ // A row the user may not act on gets no menu at all.
+ const none=renderAll({requests:[{id:'r2',ownerId:'cloud:u2',name:'Ben Ong',date:'2026-11-02',task:'Close',status:'Approved',durationMinutes:60}],
+  access:{otContractActive:true,durationOtContractActive:true},now:Date.parse('2026-11-03T02:00:00Z')});
+ assert.doesNotMatch(none,/tt-ot-row-menu/);
+ const {readFileSync:read}=await import('node:fs');
+ const dropdowns=read(new URL('../dropdown-experience.js',import.meta.url),'utf8');
+ assert.match(dropdowns,/'\.tt-ot-row-menu'/);assert.match(dropdowns,/':scope > \.tt-ot-row-menu-panel'/);
 });
 
 test('every signed page except Clock gets one centered title in the shared title font',()=>{

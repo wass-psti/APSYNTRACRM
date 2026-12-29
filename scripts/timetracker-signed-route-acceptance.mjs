@@ -176,13 +176,20 @@ try{
   origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({headless:true});
 
-  stage='employee native launch';
-  const signed=await signIn(employee),page=signed.page;
   if(statePairMode){
     stage='state pair signed browser parity';
-    await certifyTimeTrackerStatePairBrowser({db,api,signed,coldOpen,home,attendanceId,otId,boardId});
-    stage='employee native launch';
+    // Use an independent signed browser context: the parity views intentionally
+    // persist the last view in sessionStorage, while the next test verifies
+    // the default Clock launch in a fresh session.
+    const paritySigned=await signIn(employee);
+    try{
+      await certifyTimeTrackerStatePairBrowser({db,api,signed:paritySigned,coldOpen,home,attendanceId,otId,boardId});
+    }finally{
+      await paritySigned.context.close();
+    }
   }
+  stage='employee native launch';
+  const signed=await signIn(employee),page=signed.page;
   const authority=await rpc(signed,'native_application_board_context',{p_module_id:'time-tracker'});
   assert.equal(authority.role,'Employee');
   await coldOpen(page,home);

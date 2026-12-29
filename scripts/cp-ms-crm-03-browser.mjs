@@ -555,17 +555,23 @@ try{
    usd:{itemId:'72b2262e-15a3-4e40-996a-d3be9fc56c8c',date:'2026-10-19',rate:'64.25000000'},
    eur:{itemId:'331dd991-2a85-4ad1-a7c9-499cf6b21ebd',date:'2026-11-29',rate:'71.49000000'}};
   const snapshotId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa55',versionId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa56';
-  let snapshot=null,saved=null,writes=0,captures=0,reads=0,commercialReads=0,changed=false;
+  let snapshot=null,saved=null,writes=0,captures=0,reads=0,commercialReads=0,singleCommercialReads=0,changed=false;
   let inputs={quantity:'4',source:'Import',buyingPrice:'120.36',currency:'USD',shipping:'20',shipCurrency:'USD'};
   const auth={isSignedIn:true,userId,getVerifiedUser:async()=>({id:userId})};
   const state=fx=>({workspaceId,itemId,fxSnapshotId:fx,public:{quantity:{valueJson:'4'}},private:{buyingPrice:{revision:'1'}}});
   const api={context:async()=>({user_id:userId,workspace_id:workspaceId,profile:{status:'active'}}),allowed:async()=>true,
-   rpc:async(name,args)=>{
+   rpc:async(name,args,options)=>{
     if(name==='material_request_hub_bootstrap')return {workspaceId,role:'ADMIN'};
     if(name==='mrh_read_forex_board_rates'){reads++;return structuredClone(pair);}
     if(name==='mrh_pricing_board_projection')return {boardId,workspaceId,rows:[{itemId,state:'missing',costs:null}],
      coverage:{total:1,current:0,missing:1,stale:0,partial:0,incomplete:0,unavailable:0},totals:{buying:null,shipping:null,landed:null,sellingVatIn:null},latestFx:null};
-    if(name==='mrh_sourcing_board_viewer_read'){commercialReads++;return {'Buying Price':{value:120.36,revision:1}};}
+    if(name==='mrh_sourcing_board_viewer_batch_read_v1'){
+     commercialReads++;
+     const ids=[...list.querySelectorAll('[data-ms-auto-commercial]')].map(button=>button.dataset.id);
+     if(args.p_board_id!==boardId||options?.freshRead!==true||ids.length<1||ids.length>200||JSON.stringify(args.p_item_ids)!==JSON.stringify(ids))throw Error('wrong signed commercial batch');
+     return {boardId,workspaceId,rows:ids.map(itemId=>({itemId,allowed:true,cells:{'Buying Price':{value:120.36,revision:1}}}))};
+    }
+    if(name==='mrh_sourcing_board_viewer_read'){singleCommercialReads++;return {'Buying Price':{value:120.36,revision:1}};}
     if(args.p_item!==itemId)throw Error('wrong item');
     if(name==='mrh_pricing_context')return {workspaceId,itemId,state:state(args.p_fx),inputs,snapshots:snapshot?[snapshot]:[],history:saved?[saved]:[],receipt:args.p_version?saved:null};
     if(name==='mrh_capture_forex_board_fx'){
@@ -587,7 +593,7 @@ try{
   const host=document.createElement('div');host.id='operational-pricing-fixture';root.append(host);
   mountOperationalPricingPanel(host,{input:{api,auth,workspaceId,boardId,itemId},row:{},cells:{},canEdit:true,
    isCurrent:()=>host.isConnected,canSave:()=>true,onBusy:()=>{},onSaved:async()=>{}});
-  window.mrhOperationalFixture={counts:()=>({reads,writes,captures,commercialReads}),change:()=>{changed=true;}};
+  window.mrhOperationalFixture={counts:()=>({reads,writes,captures,commercialReads,singleCommercialReads}),change:()=>{changed=true;}};
  },{detail:fixture(),workspaceId,userId,boardId});
  const operational=page.locator('#operational-pricing-fixture'),opSave=operational.locator('[data-pricing-save]');
  await page.waitForFunction(()=>document.querySelector('#operational-pricing-fixture [data-pricing-field="usd"]')?.value==='64.25000000');
@@ -607,7 +613,9 @@ try{
  check(await operational.locator('[data-pricing-load],[data-pricing-fetch],[data-pricing-fx]').count()===0,'operational detail removes manual load/capture/selector');
  check(await operational.locator('[data-pricing-field="usd"]').getAttribute('readonly')!==null,'board FX is read-only');
  let counts=await page.evaluate(()=>window.mrhOperationalFixture.counts());
- check(counts.captures===0&&counts.writes===0&&counts.reads===2&&counts.commercialReads>0,'automatic open performs only signed reads');
+ check(counts.captures===0&&counts.writes===0&&counts.reads===2&&counts.commercialReads===1&&counts.singleCommercialReads===0,'automatic open performs only signed reads, one bounded commercial batch');
+ const commercialBuying=await page.locator('.ms-native-sourcing [data-ms-commercial="buyingPrice"]').allTextContents();
+ check(commercialBuying.length>0&&commercialBuying.every(value=>value==='120.36'),'automatic commercial batch displays every signed buying value');
  await operational.locator('[data-pricing-field="quantity"]').fill('5');
  await page.evaluate(()=>window.mrhOperationalFixture.change());
  await opSave.click();

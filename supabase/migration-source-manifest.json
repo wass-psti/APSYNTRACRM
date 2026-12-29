@@ -4284,6 +4284,13 @@
       "file": "20261229131000_workspace_invite_admin_managers.sql",
       "bytes": 3559,
       "sha256": "9b2fe2063a0f339cde75f91313b5edbc7a0492a277dfd1ca14b296de9ce27fe5"
+    },
+    {
+      "version": "20261229160000",
+      "name": "cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check",
+      "file": "20261229160000_cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check.sql",
+      "bytes": 2026,
+      "sha256": "c6cf987e011580e730734b9f14fdc1f53e7f09f9278b36a623f8c57a141ca07d"
     }
   ],
   "applied_only": [

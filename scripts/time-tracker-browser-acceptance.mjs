@@ -707,6 +707,33 @@ try {
     await page.locator('[data-action="tt-ot-approve"]').isDisabled(),
     false,
   );
+  // CP-TT-OT-ROW-MENU-01: actions are tucked into the row's "More actions" menu.
+  const otMenuTrigger = page.locator(".tt-ot-row-menu-trigger");
+  assert.equal(await otMenuTrigger.count(), 1);
+  assert.equal(
+    await page.locator('[data-action="tt-ot-approve"]').isVisible(),
+    false,
+  );
+  const otTriggerBox = await otMenuTrigger.boundingBox();
+  assert.ok(
+    otTriggerBox.width >= 36 && otTriggerBox.height >= 36,
+    "More actions target is at least 36 px",
+  );
+  await otMenuTrigger.click();
+  await page
+    .locator('[data-action="tt-ot-approve"]')
+    .waitFor({ state: "visible" });
+  assert.equal(
+    (await page.locator('.tt-ot-row-menu-panel [role="menuitem"]').count()) >=
+      2,
+    true,
+  );
+  await checkAccessibility("OT row actions menu open");
+  await otMenuTrigger.click();
+  assert.equal(
+    await page.locator('[data-action="tt-ot-approve"]').isVisible(),
+    false,
+  );
   await checkAccessibility("Bootstrap self-submitted OT review fixture");
 
   const manualOt = {
