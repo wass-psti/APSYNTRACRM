@@ -244,7 +244,7 @@ try{
   assert.ok(directReads>0,'Direct OT must get the signed state snapshot');
   if(statePairMode)assert.equal(legacyStateReads,0,'Deployed pair must avoid full-state reads');
   const start=Date.now();
-  await page.locator('a[href="'+home+'/view/log"]:visible').first().click();
+  await view(page,'ot').locator('.tt-navigation [role="tab"][data-target="log"]').click();
   await view(page,'log').locator('[data-record-id="'+attendanceId+'"]').first().waitFor();
   assert.equal(stateReads,directReads,'OT → Log must not repeat the signed module-state snapshot');
   await noLegacy(page);
@@ -264,7 +264,7 @@ try{
   const intern=await signIn(ojt,internId);
   await coldOpen(intern.page,old);
   await view(intern.page,'clock').waitFor();
-  assert.equal(await intern.page.locator('a[href="'+home+'/view/employees"]').count(),0);
+  assert.equal(await view(intern.page,'clock').locator('.tt-navigation [role="tab"][data-target="employees"]').count(),0);
   await noLegacy(intern.page);
   console.log('PASS: shared OJT kept its signed intern identity on an old bookmark');
 

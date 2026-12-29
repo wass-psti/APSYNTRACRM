@@ -33,7 +33,7 @@ const sidebar=({editable=true,order=[]}={})=>`<aside class="sidebar aps-sidebar"
  </div></aside>`;
 const page0=`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><div class="shell">${sidebar()}<main class="main">
 <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>TimeTracker</strong></div>
-<div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM" hidden></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-sync-state="synchronized"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Live synced</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="Alex P. Señagan" data-account-email="alex@example.com" data-account-workspace="Work Management" data-account-teams="true"><span data-avatar-initials aria-hidden="true">AS</span><img data-avatar-current alt="" hidden /></a></div></header>
+<div class="top-search" data-aps-dark-skip><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">⌕</span><span class="aps-global-search-trigger-label">Search for anything…</span><kbd data-global-search-key>⌘ K</kbd></button></div><div class="top-actions"><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-sync-state="synchronized"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Live synced</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="Alex P. Señagan" data-account-email="alex@example.com" data-account-workspace="Work Management" data-account-teams="true"><span data-avatar-initials aria-hidden="true">AS</span><img data-avatar-current alt="" hidden /></a></div></header>
 <div class="main-content"><p>Content</p><button type="button" class="overlap-probe">New board</button></div></main></div></div><style>.overlap-probe{position:fixed;top:120px;right:60px;z-index:999;width:260px;height:160px;background:#5145c8;color:#fff;border:0}</style>
 <script>window.logouts=0;window.orderEvents=[];document.getElementById('app').addEventListener('aps:app-order-change',e=>window.orderEvents.push(e.detail.routes));document.getElementById('app').addEventListener('click',e=>{if(e.target.closest('[data-action="logout"]'))window.logouts++;});</script>
 <script type="module" src="/frontend/monday-inspired-ui.js"></script></body></html>`;
@@ -52,17 +52,36 @@ try{
  const visible=()=>page.$$eval('.aps-sidebar a.nav-link',links=>links.filter(a=>a.offsetParent!==null).map(a=>a.querySelector('.nav-label').textContent));
 
  // Top bar: one shape for every control; no Invite members / Sign out.
- const shapes=await page.$$eval('.topbar :is(.top-actions > .top-pill,.top-actions > .aps-sync,.aps-monday-top-icon:not([hidden]))',els=>els.map(el=>{const cs=getComputedStyle(el);return Math.round(el.getBoundingClientRect().height)+'/'+cs.borderTopLeftRadius;}));
- assert.ok(shapes.length>=3,'top-bar controls present');
+ const shapes=await page.$$eval('.topbar :is(.top-actions > .top-pill,.top-actions > .aps-sync)',els=>els.map(el=>{const cs=getComputedStyle(el);return Math.round(el.getBoundingClientRect().height)+'/'+cs.borderTopLeftRadius;}));
+ assert.ok(shapes.length>=2,'top-bar controls present');
+ // CP-CRM-TOPBAR-02: activity, Update Feed (inbox) and bell are plain symbols: no border or fill.
+ const symbols=await page.$$eval('.topbar .aps-monday-top-icon:not([hidden])',els=>els.map(el=>{const cs=getComputedStyle(el);return {h:Math.round(el.getBoundingClientRect().height),border:cs.borderTopWidth,bg:cs.backgroundColor,label:el.getAttribute('aria-label')||el.title};}));
+ assert.ok(symbols.length>=2,'top-bar symbols present');
+ for(const sym of symbols){assert.equal(sym.h,36,sym.label);assert.equal(sym.border,'0px',sym.label);assert.equal(sym.bg,'rgba(0, 0, 0, 0)',sym.label);}
+ assert.match(await page.locator('.topbar [data-aps-board-update-feed]').innerHTML(),/points="22 12 16 12 14 15 10 15 8 12 2 12"/,'Update Feed uses the inbox symbol');
+ // Search sits between the breadcrumb and the actions without overlapping them, and is
+ // centred in the top bar whenever the actions leave room (wide screens).
+ const searchFit=()=>page.evaluate(()=>{const q=s=>document.querySelector(s).getBoundingClientRect();const bar=q('.topbar'),s=q('.topbar .top-search .aps-global-search-trigger'),crumb=q('.topbar .breadcrumb'),act=q('.topbar .top-actions');
+  return {offCentre:Math.round(Math.abs((s.left+s.right)/2-(bar.left+bar.right)/2)),gapLeft:Math.round(s.left-crumb.right),gapRight:Math.round(act.left-s.right),width:Math.round(s.width)};});
+ const fit1440=await searchFit();
+ assert.ok(fit1440.gapLeft>=0&&fit1440.gapRight>=8&&fit1440.width>=220,'search fits at 1440: '+JSON.stringify(fit1440));
+ await page.setViewportSize({width:1920,height:900});
+ const fit1920=await searchFit();
+ assert.ok(fit1920.offCentre<=2&&fit1920.width>=440,'search centred at 1920: '+JSON.stringify(fit1920));
+ await page.setViewportSize({width:1440,height:900});
  // CP-SHELL-04: no Workspaces launcher, no visible search box and no theme button in the top bar.
  assert.equal(await page.locator('.topbar .ws01-topbar-launch').count(),0);
- assert.equal(await page.locator('.topbar .aps-global-search-trigger').isVisible(),false);
+ assert.equal(await page.locator('.topbar .top-search .aps-global-search-trigger').isVisible(),true);
  assert.equal(await page.locator('.topbar [data-aps-monday-theme-toggle]').count(),0);
  assert.deepEqual([...new Set(shapes)],['36/10px'],'uniform top-bar controls: '+shapes.join(','));
  assert.equal(await page.locator('.topbar :text("Invite members"), .topbar .topbar-signout').count(),0);
  const bell=page.locator('[data-aps-monday-notifications]');
  await bell.click();
  const drawer=page.locator('#aps-monday-notifications');
+ // CP-CRM-TOPBAR-02: the panel runs from under the top bar to the bottom, flush right.
+ const panel=await drawer.evaluate(el=>{const r=el.getBoundingClientRect(),bar=document.querySelector('.topbar').getBoundingClientRect();return {top:Math.round(r.top-bar.bottom),bottom:Math.round(innerHeight-r.bottom),right:Math.round(document.documentElement.clientWidth-r.right)};});
+ assert.deepEqual(panel,{top:0,bottom:0,right:0},'full-height notification panel: '+JSON.stringify(panel));
+ if(shots)await page.screenshot({path:shots+'/shell-notifications.png'});
  const tabs=drawer.getByRole('tab');
  await tabs.first().focus();
  for(const [key,index] of [['ArrowLeft',2],['ArrowRight',0],['End',2],['Home',0],['ArrowRight',1]]){
@@ -193,7 +212,7 @@ try{
  await page.keyboard.press('Escape');
  assert.equal(await menu.count(),0);
  assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-account-menu-trigger')),true);
- assert.deepEqual([...new Set(await page.$$eval('.topbar :is(.top-actions > .top-pill,.top-actions > .aps-sync,.aps-monday-top-icon:not([hidden]))',els=>els.map(el=>Math.round(el.getBoundingClientRect().height)+'/'+getComputedStyle(el).borderTopLeftRadius)))],['36/10px'],'dark top bar keeps one shape');
+ assert.deepEqual([...new Set(await page.$$eval('.topbar :is(.top-actions > .top-pill,.top-actions > .aps-sync)',els=>els.map(el=>Math.round(el.getBoundingClientRect().height)+'/'+getComputedStyle(el).borderTopLeftRadius)))],['36/10px'],'dark top bar keeps one shape');
  await page.waitForTimeout(800); // theme colours animate
  if(shots)await page.screenshot({path:shots+'/shell-dark.png'});
  await avatar.click();

@@ -15,7 +15,7 @@ on:
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
       - 'supabase/migrations/20261229064114_cp_crm_db_cpu_m1_sidebar_idempotency.sql'
       - 'supabase/migrations/20261229071354_cp_crm_db_cpu_m2_ot_snapshot_performance.sql'
-      - 'supabase/migrations/20261229160000_cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check.sql'
+      - 'supabase/migrations/20261229080205_cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check.sql'
       - 'sql/tests/cp-crm-db-cpu-03a-auto-clockout-eligibility.sql'
       - 'supabase/tests/m45-replay/fixtures/cp_tt_lrm_lifecycle_disposable_acceptance.sql'
   push:

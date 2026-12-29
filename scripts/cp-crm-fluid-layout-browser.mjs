@@ -200,10 +200,11 @@ try {
       const label = theme + " notification drawer at " + width;
       assert.ok(geometry.gutter > 0, "fixture must use a classic page scrollbar: " + label);
       const fullScreen = width <= 560;
-      const edgeInset = fullScreen ? 0 : 16;
-      const topInset = fullScreen ? 0 : 68;
-      const expectedWidth = fullScreen ? geometry.viewport : Math.min(524, geometry.viewport - 32);
-      const expectedHeight = fullScreen ? geometry.viewportHeight : Math.min(740, geometry.viewportHeight - 84);
+      // CP-CRM-TOPBAR-02: flush right, from under the 54 px top bar to the bottom of the window.
+      const edgeInset = 0;
+      const topInset = fullScreen ? 0 : 54;
+      const expectedWidth = fullScreen ? geometry.viewport : Math.min(524, geometry.viewport);
+      const expectedHeight = fullScreen ? geometry.viewportHeight : geometry.viewportHeight - 54;
       assert.ok(geometry.drawerFits, "drawer content fits horizontally: " + label);
       assert.ok(geometry.left >= -1 && geometry.right <= geometry.viewport + 1, "drawer fits horizontally: " + label);
       assert.ok(geometry.top >= -1 && geometry.bottom <= geometry.viewportHeight + 1, "drawer fits vertically: " + label);
