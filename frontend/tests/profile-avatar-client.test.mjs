@@ -10,9 +10,9 @@ const response=(data,status=200)=>new Response(JSON.stringify(data),{
 function harness({signedURL='/object/sign/account-avatars/'+OLD+'?token=abc',rpcResult=null}={}){
  const calls=[],rpc=[];
  const auth={
-  userId:U,
-  token:async()=>'signed-session',
-  refresh:async()=>'refreshed-session',
+  userId:U,accessToken:'signed-session',isSignedIn:true,
+  token:async()=>auth.accessToken,
+  refresh:async()=>{auth.accessToken='refreshed-session';return auth.accessToken;},
   authorized:async(path,options)=>{rpc.push({path,options});return rpcResult||{avatar_path:options.body.p_avatar_path,updated_at:'2026-11-09T00:00:00Z'};}
  };
  const fetchImpl=async(url,options)=>{
@@ -112,4 +112,150 @@ test('concurrent signed URL requests for one immutable avatar share one Storage 
  assert.equal(calls.length,1);
  assert.equal(await client.signedUrl(OLD,U),firstUrl);
  assert.equal(calls.length,1);
+});
+
+const OTHER='33333333-3333-4333-8333-333333333333';
+const TARGET='55555555-5555-4555-8555-555555555555';
+const MEMBER_PATH=TARGET+'/44444444-4444-4444-8444-444444444444.webp';
+function signResponse(label){
+ return response({signedURL:'/object/sign/account-avatars/'+MEMBER_PATH+'?token='+label});
+}
+function sessionToken(actor,session,iat,role='authenticated'){
+ return 'fixture.'+Buffer.from(JSON.stringify({sub:actor,session_id:session,iat,role})).toString('base64url')+'.fixture';
+}
+
+test('a cached co-member URL is never reused by another signed account and denial is not cached',async()=>{
+ const {client,calls}=harness();
+ client.fetchImpl=async(url,options)=>{
+  calls.push(options.headers.Authorization);
+  return options.headers.Authorization==='Bearer signed-session'?signResponse('account-a'):response({message:'denied'},403);
+ };
+ const a=await client.signedUrl(MEMBER_PATH,TARGET);
+ assert.match(a,/account-a$/);
+ assert.equal(await client.signedUrl(MEMBER_PATH,TARGET),a);
+ assert.equal(calls.length,1);
+ client.auth.userId=OTHER;client.auth.accessToken='signed-b';
+ await assert.rejects(()=>client.signedUrl(MEMBER_PATH,TARGET),/denied/);
+ await assert.rejects(()=>client.signedUrl(MEMBER_PATH,TARGET),/denied/);
+ assert.deepEqual(calls,['Bearer signed-session','Bearer signed-b','Bearer signed-b']);
+ assert.equal(client.signedUrlCache.size,0);
+});
+
+test('same-account re-login changes session identity while normal token rotation retains eligible cache',async()=>{
+ const {client,calls}=harness();
+ client.fetchImpl=async(url,options)=>{calls.push(options.headers.Authorization);return signResponse('request-'+calls.length)};
+ const a=sessionToken(U,'session-a',1);
+ client.auth.accessToken=a;
+ const initial=await client.signedUrl(MEMBER_PATH,TARGET);
+ client.auth.accessToken=sessionToken(U,'session-a',2);
+ assert.equal(await client.signedUrl(MEMBER_PATH,TARGET),initial);
+ assert.equal(calls.length,1);
+ const b=sessionToken(U,'session-b',3);
+ client.auth.accessToken=b;
+ const relogin=await client.signedUrl(MEMBER_PATH,TARGET);
+ assert.notEqual(relogin,initial);
+ assert.deepEqual(calls,['Bearer '+a,'Bearer '+b]);
+ client.auth.accessToken=sessionToken(U,'session-b',4,'different-role');
+ assert.notEqual(await client.signedUrl(MEMBER_PATH,TARGET),relogin);
+ assert.equal(calls.length,3);
+});
+
+test('old in-flight sign cannot satisfy or overwrite a new account request even when it resolves later',async()=>{
+ const {client,calls}=harness();
+ let finishA,finishB;
+ client.fetchImpl=(url,options)=>{
+  calls.push(options.headers.Authorization);
+  return new Promise(resolve=>{
+   if(options.headers.Authorization==='Bearer signed-session')finishA=()=>resolve(signResponse('account-a'));
+   else finishB=()=>resolve(signResponse('account-b'));
+  });
+ };
+ const old=client.signedUrl(MEMBER_PATH,TARGET);
+ const rejected=assert.rejects(old,/CRM session changed/);
+ await new Promise(resolve=>setImmediate(resolve));assert.equal(calls.length,1);
+ client.auth.userId=OTHER;client.auth.accessToken='signed-b';
+ const fresh=client.signedUrl(MEMBER_PATH,TARGET);
+ const duplicate=client.signedUrl(MEMBER_PATH,TARGET);
+ await new Promise(resolve=>setImmediate(resolve));assert.equal(calls.length,2);
+ finishB();
+ const b=await fresh;
+ assert.equal(await duplicate,b);
+ finishA();
+ await rejected;
+ assert.match(b,/account-b$/);
+ assert.equal(await client.signedUrl(MEMBER_PATH,TARGET),b);
+ assert.equal(calls.length,2);
+});
+
+test('an eligible same-session initial 401 still refreshes once and reuses the newly signed URL',async()=>{
+ const {client,calls}=harness();
+ const token1=sessionToken(U,'same-session',1),token2=sessionToken(U,'same-session',2);
+ client.auth.accessToken=token1;
+ let refreshes=0;
+ client.auth.refresh=async()=>{refreshes++;client.auth.accessToken=token2;return token2;};
+ client.fetchImpl=async(url,options)=>{
+  calls.push(options.headers.Authorization);
+  return options.headers.Authorization==='Bearer '+token1?response({message:'expired'},401):signResponse('refreshed');
+ };
+ const url=await client.signedUrl(MEMBER_PATH,TARGET);
+ assert.match(url,/refreshed$/);
+ assert.equal(await client.signedUrl(MEMBER_PATH,TARGET),url);
+ assert.equal(refreshes,1);
+ assert.deepEqual(calls,['Bearer '+token1,'Bearer '+token2]);
+});
+
+test('opaque token change conservatively requests authorization again and logged-out session cannot use cache',async()=>{
+ const {client,calls}=harness();
+ client.fetchImpl=async(url,options)=>{calls.push(options.headers.Authorization);return signResponse('request-'+calls.length)};
+ const first=await client.signedUrl(MEMBER_PATH,TARGET);
+ client.auth.accessToken='opaque-next';
+ assert.notEqual(await client.signedUrl(MEMBER_PATH,TARGET),first);
+ assert.equal(calls.length,2);
+ client.auth.isSignedIn=false;client.auth.accessToken=null;client.auth.userId=null;
+ await assert.rejects(()=>client.signedUrl(MEMBER_PATH,TARGET),/CRM session changed/);
+ assert.equal(calls.length,2);
+ assert.equal(client.signedUrlCache.size,0);
+});
+
+test('adapter without a current token getter never reuses a cached or pending URL',async()=>{
+ const {client,calls}=harness();
+ delete client.auth.accessToken;
+ client.auth.token=async()=>'unknown-session';
+ client.fetchImpl=async(url,options)=>{calls.push(options.headers.Authorization);return signResponse('request-'+calls.length)};
+ const first=await client.signedUrl(MEMBER_PATH,TARGET);
+ const second=await client.signedUrl(MEMBER_PATH,TARGET);
+ assert.notEqual(first,second);
+ assert.equal(calls.length,2);
+ assert.equal(client.signedUrlCache.size,0);
+});
+
+test('a token acquisition completing after an account switch never reaches Storage',async()=>{
+ const {client,calls}=harness();
+ let finish;
+ client.auth.token=()=>new Promise(resolve=>{finish=resolve;});
+ const pending=client.signedUrl(MEMBER_PATH,TARGET);
+ const rejected=assert.rejects(pending,/CRM session changed/);
+ client.auth.userId=OTHER;client.auth.accessToken='signed-b';
+ finish('signed-session');
+ await rejected;
+ assert.equal(calls.length,0);
+});
+
+test('adapter without token getter discards late response when same actor token changed',async()=>{
+ const {client,calls}=harness();
+ delete client.auth.accessToken;
+ let token='old-opaque',finish;
+ client.auth.token=async()=>token;
+ client.fetchImpl=(url,options)=>{
+  calls.push(options.headers.Authorization);
+  return new Promise(resolve=>{finish=()=>resolve(signResponse('old-opaque'))});
+ };
+ const pending=client.signedUrl(MEMBER_PATH,TARGET);
+ const rejected=assert.rejects(pending,/CRM session changed/);
+ await new Promise(resolve=>setImmediate(resolve));
+ token='new-opaque';
+ finish();
+ await rejected;
+ assert.equal(calls.length,1);
+ assert.equal(client.signedUrlCache.size,0);
 });

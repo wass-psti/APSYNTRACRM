@@ -19,6 +19,20 @@ function assertActor(auth,userId){
   throw new Error('Profile picture changes are limited to your signed-in account.');
 }
 
+/** Cache equality only. The signed Storage request still determines access.
+ * GoTrue's authenticated session ID survives ordinary token rotation; with an
+ * opaque/unrecognized token the exact token is the conservative identity. */
+function signedAvatarScope(actor,token){
+ if(!actor||!token)return null;
+ try{
+  const encoded=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+  const claims=JSON.parse(atob(encoded));
+  if(claims.sub===actor&&typeof claims.session_id==='string'&&claims.session_id)
+   return JSON.stringify([actor,'session',claims.session_id,claims.role]);
+ }catch{}
+ return JSON.stringify([actor,'token',token]);
+}
+
 export class ProfileAvatarClient{
  constructor({auth,fetchImpl=globalThis.fetch?.bind(globalThis),baseUrl=SUPABASE_URL,apiKey=SUPABASE_PUBLISHABLE_KEY,clock=()=>Date.now()}={}){
   if(!auth||typeof auth.token!=='function'||typeof auth.refresh!=='function'||typeof auth.authorized!=='function')
@@ -27,9 +41,22 @@ export class ProfileAvatarClient{
   this.auth=auth;this.fetchImpl=fetchImpl;this.baseUrl=baseUrl.replace(/\/$/,'');this.apiKey=apiKey;this.clock=clock;
   this.signedUrlCache=new Map();
   this.signedUrlInFlight=new Map();
+  this.signedUrlScope=null;
+  this.signedUrlGeneration=0;
  }
- async request(path,{method='GET',body,contentType='application/json',retry=true}={}){
+ /** Keep only the active authenticated session's cache and outstanding reads.
+  * The generation prevents an old promise writing into a newer session. */
+ syncSignedUrlScope(){
+  const scope=this.auth.isSignedIn===false?null:signedAvatarScope(this.auth.userId,this.auth.accessToken);
+  if(scope!==this.signedUrlScope){
+   this.signedUrlCache.clear();this.signedUrlInFlight.clear();
+   this.signedUrlScope=scope;this.signedUrlGeneration++;
+  }
+  return scope;
+ }
+ async request(path,{method='GET',body,contentType='application/json',retry=true,checkSession}={}){
   const execute=async token=>{
+   checkSession?.(token);
    const headers={apikey:this.apiKey,Authorization:'Bearer '+token};
    if(contentType)headers['Content-Type']=contentType;
    if(method==='POST'&&path.startsWith('/storage/v1/object/account-avatars/')){
@@ -41,6 +68,7 @@ export class ProfileAvatarClient{
    });
    let data=null;
    try{data=await response.json();}catch{}
+   checkSession?.(token);
    return {response,data};
   };
   let token=await this.auth.token();
@@ -123,14 +151,29 @@ export class ProfileAvatarClient{
  }
  async signedUrl(path,userId){
   const safe=checkedPath(path,userId);
-  const cached=this.signedUrlCache.get(safe);
+  const actor=this.auth.userId;
+  const scope=this.syncSignedUrlScope();
+  const generation=this.signedUrlGeneration;
+  let requestToken;
+  const checkSession=token=>{
+   const current=this.syncSignedUrlScope();
+   if(!actor||this.auth.userId!==actor||this.auth.isSignedIn===false||
+      generation!==this.signedUrlGeneration||scope!==current||
+      (scope&&token&&signedAvatarScope(actor,token)!==scope)||
+      (!scope&&token&&requestToken&&requestToken!==token))
+    throw new Error('CRM session changed.');
+   if(!scope&&token)requestToken=token;
+  };
+  // Adapters without a current access-token getter cannot prove a cache scope.
+  // They may still use the ordinary signed request, but never reuse its URL.
+  const cached=scope?this.signedUrlCache.get(safe):null;
   if(cached&&cached.expiresAt>this.clock()+60000)return cached.url;
-  const pending=this.signedUrlInFlight.get(safe);
+  const pending=scope?this.signedUrlInFlight.get(safe):null;
   if(pending)return pending;
   const request=(async()=>{
    const encoded=safe.split('/').map(encodeURIComponent).join('/');
    const data=await this.request('/storage/v1/object/sign/'+BUCKET+'/'+encoded,{
-    method:'POST',body:JSON.stringify({expiresIn:3600})
+    method:'POST',body:JSON.stringify({expiresIn:3600}),checkSession
    });
    const signed=data?.signedURL||data?.signedUrl;
    if(typeof signed!=='string'||!signed)throw new Error('Profile picture URL was not returned.');
@@ -143,10 +186,14 @@ export class ProfileAvatarClient{
    }
    if(!url.pathname.startsWith('/storage/v1/object/sign/'))
     throw new Error('Profile picture URL failed path validation.');
-   this.signedUrlCache.set(safe,{url:url.href,expiresAt:this.clock()+3500000});
+   // No synchronous identity getter: confirm the live token again before
+   // returning even this uncached response.
+   if(!scope)checkSession(await this.auth.token());
+   else checkSession();
+   if(scope)this.signedUrlCache.set(safe,{url:url.href,expiresAt:this.clock()+3500000});
    return url.href;
   })();
-  this.signedUrlInFlight.set(safe,request);
+  if(scope)this.signedUrlInFlight.set(safe,request);
   try{
    return await request;
   }finally{
