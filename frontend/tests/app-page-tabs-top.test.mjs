@@ -1,14 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {STYLE_SOURCES} from '../../scripts/priority5-style-manifest.mjs';
 
 const app = readFileSync('frontend/app.js', 'utf8');
 const css = readFileSync('frontend/app-page-tabs.css', 'utf8');
 
-test('the sidebar no longer expands apps into lists of their pages', () => {
-  assert.match(app, /const SIDEBAR_APP_PAGE_LISTS=false;/);
-  assert.match(app, /if\(!SIDEBAR_APP_PAGE_LISTS\)return parent;/);
+test('top-tab apps have plain sidebar links while local-sidebar apps retain their existing groups', () => {
+  const start = app.indexOf('function sidebarApplicationEntry(');
+  const end = app.indexOf('\nfunction syncCoordinatedSidebar(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = app.slice(start, end);
+  assert.match(source, /const SIDEBAR_APP_PAGE_LISTS=false;/);
+  const render = runInNewContext(source + '\nsidebarApplicationEntry', {
+    sidebarNav: (href, label, icon, active, options) => {
+      assert.equal(options.application, true);
+      return href + ':' + active;
+    },
+    sidebarGroupForApplication: (key, group) => group,
+    renderSidebarPilotGroup: ({key, parent}) => 'group:' + key + ':' + parent,
+    state: {view: 'overview'},
+    e: String,
+    sidebarIcon: String
+  });
+  for (const key of ['order-intake', 'time-tracker', 'fund-tracker', 'fueltrack', 'tradelink', 'employee-evaluation', 'daily-department-activity', 'material-sourcing']) {
+    const application = {navigationKey: key, href: '#/' + key};
+    assert.equal(render(application, key, {[key]: {items: []}}), '#/' + key + ':true', key);
+    assert.equal(render(application, 'overview', {[key]: {items: []}}), '#/' + key + ':false', key);
+  }
+  for (const key of ['intracom', 'inventory', 'project-leads']) {
+    const application = {navigationKey: key, href: '#/' + key};
+    assert.equal(render(application, key, {[key]: {items: []}}), 'group:' + key + ':#/' + key + ':true', key);
+  }
+  assert.equal(render({navigationKey: 'fueltrans', href: '#/fueltrans'}, 'fueltrans', {}), '#/fueltrans:true');
 });
 
 test("each app's own page bar is centred at the top", () => {
