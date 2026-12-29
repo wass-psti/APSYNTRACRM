@@ -404,7 +404,7 @@
 }
 #app .aps-board-shell .tt-native .tt-subview-head h3,
 #app .aps-board-shell .tt-native .tt-overview-hero h3{
- font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ font-family:var(--aps-font-body);
  font-weight:820;
  letter-spacing:-.045em;
  color:#1e2d53;

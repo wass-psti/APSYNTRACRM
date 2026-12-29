@@ -7,7 +7,7 @@ import {FORM_DISMISS_EVENT,isOverlayDismissClick} from './form-dismissal.js';
 import {tradeLinkDisplayRevision} from './tradelink/revision-display.js';
 import {captureTradeLinkBackgroundView,refreshTradeLinkBackgroundView} from './tradelink-background-refresh.js?v=cp-global-refresh-02c';
 import {beginTradeLinkActivityRequest,finishTradeLinkActivityRequest} from './tradelink-activity-request.js';
-import './brand-fonts.js?v=cp-shell-04-20261204';
+import './brand-fonts.js?v=cp-shell-04-20261204-uniform-font-01';
 import {currentOrganizationalDepartment} from './organization/department-directory.js';
 import {openPeoplePicker,openDatePicker,openDropdownPicker,closeEssentialPicker} from './board/presentation/essential-pickers.js';
 import {openNumberSettings,closeNumberSettings} from './board/presentation/number-settings.js';

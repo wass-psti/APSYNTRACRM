@@ -8,7 +8,7 @@
  --tl-ref-back:#f8fafc;--tl-ref-radius:14px;
  --tl-ref-shadow:0 1px 2px #1419270d,0 3px 9px #14192709;
  background:var(--tl-ref-back);color:var(--tl-ref-ink);
- font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ font-family:var(--aps-font-body);
  font-size:13px;line-height:1.55;gap:15px;
  min-width:0;width:100%;padding:0 0 18px;
 }

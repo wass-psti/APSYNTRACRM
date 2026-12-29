@@ -21,7 +21,7 @@ body>.modal-backdrop :is(input,textarea).aps-field-control{
  border-radius:var(--aps-field-radius);
  background-color:var(--aps-field-surface);
  color:var(--aps-field-ink);
- font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ font-family:var(--aps-font-body);
  font-size:12px;line-height:1.5;
  transition:background-color .16s var(--aps-field-ease),
   border-color .16s var(--aps-field-ease),

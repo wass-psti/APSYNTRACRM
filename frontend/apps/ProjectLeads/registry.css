@@ -45,14 +45,14 @@
   --sidebar-active: #2A3B4A;
   color: var(--ink);
   background: var(--bg);
-  font-family: Barlow, Arial, sans-serif;
+  font-family: var(--aps-font-body);
   font-size: 15px;
   line-height: 1.45;
   padding: 0;
   container-type: inline-size;
 }
 .project-leads-registry *, .project-leads-registry *::before, .project-leads-registry *::after {box-sizing:border-box}
-.project-leads-registry h2,.project-leads-registry h3,.project-leads-registry h4,.project-leads-registry .pl-sidebar-brand strong {font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;font-weight:600;letter-spacing:-.01em}
+.project-leads-registry h2,.project-leads-registry h3,.project-leads-registry h4,.project-leads-registry .pl-sidebar-brand strong {font-family:var(--aps-font-heading);font-weight:600;letter-spacing:-.01em}
 .project-leads-registry h2 {font-size:26px;margin:0 0 16px;color:var(--ink)}
 .project-leads-registry :focus-visible {outline:2px solid var(--acc);outline-offset:2px}
 .project-leads-registry .pl-original-shell {display:grid;grid-template-columns:210px minmax(0,1fr);min-width:0;min-height:520px;background:var(--bg)}
@@ -107,7 +107,7 @@
 .project-leads-registry .pl-kpi-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .project-leads-registry .pl-kpi-card {min-height:100px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:14px}
 .project-leads-registry .pl-kpi-label {color:var(--mute);font-size:13px}
-.project-leads-registry .pl-kpi-value {margin-top:10px;font-family:"Barlow Semi Condensed",sans-serif;font-size:27px;font-weight:700;line-height:1;color:var(--ink)}
+.project-leads-registry .pl-kpi-value {margin-top:10px;font-family:var(--aps-font-heading);font-size:27px;font-weight:700;line-height:1;color:var(--ink)}
 .project-leads-registry .pl-lead-card-head,.project-leads-registry .pl-lead-card-foot {display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--mute);font-size:12px}
 .project-leads-registry .pl-type-chip {border-radius:99px;background:var(--accbg);color:var(--acc);padding:3px 8px;font-size:11px}
 .project-leads-registry .pl-card-client {color:var(--mute);font-size:13px}
@@ -407,7 +407,7 @@ html[data-aps-monday-theme="dark"] .project-leads-registry .pl-lead-drawer {
  min-width:0;max-height:none;overflow:visible;border:none;padding:0;margin:0 0 14px;
 }
 .project-leads-registry .pl-detail-assignees > legend {
- padding:0;font-size:21px;font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;font-weight:650;
+ padding:0;font-size:21px;font-family:var(--aps-font-heading);font-weight:650;
 }
 .project-leads-registry .pl-assignee-head {
  display:grid;gap:6px;min-width:0;font-size:13px;color:var(--mute);
