@@ -4279,6 +4279,13 @@
       "sha256": "c6cf987e011580e730734b9f14fdc1f53e7f09f9278b36a623f8c57a141ca07d"
     },
     {
+      "version": "20261229100000",
+      "name": "cp_crm_db_cpu_04a_effective_access_projection_reuse",
+      "file": "20261229100000_cp_crm_db_cpu_04a_effective_access_projection_reuse.sql",
+      "bytes": 4639,
+      "sha256": "d9f60f148c53149b354622ab3ffbc7f35e84f3565b5cc8fdfeb367f8b0a1b08c"
+    },
+    {
       "version": "20261229110000",
       "name": "board_admins_default_owners",
       "file": "20261229110000_board_admins_default_owners.sql",
