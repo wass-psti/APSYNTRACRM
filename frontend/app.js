@@ -88,7 +88,7 @@ import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
 import {parseContentTree,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01';
-import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-x-folder-delete-01';
+import {renderContentSection,mountContentTree,foldersForCurrent,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-x-sidebar-monday-01';
 import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-manage-01';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a';
@@ -6292,7 +6292,10 @@ function saveWorkspaceContentTree(next,message,redo=null){
    return typeof redo==='function'?redo(contentEditTree()):null;
   };
   if(!Array.isArray(next))next=redo?await rebase():null;
-  if(!Array.isArray(next)){contentSaveError=redo?CONTENT_GONE:'That change could not be made.';syncContentSidebar();return false;}
+  if(!Array.isArray(next)){
+   contentSaveError=redo?CONTENT_GONE:'That change could not be made.';
+   toast(contentSaveError,true);syncContentSidebar();return false;
+  }
   for(let attempt=0;;attempt++){
    const previous=currentContentTree();
    state.contentTree={...previous,tree:next};
@@ -6386,16 +6389,6 @@ mountContentTree(root,{
  labelOf:contentLabel,
  commit:(next,message,redo)=>saveWorkspaceContentTree(next,message,redo),
  createBoard:folderId=>openCreateBoard(folderId),
- confirmDelete:(name,run)=>openModal('Delete folder',
-  '<div class="note" role="note"><p><strong>Delete the folder '+e(name)+'?</strong></p>'+
-  '<p>Its apps, boards and folders move up to where the folder was. Nothing else is deleted.</p></div>',
-  async()=>{
-   if(await run()){toast('Folder deleted.');return;}
-   // Already gone (another admin removed or moved it): nothing to retry, so close and say why.
-   if(contentSaveError===CONTENT_GONE){toast(CONTENT_GONE,true);return;}
-   throw new ApiError(contentSaveError||'The folder could not be deleted. Please try again.');
-  },
-  {submitLabel:'Delete folder',destructive:true,successMessage:''}),
  manageItems:manageWorkspaceItems,
  newId:()=>crypto.randomUUID(),
  ops:{moveNode,addFolder,renameFolder,recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,flattenTree,nodeKey}
