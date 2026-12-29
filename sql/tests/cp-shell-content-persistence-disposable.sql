@@ -117,7 +117,7 @@ BEGIN
  ASSERT r=public.apsyntra_content_tree_read(ws);
  ASSERT r=public.apsyntra_content_place_board(ws,'10000000-0000-4000-8000-000000000001','f0000000-0000-4000-8000-000000000001');
 
-END $fixture$;;
+END $fixture$;
 RESET ROLE;
 SET test.uid='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 SET ROLE authenticated;
