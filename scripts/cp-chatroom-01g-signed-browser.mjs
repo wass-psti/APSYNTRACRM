@@ -24,16 +24,30 @@ assert.ok(productionUrl&&productionKey);
 const originalBundle=readFileSync(files.get("/chatroom-react-host.js"),"utf8");
 assert.ok(originalBundle.includes(productionUrl)&&originalBundle.includes(productionKey));
 const disposableBundle=originalBundle.replaceAll(productionUrl,apiUrl.origin).replaceAll(productionKey,apiKey);
+const baselineBundle=process.env.CP_CHATROOM_REACTION_BASELINE
+  ? readFileSync(process.env.CP_CHATROOM_REACTION_BASELINE,"utf8").replaceAll(productionUrl,apiUrl.origin).replaceAll(productionKey,apiKey)
+  : null;
+const baselineCss=process.env.CP_CHATROOM_REACTION_BASELINE_CSS
+  ? readFileSync(process.env.CP_CHATROOM_REACTION_BASELINE_CSS,"utf8")
+  : null;
+if(baselineBundle)assert.ok(baselineCss&&!baselineBundle.includes(productionUrl)&&!baselineBundle.includes(productionKey));
 assert.ok(!disposableBundle.includes(productionUrl)&&!disposableBundle.includes(productionKey));
 const csp=html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i)?.[1];
 assert.ok(csp);
 // Only disposable origin is added; production CSP is unchanged.
 const localCsp=csp.replace(/connect-src ([^;]+)/,(_,sources)=>"connect-src "+sources+" "+apiUrl.origin+" "+apiUrl.origin.replace(/^http:/,"ws:"));
 const server=createServer((req,res)=>{
+  if(req.url==="/chatroom-reaction-baseline.js"&&baselineBundle){
+    res.writeHead(200,{"Content-Type":"application/javascript"});res.end(baselineBundle);return;
+  }
+  if(req.url==="/chatroom-reaction-baseline.css"&&baselineCss){
+    res.writeHead(200,{"Content-Type":"text/css"});res.end(baselineCss);return;
+  }
   const file=files.get(req.url);
   if(file){res.writeHead(200,{"Content-Type":file.endsWith(".css")?"text/css":"application/javascript"});res.end(req.url==="/chatroom-react-host.js"?disposableBundle:readFileSync(file));return;}
   res.writeHead(200,{"Content-Type":"text/html","Content-Security-Policy":localCsp});
-  res.end('<!doctype html><html><head><link rel="stylesheet" href="/chatroom-react-host.css"></head><body><div id="host"></div></body></html>');
+  const sheet=req.url==="/?variant=baseline"&&baselineCss?"/chatroom-reaction-baseline.css":"/chatroom-react-host.css";
+  res.end('<!doctype html><html><head><link rel="stylesheet" href="'+sheet+'"></head><body><div id="host"></div></body></html>');
 });
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
@@ -54,16 +68,16 @@ async function anotherSession(account){
   assert.ok(session.access_token && session.access_token!==account.token);
   return {userId:account.userId,token:session.access_token};
 }
-async function browser(session,otherUser){
+async function browser(session,otherUser,{variant="candidate",width=1440}={}){
   const instance=await chromium.launch({args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--autoplay-policy=document-user-activation-required"]});
   browsers.push(instance);
-  const context=await instance.newContext({permissions:["microphone"],hasTouch:true,viewport:{width:1440,height:900}});
+  const context=await instance.newContext({permissions:["microphone"],hasTouch:true,viewport:{width,height:width===390?844:900}});
   const page=await context.newPage();
   await page.route("**/*",route=>{const url=new URL(route.request().url());return [origin,apiUrl.origin].includes(url.origin)?route.continue():route.abort();});
-  await page.goto(origin);
-  await page.evaluate(async ({base,key,session,workspaceId,otherUser})=>{
+  await page.goto(variant==="baseline"?origin+"/?variant=baseline":origin);
+  await page.evaluate(async ({base,key,session,workspaceId,otherUser,variant})=>{
     const {PlatformSync}=await import("/platform-sync.js");
-    const {mountChatroomReactHost}=await import("/chatroom-react-host.js");
+    const {mountChatroomReactHost}=await import(variant==="baseline"?"/chatroom-reaction-baseline.js":"/chatroom-react-host.js");
     const headers={apikey:key,Authorization:"Bearer "+session.token,"Content-Type":"application/json"};
     async function signed(path,args){
       const response=await fetch(base+path,{method:args===undefined?"GET":"POST",headers,...(args===undefined?{}:{body:JSON.stringify(args)})});
@@ -73,10 +87,23 @@ async function browser(session,otherUser){
     const auth={userId:session.userId,isSignedIn:true,token:async()=>session.token,getVerifiedUser:()=>signed("/auth/v1/user")};
     const rpcNames=[];
     let activeRpc=0;
+    // Only the explicit performance scenario configures this disposable transport.
+    const reactionTransport={delayMs:0,fault:null,attempts:0,sent:0,confirmed:0};
     const api={rpc:async(name,args)=>{
       rpcNames.push(name);
       activeRpc++;
-      try{return await signed("/rest/v1/rpc/"+name,args);}
+      try{
+        if(name!=="chatroom_set_reaction_v1")return await signed("/rest/v1/rpc/"+name,args);
+        const control=reactionTransport, delay=control.delayMs, fault=control.fault;
+        control.attempts++;
+        if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+        if(fault==="reject")throw Error("Simulated disconnected request");
+        control.sent++;
+        const receipt=await signed("/rest/v1/rpc/"+name,args);
+        control.confirmed++;
+        if(fault==="lost")throw Error("Simulated lost response");
+        return receipt;
+      }
       finally{activeRpc--;}
     },context:async()=>({user_id:(await auth.getVerifiedUser()).id,workspace_id:workspaceId})};
     const who=await auth.getVerifiedUser();
@@ -98,8 +125,8 @@ async function browser(session,otherUser){
     sync.start({userId:session.userId,workspaceId,boardIds:[]});
     const realtime={subscribePrivateTopic(topic,callback,scope){return sync.subscribePrivateTopic(topic,event=>{hints.push(event.kind);callback(event);},scope);}};
     const mount=mountChatroomReactHost(document.querySelector("#host"),{auth,api,userId:session.userId,workspaceId,realtime});
-    window.qa={sync,peers,tracks,hints,sockets,mount,api,rpcNames,get activeRpc(){return activeRpc;}};
-  },{base:apiUrl.origin,key:apiKey,session:{userId:session.userId,token:session.token},workspaceId,otherUser});
+    window.qa={sync,peers,tracks,hints,sockets,mount,api,rpcNames,reactionTransport,get activeRpc(){return activeRpc;}};
+  },{base:apiUrl.origin,key:apiKey,session:{userId:session.userId,token:session.token},workspaceId,otherUser,variant});
   await page.waitForFunction(()=>window.qa.sync.chatroomJoin?.joined===true,null,{timeout:20000});
   return page;
 }
@@ -762,7 +789,11 @@ async function verifyDiscovery(){
   console.log("CP_CHATROOM_MESSENGER_DISCOVERY_SIGNED_PASS",JSON.stringify({sharedPins:true,olderSearch:true,originalContext:true,mobile:true,outsiderDenied:true,layouts:4,receiptHistoryUnchanged:true,olderAttachmentExactBytes:bytes.length,livePinEditsDeletes:true}));
 }
 try{
-  if(process.env.CP_CHATROOM_POLLS==="1"){
+  if(process.env.CP_CHATROOM_OPTIMISTIC_REACTIONS==="1"){
+    const {verifyOptimisticReactions}=await import("./cp-chatroom-optimistic-reactions-browser.mjs");
+    assert.ok(baselineBundle,"Exact baseline bundle is required");
+    await verifyOptimisticReactions({signup,browser,openChat,waitForReplyFixtureQuiet,workspaceId,apiUrl,apiKey});
+  }else if(process.env.CP_CHATROOM_POLLS==="1"){
     const {verifyPolls}=await import("./cp-chatroom-messenger-polls-browser.mjs");
     await verifyPolls({signup,browser,anotherSession,openChat,waitForReplyFixtureQuiet,workspaceId,apiUrl,apiKey});
   }else if(process.env.CP_CHATROOM_DISCOVERY==="1"){

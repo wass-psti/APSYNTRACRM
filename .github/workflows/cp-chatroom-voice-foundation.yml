@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/cp-chatroom-01g-signed-browser.mjs'
+      - 'scripts/cp-chatroom-optimistic-reactions-browser.mjs'
       - 'scripts/cp-chatroom-messenger-polls-browser.mjs'
       - 'supabase/migration-candidates/cp-chatroom-messenger-parity-01k-polls.sql'
       - 'frontend/apps/Chatroom/ui/poll-*.ts'
@@ -215,6 +216,33 @@ jobs:
       - name: Signed live reactions and receive-side request budget
         env:
           CP_CHATROOM_REACTIONS: '1'
+        run: node scripts/cp-chatroom-01g-signed-browser.mjs
+      - name: Build exact pre-optimization reaction baseline
+        run: |
+          set -euo pipefail
+          base=2c144d582607808f00e4181eeebee339a5487c7a
+          git fetch --no-tags --depth=1 origin "$base"
+          ui=frontend/apps/Chatroom/ui
+          backup="$RUNNER_TEMP/chatroom-optimistic-backup"
+          mkdir -p "$backup"
+          for f in reaction-contract.ts reaction-ui.ts styles.css; do cp "$ui/$f" "$backup/$f"; done
+          cp "$ui/generated/chatroom-react-host.js" "$backup/candidate.js"
+          cp "$ui/generated/chatroom-react-host.css" "$backup/candidate.css"
+          restore() {
+            for f in reaction-contract.ts reaction-ui.ts styles.css; do cp "$backup/$f" "$ui/$f"; done
+            cp "$backup/candidate.js" "$ui/generated/chatroom-react-host.js"
+            cp "$backup/candidate.css" "$ui/generated/chatroom-react-host.css"
+          }
+          trap restore EXIT
+          for f in reaction-contract.ts reaction-ui.ts styles.css; do git show "$base:$ui/$f" > "$ui/$f"; done
+          npm run build:chatroom-react
+          cp "$ui/generated/chatroom-react-host.js" "$RUNNER_TEMP/chatroom-reaction-baseline.js"
+          cp "$ui/generated/chatroom-react-host.css" "$RUNNER_TEMP/chatroom-reaction-baseline.css"
+      - name: Signed optimistic reaction paired latency and recovery
+        env:
+          CP_CHATROOM_OPTIMISTIC_REACTIONS: '1'
+          CP_CHATROOM_REACTION_BASELINE: ${{ runner.temp }}/chatroom-reaction-baseline.js
+          CP_CHATROOM_REACTION_BASELINE_CSS: ${{ runner.temp }}/chatroom-reaction-baseline.css
         run: node scripts/cp-chatroom-01g-signed-browser.mjs
       - name: Activate exact forwarding candidate in disposable stack only
         run: |
