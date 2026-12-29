@@ -21886,8 +21886,6 @@ root.addEventListener('submit',event=>{
    if(result?.state!=='submitted')
     throw new Error('This request key belongs to an existing fuel request. A new submission could not be confirmed. Please refresh and try again.');
    if(!same())return;
-   const visibility=
-   if(!same())return;
    const visibility=await readFuelTrackBackendSnapshot(client,{limit:200});
    if(!same())return;
    verifyFuelTrackSubmission(result,visibility.personalSnapshot);
