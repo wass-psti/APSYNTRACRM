@@ -9,7 +9,7 @@ import {lucideMarkup} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {
   CONTENT_FOLDER_COLORS, ancestorsOf, moveTargets, readOpenFolders, writeOpenFolders
-} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01';
+} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
 import {confirmFolderDelete, showUndoToast} from './sidebar-content-feedback.js?v=cp-sidebar-monday-01';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
@@ -270,13 +270,21 @@ export function mountContentTree(host, api) {
     // A change made on an out-of-date tree is retried by `commit` against the current one.
     if (!next && typeof redo !== 'function') return false;
     const focusKey = document.activeElement?.closest?.('.aps-content-node')?.dataset.contentKey;
-    const before = api.model()?.tree || null;
+    const modelBefore = api.model();
+    const before = modelBefore?.tree || null;
     const ok = await api.commit(next, message, redo);
     if (ok) announce(host.querySelector('.aps-content'), message);
     if (ok && flash) flashNode(flash);
-    if (ok && undo && before) {
+    const saved = api.model();
+    if (ok && undo && before && saved?.scope === modelBefore?.scope && JSON.stringify(saved?.tree) === JSON.stringify(next)) {
+      const savedTree = JSON.stringify(saved.tree);
       showUndoToast(undo, async () => {
-        // Undo restores the tree as it was; if someone else changed it since, the save says so.
+        const current = api.model();
+        if (current?.scope !== saved.scope || JSON.stringify(current?.tree) !== savedTree) {
+          announce(host.querySelector('.aps-content'), 'Content changed; undo is no longer available.');
+          return;
+        }
+        // The host uses the current signed revision for the undo write.
         if (await api.commit(before, 'Undone')) {
           announce(host.querySelector('.aps-content'), 'Undone');
           if (flash) flashNode(flash);
@@ -392,12 +400,12 @@ export function mountContentTree(host, api) {
     const targets = api.ops.moveTargets(model.tree, key);
     return [
       {label: 'Top level of Content', icon: 'layout-dashboard', disabled: parentOf === null,
-        run: () => save(api.ops.moveNode(model.tree, key, {parentId: null}), 'Moved to the top level',
+        run: () => save(api.ops.moveNode(api.model()?.tree || [], key, {parentId: null}), 'Moved to the top level',
           (tree) => api.ops.moveNode(tree, key, {parentId: null}), {undo: 'Asset moved', flash: key})},
       ...(targets.length ? [{separator: true}] : []),
       ...targets.map((target) => ({label: target.name, icon: 'folder', depth: target.depth,
         disabled: target.id === parentOf,
-        run: () => save(api.ops.moveNode(model.tree, key, {parentId: target.id}), 'Moved to ' + target.name,
+        run: () => save(api.ops.moveNode(api.model()?.tree || [], key, {parentId: target.id}), 'Moved to ' + target.name,
           (tree) => api.ops.moveNode(tree, key, {parentId: target.id}), {undo: 'Asset moved', flash: key})}))
     ];
   }
@@ -413,7 +421,7 @@ export function mountContentTree(host, api) {
       items.push(
         {label: 'Rename', icon: 'pencil', keepFocus: true, run: () => startRename(folderId)},
         {label: 'Change color', icon: 'palette', submenu: [{colors: {current: folder.color,
-          run: (color) => save(api.ops.recolorFolder(model.tree, folderId, color), 'Folder colour changed',
+          run: (color) => save(api.ops.recolorFolder(api.model()?.tree || [], folderId, color), 'Folder colour changed',
             (tree) => api.ops.recolorFolder(tree, folderId, color))}}]},
         {separator: true},
         {label: 'Move to', icon: 'folder-input', submenu: moveSubmenu(model, key)},
@@ -454,7 +462,7 @@ export function mountContentTree(host, api) {
     const items = [{label: 'Collapse all folders', icon: 'chevrons-down-up', run: () => collapseAll(section)}];
     if (model?.canEdit) {
       items.push({label: 'Sort by alphabetical order', icon: 'arrow-down-a-z',
-        run: () => save(api.ops.sortTreeAlphabetically(model.tree, api.labelOf), 'Content sorted alphabetically',
+        run: () => save(api.ops.sortTreeAlphabetically(api.model()?.tree || [], api.labelOf), 'Content sorted alphabetically',
           (tree) => api.ops.sortTreeAlphabetically(tree, api.labelOf), {undo: 'Content sorted'})});
     }
     menuItems(openMenu(trigger, items, {label: 'Content options', side: 'below'}))[0]?.focus();

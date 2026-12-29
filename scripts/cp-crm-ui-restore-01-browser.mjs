@@ -271,8 +271,9 @@ try {
             getComputedStyle(statGrid).gridTemplateColumns.split(" ").length,
           boardColumns:
             getComputedStyle(boardGrid).gridTemplateColumns.split(" ").length,
-          foundationCount: document.querySelectorAll(".overview-essentials")
-            .length,
+          foundationCount: document.querySelectorAll(
+            ".overview-essentials, .overview-essentials-heading",
+          ).length,
           actionCount: document.querySelectorAll(
             ".overview-hero .head-actions button",
           ).length,
@@ -304,8 +305,8 @@ try {
         `${theme} ${width}: expected six recent board cards`,
       );
       check(
-        result.foundationCount === 1,
-        `${theme} ${width}: verified workspace essentials missing`,
+        result.foundationCount === 0,
+        `${theme} ${width}: Workspace essentials should be hidden`,
       );
       check(
         result.actionCount === 2,

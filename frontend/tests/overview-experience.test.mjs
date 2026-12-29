@@ -93,9 +93,9 @@ test('overview uses escaped identity and board descriptions, no mock operational
  assert.match(view,/e\(name\(\)\.split\(' '\)\[0\]\)/);
  assert.match(card,/e\(board\.name\)/);
  assert.match(card,/e\(publicBoardDescription\(board\)\)/);
- assert.match(view,/Supabase Auth connected/);
- assert.match(view,/Board permissions are centralized/);
- assert.match(view,/Native issue transactions/);
+ assert.doesNotMatch(view,/Supabase Auth connected/);
+ assert.doesNotMatch(view,/Board permissions are centralized/);
+ assert.doesNotMatch(view,/Native issue transactions/);
  assert.match(view,/aria-labelledby="overview-title"/);
  assert.match(view,/aria-hidden="true"/);
  assert.doesNotMatch(view,/\sonclick=|\sonmouseover=|\sstyle="/);
@@ -162,7 +162,7 @@ test('mounted overview components remain stationary on entry and refresh',()=>{
  assert.doesNotMatch(source,/\.animate\s*\(|translate3d\(|requestAnimationFrame\s*\(/);
 });
 
-test('Workspace essentials is rendered only after verified bootstrap authority',()=>{
+test('Workspace essentials is hidden for all role states while signed bootstrap checks remain',()=>{
  // Execute only the pure Overview renderer with inert view dependencies.
  // Profile roles must never substitute for the verified bootstrap RPC gate.
  const render=new Function('state','name','e','overviewIcon','boardCard','empty',
@@ -174,20 +174,14 @@ test('Workspace essentials is rendered only after verified bootstrap authority',
   roleVerified,boards:[],context:{profile:{platform_role:'admin_general_manager'}}
  });
  const deps=[()=> 'Example User',String,v=>`<i>${v}</i>`,()=>'',()=>'<div>Empty board</div>'];
- for(const flag of [false,undefined,null,0]){
+ for(const flag of [false,undefined,null,0,true]){
   const markup=render(makeState(flag),...deps,signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,
    '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',board=>board?.name==='TradeLink',boardIcon);
-  assert.doesNotMatch(markup,/Workspace essentials|overview-essentials|Supabase Auth connected|Native issue transactions/);
+  assert.doesNotMatch(markup,/Workspace essentials|overview-essentials|FOUNDATION|Supabase Auth connected|Board permissions are centralized|Native issue transactions/);
   assert.match(markup,/Your boards/);
   assert.match(markup,/Active boards/);
   assert.match(markup,/New board/);
  }
- const verified=render(makeState(true),...deps,signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,
-  '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',board=>board?.name==='TradeLink',boardIcon);
- assert.match(verified,/Workspace essentials/);
- assert.match(verified,/Supabase Auth connected/);
- assert.match(verified,/Board permissions are centralized/);
- assert.match(verified,/Native issue transactions/);
  assert.match(app,/roleConfig\.bootstrapVerified\(\)/);
  assert.match(app,/if\(roleRecheck\)\{/);
  assert.doesNotMatch(app,/if\(roleChanged\|\|sensitive\)/);

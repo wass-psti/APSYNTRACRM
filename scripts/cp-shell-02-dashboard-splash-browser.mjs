@@ -59,7 +59,7 @@ const render=new Function('state','name','e','overviewIcon','boardCard','empty',
  'boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED','trashBoardSelection','iconColor','publicBoardDescription','displayDate','boardIcon',
  'dashboardApplications','sidebarIcon','oiIcon',
  card+view+'\nreturn overview();');
-const dashboard=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Ampalayohan',esc,overviewIcon,undefined,
+const dashboard=render({boards,roleVerified:true,context:{profile:{platform_role:'admin_general_manager'}}},()=> 'Lucky Ampalayohan',esc,overviewIcon,undefined,
  ()=>'<div>Empty</div>',()=> 'Workspace member',()=> 'member',()=> 'Workspace member','tl',()=>false,board=>board.id==='b0'?'MANAGE':'VIEW',true,new Set(),i=>['','green','orange','pink','blue','violet'][i%6],()=> 'Track your team’s work and updates.',()=> 'Nov 29, 2026',boardIcon,
  ()=>apps,()=>glyph('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>'),()=>glyph('<path d="M8 4h8v4H8zM6 6H4v14h16V6h-2"/>'));
 const index=readFileSync(join(repo,'index.html'),'utf8');
@@ -223,6 +223,7 @@ assert.ok(overviewMotion.sections.every(name=>name==='none'),'Overview sections 
    };
   });
   const label=theme+' '+width+'px';
+  assert.equal(await page.locator('.overview-essentials, .overview-essentials-heading').count(),0,label+' Foundation section is absent for a verified administrator');
   assert.ok(layout.space>=8 && layout.searchInside,label+' search is embedded with clear spacing '+JSON.stringify(layout));
   assert.equal(width>=1440 ? layout.panelColumns : layout.stackedPanels,true,label+' panels reflow at available width');
   assert.equal(layout.metricsBelow,true,label+' shows actions before workspace statistics');

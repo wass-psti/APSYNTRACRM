@@ -314,20 +314,9 @@ try {
             ?.querySelector(".board-card-actions > summary")
             ?.getBoundingClientRect()
             .toJSON(),
-          foundationItemBackground: getComputedStyle(
-            document.querySelector(".overview-essentials .activity-item"),
-          ).backgroundColor,
-          foundationItemRadius: getComputedStyle(
-            document.querySelector(".overview-essentials .activity-item"),
-          ).borderRadius,
-          foundationItemShadow: getComputedStyle(
-            document.querySelector(".overview-essentials .activity-item"),
-          ).boxShadow,
-          foundationAvatarBackgrounds: [
-            ...document.querySelectorAll(
-              ".overview-essentials .activity-avatar",
-            ),
-          ].map((element) => getComputedStyle(element).backgroundColor),
+          foundationCount: document.querySelectorAll(
+            ".overview-essentials, .overview-essentials-heading",
+          ).length,
         };
       });
 
@@ -395,20 +384,8 @@ try {
         theme + " " + width + ": board menu target is too small",
       );
       check(
-        result.foundationItemBackground === "rgba(0, 0, 0, 0)",
-        theme + " " + width + ": foundation item has a nested background",
-      );
-      check(
-        result.foundationItemRadius === "0px",
-        theme + " " + width + ": foundation item retains a card radius",
-      );
-      check(
-        result.foundationItemShadow === "none",
-        theme + " " + width + ": foundation item retains a card shadow",
-      );
-      check(
-        new Set(result.foundationAvatarBackgrounds).size === 1,
-        theme + " " + width + ": foundation icon surfaces are inconsistent",
+        result.foundationCount === 0,
+        theme + " " + width + ": Workspace essentials should be hidden",
       );
 
       const expectedStatColumns = width <= 360 ? 1 : width <= 1180 ? 2 : 4;

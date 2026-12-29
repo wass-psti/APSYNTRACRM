@@ -7,6 +7,7 @@ import {isOverlayDismissClick} from '../../form-dismissal.js';
 import {showForegroundPopover} from '../../foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {avatarImageMarkup} from '../../profile-avatar.js';
 import {boardInviteCount} from './people.js';
+import {bulkInviteSelection,renderBulkInvitePanel} from './bulk-invite.js?v=department-invite-01';
 import {lucideMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01d-20261204';
 export {boardInviteCount,boardInviteControl} from './people.js';
 
@@ -144,36 +145,39 @@ export function renderInviteProfile(person,people,directory){
    '<button type="button" data-r99-copy="'+esc(email)+'">Copy</button></div>':
    '<p>Contact details are not available for your account.</p>')+'</div>';
 }
-export function renderBoardInviteDialog({people,directory,teamDirectory=null,workspaceName='',manage=false,accessEnabled=false,teamInviteEnabled=false,ownerEnabled=false,linkEnabled=false,query='',highlightId=null,currentUserId=null}={}){
+export function renderBoardInviteDialog({people,directory,teamDirectory=null,workspaceName='',manage=false,accessEnabled=false,teamInviteEnabled=false,bulkInviteEnabled=false,tab='people',ownerEnabled=false,linkEnabled=false,query='',highlightId=null,currentUserId=null}={}){
  const verified=verifiedMembers(people);
  const list=verified?people.people:[];
  const ownerCount=list.filter(p=>p.role==='owner').length;
  const canOwn=manage&&ownerEnabled===true&&verified;
  const canWrite=manage&&accessEnabled===true&&verifiedCandidates(directory);
  const searchEnabled=manage;
+ const showBulk=manage&&bulkInviteEnabled===true;
+ const teamsTab=showBulk&&tab==='teams';
  return '<section class="aps-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="aps-invite-title">'+
   '<header class="aps-invite-heading"><h2 id="aps-invite-title">Invite to this board</h2>'+
    '<div class="aps-invite-heading-actions">'+
    '<button type="button" class="aps-invite-close" data-aps-invite-close aria-label="Close invitation dialog">'+xIcon+'</button></div></header>'+
-  '<div class="aps-invite-search-region"><label class="aps-invite-sr" for="aps-invite-search">Search workspace members</label>'+
+  (teamsTab?'':'<div class="aps-invite-search-region"><label class="aps-invite-sr" for="aps-invite-search">Search workspace members</label>'+
    '<input type="text" inputmode="search" id="aps-invite-search" role="combobox" aria-expanded="'+Boolean(query.trim()&&searchEnabled)+
    '" aria-controls="aps-invite-matches" aria-autocomplete="list" data-aps-search-native data-aps-input-native placeholder="Search by name, team, or email address"'+
    ' maxlength="120" autocomplete="off" value="'+esc(query)+'"'+(!searchEnabled?' disabled':'')+' />'+
    '<div class="aps-invite-search-results" data-aps-invite-suggestions>'+
     (query.trim()?suggestions(directory,query,{enabled:canWrite})+teamSuggestions(teamDirectory,query,{enabled:manage&&teamInviteEnabled}):'')+
-   '</div></div>'+
+   '</div></div>')+
 
-  '<div class="aps-invite-tabs"><button type="button" aria-selected="true">People</button></div>'+
+  (showBulk?'<div class="aps-invite-tabs" role="tablist" aria-label="Invitation type"><button type="button" role="tab" data-aps-invite-tab="people" aria-selected="'+(!teamsTab)+'">People</button><button type="button" role="tab" data-aps-invite-tab="teams" aria-selected="'+teamsTab+'">'+lucide('users',16)+'<span>Teams</span></button></div>':'<div class="aps-invite-tabs"><button type="button" aria-selected="true">People</button></div>')+
   '<p class="aps-invite-policy"><span class="aps-invite-policy-icon" aria-hidden="true">'+lockIcon+'</span>Only invited people can find this board</p>'+
+  (teamsTab?'<div class="aps-invite-members aps-bulk-invite-panel" data-aps-bulk-panel role="tabpanel" aria-label="Teams invitations"></div>':
   // Kept for assistive technology; the reference shows no visible heading here.
   '<h3 class="aps-invite-sr" id="aps-invite-members-title">People invited to this board</h3>'+
   '<div class="aps-invite-members" data-aps-invite-members>'+(
    !verified?'<p class="aps-invite-help" role="status">Unable to verify board members. Refresh the board and try again.</p>':
    list.length?list.map(p=>personLine(p,{canRemove:canWrite&&!directory.members.find(m=>m.id===p.id)?.protected&&(p.role==='viewer'||directory?.source==='SIGNED_ADMIN_BOARD_DIRECTORY'),highlight:p.id===highlightId,currentUserId,canOwn,ownerCount})).join(''):
-   '<p class="aps-invite-help">Invite teammates to view this board.</p>')+'</div>'+
+   '<p class="aps-invite-help">Invite teammates to view this board.</p>')+'</div>')+
   // Invites by email are offered from the search dropdown, as in the reference;
   // only real limits are explained here.
-  (manage&&linkEnabled?'<div class="aps-invite-link" data-aps-invite-link aria-live="polite"></div>':'')+
+  (!teamsTab&&manage&&linkEnabled?'<div class="aps-invite-link" data-aps-invite-link aria-live="polite"></div>':'')+
   '<div class="aps-invite-footer">'+
    (!manage?'<p class="aps-invite-help">Only a board owner can invite people to this board.</p>'+requestButton:
     !canWrite&&verifiedCandidates(directory)?'<p class="aps-invite-help">Board access updates are currently disabled. Search is read-only.</p>':'')+
@@ -201,11 +205,13 @@ export function openBoardInviteDialog(options={}){
  overlay.className='aps-invite-overlay r99-invite';
  let directory=options.peopleDirectory,people=options.people,teamDirectory=options.teamDirectory;
  let query='',highlightId=null,working=false,searchToken=0,searchTimer=null;
+ let tab='people',bulkPreview=null,bulkChoice={all:false,departments:[]},bulkLoading=false,bulkError=false;
  let stopSuggestions=null;
  const releaseSuggestions=()=>{
   stopSuggestions?.();stopSuggestions=null;
  };
  const manage=options.manage===true,accessEnabled=manage&&options.accessEnabled===true;
+ const bulkInviteEnabled=manage&&options.bulkInviteEnabled===true&&typeof options.onBulkInvitePreview==='function'&&typeof options.onBulkInviteCommit==='function';
  const ownerEnabled=manage&&typeof options.onSetOwner==='function';
  const linkEnabled=manage&&typeof options.onLinkRead==='function'&&typeof options.onLinkSet==='function';
  let link=null,linkState='loading';
@@ -216,7 +222,7 @@ export function openBoardInviteDialog(options={}){
  const validLink=value=>value?.contract==='wm-board-join-link-v1'&&value.boardId===options.boardId&&
   (value.enabled===false||/^[0-9a-f]{64}$/.test(value.token||''));
  overlay.innerHTML=renderBoardInviteDialog({people,directory,workspaceName:options.workspaceName,
-  manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,ownerEnabled,linkEnabled,currentUserId:options.currentUserId});
+  manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,bulkInviteEnabled,tab,ownerEnabled,linkEnabled,currentUserId:options.currentUserId});
  const status=(message,isError=false)=>{
   const el=overlay.querySelector('[data-aps-invite-status]');
   if(el){el.textContent=message;el.classList.toggle('is-error',isError);}
@@ -227,14 +233,93 @@ export function openBoardInviteDialog(options={}){
   releaseSuggestions();
   closeProfile();
   existing.outerHTML=renderBoardInviteDialog({people,directory,workspaceName:options.workspaceName,
-   manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,ownerEnabled,linkEnabled,query,highlightId,currentUserId:options.currentUserId});
+   manage,accessEnabled,teamDirectory,teamInviteEnabled:options.teamInviteEnabled,bulkInviteEnabled,tab,ownerEnabled,linkEnabled,query,highlightId,currentUserId:options.currentUserId});
   paintLink();
+  paintBulk();
   options.onMountAvatars?.(overlay);
   if(focus){
    const field=overlay.querySelector('#aps-invite-search');
    if(field&&!field.disabled){field.focus();field.setSelectionRange(field.value.length,field.value.length);}
   }
  };
+ const paintBulk=()=>{
+  const host=overlay.querySelector('[data-aps-bulk-panel]');
+  if(host)host.innerHTML=renderBulkInvitePanel(bulkPreview,bulkChoice,{
+   loading:bulkLoading,busy:working,error:bulkError,workspaceName:options.workspaceName});
+ };
+ const loadBulk=async()=>{
+  if(!bulkInviteEnabled||bulkLoading||working)return;
+  bulkLoading=true;bulkError=false;bulkPreview=null;bulkChoice={all:false,departments:[]};paintBulk();
+  try{
+   const verified=await options.onBulkInvitePreview();
+   if(verified?.status!=='VERIFIED_BULK_INVITE')throw Error('Unverified bulk directory');
+   if(active?.overlay===overlay)bulkPreview=verified;
+  }catch{bulkError=true;}
+  finally{bulkLoading=false;if(active?.overlay===overlay)paintBulk();}
+ };
+ overlay.addEventListener('change',event=>{
+  if(tab!=='teams'||working||bulkLoading)return;
+  const field=event.target;
+  if(field?.matches?.('[data-aps-bulk-all]')){
+   bulkChoice={all:field.checked,departments:[]};paintBulk();
+   overlay.querySelector('[data-aps-bulk-all]')?.focus();
+  }else if(field?.matches?.('[data-aps-bulk-department]')){
+   const name=field.dataset.apsBulkDepartment,set=new Set(bulkChoice.departments);
+   if(field.checked)set.add(name);else set.delete(name);
+   bulkChoice={all:false,departments:[...set]};paintBulk();
+   overlay.querySelector('[data-aps-bulk-department="'+CSS.escape(name)+'"]')?.focus();
+  }
+ });
+ overlay.addEventListener('click',async event=>{
+  const tabButton=event.target.closest?.('[data-aps-invite-tab]');
+  if(tabButton&&bulkInviteEnabled){
+   if(working)return;
+   const next=tabButton.dataset.apsInviteTab;
+   if(!['people','teams'].includes(next)||next===tab)return;
+   tab=next;query='';searchToken++;
+   if(searchTimer!==null)clearTimeout(searchTimer);
+   repaint();
+   overlay.querySelector('[data-aps-invite-tab="'+tab+'"]')?.focus();
+   if(tab==='teams')await loadBulk();
+   return;
+  }
+  if(event.target.closest?.('[data-aps-bulk-retry]')&&tab==='teams'){
+   await loadBulk();return;
+  }
+  if(!event.target.closest?.('[data-aps-bulk-submit]')||tab!=='teams'||working||bulkLoading||!bulkInviteEnabled)return;
+  const selection=bulkInviteSelection(bulkPreview,bulkChoice);
+  if(!selection?.users.length)return;
+  working=true;paintBulk();status('Inviting reviewed workspace members…');
+  let committed=false;
+  try{
+   const receipt=await options.onBulkInviteCommit(selection);
+   committed=true;
+   if(active?.overlay!==overlay)return;
+   const after=await options.onBulkInvitePreview();
+   if(active?.overlay!==overlay)return;
+   if(after?.status!=='VERIFIED_BULK_INVITE'||!selection.users.every(id=>after.rows.some(row=>row.userId===id&&row.state==='existing')))
+    throw Error('Board membership readback could not be reconciled');
+   bulkPreview=after;bulkChoice={all:false,departments:[]};
+   const message=receipt.addedCount+' Viewer invitation(s) added. '+receipt.existingCount+' already invited; '+receipt.protectedCount+' protected/self skipped.';
+   try{
+    await reconcile();
+    if(active?.overlay!==overlay)return;
+    tab='people';repaint();status(message);
+   }catch{
+    if(active?.overlay!==overlay)return;
+    paintBulk();status(message+' Member list refresh unavailable; reopen Invite to refresh.');
+   }
+   options.onToast?.(message);
+  }catch{
+   if(active?.overlay===overlay){
+    bulkPreview=null;bulkChoice={all:false,departments:[]};bulkError=true;
+    status(committed?'Invitations were committed, but membership readback could not be verified. Refresh before repeating.':
+     'Invitation outcome or reviewed roster changed. Reload departments to verify before repeating.',true);
+   }
+  }finally{
+   working=false;if(active?.overlay===overlay)paintBulk();
+  }
+ });
  const setCandidates=()=>{
   const host=overlay.querySelector('[data-aps-invite-suggestions]');
   const field=overlay.querySelector('#aps-invite-search');
