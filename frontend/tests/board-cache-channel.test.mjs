@@ -314,7 +314,8 @@ test('UI hooks source-cache invalidation into signed reconciliation and lifecycl
  assert.match(app,/window\.addEventListener\('focus',\(\)=>platformSync\.focusChanged\(\)\)/);
  assert.match(app,/window\.addEventListener\('pageshow',event=>\{\s*if\(event\.persisted\)platformSync\.focusChanged\(\)/);
  assert.doesNotMatch(app,/if\(state\.view==='board'&&\(boardId===null\|\|boardId===state\.boardId\)\)/);
- assert.match(app,/if\(tab==='fueltrack'&&boardId===FUELTRACK_V3_ID\)\{[\s\S]*?await loadFuelTrackBackend\(serial,\{background:true\}\)[\s\S]*?await loadFuelTrackActivity\(serial\)/);
+ assert.match(app,/if\(tab==='fueltrack'&&boardId===FUELTRACK_V3_ID\)\{[\s\S]*?await loadFuelTrackBackend\(serial,\{background:true,deferPresentation:quietActivity\}\)[\s\S]*?await loadFuelTrackActivity\(serial\)/);
+ assert.match(app,/if\(quietActivity\)\{\s*const outcome=await refreshBoardActivityQuietly\(\{tab,resolvedNative,isCurrent,backendDenial:activityBackendDenial\}\)/);
  assert.match(app,/if\(tab==='tradelink'&&boardId===TRADELINK_BOARD_ID\)\{/);
  assert.match(app,/await loadTradeLinkActivity\(serial\)/);
  assert.match(app,/await loadTradeLinkDrafts\(serial\)/);
