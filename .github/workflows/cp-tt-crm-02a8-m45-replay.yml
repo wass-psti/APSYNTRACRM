@@ -15,8 +15,8 @@ on:
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
       - 'supabase/migrations/20261229064114_cp_crm_db_cpu_m1_sidebar_idempotency.sql'
       - 'supabase/migrations/20261229071354_cp_crm_db_cpu_m2_ot_snapshot_performance.sql'
-      - 'supabase/migrations/20261229160000_cp_crm_db_cpu_m3_module_state_single_evaluation.sql'
-      - 'sql/tests/cp-crm-db-cpu-03a-module-state-single-evaluation.sql'
+      - 'supabase/migrations/20261229160000_cp_crm_db_cpu_m3_auto_clockout_eligibility_single_role_check.sql'
+      - 'sql/tests/cp-crm-db-cpu-03a-auto-clockout-eligibility.sql'
       - 'supabase/tests/m45-replay/fixtures/cp_tt_lrm_lifecycle_disposable_acceptance.sql'
   push:
     branches: [main]
@@ -98,7 +98,7 @@ jobs:
           retention-days: 30
 
   m3-disposable-postgres-acceptance:
-    name: M3 module-state parity and performance (disposable PostgreSQL 17)
+    name: M3 auto-clockout eligibility parity and performance (disposable PostgreSQL 17)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -129,5 +129,5 @@ jobs:
           sudo apt-get install -y postgresql-client
       - name: Verify PostgreSQL 17
         run: psql -X -v ON_ERROR_STOP=1 -c "SHOW server_version;"
-      - name: Run M3 parity, invocation-count, denial and performance acceptance
-        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-crm-db-cpu-03a-module-state-single-evaluation.sql
+      - name: Run M3 auto-clockout parity, role-call count and performance acceptance
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-crm-db-cpu-03a-auto-clockout-eligibility.sql
