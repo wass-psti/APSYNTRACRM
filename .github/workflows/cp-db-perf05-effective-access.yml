@@ -4,9 +4,9 @@ on:
   pull_request:
     paths:
       - frontend/data.js
-      - frontend/app.js
       - frontend/tests/frontend.test.mjs
       - .github/workflows/cp-db-perf05-effective-access.yml
+      - frontend/tests/signed-effective-access.test.mjs
   workflow_dispatch:
 
 permissions:

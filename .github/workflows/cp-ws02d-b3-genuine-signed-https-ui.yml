@@ -49,6 +49,8 @@ jobs:
       - name: Install locked frontend test dependencies
         run: npm ci --no-audit --no-fund
       - name: Run complete frontend regression after preserving signed logout contracts
+        # Pull requests run this exact full test inventory in Shared Frontend Validation.
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           node --test frontend/tests/*.test.mjs

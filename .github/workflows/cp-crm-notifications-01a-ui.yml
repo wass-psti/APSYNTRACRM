@@ -7,7 +7,6 @@ on:
       - "frontend/notification-inbox-ui.js"
       - "frontend/tests/notification-inbox-ui.test.mjs"
       - "frontend/monday-inspired-ui.js"
-      - "index.html"
       - ".github/workflows/cp-crm-notifications-01a-ui.yml"
   push:
     branches:

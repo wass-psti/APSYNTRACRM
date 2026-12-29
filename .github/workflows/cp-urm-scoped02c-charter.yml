@@ -7,11 +7,16 @@ on:
     paths:
       - 'frontend/user-role-management.js'
       - 'frontend/user-role-batch.js'
-      - 'frontend/app.js'
       - 'frontend/tests/user-role-charter-scoped.test.mjs'
       - 'supabase/migrations/20261118063000_cp_urm_scoped02c_charter_timetracker.sql'
       - 'sql/tests/cp-urm-scoped02c-*.sql'
       - '.github/workflows/cp-urm-scoped02c-charter.yml'
+      - 'sql/tests/cp-urm-scoped02b-*.sql'
+      - 'supabase/migrations/20261118062000_cp_urm_scoped02b_six_modules.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'scripts/verify-migration-source-manifest.mjs'
+  schedule:
+    - cron: '17 1 * * 0'
   workflow_dispatch:
 permissions:
   contents: read

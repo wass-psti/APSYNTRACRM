@@ -7,9 +7,10 @@ on:
       - "frontend/talkbox-*"
       - "frontend/tests/talkbox-native-02-backend.test.mjs"
       - "frontend/tests/board-cache-channel.test.mjs"
-      - "frontend/app.js"
       - "frontend/data.js"
       - ".github/workflows/cp-tb-independent-native-02b.yml"
+      - "frontend/tests/talkbox-native-02.test.mjs"
+      - "supabase/migrations/*_toolbox_issues_*.sql"
   push:
     branches: [main]
     paths:
@@ -45,7 +46,9 @@ jobs:
         run: node --test frontend/tests/talkbox-native-02-backend.test.mjs frontend/tests/talkbox-native-02.test.mjs frontend/tests/board-cache-channel.test.mjs
       - name: Frontend regression, build and CSS delivery
         run: |
-          npm test
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            npm test
+          fi
           npm run build
           node scripts/build-priority5-styles.mjs --check
 

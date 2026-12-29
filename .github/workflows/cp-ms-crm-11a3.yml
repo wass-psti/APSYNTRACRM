@@ -2,7 +2,6 @@ name: CP-MS-CRM-11A.3 disposable request lifecycle acceptance
 on:
   pull_request:
     paths:
-      - 'frontend/app.js'
       - 'frontend/data.js'
       - 'frontend/apps/MaterialSourcing/**'
       - 'frontend/tests/material-sourcing-*.test.mjs'
@@ -63,7 +62,9 @@ jobs:
         run: node --test frontend/tests/material-sourcing-request-lifecycle.test.mjs frontend/tests/board-cache-channel.test.mjs
       - name: Run complete frontend regression and production build
         run: |
-          npm test
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            npm test
+          fi
           npm run build
       - name: Apply existing request RPC migrations to disposable PostgreSQL 17 only
         env:
