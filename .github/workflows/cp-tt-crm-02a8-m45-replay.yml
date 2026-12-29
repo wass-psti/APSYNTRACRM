@@ -14,6 +14,7 @@ on:
       - 'supabase/migrations/20261205153336_cp_tt_ot_cumulative_exact_minutes.sql'
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
       - 'supabase/migrations/20261229064114_cp_crm_db_cpu_m1_sidebar_idempotency.sql'
+      - 'supabase/migrations/20261229150000_cp_crm_db_cpu_m2_ot_snapshot_performance.sql'
       - 'supabase/tests/m45-replay/fixtures/cp_tt_lrm_lifecycle_disposable_acceptance.sql'
   push:
     branches: [main]
