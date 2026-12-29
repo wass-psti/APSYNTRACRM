@@ -235,6 +235,6 @@ test('native route refresh discards stale snapshots and resolves a fresh signed 
  const loader=app.slice(start,end);
  assert.match(loader,/nativeApplicationContextMatches\(nativeContext/);
  assert.match(loader,/\)nativeContext=null;/);
- assert.match(loader,/nativeContext\?Promise\.resolve\(nativeContext\):db\.nativeApplicationBoardContext\(nativeModuleId\)/);
+ assert.match(loader,/nativeContext\?Promise\.resolve\(nativeContext\):\s*db\.nativeApplicationBoardContext\(nativeModuleId\)/);
  assert.doesNotMatch(loader,/Native application context changed before route initialization/);
 });
