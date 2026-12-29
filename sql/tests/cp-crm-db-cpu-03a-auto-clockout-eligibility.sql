@@ -34,22 +34,14 @@ CREATE TABLE private.test_roles (
   role text NOT NULL,
   PRIMARY KEY (user_id,workspace_id)
 );
-CREATE SEQUENCE private.test_role_calls_seq MINVALUE 0 START 0;
-
--- A VOLATILE fixture helper makes the repeated invocation observable.
--- Production tt_role_in_workspace is STABLE SECURITY DEFINER.
+-- Match the production helper's STABLE SECURITY DEFINER contract. The
+-- disposable PostgreSQL server enables track_functions=all so the test can
+-- observe exact calls without changing function volatility or behavior.
 CREATE OR REPLACE FUNCTION private.tt_role_in_workspace(p_user uuid,p_workspace uuid)
-RETURNS text LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO ''
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$
-BEGIN
-  IF pg_catalog.current_setting('test.count_role_calls',true)='on' THEN
-    PERFORM pg_catalog.nextval('private.test_role_calls_seq'::regclass);
-  END IF;
-  RETURN (
-    SELECT r.role FROM private.test_roles r
-    WHERE r.user_id=p_user AND r.workspace_id=p_workspace
-  );
-END;
+  SELECT r.role FROM private.test_roles r
+  WHERE r.user_id=p_user AND r.workspace_id=p_workspace
 $function$;
 
 INSERT INTO auth.users VALUES
@@ -194,23 +186,33 @@ END;
 $parity$;
 
 -- Verify the redundant role lookup is reduced from two invocations to one.
-SELECT pg_catalog.set_config('test.count_role_calls','on',false);
-SELECT pg_catalog.setval('private.test_role_calls_seq',0,true);
+ALTER SYSTEM SET track_functions='all';
+SELECT pg_catalog.pg_reload_conf();
+SELECT pg_catalog.pg_stat_reset();
+
+CREATE TEMP TABLE m3_call_counts(name text PRIMARY KEY,calls bigint NOT NULL);
 SELECT private.tt_auto_clockout_employee_eligible_baseline(
   '00000000-0000-4000-8000-000000000001',
   '46bf4ee7-368a-4c35-842c-8593ea1f6ac3',
   '00000000-0000-4000-8000-000000000002'
 );
-CREATE TEMP TABLE m3_call_counts(name text PRIMARY KEY,calls bigint NOT NULL);
-INSERT INTO m3_call_counts SELECT 'baseline',last_value FROM private.test_role_calls_seq;
+SELECT pg_catalog.pg_stat_force_next_flush();
+SELECT pg_catalog.pg_stat_clear_snapshot();
+INSERT INTO m3_call_counts
+SELECT 'baseline',coalesce((SELECT calls FROM pg_catalog.pg_stat_user_functions
+  WHERE funcid='private.tt_role_in_workspace(uuid,uuid)'::regprocedure),0);
 
-SELECT pg_catalog.setval('private.test_role_calls_seq',0,true);
+SELECT pg_catalog.pg_stat_reset();
 SELECT private.tt_auto_clockout_employee_eligible(
   '00000000-0000-4000-8000-000000000001',
   '46bf4ee7-368a-4c35-842c-8593ea1f6ac3',
   '00000000-0000-4000-8000-000000000002'
 );
-INSERT INTO m3_call_counts SELECT 'optimized',last_value FROM private.test_role_calls_seq;
+SELECT pg_catalog.pg_stat_force_next_flush();
+SELECT pg_catalog.pg_stat_clear_snapshot();
+INSERT INTO m3_call_counts
+SELECT 'optimized',coalesce((SELECT calls FROM pg_catalog.pg_stat_user_functions
+  WHERE funcid='private.tt_role_in_workspace(uuid,uuid)'::regprocedure),0);
 
 DO $invocations$
 DECLARE old_calls bigint; new_calls bigint;
@@ -223,8 +225,11 @@ BEGIN
 END;
 $invocations$;
 
+-- Remove function instrumentation before the alternating runtime benchmark.
+ALTER SYSTEM SET track_functions='none';
+SELECT pg_catalog.pg_reload_conf();
+
 -- Alternate 15 benchmark pairs across 5,000 eligibility evaluations per run.
-SELECT pg_catalog.set_config('test.count_role_calls','off',false);
 CREATE TEMP TABLE m3_perf_samples (
   iteration integer PRIMARY KEY,
   baseline_ms double precision NOT NULL,
