@@ -139,3 +139,137 @@ test('repeated renders reuse in-flight and successfully loaded avatar hydration'
  assert.equal(img.src,'https://storage.example/signed.webp');
  assert.equal(img.hidden,false);
 });
+
+function viewportFixture(...images){
+ const observed=new Set();
+ let onIntersection,onRemoval;
+ class IntersectionObserver{
+  constructor(callback){onIntersection=callback;}
+  observe(target){observed.add(target);}
+  unobserve(target){observed.delete(target);}
+ }
+ class MutationObserver{
+  constructor(callback){onRemoval=callback;}
+  observe(){}
+  disconnect(){}
+ }
+ const doc={documentElement:{},defaultView:{IntersectionObserver,MutationObserver}};
+ for(const img of images)img.ownerDocument=doc;
+ const container={...containerFor(...images),contains:img=>images.includes(img)&&img.isConnected};
+ return {
+  container,observed,doc,
+  intersect:img=>onIntersection([{target:img.parentElement,isIntersecting:true}]),
+  remove:img=>{img.isConnected=false;img.matches=()=>true;onRemoval([{removedNodes:[img]}]);}
+ };
+}
+const OTHER='33333333-3333-4333-8333-333333333333';
+const OTHER_PATH=OTHER+'/44444444-4444-4444-8444-444444444444.webp';
+function signedFixture(){
+ const calls=[];
+ const client={
+  auth:{userId:USER,accessToken:'test-session-a',isSignedIn:true},
+  signedUrl:async(path,userId)=>{calls.push({path,userId});return 'https://storage.example/member.webp';}
+ };
+ return {client,calls};
+}
+test('co-member signing waits for intersection, repetitive hydration stays deduplicated, and own photo stays immediate',async()=>{
+ const {img:member,fallback}=fakeAvatar({dataset:{avatarPath:OTHER_PATH,avatarUserId:OTHER}});
+ const {img:own}=fakeAvatar();
+ const {container,observed,intersect}=viewportFixture(member,own);
+ const {client,calls}=signedFixture();
+ assert.deepEqual(await mountAvatarImages(container,client,PATH,USER),{attempted:1,loaded:1,failed:0,stale:0});
+ assert.deepEqual(calls,[{path:PATH,userId:USER}]);
+ assert.equal(member.hidden,true);assert.equal(fallback.hidden,false);
+ assert.equal(observed.size,1);
+ await mountAvatarImages(container,client,PATH,USER);
+ assert.equal(calls.length,1);
+ intersect(member);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls[1],{path:OTHER_PATH,userId:OTHER});
+ assert.equal(member.hidden,false);assert.equal(fallback.hidden,true);
+ assert.equal(observed.size,0);
+ await mountAvatarImages(container,client,PATH,USER);
+ assert.equal(calls.length,2);
+});
+test('detached deferred avatars and changed signed scope do not sign or reveal old images',async()=>{
+ const {img:removed}=fakeAvatar({dataset:{avatarPath:OTHER_PATH,avatarUserId:OTHER}});
+ const {img:changed,fallback}=fakeAvatar({dataset:{avatarPath:OTHER_PATH,avatarUserId:OTHER}});
+ const {container,observed,remove,intersect}=viewportFixture(removed,changed);
+ const {client,calls}=signedFixture();
+ await mountAvatarImages(container,client,null,null);
+ remove(removed);assert.equal(observed.size,1);
+ client.auth.accessToken='test-session-b';
+ intersect(changed);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls.length,0);assert.equal(observed.size,0);
+ assert.equal(changed.hidden,true);assert.equal(fallback.hidden,false);
+});
+test('a deferred signed URL completing after identity changes is discarded before image retrieval',async()=>{
+ const {img,fallback}=fakeAvatar({dataset:{avatarPath:OTHER_PATH,avatarUserId:OTHER}});
+ const {container,intersect}=viewportFixture(img);
+ const {client}=signedFixture();
+ let finish;
+ client.signedUrl=()=>new Promise(resolve=>{finish=resolve;});
+ await mountAvatarImages(container,client,null,null);
+ intersect(img);
+ client.auth.userId=OTHER;
+ client.auth.accessToken='test-session-b';
+ finish('https://storage.example/old.webp');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(img.src,'');assert.equal(img.hidden,true);assert.equal(fallback.hidden,false);
+});
+test('co-member avatar falls back to immediate hydration without visibility observers',async()=>{
+ const {img}=fakeAvatar({dataset:{avatarPath:OTHER_PATH,avatarUserId:OTHER}});
+ const {container,doc}=viewportFixture(img);
+ delete doc.defaultView.IntersectionObserver;
+ const {client,calls}=signedFixture();
+ assert.deepEqual(await mountAvatarImages(container,client,null,null),{attempted:1,loaded:1,failed:0,stale:0});
+ assert.deepEqual(calls,[{path:OTHER_PATH,userId:OTHER}]);
+ assert.equal(img.hidden,false);
+});
+
+test('ordinary token rotation in the same signed session keeps deferred avatars eligible; role or session change does not',async()=>{
+ const {img}=fakeAvatar({dataset:{avatarPath:OTHER_PATH,avatarUserId:OTHER}});
+ const {container,intersect}=viewportFixture(img);
+ const {client,calls}=signedFixture();
+ const token=(session,role,iat)=>'fixture.'+Buffer.from(JSON.stringify({sub:USER,session_id:session,role,iat})).toString('base64url')+'.fixture';
+ client.auth.accessToken=token('session-a','authenticated',1);
+ await mountAvatarImages(container,client,null,null);
+ client.auth.accessToken=token('session-a','authenticated',2);
+ intersect(img);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls.length,1);assert.equal(img.hidden,false);
+ const {img:next}=fakeAvatar({dataset:{avatarPath:OTHER_PATH,avatarUserId:OTHER}});
+ const second=viewportFixture(next);
+ await mountAvatarImages(second.container,client,null,null);
+ client.auth.accessToken=token('session-b','authenticated',3);
+ second.intersect(next);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls.length,1);assert.equal(next.hidden,true);
+ const {img:roleChanged}=fakeAvatar({dataset:{avatarPath:OTHER_PATH,avatarUserId:OTHER}});
+ const third=viewportFixture(roleChanged);
+ await mountAvatarImages(third.container,client,null,null);
+ client.auth.accessToken=token('session-b','different-role',4);
+ third.intersect(roleChanged);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls.length,1);assert.equal(roleChanged.hidden,true);
+});
+
+test('a reused visible avatar node cannot retain the previous signed scope image',async()=>{
+ const {img,fallback}=fakeAvatar({dataset:{avatarPath:OTHER_PATH,avatarUserId:OTHER}});
+ const {container,intersect}=viewportFixture(img);
+ const {client,calls}=signedFixture();
+ client.signedUrl=async(path,userId)=>{
+  calls.push({path,userId,actor:client.auth.userId});
+  if(client.auth.accessToken==='test-session-b')throw Error('denied');
+  return 'https://storage.example/account-a.webp';
+ };
+ await mountAvatarImages(container,client,null,null);
+ intersect(img);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(img.hidden,false);
+ client.auth.userId='99999999-9999-4999-8999-999999999999';client.auth.accessToken='test-session-b';
+ await mountAvatarImages(container,client,null,null);
+ assert.equal(img.hidden,true);assert.equal(fallback.hidden,false);assert.equal(img.src,'');
+ intersect(img);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls.length,2);assert.equal(img.hidden,true);assert.equal(fallback.hidden,false);
+});

@@ -70,6 +70,68 @@ let activePreviewUrl=null;
 const avatarHydrationTokens=new WeakMap();
 const avatarHydrationStates=new WeakMap();
 let avatarHydrationCounter=0;
+const deferredAvatars=new WeakMap();
+const visibilityManagers=new WeakMap();
+
+/** Observe the visible initials container, not the hidden image. A single
+ * observer per document handles nested-scroll clipping; removed rows are
+ * unregistered rather than retaining their detached DOM or signing later. */
+function visibilityManager(doc){
+ const win=doc?.defaultView;
+ if(!win?.IntersectionObserver||!win?.MutationObserver||!doc.documentElement)return null;
+ if(visibilityManagers.has(doc))return visibilityManagers.get(doc);
+ const targets=new Map();
+ let observer,removals;
+ function remove(record){
+  const records=targets.get(record.target);
+  if(!records?.delete(record))return;
+  if(deferredAvatars.get(record.img)===record)deferredAvatars.delete(record.img);
+  if(!records.size){targets.delete(record.target);observer.unobserve(record.target);}
+  if(!targets.size)removals.disconnect();
+ }
+ observer=new win.IntersectionObserver(entries=>{
+  for(const entry of entries){
+   for(const record of [...(targets.get(entry.target)||[])]){
+    if(!record.current()){remove(record);record.discard();continue;}
+    if(entry.isIntersecting){remove(record);void record.start();}
+   }
+  }
+ });
+ removals=new win.MutationObserver(changes=>{
+  for(const change of changes)for(const node of change.removedNodes){
+   const images=[...(node.querySelectorAll?.('img[data-avatar-current]')||[])];
+   if(node.matches?.('img[data-avatar-current]'))images.push(node);
+   for(const img of images){
+    const record=deferredAvatars.get(img);
+    if(record&&!record.current()){remove(record);record.discard();}
+   }
+  }
+ });
+ const manager={remove,add(record){
+  if(!targets.size)removals.observe(doc.documentElement,{childList:true,subtree:true});
+  if(!targets.has(record.target)){targets.set(record.target,new Set());observer.observe(record.target);}
+  targets.get(record.target).add(record);deferredAvatars.set(record.img,record);
+ }};
+ visibilityManagers.set(doc,manager);
+ return manager;
+}
+/** Compare an already-authenticated session's identity, not its rotating
+ * access token. These claims are used only for equality, never authorization. */
+function avatarSessionIdentity(auth){
+ const token=auth?.accessToken;
+ if(!token)return null;
+ try{
+  const encoded=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+  const claims=JSON.parse(atob(encoded));
+  if(claims.sub===auth.userId&&typeof claims.session_id==='string'&&claims.session_id)
+   return JSON.stringify([claims.session_id,claims.role]);
+ }catch{}
+ return token;
+}
+function cancelDeferredAvatar(img){
+ const record=deferredAvatars.get(img);
+ if(record){record.manager.remove(record);record.discard();}
+}
 function releasePreview(){
  if(activePreviewUrl){URL.revokeObjectURL(activePreviewUrl);activePreviewUrl=null;}
 }
@@ -103,18 +165,29 @@ export function avatarImageMarkup(initials,{path,userId}={}){
   '<img data-avatar-current alt="" hidden'+reference+' />';
 }
 
-/** Hydrate all avatar nodes in a rendered surface. The initials stay visible
- * until the image has loaded successfully; failed/expired URLs fall back cleanly. */
+/** Hydrate own/profile images immediately; sign co-member photos only when
+ * they enter the visible roster. Results summarize immediate attempts; deferred
+ * work never changes the returned result. Initials remain visible until loaded. */
 export async function mountAvatarImages(container,client,path,userId,{loadTimeoutMs=12000}={}){
  const nodes=[...(container?.querySelectorAll?.('img[data-avatar-current]')||[])];
  const pending=[];
  const result={attempted:0,loaded:0,failed:0,stale:0};
+ const actor=client?.auth?.userId;
+ const sessionIdentity=avatarSessionIdentity(client?.auth);
+ const scopedAuth=Boolean(actor&&sessionIdentity);
+ const signedOut=client?.auth?.isSignedIn===false;
  for(const img of nodes){
   const fallback=img.parentElement?.querySelector('[data-avatar-initials]');
   const avatarPath=img.dataset?.avatarPath||path;
   const avatarUserId=img.dataset?.avatarUserId||userId;
-  const key=avatarPath&&avatarUserId?avatarUserId+'\u0000'+avatarPath:null;
+  // Reusing a DOM node must not reuse its previous account's loaded image.
+  const key=!signedOut&&avatarPath&&avatarUserId?JSON.stringify([avatarUserId,avatarPath,actor??null,sessionIdentity]):null;
   const previous=avatarHydrationStates.get(img);
+  const deferred=deferredAvatars.get(img);
+  if(deferred){
+   if(previous?.key===key&&deferred.current())continue;
+   cancelDeferredAvatar(img);
+  }
   if(key&&previous?.key===key){
    if(previous.status==='loading')continue;
    if(previous.status==='loaded'&&img.complete&&img.naturalWidth>0&&img.src)continue;
@@ -130,18 +203,33 @@ export async function mountAvatarImages(container,client,path,userId,{loadTimeou
    if(fallback?.hidden)fallback.hidden=false;
    continue;
   }
-  avatarHydrationStates.set(img,{key,status:'loading',retryAfter:0});
+  const target=img.parentElement;
+  const manager=img.dataset?.avatarPath&&img.dataset?.avatarUserId&&actor&&sessionIdentity&&
+   client.auth.isSignedIn&&actor.toLowerCase()!==avatarUserId.toLowerCase()&&target?
+   visibilityManager(img.ownerDocument):null;
+  const sameScope=()=> (!scopedAuth||(client.auth.isSignedIn!==false&&
+   client.auth.userId===actor&&avatarSessionIdentity(client.auth)===sessionIdentity))&&
+   (!manager||(img.dataset.avatarPath===avatarPath&&img.dataset.avatarUserId===avatarUserId&&
+   img.parentElement===target&&container.contains(img)));
+  avatarHydrationStates.set(img,{key,status:manager?'deferred':'loading',retryAfter:0});
   img.onload=null;img.onerror=null;
   img.hidden=true;img.removeAttribute('src');
   if(fallback)fallback.hidden=false;
-  result.attempted++;
   const isCurrent=()=>avatarHydrationTokens.get(img)===token&&
-   img.isConnected!==false&&container?.isConnected!==false;
+   img.isConnected!==false&&container?.isConnected!==false&&sameScope();
+  const stats=manager?{attempted:0,loaded:0,failed:0,stale:0}:result;
   const releaseStale=()=>{
-   if(avatarHydrationTokens.get(img)===token)avatarHydrationStates.delete(img);
-   result.stale++;
+   if(avatarHydrationTokens.get(img)===token){
+    avatarHydrationStates.delete(img);
+    img.onload=null;img.onerror=null;img.hidden=true;img.removeAttribute('src');
+    if(fallback)fallback.hidden=false;
+   }
+   stats.stale++;
   };
-  pending.push((async()=>{
+  const start=async()=>{
+   if(!isCurrent()){releaseStale();return;}
+   avatarHydrationStates.set(img,{key,status:'loading',retryAfter:0});
+   stats.attempted++;
    try{
     const url=await client.signedUrl(avatarPath,avatarUserId);
     if(!isCurrent()){releaseStale();return;}
@@ -157,13 +245,13 @@ export async function mountAvatarImages(container,client,path,userId,{loadTimeou
        avatarHydrationStates.set(img,{key,status:'loaded',retryAfter:0});
        img.hidden=false;
        if(fallback)fallback.hidden=true;
-       result.loaded++;
+       stats.loaded++;
       }else{
        avatarHydrationStates.set(img,{key,status:'failed',retryAfter:Date.now()+30000});
        img.hidden=true;
        img.removeAttribute('src');
        if(fallback)fallback.hidden=false;
-       result.failed++;
+       stats.failed++;
       }
       resolve(loaded);
      };
@@ -179,9 +267,12 @@ export async function mountAvatarImages(container,client,path,userId,{loadTimeou
     avatarHydrationStates.set(img,{key,status:'failed',retryAfter:Date.now()+30000});
     img.hidden=true;img.removeAttribute('src');
     if(fallback)fallback.hidden=false;
-    result.failed++;
+    stats.failed++;
    }
-  })());
+  };
+  if(manager){
+   manager.add({img,target,manager,current:isCurrent,discard:releaseStale,start});
+  }else pending.push(start());
  }
  await Promise.all(pending);
  return result;

@@ -1,0 +1,63 @@
+name: Shared profile avatar signed and viewport acceptance
+on:
+  pull_request:
+    paths:
+      - 'frontend/profile-avatar*.js'
+      - 'frontend/tests/profile-avatar*.test.mjs'
+      - 'scripts/cp-crm-lazy-avatar-signed-acceptance.mjs'
+      - '.github/workflows/cp-crm-lazy-avatar-signed-acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signed:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      AVATAR_TEST_DEPS: /tmp/avatar-signed-deps
+      TMPDIR: /tmp
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prepare focused tests and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          node --test frontend/tests/profile-avatar*.test.mjs
+          npx playwright install --with-deps chromium
+          npm install --prefix "$AVATAR_TEST_DEPS" --no-audit --no-fund pg@8.16.3
+          git fetch --no-tags --depth=1 origin 612fc41f63088f821e8f77e8d423ead5b6b06710
+          git show 612fc41f63088f821e8f77e8d423ead5b6b06710:frontend/profile-avatar.js > "$RUNNER_TEMP/avatar-baseline.js"
+      - name: Replay existing registered migrations on disposable Supabase
+        env:
+          CP_TT_OT_CUMULATIVE_REPLAY: '1'
+          CP_TT_CRM_02A8_KEEP_STACK: '1'
+        run: node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Verify signed avatar scope, exact bytes and paired browser measurements
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          stacks=("$TMPDIR"/cp-tt-crm-02a8-*)
+          test "${#stacks[@]}" = 1
+          umask 077
+          npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/avatar-stack-status.json"
+          AVATAR_BASELINE_FILE="$RUNNER_TEMP/avatar-baseline.js" node scripts/cp-crm-lazy-avatar-signed-acceptance.mjs "$RUNNER_TEMP/avatar-stack-status.json"
+      - name: Remove disposable services and credentials
+        if: always()
+        run: |
+          shopt -s nullglob
+          for stack in "$TMPDIR"/cp-tt-crm-02a8-*; do
+            npx --yes supabase@2.121.0 --workdir "$stack" stop --project-id cp-tt-crm-02a8-replay --no-backup || true
+          done
+          rm -f "$RUNNER_TEMP/avatar-stack-status.json" "$RUNNER_TEMP/avatar-baseline.js"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
