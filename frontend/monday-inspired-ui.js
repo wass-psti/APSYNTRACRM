@@ -5,7 +5,7 @@
  */
 import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-crm-sidebar-controls-01-cp-platform-initial-render-01b-cp-shell-06';
 import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
-import {lucideMarkup} from './lucide-icons.js?v=cp-chatroom-01a-20261207';
+import {lucideMarkup} from './lucide-icons.js?v=cp-crm-topbar-02-20261229';
 import {renderNotificationInbox, SOURCE_LABELS} from './notification-inbox-ui.js?v=cp-notify-02-20261225';
 import {notificationBadgeCount,notificationTab} from './notification-inbox.js?v=cp-notify-02-20261225';
 import {normalizeFeedBadge,newerFeedBadge,renderFeedBadge} from './board-feed-badge.js';
@@ -71,7 +71,7 @@ drawer.innerHTML = '<header class="aps-monday-drawer-head aps-notify-head">' +
   '<details class="aps-notify-more"><summary class="aps-notify-icon" aria-label="More notification options" title="More">' + glyph(lucideMarkup('ellipsis')) + '</summary>' +
   '<div class="aps-notify-menu" role="group" aria-label="Notification options">' +
   '<button type="button" data-notify-mark-all>' + glyph(lucideMarkup('check')) + 'Mark all as read</button>' +
-  '<button type="button" data-aps-board-update-feed>' + glyph(lucideMarkup('message-circle')) + 'Open Update Feed</button>' +
+  '<button type="button" data-aps-board-update-feed>' + glyph(lucideMarkup('inbox')) + 'Open Update Feed</button>' +
   '<label class="aps-notify-menu-field"><span>Show from</span><select name="aps-inbox-source" data-aps-select-native data-notify-source-filter aria-label="Filter by application">' +
   '<option value="all">All applications</option>' + Object.entries(SOURCE_LABELS).map(([id,label]) =>
     '<option value="' + id + '">' + label + '</option>').join('') + '</select></label></div></details>' +
@@ -176,9 +176,11 @@ function mountShell() {
   if (actions && !actions.querySelector('.aps-monday-top-tools')) {
     const tools = document.createElement('div');
     tools.className = 'aps-monday-top-tools';
+    // Themed by the shell's own light/dark tokens; keep the dark adapter off these symbols.
+    tools.setAttribute('data-aps-dark-skip', '');
     tools.innerHTML = '<button type="button" class="aps-monday-top-icon" data-aps-monday-activity title="Board activity history" aria-label="Board activity history">' +
       icons.history + '</button>' +
-      '<button type="button" class="aps-monday-top-icon" data-aps-board-update-feed title="Update Feed" aria-label="Update Feed">'+glyph(lucideMarkup('message-circle'))+'</button>' +
+      '<button type="button" class="aps-monday-top-icon" data-aps-board-update-feed title="Update Feed" aria-label="Update Feed">'+glyph(lucideMarkup('inbox'))+'</button>' +
       '<button type="button" class="aps-monday-top-icon" data-aps-monday-notifications aria-haspopup="dialog" aria-controls="aps-monday-notifications" aria-expanded="false" title="Notifications">' +
       icons.bell + '</button>';
     // Theme is changed from the account menu (avatar); no separate top-bar toggle.

@@ -92,7 +92,8 @@ try {
   assert.notEqual(geometry.marker,geometry.backdrop);
   assert.notEqual(geometry.marker,'rgba(0, 0, 0, 0)');
   assert.ok([geometry.close,geometry.search,geometry.tabs].every(height=>height>=44));
-  assert.equal(geometry.y,width<=560?0:68);
+  // CP-CRM-TOPBAR-02: full-height panel directly under the 54 px top bar (phones: full screen).
+  assert.equal(geometry.y,width<=560?0:54);
   assert.equal(geometry.tabPeers.length,3);
   assert.ok(geometry.tabPeers.every(tab=>!tab.clipped),JSON.stringify(geometry.tabPeers));
   // CP-NOTIFY-02: underline tabs size to their label; height and baseline still match.
