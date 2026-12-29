@@ -620,7 +620,7 @@ try {
       const model=projectFundTrackerRegistry({result:alertReport,...options});
       await page.setViewportSize({width:1440,height:1000});
       await page.setContent('<html><head><style>'+styles+'</style></head><body><div id="app"><div class="frt-native"><div class="frt-ref"><div id="solid"></div></div></div></div></body></html>');
-      await page.evaluate(async ({solidSource,reactSource})=>{
+      await page.evaluate(async ({solidSource,reactSource,runtimeSource})=>{
         const importSource=async (source,rSource)=>{const code=rSource?source.replaceAll("../../../../vendor/react-runtime.js",URL.createObjectURL(new Blob([rSource],{type:"text/javascript"}))):source;const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
         const [solid,react]=await Promise.all([importSource(solidSource,null),importSource(reactSource,runtimeSource)]);
         window.__mountSolidRegister=solid.mountFundTrackerHost;
@@ -675,7 +675,7 @@ try {
     const model=projectFundTrackerRegistry({result:stageReport,statusFilter:filter});
     const expected=stageCases.filter(([stage])=>filter==="all"||stage===filter).map(row=>row[2]);
     await page.setContent('<div id="native">'+renderFundTrackerNative({result:stageReport,statusFilter:filter,view:"tracker"})+'</div><div id="solid"></div>');
-    await page.evaluate(async ({solidSource,reactSource})=>{
+    await page.evaluate(async ({solidSource,reactSource,runtimeSource})=>{
       const importSource=async (source,rSource)=>{const code=rSource?source.replaceAll("../../../../vendor/react-runtime.js",URL.createObjectURL(new Blob([rSource],{type:"text/javascript"}))):source;const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
       const [solid,react]=await Promise.all([importSource(solidSource,null),importSource(reactSource,runtimeSource)]);
       window.__mountStageRegistry=solid.mountFundTrackerHost;
