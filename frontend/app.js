@@ -1755,10 +1755,14 @@ function appSidebarPilotNavigation(){
   }:null
  });
 }
+// App pages are no longer listed under the app in the sidebar: each app shows its own page bar,
+// centred at the top (app-page-tabs.css). Apps with a sidebar of their own keep it.
 function sidebarApplicationEntry(application,selectedNav,pilot){
+ const SIDEBAR_APP_PAGE_LISTS=false;
  const key=application.navigationKey;
  const active=selectedNav===key;
  const parent=sidebarNav(application.href,application.label,application.icon,active,{application:true});
+ if(!SIDEBAR_APP_PAGE_LISTS)return parent;
  const group=sidebarGroupForApplication(key,key==='order-intake'&&state.view==='order-intake-unavailable'?null:pilot[key]);
  return group?renderSidebarPilotGroup({key,label:application.label,parent,group,
   active,escape:e,chevron:sidebarIcon('chevron')}):parent;
