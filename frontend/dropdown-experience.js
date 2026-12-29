@@ -14,6 +14,7 @@ const DEFAULT_DETAILS_SELECTOR = [
   '.teams-menu',
   '.tt-log-filter-popover',
   '.tt-log-range-popover',
+  '.tt-ot-row-menu',
   '.ft-date-range'
 ].join(',');
 
@@ -25,6 +26,7 @@ const PANEL_SELECTORS = [
   ':scope > .teams-popover',
   ':scope > .tt-log-filter-panel',
   ':scope > .tt-log-range-panel',
+  ':scope > .tt-ot-row-menu-panel',
   ':scope > .ft-date-range-panel'
 ];
 
@@ -52,6 +54,7 @@ function detailsMaxHeight(details) {
   if (details.matches('.tt-log-filter-popover')) return 480;
   if (details.matches('.ft-date-range')) return 400;
   if (details.matches('.tt-log-range-popover')) return 420;
+  if (details.matches('.tt-ot-row-menu')) return 280;
   if (details.matches('.board-column-menu')) return 450;
   return 370;
 }

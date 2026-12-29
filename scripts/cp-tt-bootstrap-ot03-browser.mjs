@@ -6,8 +6,18 @@ import {resolve} from 'node:path';
 import {chromium} from 'playwright';
 
 const repoRoot=resolve(import.meta.dirname,'..');
+// CP-TT-OT-ROW-MENU-01: row actions sit in a "More actions" menu; open it before clicking.
+async function openOtRowMenu(card) {
+  const trigger = card.locator('.tt-ot-row-menu-trigger');
+  if (await trigger.count()) {
+    await trigger.click();
+    await card.locator('.tt-ot-row-menu-panel').waitFor({ state: 'visible' });
+  }
+}
+
 const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Isolated signed OT acceptance</title></head><body><main id="ot-root"></main><script type="module">
 import {renderTimeTrackerOvertime,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtWeekOffsetForDate} from '/frontend/time-tracker-overtime.js';
+
 window.renderSignedOt=(rows,access,status='Submitted',targetId)=>{const now=new Date();const target=rows.find(row=>row.id===targetId);if(targetId&&!target)throw Error('Signed snapshot missing target OT fixture');const weekOffset=target?timeTrackerOtWeekOffsetForDate(target.date,now):0;document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:rows,access,filters:{status,weekOffset},now});};
 window.renderDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:true,now:new Date()});};
 window.renderManualDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:'manual',now:new Date()});};
@@ -147,7 +157,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.ok(original.rows.some(r=>r.id===selfPending.id));
   const selfCard=adminPage.locator(`[data-request-id="${selfPending.id}"]`);
   await selfCard.waitFor({state:'visible'});
-  assert.equal(await selfCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await selfCard.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await selfCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await selfCard.locator('[data-action="tt-ot-approve"]').count(),1);
   assert.equal(await selfCard.locator('[data-action="tt-ot-reject"]').count(),1);
@@ -167,6 +177,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   },{token:bootstrap.token,board,durationId:bootstrapDurationRequest.id,
    manualDurationId:bootstrapManualDurationRequest.id,
    otherManualDurationId:bootstrapOtherManualDurationRequest.id});
+  await openOtRowMenu(selfCard);
   await selfCard.locator('[data-action="tt-ot-approve"]').click();
   await adminPage.waitForFunction(()=>window.__otLastDecision?.status===200);
   assert.equal((await adminPage.evaluate(()=>window.__otLastDecision.result)).status,'Approved');
@@ -179,10 +190,11 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await load(adminPage,bootstrap,'Submitted','System Admin',bootstrapDurationRequest.id);
   const ownDurationCard=adminPage.locator(`[data-request-id="${bootstrapDurationRequest.id}"]`);
   await ownDurationCard.waitFor({state:'visible'});
-  assert.equal(await ownDurationCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await ownDurationCard.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await ownDurationCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownDurationCard.locator('[data-action="tt-ot-approve"]').count(),1);
   assert.equal(await ownDurationCard.locator('[data-action="tt-ot-reject"]').count(),1);
+  await openOtRowMenu(ownDurationCard);
   await ownDurationCard.locator('[data-action="tt-ot-approve"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,bootstrapDurationRequest.id);
   const ownDurationDecision=await adminPage.evaluate(()=>window.__otLastDecision.result);
@@ -198,10 +210,11 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.equal(ownManualRow?.canReviewDuration,true,'Bootstrap snapshot exposes own manual-duration capability');
   const ownManualCard=adminPage.locator(`[data-request-id="${bootstrapManualDurationRequest.id}"]`);
   await ownManualCard.waitFor({state:'visible'});
-  assert.equal(await ownManualCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await ownManualCard.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await ownManualCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownManualCard.locator('[data-action="tt-ot-approve"]').count(),1);
   assert.equal(await ownManualCard.locator('[data-action="tt-ot-reject"]').count(),1);
+  await openOtRowMenu(ownManualCard);
   await ownManualCard.locator('[data-action="tt-ot-reject"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,bootstrapManualDurationRequest.id);
   const ownManualDecision=await adminPage.evaluate(()=>window.__otLastDecision.result);
@@ -219,9 +232,10 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.equal(otherManualRow.canReviewDuration,true);
   const otherManualCard=adminPage.locator(`[data-request-id="${bootstrapOtherManualDurationRequest.id}"]`);
   await otherManualCard.waitFor({state:'visible'});
-  assert.equal(await otherManualCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await otherManualCard.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await otherManualCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await otherManualCard.locator('[data-action="tt-ot-approve"]').count(),1);
+  await openOtRowMenu(otherManualCard);
   await otherManualCard.locator('[data-action="tt-ot-approve"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,bootstrapOtherManualDurationRequest.id);
   const otherManualDecision=await adminPage.evaluate(()=>window.__otLastDecision.result);
@@ -234,18 +248,19 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await load(adminPage,bootstrap,'Submitted','System Admin',workerPending.id);
   const pendingCard=adminPage.locator(`[data-request-id="${workerPending.id}"]`);
   await pendingCard.waitFor({state:'visible'});
-  assert.equal(await pendingCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await pendingCard.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await pendingCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.doesNotMatch(await rowTextWithoutTimestamps(pendingCard),/\b\d{1,2}:\d{2}\b/,
    'legacy OT review rows show hours, never clock-time ranges');
   assert.match(await pendingCard.locator('.tt-ot-filed').innerText(),/^Filed /);
+  await openOtRowMenu(pendingCard);
   await pendingCard.locator('[data-action="tt-ot-reject"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,workerPending.id);
   assert.equal((await adminPage.evaluate(()=>window.__otLastDecision.result)).status,'Rejected');
   await load(workerPage,worker,'Rejected','Employee',workerPending.id);
   const ownCard=workerPage.locator(`[data-request-id="${workerPending.id}"]`);
   await ownCard.waitFor({state:'visible'});
-  assert.equal(await ownCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await ownCard.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await ownCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownCard.locator('.tt-ot-pill').innerText(),'Rejected');
   assert.equal(await workerPage.locator('[data-action="tt-ot-approve"]').count(),0);
@@ -285,21 +300,21 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   const durationCard=hrPage.locator(`[data-request-id="${durationRequest.id}"]`);
   const ownHrCard=hrPage.locator(`[data-request-id="${hrOwnRequest.id}"]`);
   await durationCard.waitFor({state:'visible'});
-  assert.equal(await durationCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await durationCard.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await durationCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.doesNotMatch(await rowTextWithoutTimestamps(durationCard),/\b\d{1,2}:\d{2}\b/,
    'duration OT review rows do not expose start or end times');
   assert.equal(await durationCard.locator('[data-action="tt-ot-approve"]').count(),1);
   await load(hrPage,hr,'Submitted','HR',hrOwnRequest.id);
   await ownHrCard.waitFor({state:'visible'});
-  assert.equal(await ownHrCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await ownHrCard.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await ownHrCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownHrCard.locator('[data-action="tt-ot-approve"]').count(),0,
    'HR cannot approve its own request');
   await load(adminPage,bootstrap,'Submitted','System Admin',durationRequest.id);
   const bootstrapDuration=adminPage.locator(`[data-request-id="${durationRequest.id}"]`);
   await bootstrapDuration.waitFor({state:'visible'});
-  assert.equal(await bootstrapDuration.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await bootstrapDuration.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await bootstrapDuration.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await bootstrapDuration.locator('[data-action="tt-ot-approve"]').count(),1,
    'platform Admin receives the signed duration OT review control');
@@ -316,8 +331,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   },{token:hr.token,board});
   await load(hrPage,hr,'Submitted','HR',durationRequest.id);
   await durationCard.waitFor({state:'visible'});
-  assert.equal(await durationCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await durationCard.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await durationCard.locator('.tt-ot-reference-hours').isVisible(),true);
+  await openOtRowMenu(durationCard);
   await durationCard.locator('[data-action="tt-ot-approve"]').click();
   await hrPage.waitForFunction(()=>window.__otDurationDecision?.status===200);
   assert.equal((await hrPage.evaluate(()=>window.__otDurationDecision.result)).status,'Approved');
@@ -327,7 +343,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await load(workerPage,worker,'Approved','Employee',durationRequest.id);
   const employeeApproved=workerPage.locator(`[data-request-id="${durationRequest.id}"]`);
   await employeeApproved.waitFor({state:'visible'});
-  assert.equal(await employeeApproved.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await employeeApproved.locator('summary:not(.tt-ot-row-menu-trigger)').count(),0,'OT status is directly visible; only the More actions menu uses a disclosure');
   assert.equal(await employeeApproved.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await employeeApproved.locator('[data-action="tt-ot-approve"]').count(),0);
   assert.equal(await employeeApproved.locator('.tt-ot-pill').innerText(),'Approved');

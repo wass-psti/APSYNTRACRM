@@ -264,8 +264,7 @@ function layout(content){
   const badge=r==='tickets'?queueBadgeMarkup():'';
   return `<a href="${host.base}/${r}" class="${active?'active':''}" ${active?'aria-current="page"':''}><span class="ft-nav-icon" aria-hidden="true">${h(icon)}</span><span class="ft-nav-text">${h(label)}</span>${badge}</a>`;
  }).join('')}</div>`).join('');
- if(state.active?.workspace_id&&state.route&&!state.route.startsWith('ticket/'))viewCache01.set(state.active.workspace_id+'|'+state.route,content);
- if(viewCache01.size>24)viewCache01.delete(viewCache01.keys().next().value);
+ rememberViewMarkup01(content);
  const markup=`<section class="ft-application" part="fueltrans-layout">
   <a class="skip-to-content" href="#main-content">Skip to FuelTrans content</a>
   <aside class="ft-sidebar" id="ft-sidebar" part="fueltrans-sidebar" aria-label="FuelTrans application sidebar">
@@ -405,6 +404,15 @@ function layout(content){
 // inert and dimmed until its fresh data arrives, otherwise a slim progress bar.
 // The full splash is used only before the first page has rendered.
 const viewCache01=new Map();
+function viewCacheKey01(){
+ return [state.user?.id||'',state.active?.workspace_id||'',state.active?.role||'',state.active?.client_code||'',state.route].join('|');
+}
+function rememberViewMarkup01(content){
+ // Keep the prior masked station skeleton, never a transient revealed credential.
+ if(state.active?.workspace_id&&state.route&&!state.route.startsWith('ticket/')&&
+    !(state.route==='station-history'&&stationUi01.revealed))viewCache01.set(viewCacheKey01(),content);
+ if(viewCache01.size>24)viewCache01.delete(viewCache01.keys().next().value);
+}
 // CP-FT-STATIONS-01: Station Manager controller. The registry is read once per
 // visit (and on Sync or after a change); tabs, categories, search and edit
 // modes redraw from memory without another request.
@@ -416,9 +424,14 @@ function pageLabel01(route){
  for(const group of navigation)for(const [r,label] of group.links)if(r===route)return label;
  return 'FuelTrans Support Portal';
 }
-let stationRegistry01=null,stationBusy01=false,revealTimer01=null;
+let stationRegistry01=null,stationBusy01=false,revealTimer01=null,stationRevealRun01=0;
 const stationUi01={view:'list',id:null,tab:'anydesk',category:null,editing:null,network:'all',search:'',draft:null,deploymentDraft:null,variablesDraft:null,revealed:null,error:''};
-function resetStationUi01(){Object.assign(stationUi01,{view:'list',id:null,tab:'anydesk',category:null,editing:null,draft:null,deploymentDraft:null,variablesDraft:null,revealed:null,error:''});}
+function clearStationReveal01(){
+ ++stationRevealRun01;
+ clearTimeout(revealTimer01);revealTimer01=null;
+ stationUi01.revealed=null;
+}
+function resetStationUi01(){clearStationReveal01();Object.assign(stationUi01,{view:'list',id:null,tab:'anydesk',category:null,editing:null,draft:null,deploymentDraft:null,variablesDraft:null,revealed:null,error:''});}
 async function loadStations01(){
  const ws=state.active.workspace_id;
  const result=await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:ws});
@@ -436,7 +449,7 @@ async function stationManager01(revision){
   if(stationUi01.view==='detail'||stationUi01.editing)resetStationUi01();
  }
  if(revision!==viewRevision||state.active?.workspace_id!==ws)return;
- stationRegistry01=registry;stationUi01.revealed=null;
+ stationRegistry01=registry;clearStationReveal01();
  drawStations01();
 }
 function stationOf01(id){return stationRegistry01?.stations.find(s=>s.id===id)||null;}
@@ -647,8 +660,8 @@ function bindStations01(){
   const action=el.dataset.sm,s=stationOf01(stationUi01.id);
   try{
    if(action==='network'){stationUi01.network=el.dataset.network;return drawStations01();}
-   if(action==='open'){Object.assign(stationUi01,{view:'detail',id:el.dataset.id,tab:'anydesk',category:null,editing:null,error:'',revealed:null});drawStations01();root.querySelector('.sm-back')?.focus({preventScroll:true});return;}
-   if(action==='list'){Object.assign(stationUi01,{view:'list',editing:null,error:'',deploymentDraft:null,revealed:null});return drawStations01();}
+   if(action==='open'){clearStationReveal01();Object.assign(stationUi01,{view:'detail',id:el.dataset.id,tab:'anydesk',category:null,editing:null,error:'',revealed:null});drawStations01();root.querySelector('.sm-back')?.focus({preventScroll:true});return;}
+   if(action==='list'){clearStationReveal01();Object.assign(stationUi01,{view:'list',editing:null,error:'',deploymentDraft:null,revealed:null});return drawStations01();}
    if(action==='new'){Object.assign(stationUi01,{editing:'new',draft:{},error:''});drawStations01();root.querySelector('[data-sm-modal]')?.classList.add('is-opening');root.querySelector('#sm-new-site')?.focus();return;}
    if(action==='variables'){Object.assign(stationUi01,{editing:'variables',error:'',variablesDraft:stationRegistry01.variables.map(c=>({key:c.key,label:c.label,fields:c.fields.map(f=>({...f}))}))});return drawStations01();}
    if(action==='cancel'){finishStationEdit01(page.querySelector('[data-sm-form]'));Object.assign(stationUi01,{editing:null,draft:null,deploymentDraft:null,variablesDraft:null,error:''});return drawStations01();}
@@ -659,10 +672,17 @@ function bindStations01(){
    if(action==='var-remove'){captureVariables01();stationUi01.variablesDraft[Number(el.dataset.cat)].fields.splice(Number(el.dataset.field),1);return drawStations01();}
    if(action==='copy')return copyText01(el.dataset.value);
    if(action==='reveal'){
-    const id=el.dataset.id;clearTimeout(revealTimer01);
-    if(stationUi01.revealed?.id===id){stationUi01.revealed=null;return drawStations01();}
-    stationUi01.revealed={id,password:await readSecret01(id)};drawStations01();
-    revealTimer01=setTimeout(()=>{if(stationUi01.revealed?.id===id){stationUi01.revealed=null;drawStations01();}},30000);
+    const id=el.dataset.id,wasShown=stationUi01.revealed?.id===id;
+    const hadReveal=Boolean(stationUi01.revealed);
+    clearStationReveal01();
+    if(hadReveal)drawStations01();
+    if(wasShown)return;
+    const run=stationRevealRun01,revision=viewRevision,scope=viewCacheKey01();
+    const password=await readSecret01(id);
+    // The response belongs only to this active station view and signed scope.
+    if(disposed||run!==stationRevealRun01||revision!==viewRevision||scope!==viewCacheKey01())return;
+    stationUi01.revealed={id,password};drawStations01();
+    revealTimer01=setTimeout(()=>{if(run===stationRevealRun01){clearStationReveal01();drawStations01();}},30000);
     return;
    }
    if(action==='copy-secret'){const id=el.dataset.id;return copyText01(stationUi01.revealed?.id===id?stationUi01.revealed.password:await readSecret01(id));}
@@ -699,7 +719,7 @@ function skeleton(){
  const main=root.querySelector('.ft-application #main-content');
  if(!main){root.innerHTML=renderBoardLoading();return;}
  markActiveNav01(state.route);
- const cached=viewCache01.get(state.active?.workspace_id+'|'+state.route);
+ const cached=viewCache01.get(viewCacheKey01());
  main.setAttribute('aria-busy','true');
  main.innerHTML='<div class="ft-inline-loading01" role="status"><span class="ft-inline-loading01-bar" aria-hidden="true"></span><span class="ft-sr-only01">Loading…</span></div>'+
   (cached?'<div class="ft-stale-view01" inert>'+cached+'</div>':'');
@@ -714,12 +734,12 @@ async function syncOwnRole28(){
  try{
   const fresh=await readFreshFuelTransMembership(ws,state.user.id);
   if(disposed||state.active?.workspace_id!==ws||!fresh||fresh.role===before)return;
-  state.active={...state.active,...fresh};
+  clearStationReveal01();viewCache01.clear();state.active={...state.active,...fresh};
   await go(allowRoute(state.route)?state.route:'dashboard',{preserveNotice:true});
   say(`Your FuelTrans role is now ${roleLabel01(fresh.role)}.`);
  }catch{/* membership errors are handled by the action that needs it */}
 }
-async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(route==='notifications'){const bell=nativeDocument.querySelector('[data-aps-monday-notifications]');if(bell&&bell.getAttribute('aria-expanded')!=='true')bell.click();location.hash='dashboard';return;}if(route==='my-claimed'){state.lists.queue.claim={scope:'mine',engineerId:''};state.lists.queue.page=0;route='tickets';}if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports')aaData01=null;const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await shiftHandover01(route,revision);}else if(route==='users'){showLoading();await roleConfiguration01(revision);}else if(['admin','memberships','sessions','audit'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();void syncOwnRole28();}}}
+async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(route==='notifications'){const bell=nativeDocument.querySelector('[data-aps-monday-notifications]');if(bell&&bell.getAttribute('aria-expanded')!=='true')bell.click();location.hash='dashboard';return;}if(route==='my-claimed'){state.lists.queue.claim={scope:'mine',engineerId:''};state.lists.queue.page=0;route='tickets';}if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports')aaData01=null;const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}if(previousRoute==='station-history'&&route!==previousRoute)clearStationReveal01();const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await shiftHandover01(route,revision);}else if(route==='users'){showLoading();await roleConfiguration01(revision);}else if(['admin','memberships','sessions','audit'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();void syncOwnRole28();}}}
 const ICONS={
  search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
  clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -2034,7 +2054,7 @@ async function loadTrustedHistory(ticket,revision,page=0){
 }
 function routeChanged(){if(state.active){let route=currentHash();if(!allowRoute(route)){location.hash='dashboard';return;}const notice=postCreateNotice;postCreateNotice=null;if(notice&&route===`ticket/${notice.ticketId}`){state.notice=notice.message;go(route,{preserveNotice:true});}else go(route);}}
 bootstrap();
-const dispose=()=>{stopPresence29(state.user?.id);disposed=true;clearInterval(handoverTick01);viewCache01.clear();resetClaimDirectory28();root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
+const dispose=()=>{stopPresence29(state.user?.id);disposed=true;clearStationReveal01();clearInterval(handoverTick01);viewCache01.clear();resetClaimDirectory28();root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
 dispose.navigate=route=>{
  if(disposed||!state.active||typeof route!=='string'||
     !(knownRoutes.has(route)||route.startsWith('ticket/'))||!allowRoute(route))return false;

@@ -16,11 +16,12 @@ try{
   read('refresh-guard').replaceAll('export ',''),
   read('station-manager01').replaceAll('export ',''),
   app.match(/function stationOf01[^\n]+/)[0],
+  app.slice(app.indexOf('function clearStationReveal01'),app.indexOf('function resetStationUi01')),
   app.slice(app.indexOf('function drawStations01'),app.indexOf('function markActiveNav01')),
   `
   const root=document.querySelector('main'),dirtyControlTracker=createDirtyControlTracker(root);
   const ws='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',state={route:'station-history',active:{workspace_id:ws}};
-  let stationRegistry01={canEdit:true,stations:[],variables:[]},stationBusy01=false,disposed=false;
+  let stationRegistry01={canEdit:true,stations:[],variables:[]},stationBusy01=false,disposed=false,revealTimer01=null,stationRevealRun01=0;
   const stationUi01={view:'list',network:'all',search:'',tab:'anydesk'},h=String;
   function layout(content){
    if(dirtyControlTracker.hasDirtyControls()||root.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea'))return;

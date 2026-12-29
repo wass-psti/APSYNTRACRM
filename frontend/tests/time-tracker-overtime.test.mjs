@@ -88,11 +88,11 @@ test('staged duration-only modal remains read-only until the signed duration con
  assert.match(employee,/id="tt-ot-duration-hours"/);
  assert.doesNotMatch(employee,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(employee,/type="submit" disabled/);
- assert.doesNotMatch(employee,/tt-ot-review-actions/);
+ assert.doesNotMatch(employee,/data-action="tt-ot-approve"/);
  const bootstrap=renderAll({
   requests:[{...rows[0],canReviewOt:true}],
   access:{bootstrapApprover:true,otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
- assert.match(bootstrap,/tt-ot-review-actions/);
+ assert.match(bootstrap,/data-action="tt-ot-approve"/);
  assert.match(bootstrap,/aria-label="Approve · [^"]+"[^>]*>.*?Approve<\/span><\/button>/);
  assert.doesNotMatch(bootstrap,/type="submit" disabled/);
  assert.equal(TT_OT_WRITES_ACCEPTED,true);
@@ -131,11 +131,11 @@ test('duration-only OT controls activate only with the signed duration contract'
   modalOpen:true,now});
  assert.doesNotMatch(user,/type="submit" disabled/);
  assert.match(user,/id="tt-ot-duration-hours"/);
- assert.doesNotMatch(user,/tt-ot-review-actions/);
+ assert.doesNotMatch(user,/data-action="tt-ot-approve"/);
  const bootstrap=renderAll({requests:[{...rows[0],canReviewOt:true}],
   access:{bootstrapApprover:true,otContractActive:true,durationOtContractActive:true},
   modalOpen:true,now});
- assert.match(bootstrap,/tt-ot-review-actions/);
+ assert.match(bootstrap,/data-action="tt-ot-approve"/);
  assert.doesNotMatch(bootstrap,/data-action="tt-ot-approve"[^>]* disabled/);
  const absent=renderAll({requests:rows,
   access:{bootstrapApprover:true,otContractActive:true,durationOtContractActive:false},
@@ -246,7 +246,7 @@ test('System Admin sees hours-only manual OT controls and review actions only fo
  assert.doesNotMatch(employee,/tt-ot-manual-open/);
  assert.match(employee,/Worker One/);
  assert.doesNotMatch(employee,/tt-ot-manual-form/);
- assert.doesNotMatch(employee,/tt-ot-review-actions/);
+ assert.doesNotMatch(employee,/data-action="tt-ot-approve"/);
 });
 test('signed manual duration OT RPC verifies employee owner and administrator submitter',async()=>{
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,

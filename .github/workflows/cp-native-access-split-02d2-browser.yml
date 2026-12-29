@@ -1,5 +1,10 @@
 name: CP-NATIVE-ACCESS-SPLIT-02D.2 User Directory Browser Acceptance
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/cp-native-access-split-02d2-user-directory.mjs"
+      - ".github/workflows/cp-native-access-split-02d2-browser.yml"
   push:
     branches: [main]
     paths:

@@ -406,12 +406,6 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
  const decider=r.reviewerName||directory.find(u=>u.id===r.decidedBy)?.display_name;
  const filer=r.filedByName||(r.isManual?(access?.manualOtManager===true?r.submittedByName:''):r.submittedByName||(!r.submittedBy||r.ownerId==='cloud:'+r.submittedBy?r.name:''));
  const decisionLabel=r.status==='Approved'?'Approved by':r.status==='Rejected'?'Rejected by':'Decision';
- const button=(action,label,primary=false)=>{
-  const tip=!otContractActive?'Signed OT contract unavailable':label;
-  return '<button type="button" class="tt-ot-icon-button tt-ot-icon-'+action.replace(/^tt-ot-/,'')+' '+(primary?'tt-ot-reference-primary':'tt-ot-reference-secondary')+
-   '" data-action="'+action+'" data-id="'+esc(r.id)+'" aria-label="'+esc(label+' · '+r.name)+'" title="'+esc(tip)+'"'+
-   (!otContractActive?' disabled':'')+'>'+(TT_OT_ACTION_ICONS[action]||'')+'<span class="tt-ot-icon-label">'+esc(label)+'</span></button>';
- };
  return '<article class="tt-ot-request tt-ot-reference-row" data-request-id="'+esc(r.id)+'" data-search-text="'+esc(r.searchText)+'"'+
   (query&&!r.searchText.includes(query)?' hidden':'')+'>'+
   '<div class="tt-ot-reference-person"><span class="tt-ot-reference-avatar" aria-hidden="true">'+memberAvatarContent(initials,r.ownerId??r.userId??r.user_id)+'</span>'+
@@ -430,19 +424,37 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
   '<div class="tt-ot-reference-attribution tt-ot-reference-reviewer"><small>'+esc(decisionLabel)+'</small><span>'+esc(r.status==='Submitted'?'Awaiting review':decider||'Name unavailable')+'</span>'+
    (r.status!=='Submitted'&&r.decidedAt?'<small class="tt-ot-decided"><time datetime="'+esc(r.decidedAt)+'">'+esc(timeTrackerOtWhen(r.decidedAt))+'</time></small>':'')+'</div>'+
   '<span class="tt-ot-pill tt-ot-'+r.status.toLowerCase()+'">'+esc(r.status==='Submitted'?'Pending':r.status)+'</span>'+
-  '<div class="tt-ot-reference-actions">'+
-  (canReview?'<div class="tt-ot-review-actions">'+button('tt-ot-approve','Approve',true)+button('tt-ot-reject','Reject')+'</div>':'')+
-  (r.canEditRequest&&otContractActive?button('tt-ot-edit-request','Edit'):'')+
-  (r.canEditDecision&&otContractActive?button('tt-ot-edit','Change decision'):'')+
-  (r.canDeleteRequest&&otContractActive?button('tt-ot-delete','Delete'):
-   r.canWithdraw&&otContractActive?button('tt-ot-withdraw','Remove'):'')+
+  '<div class="tt-ot-reference-actions">'+rowMenu(r,[
+   ...(canReview?[['tt-ot-approve','Approve'],['tt-ot-reject','Reject']]:[]),
+   ...(r.canEditRequest&&otContractActive?[['tt-ot-edit-request','Edit']]:[]),
+   ...(r.canEditDecision&&otContractActive?[['tt-ot-edit','Change decision']]:[]),
+   ...(r.canDeleteRequest&&otContractActive?[['tt-ot-delete','Delete']]:
+    r.canWithdraw&&otContractActive?[['tt-ot-withdraw','Remove']]:[])],otContractActive)+
   '</div>'+
   (expandedRequestIds.includes(r.id)?'<section class="tt-ot-detail" aria-label="Selected overtime request"><strong>Selected request</strong><p>'+esc(r.task||'Not supplied')+'</p></section>':'')+
   '</article>';
 };
+/**
+ * CP-TT-OT-ROW-MENU-01: one "More actions" button per row; Approve, Reject, Edit,
+ * Change decision and Delete/Remove open in its menu, only for users allowed to use them.
+ * Items keep their data-action/data-id, so the app's handlers are unchanged. The shared
+ * dropdown manager handles outside click, Escape, focus and placement.
+ */
+function rowMenu(r,items,otContractActive){
+ if(!items.length)return '';
+ const tip=!otContractActive?' title="Signed OT contract unavailable"':'';
+ return '<details class="tt-ot-row-menu">'+
+  '<summary class="tt-ot-row-menu-trigger" aria-label="'+esc('More actions · '+r.name)+'" title="More actions">'+TT_OT_ACTION_ICONS['tt-ot-more']+'</summary>'+
+  '<div class="tt-ot-row-menu-panel" role="menu" aria-label="'+esc('Overtime request actions · '+r.name)+'">'+
+  items.map(([action,label])=>'<button type="button" role="menuitem" class="tt-ot-row-menu-item tt-ot-row-menu-'+action.replace(/^tt-ot-/,'')+'"'+
+   ' data-action="'+action+'" data-id="'+esc(r.id)+'" aria-label="'+esc(label+' · '+r.name)+'"'+tip+(!otContractActive?' disabled':'')+'>'+
+   (TT_OT_ACTION_ICONS[action]||'')+'<span>'+esc(label)+'</span></button>').join('')+
+  '</div></details>';
+}
 const ttOtIcon=path=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
 /** Compact icon actions for the OT table: label stays available to assistive tech and tooltips. */
 const TT_OT_ACTION_ICONS=Object.freeze({
+ 'tt-ot-more':ttOtIcon('<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>'),
  'tt-ot-approve':ttOtIcon('<path d="M20 6 9 17l-5-5"/>'),
  'tt-ot-reject':ttOtIcon('<path d="M18 6 6 18M6 6l12 12"/>'),
  'tt-ot-place-request':ttOtIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
