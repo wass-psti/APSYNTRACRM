@@ -6,12 +6,14 @@ on:
   pull_request:
     paths:
       - "frontend/time-tracker-native.js"
-      - "frontend/app.js"
       - "frontend/tests/time-tracker-gps.test.mjs"
       - "sql/tests/cp-tt-gps04-disposable-acceptance.sql"
       - "supabase/migrations/20261127170000_cp_tt_log_location_01a_hr_admin_gps_read.sql"
       - "docs/CP-TT-LOG-LOCATION-01A.md"
       - ".github/workflows/cp-tt-log-location-01a.yml"
+      - "sql/tests/cp-board-collab01-disposable-setup.sql"
+      - "sql/tests/cp-tt-gps01-disposable-setup.sql"
+      - "sql/cp-tt-gps04-fix-privileged-snapshot-cte.sql"
   push:
     branches: [main]
     paths:

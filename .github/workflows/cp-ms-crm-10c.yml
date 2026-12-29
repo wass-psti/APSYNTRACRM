@@ -2,7 +2,6 @@ name: CP-MS-CRM-10C live pricing projection
 on:
   pull_request:
     paths:
-      - 'frontend/app.js'
       - 'frontend/apps/MaterialSourcing/pricing-projection.js'
       - 'frontend/tests/material-sourcing-board-pricing.test.mjs'
       - 'sql/mrh-atomic-material-edit-CANDIDATE-NOT-APPLIED.sql'
@@ -22,6 +21,7 @@ on:
       - 'scripts/verify-migration-source-manifest.mjs'
       - 'docs/CP-MS-CRM-10C-LIVE-PRICING-PROJECTION.md'
       - '.github/workflows/cp-ms-crm-10c.yml'
+      - 'supabase/migrations/20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql'
   push:
     branches: [main]
     paths:

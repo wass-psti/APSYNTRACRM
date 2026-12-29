@@ -3,9 +3,7 @@ on:
   pull_request:
     paths:
       - "frontend/talkbox-*"
-      - "frontend/app.js"
       - "frontend/data.js"
-      - "frontend/apsyntra-styles.bundle.css"
       - "frontend/tests/talkbox-native-*.test.mjs"
       - "frontend/tests/board-cache-channel.test.mjs"
       - ".github/workflows/cp-tb-independent-native-01.yml"
@@ -38,6 +36,8 @@ jobs:
       - name: Exact CSS delivery contract
         run: node scripts/build-priority5-styles.mjs --check
       - name: All frontend regression tests
+        # Pull requests run this exact full test inventory in Shared Frontend Validation.
+        if: github.event_name != 'pull_request'
         run: npm test
       - name: Production Vite build
         run: npm run build

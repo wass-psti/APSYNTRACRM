@@ -7,7 +7,6 @@ on:
       - 'supabase/tests/cp-tt-allowlisted-foreground-gps-acceptance.sql'
       - 'supabase/tests/cp-tt-allowlisted-foreground-gps-assertions.sql'
       - 'scripts/test-cp-tt-allowlisted-foreground-gps.mjs'
-      - 'frontend/app.js'
       - 'frontend/time-tracker-ui.js'
       - 'frontend/apps/TimeTracker/time-tracker-auto-clockout.js'
       - 'frontend/apps/TimeTracker/time-tracker-auto-clockout-execution.js'
@@ -34,7 +33,7 @@ permissions:
 
 concurrency:
   group: cp-tt-allowlisted-foreground-gps-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   disposable-postgres17:

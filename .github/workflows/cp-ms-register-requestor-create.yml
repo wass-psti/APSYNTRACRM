@@ -2,7 +2,6 @@ name: Material register Requestor create-only contract
 on:
   pull_request:
     paths:
-      - 'frontend/app.js'
       - 'frontend/material-sourcing-*.js'
       - 'frontend/apps/MaterialSourcing/**'
       - 'frontend/tests/material-sourcing-*.test.mjs'
@@ -10,6 +9,8 @@ on:
       - 'supabase/migration-candidates/material-register-requestor-create.sql'
       - 'supabase/migrations/*_cp_ms_register_requestor_create.sql'
       - '.github/workflows/cp-ms-register-requestor-create.yml'
+  schedule:
+    - cron: '37 2 * * 0'
   workflow_dispatch:
 permissions:
   contents: read
