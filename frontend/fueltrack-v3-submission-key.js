@@ -115,3 +115,10 @@ export function replaceFuelTrackSubmissionKey({
  }
  return {fingerprint,key,scope};
 }
+
+/** Only completed and rejected requests are terminal for repeat submission.
+ * Approved and refueling_done requests must retain their original idempotency key.
+ */
+export function isFuelTrackTerminalRequestState(state){
+ return state==='completed'||state==='rejected';
+}
