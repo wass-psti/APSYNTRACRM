@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - 'sql/candidates/cp-tt-log-timeout-01a.sql'
-      - 'supabase/migrations/20261229150000_cp_crm_db_cpu_m2_ot_snapshot_performance.sql'
+      - 'supabase/migrations/20261229071354_cp_crm_db_cpu_m2_ot_snapshot_performance.sql'
       - 'sql/tests/cp-tt-log-timeout-01a-*.sql'
       - 'frontend/time-tracker-ui.js'
       - 'frontend/tests/time-tracker-log-timeout.test.mjs'

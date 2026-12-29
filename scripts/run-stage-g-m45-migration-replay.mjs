@@ -359,7 +359,7 @@ function validateSource() {
       '20261229020242', // Exact applied spreadsheet Board import; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
       '20261229035143', // Exact applied Board department invite; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
       '20261229064114', // CP-CRM-DB-CPU-RECOVERY-01A M1 applied after the frozen 2026-12-05 baseline; exclude from historical replay.
-      '20261229150000', // CP-CRM-DB-CPU-RECOVERY-01A M2 TimeTracker candidate; outside frozen historical replay.
+      '20261229071354', // CP-CRM-DB-CPU-RECOVERY-01A M2 TimeTracker candidate; outside frozen historical replay.
       '20261229110000', // Admins and System Admins own every board by default; outside the frozen 2026-12-05 ledger.
       '20261229131000', // Workspace invitation Admin/System Admin authority candidate; outside the frozen 2026-12-05 ledger.
     ].sort();
