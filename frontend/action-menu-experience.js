@@ -222,7 +222,7 @@ function attachFloatingPosition(trigger,menu,alive){
  return ()=>{disposed=true;cleanup?.();cleanup=null;};
 }
 /** Enhance the existing column header context menu, preserving its action dispatch. */
-export function enhanceActionContextMenu(trigger,menu,{close=()=>{}}={}){
+export function enhanceActionContextMenu(trigger,menu,{close=()=>{},maxHeight=370}={}){
  if(!trigger?.isConnected||!menu?.isConnected)return ()=>{};
  const doc=menu.ownerDocument,abort=new AbortController();
  const releaseTrigger=registerDropdownTrigger(trigger);
@@ -246,7 +246,7 @@ export function enhanceActionContextMenu(trigger,menu,{close=()=>{}}={}){
    queueMicrotask(()=>{if(menu.isConnected)close();});
  },{signal:abort.signal});
  const stopForeground=showForegroundPopover(menu,trigger,{
-  kind:'action',onPlaced:keyboard.onPlaced,onDismiss:()=>close(),
+  kind:'action',maxHeight,onPlaced:keyboard.onPlaced,onDismiss:()=>close(),
   onPlacementFailure:()=>close()
  });
  // Column menus are attached directly to the board shell, so their local
