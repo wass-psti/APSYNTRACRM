@@ -25,6 +25,7 @@ $$;
 SQL
 run < supabase/migrations/20261124110118_cp_oi_native_05a_operational_lifecycle.sql
 run < supabase/migrations/20261124121228_cp_oi_native_07_confirmation_audit.sql
+run < supabase/migrations/20261125004655_cp_oi_native_08_documents.sql
 run < sql/candidates/cp-oi-ui-01b1-historical-details.sql
 run < sql/tests/cp-oi-ui-01b1-historical-details.sql
 header="SET ROLE authenticated; SELECT set_config('request.jwt.claims','{\"sub\":\"10000000-0000-4000-8000-000000000001\"}',false);"
@@ -87,4 +88,6 @@ SQL
   REST_PORT=$(docker port "$REST" 3000/tcp | tail -1 | sed 's/.*://')
   OI_FIXTURE_JWT_SECRET="$JWT_SECRET" OI_OVERVIEW_FIXTURE="$DB" \
     node scripts/order-intake-overview-performance.mjs "$REST_PORT"
+  OI_FIXTURE_JWT_SECRET="$JWT_SECRET" OI_OVERVIEW_FIXTURE="$DB" \
+    node scripts/order-intake-document-signed.mjs "$REST_PORT"
 fi

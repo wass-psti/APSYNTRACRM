@@ -1,4 +1,5 @@
 import {readOrderIntakeDocumentTrace} from './order-intake-document-trace.js';
+import {saveOrderIntakePdf,readOrderIntakePdf} from './order-intake-document-files.js';
 import {validatePoExpenseSummary} from './frt-po-expenses.js';
 import {OrderIntakeRegistryClient} from './order-intake-registry-client.js';
 
@@ -43,7 +44,7 @@ export class OrderIntakeOperationalClient extends OrderIntakeRegistryClient {
   if(result.id!==row.id||result.record_kind!=='legacy')throw Error('Unexpected lifecycle receipt');
   return result;
  }
- documentTrace(row){return readOrderIntakeDocumentTrace(this,row);}
+ documentTrace(row,options){return readOrderIntakeDocumentTrace(this,row,options);}
  async operationalActivity(row){
   const params=new URLSearchParams({workspace_id:'eq.'+this.workspaceId,order_id:'eq.'+row.id,record_kind:'eq.'+row.record_kind,
    select:'id,workspace_id,order_id,type,message,created_at,delivery_state',order:'created_at.desc,id.desc',limit:'51'});
@@ -74,14 +75,22 @@ export class OrderIntakeOperationalClient extends OrderIntakeRegistryClient {
   if(!Array.isArray(rows)||rows.length>51||rows.some(row=>row.workspace_id!==this.workspaceId||row.recipient_id!==this.auth.userId))throw Error('Invalid notification inbox response');
   return {rows:rows.slice(0,50),hasMore:rows.length>50};
  }
- async recordConfirmation(doc,id,sha256){
-  const metadata={entityId:doc.entity.id,poNumber:doc.poNumber,currency:doc.currency,total:doc.total,
+ confirmationMetadata(doc){
+  return {entityId:doc.entity.id,poNumber:doc.poNumber,currency:doc.currency,total:doc.total,
    vatRate:doc.vatRate,vatExclusiveAmount:doc.vatExclusiveAmount,vatAmount:doc.vatAmount,
    quotation:doc.quotation,signatory:doc.signatory,itemCount:doc.items.length,
    ...(doc.vatClassification?{vatClassification:doc.vatClassification}:{}),
    ...(doc.currencyCorrectionVerified?{recordedCurrency:doc.recordedCurrency,currencyCorrectionVerified:true}:{}),
    ...(doc.signatoryTitle?{signatoryTitle:doc.signatoryTitle}:{}),
    itemDeliveryDates:doc.items.map(item=>item.deliveryDate||doc.deliveryDate)};
+ }
+ saveConfirmationDocument(doc,prepared){
+  return saveOrderIntakePdf(this,{id:doc.orderId,workspace_id:doc.workspaceId,record_kind:doc.recordKind,revision:doc.revision},prepared,'generated_confirmation',this.confirmationMetadata(doc));
+ }
+ saveClientPo(row,prepared){return saveOrderIntakePdf(this,row,prepared,'client_po');}
+ readDocument(row,entry){return readOrderIntakePdf(this,row,entry);}
+ async recordConfirmation(doc,id,sha256){
+  const metadata=this.confirmationMetadata(doc);
   const receipt=await this.request(()=>this.api.rpc('order_intake_record_confirmation',{
    p_id:id,p_order_id:doc.orderId,p_kind:doc.recordKind,p_revision:doc.revision,p_sha256:sha256,p_metadata:metadata}));
   if(receipt?.id!==id||receipt.sha256!==sha256||!receipt.generatedAt)throw Error('PDF audit receipt could not be confirmed.');
