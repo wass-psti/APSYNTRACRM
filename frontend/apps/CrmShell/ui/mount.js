@@ -15,3 +15,9 @@ import { Appearance } from "./Appearance";
 export function mountAppearance(container, props = {}) {
   return mountReactHost(container, Appearance, props);
 }
+
+import "./profile-settings.css";
+import { ProfileSettingsModal } from "./ProfileSettingsModal";
+export function mountProfileSettingsModal(container, props = {}) {
+  return mountReactHost(container, ProfileSettingsModal, props);
+}

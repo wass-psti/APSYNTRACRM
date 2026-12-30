@@ -33,7 +33,7 @@ const server=createServer((req,res)=>{
  if(path.startsWith('/fixture/media/')&&bytes)return res.writeHead(200,{'content-type':'image/webp','cache-control':'no-store'}).end(bytes);
  res.writeHead(404).end();
 });
-async function user(label,member){
+async function user(label,member,includeLogin=false){
  const email='avatar-'+label+'-'+randomUUID()+'@example.invalid',password=randomBytes(24).toString('base64url');
  const response=await fetch(api+'/auth/v1/admin/users',{method:'POST',headers:{apikey:service,authorization:'Bearer '+service,'content-type':'application/json'},body:JSON.stringify({email,password,email_confirm:true})});
  assert.equal(response.ok,true,'Disposable Auth user setup failed');const {id}=await response.json();assert.ok(id);
@@ -43,7 +43,32 @@ async function user(label,member){
  const login=await fetch(api+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:anon,'content-type':'application/json'},body:JSON.stringify({email,password})});
  assert.equal(login.status,200,'Genuine password sign-in failed');const session=await login.json();assert.equal(session.user.id,id);
  const identity=await fetch(api+'/auth/v1/user',{headers:{apikey:anon,authorization:'Bearer '+session.access_token}});assert.equal(identity.status,200);assert.equal((await identity.json()).id,id);
- return {id,token:session.access_token,refresh:session.refresh_token};
+ return {id,token:session.access_token,refresh:session.refresh_token,...(includeLogin?{email,password}:{})};
+}
+async function genuineProfile(){
+ // Same disposable Auth project and signed ownership RPC as the settings modal.
+ const owner=await user('profile-owner',true,true),other=await user('profile-other',true);
+ const snapshot=async()=> (await db.query('select id,display_name,platform_role,status from public.profiles where id=any($1::uuid[]) order by id',[[owner.id,other.id]])).rows;
+ const before=await snapshot();
+ const expectedName='QA rénamed user';
+ const headers={apikey:anon,authorization:'Bearer '+owner.token,'content-type':'application/json'};
+ const rename=await fetch(api+'/rest/v1/rpc/update_own_profile',{method:'POST',headers,body:JSON.stringify({p_display_name:expectedName})});
+ assert.equal(rename.ok,true,'Signed own-profile rename failed');
+ const rows=await rename.json();
+ assert.equal(rows.length,1);assert.equal(rows[0].id,owner.id);assert.equal(rows[0].display_name,expectedName);
+ const after=await snapshot();
+ assert.deepEqual(after,before.map(row=>row.id===owner.id?{...row,display_name:expectedName}:row));
+ const anonymous=await fetch(api+'/rest/v1/rpc/update_own_profile',{method:'POST',headers:{apikey:anon,authorization:'Bearer '+anon,'content-type':'application/json'},body:JSON.stringify({p_display_name:'Not authorized'})});
+ assert.equal(anonymous.ok,false,'Anonymous profile write was allowed');assert.deepEqual(await snapshot(),after);
+ const nextPassword=randomBytes(24).toString('base64url')+'A1';
+ const passwordChange=await fetch(api+'/auth/v1/user',{method:'PUT',headers,body:JSON.stringify({password:nextPassword})});
+ assert.equal(passwordChange.ok,true,'Signed password change failed');
+ const login=(password)=>fetch(api+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:anon,'content-type':'application/json'},body:JSON.stringify({email:owner.email,password})});
+ const oldLogin=await login(owner.password);assert.equal(oldLogin.ok,false,'Old password remained valid');
+ const newLogin=await login(nextPassword);assert.equal(newLogin.ok,true,'New password could not authenticate');
+ assert.equal((await newLogin.json()).user.id,owner.id);
+ assert.deepEqual(await snapshot(),after,'Password change altered profile roles or another account');
+ console.log('PROFILE_SIGNED_CONTRACT_PASS genuine own-profile rename, anonymous denial, unchanged peer/roles and authenticated password replacement');
 }
 async function genuine(){
  const owner=await user('owner',true),viewer=await user('viewer',true),outsider=await user('outsider',false);
@@ -145,7 +170,7 @@ async function measure(mode,width){
 try{
  await db.connect();assert.equal((await db.query("select exists(select 1 from storage.buckets where id='account-avatars' and public=false) as present")).rows[0].present,true);
  await new Promise(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+server.address().port;
- browser=await chromium.launch({headless:true});await genuine();
+ browser=await chromium.launch({headless:true});await genuine();await genuineProfile();
  for(const width of [1440,390]){
   const rows=[];for(let pair=0;pair<3;pair++)for(const mode of pair%2?['candidate','baseline']:['baseline','candidate'])rows.push(await measure(mode,width));
   const base=rows.filter(x=>x.mode==='baseline'),candidate=rows.filter(x=>x.mode==='candidate');
