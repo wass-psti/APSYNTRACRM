@@ -12,6 +12,7 @@ on:
       - 'scripts/cp-crm-profile-settings-01b-signed-acceptance.mjs'
       - 'scripts/cp-crm-profile-settings-01d-signed-acceptance.mjs'
       - 'sql/candidates/cp-crm-profile-settings-01d.sql'
+      - 'supabase/migrations/20261230092231_cp_crm_profile_settings_01d.sql'
       - 'frontend/apps/CrmShell/ui/ProfileNotificationPreferences.tsx'
       - 'frontend/apps/CrmShell/ui/profile-notification-*'
       - 'scripts/cp-crm-profile-settings-01a-browser.mjs'

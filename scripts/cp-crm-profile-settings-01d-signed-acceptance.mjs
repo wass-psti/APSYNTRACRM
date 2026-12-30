@@ -56,7 +56,14 @@ export async function verifyBoardMentionPreferences({db,rpc,user,workspaceId,own
   return actual;
  }));
  const signatures=await fingerprint();
- await db.query(await readFile('sql/candidates/cp-crm-profile-settings-01d.sql','utf8'));
+ // Verify installed migration source matches the signed-tested candidate. The
+ // frozen replay excludes this version; apply it exactly once to the disposable stack.
+ const registered=await readFile('supabase/migrations/20261230092231_cp_crm_profile_settings_01d.sql');
+ const tested=await readFile('sql/candidates/cp-crm-profile-settings-01d.sql');
+ assert.deepEqual(registered,tested,'Registered Board mention migration differs from signed-tested SQL');
+ assert.equal(createHash('sha256').update(registered).digest('hex'),'a0e30b77bf42688632c5062f9f7acaf8d3674acb1ba7f0be67bfe05ab98dae9d');
+ assert.equal((await db.query("select to_regclass('private.apsyntra_board_mention_preferences') is null and to_regclass('private.apsyntra_board_mention_mutes') is null as missing")).rows[0].missing,true,'Board mention migration already replayed');
+ await db.query(registered.toString('utf8'));
  await db.query("notify pgrst, 'reload schema'");
  const read=(who,b=null,after=null)=>rpc(who.token,'apsyntra_own_board_mention_preferences_v1',{p_workspace_id:workspaceId,p_board_id:b,p_after_board_id:after});
  const write=(who,r,e,b=null)=>rpc(who.token,'apsyntra_own_board_mention_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:r,p_enabled:e,p_board_id:b});
