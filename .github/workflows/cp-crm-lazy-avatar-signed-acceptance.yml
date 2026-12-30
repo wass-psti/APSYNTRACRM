@@ -8,6 +8,7 @@ on:
       - 'frontend/apps/CrmShell/ui/PersonalProfileDetails.tsx'
       - 'frontend/apps/CrmShell/ui/personal-profile-*'
       - 'sql/candidates/cp-crm-profile-settings-01b.sql'
+      - 'supabase/migrations/20261230060916_cp_crm_profile_settings_01b.sql'
       - 'scripts/cp-crm-profile-settings-01b-signed-acceptance.mjs'
       - 'scripts/cp-crm-profile-settings-01a-browser.mjs'
       - 'frontend/tests/profile-avatar*.test.mjs'

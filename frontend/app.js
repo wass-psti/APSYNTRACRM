@@ -99,7 +99,7 @@ import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTr
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
 import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01';
 import {setWorkspaceDirectory} from './organization/workspace-directory.js';
-import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01';
+import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a-cp-ws-mgmt-01-cp-ws-delete-01';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
@@ -11091,7 +11091,8 @@ async function joinBoardFromLink(boardId,token){
 }
 // Manage workspace page (#/workspace). Read-only: apsyntra_workspace_people_v1
 // lists every active employee; invitations and owners come with the workspace backend.
-const workspacePage={tab:'content',query:'',type:'all',searchOpen:false,teamsQuery:'',teamsSaving:null,teamsStatus:''};
+const workspacePage={tab:'content',query:'',type:'all',searchOpen:false,teamsQuery:'',teamsSaving:null,teamsStatus:'',
+ deptEditing:null,deptConfirm:null,deptBusy:false,deptStatus:''};
 let workspacePeople={workspaceId:null,data:null,error:'',loading:false,serial:0};
 function workspacePersonAvatar(person){
  const initials=memberInitials(person.name);
@@ -11134,7 +11135,11 @@ function workspacePageModel(){
   tab:workspacePage.tab,query:workspacePage.query,type:workspacePage.type,searchOpen:workspacePage.searchOpen,
   renderAvatar:workspacePersonAvatar,iconFor:workspaceAssetIcon,
   departments:current.data?.departments||[],canManageTeams:current.data?.canManageTeams===true,
-  teamsQuery:workspacePage.teamsQuery,teamsSaving:workspacePage.teamsSaving,teamsStatus:workspacePage.teamsStatus
+  teamsQuery:workspacePage.teamsQuery,teamsSaving:workspacePage.teamsSaving,teamsStatus:workspacePage.teamsStatus,
+  catalog:current.data?.catalog||[],canManageRoles:current.data?.canManageRoles===true,
+  actorId:auth.userId||'',actorRole:current.data?.actorRole||'member',
+  departmentState:{editing:workspacePage.deptEditing,confirmDelete:workspacePage.deptConfirm,
+   busy:workspacePage.deptBusy,status:workspacePage.deptStatus}
  };
 }
 function manageWorkspacePage(){
@@ -11214,6 +11219,18 @@ root.addEventListener('click',event=>{
  if(tab&&WORKSPACE_TABS.includes(tab.dataset.apsWsTab)){
   workspacePage.tab=tab.dataset.apsWsTab;repaintWorkspacePage({focus:'[data-aps-ws-tab="'+workspacePage.tab+'"]'});return;
  }
+ const deptAction=event.target.closest('[data-aps-ws-dept-action]');
+ if(deptAction&&!deptAction.disabled&&!workspacePage.deptBusy){
+  const action=deptAction.dataset.apsWsDeptAction;
+  if(action==='cancel'){workspacePage.deptEditing=null;workspacePage.deptConfirm=null;repaintWorkspacePage();return;}
+  if(action==='rename'){workspacePage.deptEditing=deptAction.dataset.id;workspacePage.deptConfirm=null;
+   repaintWorkspacePage({focus:'#aps-ws-dept-name-'+deptAction.dataset.id});return;}
+  if(action==='delete'){workspacePage.deptConfirm=deptAction.dataset.id;workspacePage.deptEditing=null;
+   repaintWorkspacePage({focus:'[data-aps-ws-dept-action="confirm-delete"]'});return;}
+  if(action==='confirm-delete'){
+   void mutateWorkspaceDepartment('delete',{departmentId:deptAction.dataset.id,expectedCount:Number(deptAction.dataset.count)});return;
+  }
+ }
  const invite=event.target.closest('[data-aps-ws-invite-open]');
  if(invite){openWorkspaceInvite(invite);return;}
  const menu=event.target.closest('[data-aps-ws-menu]');
@@ -11238,6 +11255,71 @@ root.addEventListener('input',event=>{
  if(!event.target.matches?.('.aps-ws-page [data-aps-ws-teams-search]'))return;
  workspacePage.teamsQuery=event.target.value;repaintWorkspacePage({focus:'teams-search'});
 });
+// Teams departments (CP-WS-TEAMS-DIRECTORY-02): add, rename and delete with the
+// catalog revision; the server cascades renames to assignments and OT authority.
+async function mutateWorkspaceDepartment(action,{departmentId=null,name=null,expectedCount=null}={}){
+ const workspace=state.context?.workspace_id;
+ const data=workspacePeople.data;
+ if(!workspace||!data||data.canManageTeams!==true||workspacePage.deptBusy)return;
+ if(!Number.isSafeInteger(data.catalogRevision)){workspacePage.deptStatus='Departments need the Teams directory migration (20261230110000).';repaintWorkspacePage();return;}
+ const label=action==='add'?'Adding department…':action==='rename'?'Renaming department…':'Deleting department…';
+ workspacePage.deptBusy=true;workspacePage.deptStatus=label;repaintWorkspacePage();
+ try{
+  const result=await db.rpc('apsyntra_workspace_department_mutate_v1',{p_workspace_id:workspace,p_action:action,
+   p_department_id:departmentId,p_name:name,p_expected_revision:data.catalogRevision,p_expected_count:expectedCount});
+  if(result?.contract!=='apsyntra-workspace-department-mutate-v1'||result.workspaceId!==workspace||result.action!==action)
+   throw new Error('The change could not be verified.');
+  workspacePage.deptEditing=null;workspacePage.deptConfirm=null;
+  workspacePage.deptStatus=action==='add'?'Department added.':action==='rename'?
+   'Department renamed'+(result.affectedEmployees?' for '+result.affectedEmployees+' people':'')+'.':
+   'Department deleted'+(result.affectedEmployees?'; '+result.affectedEmployees+' people now have no department':'')+'.';
+ }catch(err){
+  const message=String(err?.message||'');
+  workspacePage.deptStatus=/does not exist|Could not find|PGRST202/i.test(message)?'Departments need the Teams directory migration (20261230110000).':
+   message||'The department change was not saved. Try again.';
+ }finally{
+  workspacePage.deptBusy=false;
+  if(state.context?.workspace_id===workspace)await loadWorkspacePeople({force:true});
+  repaintWorkspacePage();
+ }
+}
+root.addEventListener('submit',event=>{
+ const add=event.target.closest?.('.aps-ws-page [data-aps-ws-dept-add]');
+ const rename=event.target.closest?.('.aps-ws-page [data-aps-ws-dept-rename]');
+ if(!add&&!rename)return;
+ event.preventDefault();
+ const form=add||rename;
+ const name=String(form.elements.name?.value||'').trim().replace(/\s+/g,' ');
+ if(name.length<2||name.length>60){workspacePage.deptStatus='Department names are 2 to 60 characters.';repaintWorkspacePage();return;}
+ void mutateWorkspaceDepartment(add?'add':'rename',{departmentId:rename?.dataset.apsWsDeptRename||null,name});
+});
+// Workspace roles save as soon as one is chosen (Monday). The server re-checks who
+// may change roles, protects System Admins and owners, and audits every change.
+root.addEventListener('change',event=>{
+ const select=event.target.closest?.('.aps-ws-page [data-aps-ws-role]');
+ if(select)void saveWorkspaceRole(select);
+});
+async function saveWorkspaceRole(select){
+ const workspace=state.context?.workspace_id,userId=select.dataset.apsWsRole;
+ const person=workspacePeople.data?.people.find(p=>p.id===userId);
+ const role=select.value;
+ if(!workspace||!person||workspacePage.teamsSaving||workspacePeople.data?.canManageRoles!==true||role===person.workspaceRole)return;
+ workspacePage.teamsSaving='role:'+userId;workspacePage.teamsStatus='Changing '+person.name+'’s role…';repaintWorkspacePage();
+ try{
+  const result=await db.rpc('apsyntra_workspace_role_set_v1',{p_workspace_id:workspace,p_user_id:userId,p_role:role});
+  if(result?.contract!=='apsyntra-workspace-role-set-v1'||result.userId!==userId||result.workspaceId!==workspace)
+   throw new Error('The change could not be verified.');
+  workspacePage.teamsStatus=person.name+' is now '+({owner:'an Owner',admin:'an Admin',member:'a Member',viewer:'a Viewer'})[result.role]+'.';
+ }catch(err){
+  workspacePage.teamsStatus=/does not exist|Could not find|PGRST202/i.test(String(err?.message||''))?
+   'Workspace roles need the Teams directory migration (20261230110000).':
+   'Could not change '+person.name+'’s role. '+(err?.message||'Please try again.');
+ }finally{
+  workspacePage.teamsSaving=null;
+  if(state.context?.workspace_id===workspace)await loadWorkspacePeople({force:true});
+  repaintWorkspacePage();
+ }
+}
 // Teams (CP-WS-TEAMS-DIRECTORY-01): an administrator sets an employee's department and
 // job title. The server re-checks the role, the catalog and the target, and audits it.
 root.addEventListener('submit',async event=>{
@@ -11311,6 +11393,15 @@ async function onRoute(){
  const routePath=hash.split('?')[0];
  const routeQuery=new URLSearchParams(hash.split('?')[1]||'').get('q')||'';
  const parts=routePath.replace(/^#\/?/,'').split('/');
+ // CP-WS-TEAMS-DIRECTORY-02: the separate org Teams page is merged into
+ // Manage workspace -> Teams; old links and bookmarks land there.
+ if(parts[0]==='user-role-management'){
+  const teamsRoute='#/workspace/teams';
+  history.replaceState(null,'',location.pathname+location.search+teamsRoute);
+  approvedRouteHash=teamsRoute;
+  await onRoute();
+  return;
+ }
  // Old bookmarks must never reach an app loader or its backing board.
  const retiredApp=retiredApplicationForRoute(parts);
  if(retiredApp){
@@ -11851,7 +11942,7 @@ async function onRoute(){
   return;
  }
  pendingGlobalSearchItem=null;
- routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':parts[0]==='workspace'?'workspace':'overview';if(state.view!=='workspace')state.workspaceDeletedNotice=null;
+ routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':parts[0]==='workspace'?'workspace':'overview';if(state.view!=='workspace')state.workspaceDeletedNotice=null;if(parts[0]==='workspace'&&WORKSPACE_TABS.includes(parts[1]))workspacePage.tab=parts[1];
  if(['native-application-access','foundation','acceptance'].includes(state.view)){
    // Independent signed server checks; bootstrap is an identity label only.
    const roleAdmin=state.view==='user-role-management';
@@ -17013,7 +17104,7 @@ async function action(name,button){
    exploreTeams:()=>{
     if(modal!==view||!view.mb101Authorized())return;
     teamsReturnRoute={hash:location.hash,userId,workspaceId};
-    hideModal();location.hash='#/user-role-management';
+    hideModal();location.hash='#/workspace/teams';
    },
    close:()=>{if(modal===view){hideModal();root.querySelector('.mb-title-trigger')?.focus();}}
   });

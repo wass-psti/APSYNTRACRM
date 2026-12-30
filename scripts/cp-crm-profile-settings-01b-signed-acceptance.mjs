@@ -100,7 +100,15 @@ try{
   to_regprocedure('public.apsyntra_workspace_employee_set_v1(uuid,uuid,text,text)') is not null as write`)).rows[0];
  assert.ok(directory.titles&&directory.read&&directory.write,'Canonical directory replay incomplete');
  console.log('PROFILE_DETAILS_DIRECTORY_REPLAY_PASS exact two registered source migrations applied only to disposable stack');
- await db.query(await readFile('sql/candidates/cp-crm-profile-settings-01b.sql','utf8'));
+ // The exact signed-tested SQL is now registered in the production ledger.
+ // This disposable replay still excludes it; validate byte identity with the
+ // accepted candidate and apply the registered migration exactly once.
+ const registered=await readFile('supabase/migrations/20261230060916_cp_crm_profile_settings_01b.sql');
+ const tested=await readFile('sql/candidates/cp-crm-profile-settings-01b.sql');
+ assert.deepEqual(registered,tested,'Registered personal profile migration differs from signed-tested SQL');
+ assert.equal(createHash('sha256').update(registered).digest('hex'),'e83fc29a4867e1d1f2f0899b4105840584b60ed92362dbcfc748ccd74eaf2591');
+ assert.equal((await db.query("select to_regclass('private.apsyntra_personal_profile_details') is null as missing")).rows[0].missing,true,'Personal profile migration already replayed');
+ await db.query(registered.toString('utf8'));
  await db.query("notify pgrst, 'reload schema'");
  const owner=await user('owner',true),peer=await user('peer',true),outsider=await user('outsider',false);
  const team=randomUUID();
