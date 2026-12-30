@@ -371,6 +371,8 @@ function validateSource() {
       '20261229200000', // CP-WS-MGMT-01 workspace management candidate; outside the frozen 2026-12-05 ledger.
       '20261230025631', // Exact applied TradeLink optional client TIN; dedicated PostgreSQL acceptance outside frozen historical replay.
       '20261230025640', // Exact applied Order Intake PO discussion; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
+      '20261230110000', // CP-WS-TEAMS-DIRECTORY-02 employee directory candidate; outside the frozen 2026-12-05 ledger.
+      '20261230120000', // CP-TT-TEAMS-SOURCE-04 TimeTracker Teams directory candidate; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
