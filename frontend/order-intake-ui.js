@@ -200,7 +200,9 @@ function detail(record,route){
   (Number.isSafeInteger(row.revision)?'<section class="oi-drawer-section"><header><h3>'+oiIcon('bell')+'Notifications</h3></header><button type="button" id="oi-drawer-recipient" class="secondary" data-oi-action="recipient" data-oi-id="'+esc(row.id)+'">'+oiIcon('users')+'Notification recipient</button></section>':'')+
   (record.supplementalPending?
    '<section class="oi-drawer-section"><p role="status">Loading linked expenses, documents, and activity…</p></section>':
-   renderOrderIntakeDocumentTrace(row,record.documents)+renderOrderActivity(record.activity))+'</aside>';
+   renderOrderIntakeDocumentTrace(row,record.documents))+
+  '<section class="oi-drawer-section oi-discussion"><h3>'+oiIcon('message-circle')+'Discussion &amp; activity</h3><div data-oi-discussion-host><p role="status">Preparing discussion…</p></div>'+
+  (record.supplementalPending?'<p role="status">Loading recorded activity…</p>':renderOrderActivity(record.activity))+'</section></aside>';
 }
 export function renderOrderIntakeSavedRecord(route,record){
  return '<section class="oi-app" aria-label="Order Intake">'+detail(record,route)+'</section>';

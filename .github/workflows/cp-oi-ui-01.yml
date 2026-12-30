@@ -10,6 +10,8 @@ on:
       - 'sql/candidates/cp-oi-ui-01b1-historical-details.sql'
       - 'sql/tests/cp-oi-ui-01b1-historical-details.sql'
       - 'scripts/cp-oi-ui-01b1-disposable.sh'
+      - 'scripts/cp-oi-discussion-signed.mjs'
+      - 'supabase/migrations/20261230021500_cp_oi_discussion_01.sql'
       - 'frontend/order-intake-application.css'
       - 'frontend/apsyntra-styles.bundle.css'
       - 'frontend/tests/order-intake-*.test.mjs'
@@ -70,7 +72,9 @@ jobs:
         with:
           node-version: '22'
       - name: Install dependencies for signed browser comparisons
-        run: npm ci --no-audit --no-fund
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:order-intake-react
       - name: Rehearse historical corrections and measure the signed overview
         env:
           OI_VERIFY_OVERVIEW: '1'

@@ -52,6 +52,14 @@ SQL
 echo 'CP_OI_UI_01B1_DISPOSABLE_PASS: 909 source payloads preserved, currency precision, revision conflict, workspace isolation, audit, native preservation, concurrent edit/status'
 
 if [[ "${OI_VERIFY_OVERVIEW:-0}" == 1 ]]; then
+  run < supabase/migrations/20261230021500_cp_oi_discussion_01.sql
+  run <<'SQL'
+INSERT INTO public.fixture_access VALUES ('10000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001',true);
+INSERT INTO public.workspace_members VALUES ('00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004',true);
+INSERT INTO public.profiles(id,display_name,status) VALUES
+ ('10000000-0000-4000-8000-000000000001','Discussion Owner','active'),
+ ('10000000-0000-4000-8000-000000000004','Discussion Peer','active');
+SQL
   docker network create "$NET" >/dev/null
   docker network connect "$NET" "$DB"
   run <<SQL
@@ -87,4 +95,6 @@ SQL
   REST_PORT=$(docker port "$REST" 3000/tcp | tail -1 | sed 's/.*://')
   OI_FIXTURE_JWT_SECRET="$JWT_SECRET" OI_OVERVIEW_FIXTURE="$DB" \
     node scripts/order-intake-overview-performance.mjs "$REST_PORT"
+  OI_FIXTURE_JWT_SECRET="$JWT_SECRET" OI_OVERVIEW_FIXTURE="$DB" \
+    node scripts/cp-oi-discussion-signed.mjs "$REST_PORT"
 fi

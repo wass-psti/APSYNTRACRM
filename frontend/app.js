@@ -66,6 +66,7 @@ import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js?v=cp-oi-overview-read-01';
 import {canReadOrderIntakeOverview,readOrderIntakeOverview} from './order-intake-overview-read.js';
 import {renderOrderIntake,renderOrderIntakeSavedRecord} from './order-intake-ui.js?v=cp-oi-saved-record-01';
+import {createOrderIntakeDiscussionController} from './order-intake-discussion.js';
 import {canPageOrderIntake,createOrderIntakeListState,readAllMatchingOrderIntakeRows} from './order-intake-list-page.js?v=cp-global-refresh-02e';
 import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
@@ -735,6 +736,7 @@ document.addEventListener('visibilitychange',()=>orderIntakeExpenseRefresh?.wake
 window.addEventListener('focus',()=>orderIntakeExpenseRefresh?.wake());
 let orderIntakeActionRun=0;
 let orderIntakeCreateSave=null,orderIntakeCreateScope=null,orderIntakeEditorGeneration=0;
+const orderIntakeDiscussion=createOrderIntakeDiscussionController();
 const orderIntakeScope=()=>[state.context?.user_id,state.context?.workspace_id].join('|');
 const orderIntakeCurrent=scope=>!state.workspaceTransitionPending&&auth.isSignedIn&&state.context?.user_id===auth.userId&&
  state.view==='order-intake'&&Boolean(parseOrderIntakeRoute(location.hash))&&scope===orderIntakeScope();
@@ -774,6 +776,7 @@ function orderIntakeMatching(){const snapshot=currentOrderIntakeRead().read(orde
 function orderIntakeTableReady(){const scope=orderIntakeScope(),snapshot=currentOrderIntakeRead().read(scope);return orderIntakeCurrent(scope)&&snapshot&&!snapshot.busy&&!snapshot.hasMore&&!snapshot.error&&!orderIntakeTable.busy&&!orderIntakeLifecycleBusy;}
 let resetOrderIntakeDrag=()=>{};
 function clearOrderIntake(){
+ orderIntakeDiscussion.clear();
  orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
  disposeOrderIntakeRegistryReact();
  orderIntakeActionRun++;
@@ -4842,6 +4845,11 @@ function render(){
     tableState:orderIntakeTable,onRegistryModel:props=>{candidate=props;}}));
   }
   if(candidate)mountOrderIntakePresentation(candidate,scope,snapshot,route);
+  const discussionRow=orderIntakeRecord?.row,discussionHost=root.querySelector('[data-oi-discussion-host]');
+  if(discussionRow?.id===route.recordId&&orderIntakeCurrent(scope)&&discussionHost){
+   void orderIntakeDiscussion.mount(discussionHost,{row:discussionRow,auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,
+    isCurrent:()=>orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===discussionRow.id&&location.hash===orderIntakeRoute?.canonicalHash});
+  }else if(!route.recordId||orderIntakeRecord?.error||!orderIntakeCurrent(scope))orderIntakeDiscussion.clear();
   else if(snapshot&&route.section!=='workflow')void prepareOrderIntakeRegistryReact();
  }
  else if(state.view==='order-intake-unavailable')shell('<section class="panel aps-board-loading-error" role="alert" aria-label="Order Intake application unavailable"><div><h2>Order Intake unavailable</h2><p>'+e(state.error)+'</p><a class="secondary" href="#/boards">Return to My Boards</a></div></section>');
