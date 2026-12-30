@@ -18,8 +18,8 @@ BEGIN
   IF stripped IS DISTINCT FROM sample.receipt THEN RAISE EXCEPTION 'Event order/timestamp/details changed: % %',sample.kind,sample.offset_rows; END IF;
   FOR item IN SELECT value FROM jsonb_array_elements(data) LOOP
    actor:=(item->>'user_id')::uuid;
-   IF NOT item?'user_name' OR item->>'user_name' IS DISTINCT FROM
-     CASE WHEN actor=finance THEN 'Signed Finance' WHEN actor=requester THEN 'Signed Requestor' ELSE NULL END
+   IF NOT (item?'user_name') OR (item->>'user_name') IS DISTINCT FROM
+     (CASE WHEN actor=finance THEN 'Signed Finance' WHEN actor=requester THEN 'Signed Requestor' ELSE NULL END)
     THEN RAISE EXCEPTION 'Actor name did not match active same-workspace identity'; END IF;
   END LOOP;
  END LOOP;
