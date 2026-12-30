@@ -153,7 +153,8 @@ test('existing write and unknown operation invalidation remain in place',async()
  const sources=[
   ['supabase/migrations/20261208024100_cp_shell_04_workspace_app_order.sql','apsyntra_app_order_read'],
   ['supabase/migrations/20261205090000_cp_tt_avatars_01_workspace_member_avatars.sql','apsyntra_workspace_member_avatars'],
-  ['supabase/migrations/20261203170000_cp_tt_ot_interns_hr_notifications.sql','timetracker_notifications']
+  ['supabase/migrations/20261203170000_cp_tt_ot_interns_hr_notifications.sql','timetracker_notifications'],
+  ['supabase/migrations/20261230110000_cp_ws_teams_directory_02.sql','apsyntra_workspace_people_v1']
  ];
  for(const [path,name] of sources){
   const source=readFileSync(path,'utf8');
@@ -254,4 +255,32 @@ test('workspace diagnostics have bounded allowlisted fields and no user, token o
  for(const privateValue of [user,workspace,'fixture-token','untrusted:'])assert.ok(!serialized.includes(privateValue));
  reported[0].outcome='edited';
  assert.equal(api.getWorkspaceContextDiagnostics()[0].outcome,'verified');
+});
+
+test('workspace people refreshes cannot invalidate the signed post-join context or replay the join',async()=>{
+ const {api,auth,reads}=fixture();
+ const client=new WorkspaceLifecycleClient({auth,api});
+ const result=client.enter(foreign,workspace).then(value=>({value}),error=>({error}));
+ await tick();
+ assert.equal(reads[0].name,'wm_auth_access_context');
+ reads[0].resolve(ctx(workspace));await tick();
+ assert.equal(reads[1].name,'wm_ws_mgmt_enter');
+ reads[1].resolve({schemaVersion:1,workspaceId:foreign,previousWorkspaceId:workspace,switched:true,joined:true});
+ await tick();
+ assert.equal(reads[2].name,'wm_auth_access_context');
+ const generation=api.contextReadGeneration;
+ // The old workspace page and the new page can both request the directory
+ // while the verified post-join context is still being read.
+ const previous=api.rpc('apsyntra_workspace_people_v1',{p_workspace_id:workspace},{freshRead:true});
+ const current=api.rpc('apsyntra_workspace_people_v1',{p_workspace_id:foreign},{freshRead:true});
+ reads[3].resolve({});reads[4].resolve({});
+ await Promise.all([previous,current]);
+ reads[2].resolve(ctx(foreign));
+ const outcome=await result;
+ assert.ifError(outcome.error);
+ assert.deepEqual(outcome.value,{workspaceId:foreign,previousWorkspaceId:workspace,switched:true,joined:true});
+ assert.equal(api.contextReadGeneration,generation);
+ assert.deepEqual(reads.slice(3).map(read=>read.options.requestKind),['read','read']);
+ assert.equal(reads.filter(read=>read.name==='wm_ws_mgmt_enter').length,1);
+ assert.equal(reads.filter(read=>read.name==='wm_auth_access_context').length,2);
 });
