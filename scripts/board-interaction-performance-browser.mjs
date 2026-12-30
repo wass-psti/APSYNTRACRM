@@ -68,7 +68,7 @@ try{
   assert.equal(await drawer.locator('.bu-card').count(),50);
   assert.equal(await page.evaluate(()=>document.body.hasAttribute('data-aps-style-board-updates-side')),true);
   await drawer.getByRole('textbox',{name:'Write an update'}).click();
-  const editor=drawer.getByRole('textbox',{name:'Write a formatted update'});await editor.waitFor();await editor.focus();
+  const editor=drawer.locator('.bu-composer .tiptap');await editor.waitFor();await editor.focus();
   await page.waitForTimeout(350);
   await page.evaluate(()=>{
    window.keySamples=[];window.historyEncodes=0;

@@ -74,7 +74,9 @@ function normalizeMark(raw: unknown): BoardUpdateMark {
 }
 
 const BLOCKS = ["paragraph", "heading", "blockquote", "codeBlock", "bulletList", "orderedList", "taskList", "horizontalRule"];
-const INLINE = ["text", "hardBreak", "attachmentImage"];
+const INLINE = ["text", "hardBreak", "attachmentImage", "mention"];
+/** A person, everyone with access to the board, or everyone who follows the item. */
+export const MENTION_ID=/^(board|item|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const FILE_KEY=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ALLOWED_CHILDREN: Record<string, string[]> = {
   doc: [...BLOCKS, "table"], paragraph: INLINE, heading: INLINE, blockquote: BLOCKS,
@@ -120,6 +122,12 @@ function normalizeAttributes(type: string, raw: unknown): RecordValue | undefine
       throw new Error("Invalid inline image.");
     return {fileKey:raw.fileKey,width:raw.width,alt:raw.alt};
   }
+  if (type === "mention") {
+    only(raw, ["id", "label"]);
+    if (typeof raw.id !== "string" || !MENTION_ID.test(raw.id) || typeof raw.label !== "string" || raw.label !== raw.label.trim() ||
+      !raw.label || Array.from(raw.label).length > 240 || /[\u0000-\u001f\u007f]/.test(raw.label)) throw new Error("Invalid mention.");
+    return { id: raw.id, label: raw.label };
+  }
   if (type === "taskItem") {
     only(raw, ["checked"]);
     if (typeof raw.checked !== "boolean") throw new Error("Invalid checklist state.");
@@ -159,7 +167,7 @@ function decode(raw: unknown, type: string, depth: number, budget: { nodes: numb
     return node;
   }
   if (raw.text !== undefined || raw.marks !== undefined) throw new Error("Invalid block content.");
-  if (type === "hardBreak" || type === "horizontalRule" || type === "attachmentImage") {
+  if (type === "hardBreak" || type === "horizontalRule" || type === "attachmentImage" || type === "mention") {
     if (raw.content !== undefined) throw new Error("Invalid break.");
     return node;
   }
@@ -190,6 +198,7 @@ export function boardUpdatePlainText(node: BoardUpdateNode): string {
   if (node.type === "hardBreak") return "\n";
   if (node.type === "horizontalRule") return "";
   if (node.type === "attachmentImage") return "[Image]";
+  if (node.type === "mention") return "@" + String(node.attrs?.label ?? "");
   const inline = ["paragraph", "heading", "codeBlock"].includes(node.type);
   return (node.content ?? []).map(boardUpdatePlainText).join(inline ? "" : node.type === "tableRow" ? "\t" : "\n");
 }
@@ -212,4 +221,15 @@ export function inlineImageKeys(node:BoardUpdateNode|undefined|null):string[]{
  if(!node)return [];
  if(node.type==="attachmentImage"&&typeof node.attrs?.fileKey==="string")return [node.attrs.fileKey];
  return (node.content??[]).flatMap(inlineImageKeys);
+}
+
+/** Mentions in reading order, each target once. */
+export function mentionTargets(node:BoardUpdateNode|undefined|null):{id:string;label:string}[]{
+ const found=new Map<string,{id:string;label:string}>();
+ const walk=(n:BoardUpdateNode|undefined|null)=>{
+  if(!n)return;
+  if(n.type==="mention"&&typeof n.attrs?.id==="string"&&!found.has(n.attrs.id))found.set(n.attrs.id,{id:n.attrs.id,label:String(n.attrs.label??"")});
+  n.content?.forEach(walk);
+ };
+ walk(node);return [...found.values()];
 }

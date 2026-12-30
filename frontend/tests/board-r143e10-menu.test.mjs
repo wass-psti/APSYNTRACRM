@@ -8,7 +8,7 @@ test('local group menu and icons retain actions and signed capability boundaries
  for(const label of ['Collapse this group','Duplicate this group','Move group','Rename group','Delete group','Archive group'])assert.ok(html.includes(label));
  assert.match(html,/A&amp;B/);
  assert.doesNotMatch(renderGroupMenu({id:'g'}),/data-action="group-duplicate"/);
- assert.match(teamBoardRowDetailIcon(),/width="18"/);
+ assert.match(teamBoardRowDetailIcon(),/bu-row-empty.*bu-row-filled/);
  assert.match(teamBoardToolbarLabel('person'),/circle/);
 });
 test('group menu opens beside its trigger and fits a short viewport',()=>{

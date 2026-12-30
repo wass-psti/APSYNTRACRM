@@ -172,7 +172,7 @@ test('the first custom column has an accessible draggable header after Item-only
 });
 test('the deployed board creation and manager add-column actions use the signed configuration workflow',()=>{
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/createItemOnlyBoard\(/);
+ assert.match(app,/createStarterBoard\(/);
  assert.match(app,/case 'board-add-column'/);
  assert.match(app,/data-structure-enable-item-only/);
  assert.match(app,/addColumn:writable&&state\.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED/);

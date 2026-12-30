@@ -1,10 +1,14 @@
 import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ArrowUpRight, Bell, BellOff, Files, Maximize2, Minimize2, MessageCircle, MoreHorizontal, TextCursorInput, X } from "lucide-react";
+import { Activity, Archive, ArrowLeft, ArrowRightLeft, AtSign, CalendarClock, ChevronDown, ChevronUp, FileSpreadsheet, Files, Info, Link2, Maximize2, Minimize2, MessageCircle, MoreHorizontal, Trash2, UserPlus, Users, X } from "lucide-react";
+import {AvatarContext,BoardAvatar,shareAvatars,type AvatarLoader} from "./BoardAvatar";
+import {BoardReminderMenu,ItemMembersDialog,UpdateTime,useDismiss,type ToastHost} from "./BoardUpdateChrome";
+import type {MentionSource} from "./BoardUpdateMentionInput";
+import {mentionRecipients} from "../board-update-mentions.js";
 
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
 import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
-import {inlineImageKeys} from "./board-update-document";
+import {inlineImageKeys,mentionTargets} from "./board-update-document";
 import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
@@ -17,7 +21,7 @@ import type {WorkspaceUpload} from "./BoardItemFiles";
 import type {WorkspaceFileBytes} from "./board-item-file-archive";
 import {BoardScheduleCreate,BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
-type RichHost = {setDisabled(disabled: boolean): void; dispose(): void};
+type RichHost = {setDisabled(disabled: boolean): void; dispose(): void; openMentions?(): void; insertText?(text: string): void};
 export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[]; social?:SocialSummary;mentions?:MentionPerson[];focusReply?:UpdateReply|null; management?:ManagementState;fileAnnotation?:{fileId:string;commentId:string;fileName:string} };
 export type UpdateSnapshot = {
   status: "VERIFIED_READ" | "LOCKED";
@@ -35,7 +39,25 @@ export type UpdateSnapshot = {
   itemSubscription?: boolean;
 };
 
+/** Row actions offered from the item menu. The host confirms and performs them. */
+export type ItemActions = {
+  noun?: string;
+  exportUpdates?: () => Promise<void>;
+  moveTo?: (anchor: HTMLElement) => void;
+  copyLink?: () => Promise<void>;
+  archive?: () => void;
+  remove?: () => void;
+  previous?: (() => void) | null;
+  next?: (() => void) | null;
+};
 export type BoardUpdatesProps = {
+  loadDirectory?: () => Promise<(MentionSource & {canEdit: boolean}) | null>;
+  setItemMember?: (userId: string, member: boolean) => Promise<string[]>;
+  loadAvatar?: AvatarLoader;
+  toast?: ToastHost;
+  item?: ItemActions;
+  startExpanded?: boolean;
+  onChecklist?: () => void;
   title: string;
   details: { label: string; value: string }[];
   notes: string;
@@ -75,28 +97,43 @@ export type BoardUpdatesProps = {
   resize: (width:number)=>void;
 };
 
-const dateTime = new Intl.DateTimeFormat("en-PH", {
-  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila"
-});
-
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-}
-
 function countLabel(snapshot: UpdateSnapshot) {
   return snapshot.totalCount ?? (snapshot.paged ? "…" : String(snapshot.updates.length) + (snapshot.hasMore ? "+" : ""));
 }
 
 export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [snapshot, setSnapshot] = useState<UpdateSnapshot | null>(null);
-  const [subscriptionBusy,setSubscriptionBusy]=useState(false),[subscriptionFeedback,setSubscriptionFeedback]=useState("");
+  const [directory,setDirectory]=useState<(MentionSource&{canEdit:boolean})|null>(null),[directoryReady,setDirectoryReady]=useState(!props.loadDirectory);
+  const [itemMenu,setItemMenu]=useState(false),[membersOpen,setMembersOpen]=useState(false);
+  const itemMenuHolder=useDismiss(itemMenu,()=>setItemMenu(false)),tabMenuButton=useRef<HTMLButtonElement>(null);
+  const notify=useCallback((message:string,error=false)=>{if(props.toast)props.toast(message,{error});else setFeedback(message);},[props]);
+  useEffect(()=>{
+    if(!props.loadDirectory)return;
+    let alive=true;
+    void props.loadDirectory().then(value=>{if(alive&&props.current()&&value)setDirectory({...value,itemNoun:props.item?.noun||"item"});}).catch(()=>{/* The earlier people search stays available. */}).finally(()=>{if(alive&&props.current())setDirectoryReady(true);});
+    return()=>{alive=false;};
+  },[props]);
+  const people=useMemo(()=>{
+    const names={...props.authorNames},paths:Record<string,string|null>={};
+    for(const person of directory?.people??[]){names[person.id]=person.label;paths[person.id]=person.avatarPath??null;}
+    const avatars={load:props.loadAvatar,paths};shareAvatars(avatars);
+    return {names,avatars};
+  },[directory,props]);
+  const members=directory?directory.people.filter(person=>directory.itemMembers.includes(person.id)):[];
+  async function changeMember(userId:string,member:boolean){
+    if(!props.setItemMember)return;
+    const itemMembers=await props.setItemMember(userId,member);
+    if(!props.current())return;
+    setDirectory(prior=>prior?{...prior,itemMembers}:prior);
+    if(userId===props.actorId)setSnapshot(prior=>prior?{...prior,itemSubscription:member}:prior);
+  }
   const subscriptionWrite=useRef(false);
   async function changeSubscription(desired:boolean){
     if(subscriptionWrite.current||!props.current()||!props.subscribeItem)return;
-    subscriptionWrite.current=true;setSubscriptionBusy(true);setSubscriptionFeedback("");
-    try{const confirmed=await props.subscribeItem(desired);if(props.current()){setSnapshot(prior=>prior?{...prior,itemSubscription:confirmed}:prior);setSubscriptionFeedback(confirmed?"Item followed.":"Item unfollowed.");}}
-    catch{if(props.current())setSubscriptionFeedback("Subscription not confirmed. Retry.");}
-    finally{subscriptionWrite.current=false;if(props.current())setSubscriptionBusy(false);}
+    subscriptionWrite.current=true;
+    try{const confirmed=await props.subscribeItem(desired);if(props.current()){setSnapshot(prior=>prior?{...prior,itemSubscription:confirmed}:prior);notify(confirmed?"You will be notified about every update":"You will be notified only when mentioned");}}
+    catch{if(props.current())notify("Notifications could not be changed. Try again.",true);}
+    finally{subscriptionWrite.current=false;}
   }
   const [readError, setReadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -104,6 +141,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [mentions,setMentions]=useState<MentionPerson[]>([]),[mentionTrigger,setMentionTrigger]=useState(0);
   const [focusEntry,setFocusEntry]=useState<UpdateEntry|null>(null);
   const [focusError,setFocusError]=useState(false);
+  // An update link opens that update alone until "See all updates" is chosen.
+  const [solo,setSolo]=useState(!!props.loadMentionTarget);
   const [savedOnly,setSavedOnly]=useState(false);
   const [historyMenu,setHistoryMenu]=useState(false);
   const [managementAvailable,setManagementAvailable]=useState(false);
@@ -112,6 +151,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const managementInFlight=useRef(false);
   const [formatMode, setFormatMode] = useState(false);
   const [richDraft, setRichDraft] = useState<BoardUpdateDocument | null>(null);
+  const richDraftRef=useRef(richDraft);richDraftRef.current=richDraft;
   const [selectedFiles,setSelectedFiles]=useState<SelectedUpdateFile[]>([]);
   const selectedRef=useRef(selectedFiles);selectedRef.current=selectedFiles;
   const [attachmentError,setAttachmentError]=useState("");
@@ -130,7 +170,10 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const richContainer = useRef<HTMLDivElement>(null);
   const plainEditor=useRef<HTMLTextAreaElement>(null);
   const richHost = useRef<RichHost | null>(null);
+  const composer=useRef<HTMLFormElement>(null);
+  const directoryRef=useRef(directory);directoryRef.current=directory;
   const initialRichDocument = useRef<BoardUpdateNode | undefined>(undefined);
+  const openMentionsNext=useRef(false);
   const checkInFlight = useRef(false);
   const composerLocked = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -143,7 +186,8 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const [fileTarget,setFileTarget]=useState<{fileId:string;commentId:string;serial:number}|undefined>();
   const openAnnotatedFile=useCallback((target:NonNullable<UpdateEntry['fileAnnotation']>)=>{setFileTarget(previous=>({...target,serial:(previous?.serial??0)+1}));setWorkspaceTab('files');setTab('files');},[]);
   const [scheduleLocked,setScheduleLocked]=useState(false),[scheduleRevision,setScheduleRevision]=useState(0);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(!!props.startExpanded);
+  useEffect(()=>{if(props.startExpanded)props.expand(true);},[]);
   const [drawerWidth,setDrawerWidth]=useState<number|null>(null);
   const drag=useRef<{x:number;width:number}|null>(null);
   const resize=(width:number)=>{
@@ -164,11 +208,13 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const validAttachmentOnly=selectedFiles.length>0&&(formatMode?!richDraft&&!richError&&!richLoading:!draft.trim());
   const canSubmit=validDraft||validAttachmentOnly;
   const pinnedEntry=snapshot?.pinnedUpdate;
-  const visibleEntries=useMemo(()=>snapshot?[
+  const soloEntry=solo&&!savedOnly&&!focusError?focusEntry:null;
+  const visibleEntries=useMemo(()=>snapshot?soloEntry?[{...(snapshot.updates.find(row=>row.id===soloEntry.id)||soloEntry),focusReply:soloEntry.focusReply}]:[
     ...(!savedOnly&&focusEntry?[{...(snapshot.updates.find(row=>row.id===focusEntry.id)||focusEntry),focusReply:focusEntry.focusReply}]:[]),
     ...(!savedOnly&&pinnedEntry&&pinnedEntry.id!==focusEntry?.id?[snapshot.updates.find(row=>row.id===pinnedEntry.id)||pinnedEntry]:[]),
     ...snapshot.updates.filter(row=>savedOnly||(row.id!==focusEntry?.id&&row.id!==pinnedEntry?.id))
-  ]:[],[snapshot,savedOnly,focusEntry,pinnedEntry]);
+  ]:[],[snapshot,savedOnly,focusEntry,pinnedEntry,soloEntry]);
+  const recipientsOf=(document?:BoardUpdateNode|null)=>[...new Set([...(directory?mentionRecipients(mentionTargets(document),directory):[]),...mentions.map(person=>person.id)])];
   const manage=useCallback(async(entry:UpdateEntry,action:ManagementAction,options?:Parameters<ManagementCallbacks["manage"]>[2])=>{
     if(!props.management||managementInFlight.current||historyInFlight.current||inFlight.current||checkInFlight.current||!props.current())throw Error("Another update action is in progress.");
     managementInFlight.current=true;setManagementBusy(true);
@@ -198,7 +244,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
           updates:savedOnly||current.updates.length?current.updates:fresh.updates,
           hasMore:savedOnly||current.updates.length?current.hasMore:fresh.hasMore}:current);
         props.onCount(countLabel(fresh),fresh.updates[0]?.createdAt??null);
-      }).catch(()=>{if(props.current())setFeedback("Update deleted. The total could not be refreshed.");});
+      }).catch(()=>{if(props.current())notify("The update total could not be refreshed.",true);});
     }
   },[props,savedOnly]);
   useEffect(()=>{if(snapshot?.attachmentsEnabled)props.prepareAttachmentStyle();},[snapshot?.attachmentsEnabled,props]);
@@ -233,7 +279,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     if (snapshot?.richEnabled) props.prepareRichStyle();
   },[snapshot?.richEnabled,props]);
   useEffect(()=>{
-    if (!formatMode || !canPost || savedOnly) return;
+    if (!formatMode || !canPost || savedOnly || !directoryReady) return;
     let current = true;
     setRichLoading(true);
     void props.loadRichEditor().then(module=>{
@@ -241,17 +287,29 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       richHost.current=module.mountBoardUpdateRichEditor(richContainer.current,{
         initialDocument: initialRichDocument.current,
         autoFocus: true,
+        externalTools: true,
+        loadMentions: directoryRef.current?()=>Promise.resolve(directoryRef.current!):undefined,
         onInsertImages:snapshot?.attachmentsEnabled?(files)=>chooseAttachments(files).map(file=>({fileKey:file.id,width:75,alt:file.fileName} as InlineImageAttrs)):undefined,
         resolveInlineImage:key=>inlineMediaDraft(selectedRef.current,key),
-        onMentionTrigger: snapshot?.mentionsEnabled?()=>setMentionTrigger(n=>n+1):undefined,
+        onMentionTrigger: !directoryRef.current&&snapshot?.mentionsEnabled?()=>setMentionTrigger(n=>n+1):undefined,
         disabled: composerLocked.current,
         onChange: (value,reason)=>{if (!current || !props.current())return;setRichDraft(value);setRichError(reason);if(value||!reason)setDraft(value?.plainText??"");},
         onRequestLink: apply=>{setLinkUrl("");setLinkApply(()=>apply);}
       });
       setRichLoading(false);
+      if(openMentionsNext.current){openMentionsNext.current=false;requestAnimationFrame(()=>{if(current)richHost.current?.openMentions?.();});}
     }).catch(()=>{if(current&&props.current()){setRichLoading(false);setFormatMode(false);setFeedback("The formatting editor could not load. Your text is still here.");}});
     return ()=>{current=false;richHost.current?.dispose();richHost.current=null;};
-  },[formatMode,canPost,savedOnly,props]);
+  },[formatMode,canPost,savedOnly,directoryReady,props]);
+  // An empty composer folds back when the person clicks elsewhere.
+  useEffect(()=>{
+    if(!formatMode)return;
+    const away=(event:PointerEvent)=>{
+      if(composer.current?.contains(event.target as Node)||richDraftRef.current||selectedRef.current.length||composerLocked.current)return;
+      setFormatMode(false);setDraft("");setRichError("");setLinkApply(null);
+    };
+    document.addEventListener("pointerdown",away,true);return()=>document.removeEventListener("pointerdown",away,true);
+  },[formatMode]);
   useEffect(()=>richHost.current?.setDisabled(busy||uncertain||scheduleLocked||!canPost),[busy,uncertain,scheduleLocked,canPost]);
 
   // Only visible update headings are marked seen. Coalesce intersections over
@@ -316,7 +374,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       if (!props.current()) return;
       setSnapshot(current=>current?{...current,pinnedUpdate:current.pinnedUpdate?.id===receipt.id?{...current.pinnedUpdate,...receipt}:current.pinnedUpdate,updates:current.updates.map(row=>row.id===receipt.id?{...row,...receipt}:row)}:current);
       setFocusEntry(row=>row?.id===receipt.id?{...row,...receipt}:row);
-      setCheckFeedback({id:entry.id,message:"Checklist updated."});
+      props.onChecklist?.();
     } catch {
       if (props.current()) {setCheckUncertain(current=>new Set(current).add(entry.id));setCheckFeedback({id:entry.id,message:"Checklist change not confirmed. Reopen the item to verify the saved state."});}
     } finally { checkInFlight.current=false;if(props.current())setCheckBusy(null); }
@@ -345,22 +403,23 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     event.stopPropagation();
-    if (!canPost || scheduleLocked || !props.current() || inFlight.current || historyInFlight.current || managementInFlight.current || savedOnly || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy ||
+    if (!canPost || scheduleLocked || !props.current() || inFlight.current || historyInFlight.current || managementInFlight.current || savedOnly || (uncertain&&!requestId.current) || attachmentCleanupBusy ||
         !canSubmit || checkInFlight.current) return;
+    const recipients=recipientsOf(formatMode?richDraft?.document:null);
     inFlight.current = true;
     setBusy(true);
-    setFeedback("Posting update…");
+    setFeedback("");
     try {
       let receipt:UpdateEntry;
-      if((selectedFiles.length||mentions.length)&&!requestId.current)requestId.current=crypto.randomUUID();
+      if((selectedFiles.length||recipients.length)&&!requestId.current)requestId.current=crypto.randomUUID();
       if(selectedFiles.length&&requestId.current){
         stagedMayExist.current=true;safeToClean.current=false;
         setUploadProgress({done:0,total:selectedFiles.length});
         receipt=await props.postFiles(draft,formatMode?richDraft:null,requestId.current,selectedFiles,(done,total)=>{
           if(props.current())setUploadProgress({done,total});
-        },mentions.map(person=>person.id));
-      }else if(mentions.length&&requestId.current&&props.postMention)receipt=await props.postMention(draft,formatMode?richDraft:null,requestId.current,mentions.map(person=>person.id));
-      else if(mentions.length)throw Error("Mention posting unavailable");
+        },recipients);
+      }else if(recipients.length&&requestId.current&&props.postMention)receipt=await props.postMention(draft,formatMode?richDraft:null,requestId.current,recipients);
+      else if(recipients.length)throw Error("Mention posting unavailable");
       else receipt=await (formatMode && richDraft ? props.postRich(richDraft) : props.post(draft));
       if (!props.current()) return;
       if (receipt.authorId !== props.actorId) throw new Error("Unexpected update author");
@@ -370,7 +429,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       };
       setSnapshot(next);
       setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setLinkApply(null);setSelectedFiles([]);setMentions([]);setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setUncertain(false);
-      setFeedback("Update posted.");
+      setFeedback("");setTab("updates");props.onChecklist?.();
       // A write receipt proves the new update, not the total under concurrency.
       // Refresh the count from a signed read, without discarding loaded history.
       if (snapshot.paged) {
@@ -383,7 +442,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
             props.onCount(fresh.totalCount,fresh.updates[0]?.createdAt??null);
           }
         } catch {
-          if (props.current()) setFeedback("Update posted. The total could not be refreshed.");
+          if (props.current()) notify("Update posted. The total could not be refreshed.");
         }
       } else {
         props.onCount(countLabel(next),savedOnly?undefined:next.updates[0]?.createdAt??null);
@@ -395,7 +454,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
           setFeedback("Files could not be verified. Your draft and selected files are retained; retry to continue.");
         }else{
           setUncertain(true);
-          setFeedback(selectedFiles.length||mentions.length?"Update not confirmed. Retry the same request safely or reopen the item to verify. Your draft is retained.":"Update not confirmed. Your draft is still here. Reopen this item and review the signed updates before trying again.");
+          setFeedback(requestId.current?"Update not confirmed. Retry the same request safely or reopen the item to verify. Your draft is retained.":"Update not confirmed. Your draft is still here. Reopen this item and review the signed updates before trying again.");
         }
       }
     } finally {
@@ -430,26 +489,26 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   // Keep the verified history tree stable while the composer changes on every
   // keystroke. Only receipts, filters, access or history action state invalidate it.
   const historyCards=useMemo(()=>snapshot?(
-    <ol className="bu-feed">{visibleEntries.map(entry => {
-                const name = props.authorNames[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
-                const when = new Date(entry.createdAt);
+    <ol className="bu-feed">{visibleEntries.map((entry,index) => {
+                const name = people.names[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
+                const edited=!!entry.updatedAt&&Date.parse(entry.updatedAt)>Date.parse(entry.createdAt);
+                const reminder=props.scheduling&&props.boardId&&props.itemId?<BoardReminderMenu callbacks={props.scheduling} boardId={props.boardId} itemId={props.itemId} updateId={entry.id} toast={(message,options)=>notify(message,options?.error)} changed={()=>setScheduleRevision(n=>n+1)}/>:null;
                 const content=entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)}
                     toggle={canPost&&!busy&&!historyBusy&&!managementBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
                     : <p className="bu-body">{entry.body}</p>;
                 return <li className={"bu-card"+(focusEntry?.id===entry.id?" bu-mention-focus":"")} key={entry.id}>
-                  <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><span className="bu-avatar" aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><time dateTime={entry.createdAt} title={dateTime.format(when)}>{dateTime.format(when)}</time>{entry.updatedAt&&Date.parse(entry.updatedAt)>Date.parse(entry.createdAt)&&<small className="bu-updated-label" title={dateTime.format(new Date(entry.updatedAt))}>Updated</small>}</div></div>
-                  {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)} onReceipt={applyManagement}>{content}</BoardUpdateManagement>:content}
+                  <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><BoardAvatar id={entry.authorId} name={name}/><div className="bu-card-by"><strong>{name}</strong><UpdateTime value={entry.createdAt}/>{edited&&<small className="bu-updated-label" title={"Edited "+new Date(entry.updatedAt!).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}>Edited</small>}</div></div>
+                  {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)} onReceipt={applyManagement} toast={props.toast} loadMentions={directory?()=>Promise.resolve(directory):undefined} following={props.subscribeItem?snapshot.itemSubscription:undefined} follow={props.subscribeItem?desired=>void changeSubscription(desired):undefined} extra={reminder}>{content}</BoardUpdateManagement>:content}
                   {entry.fileAnnotation&&<button type="button" className="bu-secondary" onClick={()=>openAnnotatedFile(entry.fileAnnotation!)}><Files size={16}/> Open annotated file: {entry.fileAnnotation.fileName}</button>}
-                  <MentionLabels people={entry.mentions}/>
+                  {!mentionTargets(entry.richContent?.document).length&&<MentionLabels people={entry.mentions}/>}
                   {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
-                  {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} scheduling={props.scheduling} boardId={props.boardId} itemId={props.itemId} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={props.authorNames} actorId={props.actorId} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
-                  {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-card-reminder"><BoardScheduleCreate kind="reminder" callbacks={props.scheduling} build={(id,dueAt)=>({id,dueAt,boardId:props.boardId!,itemId:props.itemId!,kind:"reminder",targetUpdateId:entry.id,body:null,richContent:null,recipients:[]})} onReceipt={()=>setScheduleRevision(n=>n+1)}/></div>}
+                  {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} scheduling={props.scheduling} boardId={props.boardId} itemId={props.itemId} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={people.names} actorId={props.actorId} directory={directory} toast={props.toast} autoOpen={index<8} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
                   {checkFeedback?.id===entry.id&&<p role="status" className="bu-feedback">{checkFeedback.message}</p>}
                 </li>;
               })}</ol>
-  ):null,[snapshot,visibleEntries,props,focusEntry?.id,canPost,busy,historyBusy,managementBusy,checkBusy,checkUncertain,checkFeedback,toggle,manage,applyManagement,mergeSocial,openAnnotatedFile]);
+  ):null,[snapshot,visibleEntries,props,focusEntry?.id,canPost,busy,historyBusy,managementBusy,checkBusy,checkUncertain,checkFeedback,toggle,manage,applyManagement,mergeSocial,openAnnotatedFile,people,directory,notify]);
 
-  return <>
+  return <AvatarContext.Provider value={people.avatars}>
     {!expanded&&<div role="separator" className="bu-resize-handle" aria-label="Resize item workspace" aria-orientation="vertical" tabIndex={0}
       aria-valuemin={420} aria-valuemax={Math.max(420,Math.min(1100,window.innerWidth-48))} aria-valuenow={drawerWidth??Math.min(700,Math.max(540,Math.round(window.innerWidth*.52)))}
       onPointerDown={event=>{event.preventDefault();event.currentTarget.focus();event.currentTarget.setPointerCapture(event.pointerId);drag.current={x:event.clientX,width:event.currentTarget.parentElement!.getBoundingClientRect().width};}}
@@ -457,48 +516,63 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
       onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();resize(event.currentTarget.parentElement!.getBoundingClientRect().width+(event.key==="ArrowLeft"?40:-40));}}}/>}
     <header className="bu-header">
-      <button ref={closeButton} type="button" className="bu-icon" aria-label="Close item updates" onClick={props.close}><X size={20} aria-hidden="true" /></button>
+      <button ref={closeButton} type="button" className="bu-icon" aria-label="Close item updates" title="Close" onClick={props.close}><X size={20} aria-hidden="true" /></button>
+      {expanded&&(props.item?.previous!==undefined||props.item?.next!==undefined)&&<span className="bu-item-steps">
+        <button type="button" className="bu-icon" aria-label="Previous item" title="Previous item" disabled={!props.item?.previous||busy} onClick={()=>props.item?.previous?.()}><ChevronUp size={19} aria-hidden="true"/></button>
+        <button type="button" className="bu-icon" aria-label="Next item" title="Next item" disabled={!props.item?.next||busy} onClick={()=>props.item?.next?.()}><ChevronDown size={19} aria-hidden="true"/></button></span>}
       <h2 id="board-updates-title">{props.title}</h2>
-      <button type="button" className="bu-icon bu-expand" aria-label={expanded ? "Restore side panel" : "Expand updates"} aria-pressed={expanded} onClick={() => {
+      {directory&&<button type="button" className="bu-members" aria-label={"Item members, "+members.length} title="Item members" onClick={()=>setMembersOpen(true)}>
+        {members.length?<>{members.slice(0,3).map(person=><BoardAvatar key={person.id} id={person.id} name={person.label} path={person.avatarPath} size="small"/>)}{members.length>3&&<span className="bu-avatar bu-avatar-small bu-avatar-more">+{members.length-3}</span>}</>:<UserPlus size={18} aria-hidden="true"/>}</button>}
+      <div className="bu-item-menu" ref={itemMenuHolder}>
+        <button type="button" className="bu-icon" aria-label="Item options" title="Options" aria-haspopup="true" aria-expanded={itemMenu} onClick={()=>setItemMenu(open=>!open)}><MoreHorizontal size={20} aria-hidden="true"/></button>
+        {itemMenu&&<div className="bu-menu" role="group" aria-label="Item options" data-aps-dark-skip="">
+          {directory&&<button type="button" onClick={()=>{setItemMenu(false);setMembersOpen(true);}}><Users size={16} aria-hidden="true"/>Manage subscribers</button>}
+          {props.item?.exportUpdates&&<button type="button" onClick={()=>{setItemMenu(false);void props.item!.exportUpdates!().catch(()=>{if(props.current())notify("The updates could not be exported. Try again.",true);});}}><FileSpreadsheet size={16} aria-hidden="true"/>Export updates to Excel</button>}
+          {props.item?.moveTo&&<button type="button" onClick={()=>{setItemMenu(false);props.item!.moveTo!(itemMenuHolder.current!.querySelector("button")!);}}><ArrowRightLeft size={16} aria-hidden="true"/>Move to</button>}
+          {props.item?.copyLink&&<button type="button" onClick={()=>{setItemMenu(false);void props.item!.copyLink!().catch(()=>{if(props.current())notify("The link could not be copied.",true);});}}><Link2 size={16} aria-hidden="true"/>Copy {props.item.noun||"item"} link</button>}
+          <button type="button" onClick={()=>{setItemMenu(false);setTab("details");}}><Info size={16} aria-hidden="true"/>Item details</button>
+          {props.item?.archive&&<button type="button" className="bu-menu-divided" onClick={()=>{setItemMenu(false);props.item!.archive!();}}><Archive size={16} aria-hidden="true"/>Archive</button>}
+          {props.item?.remove&&<button type="button" className="bu-management-danger" onClick={()=>{setItemMenu(false);props.item!.remove!();}}><Trash2 size={16} aria-hidden="true"/>Delete</button>}
+        </div>}
+      </div>
+      <button type="button" className="bu-icon bu-expand" aria-label={expanded ? "Restore side panel" : "Expand updates"} title={expanded ? "Restore side panel" : "Expand"} aria-pressed={expanded} onClick={() => {
         props.expand(!expanded); setExpanded(!expanded);
-      }}>{expanded ? <Minimize2 size={19} aria-hidden="true" /> : <Maximize2 size={19} aria-hidden="true" />}</button>
+      }}>{expanded ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}</button>
     </header>
+    {membersOpen&&directory&&<ItemMembersDialog source={directory} canEdit={directory.canEdit&&canPost} change={changeMember} close={()=>setMembersOpen(false)}/>}
     <nav className="bu-tabs" aria-label="Item views">
       <span className="bu-tab-with-menu">
-       <button type="button" aria-pressed={tab === "updates"} onClick={() => setTab("updates")}><MessageCircle size={17} aria-hidden="true" /> Updates{verified && <span className="bu-tab-count">{countLabel(snapshot)}</span>}</button>
-       {managementAvailable&&<button type="button" className="bu-tab-menu-button" aria-label="Updates view options" aria-haspopup="menu" aria-expanded={historyMenu}
+       <button type="button" aria-pressed={tab === "updates"} onClick={() => setTab("updates")}>Updates{verified && countLabel(snapshot)!=="0" && <span className="bu-tab-count"> / {countLabel(snapshot)}</span>}</button>
+       {(managementAvailable||props.scheduling)&&<button ref={tabMenuButton} type="button" className="bu-tab-menu-button" aria-label="Updates view options" aria-haspopup="menu" aria-expanded={historyMenu}
         onClick={()=>setHistoryMenu(open=>!open)}><MoreHorizontal size={16} aria-hidden="true"/></button>}
-       {managementAvailable&&historyMenu&&<div className="bu-tab-menu" data-aps-dark-skip="" role="menu" aria-label="Show updates">
-        <button type="button" role="menuitemradio" aria-checked={!savedOnly} disabled={busy||scheduleLocked||historyBusy||managementBusy||!!checkBusy||uncertain}
+       {historyMenu&&<div className="bu-tab-menu" data-aps-dark-skip="" role="menu" aria-label="Show updates">
+        {managementAvailable&&<><button type="button" role="menuitemradio" aria-checked={!savedOnly} disabled={busy||scheduleLocked||historyBusy||managementBusy||!!checkBusy||uncertain}
          onClick={()=>{setHistoryMenu(false);setTab("updates");setSavedOnly(false);}}>All updates</button>
         <button type="button" role="menuitemradio" aria-checked={savedOnly} disabled={busy||scheduleLocked||historyBusy||managementBusy||!!checkBusy||uncertain}
-         onClick={()=>{setHistoryMenu(false);setTab("updates");if(richDraft)initialRichDocument.current=richDraft.document;setSavedOnly(true);}}>Bookmarked updates</button>
+         onClick={()=>{setHistoryMenu(false);setTab("updates");if(richDraft)initialRichDocument.current=richDraft.document;setSavedOnly(true);}}>Bookmarked updates</button></>}
+        {props.scheduling&&<button type="button" role="menuitem" disabled={scheduleLocked} onClick={()=>{setHistoryMenu(false);setTab("scheduled");}}><CalendarClock size={15} aria-hidden="true"/>Scheduled and reminders</button>}
        </div>}
       </span>
-      <button type="button" aria-pressed={tab === "files"} onClick={() => {setWorkspaceTab("files");setTab("files");}}><Files size={17} aria-hidden="true"/> Files</button>
-      <button type="button" aria-pressed={tab === "activity"} onClick={() => {setWorkspaceTab("activity");setTab("activity");}}><Activity size={17} aria-hidden="true"/> Activity Log</button>
-      <button type="button" aria-pressed={tab === "details"} onClick={() => setTab("details")}><ArrowUpRight size={17} aria-hidden="true" /> Item details</button>
+      <button type="button" aria-pressed={tab === "files"} onClick={() => {setWorkspaceTab("files");setTab("files");}}>Files</button>
+      <button type="button" aria-pressed={tab === "activity"} onClick={() => {setWorkspaceTab("activity");setTab("activity");}}>Activity Log</button>
     </nav>
-    {(props.scheduling||props.subscribeItem&&typeof snapshot?.itemSubscription==="boolean")&&<div className="bu-schedule-strip">
-      {props.scheduling&&<button type="button" className="bu-secondary" aria-pressed={tab==="scheduled"} disabled={scheduleLocked} onClick={()=>setTab(tab==="scheduled"?"updates":"scheduled")}>Scheduled &amp; reminders</button>}
-      {props.subscribeItem&&typeof snapshot?.itemSubscription==="boolean"&&<button type="button" className="bu-secondary" aria-pressed={snapshot.itemSubscription} disabled={subscriptionBusy||busy||historyBusy||managementBusy} onClick={()=>void changeSubscription(!snapshot.itemSubscription)}>{snapshot.itemSubscription?<BellOff size={16}/>:<Bell size={16}/>} {snapshot.itemSubscription?"Unfollow item":"Follow item"}</button>}
-      {subscriptionFeedback&&<span className="bu-feedback" role="status">{subscriptionFeedback}</span>}
-    </div>}
     <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
       {tab==="scheduled"&&props.scheduling&&<BoardScheduleList callbacks={props.scheduling} openUpdate={props.openUpdate} refreshKey={scheduleRevision}/>}
       {workspaceTab&&<BoardItemWorkspaceTabs target={fileTarget} tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles} comments={props.fileComments?{...props.fileComments,onChanged:()=>setAttempt(value=>value+1)}:undefined}
        read={files=>props.readWorkspaceFiles(files.map(file=>{const known=visibleEntries.flatMap(row=>row.attachments??[]).find(row=>row.id===file.id&&row.storagePath===file.storagePath&&row.sizeBytes===file.sizeBytes);return known&&!file.sha256?{...file,sha256:known.sha256}:file;}))}
        current={props.current} canEdit={props.canEdit} openUpdate={props.openUpdate&&props.boardId&&props.itemId?id=>props.openUpdate!(props.boardId!,props.itemId!,id):undefined}/>}
+      {(tab==="details"||tab==="scheduled")&&<button type="button" className="bu-back" onClick={()=>setTab("updates")}><ArrowLeft size={16} aria-hidden="true"/>Back to updates</button>}
       <section aria-label="Item details" hidden={tab !== "details"}>
         <dl className="bu-details">{props.details.map(detail => <div key={detail.label}><dt>{detail.label}</dt><dd>{detail.value}</dd></div>)}</dl>
         {props.notes && <div className="bu-notes"><h3>Notes</h3><p>{props.notes}</p></div>}
       </section>
       <section aria-label="Item updates" hidden={tab !== "updates"}>
         {readError ? <div className="bu-state" role="status"><h3>Updates could not be loaded</h3><p>Check the connection and retry.</p><button className="bu-secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>
-          : !snapshot ? <div className="bu-state" role="status" aria-live="polite"><span className="bu-skeleton" aria-hidden="true"/><p>Loading signed updates…</p></div>
+          : !snapshot ? <div className="bu-loading" role="status" aria-live="polite"><span className="bu-sr">Loading updates</span>{[0,1,2].map(n=><div className="bu-skeleton-card" key={n} aria-hidden="true"><i/><b/><b/><b/></div>)}</div>
           : !verified ? <div className="bu-state"><h3>Updates unavailable</h3><p>Signed updates are not available for this item.</p></div>
           : <>
-            {canPost && !savedOnly ? <form className="bu-composer" onSubmit={submit} aria-label="New update">
+            {soloEntry&&<button type="button" className="bu-back" onClick={()=>setSolo(false)}><ArrowLeft size={16} aria-hidden="true"/>See all updates</button>}
+            {canPost && !savedOnly && !soloEntry ? <form ref={composer} className={"bu-composer"+(formatMode?" is-open":"")} onSubmit={submit} aria-label="New update">
               {formatMode ? <>
                 {richLoading && <p role="status">Loading formatting editor…</p>}
                 <div ref={richContainer}/>
@@ -509,42 +583,40 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                   }}>Apply link</button><button type="button" className="bu-secondary" onClick={()=>setLinkApply(null)}>Cancel</button></div>}
               </>:<>
                 <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
-                <textarea ref={plainEditor} onClick={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update and mention others with @" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={BOARD_UPDATE_TEXT_LIMIT*2}/>
+                <textarea ref={plainEditor} rows={1} onFocus={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update and mention others with @" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={BOARD_UPDATE_TEXT_LIMIT*2}/>
               </>}
-              {(!formatMode||snapshot.mentionsEnabled&&props.mentionDirectory||snapshot.attachmentsEnabled)&&<div className="bu-composer-tools" role="group" aria-label="Update composer tools">
-              {!formatMode&&snapshot.richEnabled&&<button type="button" className="bu-secondary bu-format-trigger" title="Format update" onClick={enableFormatting} disabled={busy||uncertain||scheduleLocked}><TextCursorInput size={16} aria-hidden="true"/><span className="bu-tool-label">Format update</span></button>}
-              {!formatMode&&<BoardUpdateEmojiPicker disabled={busy||uncertain||scheduleLocked} label="Update emojis" choose={emoji=>{
+              <div className="bu-composer-footer"><div className="bu-composer-tools" role="group" aria-label="Update composer tools">
+              {directory?<button type="button" className="bu-social-action" aria-label="Mention" title="Mention" disabled={busy||uncertain||scheduleLocked} onMouseDown={event=>event.preventDefault()} onClick={()=>{if(formatMode)richHost.current?.openMentions?.();else{openMentionsNext.current=true;enableFormatting();}}}><AtSign size={17} aria-hidden="true"/></button>
+                :snapshot.mentionsEnabled&&props.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={props.mentionDirectory} disabled={busy||uncertain||scheduleLocked} trigger={mentionTrigger}/>}
+              {snapshot.attachmentsEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={busy||uncertain||scheduleLocked||attachmentCleanupBusy} progress={uploadProgress} onChoose={chooseAttachments} onRemove={id=>void removeAttachment(id)}/>}
+              <BoardUpdateEmojiPicker disabled={busy||uncertain||scheduleLocked} label="Update emojis" choose={emoji=>{
+                if(formatMode){richHost.current?.insertText?.(emoji);return;}
                 const start=plainEditor.current?.selectionStart??draft.length,end=plainEditor.current?.selectionEnd??start;
                 setDraft(draft.slice(0,start)+emoji+draft.slice(end));
-                requestAnimationFrame(()=>{plainEditor.current?.focus();plainEditor.current?.setSelectionRange(start+emoji.length,start+emoji.length);});
-              }}/>}
-              {snapshot.mentionsEnabled&&props.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={props.mentionDirectory} disabled={busy||uncertain||scheduleLocked} trigger={mentionTrigger}/>}
-              {snapshot.attachmentsEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={busy||uncertain||scheduleLocked||attachmentCleanupBusy} progress={uploadProgress} onChoose={chooseAttachments} onRemove={id=>void removeAttachment(id)}/>}
-              </div>}
-              {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
-              <div className="bu-composer-footer">
+              }}/>
+              </div>
                 {draftLength>42000&&<span className="bu-counter" role={draftLength > BOARD_UPDATE_TEXT_LIMIT ? "alert" : undefined}>{draftLength.toLocaleString("en-PH")} / 46,000{draftLength > BOARD_UPDATE_TEXT_LIMIT ? " — reduce to 46,000 characters" : ""}</span>}
-                <button className="bu-primary" type="submit" disabled={busy || scheduleLocked || historyBusy || managementBusy || (uncertain&&!selectedFiles.length&&!mentions.length) || attachmentCleanupBusy || !!checkBusy || !canSubmit}>{busy ? "Posting…" : uncertain&&(selectedFiles.length||mentions.length) ? "Retry same post" : "Update"}</button>
+                {(formatMode||!!draft||!!selectedFiles.length)&&<><button className="bu-primary" type="submit" disabled={busy || scheduleLocked || historyBusy || managementBusy || (uncertain&&!requestId.current) || attachmentCleanupBusy || !!checkBusy || !canSubmit}>{busy ? "Posting…" : uncertain&&requestId.current ? "Retry same post" : "Update"}</button>
                 {props.scheduling&&props.boardId&&props.itemId&&<div className="bu-composer-scheduling">
                 <BoardScheduleCreate kind="post" callbacks={props.scheduling} disabled={busy||uncertain||attachmentCleanupBusy||(!props.scheduling.mediaEnabled&&!!selectedFiles.length)||(!canSubmit&&!scheduleLocked)}
-                  onLock={setScheduleLocked} build={(id,dueAt)=>({id,dueAt,boardId:props.boardId!,itemId:props.itemId!,kind:"post",targetUpdateId:null,body:formatMode&&richDraft?richDraft.plainText:draft.trim()||"Attached files ("+selectedFiles.length+")",richContent:formatMode&&richDraft?{version:1,document:richDraft.document}:null,recipients:mentions.map(person=>person.id),...(selectedFiles.length?{selectedFiles:[...selectedFiles]}:{})})}
-                  onReceipt={()=>{const abandoned=requestId.current;if(abandoned&&stagedMayExist.current&&safeToClean.current)void props.cleanupAttachments(abandoned).catch(()=>{if(props.current())setFeedback("Update scheduled; previous abandoned upload cleanup could not be verified.");});setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setMentions([]);setLinkApply(null);setSelectedFiles([]);selectedRef.current=[];setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setFeedback("Update scheduled.");setScheduleRevision(n=>n+1);}}/>
+                  onLock={setScheduleLocked} build={(id,dueAt)=>({id,dueAt,boardId:props.boardId!,itemId:props.itemId!,kind:"post",targetUpdateId:null,body:formatMode&&richDraft?richDraft.plainText:draft.trim()||"Attached files ("+selectedFiles.length+")",richContent:formatMode&&richDraft?{version:1,document:richDraft.document}:null,recipients:recipientsOf(formatMode?richDraft?.document:null),...(selectedFiles.length?{selectedFiles:[...selectedFiles]}:{})})}
+                  onReceipt={()=>{const abandoned=requestId.current;if(abandoned&&stagedMayExist.current&&safeToClean.current)void props.cleanupAttachments(abandoned).catch(()=>{if(props.current())setFeedback("Update scheduled; previous abandoned upload cleanup could not be verified.");});setDraft("");setFormatMode(false);setRichDraft(null);setRichError("");setMentions([]);setLinkApply(null);setSelectedFiles([]);selectedRef.current=[];setUploadProgress(undefined);requestId.current=null;stagedMayExist.current=false;safeToClean.current=false;setFeedback("");notify("Update scheduled");setScheduleRevision(n=>n+1);}}/>
                 {!!selectedFiles.length&&!props.scheduling.mediaEnabled&&<small>Post attachments now; scheduled media is not available.</small>}
-              </div>}
+              </div>}</>}
               </div>
+              {attachmentError&&<p role="alert" className="bu-feedback">{attachmentError}</p>}
               {feedback && <p className="bu-feedback" role="status" aria-live="polite">{feedback}</p>}
-            </form> : !canPost?<p className="bu-view-only">You can view updates in this board.</p>:null}
+            </form> : !canPost&&!soloEntry?<p className="bu-view-only">You can view updates in this board.</p>:null}
             {snapshot.hasMore && !snapshot.paged && <p className="bu-window">Showing the latest 50 updates. Earlier history is not available yet.</p>}
             {focusError&&!savedOnly&&<p role="status" className="bu-feedback">Linked update could not be opened. The signed item history is available below.</p>}
-            {focusEntry&&!savedOnly&&<p className="bu-view-only">Linked update is highlighted first.</p>}
             {visibleEntries.length === 0 ? <div className="bu-state bu-empty"><div className="bu-empty-icon"><MessageCircle size={34} aria-hidden="true"/></div><h3>{savedOnly?"No bookmarked updates":"No updates yet"}</h3><p>{savedOnly?"Bookmark an update to find it here.":canPost ? "Share progress, mention a teammate, or upload a file to get things moving" : "No updates have been posted on this item."}</p></div> :
               historyCards}
-            {snapshot.paged && snapshot.hasMore && <div className="bu-state">
+            {!soloEntry && snapshot.paged && snapshot.hasMore && <div className="bu-state">
               <button className="bu-secondary" type="button" disabled={historyBusy || busy || managementBusy || !!checkBusy} onClick={loadEarlier}>{historyBusy ? "Loading earlier updates…" : historyError ? "Retry earlier updates" : "Load earlier updates"}</button>
               {historyError && <p role="status">Earlier updates could not be loaded. Your current history and draft are unchanged.</p>}
             </div>}
           </>}
       </section>
     </div>
-  </>;
+  </AvatarContext.Provider>;
 }

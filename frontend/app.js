@@ -6,7 +6,7 @@ import {TeamsClient as StatusTeamsClient} from './teams/teams-client.js';
 import {STATUS_POLICY_ACTIONS,readStatusPolicy,saveStatusPolicy,statusPolicyFields,statusPolicyFormValue,policyConfig} from './board/columns/status-settings.js';
 import {STATUS_CONVERSION_TYPES,statusTemplateConfig,uniqueStatusCopyName,readStatusTemplate,saveStatusTemplate,runStatusColumnOperation} from './board/columns/status-menu-operations.js';
 import {startPresentationScopes} from './presentation-scope.js';
-import {parseBoardUpdateLink,boardUpdateLinkHash} from './board/collaboration/board-update-link.js';
+import {parseBoardUpdateLink,boardUpdateLinkHash,parseBoardItemLink,boardItemLinkHash} from './board/collaboration/board-update-link.js?v=cp-board-updates-11';
 import {renderGroupMenu} from './board/presentation/group-menu.js';
 const pinnedGroupCounts=new Set();
 import {runFRTBulkApproval,refreshFRTBulkResults} from './frt-bulk-approval.js';
@@ -249,7 +249,7 @@ import {mountBoardPagination,renderBoardPagination} from './board/presentation/p
 import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,createBoardCellValueIndex,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-fullcell-01-cp-board-rows-01';
 import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
 import {probeBulk02SignedSession} from './board/acceptance/bulk02-signed-acceptance.js';
-import {createItemOnlyBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js';
+import {createStarterBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js?v=cp-board-updates-11';
 import {deleteOneAuthorizedItem,selectedDeleteCandidates} from './board/crud/single-delete.js';
 import {moveTabInOrder,reorderManagedTimeTrackerTabs} from './board/services/tab-order.js';
 import {publicBoardDescription} from './board/foundation/public-copy.js';
@@ -276,7 +276,7 @@ import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01-cp-crm-profile-settings-01d';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
-import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10';
+import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,rowUpdatesTip,teamBoardChecklistRing,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10-cp-board-updates-11';
 import {renderTeamBoardStatus} from './board/presentation/team-board-colors.js?v=team-boards-r143e5';
 import {defaultFilters,filterColumns,filterCount,matchesFilters,updateFilters,renderFilterPanel,installFilterMenu,restoreFilterPanel} from './board/presentation/toolbar-filter.js';
 import {defaultDisplay,updateDisplay,installDisplayMenu,showDisplayPanel} from './board/presentation/toolbar-display-options.js';
@@ -290,7 +290,7 @@ import {GROUP_COLORS,normalizeGroupAccent} from './board/presentation/group-colo
 import {boardExcelXlsx,boardExportRows,openBoardExcel} from './board/presentation/board-excel.js?v=cp-board-rows-01';
 import {boardActivityXlsx,workbookXlsx} from './board/presentation/activity-export.js?v=cp-board-rows-01';
 import {boardRowsAction,boardRowsMovePreview,boardRowsExportExtras,boardRowsHistory,boardTrashItemView,boardLifecycle} from './board/services/board-rows.js?v=cp-board-rows-01';
-import {syncRowsBar,closeRowsMenu,openRowsMoveMenu,openRowsPicker,confirmRowsDialog,showRowsItemView} from './board/presentation/selection-footer.js?v=cp-board-rows-01';
+import {syncRowsBar,closeRowsMenu,openRowsMoveMenu,openRowsPicker,confirmRowsDialog,showRowsItemView} from './board/presentation/selection-footer.js?v=cp-board-updates-11';
 import {observePinOffsets,pinChoices} from './board/presentation/toolbar-pin-columns.js?v=cp-board-inline-mobile-pins';
 import {isItemId,itemIdCandidate,itemIdSettings,formatItemId,itemIdHref,saveItemId,readItemIdOrdinals,normalizeItemIdSettings} from './board/columns/item-id.js';
 import {readColumnDescriptions,columnDescriptionRequest} from './board/presentation/column-description.js';
@@ -3123,7 +3123,7 @@ function boardUpdateCountRecord(detail){
  if(!identity)return null;
  let record=boardUpdateCounts.get(detail);
  if(record?.identity!==identity){
-  record={identity,known:new Map(),latestCreatedAt:new Map(),requested:new Set(),versions:new Map()};
+  record={identity,known:new Map(),latestCreatedAt:new Map(),checklists:new Map(),requested:new Set(),versions:new Map()};
   boardUpdateCounts.set(detail,record);
  }
  return record;
@@ -3154,7 +3154,9 @@ function rememberBoardUpdateCount(detail,itemId,count,latest,visibleBadges=null)
   const label=boardUpdateBadgeLabel(count),hidden=!count||count==='0';
   if(badge.textContent!==label)badge.textContent=label;
   if(badge.hidden!==hidden)badge.hidden=hidden;
-  badge.closest('button')?.classList.toggle('bu-recent',boardUpdateRecent(detail,itemId));
+  const open=badge.closest('button');
+  open?.classList.toggle('has-updates',!hidden);
+  if(open)open.dataset.apsBoardTip=rowUpdatesTip(count);
   if(count){
    badge.setAttribute('aria-label',count+' updates');
    badge.title=count+' updates';
@@ -3166,9 +3168,40 @@ function rememberBoardUpdateCount(detail,itemId,count,latest,visibleBadges=null)
   }
  }
 }
+function rememberBoardChecklist(detail,itemId,progress){
+ const record=boardUpdateCountRecord(detail);
+ if(!record||!progress)return;
+ record.checklists.set(itemId,progress);
+ if(state.board!==detail)return;
+ for(const ring of root.querySelectorAll('[data-board-checklist="'+CSS.escape(itemId)+'"]'))paintBoardChecklist(ring,progress);
+}
+function paintBoardChecklist(ring,progress){
+ const markup=teamBoardChecklistRing(progress);
+ ring.hidden=!markup;ring.classList.toggle('is-complete',!!markup&&progress.done===progress.total);
+ if(ring.innerHTML!==markup)ring.innerHTML=markup;
+ if(markup)ring.dataset.apsBoardTip='Checklist '+progress.done+'/'+progress.total;
+}
+/** Reads one item's badge again after its updates or checklists changed. */
+async function refreshBoardUpdateCount(boardId,itemId){
+ const detail=state.board;
+ if(detail?.board?.id!==boardId||!boardUpdateCountRecord(detail))return;
+ try{
+  const service=await import('./board/collaboration/board-updates-history.js?v=cp-board-updates-11');
+  const {checklists}=await service.loadBoardUpdateCountSnapshot(db,boardId,[itemId]);
+  rememberBoardChecklist(detail,itemId,checklists.get(itemId));
+ }catch{/* The next signed Board snapshot refreshes the ring. */}
+}
+/** The row whose updates panel is open stays highlighted across renders. */
+let boardUpdatesOpenItem=null;
+function markBoardUpdatesRow(){
+ for(const row of root.querySelectorAll('tr.bu-row-open'))row.classList.remove('bu-row-open');
+ if(!boardUpdatesOpenItem||boardUpdatesOpenItem.boardId!==state.boardId)return;
+ root.querySelector('[data-action="board-item-detail"][data-id="'+CSS.escape(boardUpdatesOpenItem.itemId)+'"]')?.closest('tr')?.classList.add('bu-row-open');
+}
 function mountBoardUpdateCounts(){
  const detail=state.board,record=boardUpdateCountRecord(detail);
  if(!record)return;
+ markBoardUpdatesRow();
  // Batch only the signed items already loaded in this Board snapshot.
  // Repeated renders and inline cell edits never issue an additional request.
  const ids=[...new Set((detail.items||[]).filter(item=>!item.archived_at).map(item=>item.id))]
@@ -3177,9 +3210,14 @@ function mountBoardUpdateCounts(){
   const batch=ids.slice(offset,offset+500);
   const versions=batch.map(id=>record.versions.get(id)||0);
   batch.forEach(id=>record.requested.add(id));
-  void import('./board/collaboration/board-updates-history.js').then(service=>service.loadBoardUpdateCountSnapshot(db,detail.board.id,batch))
-   .then(({counts,latestCreatedAt})=>{
+  void import('./board/collaboration/board-updates-history.js?v=cp-board-updates-11').then(service=>service.loadBoardUpdateCountSnapshot(db,detail.board.id,batch))
+   .then(({counts,latestCreatedAt,checklists})=>{
     if(state.board!==detail||boardUpdatesIdentity(detail)!==record.identity)return;
+    for(const [id,progress] of checklists)record.checklists.set(id,progress);
+    for(const ring of root.querySelectorAll('[data-board-checklist]')){
+     const progress=record.checklists.get(ring.dataset.boardChecklist);
+     if(progress)paintBoardChecklist(ring,progress);
+    }
     const visibleBadges=new Map();
     for(const badge of root.querySelectorAll('[data-board-update-count]')){
      const id=badge.dataset.boardUpdateCount;
@@ -3216,9 +3254,16 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
     return renderInlineCellEditor({item,key,detail,members:detail?.members||[],draft:state.inlineCell.draft});
    return inlineCellMarkup(item,key,detail,editable,content);
   };
-  cell.record='<button class="board-item-open'+(teamDesign&&boardUpdateRecent(detail,item.id)?' bu-recent':'')+'" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+(teamDesign?' updates':' details')+'"'+(teamDesign&&updateCount?' aria-description="'+e(updateCount)+' updates"':'')+'>'+(teamDesign?teamBoardRowDetailIcon()+'<span class="bu-row-count" data-board-update-count="'+e(item.id)+'" '+(!updateCount||updateCount==='0'?'hidden':'')+' title="'+e(updateCount||'')+' updates" aria-label="'+e(updateCount||'')+' updates">'+e(boardUpdateBadgeLabel(updateCount))+'</span>':'▥')+'</button> '+
-   display('record','<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>');
-  if(teamDesign&&!item.archived_at)cell.record+='<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" data-aps-board-tip="Expand subitems" data-aps-board-tip-side="top">'+teamBoardIcon('chevron-down')+'</button>';
+  const hasUpdates=!!updateCount&&updateCount!=='0';
+  const nameText='<span class="board-wrap-cell" title="'+e(item.title||'Untitled')+'">'+e(item.title||'Untitled')+'</span>';
+  cell.record='<button class="board-item-open'+(teamDesign&&hasUpdates?' has-updates':'')+'" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+(teamDesign?' updates':' details')+'"'+(teamDesign?' data-aps-board-tip="'+e(rowUpdatesTip(updateCount))+'" data-aps-board-tip-side="top"':'')+(teamDesign&&updateCount?' aria-description="'+e(updateCount)+' updates"':'')+'>'+(teamDesign?teamBoardRowDetailIcon()+'<span class="bu-row-count" data-board-update-count="'+e(item.id)+'" '+(!hasUpdates?'hidden':'')+' title="'+e(updateCount||'')+' updates" aria-label="'+e(updateCount||'')+' updates">'+e(boardUpdateBadgeLabel(updateCount))+'</span>':'▥')+'</button> '+
+   (teamDesign&&!editable&&!item.archived_at?'<button type="button" class="board-inline-cell-trigger board-full-cell-trigger" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+' updates">'+nameText+'</button>':display('record',nameText));
+  if(teamDesign&&!item.archived_at){
+   const progress=boardUpdateCountRecord(detail)?.checklists.get(item.id),ring=teamBoardChecklistRing(progress);
+   cell.record+='<span class="bu-row-checklist'+(ring&&progress.done===progress.total?' is-complete':'')+'" data-board-checklist="'+e(item.id)+'"'+(ring?' data-aps-board-tip="Checklist '+progress.done+'/'+progress.total+'"':' hidden')+'>'+ring+'</span>'+
+    (editable?'<button type="button" class="bu-row-rename" data-action="board-item-rename" data-id="'+e(item.id)+'" aria-label="Rename '+e(item.title||'Untitled')+'" data-aps-board-tip="Rename">'+essentialIcon('pencil',14)+'</button>':'')+
+    '<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" data-aps-board-tip="Expand subitems" data-aps-board-tip-side="top">'+teamBoardIcon('chevron-down')+'</button>';
+  }
   cell.status=display('status','<span class="status '+statusClass(item.status)+'">'+e(item.status||'Planned')+'</span>');
   cell.owner=display('owner',boardReadableCell(item.assignee_id,{data_type:'people'},detail));
   cell.due=display('due',boardReadableCell(item.due_date,{data_type:'date'},detail));
@@ -4482,7 +4527,8 @@ function boardPage(){
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
  ${teamDesign?renderBoardTitleInfo(state.board,{
   people:normalizeBoardPeople(state.board,{boardId:b.id,workspaceId:b.workspace_id}),
-  context:state.context,canEdit:canEditTitle,onSave:boardTitleInlineWriter(b,state.context)
+  context:state.context,canEdit:canEditTitle,onSave:boardTitleInlineWriter(b,state.context),
+  canChangeType:canEditTitle&&state.boardManage===true&&b.status==='active'
  }):'<h1>'+e(b.name)+'</h1><p>'+e(publicBoardDescription(b))+'</p>'}</div>
  <div class="head-actions">
  ${isMaterialSourcingBoard(b)&&state.edit&&['items','sourcing'].includes(state.tab)?'<button class="primary" data-action="mrh-new-part">＋ New part number</button>':''}
@@ -5390,6 +5436,29 @@ function boardTitleInlineWriter(board,context){
   }finally{state.boardLifecycleBusy=false;}
  };
 }
+/** Owners switch a board between Main (everyone in the workspace) and Private. */
+async function changeCurrentBoardType(type){
+ const board=state.board?.board;
+ if(!['main','private'].includes(type)||!canArchiveDeleteBoard(board)||board.board_type===type)return;
+ const scope=teamGroupScope(),main=type==='main';
+ root.querySelector('#mb-board-info:popover-open')?.hidePopover();
+ const confirmed=await confirmRowsDialog(document,main?
+  {title:'Change to a Main board?',message:'Everyone in '+workspaceName()+' will be able to open and edit "'+board.name+'".',confirmLabel:'Change to Main'}:
+  {title:'Change to a Private board?',message:'Only owners and people who were invited to "'+board.name+'" will keep access. Everyone else in the workspace loses it.',confirmLabel:'Change to Private'});
+ if(!confirmed||!scope.current())return;
+ await scope.verify();
+ let receipt;
+ try{receipt=await db.rpc('wm_board_type_set_v1',{p_board_id:board.id,p_type:type},{retryUnauthorized:false});}
+ catch(error){if(error?.code==='PGRST202'||error?.status===404)throw new ApiError('Board types are not available yet. Ask your administrator to finish the database update.',503);throw error;}
+ if(receipt?.boardId!==board.id||receipt?.type!==type)throw new ApiError('The board type could not be confirmed. Refresh the board.',409);
+ db.invalidateBoardCache(board.id,{invalidateContext:false});
+ if(scope.current()){
+  await loadBoard(board.id,'items');
+  // A table-only refresh keeps the header; repaint it with the saved type.
+  if(scope.current())render();
+ }
+ showUndoToast('This is now a '+(main?'Main':'Private')+' board',null);
+}
 async function authorizeBoardCardAction(id){
  if(!BOARD_CARD_LIFECYCLE_ENABLED||state.boardLifecycleBusy)
   throw new ApiError('Board actions are unavailable.');
@@ -5700,8 +5769,10 @@ function syncBoardRowsBar(){
  syncRowsBar(document,{visible,count,term:boardGroupItemTerm(rowsItemLabel(),count),canEdit:rowsCanEdit(),busy:rowsBusy,
   onAction:(action,button)=>{void runRowsBarAction(action,button).catch(notice);}});
 }
-function rowsScope(){
- const scope=teamGroupScope(),ids=selectedRowIds();
+/** The selected rows, or one named row when the action comes from its panel. */
+function rowsScope(only=null){
+ const active=only&&(state.board?.items||[]).some(item=>item.id===only&&!item.archived_at);
+ const scope=teamGroupScope(),ids=only?(active?[only]:[]):selectedRowIds();
  if(!rowsBoardEligible()||!scope.current()||!ids.length)return null;
  return {...scope,ids};
 }
@@ -5730,9 +5801,9 @@ async function undoRows(scope,action,ids){
   });
  }catch(error){notice(error);}
 }
-async function runRowsBarAction(action,button){
+async function runRowsBarAction(action,button,only=null){
  if(action==='clear'){closeRowsMenu(document);itemSelection.clear();syncBoardSelectionUi();return;}
- const scope=rowsScope();if(!scope||rowsBusy)return;
+ const scope=rowsScope(only);if(!scope||rowsBusy)return;
  if(action==='export'){exportSelectedRows(scope);return;}
  if(!rowsCanEdit())return;
  const ids=scope.ids,label=rowsItemLabel();
@@ -5973,7 +6044,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -6009,9 +6080,13 @@ function inlineCellValueMarkup(item,key,detail,value){
 }
 function inlineCellMarkup(item,key,detail,editable,content){
  const entry=inlineSaves.get(currentInlineKey(item.id,key));
- return editableCellButton({key,item,detail,writable:editable&&(!cellColumn(detail,key)?.virtual||canBulkEditBoard(detail?.board)),
+ const markup=editableCellButton({key,item,detail,writable:editable&&(!cellColumn(detail,key)?.virtual||canBulkEditBoard(detail?.board)),
   cellContent:entry?inlineCellValueMarkup(item,key,detail,entry.value):content,
   saveStatus:entry?.status||null,saveMessage:entry?.message||''});
+ // On ordinary boards the name opens the item's updates; double-click, F2 or the
+ // pencil renames it.
+ return key==='record'&&usesTeamBoardDesign(detail?.board,state.tab)?
+  markup.replace(/aria-label="[^"]*"/,()=>'aria-label="Open '+e(item.title||'Untitled')+' updates"').replace('data-action="inline-cell-start"','data-action="inline-cell-start" data-board-name="open" aria-keyshortcuts="F2"'):markup;
 }
 function newInlineTrigger(cell){
  const item=state.board?.items?.find(x=>x.id===cell.itemId);
@@ -6131,6 +6206,25 @@ document.addEventListener('pointerdown',event=>{
  }
  cell.leaveFocus=true;form.requestSubmit();
 },true);
+// One click on a name opens its updates, a double-click renames it. The short wait
+// keeps the panel from covering the row between the two clicks.
+const BOARD_NAME_CLICK_MS=220;
+let boardNameTimer=null,boardNameClicks=0;
+document.addEventListener('click',event=>{boardNameClicks=event.detail;},true);
+function boardNameClick(itemId,clicks){
+ if(boardNameTimer){clearTimeout(boardNameTimer.timer);const same=boardNameTimer.itemId===itemId;boardNameTimer=null;if(same&&clicks>1){void startBoardInlineEdit(itemId,'record').catch(notice);return;}}
+ // Keyboard activation has no click count and opens at once.
+ if(!clicks){void openBoardItemDetails(itemId).catch(notice);return;}
+ if(clicks>1){void startBoardInlineEdit(itemId,'record').catch(notice);return;}
+ const boardId=state.boardId;
+ boardNameTimer={itemId,timer:setTimeout(()=>{boardNameTimer=null;if(state.boardId===boardId&&!state.inlineCell)void openBoardItemDetails(itemId).catch(notice);},BOARD_NAME_CLICK_MS)};
+}
+document.addEventListener('keydown',event=>{
+ if(event.key!=='F2'||event.altKey||event.ctrlKey||event.metaKey)return;
+ const trigger=event.target.closest?.('[data-board-name="open"]');
+ if(!trigger)return;
+ event.preventDefault();void startBoardInlineEdit(trigger.dataset.itemId,'record').catch(notice);
+});
 async function startBoardInlineEdit(itemId,key){
  if(columnEditDenied(key)){toast('You do not have permission to edit this column.',true);return;}
  if(!validUuid(itemId)||state.tab!=='items'||!activeBoardLayout()||
@@ -7084,10 +7178,13 @@ function openCreateBoard(folderId){
  const folder=folderId?findFolder(currentContentTree().tree,folderId):null;
  openModal(folder?'Create a board in '+folder.name:'Create a board',
   input('Board name','name')+input('Description (optional)','description','','text',false)+
+  '<fieldset class="aps-board-type-choice"><legend>Board type</legend>'+
+   '<label><input type="radio" name="board_type" value="main"><span><strong>Main</strong><small>Everyone in this workspace can open and edit it</small></span></label>'+
+   '<label><input type="radio" name="board_type" value="private" checked><span><strong>Private</strong><small>Only people you invite can open it</small></span></label></fieldset>'+
   '<button type="button" class="secondary" data-create-board-spreadsheet>Import from spreadsheet</button>',async fd=>{
    const title=String(fd.get('name')||'').trim();if(!title)throw new ApiError('Board name is required.');
-   const id=await createItemOnlyBoard({api:db,structure:boardStructureClient,auth,
-    name:title,description:String(fd.get('description')||'')});
+   const id=await createStarterBoard({api:db,structure:boardStructureClient,auth,
+    name:title,description:String(fd.get('description')||''),type:fd.get('board_type')==='main'?'main':'private'});
    if(folder)await placeBoardInFolder(id,folder.id);
    await refreshWorkspace();location.hash='#/boards/'+id;await onRoute();
   },{submitLabel:'Create board',successMessage:folder?'Board created in '+folder.name+'.':'Board created.'});
@@ -12477,6 +12574,8 @@ async function onRoute(){
   if(sharedUpdate&&requested==='items'){
    pendingGlobalSearchItem={boardId:sharedUpdate.boardId,itemId:sharedUpdate.itemId,userId:auth.userId,workspaceId:state.context?.workspace_id,updateTarget:{updateId:sharedUpdate.updateId}};
   }
+  const sharedItem=parseBoardItemLink(hash);
+  if(sharedItem&&requested==='items')pendingGlobalSearchItem={boardId:sharedItem.boardId,itemId:sharedItem.itemId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   if(requested==='sourcing')await loadMaterialSourcingRoute();
   else await loadBoard(parts[1],requested);
   await openPendingGlobalSearchItem(parts[1]);
@@ -12620,7 +12719,7 @@ async function login(form){
  if(state.authBusy)return;
  const email=String(new FormData(form).get('email')||'');
  const password=String(new FormData(form).get('password')||'');
- const sharedUpdateHash=parseBoardUpdateLink(location.hash)?location.hash:null;
+ const sharedUpdateHash=parseBoardUpdateLink(location.hash)||parseBoardItemLink(location.hash)?location.hash:null;
  // A board invite link (#/boards/<id>?join=<token>) continues after sign-in and joins the board.
  const boardJoinHash=/^#\/boards\/[0-9a-f-]{36}\?/.test(location.hash)&&boardJoinTokenFromHash(location.hash)?location.hash:null;
  const submit=form.querySelector('[type="submit"]');
@@ -13998,7 +14097,7 @@ function openWorkspaceUpdateFeed(){
   if(!current())return;
   if(typeof react?.mountBoardUpdateFeedReact!=='function')throw Error('Feed host unavailable');
   const authorized=()=>{if(!current())throw new ApiError('Workspace access changed.',403);};
-  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-10a'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b']]){
+  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b']]){
    if(document.head.querySelector(key==='boardRichStyle'?'link[data-board-rich-style]':'link[data-board-attachment-style]'))continue;
    const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.dataset[key]='true';stylesheet.href=new URL(href,import.meta.url).href;document.head.append(stylesheet);
   }
@@ -14010,12 +14109,12 @@ function openWorkspaceUpdateFeed(){
    markAll:(filter,boardId,snapshot)=>{authorized();return feed.markFeedAllRead(db,workspaceId,actor,filter,boardId,snapshot);},
    subscribe:(boardId,desired)=>{authorized();return feed.setFeedSubscription(db,workspaceId,actor,boardId,desired);},
    actions:row=>feed.feedRowActions(db,auth,row,current,()=>auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending),
-   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-10a'),
+   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),
    schedules:client.boardScheduleMediaCallbacks(db,auth,workspaceId,actor,current,{
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-10a'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),
     prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-10a',import.meta.url).href;document.head.append(style);}
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11',import.meta.url).href;document.head.append(style);}
    })
   });
  }).catch(()=>{if(current())host.querySelector('.bu-scroll').textContent='The Update Feed could not be loaded. Close and retry.';});
@@ -14028,14 +14127,49 @@ function ordinaryUpdatesItem(itemId){
     !usesTeamBoardDesign(state.board?.board,state.tab))return null;
  return state.board.items?.find(item=>item.id===itemId&&!item.archived_at)||null;
 }
-function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
+/** Items in the order the board shows them, for previous and next. */
+function boardItemNeighbours(itemId){
+ const detail=state.board,items=(detail?.items||[]).filter(item=>!item.archived_at);
+ const ordered=(detail?.groups||[]).flatMap(group=>items.filter(item=>item.group_id===group.id).sort((a,b)=>a.position-b.position));
+ const index=ordered.findIndex(item=>item.id===itemId);
+ return index<0?{previous:null,next:null}:{previous:ordered[index-1]?.id||null,next:ordered[index+1]?.id||null};
+}
+function updatesToast(message,{error=false}={}){if(error)toast(message,true);else showUndoToast(message,null);}
+/** The panel closes first, so the menu opens where its button was. */
+function moveItemFromPanel(button,close,itemId){
+ const box=button.getBoundingClientRect(),anchor=document.createElement('span');
+ anchor.className='bu-move-anchor';
+ for(const side of ['left','top','width','height'])anchor.style[side]=box[side]+'px';
+ document.body.append(anchor);close();
+ void runRowsBarAction('move',anchor,itemId).catch(notice);
+ const timer=setInterval(()=>{if(!document.querySelector('[data-rows-menu]')&&!rowsBusy){clearInterval(timer);anchor.remove();}},1000);
+}
+async function exportItemUpdates(boardId,item){
+ const extras=await boardRowsExportExtras(db,boardId,[item.id],{updates:true,subitems:false});
+ const when=value=>{const time=Date.parse(value);return Number.isFinite(time)?new Date(time).toLocaleString():'';};
+ const title=item.title||'Untitled';
+ const bytes=workbookXlsx([['Updates',[[title],[],['Author','Date','Update'],...extras.updates.map(update=>[update.author||'',when(update.createdAt),update.body||''])]]]);
+ const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+ const link=document.createElement('a');link.href=url;
+ link.download=(title.replace(/[^\p{L}\p{N}._-]+/gu,'_').replace(/^_+|_+$/g,'').slice(0,80)||'Item')+'_updates.xlsx';
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function prepareBoardRichStyle(){
+ if(document.head.querySelector('link[data-board-rich-style]'))return;
+ const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
+ style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11',import.meta.url).href;
+ document.head.append(style);
+}
+function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={}){
  const item=ordinaryUpdatesItem(itemId);
  if(!item)return false;
  const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
  const focusReturn=document.activeElement;
  hideModal();
+ prepareBoardRichStyle();
+ boardUpdatesOpenItem={boardId:snapshot.boardId,itemId};markBoardUpdatesRow();
  const overlay=document.createElement('div');
- overlay.className='modal-backdrop board-updates-backdrop';
+ overlay.className='modal-backdrop board-updates-backdrop'+(expanded?' bu-expanded':'');
  overlay.innerHTML='<aside class="board-updates-drawer" role="dialog" aria-modal="true" aria-labelledby="board-updates-title" data-aps-input-native data-aps-search-native>'+
   '<header class="bu-header"><button class="bu-icon" type="button" data-bu-close aria-label="Close item updates">×</button><h2 id="board-updates-title">Updates</h2></header>'+
   '<div class="bu-scroll"><div class="bu-state" role="status" aria-live="polite"><span class="bu-skeleton" aria-hidden="true"></span><p>Checking signed item access…</p></div></div></aside>';
@@ -14043,7 +14177,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
  const host=overlay.querySelector('.board-updates-drawer');
  const current=()=>modal===overlay&&overlay.isConnected&&auth.userId===snapshot.userId&&
   state.boardId===snapshot.boardId&&state.context?.workspace_id===snapshot.workspaceId&&!!ordinaryUpdatesItem(itemId);
- const sharedHash=mentionTarget&&!mentionTarget.notificationId?location.hash:null;
+ const sharedHash=mentionTarget&&!mentionTarget.notificationId||parseBoardItemLink(location.hash)?.itemId===itemId?location.hash:null;
  const closeOnRoute=()=>{if(modal===overlay)hideModal();};
  const close=()=>{if(modal===overlay){
   if(sharedHash&&location.hash===sharedHash){
@@ -14059,6 +14193,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
  overlay.addEventListener(FORM_DISMISS_EVENT,()=>{
   window.removeEventListener('hashchange',closeOnRoute);
   boardUpdatesScope=null;
+  if(boardUpdatesOpenItem?.itemId===itemId){boardUpdatesOpenItem=null;markBoardUpdatesRow();}
   unmount?.();unmount=null;
   if(focusReturn?.isConnected)focusReturn.focus({preventScroll:true});
  },{once:true});
@@ -14088,13 +14223,13 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
   try{
    const [allowed,react,updates,rich,files,fileStorage,social,mentions,management,workspace,scheduling]=await Promise.all([
     db.allowed(snapshot.boardId,'view'),prepareBoardInlineReact(),
-    import('./board/collaboration/board-updates-history.js'),
+    import('./board/collaboration/board-updates-history.js?v=cp-board-updates-11'),
     import('./board/collaboration/board-updates-rich.js'),
     import('./board/collaboration/board-updates-files.js'),
     import('./board/collaboration/board-update-attachments.js'),
     import('./board/collaboration/board-updates-social.js'),
-    import('./board/collaboration/board-update-mentions.js'),
-    import('./board/collaboration/board-update-management.js'),
+    import('./board/collaboration/board-update-mentions.js?v=cp-board-updates-11'),
+    import('./board/collaboration/board-update-management.js?v=cp-board-updates-11'),
     import('./board/collaboration/board-item-workspace.js'),
     import('./board/collaboration/board-update-scheduling.js')
    ]);
@@ -14119,7 +14254,26 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     if(paths.length){const remaining=await files.pendingBoardUpdateFiles(db,snapshot.boardId,itemId,requestId);
      if(paths.some(path=>remaining.includes(path)))throw Error('Pending attachment cleanup could not be verified.');}
    };
+   const neighbours=boardItemNeighbours(itemId);
+   const step=id=>id?()=>{if(current())openOrdinaryBoardUpdates(id,null,{expanded:true});}:null;
+   const rowAction=action=>rowsBoardEligible()&&rowsCanEdit()?()=>{if(!current())return;close();void runRowsBarAction(action,null,itemId).catch(notice);}:undefined;
    unmount=react.mountBoardUpdatesReact(host,{
+    startExpanded:expanded,toast:updatesToast,
+    loadDirectory:()=>mentions.loadBoardMentionDirectory(db,snapshot.boardId,itemId),
+    setItemMember:async(userId,member)=>{
+     if(!current())throw new ApiError('Board access changed.',403);
+     const result=await mentions.setBoardItemMember(db,snapshot.boardId,itemId,userId,member);
+     return result;
+    },
+    loadAvatar:(path,userId)=>profileAvatarClient.signedUrl(path,userId),
+    onChecklist:()=>{if(current())void refreshBoardUpdateCount(snapshot.boardId,itemId);},
+    item:{
+     noun:rowsItemLabel(),previous:step(neighbours.previous),next:step(neighbours.next),
+     exportUpdates:async()=>{if(!current())return;await exportItemUpdates(snapshot.boardId,selected);},
+     moveTo:rowsBoardEligible()&&rowsCanEdit()?anchor=>{if(current())moveItemFromPanel(anchor,close,itemId);}:undefined,
+     copyLink:async()=>{await navigator.clipboard.writeText(location.origin+location.pathname+boardItemLinkHash(snapshot.boardId,itemId));updatesToast(rowsItemLabel()+' link copied successfully');},
+     archive:rowAction('archive'),remove:rowAction('delete')
+    },
     title:selected.title||'Untitled',actorId:snapshot.userId,authorNames:names,
     details:[
      {label:'Status',value:String(selected.status||'Not set')},
@@ -14136,10 +14290,10 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
     },
     openUpdate:(board,id,update)=>{if(current()){close();location.hash=boardUpdateLinkHash(board,id,update);}},
     scheduling:scheduling.boardScheduleMediaCallbacks(db,auth,snapshot.workspaceId,snapshot.userId,current,{
-     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-10a'),
+     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),
      prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
       const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-10a',import.meta.url).href;document.head.append(style);}
+      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11',import.meta.url).href;document.head.append(style);}
     }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
     fileComments:{
@@ -14155,8 +14309,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
        return await comments.mutateRichFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
       }catch(error){if(selected.length&&!current()&&attachmentScope())try{await cleanupAttachments(request);}catch{/* Retain unconfirmed files rather than deleting registered attachments. */}throw error;}
      },
-     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-10a'),prepareRichStyle:()=>{
-      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-10a',import.meta.url).href;document.head.append(style);
+     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),prepareRichStyle:()=>{
+      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11',import.meta.url).href;document.head.append(style);
      },findMentions:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError('Board edit access changed.',403)),selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
      cleanup:cleanupAttachments,
      link:id=>location.origin+location.pathname+boardUpdateLinkHash(snapshot.boardId,itemId,id),
@@ -14266,13 +14420,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null){
      const link=document.createElement('a');link.href=url;link.download=result.fileName;link.rel='noopener';document.body.append(link);link.click();link.remove();
      setTimeout(()=>URL.revokeObjectURL(url),1000);
     },
-    prepareRichStyle:()=>{
-     if(document.head.querySelector('link[data-board-rich-style]'))return;
-     const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-10a',import.meta.url).href;
-     document.head.append(style);
-    },
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-10a'),
+    prepareRichStyle:prepareBoardRichStyle,
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),
     postRich:async draft=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
      return rich.postBoardUpdateRich(db,snapshot.boardId,itemId,draft);
@@ -15431,6 +15580,18 @@ function normalizeSavedFilters(filters){
  return {...fallback,...filters,groups,
   join:filters.join==='or'?'or':'and'};
 }
+/** Undo of a column deletion: the column and its values return to every group. */
+async function undoColumnDelete(snapshot,receipt,name){
+ try{
+  if(auth.userId!==snapshot.userId||state.context?.workspace_id!==snapshot.workspaceId)return;
+  db.invalidateBoardCache(snapshot.boardId,{invalidateContext:false});
+  const fresh=await db.board(snapshot.boardId);
+  await boardColumnOperationalRecovery.restore(fresh,{deletionId:receipt.deletionId,columnId:receipt.columnId,valueRows:receipt.valueRows,restorable:true});
+  db.invalidateBoardCache(snapshot.boardId,{invalidateContext:false});
+  if(state.boardId===snapshot.boardId&&state.view==='board')await loadBoard(snapshot.boardId,'items');
+  showUndoToast('Column '+name+' restored.',null);
+ }catch(error){notice(error);}
+}
 async function contextualColumnDelete(key){
  const snapshot=inlineColumnSnapshot();
  if(!snapshot||!state.boardManage)return;
@@ -15443,14 +15604,12 @@ async function contextualColumnDelete(key){
  // a recoverable action is offered. Server deletion still independently denies
  // missing activation, scoped access and incompatible board revisions.
  let recoveryReady=false;
- if(storedCount>0){
-  try{
-   const capability=await boardColumnOperationalRecovery.available(snapshot.boardId);
-   if(!boardHistoryAuthorized(snapshot))return;
-   recoveryReady=capability.ready;
-  }catch{
-   // Preserve the reversible hide action if the recovery service is unavailable.
-  }
+ try{
+  const capability=await boardColumnOperationalRecovery.available(snapshot.boardId);
+  if(!boardHistoryAuthorized(snapshot))return;
+  recoveryReady=capability.ready;
+ }catch{
+  // Preserve the reversible hide action if the recovery service is unavailable.
  }
  const plan=planBoardColumnRemoval({storedCount,recoveryReady});
  // monday keeps this to one plain line. The wording differs per plan because
@@ -15461,9 +15620,9 @@ async function contextualColumnDelete(key){
   'This column holds '+storedCount+' stored cell row'+(storedCount===1?'':'s')+
   ' and recovery is not activated on this server, so it will be hidden from your '+
   'board view instead. Every stored value is kept and you can show it again from Columns.':
-  plan.kind==='delete-recoverable'?
+  recoveryReady?
    'We\u2019ll keep this column in your trash for 30 days before permanently deleting it.':
-   'We\u2019ll keep this column in your trash for 30 days before permanently deleting it.';
+   'This column is empty and will be deleted from every group on this board.';
  openModal(plan.kind==='hide-preserve'?'Hide '+column.name+' column?':
    'Delete '+column.name+' column?',
   '<p class="mb142-confirm-text">'+e(summary)+'</p>',
@@ -15487,8 +15646,9 @@ async function contextualColumnDelete(key){
    // dialog, so the phrase is built from the freshly re-read column name
    // rather than retyped; a renamed column has already been rejected above.
    const confirmation=confirmInlineColumnDelete(target,'DELETE '+target.name);
-   if(plan.kind==='delete-recoverable'){
-    await boardColumnOperationalRecovery.delete(fresh,target,confirmation);
+   let receipt=null;
+   if(plan.kind==='delete-recoverable'||recoveryReady){
+    receipt=await boardColumnOperationalRecovery.delete(fresh,target,confirmation,{allowEmpty:true});
    }else{
     try{
      await boardStructureClient.mutate(fresh,{action:'delete',columnId:target.id,
@@ -15496,7 +15656,8 @@ async function contextualColumnDelete(key){
     }catch(error){throw explainColumnDeleteError(error);}
    }
    await loadBoard(snapshot.boardId,'items');
-  },{submitLabel:plan.submitLabel,destructive:plan.kind!=='hide-preserve',successMessage:''});
+   showUndoToast('Column '+column.name+' deleted.',receipt?()=>{void undoColumnDelete(snapshot,receipt,column.name);}:null);
+  },{submitLabel:plan.kind==='hide-preserve'?plan.submitLabel:'Delete',destructive:plan.kind!=='hide-preserve',successMessage:''});
 }
 
 /** Header-adjacent picker: no speculative writes or new server schema.
@@ -17758,7 +17919,7 @@ async function action(name,button){
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01-invite-tabs-01-ws-teams-01-dir-07');
+    await import('./board/collaboration/invite.js?v=cp-board-updates-11-cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01-invite-tabs-01-ws-teams-01-dir-07');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{
@@ -17869,7 +18030,7 @@ async function action(name,button){
      db.invalidateBoardCache(boardId,{invalidateContext:false});
      return result;
     }:null,
-    people,peopleDirectory,workspaceName:workspaceName(),currentUserId:userId,
+    people,peopleDirectory,workspaceName:workspaceName(),currentUserId:userId,boardType:board.board_type==='main'?'main':'private',
     teamDirectory:verifiedTeamDirectory,teamInviteEnabled:!!boardTeamClient,
     onSearchTeams:boardTeamClient?searchBoardTeams:null,
     onInviteTeam:boardTeamClient?inviteBoardTeam:null,
@@ -21567,8 +21728,11 @@ case 'new-group':{
   footer.focus();footer.scrollIntoView({block:'nearest',inline:'nearest'});break;
  }
  case 'edit-item':{await startBoardInlineEdit(button.dataset.id,'record');break;}
+ case 'board-type-change':{await changeCurrentBoardType(button.dataset.type);break;}
+ case 'board-item-rename':{await startBoardInlineEdit(button.dataset.id,'record');break;}
  case 'inline-cell-start':{
   const itemId=button.dataset.itemId,key=button.dataset.columnKey;
+  if(button.dataset.boardName==='open'&&!inlineSaves.get(currentInlineKey(itemId,key))){boardNameClick(itemId,boardNameClicks);break;}
   // Essential columns open their Monday popover; everything else uses
   // the generic inline editor.
   if(openEssentialCellPicker(itemId,key,button))break;

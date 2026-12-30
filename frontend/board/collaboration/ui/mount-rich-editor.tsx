@@ -1,11 +1,20 @@
 import { createRoot } from "react-dom/client";
-import { BoardUpdateRichEditor, type BoardUpdateRichEditorProps } from "./BoardUpdateRichEditor";
+import { BoardUpdateRichEditor, type BoardUpdateEditorHandle, type BoardUpdateRichEditorProps } from "./BoardUpdateRichEditor";
 export function mountBoardUpdateRichEditor(container: HTMLElement, options: BoardUpdateRichEditorProps) {
   const root = createRoot(container);
   let disposed = false;
+  let handle: BoardUpdateEditorHandle | null = null;
+  const ready = (value: BoardUpdateEditorHandle) => { handle = value; options.onReady?.(value); };
   const render = (disabled: boolean) => {
-    if (!disposed) root.render(<BoardUpdateRichEditor {...options} disabled={disabled}/>);
+    if (!disposed) root.render(<BoardUpdateRichEditor {...options} onReady={ready} disabled={disabled}/>);
   };
   render(options.disabled);
-  return { setDisabled: render, dispose() { if (!disposed) { disposed = true; root.unmount(); } } };
+  return {
+    setDisabled: render,
+    openMentions() { handle?.openMentions(); },
+    insertText(text: string) { handle?.insertText(text); },
+    insertImages() { handle?.insertImages(); },
+    focus() { handle?.focus(); },
+    dispose() { if (!disposed) { disposed = true; root.unmount(); } }
+  };
 }

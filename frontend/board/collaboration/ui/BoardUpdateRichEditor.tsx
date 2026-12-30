@@ -1,15 +1,16 @@
 import "./board-update-rich.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Extension, Mark, type JSONContent, type Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { Bold, Italic, Underline, Strikethrough, Heading2, List, ListOrdered, ListChecks, Quote, Code2, Link2, Minus, Undo2, Redo2, ImagePlus, Table2, Plus, MinusCircle, Trash2, type LucideIcon } from "lucide-react";
+import { ALargeSmall, AlignCenter, AlignJustify, AlignLeft, AlignRight, Ban, Baseline, Bold, Check, Code2, Heading1, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListChecks, ListOrdered, Minus, MinusCircle, PilcrowLeft, PilcrowRight, Pilcrow, Plus, Quote, Strikethrough, Table2, Trash2, Underline, type LucideIcon } from "lucide-react";
 import { BOARD_UPDATE_COLORS, BOARD_UPDATE_HIGHLIGHTS, BOARD_UPDATE_FONT_SIZES, BOARD_UPDATE_TABLE_LIMIT, normalizeBoardUpdateDocument, inlineImageKeys, type BoardUpdateDocument } from "./board-update-document";
 
 import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
 import {boardUpdateTableExtensions,editUpdateTable,insertUpdateTable,selectedTableSize} from "./BoardUpdateTable";
 import {boardInlineImageExtension} from "./BoardInlineImage";
+import {BoardMentionList,mentionKeys,mentionMatch,mentionNode,type MentionMatch,type MentionSource} from "./BoardUpdateMentionInput";
 import {INLINE_IMAGE_TYPES,type InlineImageResolver,type InlineImageAttrs} from "./BoardInlineImageDisplay";
 const textColor = Mark.create({
   name: "textColor",
@@ -55,30 +56,81 @@ const alignment = Extension.create({
   }
 });
 
+export type BoardUpdateEditorHandle = {
+  /** Types "@" at the caret, which opens the people list. */
+  openMentions(): void;
+  insertText(text: string): void;
+  insertImages(): void;
+  focus(): void;
+};
 export type BoardUpdateRichEditorProps = {
   initialDocument?: JSONContent;
   disabled: boolean;
   autoFocus?: boolean;
   replyMode?: boolean;
   textLimit?: number;
+  /** The surrounding composer shows its own @, attach and emoji buttons. */
+  externalTools?: boolean;
+  onReady?: (handle: BoardUpdateEditorHandle) => void;
   onInsertImages?: (files:File[])=>InlineImageAttrs[];
   resolveInlineImage?:InlineImageResolver;
+  /** People with access to this board. Mentions are then written inline. */
+  loadMentions?: ()=>Promise<MentionSource>;
   onMentionTrigger?:()=>void;
   onChange(value: BoardUpdateDocument | null, feedback: string): void;
   onRequestLink?: (apply: (href: string) => boolean) => void;
 };
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
+const COLOR_NAMES: Record<string,string> = { gray: "Gray", red: "Red", orange: "Orange", green: "Green", blue: "Blue", purple: "Purple" };
+
+export function safeUpdateLink(value: string): string | null {
+  const text = value.trim();
+  const href = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) ? "mailto:" + text : "https://" + text;
+  try {
+    const url = new URL(href);
+    if (!text || !["https:", "http:", "mailto:"].includes(url.protocol) || url.username || url.password || /[\u0000-\u0020\u007f]/.test(href) ||
+      (url.protocol !== "mailto:" && !/^https?:\/\/[^/?#]+/i.test(href))) return null;
+    return href;
+  } catch { return null; }
+}
+
+/** One toolbar button with a small panel under it, as in the reference. */
+function ToolMenu({ name, label, icon, open, setOpen, disabled, pressed, wide, children }: {
+  name: string; label: string; icon: ReactNode; open: string; setOpen: (name: string) => void; disabled: boolean; pressed?: boolean; wide?: boolean; children: ReactNode;
+}) {
+  const holder = useRef<HTMLSpanElement>(null), shown = open === name;
+  useEffect(() => {
+    if (!shown) return;
+    const away = (event: PointerEvent) => { if (!holder.current?.contains(event.target as Node)) setOpen(""); };
+    const keys = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(""); holder.current?.querySelector("button")?.focus(); } };
+    document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", keys, true);
+    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", keys, true); };
+  }, [shown]);
+  return <span className="bu-tool-menu" ref={holder}>
+    <button type="button" aria-label={label} title={label} aria-haspopup="true" aria-expanded={shown} aria-pressed={pressed} disabled={disabled}
+      onMouseDown={event => event.preventDefault()} onClick={() => setOpen(shown ? "" : name)}>{icon}</button>
+    {shown && <div className={"bu-tool-panel" + (wide ? " bu-tool-panel-wide" : "")} role="group" aria-label={label} data-aps-dark-skip="">{children}</div>}
+  </span>;
+}
 
 /** Mount only when the signed Updates drawer asks for its composer. */
-export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, textLimit, onMentionTrigger, onChange, onRequestLink, onInsertImages, resolveInlineImage }: BoardUpdateRichEditorProps) {
-  const [tableOpen,setTableOpen]=useState(false);
-  const [tableRows,setTableRows]=useState(2),[tableColumns,setTableColumns]=useState(2);
+export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, replyMode, textLimit, externalTools, onReady, loadMentions, onMentionTrigger, onChange, onInsertImages, resolveInlineImage }: BoardUpdateRichEditorProps) {
+  const [menu,setMenu]=useState("");
+  const [colorTab,setColorTab]=useState<"text"|"highlight">("text");
+  const [link,setLink]=useState(""),[linkError,setLinkError]=useState("");
+  const [grid,setGrid]=useState({rows:0,columns:0});
+  const [match,setMatch]=useState<MentionMatch|null>(null),[people,setPeople]=useState<MentionSource|null|"error">(null);
+  const dismissed=useRef<number|null>(null),asked=useRef(false),alive=useRef(true);
+  const mentionHandler=useRef<((event:KeyboardEvent)=>boolean)|null>(null);
+  const loadRef=useRef(loadMentions);loadRef.current=loadMentions;
   const imageInput=useRef<HTMLInputElement>(null);
   const editorRef=useRef<Editor|null>(null);
   const imagePosition=useRef<{from:number;to:number}|null>(null);
   const insertRef=useRef(onInsertImages);insertRef.current=onInsertImages;
   const resolveRef=useRef(resolveInlineImage);resolveRef.current=resolveInlineImage;
   const inline=useMemo(()=>boardInlineImageExtension(key=>resolveRef.current?.(key)??null),[]);
+  const keys=useMemo(()=>mentionKeys(mentionHandler),[]);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   const insert=(files:File[],position?:number|{from:number;to:number})=>{
     const editor=editorRef.current;
     if(!insertRef.current||!editor?.isEditable)return false;
@@ -93,16 +145,27 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
     }
     return true;
   };
+  const trackMention=(current:Editor)=>{
+    if(!loadRef.current)return;
+    const next=current.isFocused?mentionMatch(current):null;
+    if(!next){dismissed.current=null;setMatch(null);return;}
+    if(dismissed.current===next.from){setMatch(null);return;}
+    setMatch(next);
+    if(!asked.current){
+      asked.current=true;
+      void loadRef.current().then(value=>{if(alive.current)setPeople(value);}).catch(()=>{asked.current=false;if(alive.current)setPeople("error");});
+    }
+  };
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ document:false, heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: false } }),
-      TaskList, TaskItem.configure({ nested: true }), textColor, highlight, textSize, alignment, inline, ...boardUpdateTableExtensions
+      TaskList, TaskItem.configure({ nested: true }), textColor, highlight, textSize, alignment, inline, mentionNode, keys, ...boardUpdateTableExtensions
     ],
     content: initialDocument ?? emptyDocument,
     editable: !disabled,
     autofocus: autoFocus ? "end" : false,
     editorProps: {
-      attributes: { role: "textbox", "aria-label": replyMode ? "Write a formatted reply" : "Write a formatted update", "aria-multiline": "true" },
+      attributes: { role: "textbox", "aria-label": externalTools ? replyMode ? "Write a reply" : "Write an update" : replyMode ? "Write a formatted reply" : "Write a formatted update", "aria-multiline": "true" },
       handlePaste(view,event){
         const files=Array.from(event.clipboardData?.files??[]);
         if(insert(files,{from:view.state.selection.from,to:view.state.selection.to})){event.preventDefault();return true;}return false;
@@ -114,7 +177,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
         if(insert(files,pos)){event.preventDefault();return true;}return false;
       },
       handleTextInput(view,from,to,text){
-        if(!onMentionTrigger||text!=="@"||from!==to)return false;
+        if(loadRef.current||!onMentionTrigger||text!=="@"||from!==to)return false;
         const position=view.state.doc.resolve(from);
         if(position.parentOffset!==0&&!/\s$/.test(position.parent.textBetween(0,position.parentOffset)))return false;
         onMentionTrigger();
@@ -122,99 +185,139 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
       }
     },
     onUpdate({ editor: current }) {
+      trackMention(current);
       if (!current.getText().trim()&&!inlineImageKeys(current.getJSON()).length) { onChange(null, ""); return; }
       try { onChange(normalizeBoardUpdateDocument(current.getJSON(), textLimit), ""); }
       catch (error) { onChange(null, error instanceof Error ? error.message : "Invalid formatted update."); }
-    }
+    },
+    onSelectionUpdate({editor:current}){trackMention(current);},
+    onBlur(){setMatch(null);}
   });
   editorRef.current=editor;
-  useEffect(() => { editor?.setEditable(!disabled); }, [editor, disabled]);
+  useEffect(() => { editor?.setEditable(!disabled); if(disabled){setMenu("");setMatch(null);} }, [editor, disabled]);
+  useEffect(()=>{
+    if(!editor||!onReady)return;
+    onReady({
+      focus:()=>{editor.commands.focus();},
+      insertText:text=>{editor.chain().focus().insertContent({type:"text",text}).run();},
+      insertImages:()=>{imagePosition.current={from:editor.state.selection.from,to:editor.state.selection.to};imageInput.current?.click();},
+      openMentions:()=>{
+        const {$from}=editor.state.selection,before=$from.parent.textBetween(0,$from.parentOffset,undefined,"\ufffc");
+        dismissed.current=null;
+        editor.chain().focus().insertContent({type:"text",text:before&&!/\s$/.test(before)?" @":"@"}).run();
+        trackMention(editor);
+      }
+    });
+  },[editor]);
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => current ? {
       bold: current.isActive("bold"), italic: current.isActive("italic"), underline: current.isActive("underline"),
-      strike: current.isActive("strike"), heading: current.isActive("heading", { level: 2 }),
+      strike: current.isActive("strike"), heading: Number(current.isActive("heading") ? current.getAttributes("heading").level : 0),
       bulletList: current.isActive("bulletList"), orderedList: current.isActive("orderedList"),
       taskList: current.isActive("taskList"), blockquote: current.isActive("blockquote"),
-      codeBlock: current.isActive("codeBlock"), link: current.isActive("link"),
+      codeBlock: current.isActive("codeBlock"), link: String(current.getAttributes("link").href ?? ""),
       table: selectedTableSize(current),
-      highlight: current.getAttributes("highlight").color??"",
-      fontSize: current.getAttributes("textSize").size??"",
-      direction: current.getAttributes(current.isActive("heading")?"heading":"paragraph").direction??""
+      color: String(current.getAttributes("textColor").color ?? ""),
+      highlight: String(current.getAttributes("highlight").color ?? ""),
+      fontSize: Number(current.getAttributes("textSize").size ?? 0),
+      align: String(current.getAttributes(current.isActive("heading") ? "heading" : "paragraph").textAlign ?? "left"),
+      direction: String(current.getAttributes(current.isActive("heading") ? "heading" : "paragraph").direction ?? "")
     } : null
   });
   if (!editor) return <p role="status">Loading editor…</p>;
-  type Tool = { label: string; icon: LucideIcon; selected?: boolean; action: () => unknown };
   const chain = () => editor.chain().focus();
-  const tools: Tool[] = [
-    { label: "Bold", icon: Bold, selected: active?.bold, action: () => chain().toggleBold().run() },
-    { label: "Italic", icon: Italic, selected: active?.italic, action: () => chain().toggleItalic().run() },
-    { label: "Underline", icon: Underline, selected: active?.underline, action: () => chain().toggleUnderline().run() },
-    { label: "Strikethrough", icon: Strikethrough, selected: active?.strike, action: () => chain().toggleStrike().run() },
-    { label: "Heading", icon: Heading2, selected: active?.heading, action: () => chain().toggleHeading({ level: 2 }).run() },
-    { label: "Bulleted list", icon: List, selected: active?.bulletList, action: () => chain().toggleBulletList().run() },
-    { label: "Numbered list", icon: ListOrdered, selected: active?.orderedList, action: () => chain().toggleOrderedList().run() },
-    { label: "Checklist", icon: ListChecks, selected: active?.taskList, action: () => chain().toggleTaskList().run() },
-    { label: "Quote", icon: Quote, selected: active?.blockquote, action: () => chain().toggleBlockquote().run() },
-    { label: "Code block", icon: Code2, selected: active?.codeBlock, action: () => chain().toggleCodeBlock().run() },
-    { label: "Horizontal line", icon: Minus, action: () => chain().setHorizontalRule().run() },
-    { label: "Undo", icon: Undo2, action: () => chain().undo().run() },
-    { label: "Redo", icon: Redo2, action: () => chain().redo().run() }
-  ];
-  if (onRequestLink) tools.splice(10, 0, {
-    label: "Link", icon: Link2, selected: active?.link, action: () => onRequestLink(href => {
-      try {
-        const url = new URL(href);
-        if (!["https:", "http:", "mailto:"].includes(url.protocol) || url.username || url.password || /[\u0000-\u0020\u007f]/.test(href)) return false;
-        return chain().extendMarkRange("link").setLink({ href }).run();
-      } catch { return false; }
-    })
-  });
+  const hold = { onMouseDown: (event: React.MouseEvent) => event.preventDefault() };
+  const pick = (action: () => unknown) => () => { action(); setMenu(""); };
+  const tool = (label: string, Icon: LucideIcon, action: () => unknown, pressed?: boolean) =>
+    <button type="button" aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} {...hold} onClick={action}><Icon aria-hidden="true" size={17}/></button>;
+  const row = (label: string, icon: ReactNode, action: () => unknown, selected?: boolean) =>
+    <button type="button" className="bu-tool-row" aria-pressed={selected} disabled={disabled} {...hold} onClick={pick(action)}>{icon}<span>{label}</span>{selected && <Check size={14} aria-hidden="true"/>}</button>;
+  const setBlock = (attribute: "textAlign" | "direction", value: string | null) =>
+    chain().updateAttributes("paragraph", { [attribute]: value }).updateAttributes("heading", { [attribute]: value }).run();
+  const paragraph = () => chain().clearNodes().run();
+  const applyLink = () => {
+    const href = safeUpdateLink(link);
+    if (!href) { setLinkError("Enter a valid web or email address."); return; }
+    if (editor.state.selection.empty && !active?.link) chain().insertContent({ type: "text", text: link.trim(), marks: [{ type: "link", attrs: { href } }] }).run();
+    else chain().extendMarkRange("link").setLink({ href }).run();
+    setMenu("");
+  };
+  const alignIcon = { left: AlignLeft, center: AlignCenter, right: AlignRight, justify: AlignJustify }[active?.align as "left"] ?? AlignLeft;
+  const AlignIcon = alignIcon;
+  const menuProps = { open: menu, setOpen: (name: string) => { if (name === "link") { setLink(active?.link ?? ""); setLinkError(""); } if (name === "table") setGrid({ rows: 0, columns: 0 }); setMenu(name); }, disabled };
   return <div className="bu-rich-editor">
     <div role="toolbar" aria-label="Update formatting" className="bu-rich-toolbar">
-      {onInsertImages&&<><input ref={imageInput} type="file" accept={INLINE_IMAGE_TYPES.join(",")} multiple aria-label="Choose inline images" className="bu-sr" tabIndex={-1} disabled={disabled} onChange={e=>{insert(Array.from(e.target.files??[]),imagePosition.current??undefined);imagePosition.current=null;e.target.value="";}}/>
-      <button type="button" aria-label="Insert inline image" title="Insert inline image" disabled={disabled} onMouseDown={e=>e.preventDefault()} onClick={()=>{imagePosition.current={from:editor.state.selection.from,to:editor.state.selection.to};imageInput.current?.click();}}><ImagePlus size={17}/></button></>}
-      {tools.map(({ label, icon: Icon, selected, action }) => <button key={label} type="button"
-        aria-label={label} title={label} aria-pressed={selected} disabled={disabled}
-        onMouseDown={event => event.preventDefault()} onClick={action}><Icon aria-hidden="true" size={17}/></button>)}
-      <label><span className="bu-tool-label">Color </span><select aria-label="Text color" disabled={disabled} defaultValue="" onChange={event => {
-        const color = event.target.value;
-        if (color) chain().setMark("textColor", { color }).run();
-        else chain().unsetMark("textColor").run();
-      }}><option value="">Default</option>{BOARD_UPDATE_COLORS.map(color => <option key={color} value={color}>{color}</option>)}</select></label>
-      {textLimit!==5000&&<label><span className="bu-tool-label">Highlight </span><select aria-label="Text highlight" disabled={disabled} value={String(active?.highlight??"")} onChange={event => {
-        const color = event.target.value;
-        if (color) chain().setMark("highlight", { color }).run();
-        else chain().unsetMark("highlight").run();
-      }}><option value="">None</option>{BOARD_UPDATE_HIGHLIGHTS.map(color => <option key={color} value={color} data-bu-highlight={color}>{color}</option>)}</select></label>}
-      <label><span className="bu-tool-label">Align </span><select aria-label="Text alignment" disabled={disabled} defaultValue="left" onChange={event => {
-        const textAlign = event.target.value === "left" ? null : event.target.value;
-        chain().updateAttributes("paragraph", { textAlign }).updateAttributes("heading", { textAlign }).run();
-      }}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option></select></label>
-      <label><span className="bu-tool-label">Size </span><select aria-label="Font size" disabled={disabled} value={String(active?.fontSize??"")} onChange={event=>{
-        const size=Number(event.target.value);
-        if(size)chain().setMark("textSize",{size}).run();
-        else chain().unsetMark("textSize").run();
-      }}><option value="">Default</option>{BOARD_UPDATE_FONT_SIZES.map(size=><option key={size} value={size}>{size}</option>)}</select></label>
-      <label><span className="bu-tool-label">Direction </span><select aria-label="Text direction" disabled={disabled} value={active?.direction??""} onChange={event=>{
-        const direction=event.target.value||null;
-        chain().updateAttributes("paragraph",{direction}).updateAttributes("heading",{direction}).run();
-      }}><option value="">Default</option><option value="ltr">Left to right</option><option value="rtl">Right to left</option></select></label>
-      <button type="button" aria-label="Table" title="Table" aria-expanded={tableOpen} disabled={disabled||!!active?.table} onMouseDown={e=>e.preventDefault()} onClick={()=>setTableOpen(value=>!value)}><Table2 size={17}/></button>
+      <ToolMenu name="style" label="Text style" icon={<Pilcrow size={17} aria-hidden="true"/>} {...menuProps}>
+        {row("Normal text", <Pilcrow size={16} aria-hidden="true"/>, paragraph, !active?.heading && !active?.blockquote && !active?.codeBlock)}
+        {row("Large header", <Heading1 size={16} aria-hidden="true"/>, () => chain().clearNodes().setHeading({ level: 1 }).run(), active?.heading === 1)}
+        {row("Header", <Heading2 size={16} aria-hidden="true"/>, () => chain().clearNodes().setHeading({ level: 2 }).run(), active?.heading === 2)}
+        {row("Small header", <Heading3 size={16} aria-hidden="true"/>, () => chain().clearNodes().setHeading({ level: 3 }).run(), active?.heading === 3)}
+        {row("Quote", <Quote size={16} aria-hidden="true"/>, () => chain().toggleBlockquote().run(), active?.blockquote)}
+        {row("Code", <Code2 size={16} aria-hidden="true"/>, () => chain().toggleCodeBlock().run(), active?.codeBlock)}
+      </ToolMenu>
+      {tool("Bold", Bold, () => chain().toggleBold().run(), active?.bold)}
+      {tool("Italic", Italic, () => chain().toggleItalic().run(), active?.italic)}
+      {tool("Underline", Underline, () => chain().toggleUnderline().run(), active?.underline)}
+      {tool("Strikethrough", Strikethrough, () => chain().toggleStrike().run(), active?.strike)}
+      <ToolMenu name="color" label="Text color" icon={<Baseline size={17} aria-hidden="true"/>} pressed={!!active?.color || !!active?.highlight} wide {...menuProps}>
+        <div className="bu-color-tabs" role="tablist" aria-label="Color type">
+          <button type="button" role="tab" aria-selected={colorTab === "text"} {...hold} onClick={() => setColorTab("text")}>Text</button>
+          {textLimit !== 5000 && <button type="button" role="tab" aria-selected={colorTab === "highlight"} {...hold} onClick={() => setColorTab("highlight")}>Highlight</button>}
+        </div>
+        {colorTab === "text" || textLimit === 5000
+          ? <div className="bu-swatches bu-swatches-text">{BOARD_UPDATE_COLORS.map(color => <button type="button" key={color} aria-label={COLOR_NAMES[color] + " text"} title={COLOR_NAMES[color]} aria-pressed={active?.color === color} data-bu-swatch={color} {...hold} onClick={pick(() => chain().setMark("textColor", { color }).run())}/>)}</div>
+          : <div className="bu-swatches">{BOARD_UPDATE_HIGHLIGHTS.map(color => <button type="button" key={color} aria-label={"Highlight " + color} aria-pressed={active?.highlight === color} data-bu-highlight={color} {...hold} onClick={pick(() => chain().setMark("highlight", { color }).run())}/>)}</div>}
+        <button type="button" className="bu-tool-row" {...hold} onClick={pick(() => chain().unsetMark(colorTab === "text" ? "textColor" : "highlight").run())}><Ban size={15} aria-hidden="true"/><span>None</span></button>
+      </ToolMenu>
+      <ToolMenu name="size" label="Font size" icon={<ALargeSmall size={18} aria-hidden="true"/>} pressed={!!active?.fontSize} {...menuProps}>
+        {row("Default", null, () => chain().unsetMark("textSize").run(), !active?.fontSize)}
+        {BOARD_UPDATE_FONT_SIZES.map(size => <button type="button" key={size} className="bu-tool-row" aria-pressed={active?.fontSize === size} {...hold} onClick={pick(() => chain().setMark("textSize", { size }).run())}><span>{size} px</span>{active?.fontSize === size && <Check size={14} aria-hidden="true"/>}</button>)}
+      </ToolMenu>
+      <span className="bu-tool-gap" aria-hidden="true"/>
+      {tool("Numbered list", ListOrdered, () => chain().toggleOrderedList().run(), active?.orderedList)}
+      {tool("Bulleted list", List, () => chain().toggleBulletList().run(), active?.bulletList)}
+      <span className="bu-tool-gap" aria-hidden="true"/>
+      <ToolMenu name="table" label="Table" icon={<Table2 size={17} aria-hidden="true"/>} pressed={!!active?.table} wide {...menuProps}>
+        {active?.table ? <>
+          <button type="button" className="bu-tool-row" disabled={active.table.rows >= BOARD_UPDATE_TABLE_LIMIT} {...hold} onClick={pick(() => editUpdateTable(editor, "addRow"))}><Plus size={15} aria-hidden="true"/><span>Add row</span></button>
+          <button type="button" className="bu-tool-row" disabled={active.table.columns >= BOARD_UPDATE_TABLE_LIMIT} {...hold} onClick={pick(() => editUpdateTable(editor, "addColumn"))}><Plus size={15} aria-hidden="true"/><span>Add column</span></button>
+          <button type="button" className="bu-tool-row" disabled={active.table.rows <= 1} {...hold} onClick={pick(() => editUpdateTable(editor, "deleteRow"))}><MinusCircle size={15} aria-hidden="true"/><span>Remove row</span></button>
+          <button type="button" className="bu-tool-row" disabled={active.table.columns <= 1} {...hold} onClick={pick(() => editUpdateTable(editor, "deleteColumn"))}><MinusCircle size={15} aria-hidden="true"/><span>Remove column</span></button>
+          <button type="button" className="bu-tool-row" {...hold} onClick={pick(() => editUpdateTable(editor, "deleteTable"))}><Trash2 size={15} aria-hidden="true"/><span>Remove table</span></button>
+        </> : <>
+          <p className="bu-table-size" role="status">{grid.rows ? grid.columns + " × " + grid.rows : "Insert table"}</p>
+          <div className="bu-table-grid">{Array.from({ length: 36 }, (_, index) => {
+            const rows = Math.floor(index / 6) + 1, columns = index % 6 + 1;
+            return <button type="button" key={index} aria-label={"Insert table, " + columns + " columns by " + rows + " rows"} data-on={rows <= grid.rows && columns <= grid.columns || undefined}
+              onMouseEnter={() => setGrid({ rows, columns })} onFocus={() => setGrid({ rows, columns })} {...hold} onClick={pick(() => insertUpdateTable(editor, rows, columns))}/>;
+          })}</div>
+        </>}
+      </ToolMenu>
+      <ToolMenu name="link" label="Link" icon={<Link2 size={17} aria-hidden="true"/>} pressed={!!active?.link} wide {...menuProps}>
+        <label className="bu-link-field">Link address<input type="text" inputMode="url" autoFocus value={link} maxLength={2048} placeholder="https://" onChange={event => { setLink(event.target.value); setLinkError(""); }}
+          onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); applyLink(); } }}/></label>
+        {linkError && <p role="alert">{linkError}</p>}
+        <div className="bu-link-actions">{active?.link && <button type="button" className="bu-secondary" {...hold} onClick={pick(() => chain().extendMarkRange("link").unsetLink().run())}>Remove link</button>}
+          <button type="button" className="bu-primary" disabled={!link.trim()} {...hold} onClick={applyLink}>Apply</button></div>
+      </ToolMenu>
+      <ToolMenu name="align" label="Align" icon={<AlignIcon size={17} aria-hidden="true"/>} {...menuProps}>
+        {row("Left", <AlignLeft size={16} aria-hidden="true"/>, () => setBlock("textAlign", null), active?.align === "left")}
+        {row("Center", <AlignCenter size={16} aria-hidden="true"/>, () => setBlock("textAlign", "center"), active?.align === "center")}
+        {row("Right", <AlignRight size={16} aria-hidden="true"/>, () => setBlock("textAlign", "right"), active?.align === "right")}
+        {row("Justify", <AlignJustify size={16} aria-hidden="true"/>, () => setBlock("textAlign", "justify"), active?.align === "justify")}
+      </ToolMenu>
+      {tool("Line", Minus, () => chain().setHorizontalRule().run())}
+      <ToolMenu name="direction" label="Text direction" icon={active?.direction === "rtl" ? <PilcrowLeft size={17} aria-hidden="true"/> : <PilcrowRight size={17} aria-hidden="true"/>} {...menuProps}>
+        {row("Left to Right", <PilcrowRight size={16} aria-hidden="true"/>, () => setBlock("direction", active?.direction === "ltr" ? null : "ltr"), active?.direction !== "rtl")}
+        {row("Right to Left", <PilcrowLeft size={16} aria-hidden="true"/>, () => setBlock("direction", "rtl"), active?.direction === "rtl")}
+      </ToolMenu>
+      {tool("Checklist", ListChecks, () => chain().toggleTaskList().run(), active?.taskList)}
+      {onInsertImages&&<input ref={imageInput} type="file" accept={INLINE_IMAGE_TYPES.join(",")} multiple aria-label="Choose inline images" className="bu-sr" tabIndex={-1} disabled={disabled} onChange={e=>{insert(Array.from(e.target.files??[]),imagePosition.current??undefined);imagePosition.current=null;e.target.value="";}}/>}
+      {onInsertImages&&!externalTools&&tool("Insert inline image",ImagePlus,()=>{imagePosition.current={from:editor.state.selection.from,to:editor.state.selection.to};imageInput.current?.click();})}
     </div>
-    <BoardUpdateEmojiPicker disabled={disabled} label={replyMode?"Reply emojis":"Update emojis"} choose={emoji=>chain().insertContent(emoji).run()}/>
-    {tableOpen&&!active?.table&&<div className="bu-table-tools" role="group" aria-label="Insert table">
-      <label>Rows <select aria-label="Table rows" value={tableRows} disabled={disabled} onChange={e=>setTableRows(Number(e.target.value))}>{Array.from({length:BOARD_UPDATE_TABLE_LIMIT},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label>
-      <label>Columns <select aria-label="Table columns" value={tableColumns} disabled={disabled} onChange={e=>setTableColumns(Number(e.target.value))}>{Array.from({length:BOARD_UPDATE_TABLE_LIMIT},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label>
-      <button className="bu-secondary" type="button" disabled={disabled} onMouseDown={e=>e.preventDefault()} onClick={()=>{if(insertUpdateTable(editor,tableRows,tableColumns))setTableOpen(false);}}>Insert table</button>
-    </div>}
-    {active?.table&&<div className="bu-table-tools" role="group" aria-label="Table editing">
-      <button className="bu-secondary" type="button" disabled={disabled||active.table.rows>=BOARD_UPDATE_TABLE_LIMIT} onMouseDown={e=>e.preventDefault()} aria-label="Add table row" onClick={()=>editUpdateTable(editor,"addRow")}><Plus size={16}/> Row</button>
-      <button className="bu-secondary" type="button" disabled={disabled||active.table.columns>=BOARD_UPDATE_TABLE_LIMIT} onMouseDown={e=>e.preventDefault()} aria-label="Add table column" onClick={()=>editUpdateTable(editor,"addColumn")}><Plus size={16}/> Column</button>
-      <button className="bu-secondary" type="button" disabled={disabled||active.table.rows<=1} onMouseDown={e=>e.preventDefault()} aria-label="Remove table row" onClick={()=>editUpdateTable(editor,"deleteRow")}><MinusCircle size={16}/> Row</button>
-      <button className="bu-secondary" type="button" disabled={disabled||active.table.columns<=1} onMouseDown={e=>e.preventDefault()} aria-label="Remove table column" onClick={()=>editUpdateTable(editor,"deleteColumn")}><MinusCircle size={16}/> Column</button>
-      <button className="bu-secondary" type="button" disabled={disabled} onMouseDown={e=>e.preventDefault()} aria-label="Remove table" onClick={()=>editUpdateTable(editor,"deleteTable")}><Trash2 size={16}/> Table</button>
-    </div>}
+    {!externalTools&&<BoardUpdateEmojiPicker disabled={disabled} label={replyMode?"Reply emojis":"Update emojis"} choose={emoji=>chain().insertContent(emoji).run()}/>}
     <EditorContent editor={editor} className="bu-rich-surface"/>
+    {match&&!disabled&&<BoardMentionList editor={editor} match={match} source={people} handler={mentionHandler} close={()=>{dismissed.current=match.from;setMatch(null);}}/>}
   </div>;
 }

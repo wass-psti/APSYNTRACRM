@@ -14,7 +14,7 @@ function scope(boardId,itemId){if(!validUuid(boardId)||!validUuid(itemId))throw 
 function managed(raw,boardId,itemId){
  const entry=normalizeFileUpdateRow(raw,boardId,itemId),m=raw.management;
  if(!m||['pinned','bookmarked','canEdit','canDelete','canPin'].some(k=>typeof m[k]!=='boolean')||
-  !Array.isArray(raw.mentions)||raw.mentions.length>50||raw.mentions.some(p=>!validUuid(p?.id)||typeof p.label!=='string'||!p.label.trim()||p.label.length>500)||
+  !Array.isArray(raw.mentions)||raw.mentions.length>500||raw.mentions.some(p=>!validUuid(p?.id)||typeof p.label!=='string'||!p.label.trim()||p.label.length>500)||
   new Set(raw.mentions.map(p=>p.id)).size!==raw.mentions.length)throw invalid();
  return {...entry,social:normalizeSocial(raw.social),mentions:raw.mentions.map(({id,label})=>({id,label})),management:{pinned:m.pinned,bookmarked:m.bookmarked,canEdit:m.canEdit,canDelete:m.canDelete,canPin:m.canPin}};
 }

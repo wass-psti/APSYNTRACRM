@@ -163,7 +163,7 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
   const titleTrigger=itemRow.locator('[data-action="inline-cell-start"][data-column-key="record"]');
   await page.locator('#app[data-board-inline-host-ready="true"]').waitFor({state:'attached'});
   const before=await readTitleGeometry(itemRow);
-  await titleTrigger.click();
+  await titleTrigger.dblclick(); // One click opens the updates panel.
   const editor=itemRow.locator('[data-inline-cell-form][data-board-inline-react-ready=true] input[name=value]');
   await editor.waitFor();
   const during=await readTitleGeometry(itemRow);

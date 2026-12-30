@@ -131,7 +131,7 @@ try{
    document.addEventListener('focusin',e=>{if(start&&e.target.closest('[data-inline-cell-form]')){window.inlineOpenTimes.push(performance.now()-start);start=0}},true);
   });
   async function open(key){
-   await trigger(key).click();
+   await (key==='record'?trigger(key).dblclick():trigger(key).click());
    try{await editor.waitFor({timeout:8000});}catch(error){
     const visible=await page.locator('[data-inline-cell-form]').evaluateAll(forms=>forms.map(form=>({key:form.dataset.columnKey,react:form.dataset.boardInlineReactReady,visible:form.getClientRects().length})));
     throw new Error('Could not open signed editor '+key+' at '+width+'px; active forms '+JSON.stringify(visible),{cause:error});
@@ -210,7 +210,7 @@ try{
  const stale=await openSignedTeamBoard(browser,{apiUrl,anon,account:owner,boardId,width:1440,workspaceId});
  await stale.page.locator('#app[data-board-inline-host-ready="true"]').waitFor({state:'attached'});
  const trigger=stale.page.locator('[data-action="inline-cell-start"][data-item-id="'+itemId+'"][data-column-key="record"]');
- await trigger.click();let input=stale.page.locator('[data-inline-cell-form] input');await input.fill('Stale local draft');
+ await trigger.dblclick();let input=stale.page.locator('[data-inline-cell-form] input');await input.fill('Stale local draft');
  const expected=await readTitle();await rpc(owner,'wm_set_board_cell_if_current',{p_item_id:itemId,p_column_id:null,p_value:'Remote winner',p_expected_value:expected},[200,204]);
  await input.press('Enter');
  await trigger.filter({hasText:'Stale local draft'}).waitFor();
