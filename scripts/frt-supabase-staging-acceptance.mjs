@@ -402,6 +402,93 @@ try {
   ]);
   await mobilePage.locator('[data-frt-detail-root]').waitFor({state:'detached'});
   await verifyOutstandingRegistry(mobilePage,mobileRegister,'REQUESTOR');
+  // The reference shares supporting files across selected batch requests.
+  // Verify the actual browser entry point and private signed storage with two
+  // independent disposable request pairs; do not reuse the inline fixture.
+  const verifySharedBatch = async (page,lane) => {
+    const cases=fixture.batchCases[lane],requestIds=cases.map(entry=>entry.id);
+    const shared=Buffer.from('%PDF-1.4\n% Shared disposable batch receipt '+lane+'\n%%EOF\n');
+    const individual=Buffer.from('%PDF-1.4\n% Individual receipt '+lane+'\n%%EOF\n');
+    const writes=[];
+    const recordWrite=request=>{
+      if(new URL(request.url()).origin===api&&new URL(request.url()).pathname==='/rest/v1/rpc/frt_submit_liquidation_v2')
+        writes.push(request.postDataJSON()?.p_request_id);
+    };
+    page.on('request',recordWrite);
+    try {
+      await page.goto(origin+'/#/fund-tracker?company=WASS',{waitUntil:'domcontentloaded'});
+      for(const entry of cases)
+        await page.locator('[data-frt-select][data-request-id="'+entry.id+'"]').check();
+      await page.locator('[data-action="frt-batch-liquidate"]').click();
+      const selection=page.getByRole('dialog',{name:'Select requests for batch liquidation'});
+      await selection.waitFor();
+      for(const entry of cases)
+        await selection.locator('input[name="requestIds"][value="'+entry.id+'"]').check();
+      await selection.getByRole('button',{name:'Continue',exact:true}).click();
+      const dialog=page.getByRole('dialog',{name:'Batch Liquidate · WASS'});
+      await dialog.waitFor();
+      const cards=dialog.locator('[data-frt-batch-request-card]');
+      assert.equal(await cards.count(),2);
+      const first=dialog.locator('[data-frt-batch-request-card][data-request-id="'+cases[0].id+'"]');
+      const second=dialog.locator('[data-frt-batch-request-card][data-request-id="'+cases[1].id+'"]');
+      for(const card of [first,second]){
+        await card.locator('[data-frt-receipt="description"]').fill('Disposable batch expense');
+        await card.locator('[data-frt-receipt="receiptDate"]').fill('2026-12-30');
+        await card.locator('[data-frt-receipt="amount"]').fill('25.00');
+        await card.locator('[data-frt-receipt="vendor"]').fill('Fixture vendor');
+      }
+      const commonFile={name:'shared-batch.pdf',mimeType:'application/pdf',buffer:shared};
+      await dialog.locator('[data-frt-batch-shared-input]').setInputFiles(commonFile);
+      await first.locator('[data-frt-liquidation-files]').setInputFiles({name:'individual.pdf',mimeType:'application/pdf',buffer:individual});
+      const summary=dialog.locator('[data-frt-batch-shared-status]');
+      await summary.filter({hasText:'1 shared document(s) will be attached to 2 included request(s).'}).waitFor();
+      await second.locator('[data-frt-batch-include]').uncheck();
+      await summary.filter({hasText:'1 shared document(s) will be attached to 1 included request(s).'}).waitFor();
+      await second.locator('[data-frt-batch-include]').check();
+      await summary.filter({hasText:'1 shared document(s) will be attached to 2 included request(s).'}).waitFor();
+      // A duplicate discovered in the second request must not partially save
+      // the first. Remove it and retain both staged receipt drafts.
+      await second.locator('[data-frt-liquidation-files]').setInputFiles(commonFile);
+      const submit=dialog.getByRole('button',{name:'Submit All (2)',exact:true});
+      await submit.click();
+      await page.getByText('Remove the duplicate supporting document from the shared or individual selection.',{exact:false}).first().waitFor();
+      assert.deepEqual(writes,[]);
+      await second.getByRole('button',{name:'Remove shared-batch.pdf',exact:true}).click();
+      await submit.click();
+      await dialog.waitFor({state:'detached'});
+      assert.deepEqual([...writes].sort(),[...requestIds].sort(),'Expected one signed liquidation write per request');
+      const history=await db.query(`SELECT fund_request_id,submitted_by,total_spent::text,cumulative_spent::text,
+        remaining_amount::text,attachments,(SELECT count(*) FROM public.frt_audit_logs a
+          WHERE a.fund_request_id=s.fund_request_id AND a.action='LIQUIDATION_SUBMITTED')::int audit
+        FROM public.frt_liquidation_submissions s WHERE fund_request_id=ANY($1::uuid[])`,[requestIds]);
+      assert.equal(history.rowCount,2);
+      const paths=new Set();
+      for(const [index,entry] of cases.entries()){
+        const row=history.rows.find(item=>item.fund_request_id===entry.id);
+        assert.ok(row);assert.equal(row.submitted_by,entry.owner);assert.equal(row.audit,1);
+        assert.equal(row.total_spent,'25.00');assert.equal(row.cumulative_spent,'25.00');assert.equal(row.remaining_amount,'125.00');
+        assert.deepEqual(row.attachments.map(file=>file.name).sort(),index===0?['individual.pdf','shared-batch.pdf']:['shared-batch.pdf']);
+        for(const file of row.attachments){assert.ok(!paths.has(file.path));paths.add(file.path);}
+        await page.goto(origin+'/#/fund-tracker/record/WASS/'+entry.id,{waitUntil:'domcontentloaded'});
+        const detail=page.locator('[data-frt-detail-root]');
+        await detail.locator('.frt-reference-detail-subtitle').filter({hasText:entry.title}).waitFor();
+        await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).click();
+        const editor=detail.locator('[data-frt-inline-liquidation-form]');
+        await editor.waitFor();
+        for(const name of index===0?['individual.pdf','shared-batch.pdf']:['shared-batch.pdf']){
+          const receipt=editor.locator('.frt-inline-files li').filter({has:page.getByText(name,{exact:true})});
+          const [file]=await Promise.all([page.waitForEvent('download'),receipt.getByRole('button',{name:'Download',exact:true}).click()]);
+          assert.deepEqual(await readFile(await file.path()),name==='individual.pdf'?individual:shared);
+        }
+        await editor.getByRole('button',{name:'Cancel',exact:true}).click();
+        await editor.waitFor({state:'detached'});
+      }
+      assert.equal(paths.size,3);assert.equal(writes.length,2);
+      console.log('STAGING PASS:',lane,'two batch requests, three exact private supporting files, duplicate blocked before writes and one signed write per request.');
+    }finally{page.off('request',recordWrite);}
+  };
+  await verifySharedBatch(page,'desktop');
+  await verifySharedBatch(mobilePage,'mobile');
   await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 

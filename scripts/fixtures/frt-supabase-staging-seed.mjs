@@ -181,6 +181,22 @@ export async function seed(db, api, adminKey) {
     } catch (error) { await db.query('ROLLBACK'); throw error; }
     outstandingCases.push({id,title,expected});
   }
+  // Independent, disposable batch requests. Keep the existing inline and
+  // outstanding fixtures untouched; two signed roles exercise separate pairs.
+  const batchCases={desktop:[],mobile:[]};
+  for (const [lane,owner] of [['desktop',actor],['mobile',peer]]) {
+    for (let index=0;index<2;index++) {
+      const id=randomUUID(),title='Staging batch '+lane+' '+(index+1);
+      await db.query(`INSERT INTO public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_no,title,
+        department,fund_source,date_needed,description,total_amount,finance_approved_at,finance_approved_by,status)
+        SELECT $1,workspace_id,id,$2,$3,$4,'IT','OPEX',current_date,'Disposable batch proof',150,
+               now()-interval '5 days',$5,'DONE'
+        FROM public.frt_companies WHERE workspace_id=$6 AND code='WASS'`,[id,owner,'DV-'+id,title,actor,ws]);
+      await db.query(`INSERT INTO public.frt_bank_executions(workspace_id,fund_request_id,executed_at,confirmation_details,recorded_by)
+        VALUES($1,$2,now()-interval '4 days','Disposable recorded batch transfer',$3)`,[ws,id,actor]);
+      batchCases[lane].push({id,title,owner});
+    }
+  }
   await db.query("select pg_notify('pgrst','reload schema')");
-  return { email,password,actor,peerEmail,peerPassword,peer,requests,companies,outstandingCases };
+  return { email,password,actor,peerEmail,peerPassword,peer,requests,companies,outstandingCases,batchCases };
 }
