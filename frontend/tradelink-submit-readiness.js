@@ -36,7 +36,6 @@ export function inspectTradeLinkSubmitReadiness(record){
   need(present(c.deliveredBy),'Delivered by');
  }
  if(type==='esi'){
-  need(present(c.customerTin),'Customer TIN');
   need(present(c.verifiedBy),'Verified by');
   need(present(c.approvedBy),'Intended approver');
  }
