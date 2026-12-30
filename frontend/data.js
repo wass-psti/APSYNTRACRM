@@ -1,3 +1,4 @@
+import {usesStatusViewProjection,sameBoardProjectionRevision} from './board/status-view-projection.js';
 import {ApiError} from './session.js';
 import {normalizeNativeApplicationBoardContext} from './native-application-access.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -133,6 +134,7 @@ function stableRequestValue(value){
 // never broadcast invalidations or cache completed permission decisions.
 // Unknown RPCs remain conservative: invalidate locally before execution.
 const BOARD_READ_RPC=new Set([
+ 'wm_board_status_policy_indicators_v1','wm_board_column_access_indicators_v1','wm_board_column_access_read_v1','wm_board_status_policy_indicators_v2','wm_board_status_view_policy_read_v1','wm_board_status_settings_read_v1','wm_board_status_notifications_v1','wm_board_status_template_read_v1',
  'wm_spreadsheet_board_progress',
  'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
  'wm_get_board_shell','wm_get_board_items_page',
@@ -204,6 +206,7 @@ const BOARD_READ_RPC=new Set([
 // can silently miss full RPC names, preventing successful writes from
 // publishing cross-window invalidation hints.
 const BOARD_MUTATION_RPC=new Set([
+ 'wm_board_status_view_policy_set_v1','wm_board_column_access_set_v1','wm_board_column_duplicate_v1','wm_board_status_settings_v1','wm_board_status_template_save_v1','wm_board_status_column_operation_v1',
  'wm_board_update_post_mentions_v1','wm_board_update_manage_v1',
  'wm_r142_item_update_post_v1','wm_board_subitems_mutate_v1','wm_group_operation_v1','wm_r142_group_appearance_v1','wm_board_column_description','wm_board_item_id_configure',
  // Core board structure, item and import writes.
@@ -353,6 +356,16 @@ export class DomainApi {
   * workspace + access-token generation. Never cache permissions or failures.
   * Server-side view authorization is always rechecked by the route caller.
   */
+ async verifyBoardProjection(detail,{force=false}={}){
+  if(!force&&!usesStatusViewProjection(detail))return true;
+  const actor=this.auth?.userId,token=this.auth?.accessToken;
+  const latest=await this.rpc('wm_get_board_shell',{p_board_id:requireUuid(detail?.board?.id)},{freshRead:true});
+  if(this.auth?.userId!==actor||this.auth?.accessToken!==token||!sameBoardProjectionRevision(detail,latest)){
+   this.invalidateBoardCache(detail.board.id,{invalidateContext:false});
+   throw new ApiError('Board visibility or revision changed. Refresh before continuing.',409,'BOARD_PROJECTION_CHANGED');
+  }
+  return true;
+ }
  boardCached(boardId,options={}){
   return this.#boardCached(boardId,options);
  }
@@ -400,6 +413,12 @@ export class DomainApi {
     previous.token!==token||previous.expiresAt<=now))this.boardReadCache.delete(boardId);
   else if(previous&&(previous.includeItems===true||includeItems!==true)){
    if(previous.pending)return finish(previous.pending,previous);
+   try{await this.verifyBoardProjection(previous.value);}
+   catch(error){if(error?.code==='BOARD_PROJECTION_CHANGED'&&retryInvalidated)
+    return this.#boardCached(boardId,{userId,workspaceId,maxAgeMs,retryInvalidated:false,includeItems},copy);
+    throw error;}
+   if(this.boardReadCache.get(boardId)!==previous||this.auth?.userId!==userId||this.auth?.accessToken!==token)
+    throw new ApiError('Board access changed during cache verification.',409,'BOARD_PROJECTION_CHANGED');
    return result(previous.value,previous);
   }else if(previous)this.boardReadCache.delete(boardId);
   const entry={userId,workspaceId,token,includeItems:includeItems===true,expiresAt:now+maxAgeMs,pending:null,value:null};
@@ -469,6 +488,7 @@ export class DomainApi {
   if(entry.nextPending)return result(await entry.nextPending);
   if(entry.expiresAt<=Date.now())
    throw new ApiError('Board page snapshot expired. Refresh the board before loading more.',409,'BOARD_PAGE_CACHE_EXPIRED');
+  await this.verifyBoardProjection(entry.value);
   if(entry.value.pagination?.has_more!==true)return result(entry.value);
   const cursor=entry.value.pagination.next_cursor;
   if(!cursor||!Number.isInteger(cursor.position)||!validUuid(cursor.id))
@@ -518,6 +538,8 @@ export class DomainApi {
       this.boardReadGeneration!==generation||
       this.boardReadCache.get(boardId)!==entry)
     throw new ApiError('Board changed before its next page could be committed.',409,'BOARD_PAGE_INVALIDATED');
+   await this.verifyBoardProjection(value);
+   if(this.boardReadCache.get(boardId)!==entry)throw new ApiError('Board access changed during pagination.',409,'BOARD_PROJECTION_CHANGED');
    entry.value=value;
    entry.expiresAt=Date.now()+maxAgeMs;
    return value;
@@ -884,6 +906,7 @@ export class DomainApi {
     }
     if(this.auth?.userId!==actor)
      throw new ApiError('Signed board identity changed during loading.',403);
+    await this.verifyBoardProjection(detail);
     return this.boardReadGeneration===generation?detail:null;
    };
    const detail=await readSnapshot();

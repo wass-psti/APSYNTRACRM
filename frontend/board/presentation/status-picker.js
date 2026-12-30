@@ -44,13 +44,13 @@ export function closeStatusPicker(){closeOpenPicker();}
  * Add label description, Deactivate/Activate label and Delete label.
  * The Default Label row is fixed, as in monday.com.
  */
-export function openStatusPicker(trigger,{column,value,canManage=false,mountAvatars,onChoose,onApply}={}){
+export function openStatusPicker(trigger,{column,value,canManage=false,mountAvatars,onChoose,onApply,initialEditing=false}={}){
  let extra=null;
  const shell=mountPopup(trigger,{className:'mb144-status-popup',label:'Status labels',mountAvatars,
   onEscape:()=>{if(extra){extra=null;draw();return true;}if(editing){editing=false;draw();return true;}return false;}});
  if(!shell)return;
  let labels=(column?.config?.labels||[]).map(l=>({...l,name:statusLabelName(l)}));
- let editing=false;
+ let editing=initialEditing&&canManage;
  const locked=l=>l.id===DEFAULT_STATUS_ID;
  const current=String(value??'');
 

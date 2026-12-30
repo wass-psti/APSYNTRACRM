@@ -2,6 +2,7 @@ import {cellColor} from './toolbar-display-options.js';
 import {renderColumnDescriptionIndicator} from './column-description.js';
 import {registerBoardWindow} from './window.js';
 import {headerSortMarkup} from './column-sort.js';
+import {icon} from './essential-popup.js';
 /**
  * APSYNTRA board presentation state. Never grants access or changes record schemas.
  * Each harmless layout value is scoped to a verified actor/workspace/board identity.
@@ -111,11 +112,11 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
     (i===0?' class="board-frozen-column"':'')+pinAttr(i)+
     (i>1||(minimal&&i>0)?' tabindex="0" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" title="Drag column to reorder; Alt+Shift+Left/Right to move"':'')+'>'+
    '<span class="board-heading-label">'+(i===0&&selection?.enabled?'<input id="board-select-all-'+esc(groupId)+'" name="board-select-all-'+esc(groupId)+'" type="checkbox" class="board-select-all" data-board-select-all="'+esc(groupId)+'" aria-label="Select visible eligible items in this group" />':'')+
-   (c.key==='record'&&primaryEditable?'<button type="button" class="board-primary-label-button" data-action="board-primary-label-edit" aria-label="Rename primary column '+esc(c.title)+'" title="Click to rename primary column">'+esc(c.title)+'</button>':esc(c.title))+(teamDesign?renderColumnDescriptionIndicator(c.description):'')+'</span>'+
+   (c.key==='record'&&primaryEditable?'<button type="button" class="board-primary-label-button" data-action="board-primary-label-edit" aria-label="Rename primary column '+esc(c.title)+'" title="Click to rename primary column">'+esc(c.title)+'</button>':teamDesign&&c.key.startsWith('col:')?'<span class="aps-board-column-title">'+esc(c.title)+'</span>':esc(c.title))+(teamDesign?renderColumnDescriptionIndicator(c.description):'')+'</span>'+
    (teamDesign?headerSortMarkup(c,headerSort):'')+
    '<button type="button" class="board-column-more" data-action="board-column-context" '+
     'data-column-key="'+esc(c.key)+'" aria-label="Column options for '+esc(c.title)+'" '+
-    'aria-haspopup="menu" aria-expanded="false" title="Column options">⋮</button>'+
+    'aria-haspopup="menu" aria-expanded="false" title="Column options">'+(teamDesign?icon('ellipsis',18):'⋮')+'</button>'+
    '<button type="button" class="board-column-resize" data-column-key="'+esc(c.key)+'" '+
     'aria-label="Resize '+esc(c.title)+' column" title="Drag to resize">↔</button>'+
    '</th>').join('')+(addColumn?'<th scope="col" class="board-add-column-header"><button type="button" data-action="board-add-column" aria-label="Add a new board column" aria-haspopup="dialog" aria-expanded="false" data-aps-board-tip="Add column"><svg class="mb111-add-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button></th>':'')+'</tr></thead>'+

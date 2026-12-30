@@ -365,7 +365,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
    if(columnButtons.has(button))continue;
    columnButtons.set(button,registerDropdownTrigger(button));
    button.classList.add('aps-ellipsis-trigger');
-   const svg=createLucideActionIcon('ellipsis-vertical',doc);
+   const svg=createLucideActionIcon(button.closest('.mb-board-grid')?'ellipsis-horizontal':'ellipsis-vertical',doc);
    if(svg)button.replaceChildren(svg);
    button.setAttribute('aria-haspopup','menu');
    if(!button.hasAttribute('aria-expanded'))
