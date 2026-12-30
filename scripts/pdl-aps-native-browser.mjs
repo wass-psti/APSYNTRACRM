@@ -219,6 +219,7 @@ try{
    {method:'maya',recipient:'Other Recipient',imageUrl:null},
    {method:'bpi',recipient:'Third Recipient',imageUrl:null}];
  const writeCalls=[];
+ const rateWrites=[];
  let persistWrites=true;
  let qrImageAvailable=false;
  const tinyQrPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9YseMZkAAAAASUVORK5CYII=','base64');
@@ -238,6 +239,7 @@ try{
    }
    if(path.endsWith('/v1/admin/rates/court-1/60')&&request.method()==='PUT'){
      const rate=request.postDataJSON();
+     rateWrites.push(rate);
      if(persistWrites){const current=courtState.rates.find(item=>item.durationMinutes===60);if(current)Object.assign(current,rate);else courtState.rates.push({durationMinutes:60,...rate});}
      return send({updated:true});
    }
@@ -542,9 +544,19 @@ try{
  await modules.getByRole('button',{name:'Save court configuration'}).click();
  await modules.getByText(/Court settings could not be confirmed after saving/).waitFor();
  await modules.goto(base+'paseo/admin/pricing');
+ // Initial async reads hydrate the controlled rate input. Wait for the
+ // persisted value before editing, or the read may overwrite this test draft.
+ await modules.waitForFunction(() => document.querySelector('#pdl-rate-amount')?.value==='500.00');
+ assert.equal(await modules.getByRole('checkbox',{name:'Enable this rate'}).isChecked(),true);
+ const beforeRejectedRateWrites=writeCalls.length;
+ const beforeRateBodies=rateWrites.length;
  await modules.locator('#pdl-rate-amount').fill('550');
  await modules.getByRole('button',{name:'Save rate'}).click();
  await modules.getByText(/Rate changes could not be confirmed after saving/).waitFor();
+ assert.equal(writeCalls.length,beforeRejectedRateWrites+1);
+ assert.ok(writeCalls.at(-1).endsWith('/v1/admin/rates/court-1/60'));
+ assert.deepEqual(rateWrites.slice(beforeRateBodies),[{amountMinor:55000,enabled:true}]);
+ assert.deepEqual(courtState.rates.find(rate=>rate.durationMinutes===60),{durationMinutes:60,amountMinor:50000,enabled:true});
  await modules.goto(base+'paseo/admin/settings');
  await modules.locator('.fe08-settings-form input').first().fill('4');
  await modules.getByRole('button',{name:'Save operational policies'}).click();
