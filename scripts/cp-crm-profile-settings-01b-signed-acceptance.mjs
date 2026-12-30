@@ -28,6 +28,38 @@ async function user(label,member){
  else await db.query('update public.workspace_members set active=false where user_id=$1',[id]);
  const login=await fetch(api+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:anon,'content-type':'application/json'},body:JSON.stringify({email,password})});
  assert.equal(login.status,200);const session=await login.json();assert.equal(session.user.id,id);
+ const identity=await fetch(api+'/auth/v1/user',{headers:{apikey:anon,authorization:'Bearer '+session.access_token}});
+ assert.equal(identity.status,200);assert.equal((await identity.json()).id,id);
+ if(member){
+  // Auth provisioning may also create the user's personal Main Workspace,
+  // which wins the resolver's earliest-membership fallback. The profile RPC
+  // deliberately requires the signed session's selected workspace: establish
+  // that scope through the same canonical selector the real CRM uses.
+  const context=expect(await rpc(session.access_token,'wm_auth_access_context',{}),200);
+  assert.equal(context.user_id,id);assert.equal(context.profile.status,'active');
+  assert.ok(context.workspace_id,'Signed account has no current workspace');
+  const sessionId=JSON.parse(Buffer.from(session.access_token.split('.')[1],'base64url').toString()).session_id;
+  const state=(await db.query(`select
+   exists(select 1 from auth.sessions where id=$1 and user_id=$2 and (not_after is null or not_after>now())) as valid_session,
+   exists(select 1 from auth.users where id=$2 and email_confirmed_at is not null and is_anonymous is false) as verified_actor,
+   exists(select 1 from public.workspace_members where user_id=$2 and workspace_id=$3 and active is true) as active_target,
+   coalesce((select workspace_id=$3 from public.workspace_members where user_id=$2 and active is true order by created_at asc limit 1),false) as fallback_is_target,
+   exists(select 1 from private.ws01_lifecycle_flags where id is true and selection_enabled is true) as selection_enabled
+   `,[sessionId,id,workspaceId])).rows[0];
+  assert.ok(state.valid_session&&state.verified_actor&&state.active_target&&state.selection_enabled,'Verified workspace prerequisites missing');
+  console.log('PROFILE_DETAILS_SIGNED_SCOPE '+JSON.stringify({fixture:label,currentIsTarget:context.workspace_id===workspaceId,...state}));
+  if(context.workspace_id!==workspaceId){
+   const selection=expect(await rpc(session.access_token,'wm_ws01_select',{
+    p_workspace_id:workspaceId,p_expected_workspace_id:context.workspace_id
+   }),200);
+   assert.equal(selection.workspaceId,workspaceId);assert.equal(selection.previousWorkspaceId,context.workspace_id);
+  }
+  // Guard against a successful receipt with a stale resolver: independently
+  // re-read the signed CRM context, rather than setting session choices as DBA.
+  const after=expect(await rpc(session.access_token,'wm_auth_access_context',{}),200);
+  assert.equal(after.user_id,id);assert.equal(after.workspace_id,workspaceId);
+  assert.equal(after.profile.status,'active');
+ }
  return {id,token:session.access_token};
 }
 const empty={p_phone:null,p_mobile:null,p_location:null,p_birth_month:null,p_birth_day:null,p_work_anniversary:null};
