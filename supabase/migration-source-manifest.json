@@ -4347,6 +4347,13 @@
       "file": "20261230025640_cp_oi_discussion_01.sql",
       "bytes": 6010,
       "sha256": "f1c3418eedbbd7be63da8a864f92398fbd887e975895d7f0ec2b5c9096be9542"
+    },
+    {
+      "version": "20261230110000",
+      "name": "cp_ws_teams_directory_02",
+      "file": "20261230110000_cp_ws_teams_directory_02.sql",
+      "bytes": 30111,
+      "sha256": "f5f1e29565c62ea2949f9417be9205078a66b64330b79e109ac721334c1635e9"
     }
   ],
   "applied_only": [
