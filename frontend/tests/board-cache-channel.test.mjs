@@ -269,7 +269,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  assert.ok(reads.has('frt_request_assignment'));
  assert.ok(reads.has('frt_liquidation_snapshot'));
  assert.ok(reads.has('frt_list_saved_recipients'));
- assert.equal(writes.length,116); // Six additional signed Status/column security operations.
+ assert.equal(writes.length,118); // Six additional signed Status/column security operations; CP-WS-DELETE-01 adds delete and leave.
  for(const name of ['wm_board_status_view_policy_set_v1','wm_board_column_access_set_v1','wm_board_column_duplicate_v1','wm_board_status_settings_v1','wm_board_status_template_save_v1','wm_board_status_column_operation_v1'])assert.ok(writes.includes(name)&&!reads.has(name));
  for(const name of ['wm_board_column_access_indicators_v1','wm_board_column_access_read_v1','wm_board_status_policy_indicators_v2','wm_board_status_view_policy_read_v1'])assert.ok(reads.has(name)&&!writes.includes(name));
  assert.ok(reads.has('wm_board_invite_bulk_preview'));

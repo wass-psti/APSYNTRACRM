@@ -8,7 +8,7 @@ import {validUuid} from './data.js';
 import {normalizeServerWorkspaceCatalog,validateWorkspaceProposal,
  normalizeWorkspaceDirectory,directoryFromMemberCatalog,
  WS01_DISCOVERY_ENABLED,WS01_CREATION_ENABLED,WS01_SWITCHING_ENABLED
-} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-wm-invitation-workflow-01-cp-ws-mgmt-01';
+} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-wm-invitation-workflow-01-cp-ws-mgmt-01-cp-ws-delete-01';
 
 const fail=(message,status=403)=>{throw new ApiError(message,status);};
 
@@ -70,6 +70,46 @@ export function normalizeWorkspacePinReceipt(receipt,target,pinned){
  if(receipt?.schemaVersion!==1||receipt.workspaceId!==target||receipt.pinned!==pinned)
   fail('Invalid workspace pin receipt.',409);
  return Object.freeze({workspaceId:target,pinned});
+}
+const isoTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
+const cleanName=value=>typeof value==='string'&&value.trim().length>0&&value.length<=120;
+/** CP-WS-DELETE-01 receipts. The workspace is soft deleted: hidden for everyone,
+ * restorable from Trash for 30 days. The caller lands in another workspace. */
+export function normalizeWorkspaceDeleteReceipt(receipt,target){
+ if(receipt?.schemaVersion!==1||!validUuid(target)||receipt.workspaceId!==target||receipt.deleted!==true||
+  !cleanName(receipt.name)||!Number.isSafeInteger(receipt.memberCount)||receipt.memberCount<0||
+  !isoTime(receipt.deletedAt)||!isoTime(receipt.purgeAfter)||
+  !validUuid(receipt.activeWorkspaceId)||receipt.activeWorkspaceId===target)
+  fail('Invalid workspace delete receipt.',409);
+ return Object.freeze({workspaceId:target,name:receipt.name.trim(),memberCount:receipt.memberCount,
+  deletedAt:receipt.deletedAt,purgeAfter:receipt.purgeAfter,activeWorkspaceId:receipt.activeWorkspaceId});
+}
+export function normalizeWorkspaceRestoreReceipt(receipt,target){
+ if(receipt?.schemaVersion!==1||!validUuid(target)||receipt.workspaceId!==target||receipt.restored!==true||
+  !cleanName(receipt.name)||!Number.isSafeInteger(receipt.restoredMembers)||receipt.restoredMembers<0||
+  typeof receipt.actorIsMember!=='boolean')
+  fail('Invalid workspace restore receipt.',409);
+ return Object.freeze({workspaceId:target,name:receipt.name.trim(),restoredMembers:receipt.restoredMembers,
+  actorIsMember:receipt.actorIsMember});
+}
+export function normalizeWorkspaceLeaveReceipt(receipt,target){
+ if(receipt?.schemaVersion!==1||!validUuid(target)||receipt.workspaceId!==target||receipt.left!==true||
+  !cleanName(receipt.name)||!validUuid(receipt.activeWorkspaceId)||receipt.activeWorkspaceId===target)
+  fail('Invalid workspace leave receipt.',409);
+ return Object.freeze({workspaceId:target,name:receipt.name.trim(),activeWorkspaceId:receipt.activeWorkspaceId});
+}
+export function normalizeWorkspaceTrash(receipt){
+ const rows=receipt?.rows;
+ if(receipt?.schemaVersion!==1||!Array.isArray(rows)||rows.length>500)fail('Invalid workspace trash.',409);
+ const seen=new Set();
+ return Object.freeze(rows.map(row=>{
+  if(!validUuid(row?.id)||seen.has(row.id)||!cleanName(row.name)||!isoTime(row.deletedAt)||!isoTime(row.purgeAfter)||
+   typeof row.deletedBy!=='string'||!Number.isSafeInteger(row.memberCount)||!['pending','blocked'].includes(row.purgeStatus))
+   fail('Invalid workspace trash.',409);
+  seen.add(row.id);
+  return Object.freeze({id:row.id,name:row.name.trim(),deletedAt:row.deletedAt,purgeAfter:row.purgeAfter,
+   deletedBy:row.deletedBy.trim().slice(0,120)||'An admin',memberCount:row.memberCount,purgeStatus:row.purgeStatus});
+ }));
 }
 export class WorkspaceLifecycleClient{
  constructor({auth,api}={}){this.auth=auth;this.api=api;}
@@ -157,6 +197,38 @@ export class WorkspaceLifecycleClient{
   const receipt=normalizeWorkspaceUpdateReceipt(raw,workspaceId,proposal);
   await this.stable(signed);
   return receipt;
+ }
+ /** Soft delete (System Admins and Admins). The server moves the caller to
+  * another workspace; the signed context is re-read before the receipt returns. */
+ async deleteWorkspace(workspaceId){
+  if(!validUuid(workspaceId))fail('Invalid workspace target.',400);
+  const before=await this.signed();
+  const raw=await this.api.rpc('wm_ws_mgmt_delete',{p_workspace_id:workspaceId});
+  const receipt=normalizeWorkspaceDeleteReceipt(raw,workspaceId);
+  const after=await this.signed();
+  if(after.actorId!==before.actorId||after.workspaceId===workspaceId)fail('The deleted workspace is still active.',409);
+  return Object.freeze({...receipt,activeWorkspaceId:after.workspaceId});
+ }
+ async restoreWorkspace(workspaceId){
+  if(!validUuid(workspaceId))fail('Invalid workspace target.',400);
+  const signed=await this.signed();
+  const raw=await this.api.rpc('wm_ws_mgmt_restore',{p_workspace_id:workspaceId});
+  const receipt=normalizeWorkspaceRestoreReceipt(raw,workspaceId);
+  await this.stable(signed); // restoring never switches the caller by itself
+  return receipt;
+ }
+ async leaveWorkspace(workspaceId){
+  if(!validUuid(workspaceId))fail('Invalid workspace target.',400);
+  const before=await this.signed();
+  const raw=await this.api.rpc('wm_ws_mgmt_leave',{p_workspace_id:workspaceId});
+  const receipt=normalizeWorkspaceLeaveReceipt(raw,workspaceId);
+  const after=await this.signed();
+  if(after.actorId!==before.actorId||after.workspaceId===workspaceId)fail('The workspace you left is still active.',409);
+  return Object.freeze({...receipt,activeWorkspaceId:after.workspaceId});
+ }
+ async trash(){
+  await this.signed();
+  return normalizeWorkspaceTrash(await this.api.rpc('wm_ws_mgmt_trash',{}));
  }
  async create({name,privacy,requestId}={}){
   if(!WS01_CREATION_ENABLED)fail('Workspace creation is not activated.',503);
