@@ -70,7 +70,8 @@ test('IT issue reporting is removed from the FuelTrans portal', () => {
  const app=readFileSync(new URL('../fueltrans/app.js',import.meta.url),'utf8');
  for(const gone of ['IT Issue Queue','Report Issue',"'it-issues'","'report-bug'",'sharedIssueQueue','submitSharedIssue'])
   assert.ok(!app.includes(gone),gone+' should be removed');
- assert.match(app,/\['users','Users & Roles'/);
+ // CP-WS-APP-ROLES-05: roles moved to Manage workspace -> Teams -> App roles.
+ assert.doesNotMatch(app,/\['users','Users & Roles'/);assert.match(app,/href=\"#\/workspace\/teams\">Manage workspace → Teams → App roles<\/a>/);
 });
 
 test('migration seeds roster and protects system admins', () => {

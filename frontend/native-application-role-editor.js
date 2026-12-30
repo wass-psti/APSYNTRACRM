@@ -10,8 +10,13 @@ import {registeredRoleName} from './registered-role-name.js';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function optionsFor(moduleId){return moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:moduleRoleChoices(moduleId,MODULE_ROLE_OPTIONS[moduleId]||[]);}
-export function nativeRoleTargets(snapshot,moduleId,actorUserId){
- if(!optionsFor(moduleId).length||moduleId==='tool-traceability')return [];
+// CP-WS-APP-ROLES-05: Manage workspace -> Teams is the one place app roles are
+// set. There Tool Traceability assignments use the same signed central writer
+// (apsyntra_role_tooltrace_workspace_set) as its domain editor; the in-app
+// editor alone keeps excluding it.
+export function nativeRoleTargets(snapshot,moduleId,actorUserId,{central=false}={}){
+ if(!optionsFor(moduleId).length||(moduleId==='tool-traceability'&&!central))return [];
+ if(moduleId==='tool-traceability'&&snapshot?.toolTraceabilityWorkspaceAvailable!==true)return [];
  return snapshot.users.filter(user=>!user.protected&&user.id!==actorUserId).map(user=>{
   const record=snapshot.moduleAssignments.find(r=>r.moduleId===moduleId&&r.userId===user.id);
   // Some setters require a previously granted membership. Do not manufacture
@@ -23,8 +28,8 @@ export function nativeRoleTargets(snapshot,moduleId,actorUserId){
   return {user,record,reason};
  });
 }
-export function planNativeLocalRoleChange(snapshot,{moduleId,userId,actorUserId,role}){
- const target=nativeRoleTargets(snapshot,moduleId,actorUserId).find(x=>x.user.id===userId);
+export function planNativeLocalRoleChange(snapshot,{moduleId,userId,actorUserId,role,central=false}){
+ const target=nativeRoleTargets(snapshot,moduleId,actorUserId,{central}).find(x=>x.user.id===userId);
  if(!target||target.reason)throw Error(target?.reason||'Application member unavailable.');
  const options=optionsFor(moduleId);
  if(!options.includes(role))throw Error('Select a supported application role.');
@@ -35,8 +40,8 @@ export function planNativeLocalRoleChange(snapshot,{moduleId,userId,actorUserId,
  if(record.role===storedRole)return null;
  return {userId,resourceId:moduleId,role:storedRole,enabled:record.enabled,expectedUpdatedAt:record.updatedAt??null};
 }
-export function renderNativeLocalRoleEditor(snapshot,moduleId,actorUserId){
- const targets=nativeRoleTargets(snapshot,moduleId,actorUserId);
+export function renderNativeLocalRoleEditor(snapshot,moduleId,actorUserId,{central=false}={}){
+ const targets=nativeRoleTargets(snapshot,moduleId,actorUserId,{central});
  const available=targets.filter(x=>!x.reason);
  const assigned=targets.filter(x=>x.record);
  const sorted=[...targets].sort((a,b)=>registeredRoleName(a.user.name).localeCompare(registeredRoleName(b.user.name)));

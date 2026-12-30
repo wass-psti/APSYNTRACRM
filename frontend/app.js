@@ -32,7 +32,7 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
 import {createTradeLinkPaymentBankDirectory} from './tradelink/payment-bank-directory.js?v=cp-tl-payment-banks-01';
-import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-ui-28-20261225-cp-cache-station-reveal-01';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-ui-28-20261225-cp-cache-station-reveal-01-cp-ws-app-roles-05';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j-cp-crm-interaction-perf-01c-cp-global-refresh-02f';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
@@ -98,7 +98,8 @@ import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTr
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
 import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01';
 import {setWorkspaceDirectory} from './organization/workspace-directory.js';
-import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03';
+import {teamsAppRoleModules,renderTeamsAppRolesOverview,renderTeamsAppRolePicker,renderTeamsAppRolesShell} from './teams-app-roles.js?v=cp-ws-app-roles-05';
+import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03-roles-05';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a-cp-ws-mgmt-01';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
@@ -2104,28 +2105,34 @@ function placeApplicationRoleTabs(main,nav,content){
 }
 // Only the active, signed application page may load or change its own assignments.
 let nativeRolePage=null;
-function syncNativeRoleConfigurationPage(rolePanel,moduleId,active){
+// CP-WS-APP-ROLES-05: `teams` mounts this same signed editor in Manage
+// workspace -> Teams -> App roles (the one place app roles are set). It
+// supplies the scope check and which modes the chosen application supports.
+function syncNativeRoleConfigurationPage(rolePanel,moduleId,active,teams=null){
  const host=rolePanel.querySelector(':scope > .application-role-settings-grid');
  if(!host)return;
  const actorId=state.context?.user_id,workspaceId=state.context?.workspace_id;
- const roles=currentNativeLocalRoleModule()===moduleId;
- const access=state.adminVerified===true&&hasSeparatedNativeAccess(moduleId);
- const domain=moduleId==='tool-traceability'&&state.toolTraceabilityRoleAvailable===true;
- const key=JSON.stringify([workspaceId,actorId,moduleId,roles,access,domain]);
+ const roles=teams?teams.roles===true:currentNativeLocalRoleModule()===moduleId;
+ const access=state.adminVerified===true&&hasSeparatedNativeAccess(moduleId)&&central;
+ const domain=moduleId==='tool-traceability'&&state.toolTraceabilityRoleAvailable===true&&!teams;
+ const central=!!teams;
+ const key=JSON.stringify([workspaceId,actorId,moduleId,roles,access,domain,central]);
  if(active!=='roles'){
   if(nativeRolePage?.host===host){nativeRolePage.dispose?.();nativeRolePage=null;host.replaceChildren();}
   return;
  }
  if(nativeRolePage?.host===host&&nativeRolePage.key===key)return;
  nativeRolePage?.dispose?.();
- const page={host,key,dispose:null};
+ const page={host,key,dispose:null,teams:central};
  nativeRolePage=page;
  host.textContent='Loading application configuration…';
- const isCurrent=()=>nativeRolePage===page&&host.isConnected&&!rolePanel.hidden&&
-  state.applicationRoleTab==='roles'&&state.context?.user_id===actorId&&state.context?.workspace_id===workspaceId&&
-  currentNativeRoleTabModule()===moduleId;
+ const inScope=()=>teams?teams.isCurrent(moduleId)===true:(!rolePanel.hidden&&
+  state.applicationRoleTab==='roles'&&currentNativeRoleTabModule()===moduleId);
+ const isCurrent=()=>nativeRolePage===page&&host.isConnected&&
+  state.context?.user_id===actorId&&state.context?.workspace_id===workspaceId&&inScope();
  const assertScope=async(mode)=>{
-  if(!isCurrent()||currentNativeRoleTabModule()!==moduleId||!state.adminVerified||(mode==='roles'&&currentNativeLocalRoleModule()!==moduleId))
+  if(!isCurrent()||!state.adminVerified||(teams?(mode==='roles'&&!roles):
+     (currentNativeRoleTabModule()!==moduleId||(mode==='roles'&&currentNativeLocalRoleModule()!==moduleId))))
    throw new ApiError('Application configuration context changed.',403);
   const actor=await auth.getVerifiedUser(),ctx=await db.context();
   if(!isCurrent()||actor?.id!==actorId||ctx.user_id!==actorId||ctx.workspace_id!==workspaceId||
@@ -2138,12 +2145,13 @@ function syncNativeRoleConfigurationPage(rolePanel,moduleId,active){
   if(!isCurrent())return;
   let editors;
   const getEditors=()=>editors??=Promise.all([
-   import('./native-application-role-editor.js?v=cp-role-inline-center-02'),
+   import('./native-application-role-editor.js?v=cp-role-inline-center-02-cp-ws-app-roles-05'),
    import('./native-application-access-editor.js?v=cp-role-inline-center-01')
   ]);
   const project=async snapshot=>{
    const [roleEditor,accessEditor]=await getEditors();
-   return {roleMarkup:roles?roleEditor.renderNativeLocalRoleEditor(snapshot,moduleId,actorId):null,
+   teams?.onSnapshot?.(snapshot);
+   return {roleMarkup:roles?roleEditor.renderNativeLocalRoleEditor(snapshot,moduleId,actorId,{central}):null,
     accessMarkup:access?accessEditor.renderLocalApplicationAccess(snapshot,moduleId,actorId):null,snapshot};
   };
   page.dispose=unified.mountNativeRoleAccessPage(host,{
@@ -2196,7 +2204,7 @@ function syncNativeRoleConfigurationPage(rolePanel,moduleId,active){
       return {snapshot:persisted,message:'Application access saved and verified.'};
 
      }
-    const target={moduleId,actorUserId:actorId,userId:String(fd.get('roleMember')||''),role:String(fd.get('roleValue')||'')};
+    const target={moduleId,actorUserId:actorId,userId:String(fd.get('roleMember')||''),role:String(fd.get('roleValue')||''),central};
     const planned=roleEditor.planNativeLocalRoleChange(snapshot,target);
     if(!planned)return {snapshot,message:'This application role is already assigned. No changes were made.'};
     const current=await readSnapshot();
@@ -2241,15 +2249,117 @@ function syncNativeRoleConfigurationPage(rolePanel,moduleId,active){
  };
  start().catch(err=>{if(isCurrent())host.textContent=errorMessage(err);});
 }
+// CP-WS-APP-ROLES-05: Teams -> App roles. One persistent host keeps the signed
+// editor mounted while the Manage workspace page repaints around its slot.
+const teamsAppRoles={host:null,moduleId:null,snapshot:null,query:'',workspaceId:null,modules:[]};
+function teamsAppRolesActive(){
+ return state.view==='workspace'&&workspacePage.tab==='teams'&&state.adminVerified===true&&
+  auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  teamsAppRoles.workspaceId===state.context?.workspace_id&&!!teamsAppRoles.host?.isConnected;
+}
+function paintTeamsAppRolesOverview(){
+ const host=teamsAppRoles.host;
+ if(!host)return;
+ const overview=host.querySelector('[data-aps-ws-app-roles-overview]');
+ const wrap=overview?.querySelector('.aps-ws-approles-wrap');
+ const left=wrap?.scrollLeft??0,top=wrap?.scrollTop??0;
+ if(overview)overview.innerHTML=renderTeamsAppRolesOverview(teamsAppRoles.snapshot,teamsAppRoles.modules,{selected:teamsAppRoles.moduleId,query:teamsAppRoles.query});
+ const next=overview?.querySelector('.aps-ws-approles-wrap');
+ if(next){next.scrollLeft=left;next.scrollTop=top;}
+ const picker=host.querySelector('[data-aps-ws-app-roles-picker]');
+ if(picker)picker.innerHTML=renderTeamsAppRolePicker(teamsAppRoles.modules,teamsAppRoles.moduleId);
+}
+function selectTeamsAppRole(moduleId,{userId=''}={}){
+ const module=teamsAppRoles.modules.find(m=>m.id===moduleId);
+ if(!module||!teamsAppRoles.host||state.userRoleBusy)return;
+ if(teamsAppRoles.moduleId!==moduleId&&nativeRolePage?.teams&&nativeRolePage.dispose?.hasDraft?.()&&
+    !confirm('Discard the unsaved role choice?'))return;
+ teamsAppRoles.moduleId=moduleId;
+ paintTeamsAppRolesOverview();
+ mountTeamsAppRoleEditor();
+ if(!userId)return;
+ // Preselect the person once the editor has loaded this application's roster.
+ const grid=teamsAppRoles.host.querySelector(':scope .application-role-settings-grid');
+ let tries=0;
+ const pick=()=>{
+  if(teamsAppRoles.moduleId!==moduleId||!grid?.isConnected||++tries>40)return;
+  const select=grid.querySelector('[data-role-access-panel]:not([hidden]) select[name="roleMember"],[data-role-access-panel]:not([hidden]) select[name="accessMember"]');
+  const option=select&&[...select.options].find(o=>o.value===userId);
+  if(!option){setTimeout(pick,150);return;}
+  select.value=userId;select.focus();
+  select.closest('.rc-command-layout,.rc-command-form')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});
+ };
+ setTimeout(pick,0);
+}
+function mountTeamsAppRoleEditor(){
+ const host=teamsAppRoles.host,moduleId=teamsAppRoles.moduleId;
+ const module=teamsAppRoles.modules.find(m=>m.id===moduleId);
+ if(!host||!module)return;
+ syncNativeRoleConfigurationPage(host,moduleId,'roles',{
+  roles:module.roles,
+  isCurrent:id=>teamsAppRolesActive()&&teamsAppRoles.moduleId===id,
+  onSnapshot:snapshot=>{
+   if(!teamsAppRolesActive())return;
+   teamsAppRoles.snapshot=snapshot;
+   paintTeamsAppRolesOverview();
+  }
+ });
+}
+function createTeamsAppRolesHost(){
+ const host=document.createElement('section');
+ host.className='aps-ws-app-roles';
+ host.setAttribute('aria-labelledby','aps-ws-app-roles-title');
+ host.innerHTML=renderTeamsAppRolesShell();
+ host.addEventListener('click',event=>{
+  const cellButton=event.target.closest('[data-aps-ws-app-role-cell]');
+  if(cellButton){selectTeamsAppRole(cellButton.dataset.moduleId,{userId:cellButton.dataset.userId});return;}
+  const app=event.target.closest('[data-aps-ws-app-role-module]');
+  if(app)selectTeamsAppRole(app.dataset.apsWsAppRoleModule);
+ });
+ host.addEventListener('input',event=>{
+  if(!event.target.matches('[data-aps-ws-app-roles-search]'))return;
+  teamsAppRoles.query=event.target.value;
+  paintTeamsAppRolesOverview();
+ });
+ return host;
+}
+function syncTeamsAppRoles(scope=root){
+ const slot=scope?.querySelector?.('[data-aps-ws-app-roles-slot]');
+ const workspaceId=state.context?.workspace_id||null;
+ const allowed=!!slot&&state.view==='workspace'&&workspacePage.tab==='teams'&&state.adminVerified===true&&
+  auth.isSignedIn&&state.context?.user_id===auth.userId&&!!workspaceId;
+ if(!allowed||teamsAppRoles.workspaceId!==workspaceId){
+  if(nativeRolePage?.teams){nativeRolePage.dispose?.();nativeRolePage=null;}
+  teamsAppRoles.host?.remove();
+  Object.assign(teamsAppRoles,{host:null,moduleId:null,snapshot:null,query:'',workspaceId:null,modules:[]});
+  if(!allowed)return;
+ }
+ if(!teamsAppRoles.host){
+  teamsAppRoles.workspaceId=workspaceId;
+  teamsAppRoles.modules=teamsAppRoleModules(workspaceId);
+  if(!teamsAppRoles.modules.length)return;
+  teamsAppRoles.moduleId=teamsAppRoles.modules[0].id;
+  teamsAppRoles.host=createTeamsAppRolesHost();
+  slot.replaceChildren(teamsAppRoles.host);
+  paintTeamsAppRolesOverview();
+  mountTeamsAppRoleEditor();
+  return;
+ }
+ if(teamsAppRoles.host.parentElement!==slot)slot.replaceChildren(teamsAppRoles.host);
+ if(!nativeRolePage?.teams)mountTeamsAppRoleEditor();
+}
 function syncApplicationRoleTabs(shellElement){
  const main=shellElement?.querySelector('.main');
  const content=main?.querySelector(':scope > .main-content');
  if(!main||!content)return;
- const moduleId=currentNativeRoleTabModule();
+ // CP-WS-APP-ROLES-05: app roles and access are set in Manage workspace ->
+ // Teams. Only Tool Traceability keeps an in-app tab, for its role permissions.
+ const tabModule=currentNativeRoleTabModule();
+ const moduleId=tabModule==='tool-traceability'?tabModule:null;
  let nav=main.querySelector('[data-application-role-tabs]');
  let rolePanel=main.querySelector(':scope > [data-application-role-panel="roles"]');
  if(!moduleId){
-  nativeRolePage?.dispose?.();nativeRolePage=null;
+  if(!nativeRolePage?.teams){nativeRolePage?.dispose?.();nativeRolePage=null;}
   nav?.remove();
   rolePanel?.remove();
   if(content.hidden)content.hidden=false;
@@ -2303,7 +2413,7 @@ function syncApplicationRoleTabs(shellElement){
  const active=state.applicationRoleTab==='roles'?'roles':'application';
  const tabDefinitions=[
   ['application','Application',content.id],
-  ['roles','Role Configuration',rolePanel.id]
+  ['roles','Role permissions',rolePanel.id]
  ];
  // Retain both tab buttons (and keyboard focus) during same-module refreshes.
  if(nav.children.length!==2||tabDefinitions.some(([key])=>!nav.querySelector('[data-application-role-tab="'+key+'"]')))nav.replaceChildren();
@@ -2486,6 +2596,7 @@ function shell(body){
  syncOverviewScene(shellElement?.querySelector('.aps-overview .overview-hero')||null);
  const ojtTopActions=shellElement?.querySelector('.top-actions');
  syncApplicationRoleTabs(shellElement);
+ syncTeamsAppRoles(shellElement);
  // Remove any legacy duplicate section from a reused shell. The header and
  // dedicated sidebar Role Configuration entry remain the only launch points.
  shellElement?.querySelector('[data-local-role-section]')?.remove();
@@ -10920,7 +11031,8 @@ function workspacePageModel(){
   departmentState:{editing:workspacePage.deptEditing,confirmDelete:workspacePage.deptConfirm,
    busy:workspacePage.deptBusy,status:workspacePage.deptStatus},
   ojt:workspaceOjt.workspaceId===state.context?.workspace_id?{status:workspaceOjt.status,groups:workspaceOjt.groups,
-   rules:workspaceOjt.rules,busy:workspaceOjt.busy,message:workspaceOjt.message,editing:workspaceOjt.editing}:null
+   rules:workspaceOjt.rules,busy:workspaceOjt.busy,message:workspaceOjt.message,editing:workspaceOjt.editing}:null,
+  appRoles:state.adminVerified===true&&auth.isSignedIn&&state.context?.user_id===auth.userId
  };
 }
 function manageWorkspacePage(){
@@ -10987,6 +11099,7 @@ function repaintWorkspacePage({focus=null}={}){
  const holder=document.createElement('div');
  holder.innerHTML=renderManageWorkspace(workspacePageModel());
  page.replaceWith(holder.firstElementChild);
+ syncTeamsAppRoles(root);
  avatarHydrationPromise=mountAvatarImages(root,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
  if(focus==='search'||focus==='teams-search'){
   const input=root.querySelector(searchSelector);
