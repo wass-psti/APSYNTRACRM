@@ -3,7 +3,7 @@ import {SOURCE_CREATE_STEPS} from './ticket-create16.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
 import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc,readNextTicketNumber} from './supabase-client.js';
-import {normalizeRoster01,indexRoleMember01,matchesRoleMember01,renderRoleConfiguration01,renderShiftHandover01,renderHandoverRoleManager28,HANDOVER_ROLES28,HANDOVER_REMOVED_ROLE28,handoverManageable28,normalizeShiftAttendance47,shiftState01,roleLabel01,avatar01} from './roles01.js?v=cp-ft-ui-28-20261225';
+import {normalizeRoster01,renderShiftHandover01,renderHandoverRoleManager28,HANDOVER_ROLES28,HANDOVER_REMOVED_ROLE28,handoverManageable28,normalizeShiftAttendance47,shiftState01,roleLabel01,avatar01} from './roles01.js?v=cp-ft-ui-28-20261225';
 import {canTransition,canClaim,canAcceptAssigned,canHandover,canArchive,canOperate,mayReadAdministration,buildChange} from './workflow-domain.js';
 import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,usesCentralMembershipAccess,membershipFormAccess,canDelegate,buildDelegation} from './membership-domain.js';
 import {listEvidence,uploadEvidence,signedEvidenceUrl} from './storage-client.js';
@@ -143,7 +143,7 @@ const navigation=[
   ['create-ticket','Create Ticket','＋'],['tickets','Ticket Queue','▤'],
   ['handover','Shift Handover','⇄'],['station-history','Station Manager','▣']]},
  {label:'INSIGHTS',links:[['reports','Analytics & Audit','▥']]},
- {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Users & Roles','♙'],
+ {label:'SYSTEM',links:[['admin','Administration','⚙'],
   ['sessions','Sessions','◷'],['audit','Audit Logs','☰'],
   ['logo-files','Logo Files','▣'],
   ['disaster-recovery','Disaster Recovery','♙']]}
@@ -1488,58 +1488,13 @@ async function shiftHandover01(r,revision){
   el.textContent=shiftState01().countdown;
  },1000);
 }
+// CP-WS-APP-ROLES-05: FuelTrans roles are set with every other app role in
+// Manage workspace -> Teams -> App roles (same signed FuelTrans setter). Old
+// links to this page land on a pointer instead of a second editor.
 async function roleConfiguration01(revision){
  if(!mayReadAdministration(state.active))throw Error('Administrator access required.');
- const ws=state.active.workspace_id;
- const roster=await readRoster01(ws);if(revision!==viewRevision)return;
- // Keep the toolbar and editable rows mounted during local filtering.
- layout(`${pageHeader('Users & Roles','Assign FuelTrans Support roles to APSYNTRA CRM workspace members.')}${renderRoleConfiguration01(roster,state.user.id)}<p class="muted"><a href="${host.base}/memberships">Client &amp; membership status →</a></p>`);
- const members=new Map(roster.members.map(m=>[m.userId,indexRoleMember01(m)]));
- const rows=document.querySelectorAll('[data-role-member]');
- const empty=document.querySelector('[data-role-empty]');
- const filters=document.querySelectorAll('[data-role-filter]');
- const search=document.getElementById('ft-role-search');
- function filterRows(){
-  const query=roleUi01.search.trim().toLowerCase();
-  let count=0;
-  for(const row of rows){
-   const visible=matchesRoleMember01(members.get(row.dataset.roleMember),roleUi01.filter,query);
-   if(visible)count++;
-   if(row.hidden===visible)row.hidden=!visible;
-  }
-  if(empty.hidden!==(count>0))empty.hidden=count>0;
- }
- function setFilter(filter){
-  roleUi01.filter=filter;
-  for(const button of filters){
-   const active=button.dataset.roleFilter===filter;
-   button.classList.toggle('is-active',active);
-   if(button.getAttribute('aria-pressed')!==String(active))button.setAttribute('aria-pressed',String(active));
-  }
-  filterRows();
- }
- for(const button of filters)button.onclick=()=>setFilter(button.dataset.roleFilter);
- search.value=roleUi01.search;
- search.oninput=()=>{roleUi01.search=search.value;filterRows();};
- setFilter(roleUi01.filter);
- for(const form of document.querySelectorAll('.ft-role-form')){
-  const member=members.get(form.dataset.roleUser)?.member;if(!member)continue;
-  const submit=form.querySelector('button');
-  form.elements.role.onchange=()=>{submit.disabled=form.elements.role.value===(member.enabled?member.role:'');};
-  form.onsubmit=async e=>{
-   e.preventDefault();if(state.busy||!member)return;
-   const next=form.elements.role.value||null;
-   if(!confirm(next?`Set ${member.name} as ${roleLabel01(next)}?`:`Remove FuelTrans access for ${member.name}?`))return;
-   state.busy=true;submit.disabled=true;
-   try{
-    if(state.active?.workspace_id!==ws)throw Error('Workspace changed.');
-    await callRoleRpc('fueltrans_role_assign_v1',{p_workspace_id:ws,p_target_user_id:member.userId,p_role:next,p_expected_updated_at:member.updatedAt});
-    state.busy=false;await go('users',{preserveNotice:true});
-    say(next?`${member.name} is now ${roleLabel01(next)}.`:`FuelTrans access removed for ${member.name}.`);
-   }catch(err){say(err.message);if(submit.isConnected)submit.disabled=false;}
-   finally{state.busy=false;}
-  };
- }
+ if(revision!==viewRevision)return;
+ layout(`${pageHeader('Users & Roles','FuelTrans Support roles are now set in one place for every app.')}<section class="panel ft-roles-moved05"><p>Assign L1, L2, call center, staff and viewer roles in <a href="#/workspace/teams">Manage workspace → Teams → App roles</a>, then choose <strong>FuelTrans Support Portal</strong>.</p></section><p class="muted"><a href="${host.base}/memberships">Client &amp; membership status →</a></p>`);
 }
 
 // CP-FT-UI-28: add / reassign / remove Shift Handover roles. Saves through the
