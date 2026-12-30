@@ -580,7 +580,7 @@ export function accountMenuMarkup({name, email, workspace, teams, department='',
     '<div data-account-department-row'+(department?' class="aps-account-workspace"':' hidden')+'>' +
       ICONS.team + '<span><small>Organizational department</small><span data-account-department-label>'+esc(department)+'</span></span></div>' +
     '<div class="aps-account-section"><p class="aps-account-label">Account</p>' +
-      ('<a role="menuitem" href="#/settings" data-account-item>' + ICONS.user + '<span>My profile and settings</span></a>') +
+      ('<a role="menuitem" href="#/settings" data-account-item data-action="profile-settings-open">' + ICONS.user + '<span>My profile and settings</span></a>') +
       (teams ? ('<a role="menuitem" href="#/user-role-management" data-account-item>' + ICONS.team + '<span>Teams</span></a>') : '') +
       ('<button type="button" role="menuitem" data-action="ws01-open" data-account-item>' + ICONS.workspace + '<span>Switch workspace</span></button>') +
     '</div>' +

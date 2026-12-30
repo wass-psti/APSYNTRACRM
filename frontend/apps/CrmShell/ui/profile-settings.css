@@ -1,0 +1,613 @@
+/* Native top-layer account workspace. Scope every rule to the new modal. */
+#app .aps-profile-settings-dialog {
+  --ps-ink: #18314c;
+  --ps-secondary: #52667a;
+  --ps-page: #fff;
+  --ps-nav: #f7f8fb;
+  --ps-border: #dce2e9;
+  --ps-hover: #edf2f7;
+  --ps-selected: #e6f0ff;
+  --ps-accent: #1057d7;
+  --settings-ink: var(--ps-ink);
+  --settings-muted: var(--ps-secondary);
+  --settings-accent: var(--ps-accent);
+  --settings-stroke: var(--ps-border);
+  color: var(--ps-ink);
+  background: var(--ps-page);
+  border: 1px solid var(--ps-border);
+  box-sizing: border-box;
+  padding: 0;
+  border-radius: 16px;
+  width: calc(100vw - 64px);
+  height: calc(100dvh - 64px);
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  margin: auto;
+  box-shadow: 0 18px 68px #0004;
+  font:
+    400 14px/1.5 system-ui,
+    sans-serif;
+}
+html[data-aps-monday-theme="dark"] #app .aps-profile-settings-dialog {
+  --ps-ink: #edf4ff;
+  --ps-secondary: #b4c4d6;
+  --ps-page: #172132;
+  --ps-nav: #202c3d;
+  --ps-border: #3b4b60;
+  --ps-hover: #29394e;
+  --ps-selected: #263f68;
+  --ps-accent: #9bc5ff;
+}
+#app .aps-profile-settings-dialog::backdrop {
+  background: #14203680;
+}
+#app .aps-profile-settings-dialog .profile-settings-frame {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#app .aps-profile-settings-dialog .profile-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 30px;
+  border-bottom: 1px solid var(--ps-border);
+  flex: none;
+}
+#app .aps-profile-settings-dialog .profile-settings-header h1 {
+  font:
+    500 32px/1.2 system-ui,
+    sans-serif;
+  margin: 0;
+  color: var(--ps-ink);
+}
+#app .aps-profile-settings-dialog .profile-settings-close {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  color: var(--ps-secondary);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+#app .aps-profile-settings-dialog .profile-settings-close:hover {
+  background: var(--ps-hover);
+  color: var(--ps-ink);
+}
+#app .aps-profile-settings-dialog .profile-settings-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+#app .aps-profile-settings-dialog .profile-settings-nav {
+  background: var(--ps-nav);
+  border-right: 1px solid var(--ps-border);
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: auto;
+  min-width: 0;
+}
+#app .aps-profile-settings-dialog .profile-settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  min-height: 44px;
+  width: 100%;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ps-ink);
+  font:
+    500 14px/1.3 system-ui,
+    sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+#app .aps-profile-settings-dialog .profile-settings-nav button:hover {
+  background: var(--ps-hover);
+}
+#app
+  .aps-profile-settings-dialog
+  .profile-settings-nav
+  button[aria-selected="true"] {
+  background: var(--ps-selected);
+  color: var(--ps-accent);
+  font-weight: 600;
+}
+#app .aps-profile-settings-dialog .profile-settings-nav svg {
+  color: inherit;
+  stroke: currentColor;
+  flex: none;
+}
+#app .aps-profile-settings-dialog .profile-settings-content {
+  color: var(--ps-ink);
+  overflow: auto;
+  min-width: 0;
+  padding: 32px clamp(22px, 4vw, 52px) 48px;
+  overscroll-behavior: contain;
+}
+#app .aps-profile-settings-dialog .profile-settings-panel[hidden] {
+  display: none !important;
+}
+#app .aps-profile-settings-dialog .profile-settings-panel {
+  max-width: 960px;
+}
+#app .aps-profile-settings-dialog .profile-settings-section-title {
+  font:
+    500 27px/1.25 system-ui,
+    sans-serif;
+  color: var(--ps-ink);
+  margin: 0 0 24px;
+}
+#app .aps-profile-settings-dialog [data-profile-settings-status]:empty {
+  display: none;
+}
+#app .aps-profile-settings-dialog [data-profile-settings-status] {
+  margin-bottom: 12px;
+  color: var(--ps-accent);
+}
+#app .aps-profile-settings-dialog .account-card,
+#app .aps-profile-settings-dialog .account-diagnostics {
+  display: block;
+  min-width: 0;
+  color: var(--ps-ink);
+  border: 1px solid var(--ps-border);
+  border-radius: 12px;
+  background: var(--ps-page);
+  overflow: hidden;
+}
+#app .aps-profile-settings-dialog .account-identity {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 24px;
+  border-bottom: 1px solid var(--ps-border);
+}
+#app .aps-profile-settings-dialog .account-identity h2 {
+  font:
+    600 21px/1.3 system-ui,
+    sans-serif;
+  margin: 0 0 5px;
+  color: var(--ps-ink);
+}
+#app .aps-profile-settings-dialog .account-identity p,
+#app .aps-profile-settings-dialog .account-row-copy small {
+  color: var(--ps-secondary);
+  margin: 0;
+}
+#app .aps-profile-settings-dialog .account-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--ps-secondary);
+  font-size: 12px;
+}
+#app .aps-profile-settings-dialog .account-avatar-edit {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  flex: none;
+  background: var(--ps-selected);
+  border: 1px solid var(--ps-border);
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ps-accent);
+}
+#app .aps-profile-settings-dialog .account-avatar {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  font:
+    600 27px/1 system-ui,
+    sans-serif;
+}
+#app .aps-profile-settings-dialog .account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#app .aps-profile-settings-dialog .account-avatar img[hidden] {
+  display: none;
+}
+#app .aps-profile-settings-dialog .account-avatar-pencil {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+  background: var(--ps-page);
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--ps-border);
+  border-radius: 50%;
+}
+#app .aps-profile-settings-dialog .account-avatar-tooltip {
+  display: none;
+}
+#app .aps-profile-settings-dialog .account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px 24px;
+  border-bottom: 1px solid var(--ps-border);
+  min-width: 0;
+}
+#app .aps-profile-settings-dialog .account-card > .account-row:last-child {
+  border-bottom: 0;
+}
+#app .aps-profile-settings-dialog .account-row-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+#app .aps-profile-settings-dialog .account-row-copy > span {
+  color: var(--ps-secondary);
+  font-size: 12px;
+}
+#app .aps-profile-settings-dialog .account-row-copy strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  color: var(--ps-ink);
+}
+#app .aps-profile-settings-dialog .account-row-copy small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+}
+#app .aps-profile-settings-dialog .account-name-editor.settings-profile-editor {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+}
+#app .aps-profile-settings-dialog .account-name-editor .settings-name-edit {
+  border: 1px solid var(--ps-border);
+  background: var(--ps-page);
+  color: var(--ps-ink);
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 7px;
+}
+#app .aps-profile-settings-dialog .account-security > h2 {
+  display: none;
+}
+#app .aps-profile-settings-dialog .account-password summary {
+  cursor: pointer;
+  list-style: none;
+}
+#app
+  .aps-profile-settings-dialog
+  .account-password
+  summary::-webkit-details-marker {
+  display: none;
+}
+#app
+  .aps-profile-settings-dialog
+  .account-password:not([open])
+  .account-password-open,
+#app
+  .aps-profile-settings-dialog
+  .account-password[open]
+  .account-password-closed {
+  display: none;
+}
+#app
+  .aps-profile-settings-dialog
+  .account-password[open]
+  .account-password-change {
+  display: none;
+}
+#app .aps-profile-settings-dialog :is(.account-button, .secondary, .primary) {
+  min-height: 40px;
+  border-radius: 7px;
+  padding: 8px 12px;
+  font:
+    500 13px/1.3 system-ui,
+    sans-serif;
+  white-space: normal;
+}
+#app .aps-profile-settings-dialog :is(.account-button, .secondary) {
+  border: 1px solid var(--ps-border);
+  background: var(--ps-page);
+  color: var(--ps-ink);
+}
+#app .aps-profile-settings-dialog .primary {
+  border: 1px solid #1057d7;
+  background: #1057d7;
+  color: white;
+}
+#app .aps-profile-settings-dialog form:not([hidden]) {
+  padding: 18px 24px;
+  display: grid;
+  gap: 10px;
+}
+#app .aps-profile-settings-dialog form[hidden] {
+  display: none !important;
+}
+#app
+  .aps-profile-settings-dialog
+  :is(input:not([type="file"]):not([type="range"]), textarea) {
+  min-height: 42px;
+  background: var(--ps-page);
+  color: var(--ps-ink);
+  border: 1px solid var(--ps-border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+#app .aps-profile-settings-dialog .settings-password-fields {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#app .aps-profile-settings-dialog .account-password-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#app .aps-profile-settings-dialog .account-password-input button {
+  min-height: 42px;
+  border: 1px solid var(--ps-border);
+  background: var(--ps-page);
+  color: var(--ps-ink);
+  border-radius: 7px;
+  padding: 7px;
+}
+#app
+  .aps-profile-settings-dialog
+  :is(
+    .settings-profile-editor-actions,
+    .settings-password-footer,
+    .account-photo-modal-footer
+  ) {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+#app .aps-profile-settings-dialog .account-diagnostics > summary {
+  display: none;
+}
+#app .aps-profile-settings-dialog .account-diagnostics-content {
+  padding: 12px;
+}
+#app .aps-profile-settings-dialog .account-diagnostics .panel {
+  margin: 14px 0;
+  color: var(--ps-ink);
+  background: var(--ps-page);
+  border: 1px solid var(--ps-border);
+}
+#app .aps-profile-settings-dialog .profile-settings-appearance {
+  max-width: 540px;
+}
+#app .aps-profile-settings-dialog .profile-settings-appearance p {
+  color: var(--ps-secondary);
+  margin: 0 0 20px;
+}
+#app
+  .aps-profile-settings-dialog
+  .profile-settings-appearance
+  [data-settings-theme] {
+  color: var(--ps-ink);
+  background: var(--ps-page);
+  border-color: var(--ps-border);
+  height: auto;
+  min-height: 90px;
+}
+#app
+  .aps-profile-settings-dialog
+  .profile-settings-appearance
+  [data-settings-theme][aria-pressed="true"] {
+  border-color: var(--ps-accent);
+  color: var(--ps-accent);
+  background: var(--ps-selected);
+}
+#app .aps-profile-settings-dialog .theme-preview {
+  height: 42px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 20% 1fr;
+  grid-template-rows: 8px 1fr;
+  gap: 4px;
+  background: #dbe7fc;
+  border-radius: 5px;
+  padding: 6px;
+}
+#app .aps-profile-settings-dialog .theme-preview span {
+  background: #fff;
+  border-radius: 3px;
+}
+#app .aps-profile-settings-dialog .theme-preview span:first-child {
+  grid-row: 1/3;
+  background: #3164a4;
+}
+#app .aps-profile-settings-dialog [data-settings-theme="dark"] .theme-preview {
+  background: #15243a;
+}
+#app
+  .aps-profile-settings-dialog
+  [data-settings-theme="dark"]
+  .theme-preview
+  span:not(:first-child) {
+  background: #5a7394;
+}
+#app .aps-profile-settings-dialog .account-photo-dialog {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  border: 1px solid var(--ps-border);
+  border-radius: 12px;
+  color: var(--ps-ink);
+  background: var(--ps-page);
+  padding: 20px;
+  overflow: auto;
+  margin: auto;
+}
+#app .aps-profile-settings-dialog .account-photo-dialog::backdrop {
+  background: #0005;
+}
+#app .aps-profile-settings-dialog .account-photo-modal-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+#app .aps-profile-settings-dialog .account-photo-modal-heading h2 {
+  margin-top: 0;
+  font-size: 20px;
+}
+#app .aps-profile-settings-dialog .account-photo-modal-heading p {
+  color: var(--ps-secondary);
+}
+#app .aps-profile-settings-dialog .settings-avatar-editor-head {
+  display: none;
+}
+#app .aps-profile-settings-dialog .settings-avatar-layout {
+  display: grid;
+  gap: 10px;
+}
+#app .aps-profile-settings-dialog .settings-avatar-preview {
+  margin: auto;
+  width: 110px;
+  height: 110px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  background: var(--ps-selected);
+  overflow: hidden;
+  font-size: 32px;
+}
+#app .aps-profile-settings-dialog .settings-avatar-preview img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#app .aps-profile-settings-dialog .settings-avatar-controls {
+  display: grid;
+  gap: 10px;
+}
+#app .aps-profile-settings-dialog .settings-avatar-controls small {
+  color: var(--ps-secondary);
+}
+#app .aps-profile-settings-dialog .account-file-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px dashed var(--ps-border);
+  border-radius: 7px;
+  position: relative;
+}
+#app .aps-profile-settings-dialog .account-file-picker label {
+  background: var(--ps-page);
+  border: 1px solid var(--ps-border);
+  color: var(--ps-ink);
+  border-radius: 7px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+#app .aps-profile-settings-dialog .account-file-picker input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+#app .aps-profile-settings-dialog .account-file-picker:focus-within {
+  outline: 2px solid var(--ps-accent);
+  outline-offset: 2px;
+}
+#app .aps-profile-settings-dialog [data-avatar-filename] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ps-secondary);
+}
+#app .aps-profile-settings-dialog .settings-avatar-crop:not([hidden]) {
+  display: grid;
+  gap: 6px;
+}
+#app .aps-profile-settings-dialog [data-avatar-save] {
+  display: none;
+}
+#app .aps-profile-settings-dialog .account-photo-modal-footer {
+  border-top: 1px solid var(--ps-border);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+#app
+  .aps-profile-settings-dialog
+  :is(button, a, summary, input, [role="tabpanel"]):focus-visible {
+  outline: 2px solid var(--ps-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  #app .aps-profile-settings-dialog {
+    width: calc(100vw - 20px);
+    height: calc(100dvh - 20px);
+    border-radius: 12px;
+  }
+  #app .aps-profile-settings-dialog .profile-settings-header {
+    padding: 12px 16px;
+  }
+  #app .aps-profile-settings-dialog .profile-settings-header h1 {
+    font-size: 25px;
+  }
+  #app .aps-profile-settings-dialog .profile-settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #app .aps-profile-settings-dialog .profile-settings-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-right: 0;
+    border-bottom: 1px solid var(--ps-border);
+    padding: 8px;
+  }
+  #app .aps-profile-settings-dialog .profile-settings-nav button {
+    width: 100%;
+    min-width: 0;
+    flex: none;
+    white-space: normal;
+    gap: 7px;
+    padding: 8px 11px;
+  }
+  #app .aps-profile-settings-dialog .profile-settings-content {
+    padding: 22px 14px 28px;
+  }
+  #app .aps-profile-settings-dialog .profile-settings-section-title {
+    font-size: 23px;
+    margin-bottom: 18px;
+  }
+  #app
+    .aps-profile-settings-dialog
+    :is(.account-row, .account-identity, form:not([hidden])) {
+    padding: 14px;
+  }
+  #app .aps-profile-settings-dialog .account-identity {
+    gap: 14px;
+  }
+  #app .aps-profile-settings-dialog .settings-password-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
