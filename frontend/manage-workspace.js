@@ -181,9 +181,69 @@ export function renderDepartmentManager({catalog = [], editing = null, confirmDe
     '<p class="aps-ws-dept-status" role="status" aria-live="polite">' + esc(status) + '</p></section>';
 }
 
+/** OJT late rules as named in Teams. TimeTracker stores 'standard' for Regular. */
+export const OJT_LATE_RULES = Object.freeze([
+  ['standard', 'Regular', 'Late after 8:00 AM'],
+  ['extended', 'Extended', 'Late after 10:00 AM'],
+  ['flexible', 'Flexible', 'Never late; always 9 hours']
+]);
+const RULE_KEYS = new Set(OJT_LATE_RULES.map(([key]) => key));
+/**
+ * OJT interns (CP-WS-TEAMS-OJT-03), moved here from TimeTracker -> Employees.
+ * Interns are names under one shared OJT login; the server (TimeTracker OJT
+ * functions) decides who may manage them and audits every change.
+ */
+export function renderOjtManager({status = 'idle', groups = [], rules = new Map(), people = [], busy = null, message = '', editing = null} = {}) {
+  const head = '<h3 class="aps-ws-team-head">' + icon('book-open', 18) + '<span>OJT interns</span>' +
+    '<small>' + groups.reduce((n, g) => n + g.interns.filter((i) => i.active).length, 0) + ' active</small></h3>' +
+    '<p class="aps-ws-panel-note">Interns pick their name from the shared OJT login before clocking in. TimeTracker uses this list.</p>';
+  if (status === 'loading' && !groups.length) return '<section class="aps-ws-ojt" aria-label="OJT interns">' + head + '<p class="aps-ws-empty" role="status">Loading interns…</p></section>';
+  if (status === 'error') return '<section class="aps-ws-ojt" aria-label="OJT interns">' + head +
+    '<p class="aps-ws-empty" role="status">' + esc(message || 'Interns could not be loaded.') + ' <button type="button" class="aps-ws-dept-link" data-aps-ws-ojt-action="retry">Retry</button></p></section>';
+  if (!groups.length) return '<section class="aps-ws-ojt" aria-label="OJT interns">' + head + '<p class="aps-ws-empty">No shared OJT login is set up in this workspace.</p></section>';
+  const nameOf = (userId) => people.find((p) => p.id === userId)?.name || 'OJT shared login';
+  const disabled = busy ? ' disabled' : '';
+  const internRow = (group, intern) => {
+    const rule = rules.get(intern.id) || 'standard';
+    if (editing === intern.id) {
+      return '<li class="aps-ws-dept-row is-editing"><form class="aps-ws-ojt-form" data-aps-ws-ojt-edit="' + esc(intern.id) + '" data-group="' + esc(group.userId) + '" data-rule="' + esc(rule) + '" data-active="' + intern.active + '">' +
+        '<label class="aps-ws-sr" for="aps-ws-ojt-name-' + esc(intern.id) + '">Name</label>' +
+        '<input id="aps-ws-ojt-name-' + esc(intern.id) + '" name="name" type="text" minlength="2" maxlength="100" required autocomplete="off" value="' + esc(intern.name) + '"' + disabled + '>' +
+        '<label class="aps-ws-sr" for="aps-ws-ojt-rule-' + esc(intern.id) + '">Late rule</label>' +
+        '<select id="aps-ws-ojt-rule-' + esc(intern.id) + '" name="rule"' + disabled + '>' +
+          OJT_LATE_RULES.map(([key, label, help]) => '<option value="' + key + '"' + (key === rule ? ' selected' : '') + '>' + label + ' — ' + help + '</option>').join('') + '</select>' +
+        '<label class="aps-ws-sr" for="aps-ws-ojt-reason-' + esc(intern.id) + '">Reason for a late rule change</label>' +
+        '<input id="aps-ws-ojt-reason-' + esc(intern.id) + '" name="reason" type="text" maxlength="500" autocomplete="off" placeholder="Reason (needed when the late rule changes)"' + disabled + '>' +
+        '<button type="submit" class="aps-ws-team-save"' + disabled + '>Save</button>' +
+        '<button type="button" class="aps-ws-dept-link" data-aps-ws-ojt-action="cancel"' + disabled + '>Cancel</button></form></li>';
+    }
+    return '<li class="aps-ws-dept-row' + (intern.active ? '' : ' is-inactive') + '"><span class="aps-ws-dept-name">' + esc(intern.name) + '</span>' +
+      '<span class="aps-ws-role-chip">' + esc((OJT_LATE_RULES.find(([k]) => k === rule) || OJT_LATE_RULES[0])[1]) + '</span>' +
+      '<small>' + (intern.active ? 'Active' : 'Inactive') + '</small>' +
+      '<span class="aps-ws-dept-actions">' +
+        '<button type="button" class="aps-ws-dept-icon" data-aps-ws-ojt-action="edit" data-id="' + esc(intern.id) + '" aria-label="Edit ' + esc(intern.name) + '" title="Edit"' + disabled + '>' + icon('pencil', 16) + '</button>' +
+        '<button type="button" class="aps-ws-dept-link" data-aps-ws-ojt-action="' + (intern.active ? 'deactivate' : 'activate') + '" data-id="' + esc(intern.id) + '" data-group="' + esc(group.userId) + '"' + disabled + '>' +
+          (intern.active ? 'Deactivate' : 'Reactivate') + '</button></span></li>';
+  };
+  return '<section class="aps-ws-ojt aps-ws-dept-manager" aria-label="OJT interns">' + head + groups.map((group) =>
+    '<div class="aps-ws-ojt-group">' +
+      '<div class="aps-ws-ojt-login"><span class="aps-ws-dept-name">' + esc(nameOf(group.userId)) + '</span>' +
+        '<span class="aps-ws-role-chip ' + (group.enabled ? 'is-admin' : 'is-viewer') + '">' + (group.enabled ? 'Shared login enabled' : 'Shared login disabled') + '</span>' +
+        '<span class="aps-ws-dept-actions"><button type="button" class="aps-ws-dept-link" data-aps-ws-ojt-action="' + (group.enabled ? 'disable-login' : 'enable-login') + '" data-group="' + esc(group.userId) + '"' + disabled + '>' +
+          (group.enabled ? 'Disable OJT login' : 'Enable OJT login') + '</button></span></div>' +
+      '<ul class="aps-ws-dept-list">' + (group.interns.length ? group.interns.map((intern) => internRow(group, intern)).join('') :
+        '<li class="aps-ws-dept-row"><small>No interns yet.</small></li>') + '</ul>' +
+      '<form class="aps-ws-dept-form aps-ws-dept-add" data-aps-ws-ojt-add="' + esc(group.userId) + '">' +
+        '<label class="aps-ws-sr" for="aps-ws-ojt-new-' + esc(group.userId) + '">New intern name</label>' +
+        '<input id="aps-ws-ojt-new-' + esc(group.userId) + '" name="name" type="text" minlength="2" maxlength="100" required autocomplete="off" placeholder="Intern full name"' + disabled + '>' +
+        '<button type="submit" class="aps-ws-team-save"' + disabled + '>' + icon('plus', 16) + '<span>Add intern</span></button></form>' +
+    '</div>').join('') +
+    '<p class="aps-ws-dept-status" role="status" aria-live="polite">' + esc(message) + '</p></section>';
+}
+
 /** Teams: every employee grouped by department, with job titles and workspace roles. */
 export function renderTeamsPanel({people = [], departments = [], canManage = false, query = '', saving = null, status = '', renderAvatar,
-  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}}) {
+  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null}) {
   const words = String(query || '').trim().toLowerCase();
   const match = (p) => !words || p.name.toLowerCase().includes(words) || (p.jobTitle || '').toLowerCase().includes(words) ||
     (p.department || '').toLowerCase().includes(words);
@@ -198,6 +258,7 @@ export function renderTeamsPanel({people = [], departments = [], canManage = fal
     '<p class="aps-ws-panel-note">Departments, job titles and workspace roles here are used across the workspace: board invitations, TimeTracker and the other apps.' +
       (canManage ? ' Change a department or job title and select Save.' : '') + (canManageRoles ? ' Workspace roles save as soon as you choose them.' : '') + '</p>' +
     (canManage && catalog.length ? renderDepartmentManager({catalog, ...departmentState}) : '') +
+    (ojt && ojt.status !== 'idle' && ojt.status !== 'denied' ? renderOjtManager({...ojt, people}) : '') +
     (groups.length ? groups.map((g) =>
       '<section class="aps-ws-team' + (g.none ? ' is-unassigned' : '') + '" aria-label="' + esc(g.name) + '">' +
         '<h3 class="aps-ws-team-head">' + icon(g.none ? 'users' : 'building-2', 18) + '<span>' + esc(g.name) + '</span><small>' + g.members.length + '</small></h3>' +
@@ -318,7 +379,7 @@ function assetTable(rows, {renderAvatar, peopleById, creators, iconFor, emptyTex
 export function renderManageWorkspace({workspaceName = '', people = null, error = '', creators = new Map(), assets = [],
   tab = 'content', query = '', type = 'all', searchOpen = false, renderAvatar, iconFor,
   departments = [], canManageTeams = false, teamsQuery = '', teamsSaving = null, teamsStatus = '',
-  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}}) {
+  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null}) {
   const list = Array.isArray(people) ? people : [];
   const peopleById = new Map(list.map((p) => [p.id, p]));
   const initial = (workspaceName.trim()[0] || 'W').toUpperCase();
@@ -338,7 +399,7 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
     panel = error ? '<p class="aps-ws-empty is-error" role="alert">' + esc(error) + '</p>' :
       people === null ? '<p class="aps-ws-empty" role="status">Loading teams…</p>' :
         renderTeamsPanel({people: list, departments, canManage: canManageTeams, query: teamsQuery,
-          saving: teamsSaving, status: teamsStatus, renderAvatar, catalog, canManageRoles, actorId, actorRole, departmentState});
+          saving: teamsSaving, status: teamsStatus, renderAvatar, catalog, canManageRoles, actorId, actorRole, departmentState, ojt});
   } else if (tab === 'recents') {
     const recent = assets.filter((row) => row.kind === 'board' && row.item?.board?.updated_at)
       .sort((a, b) => Date.parse(b.item.board.updated_at) - Date.parse(a.item.board.updated_at)).slice(0, 20);

@@ -99,7 +99,7 @@ import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTr
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
 import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01';
 import {setWorkspaceDirectory} from './organization/workspace-directory.js';
-import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02';
+import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a-cp-ws-mgmt-01-cp-ws-delete-01';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
@@ -11122,6 +11122,7 @@ async function loadWorkspacePeople({force=false}={}){
  workspacePeople={workspaceId:workspace,data,error,loading:false,serial};
  if(data)setWorkspaceDirectory(data);
  if(state.view==='workspace')repaintWorkspacePage();
+ if(data&&state.view==='workspace'&&workspacePage.tab==='teams')void loadWorkspaceOjt();
  repaintWorkspaceInvite();
 }
 function workspacePageModel(){
@@ -11139,7 +11140,9 @@ function workspacePageModel(){
   catalog:current.data?.catalog||[],canManageRoles:current.data?.canManageRoles===true,
   actorId:auth.userId||'',actorRole:current.data?.actorRole||'member',
   departmentState:{editing:workspacePage.deptEditing,confirmDelete:workspacePage.deptConfirm,
-   busy:workspacePage.deptBusy,status:workspacePage.deptStatus}
+   busy:workspacePage.deptBusy,status:workspacePage.deptStatus},
+  ojt:workspaceOjt.workspaceId===state.context?.workspace_id?{status:workspaceOjt.status,groups:workspaceOjt.groups,
+   rules:workspaceOjt.rules,busy:workspaceOjt.busy,message:workspaceOjt.message,editing:workspaceOjt.editing}:null
  };
 }
 function manageWorkspacePage(){
@@ -11147,7 +11150,59 @@ function manageWorkspacePage(){
  if(notice&&notice.userId===auth.userId)
   return renderWorkspaceDeletedPage(notice,{canRestore:state.workspaceDirectory?.canDelete===true});
  void loadWorkspacePeople();
+ if(workspacePage.tab==='teams')void loadWorkspaceOjt();
  return renderManageWorkspace(workspacePageModel());
+}
+// CP-WS-TEAMS-OJT-03: OJT interns are managed in Teams through the existing,
+// audited TimeTracker OJT functions (scoped to the workspace's TimeTracker board).
+// The server decides who may manage them; anyone it refuses never sees the section.
+let workspaceOjt={workspaceId:null,status:'idle',scope:null,groups:[],rules:new Map(),busy:null,message:'',editing:null,serial:0};
+async function loadWorkspaceOjt({force=false}={}){
+ const workspace=state.context?.workspace_id;
+ if(!workspace||!auth.isSignedIn||workspacePeople.data?.canManageTeams!==true)return;
+ if(!force&&workspaceOjt.workspaceId===workspace&&workspaceOjt.status!=='idle')return;
+ const serial=++workspaceOjt.serial;
+ workspaceOjt={...workspaceOjt,workspaceId:workspace,status:'loading',serial,
+  groups:workspaceOjt.workspaceId===workspace?workspaceOjt.groups:[],rules:workspaceOjt.workspaceId===workspace?workspaceOjt.rules:new Map()};
+ let next;
+ try{
+  const native=await db.nativeApplicationBoardContext('time-tracker');
+  if(!native?.board?.id||native.workspaceId!==workspace)throw Object.assign(new Error('TimeTracker is not set up in this workspace.'),{status:404});
+  const scope={userId:auth.userId,workspaceId:workspace,boardId:native.board.id};
+  const [admin,rules]=await Promise.all([timeTrackerOjt.admin(scope),timeTrackerOjt.lateRules(scope).catch(()=>[])]);
+  next={status:'ready',scope,groups:admin.groups,rules:new Map(rules.map(rule=>[rule.id,rule.rule])),message:''};
+ }catch(err){
+  const code=Number(err?.status)||0;
+  next=code===403||/denied|not authorized|permission/i.test(String(err?.message||''))?
+   {status:'denied',scope:null,groups:[],rules:new Map(),message:''}:
+   {status:'error',scope:null,groups:[],rules:new Map(),message:err?.message||'Interns could not be loaded.'};
+ }
+ if(workspaceOjt.serial!==serial||state.context?.workspace_id!==workspace)return;
+ workspaceOjt={...workspaceOjt,...next,busy:null};
+ if(state.view==='workspace')repaintWorkspacePage();
+}
+async function runWorkspaceOjt(label,task,{success}={}){
+ if(!workspaceOjt.scope||workspaceOjt.busy)return;
+ const workspace=state.context?.workspace_id;
+ workspaceOjt={...workspaceOjt,busy:label,message:label};repaintWorkspacePage();
+ try{
+  await task(workspaceOjt.scope);
+  workspaceOjt={...workspaceOjt,editing:null,message:success||'Saved.'};
+ }catch(err){
+  workspaceOjt={...workspaceOjt,message:err?.message||'The change was not saved. Try again.'};
+ }finally{
+  workspaceOjt={...workspaceOjt,busy:null};
+  if(state.context?.workspace_id===workspace){
+   const message=workspaceOjt.message;
+   await loadWorkspaceOjt({force:true});
+   workspaceOjt={...workspaceOjt,message};
+  }
+  repaintWorkspacePage();
+ }
+}
+function workspaceOjtIntern(id){
+ for(const group of workspaceOjt.groups){const intern=group.interns.find(item=>item.id===id);if(intern)return {group,intern};}
+ return null;
 }
 function repaintWorkspacePage({focus=null}={}){
  const page=root.querySelector('.aps-ws-page');
@@ -11217,7 +11272,29 @@ root.addEventListener('click',event=>{
  if(!page)return;
  const tab=event.target.closest('[data-aps-ws-tab]');
  if(tab&&WORKSPACE_TABS.includes(tab.dataset.apsWsTab)){
-  workspacePage.tab=tab.dataset.apsWsTab;repaintWorkspacePage({focus:'[data-aps-ws-tab="'+workspacePage.tab+'"]'});return;
+  workspacePage.tab=tab.dataset.apsWsTab;repaintWorkspacePage({focus:'[data-aps-ws-tab="'+workspacePage.tab+'"]'});
+  if(workspacePage.tab==='teams')void loadWorkspaceOjt();
+  return;
+ }
+ const ojtAction=event.target.closest('[data-aps-ws-ojt-action]');
+ if(ojtAction&&!ojtAction.disabled){
+  const action=ojtAction.dataset.apsWsOjtAction,id=ojtAction.dataset.id,group=ojtAction.dataset.group;
+  if(action==='retry'){void loadWorkspaceOjt({force:true});return;}
+  if(action==='cancel'){workspaceOjt={...workspaceOjt,editing:null};repaintWorkspacePage();return;}
+  if(action==='edit'){workspaceOjt={...workspaceOjt,editing:id};repaintWorkspacePage({focus:'#aps-ws-ojt-name-'+id});return;}
+  if(action==='activate'||action==='deactivate'){
+   const found=workspaceOjtIntern(id);
+   if(found)void runWorkspaceOjt(action==='activate'?'Reactivating intern…':'Deactivating intern…',
+    scope=>timeTrackerOjt.setIntern(scope,{userId:group,id,name:found.intern.name,active:action==='activate'}),
+    {success:found.intern.name+(action==='activate'?' is active again.':' is now inactive.')});
+   return;
+  }
+  if(action==='enable-login'||action==='disable-login'){
+   void runWorkspaceOjt(action==='enable-login'?'Enabling the OJT login…':'Disabling the OJT login…',
+    scope=>timeTrackerOjt.setGroup(scope,group,action==='enable-login'),
+    {success:action==='enable-login'?'OJT shared login enabled.':'OJT shared login disabled.'});
+   return;
+  }
  }
  const deptAction=event.target.closest('[data-aps-ws-dept-action]');
  if(deptAction&&!deptAction.disabled&&!workspacePage.deptBusy){
@@ -11283,6 +11360,31 @@ async function mutateWorkspaceDepartment(action,{departmentId=null,name=null,exp
   repaintWorkspacePage();
  }
 }
+root.addEventListener('submit',event=>{
+ const ojtAdd=event.target.closest?.('.aps-ws-page [data-aps-ws-ojt-add]');
+ const ojtEdit=event.target.closest?.('.aps-ws-page [data-aps-ws-ojt-edit]');
+ if(!ojtAdd&&!ojtEdit)return;
+ event.preventDefault();
+ const form=ojtAdd||ojtEdit;
+ const name=String(form.elements.name?.value||'').trim().replace(/\s+/g,' ');
+ if(name.length<2||name.length>100){workspaceOjt={...workspaceOjt,message:'Intern names are 2 to 100 characters.'};repaintWorkspacePage();return;}
+ if(ojtAdd){
+  void runWorkspaceOjt('Adding intern…',scope=>timeTrackerOjt.setIntern(scope,{userId:ojtAdd.dataset.apsWsOjtAdd,id:null,name,active:true}),
+   {success:name+' was added.'});
+  return;
+ }
+ const id=ojtEdit.dataset.apsWsOjtEdit,group=ojtEdit.dataset.group;
+ const found=workspaceOjtIntern(id);
+ if(!found)return;
+ const rule=String(form.elements.rule?.value||'standard'),before=ojtEdit.dataset.rule||'standard';
+ const reason=String(form.elements.reason?.value||'').trim();
+ if(rule!==before&&!reason){workspaceOjt={...workspaceOjt,message:'Add a reason for the late rule change.'};repaintWorkspacePage({focus:'#aps-ws-ojt-reason-'+id});return;}
+ if(name===found.intern.name&&rule===before){workspaceOjt={...workspaceOjt,editing:null,message:'No changes.'};repaintWorkspacePage();return;}
+ void runWorkspaceOjt('Saving intern…',async scope=>{
+  if(name!==found.intern.name)await timeTrackerOjt.setIntern(scope,{userId:group,id,name,active:found.intern.active});
+  if(rule!==before)await timeTrackerOjt.setLateRule(scope,{internId:id,expectedRule:before,rule,reason});
+ },{success:'Saved '+name+'.'});
+});
 root.addEventListener('submit',event=>{
  const add=event.target.closest?.('.aps-ws-page [data-aps-ws-dept-add]');
  const rename=event.target.closest?.('.aps-ws-page [data-aps-ws-dept-rename]');
