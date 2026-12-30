@@ -35,8 +35,27 @@ export async function verifyBoardMentionPreferences({db,rpc,user,workspaceId,own
   // or bookmarks, and is the production projection used by v2 and v3.
   badge.slice(badge.indexOf('CREATE OR REPLACE FUNCTION private.wm_board_feed_badge_v1')),
   func(subscriptions,'public.wm_board_update_inbox_v2'),
-  'REVOKE ALL ON FUNCTION public.wm_board_update_inbox_v2(uuid) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.wm_board_update_inbox_v2(uuid) TO authenticated;',
+  'REVOKE ALL ON FUNCTION private.wm_r143c_hidden_v1(uuid),private.wm_board_update_social_scope_v1(uuid,uuid,bigint,text),private.wm_board_feed_badge_v1(uuid) FROM PUBLIC,anon,authenticated;',
+  'REVOKE ALL ON FUNCTION public.wm_board_update_inbox_v2(uuid),public.wm_board_update_mentions_inbox_v1(uuid),public.wm_board_update_reminders_inbox_v1(uuid) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.wm_board_update_inbox_v2(uuid),public.wm_board_update_mentions_inbox_v1(uuid),public.wm_board_update_reminders_inbox_v1(uuid) TO authenticated;',
  ].join('\n'));
+ // Read-only production metadata signatures, not a substitute guard. Verify
+ // the exact deployed bodies/volatility/definer/ACL on this disposable replay.
+ const expected=[
+  ['private.apsyntra_own_profile_details_actor_v1(uuid)','27eb6406d1afe3e2a506418e92be0189',false,false],
+  ['private.wm_r142_ordinary_board_v1(uuid,text)','1473b1c5247eb82edfe5b0373836e423',true,false],
+  ['private.wm_r143c_hidden_v1(uuid)','25023dbfa7881a2f120a79dd158311de',true,false],
+  ['private.wm_board_update_social_scope_v1(uuid,uuid,bigint,text)','62a16b1981f4e7c2bd87b68bed699fa2',true,false],
+  ['public.wm_board_update_mentions_inbox_v1(uuid)','0296b0b5febb083226f4faa3f7f06062',true,true],
+  ['public.wm_board_update_reminders_inbox_v1(uuid)','278f1e2914364bd0e8ffd402f7781b66',true,true],
+  ['public.wm_board_update_inbox_v2(uuid)','d3acfe68ed2d33e13524a80b7384565d',true,true],
+  ['private.wm_board_feed_badge_v1(uuid)','68128df5d45937e2e15316f61014d86b',true,false],
+ ];
+ const fingerprint=async()=>Promise.all(expected.map(async([signature,body,definer,authenticated])=>{
+  const actual=(await db.query("select md5(replace(prosrc,E'\r\n',E'\n')) as body,prosecdef as definer,provolatile as volatility,has_function_privilege('authenticated',oid,'EXECUTE') as authenticated,has_function_privilege('anon',oid,'EXECUTE') as anon from pg_proc where oid=to_regprocedure($1)",[signature])).rows[0];
+  assert.deepEqual(actual,{body,definer,volatility:'s',authenticated,anon:false},signature);
+  return actual;
+ }));
+ const signatures=await fingerprint();
  await db.query(await readFile('sql/candidates/cp-crm-profile-settings-01d.sql','utf8'));
  await db.query("notify pgrst, 'reload schema'");
  const read=(who,b=null,after=null)=>rpc(who.token,'apsyntra_own_board_mention_preferences_v1',{p_workspace_id:workspaceId,p_board_id:b,p_after_board_id:after});
@@ -50,15 +69,22 @@ export async function verifyBoardMentionPreferences({db,rpc,user,workspaceId,own
  const boards=[];
  for(let j=0;j<3;j++){
   const board=randomUUID(),group=randomUUID(),item=randomUUID();
-  await db.query('insert into public.work_boards(id,workspace_id,name) values($1,$2,$3)',[board,workspaceId,'Notification QA '+j]);
+  await db.query('insert into public.work_boards(id,workspace_id,name,created_by,updated_by) values($1,$2,$3,$4,$4)',[board,workspaceId,'Notification QA '+j,admin.id]);
   await db.query('insert into public.work_board_groups(id,board_id,title) values($1,$2,$3)',[group,board,'Synthetic group']);
-  await db.query('insert into public.work_board_items(id,board_id,group_id,title) values($1,$2,$3,$4)',[item,board,group,'Synthetic item']);
+  await db.query('insert into public.work_board_items(id,board_id,group_id,title,created_by,updated_by) values($1,$2,$3,$4,$5,$5)',[item,board,group,'Synthetic item',admin.id]);
   await db.query("insert into public.work_board_members(board_id,user_id,role) values($1,$2,'owner'),($1,$3,'viewer'),($1,$4,'owner')",[board,admin.id,peer.id,owner.id]);
   boards.push({board,item});
  }
  const [noisy,quiet,denied]=boards;
  await db.query('delete from public.work_board_members where board_id=$1 and user_id=$2',[denied.board,peer.id]);
- const before=async()=> (await db.query('select (select count(*) from public.work_board_members) memberships,(select count(*) from private.wm_board_update_mentions_v1) mentions,(select count(*) from private.wm_board_update_schedules_v1) reminders,(select count(*) from private.wm_board_update_feed_reads_v1) reads')).rows[0];
+ const before=async()=> (await db.query(`select
+  (select jsonb_agg(to_jsonb(m) order by m.board_id,m.user_id) from public.work_board_members m) memberships,
+  (select jsonb_agg(to_jsonb(m) order by m.workspace_id,m.user_id) from public.workspace_members m) workspace_memberships,
+  (select jsonb_agg(to_jsonb(m) order by m.id) from private.wm_board_update_mentions_v1 m) mentions,
+  (select jsonb_agg(to_jsonb(s) order by s.id) from private.wm_board_update_schedules_v1 s) reminders,
+  (select jsonb_agg(to_jsonb(r) order by r.actor_id,r.update_id) from private.wm_board_update_feed_reads_v1 r) reads,
+  (select jsonb_agg(to_jsonb(f) order by f.actor_id,f.board_id) from private.wm_board_feed_preferences_v1 f) board_feed,
+  (select jsonb_agg(to_jsonb(f) order by f.actor_id,f.item_id) from private.wm_board_item_feed_preferences_v1 f) item_feed`)).rows[0];
  // Seed realistic persisted mentions: 55 newer from the muted board, 12 older
  // from another Board, with a mixture of read and unread rows. No real dispatch.
  for(const [b,n,offset] of [[noisy,55,100],[quiet,12,0]])for(let i=0;i<n;i++){
@@ -86,7 +112,11 @@ export async function verifyBoardMentionPreferences({db,rpc,user,workspaceId,own
  assert.equal(ok(await read(peer)).mutedBoards[0].id,noisy.board);
  assert.equal(ok(await write(peer,3,true,noisy.board)).boardMuted,false);
  assert.deepEqual(stable(ok(await inbox(peer))),stable(initial));
- for(const token of [anon,outsider.token])assert.ok((await rpc(token,'apsyntra_own_board_mention_preferences_v1',{p_workspace_id:workspaceId})).status>=400);
+ for(const token of [anon,outsider.token]){
+  assert.ok((await rpc(token,'apsyntra_own_board_mention_preferences_v1',{p_workspace_id:workspaceId})).status>=400);
+  assert.ok((await rpc(token,'apsyntra_own_board_mention_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:0,p_enabled:false})).status>=400);
+  const v2=await inbox({token},2),v3=await inbox({token});assert.ok(v2.status>=400);assert.equal(v3.status,v2.status);
+ }
  assert.ok((await read(peer,denied.board)).status>=400);
  assert.ok((await write(peer,4,false,denied.board)).status>=400);
  for(const version of [2,3])assert.ok((await inbox(peer,version,randomUUID())).status>=400);
@@ -97,7 +127,7 @@ export async function verifyBoardMentionPreferences({db,rpc,user,workspaceId,own
  // server receipt revision changes after another tab updates a preference.
  const paged=[];
  for(let i=0;i<51;i++){
-  const id=randomUUID();await db.query('insert into public.work_boards(id,workspace_id,name) values($1,$2,$3)',[id,workspaceId,'Mute pagination QA '+i]);
+  const id=randomUUID();await db.query('insert into public.work_boards(id,workspace_id,name,created_by,updated_by) values($1,$2,$3,$4,$4)',[id,workspaceId,'Mute pagination QA '+i,admin.id]);
   await db.query("insert into public.work_board_members(board_id,user_id,role) values($1,$2,'viewer')",[id,peer.id]);
   paged.push(id);
   assert.equal(ok(await write(peer,4+i,false,id)).revision,5+i);
@@ -109,6 +139,9 @@ export async function verifyBoardMentionPreferences({db,rpc,user,workspaceId,own
  assert.equal(ok(await read(peer,null,page1.mutedBoards.at(-1).id)).revision,56);
  const sessionId=JSON.parse(Buffer.from(peer.token.split('.')[1],'base64url').toString()).session_id;
  await db.query('delete from auth.sessions where id=$1 and user_id=$2',[sessionId,peer.id]);
- assert.ok((await read(peer)).status>=400);assert.ok((await write(peer,4,false)).status>=400);
+ assert.ok((await read(peer)).status>=400);assert.ok((await write(peer,56,false)).status>=400);
+ const revokedV2=await inbox(peer,2),revokedV3=await inbox(peer);assert.equal(revokedV2.status,revokedV3.status);
+ if(revokedV2.status===200)assert.deepEqual(stable(revokedV2.body),stable(revokedV3.body));
+ assert.deepEqual(await fingerprint(),signatures,'Existing Board inbox and authorization routines changed');
  console.log('PROFILE_NOTIFICATION_PREFERENCES_SIGNED_PASS exact registered Board projection, owner/viewer/manager parity, filtering before limit/count, mandatory reminder and Feed parity, no-op/replay/CAS/restore, scoped denials');
 }
