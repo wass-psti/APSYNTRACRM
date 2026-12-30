@@ -3,6 +3,14 @@ on:
   pull_request:
     paths:
       - 'frontend/profile-avatar*.js'
+      - 'frontend/apps/CrmShell/ui/ProfileSettingsModal.tsx'
+      - 'frontend/apps/CrmShell/ui/profile-settings.css'
+      - 'frontend/apps/CrmShell/ui/PersonalProfileDetails.tsx'
+      - 'frontend/apps/CrmShell/ui/personal-profile-*'
+      - 'sql/candidates/cp-crm-profile-settings-01b.sql'
+      - 'supabase/migrations/20261230060916_cp_crm_profile_settings_01b.sql'
+      - 'scripts/cp-crm-profile-settings-01b-signed-acceptance.mjs'
+      - 'scripts/cp-crm-profile-settings-01a-browser.mjs'
       - 'frontend/tests/profile-avatar*.test.mjs'
       - 'scripts/cp-crm-lazy-avatar-signed-acceptance.mjs'
       - '.github/workflows/cp-crm-lazy-avatar-signed-acceptance.yml'
@@ -40,7 +48,7 @@ jobs:
           CP_TT_OT_CUMULATIVE_REPLAY: '1'
           CP_TT_CRM_02A8_KEEP_STACK: '1'
         run: node scripts/run-stage-g-m45-migration-replay.mjs
-      - name: Verify signed avatar scope, exact bytes and paired browser measurements
+      - name: Verify signed avatar scope, profile changes, exact bytes and paired browser measurements
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -49,6 +57,7 @@ jobs:
           umask 077
           npx --yes supabase@2.121.0 --workdir "${stacks[0]}" status -o json > "$RUNNER_TEMP/avatar-stack-status.json"
           AVATAR_BASELINE_FILE="$RUNNER_TEMP/avatar-baseline.js" node scripts/cp-crm-lazy-avatar-signed-acceptance.mjs "$RUNNER_TEMP/avatar-stack-status.json"
+          node scripts/cp-crm-profile-settings-01b-signed-acceptance.mjs "$RUNNER_TEMP/avatar-stack-status.json"
       - name: Remove disposable services and credentials
         if: always()
         run: |

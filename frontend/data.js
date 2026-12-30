@@ -134,6 +134,7 @@ function stableRequestValue(value){
 // never broadcast invalidations or cache completed permission decisions.
 // Unknown RPCs remain conservative: invalidate locally before execution.
 const BOARD_READ_RPC=new Set([
+ 'apsyntra_own_profile_details_v1',
  'wm_board_status_policy_indicators_v1','wm_board_column_access_indicators_v1','wm_board_column_access_read_v1','wm_board_status_policy_indicators_v2','wm_board_status_view_policy_read_v1','wm_board_status_settings_read_v1','wm_board_status_notifications_v1','wm_board_status_template_read_v1',
  'wm_spreadsheet_board_progress',
  'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
@@ -143,7 +144,7 @@ const BOARD_READ_RPC=new Set([
  // These STABLE inbox reads overlap native route initialization on a cold session.
  'intracom_list_v1','tl03_quotation_pending_approvals',
  // Signed workspace discovery is a read-only lifecycle contract.
- 'wm_ws01_list','wm_ws_mgmt_directory',
+ 'wm_ws01_list','wm_ws_mgmt_directory','wm_ws_mgmt_trash',
  // CP-INV-CRM-01B.4: reviewed STABLE presentation RPCs must not invalidate context.
  'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
  // Shared sidebar arrangement is read-only; never evict concurrent signed Board lists.
@@ -223,6 +224,8 @@ const BOARD_MUTATION_RPC=new Set([
  'wm_ws01_config_update','wm_ws01_create','wm_ws01_select',
  // CP-WS-MGMT-01: admin create/rename, and enter (join-if-admin + signed select).
  'wm_ws_mgmt_create','wm_ws_mgmt_update','wm_ws_mgmt_enter',
+ // CP-WS-DELETE-01: delete and leave move the caller to another workspace.
+ 'wm_ws_mgmt_delete','wm_ws_mgmt_leave',
  // Collaboration and module writes rendered inside CRM board workspaces.
  'huly_sb06_transact',
  'toolbox_issues_create_issue','toolbox_issues_update_issue','toolbox_issues_add_update',
@@ -264,6 +267,7 @@ const BOARD_MUTATION_RPC=new Set([
 // Domain writes outside the board data model must not flush unrelated board
 // snapshots or publish board mutation broadcasts.
 const DOMAIN_MUTATION_RPC=new Set([
+ 'apsyntra_own_profile_details_set_v1',
  'wm_board_file_comment_mutate_v1','wm_board_file_comment_mutate_v2',
  'wm_board_update_reply_post_v1','wm_board_update_reply_rich_v1','wm_board_update_reaction_set_v1','wm_board_update_seen_batch_v1','wm_board_update_reply_mentions_v1','wm_board_update_mention_read_v1',
  'apsyntra_org_teams_change','frt_update_company_profile_v2',
@@ -282,6 +286,8 @@ const DOMAIN_MUTATION_RPC=new Set([
 const NON_BOARD_DOMAIN_RPC=new Set([
  // Personal workspace pin: never touches Boards or signed context.
  'wm_ws_mgmt_pin',
+ // Restoring a deleted workspace never changes the caller's signed context.
+ 'wm_ws_mgmt_restore',
  'wm_board_update_schedule_v1','wm_board_update_feed_mark_v1','wm_board_update_reminder_read_v1',
  'tl03_six_import_action',
  // Volatile receipt lookup takes a transaction advisory lock; do not coalesce
@@ -589,8 +595,10 @@ export class DomainApi {
    return Promise.resolve(request).then(result=>{
     // Commit-time invalidation avoids evicting valid snapshots on denied writes.
     // A missing board identifier invalidates all boards rather than guessing.
-    const workspaceSelection=name==='wm_ws01_select'||name==='wm_ws_mgmt_enter';
-    const selectionChanged=result?.switched===true&&this.auth?.isSignedIn===true&&this.auth.userId===userId;
+    const workspaceSelection=name==='wm_ws01_select'||name==='wm_ws_mgmt_enter'||
+     name==='wm_ws_mgmt_delete'||name==='wm_ws_mgmt_leave';
+    const selectionChanged=(result?.switched===true||result?.deleted===true||result?.left===true)&&
+     this.auth?.isSignedIn===true&&this.auth.userId===userId;
     if(boardMutates&&(!workspaceSelection||selectionChanged)){
      const boardId=!workspaceSelection&&validUuid(args?.p_board_id)?args.p_board_id:null;
      // A successful board/domain write can invalidate board snapshots, but

@@ -1,0 +1,230 @@
+/* Private profile details: used by modal and bookmarked direct Settings route. */
+#app .profile-personal-details {
+  --pp-ink: #18314c;
+  --pp-muted: #52667a;
+  --pp-surface: #fff;
+  --pp-border: #dce2e9;
+  --pp-neutral: #f7f8fb;
+  --pp-accent: #1057d7;
+  --pp-error: #a12428;
+  color: var(--pp-ink);
+  background: var(--pp-surface);
+  border: 1px solid var(--pp-border);
+  border-radius: 12px;
+  margin: 18px 0 0;
+  min-width: 0;
+  overflow: hidden;
+}
+html[data-aps-monday-theme="dark"] #app .profile-personal-details {
+  --pp-ink: #edf4ff;
+  --pp-muted: #b4c4d6;
+  --pp-surface: #172132;
+  --pp-border: #3b4b60;
+  --pp-neutral: #202c3d;
+  --pp-accent: #9bc5ff;
+  --pp-error: #ffb4b4;
+}
+#app
+  .profile-personal-details
+  :is(.profile-personal-intro, .profile-details-organization > header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--pp-border);
+}
+#app .profile-personal-details h3 {
+  font:
+    600 17px/1.3 system-ui,
+    sans-serif;
+  margin: 0 0 5px;
+  color: var(--pp-ink);
+}
+#app .profile-personal-details :is(p, small) {
+  color: var(--pp-muted);
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#app .profile-personal-details .profile-personal-intro p {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+#app .profile-personal-details .profile-personal-intro svg {
+  flex: none;
+}
+#app .profile-personal-details .profile-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#app .profile-personal-details .profile-details-value {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 15px 22px;
+  border-bottom: 1px solid var(--pp-border);
+}
+#app .profile-personal-details .profile-details-value svg {
+  color: var(--pp-accent);
+  flex: none;
+  margin-top: 1px;
+}
+#app .profile-personal-details .profile-details-value > span {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+#app .profile-personal-details .profile-details-value strong {
+  font-weight: 500;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: var(--pp-ink);
+}
+#app .profile-personal-details .profile-details-teams {
+  grid-column: 1/-1;
+}
+#app .profile-personal-details .profile-team-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#app .profile-personal-details .profile-team-chips > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--pp-border);
+  border-radius: 6px;
+  background: var(--pp-neutral);
+  color: var(--pp-ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#app .profile-personal-details .profile-details-button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--pp-border);
+  border-radius: 7px;
+  background: var(--pp-surface);
+  color: var(--pp-ink);
+  font:
+    500 13px/1.3 system-ui,
+    sans-serif;
+  padding: 8px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#app .profile-personal-details .profile-details-primary {
+  background: #1057d7;
+  border-color: #1057d7;
+  color: #fff;
+}
+#app .profile-personal-details .profile-details-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+#app .profile-personal-details .profile-details-feedback {
+  padding: 12px 22px;
+  color: var(--pp-accent);
+}
+#app .profile-personal-details .profile-details-feedback[data-error="true"] {
+  color: var(--pp-error);
+}
+#app .profile-personal-details .profile-details-form {
+  padding: 16px 22px;
+}
+#app .profile-personal-details .profile-details-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#app .profile-personal-details :is(label, legend) {
+  display: grid;
+  gap: 7px;
+  color: var(--pp-ink);
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+}
+#app .profile-personal-details fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+#app .profile-personal-details .profile-birthday-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#app .profile-personal-details :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 42px;
+  border: 1px solid var(--pp-border);
+  border-radius: 7px;
+  background: var(--pp-surface);
+  color: var(--pp-ink);
+  padding: 8px 10px;
+  font:
+    400 14px/1.3 system-ui,
+    sans-serif;
+}
+#app .profile-personal-details .profile-details-anniversary {
+  grid-column: 1/-1;
+}
+#app .profile-personal-details .profile-details-anniversary small {
+  font-weight: 400;
+}
+#app .profile-personal-details .profile-details-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding-top: 16px;
+}
+#app .profile-personal-details .profile-details-review {
+  padding: 12px;
+  margin-top: 12px;
+  border: 1px solid var(--pp-border);
+  border-radius: 8px;
+  background: var(--pp-neutral);
+  overflow-wrap: anywhere;
+}
+#app .profile-personal-details .profile-details-review p {
+  margin-top: 5px;
+}
+#app .profile-personal-details .profile-details-organization > header {
+  display: block;
+  border-top: 1px solid var(--pp-border);
+}
+#app .profile-personal-details :is(button, input, select):focus-visible {
+  outline: 2px solid var(--pp-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  #app .profile-personal-details .profile-details-grid,
+  #app .profile-personal-details .profile-details-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #app
+    .profile-personal-details
+    :is(
+      .profile-personal-intro,
+      .profile-details-organization > header,
+      .profile-details-value,
+      .profile-details-form,
+      .profile-details-feedback
+    ) {
+    padding: 12px 14px;
+  }
+  #app .profile-personal-details .profile-personal-intro {
+    flex-wrap: wrap;
+  }
+}

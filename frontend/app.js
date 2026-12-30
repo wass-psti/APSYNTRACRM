@@ -90,7 +90,8 @@ import {avatarPreviewMarkup,mountAvatarPreview,stopAvatarPreview,mergeProfileAva
 import {ProfileAvatarClient} from './profile-avatar-client.js';
 import {avatarImageMarkup,mountAvatarImages} from './profile-avatar.js';
 
-import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceOptions,openWorkspaceCreate,openWorkspaceBrowser,openWorkspaceSettings,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-wm-invitation-workflow-01-cp-ws-mgmt-01';
+import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceOptions,openWorkspaceCreate,openWorkspaceBrowser,openWorkspaceSettings,openWorkspaceInvitationDialog,closeWorkspacePanels,renderWorkspaceDeletedPage,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-wm-invitation-workflow-01-cp-ws-mgmt-01-cp-ws-delete-01';
+import {showUndoToast} from './sidebar-content-feedback.js?v=cp-sidebar-monday-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-native-application-discovery-01a';
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205-ui01a-shell01-cp-shell-06';
@@ -101,7 +102,7 @@ import {setWorkspaceDirectory} from './organization/workspace-directory.js';
 import {teamsAppRoleModules,renderTeamsAppRolesOverview,renderTeamsAppRolePicker,renderTeamsAppRolesShell} from './teams-app-roles.js?v=cp-ws-app-roles-05';
 import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03-roles-05';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
-import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a-cp-ws-mgmt-01';
+import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a-cp-ws-mgmt-01-cp-ws-delete-01';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js?v=cp-wm-invitation-workflow-01';
 import {WorkspaceInvitationManagementClient} from './workspace-invitation-management.js?v=cp-wm-invitation-workflow-01';
@@ -125,7 +126,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mo
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -377,6 +378,7 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
+import {mountProfileSettingsModal,mountPersonalProfileDetailsHost} from './global-search-react-host.js';
 import {crmPlatformRoleChangeNeeded,UserRoleManagementClient,selectDefaultUserRoleTarget,APSYNTRA_CRM_PLATFORM_ROLES} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01';
 import {hasSeparatedNativeAccess,nativeRoleModuleForApplication} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
@@ -1423,6 +1425,8 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  syncInventory();
  ttClockSyncScope='';ttClockLastCheckAt=0;
  state.ttClockCorrectionNotice='';
+ closeProfileSettings({force:true,restoreFocus:false});
+ disposeDirectProfileDetails();
  stopAvatarPreview();
  syncFuelTrans({container:null});
  stopAuthVisuals();
@@ -4660,6 +4664,7 @@ function settingsPage(){
   <div class="account-row"><div class="account-row-copy"><span>Workspace</span><strong>${e(workspaceName())}</strong></div></div>
  </section>
  <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">×</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
+ <div id="profile-details-direct-host"></div>
  <section class="account-card account-appearance" id="account-appearance" aria-label="Appearance">
  <div><h2>Appearance</h2><p>Choose a theme for this browser.</p></div>
  <div data-appearance-root data-aps-dark-skip><p>Theme options are also available in your account menu.</p></div>
@@ -4859,8 +4864,224 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
 }
 let disposeTeamPins=null;
 function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(root);}
+function profileDetailsApi(actor,workspace,current){
+ const verifyScope=()=>{if(!current())throw new Error('Profile account or workspace changed.');};
+ return {
+  actorId:actor,workspaceId:workspace,
+  read:async()=>{
+   verifyScope();
+   const result=await db.rpc('apsyntra_own_profile_details_v1',{p_workspace_id:workspace},{freshRead:true});
+   verifyScope();return result;
+  },
+  save:async(revision,values)=>{
+   verifyScope();
+   const result=await db.rpc('apsyntra_own_profile_details_set_v1',{
+    p_workspace_id:workspace,p_expected_revision:revision,p_phone:values.phone,p_mobile:values.mobile,p_location:values.location,
+    p_birth_month:values.birthMonth,p_birth_day:values.birthDay,p_work_anniversary:values.workAnniversary
+   });
+   verifyScope();return result;
+  }
+ };
+}
+let directProfileDetailsSession=null;
+function disposeDirectProfileDetails(){
+ const session=directProfileDetailsSession;
+ directProfileDetailsSession=null;
+ session?.host?.dispose();
+}
+function syncDirectProfileDetails(){
+ const node=state.view==='settings'?root.querySelector('#profile-details-direct-host'):null;
+ const actor=auth.userId,workspace=state.context?.workspace_id;
+ if(!node||!auth.isSignedIn||!actor||state.context?.user_id!==actor||!workspace||state.context.profile?.status!=='active'||state.workspaceTransitionPending){
+  disposeDirectProfileDetails();return;
+ }
+ const previous=directProfileDetailsSession;
+ if(previous?.node===node&&previous.actor===actor&&previous.workspace===workspace&&previous.hash===location.hash)return;
+ disposeDirectProfileDetails();
+ const session={node,actor,workspace,hash:location.hash,host:null};
+ directProfileDetailsSession=session;
+ const current=()=>directProfileDetailsSession===session&&node.isConnected&&state.view==='settings'&&
+  auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspace&&
+  state.context?.profile?.status==='active'&&!state.workspaceTransitionPending&&location.hash===session.hash;
+ mountPersonalProfileDetailsHost(node,{api:profileDetailsApi(actor,workspace,current)}).then(host=>{
+  if(!current()){host.dispose();return;}
+  session.host=host;
+ }).catch(()=>{
+  if(current())node.textContent='Personal details could not be opened. Reload settings to retry.';
+ });
+}
+let profileSettingsSession=null;
+function profileSettingsCurrent(node=null){
+ const session=profileSettingsSession;
+ return Boolean(session&&session.dialog.isConnected&&auth.isSignedIn===true&&
+  auth.userId===session.actor&&state.context?.user_id===session.actor&&
+  state.context?.workspace_id===session.workspace&&state.context?.profile?.status==='active'&&!state.workspaceTransitionPending&&
+  location.hash===session.hash&&(!node||session.dialog.contains(node)));
+}
+function settingsActionAllowed(node){
+ return auth.isSignedIn===true&&state.context?.user_id===auth.userId&&
+  (state.view==='settings'||profileSettingsCurrent(node));
+}
+function profileSettingsStatus(message){
+ const status=profileSettingsSession?.dialog.querySelector('[data-profile-settings-status]');
+ if(status)status.textContent=message;
+}
+function closeProfileSettings({force=false,restoreFocus=true}={}){
+ const session=profileSettingsSession;
+ if(!session)return;
+ if(!force&&(state.avatarMutationBusy||session.dialog.querySelector('form button[type="submit"]:disabled'))){
+  profileSettingsStatus('Wait for the account change to finish before closing.');
+  return;
+ }
+ profileSettingsSession=null;
+ session.events.abort();session.photoObserver?.disconnect();
+ if(session.avatarMounted)stopAvatarPreview();
+ if(session.dialog.open)session.dialog.close();
+ session.host?.dispose();session.dialog.remove();
+ if(restoreFocus){
+  const selector=session.mobileLaunch?
+   '.apsm-home-route .apsm-settings,.apsm-destination-route .apsm-profile':'[data-account-menu-trigger]';
+  const returnFocus=()=>{
+   const trigger=session.trigger?.isConnected&&session.trigger.getClientRects().length?
+    session.trigger:root.querySelector(selector);
+   trigger?.focus({preventScroll:true});
+  };
+  returnFocus();
+  // Mobile Home may reconcile its monogram/header in the same DOM turn.
+  if(session.mobileLaunch)requestAnimationFrame(()=>{
+   if(profileSettingsSession||location.hash!==session.hash)return;
+   const active=document.activeElement;
+   if(!active?.isConnected||active===document.body||active===root||!active.getClientRects().length)returnFocus();
+  });
+ }
+}
+function profileSettingsSections(){
+ const template=document.createElement('template');
+ // All values use the existing escaped, signed settings presentation.
+ template.innerHTML=settingsPage();
+ const profile=document.createElement('div');
+ profile.append(template.content.querySelector('#account-profile'),template.content.querySelector('#account-photo'));
+ const password=template.content.querySelector('#account-security');
+ const diagnostics=template.content.querySelector('#account-checks');
+ if(diagnostics){
+  // Do not expand the token-copy testing affordance into the modal.
+  diagnostics.querySelector('.settings-session-actions')?.remove();
+  diagnostics.querySelector('.settings-token-warning')?.remove();
+  diagnostics.open=true;
+ }
+ return {profile,password,diagnostics};
+}
+function refreshProfileSettingsDiagnostics(){
+ if(!profileSettingsCurrent())return;
+ const session=profileSettingsSession;
+ const {diagnostics}=profileSettingsSections();
+ session.hasDiagnostics=Boolean(diagnostics);
+ session.host?.update({diagnostics});
+}
+function updateOpenProfileIdentity({nameSaved=false}={}){
+ // Keep the current application mounted; update only signed account chrome.
+ const session=profileSettingsSession;
+ const scope=profileSettingsCurrent()?session.dialog:null;
+ const trigger=root.querySelector('[data-account-menu-trigger]');
+ if(trigger){trigger.dataset.accountName=name();const label=trigger.querySelector('[data-avatar-initials]');if(label)label.textContent=initials(name());}
+ const mobileAvatar=root.querySelector('.apsm-home .apsm-avatar');if(mobileAvatar)mobileAvatar.textContent=initials(name());
+ const welcome=root.querySelector('#overview-title.dash-welcome');
+ if(welcome)welcome.textContent='Welcome to APSYNTRA CRM, '+name().split(' ')[0]+'!';
+ if(scope){
+  for(const el of scope.querySelectorAll('.account-identity-copy h2,[data-profile-name-view] strong'))el.textContent=name();
+  for(const el of scope.querySelectorAll('[data-avatar-initials]'))el.textContent=initials(name());
+  const signout=scope.querySelector('#account-security>.account-row strong');
+  if(signout)signout.textContent='Signed in as '+(String(name()).trim().split(/\s+/)[0]||'Member');
+  const form=scope.querySelector('#settings-display-name-form');
+  if(form&&nameSaved){form.elements.namedItem('displayName').value=state.context.profile.display_name||'';form.closest('.settings-profile-editor')?.querySelector('[data-action="profile-name-cancel"]')?.click();}
+ }
+ // Existing private avatar resolver preserves access and suppresses unchanged reads.
+ avatarHydrationPromise=mountAvatarImages(root,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
+}
+function wireProfileSettingsAvatar(session){
+ const container=session.dialog,dialog=container.querySelector('#account-photo');
+ const save=dialog.querySelector('[data-avatar-save]'),submit=dialog.querySelector('[data-account-photo-submit]');
+ const sync=()=>{submit.disabled=save.disabled;};
+ session.photoObserver=new MutationObserver(sync);
+ session.photoObserver.observe(save,{attributes:true,attributeFilter:['disabled']});
+ submit.addEventListener('click',()=>save.click(),{signal:session.events.signal});sync();
+ dialog.addEventListener('cancel',event=>{if(state.avatarMutationBusy){event.preventDefault();return;}dialog.querySelector('[data-avatar-clear]:not([hidden])')?.click();},{signal:session.events.signal});
+ session.avatarMounted=true;
+ mountAvatarPreview(container,{
+  client:profileAvatarClient,userId:session.actor,currentPath:state.context.profile?.avatar_path||null,
+  onBusyChange:busy=>{state.avatarMutationBusy=busy;},
+  onSaved:async({path,updatedAt,cleanupPending})=>{
+   if(state.context?.user_id!==session.actor||state.context?.workspace_id!==session.workspace||auth.userId!==session.actor)return;
+   state.context.profile.avatar_path=path;
+   if(updatedAt)state.context.profile.updated_at=updatedAt;
+   boardCacheChannel.publish(null,null);
+   updateOpenProfileIdentity();
+   if(profileSettingsCurrent(container)){
+    const remove=dialog.querySelector('[data-avatar-remove]');if(remove)remove.hidden=!path;
+    if(dialog.open)dialog.close();
+    container.querySelector('.account-avatar-edit')?.focus({preventScroll:true});
+    profileSettingsStatus(cleanupPending?'Profile picture saved, but the previous image could not be deleted.':path?'Profile picture saved.':'Profile picture removed.');
+   }
+   if(path){
+    const hydration=await avatarHydrationPromise;
+    if(profileSettingsCurrent(container)&&(hydration.attempted===0||hydration.failed>0||hydration.loaded===0))
+     profileSettingsStatus('Profile picture saved, but the image could not be displayed. Reopen your profile to retry.');
+   }
+  }
+ });
+ void mountAvatarImages(container,profileAvatarClient,state.context?.profile?.avatar_path,session.actor);
+}
+async function openProfileSettings(launcher){
+ if(!auth.isSignedIn||auth.userId!==state.context?.user_id||!state.context?.workspace_id||state.context?.profile?.status!=='active'||state.workspaceTransitionPending||state.avatarMutationBusy)return;
+ if(state.view==='settings'){
+  root.querySelector('#account-profile')?.scrollIntoView({block:'start'});return;
+ }
+ if(profileSettingsSession)return;
+ const dialog=document.createElement('dialog');
+ dialog.className='aps-profile-settings-dialog';
+ dialog.dataset.profileSettingsModal='';
+ dialog.setAttribute('aria-labelledby','profile-settings-title');
+ const mobileLaunch=launcher?.matches('.apsm-settings,.apsm-profile')===true;
+ const session={dialog,actor:auth.userId,workspace:state.context.workspace_id,hash:location.hash,mobileLaunch,
+  trigger:mobileLaunch?launcher:root.querySelector('[data-account-menu-trigger]'),events:new AbortController(),host:null};
+ profileSettingsSession=session;
+ root.append(dialog);
+ dialog.addEventListener('cancel',event=>{if(event.target===dialog){event.preventDefault();closeProfileSettings();}},{signal:session.events.signal});
+ dialog.addEventListener('close',()=>{if(profileSettingsSession===session)closeProfileSettings({force:true});},{signal:session.events.signal});
+ dialog.addEventListener('keydown',event=>{
+  if(event.key!=='Tab'||dialog.querySelector('#account-photo[open]'))return;
+  const controls=[...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]')].filter(el=>
+   el.tabIndex>=0&&el.getClientRects().length&&!el.closest('[hidden]'));
+  const first=controls[0],last=controls.at(-1);
+  if(!first)return;
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+ },{signal:session.events.signal});
+ try{
+  const sections=profileSettingsSections();
+  session.hasDiagnostics=Boolean(sections.diagnostics);
+  const host=await mountProfileSettingsModal(dialog,{
+   ...sections,personalApi:profileDetailsApi(session.actor,session.workspace,()=>profileSettingsCurrent(dialog)),onClose:()=>closeProfileSettings(),
+   onChoose:theme=>{if(profileSettingsCurrent(dialog))dialog.dispatchEvent(new CustomEvent('apsyntra:appearance',{detail:theme,bubbles:true}));}
+  });
+  if(profileSettingsSession!==session||!profileSettingsCurrent()){host.dispose();return;}
+  session.host=host;
+  if(!await host.ready||!profileSettingsCurrent())return;
+  if(sections.diagnostics&&state.roleVerified!==true)refreshProfileSettingsDiagnostics();
+  wireProfileSettingsAvatar(session);
+  dialog.showModal();
+  dialog.querySelector('#profile-settings-tab-profile')?.focus({preventScroll:true});
+ }catch{
+  if(profileSettingsSession!==session)return;
+  const fallback=profileSettingsCurrent();
+  closeProfileSettings({force:true});
+  if(fallback)location.hash='#/settings';
+ }
+}
 function render(){
  refreshNotificationScope();
+ if(profileSettingsSession&&!profileSettingsCurrent())closeProfileSettings({force:true,restoreFocus:false});
+ if(profileSettingsCurrent()&&profileSettingsSession.hasDiagnostics&&state.roleVerified!==true)refreshProfileSettingsDiagnostics();
  closeStatusEditorPicker();
  scheduleDeferredPlatformRefresh();
  if(modal?.dataset.mb101Profile&&!modal.mb101Authorized?.())hideModal();
@@ -5076,7 +5297,8 @@ function render(){
     path?'Profile picture saved.':'Profile picture removed.');
   }
  });
- else stopAvatarPreview();
+ else if(!profileSettingsCurrent())stopAvatarPreview();
+ syncDirectProfileDetails();
  syncFuelTrans({container:state.view==='board'&&state.tab==='fueltrans'&&
    moduleByBoardName(state.board?.board?.name)?.key==='fueltrans'?root.querySelector('#fueltrans-native-host'):null,
   auth,api:db,boardId:state.boardId,workspaceId:state.context?.workspace_id,
@@ -11036,6 +11258,9 @@ function workspacePageModel(){
  };
 }
 function manageWorkspacePage(){
+ const notice=state.workspaceDeletedNotice;
+ if(notice&&notice.userId===auth.userId)
+  return renderWorkspaceDeletedPage(notice,{canRestore:state.workspaceDirectory?.canDelete===true});
  void loadWorkspacePeople();
  if(workspacePage.tab==='teams')void loadWorkspaceOjt();
  return renderManageWorkspace(workspacePageModel());
@@ -11932,7 +12157,7 @@ async function onRoute(){
   return;
  }
  pendingGlobalSearchItem=null;
- routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':parts[0]==='workspace'?'workspace':'overview';if(parts[0]==='workspace'&&WORKSPACE_TABS.includes(parts[1]))workspacePage.tab=parts[1];
+ routeSerial++;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttView='clock';state.boardId=null;state.board=null;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.view=parts[0]==='boards'?'boards':parts[0]==='time-tracker'?'time-tracker':parts[0]==='settings'?'settings':parts[0]==='acceptance'?'acceptance':parts[0]==='foundation'?'foundation':parts[0]==='security'?'security':parts[0]==='native-application-access'?'native-application-access':parts[0]==='user-role-management'?'user-role-management':parts[0]==='workspace'?'workspace':'overview';if(state.view!=='workspace')state.workspaceDeletedNotice=null;if(parts[0]==='workspace'&&WORKSPACE_TABS.includes(parts[1]))workspacePage.tab=parts[1];
  if(['native-application-access','foundation','acceptance'].includes(state.view)){
    // Independent signed server checks; bootstrap is an identity label only.
    const roleAdmin=state.view==='user-role-management';
@@ -15393,8 +15618,9 @@ async function action(name,button){
  if(name==='pdl-refresh'){await loadPaseoManagement();return;}
  if(name==='pdl-more'){if(state.paseoManagement?.nextCursor&&!state.paseoManagement?.loadingMore)await loadPaseoManagement(state.paseoManagement.nextCursor);return;}
  switch(name){
+ case 'profile-settings-open':{await openProfileSettings(button);return;}
  case 'profile-name-edit':{
-  if(state.view!=='settings'||!state.context||!auth.isSignedIn)return;
+  if(!settingsActionAllowed(button))return;
   const section=button.closest('.settings-profile-editor');
   if(!section)return;
   section.querySelector('[data-profile-name-form]').hidden=false;
@@ -15417,6 +15643,8 @@ async function action(name,button){
   break;
  }
  case 'profile-rendering':{
+  const modalOrigin=profileSettingsCurrent(button);
+  const refreshPresentation=()=>{if(modalOrigin)refreshProfileSettingsDiagnostics();else if(state.view==='settings')render();};
   // Bootstrap-only, including direct dispatch from a stale DOM control.
   if(state.roleVerified!==true||state.performanceBusy||!auth.isSignedIn||
      auth.userId!==state.context?.user_id||!state.context?.workspace_id)break;
@@ -15425,7 +15653,7 @@ async function action(name,button){
   if(!bootstrap){
    if(actor===auth.userId&&workspace===state.context?.workspace_id){
     state.roleVerified=false;state.performanceReport=null;
-    if(state.view==='settings')render();
+    refreshPresentation();
    }
    break;
   }
@@ -15434,7 +15662,7 @@ async function action(name,button){
   const controller=new AbortController();
   performanceProfileAbort=controller;
   state.performanceBusy=true;state.performanceReport=null;
-  if(state.view==='settings')render();
+  refreshPresentation();
   try{
    const {sampleBrowserFrames}=await import('./performance-profile.js');
    const profile=await sampleBrowserFrames({signal:controller.signal});
@@ -15450,8 +15678,8 @@ async function action(name,button){
   finally{
    if(performanceProfileAbort===controller)performanceProfileAbort=null;
    state.performanceBusy=false;
-   if(state.view==='settings'&&auth.isSignedIn&&state.roleVerified===true&&actor===auth.userId&&
-      workspace===state.context?.workspace_id)render();
+   if(auth.isSignedIn&&state.roleVerified===true&&actor===auth.userId&&
+      workspace===state.context?.workspace_id)refreshPresentation();
   }
   break;
  }
@@ -15484,13 +15712,13 @@ async function action(name,button){
   break;
  }
  case 'account-photo-open':{
-  if(state.view!=='settings'||!auth.isSignedIn||state.avatarMutationBusy)break;
+  if(!settingsActionAllowed(button)||state.avatarMutationBusy)break;
   const dialog=root.querySelector('#account-photo');
   if(dialog&&!dialog.open)dialog.showModal();
   break;
  }
  case 'account-photo-close':{
-  if(state.view!=='settings'||state.avatarMutationBusy)break;
+  if(!settingsActionAllowed(button)||state.avatarMutationBusy)break;
   const dialog=root.querySelector('#account-photo');
   dialog?.querySelector('[data-avatar-clear]:not([hidden])')?.click();
   if(dialog?.open)dialog.close();
@@ -15498,7 +15726,7 @@ async function action(name,button){
   break;
  }
  case 'account-password-toggle':{
-  if(state.view!=='settings')break;
+  if(!settingsActionAllowed(button))break;
   const id=button.dataset.passwordTarget;
   if(!['settings-new-password','settings-confirm-password'].includes(id))break;
   const input=button.closest('form')?.querySelector('#'+id);
@@ -15596,7 +15824,8 @@ async function action(name,button){
  case 'ws-m-more':
  case 'ws-m-create':
  case 'ws-m-browse':
- case 'ws-m-settings':{
+ case 'ws-m-settings':
+ case 'ws-m-trash':{
    if(!auth.isSignedIn||!state.context)break;
    const actor=auth.userId,workspaceId=state.context.workspace_id;
    // CP-WS-MGMT-01: Monday-style dropdown, browser, add and edit dialogs. The
@@ -15604,9 +15833,11 @@ async function action(name,button){
    // every admin action again.
    const openPanel={'ws01-open':openWorkspaceSelector,'ws-m-more':openWorkspaceOptions,
     'ws-m-create':openWorkspaceCreate,'ws-m-browse':openWorkspaceBrowser,
-    'ws-m-settings':openWorkspaceSettings}[name];
+    'ws-m-settings':openWorkspaceSettings,'ws-m-trash':openWorkspaceBrowser}[name];
+   let quietSwitch=false;
    openPanel({id:workspaceId,name:workspaceName()},
     {lifecycle:workspaceLifecycleClient,signedUserId:actor,anchor:button,
+     tab:name==='ws-m-trash'?'trash':null,
      initialDirectory:currentWorkspaceDirectory(),
      notify:(message,error=false)=>toast(message,error),
      onDirectory:directory=>{
@@ -15633,6 +15864,49 @@ async function action(name,button){
      listInvitations:workspaceId=>workspaceInvitationLiveManager.list(workspaceId),
      revokeInvitation:request=>workspaceInvitationLiveManager.revoke(request),
      switchingEnabled:WS01_SWITCHING_ENABLED,
+     // CP-WS-DELETE-01: after a delete or leave the server has already moved the
+     // caller to another workspace; reconcile through the same verified switch path.
+     async followServerWorkspace(fromWorkspaceId,toWorkspaceId){
+      if(state.context?.workspace_id!==fromWorkspaceId||!validUuid(toWorkspaceId))return;
+      quietSwitch=true;
+      try{
+       await this.onWorkspaceSwitched(
+        {switched:true,previousWorkspaceId:fromWorkspaceId,workspaceId:toWorkspaceId},
+        {id:toWorkspaceId,name:'',verifiedScope:''});
+      }finally{quietSwitch=false;}
+     },
+     async onWorkspaceDeleted(receipt){
+      await this.followServerWorkspace(workspaceId,receipt.activeWorkspaceId);
+      if(auth.userId!==actor)return;
+      state.workspaceDeletedNotice={userId:actor,workspaceId:receipt.workspaceId,name:receipt.name};
+      if(location.hash==='#/workspace')render();else location.hash='#/workspace';
+      showUndoToast('We successfully deleted the workspace.',async()=>{
+       try{
+        const restored=await workspaceLifecycleClient.restoreWorkspace(receipt.workspaceId);
+        if(auth.userId!==actor)return;
+        state.workspaceDeletedNotice=null;
+        const current=state.context?.workspace_id;
+        if(restored.actorIsMember&&validUuid(current)&&current!==receipt.workspaceId){
+         const entered=await workspaceLifecycleClient.enter(receipt.workspaceId,current);
+         quietSwitch=true;
+         try{
+          await this.onWorkspaceSwitched(entered,
+           {id:receipt.workspaceId,name:restored.name,verifiedScope:'SIGNED_DIRECTORY'});
+         }finally{quietSwitch=false;}
+        }else render();
+        toast('“'+restored.name+'” was restored.');
+       }catch{
+        toast('The workspace could not be restored. Restore it from Trash in Browse all workspaces.',true);
+       }
+      });
+     },
+     async onWorkspaceLeft(receipt){
+      await this.followServerWorkspace(workspaceId,receipt.activeWorkspaceId);
+      if(auth.userId===actor)toast('You left “'+receipt.name+'”.');
+     },
+     onWorkspaceRestored:async()=>{
+      if(auth.userId===actor)toast('Workspace restored. Its members can open it again.');
+     },
      onWorkspaceSwitched:async(receipt,targetWorkspace)=>{
       // The lifecycle client has verified the selection receipt and re-read
       // the new signed context. Persist the account preference, then reconcile
@@ -15729,7 +16003,7 @@ async function action(name,button){
       closeWorkspacePanels();
       try{
        await onRoute();
-       toast('Switched to '+(targetWorkspace?.name||'the selected workspace')+'.');
+       if(!quietSwitch)toast('Switched to '+(targetWorkspace?.name||'the selected workspace')+'.');
       }catch(error){
        toast('Workspace switched. Overview is available; refresh the workspace if content is incomplete.',true);
       }
@@ -21001,9 +21275,11 @@ case 'new-group':{
    break;
  }
  case 'board-tt-signed-verify':{
+   const modalOrigin=profileSettingsCurrent(button);
+   const refreshPresentation=()=>{if(modalOrigin)refreshProfileSettingsDiagnostics();else render();};
    if(state.roleVerified!==true || !(await roleConfig.bootstrapVerified())){toast('Bootstrap administrator access required.',true);break;}
    if(state.boardTtSignedBusy||!state.context)return;
-   state.boardTtSignedBusy=true;state.boardTtSignedResult=null;render();
+   state.boardTtSignedBusy=true;state.boardTtSignedResult=null;refreshPresentation();
    try{
      const {runBoardTtSignedReadOnly}=await import('./board/acceptance/tt-signed-acceptance.js');
      state.boardTtSignedResult=await runBoardTtSignedReadOnly({
@@ -21016,21 +21292,23 @@ case 'new-group':{
       status:'BLOCKED',checks:[{id:'session',status:'BLOCKED',
        detail:'Signed integration could not be completed; no records were modified.'}]};
    }finally{
-     state.boardTtSignedBusy=false;render();
+     state.boardTtSignedBusy=false;refreshPresentation();
    }
    break;
  }
  case 'verify-backend':{
+   const modalOrigin=profileSettingsCurrent(button);
+   const refreshPresentation=()=>{if(modalOrigin)refreshProfileSettingsDiagnostics();else render();};
    if(state.roleVerified!==true || !(await roleConfig.bootstrapVerified())){toast('Bootstrap administrator access required.',true);break;}
    if(state.acceptanceBusy)return;
-   state.acceptanceBusy=true;state.acceptance=null;render();
+   state.acceptanceBusy=true;state.acceptance=null;refreshPresentation();
    try{
      state.acceptance=await runReadOnlyAcceptance(auth,db);
      const summary=summarizeAcceptance(state.acceptance);
      toast(summary.failed?'Backend verification found '+summary.failed+' failed check(s).':
         summary.passed+' authenticated checks passed.',summary.failed>0);
    }catch(err){notice(err);}
-   finally{state.acceptanceBusy=false;render();}
+   finally{state.acceptanceBusy=false;refreshPresentation();}
    break;
  }
  case 'run-pages-acceptance':{
@@ -22787,14 +23065,15 @@ root.addEventListener('submit',event=>{
 
  if(event.target.id==='settings-display-name-form'){
   event.preventDefault();
-  if(state.view!=='settings'||!state.context||!auth.isSignedIn)return;
+  if(!settingsActionAllowed(event.target))return;
   const form=event.target;
+  const modalOrigin=profileSettingsCurrent(form);
   const status=form.querySelector('[data-profile-name-status]');
   const button=form.querySelector('button[type="submit"]');
   if(button.disabled)return;
   const value=String(form.elements.namedItem('displayName')?.value||'')
    .normalize('NFC').trim().replace(/\s+/gu,' ');
-  if(value.length<2||value.length>80||/[^@-^_\u007f<>]/u.test(value)){
+  if(value.length<2||value.length>80||/[\u0000-\u001f\u007f<>]/u.test(value)){
    status.textContent='Enter a display name of 2–80 readable characters.';
    form.elements.namedItem('displayName')?.focus();
    return;
@@ -22814,7 +23093,8 @@ root.addEventListener('submit',event=>{
    if(state.context?.user_id!==userId||state.context?.workspace_id!==workspaceId||!auth.isSignedIn)
     throw new ApiError('Your signed account changed. Reload Settings to verify the update.',409);
    state.context.profile={...state.context.profile,display_name:updated.display_name};
-   render();
+   if(modalOrigin){updateOpenProfileIdentity({nameSaved:true});profileSettingsStatus('Display name updated successfully.');}
+   else render();
    toast('Display name updated successfully.');
   }).catch(err=>{if(status.isConnected)status.textContent=errorMessage(err);})
    .finally(()=>{if(button.isConnected)button.disabled=false;});
@@ -22823,7 +23103,7 @@ root.addEventListener('submit',event=>{
  if(event.target.id==='settings-change-password-form'){
   event.preventDefault();
   const form=event.target;
-  if(state.view!=='settings'||!auth.isSignedIn||!state.context)return;
+  if(!settingsActionAllowed(form))return;
   const password=form.elements.namedItem('password')?.value||'';
   const confirmation=form.elements.namedItem('confirmation')?.value||'';
   const status=form.querySelector('[data-password-status]');
@@ -23497,6 +23777,7 @@ window.addEventListener('offline',()=>platformSync.network(false));
 // Authentication expiry remains authoritative: a revoked session is never
 // retained merely because an unsaved editor was open.
 window.addEventListener('hashchange',()=>{
+ if(profileSettingsSession&&location.hash!==profileSettingsSession.hash)closeProfileSettings({force:true,restoreFocus:false});
  closeBoardSharePreview();closeBoardInviteDialog();
  // Scrub newly pasted invitation links even after the app has initialized.
  const incomingInvitation=captureInvitationLink(location,history);
