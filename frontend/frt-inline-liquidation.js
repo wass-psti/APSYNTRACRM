@@ -8,7 +8,7 @@ export function frtLiquidationPanel(detail,bank,now=Date.now()){
  const executed=Date.parse(bank?.executedAt||''),deadline=Date.parse(bank?.deadlineAt||'');
  const recorded=bank?.recorded===true&&bank.source==='STAFF_RECORDED_BANK_EVIDENCE'&&
   Number.isFinite(executed)&&Number.isFinite(deadline)&&deadline-executed===72*60*60*1000;
- if(!recorded)return {title:'Complete Liquidation',message:'The 3-day deadline starts from signed bank execution. No transfer deadline is recorded.',overdue:false,days:null};
+ if(!recorded)return {title:'Liquidation',message:'The 3-day deadline starts from signed bank execution. No transfer deadline is recorded.',overdue:false,days:null};
  const overdue=now>deadline;
  return {title:overdue?'Liquidation Overdue':'Liquidation Required',
   message:overdue?'Submit the outstanding expenses for Finance review.':'Submit expenses within 3 days of recorded bank execution.',

@@ -12,7 +12,7 @@ const detailResult={status:'PASS',detail:{voucher:'DV-QA',title:'Disposable fund
  bankRelease:{recorded:true,source:'STAFF_RECORDED_BANK_EVIDENCE',executedAt,deadlineAt,confirmationDetails:'Fixture transfer',liquidationSettled:false,submissionCount:1,reconciliationState:'UNLIQUIDATED'},
  presentation:{requestor:'Signed Requestor',fundSource:'Operating Fund',categories:['Office supplies']},
  collaboration:{actor:{},comments:[],audit:{hasMore:false,requests:[{requestId,voucher:'DV-QA',title:'Disposable fund'}],events:[{id:'1',requestId,userId:'44444444-4444-4444-8444-444444444444',userName:'Signed Finance',action:'FINANCE_APPROVED',createdAt:executedAt,details:{}}]}}};
-const snapshot={eligible:true,requestedAmount:'300.00',spentAmount:'100.00',remainingAmount:'200.00',submissionCount:1,reconciliationState:'UNLIQUIDATED',detailVersion:1,items:[],attachments:[],submissions:[{id:'prior',totalSpent:'100.00',submittedAt:executedAt,items:[{description:'Earlier receipt',amount:'100.00'}]}]};
+const snapshot={eligible:true,requestedAmount:'300.00',spentAmount:'100.00',remainingAmount:'200.00',submissionCount:1,reconciliationState:'UNLIQUIDATED',detailVersion:1,items:[],attachments:[],submissions:[{id:'prior',totalSpent:'100.00',cumulativeSpentAmount:'100.00',remainingAmount:'200.00',notes:'Prior signed note',attachments:[{name:'prior-receipt.pdf',size:12}],submittedAt:executedAt,items:[{description:'Earlier receipt',amount:'100.00'}]}]};
 const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="app"></main>
 <script type="module">
 import {mountFundTrackerReactDetail,mountFundTrackerReactInlineLiquidation} from '/frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js';
@@ -55,6 +55,8 @@ try{
    await editor.waitFor();
    assert.equal(await page.getByRole('dialog').count(),1);
    assert.equal(await editor.getByRole('button',{name:'Submit Liquidation',exact:true}).isEnabled(),false);
+   assert.equal(await editor.getByText('Prior signed note',{exact:true}).count(),1);
+   assert.equal(await editor.getByText('prior-receipt.pdf',{exact:false}).count(),1);
    assert.equal(await detail.getByText('Actor: Signed Finance',{exact:true}).count(),1);
    const fill=async(index,amount)=>{
     for(const [key,value] of Object.entries({description:'Receipt '+index,receiptDate:'2026-12-30',requestedAmount:'100.00',amount,vendor:'Fixture Vendor',orInvoiceNo:'OR-'+index,vendorAddress:'Fixture Address',vendorTin:'TIN-'+index}))
@@ -69,6 +71,7 @@ try{
    assert.equal(await editor.locator('[name="receipt_1_amount"]').inputValue(),'54.75');
    assert.equal(await editor.getByText('receipt.pdf',{exact:true}).count(),1);
    assert.match(await editor.locator('.frt-inline-liquidation-metrics').innerText(),/₱100.00/);
+   assert.match(await editor.locator('.frt-inline-expense-variance').first().innerText(),/To Return/);
    await editor.getByRole('button',{name:'Remove expense 2'}).click();
    assert.equal(await editor.locator('.frt-inline-expense').count(),1);
    assert.equal(await editor.locator('[name="receipt_0_amount"]').inputValue(),'45.25');

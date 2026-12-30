@@ -1439,3 +1439,9 @@ body:is([data-aps-style-frt-detail],#app.frt-reference-detail)>.modal-backdrop{z
  .frt-inline-expense-amounts,.frt-inline-liquidation-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
  #app .frt-inline-liquidation-workspace :is(input,textarea){font-size:16px;min-height:42px}
 }
+
+.frt-inline-expense-variance,.frt-inline-history-notes{margin:0;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.frt-inline-history-balances{display:flex;gap:8px;flex-wrap:wrap;color:var(--crm-native-muted,#526174)}
+.frt-inline-history-balances span{display:grid;gap:3px}
+.frt-inline-history-balances strong{font-variant-numeric:tabular-nums;color:var(--crm-native-text,#172033)}
+.frt-inline-liquidation-history li svg{vertical-align:middle;margin-right:5px}
