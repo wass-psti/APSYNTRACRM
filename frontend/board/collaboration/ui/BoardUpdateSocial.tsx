@@ -219,7 +219,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
        richContent:formatMode&&richDraft?{version:1,document:richDraft.document}:null,
        recipients:recipientIds(),
        teamIds:mentions.filter(person=>person.kind==="team").map(person=>person.id),selectedFiles:[...selectedFiles]};}}
-      onReceipt={()=>{if(staged.current&&request.current)void callbacks.cleanupAttachments?.(request.current).catch(()=>{});setDraft("");setMentions([]);setSelectedFiles([]);selectedRef.current=[];setRichDraft(null);setFormatMode(false);setWriting(false);setRichError("");setProgress(undefined);setLinkApply(null);request.current=null;staged.current=false;setUncertain(false);setFeedback("");}}/>}
+      onReceipt={()=>{if(staged.current&&request.current)void callbacks.cleanupAttachments?.(request.current).catch(()=>{});setDraft("");setMentions([]);setSelectedFiles([]);selectedRef.current=[];setRichDraft(null);setFormatMode(false);setWriting(false);setRichError("");setProgress(undefined);setLinkApply(null);request.current=null;staged.current=false;setUncertain(false);setFeedback("Reply scheduled.");}}/>}
     <button className="bu-primary" type="submit" disabled={busy||scheduleLocked||loading||!validReply}>{busy?"Posting…":uncertain?"Retry same reply":"Reply"}</button></div></div>
    </form>}</div>}
   </section>}

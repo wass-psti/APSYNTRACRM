@@ -27676,7 +27676,7 @@ function uv({ id: e, summary: t, callbacks: n, canPost: r, authorNames: i, actor
 											};
 										},
 										onReceipt: () => {
-											Ce.current && De.current && n.cleanupAttachments?.(De.current).catch(() => {}), A(""), E([]), fe([]), he.current = [], le(null), se(!1), b(!1), z(""), me(void 0), _e(null), De.current = null, Ce.current = !1, ne(!1), M("");
+											Ce.current && De.current && n.cleanupAttachments?.(De.current).catch(() => {}), A(""), E([]), fe([]), he.current = [], le(null), se(!1), b(!1), z(""), me(void 0), _e(null), De.current = null, Ce.current = !1, ne(!1), M("Reply scheduled.");
 										}
 									}), /* @__PURE__ */ (0, U.jsx)("button", {
 										className: "bu-primary",

@@ -1558,7 +1558,7 @@ try{
    assert.equal(calls.filter(name=>name==='wm_board_update_feed_v2').length,1);
    assert.equal(calls.filter(name=>name.includes('thread_page')).length,0);
    await card.getByRole('button',{name:'Like update',exact:true}).click();
-   await card.getByRole('button',{name:'Remove like',exact:true}).waitFor();
+   await card.getByRole('button',{name:'Remove like reaction',exact:true}).waitFor();
    const reply=await openReply(card);await reply.fill('Signed feed reply '+width+' '+theme);
    const replyBytes=Buffer.from('Exact file from Feed '+width+' '+theme),name='feed-proof-'+width+'-'+theme+'.txt';
    await card.getByLabel('Choose update attachments').setInputFiles({name,mimeType:'text/plain',buffer:replyBytes});
