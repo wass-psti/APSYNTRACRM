@@ -152,7 +152,7 @@ import {inspectFoundation,provisionMissingBoards} from './board/foundation/found
 import {renderFoundation} from './board/presentation/foundation-ui.js';
 import {mountFoundationMotion,stopFoundationMotion} from './foundation-visuals.js';
 import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/grid.js';
-import {boardGroupArchiveSuffix,boardGroupCountLabel,boardGroupItemTerm} from './board/presentation/group-counts.js?v=cp-board-rows-01';
+import {boardGroupArchiveSuffix,boardGroupCountLabel,boardGroupItemTerm,ordinaryBoardItemTitle} from './board/presentation/group-counts.js?v=cp-board-rows-02';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient,defaultBoardGroupCollapsed,reconcileBoardGroupPreferences} from './board/preferences/group-state-client.js?v=cp-crm-perf-02-board-mount';
 import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView,renderFuelTrackV3Application} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
@@ -3045,44 +3045,14 @@ function boardPeopleCell(value,detail){
 /** Monday Dropdown cell: neutral label chips, then "+n" past two. */
 function boardDropdownCell(value,definition){
  const chips=dropdownChips(value,definition?.config);
- if(!chips.length)return emptyBoardCell('dropdown');
+ if(!chips.length)return emptyBoardCell();
  const shown=chips.slice(0,2),rest=chips.length-shown.length;
  return '<span class="mb144-dd-cell" title="'+e(chips.map(c=>c.label).join(', '))+'">'+shown.map(chip=>
   '<span class="mb144-dd-chip">'+e(chip.missing?'Removed label':chip.label)+'</span>').join('')+
   (rest>0?'<span class="mb144-dd-more">+'+rest+'</span>':'')+'</span>';
 }
-/* Column-type glyphs for empty cells. main dropped this table with the quick
- * column picker it also fed; emptyBoardCell needs it, so it comes back here.
- */
-const boardColumnGlyphs={
- status:'<rect x="4" y="3" width="16" height="18" rx="2" fill="currentColor" stroke="none"/><path d="M7 8h10M7 12h10M7 16h7" stroke="#00c875" stroke-width="1.7"/>',
- dropdown:'<rect x="3" y="7" width="18" height="10" rx="2" fill="currentColor" stroke="none"/><path d="M6 12h6m3-1 2 2 2-2" stroke="#00c875" stroke-width="1.5"/>',
- text:'<path d="M5 5h14M12 5v14M8 19h8"/>',
- date:'<rect x="4" y="5" width="16" height="15" rx="2" fill="currentColor" stroke="none"/><path d="M4 9h16" stroke="#9954d1"/><path d="M8 3v4m8-4v4"/>',
- people:'<circle cx="12" cy="7" r="3.5" fill="currentColor" stroke="none"/><path d="M4 20v-2a8 8 0 0 1 16 0v2Z" fill="currentColor" stroke="none"/>',
- number:'<g fill="currentColor" stroke="none" font-family="Arial,sans-serif" font-size="9" font-weight="600"><text x="3" y="10">1</text><text x="10" y="15">2</text><text x="16" y="21">3</text></g>',
- files:'<rect x="4" y="4" width="12" height="15" rx="1" fill="currentColor" stroke="none"/><path d="M19 7v14H7"/><path d="M7 8h6M7 11h6" stroke="#ff7575"/>',
- timeline:'<path d="M4 6h9M10 12h10M4 18h10" stroke-width="3"/>',
- checkbox:'<rect x="3" y="3" width="18" height="18" rx="3" fill="currentColor" stroke="none"/><path d="m7 12 3 3 7-7" stroke="#fdab3d" stroke-width="2.2"/>',
- formula:'<path d="M14 4h-2c-2 0-3 2-3 4L7 18c-.3 1-1 2-3 2M5 10h9m1 3 5 6m0-6-5 6"/>',
- 'connect-boards':'<rect x="3" y="4" width="8" height="7" rx="1" fill="currentColor" stroke="none"/><rect x="13" y="13" width="8" height="7" rx="1" fill="currentColor" stroke="none"/><path d="M11 7h6v6M13 17H7v-6"/>',
- 'monday-doc':'<rect x="5" y="3" width="14" height="18" rx="2" fill="currentColor" stroke="none"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#ff7575"/>',
- accounts:'<circle cx="9" cy="12" r="6" fill="#72e1de" stroke="none"/><circle cx="15" cy="12" r="6" fill="#009e9e" stroke="none"/>',
- contacts:'<circle cx="9" cy="12" r="6" fill="#72e1de" stroke="none"/><circle cx="15" cy="12" r="6" fill="#009e9e" stroke="none"/>'};
-/** monday marks an empty cell with a plus and the column type's own glyph.
- * Rendered always and revealed on hover or focus by CSS, so there is no
- * per-row JavaScript and no layout shift when it appears. */
-function emptyBoardCell(type){
- const glyph=boardColumnGlyphs[type]||boardColumnGlyphs[{
-  long_text:'text',email:'text',url:'text',phone:'text',
-  percentage:'number',rating:'number',item_id:'number'}[type]]||null;
- if(!glyph)return '<span class="board-empty-cell" aria-label="Empty cell"></span>';
- return '<span class="board-empty-cell board-empty-typed" aria-label="Empty cell">'+
-  '<span class="board-empty-plus" aria-hidden="true">+</span>'+
-  '<svg class="board-empty-glyph" width="15" height="15" viewBox="0 0 24 24" fill="none" '+
-  'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '+
-  'aria-hidden="true">'+glyph+'</svg></span>';
-}
+/** An empty cell stays blank, with no plus or column icon in it. */
+function emptyBoardCell(){return '<span class="board-empty-cell" aria-label="Empty cell"></span>';}
 function boardReadableCell(value,definition,detail){
  const type=definition?.data_type||'text';
  // People and Dropdown hold arrays, so emptiness is a length test, not a blank.
@@ -3091,7 +3061,7 @@ function boardReadableCell(value,definition,detail){
  // Revision 146: Timeline is a pill even when empty, as in the reference boards.
  if(type==='timeline'&&definition?.id&&definition.system_key==null)return timelineCellMarkup(value);
  if(type==='files'&&definition?.id)return filesCellMarkup(value,{boardId:definition.board_id||detail?.board?.id||state.board?.board?.id});
- if(value===null||value===undefined||value==='')return emptyBoardCell(type);
+ if(value===null||value===undefined||value==='')return emptyBoardCell();
  const plain=visibleValue(value,type,definition?.config,null,detail?.members||[]);
  if(type==='date'&&definition?.id&&definition.system_key==null)return '<span class="board-custom-date">'+e(plain)+'</span>';
  if(type==='date')return boardFriendlyDate(value)||'<span class="board-wrap-cell">'+e(plain)+'</span>';
@@ -3185,7 +3155,7 @@ function paintBoardChecklist(ring,progress){
  const markup=teamBoardChecklistRing(progress);
  ring.hidden=!markup;ring.classList.toggle('is-complete',!!markup&&progress.done===progress.total);
  if(ring.innerHTML!==markup)ring.innerHTML=markup;
- if(markup)ring.dataset.apsBoardTip='Checklist '+progress.done+'/'+progress.total;
+ if(markup)ring.dataset.apsBoardTip=progress.done+' / '+progress.total+' are checked';
 }
 /** Reads one item's badge again after its updates or checklists changed. */
 async function refreshBoardUpdateCount(boardId,itemId){
@@ -3266,8 +3236,8 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
    (teamDesign&&!editable&&!item.archived_at?'<button type="button" class="board-inline-cell-trigger board-full-cell-trigger" data-action="board-item-detail" data-column-key="record" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+' updates">'+nameText+'</button>':display('record',nameText));
   if(teamDesign&&!item.archived_at){
    const progress=boardUpdateCountRecord(detail)?.checklists.get(item.id),ring=teamBoardChecklistRing(progress);
-   cell.record+='<span class="bu-row-checklist'+(ring&&progress.done===progress.total?' is-complete':'')+'" data-board-checklist="'+e(item.id)+'"'+(ring?' data-aps-board-tip="Checklist '+progress.done+'/'+progress.total+'"':' hidden')+'>'+ring+'</span>'+
-    (editable?'<button type="button" class="bu-row-rename" data-action="board-item-rename" data-id="'+e(item.id)+'" aria-label="Rename '+e(item.title||'Untitled')+'" data-aps-board-tip="Rename">'+essentialIcon('pencil',14)+'</button>':'')+
+   cell.record+='<span class="bu-row-checklist'+(ring&&progress.done===progress.total?' is-complete':'')+'" data-board-checklist="'+e(item.id)+'"'+(ring?' data-aps-board-tip="'+progress.done+' / '+progress.total+' are checked"':' hidden')+'>'+ring+'</span>'+
+    '<button type="button" class="bu-row-expand" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+' page" data-aps-board-tip="Open '+e(primaryTitle)+' page" data-aps-board-tip-side="top">'+essentialIcon('maximize-2',16)+'</button>'+
     '<button type="button" class="r135-toggle" data-r135-toggle="'+e(item.id)+'" aria-expanded="false" aria-label="Expand subitems" data-aps-board-tip="Expand subitems" data-aps-board-tip-side="top">'+teamBoardIcon('chevron-down')+'</button>';
   }
   cell.status=display('status','<span class="status '+statusClass(item.status)+'">'+e(item.status||'Planned')+'</span>');
@@ -3547,7 +3517,7 @@ function groupHeading(group,count){
  const hoverOnly=!pinnedGroupCounts.has(countKey);
  const localMenu=showOrdinaryCounts?renderGroupMenu({
   id:group.id,title:group.title||'Group',collapsed,hoverOnly,
-  label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',
+  label:rowsItemLabel(),
   editable:canManuallyEditBoard(board,state.edit),groupOperations:canManuallyEditBoard(board,state.edit),
   canSelect:!collapsed&&items.length>0,allSelectable:state.board.pagination?.loaded===true&&!state.board.pagination.has_more&&count===activeCount&&archivedCount===0,
   canDelete:ordinaryDelete&&persistedCount!==null,canArchive:ordinaryDelete&&persistedCount!==null,
@@ -3568,7 +3538,7 @@ function groupHeading(group,count){
   '<button type="button" data-action="team-group-excel" data-id="'+id+'">Export loaded group to Excel</button>':'';
  const groupCountLabel=showOrdinaryCounts?boardGroupCountLabel({count,persistedCount,
   partial:state.board?.pagination?.has_more===true,
-  label:state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item',archiveSuffix}):persistedCount===null?
+  label:rowsItemLabel(),archiveSuffix}):persistedCount===null?
   count+' item'+(count===1?'':'s')+(state.board?.pagination?.has_more===true?' shown':''):
   count===persistedCount?persistedCount+' items'+archiveSuffix:
    'Showing '+count+' of '+persistedCount+' items'+archiveSuffix;
@@ -4467,7 +4437,7 @@ function boardPage(){
   loadedBoardItemCount+(state.board.pagination?.has_more===true?'+':''):
   loadedBoardItemCount+'/'+persistedBoardItemCount;
  const minimal=isItemOnlyBoard(state.board,state.boardUi);
- const primaryTitle=state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item';
+ const primaryTitle=rowsItemLabel();
  const primaryEditable=state.boardManage===true&&state.boardUi?.status==='VERIFIED_READ'&&
   state.tab==='items'&&BOARD_STRUCTURE_ADMIN_ENABLED;
  const columnLabels=state.boardUi?.status==='VERIFIED_READ'?state.boardUi.columnLabels:{};
@@ -4556,7 +4526,7 @@ function boardPage(){
  const toolbarStatusOptions=boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('');
  const toolbarSortOptions=[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('');
  const toolbarMarkup=''+
-  (state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)&&boardWideGrouping?'<button type="button" class="primary" disabled>'+e(toolbarPrimaryLabel)+' '+boardToolbarIcon('chevron')+'</button>':state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<div class="board-toolbar-split board-toolbar-primary-split"><button class="primary board-toolbar-primary-main" data-action="new-item"><span>'+e(toolbarPrimaryLabel)+'</span></button><details class="board-tool-menu board-new-menu" name="mb-board-toolbar"><summary class="board-toolbar-primary-caret" aria-label="New item options">'+boardToolbarIcon('chevron')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="new-group">'+toolbar71Icon('group')+'<span>New group of '+e(plural)+'</span></button><button type="button" data-action="board-import">'+toolbar71Icon('import')+'<span>Import '+e(plural)+'</span></button></div></details></div>':'')+
+  (state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)&&boardWideGrouping?'<button type="button" class="primary" disabled>'+e(toolbarPrimaryLabel)+' '+boardToolbarIcon('chevron')+'</button>':state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<div class="board-toolbar-split board-toolbar-primary-split"><button class="primary board-toolbar-primary-main" data-action="new-item"><span>'+e(toolbarPrimaryLabel)+'</span></button><details class="board-tool-menu board-new-menu" name="mb-board-toolbar"><summary class="board-toolbar-primary-caret" aria-label="'+e(toolbarPrimaryLabel)+' options">'+boardToolbarIcon('chevron')+'</summary><div class="board-tool-menu-panel"><button type="button" data-action="new-group">'+toolbar71Icon('group')+'<span>New group of '+e(plural)+'</span></button><button type="button" data-action="board-import">'+toolbar71Icon('import')+'<span>Import '+e(plural)+'</span></button></div></details></div>':'')+
   (enhancedSearch?renderColumnSearch(searchable,boardSearchKeys??searchable.map(c=>c.key),state.boardItemSearch):'<label class="search-wrap board-toolbar-search" data-aps-search-native><span class="board-toolbar-search-icon">'+boardToolbarIcon('search')+'</span><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="'+e(state.boardItemSearch)+'" /></label>')+
   '<details class="board-tool-menu" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by person"><span class="board-tool-summary-inner"><span class="board-tool-icon">'+boardToolbarIcon('person')+'</span><span>Person</span></span></summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>'+toolbarPersonOptions+'</select></div></details>'+
   (enhancedSearch?'<details class="board-tool-menu board-tool-menu-split mb90-filter'+(filtering?' mb90-active':'')+'" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter'+(filtering?' / '+filterCount(boardFilters):'')+'</span></span><span class="split-caret" role="button" tabindex="0" aria-label="Advanced filters">'+boardToolbarIcon('chevron')+'</span></span></summary>'+renderFilterPanel({columns:boardFilterColumns,all:items,visible:[...groupedItems.values()].flat().concat(ungroupedItems),index:groupingIndex,groups:filterGroupMap,cfg:boardFilters,noun,plural,partial:state.board.pagination?.has_more===true||state.board.pagination?.loaded!==true,mode:boardFilterMode})+'</details>':'<details class="board-tool-menu board-tool-menu-split" name="mb-board-toolbar"><summary data-aps-board-tip="Filter board by anything"><span class="board-tool-summary-split"><span class="split-main"><span class="board-tool-icon">'+boardToolbarIcon('filter')+'</span><span>Filter</span></span><span class="split-caret">'+boardToolbarIcon('chevron')+'</span></span></summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>'+toolbarStatusOptions+'</select></div></details>')+
@@ -5797,7 +5767,11 @@ function syncBoardSelectionUi(){
 // every write is followed by a fresh board read.
 // ---------------------------------------------------------------------------
 let rowsBusy=false;
-function rowsItemLabel(){return state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item';}
+/** What this board calls its rows: the first column's title. */
+function rowsItemLabel(){
+ const label=state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item';
+ return usesTeamBoardDesign(state.board?.board,'items')?ordinaryBoardItemTitle(label):label;
+}
 const rowsCountText=n=>n.toLocaleString('en-US')+' '+boardGroupItemTerm(rowsItemLabel(),n).toLowerCase();
 function rowsBoardEligible(){
  const b=state.board?.board;
@@ -6129,10 +6103,10 @@ function inlineCellMarkup(item,key,detail,editable,content){
  const markup=editableCellButton({key,item,detail,writable:editable&&(!cellColumn(detail,key)?.virtual||canBulkEditBoard(detail?.board)),
   cellContent:entry?inlineCellValueMarkup(item,key,detail,entry.value):content,
   saveStatus:entry?.status||null,saveMessage:entry?.message||''});
- // On ordinary boards the name opens the item's updates; double-click, F2 or the
- // pencil renames it.
+ // On ordinary boards selecting the name renames it. The rest of the cell, the
+ // expand icon and the chat icon open the item's updates.
  return key==='record'&&usesTeamBoardDesign(detail?.board,state.tab)?
-  markup.replace(/aria-label="[^"]*"/,()=>'aria-label="Open '+e(item.title||'Untitled')+' updates"').replace('data-action="inline-cell-start"','data-action="inline-cell-start" data-board-name="open" aria-keyshortcuts="F2"'):markup;
+  markup.replace(/aria-label="[^"]*"/,()=>'aria-label="Rename '+e(item.title||'Untitled')+'"').replace('data-action="inline-cell-start"','data-action="inline-cell-start" data-board-name="open" aria-keyshortcuts="F2"'):markup;
 }
 function newInlineTrigger(cell){
  const item=state.board?.items?.find(x=>x.id===cell.itemId);
@@ -6252,19 +6226,14 @@ document.addEventListener('pointerdown',event=>{
  }
  cell.leaveFocus=true;form.requestSubmit();
 },true);
-// One click on a name opens its updates, a double-click renames it. The short wait
-// keeps the panel from covering the row between the two clicks.
-const BOARD_NAME_CLICK_MS=220;
-let boardNameTimer=null,boardNameClicks=0;
-document.addEventListener('click',event=>{boardNameClicks=event.detail;},true);
-function boardNameClick(itemId,clicks){
- if(boardNameTimer){clearTimeout(boardNameTimer.timer);const same=boardNameTimer.itemId===itemId;boardNameTimer=null;if(same&&clicks>1){void startBoardInlineEdit(itemId,'record').catch(notice);return;}}
- // Keyboard activation has no click count and opens at once.
- if(!clicks){void openBoardItemDetails(itemId).catch(notice);return;}
- if(clicks>1){void startBoardInlineEdit(itemId,'record').catch(notice);return;}
- const boardId=state.boardId;
- boardNameTimer={itemId,timer:setTimeout(()=>{boardNameTimer=null;if(state.boardId===boardId&&!state.inlineCell)void openBoardItemDetails(itemId).catch(notice);},BOARD_NAME_CLICK_MS)};
-}
+// Selecting a name renames it (as does Enter or F2); the space beside the name opens
+// the item's updates. The delegated action only receives the button, so note here
+// which part of the cell was pressed.
+let boardNamePressedText=true;
+document.addEventListener('click',event=>{
+ if(event.target.closest?.('[data-board-name="open"]'))
+  boardNamePressedText=!event.detail||!!event.target.closest('.board-wrap-cell');
+},true);
 document.addEventListener('keydown',event=>{
  if(event.key!=='F2'||event.altKey||event.ctrlKey||event.metaKey)return;
  const trigger=event.target.closest?.('[data-board-name="open"]');
@@ -13976,7 +13945,7 @@ async function exportTeamGroup(groupId){
  await db.verifyBoardProjection(detail);scope.assertCurrent();
  const wholeBoard=groupId===null;
  if(wholeBoard?!canExportCompleteBoard():!group)return;
- const data=boardExcelXlsx(wholeBoard?detail:{...detail,items:detail.items.filter(row=>row.group_id===groupId)},{primaryTitle:state.boardUi?.primaryLabel||'Item',columnLabels:state.boardUi?.columnLabels||{},minimal:isItemOnlyBoard(detail,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual||[]});
+ const data=boardExcelXlsx(wholeBoard?detail:{...detail,items:detail.items.filter(row=>row.group_id===groupId)},{primaryTitle:rowsItemLabel(),columnLabels:state.boardUi?.columnLabels||{},minimal:isItemOnlyBoard(detail,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual||[]});
  scope.assertCurrent();
  const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const link=document.createElement('a');link.href=url;link.download=(wholeBoard?'board-'+scope.boardId:'board-group-'+groupId)+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -21940,10 +21909,13 @@ case 'new-group':{
  }
  case 'edit-item':{await startBoardInlineEdit(button.dataset.id,'record');break;}
  case 'board-type-change':{await changeCurrentBoardType(button.dataset.type);break;}
- case 'board-item-rename':{await startBoardInlineEdit(button.dataset.id,'record');break;}
  case 'inline-cell-start':{
   const itemId=button.dataset.itemId,key=button.dataset.columnKey;
-  if(button.dataset.boardName==='open'&&!inlineSaves.get(currentInlineKey(itemId,key))){boardNameClick(itemId,boardNameClicks);break;}
+  if(button.dataset.boardName==='open'&&!inlineSaves.get(currentInlineKey(itemId,key))){
+   if(boardNamePressedText)await startBoardInlineEdit(itemId,'record');
+   else await openBoardItemDetails(itemId);
+   break;
+  }
   // Essential columns open their Monday popover; everything else uses
   // the generic inline editor.
   if(openEssentialCellPicker(itemId,key,button))break;

@@ -104,11 +104,12 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   assert.deepEqual(await shown(0),['bu-row-empty']);assert.deepEqual(await shown(1),['bu-row-filled']);
   assert.equal(await icon(0).getAttribute('data-aps-board-tip'),'Write a new update');
   const ring=page.locator('[data-board-checklist="'+items[1].id+'"]');
-  assert.equal(await ring.getAttribute('data-aps-board-tip'),'Checklist 1/2');assert.equal(await ring.isVisible(),true);
+  assert.equal(await ring.getAttribute('data-aps-board-tip'),'1 / 2 are checked');assert.equal(await ring.isVisible(),true);
   await shot('board');
   const drawer=page.locator('.board-updates-drawer');
-  // One click on the name opens the panel and highlights the row.
-  await name(0).click();await drawer.getByText('No updates yet',{exact:true}).waitFor();
+  // The expand icon opens the panel and highlights the row.
+  const expand=n=>page.locator('.bu-row-expand[data-id="'+items[n].id+'"]');
+  await expand(0).click();await drawer.getByText('No updates yet',{exact:true}).waitFor();
   assert.equal(await page.locator('tr.bu-row-open').count(),1);
   await drawer.locator('#board-update-body').click();const editor=drawer.locator('.bu-composer .tiptap');await editor.waitFor();
   await editor.pressSequentially('Hi @ann');await page.locator('.bu-mention-list [role=option]').filter({hasText:'Ann Cruz'}).waitFor();await editor.press('Enter');await editor.pressSequentially('please check');
@@ -125,11 +126,10 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   }
   await drawer.getByRole('button',{name:'Close item updates'}).click();await drawer.waitFor({state:'hidden'});
   assert.equal(await page.locator('tr.bu-row-open').count(),0);
-  // Double-click renames without opening the panel; so does the pencil.
+  // Selecting the name renames without opening the panel.
   const input=page.locator('[data-inline-cell-form][data-column-key="record"] input[name=value]');
-  await name(2).dblclick();await input.waitFor();await page.waitForTimeout(300);
+  await name(2).locator('.board-wrap-cell').click();await input.waitFor();await page.waitForTimeout(300);
   assert.equal(await drawer.count(),0);assert.equal(await input.inputValue(),'Item 3');await input.press('Escape');await name(2).waitFor();
-  if(width>700){await name(2).hover();await page.locator('[data-action="board-item-rename"][data-id="'+items[2].id+'"]').click();await input.waitFor();await input.press('Escape');await name(2).waitFor();}
   // A link to one item opens its panel.
   await page.evaluate(hash=>{location.hash=hash;},'#/boards/'+boardId+'/items?item='+items[1].id);
   await drawer.getByText('First',{exact:true}).waitFor();

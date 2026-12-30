@@ -69,7 +69,7 @@ test('team toolbar presents Lucide icons and keeps the existing board handlers',
   assert.match(teamBoardToolbarLabel(kind),new RegExp('<span>'+label+'</span>'));
   assert.match(teamBoardToolbarLabel(kind),/aria-hidden="true"/);
  }
- assert.match(teamBoardNewItemLabel(),/New item/);
+ assert.match(teamBoardNewItemLabel(),/New board name/);
  assert.match(teamBoardRowDetailIcon(),/<svg/);
  assert.equal(teamBoardToolbarLabel('toString'),'');
 });
