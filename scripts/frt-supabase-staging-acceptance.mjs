@@ -142,6 +142,33 @@ try {
       nativePhase=null;
     }
   };
+  // Do not create additional register reads solely for assertions: inspect
+  // the real authenticated registry POST and its actual rendered row.
+  const expectOutstandingRegister = page => page.waitForResponse(response => {
+    const request=response.request();
+    return new URL(response.url()).origin===api &&
+      new URL(response.url()).pathname==='/rest/v1/rpc/frt_register_page' &&
+      request.method()==='POST' && request.postDataJSON()?.p_company==='WASS' &&
+      request.postDataJSON()?.p_search==='';
+  });
+  const verifyOutstandingRegistry = async (page,response,role) => {
+    assert.equal(response.status(),200,role+' signed register projection failed');
+    const payload=await response.json();
+    for (const entry of fixture.outstandingCases) {
+      const rows=payload.rows.filter(row=>row.id===entry.id);
+      assert.equal(rows.length,1);
+      assert.equal(rows[0].liquidation_status,'APPROVED');
+      assert.equal(rows[0].liquidation_outstanding,entry.expected);
+      assert.ok(Date.parse(rows[0].deadline_at)<Date.now());
+      assert.equal(rows[0].is_own,role==='REQUESTOR');
+      const row=page.locator('tr').filter({has:page.locator('[data-action="frt-finance-detail"][data-request-id="'+entry.id+'"]')});
+      await row.waitFor({state:'visible'});
+      assert.equal(await row.count(),1);
+      assert.equal(await row.evaluate(node=>node.classList.contains('is-overdue')),entry.expected);
+      assert.equal(await row.locator('.frt-ref-overdue').count(),entry.expected?1:0);
+    }
+    console.log('STAGING PASS:',role,'signed overdue approved partial; fully settled approved row has no overdue marker.');
+  };
   for (const company of fixture.companies) {
     const request = fixture.requests[company];
     const nativeRoute = origin+'/#/fund-tracker/record/'+company+'/'+request;
@@ -152,8 +179,10 @@ try {
       await page.locator('[data-frt-detail-root]').waitFor({state:'detached'});
       await registryRow.waitFor({state:'visible'});
     };
+    const outstandingResponse=company==='WASS'?expectOutstandingRegister(page):null;
     await exposeNativeRoute(company,'registry',null,
       ()=>page.goto(origin+'/#/fund-tracker?company='+company,{waitUntil:'domcontentloaded'}),registryReady);
+    if(outstandingResponse) await verifyOutstandingRegistry(page,await outstandingResponse,'FINANCE_MANAGER');
     await exposeNativeRoute(company,'detail',request,
       ()=>page.goto(nativeRoute,{waitUntil:'domcontentloaded'}),()=>header.waitFor({state:'visible'}));
     const timeline=page.locator('[data-frt-detail-audit]');
@@ -367,6 +396,12 @@ try {
   await editor.getByRole('button',{name:'Cancel',exact:true}).click();
   await editor.waitFor({state:'detached'});
   assert.equal(liquidationWrites,1);
+  const [mobileRegister]=await Promise.all([
+    expectOutstandingRegister(mobilePage),
+    mobilePage.goto(origin+'/#/fund-tracker?company=WASS',{waitUntil:'domcontentloaded'})
+  ]);
+  await mobilePage.locator('[data-frt-detail-root]').waitFor({state:'detached'});
+  await verifyOutstandingRegistry(mobilePage,mobileRegister,'REQUESTOR');
   await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 

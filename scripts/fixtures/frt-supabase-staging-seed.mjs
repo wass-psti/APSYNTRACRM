@@ -59,6 +59,7 @@ export async function seed(db, api, adminKey) {
     try { await db.query(sql); } catch(e) { throw Error('Fixture step '+(file||'inline')+': '+e.message); }
   }
   await db.query(read('supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql'));
+  await db.query(read('supabase/migrations/20261217064138_cp_frt_transfer_confirmation_plain_text_01a.sql'));
   const module = read('supabase/migrations/20261031012212_cp_frt_sec08_crm_platform_role_activation.sql');
   const workspace = read('supabase/migrations/20261110155627_cp_ws01_atomic_signed_workspace_selection_activation.sql');
   const session = read('supabase/migrations/20261103024034_cp_board_config01_protected_columns_views_v2.sql');
@@ -132,6 +133,54 @@ export async function seed(db, api, adminKey) {
     finance_approved_by=$2 where id=$1`,[requests.WASS,actor]);
   await db.query(`insert into public.frt_bank_executions(workspace_id,fund_request_id,executed_at,confirmation_details,recorded_by)
     values($1,$2,now()-interval '4 days','Disposable recorded transfer',$3)`,[ws,requests.WASS,actor]);
+  // Install only the exact required register DDL and functions/grants from
+  // the registered controls migration. Do not replay its unrelated writers.
+  const registerSource=read('supabase/migrations/20261217200000_cp_frt_request_controls_02a.sql');
+  assert.equal(createHash('sha256').update(registerSource).digest('hex'),
+    '0417a7d400bf1ccf181271a8e48eebf3ee3da43e044e428d4a3dc54836e56c3f');
+  await db.query(registerSource.slice(registerSource.indexOf('ALTER TABLE public.frt_requests ADD COLUMN'),
+    registerSource.indexOf('-- Deleting a request')));
+  await db.query(definition(registerSource,'private.frt_delete_block'));
+  await db.query(definition(registerSource,'public.frt_register_page'));
+  await db.query('REVOKE ALL ON FUNCTION private.frt_delete_block(public.frt_requests,text,uuid) FROM PUBLIC,anon,authenticated;');
+  await db.query('REVOKE ALL ON FUNCTION public.frt_register_page(uuid,text,text,integer) FROM PUBLIC,anon,authenticated;');
+  await db.query('GRANT EXECUTE ON FUNCTION public.frt_register_page(uuid,text,text,integer) TO authenticated;');
+  // Exact registered dependencies plus the unactivated additive candidate.
+  for (const version of ['20261221090000_cp_frt_liquidation_followup_01a',
+    '20261221100000_cp_frt_requestor_identity_01a','20261221150000_cp_frt_requestor_avatar_01a'])
+    await db.query(read('supabase/migrations/'+version+'.sql'));
+  const outstandingMigration=readFileSync('supabase/migrations/20261230182127_cp_frt_liquidation_outstanding_01.sql');
+  assert.ok(outstandingMigration.equals(readFileSync('supabase/migration-candidates/cp-frt-liquidation-outstanding-01.sql')), 'Registered outstanding migration must equal accepted candidate bytes');
+  assert.equal(createHash('sha256').update(outstandingMigration).digest('hex'),
+    '6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2bb');
+  await db.query(outstandingMigration.toString('utf8'));
+  const outstandingCases=[];
+  for(const [label,amount,expected] of [['Partial approved','50.00',true],['Settled approved','100.00',false]]) {
+    const id=randomUUID(),title='Staging outstanding '+label;
+    await db.query(`INSERT INTO public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_no,title,
+      department,fund_source,date_needed,description,total_amount,created_at,finance_approved_at,finance_approved_by,status)
+      SELECT $1,workspace_id,id,$2,$3,$4,'IT','OPEX',current_date,'Disposable approved outstanding proof',100,
+             now()-interval '6 days',now()-interval '5 days',$5,'IN_PROGRESS'
+      FROM public.frt_companies WHERE workspace_id=$6 AND code='WASS'`,[id,peer,'DV-'+id,title,actor,ws]);
+    await db.query('BEGIN');
+    try {
+      await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)",[actor]);
+      await db.query('SET LOCAL ROLE authenticated');
+      // Preserve real event chronology and the identical timestamp in the
+      // first evidence line; accepted by both historical and current parsers.
+      await db.query(`SELECT public.frt_record_bank_execution($1,$2,jsonb_build_object('executedAt',e.stamp,
+        'confirmationDetails',e.stamp||chr(10)||'Disposable recorded bank evidence'))
+        FROM (SELECT to_char((now()-interval '4 days') AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp) e`,[ws,id]);
+      const snapshot=(await db.query('SELECT public.frt_liquidation_snapshot($1,$2) AS receipt',[ws,id])).rows[0].receipt;
+      await db.query(`SELECT public.frt_submit_liquidation_v2($1,$2,jsonb_build_object('detailVersion',1,
+        'items',jsonb_build_array(jsonb_build_object('description','Disposable receipt','receiptDate',current_date::text,'amount',$3::text)),
+        'attachments','[]'::jsonb,'notes','Disposable fixture','submissionKey',$4::uuid,
+        'submissionMode','PARTIAL','expectedRevision',$5::text))`,[ws,id,amount,randomUUID(),snapshot.revision==null?null:String(snapshot.revision)]);
+      await db.query("SELECT public.frt_request_action($1,$2,'liquidation/approve','{}')",[ws,id]);
+      await db.query('COMMIT');
+    } catch (error) { await db.query('ROLLBACK'); throw error; }
+    outstandingCases.push({id,title,expected});
+  }
   await db.query("select pg_notify('pgrst','reload schema')");
-  return { email,password,actor,peerEmail,peerPassword,peer,requests,companies };
+  return { email,password,actor,peerEmail,peerPassword,peer,requests,companies,outstandingCases };
 }

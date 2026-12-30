@@ -381,6 +381,7 @@ function validateSource() {
       '20261230140000', // CP-WS-DIRECTORY-SOURCE-07 apps follow Teams directory candidate; outside the frozen 2026-12-05 ledger.
       '20261230160000', // CP-BOARD-ROWS-01 board rows and trash candidate; outside the frozen 2026-12-05 ledger.
       '20261230180000', // CP-BOARD-UPDATES-11 item updates, board type and starter board candidate; outside the frozen 2026-12-05 ledger.
+      '20261230182127', // Exact applied Fund Tracker outstanding liquidation projection; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
       '20261230190000', // CP-WS-VIEW-ONLY-01 Workspace Management is read-only except for Admins and System Admins; outside the frozen 2026-12-05 ledger.
       '20261230200000', // CP-WS-OPTIONS-02 owner workspace options and joinable Open workspaces; outside the frozen 2026-12-05 ledger.
       '20261230210000', // CP-BOARD-LABELS-RECOVERY-01 label edits while a group is recoverable; outside the frozen 2026-12-05 ledger.
