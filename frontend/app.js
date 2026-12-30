@@ -14166,7 +14166,7 @@ function openWorkspaceUpdateFeed(){
  if(!auth.isSignedIn||state.context?.user_id!==actor||!validUuid(workspaceId)||state.workspaceTransitionPending)return;
  const focusReturn=document.activeElement;hideModal();
  const overlay=document.createElement('div');overlay.className='modal-backdrop board-updates-backdrop bu-feed-overlay';
- overlay.innerHTML='<aside class="board-updates-drawer" role="dialog" aria-modal="true" aria-labelledby="board-update-feed-title" data-aps-input-native data-aps-search-native><header class="bu-header"><button class="bu-icon" type="button" data-feed-close aria-label="Close Update Feed">×</button><h2 id="board-update-feed-title">Update Feed</h2></header><div class="bu-scroll" role="status">Loading signed Update Feed…</div></aside>';
+ overlay.innerHTML='<aside class="board-updates-drawer" role="dialog" aria-modal="true" aria-labelledby="board-update-feed-title" data-aps-input-native data-aps-search-native><header class="bu-header"><button class="bu-icon" type="button" data-feed-close aria-label="Close Update Feed">×</button><h2 id="board-update-feed-title">Update feed</h2></header><div class="bu-scroll" role="status">Loading updates…</div></aside>';
  modal=overlay;const host=overlay.querySelector('aside');
  const current=()=>modal===overlay&&overlay.isConnected&&auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending;
  const close=()=>{if(modal===overlay)hideModal();};
@@ -14191,6 +14191,12 @@ function openWorkspaceUpdateFeed(){
    const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.dataset[key]='true';stylesheet.href=new URL(href,import.meta.url).href;document.head.append(stylesheet);
   }
   dispose=react.mountBoardUpdateFeedReact(host,{current,close,open:(board,item,id)=>{if(!current())return;const href=boardUpdateLinkHash(board,item,id);close();if(location.hash===href)void onRoute().catch(notice);else location.hash=href;},
+   openBoard:board=>{if(!current())return;close();location.hash='#/boards/'+board+'/items';},
+   copyLink:async(board,item,id)=>{await navigator.clipboard.writeText(location.origin+location.pathname+boardUpdateLinkHash(board,item,id));},
+   loadAvatar:(path,userId)=>profileAvatarClient.signedUrl(path,userId),
+   avatarPaths:async()=>{await loadWorkspacePeople();
+    const known=workspacePeople.workspaceId===workspaceId?workspacePeople.data?.people||[]:[];
+    return {...Object.fromEntries(known.map(person=>[person.id,person.avatarPath])),[actor]:state.context?.profile?.avatar_path||null};},
    actorId:actor,
    load:async(filter,before,boardId)=>{authorized();const page=await feed.loadInteractiveFeed(db,workspaceId,actor,filter,before,boardId??null);if(current()&&page.feedBadge)window.dispatchEvent(new CustomEvent('apsyntra:boards:feed-badge',{detail:page.feedBadge}));return page;},
    subscribeItem:async(row,desired)=>{authorized();const result=await feed.setItemFeedSubscription(db,workspaceId,actor,row.boardId,row.itemId,desired);if(current())window.dispatchEvent(new CustomEvent('apsyntra:boards:feed-badge',{detail:result.feedBadge}));return result.subscribed;},
