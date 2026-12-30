@@ -54,6 +54,18 @@ test('the column menu follows monday.com: grouped flyouts, then Rename, Hide and
  assert.match(html,/data-action="board-column-sort"[^>]*data-direction="desc"/);
 });
 
+test('the column menu has the reference sections, Column extensions included',()=>{
+ const can={filter:true,sort:true,collapse:true,groupBy:true,duplicate:true,addRight:true,changeType:true,changeTypeReady:false,rename:true,hide:true,delete:true};
+ const html=renderColumnMenu({key:'col:s',name:'Status',type:'status',types:[{type:'text',label:'Text'}],can,
+  settings:[['column-status-configure','Customize Status column']],extensions:[['board-column-set-width','Set width']]});
+ const main=html.slice(0,html.indexOf('<section'));
+ assert.equal(main.split('<hr>').length,5,'five sections');
+ assert.match(main,/data-mb145-sub="extensions"[\s\S]*Column extensions[\s\S]*mb145-badge">New</);
+ assert.match(main,/data-mb145-sub="change-type" disabled/);
+ assert.doesNotMatch(html,/data-mb145-panel="change-type"/);
+ assert.match(html,/data-mb145-panel="extensions"[\s\S]*board-column-set-width/);
+});
+
 test('a populated column cannot change type, and a read-only viewer gets no edit entries',()=>{
  const html=renderColumnMenu({key:'col:n',name:'Numbers',type:'number',types:[{type:'status',label:'Status'},{type:'text',label:'Text'}],
   can:{duplicate:true,addRight:true,changeType:true,rename:true,hide:true,sort:true,delete:true},settings:[],storedValues:3});

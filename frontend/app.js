@@ -22459,32 +22459,37 @@ function openBoardColumnContext(trigger){
  const duplicateReady=signed&&flags.duplicate_supported===true;
  const essentialSettings={number:'Customize Numbers column',people:'Customize People column',
   date:'Customize Date column',dropdown:'Customize Dropdown column'};
+ const customized=!!editableCustom&&(!!essentialSettings[generated?.data_type]||generated?.data_type==='timeline');
  // Revision 145: the reference column menu: Settings, Duplicate, Add column to
  // the right, Change column type, Rename, Hide and Delete.
  const settings=[
   ...(editableCustom&&essentialSettings[generated?.data_type]?[['board-column-essential-settings',essentialSettings[generated.data_type]]]:[]),
   ...(editableCustom&&generated?.data_type==='timeline'?[['board-column-timeline-settings','Customize Timeline column']]:[]),
-  ...(status?[['column-status-configure','Customize Status column','align-left']]:manageable&&key!=='record'?[['board-column-manage','Column settings','settings']]:[]),
+  ...(status?[['column-status-configure','Customize Status column','align-left']]:manageable&&key!=='record'&&!customized?[['board-column-manage','Column settings','settings']]:[]),
   ...(editableCustom&&teamDesign?[['team-column-description','Add column description','align-left']]:[]),
-  ...(status?[['column-status-notifications','Set status notifications','bell',!signed,'Signed Status settings required'],['column-status-required',flags?.required?'Remove requirement':'Set column as required',flags?.required?'ban':'asterisk',!signed]]:[]),
+  ...(status?[['column-status-required',flags?.required?'Remove requirement':'Set column as required',flags?.required?'ban':'asterisk',!signed]]:[]),
   ...(dedicated?[['column-access-edit',flags?.editing_restricted?'Remove restriction':'Restrict column editing',flags?.editing_restricted?'lock-open':'lock',status?!signed:!accessReady,'Signed eligible column backend required'],['column-access-view',flags?.view_restricted?'Remove view restriction':'Restrict column view',flags?.view_restricted?'eye':'eye-off',!accessReady,'View restrictions require an eligible board and signed backend']]:[]),
   ...(teamDesign&&key.startsWith('col:')&&!isItemId(generated)?[['column-summary-toggle',summaryHidden(key)?'Show column summary':'Hide column summary','eye-off']]:[]),
   ...(status?[['column-status-template','Save column as a template','star',!signed]]:[]),
-  ...(idSettings?[['team-item-id-settings','Generated Item ID settings']]:[]),
-  ...(!teamDesign&&editableCustom?[['board-column-validation','Validation rules']]:[]),
-  ['board-column-set-width','Set width'],['board-column-reset-width','Reset width']];
+  ...(idSettings?[['team-item-id-settings','Generated Item ID settings']]:[])];
+ // Column extensions: what this CRM adds beside the reference's own settings.
+ const extensions=[
+  ...(status?[['column-status-notifications','Set status notifications','bell',!signed,'Signed Status settings required']]:[]),
+  ...(customized&&manageable&&!status?[['board-column-manage','Advanced column settings','sliders-horizontal']]:[]),
+  ...(!teamDesign&&editableCustom?[['board-column-validation','Validation rules','list-checks']]:[]),
+  ['board-column-set-width','Set width','unfold-horizontal'],['board-column-reset-width','Reset width','rotate-ccw']];
  const types=[...BOARD_PICKER_ESSENTIALS,...BOARD_PICKER_SUPER_USEFUL]
   .map(type=>BOARD_STANDARD_COLUMN_CATALOG.find(entry=>entry.type===type)).filter(Boolean)
   .map(entry=>({type:entry.type,label:entry.type==='long_text'?'Long text':entry.label}));
  const node=document.createElement('div');
  node.className='board-header-context-menu';node.id='board-header-context-menu';
  node.setAttribute('role','menu');node.setAttribute('aria-label','Column options: '+name);
- node.innerHTML=renderColumnMenu({key,name,type:generated?.data_type||'',types,settings,
+ node.innerHTML=renderColumnMenu({key,name,type:generated?.data_type||'',types,settings,extensions,
   storedValues:customId?columnStoredValueCount(state.board,customId):0,
   duplicateBlocked:dedicated&&!duplicateReady,duplicateTip:flags?.editing_restricted||flags?.view_restricted?'Remove column restrictions before duplicating.':'Signed column duplication is unavailable until the backend confirms eligibility.',
   statusConversion:status?STATUS_CONVERSION_TYPES:null,
   can:{duplicate:writable&&editableCustom&&!isItemId(generated),addRight:writable,
-   changeType:writable&&editableCustom&&!isItemId(generated)&&(!status||signed),
+   changeType:writable&&editableCustom&&!isItemId(generated),changeTypeReady:!status||signed,
    rename:manageable,hide:!BOARD_REQUIRED_COLUMNS.includes(key),sort:teamDesign&&key!=='actions',
    filter:teamDesign&&key!=='actions'&&!!root.querySelector('details.mb90-filter'),
    collapse:teamDesign&&key!=='record'&&key!=='actions',collapsed:collapsedColumnWidth(key)!==null,
@@ -22496,7 +22501,8 @@ function openBoardColumnContext(trigger){
  trigger.setAttribute('aria-controls',node.id);
  trigger.classList.add('board-column-anchor-open');
  const stopMenu=enhanceActionContextMenu(trigger,node,{
-  close:()=>closeBoardColumnContext()
+  // The whole menu shows when the window has room; it scrolls only when it does not.
+  maxHeight:640,close:()=>closeBoardColumnContext()
  });
  const stopSubmenus=installColumnSubmenus(node);
  boardColumnMenuCleanup=()=>{stopSubmenus();stopMenu?.();};
