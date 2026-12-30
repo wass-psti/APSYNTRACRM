@@ -46,7 +46,7 @@ test('overview shows one row per person and one column per app; cells open the e
  assert.match(html,/<th scope="col" class="is-selected" aria-current="true">TradeLink<\/th>/);
  assert.equal((renderTeamsAppRolesOverview(snapshot,modules,{query:'ben'}).match(/<tr>/g)||[]).length,2);
  assert.match(renderTeamsAppRolesOverview(null,modules),/Loading app roles/);
- assert.match(renderTeamsAppRolePicker(modules,'tradelink'),/data-aps-ws-app-role-module="tradelink" aria-pressed="true"/);
+ assert.match(renderTeamsAppRolePicker(modules,'tradelink'),/<select[^>]+data-aps-ws-app-role-module>[\s\S]*<option value="tradelink" selected>/);
  assert.match(renderTeamsAppRolesShell(),/id="aps-ws-app-roles-search"/);
  assert.match(renderTeamsAppRolesShell(),/class="application-role-settings-grid aps-ws-app-roles-editor"/);
 });
@@ -63,8 +63,8 @@ test('Tool Traceability assignments are editable only from the central Teams edi
 
 test('Teams panel has the App roles slot only for System Admins',()=>{
  const base={people:[],departments:[],renderAvatar:()=>''};
- assert.match(renderTeamsPanel({...base,appRoles:true}),/data-aps-ws-app-roles-slot/);
- assert.doesNotMatch(renderTeamsPanel(base),/data-aps-ws-app-roles-slot/);
+ assert.match(renderTeamsPanel({...base,appRoles:true,page:'app-roles'}),/data-aps-ws-app-roles-slot/);
+ assert.doesNotMatch(renderTeamsPanel({...base,page:'app-roles'}),/data-aps-ws-app-roles-slot/);
 });
 
 test('the same signed editor mounts in Teams; in-app Role Configuration tabs are gone',()=>{
@@ -80,5 +80,5 @@ test('the same signed editor mounts in Teams; in-app Role Configuration tabs are
  assert.match(app,/appRoles:state\.adminVerified===true&&auth\.isSignedIn&&state\.context\?\.user_id===auth\.userId/);
  const ft=readFileSync('frontend/fueltrans/app.js','utf8');
  assert.doesNotMatch(ft,/renderRoleConfiguration01\(/);
- assert.match(ft,/<a href="#\/workspace\/teams">Manage workspace → Teams → App roles<\/a>/);
+ assert.match(ft,/<a href="#\/workspace\/teams\/app-roles">Manage workspace → Teams → App Role Configuration<\/a>/);
 });

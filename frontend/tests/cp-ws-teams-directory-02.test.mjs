@@ -76,7 +76,7 @@ test('Teams panel shows the department manager only to Teams managers',()=>{
  const base={people:data.people,departments:data.departments,renderAvatar:avatar,catalog:data.catalog,canManageRoles:true,actorId:id(9),actorRole:'admin'};
  assert.match(renderTeamsPanel({...base,canManage:true}),/aps-ws-dept-manager/);
  assert.doesNotMatch(renderTeamsPanel({...base,canManage:false}),/aps-ws-dept-manager/);
- assert.match(renderTeamsPanel({...base,canManage:true}),/Workspace roles save as soon as you choose them/);
+ assert.match(renderTeamsPanel({...base,canManage:true}),/data-teams-page="departments"/);
 });
 
 test('migration: company list, internship flag, cascades, roles and grants',()=>{
@@ -107,7 +107,7 @@ test('app: old Teams page lands on Manage workspace Teams; handlers call the new
  const app=readFileSync('frontend/app.js','utf8');
  const shell=readFileSync('frontend/shell-navigation.js','utf8');
  assert.match(app,/if\(parts\[0\]==='user-role-management'\)\{\s*const teamsRoute='#\/workspace\/teams';/);
- assert.match(app,/if\(parts\[0\]==='workspace'&&WORKSPACE_TABS\.includes\(parts\[1\]\)\)workspacePage\.tab=parts\[1\];/);
+ assert.match(app,/if\(parts\[0\]==='workspace'&&WORKSPACE_TABS\.includes\(parts\[1\]\)\)\{workspacePage\.tab=parts\[1\];if\(parts\[1\]==='teams'\)workspacePage\.teamsPage=teamsPageKey\(parts\[2\]\);\}/);
  // Existing Teams links keep their address; the route sends them to Manage workspace -> Teams.
  assert.match(shell,/href="#\/user-role-management" data-account-item/);
  assert.match(app,/db\.rpc\('apsyntra_workspace_role_set_v1'/);

@@ -42,7 +42,7 @@ try{
  const {teamsAppRoleModules,renderTeamsAppRolesOverview,renderTeamsAppRolePicker,renderTeamsAppRolesShell}=window.fixtureTeamsModules;
  const {hasSeparatedNativeAccess}=window.fixtureNativeAccess;
  const {renderManageWorkspace}=window.fixtureManageWorkspace;
- const workspacePage={tab:'teams'};
+ const workspacePage={tab:'teams',teamsPage:'app-roles',appRoleModule:''};
  let moduleId='time-tracker', shared=true, data=${JSON.stringify(snapshot)}, writes=[], hold=null, fail=false, reads=0;
  const state={adminVerified:true,context:{user_id:${JSON.stringify(actor)},workspace_id:${JSON.stringify(ws)}},applicationRoleTab:'application',userRoleBusy:false,view:'board'};
  const auth={isSignedIn:true,get userId(){return state.context.user_id;},getVerifiedUser:async()=>{if(hold)await hold.promise;return{id:state.context.user_id};}};
@@ -62,7 +62,7 @@ try{
  window.fixture={
   reset(id='time-tracker',hasRoles=true,domain=false){
    nativeRolePage?.dispose?.();nativeRolePage=null;
-   Object.assign(teamsAppRoles,{host:null,moduleId:null,snapshot:null,query:'',workspaceId:null,modules:[]});
+   Object.assign(teamsAppRoles,{host:null,moduleId:null,snapshot:null,query:'',workspaceId:null,modules:[]});workspacePage.appRoleModule='';
    moduleId=id;shared=hasRoles;state.adminVerified=true;state.view=id;state.toolTraceabilityRoleAvailable=domain;state.applicationRoleTabModule=null;state.applicationRoleTab='application';state.userRoleBusy=false;writes=[];reads=0;fail=false;hold=null;
    data=structuredClone(${JSON.stringify(snapshot)});
    if(!hasRoles){data.moduleAssignments=data.users.slice(0,36).map(u=>({userId:u.id,moduleId:id,role:id==='tool-traceability'?'USER':'access-only',enabled:true,source:'explicit',accessOnly:id!=='tool-traceability',updatedAt:'fixture-v1'}));}
@@ -79,7 +79,7 @@ try{
   openTeams(admin=true){
    state.adminVerified=admin;state.view='workspace';workspacePage.tab='teams';
    const content=root.querySelector('.main-content');
-   content.innerHTML=renderManageWorkspace({workspaceName:'Work Management',people:[],tab:'teams',canManageTeams:admin,canManageRoles:admin,actorId:state.context.user_id,actorRole:admin?'admin':'member',appRoles:admin,renderAvatar:()=>''});
+   content.innerHTML=renderManageWorkspace({workspaceName:'Work Management',people:[],tab:'teams',teamsPage:'app-roles',canManageTeams:admin,canManageRoles:admin,actorId:state.context.user_id,actorRole:admin?'admin':'member',appRoles:admin,renderAvatar:()=>''});
    render();
   },
   hold(){let resolve;const promise=new Promise(r=>{resolve=r});hold={promise,resolve};},
@@ -93,10 +93,10 @@ try{
  `});
  const openTeams=async(id='time-tracker')=>{
   await page.evaluate(()=>fixture.openTeams());
-  const picker=page.locator('[data-aps-ws-app-role-module="'+id+'"]');
+  const picker=page.locator('select[data-aps-ws-app-role-module]');
   await picker.waitFor();
-  if(await picker.getAttribute('aria-pressed')!=='true')await picker.click();
-  assert.equal(await picker.getAttribute('aria-pressed'),'true','selected Teams module is active');
+  if(await picker.inputValue()!==id)await picker.selectOption(id);
+  assert.equal(await picker.inputValue(),id,'selected Teams module is active');
  };
  for(const width of [1440,1024,820,768,390,320])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:width<=390?780:900});
@@ -110,14 +110,16 @@ try{
   await teamsTab.focus();
   await page.waitForFunction(()=>{const el=document.querySelector('[data-aps-ws-tab="teams"]');const b=el?.getBoundingClientRect(),nav=el?.parentElement.getBoundingClientRect();return !!b&&document.activeElement===el&&b.left>=nav.left-1&&b.right<=nav.right+1;},{},{timeout:1500});
   assert.equal(await teamsTab.evaluate(el=>{const b=el.getBoundingClientRect(),nav=el.parentElement.getBoundingClientRect();return document.activeElement===el&&b.left>=nav.left-1&&b.right<=nav.right+1;}),true,'workspace Teams tab remains keyboard reachable within local scrolling strip');
-  const teamsSearch=page.getByRole('searchbox',{name:'Search teams'});
-  await teamsSearch.fill('Employee');assert.equal(await teamsSearch.inputValue(),'Employee');await teamsSearch.clear();
-  assert.equal(await teamsSearch.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1;}),true,'workspace search fits viewport');
+  const current=page.getByRole('navigation',{name:'Teams pages'}).getByRole('link',{name:'App Role Configuration'});
+  assert.equal(await current.getAttribute('aria-current'),'page','Teams page bar marks the open page');
+  assert.equal(await page.locator('.aps-ws-team,.aps-ws-ojt,.aps-ws-roles-table').count(),0,'only one Teams page is shown at a time');
+  await page.locator('.aps-ws-app-roles-compare summary').click();
   const search=page.locator('[data-aps-ws-app-roles-search]');
   await search.fill('Example Member 20');
   assert.equal(await page.locator('[data-aps-ws-app-roles-overview] tbody tr').count(),1,'actual central overview search projects matching person only');
   await search.clear();
   assert.equal(await page.locator('[data-aps-ws-app-roles-overview] tbody tr').count(),users.length,'clearing search restores every person');
+  await page.locator('.aps-ws-app-roles-compare summary').click();
   assert.equal(await page.evaluate(()=>fixture.result().reads),1,'search never fetches another signed snapshot');
   for(const mode of ['roles','access']){
    if(mode==='access')await page.locator('[data-role-access-tab="access"]').click();

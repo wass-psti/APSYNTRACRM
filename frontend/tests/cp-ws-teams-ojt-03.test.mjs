@@ -16,10 +16,10 @@ test('late rules are Regular, Extended and Flexible (Regular is stored as standa
 
 test('OJT manager lists interns with their rule and status, login toggle and add form',()=>{
  const html=renderOjtManager({status:'ready',groups,rules,people});
- assert.match(html,/OJT interns/);
+ assert.match(html,/Intern list/);
  assert.match(html,/1 active/);
- assert.match(html,/Clive Owen N\. Delima<\/span><span class="aps-ws-role-chip">Extended/);
- assert.match(html,/Marvin F\. Otoo<\/span><span class="aps-ws-role-chip">Regular[\s\S]*?Inactive[\s\S]*?data-aps-ws-ojt-action="activate"/);
+ assert.match(html,/Clive Owen N\. Delima<\/span>[\s\S]*?<span class="aps-ws-role-chip">Extended/);
+ assert.match(html,/Marvin F\. Otoo<\/span>[\s\S]*?<span class="aps-ws-role-chip">Regular[\s\S]*?Inactive[\s\S]*?data-aps-ws-ojt-action="activate"/);
  assert.match(html,/Shared login enabled[\s\S]*data-aps-ws-ojt-action="disable-login" data-group="d613280d/);
  assert.match(html,new RegExp('data-aps-ws-ojt-add="'+shared+'"'));
 });
@@ -35,9 +35,9 @@ test('loading, error and empty states; denied hides the section',()=>{
  assert.match(renderOjtManager({status:'loading'}),/Loading interns…/);
  assert.match(renderOjtManager({status:'error',message:'Boom'}),/Boom[\s\S]*data-aps-ws-ojt-action="retry"/);
  assert.match(renderOjtManager({status:'ready',groups:[]}),/No shared OJT login is set up/);
- const base={people:[],departments:[],renderAvatar:()=>'',canManage:true};
- assert.doesNotMatch(renderTeamsPanel({...base,ojt:{status:'denied'}}),/OJT interns/);
- assert.match(renderTeamsPanel({...base,ojt:{status:'ready',groups,rules}}),/OJT interns/);
+ const base={people:[],departments:[],renderAvatar:()=>'',canManage:true,page:'ojt'};
+ assert.doesNotMatch(renderTeamsPanel({...base,ojt:{status:'denied'}}),/Intern list|OJT Interns/);
+ assert.match(renderTeamsPanel({...base,ojt:{status:'ready',groups,rules}}),/Intern list/);
  assert.match(renderOjtManager({status:'ready',groups:[{...groups[0],interns:[intern(3,'<b>x</b>')]}],rules:new Map(),people}),/&lt;b&gt;x&lt;\/b&gt;/);
 });
 
