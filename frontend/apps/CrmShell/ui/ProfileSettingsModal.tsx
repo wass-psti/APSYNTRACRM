@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Activity, LockKeyhole, Palette, UserRound, X } from "lucide-react";
 import { Appearance } from "./Appearance";
+import { PersonalProfileDetails } from "./PersonalProfileDetails";
+import type { PersonalDetailsApi } from "./personal-profile-contract";
 
 const smallScreen = () => window.matchMedia("(max-width:760px)").matches;
 function subscribeSmallScreen(onChange: () => void) {
@@ -11,6 +13,7 @@ function subscribeSmallScreen(onChange: () => void) {
 type Section = "profile" | "appearance" | "password" | "diagnostics";
 type Props = {
   profile: HTMLElement;
+  personalApi: PersonalDetailsApi;
   password: HTMLElement;
   diagnostics: HTMLElement | null;
   onClose: () => void;
@@ -38,6 +41,7 @@ function FormSlot({ content }: { content: HTMLElement | null }) {
 
 export function ProfileSettingsModal({
   profile,
+  personalApi,
   password,
   diagnostics,
   onClose,
@@ -135,7 +139,12 @@ export function ProfileSettingsModal({
               tabIndex={0}
             >
               <h2 className="profile-settings-section-title">{label}</h2>
-              {id === "profile" && <FormSlot content={profile} />}
+              {id === "profile" && (
+                <>
+                  <FormSlot content={profile} />
+                  <PersonalProfileDetails api={personalApi} />
+                </>
+              )}
               {id === "appearance" && (
                 <div
                   className="profile-settings-appearance"

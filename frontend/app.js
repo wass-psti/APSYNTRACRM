@@ -377,7 +377,7 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {mountProfileSettingsModal} from './global-search-react-host.js';
+import {mountProfileSettingsModal,mountPersonalProfileDetailsHost} from './global-search-react-host.js';
 import {crmPlatformRoleChangeNeeded,UserRoleManagementClient,selectDefaultUserRoleTarget,APSYNTRA_CRM_PLATFORM_ROLES} from './user-role-management.js?v=cp-native-access-split-02d-cp-frt-role-01a1-local-config-01';
 import {hasSeparatedNativeAccess,nativeRoleModuleForApplication} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
@@ -1425,6 +1425,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  ttClockSyncScope='';ttClockLastCheckAt=0;
  state.ttClockCorrectionNotice='';
  closeProfileSettings({force:true,restoreFocus:false});
+ disposeDirectProfileDetails();
  stopAvatarPreview();
  syncFuelTrans({container:null});
  stopAuthVisuals();
@@ -4552,6 +4553,7 @@ function settingsPage(){
   <div class="account-row"><div class="account-row-copy"><span>Workspace</span><strong>${e(workspaceName())}</strong></div></div>
  </section>
  <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">×</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
+ <div id="profile-details-direct-host"></div>
  <section class="account-card account-appearance" id="account-appearance" aria-label="Appearance">
  <div><h2>Appearance</h2><p>Choose a theme for this browser.</p></div>
  <div data-appearance-root data-aps-dark-skip><p>Theme options are also available in your account menu.</p></div>
@@ -4751,6 +4753,52 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
 }
 let disposeTeamPins=null;
 function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(root);}
+function profileDetailsApi(actor,workspace,current){
+ const verifyScope=()=>{if(!current())throw new Error('Profile account or workspace changed.');};
+ return {
+  actorId:actor,workspaceId:workspace,
+  read:async()=>{
+   verifyScope();
+   const result=await db.rpc('apsyntra_own_profile_details_v1',{p_workspace_id:workspace},{freshRead:true});
+   verifyScope();return result;
+  },
+  save:async(revision,values)=>{
+   verifyScope();
+   const result=await db.rpc('apsyntra_own_profile_details_set_v1',{
+    p_workspace_id:workspace,p_expected_revision:revision,p_phone:values.phone,p_mobile:values.mobile,p_location:values.location,
+    p_birth_month:values.birthMonth,p_birth_day:values.birthDay,p_work_anniversary:values.workAnniversary
+   });
+   verifyScope();return result;
+  }
+ };
+}
+let directProfileDetailsSession=null;
+function disposeDirectProfileDetails(){
+ const session=directProfileDetailsSession;
+ directProfileDetailsSession=null;
+ session?.host?.dispose();
+}
+function syncDirectProfileDetails(){
+ const node=state.view==='settings'?root.querySelector('#profile-details-direct-host'):null;
+ const actor=auth.userId,workspace=state.context?.workspace_id;
+ if(!node||!auth.isSignedIn||!actor||state.context?.user_id!==actor||!workspace||state.context.profile?.status!=='active'||state.workspaceTransitionPending){
+  disposeDirectProfileDetails();return;
+ }
+ const previous=directProfileDetailsSession;
+ if(previous?.node===node&&previous.actor===actor&&previous.workspace===workspace&&previous.hash===location.hash)return;
+ disposeDirectProfileDetails();
+ const session={node,actor,workspace,hash:location.hash,host:null};
+ directProfileDetailsSession=session;
+ const current=()=>directProfileDetailsSession===session&&node.isConnected&&state.view==='settings'&&
+  auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspace&&
+  state.context?.profile?.status==='active'&&!state.workspaceTransitionPending&&location.hash===session.hash;
+ mountPersonalProfileDetailsHost(node,{api:profileDetailsApi(actor,workspace,current)}).then(host=>{
+  if(!current()){host.dispose();return;}
+  session.host=host;
+ }).catch(()=>{
+  if(current())node.textContent='Personal details could not be opened. Reload settings to retry.';
+ });
+}
 let profileSettingsSession=null;
 function profileSettingsCurrent(node=null){
  const session=profileSettingsSession;
@@ -4891,7 +4939,7 @@ async function openProfileSettings(launcher){
  dialog.addEventListener('close',()=>{if(profileSettingsSession===session)closeProfileSettings({force:true});},{signal:session.events.signal});
  dialog.addEventListener('keydown',event=>{
   if(event.key!=='Tab'||dialog.querySelector('#account-photo[open]'))return;
-  const controls=[...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),summary,[tabindex]')].filter(el=>
+  const controls=[...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]')].filter(el=>
    el.tabIndex>=0&&el.getClientRects().length&&!el.closest('[hidden]'));
   const first=controls[0],last=controls.at(-1);
   if(!first)return;
@@ -4902,7 +4950,7 @@ async function openProfileSettings(launcher){
   const sections=profileSettingsSections();
   session.hasDiagnostics=Boolean(sections.diagnostics);
   const host=await mountProfileSettingsModal(dialog,{
-   ...sections,onClose:()=>closeProfileSettings(),
+   ...sections,personalApi:profileDetailsApi(session.actor,session.workspace,()=>profileSettingsCurrent(dialog)),onClose:()=>closeProfileSettings(),
    onChoose:theme=>{if(profileSettingsCurrent(dialog))dialog.dispatchEvent(new CustomEvent('apsyntra:appearance',{detail:theme,bubbles:true}));}
   });
   if(profileSettingsSession!==session||!profileSettingsCurrent()){host.dispose();return;}
@@ -5139,6 +5187,7 @@ function render(){
   }
  });
  else if(!profileSettingsCurrent())stopAvatarPreview();
+ syncDirectProfileDetails();
  syncFuelTrans({container:state.view==='board'&&state.tab==='fueltrans'&&
    moduleByBoardName(state.board?.board?.name)?.key==='fueltrans'?root.querySelector('#fueltrans-native-host'):null,
   auth,api:db,boardId:state.boardId,workspaceId:state.context?.workspace_id,

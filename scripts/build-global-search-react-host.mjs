@@ -59,6 +59,7 @@ assert.match(
 
 assert.match(bundle, /mountGlobalSearchReactHost/);
 assert.match(bundle, /mountProfileSettingsModal/);
+assert.match(bundle, /mountPersonalProfileDetailsHost/);
 assert.match(bundle, /data-global-search-react-ready/);
 assert.match(bundle, /data-app-icon/);
 assert.match(bundle, /data-slot/);
@@ -71,6 +72,7 @@ assert.doesNotMatch(
 );
 assert.match(stylesheet, /aps-global-search-dialog/);
 assert.match(stylesheet, /aps-profile-settings-dialog/);
+assert.match(stylesheet, /profile-personal-details/);
 assert.match(stylesheet, /aps-global-search-option/);
 assert.match(stylesheet, /--tw-/);
 assert.match(stylesheet, /prefers-reduced-motion/);

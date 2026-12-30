@@ -21,3 +21,8 @@ import { ProfileSettingsModal } from "./ProfileSettingsModal";
 export function mountProfileSettingsModal(container, props = {}) {
   return mountReactHost(container, ProfileSettingsModal, props);
 }
+
+import { PersonalProfileDetailsHost } from "./PersonalProfileDetails";
+export function mountPersonalProfileDetailsHost(container, props = {}) {
+  return mountReactHost(container, PersonalProfileDetailsHost, props);
+}

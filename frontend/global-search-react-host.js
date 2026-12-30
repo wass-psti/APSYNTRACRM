@@ -1,5 +1,5 @@
 const REACT_HOST_VERSION =
-  "cp-crm-ui-redesign-01a-20261213-components01b-shell01-cp-native-application-discovery-01a-cp-crm-profile-settings-01a";
+  "cp-crm-ui-redesign-01a-20261213-components01b-shell01-cp-native-application-discovery-01a-cp-crm-profile-settings-01b";
 
 const loadGlobalSearchReactBundle = () =>
   import(
@@ -108,4 +108,12 @@ export async function mountProfileSettingsModal(container, props) {
     loadGlobalSearchReactStylesheet(container),
   ]);
   return bundle.mountProfileSettingsModal(container, props);
+}
+
+export async function mountPersonalProfileDetailsHost(container, props) {
+  const [bundle] = await Promise.all([
+    loadGlobalSearchReactBundle(),
+    loadGlobalSearchReactStylesheet(container),
+  ]);
+  return bundle.mountPersonalProfileDetailsHost(container, props);
 }
