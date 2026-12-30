@@ -141,15 +141,16 @@ export type ActivityFacet = {all:number;options:ActivityFacetOption[]};
 function manilaDay(now:number) {
   return new Date(now+8*3600000).toISOString().slice(0,10);
 }
-/** Presets are inclusive Manila calendar days, exactly like the manual date fields. */
+/** Calendar periods in Manila time, as in the reference: this week starts on Monday. */
 export function activityDatePresets(now=Date.now()) {
   const through=manilaDay(now);
-  const from=(days:number)=>manilaDay(now-(days-1)*86400000);
+  const weekday=(new Date(now+8*3600000).getUTCDay()+6)%7;
   return [
     {key:"all",label:"All dates",from:"",through:""},
     {key:"today",label:"Today",from:through,through},
-    {key:"week",label:"Last 7 days",from:from(7),through},
-    {key:"month",label:"Last 30 days",from:from(30),through},
+    {key:"week",label:"This Week",from:manilaDay(now-weekday*86400000),through},
+    {key:"month",label:"This Month",from:through.slice(0,8)+"01",through},
+    {key:"year",label:"This Year",from:through.slice(0,5)+"01-01",through},
   ];
 }
 export function activityDatePresetKey(filters:Pick<ActivityFilters,"from"|"through">,now=Date.now()) {
@@ -203,4 +204,70 @@ export function columnChanges(events: ItemWorkspaceEvent[]) {
   // The signed backend explicitly identifies cell updates. Do not infer them
   // from unrelated item or update events, even if their messages mention a column.
   return events.filter(event => event.eventType === "item.cell_updated");
+}
+
+/** What the board knows about its columns and groups, to show names and colours instead of stored ids. */
+export type ActivityBoard = {
+  title?: string;
+  columns?: {name:string;type:string;labels?:{id:string;name:string;color:string}[]}[];
+  groups?: {title:string;color:string}[];
+  people?: Record<string,string>;
+};
+export type ActivityValue = {text:string;color?:string;empty?:boolean};
+export type ActivityDetail = {name?:string;before:ActivityValue;after:ActivityValue};
+
+const EVENT_LABELS:Record<string,string> = {
+  "item.created":"Created","item.updated":"Updated","item.moved":"Moved","item.duplicated":"Duplicated",
+  "item.archived":"Archived","item.trashed":"Deleted","item.deleted":"Deleted","item.restored":"Restored",
+  "item.transferred_in":"Moved here","item.transferred_out":"Moved to another board",
+  "item.update_added":"Update posted","item.update_edited":"Update edited","item.update_deleted":"Update deleted",
+  "item.update_reply_added":"Reply posted","item.update_reply_edited":"Reply edited","item.update_reply_deleted":"Reply deleted",
+  "item.update_checklist_changed":"Checklist","item.update_pin_changed":"Update pin",
+  "item.file_added":"File added","item.file_deleted":"File deleted",
+  "item.member_added":"Member added","item.member_removed":"Member removed",
+};
+export function activityEventLabel(event:ItemWorkspaceEvent) {
+  if(event.eventType==="item.cell_updated") return event.columnName||"Column";
+  return EVENT_LABELS[event.eventType]??(event.message||event.eventType.replace(/^\w+\./,"").replace(/_/g," "));
+}
+const EMPTY:ActivityValue = {text:"\u2013",empty:true};
+const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const shortDate=(value:string)=>new Date(value+"T12:00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+function readable(value:unknown,json:string,column:NonNullable<ActivityBoard["columns"]>[number]|undefined,board:ActivityBoard):ActivityValue {
+  if(value===null||value===""||Array.isArray(value)&&!value.length) return EMPTY;
+  const label=(entry:unknown)=>typeof entry==="string"?column?.labels?.find(row=>row.id===entry):undefined;
+  const plain=(entry:unknown):string|null=>typeof entry==="string"
+    ? label(entry)?.name??(ID.test(entry)?board.people?.[entry]??"Someone":entry)
+    : typeof entry==="boolean"?(entry?"Checked":"Not checked"):null;
+  if(typeof value==="string") {
+    const found=label(value);
+    // The stored empty label is an empty cell, never a value of its own.
+    if(value==="mb107_default") return EMPTY;
+    if(found&&column?.type==="status") return {text:found.name,color:found.color};
+    if(/^\d{4}-\d{2}-\d{2}$/.test(value)&&(!column||["date","timeline"].includes(column.type))) return {text:shortDate(value)};
+    return {text:plain(value)!};
+  }
+  if(typeof value==="boolean") return {text:plain(value)!};
+  if(Array.isArray(value)&&value.every(entry=>typeof entry==="string")) return {text:value.map(plain).join(", ")};
+  if(value&&typeof value==="object"&&!Array.isArray(value)) {
+    const row=value as Record<string,unknown>,start=row.start??row.from,end=row.end??row.to;
+    if(typeof start==="string"&&typeof end==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(start)&&/^\d{4}-\d{2}-\d{2}$/.test(end)) return {text:shortDate(start)+" \u2013 "+shortDate(end)};
+  }
+  // Numbers and structured values keep the exact signed text.
+  return {text:json};
+}
+/** Old and new values in words. Null when the change was not recorded. */
+export function activityDetails(event:ItemWorkspaceEvent,board:ActivityBoard={}):ActivityDetail[]|null {
+  const recorded=recordedActivityValues(event);
+  if(!recorded) return null;
+  const before=JSON.parse(recorded.before) as unknown,after=JSON.parse(recorded.after) as unknown;
+  const isRow=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+  if(event.eventType!=="item.cell_updated"&&isRow(before)&&isRow(after)) {
+    return [...new Set([...Object.keys(before),...Object.keys(after)])]
+      .filter(key=>JSON.stringify(before[key]??null)!==JSON.stringify(after[key]??null))
+      .map(key=>({name:key.replace(/_/g," ").replace(/^./,first=>first.toUpperCase()),
+        before:readable(before[key]??null,JSON.stringify(before[key]??null),undefined,board),after:readable(after[key]??null,JSON.stringify(after[key]??null),undefined,board)}));
+  }
+  const column=board.columns?.find(row=>row.name===event.columnName);
+  return [{before:readable(before,recorded.before,column,board),after:readable(after,recorded.after,column,board)}];
 }

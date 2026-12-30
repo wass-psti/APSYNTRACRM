@@ -286,11 +286,13 @@ try{
   assert.deepEqual(await readFile(await legacyResult.path()),Buffer.from('legacy bytes'));
   assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),2,'Registered file rechecked before download');
   await dialog.getByRole('button',{name:'Activity Log',exact:true}).click();
-  await dialog.getByText('Updated fixture status',{exact:true}).waitFor();
+  await dialog.locator('.bu-log-event[title="Updated fixture status"]').waitFor();
   if(process.env.BOARD_PARITY_SCREENSHOT_DIR)await dialog.screenshot({path:process.env.BOARD_PARITY_SCREENSHOT_DIR+'/m4b-activity-'+width+'-'+theme+'.png'});
   assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),2,'Shared Files/Activity snapshot');
-  await dialog.getByLabel('Event',{exact:true}).selectOption('item.cell_updated');
-  assert.equal(await dialog.getByText('Fixture created',{exact:true}).count(),0);
+  await dialog.getByRole('button',{name:/^Filter log/}).click();
+  await dialog.getByRole('region',{name:'Column'}).getByRole('button',{name:/^Status/}).click();
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.getByText('Created',{exact:true}).count(),0);
   const excelDownload=page.waitForEvent('download');await dialog.getByRole('button',{name:'Export to Excel'}).click();
   const excel=unzipSync(new Uint8Array(await readFile(await (await excelDownload).path())));
   assert.match(strFromU8(excel['xl/worksheets/sheet1.xml']),/Updated fixture status/);
@@ -516,7 +518,7 @@ try{
   // it here: without these absolute menu rules, this fixture missed clipping.
   const realMenuStyles=await page.addStyleTag({content:await readFile('frontend/board/presentation/essential-monday.css','utf8')});
   await dialog.getByRole('button',{name:'Activity Log',exact:true}).click();
-  await dialog.getByRole('heading',{name:'Activity log',exact:true}).waitFor();
+  await dialog.getByRole('region',{name:'Item activity log',exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Updates view options',exact:true}).click();
   const viewMenu=dialog.getByRole('menu',{name:'Show updates',exact:true});
   await viewMenu.waitFor({state:'visible'});

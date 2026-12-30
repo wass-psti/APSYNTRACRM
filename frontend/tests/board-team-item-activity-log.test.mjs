@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {unzipSync,strFromU8} from "fflate";
 import {
- activityDatePresetKey,activityDatePresets,activityDaysValid,activityDisplayValue,activityFacets,activityPeople,activityValues,columnChanges,emptyActivityFilters,filteredActivity,recordedActivityValues
+ activityDetails,activityEventLabel,activityDatePresetKey,activityDatePresets,activityDaysValid,activityDisplayValue,activityFacets,activityPeople,activityValues,columnChanges,emptyActivityFilters,filteredActivity,recordedActivityValues
 } from "../board/collaboration/ui/board-item-activity-log.ts";
 import {activityExportRows,activityWorkbook,activityXlsxMime} from "../board/collaboration/ui/board-item-activity-export.ts";
 
@@ -107,14 +107,14 @@ test("Date presets count inclusive Manila calendar days across the full snapshot
  const now=Date.parse("2026-12-23T16:00:00Z");
  const periods=activityDatePresets(now);
  assert.deepEqual(periods.slice(1).map(({from,through})=>[from,through]),[
-  ["2026-12-24","2026-12-24"],["2026-12-18","2026-12-24"],["2026-11-25","2026-12-24"]
+  ["2026-12-24","2026-12-24"],["2026-12-21","2026-12-24"],["2026-12-01","2026-12-24"],["2026-01-01","2026-12-24"]
  ]);
  const result=activityFacets(events,filters({from:"2026-12-25",through:"2026-12-25"}),now);
- assert.deepEqual(result.periods.map(option=>option.count),[5,3,4,4]);
+ assert.deepEqual(result.periods.map(option=>option.count),[5,3,4,4,4]);
  assert.equal(activityDatePresetKey(periods[1],now),"today");
  assert.equal(activityDatePresetKey({from:"2026-12-22",through:"2026-12-23"},now),"custom");
  const owner=activityFacets(events,filters({person:"id:11111111-1111-4111-8111-111111111111",from:"2026-12-25"}),now);
- assert.deepEqual(owner.periods.map(option=>option.count),[2,2,2,2]);
+ assert.deepEqual(owner.periods.map(option=>option.count),[2,2,2,2,2]);
  assert.equal(owner.person.all,1);
  const larger=Array.from({length:105},(_,i)=>({...events[0],id:String(i+1)}));
  const all=activityFacets(larger,filters({}),now);
@@ -140,4 +140,29 @@ test("Canonical signed JSON text preserves arbitrary numeric precision through d
  const sheet=strFromU8(unzipSync(activityWorkbook([event]))["xl/worksheets/sheet1.xml"]);
  assert.match(sheet,/9007199254740993/);
  assert.match(sheet,/1\.12345678901234567890123456789/);
+});
+
+test("Calendar periods start on Monday, the 1st and 1 January, in Manila time",()=>{
+ // Monday 1 March 2027, 00:30 in Manila; still Sunday in UTC.
+ const ranges=Object.fromEntries(activityDatePresets(Date.parse("2027-02-28T16:30:00Z")).map(row=>[row.key,row.from]));
+ assert.deepEqual(ranges,{all:"",today:"2027-03-01",week:"2027-03-01",month:"2027-03-01",year:"2027-01-01"});
+ assert.equal(activityDatePresets(Date.parse("2027-01-03T04:00:00Z"))[2].from,"2026-12-28","a Sunday belongs to the week before");
+});
+test("Activity rows show names and colours, never stored ids or raw JSON for ordinary values",()=>{
+ const board={people:{"11111111-1111-4111-8111-111111111111":"Ana Cruz"},columns:[
+  {name:"Status",type:"status",labels:[{id:"done",name:"Done",color:"#00c875"},{id:"mb107_default",name:"Default Label",color:"#c4c4c4"}]},
+  {name:"Date",type:"date"},{name:"Tags",type:"dropdown",labels:[{id:"a",name:"Alpha",color:"#000"}]},{name:"Owner",type:"people"},{name:"Notes",type:"text"}]};
+ const pair=(columnName,before,after)=>activityDetails({...events[0],columnName,change:{before,after}},board)[0];
+ assert.deepEqual(pair("Status","mb107_default","done"),{before:{text:"\u2013",empty:true},after:{text:"Done",color:"#00c875"}});
+ assert.equal(pair("Date",null,"2026-12-30").after.text,"Dec 30, 2026");
+ assert.equal(pair("Tags",[],["a","gone"]).after.text,"Alpha, gone");
+ assert.equal(pair("Owner",null,["11111111-1111-4111-8111-111111111111"]).after.text,"Ana Cruz");
+ assert.equal(pair("Notes","2026-12-30","x").before.text,"2026-12-30","text that looks like a date stays text");
+ assert.equal(activityDetails({...events[0],change:undefined}),null);
+ assert.equal(activityDetails({...events[0],columnName:"Budget",change:{before:1,after:2,beforeJson:"9007199254740993",afterJson:"2"}}).at(0).before.text,"9007199254740993");
+ assert.deepEqual(activityDetails({...events[0],eventType:"item.updated",change:{before:{title:"A",notes:"n"},after:{title:"B",notes:"n"}}}),
+  [{name:"Title",before:{text:"A"},after:{text:"B"}}]);
+ assert.equal(activityEventLabel({...events[0],eventType:"item.created"}),"Created");
+ assert.equal(activityEventLabel(events[0]),"Status");
+ assert.equal(activityEventLabel({...events[0],eventType:"item.something_new",message:""}),"something new");
 });

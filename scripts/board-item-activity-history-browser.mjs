@@ -21,68 +21,46 @@ try{
   await page.clock.setFixedTime(new Date("2026-12-23T16:00:00Z"));
   await page.goto("http://127.0.0.1:9791"+fixture);
   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-  const person=page.getByLabel("Person",{exact:true}),column=page.getByLabel("Column",{exact:true});
-  const date=page.getByLabel("Date range",{exact:true});
+  const rows=page.locator(".bu-log-list>li"),filter=page.getByRole("button",{name:/^Filter log/}),popover=page.getByRole("dialog",{name:"Filter log"});
+  const chip=(section,name)=>popover.getByRole("region",{name:section}).getByRole("button",{name:new RegExp("^"+name)});
   await page.getByRole("button",{name:"Load earlier activity"}).waitFor();
-  assert.equal(await page.locator(".bu-activity-list li").count(),50);
-  assert.equal(await person.locator('option[value="id:11111111-1111-4111-8111-111111111111"]').textContent(),"QA Owner (54)");
-  assert.equal(await date.locator('option[value="today"]').textContent(),"Today (55)");
+  assert.equal(await rows.count(),50);
+  // Exact values, and stored text is never markup.
   const change=page.getByRole("group",{name:"Recorded value change"}).first();
-  assert.equal(await change.locator("code").first().textContent(),"=SUM(1,2)");
-  assert.match(await change.locator("code").last().textContent(),/9007199254740993/);
-  assert.match(await change.locator("code").last().textContent(),/<script>bad<\/script>/);
+  assert.match(await change.innerText(),/=SUM\(1,2\)/);assert.match(await change.innerText(),/9007199254740993/);assert.match(await change.innerText(),/<script>bad<\/script>/);
   assert.equal(await change.locator("script").count(),0);
-  await page.getByText("Previous/new value not recorded",{exact:true}).waitFor();
+  await page.getByText("Values not recorded",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Load earlier activity"}).click();
-  assert.equal(await page.locator(".bu-activity-list li").count(),56);
-  const itemChange=page.locator(".bu-activity-list li").filter({hasText:"QA full-item edit"});
-  assert.match(await itemChange.locator("code").first().textContent(),/"title": "Old item"/);
-  assert.match(await itemChange.locator("code").last().textContent(),/"title": "New item"/);
-
-  // Self-excluding facet counts: retain conflicting selected zero-count options.
-  await person.selectOption("id:11111111-1111-4111-8111-111111111111");
-  await column.selectOption("Notes");
-  await page.getByText("0 of 56 recorded events").waitFor();
-  assert.equal(await person.locator('option:checked').textContent(),"QA Owner (0)");
-  assert.equal(await person.locator('option[value="id:22222222-2222-4222-8222-222222222222"]').textContent(),"QA Editor (1)");
-  assert.equal(await column.locator('option:checked').textContent(),"Notes (0)");
-  assert.equal(await column.locator('option[value="Status"]').textContent(),"Status (54)");
-  await person.selectOption("id:22222222-2222-4222-8222-222222222222");
-  await page.getByText("1 of 56 recorded events").waitFor();
+  assert.equal(await rows.count(),56);
+  assert.match((await rows.last().innerText()).replace(/\s+/g," "),/Updated.*Title: Old item.*New item/);
+  assert.equal(await rows.first().locator(".bu-log-who").getAttribute("title"),"QA Editor");
+  // Filter log: Time, Group and Column with counts.
+  await filter.click();await popover.getByText("Showing 56 activities").waitFor();
+  assert.deepEqual(await popover.locator("h4").allTextContents(),["Time","Group","Column"]);
+  assert.deepEqual((await popover.getByRole("region",{name:"Time"}).getByRole("button").allInnerTexts()).map(t=>t.replace(/\s+/g," ")),["Today 55","This Week 56","This Month 56","This Year 56"]);
+  await chip("Time","Today").click();await popover.getByText("Showing 55 activities").waitFor();
+  await chip("Column","Notes").click();await popover.getByText("Showing 1 activity",{exact:true}).waitFor();
+  assert.equal(await filter.innerText(),"Filter log / 2");
+  await page.keyboard.press("Escape");await popover.waitFor({state:"hidden"});assert.equal(await rows.count(),1);
   const [download]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Export to Excel"}).click()]);
-  const zip=unzipSync(await readFile(await download.path()));
-  const xml=strFromU8(zip["xl/worksheets/sheet1.xml"]);
-  assert.match(xml,/autoFilter ref="A1:H2"/);
-  assert.match(xml,/r="F2" t="inlineStr"><is><t xml:space="preserve">&quot;=SUM\(1,2\)&quot;/);
-  assert.match(xml,/r="H2" t="inlineStr"><is><t xml:space="preserve">Recorded/);
-  assert.ok(xml.includes("&lt;script&gt;bad&lt;/script&gt;"));
-  assert.ok(xml.includes("9007199254740993"));
-  assert.ok(!xml.includes("<f>"));
-  await page.getByRole("button",{name:"Reset filters"}).click();
-  await date.selectOption("today");
-  await page.getByText("55 of 56 recorded events").waitFor();
-  assert.equal(await page.getByLabel("From (Manila)",{exact:true}).inputValue(),"2026-12-24");
-  assert.equal(await page.getByLabel("Through (Manila)",{exact:true}).inputValue(),"2026-12-24");
-  await page.getByRole("button",{name:"Reset filters"}).click();
-  const [allDownload]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Export to Excel"}).click()]);
-  const allXml=strFromU8(unzipSync(await readFile(await allDownload.path()))["xl/worksheets/sheet1.xml"]);
-  assert.match(allXml,/autoFilter ref="A1:H56"/);
-  assert.match(allXml,/r="H3" t="inlineStr"><is><t xml:space="preserve">Not recorded/);
-  assert.match(allXml,/r="F4" t="inlineStr"><is><t xml:space="preserve">null/);
-  assert.match(allXml,/r="G4" t="inlineStr"><is><t xml:space="preserve">&quot;&quot;/);
-  assert.ok(!allXml.includes("QA full-item edit"));
-
+  const xml=strFromU8(unzipSync(await readFile(await download.path()))["xl/worksheets/sheet1.xml"]);
+  assert.match(xml,/autoFilter ref="A1:H2"/);assert.ok(xml.includes("&lt;script&gt;bad&lt;/script&gt;"));assert.ok(xml.includes("9007199254740993"));assert.ok(!xml.includes("<f>"));
+  // Person: conflicting choices keep their zero counts.
+  await page.getByRole("button",{name:"Person",exact:true}).click();const people=page.getByRole("dialog",{name:"Filter by person"});
+  assert.deepEqual((await people.locator(".bu-log-person").allInnerTexts()).map(t=>t.replace(/\s+/g," ")),["QE QA Editor 1","QO QA Owner 0"]);
+  await people.getByRole("button",{name:/QA Owner/}).click();await page.getByText("No matching activity").waitFor();
+  await people.getByRole("button",{name:"Clear"}).click();await page.keyboard.press("Escape");
+  await filter.click();await popover.getByRole("button",{name:"Clear all"}).click();await popover.getByText("Showing 56 activities").waitFor();
   const geometry=await page.evaluate(()=>{
    const panel=document.querySelector(".bu-workspace-panel").getBoundingClientRect();
-   const controls=Array.from(document.querySelectorAll(".bu-activity-filter-grid input,.bu-activity-filter-grid select,.bu-activity-tools button"));
-   const cards=Array.from(document.querySelectorAll(".bu-activity-change"));
-   return {
-    overflow:[...controls,...cards].some(e=>{const r=e.getBoundingClientRect();return r.left<panel.left-.5||r.right>panel.right+.5}),
-    touch:controls.every(e=>e.getBoundingClientRect().height>=44),
-   };
+   const seen=[...document.querySelectorAll(".bu-log-bar button,.bu-log-list>li,.bu-log-popover")].filter(e=>e.getClientRects().length);
+   const flat=[...document.querySelectorAll(".bu-log-list>li,.bu-log-list>li>span,.bu-workspace-panel")].every(e=>getComputedStyle(e).borderTopWidth==="0px"&&getComputedStyle(e).borderLeftWidth==="0px");
+   return {overflow:seen.some(e=>{const r=e.getBoundingClientRect();return r.left<panel.left-1||r.right>innerWidth}),flat,
+    touch:[...document.querySelectorAll(".bu-log-bar button")].filter(e=>e.getClientRects().length&&!e.matches(".bu-log-clear")).every(e=>e.getBoundingClientRect().height>=44)};
   });
-  assert.equal(geometry.overflow,false);
+  assert.equal(geometry.overflow,false);assert.equal(geometry.flat,true,"rows have no boxes");
   if(width<=720)assert.equal(geometry.touch,true);
+  await page.keyboard.press("Escape");await page.getByRole("button",{name:"Refresh activity"}).click();assert.equal(await page.evaluate(()=>window.refreshed),1);
   assert.deepEqual(errors,[]);await page.close();console.log("ACTIVITY_HISTORY_BROWSER_PASS",width,theme);
  }
 }finally{await browser?.close();await server.close();await rm(cacheDir,{recursive:true,force:true});}

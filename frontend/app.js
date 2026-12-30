@@ -14404,6 +14404,11 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
      archive:rowAction('archive'),remove:rowAction('delete')
     },
     title:selected.title||'Untitled',actorId:snapshot.userId,authorNames:names,
+    // Names and colours for the Activity Log, instead of stored label ids.
+    activityBoard:{title:selected.title||'Untitled',people:names,
+     columns:(detail.columns||[]).map(column=>({name:column.name,type:column.data_type,
+      labels:(column.config?.labels||column.config?.options||[]).map(label=>({id:label.id,name:label.name||label.label,color:label.color}))})),
+     groups:(detail.groups||[]).map(row=>({title:row.title,color:row.accent_color}))},
     details:[
      {label:'Status',value:String(selected.status||'Not set')},
      {label:'Group',value:String(group?.title||'Ungrouped')},
