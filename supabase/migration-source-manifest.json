@@ -4419,6 +4419,13 @@
       "sha256": "2c47d946fdc2cbf6ca5282b3ba9c843f36f270fcfa5ba2fe1e7a5be9ae7110e0"
     },
     {
+      "version": "20261230190000",
+      "name": "cp_ws_view_only_01",
+      "file": "20261230190000_cp_ws_view_only_01.sql",
+      "bytes": 1717,
+      "sha256": "93d6cb6d9c6c400e69d504f13df8620c8fd686ed8c821349e67175f678027e8a"
+    },
+    {
       "version": "20261230200000",
       "name": "cp_ws_options_02_monday",
       "file": "20261230200000_cp_ws_options_02_monday.sql",
