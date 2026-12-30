@@ -181,9 +181,22 @@ try {
   assert.equal(peerNative.workspaceId,'00000000-0000-4000-8000-000000000001','Native access resolved a different workspace');
   assert.equal(peerNative.role,'REQUESTOR','Mobile acceptance must use an ordinary Requestor');
   const peerTimeline=mobilePage.locator('[data-frt-detail-audit]');
-  await peerTimeline.getByText('Actor: Disposable Finance',{exact:true}).waitFor();
-  await peerTimeline.getByText('Actor: Disposable Requestor',{exact:true}).waitFor();
-  assert.ok(!(await peerTimeline.innerText()).includes(fixture.actor.slice(0,8)));
+  const peerEvents=peerTimeline.locator('[data-frt-activity-event]');
+  // The two seeded audit actions and the already verified desktop attachment
+  // upload are distinct events. Finance legitimately appears twice; verify
+  // each exact action/actor pair without collapsing or ignoring duplicates.
+  for(const [action,actor] of [
+    ['REQUEST_CREATED','Disposable Requestor'],
+    ['COMMENT_ADDED','Disposable Finance'],
+    ['ATTACHMENT_UPLOADED','Disposable Finance']
+  ]){
+    const event=peerEvents.filter({has:mobilePage.getByText(action,{exact:true})});
+    await event.getByText('Actor: '+actor,{exact:true}).waitFor({state:'visible'});
+    assert.equal(await event.count(),1,'Unexpected number of '+action+' events');
+  }
+  assert.equal(await peerEvents.count(),3,'Unexpected persisted WASS timeline event count');
+  const peerAuditText=await peerTimeline.innerText();
+  assert.ok(!peerAuditText.includes(fixture.actor.slice(0,8))&&!peerAuditText.includes(fixture.peer.slice(0,8)),'Mobile timeline exposed actor ID');
   let liquidationWrites=0;
   mobilePage.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/rpc/frt_submit_liquidation_v2'))liquidationWrites++;});
   const detail=mobilePage.locator('[data-frt-detail-root]');
@@ -208,19 +221,27 @@ try {
   assert.equal(await submit.isEnabled(),true);
   await submit.click();
   await editor.waitFor({state:'detached'});
+  // The inline form closes before the signed detail refresh completes. Wait
+  // for its persisted new audit event, not a momentarily restored old opener.
+  const submittedEvent=peerEvents.filter({has:mobilePage.getByText('LIQUIDATION_SUBMITTED',{exact:true})});
+  await submittedEvent.getByText('Actor: Disposable Requestor',{exact:true}).waitFor({state:'visible'});
+  assert.equal(await submittedEvent.count(),1,'Duplicate liquidation timeline event');
   await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).waitFor();
   assert.equal(liquidationWrites,1,'Unexpected signed liquidation write count');
-  const history=await db.query(`select s.total_spent::text,s.cumulative_spent::text,s.remaining_amount::text,s.items,s.notes,s.attachments,
+  const history=await db.query(`select s.submitted_by,s.total_spent::text,s.cumulative_spent::text,s.remaining_amount::text,s.items,s.notes,s.attachments,
       (select count(*) from public.frt_audit_logs a where a.fund_request_id=s.fund_request_id and a.action='LIQUIDATION_SUBMITTED')::int audit
       from public.frt_liquidation_submissions s where s.fund_request_id=$1`,[fixture.requests.WASS]);
   assert.equal(history.rowCount,1);
   const receipt=history.rows[0];
+  assert.equal(receipt.submitted_by,fixture.peer,'Liquidation persisted under a different signed actor');
   assert.equal(receipt.total_spent,'50.00');assert.equal(receipt.cumulative_spent,'50.00');assert.equal(receipt.remaining_amount,'100.00');assert.equal(receipt.audit,1);
   assert.deepEqual(receipt.items.map(item=>item.amount).sort(),['19.75','30.25']);
   assert.equal(receipt.attachments.length,1);
   await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).click();
   await editor.waitFor();
-  const [savedFile]=await Promise.all([mobilePage.waitForEvent('download'),editor.getByRole('button',{name:'Download',exact:true}).click()]);
+  const savedReceipt=editor.locator('.frt-inline-files li').filter({has:mobilePage.getByText('inline-receipt.pdf',{exact:true})});
+  await savedReceipt.waitFor({state:'visible'});
+  const [savedFile]=await Promise.all([mobilePage.waitForEvent('download'),savedReceipt.getByRole('button',{name:'Download',exact:true}).click()]);
   assert.deepEqual(await readFile(await savedFile.path()),original,'Original supporting receipt bytes changed');
   await editor.getByRole('button',{name:'Cancel',exact:true}).click();
   await editor.waitFor({state:'detached'});
