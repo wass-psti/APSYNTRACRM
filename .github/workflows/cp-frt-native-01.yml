@@ -184,6 +184,13 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run pretest
+          # The signed rehearsal serves the source tree, not the Cloudflare
+          # packager. Build both lazy React hosts in the same release order:
+          # the wizard build clears their common output directory.
+          node scripts/build-fund-tracker-react-wizard.mjs
+          node scripts/build-fund-tracker-react-dashboard.mjs
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js
           npx playwright install --with-deps chromium
           npm install --prefix "$FRT_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
       - name: Start isolated Supabase Auth, PostgREST and Storage

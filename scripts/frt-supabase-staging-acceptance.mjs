@@ -198,13 +198,62 @@ try {
   const peerAuditText=await peerTimeline.innerText();
   assert.ok(!peerAuditText.includes(fixture.actor.slice(0,8))&&!peerAuditText.includes(fixture.peer.slice(0,8)),'Mobile timeline exposed actor ID');
   let liquidationWrites=0;
+  const mobileTrace=[];
   mobilePage.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/rpc/frt_submit_liquidation_v2'))liquidationWrites++;});
+  mobilePage.on('response',response=>{
+    const {origin:responseOrigin,pathname}=new URL(response.url());
+    if(responseOrigin===origin&&pathname.endsWith('/fund-tracker-react-dashboard.js'))
+      mobileTrace.push({operation:'react-dashboard-asset',status:response.status()});
+    if(responseOrigin===api&&/\/rpc\/(frt_bootstrap|frt_liquidation_snapshot|frt_submit_liquidation_v2|frt_restricted_request_detail)$/.test(pathname)){
+      const entry={operation:pathname.split('/').pop(),status:response.status()};
+      mobileTrace.push(entry);
+      if(response.status()>=400)void response.json().then(body=>{
+        if(typeof body?.code==='string'&&/^(?:[A-Z0-9]{5}|PGRST[0-9]{3})$/.test(body.code))entry.code=body.code;
+      }).catch(()=>{});
+    }
+    if(responseOrigin===api&&pathname.startsWith('/storage/v1/object/')&&pathname.includes('/frt-attachments/'))
+      mobileTrace.push({operation:response.request().method()==='GET'?'receipt-storage-read':'receipt-storage-write',status:response.status()});
+  });
   const detail=mobilePage.locator('[data-frt-detail-root]');
   await detail.locator('.frt-reference-detail-subtitle').filter({hasText:/^WASS Staging Request$/}).waitFor();
   await detail.getByText('Liquidation Overdue',{exact:true}).waitFor();
-  await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).click();
+  const openLiquidation=detail.getByRole('button',{name:'Submit Liquidation',exact:true});
   const editor=detail.locator('[data-frt-inline-liquidation-form]');
-  await editor.waitFor();
+  try{
+    const [snapshotResponse]=await Promise.all([
+      mobilePage.waitForResponse(response=>{
+        const url=new URL(response.url());
+        return url.origin===api&&url.pathname==='/rest/v1/rpc/frt_liquidation_snapshot'&&
+          response.request().method()==='POST'&&response.request().postDataJSON()?.p_request_id===fixture.requests.WASS;
+      }),
+      openLiquidation.click()
+    ]);
+    assert.equal(snapshotResponse.status(),200,'Signed Requestor liquidation snapshot failed');
+    const snapshot=await snapshotResponse.json();
+    // Never log a financial payload or credentials: only the relevant schema
+    // and known expected flags from this disposable record.
+    mobileTrace.push({operation:'eligible-snapshot',detailVersion:snapshot.detailVersion,eligible:snapshot.eligible,
+      requestMatches:snapshot.requestId===fixture.requests.WASS,workspaceMatches:snapshot.workspaceId===peerNative.workspaceId,
+      emptyHistory:snapshot.submissionCount===0,expectedBalance:snapshot.remainingAmount==='150.00'});
+    assert.equal(snapshot.requestId,fixture.requests.WASS);
+    assert.equal(snapshot.workspaceId,peerNative.workspaceId);
+    assert.equal(snapshot.detailVersion,1);
+    assert.equal(snapshot.eligible,true,'The genuine Requestor must be eligible for the seeded released request');
+    assert.equal(snapshot.remainingAmount,'150.00');
+    await editor.waitFor();
+  }catch(error){
+    const diagnostic=await mobilePage.evaluate(()=>{
+      const host=document.querySelector('[data-frt-inline-liquidation-host]');
+      const opener=document.querySelector('[data-action="frt-liquidation-open"]');
+      const visibleText=[...document.querySelectorAll('.toast-container [role],.toast-container,[data-frt-inline-liquidation-host] [role], [data-frt-inline-liquidation-host]')].map(x=>x.innerText||'').join(' ');
+      return {fundTrackerRecord:location.hash.startsWith('#/fund-tracker/record/'),hostPresent:!!host,hostHidden:host?.hidden,
+        openerPresent:!!opener,openerHidden:opener?.hidden,formPresent:!!host?.querySelector('[data-frt-inline-liquidation-form]'),
+        mountFailed:visibleText.includes('Liquidation editor unavailable'),notEligible:visibleText.includes('not eligible for liquidation'),
+        contractInvalid:visibleText.includes('readback contract is invalid'),scopeDenied:visibleText.includes('Signed financial session is unavailable')||visibleText.includes('membership is not active')};
+    });
+    console.error('STAGING INLINE OPEN DIAGNOSTIC',JSON.stringify({trace:mobileTrace,diagnostic}));
+    throw error;
+  }
   assert.equal(await mobilePage.locator('.modal-backdrop').count(),0,'Liquidation opened a second modal');
   const submit=editor.getByRole('button',{name:'Submit Liquidation',exact:true});
   assert.equal(await submit.isEnabled(),false,'Blank receipt incorrectly eligible');
@@ -219,13 +268,26 @@ try {
   await editor.locator('[data-frt-liquidation-files]').setInputFiles({name:'inline-receipt.pdf',mimeType:'application/pdf',buffer:original});
   await editor.locator('[name="frtLiquidationNotes"]').fill('Disposable partial submission');
   assert.equal(await submit.isEnabled(),true);
-  await submit.click();
-  await editor.waitFor({state:'detached'});
   // The inline form closes before the signed detail refresh completes. Wait
   // for its persisted new audit event, not a momentarily restored old opener.
   const submittedEvent=peerEvents.filter({has:mobilePage.getByText('LIQUIDATION_SUBMITTED',{exact:true})});
-  await submittedEvent.getByText('Actor: Disposable Requestor',{exact:true}).waitFor({state:'visible'});
-  assert.equal(await submittedEvent.count(),1,'Duplicate liquidation timeline event');
+  try{
+    await submit.click();
+    await editor.waitFor({state:'detached'});
+    await submittedEvent.getByText('Actor: Disposable Requestor',{exact:true}).waitFor({state:'visible'});
+    assert.equal(await submittedEvent.count(),1,'Duplicate liquidation timeline event');
+  }catch(error){
+    const diagnostic=await mobilePage.evaluate(()=>{
+      const form=document.querySelector('[data-frt-inline-liquidation-form]');
+      const alert=form?.querySelector('[role=alert]');
+      const text=alert?.innerText||'';
+      return {formPresent:!!form,alertPresent:!!alert,receiptVerificationFailed:text.includes('Receipt upload could not be verified')||text.includes('Stored receipt bytes differ'),
+        readbackMismatch:text.includes('readback differs')||text.includes('history differs')||text.includes('supporting documents differ'),
+        scopeChanged:text.includes('Signed workspace changed')||text.includes('Signed financial session'),retryOffered:text.includes('Retry this exact draft')};
+    });
+    console.error('STAGING INLINE SUBMIT DIAGNOSTIC',JSON.stringify({trace:mobileTrace,liquidationWrites,diagnostic}));
+    throw error;
+  }
   await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).waitFor();
   assert.equal(liquidationWrites,1,'Unexpected signed liquidation write count');
   const history=await db.query(`select s.submitted_by,s.total_spent::text,s.cumulative_spent::text,s.remaining_amount::text,s.items,s.notes,s.attachments,
