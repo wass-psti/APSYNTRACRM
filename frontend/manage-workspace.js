@@ -241,9 +241,60 @@ export function renderOjtManager({status = 'idle', groups = [], rules = new Map(
     '<p class="aps-ws-dept-status" role="status" aria-live="polite">' + esc(message) + '</p></section>';
 }
 
+// CP-WS-ACCOUNT-INVITE-06: System Admins create employee accounts here. The person
+// receives Supabase Auth's invite email and sets their own password; on first
+// sign-in they are in this workspace with the department, job title and role chosen.
+export const ACCOUNT_ROLE_CHOICES = Object.freeze([['member', 'Member'], ['admin', 'Admin'], ['viewer', 'Viewer']]);
+const INVITE_DATE = new Intl.DateTimeFormat('en-PH', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila'});
+export function renderAccountInvites({status = 'idle', invites = [], catalog = [], formOpen = false, busy = null, message = '', confirmCancel = null, draft = {}} = {}) {
+  if (status === 'idle' || status === 'denied') return '';
+  const disabled = busy ? ' disabled' : '';
+  const pending = invites.filter((i) => i.status === 'pending');
+  const head = '<h3 class="aps-ws-team-head">' + icon('user-plus', 18) + '<span>New employee accounts</span>' +
+    '<small>' + pending.length + ' waiting</small>' +
+    (formOpen ? '' : '<button type="button" class="aps-ws-team-save aps-ws-acct-open" data-aps-ws-acct-action="open"' + disabled + '>' + icon('plus', 16) + '<span>Add employee</span></button>') + '</h3>' +
+    '<p class="aps-ws-panel-note">The employee gets an email from APSYNTRA to set their own password. When they first sign in, they are already in this workspace with the department, job title and role below. Set their app roles under App roles. OJT interns share the OJT login, so add them under OJT interns instead.</p>';
+  const departments = catalog.filter((d) => d.kind !== 'internship');
+  const value = (key) => esc(draft[key] || '');
+  const form = formOpen ? '<form class="aps-ws-acct-form" data-aps-ws-acct-form>' +
+    '<div class="aps-ws-acct-grid">' +
+      '<label for="aps-ws-acct-name"><span>Full name</span><input id="aps-ws-acct-name" name="displayName" type="text" minlength="2" maxlength="120" required autocomplete="off" value="' + value('displayName') + '"' + disabled + '></label>' +
+      '<label for="aps-ws-acct-email"><span>Work email</span><input id="aps-ws-acct-email" name="email" type="email" maxlength="254" required autocomplete="off" inputmode="email" value="' + value('email') + '"' + disabled + '></label>' +
+      '<label for="aps-ws-acct-dept"><span>Department</span><select id="aps-ws-acct-dept" name="department"' + disabled + '><option value="">No department</option>' +
+        departments.map((d) => '<option value="' + esc(d.name) + '"' + (draft.department === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>').join('') + '</select></label>' +
+      '<label for="aps-ws-acct-title"><span>Job title</span><input id="aps-ws-acct-title" name="jobTitle" type="text" maxlength="80" autocomplete="off" value="' + value('jobTitle') + '"' + disabled + '></label>' +
+      '<label for="aps-ws-acct-role"><span>Workspace role</span><select id="aps-ws-acct-role" name="workspaceRole"' + disabled + '>' +
+        ACCOUNT_ROLE_CHOICES.map(([key, label]) => '<option value="' + key + '"' + ((draft.workspaceRole || 'member') === key ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>' +
+    '</div><div class="aps-ws-acct-actions"><button type="submit" class="aps-ws-team-save"' + disabled + '>' + icon('send', 16) + '<span>Send invitation</span></button>' +
+    '<button type="button" class="aps-ws-dept-link" data-aps-ws-acct-action="close"' + disabled + '>Cancel</button></div></form>' : '';
+  const roleName = (key) => (ACCOUNT_ROLE_CHOICES.find(([k]) => k === key) || ACCOUNT_ROLE_CHOICES[0])[1];
+  const when = (iso) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? INVITE_DATE.format(new Date(t)) : ''; };
+  const row = (invite) => {
+    const detail = [invite.department, invite.jobTitle, roleName(invite.workspaceRole)].filter(Boolean).map(esc).join(' · ');
+    const sent = invite.lastSentAt ? 'Sent ' + when(invite.lastSentAt) + (invite.sendCount > 1 ? ' (' + invite.sendCount + ' times)' : '') : 'Not sent yet';
+    if (confirmCancel === invite.id) {
+      return '<li class="aps-ws-dept-row is-confirming"><span class="aps-ws-dept-name">Cancel the invitation for ' + esc(invite.displayName) + '?</span>' +
+        '<small>The link in their email stops working.</small><span class="aps-ws-dept-actions">' +
+        '<button type="button" class="aps-ws-dept-danger" data-aps-ws-acct-action="cancel-confirm" data-id="' + esc(invite.id) + '"' + disabled + '>Cancel invitation</button>' +
+        '<button type="button" class="aps-ws-dept-link" data-aps-ws-acct-action="cancel-keep"' + disabled + '>Keep</button></span></li>';
+    }
+    return '<li class="aps-ws-dept-row aps-ws-acct-row"><span class="aps-ws-acct-who"><span class="aps-ws-dept-name">' + esc(invite.displayName) + '</span>' +
+      '<small>' + esc(invite.email) + (detail ? ' · ' + detail : '') + '</small></span>' +
+      '<small class="aps-ws-acct-sent">' + esc(sent) + '</small><span class="aps-ws-dept-actions">' +
+      '<button type="button" class="aps-ws-dept-link" data-aps-ws-acct-action="resend" data-id="' + esc(invite.id) + '"' + disabled + '>Resend</button>' +
+      '<button type="button" class="aps-ws-dept-link" data-aps-ws-acct-action="cancel" data-id="' + esc(invite.id) + '"' + disabled + '>Cancel</button></span></li>';
+  };
+  const body = status === 'loading' && !invites.length ? '<p class="aps-ws-empty" role="status">Loading invitations…</p>' :
+    status === 'error' ? '<p class="aps-ws-empty" role="status">' + esc(message || 'Invitations could not be loaded.') +
+      ' <button type="button" class="aps-ws-dept-link" data-aps-ws-acct-action="retry">Retry</button></p>' :
+    pending.length ? '<ul class="aps-ws-dept-list" aria-label="Invitations waiting for the employee">' + pending.map(row).join('') + '</ul>' : '';
+  return '<section class="aps-ws-acct aps-ws-dept-manager" aria-label="New employee accounts">' + head + form + body +
+    '<p class="aps-ws-dept-status" role="status" aria-live="polite">' + (status === 'error' ? '' : esc(message)) + '</p></section>';
+}
+
 /** Teams: every employee grouped by department, with job titles and workspace roles. */
 export function renderTeamsPanel({people = [], departments = [], canManage = false, query = '', saving = null, status = '', renderAvatar,
-  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null}) {
+  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null, appRoles = false, accounts = null}) {
   const words = String(query || '').trim().toLowerCase();
   const match = (p) => !words || p.name.toLowerCase().includes(words) || (p.jobTitle || '').toLowerCase().includes(words) ||
     (p.department || '').toLowerCase().includes(words);
@@ -257,8 +308,12 @@ export function renderTeamsPanel({people = [], departments = [], canManage = fal
       '<span class="aps-ws-count" role="status" data-aps-ws-teams-status>' + esc(status || (departments.length + ' departments · ' + people.length + ' people')) + '</span></div>' +
     '<p class="aps-ws-panel-note">Departments, job titles and workspace roles here are used across the workspace: board invitations, TimeTracker and the other apps.' +
       (canManage ? ' Change a department or job title and select Save.' : '') + (canManageRoles ? ' Workspace roles save as soon as you choose them.' : '') + '</p>' +
+    (accounts ? renderAccountInvites({...accounts, catalog}) : '') +
     (canManage && catalog.length ? renderDepartmentManager({catalog, ...departmentState}) : '') +
     (ojt && ojt.status !== 'idle' && ojt.status !== 'denied' ? renderOjtManager({...ojt, people}) : '') +
+    // CP-WS-APP-ROLES-05: System Admins set every app role here. The signed
+    // editor keeps its own host across repaints and is placed in this slot.
+    (appRoles ? '<div class="aps-ws-app-roles-slot" data-aps-ws-app-roles-slot></div>' : '') +
     (groups.length ? groups.map((g) =>
       '<section class="aps-ws-team' + (g.none ? ' is-unassigned' : '') + '" aria-label="' + esc(g.name) + '">' +
         '<h3 class="aps-ws-team-head">' + icon(g.none ? 'users' : 'building-2', 18) + '<span>' + esc(g.name) + '</span><small>' + g.members.length + '</small></h3>' +
@@ -379,7 +434,7 @@ function assetTable(rows, {renderAvatar, peopleById, creators, iconFor, emptyTex
 export function renderManageWorkspace({workspaceName = '', people = null, error = '', creators = new Map(), assets = [],
   tab = 'content', query = '', type = 'all', searchOpen = false, renderAvatar, iconFor,
   departments = [], canManageTeams = false, teamsQuery = '', teamsSaving = null, teamsStatus = '',
-  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null}) {
+  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null, appRoles = false, accounts = null}) {
   const list = Array.isArray(people) ? people : [];
   const peopleById = new Map(list.map((p) => [p.id, p]));
   const initial = (workspaceName.trim()[0] || 'W').toUpperCase();
@@ -399,7 +454,7 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
     panel = error ? '<p class="aps-ws-empty is-error" role="alert">' + esc(error) + '</p>' :
       people === null ? '<p class="aps-ws-empty" role="status">Loading teams…</p>' :
         renderTeamsPanel({people: list, departments, canManage: canManageTeams, query: teamsQuery,
-          saving: teamsSaving, status: teamsStatus, renderAvatar, catalog, canManageRoles, actorId, actorRole, departmentState, ojt});
+          saving: teamsSaving, status: teamsStatus, renderAvatar, catalog, canManageRoles, actorId, actorRole, departmentState, ojt, appRoles, accounts});
   } else if (tab === 'recents') {
     const recent = assets.filter((row) => row.kind === 'board' && row.item?.board?.updated_at)
       .sort((a, b) => Date.parse(b.item.board.updated_at) - Date.parse(a.item.board.updated_at)).slice(0, 20);

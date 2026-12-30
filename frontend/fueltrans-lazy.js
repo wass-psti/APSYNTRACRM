@@ -3,7 +3,7 @@ import {renderBoardLoading} from './board/presentation/loading.js';
  * Invalidated routes cannot mount after an asynchronous module import.
  * The underlying module owns auth, backend reads, listeners and teardown.
  */
-export function createLazyFuelTransSync({load=()=>import('./fueltrans-native.js?v=cp-ft-ui-28-20261225-cp-cache-station-reveal-01')}={}){
+export function createLazyFuelTransSync({load=()=>import('./fueltrans-native.js?v=cp-ft-ui-28-20261225-cp-cache-station-reveal-01-cp-ws-app-roles-05')}={}){
  let module=null,pending=null,revision=0;
  const sync=options=>{
   const request=++revision;

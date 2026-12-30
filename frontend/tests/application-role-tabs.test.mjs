@@ -222,7 +222,8 @@ test('application role settings mount and resync without an out-of-scope grid re
   content.className = 'main-content';
   shell.append(main);
   main.append(content);
-  let moduleId = 'tradelink';
+  // CP-WS-APP-ROLES-05: only Tool Traceability keeps an in-app tab.
+  let moduleId = 'tool-traceability';
   const state = { adminVerified: true, applicationRoleTab: 'application' };
   const start = app.indexOf('function syncApplicationRoleTabs(shellElement){');
   const end = app.indexOf('// The React scene is optional:', start);
@@ -265,7 +266,8 @@ test('application role settings mount and resync without an out-of-scope grid re
   moduleId = 'order-intake';
   sync(shell);
   assert.equal(access(), null);
-  assert.equal(grid().children.length, 0);
+  assert.equal(grid(), null, 'Order Intake roles are set in Teams, not in the app');
+  assert.equal(main.querySelector('[data-application-role-tabs]'), null);
   assert.equal(content.hidden, false);
   moduleId = null;
   sync(shell);
@@ -274,6 +276,9 @@ test('application role settings mount and resync without an out-of-scope grid re
   state.adminVerified = false;
   moduleId = 'tradelink';
   sync(shell);
-  assert.equal(grid().children.length, 0);
+  assert.equal(grid(), null, 'TradeLink roles are set in Teams, not in the app');
   assert.equal(access(), null);
+  moduleId = 'tool-traceability';
+  sync(shell);
+  assert.equal(grid().children.length, 0);
 });

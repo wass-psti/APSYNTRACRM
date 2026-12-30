@@ -7,7 +7,8 @@ export const GENERAL_ADMINISTRATION_DEPARTMENT_ID = '22697eee-835e-47be-ab93-85f
 export function isStaffEvaluationExcluded(employee) {
   const departmentId=typeof employee==='string'?employee:employee?.dda_department_id;
   const departmentName=typeof employee==='string'?'':String(employee?.department||'').trim().toLowerCase();
-  return departmentId===GENERAL_ADMINISTRATION_DEPARTMENT_ID||departmentName==='general administration';
+  // CP-WS-DIRECTORY-SOURCE-07: the department keeps its id; its name now follows Teams.
+  return departmentId===GENERAL_ADMINISTRATION_DEPARTMENT_ID||departmentName==='general administration'||departmentName==='general administrator (ceo)';
 }
 const itCriteria = [
   {

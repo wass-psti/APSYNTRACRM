@@ -4370,6 +4370,27 @@
       "sha256": "f5f1e29565c62ea2949f9417be9205078a66b64330b79e109ac721334c1635e9"
     },
     {
+      "version": "20261230120000",
+      "name": "cp_tt_teams_source_04",
+      "file": "20261230120000_cp_tt_teams_source_04.sql",
+      "bytes": 6096,
+      "sha256": "a061711d5d6f1ccc46713cdb455720a969c808d40972f5b016f34f5afd7a3845"
+    },
+    {
+      "version": "20261230130000",
+      "name": "cp_ws_account_invite_06",
+      "file": "20261230130000_cp_ws_account_invite_06.sql",
+      "bytes": 20606,
+      "sha256": "8f3676d2b49a94e3344c789735bbe8dcc375478fd3a79d716635f7c64795c82e"
+    },
+    {
+      "version": "20261230140000",
+      "name": "cp_ws_directory_source_07",
+      "file": "20261230140000_cp_ws_directory_source_07.sql",
+      "bytes": 19074,
+      "sha256": "0f773b083b8cada1e7c1ad04065af015ec21a20ae92cacd80ac6ebae14b34537"
+    },
+    {
       "version": "20261230160000",
       "name": "cp_board_rows_01_monday_actions",
       "file": "20261230160000_cp_board_rows_01_monday_actions.sql",

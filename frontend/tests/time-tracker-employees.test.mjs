@@ -144,14 +144,11 @@ test('Employees management uses signed department assignments and never invents 
  const html=renderTimeTrackerEmployees({directory:assigned,
   access:{...scope,moduleRole:'IT Administrator',departmentCatalog:catalog}});
  assert.match(html,/Engineering/);
- assert.match(html,/data-action="tt-employees-department-edit"/);
+ // CP-TT-TEAMS-SOURCE-04: departments are shown read-only; they are configured in Teams.
+ assert.doesNotMatch(html,/data-action="tt-employees-department-edit"/);
  assert.match(html,/data-action="tt-employees-attendance"/);
- assert.match(html,/Department Management/);
- assert.match(html,/data-action="tt-departments-add"/);
- assert.match(html,/data-action="tt-departments-rename"/);
- assert.match(html,/data-action="tt-departments-delete"/);
- assert.match(html,/OJT/);
- assert.match(html,/1 employee assigned/);
+ assert.doesNotMatch(html,/Department Management|data-action="tt-departments-(add|rename|delete)"/);
+ assert.match(html,/href="#\/workspace\/teams"/);
  assert.doesNotMatch(renderTimeTrackerEmployees({directory:assigned,
   access:{...scope,moduleRole:'Employee'}}),/tt-employees-department-edit/);
  const unavailable=projectTimeTrackerEmployeeDepartments(directory,null);
@@ -241,11 +238,11 @@ test('unified Employees shell retains authorized actions, exposes selected secti
  },scope);
  const access={...scope,moduleRole:'IT Administrator',departmentCatalog};
  const html=renderTimeTrackerEmployees({directory,access,tab:'departments',department:'Engineering'});
- assert.match(html,/data-target="departments" aria-pressed="true"/);
- assert.match(html,/data-tt-employees-panel="directory" hidden/);
- assert.match(html,/data-tt-employees-panel="departments">/);
+ // CP-TT-TEAMS-SOURCE-04: one Directory; the old Departments and OJT sections are gone.
+ assert.doesNotMatch(html,/data-target="departments"|data-tt-employees-panel="departments"/);
+ assert.match(html,/data-tt-employees-panel="directory">/);
  assert.match(html,/Role · department/);
- assert.match(html,/aria-label="Edit department for Jamie &amp; Taylor"/);
+ assert.doesNotMatch(html,/aria-label="Edit department for Jamie &amp; Taylor"/);
  assert.doesNotMatch(html,/tt-employee-active|<th scope="col">Access/);
  assert.match(html,/id="tt-employees-department-filter"/);
  const plain=renderTimeTrackerEmployees({directory,access:{...scope,moduleRole:'Employee'},tab:'ojt'});

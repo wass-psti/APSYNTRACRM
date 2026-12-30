@@ -1,5 +1,6 @@
 /** CP-FRT-REQUEST-CONTROLS-02A — Bulk Import CSV template, validation and dialog. */
 import {FRT_EXPENSE_CATEGORIES,FRT_DEPARTMENT_OPTIONS,FRT_FUND_SOURCE_GROUPS} from './frt-dropdown-config.js';
+import {workspaceDepartments} from './organization/workspace-directory.js?v=cp-ws-dir-07';
 import {lucideMarkup} from './lucide-icons.js';
 export const FRT_IMPORT_COLUMNS=Object.freeze(['Company','Fund Source','Category','Amount','Date Needed','Department','Description','Recipient Bank','Account Name','Account Number','Order Intake No']);
 export const FRT_IMPORT_LIMIT=200;
@@ -35,7 +36,8 @@ export function parseCsv(text){
 }
 const key=value=>String(value||'').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\s*-\s*/g,'-').replace(/\s+/g,' ').trim().toLowerCase();
 const categories=new Map(FRT_EXPENSE_CATEGORIES.map(value=>[key(value),value]));
-const departments=new Map(FRT_DEPARTMENT_OPTIONS.map(value=>[key(value),value]));
+// CP-WS-DIRECTORY-SOURCE-07: Teams departments first; the old list keeps older files importable.
+const departmentFor=value=>new Map([...FRT_DEPARTMENT_OPTIONS,...workspaceDepartments()].map(name=>[key(name),name])).get(key(value))||'';
 const sources=FRT_FUND_SOURCE_GROUPS.flatMap(group=>group.options);
 /** The stored value, or the short label within the row's own company ("Cash in Bank - BPI"). */
 const fundSource=(value,company)=>{
@@ -74,7 +76,7 @@ export function validateFRTImport(text,{companies=[],requestDate=''}={}){
   if(fields.slice(FRT_IMPORT_COLUMNS.length).some(item=>item.trim()))errors.push('Too many columns');
   if(fields.join('').includes('\uFFFD'))errors.push('Unreadable characters: save the file as CSV UTF-8');
   const company=codes.get(key(v[0]))||'',source=fundSource(v[1],company),category=categories.get(key(v[2]))||'';
-  const amount=amountValue(v[3]),dateNeeded=isoDate(v[4]),department=departments.get(key(v[5]))||'';
+  const amount=amountValue(v[3]),dateNeeded=isoDate(v[4]),department=departmentFor(v[5]);
   need(company,v[0]?'Company "'+v[0]+'" is not available':'Company is required');
   need(source,v[1]?'Fund Source "'+v[1]+'" is not in the list'+(company?' for '+company:''):'Fund Source is required');
   need(category,v[2]?'Category "'+v[2]+'" is not in the list':'Category is required');

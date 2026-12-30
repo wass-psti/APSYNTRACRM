@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TimeTrackerNativeClient,projectOwnAttendance,creditedAttendanceMs,
- attendanceClassification,captureAttendanceGeo,TT_LOCATIONS,TT_DEPARTMENTS,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,projectOwnOvertime,filterMyAttendancePeriod}
+ attendanceClassification,captureAttendanceGeo,TT_LOCATIONS,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,projectOwnOvertime,filterMyAttendancePeriod}
  from '../time-tracker-native.js';
 import {renderTimeTrackerNative,ownAttendanceCsv,timeTrackerClockParts,syncTimeTrackerClock} from '../time-tracker-ui.js';
 import {timeTrackerLogRowsForSnapshot} from '../time-tracker-log.js';
@@ -16,7 +16,7 @@ const autoRecordId='00000000-0000-4000-8000-000000000099';
 const stamp=(hour,minute=0)=>new Date(Date.UTC(2026,10,2,hour-8,minute)).toISOString();
 const example=(ownerId=user)=>({
  id:'session-1',ownerId:'cloud:'+ownerId,
- clockIn:{timestamp:stamp(8),location:TT_LOCATIONS[0],department:TT_DEPARTMENTS[0],
+ clockIn:{timestamp:stamp(8),location:TT_LOCATIONS[0],department:'Engineering (iFAB)',
   geo:{status:'captured',latitude:12.3,longitude:123.4}},
  clockOut:null
 });
@@ -765,7 +765,7 @@ test('active Clock Out reuses signed Clock In context and requires a fresh GPS f
  assert.equal(result.action,'clock-out');
  assert.equal(s.lastWrite().p_record_id,'session-1');
  assert.equal(s.lastWrite().p_location,TT_LOCATIONS[0]);
- assert.equal(s.lastWrite().p_department,TT_DEPARTMENTS[0]);
+ assert.equal(s.lastWrite().p_department,'Engineering (iFAB)');
  assert.deepEqual(s.lastWrite().p_geo,gps);
  const snap=await s.client.snapshot(board);
  const html=renderTimeTrackerNative({result:snap,view:'clock'});
