@@ -634,7 +634,7 @@ function DetailContent(props: Props) {
                                   <FundTrackerIcon name="user" />
                                   <span>
                                     Actor:{" "}
-                                    {frtActorLabel(event.userId, actor())}
+                                    {frtActorLabel(event.userId, actor(), event.userName)}
                                   </span>
                                 </div>
                                 <Show when={details().length > 0}>
@@ -703,7 +703,7 @@ function DetailContent(props: Props) {
                           <li class="frt-collab-comment">
                             <header>
                               <strong>
-                                {frtActorLabel(comment.userId, actor())}
+                                {frtActorLabel(comment.userId, actor(), comment.userName)}
                               </strong>
                               <time datetime={comment.createdAt}>
                                 {dateLabel(comment.createdAt)}

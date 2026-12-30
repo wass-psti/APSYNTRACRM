@@ -873,7 +873,7 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
                             <div className="frt-collab-event-actor">
                               <User />
                               <span>
-                                Actor: {frtActorLabel(event.userId, actor)}
+                                Actor: {frtActorLabel(event.userId, actor, event.userName)}
                               </span>
                             </div>
                             {details.length > 0 && (
@@ -929,7 +929,7 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
                       >
                         <header>
                           <strong>
-                            {frtActorLabel(comment.userId, actor)}
+                            {frtActorLabel(comment.userId, actor, comment.userName)}
                           </strong>
                           <time dateTime={comment.createdAt}>
                             {dateLabel(comment.createdAt)}

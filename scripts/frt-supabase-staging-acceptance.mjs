@@ -99,6 +99,11 @@ try {
     await page.goto(nativeRoute,{waitUntil:'domcontentloaded'});
     const header = page.locator('[data-frt-detail-root] .frt-reference-detail-subtitle').filter({hasText:company+' Staging Request'});
     await header.waitFor();
+    const timeline=page.locator('[data-frt-detail-audit]');
+    await timeline.getByText('Actor: Disposable Requestor',{exact:true}).waitFor();
+    await timeline.getByText('Actor: Disposable Finance',{exact:true}).waitFor();
+    const auditText=await timeline.innerText();
+    assert.ok(!auditText.includes(fixture.actor.slice(0,8))&&!auditText.includes(fixture.peer.slice(0,8)),'Timeline exposed actor ID');
     const attach = page.locator('[data-frt-detail-root] [data-frt-section=attachment-upload]');
     await attach.click();
     const fileName = company+'-staging.bin';
@@ -131,6 +136,27 @@ try {
     console.log('PASS',company,original.length,'bytes',digest(original),'signed Storage upload, reload and download; one registration and audit event');
     await page.getByRole('button',{name:'Close dialog',exact:true}).click();
   }
+  // Separate genuine signed ordinary Requestor on a mobile viewport. Verify
+  // peer name resolution without altering any approval or financial state.
+  const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  await mobileContext.route('**/*',r=>[origin,api].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
+  const mobilePage=await mobileContext.newPage();mobilePage.setDefaultTimeout(25000);
+  await mobilePage.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
+  await mobilePage.locator('#login-form input[type=email]').fill(fixture.peerEmail);
+  await mobilePage.locator('#login-form input[type=password]').fill(fixture.peerPassword);
+  const [peerAuth]=await Promise.all([
+    mobilePage.waitForResponse(res=>new URL(res.url()).pathname==='/auth/v1/token'),
+    mobilePage.locator('#login-form button[type=submit]').click()
+  ]);
+  assert.equal(peerAuth.status(),200,'Ordinary Requestor sign-in failed');
+  await mobilePage.getByText('Secure session',{exact:true}).waitFor();
+  await mobilePage.goto(origin+'/#/fund-tracker/record/WASS/'+fixture.requests.WASS,{waitUntil:'domcontentloaded'});
+  const peerTimeline=mobilePage.locator('[data-frt-detail-audit]');
+  await peerTimeline.getByText('Actor: Disposable Finance',{exact:true}).waitFor();
+  await peerTimeline.getByText('Actor: Disposable Requestor',{exact:true}).waitFor();
+  assert.ok(!(await peerTimeline.innerText()).includes(fixture.actor.slice(0,8)));
+  await mobileContext.close();
+  console.log('STAGING PASS: genuine Finance desktop and ordinary Requestor mobile resolved signed peer display names.');
   assert.deepEqual(legacy,[],'Board calls occurred during Fund Tracker entry');
   assert.ok(nativeResponses.length>=9 && nativeResponses.every(s=>s===200),'Native resolver failed staging readback');
   assert.ok(downloads.length>=6 && downloads.every(s=>s===200),'Signed Storage readback failed');

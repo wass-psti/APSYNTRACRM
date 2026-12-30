@@ -159,3 +159,10 @@ awk '/FUNCTION public.frt_board_list_safe/{p=1} p{print} p&&/\$function\$;/{exit
 for _ in 1 2; do psql_in -q < supabase/migrations/20261217200000_cp_frt_request_controls_02a.sql; done
 psql_in -q < sql/tests/cp-frt-request-controls-02a-disposable.sql >/dev/null
 echo "CP-FRT-REQUEST-CONTROLS-02A role, deletion, import and OPEX acceptance passed."
+
+# Qualify the candidate name projection after the existing persisted workflow tests.
+{
+ cat sql/tests/cp-frt-activity-actor-names-01-fixture.sql
+ cat supabase/migration-candidates/cp-frt-activity-actor-names-01.sql
+ cat sql/tests/cp-frt-activity-actor-names-01-disposable.sql
+} | psql_in

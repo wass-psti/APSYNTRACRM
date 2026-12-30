@@ -11083,7 +11083,7 @@ async function loadFRTDetailCollaboration(workspaceId,companyCode,requestId){
  ]);
  return {comments:comments.status==='fulfilled'?comments.value:null,
   audit:audit.status==='fulfilled'?audit.value:null,
-  actor:{currentUserId:auth.userId,currentUserName:name()}};
+  actor:{currentUserId:auth.userId,currentUserName:state.context?.profile?.display_name||''}};
 }
 async function loadFRTFinanceDetail(requestId,seq=routeSerial){
  if(!isFundTrackerFinanceView()||!auth.isSignedIn||
@@ -13055,7 +13055,7 @@ async function openFRTDiscussionDialog(requestId,request){
  const refresh=async()=>{
   const comments=await fundTracker.loadComments({auth,workspaceId,requestId});
   if(!current())return false;
-  thread.innerHTML=renderFRTComments(comments,{currentUserId:userId,currentUserName:name()});
+  thread.innerHTML=renderFRTComments(comments,{currentUserId:userId,currentUserName:state.context?.profile?.display_name||''});
   return true;
  };
  try{await refresh();}
@@ -13359,7 +13359,7 @@ async function openFRTActivityDialog(requestId=""){
   host.innerHTML=renderFRTActivityFilters({companies,requests,...filters,canExport:events.length>0})+
    (busy?'<p class="frt-collab-status" role="status">Loading persisted activity…</p>':'')+
    (error?'<p class="frt-collab-status" role="alert">'+e(error)+'</p>':'')+
-   renderFRTActivityTable(events,requests,{currentUserId:userId,currentUserName:name()})+
+   renderFRTActivityTable(events,requests,{currentUserId:userId,currentUserName:state.context?.profile?.display_name||''})+
    '<div class="frt-collab-pagination"><button type="button" class="secondary" data-frt-activity-prev '+(offset===0||busy?'disabled':'')+'>Previous</button>'+
    '<span>Showing '+(events.length?offset+1:0)+'–'+(offset+events.length)+' · Page '+(Math.floor(offset/50)+1)+'</span>'+
    '<button type="button" class="secondary" data-frt-activity-next '+(!page?.hasMore||busy?'disabled':'')+'>Next</button></div>';
