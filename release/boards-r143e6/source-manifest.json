@@ -382,7 +382,8 @@
       "path": "frontend/board/presentation/board-discussion.js",
       "source": "frontend/board/presentation/board-discussion.js",
       "sha256": "270060b203de106f271580edbacb8984eebd1ca3c70dfb9620332e7da8b210db",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "a10955d4ea4284e0f204ff8530c6a580e44a96bb3e3aedcb5e165767e5efdd0c"
     },
     {
       "path": "frontend/board/presentation/board-excel.js",
@@ -421,7 +422,7 @@
       "source": "frontend/board/presentation/board-title-info.js",
       "sha256": "049b5463db0651e3e70bee743e00e7da1ba45dd6159f4dd683bd9a4b4cd78d55",
       "status": "imported candidate module",
-      "runtimeSha256": "103198ec76d69e39bbd73fa11d48beb70fb769de8ca3c8d2537f8571703674a8"
+      "runtimeSha256": "f75702902f8b04be68db1223f04055e6bc29b3b2e11111cb04f8d31641354448"
     },
     {
       "path": "frontend/board/presentation/column-description.js",
@@ -440,12 +441,6 @@
       "path": "frontend/board/presentation/creator-profile.js",
       "source": "frontend/board/presentation/creator-profile.js",
       "sha256": "b9d7a213b4e8803c07fe1fbe08002a26b860ded925b7d13e6c7e40128eeab790",
-      "status": "imported candidate module"
-    },
-    {
-      "path": "frontend/board/presentation/discussion-emoji-data.js",
-      "source": "frontend/board/presentation/discussion-emoji-data.js",
-      "sha256": "860cd5f75f967286b4bc62294b90ad6a8f26e5694e8dff19219e21e610c385b9",
       "status": "imported candidate module"
     },
     {

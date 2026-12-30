@@ -68,3 +68,24 @@ export async function createItemOnlyBoard({api,structure,auth,name,description='
  }
  return id;
 }
+
+/** A new board starts as in the reference: two groups, five items and the Person,
+ * Status and Date columns. A server without that contract creates an empty board. */
+export async function createStarterBoard({api,structure,auth,name,description='',type='private'}={}){
+ if(typeof name!=='string'||!name.trim()||name.trim().length>120)
+  throw new ApiError('Board name must contain 1–120 characters.',400);
+ if(!['main','private'].includes(type))throw new ApiError('Choose Main or Private.',400);
+ const actor=await auth.getVerifiedUser(),ctx=await api.context();
+ if(!validUuid(actor?.id)||actor.id!==ctx.user_id||ctx.profile?.status!=='active')
+  throw new ApiError('Current signed workspace access required.',403);
+ let id;
+ try{id=await api.rpc('wm_create_board_starter_v1',{p_name:name.trim(),p_description:String(description).slice(0,1200),p_type:type},{retryUnauthorized:false});}
+ catch(error){
+  if(error?.code!=='PGRST202'&&error?.status!==404)throw error;
+  return createItemOnlyBoard({api,structure,auth,name,description});
+ }
+ if(!validUuid(id))throw new ApiError('Board creation receipt uncertain. Refresh boards before retrying.',409);
+ try{await enableItemOnlyBoard({api,structure,auth,boardId:id});}
+ catch{throw new ApiError('Board was created, but its layout settings were not saved. Do not retry creation. Find the board in My Boards.',409);}
+ return id;
+}

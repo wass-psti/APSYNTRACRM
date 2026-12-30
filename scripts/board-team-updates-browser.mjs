@@ -13,7 +13,16 @@ const fixture=`
 import {validUuid} from './data.js';
 import {FORM_DISMISS_EVENT} from './form-dismissal.js';
 import {ApiError} from './session.js';
-import {boardUpdateLinkHash} from './board/collaboration/board-update-link.js';
+import {boardUpdateLinkHash,boardItemLinkHash,parseBoardItemLink} from './board/collaboration/board-update-link.js';
+import {rowUpdatesTip,teamBoardChecklistRing} from './board/presentation/team-board-controls.js';
+const profileAvatarClient={signedUrl:async()=>{throw Error('No fixture picture');}};
+const rowActions=[];let toastText='';
+const showUndoToast=message=>{toastText=message;document.querySelectorAll('.fixture-toast').forEach(node=>node.remove());const node=document.createElement('output');node.className='fixture-toast';node.textContent=message;document.body.append(node);};
+const e=value=>String(value??'');
+const toast=showUndoToast,notice=error=>showUndoToast(error.message);
+const rowsBoardEligible=()=>true,rowsCanEdit=()=>state.edit,rowsItemLabel=()=>'Board name';let rowsBusy=false;
+const runRowsBarAction=async(action,_anchor,id)=>{rowActions.push([action,id]);};
+const boardRowsExportExtras=async()=>({updates:[]}),workbookXlsx=()=>new Uint8Array();
 const boardId='${board}',itemId='${item}',actorId='${actor}',workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const root=document.querySelector('#app');
 const auth={userId:actorId,isSignedIn:true,token:async()=> 'fixture-token'};
@@ -30,6 +39,7 @@ let directFiles=[],directWrites=0,directCommits=0,directReceipts=new Map();
 let workspaceReads=0,scheduleCalls=0,scheduleCommits=0,scheduleRows=[],feedReads=0,feedSubscribed=true,m9Enabled=false,itemFollowing=true,itemFollowWrites=0,marked=new Set(),mediaLost=true,cleanedSchedules=new Set();
 let reads=0,writes=0,batches=0,allowed=true,failRead=false,failWrite=false,paged=false,failEarlier=false,richMode=false,richWrites=0,toggles=0,filesMode=false,filePostWrites=0,filePostCommits=0,requestReceipt=null;
 let managementReads=[];
+let directoryMode=false,directoryReads=0;const members=new Set([actorId]);
 let mentionMode=false,mentionCalls=0,mentionPosts=0,managementMode=false,managementCalls=0,managementCommits=0,pinId=null,bookmarks=new Set(),loseManagement=false;
 const mentionPerson={id:"88888888-8888-4888-8888-888888888888",label:"Fixture Recipient"};
 let richReplyMode=false,richReplyReceipt=null,richReplyWrites=0,richReplyCommits=0;
@@ -86,7 +96,13 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
   for(const file of files)directFiles.push({id:file.id,file_name:file.fileName,storage_path:file.storagePath,size_bytes:file.sizeBytes,mime_type:file.mimeType,sha256:file.sha256,author_name:'Fixture Owner',created_at:'2026-12-24T01:00:00Z'});
   const receipt={boardId,itemId,files};directReceipts.set(args.p_request_id,receipt);directCommits++;throw Error('Lost direct upload receipt');
  }
- if(name==='wm_board_item_update_counts_v1'){batches++;return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length),latestCreatedAt:history[0]?.createdAt??null}))};}
+ if(name==='wm_board_mention_directory_v2'){
+  if(!directoryMode)throw Object.assign(Error('rolling directory'),{code:'PGRST202'});
+  directoryReads++;return {boardId,itemId,canEdit:state.edit,itemMembers:[...members],people:[{id:actorId,label:'Fixture Owner',title:'Admin',avatarPath:null,self:true},{...mentionPerson,title:'Accountant',avatarPath:null,self:false}]};
+ }
+ if(name==='wm_board_item_member_set_v1'){if(args.p_member)members.add(args.p_user_id);else members.delete(args.p_user_id);return {boardId,itemId,userId:args.p_user_id,member:args.p_member,itemMembers:[...members]};}
+ if(name==='wm_board_item_update_counts_v1'){batches++;let done=0,total=0;const walk=node=>{if(node?.type==='taskItem'){total++;if(node.attrs.checked)done++;}node?.content?.forEach(walk);};history.forEach(row=>walk(row.richContent?.document));
+  return {boardId,counts:args.p_item_ids.map(itemId=>({itemId,count:String(history.length),latestCreatedAt:history[0]?.createdAt??null,checklist:{done,total}}))};}
  if(name==='wm_board_item_updates_page_v6'){
   if(!managementMode)throw Object.assign(Error('rolling M4 migration'),{code:'PGRST202'});
   managementReads.push(args.p_saved_only);
@@ -177,7 +193,7 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
  throw Error('Unexpected RPC '+name);}};
 ${countSource}
 ${drawerSource}
-window.fixture={state,seedPerformance:(count,paragraphs)=>{managementMode=true;richMode=true;history=Array.from({length:count},(_,index)=>{
+window.fixture={state,rowActions,toast:()=>toastText,directory:()=>{directoryMode=true;},directoryReads:()=>directoryReads,seedPerformance:(count,paragraphs)=>{managementMode=true;richMode=true;history=Array.from({length:count},(_,index)=>{
  const texts=Array.from({length:paragraphs},(_,p)=>"Historical performance fixture "+index+" paragraph "+p+" with formatted persisted details.");
  const body=texts.join("\\n"),richContent={version:1,document:{type:"doc",content:texts.map(text=>({type:"paragraph",content:[{type:"text",text,marks:[{type:"bold"}]}]}))}};
  const at=new Date(Date.now()-index*60000).toISOString();return {boardId,itemId,id:String(count-index),authorId:actorId,body,richContent,attachments:[],createdAt:at,updatedAt:at};
@@ -204,7 +220,7 @@ export {root,fixture,html};
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined});
 try{
- for(const width of [1440,768,390,320])for(const theme of ['light','dark']){
+ for(const width of process.env.BOARD_UPDATES_WIDTH?[Number(process.env.BOARD_UPDATES_WIDTH)]:[1440,768,390,320])for(const theme of ['light','dark']){
   const page=await browser.newPage({viewport:{width,height:800}}),errors=[],objects=new Map();
   objects.set('/storage/v1/object/work-board-files/'+board+'/'+item+'/legacy-proof.txt',Buffer.from('legacy bytes'));
   page.on('pageerror',error=>errors.push(error.message));
@@ -231,7 +247,8 @@ try{
   await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
   const trigger=page.getByRole('button',{name:'Open Original item updates'}),badge=page.locator('[data-board-update-count]');
   await page.waitForFunction(()=>document.querySelector('[data-board-update-count]').textContent==='1');
-  assert.ok(await trigger.evaluate(el=>el.classList.contains('bu-recent')));
+  assert.ok(await trigger.evaluate(el=>el.classList.contains('has-updates')));
+  assert.equal(await trigger.getAttribute('data-aps-board-tip'),'1 update');
   await page.evaluate(()=>{window.fixture.refreshCounts();window.fixture.refreshCounts();});
   assert.equal(await page.evaluate(()=>window.fixture.batchCount()),1);
   const before=await trigger.boundingBox();
@@ -299,15 +316,16 @@ try{
   assert.equal(await page.evaluate(()=>window.fixture.workspaceReads()),zipReadBefore+1,'One metadata read for ZIP');
   assert.ok(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
   console.log('BOARD_FILES_ACTIVITY_M10B_BROWSER_PASS '+JSON.stringify({width,theme,exactZip:true,preview:true,excel:true,oneCommit:true,sharedSnapshot:true}));
-  await dialog.getByRole('button',{name:'Item details'}).click();
+  await dialog.getByRole('button',{name:'Item options',exact:true}).click();
+  await dialog.getByRole('button',{name:'Item details',exact:true}).click();
   await dialog.getByText('Existing notes',{exact:true}).waitFor();
-  await dialog.getByRole('button',{name:/Updates/}).click();
+  await dialog.getByRole('button',{name:'Back to updates',exact:true}).click();
   if(width===1440){await dialog.getByRole('button',{name:'Expand updates'}).click();assert.equal(await page.locator('.bu-expanded').count(),1);await dialog.getByRole('button',{name:'Restore side panel'}).click();}
   const editor=dialog.getByRole('textbox',{name:'Write an update'});
   assert.equal(await editor.inputValue(),'Draft across tabs');await editor.fill('');
   if(width===1440){const edge=dialog.getByRole('separator',{name:'Resize item workspace'});const old=(await dialog.boundingBox()).width;await edge.focus();await edge.press('ArrowLeft');assert.equal((await dialog.boundingBox()).width,old+40);await edge.press('ArrowRight');}
   const post=dialog.getByRole('button',{name:'Update',exact:true});
-  assert.equal(await post.isDisabled(),true);
+  assert.equal(await post.count(),0,'Update button appears with a draft');
   await editor.fill('Signed draft');await post.click();
   await dialog.locator('.bu-card .bu-body').filter({hasText:'Signed draft'}).waitFor();
   assert.equal(await badge.innerText(),'2');
@@ -341,7 +359,6 @@ try{
   await page.evaluate(()=>window.fixture.leave());await dialog.waitFor({state:'hidden'});
   await page.evaluate(()=>window.fixture.paged());
   await page.waitForFunction(()=>document.querySelector('[data-board-update-count]').textContent==='102');
-  assert.equal(await trigger.evaluate(el=>el.classList.contains('bu-recent')),false);
   await trigger.click();await dialog.locator('.bu-card').first().waitFor();
   assert.equal(await dialog.locator('.bu-card').count(),50);
   await editor.fill('Keep this draft while paging');
@@ -360,12 +377,11 @@ try{
   assert.equal(await badge.innerText(),'102');
   await editor.press('Escape');await dialog.waitFor({state:'hidden'});
   await page.evaluate(()=>window.fixture.rich());
-  await trigger.click();await dialog.getByRole('button',{name:'Format update'}).waitFor();
+  await trigger.click();await editor.waitFor();
   const loads=[];page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/board-update-rich-host.js'))loads.push(request.url());});
-  await editor.fill('Rich draft');
   await editor.click();
-  const richEditor=dialog.getByRole('textbox',{name:'Write a formatted update'});
-  await richEditor.waitFor();assert.equal(await richEditor.innerText(),'Rich draft');
+  const richEditor=dialog.locator('.bu-composer .tiptap');
+  await richEditor.waitFor();await richEditor.pressSequentially('Rich draft');assert.equal(await richEditor.innerText(),'Rich draft');
   await richEditor.press('Control+a');await dialog.getByRole('button',{name:'Bold',exact:true}).click();
   await richEditor.press('End');await richEditor.press('Enter');
   await dialog.getByRole('button',{name:'Checklist',exact:true}).click();await richEditor.pressSequentially('Check task');
@@ -376,7 +392,7 @@ try{
   await richCard.getByRole('checkbox',{name:'Incomplete task'}).click();
   await richCard.getByRole('checkbox',{name:'Completed task'}).waitFor();
   assert.deepEqual(await page.evaluate(()=>window.fixture.richStats()),{richWrites:1,toggles:1});
-  await dialog.getByRole('button',{name:'Format update'}).click();await richEditor.waitFor();
+  await editor.click();await richEditor.waitFor();
   await richEditor.fill('Preserve rich draft after failure');
   await page.evaluate(()=>window.fixture.failWrite(true));
   await post.click();await dialog.getByText(/Update not confirmed/).waitFor();
@@ -399,16 +415,17 @@ try{
   await dialog.getByRole('button',{name:'Close item updates'}).click();
   await page.evaluate(()=>window.fixture.social());
   await trigger.click();const socialCard=dialog.locator('.bu-card').first();
-  await socialCard.getByLabel('Show replies').waitFor();
+  await socialCard.getByRole('button',{name:/^Write a reply/}).waitFor();
   await socialCard.locator('.bu-card-header').scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>window.fixture.socialStats().seenBatches.length>0);
   assert.equal((await page.evaluate(()=>window.fixture.socialStats())).threadReads,0);
-  await socialCard.getByLabel('Show replies').click();await socialCard.getByText('No replies yet.').waitFor();
-  const replyEditor=socialCard.getByRole('textbox',{name:'Write a reply'});
-  await replyEditor.fill('Retain reply draft');
-  await socialCard.getByRole('button',{name:'Reply',exact:true}).click();
+  await socialCard.getByRole('button',{name:/^Write a reply/}).click();
+  const replyEditor=socialCard.locator('.bu-reply-composer .tiptap');
+  await replyEditor.waitFor();await replyEditor.pressSequentially('Retain reply draft');
+  const replyForm=socialCard.getByRole('form',{name:'Write a reply'});
+  await replyForm.getByRole('button',{name:'Reply',exact:true}).click();
   await socialCard.getByText(/Reply not confirmed/).waitFor();
-  assert.equal(await replyEditor.inputValue(),'Retain reply draft');
+  assert.equal(await replyEditor.innerText(),'Retain reply draft');
   await socialCard.getByRole('button',{name:'Retry same reply'}).click();
   await socialCard.getByText('Retain reply draft',{exact:true}).waitFor();
   await socialCard.getByLabel('Choose reaction').click();
@@ -423,9 +440,8 @@ try{
   await dialog.getByRole('button',{name:'Close item updates'}).click();
   await page.evaluate(()=>window.fixture.richReplies());
   await trigger.click();const richReplyCard=dialog.locator('.bu-card').first();
-  await richReplyCard.getByLabel('Show replies').click();
-  await richReplyCard.getByRole('button',{name:'Format reply'}).click();
-  const richReplyInput=richReplyCard.getByRole('textbox',{name:'Write a formatted reply'});
+  await richReplyCard.getByRole('button',{name:/^Write a reply/}).click();
+  const richReplyInput=richReplyCard.locator('.bu-reply-composer .tiptap');
   await richReplyInput.waitFor();await richReplyCard.getByRole('button',{name:'Bold',exact:true}).click();await richReplyInput.pressSequentially('Rich reply proof');
   await richReplyCard.getByRole('button',{name:'Emoji',exact:true}).click();
   await richReplyCard.getByRole('dialog',{name:'Reply emojis',exact:true}).getByRole('button',{name:'grinning face',exact:true}).click();
@@ -440,10 +456,11 @@ try{
   await richReplyCard.getByRole('button',{name:'Shrink inline image'}).click();
   assert.equal(await richReplyCard.locator('.bu-inline-image-editor').evaluate(el=>el.style.width),'65%');
   await richReplyCard.getByRole('button',{name:'Move image earlier'}).click();
-  await richReplyCard.getByRole('button',{name:'Reply',exact:true}).click();
+  await richReplyCard.getByRole('form',{name:'Write a reply'}).getByRole('button',{name:'Reply',exact:true}).click();
   await richReplyCard.getByText(/Reply not confirmed/).waitFor();
   await richReplyCard.getByRole('button',{name:'Retry same reply'}).click();
-  await richReplyCard.getByText('Reply posted.',{exact:true}).waitFor();
+  await page.waitForFunction(()=>window.fixture.toast()==='Reply was posted successfully');
+  await richReplyCard.locator('.bu-reply-list .bu-rich-content strong').first().waitFor();
   assert.ok((await richReplyCard.locator('.bu-rich-content strong').allTextContents()).join('').includes('Rich reply proof'));
   await richReplyCard.getByText(/😀/).first().waitFor();
   await richReplyCard.getByRole('button',{name:'Preview reply-image.png'}).click();
@@ -468,7 +485,7 @@ try{
   await dialog.getByRole('button',{name:'@Fixture Recipient'}).click();
   await dialog.getByLabel('Selected mentions').getByText('@Fixture Recipient').waitFor();
   await post.click();
-  await dialog.locator('.bu-card').first().getByLabel('Mentioned people').getByText('@Fixture Recipient').waitFor();
+  await dialog.locator('.bu-card').first().getByLabel('Mentioned people').getByText('@Fixture Recipient').first().waitFor();
   assert.deepEqual(await page.evaluate(()=>window.fixture.mentionStats()),{mentionCalls:1,mentionPosts:1});
   console.log('BOARD_MENTIONS_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,explicitRecipient:true,oneDirectory:true,onePost:true}));
   await dialog.getByRole('button',{name:'Close item updates'}).click();
@@ -484,16 +501,17 @@ try{
   const editBox=managedCard.getByRole('textbox',{name:'Edit update text'});
   await editBox.fill('Edited in '+width+' '+theme);
   await page.evaluate(()=>window.fixture.loseManagement());
-  await managedCard.getByRole('button',{name:'Save update'}).click();
+  await managedCard.getByRole('button',{name:'Save',exact:true}).click();
   await managedCard.getByText(/Change not confirmed/).waitFor();
   assert.equal(await editBox.inputValue(),'Edited in '+width+' '+theme);
-  await managedCard.getByRole('button',{name:'Save update'}).click();
+  await managedCard.getByRole('button',{name:'Save',exact:true}).click();
   const edited=dialog.locator('.bu-card').filter({has:page.getByText('Edited in '+width+' '+theme,{exact:true})});
-  await edited.getByText('Update saved.').waitFor();
-  await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Pin update',exact:true}).click();
-  await edited.getByText('Update pinned.').waitFor();
-  await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Bookmark update',exact:true}).click();
-  await edited.getByText('Update bookmarked.').waitFor();
+  const toasted=text=>page.waitForFunction(expected=>window.fixture.toast()===expected,text);
+  await toasted('Update was saved successfully');
+  await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Pin to top',exact:true}).click();
+  await toasted('Update pinned to top successfully');
+  await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Bookmark to update feed',exact:true}).click();
+  await toasted('Update added to inbox bookmarks');
   // The signed Board loads essential-monday.css after the base skin. Include
   // it here: without these absolute menu rules, this fixture missed clipping.
   const realMenuStyles=await page.addStyleTag({content:await readFile('frontend/board/presentation/essential-monday.css','utf8')});
@@ -504,8 +522,8 @@ try{
   await viewMenu.waitFor({state:'visible'});
   // Hit-testing, not just bounding boxes or z-index, proves pointer reachability.
   const layer=await viewMenu.evaluate(menu=>{
-    const nav=menu.closest('.bu-tabs'),strip=document.querySelector('.bu-schedule-strip');
-    const items=[...menu.querySelectorAll('[role=menuitemradio]')];
+    const nav=menu.closest('.bu-tabs'),strip=document.querySelector('.bu-scroll');
+    const items=[...menu.querySelectorAll('[role^=menuitem]')];
     const points=items.map(item=>{
       const r=item.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
       return {hit:item.contains(document.elementFromPoint(x,y)),inViewport:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight};
@@ -518,7 +536,7 @@ try{
   assert.equal(layer.overflow,'visible');
   assert.equal(layer.extendsRail,true);
   assert.equal(layer.overlapsStrip,true);
-  assert.equal(layer.points.length,2);
+  assert.equal(layer.points.length,3);
   assert.ok(layer.points.every(point=>point.hit&&point.inViewport),JSON.stringify(layer));
   await dialog.getByRole('menuitemradio',{name:'Bookmarked updates',exact:true}).click();
   assert.equal(await dialog.locator('.bu-tabs').evaluate(nav=>getComputedStyle(nav).overflowX),'auto');
@@ -527,14 +545,16 @@ try{
   await edited.getByLabel('Update actions',{exact:true}).waitFor();
   assert.equal(await dialog.locator('.bu-card').count(),1);
   await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Delete update',exact:true}).click();
-  await edited.getByRole('button',{name:'Cancel',exact:true}).click();
+  const confirmDelete=page.getByRole('alertdialog',{name:'Delete this update?'});
+  await confirmDelete.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(await edited.count(),1);
   await edited.getByLabel('Update actions',{exact:true}).click();await edited.getByRole('button',{name:'Delete update',exact:true}).click();
   const readsBeforeDelete=await page.evaluate(()=>window.fixture.managementReads());
   const remainingCount=await page.evaluate(()=>window.fixture.prepareRecentAfterDelete());
-  await edited.getByRole('button',{name:'Delete permanently',exact:true}).click();
+  await confirmDelete.getByRole('button',{name:'Delete',exact:true}).click();
+  await toasted('Update was deleted successfully');
   await dialog.getByText('No bookmarked updates').waitFor();
-  await page.waitForFunction(count=>document.querySelector('.board-item-open.bu-recent .bu-row-count')?.textContent===count,remainingCount);
+  await page.waitForFunction(count=>document.querySelector('.board-item-open.has-updates .bu-row-count')?.textContent===count,remainingCount);
   assert.deepEqual(await page.evaluate(()=>window.fixture.managementReads()),[...readsBeforeDelete,false]);
   assert.equal(await dialog.locator('.bu-card').count(),0);
   assert.equal(await dialog.getByRole('button',{name:'Load earlier updates',exact:true}).count(),0);
@@ -542,28 +562,29 @@ try{
   assert.ok(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
   await dialog.getByRole('button',{name:'Updates view options',exact:true}).click();
   await dialog.getByRole('menuitemradio',{name:'All updates',exact:true}).click();
-  await editor.fill('Scheduled test '+width+' '+theme);
+  await editor.click();await richEditor.waitFor();await richEditor.fill('Scheduled test '+width+' '+theme);
   await dialog.getByRole('button',{name:'Schedule update',exact:true}).click();
   const createSchedule=dialog.getByRole('group',{name:'Schedule update',exact:true});
   await createSchedule.getByRole('button',{name:'Schedule update',exact:true}).click();
   await dialog.getByText(/Schedule not confirmed/).waitFor();
   await dialog.getByRole('button',{name:'Retry same schedule',exact:true}).click();
-  await dialog.getByText('Update scheduled.',{exact:true}).first().waitFor();
+  await toasted('Update scheduled');
   assert.equal((await page.evaluate(()=>window.fixture.scheduleStats())).scheduleCommits,1);
-  await dialog.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+  const openScheduled=async()=>{await dialog.getByRole('button',{name:'Updates view options',exact:true}).click();await dialog.getByRole('menuitem',{name:'Scheduled and reminders',exact:true}).click();};
+  await openScheduled();
   const scheduled=dialog.locator('.bu-schedule-list li').filter({hasText:'Scheduled test '+width+' '+theme});await scheduled.waitFor();
   await scheduled.getByRole('button',{name:'Edit schedule'}).click();
-  await scheduled.getByLabel('Scheduled update').fill('Revised schedule proof');
+  await scheduled.locator('.tiptap').fill('Revised schedule proof');
   await scheduled.getByRole('button',{name:'Save schedule'}).click();
   const revised=dialog.locator('.bu-schedule-list li').filter({hasText:'Revised schedule proof'});
   await revised.getByRole('button',{name:'Cancel schedule'}).click();
   await revised.getByText('cancelled',{exact:true}).waitFor();
-  await dialog.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+  await dialog.getByRole('button',{name:'Back to updates',exact:true}).click();
   const reminderCard=dialog.locator('.bu-card').first();
   await reminderCard.getByRole('button',{name:'Remind me',exact:true}).click();
-  await reminderCard.getByRole('group',{name:'Set update reminder'}).getByRole('button',{name:'Set reminder',exact:true}).click();
-  await reminderCard.getByText('Reminder scheduled.',{exact:true}).waitFor();
-  await dialog.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+  await reminderCard.getByRole('menuitem',{name:'In 1 hour',exact:true}).click();
+  await page.waitForFunction(()=>window.fixture.toast().startsWith('Reminder set for'));
+  await openScheduled();
   await dialog.locator('.bu-schedule-list li').filter({hasText:'Update reminder'}).getByText('pending',{exact:true}).waitFor();
   assert.equal((await page.evaluate(()=>window.fixture.scheduleStats())).scheduleCommits,4);
   await dialog.getByRole('button',{name:'Close item updates'}).click();
@@ -594,8 +615,8 @@ try{
   console.log('BOARD_FEED_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,subscription:true,batchRead:true}));
   console.log('BOARD_SCHEDULE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,oneCommitOnReplay:true,edit:true,cancel:true,feed:true}));
   await trigger.click();
-  await dialog.getByRole('button',{name:'Format update'}).click();
-  const scheduleEditor=dialog.getByRole('textbox',{name:'Write a formatted update'});await scheduleEditor.waitFor();
+  await editor.click();
+  const scheduleEditor=richEditor;await scheduleEditor.waitFor();
   await scheduleEditor.fill('Scheduled rich media fixture');
   const scheduleBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=','base64');
   await dialog.getByLabel('Choose inline images').setInputFiles({name:'schedule-fixture.png',mimeType:'image/png',buffer:scheduleBytes});
@@ -606,10 +627,10 @@ try{
   await mediaForm.getByRole('button',{name:'Schedule update',exact:true}).click();
   await dialog.getByText(/Schedule not confirmed/).waitFor();
   await mediaForm.getByRole('button',{name:'Retry same schedule'}).click();
-  await dialog.getByText('Update scheduled.',{exact:true}).first().waitFor();
+  await toasted('Update scheduled');
   assert.equal((await page.evaluate(()=>window.fixture.scheduleStats())).scheduleCommits,5);
   assert.equal([...objects.keys()].filter(path=>path.includes('/schedule-')).length,1);
-  await dialog.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+  await openScheduled();
   const mediaRow=dialog.locator('.bu-schedule-list > ul > li').filter({hasText:'Scheduled rich media fixture'});
   await mediaRow.locator('.bu-inline-image').scrollIntoViewIfNeeded();
   await mediaRow.locator('img[alt="schedule-fixture.png"]').waitFor();
@@ -617,7 +638,7 @@ try{
   const scheduledDownload=page.waitForEvent('download');await mediaRow.getByRole('button',{name:'Download schedule-fixture.png'}).click();
   assert.deepEqual(await readFile(await (await scheduledDownload).path()),scheduleBytes);
   await mediaRow.getByRole('button',{name:'Edit schedule'}).click();
-  await mediaRow.getByRole('textbox',{name:'Write a formatted update'}).waitFor();
+  await mediaRow.locator('[contenteditable=true]').waitFor();
   await mediaRow.getByRole('button',{name:'Enlarge inline image'}).click();
   await mediaRow.getByRole('button',{name:'Save schedule'}).click();
   await mediaRow.getByRole('button',{name:'Edit schedule'}).waitFor();
@@ -629,8 +650,9 @@ try{
   await dialog.getByRole('button',{name:'Close item updates'}).click();
   await page.evaluate(()=>{window.fixture.enableM9();window.addEventListener('apsyntra:boards:feed-badge',event=>window.m9Badge=event.detail);});
   await trigger.click();
-  await dialog.getByRole('button',{name:'Unfollow item',exact:true}).click();
-  await dialog.getByRole('button',{name:'Follow item',exact:true}).waitFor();
+  await dialog.getByLabel('Update actions',{exact:true}).first().click();
+  await dialog.getByRole('button',{name:'Notify me only when mentioned',exact:true}).click();
+  await toasted('You will be notified only when mentioned');
   assert.equal(await page.evaluate(()=>window.m9Badge.unreadCount),'0');
   await dialog.getByRole('button',{name:'Close item updates'}).click();
   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('apsyntra:boards:feed')));
@@ -641,6 +663,39 @@ try{
   assert.equal(await page.evaluate(()=>window.m9Badge.unreadCount),'1');
   await m9Feed.getByRole('button',{name:'Close Update Feed'}).click();
   console.log('BOARD_ITEM_SUBSCRIPTION_INTEGRATED_PASS '+JSON.stringify({width,theme,drawer:true,feed:true,oneWriteEach:true,badge:true}));
+  // CP-BOARD-UPDATES-11: people with access to the board, mentioned inline.
+  await page.evaluate(()=>window.fixture.directory());
+  await trigger.click();await dialog.getByRole('button',{name:/^Item members, 1$/}).waitFor();
+  await editor.click();await richEditor.waitFor();await richEditor.pressSequentially('Please check @fix');
+  const people=page.getByRole('listbox',{name:'Mention people'});
+  await people.getByRole('option',{name:/Fixture Recipient.*Accountant/}).waitFor();
+  assert.equal(await people.getByRole('option').count(),1,'The author is not offered');
+  if(process.env.BOARD_PARITY_SCREENSHOT_DIR)await page.screenshot({path:process.env.BOARD_PARITY_SCREENSHOT_DIR+'/m11-mention-'+width+'-'+theme+'.png'});
+  const listBox=await people.boundingBox();assert.ok(listBox.x>=0&&listBox.x+listBox.width<=width+1);
+  await richEditor.press('Enter');await people.waitFor({state:'hidden'});
+  assert.equal((await richEditor.innerText()).trim(),'Please check @Fixture Recipient');
+  await richEditor.press('Enter');await dialog.getByRole('button',{name:'Checklist',exact:true}).click();await richEditor.pressSequentially('First task');
+  const postsBefore=(await page.evaluate(()=>window.fixture.mentionStats())).mentionPosts;
+  await post.click();
+  const inline=dialog.locator('.bu-card').first();
+  await inline.locator('.bu-mention').getByText('@Fixture Recipient',{exact:true}).waitFor();
+  assert.equal((await page.evaluate(()=>window.fixture.mentionStats())).mentionPosts,postsBefore+1);
+  await editor.waitFor();
+  await editor.click();await richEditor.waitFor();await richEditor.pressSequentially('@every');
+  await people.getByRole('option',{name:'Everyone on this board'}).waitFor();
+  await richEditor.press('Escape');await people.waitFor({state:'hidden'});assert.equal(await dialog.count(),1,'Escape closes only the list');
+  await richEditor.fill('');await dialog.locator('.bu-header h2').click();await editor.waitFor();
+  await dialog.getByRole('button',{name:/^Item members/}).click();
+  const memberDialog=page.getByRole('dialog',{name:'Item members'});
+  await memberDialog.getByRole('searchbox',{name:'Search people'}).fill('recipient');
+  await memberDialog.getByRole('button',{name:'Add Fixture Recipient',exact:true}).click();
+  await memberDialog.getByRole('button',{name:'Close',exact:true}).click();
+  await dialog.getByRole('button',{name:/^Item members, 2$/}).waitFor();
+  if(process.env.BOARD_PARITY_SCREENSHOT_DIR)await page.screenshot({path:process.env.BOARD_PARITY_SCREENSHOT_DIR+'/m11-panel-'+width+'-'+theme+'.png'});
+  await dialog.getByRole('button',{name:'Item options',exact:true}).click();
+  await dialog.getByRole('button',{name:'Archive',exact:true}).click();await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>window.fixture.rowActions),[['archive',item]]);
+  console.log('BOARD_INLINE_MENTION_PASS '+JSON.stringify({width,theme,accessOnly:true,keyboard:true,members:true}));
   console.log('BOARD_MANAGEMENT_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,editReplay:true,pin:true,bookmark:true,delete:true}));
   assert.deepEqual(errors,[]);
   console.log('BOARD_FILE_INTEGRATED_BROWSER_PASS '+JSON.stringify({width,theme,attachmentOnly:true,oneCommitOnReplay:true,byteExact:true}));

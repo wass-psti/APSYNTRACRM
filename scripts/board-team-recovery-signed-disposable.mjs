@@ -29,6 +29,21 @@ const fileId='22222222-2222-4222-8222-222222222222';
 const idColumn='55555555-5555-4555-8555-555555555555',subitemId='66666666-6666-4666-8666-666666666666',nativeBoard='77777777-7777-4777-8777-777777777777';
 const path=boardId+'/'+itemId+'/proof.txt';
 const file=Buffer.from('Synthetic Boards recovery fixture. Verify the original bytes.\n','utf8');
+// CP-BOARD-UPDATES-11: the composer opens on focus and formats as you write.
+const updateBox=scope=>scope.locator('.bu-composer textarea#board-update-body, .bu-composer .tiptap');
+async function openComposer(scope){
+ await updateBox(scope).first().click();
+ const rich=scope.locator('.bu-composer .tiptap');
+ await scope.page().waitForTimeout(250);
+ if(await scope.locator('.bu-composer.is-open').count()){await rich.waitFor();return rich;}
+ return updateBox(scope).first();
+}
+async function writeUpdate(scope,text){const editor=await openComposer(scope);await editor.fill(text);return editor;}
+const updateDraft=scope=>updateBox(scope).first().evaluate(node=>(node.value??node.innerText).trim());
+async function openReplies(card){const toggle=card.locator('.bu-reply-toggle');await card.locator('.bu-social').waitFor();if(await toggle.count()&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();}
+async function openReply(card){await card.locator('.bu-reply-collapsed').click();const editor=card.locator('.bu-reply-composer .tiptap');await editor.waitFor();return editor;}
+const sendReply=card=>card.getByRole('form',{name:'Write a reply'}).getByRole('button',{name:'Reply',exact:true}).click();
+async function openScheduledList(drawer){await drawer.getByRole('button',{name:'Updates view options',exact:true}).click();await drawer.getByRole('menuitem',{name:'Scheduled and reminders',exact:true}).click();}
 const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
 const signs={owner:null,viewer:null};
 const uuid=x=>{assert.match(x,/^[a-f0-9]{8}-[a-f0-9-]{27}$/i);return "'"+x+"'::uuid";};
@@ -406,7 +421,7 @@ try{
    assert.equal(await emptyBadge.isHidden(),true);
    assert.equal(await emptyBadge.getAttribute('aria-label'),'0 updates');
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   const row=page.locator('.board-item-open[data-id="'+itemId+'"]');
    // Playwright scrolls an offscreen mobile row into view before clicking.
    // Compare the actual cell slot relative to its row, not viewport scroll position.
    await row.scrollIntoViewIfNeeded();
@@ -453,10 +468,10 @@ try{
    assert.equal(await drawer.getByRole('button',{name:'Load earlier updates',exact:true}).count(),0);
    const bodies=await drawer.locator('.bu-body').allTextContents();
    assert.equal(new Set(bodies).size,expectedUpdates);
-   assert.equal(await drawer.getByRole('textbox',{name:'Write an update'}).count(),role==='owner'?1:0);
+   assert.equal(await updateBox(drawer).count(),role==='owner'?1:0);
    if(role==='owner'){
     const body='Signed update '+width+' '+theme;
-    await drawer.getByRole('textbox',{name:'Write an update'}).fill(body);
+    await writeUpdate(drawer,body);
     await drawer.getByRole('button',{name:'Update',exact:true}).click();
     await drawer.locator('.bu-card .bu-body').filter({hasText:body}).waitFor();
     expectedUpdates++;
@@ -561,7 +576,7 @@ try{
   try{
    const {page,updateRequests}=signed;
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   const row=page.locator('.board-item-open[data-id="'+itemId+'"]');
    await page.waitForFunction(({id,total})=>document.querySelector('[data-board-update-count="'+id+'"]').textContent===total,{id:itemId,total:String(expectedUpdates)});
    assert.equal(updateRequests.reads,0);
    let posts=0,toggles=0,richLoads=0;
@@ -572,9 +587,7 @@ try{
    assert.equal(richLoads,0,'Tiptap loaded before formatting requested');
    if(role==='owner'){
     latestBody='Rich signed '+width+' '+theme;
-    await drawer.getByRole('textbox',{name:'Write an update'}).fill(latestBody);
-    await drawer.getByRole('button',{name:'Format update'}).click();
-    const editor=drawer.getByRole('textbox',{name:'Write a formatted update'});
+    const editor=await writeUpdate(drawer,latestBody);
     await editor.waitFor();
     assert.equal(await editor.innerText(),latestBody);
     await editor.press('Control+a');
@@ -589,7 +602,6 @@ try{
     assert.equal(posts,1);assert.equal(richLoads,1);
     await card.getByRole('checkbox',{name:'Incomplete task'}).click();
     await card.getByRole('checkbox',{name:'Completed task'}).waitFor();
-    await drawer.getByText('Checklist updated.',{exact:true}).waitFor();
     assert.equal(toggles,1);
     const persisted=await loadBoardUpdateRichHistory(owner,boardId,itemId);
     assert.equal(persisted.totalCount,String(expectedUpdates));
@@ -601,7 +613,7 @@ try{
     const card=drawer.locator('.bu-card').first();
     await card.locator('.bu-rich-content strong').getByText(latestBody,{exact:true}).waitFor();
     assert.equal(await card.getByRole('checkbox',{name:'Completed task'}).isDisabled(),true);
-    assert.equal(await drawer.getByRole('button',{name:'Format update'}).count(),0);assert.equal(richLoads,0);
+    assert.equal(await updateBox(drawer).count(),0);assert.equal(richLoads,0);
     assert.equal(posts,0);assert.equal(toggles,0);
    }
    console.log('BOARD_RICH_SIGNED_PASS '+JSON.stringify({role,width,theme,posts,toggles,richLoads,count:expectedUpdates}));
@@ -671,16 +683,14 @@ try{
    assert.equal(updateRequests.reads,0);
    let writes=0,attemptIds=[];
    page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_board_item_update_post_files_v1')){writes++;attemptIds.push(req.postDataJSON().p_request_id);}});
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');await drawer.locator('.bu-card').first().waitFor();
    if(role==='owner'){
     latestFileName='Signed '+width+' '+theme+'.txt';
     await drawer.getByLabel('Choose update attachments').setInputFiles({name:latestFileName,mimeType:'text/plain',buffer:attachBytes});
     await drawer.getByRole('button',{name:'Remove '+latestFileName}).waitFor();
     if(theme==='light'){
-     await drawer.getByRole('textbox',{name:'Write an update'}).fill('Signed attachment with rich note');
-     await drawer.getByRole('button',{name:'Format update'}).click();
-     const edit=drawer.getByRole('textbox',{name:'Write a formatted update'});await edit.waitFor();await edit.press('Control+a');
+     const edit=await writeUpdate(drawer,'Signed attachment with rich note');await edit.press('Control+a');
      await drawer.getByRole('button',{name:'Bold',exact:true}).click();
     }
     await drawer.getByRole('button',{name:'Update',exact:true}).click();
@@ -768,22 +778,19 @@ try{
   try{
    const {page,updateRequests}=signed;
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   const row=page.locator('.board-item-open[data-id="'+itemId+'"]');
    await page.waitForFunction(({id,total})=>document.querySelector('[data-board-update-count="'+id+'"]').textContent===total,{id:itemId,total:String(expectedUpdates)});
    assert.equal(updateRequests.reads,0);
    let threads=0,replies=0,reactions=0,seenBatches=0;
    page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_thread_page_v1'))threads++;if(path.endsWith('/wm_board_update_reply_post_v1'))replies++;if(path.endsWith('/wm_board_update_reaction_set_v1'))reactions++;if(path.endsWith('/wm_board_update_seen_batch_v1'))seenBatches++;});
    await row.click();
    const drawer=page.locator('.board-updates-drawer'),card=drawer.locator('.bu-card').first();
-   await card.getByLabel('Show replies').waitFor();
-   assert.equal(threads,0);
-   await card.getByLabel('Show replies').click();
-   await card.getByLabel('Update replies').waitFor();
-   await page.waitForFunction(()=>!document.querySelector('.bu-thread [role="status"]')||document.querySelector('.bu-thread .bu-reply-list'));
+   await card.locator('.bu-social').waitFor();
+   await openReplies(card);
    if(role==='owner'){
     const body='M3 signed '+width+' '+theme;
-    await card.getByRole('textbox',{name:'Write a reply'}).fill(body);
-    await card.getByRole('button',{name:'Reply',exact:true}).click();
+    await (await openReply(card)).fill(body);
+    await sendReply(card);
     await card.getByText(body,{exact:true}).waitFor();
     await card.getByLabel('Choose reaction').click();
     const celebrate=card.getByRole('button',{name:'Celebrate',exact:true});
@@ -794,7 +801,8 @@ try{
     assert.equal((await loadBoardUpdateSocialHistory(owner,boardId,itemId)).updates[0].social.myReaction,desired);
     assert.equal(replies,1);assert.equal(reactions,1);
    }else{
-    assert.equal(await card.getByRole('textbox',{name:'Write a reply'}).count(),0);
+    await card.locator('.bu-reply-bubble').first().waitFor();
+    assert.equal(await card.locator('.bu-reply-collapsed').count(),0);
     assert.equal(await card.getByLabel('Choose reaction').count(),0);
     assert.equal(replies,0);assert.equal(reactions,0);
    }
@@ -875,16 +883,16 @@ try{
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    let directories=0,posts=0;
    page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_mention_directory_v1'))directories++;if(path.endsWith('/wm_board_update_post_mentions_v1'))posts++;});
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer'),composer=drawer.getByRole('form',{name:'New update'});
    await composer.getByRole('button',{name:'Mention',exact:true}).waitFor();assert.equal(directories,0);
-   await composer.getByRole('textbox',{name:'Write an update'}).fill('Mention '+width+' '+theme+' @');
+   const mentionEditor=await openComposer(drawer);await mentionEditor.pressSequentially('Mention '+width+' '+theme+' @');
    await composer.getByRole('group',{name:'Mention people',exact:true}).waitFor({state:'visible'});
    await composer.getByRole('button',{name:'@Fixture Viewer',exact:true}).click();
    await composer.getByRole('group',{name:'Mention people',exact:true}).waitFor({state:'hidden'});
    await composer.getByRole('button',{name:'Update',exact:true}).click();
    const confirmed=drawer.locator('.bu-card').first();
-   await confirmed.locator('.bu-body').getByText('Mention '+width+' '+theme,{exact:true}).waitFor();
+   await confirmed.getByText('Mention '+width+' '+theme,{exact:true}).waitFor();
    await confirmed.getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor();
    expectedUpdates++;assert.equal(posts,1);assert.equal(directories,1);
    assert.equal((await loadBoardMentionHistory(viewer,boardId,itemId)).totalCount,String(expectedUpdates));
@@ -904,7 +912,7 @@ try{
    const drawer=page.locator('.board-updates-drawer');
    await drawer.locator('.bu-mention-focus').getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor({timeout:15000});
    const exact=await loadBoardMentionTarget(viewer,boardId,itemId,newest.updateId,newest.id);
-   await drawer.locator('.bu-mention-focus .bu-body').getByText(exact.body,{exact:true}).waitFor();
+   await drawer.locator('.bu-mention-focus :is(.bu-body,.bu-rich-content)').getByText(exact.body,{exact:true}).waitFor();
    console.log('BOARD_MENTION_NOTIFICATION_TARGET_PASS '+JSON.stringify({width,exactUpdate:true}));
   }finally{await recipientSession.context.close();}
  }
@@ -1044,35 +1052,35 @@ try{
    let writes=0;page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_board_update_manage_v1'))writes++;});
    await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Edit update',exact:true}).click();
    await card.getByRole('textbox',{name:'Edit update text'}).fill(body);
-   await card.getByRole('button',{name:'Save update'}).click();await card.getByText(body,{exact:true}).waitFor();
-   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Pin update',exact:true}).click();await card.getByText('Update pinned.').waitFor();
-   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Bookmark update',exact:true}).click();await card.getByText('Update bookmarked.').waitFor();
-   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Copy update link',exact:true}).click();
-   await card.getByText(/Update link copied|Select and copy the link/).waitFor();
+   await card.getByRole('button',{name:'Save',exact:true}).click();await card.getByText(body,{exact:true}).waitFor();
+   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Pin to top',exact:true}).click();await page.getByText('Update pinned to top successfully').first().waitFor();
+   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Bookmark to update feed',exact:true}).click();await page.getByText('Update added to inbox bookmarks').first().waitFor();
+   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Copy link to update',exact:true}).click();
+   await page.getByText(/Update link copied|Select and copy the link/).first().waitFor();
    assert.equal(writes,3);
    await drawer.getByRole('button',{name:'Close item updates'}).click();
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    await drawer.getByRole('button',{name:'Updates view options',exact:true}).click();
    await drawer.getByRole('menuitemradio',{name:'Bookmarked updates',exact:true}).click();
    const current=drawer.locator('.bu-card').filter({has:page.getByText(body,{exact:true})});
-   await current.getByLabel('Update actions',{exact:true}).click();await current.getByRole('button',{name:'Remove bookmark',exact:true}).click();
+   await current.getByLabel('Update actions',{exact:true}).click();await current.getByRole('button',{name:'Remove bookmark from inbox',exact:true}).click();
    await drawer.getByText('No bookmarked updates').waitFor();
    await drawer.getByRole('button',{name:'Updates view options',exact:true}).click();
    await drawer.getByRole('menuitemradio',{name:'All updates',exact:true}).click();
    const pinCard=drawer.locator('.bu-card').first();await pinCard.getByText(body,{exact:true}).waitFor();
-   await pinCard.getByLabel('Update actions',{exact:true}).click();await pinCard.getByRole('button',{name:'Unpin update',exact:true}).click();
+   await pinCard.getByLabel('Update actions',{exact:true}).click();await pinCard.getByRole('button',{name:'Unpin from top',exact:true}).click();
    // Posting/deleting one new root demonstrates the actual UI and exact count.
-   await drawer.getByRole('textbox',{name:'Write an update'}).fill('Disposable deletion '+body);
+   await writeUpdate(drawer,'Disposable deletion '+body);
    await drawer.getByRole('button',{name:'Update',exact:true}).click();
    const removable=drawer.locator('.bu-card').filter({has:page.getByText('Disposable deletion '+body,{exact:true})});
    await removable.getByLabel('Update actions',{exact:true}).click();await removable.getByRole('button',{name:'Delete update',exact:true}).click();
-   await removable.getByRole('button',{name:'Delete permanently',exact:true}).click();await removable.waitFor({state:'hidden'});
+   await page.getByRole('alertdialog',{name:'Delete this update?'}).getByRole('button',{name:'Delete',exact:true}).click();await removable.waitFor({state:'hidden'});
    assert.equal((await loadManagedUpdateHistory(owner,boardId,itemId)).totalCount,String(expectedUpdates));
    assert.equal((await loadManagedUpdateTarget(owner,boardId,itemId,old.id)).body,body);
    assert.equal(writes,6);assert.ok(await drawer.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    // New tabs are signed, lazy, and do not change the existing write count.
    let workspaceReads=0;page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_get_board_item_workspace'))workspaceReads++;});
-   await drawer.getByRole('textbox',{name:'Write an update'}).fill('Draft retained through workspace tabs');
+   await writeUpdate(drawer,'Draft retained through workspace tabs');
    await drawer.getByRole('button',{name:'Files',exact:true}).click();
    await drawer.getByText('proof.txt',{exact:true}).waitFor();
    assert.equal(workspaceReads,1);
@@ -1082,7 +1090,7 @@ try{
    await drawer.getByText('Workspace fixture activity',{exact:true}).waitFor();
    assert.equal(workspaceReads,2);
    await drawer.getByRole('button',{name:/^Updates(?! view options)/}).click();
-   assert.equal(await drawer.getByRole('textbox',{name:'Write an update'}).inputValue(),'Draft retained through workspace tabs');
+   assert.equal(await updateDraft(drawer),'Draft retained through workspace tabs');
    assert.equal(writes,6);
    console.log('BOARD_WORKSPACE_SIGNED_PASS '+JSON.stringify({width,theme,workspaceReads,exactFileBytes:true,draftPreserved:true}));
    console.log('BOARD_MANAGEMENT_SIGNED_PASS '+JSON.stringify({width,theme,exactDeepLink:true,writes,delete:true}));
@@ -1096,9 +1104,9 @@ try{
    await card.getByLabel('Update actions',{exact:true}).click();
    assert.equal(await card.getByRole('button',{name:'Edit update',exact:true}).count(),0);
    assert.equal(await card.getByRole('button',{name:'Delete update',exact:true}).count(),0);
-   assert.equal(await card.getByRole('button',{name:'Pin update',exact:true}).count(),0);
-   await card.getByRole('button',{name:'Bookmark update',exact:true}).click();await card.getByText('Update bookmarked.').waitFor();
-   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Remove bookmark',exact:true}).click();await card.getByText('Bookmark removed.').waitFor();
+   assert.equal(await card.getByRole('button',{name:'Pin to top',exact:true}).count(),0);
+   await card.getByRole('button',{name:'Bookmark to update feed',exact:true}).click();await page.getByText('Update added to inbox bookmarks').first().waitFor();
+   await card.getByLabel('Update actions',{exact:true}).click();await card.getByRole('button',{name:'Remove bookmark from inbox',exact:true}).click();await page.getByText('Update removed from inbox bookmarks').first().waitFor();
    await drawer.getByRole('button',{name:'Files',exact:true}).click();
    await drawer.getByText('proof.txt',{exact:true}).waitFor();
    await drawer.getByRole('button',{name:'Activity Log',exact:true}).click();
@@ -1183,19 +1191,19 @@ try{
   const signed=await openSignedTeamBoard(m5Browser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
    const body='Scheduled browser '+width+' '+theme;
-   await drawer.getByRole('textbox',{name:'Write an update'}).fill(body);
+   await writeUpdate(drawer,body);
    await drawer.getByRole('button',{name:'Schedule update',exact:true}).click();
    const form=drawer.getByRole('group',{name:'Schedule update',exact:true});
    await form.getByLabel('Manila date and time (PHT)').fill(manilaScheduleInput(future));
    await form.getByRole('button',{name:'Schedule update',exact:true}).click();
-   await drawer.getByText('Update scheduled.',{exact:true}).first().waitFor();
-   await drawer.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+   await page.getByText('Update scheduled',{exact:true}).first().waitFor();
+   await openScheduledList(drawer);
    const row=drawer.locator('.bu-schedule-list li').filter({hasText:body});await row.waitFor();
    await row.getByRole('button',{name:'Edit schedule'}).click();
-   await row.getByLabel('Scheduled update').fill(body+' edited');
+   await row.locator('.tiptap, textarea').first().fill(body+' edited');
    await row.getByLabel('Manila date and time (PHT)').fill(manilaScheduleInput(later));
    await row.getByRole('button',{name:'Save schedule'}).click();
    const edited=drawer.locator('.bu-schedule-list li').filter({hasText:body+' edited'});
@@ -1278,19 +1286,14 @@ try{
   const signed=await openSignedTeamBoard(m6Browser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
    const card=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
-   await card.getByLabel('Show replies').click();
-   await card.getByRole('button',{name:'Format reply'}).waitFor();
-   await card.getByRole('textbox',{name:'Write a reply'}).fill('Rich reply '+width+' '+theme);
-   await card.getByRole('button',{name:'Format reply'}).click();
-   const editor=card.getByRole('textbox',{name:'Write a formatted reply'});
-   await editor.waitFor();await editor.press('End');
+   const editor=await openReply(card);await editor.fill('Rich reply '+width+' '+theme);await editor.press('End');
    await card.getByRole('button',{name:'Bold',exact:true}).click();await editor.pressSequentially(' bold');
    await card.getByLabel('Choose update attachments').setInputFiles({name:'browser-reply.txt',mimeType:'text/plain',buffer:m6Bytes});
-   await card.getByRole('button',{name:'Reply',exact:true}).click();
-   await card.getByText('Reply posted.',{exact:true}).waitFor();
+   await sendReply(card);
+   await page.getByText('Reply was posted successfully').first().waitFor();
    const attachment=card.getByRole('button',{name:'Download browser-reply.txt'}).last();
    const downloadEvent=page.waitForEvent('download');await attachment.click();
    const downloaded=await downloadEvent;assert.equal(digest(await readFile(await downloaded.path())),digest(m6Bytes));
@@ -1302,12 +1305,11 @@ try{
   const signed=await openSignedTeamBoard(m6Browser,{apiUrl,anon,account:signs.viewer,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const card=page.locator('.board-updates-drawer .bu-card').filter({hasText:'Edited schedule proof'}).first();
-   await card.getByLabel('Show replies').click();
+   await openReplies(card);
    await card.getByText('Formatted signed reply',{exact:true}).waitFor();
-   assert.equal(await card.getByRole('button',{name:'Format reply'}).count(),0);
-   assert.equal(await card.getByRole('textbox',{name:'Write a reply'}).count(),0);
+   assert.equal(await card.locator('.bu-reply-collapsed').count(),0);
    const event=page.waitForEvent('download');await card.getByRole('button',{name:'Download reply-proof.txt'}).click();
    assert.equal(digest(await readFile(await (await event).path())),digest(m6Bytes));
    console.log('BOARD_RICH_REPLY_VIEWER_PASS '+JSON.stringify({width,theme,readOnly:true,attachmentBytes:true}));
@@ -1360,11 +1362,10 @@ try{
   const signed=await openSignedTeamBoard(m6bBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
-   await drawer.getByRole('button',{name:'Format update'}).click();
-   const rootEditor=drawer.getByRole('textbox',{name:'Write a formatted update'});
-   await rootEditor.waitFor();await rootEditor.fill('BeforeAfter '+width+' '+theme);
+   const rootEditor=await openComposer(drawer);
+   await rootEditor.fill('BeforeAfter '+width+' '+theme);
    const cursor=await rootEditor.evaluate(el=>{const text=el.querySelector('p').firstChild,range=document.createRange();range.setStart(text,6);range.collapse(true);const rect=range.getBoundingClientRect();return {x:rect.x,y:rect.y+rect.height/2};});
    await page.mouse.click(cursor.x,cursor.y);
    await page.waitForFunction(()=>window.getSelection()?.anchorOffset===6);
@@ -1376,7 +1377,6 @@ try{
    await drawer.locator('.bu-inline-image-editor img').waitFor();
    await drawer.getByRole('button',{name:'Enlarge inline image'}).click();
    await drawer.getByRole('button',{name:'Update',exact:true}).click();
-   await drawer.getByRole('button',{name:'Update',exact:true}).waitFor();
     const rootCard=drawer.locator('.bu-card').filter({hasText:rootName}).first();await rootCard.waitFor();
    await revealSignedMedia(rootCard.locator('.bu-rich-content .bu-inline-image'));
    const rootImage=rootCard.locator('.bu-rich-content img[alt="'+rootName+'"]');await rootImage.waitFor();
@@ -1385,10 +1385,8 @@ try{
    const rootDownload=page.waitForEvent('download');await rootCard.getByRole('button',{name:'Download '+rootName}).click();
    assert.equal(digest(await readFile(await (await rootDownload).path())),digest(m6bBytes));
    const card=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
-   await card.getByLabel('Show replies').click();
-   await card.getByRole('button',{name:'Format reply'}).click();
-   const editor=card.getByRole('textbox',{name:'Write a formatted reply'});
-   await editor.waitFor();await editor.fill('Inline '+width+' '+theme);
+   const editor=await openReply(card);
+   await editor.fill('Inline '+width+' '+theme);
    await editor.press('End');
    const name='inline-'+width+'-'+theme+'.png';
    await card.getByLabel('Choose inline images').setInputFiles({name,mimeType:'image/png',buffer:m6bBytes});
@@ -1396,16 +1394,16 @@ try{
    const replyKey=await card.locator('.bu-inline-image-editor').getAttribute('data-inline-image');
    await card.getByRole('button',{name:'Shrink inline image'}).click();
    await card.getByRole('button',{name:'Move image earlier'}).click();
-   await card.getByRole('button',{name:'Reply',exact:true}).click();
-   await card.getByText('Reply posted.',{exact:true}).waitFor();
+   await sendReply(card);
+   await page.getByText('Reply was posted successfully').first().waitFor();
    const image=card.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await revealSignedMedia(card.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]'));await image.waitFor();await image.evaluate(img=>img.decode());
    assert.equal(await image.locator('..').evaluate(el=>el.style.width),'65%');
    const downloadEvent=page.waitForEvent('download');await card.getByRole('button',{name:'Download '+name}).click();
    assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m6bBytes));
    await drawer.getByRole('button',{name:'Close item updates'}).click();
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const reopened=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
-   await reopened.getByLabel('Show replies').click();
+   await openReplies(reopened);
    const persisted=reopened.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await revealSignedMedia(reopened.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]'));await persisted.waitFor();
    assert.equal(await persisted.locator('..').evaluate(el=>el.style.width),'65%');
    console.log('BOARD_INLINE_MEDIA_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,inline:true,resize:true,reposition:true,byteExact:true,reopen:true}));
@@ -1469,10 +1467,9 @@ try{
   const signed=await openSignedTeamBoard(m7Browser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
-   await drawer.getByRole('button',{name:'Format update'}).click();
-   const editor=drawer.getByRole('textbox',{name:'Write a formatted update'});await editor.waitFor();
+   const editor=await openComposer(drawer);
    const label='Scheduled media '+width+' '+theme;await editor.fill(label);
    const filename='schedule-'+width+'-'+theme+'.png';
    await drawer.getByLabel('Choose inline images').setInputFiles({name:filename,mimeType:'image/png',buffer:m6bBytes});
@@ -1482,8 +1479,8 @@ try{
    const form=drawer.getByRole('group',{name:'Schedule update',exact:true});
    await form.getByLabel('Manila date and time (PHT)').fill(manilaScheduleInput(future));
    await form.getByRole('button',{name:'Schedule update',exact:true}).click();
-   await drawer.getByText('Update scheduled.',{exact:true}).first().waitFor();
-   await drawer.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+   await page.getByText('Update scheduled',{exact:true}).first().waitFor();
+   await openScheduledList(drawer);
    const row=drawer.locator('.bu-schedule-list li').filter({hasText:label}).first();
    await row.waitFor();
    await revealSignedMedia(row.locator('.bu-inline-image'));
@@ -1500,8 +1497,8 @@ try{
    await revealSignedMedia(row.locator('.bu-inline-image'));
    assert.equal(await row.locator('.bu-inline-image').evaluate(el=>el.style.width),'75%');
    await drawer.getByRole('button',{name:'Close item updates'}).click();
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
-   await drawer.getByRole('button',{name:'Scheduled & reminders',exact:true}).click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
+   await openScheduledList(drawer);
    await row.waitFor();
    await revealSignedMedia(row.locator('.bu-inline-image'));
    assert.equal(await row.locator('.bu-inline-image').evaluate(el=>el.style.width),'75%');
@@ -1561,13 +1558,11 @@ try{
    assert.equal(calls.filter(name=>name==='wm_board_update_feed_v2').length,1);
    assert.equal(calls.filter(name=>name.includes('thread_page')).length,0);
    await card.getByRole('button',{name:'Like update',exact:true}).click();
-   await card.getByRole('button',{name:'Remove like',exact:true}).waitFor();
-   await card.getByRole('button',{name:'Show replies'}).click();
-   await card.getByRole('button',{name:'Format reply'}).click();
-   const reply=card.getByRole('textbox',{name:'Write a formatted reply'});await reply.waitFor();await reply.fill('Signed feed reply '+width+' '+theme);
+   await card.getByRole('button',{name:'Remove like reaction',exact:true}).waitFor();
+   const reply=await openReply(card);await reply.fill('Signed feed reply '+width+' '+theme);
    const replyBytes=Buffer.from('Exact file from Feed '+width+' '+theme),name='feed-proof-'+width+'-'+theme+'.txt';
    await card.getByLabel('Choose update attachments').setInputFiles({name,mimeType:'text/plain',buffer:replyBytes});
-   await card.getByRole('button',{name:'Reply',exact:true}).click();
+   await sendReply(card);
    await card.getByText('Reply posted.',{exact:true}).waitFor();
    assert.equal(calls.filter(name=>name==='wm_board_update_reply_rich_v1').length,1);
    assert.equal(calls.filter(name=>name==='wm_board_update_reaction_set_v1').length,1);
@@ -1611,9 +1606,9 @@ try{
    else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications .aps-notify-more summary').click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
    const feed=page.locator('.bu-feed-overlay'),card=feed.locator('.bu-workspace-feed-card').filter({hasText:'Interactive Feed 390 dark'});
    await card.waitFor();assert.equal(await card.getByRole('button',{name:'Like update',exact:true}).count(),0);assert.equal(await card.getByRole('button',{name:'Choose reaction'}).count(),0);
-   await card.getByRole('button',{name:'Show replies'}).click();
+   await openReplies(card);
    await card.getByText('Signed feed reply 390 dark',{exact:true}).waitFor();
-   assert.equal(await card.getByRole('textbox',{name:'Write a reply'}).count(),0);
+   assert.equal(await card.locator('.bu-reply-collapsed').count(),0);
    console.log('BOARD_INTERACTIVE_FEED_VIEWER_PASS '+JSON.stringify({width,readOnly:true,threadVisible:true}));
   }finally{await signed.context.close();}
  }
@@ -1731,10 +1726,11 @@ try{
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
    await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
    assert.ok(await page.locator(trigger).evaluate(el=>el.getBoundingClientRect().width>=36));
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
-   await drawer.getByRole('button',{name:'Unfollow item',exact:true}).click();
-   await drawer.getByText('Item unfollowed.',{exact:true}).waitFor();
+   await drawer.getByLabel('Update actions',{exact:true}).first().click();
+   await drawer.getByRole('button',{name:'Notify me only when mentioned',exact:true}).click();
+   await page.getByText('You will be notified only when mentioned').first().waitFor();
    await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
    await drawer.getByRole('button',{name:'Close item updates'}).click();
    await page.locator(trigger).click();
@@ -1747,19 +1743,22 @@ try{
    await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
    await feed.getByRole('button',{name:'Close Update Feed'}).click();
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
-   await drawer.getByRole('button',{name:'Unfollow item',exact:true}).waitFor();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
+   await drawer.getByLabel('Update actions',{exact:true}).first().click();
+   await drawer.getByRole('button',{name:'Notify me only when mentioned',exact:true}).waitFor();
    assert.ok(await drawer.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    console.log('BOARD_ITEM_SUBSCRIPTIONS_SIGNED_PASS '+JSON.stringify({width,theme,initialBadge:true,twoWrites:true,reopened:true,readBadge:true,mobileEntry:true}));
   }finally{await signed.context.close();}
  }
  const signed=await openSignedTeamBoard(m9Browser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
  try{
-  const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+  const {page}=signed;await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
   const drawer=page.locator('.board-updates-drawer');
-  await drawer.getByRole('button',{name:'Unfollow item',exact:true}).click();await drawer.getByRole('button',{name:'Follow item',exact:true}).waitFor();
-  await drawer.getByRole('button',{name:'Follow item',exact:true}).click();await drawer.getByRole('button',{name:'Unfollow item',exact:true}).waitFor();
-  assert.equal(await drawer.getByRole('textbox',{name:'Write an update'}).count(),0);
+  for(const [label,done] of [['Notify me only when mentioned','You will be notified only when mentioned'],['Notify me about every update','You will be notified about every update']]){
+   await drawer.getByLabel('Update actions',{exact:true}).first().click();
+   await drawer.getByRole('button',{name:label,exact:true}).click();await page.getByText(done).first().waitFor();
+  }
+  assert.equal(await updateBox(drawer).count(),0);
   console.log('BOARD_ITEM_SUBSCRIPTIONS_VIEWER_PASS '+JSON.stringify({readOnly:true,personalFollowing:true}));
  }finally{await signed.context.close();}
 }finally{await m9Browser.close();}
@@ -1833,12 +1832,11 @@ try{
   const signed=await openSignedTeamBoard(m10aBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
    const card=drawer.locator('.bu-card').filter({hasText:'M10A scheduled reply parent'}).first();
-   await card.getByLabel('Show replies').click();
    const label='M10A queued '+width+' '+theme;
-   await card.getByRole('textbox',{name:'Write a reply'}).fill(label);
+   await (await openReply(card)).fill(label);
    const filename='reply-'+width+'-'+theme+'.txt';
    await card.getByLabel('Choose update attachments').setInputFiles({name:filename,mimeType:'text/plain',buffer:m7Text});
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
@@ -1846,21 +1844,17 @@ try{
    await card.getByRole('group',{name:'Schedule reply'}).getByRole('button',{name:'Schedule reply',exact:true}).click();
    await card.getByText('Reply scheduled.',{exact:true}).waitFor();
    assert.equal(calls.filter(x=>x==='wm_board_update_reply_schedule_v1').length,1);
-   await drawer.getByRole('button',{name:'Scheduled & reminders'}).click();
+   await openScheduledList(drawer);
    const row=drawer.locator('.bu-schedule-list > ul > li').filter({hasText:label}).first();
    await row.waitFor();assert.match(await row.innerText(),/Scheduled reply/);
    const downloadEvent=page.waitForEvent('download');await row.getByRole('button',{name:'Download '+filename}).click();
    assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m7Text));
    await row.getByRole('button',{name:'Edit schedule'}).click();
-   // This reply was scheduled from the plain composer, so the persisted
-   // schedule initially uses a textarea. Explicitly exercise conversion to
-   // the rich reply editor before editing; retain its uploaded attachment.
+   // Replies are formatted as they are written, so the saved schedule opens in
+   // the rich reply editor; retain its uploaded attachment.
    const form=row.getByRole('form',{name:'Edit scheduled action'});
    try {
     await form.waitFor({timeout:5000});
-    await form.locator('textarea').waitFor({timeout:5000});
-    assert.equal(await form.locator('textarea').inputValue(),label);
-    await form.getByRole('button',{name:'Format scheduled reply',exact:true}).click();
     const richReply=form.getByRole('textbox',{name:'Write a formatted reply',exact:true});
     await richReply.waitFor({timeout:5000});
     assert.equal((await richReply.innerText()).trim(),label);
@@ -1888,8 +1882,7 @@ try{
   const {page}=signed;
   await page.locator('.apsm-app-header [data-aps-board-update-feed]').click();
   const feed=page.locator('.bu-feed-overlay'),card=feed.locator('[data-feed-update="'+m10aParent.id+'"]');
-  await card.getByRole('button',{name:'Show replies'}).click();
-  await card.getByRole('textbox',{name:'Write a reply'}).fill('M10A Feed scheduled reply');
+  await (await openReply(card)).fill('M10A Feed scheduled reply');
   const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
   await card.getByRole('button',{name:'Schedule reply',exact:true}).click();
   await card.getByRole('group',{name:'Schedule reply'}).getByRole('button',{name:'Schedule reply',exact:true}).click();
@@ -1941,7 +1934,7 @@ try{
   const signed=await openSignedTeamBoard(m10bBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();
    const search=drawer.getByRole('searchbox',{name:'Search files'});
    await drawer.getByRole('button',{name:/^(Attach files|Add file)$/}).waitFor();
@@ -1975,7 +1968,7 @@ try{
   }finally{await signed.context.close();}
  }
  const signed=await openSignedTeamBoard(m10bBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
- try{const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+ try{const {page}=signed;await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
   await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(m10bFile.fileName);
   await drawer.getByRole('button',{name:'Download '+m10bFile.fileName,exact:true}).waitFor();
   assert.equal(await drawer.getByRole('button',{name:/^(Attach files|Add file)$/}).count(),0);
@@ -2056,7 +2049,7 @@ try{
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
-   await page.locator('[data-action="board-item-detail"][data-id="'+historyItem+'"]').click();
+   await page.locator('.board-item-open[data-id="'+historyItem+'"]').click();
    const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Activity Log',exact:true}).click();
    const event=drawer.getByLabel('Event',{exact:true});await event.waitFor();
    await event.selectOption('item.cell_updated');await drawer.getByRole('searchbox',{name:'Search activity'}).fill('Precision test');
@@ -2112,7 +2105,7 @@ try{
   const signed=await openSignedTeamBoard(fileCommentBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
    await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});const button=modal.getByRole('button',{name:'Comment',exact:true});await button.waitFor();
    await button.click();const newBody='M10C signed '+width+' '+theme;await modal.getByRole('textbox',{name:'Write image annotation'}).fill(newBody);const mutationResponse=page.waitForResponse(response=>response.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v1')&&response.request().method()==='POST');
    await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await mutationResponse).ok(),'Signed file comment mutation must succeed');
@@ -2126,7 +2119,7 @@ try{
   }finally{await signed.context.close();}
  }
  const signed=await openSignedTeamBoard(fileCommentBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
- try{const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});await modal.getByText('M10C signed 390 dark',{exact:true}).waitFor();assert.equal(await modal.getByRole('textbox',{name:'Write a file comment'}).count(),0);assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_COMMENTS_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
+ try{const {page}=signed;await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});await modal.getByText('M10C signed 390 dark',{exact:true}).waitFor();assert.equal(await modal.getByRole('textbox',{name:'Write a file comment'}).count(),0);assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_COMMENTS_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
 }finally{await fileCommentBrowser.close();}
 
 // M10C.2: one canonical update/reply visible in both the file thread and the
@@ -2184,7 +2177,7 @@ try{
   const signed=await openSignedTeamBoard(richFileBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
    await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});
    await modal.getByRole('button',{name:'Comment',exact:true}).click();await modal.getByRole('button',{name:'Format file comment'}).click();
    const editor=modal.getByRole('textbox',{name:'Write a formatted update'});await editor.waitFor();const title='M10C2 browser '+width+' '+theme;await editor.pressSequentially(title);await editor.press('Control+a');await modal.getByRole('button',{name:'Bold',exact:true}).click();
@@ -2240,7 +2233,7 @@ try{
  for(const width of [1440,390])for(const theme of ['light','dark']){
   const signed=await openSignedTeamBoard(videoBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
    await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(videoFile.fileName);
    await drawer.getByRole('button',{name:'Preview '+videoFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'}),seek=modal.getByRole('slider',{name:'Seek video'});
    await modal.getByRole('button',{name:'Comment',exact:true}).waitFor();
@@ -2298,7 +2291,7 @@ try{
  for(const width of [1440,390])for(const theme of ['light','dark']){
   const signed=await openSignedTeamBoard(pdfBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
    await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(pdfFile.fileName);
    await drawer.getByRole('button',{name:'Preview '+pdfFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});
    await modal.locator('canvas[data-rendered-page="1"]').waitFor({timeout:35000});
@@ -2360,13 +2353,11 @@ try{
   const signed=await openSignedTeamBoard(m10eBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer'),body='M10E highlight '+width+' '+theme;
-   await drawer.getByRole('textbox',{name:'Write an update'}).fill(body);
-   await drawer.getByRole('button',{name:'Format update'}).click();
-   const editor=drawer.getByRole('textbox',{name:'Write a formatted update'});
-   await editor.waitFor();await editor.press('Control+a');
-   await drawer.getByRole('combobox',{name:'Text highlight'}).selectOption('#ffcb00');
+   const editor=await writeUpdate(drawer,body);await editor.press('Control+a');
+   await drawer.getByRole('button',{name:'Text color',exact:true}).click();await drawer.getByRole('tab',{name:'Highlight',exact:true}).click();
+   await drawer.getByRole('button',{name:'Highlight #ffcb00',exact:true}).click();
    await editor.locator('[data-bu-highlight="#ffcb00"]').waitFor();
    let posts=0;page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_board_item_rich_update_post_v1'))posts++;});
    await drawer.getByRole('button',{name:'Update',exact:true}).click();
