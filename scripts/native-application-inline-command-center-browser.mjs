@@ -1,4 +1,4 @@
-/** Exercise the real application tab and inline controller with deterministic signed-contract fixtures. */
+/** Exercise the Teams-hosted application editor and the retained Tool Traceability domain tab with deterministic signed-contract fixtures. */
 import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -35,7 +35,8 @@ try{
  const root=document.querySelector('#app'),TOOL_TRACEABILITY_SECTION='tool-traceability';
  let moduleId='time-tracker', shared=true, data=${JSON.stringify(snapshot)}, writes=[], hold=null, fail=false, reads=0;
  const state={adminVerified:true,context:{user_id:${JSON.stringify(actor)},workspace_id:${JSON.stringify(ws)}},applicationRoleTab:'application',userRoleBusy:false,view:'board'};
- const auth={getVerifiedUser:async()=>{if(hold)await hold.promise;return{id:state.context.user_id};}};
+ const workspacePage={tab:'teams'};
+ const auth={isSignedIn:true,userId:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",getVerifiedUser:async()=>{if(hold)await hold.promise;return{id:state.context.user_id};}};
  const db={context:async()=>({user_id:state.context.user_id,workspace_id:state.context.workspace_id})};
  const roleConfig={adminVerified:async()=>state.adminVerified};
  class ApiError extends Error{constructor(message,status){super(message);this.status=status;}}
@@ -48,14 +49,25 @@ try{
  const userRoleManager={snapshot:async()=>{reads++;return structuredClone(data);},mutate:roleWrite,setScopedSixRole:roleWrite,setToolTraceabilityWorkspaceRole:roleWrite,
  setAuxiliaryAccess:async x=>{writes.push(x);const row=data.moduleAssignments.find(r=>r.userId===x.userId&&r.moduleId===x.moduleId);Object.assign(row,{enabled:x.enabled,source:'explicit'});}};
  const render=()=>syncApplicationRoleTabs(root.querySelector('.shell'));
+ function openTeamsEditor(){
+  state.view='workspace';workspacePage.tab='teams';
+  const content=root.querySelector('.main-content');
+  const host=document.createElement('section');host.className='aps-ws-app-roles';
+  host.innerHTML='<div class="application-role-settings-grid aps-ws-app-roles-editor"></div>';
+  content.replaceChildren(host);
+  Object.assign(teamsAppRoles,{host,moduleId,workspaceId:state.context.workspace_id,modules:[{id:moduleId,label:nativeRoleApplicationLabel(moduleId),roles:shared,access:true}]});
+  render();mountTeamsAppRoleEditor();
+ }
+ root.addEventListener('click',event=>{if(event.target.closest('[data-fixture-open-teams]'))openTeamsEditor();});
  ${shell}
  ${listener}
  window.fixture={
   reset(id='time-tracker',hasRoles=true,domain=false){
+   nativeRolePage?.dispose?.();nativeRolePage=null;Object.assign(teamsAppRoles,{host:null,moduleId:null,snapshot:null,workspaceId:null,modules:[]});
    moduleId=id;shared=hasRoles;state.view=id;state.toolTraceabilityRoleAvailable=domain;state.applicationRoleTabModule=null;state.applicationRoleTab='application';state.userRoleBusy=false;writes=[];reads=0;fail=false;hold=null;
    data=structuredClone(${JSON.stringify(snapshot)});
    if(!hasRoles){data.moduleAssignments=data.users.slice(0,36).map(u=>({userId:u.id,moduleId:id,role:id==='tool-traceability'?'USER':'access-only',enabled:true,source:'explicit',accessOnly:id!=='tool-traceability',updatedAt:'fixture-v1'}));}
-   root.innerHTML='<div class="shell"><aside class="sidebar" aria-label="Application navigation"></aside><main class="main"><header class="topbar"><div class="breadcrumb"><strong>Application test</strong></div></header><div class="main-content"><div data-fixture-app>Application content</div></div></main></div>';
+   root.innerHTML='<div class="shell"><aside class="sidebar" aria-label="Application navigation"></aside><main class="main"><header class="topbar"><div class="breadcrumb"><strong>Application test</strong></div></header><div class="main-content"><div data-fixture-app>Application content</div><button type="button" data-fixture-open-teams>Teams App roles</button></div></main></div>';
    if(domain){const t=document.createElement('div');t.id='tool-traceability-native-host';t.innerHTML='<div class="tool-traceability" data-role-configuration-available="true"></div>';root.querySelector('.main-content').append(t);
     t.firstElementChild.addEventListener('ttr-role-configuration-inline',e=>{if(e.detail.isCurrent()){e.detail.target.textContent='Domain editor mounted';}});}
    render();
@@ -73,7 +85,8 @@ try{
   await page.setViewportSize({width,height:width<=390?780:900});
   await page.evaluate(theme=>{document.documentElement.dataset.apsMondayTheme=theme;fixture.reset();},theme);
   assert.equal(await page.evaluate(()=>fixture.result().reads),0,'no role reads at application launch');
-  await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+  assert.equal(await page.locator('[data-application-role-tabs]').count(),0,'ordinary application must not recreate the removed role tab');
+  await page.getByRole('button',{name:'Teams App roles',exact:true}).click();
   await page.locator('.rc-command-metric').first().waitFor();
   for(const mode of ['roles','access']){
    if(mode==='access')await page.locator('[data-role-access-tab="access"]').click();
@@ -128,10 +141,10 @@ try{
    shell.classList.add('apsm-shell','apsm-destination-route','aps-destination-route');
    shell.querySelector('.sidebar').classList.add('aps-sidebar');
    shell.querySelector('.main').classList.add('aps-time-tracker-shell','aps-board-shell');
-   const header=document.createElement('header');header.className='apsm-app-header';header.innerHTML='<strong>TimeTracker</strong>';shell.prepend(header);
+   const header=document.createElement('header');header.className='apsm-app-header';header.innerHTML='<strong>Manage workspace</strong>';shell.prepend(header);
    window.scrollTo(0,0);
   },theme);
-  await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+  await page.getByRole('button',{name:'Teams App roles',exact:true}).click();
   for(const mode of ['roles','access']){
    if(mode==='access')await page.locator('[data-role-access-tab="access"]').click();
    const panel=page.locator('[data-role-access-panel="'+mode+'"]');
@@ -161,15 +174,19 @@ try{
  }
  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
  await cdp.detach();
- // Verify non-shared apps retain a usable access page; tool domain remains distinct.
- for(const [id,domain] of [['chatroom',false],['inventory',false],['intracom',false],['paseo-de-lomboy',false],['daily-department-activity',false],['tool-traceability',true]]){
-  await page.evaluate(([id,domain])=>fixture.reset(id,false,domain),[id,domain]);
-  await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+ // The access-only apps retain their signed access page in Teams; the Tool Traceability domain remains distinct.
+ for(const id of ['chatroom','inventory','intracom','paseo-de-lomboy','daily-department-activity']){
+  await page.evaluate(id=>fixture.reset(id,false,false),id);
+  assert.equal(await page.locator('[data-application-role-tabs]').count(),0);
+  await page.getByRole('button',{name:'Teams App roles',exact:true}).click();
   await page.locator('[data-role-access-tab="access"]').waitFor();
-  if(domain)await page.getByText('Domain editor mounted').waitFor();
   await page.locator('[data-role-access-tab="access"]').click();
   await page.locator('[data-role-access-form="access"] button[type="submit"]').waitFor();
  }
+ await page.evaluate(()=>fixture.reset('tool-traceability',false,true));
+ await page.getByRole('tab',{name:'Role permissions',exact:true}).click();
+ await page.getByText('Domain editor mounted').waitFor();
+ assert.equal(await page.locator('[data-role-access-tab="access"]').count(),0,'entry access belongs in Teams, not the domain tab');
  // Tool Traceability has its own existing paginated role RPC, not the shared
  // role writer. Exercise its real controller with a scoped disposable fixture.
  await page.evaluate(async()=>{
@@ -204,7 +221,7 @@ try{
  // platform reconciliation, without an automatic grant or a discarded draft.
  await page.setViewportSize({width:1440,height:900});
  await page.evaluate(()=>fixture.reset());
- await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+ await page.getByRole('button',{name:'Teams App roles',exact:true}).click();
  const joined='ffffffff-ffff-4fff-8fff-ffffffffffff';
  const joiningRole=page.locator('[data-role-access-panel="roles"]');
  const joiningAccess=page.locator('[data-role-access-panel="access"]');
@@ -238,7 +255,7 @@ try{
  // Test capture before a deliberately delayed signed scope check.
  await page.setViewportSize({width:1440,height:900});
  await page.evaluate(()=>fixture.reset());
- await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+ await page.getByRole('button',{name:'Teams App roles',exact:true}).click();
  const role=page.locator('[data-role-access-form="roles"]');
  await role.locator('[name=roleMember]').selectOption(users[0].id);
  await role.locator('[name=roleValue]').selectOption(MODULE_ROLE_OPTIONS[moduleId].find(x=>x!=='Employee'));
@@ -270,5 +287,5 @@ try{
  assert.equal(result.writes[0].enabled,true);assert.equal(result.writes[1].enabled,false);
  assert.equal(result.writes[0].role,result.writes[1].role,'access revocation preserves role');
  assert.deepEqual(errors,[]);
- console.log('INLINE_COMMAND_CENTER_PASS: 24 layouts, 16 touch swipes, membership refresh, 6 auxiliary/domain routes, delayed scope and independent saves, zero modal, one initial snapshot, draft retained');
+ console.log('INLINE_COMMAND_CENTER_PASS: 24 layouts, 16 touch swipes, membership refresh, 5 Teams access routes and 1 retained domain route, delayed scope and independent saves, zero modal, one initial snapshot, draft retained');
 }finally{await browser.close();}
