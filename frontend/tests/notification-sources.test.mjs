@@ -20,7 +20,7 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
     async rpc(name, args) {
       calls.push({ name, args });
       if(name==='fueltrans_notification_inbox_v1')return null;
-      if(name==='wm_board_update_mentions_inbox_v1'||name==='wm_board_update_reminders_inbox_v1'||name==='wm_board_update_inbox_v2')throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
+      if(name==='wm_board_update_mentions_inbox_v1'||name==='wm_board_update_reminders_inbox_v1'||name==='wm_board_update_inbox_v2'||name==='wm_board_update_inbox_v3')throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
       if (name === "chatroom_list_conversations_v1") {
         return {
           workspaceId,
@@ -423,4 +423,27 @@ test("Chatroom mute suppresses only alert projection, not message unread state o
     assert.equal(row.unreadCount,3);
     assert.equal(result.items.some(x=>x.source==="order-intake"),true);
   }
+});
+
+test('filtered Board inbox replaces v2 without changing reminders, Feed or mandatory sources',async()=>{
+ const f=fixture(),ws=WORK_MANAGEMENT_WORKSPACE_ID,rpc=f.api.rpc,requests=[];
+ const reminder={id:ORDER_NOTIFICATION_ID,createdAt:AT,readAt:null,updateId:'42',boardId:ORDER_ID,itemId:THREAD_ID,boardName:'IT',itemTitle:'Task'};
+ f.api.rpc=async(name,args)=>{
+  requests.push(name);
+  if(name==='wm_board_update_inbox_v3')return {mentions:{workspaceId:ws,userId:USER,unread:0,items:[]},reminders:{workspaceId:ws,userId:USER,unread:1,items:[reminder]},feedBadge:{workspaceId:ws,userId:USER,unreadCount:'127',asOf:AT}};
+  return rpc(name,args);
+ };
+ const filtered=await f.sources.loadAll({timeTrackerModel:{total:1,items:[{id:'OT-001',kind:'ot',name:'QA',minutes:60,at:AT,view:'ot'}]}});
+ const boards=filtered.sources.find(x=>x.source==='boards');
+ assert.equal(boards.unreadCount,1);assert.equal(boards.feedBadge.unreadCount,'127');
+ assert.equal(filtered.items.filter(x=>x.source==='boards').every(x=>x.kind==='reminder'),true);
+ assert.equal(requests.filter(n=>n==='wm_board_update_inbox_v3').length,1);
+ assert.equal(requests.includes('wm_board_update_inbox_v2'),false);
+ assert.ok(filtered.items.some(x=>x.requiresAction));
+ for(const failure of [{status:404},{status:403,code:'42501'},{status:503},{code:'PT409',status:409}]){
+  requests.length=0;
+  f.api.rpc=async(name,args)=>{requests.push(name);if(name==='wm_board_update_inbox_v3')throw Object.assign(new Error('Expected failure'),failure);return rpc(name,args);};
+  await assert.rejects(f.sources.loadBoardMentions());
+  assert.deepEqual(requests,['wm_board_update_inbox_v3'],'Never fall back on denied/unavailable/failed v3');
+ }
 });

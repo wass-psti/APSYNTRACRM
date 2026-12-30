@@ -25,6 +25,7 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
   if(!localStorage.getItem('apsyntra.monday-ui-theme'))localStorage.setItem('apsyntra.monday-ui-theme',theme);
  },{actor,email,theme});
  const calls=[],errors=[],uploads=new Map();let displayName='Fixture tester',avatarPath=null;
+ let preferenceRevision=0,mentionsEnabled=true; const muted=new Map([[boardId,board.name],[id(1000),'Synthetic board 0']]);
  let details={contract:'apsyntra-own-profile-details-v1',actorId:actor,workspaceId,revision:0,phone:null,mobile:null,location:null,birthMonth:null,birthDay:null,workAnniversary:null,jobTitle:'Engineer',department:'Engineering',teams:['QA Team']};
  await context.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url()),method=req.method();
@@ -57,6 +58,17 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
     details={...details,revision:details.revision+1,phone:args.p_phone,mobile:args.p_mobile,location:args.p_location,birthMonth:args.p_birth_month,birthDay:args.p_birth_day,workAnniversary:args.p_work_anniversary};
    }
    return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(details)});
+  }
+  if(rpc==='apsyntra_own_board_mention_preferences_v1'||rpc==='apsyntra_own_board_mention_preferences_set_v1'){
+   assert.equal(args.p_workspace_id,workspaceId);assert.ok(req.headers().authorization?.startsWith('Bearer '));
+   const target=args.p_board_id??null;
+   if(rpc.endsWith('_set_v1')){
+    if(args.p_expected_revision!==preferenceRevision)return route.fulfill({status:409,headers,contentType:'application/json',body:JSON.stringify({code:'PT409',message:'Conflict'})});
+    if(target===null)mentionsEnabled=args.p_enabled;else if(args.p_enabled)muted.delete(target);else muted.set(target,catalog.find(b=>b.id===target).name);
+    preferenceRevision++;
+   }
+   const mutedBoards=target===null?[...muted].sort(([a],[b])=>a.localeCompare(b)).filter(([a])=>!args.p_after_board_id||a>args.p_after_board_id).map(([id,name])=>({id,name})):[];
+   return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({contract:'apsyntra-own-board-mention-preferences-v1',actorId:actor,workspaceId,revision:preferenceRevision,mentionsEnabled,boardId:target,boardMuted:target===null?null:muted.has(target),mutedBoards:mutedBoards.slice(0,50),hasMore:mutedBoards.length>50})});
   }
   if(rpc==='update_own_profile'){displayName=args.p_display_name;}
   if(rpc==='set_own_profile_avatar'){assert.equal(args.p_expected_avatar_path,avatarPath);avatarPath=args.p_avatar_path;}
@@ -104,7 +116,7 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
   let modal=await open();
   assert.equal(await page.evaluate(()=>location.hash),hash);
   assert.equal(await page.evaluate(()=>window.__underlying===document.querySelector('.main-content')),true);
-  assert.equal(await modal.getByRole('tab').count(),bootstrap?4:3);
+  assert.equal(await modal.getByRole('tab').count(),bootstrap?5:4);
   assert.equal(await modal.locator('[data-action="copy-token"]').count(),0);
   assert.equal(await modal.locator('.settings-token-warning').count(),0);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'profile-settings-tab-profile');
@@ -170,6 +182,37 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
   await personal.getByRole('button',{name:'Save details'}).click();
   await personal.getByText('Personal details saved.').waitFor();
   assert.equal(detailWrites().length,4);assert.equal(details.location,null);assert.equal(details.birthDay,null);assert.equal(details.workAnniversary,null);
+  const prefReads=()=>calls.filter(c=>c.rpc==='apsyntra_own_board_mention_preferences_v1'),prefWrites=()=>calls.filter(c=>c.rpc==='apsyntra_own_board_mention_preferences_set_v1');
+  assert.equal(prefReads().length,0,'preferences must load only on request');
+  await modal.getByRole('tab',{name:'Notifications'}).click();
+  const pref=modal.locator('.profile-notification-preferences'),toggle=pref.getByRole('switch',{name:'Board update mentions'}),save=pref.getByRole('button',{name:'Save preferences'});
+  await toggle.waitFor();assert.equal(prefReads().length,1);assert.equal(await toggle.getAttribute('aria-checked'),'true');
+  await toggle.click();await toggle.click();await save.click();await pref.getByText('No changes to save.').waitFor();assert.equal(prefWrites().length,0);
+  await toggle.click();await save.click();await pref.getByText('Notification preferences saved.').waitFor();
+  assert.equal(mentionsEnabled,false);assert.equal(prefWrites().length,1);assert.equal(muted.size,2);
+  await toggle.click();preferenceRevision++;await save.click();await pref.getByText(/Your change is retained/).waitFor();
+  assert.equal(await toggle.getAttribute('aria-checked'),'true');
+  await pref.getByRole('button',{name:'Reload latest preferences'}).click();await pref.getByText(/Review your retained change/).waitFor();
+  await save.click();await pref.getByText('Notification preferences saved.').waitFor();
+  assert.equal(mentionsEnabled,true);assert.equal(prefWrites().length,3);assert.equal(muted.size,2);
+  const row=pref.locator('.profile-notification-row').filter({hasText:board.name});
+  await row.getByRole('button',{name:'Restore mentions'}).click();await save.click();await pref.getByText('Notification preferences saved.').waitFor();
+  assert.equal(prefWrites().length,4);assert.equal(muted.has(boardId),false);assert.equal(muted.size,1);
+  for(const b of catalog.slice(2,53))muted.set(b.id,b.name);
+  preferenceRevision++;
+  // Reopen the modal to establish the first page; simulate another tab
+  // modifying the revision before loading page two.
+  await modal.getByRole('button',{name:'Close profile settings'}).click();await modal.waitFor({state:'detached'});
+  modal=await open();await modal.getByRole('tab',{name:'Notifications'}).click();
+  const currentPref=modal.locator('.profile-notification-preferences');
+  await currentPref.getByRole('button',{name:'Load more'}).waitFor();
+  preferenceRevision++;
+  await currentPref.getByRole('button',{name:'Load more'}).click();await currentPref.getByText(/Reload the list before continuing/).waitFor();
+  await currentPref.getByRole('button',{name:'Reload latest preferences'}).click();await currentPref.getByRole('button',{name:'Load more'}).isEnabled();
+  await currentPref.getByRole('button',{name:'Load more'}).click();await currentPref.getByRole('button',{name:'Load more'}).waitFor({state:'detached'});
+  assert.equal(await currentPref.getByRole('button',{name:'Restore mentions'}).count(),52);
+  await modal.getByRole('tab',{name:'Personal info'}).click();
+
   await modal.getByRole('button',{name:'Edit',exact:true}).click();
   const field=modal.locator('#settings-display-name');await field.fill('Fixture draft');
   await modal.getByRole('tab',{name:'Appearance'}).click();
@@ -245,6 +288,18 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
   assert.equal(await page.evaluate(()=>window.__underlying===document.querySelector('.main-content')),true);
   assert.equal(await page.evaluate(()=>window.__row===document.querySelector('table.board-table-custom tbody tr[aria-rowindex]')),true);
   assert.equal(await page.evaluate(()=>window.__group.scrollLeft),await page.evaluate(()=>window.__scroll));
+  const titleTrigger=page.locator('.mb-title-trigger');await titleTrigger.click();
+  await page.locator('[data-mb-open-notifications]').click();
+  const boardPrefs=page.locator('dialog[data-profile-settings-modal][open]');
+  await boardPrefs.waitFor();
+  assert.equal(await boardPrefs.getByRole('tab',{name:'Notifications'}).getAttribute('aria-selected'),'true');
+  const boardToggle=boardPrefs.getByRole('switch',{name:'Mentions from this Board'});
+  await boardToggle.waitFor();assert.equal(await boardToggle.getAttribute('aria-checked'),'true');
+  await boardToggle.click();await boardPrefs.getByRole('button',{name:'Save preferences'}).click();
+  await boardPrefs.getByText('Notification preferences saved.').waitFor();assert.equal(muted.has(boardId),true);
+  assert.equal(prefWrites().length,5);await boardPrefs.getByRole('button',{name:'Close profile settings'}).click();await boardPrefs.waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>location.hash),boardHash);
+  assert.equal(await page.evaluate(()=>window.__row===document.querySelector('table.board-table-custom tbody tr[aria-rowindex]')),true);
   modal=await open();
   await page.evaluate(()=>location.hash='#/settings');await modal.waitFor({state:'detached'});
   await page.locator('.main-content #account-profile').waitFor({timeout:20000});

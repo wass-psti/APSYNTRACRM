@@ -659,3 +659,17 @@ test("Chatroom expiry reset cancels a previously queued callback without disturb
   assert.equal(f.timers.size, 0);
   f.host.dispose();
 });
+
+test("explicit preference receipt queues one fresh snapshot behind the prior in-flight read", async () => {
+ const target=makeTarget(),auth={isSignedIn:true,userId:USER},context={user_id:USER,workspace_id:WORKSPACE};
+ let resolveInitial,entered,loads=0;const started=new Promise(r=>{entered=r;});
+ const held=new Promise(r=>{resolveInitial=r;});
+ const snapshots=[];target.addEventListener("apsyntra:notifications:update",e=>snapshots.push(e.detail));
+ const host=startNotificationHost({auth,api:{},getContext:()=>context,getTimeTrackerModel:async()=>null,eventTarget:target,
+  createSources:()=>({async loadAll(){loads++;if(loads===1){entered();await held;return makeSnapshot(WORKSPACE,true);}return makeSnapshot(WORKSPACE,false);},async markRead(){}})});
+ const first=host.refresh();await started;
+ const repeated=[host.refresh(),host.refresh({queueCurrent:true}),host.refresh({queueCurrent:true})];
+ assert.equal(loads,1);resolveInitial();await Promise.all([first,...repeated]);
+ await new Promise(r=>setImmediate(r));
+ assert.equal(loads,2);assert.equal(snapshots.at(-1).unreadCount,0);host.dispose();
+});

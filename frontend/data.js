@@ -135,6 +135,7 @@ function stableRequestValue(value){
 // Unknown RPCs remain conservative: invalidate locally before execution.
 const BOARD_READ_RPC=new Set([
  'apsyntra_own_profile_details_v1',
+ 'apsyntra_own_board_mention_preferences_v1','wm_board_update_inbox_v3',
  'wm_board_status_policy_indicators_v1','wm_board_column_access_indicators_v1','wm_board_column_access_read_v1','wm_board_status_policy_indicators_v2','wm_board_status_view_policy_read_v1','wm_board_status_settings_read_v1','wm_board_status_notifications_v1','wm_board_status_template_read_v1',
  'wm_spreadsheet_board_progress',
  'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
@@ -272,6 +273,7 @@ const BOARD_MUTATION_RPC=new Set([
 // snapshots or publish board mutation broadcasts.
 const DOMAIN_MUTATION_RPC=new Set([
  'apsyntra_own_profile_details_set_v1',
+ 'apsyntra_own_board_mention_preferences_set_v1',
  'wm_board_file_comment_mutate_v1','wm_board_file_comment_mutate_v2',
  'wm_board_update_reply_post_v1','wm_board_update_reply_rich_v1','wm_board_update_reaction_set_v1','wm_board_update_seen_batch_v1','wm_board_update_reply_mentions_v1','wm_board_update_mention_read_v1',
  'apsyntra_org_teams_change','frt_update_company_profile_v2',

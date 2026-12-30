@@ -1,5 +1,6 @@
 // Actual disposable GoTrue/PostgREST/PG acceptance. Never target production.
 import assert from 'node:assert/strict';
+import {verifyBoardMentionPreferences} from './cp-crm-profile-settings-01d-signed-acceptance.mjs';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -155,6 +156,7 @@ try{
  const cleared=expect(await write(owner,1),200);assert.equal(cleared.revision,2);for(const key of ['phone','mobile','location','birthMonth','birthDay','workAnniversary'])assert.equal(cleared[key],null);
  assert.deepEqual(expect(await read(owner),200),cleared);
  assert.deepEqual(await official(),before,'Existing profile, role, email and organization records changed');
+ await verifyBoardMentionPreferences({db,rpc,user,workspaceId,owner,peer,outsider,anon});
  const sessionId=JSON.parse(Buffer.from(owner.token.split('.')[1],'base64url').toString()).session_id;
  await db.query('delete from auth.sessions where id=$1 and user_id=$2',[sessionId,owner.id]);
  assert.ok((await read(owner)).status>=400,'Revoked session retained profile read');
