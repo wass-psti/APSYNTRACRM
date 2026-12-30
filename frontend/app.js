@@ -98,8 +98,9 @@ import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTr
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
 import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01';
 import {setWorkspaceDirectory} from './organization/workspace-directory.js';
+import {AccountInviteClient,accountInviteDraft} from './account-invite-client.js?v=cp-ws-account-invite-06';
 import {teamsAppRoleModules,renderTeamsAppRolesOverview,renderTeamsAppRolePicker,renderTeamsAppRolesShell} from './teams-app-roles.js?v=cp-ws-app-roles-05';
-import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03-roles-05';
+import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03-roles-05-acct-06';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a-cp-ws-mgmt-01';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
@@ -111,10 +112,10 @@ import {resolveApplicationLoadingState,isCurrentApplicationRouteRead} from './ap
 import {updateExistingApplicationShell} from './application-shell-dom.js?v=cp-global-refresh-02h';
 import {preserveNavigation} from './navigation/navigation-state.js';
 import {reconcileRegistryPresentation} from './navigation/stable-registry-presentation.js';
-import {renderAuthMarkup} from './auth/markup.js';
+import {renderAuthMarkup} from './auth/markup.js?v=cp-ws-account-invite-06';
 import {validateAccessRequest} from './request-access.js';
 import {captureAuthReturn,
- inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js';
+ inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js?v=cp-ws-account-invite-06';
 import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
@@ -1456,7 +1457,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
    return;
   }
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
-  'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
+  'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready',accountSetup:mode==='reset'&&recoveryContext?.accountSetup===true});
  if(state.tl03RevokedReport&&!auth.isSignedIn)
   root.insertAdjacentHTML('beforeend',renderTradeLinkSignedOutRevocationResult(state.tl03RevokedReport));
  authVisualController=mountAuthExperience(root.querySelector('.aps-auth-v2'));
@@ -11012,6 +11013,7 @@ async function loadWorkspacePeople({force=false}={}){
  if(data)setWorkspaceDirectory(data);
  if(state.view==='workspace')repaintWorkspacePage();
  if(data&&state.view==='workspace'&&workspacePage.tab==='teams')void loadWorkspaceOjt();
+ if(data&&state.view==='workspace'&&workspacePage.tab==='teams')void loadWorkspaceAccounts();
  repaintWorkspaceInvite();
 }
 function workspacePageModel(){
@@ -11032,17 +11034,95 @@ function workspacePageModel(){
    busy:workspacePage.deptBusy,status:workspacePage.deptStatus},
   ojt:workspaceOjt.workspaceId===state.context?.workspace_id?{status:workspaceOjt.status,groups:workspaceOjt.groups,
    rules:workspaceOjt.rules,busy:workspaceOjt.busy,message:workspaceOjt.message,editing:workspaceOjt.editing}:null,
+  accounts:workspaceAccounts.workspaceId===state.context?.workspace_id?{status:workspaceAccounts.status,invites:workspaceAccounts.invites,
+   formOpen:workspaceAccounts.formOpen,busy:workspaceAccounts.busy,message:workspaceAccounts.message,
+   confirmCancel:workspaceAccounts.confirmCancel,draft:workspaceAccounts.draft}:null,
   appRoles:state.adminVerified===true&&auth.isSignedIn&&state.context?.user_id===auth.userId
  };
 }
 function manageWorkspacePage(){
  void loadWorkspacePeople();
  if(workspacePage.tab==='teams')void loadWorkspaceOjt();
+ if(workspacePage.tab==='teams')void loadWorkspaceAccounts();
  return renderManageWorkspace(workspacePageModel());
 }
 // CP-WS-TEAMS-OJT-03: OJT interns are managed in Teams through the existing,
 // audited TimeTracker OJT functions (scoped to the workspace's TimeTracker board).
 // The server decides who may manage them; anyone it refuses never sees the section.
+// CP-WS-ACCOUNT-INVITE-06: System Admins create employee accounts in Teams. The
+// database decides who may (apsyntra_account_invites_v1 refuses everyone else, and
+// the section then stays hidden); the Edge Function sends Supabase Auth's email.
+const accountInvites=new AccountInviteClient({api:db,auth});
+let workspaceAccounts={workspaceId:null,status:'idle',invites:[],formOpen:false,busy:null,message:'',confirmCancel:null,draft:{},serial:0};
+async function loadWorkspaceAccounts({force=false}={}){
+ const workspace=state.context?.workspace_id;
+ if(!workspace||!auth.isSignedIn||workspacePeople.data?.canManageTeams!==true)return;
+ if(!force&&workspaceAccounts.workspaceId===workspace&&workspaceAccounts.status!=='idle')return;
+ const serial=++workspaceAccounts.serial;
+ const same=workspaceAccounts.workspaceId===workspace;
+ workspaceAccounts={...workspaceAccounts,workspaceId:workspace,status:'loading',serial,invites:same?workspaceAccounts.invites:[],
+  formOpen:same&&workspaceAccounts.formOpen,draft:same?workspaceAccounts.draft:{},confirmCancel:null};
+ let next;
+ try{next={status:'ready',invites:await accountInvites.list(workspace)};}
+ catch(err){
+  const code=Number(err?.status)||0;
+  next=code===403||/denied|permission/i.test(String(err?.message||''))?{status:'denied',invites:[]}:
+   code===404||/does not exist|could not find the function/i.test(String(err?.message||''))?{status:'denied',invites:[]}:
+   {status:'error',invites:[],message:err?.message||'Invitations could not be loaded.'};
+ }
+ if(workspaceAccounts.serial!==serial||state.context?.workspace_id!==workspace)return;
+ workspaceAccounts={...workspaceAccounts,...next};
+ if(state.view==='workspace')repaintWorkspacePage();
+}
+async function runWorkspaceAccount(label,task){
+ const workspace=state.context?.workspace_id;
+ if(workspaceAccounts.busy||workspaceAccounts.workspaceId!==workspace)return false;
+ workspaceAccounts={...workspaceAccounts,busy:label,message:label};repaintWorkspacePage();
+ let ok=false;
+ try{
+  const message=await task(workspace);
+  workspaceAccounts={...workspaceAccounts,message};ok=true;
+ }catch(err){
+  workspaceAccounts={...workspaceAccounts,message:err?.message||'The invitation was not sent. Try again.'};
+ }finally{
+  workspaceAccounts={...workspaceAccounts,busy:null,confirmCancel:null};
+ }
+ if(state.context?.workspace_id!==workspace)return ok;
+ const message=workspaceAccounts.message;
+ await loadWorkspaceAccounts({force:true});
+ workspaceAccounts={...workspaceAccounts,message:workspaceAccounts.status==='ready'?message:workspaceAccounts.message};
+ repaintWorkspacePage();
+ return ok;
+}
+function workspaceAccountAction(button){
+ const action=button.dataset.apsWsAcctAction,id=button.dataset.id;
+ const invite=workspaceAccounts.invites.find(item=>item.id===id);
+ if(action==='open'){workspaceAccounts={...workspaceAccounts,formOpen:true,message:''};repaintWorkspacePage({focus:'#aps-ws-acct-name'});return;}
+ if(action==='close'){workspaceAccounts={...workspaceAccounts,formOpen:false,draft:{},message:''};repaintWorkspacePage();return;}
+ if(action==='retry'){void loadWorkspaceAccounts({force:true});return;}
+ if(action==='cancel-keep'){workspaceAccounts={...workspaceAccounts,confirmCancel:null};repaintWorkspacePage();return;}
+ if(!invite)return;
+ if(action==='cancel'){workspaceAccounts={...workspaceAccounts,confirmCancel:id};repaintWorkspacePage();return;}
+ if(action==='cancel-confirm'){
+  void runWorkspaceAccount('Cancelling invitation…',async()=>{await accountInvites.cancel(invite);return 'Invitation for '+invite.displayName+' cancelled.';});
+  return;
+ }
+ if(action==='resend'){
+  void runWorkspaceAccount('Resending invitation…',async workspace=>{await accountInvites.resend(workspace,invite);return 'Invitation sent again to '+invite.email+'.';});
+ }
+}
+async function submitWorkspaceAccount(form){
+ const fields=Object.fromEntries(new FormData(form).entries());
+ workspaceAccounts={...workspaceAccounts,draft:fields};
+ let draft;
+ try{draft=accountInviteDraft(fields);}
+ catch(err){workspaceAccounts={...workspaceAccounts,message:err.message};repaintWorkspacePage();return;}
+ const ok=await runWorkspaceAccount('Sending invitation…',async workspace=>{
+  await accountInvites.invite(workspace,draft);
+  return 'Invitation sent to '+draft.email+'. They will appear in Teams once they set their password.';
+ });
+ if(ok){workspaceAccounts={...workspaceAccounts,formOpen:false,draft:{}};repaintWorkspacePage();}
+}
 let workspaceOjt={workspaceId:null,status:'idle',scope:null,groups:[],rules:new Map(),busy:null,message:'',editing:null,serial:0};
 async function loadWorkspaceOjt({force=false}={}){
  const workspace=state.context?.workspace_id;
@@ -11162,8 +11242,11 @@ root.addEventListener('click',event=>{
  if(tab&&WORKSPACE_TABS.includes(tab.dataset.apsWsTab)){
   workspacePage.tab=tab.dataset.apsWsTab;repaintWorkspacePage({focus:'[data-aps-ws-tab="'+workspacePage.tab+'"]'});
   if(workspacePage.tab==='teams')void loadWorkspaceOjt();
+  if(workspacePage.tab==='teams')void loadWorkspaceAccounts();
   return;
  }
+ const acctAction=event.target.closest('[data-aps-ws-acct-action]');
+ if(acctAction&&!acctAction.disabled){workspaceAccountAction(acctAction);return;}
  const ojtAction=event.target.closest('[data-aps-ws-ojt-action]');
  if(ojtAction&&!ojtAction.disabled){
   const action=ojtAction.dataset.apsWsOjtAction,id=ojtAction.dataset.id,group=ojtAction.dataset.group;
@@ -11248,6 +11331,12 @@ async function mutateWorkspaceDepartment(action,{departmentId=null,name=null,exp
   repaintWorkspacePage();
  }
 }
+root.addEventListener('submit',event=>{
+ const acctForm=event.target.closest?.('.aps-ws-page [data-aps-ws-acct-form]');
+ if(!acctForm)return;
+ event.preventDefault();
+ void submitWorkspaceAccount(acctForm);
+});
 root.addEventListener('submit',event=>{
  const ojtAdd=event.target.closest?.('.aps-ws-page [data-aps-ws-ojt-add]');
  const ojtEdit=event.target.closest?.('.aps-ws-page [data-aps-ws-ojt-edit]');
@@ -12010,10 +12099,11 @@ async function submitRecoveryPassword(form){
  state.authBusy=true;
  if(button){button.disabled=true;button.textContent='Updating…';}
  try{
+  const accountSetup=recoveryContext.accountSetup===true;
   const result=await applyRecoveredPassword(auth,recoveryContext,password,confirmation);
   recoveryContext=null;
   location.hash='#/login';
-  renderLogin('',{mode:'login',notice:result.globalRevoked?
+  renderLogin('',{mode:'login',notice:accountSetup?'Your password is set. Sign in with your work email to start.':result.globalRevoked?
    'Password updated. Other refresh sessions were signed out. Sign in with your new password.':
    'Password updated. Sign in with your new password. Other sessions may remain valid until expiry; contact your administrator if immediate revocation is required.'});
  }catch(error){
@@ -23687,7 +23777,7 @@ async function boot(){
    // Recovery tokens are never installed as normal CRM sessions. Keep any
    // separate browser tabs signed in; only clear this tab's in-memory view.
    auth.clear({persist:false});
-   if(callback.kind==='recovery'){
+   if(callback.kind==='recovery'||callback.kind==='invite'){
     try{
      recoveryContext=await inspectRecoveryToken(auth,callback);
      renderLogin('',{mode:'reset'});
@@ -23695,6 +23785,7 @@ async function boot(){
      recoveryContext=null;
      renderLogin(err?.status===0||err?.status>=500?
       'Recovery verification is temporarily unavailable. Reopen your recovery link when service returns.':
+      callback.kind==='invite'?'This invitation link is invalid or expired. Ask your System Admin to resend it.':
       'The recovery link is invalid or expired. Request a new link.',
       {mode:'forgot'});
     }
