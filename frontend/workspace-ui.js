@@ -307,7 +307,7 @@ export function normalizeWorkspaceDirectory(raw,{userId,workspaceId}={}){
  if(raw?.schemaVersion!==1||!validUuid(userId)||!validUuid(workspaceId)||
     raw.userId!==userId||raw.activeWorkspaceId!==workspaceId||
     typeof raw.isAdmin!=='boolean'||typeof raw.canCreate!=='boolean'||typeof raw.canManage!=='boolean'||
-    !optionalBoolean(raw.canDelete)||!optionalBoolean(raw.canLeave)||
+    !optionalBoolean(raw.canDelete)||!optionalBoolean(raw.canLeave)||!optionalBoolean(raw.canTrash)||
     !Array.isArray(rows)||!rows.length||rows.length>MAX_DIRECTORY_ROWS)return INVALID_DIRECTORY;
  const seen=new Set(),out=[];
  for(const row of rows){
@@ -316,19 +316,25 @@ export function normalizeWorkspaceDirectory(raw,{userId,workspaceId}={}){
      typeof row.isMember!=='boolean'||
      (row.isMember?!RELATIONS.has(row.relation):row.relation!==null)||
      !PRIVACY.has(row.privacy)||typeof row.active!=='boolean'||row.active!==(row.id===workspaceId)||
-     (row.active&&!row.isMember)||(!raw.isAdmin&&!row.isMember)||typeof row.pinned!=='boolean'||
-     !optionalBoolean(row.protected)||
+     (row.active&&!row.isMember)||(!raw.isAdmin&&!row.isMember&&row.canJoin!==true)||typeof row.pinned!=='boolean'||
+     !optionalBoolean(row.protected)||!optionalBoolean(row.canManage)||!optionalBoolean(row.canJoin)||
+     !optionalBoolean(row.lastOwner)||!optionalBoolean(row.empty)||
      !(opened===null||opened===undefined||(typeof opened==='string'&&Number.isFinite(Date.parse(opened)))))
    return INVALID_DIRECTORY;
   seen.add(row.id);
   out.push(Object.freeze({id:row.id,name:row.name.trim(),relation:row.isMember?row.relation:null,
    isMember:row.isMember,privacy:row.privacy,active:row.active,pinned:row.pinned,
-   lastOpenedAt:typeof opened==='string'?opened:null,protected:row.protected===true,verifiedScope:'SIGNED_DIRECTORY'}));
+   lastOpenedAt:typeof opened==='string'?opened:null,protected:row.protected===true,
+   // An older server does not say who manages a row: only admins did.
+   canManage:row.canManage??(raw.isAdmin&&raw.canManage),canJoin:!row.isMember&&row.canJoin===true,
+   lastOwner:row.lastOwner===true,empty:row.empty===true,verifiedScope:'SIGNED_DIRECTORY'}));
  }
  if(!seen.has(workspaceId))return INVALID_DIRECTORY;
  return Object.freeze({status:'SIGNED_DIRECTORY',userId,workspaceId,isAdmin:raw.isAdmin,
   canCreate:raw.isAdmin&&raw.canCreate,canManage:raw.isAdmin&&raw.canManage,
   canDelete:raw.isAdmin&&raw.canDelete===true,
+  // Delete, leave and Trash arrive together in the database.
+  deleteReady:typeof raw.canDelete==='boolean',canTrash:raw.canTrash??(raw.isAdmin&&raw.canDelete===true),
   // Older servers do not say; leaving stays offered and the server decides.
   canLeave:raw.canLeave!==false,rows:Object.freeze(out)});
 }
@@ -360,8 +366,8 @@ export function workspaceMenuSections(directory,query=''){
  const recent=rows.filter(row=>!row.pinned&&row.isMember&&(row.lastOpenedAt||row.active)).sort(byRecent).slice(0,5);
  const mine=rows.filter(row=>row.isMember).sort(byName);
  const sections=[['pinned','Pinned workspaces',pinned],['recent','Recent workspaces',recent],['mine','My workspaces',mine]];
- // An admin searching also finds workspaces they have not joined yet.
- if(term&&directory?.isAdmin)sections.push(['others','Other workspaces',rows.filter(row=>!row.isMember).sort(byName)]);
+ // Searching also finds workspaces the person could open but has not joined yet.
+ if(term)sections.push(['others','Other workspaces',rows.filter(row=>!row.isMember).sort(byName)]);
  return sections.filter(([, ,list])=>list.length).map(([id,label,list])=>Object.freeze({id,label,rows:list}));
 }
 const relationRank=row=>({owner:0,member:1,collaborator:2}[row.relation]??3);
@@ -408,7 +414,7 @@ export function closeWorkspacePanels(){
  activeOverlay=null;
  clearPlacement();
  old?.remove();
- for(const trigger of document.querySelectorAll('[data-action="ws01-open"][aria-expanded="true"],[data-action="ws-m-more"][aria-expanded="true"]'))
+ for(const trigger of document.querySelectorAll('[data-action="ws01-open"][aria-expanded="true"],[data-action="ws-m-more"][aria-expanded="true"],[data-action="ws-m-page-options"][aria-expanded="true"]'))
   trigger.setAttribute('aria-expanded','false');
  if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
  returnFocus=null;
@@ -421,7 +427,7 @@ function panel(html,kind,{backdrop=true}={}){
  activeOverlay?.remove();
  activeOverlay=null;
  clearPlacement();
- for(const trigger of document.querySelectorAll('[data-action="ws01-open"][aria-expanded="true"],[data-action="ws-m-more"][aria-expanded="true"]'))
+ for(const trigger of document.querySelectorAll('[data-action="ws01-open"][aria-expanded="true"],[data-action="ws-m-more"][aria-expanded="true"],[data-action="ws-m-page-options"][aria-expanded="true"]'))
   trigger.setAttribute('aria-expanded','false');
  const layer=document.createElement('div');
  // The invitation dialog keeps its existing ws01/ws02 styling.
@@ -545,6 +551,7 @@ async function enterWorkspace(session,row,{onBusy}={}){
   const receipt=await options.lifecycle.enter(row.id,expected);
   closeWorkspacePanels();
   await options.onWorkspaceSwitched(receipt,row);
+  if(receipt.joined&&row.canJoin)options.notify?.('You joined “'+row.name+'”.');
   return true;
  }catch(error){
   options.notify?.(switchErrorMessage(error),true);
@@ -662,10 +669,11 @@ const NAV=[['all','All workspaces','layout-grid'],['recent','Recent workspaces',
 const MINE=[['owner','Owner','crown'],['member','Member','user'],['collaborator','Collaborator','users']];
 function browseCard(row){
  return '<button type="button" class="ws-m-card" data-ws-m-open="'+escape(row.id)+'"'+(row.active?' aria-current="true"':'')+
-  ' aria-label="'+escape(row.name)+(row.relation?', '+relationLabel(row.relation):'')+(row.active?', current workspace':'')+'">'+
+  ' aria-label="'+escape(row.name)+(row.relation?', '+relationLabel(row.relation):row.canJoin?', open workspace, join':'')+(row.active?', current workspace':'')+'">'+
   avatar(row,'md')+'<span class="ws-m-card-copy"><span class="ws-m-card-name">'+escape(row.name)+'</span>'+
   '<span class="ws-m-card-product"><img src="./frontend/apsyntra-logo.webp" alt="" width="14" height="14" decoding="async"/>APSYNTRA CRM</span></span>'+
-  (row.relation?'<span class="ws-m-chip">'+relationLabel(row.relation)+'</span>':'')+'</button>';
+  (row.relation?'<span class="ws-m-chip">'+relationLabel(row.relation)+'</span>':
+   row.canJoin?'<span class="ws-m-chip ws-m-chip-join">Join</span>':'')+'</button>';
 }
 const DAY_MS=86400000;
 /** Whole days left before the automatic purge (0 on the last day). */
@@ -700,7 +708,7 @@ function trashResults(session){
  return head+'<div class="ws-m-trash-list" data-ws-m-trash-list>'+trash.rows.map(trashCard).join('')+'</div>'+
   (trash.message?'<p class="ws-m-browse-note" role="status">'+escape(trash.message)+'</p>':'');
 }
-const canUseTrash=session=>session.directory.canDelete===true&&typeof session.options.lifecycle?.trash==='function';
+const canUseTrash=session=>session.directory.canTrash===true&&typeof session.options.lifecycle?.trash==='function';
 async function loadTrash(session,redraw){
  session.trash={status:'loading',rows:session.trash?.rows||[],message:''};redraw();
  try{session.trash={status:'ready',rows:await session.options.lifecycle.trash(),message:''};}
@@ -887,6 +895,8 @@ function openCreate(session){
    Object.freeze({id:result.receipt.workspaceId,name:validated.name,relation:'owner',isMember:true,
     privacy:validated.privacy,active:false,pinned:false,lastOpenedAt:null,verifiedScope:'SIGNED_DIRECTORY'});
   const opened=await enterWorkspace(session,created);
+  // The new workspace opens on its own page, as in Monday.
+  if(opened)options.onManageWorkspace?.();
   if(!opened&&activeOverlay===layer){
    busy=false;
    feedback.textContent='Workspace created. Open it from Browse all workspaces.';
@@ -899,40 +909,41 @@ function openCreate(session){
 }
 
 // ------------------------- edit (rename / privacy) ---------------------------
-function settingsContent(row){
+function settingsContent(row,{nameOnly=false}={}){
  return '<section class="ws-m-modal ws-m-settings" role="dialog" aria-modal="true" aria-labelledby="ws-m-settings-title">'+
   '<button type="button" class="ws-m-icon-button ws-m-modal-close" data-ws01-close aria-label="Close">'+workspaceIcon('x')+'</button>'+
-  '<h2 id="ws-m-settings-title" class="ws-m-modal-title">Edit workspace</h2>'+
+  '<h2 id="ws-m-settings-title" class="ws-m-modal-title">'+(nameOnly?'Rename workspace':'Edit workspace')+'</h2>'+
   '<form id="ws-m-settings-form" novalidate>'+
   '<div class="ws-m-create-avatar '+toneClass(row.id)+'" data-ws-m-preview aria-hidden="true">'+escape(workspaceInitial(row.name))+'</div>'+
   '<label class="ws-m-label" for="ws-m-settings-name">Workspace name</label>'+
   '<input id="ws-m-settings-name" class="ws-m-input" type="text" name="name" maxlength="80" minlength="2" autocomplete="off" spellcheck="false" required value="'+escape(row.name)+'"/>'+
-  '<fieldset class="ws-m-privacy"><legend class="ws-m-label">Privacy</legend>'+
+  (nameOnly?'':'<fieldset class="ws-m-privacy"><legend class="ws-m-label">Privacy</legend>'+
   '<label class="ws-m-radio"><input type="radio" name="privacy" value="open"'+(row.privacy==='open'?' checked':'')+'/><span>Open</span></label>'+
   '<label class="ws-m-radio"><input type="radio" name="privacy" value="closed"'+(row.privacy!=='open'?' checked':'')+'/><span>Closed</span>'+
   '<span class="ws-m-privacy-icon" aria-hidden="true">'+workspaceIcon('lock')+'</span></label></fieldset>'+
-  '<p class="ws-m-help" data-ws-m-privacy-help>'+PRIVACY_HELP[row.privacy==='open'?'open':'closed']+'</p>'+
+  '<p class="ws-m-help" data-ws-m-privacy-help>'+PRIVACY_HELP[row.privacy==='open'?'open':'closed']+'</p>')+
   '<p class="ws-m-feedback" role="status" aria-live="polite"></p>'+
   '<footer class="ws-m-modal-footer"><button type="button" class="ws-m-tertiary" data-ws01-close>Cancel</button>'+
   '<button type="submit" class="ws-m-primary" disabled>Save</button></footer></form></section>';
 }
-function openSettings(session,workspaceId){
+function openSettings(session,workspaceId,{nameOnly=false}={}){
  const {options}=session;
  const row=session.directory.rows.find(item=>item.id===workspaceId);
- if(!row||session.directory.canManage!==true||typeof options.lifecycle?.update!=='function'){
-  options.notify?.('Only System Admins and Admins can edit workspaces.',true);return;
+ if(!row||row.canManage!==true||typeof options.lifecycle?.update!=='function'){
+  options.notify?.('Only an owner of this workspace or an admin can edit it.',true);return;
  }
- const layer=panel(settingsContent(row),'settings',{backdrop:false});
+ const layer=panel(settingsContent(row,{nameOnly}),'settings',{backdrop:false});
  const form=layer.querySelector('#ws-m-settings-form');
  const field=form.querySelector('#ws-m-settings-name');
  const submit=form.querySelector('[type="submit"]');
  const feedback=form.querySelector('.ws-m-feedback');
  const preview=form.querySelector('[data-ws-m-preview]');
  let busy=false;
+ const chosen=()=>nameOnly?row.privacy:new FormData(form).get('privacy');
  const sync=()=>{
-  const privacy=new FormData(form).get('privacy');
+  const privacy=chosen();
   preview.textContent=workspaceInitial(field.value||row.name);
-  form.querySelector('[data-ws-m-privacy-help]').textContent=PRIVACY_HELP[privacy]||'';
+  if(!nameOnly)form.querySelector('[data-ws-m-privacy-help]').textContent=PRIVACY_HELP[privacy]||'';
   const proposal=validateWorkspaceProposal({name:field.value,privacy});
   submit.disabled=busy||!proposal.valid||(proposal.name===row.name&&privacy===row.privacy);
  };
@@ -940,57 +951,59 @@ function openSettings(session,workspaceId){
  form.addEventListener('submit',async event=>{
   event.preventDefault();
   if(busy)return;
-  const proposal=validateWorkspaceProposal({name:field.value,privacy:new FormData(form).get('privacy')});
+  const proposal=validateWorkspaceProposal({name:field.value,privacy:chosen()});
   if(!proposal.valid){feedback.textContent=proposal.reason;return;}
   busy=true;sync();submit.textContent='Saving…';
   try{
    const receipt=await options.lifecycle.update({workspaceId:row.id,name:proposal.name,privacy:proposal.privacy});
    if(activeOverlay!==layer)return;
    closeWorkspacePanels();
-   options.notify?.(receipt.updated?'Workspace updated.':'No changes to save.');
+   options.notify?.(!receipt.updated?'No changes to save.':nameOnly?'Workspace renamed.':'Workspace updated.');
    await options.onWorkspaceUpdated?.(receipt);
   }catch(error){
    if(activeOverlay!==layer)return;
    busy=false;submit.textContent='Save';sync();
    const code=Number.isInteger(error?.status)?error.status:0;
    feedback.textContent=code===401?'Your session expired. Sign in again.':
-    code===403||code===404?'Only System Admins and Admins can edit workspaces.':
+    code===403||code===404?'Only an owner of this workspace or an admin can edit it.':
     code===400||code===422?'Choose a workspace name (2–80 characters).':'The change was not confirmed. Try again.';
   }
  });
- sync();field.focus();
+ sync();field.focus();if(nameOnly)field.select();
 }
 
 // ------------------------- header "⋯" options menu --------------------------
 /** Monday-style workspace options. Each entry says whether it is available and,
  * when it is not, why (shown as a tooltip and read by screen readers). */
-export function workspaceOptionEntries(directory,lifecycle={}){
+export function workspaceOptionEntries(directory,lifecycle={},{compact=false}={}){
  const current=directory?.rows?.find(row=>row.active);
- const admin=directory?.canManage===true;
  const protectedRow=current?.protected===true;
- const entries=[['browse','layout-grid','Browse all workspaces','']];
- if(directory?.canCreate===true&&typeof lifecycle.create==='function')entries.push(['create','plus','Add workspace','']);
- entries.push(['manage','settings','Manage workspace','']);
- entries.push(['divider']);
- const editReason=!current?'Workspace unavailable':!admin||typeof lifecycle.update!=='function'?
-  'Only System Admins and Admins can edit workspaces':'';
- entries.push(['rename','pencil','Rename workspace',editReason]);
+ const role=RELATIONS.has(current?.relation)?current.relation:'member';
+ const denied=action=>'As a “workspace '+role+'” you don’t have permission to '+action+' this workspace';
+ const pending='This needs a database update that hasn’t been applied yet';
+ const entries=compact?[]:[['browse','layout-grid','Browse all workspaces','']];
+ if(!compact&&directory?.canCreate===true&&typeof lifecycle.create==='function')entries.push(['create','plus','Add workspace','']);
+ if(!compact)entries.push(['manage','settings','Manage workspace',''],['divider']);
+ const editable=current?.canManage===true&&typeof lifecycle.update==='function';
+ entries.push(['rename','pencil','Rename workspace',!current?'Workspace unavailable':editable?'':denied('rename')]);
  entries.push(['type',current?.privacy==='open'?'globe':'lock','Change type',
-  editReason||(protectedRow?'The main workspace type cannot be changed':'')]);
+  !current?'Workspace unavailable':!editable?denied('change the type of'):protectedRow?'The main workspace type cannot be changed':'']);
  entries.push(['divider']);
  entries.push(['leave','log-out','Leave workspace',!current?'Workspace unavailable':
   protectedRow?'You cannot leave the main workspace':
+  directory?.deleteReady===false?pending:
+  current.lastOwner?'You are the only owner. Make someone else an owner before leaving':
   directory?.canLeave===false?'You cannot leave your only workspace':
   typeof lifecycle.leaveWorkspace!=='function'?'Leaving is not available':'']);
  entries.push(['delete','trash-2','Delete workspace',!current?'Workspace unavailable':
   protectedRow?'The main workspace cannot be deleted':
-  directory?.canDelete!==true||typeof lifecycle.deleteWorkspace!=='function'?
-   'As a workspace member, you don’t have permission to delete this workspace':'']);
+  current.canManage!==true||typeof lifecycle.deleteWorkspace!=='function'?denied('delete'):
+  directory?.deleteReady===false?pending:'']);
  return entries;
 }
-function moreItems(session,{typeOpen=false}={}){
+function moreItems(session,{typeOpen=false,compact=false}={}){
  const current=session.directory.rows.find(row=>row.active);
- return workspaceOptionEntries(session.directory,session.options.lifecycle||{}).map(([id,icon,label,reason])=>{
+ return workspaceOptionEntries(session.directory,session.options.lifecycle||{},{compact}).map(([id,icon,label,reason])=>{
   if(id==='divider')return '<div class="ws-m-options-divider" role="separator"></div>';
   const disabled=Boolean(reason);
   const tip=disabled?' data-ws-m-tip="'+escape(reason)+'" aria-describedby="ws-m-reason-'+id+'"':'';
@@ -1009,11 +1022,12 @@ const lifecycleErrorText=(error,verb)=>{
  const message=String(error?.message||'');
  const stranded=/leave (\d+) member/.exec(message);
  if(code===401)return 'Your session expired. Sign in again.';
+ if(error?.code==='PGRST202')return 'This needs a database update that hasn’t been applied yet.';
  if(/main workspace/i.test(message))return message.replace(/\.?$/,'.');
  if(stranded)return stranded[1]+' member'+(stranded[1]==='1'?' has':'s have')+' no other workspace. Add them to another workspace first, then delete this one.';
  if(/only workspace/i.test(message))return 'You cannot leave your only workspace.';
  if(/last owner/i.test(message))return 'You are the last owner. Make someone else an owner before leaving.';
- if(code===403)return verb==='delete'?'Only System Admins and Admins can delete workspaces.':
+ if(code===403)return verb==='delete'?'Only an owner of this workspace or an admin can delete it.':
   verb==='restore'?'Only System Admins and Admins can restore workspaces.':'You can’t do that in this workspace.';
  if(code===404)return 'This workspace no longer exists or was already changed.';
  if(code===409)return 'Your workspace changed in another tab. Try again.';
@@ -1046,20 +1060,32 @@ function openConfirm(session,spec,run){
  });
  layer.querySelector('[data-ws01-close].ws-m-tertiary')?.focus();
 }
+async function removeWorkspace(session,row){
+ const receipt=await session.options.lifecycle.deleteWorkspace(row.id);
+ closeWorkspacePanels();
+ await session.options.onWorkspaceDeleted?.(receipt,row);
+}
+/** Nothing in it and no one else there: delete at once, as Monday does. Undo and Trash remain. */
+async function deleteEmptyWorkspace(session,row,card){
+ if(session.busy)return;
+ session.busy=true;card.setAttribute('aria-busy','true');
+ for(const item of card.querySelectorAll('button'))item.disabled=true;
+ const label=card.querySelector('[data-ws-m-action="delete"] span');
+ if(label)label.textContent='Deleting workspace…';
+ try{await removeWorkspace(session,row);}
+ catch(error){closeWorkspacePanels();session.options.notify?.(lifecycleErrorText(error,'delete'),true);}
+ finally{session.busy=false;}
+}
 function openDeleteConfirm(session,row){
- const {options}=session;
  openConfirm(session,{verb:'delete',title:'Delete “'+row.name+'”?',confirm:'Delete',busy:'Deleting…',
   body:'Deleting this workspace removes it for everyone, including its boards, apps and members’ access. '+
-   'You can restore it from Trash within 30 days.'},async()=>{
-  const receipt=await options.lifecycle.deleteWorkspace(row.id);
-  closeWorkspacePanels();
-  await options.onWorkspaceDeleted?.(receipt,row);
- });
+   'You can restore it from Trash within 30 days.'},()=>removeWorkspace(session,row));
 }
 function openLeaveConfirm(session,row){
  const {options}=session;
  openConfirm(session,{verb:'leave',title:'Leave “'+row.name+'”?',confirm:'Leave workspace',busy:'Leaving…',
-  body:'You will lose access to its boards and apps until someone invites you again.'},async()=>{
+  body:row.privacy==='open'?'You will lose access to its boards and apps. This is an Open workspace, so you can join again from Browse all.':
+   'You will lose access to its boards and apps until someone invites you again.'},async()=>{
   const receipt=await options.lifecycle.leaveWorkspace(row.id);
   closeWorkspacePanels();
   await options.onWorkspaceLeft?.(receipt,row);
@@ -1097,15 +1123,16 @@ async function restoreFromTrash(session,workspaceId,button,redraw){
   redraw();
  }
 }
-function openMore(session,anchor){
+function openMore(session,anchor,{compact=false}={}){
  let typeOpen=false;
- const layer=panel('<section class="ws-m-options" role="menu" aria-label="Workspace options">'+moreItems(session)+'</section>','options');
+ const layer=panel('<section class="ws-m-options'+(compact?' ws-m-options-page':'')+'" role="menu" aria-label="Workspace options">'+moreItems(session,{compact})+'</section>','options');
  const card=layer.querySelector('.ws-m-options');
  placeUnder(card,anchor,{width:248});
  anchor?.setAttribute?.('aria-expanded','true');
  const redraw=(force=false)=>{
   if(activeOverlay!==layer)return;
-  const html=moreItems(session,{typeOpen});
+  if(session.busy)return;
+  const html=moreItems(session,{typeOpen,compact});
   if(!force&&card.dataset.items===html)return;
   const focused=document.activeElement?.dataset?.wsMAction;
   card.innerHTML=html;card.dataset.items=html;
@@ -1129,10 +1156,10 @@ function openMore(session,anchor){
   const current=session.directory.rows.find(row=>row.active);
   if(action==='browse')openBrowse(session);
   if(action==='create')openCreate(session);
-  if(action==='rename')openSettings(session,current?.id);
+  if(action==='rename')openSettings(session,current?.id,{nameOnly:true});
   if(action==='type'){typeOpen=!typeOpen;redraw(true);card.querySelector('[data-ws-m-type]')?.focus();}
   if(action==='leave'&&current)openLeaveConfirm(session,current);
-  if(action==='delete'&&current)openDeleteConfirm(session,current);
+  if(action==='delete'&&current){if(current.empty)void deleteEmptyWorkspace(session,current,card);else openDeleteConfirm(session,current);}
   if(action==='manage'){closeWorkspacePanels();session.options.onManageWorkspace?.();}
  });
  layer.querySelector('[role="menuitem"]')?.focus();
@@ -1183,14 +1210,14 @@ export function openWorkspaceCreate(current,options={}){
 export function openWorkspaceSettings(current,options={}){
  const session=startSession(current,options,options.anchor);
  const id=session.current?.id;
- if(session.directory.canManage===true)openSettings(session,id);
+ if(session.directory.rows.find(row=>row.id===id)?.canManage===true)openSettings(session,id);
  else void session.load().then(()=>openSettings(session,id));
 }
 export function openWorkspaceOptions(current,options={}){
  if(activeOverlay){closeWorkspacePanels();return;}
  const anchor=options.anchor||document.activeElement;
  const session=startSession(current,options,anchor);
- openMore(session,anchor);
+ openMore(session,anchor,{compact:options.compact===true});
  void session.load();
 }
 

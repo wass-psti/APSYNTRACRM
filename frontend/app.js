@@ -2494,7 +2494,7 @@ function shell(body){
  stopAuthVisuals();
  const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='workspace'?'Manage workspace':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='native-application-access'?'Native Application Access':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
- const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
+ const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.workspaceDirectory?.canCreate===true&&state.workspaceDirectory.workspaceId===state.context?.workspace_id,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),state.context?.auxiliary_application_access,
   // Moving between pages of an app must leave the sidebar untouched, as in Monday.
@@ -11650,7 +11650,7 @@ function workspacePageModel(){
 function manageWorkspacePage(){
  const notice=state.workspaceDeletedNotice;
  if(notice&&notice.userId===auth.userId)
-  return renderWorkspaceDeletedPage(notice,{canRestore:state.workspaceDirectory?.canDelete===true});
+  return renderWorkspaceDeletedPage(notice,{canRestore:state.workspaceDirectory?.canTrash===true});
  void loadWorkspacePeople();
  loadTeamsPage();
  return renderManageWorkspace(workspacePageModel());
@@ -11954,8 +11954,6 @@ root.addEventListener('click',event=>{
  }
  const invite=event.target.closest('[data-aps-ws-invite-open]');
  if(invite){openWorkspaceInvite(invite);return;}
- const menu=event.target.closest('[data-aps-ws-menu]');
- if(menu){openContentMenu(menu,manageWorkspaceItems(),{label:'Workspace options',side:'below'});return;}
  if(event.target.closest('.aps-ws-remove[aria-disabled="true"]')){event.preventDefault();}
 });
 root.addEventListener('keydown',event=>{
@@ -16563,6 +16561,7 @@ async function action(name,button){
      isB3LocalRevoke?'Signed out of this session only. B3 revocation: '+(revoked?.status||'BLOCKED')+'.':isMobileSwitch?'Sign in to the existing account to continue.':'Signed out successfully.');break;}
  case 'ws01-open':
  case 'ws-m-more':
+ case 'ws-m-page-options':
  case 'ws-m-create':
  case 'ws-m-browse':
  case 'ws-m-settings':
@@ -16573,12 +16572,14 @@ async function action(name,button){
    // signed directory decides which admin controls appear; the server refuses
    // every admin action again.
    const openPanel={'ws01-open':openWorkspaceSelector,'ws-m-more':openWorkspaceOptions,
+    // The ⋯ on the Manage workspace page: only what changes this workspace.
+    'ws-m-page-options':openWorkspaceOptions,
     'ws-m-create':openWorkspaceCreate,'ws-m-browse':openWorkspaceBrowser,
     'ws-m-settings':openWorkspaceSettings,'ws-m-trash':openWorkspaceBrowser}[name];
    let quietSwitch=false;
    openPanel({id:workspaceId,name:workspaceName()},
     {lifecycle:workspaceLifecycleClient,signedUserId:actor,anchor:button,
-     tab:name==='ws-m-trash'?'trash':null,
+     tab:name==='ws-m-trash'?'trash':null,compact:name==='ws-m-page-options',
      initialDirectory:currentWorkspaceDirectory(),
      notify:(message,error=false)=>toast(message,error),
      onDirectory:directory=>{
@@ -16634,6 +16635,7 @@ async function action(name,button){
           await this.onWorkspaceSwitched(entered,
            {id:receipt.workspaceId,name:restored.name,verifiedScope:'SIGNED_DIRECTORY'});
          }finally{quietSwitch=false;}
+         if(auth.userId===actor&&state.context?.workspace_id===receipt.workspaceId)location.hash='#/workspace';
         }else render();
         toast('“'+restored.name+'” was restored.');
        }catch{

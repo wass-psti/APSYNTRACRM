@@ -639,7 +639,7 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
       '<div class="aps-ws-actions">' +
         (faces ? '<span class="aps-ws-faces" aria-hidden="true">' + faces + more + '</span>' : '') +
         '<button type="button" class="aps-ws-invite-button" data-aps-ws-invite-open aria-haspopup="dialog">Invite / ' + list.length + '</button>' +
-        '<button type="button" class="aps-ws-more-button" data-aps-ws-menu aria-haspopup="menu" aria-expanded="false" aria-label="Workspace options">' + icon('ellipsis', 18) + '</button>' +
+        '<button type="button" class="aps-ws-more-button" data-action="ws-m-page-options" aria-haspopup="menu" aria-expanded="false" aria-label="Workspace options" title="Options">' + icon('ellipsis', 18) + '</button>' +
       '</div></header>' +
     '<div class="aps-ws-tabs" role="tablist" aria-label="Workspace sections">' +
       tabButton('recents', 'Recents', 'history') + tabButton('content', 'Content', 'file-text') +
