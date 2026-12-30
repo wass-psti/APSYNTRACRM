@@ -62,10 +62,10 @@ test('current sort markup and custom title/menu/resize are independently positio
  assert.match(html,/class="mb148-sort"/);
  assert.match(html,/aria-label="Column options for Text"/);
  const css=readFileSync(new URL('../board/presentation/monday-board.css',import.meta.url),'utf8');
- assert.match(css,/\.mb148-sort\{position:absolute;z-index:8;top:0;left:50%;transform:translate\(-50%,-50%\)/);
+ assert.match(css,/\.mb148-sort\{position:absolute;z-index:8;top:-4px;left:50%;transform:translate\(-50%,-50%\)/);
  assert.match(css,/data-column-key\^="col:"\] > \.board-heading-label\{[^}]*padding:0 30px!important/);
  assert.match(css,/data-column-key\^="col:"\] > \.board-column-more\{right:7px!important;width:24px!important/);
- assert.match(css,/\.board-group-scroll:has\(\.mb148-sort\)\{padding-top:12px!important;margin-top:-12px!important/);
+ assert.match(css,/\.board-group-scroll:has\(\.mb148-sort\)\{padding-top:16px!important;margin-top:-16px!important/);
 });
 
 test('Status access popovers reuse established placement and preserve notification scope initialization',()=>{

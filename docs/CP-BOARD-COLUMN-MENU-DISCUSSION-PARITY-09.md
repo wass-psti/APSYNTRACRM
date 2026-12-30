@@ -46,3 +46,9 @@ helper, restores notification scope initialization order, records the updated
 runtime hash without replacing the original archive hash, and adds the exact
 new projection module to two isolated browser servers. No CSP policy, source
 archive receipt, fixture authorization, or production schema was weakened.
+
+The hosted Chromium follow-up measured a 3px vertical intersection between
+the 20px sort button and title in the ordinary board header. The next pass
+raises the sort control another 4px and adds an equal amount of real space
+inside the horizontal scroll clip, preserving the 36px header height.
+The real browser fixture retains its geometry assertions in both themes.
