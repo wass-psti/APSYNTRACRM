@@ -1,5 +1,4 @@
 /** CRM-native TimeTracker application route and existing-board discovery. */
-import {renderTimeTrackerOjtAdmin} from './time-tracker-ojt.js';
 import {validTimeTrackerDepartmentName} from '../../time-tracker-team.js';
 import {parseOrganizationalDepartments} from '../../organization/department-directory.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from '../../workspace-application-ownership.js';
@@ -120,8 +119,8 @@ export function renderTimeTrackerEmployees({directory=null,access={},search='',d
   access.latePolicy.workspaceId===access.workspaceId?access.latePolicy:null;
  const lateText=member=>{const entry=latePolicy?.byUser.get(member.id);if(!entry)return '';
   const rule=TT_LATE_RULES[entry.rule];
-  return '<span class="tt-employee-late-rule is-'+esc(entry.rule)+'" title="'+esc(rule.detail+(entry.override?' · set for this employee':entry.rule==='extended'?' · Sales and Marketing default':' · default'))+'">'+
-   esc(rule.label+(entry.rule==='flexible'?'':' · '+rule.detail.replace('Late after ','late after ')))+(entry.override?' *':'')+'</span>';};
+  return '<span class="tt-employee-late-rule is-'+esc(entry.rule)+'" title="'+esc(rule.detail)+'">'+
+   esc(rule.label+(entry.rule==='flexible'?'':' · '+rule.detail.replace('Late after ','late after ')))+'</span>';};
  const catalog=access?.departmentCatalog;
  const catalogReady=manager&&catalog?.scope==='SIGNED_TIMETRACKER_DEPARTMENT_CATALOG'&&
   catalog.userId===access.userId&&catalog.workspaceId===access.workspaceId&&
@@ -129,12 +128,14 @@ export function renderTimeTrackerEmployees({directory=null,access={},search='',d
  const canEdit=verified&&manager&&directory.departmentsReady===true&&catalogReady;
  const q=String(search||'').trim().toLocaleLowerCase().slice(0,120);
  const members=verified?directory.members:[];
- const selected=manager&&['departments','ojt'].includes(tab)?tab:'directory';
+ // CP-TT-TEAMS-SOURCE-04: departments and OJT interns are configured in Manage
+ // workspace -> Teams; Employees is one directory with the late rule.
+ const selected='directory';
  const departments=catalogReady?catalog.departments:[];
  const filterDepartment=canEdit&&departments.some(d=>d.name===department)?department:'';
  const searchValue=member=>(member.name+' '+member.role+' '+(canEdit?member.department||'':'')).toLocaleLowerCase();
  const visible=members.filter(m=>searchValue(m).includes(q)&&(!filterDepartment||m.department===filterDepartment));
- const interns=manager&&Array.isArray(ojtAdmin?.groups)?ojtAdmin.groups.reduce((n,g)=>n+g.interns.length,0):null;
+ const interns=null;
  const hidden=key=>selected===key?'':' hidden';
  const panel=(key,content)=>'<div class="tt-employees-panel" data-tt-employees-panel="'+key+'"'+hidden(key)+'>'+content+'</div>';
  const action=(name,label,attrs,icon)=>'<button type="button" class="tt-employee-icon" data-action="'+name+'" '+attrs+' aria-label="'+esc(label)+'" title="'+esc(label)+'"'+(loading?' disabled':'')+'>'+employeeIcon(icon)+'</button>';
@@ -146,9 +147,8 @@ export function renderTimeTrackerEmployees({directory=null,access={},search='',d
     '<p>Active employees registered for TimeTracker in this workspace.</p>')+'</div>'+
    action('tt-employees-refresh','Refresh registered TimeTracker employees','','refresh')+'</header>'+
   (verified?
-   '<div class="tt-employees-segments" role="group" aria-label="Employees sections">'+
-    (manager?[['directory','Directory'],['departments','Departments'],['ojt','OJT interns']]:[['directory','Directory']]).map(([key,label])=>
-     '<button type="button" data-action="tt-employees-section" data-target="'+key+'" aria-pressed="'+(selected===key)+'"'+(loading?' disabled':'')+'>'+label+'</button>').join('')+'</div>'+
+   (manager?'<p class="tt-employees-teams-note">Departments, job titles, workspace roles and OJT interns are set in '+
+    '<a href="#/workspace/teams">Manage workspace → Teams</a>. TimeTracker uses them for every new clock-in.</p>':'')+
    '<div class="tt-employees-toolbar">'+
     '<label for="tt-employees-search"><span class="tt-employees-visually-hidden">Search employees</span>'+
      '<input type="search" id="tt-employees-search" maxlength="120" autocomplete="off" placeholder="Search…" value="'+esc(search)+'"></label>'+
@@ -170,21 +170,12 @@ export function renderTimeTrackerEmployees({directory=null,access={},search='',d
       '<td><span class="tt-employee-role'+(privileged?' is-privileged':'')+'">'+esc(role)+'</span>'+
       (manager?'<span class="tt-employee-department-text">'+esc(canEdit?(member.department||'Not assigned'):'Unavailable')+'</span>'+lateText(member):'')+'</td>'+
       (manager?'<td class="tt-employee-actions">'+
-       (canEdit?action('tt-employees-department-edit','Edit department for '+member.name,'data-user-id="'+esc(member.id)+'"','edit'):'')+
+
        (latePolicy?.canManage&&latePolicy.byUser.has(member.id)?action('tt-employees-late-rule','Late rule for '+member.name,'data-user-id="'+esc(member.id)+'"','late'):'')+
        action('tt-employees-attendance','Attendance for '+member.name,'data-user-id="'+esc(member.id)+'"','attendance')+'</td>':'')+'</tr>';
     }).join('')+'</tbody></table><p data-tt-employees-empty'+(visible.length?' hidden':'')+'>No employees match this search.</p></div>'+
-    '<p class="tt-employees-footnote">Scroll for more · Registered active TimeTracker users only.'+(latePolicy?' Late rule: Standard = late after 8:00 AM, Extended = late after 10:00 AM (Sales and Marketing default), Flexible = never late; * = set for this employee. Late clock-ins auto clock-out at 6:00 PM; otherwise after 9 hours.':'')+'</p>')+
-   (manager?panel('departments','<section class="tt-departments-management" aria-label="Department Management">'+
-    '<div class="tt-departments-head"><h4>Department Management</h4>'+
-    (catalogReady?'<button type="button" data-action="tt-departments-add"'+(loading?' disabled':'')+'>+ Add department</button>':'')+'</div>'+
-    (catalogReady?'<div class="tt-departments-list">'+departments.map(dep=>'<div class="tt-department-item" data-tt-employee-search-row data-search-text="'+esc(dep.name.toLocaleLowerCase())+'"'+(!dep.name.toLocaleLowerCase().includes(q)?' hidden':'')+'>'+
-     '<div><strong>'+esc(dep.name)+'</strong><span>'+dep.assignedCount+' employee'+(dep.assignedCount===1?'':'s')+' assigned</span></div><div class="tt-department-actions">'+
-     action('tt-departments-rename','Rename '+dep.name,'data-department-id="'+esc(dep.id)+'"','edit')+
-     action('tt-departments-delete','Delete '+dep.name,'data-department-id="'+esc(dep.id)+'"','delete')+'</div></div>').join('')+'</div>'+
-     '<p class="tt-employees-footnote">'+departments.length+' departments · Scroll for more</p>':
-     '<p role="status" class="tt-employees-department-notice">Signed department catalog unavailable. Editing is disabled.</p>')+'</section>')+
-    panel('ojt',renderTimeTrackerOjtAdmin({admin:ojtAdmin,attendance:ojtAttendance,employees:members,search,busy:loading||ojtBusy})):'')+
-   '<p class="tt-employees-visually-hidden">Count includes active members with an assigned TimeTracker role. Supabase accounts without TimeTracker access are not counted. Department changes use the audited server API, never a local personnel registry.</p>':
+    '<p class="tt-employees-footnote">Scroll for more · Registered active TimeTracker users only.'+(latePolicy?' Late rule: Regular = late after 8:00 AM, Extended = late after 10:00 AM, Flexible = never late. Late clock-ins auto clock-out at 6:00 PM; otherwise after 9 hours.':'')+'</p>')+
+
+   '<p class="tt-employees-visually-hidden">Count includes active members with an assigned TimeTracker role. Supabase accounts without TimeTracker access are not counted. Departments come from Manage workspace → Teams, never a local personnel registry.</p>':
    '<p class="tt-employees-unavailable" role="status">'+(loading?'Loading current registered employees…':'The signed TimeTracker employee directory is unavailable.')+'</p>')+'</section>';
 }

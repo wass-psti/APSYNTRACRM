@@ -114,7 +114,7 @@ test('tabs, export and wiring match the original portal',()=>{
   assert.ok(exp.includes(h(text))||exp.includes(text),text);
  assert.match(exp,/data-aa-export="lifecycle" disabled/,'one client at a time');
  const app=read('../fueltrans/app.js');
- assert.match(app,/\['reports','Analytics & Audit','▥'\]/);assert.match(app,/\['users','Users & Roles','♙'\]/);assert.match(app,/\['audit','Audit Logs','☰'\]/);
+ assert.match(app,/\['reports','Analytics & Audit','▥'\]/);assert.doesNotMatch(app,/\['users','Users & Roles','♙'\]/);assert.match(app,/\['audit','Audit Logs','☰'\]/);
  assert.match(app,/buildLifecycleExportWorkbook\(rows,\{client,workspaceId:aaData01\.workspaceId/);
  assert.match(app,/clientRows=rows\.filter\(row=>String\(row\.client_code\|\|''\)\.toUpperCase\(\)===client\)/,'PDF gets one client only');
  assert.match(app,/Create invite link<\/button>/);assert.match(app,/<button type="submit" disabled aria-describedby="ft-invite01-note">/,'invite links wait for the backend');
