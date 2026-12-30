@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID, randomBytes } from 'node:crypto';
+import { createHash, randomUUID, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const read = file => readFileSync(file, 'utf8');
@@ -100,7 +100,10 @@ export async function seed(db, api, adminKey) {
   `);
   await db.query(read('supabase/migration-candidates/cp-native-fund-tracker-context-01b.sql'));
   await db.query(read('supabase/migrations/20261211031820_cp_frt_reference_02g_collaboration_read.sql'));
-  await db.query(read('supabase/migration-candidates/cp-frt-activity-actor-names-01.sql'));
+  const actorNameMigration = readFileSync('supabase/migrations/20261230121505_cp_frt_activity_actor_names_01.sql');
+  assert.ok(actorNameMigration.equals(readFileSync('supabase/migration-candidates/cp-frt-activity-actor-names-01.sql')), 'Registered migration must equal accepted candidate bytes');
+  assert.equal(createHash('sha256').update(actorNameMigration).digest('hex'), '7ce4f5f6387c276ad02b1dc25d5767827c14ea9ae80b1c263f2f8ea9a4f37063');
+  await db.query(actorNameMigration.toString('utf8'));
   await db.query("insert into public.profiles values($1,'active','member',$2,'Disposable Finance')",[actor,email]);
   await db.query("insert into public.workspace_members(workspace_id,user_id,active) values($1,$2,true)",[ws,actor]);
   await db.query("insert into public.module_role_assignments values($1,'fund-released-tracker','FINANCE_MANAGER',true)",[actor]);

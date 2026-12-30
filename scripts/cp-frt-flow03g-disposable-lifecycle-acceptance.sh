@@ -160,7 +160,7 @@ for _ in 1 2; do psql_in -q < supabase/migrations/20261217200000_cp_frt_request_
 psql_in -q < sql/tests/cp-frt-request-controls-02a-disposable.sql >/dev/null
 echo "CP-FRT-REQUEST-CONTROLS-02A role, deletion, import and OPEX acceptance passed."
 
-# Qualify the candidate name projection after the existing persisted workflow tests.
+# Qualify the registered name projection after the existing persisted workflow tests.
 # This deliberately partial lifecycle replay lacks frt_comments. Reuse its exact
 # registered table definition and the existing production metadata snapshot's
 # RLS/ACL statements; do not replay the old migration's unrelated workflows.
@@ -180,8 +180,11 @@ printf '%s  %s\n' \
 [[ "$(scalar "SELECT count(*) FROM pg_constraint WHERE conrelid='public.frt_comments'::regclass AND contype IN ('c','f','p')")" == 5 ]]
 [[ "$(scalar "SELECT relrowsecurity FROM pg_class WHERE oid='public.frt_comments'::regclass")" == t ]]
 [[ "$(scalar "SELECT has_table_privilege('authenticated','public.frt_comments','SELECT,INSERT,UPDATE,DELETE')")" == f ]]
+actor_name_migration=supabase/migrations/20261230121505_cp_frt_activity_actor_names_01.sql
+cmp --silent supabase/migration-candidates/cp-frt-activity-actor-names-01.sql "$actor_name_migration"
+printf '%s  %s\n' 7ce4f5f6387c276ad02b1dc25d5767827c14ea9ae80b1c263f2f8ea9a4f37063 "$actor_name_migration" | sha256sum --check --status
 {
  cat sql/tests/cp-frt-activity-actor-names-01-fixture.sql
- cat supabase/migration-candidates/cp-frt-activity-actor-names-01.sql
+ cat "$actor_name_migration"
  cat sql/tests/cp-frt-activity-actor-names-01-disposable.sql
 } | psql_in
