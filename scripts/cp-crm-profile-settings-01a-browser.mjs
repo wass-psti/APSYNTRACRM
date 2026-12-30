@@ -25,6 +25,7 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
   if(!localStorage.getItem('apsyntra.monday-ui-theme'))localStorage.setItem('apsyntra.monday-ui-theme',theme);
  },{actor,email,theme});
  const calls=[],errors=[],uploads=new Map();let displayName='Fixture tester',avatarPath=null;
+ let details={contract:'apsyntra-own-profile-details-v1',actorId:actor,workspaceId,revision:0,phone:null,mobile:null,location:null,birthMonth:null,birthDay:null,workAnniversary:null,jobTitle:'Engineer',department:'Engineering',teams:['QA Team']};
  await context.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url()),method=req.method();
   if(u.origin===origin){
@@ -48,6 +49,15 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
    if(method==='GET'&&uploads.has(path))return route.fulfill({status:200,headers,contentType:'image/webp',body:uploads.get(path)});
   }
   if(u.pathname==='/auth/v1/user'&&method==='PUT'){calls.push({rpc:'change-password',authorized:req.headers().authorization?.startsWith('Bearer ')===true});}
+  if(rpc==='apsyntra_own_profile_details_v1'||rpc==='apsyntra_own_profile_details_set_v1'){
+   assert.equal(args.p_workspace_id,workspaceId);
+   assert.ok(req.headers().authorization?.startsWith('Bearer '));
+   if(rpc.endsWith('_set_v1')){
+    if(args.p_expected_revision!==details.revision)return route.fulfill({status:409,headers,contentType:'application/json',body:JSON.stringify({code:'PT409',message:'Conflict'})});
+    details={...details,revision:details.revision+1,phone:args.p_phone,mobile:args.p_mobile,location:args.p_location,birthMonth:args.p_birth_month,birthDay:args.p_birth_day,workAnniversary:args.p_work_anniversary};
+   }
+   return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(details)});
+  }
   if(rpc==='update_own_profile'){displayName=args.p_display_name;}
   if(rpc==='set_own_profile_avatar'){assert.equal(args.p_expected_avatar_path,avatarPath);avatarPath=args.p_avatar_path;}
   const mapped={
@@ -65,6 +75,8 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
   return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(value)});
  });
  const page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
+ const detailReads=()=>calls.filter(x=>x.rpc==='apsyntra_own_profile_details_v1');
+ const detailWrites=()=>calls.filter(x=>x.rpc==='apsyntra_own_profile_details_set_v1');
  const writes=()=>calls.filter(x=>['update_own_profile','change-password','set_own_profile_avatar','avatar-upload'].includes(x.rpc));
  try{
   await page.goto(origin+'/#/overview',{waitUntil:'domcontentloaded'});
@@ -88,6 +100,7 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
   }
   await page.evaluate(()=>window.__underlying=document.querySelector('.main-content'));
   const hash=await page.evaluate(()=>location.hash);
+  assert.equal(detailReads().length,0,'No personal detail prefetch allowed');
   let modal=await open();
   assert.equal(await page.evaluate(()=>location.hash),hash);
   assert.equal(await page.evaluate(()=>window.__underlying===document.querySelector('.main-content')),true);
@@ -111,6 +124,52 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
   await page.waitForFunction(t=>document.documentElement.dataset.apsMondayTheme===t,theme);
   await modal.getByRole('tab',{name:'Personal info'}).click();
   if(process.env.PROFILE_SCREENSHOTS)await page.screenshot({path:process.env.PROFILE_SCREENSHOTS+'/profile-'+width+'-'+theme+'.png'});
+  const personal=modal.locator('.profile-personal-details');
+  await personal.getByText('QA Team',{exact:true}).waitFor();
+  assert.equal(detailReads().length,1);
+  assert.equal(detailWrites().length,0);
+  assert.equal(await personal.getByText('Engineer',{exact:true}).count(),1);
+  await personal.getByRole('button',{name:'Edit details'}).click();
+  await personal.getByRole('button',{name:'Save details'}).click();assert.equal(detailWrites().length,0);
+  await personal.getByRole('button',{name:'Edit details'}).click();
+  const locationInput=personal.getByLabel('Location',{exact:true});
+  await locationInput.fill('invalid <tag>');
+  await personal.getByRole('button',{name:'Save details'}).click();
+  await personal.getByText(/control characters or angle brackets/).waitFor();
+  assert.equal(detailWrites().length,0);
+  await locationInput.fill('  Cébu  ');
+  await personal.getByLabel('Phone',{exact:true}).fill('+63 32 000 0000');
+  await personal.getByLabel('Mobile',{exact:true}).fill('+63 900 000 0000');
+  await personal.getByLabel('Birthday month').selectOption('2');
+  await personal.getByLabel('Birthday day').selectOption('29');
+  await personal.getByLabel('Work anniversary (self-reported)').fill('2020-02-29');
+  await modal.getByRole('tab',{name:'Appearance'}).click();await modal.getByRole('tab',{name:'Personal info'}).click();
+  assert.ok((await locationInput.inputValue()).includes('bu'));
+  await personal.getByRole('button',{name:'Save details'}).click();
+  await personal.getByText('Personal details saved.').waitFor();
+  assert.equal(detailWrites().length,1);assert.equal(details.location,'Cébu');assert.equal(details.birthDay,29);
+  await personal.getByRole('button',{name:'Edit details'}).click();
+  await locationInput.fill('Retained draft');
+  details={...details,revision:details.revision+1,location:'Other session'};
+  await personal.getByRole('button',{name:'Save details'}).click();
+  await personal.getByText(/draft is retained/).waitFor();
+  assert.equal(await locationInput.inputValue(),'Retained draft');
+  await personal.getByRole('button',{name:'Reload latest values'}).click();
+  await personal.getByText(/Review your retained draft/).waitFor();
+  assert.equal(detailReads().length,2);
+  assert.equal(await locationInput.inputValue(),'Retained draft');
+  await personal.getByRole('button',{name:'Save details'}).click();
+  await personal.getByText('Personal details saved.').waitFor();
+  assert.equal(detailWrites().length,3);assert.equal(details.location,'Retained draft');
+  await personal.getByRole('button',{name:'Edit details'}).click();
+  await locationInput.fill('');await personal.getByLabel('Phone',{exact:true}).fill('');
+  await personal.getByLabel('Mobile',{exact:true}).fill('');
+  await personal.getByLabel('Birthday month').selectOption('');
+  await personal.getByLabel('Birthday day').selectOption('');
+  await personal.getByLabel('Work anniversary (self-reported)').fill('');
+  await personal.getByRole('button',{name:'Save details'}).click();
+  await personal.getByText('Personal details saved.').waitFor();
+  assert.equal(detailWrites().length,4);assert.equal(details.location,null);assert.equal(details.birthDay,null);assert.equal(details.workAnniversary,null);
   await modal.getByRole('button',{name:'Edit',exact:true}).click();
   const field=modal.locator('#settings-display-name');await field.fill('Fixture draft');
   await modal.getByRole('tab',{name:'Appearance'}).click();
@@ -193,6 +252,8 @@ for(const width of [1363,390].filter(n=>!process.env.PROFILE_FIXTURE_LAYOUT||n==
   assert.match(await page.locator('#account-profile').innerText(),/fixture renámed/);
   assert.equal(await page.locator('[data-action="copy-token"]').count(),bootstrap?1:0);
   assert.equal(await page.locator('[data-profile-settings-modal]').count(),0);
+  await page.locator('#profile-details-direct-host').getByText('QA Team',{exact:true}).waitFor();
+  assert.equal(detailWrites().length,4);assert.ok(detailWrites().every(x=>x.authorized));
   assert.equal(writes().length,4);
   assert.deepEqual(errors,[]);
   console.log('PROFILE_SETTINGS_PASS '+JSON.stringify({width,theme,bootstrap,layout,accountWrites:writes().map(x=>x.rpc),boardRetained:true,legacyRoute:true}));

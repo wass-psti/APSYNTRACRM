@@ -1,0 +1,94 @@
+// Actual disposable GoTrue/PostgREST/PG acceptance. Never target production.
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {WORK_MANAGEMENT_WORKSPACE_ID as workspaceId} from '../frontend/workspace-identity.js';
+
+assert.equal(process.env.GITHUB_ACTIONS,'true','Disposable runner required');
+const status=JSON.parse(await readFile(process.argv[2],'utf8'));
+function local(value){const url=new URL(value);assert.ok(['127.0.0.1','localhost'].includes(url.hostname));return url;}
+const api=local(status.API_URL).origin,dbUrl=local(status.DB_URL).toString();
+const anon=status.ANON_KEY,service=status.SERVICE_ROLE_KEY;
+assert.ok(anon&&service);
+const {Client}=createRequire(resolve(process.env.AVATAR_TEST_DEPS,'package.json'))('pg');
+const db=new Client({connectionString:dbUrl});
+const readName='apsyntra_own_profile_details_v1',writeName='apsyntra_own_profile_details_set_v1';
+async function rpc(token,name,body){
+ const response=await fetch(api+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:anon,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)});
+ return {status:response.status,body:await response.json()};
+}
+async function user(label,member){
+ const email='personal-'+label+'-'+randomUUID()+'@example.invalid',password=randomBytes(25).toString('base64url');
+ const res=await fetch(api+'/auth/v1/admin/users',{method:'POST',headers:{apikey:service,authorization:'Bearer '+service,'content-type':'application/json'},body:JSON.stringify({email,password,email_confirm:true})});
+ assert.equal(res.ok,true);const {id}=await res.json();
+ await db.query("insert into public.profiles(id,email,display_name,platform_role,status) values($1,$2,$3,'employee','active') on conflict(id) do update set status='active',platform_role='employee'",[id,email,'Profile '+label]);
+ if(member)await db.query('insert into public.workspace_members(workspace_id,user_id,active) values($1,$2,true) on conflict(workspace_id,user_id) do update set active=true',[workspaceId,id]);
+ else await db.query('update public.workspace_members set active=false where user_id=$1',[id]);
+ const login=await fetch(api+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:anon,'content-type':'application/json'},body:JSON.stringify({email,password})});
+ assert.equal(login.status,200);const session=await login.json();assert.equal(session.user.id,id);
+ return {id,token:session.access_token};
+}
+const empty={p_phone:null,p_mobile:null,p_location:null,p_birth_month:null,p_birth_day:null,p_work_anniversary:null};
+const body=(revision,values={})=>({p_workspace_id:workspaceId,p_expected_revision:revision,...empty,...values});
+const readArgs={p_workspace_id:workspaceId};
+const read=(person)=>rpc(person.token,readName,readArgs);
+const write=(person,revision,values)=>rpc(person.token,writeName,body(revision,values));
+const expect=(result,statusCode)=>{assert.equal(result.status,statusCode,JSON.stringify({status:result.status,code:result.body?.code,message:result.body?.message}));return result.body;};
+await db.connect();
+try{
+ await db.query(await readFile('sql/candidates/cp-crm-profile-settings-01b.sql','utf8'));
+ await db.query("notify pgrst, 'reload schema'");
+ const owner=await user('owner',true),peer=await user('peer',true),outsider=await user('outsider',false);
+ const team=randomUUID();
+ await db.query('insert into private.apsyntra_org_teams(id,workspace_id,name) values($1,$2,$3)',[team,workspaceId,'Private QA profile team']);
+ await db.query('insert into private.apsyntra_org_team_members(workspace_id,team_id,user_id) values($1,$2,$3)',[workspaceId,team,owner.id]);
+ await db.query('insert into private.tt_employee_departments(workspace_id,user_id,department,changed_by) values($1,$2,$3,$2) on conflict(workspace_id,user_id) do update set department=excluded.department',[workspaceId,owner.id,'Engineering']);
+ await db.query('insert into private.apsyntra_employee_job_titles(workspace_id,user_id,job_title,changed_by) values($1,$2,$3,$2) on conflict(workspace_id,user_id) do update set job_title=excluded.job_title',[workspaceId,owner.id,'QA Engineer']);
+ const ids=[owner.id,peer.id,outsider.id];
+ const official=async()=> (await db.query(`select
+ (select jsonb_agg(to_jsonb(p) order by p.id) from public.profiles p where p.id=any($1::uuid[])) profiles,
+ (select jsonb_agg(to_jsonb(m) order by m.workspace_id,m.user_id) from public.workspace_members m where m.user_id=any($1::uuid[])) memberships,
+ (select jsonb_agg(to_jsonb(j) order by j.workspace_id,j.user_id) from private.apsyntra_employee_job_titles j where j.user_id=any($1::uuid[])) titles,
+ (select jsonb_agg(to_jsonb(d) order by d.workspace_id,d.user_id) from private.tt_employee_departments d where d.user_id=any($1::uuid[])) departments,
+ (select jsonb_agg(to_jsonb(t) order by t.team_id,t.user_id) from private.apsyntra_org_team_members t where t.user_id=any($1::uuid[])) teams`,[ids])).rows[0];
+ const before=await official();
+ const row=async()=> (await db.query('select revision,updated_at,xmin::text from private.apsyntra_personal_profile_details where user_id=$1',[owner.id])).rows[0];
+ const first=expect(await read(owner),200);
+ assert.equal(first.actorId,owner.id);assert.equal(first.workspaceId,workspaceId);assert.equal(first.revision,0);
+ assert.equal(first.phone,null);assert.equal(first.workAnniversary,null);
+ assert.equal(first.jobTitle,'QA Engineer');assert.equal(first.department,'Engineering');assert.ok(first.teams.includes('Private QA profile team'));
+ assert.equal(await row(),undefined);
+ assert.equal(expect(await write(owner,0),200).revision,0);assert.equal(await row(),undefined);
+ const values={p_phone:' +63 32 000 0000 ',p_mobile:'+63 900 000 0000',p_location:'Ce\u0301bu',p_birth_month:2,p_birth_day:29,p_work_anniversary:'2020-02-29'};
+ const saved=expect(await write(owner,0,values),200);assert.equal(saved.revision,1);assert.equal(saved.location,'Cébu');assert.equal(saved.phone,'+63 32 000 0000');assert.equal(saved.birthDay,29);assert.equal(saved.workAnniversary,'2020-02-29');
+ const inserted=await row();
+ assert.deepEqual(expect(await read(owner),200),saved);
+ assert.deepEqual(expect(await write(owner,0,values),200),saved,'Lost-response replay must be idempotent');
+ assert.deepEqual(await row(),inserted);
+ assert.equal(expect(await write(owner,0,{p_location:'Stale draft'}),409).code,'PT409');assert.deepEqual(await row(),inserted);
+ for(const bad of [{p_location:'<script>'},{p_phone:'bad\u0001phone'},{p_birth_month:2,p_birth_day:30},{p_birth_month:1},{p_location:'x'.repeat(121)},{p_work_anniversary:'infinity'}]){
+  assert.ok((await write(owner,1,bad)).status>=400);assert.deepEqual(await row(),inserted);
+ }
+ const peerRead=expect(await read(peer),200);assert.equal(peerRead.actorId,peer.id);assert.equal(peerRead.location,null);assert.equal(peerRead.revision,0);assert.ok(!peerRead.teams.includes('Private QA profile team'));
+ const peerSaved=expect(await write(peer,0,{p_location:'Peer only'}),200);assert.equal(peerSaved.actorId,peer.id);assert.deepEqual(await row(),inserted);
+ for(const endpoint of [readName,writeName]){
+  const args=endpoint===readName?readArgs:body(1,{p_location:'Denied'});
+  assert.ok((await rpc(anon,endpoint,args)).status>=400);
+  assert.ok((await rpc(outsider.token,endpoint,args)).status>=400);
+  assert.ok((await rpc(owner.token,endpoint,{...args,p_workspace_id:randomUUID()})).status>=400);
+  assert.ok((await rpc(peer.token,endpoint,{...args,p_user_id:owner.id})).status>=400);
+ }
+ assert.equal((await db.query("select has_table_privilege('authenticated','private.apsyntra_personal_profile_details','SELECT,INSERT,UPDATE,DELETE') allowed")).rows[0].allowed,false);
+ assert.deepEqual(await row(),inserted);
+ const cleared=expect(await write(owner,1),200);assert.equal(cleared.revision,2);for(const key of ['phone','mobile','location','birthMonth','birthDay','workAnniversary'])assert.equal(cleared[key],null);
+ assert.deepEqual(expect(await read(owner),200),cleared);
+ assert.deepEqual(await official(),before,'Existing profile, role, email and organization records changed');
+ const sessionId=JSON.parse(Buffer.from(owner.token.split('.')[1],'base64url').toString()).session_id;
+ await db.query('delete from auth.sessions where id=$1 and user_id=$2',[sessionId,owner.id]);
+ assert.ok((await read(owner)).status>=400,'Revoked session retained profile read');
+ assert.ok((await write(owner,2,{p_location:'Revoked'})).status>=400);
+ assert.equal((await row()).revision,'2');
+ console.log('PROFILE_DETAILS_SIGNED_PASS genuine owner/peer isolation, revoked/anon/foreign denial, canonical Teams, Unicode and dates, no-op/replay/conflict, clear and unchanged official records');
+}finally{await db.end();}
