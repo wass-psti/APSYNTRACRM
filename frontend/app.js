@@ -15527,6 +15527,14 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
  });
  const saveCell=next=>{queueEssentialCell({itemId,key,column:col,value:next});};
  const saveConfig=config=>saveEssentialColumnConfig({snapshot,key,column:col,config});
+ // The label editor stays open and saves each change, so every save is checked
+ // against the configuration the previous one stored.
+ let labelColumn=col;
+ const saveLabels=async config=>{
+  await saveEssentialColumnConfig({snapshot,key,column:labelColumn,config});
+  const fresh=cellColumn(state.board,key);
+  if(fresh?.id===col.id)labelColumn=fresh;
+ };
  if(col.data_type==='files'){
   openFilesPicker(trigger,{value,boardId:state.board.board.id,canEdit:true,
    onUpload:(picked,progress)=>uploadFilesToCell({itemId,key,column:col,picked,progress}),
@@ -15539,9 +15547,9 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
   return true;
  }
  if(col.data_type==='status'){
-  openStatusPicker(trigger,{column:col,value,canManage,
+  openStatusPicker(trigger,{column:col,value,canManage,onError:notice,
    onChoose:next=>saveCell(next),
-   onApply:(labels,defaultId)=>saveConfig({...(col.config||{}),labels,
+   onApply:(labels,defaultId)=>saveLabels({...(labelColumn.config||{}),labels,
     default_label_id:labels.some(l=>l.id===defaultId&&l.active!==false)?defaultId:null})});
   return true;
  }
@@ -22119,10 +22127,13 @@ function openBoardStatusSettings(key,trigger){
   state.boardId===snapshot.boardId&&state.context?.user_id===snapshot.userId&&
   state.context?.workspace_id===snapshot.workspaceId&&state.tab==='items'&&
   state.boardManage===true&&canManuallyEditBoard(state.board?.board,true);
- openStatusPicker(trigger,{column:col,value:null,canManage:true,initialEditing:true,
+ let labelConfig=col.config;
+ openStatusPicker(trigger,{column:col,value:null,canManage:true,initialEditing:true,onError:notice,
   onApply:async(labels,defaultId)=>{
-   const fresh=await verifyInlineColumnBoard(snapshot),definition=cellColumn(fresh,key);
-   if(!sameScope()||definition?.id!==col.id||definition.data_type!=='status')
+   // Each change saves by itself and moves the board revision, so compare the column.
+   const fresh=await verifyInlineColumnBoard(snapshot,{boardRevision:false}),definition=cellColumn(fresh,key);
+   if(!sameScope()||definition?.id!==col.id||definition.data_type!=='status'||
+      JSON.stringify(definition.config||{})!==JSON.stringify(labelConfig||{}))
     throw new ApiError('Status column changed. Refresh before saving.',409);
    let result;
    try{result=await db.rpc('wm_set_board_status_labels',{
@@ -22139,6 +22150,8 @@ function openBoardStatusSettings(key,trigger){
        String(saved.description||'')===label.description)))
     throw new ApiError('Status label save outcome is uncertain. Refresh before retrying.',409);
    if(sameScope())await loadBoard(snapshot.boardId,'items');
+   const latest=cellColumn(state.board,key);
+   if(latest?.id===col.id)labelConfig=latest.config;
   }
  });
 }

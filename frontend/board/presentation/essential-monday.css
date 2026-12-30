@@ -211,6 +211,10 @@ html[data-aps-monday-theme="dark"] .aps-board-shell,
   background: transparent; font-weight: 500;
 }
 #app .mb144-popup .mb144-apply:hover { background: var(--mb144-hover); }
+#app#app .mb144-popup .mb144-label-row input:is(:hover, :focus, :focus-visible) { background: transparent !important; border-radius: 0 !important; box-shadow: none !important; }
+#app .mb144-popup .mb144-label-status { min-height: 0; margin: 6px 0 0; color: var(--mb144-muted); font-size: 12px; line-height: 16px; text-align: center; }
+#app .mb144-popup .mb144-label-status:empty { display: none; }
+#app .mb144-popup .mb144-label-status.mb144-error { color: #d83a52; font-size: 13px; text-align: start; }
 
 /* ------------------------------------------------------------ Dropdown */
 #app .mb144-dropdown-popup { width: 260px; }

@@ -4424,6 +4424,13 @@
       "file": "20261230200000_cp_ws_options_02_monday.sql",
       "bytes": 24631,
       "sha256": "1c51a7dd02f816b117ea585717c46b2a3acf3518fc8482374ce0efca4c746bde"
+    },
+    {
+      "version": "20261230210000",
+      "name": "cp_board_labels_recovery_01",
+      "file": "20261230210000_cp_board_labels_recovery_01.sql",
+      "bytes": 6108,
+      "sha256": "7230461f09b3595284e5fe7e11d070e74ada3003f740b9aea297c5e54acce373"
     }
   ],
   "applied_only": [
