@@ -1,4 +1,5 @@
 /** FRT three-step wizard; native form ownership with SolidJS presentation with native fallback. No RPC or persistence. */
+import {workspaceDepartments} from './organization/workspace-directory.js?v=cp-ws-dir-07';
 import {renderPoExpenseField,collectPoExpenseReference,PO_EXPENSE_FIELDS} from './frt-po-expenses.js';
 import {lucideMarkup} from './lucide-icons.js';
 const wizardIcon=name=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
@@ -34,8 +35,14 @@ export function renderFRTExpenseCategoryOptions(selectedValue='') {
 export function renderFRTFundSourceOptions(selectedValue='') {
  return renderGroupedOptions(FRT_FUND_SOURCE_GROUPS,selectedValue);
 }
+// CP-WS-DIRECTORY-SOURCE-07: departments come from Manage workspace -> Teams. The
+// old fixed list is used only until the Teams directory has loaded.
+export function frtDepartmentChoices(){
+ const teams=workspaceDepartments();
+ return teams.length?[...teams]:[...FRT_DEPARTMENT_OPTIONS];
+}
 export function renderFRTDepartmentOptions(selectedValue='') {
- return '<optgroup label="Departments">'+FRT_DEPARTMENT_OPTIONS.map(option=>optionMarkup(option,selectedValue)).join('')+'</optgroup>';
+ return '<optgroup label="Departments">'+frtDepartmentChoices().map(option=>optionMarkup(option,selectedValue)).join('')+'</optgroup>';
 }
 function renderCompanyOptions(companies,selectedCompany) {
  const preferredOrder=['WASS','WAO','PSTI'];
@@ -351,7 +358,7 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
  if(!form||!host||!Array.isArray(draft.items)||draft.items.length<1||draft.items.length>100)return false;
  const departmentControl=form.elements.namedItem('department');
  if(departmentControl){
-  departmentControl.value=FRT_DEPARTMENT_OPTIONS.includes(draft.department)?draft.department:'';
+  departmentControl.value=frtDepartmentChoices().includes(draft.department)?draft.department:'';
  }
  const fields=['companyCode','requestDate','dateNeeded','fundSource','checkNo',
   'description','orderIntakeNo','onBehalfOf','recipientName','recipientBank',...PO_EXPENSE_FIELDS];

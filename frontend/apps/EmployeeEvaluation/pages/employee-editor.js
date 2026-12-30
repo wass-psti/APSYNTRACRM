@@ -6,7 +6,7 @@ export function showEmployeeEditor(container,snapshot,employee,onSave,onCancel){
  const form=node(container,'form');form.className='ee-editor ee-employee-editor';
  const content=node(form,'div');content.className='ee-employee-editor-content';
  node(content,'h2',employee?'Edit '+employee.name:'Add employee');
- node(content,'p',employee?'Identifiers, email and application roles remain under existing identity contracts. Linked activation changes are protected by the server.':'Create an unlinked directory record using a verified employee code or existing canonical CRM identifier. This does not create an account or grant access.');
+ node(content,'p',employee?'Identifiers, email and application roles remain under existing identity contracts. For employees with an APSYNTRA account, name, position and department come from Manage workspace → Teams.':'Create an unlinked directory record using a verified employee code or existing canonical CRM identifier. This does not create an account or grant access.');
  const fields=node(content,'div');fields.className='ee-editor-fields';
  function field(label,name,value,type='text',max){
   const input=node(node(fields,'label',label),'input');input.name=name;input.type=type;input.value=value??'';if(max)input.maxLength=max;return input;

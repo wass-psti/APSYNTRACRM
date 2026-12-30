@@ -4368,6 +4368,13 @@
       "file": "20261230130000_cp_ws_account_invite_06.sql",
       "bytes": 20606,
       "sha256": "8f3676d2b49a94e3344c789735bbe8dcc375478fd3a79d716635f7c64795c82e"
+    },
+    {
+      "version": "20261230140000",
+      "name": "cp_ws_directory_source_07",
+      "file": "20261230140000_cp_ws_directory_source_07.sql",
+      "bytes": 19074,
+      "sha256": "0f773b083b8cada1e7c1ad04065af015ec21a20ae92cacd80ac6ebae14b34537"
     }
   ],
   "applied_only": [

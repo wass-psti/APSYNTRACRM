@@ -7,7 +7,7 @@ import {showEvaluationReport,showLeadershipCriteria} from './evaluation-report.j
 import {showDepartmentAssignment} from './department-assignment.js';
 import {departmentFilterValue,departmentFilterId,departmentKey,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
 import {showPersonnelEditor} from './personnel-editor.js';
-import {showEmployeeEditor} from './employee-editor.js?v=directory-footer-01';
+import {showEmployeeEditor} from './employee-editor.js?v=directory-footer-01-cp-ws-dir-07';
 import {employeeWriteMessage} from '../domain/employee-profile.js';
 import {showEvaluationConfiguration} from './configuration.js';
 import {staffCatalogStatus} from '../domain/readiness.js';
@@ -111,7 +111,7 @@ export function mountEmployeeEvaluation(container,repository,{loadAvatarReferenc
   // Department tones are presentation only; exact recorded department keys still drive filters.
   function departmentTone(value){
     const key=departmentKey(value);
-    return ({'Finance and Accounting':'finance','HR and Administration':'admin','General Administration':'admin','Materials and Logistics':'logistics','Sales and Marketing':'sales','Information Technology':'it'})[key]||key||'unassigned';
+    return ({'Finance and Accounting':'finance','Finance & Accounting':'finance','HR and Administration':'admin','Human Resources (HR)':'admin','General Administration':'admin','General Administrator (CEO)':'admin','Materials and Logistics':'logistics','Materials & Logistics':'logistics','Sales and Marketing':'sales','Sales & Marketing':'sales','Information Technology':'it'})[key]||key||'unassigned';
   }
   function openPeriodDialog(){
     if(saving||snapshot?.scope!=='management')return;
