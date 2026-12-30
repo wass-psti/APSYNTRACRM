@@ -24,6 +24,7 @@ function displayNode(node: BoardUpdateNode, key: number, path: number[], toggle?
   switch (node.type) {
     case "attachmentImage": return <BoardInlineImage key={key} attrs={node.attrs as InlineImageAttrs} resolve={resolveImage}/>;
     case "text": return <span key={key}>{(node.marks ?? []).reduce<ReactNode>(markContent, node.text ?? "")}</span>;
+    case "mention": return <span key={key} className="bu-mention">@{String(node.attrs?.label??"")}</span>;
     case "hardBreak": return <br key={key}/>;
     case "horizontalRule": return <hr key={key}/>;
     case "paragraph": return <p key={key} data-bu-align={align} dir={direction}>{content}</p>;

@@ -36,7 +36,7 @@ export async function loadInteractiveFeed(api,workspaceId,userId,filter='all',be
  const items=raw.items.map(x=>{
   if(!validUuid(x?.boardId)||!validUuid(x.itemId)||!byId.has(x.boardId)||boardId&&x.boardId!==boardId||
    !['authorName','boardName','itemTitle'].every(k=>typeof x[k]==='string')||!['read','mentioned','bookmarked','canPost'].every(k=>typeof x[k]==='boolean')||(x.itemSubscription!==undefined&&typeof x.itemSubscription!=='boolean')||
-   !Array.isArray(x.mentions)||x.mentions.length>50||x.mentions.some(p=>!validUuid(p?.id)||typeof p.label!=='string'||!p.label.trim()||p.label.length>500)||new Set(x.mentions.map(p=>p.id)).size!==x.mentions.length||
+   !Array.isArray(x.mentions)||x.mentions.length>500||x.mentions.some(p=>!validUuid(p?.id)||typeof p.label!=='string'||!p.label.trim()||p.label.length>500)||new Set(x.mentions.map(p=>p.id)).size!==x.mentions.length||
    filter==='subscribed'&&!(x.itemSubscription??byId.get(x.boardId).subscribed)||filter==='unread'&&x.read||filter==='mentioned'&&!x.mentioned||filter==='bookmarked'&&!x.bookmarked)throw invalid();
   return {...normalizeFileUpdateRow(x,x.boardId,x.itemId),boardId:x.boardId,itemId:x.itemId,authorName:x.authorName,authorNames:authors[x.boardId]??{},boardName:x.boardName,itemTitle:x.itemTitle,
    read:x.read,mentioned:x.mentioned,bookmarked:x.bookmarked,canPost:x.canPost,...(typeof x.itemSubscription==='boolean'?{itemSubscription:x.itemSubscription}:{}),social:normalizeSocial(x.social),mentions:x.mentions.map(({id,label})=>({id,label}))};

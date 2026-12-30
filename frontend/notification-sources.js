@@ -445,7 +445,7 @@ export function createNotificationSources({
        !(row.replyId===null||isWorkspaceId(row.replyId))||!validDate(row.createdAt)||!(row.readAt===null||validDate(row.readAt))||typeof row.boardName!=='string'||typeof row.itemTitle!=='string')throw Error('Invalid Board mention.');
       ids.add(row.id);
       // CP-NOTIFY-02: the update text is the message; board and item are the context.
-      return notification('boards',row.id,{kind:'mention',title:'Mentioned in a Board update',message:updateSnippet(row.body)||row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
+      return notification('boards',row.id,{kind:'mention',title:row.itemId===row.boardId?'Mentioned in Board Discussion':'Mentioned in a Board update',message:updateSnippet(row.body)||row.boardName+' · '+row.itemTitle,createdAt:row.createdAt,isUnread:row.readAt===null,
        href:'#/boards/'+row.boardId+'/items?updateItem='+row.itemId+'&update='+row.updateId,
        metadata:{boardId:row.boardId,itemId:row.itemId,updateId:row.updateId,replyId:row.replyId,boardName:row.boardName,itemTitle:row.itemTitle,
         actorId:isWorkspaceId(row.authorId)?row.authorId:null,actorName:typeof row.authorName==='string'&&row.authorName.trim()?row.authorName.trim():null}});

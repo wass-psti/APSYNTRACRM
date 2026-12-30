@@ -4410,6 +4410,13 @@
       "file": "20261230160000_cp_board_rows_01_monday_actions.sql",
       "bytes": 54427,
       "sha256": "ec93d02fd733a851ad69d427f160f93928bbbd60b336f1b3c5e71e38ceda22f3"
+    },
+    {
+      "version": "20261230180000",
+      "name": "cp_board_updates_11_monday",
+      "file": "20261230180000_cp_board_updates_11_monday.sql",
+      "bytes": 74821,
+      "sha256": "2c47d946fdc2cbf6ca5282b3ba9c843f36f270fcfa5ba2fe1e7a5be9ae7110e0"
     }
   ],
   "applied_only": [

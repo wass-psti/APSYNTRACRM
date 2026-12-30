@@ -50,7 +50,7 @@ test('all supported column menus retain both duplication modes and signed restri
   assert.match(enabled,/Sort ascending/);
  }
 });
-test('board header discussion button is before the activity avatar, and is a local preview entry point',()=>{
+test('board header discussion button is before the activity avatar and opens Board Discussion',()=>{
  const html=renderTeamBoardQuickActions('User','U');
  assert.match(html,/data-aps-board-local="discussion"[^>]*aria-label="Add to board discussion"/);
  assert.doesNotMatch(html,/data-aps-board-local="discussion"[^>]*disabled/);

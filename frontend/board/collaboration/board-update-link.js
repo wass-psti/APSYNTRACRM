@@ -15,3 +15,14 @@ export function parseBoardUpdateLink(hash){
  if(!validUuid(itemId)||!updateId(id)||fields.getAll('updateItem').length!==1||fields.getAll('update').length!==1)return null;
  return {boardId:match[1],itemId,updateId:id};
 }
+
+/** A link to one item: opens its updates panel. */
+export function boardItemLinkHash(boardId,itemId){
+ if(!validUuid(boardId)||!validUuid(itemId))throw new Error('Invalid item link');
+ return '#/boards/'+boardId+'/items?item='+itemId;
+}
+export function parseBoardItemLink(hash){
+ if(typeof hash!=='string')return null;
+ const match=/^#\/boards\/([^/?]+)\/items\?item=([0-9a-f-]{36})$/.exec(hash);
+ return match&&validUuid(match[1])&&validUuid(match[2])?{boardId:match[1],itemId:match[2]}:null;
+}

@@ -149,7 +149,7 @@ export function renderInviteProfile(person,people,directory){
    '<button type="button" data-r99-copy="'+esc(email)+'">Copy</button></div>':
    '<p>Contact details are not available for your account.</p>')+'</div>';
 }
-export function renderBoardInviteDialog({people,directory,teamDirectory=null,workspaceName='',manage=false,accessEnabled=false,teamInviteEnabled=false,bulkInviteEnabled=false,tab='people',ownerEnabled=false,linkEnabled=false,query='',highlightId=null,currentUserId=null}={}){
+export function renderBoardInviteDialog({people,directory,teamDirectory=null,workspaceName='',manage=false,accessEnabled=false,teamInviteEnabled=false,bulkInviteEnabled=false,tab='people',ownerEnabled=false,linkEnabled=false,query='',highlightId=null,currentUserId=null,boardType='private'}={}){
  const verified=verifiedMembers(people);
  const list=verified?people.people:[];
  const ownerCount=list.filter(p=>p.role==='owner').length;
@@ -171,7 +171,7 @@ export function renderBoardInviteDialog({people,directory,teamDirectory=null,wor
    '</div></div>')+
 
   (showBulk?'<div class="aps-invite-tabs" role="tablist" aria-label="Invitation type"><button type="button" role="tab" data-aps-invite-tab="people" aria-selected="'+(!teamsTab)+'">People</button><button type="button" role="tab" data-aps-invite-tab="teams" aria-selected="'+teamsTab+'">'+lucide('users',16)+'<span>Teams</span></button></div>':'<div class="aps-invite-tabs"><button type="button" aria-selected="true">People</button></div>')+
-  '<p class="aps-invite-policy"><span class="aps-invite-policy-icon" aria-hidden="true">'+lockIcon+'</span>Only invited people can find this board</p>'+
+  '<p class="aps-invite-policy"><span class="aps-invite-policy-icon" aria-hidden="true">'+(boardType==='main'?lucide('users',16):lockIcon)+'</span>'+(boardType==='main'?'Anyone at '+esc(workspaceName||'this workspace')+' can access this board':'Only invited people can find this board')+'</p>'+
   (teamsTab?'<div class="aps-invite-members aps-bulk-invite-panel" data-aps-bulk-panel role="tabpanel" aria-label="Teams invitations"></div>':
   // Kept for assistive technology; the reference shows no visible heading here.
   '<h3 class="aps-invite-sr" id="aps-invite-members-title">People invited to this board</h3>'+

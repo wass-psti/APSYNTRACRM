@@ -146,7 +146,7 @@ test('populated column dialog provides a reversible action, not a dead-end block
  assert.match(app,/plan\.submitLabel/);
  assert.match(readFileSync('frontend/board/columns/column-removal-plan.js','utf8'),/Hide column \(keep data\)/);
  assert.match(app,/persistBoardLayout\(p=>\(\{\.\.\.p,hidden:/);
- assert.match(app,/boardColumnOperationalRecovery\.delete\(fresh,target,confirmation\)/);
+ assert.match(app,/boardColumnOperationalRecovery\.delete\(fresh,target,confirmation,\{allowEmpty:true\}\)/);
  assert.match(app,/boardStructureClient\.mutate\(fresh,\{action:'delete'/);
  assert.match(app,/boardColumnOperationalRecovery\.restore\(fresh,entry\)/);
  assert.match(app,/renderBoardColumnRecoveryList\(boardHistory\.recoveries\)/);

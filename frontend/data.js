@@ -138,7 +138,7 @@ const BOARD_READ_RPC=new Set([
  'apsyntra_own_board_mention_preferences_v1','wm_board_update_inbox_v3',
  'wm_board_status_policy_indicators_v1','wm_board_column_access_indicators_v1','wm_board_column_access_read_v1','wm_board_status_policy_indicators_v2','wm_board_status_view_policy_read_v1','wm_board_status_settings_read_v1','wm_board_status_notifications_v1','wm_board_status_template_read_v1',
  'wm_spreadsheet_board_progress',
- 'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
+ 'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_mention_directory_v2','wm_board_discussion_read_v1','wm_board_discussion_thread_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
  'wm_get_board_shell','wm_get_board_items_page',
  // CP-BOARD-ROWS-01: STABLE previews and recovery reads for selected rows.
  'wm_board_rows_move_preview_v1','wm_board_rows_export_v1','wm_board_rows_history_v1','wm_board_trash_item_view_v1',
@@ -223,6 +223,8 @@ const BOARD_MUTATION_RPC=new Set([
  'wm_r143_group_lifecycle_v2',
  // CP-BOARD-ROWS-01: selected-row actions and owner board archive/delete/restore.
  'wm_board_rows_v1','wm_board_lifecycle_v2',
+ // CP-BOARD-UPDATES-11: starter boards and the Main/Private board type.
+ 'wm_create_board_starter_v1','wm_board_type_set_v1',
  // Board ownership from the invite dialog crown.
  'wm_set_board_member_owner',
  // Workspace lifecycle mutations.
@@ -274,7 +276,7 @@ const BOARD_MUTATION_RPC=new Set([
 const DOMAIN_MUTATION_RPC=new Set([
  'apsyntra_own_profile_details_set_v1',
  'apsyntra_own_board_mention_preferences_set_v1',
- 'wm_board_file_comment_mutate_v1','wm_board_file_comment_mutate_v2',
+ 'wm_board_file_comment_mutate_v1','wm_board_file_comment_mutate_v2','wm_board_item_member_set_v1','wm_board_discussion_post_v1','wm_board_discussion_manage_v1','wm_board_discussion_mark_v1',
  'wm_board_update_reply_post_v1','wm_board_update_reply_rich_v1','wm_board_update_reaction_set_v1','wm_board_update_seen_batch_v1','wm_board_update_reply_mentions_v1','wm_board_update_mention_read_v1',
  'apsyntra_org_teams_change','frt_update_company_profile_v2',
  'mrh_capture_forex_board_fx','mrh_capture_latest_fx','mrh_procurement_apply',

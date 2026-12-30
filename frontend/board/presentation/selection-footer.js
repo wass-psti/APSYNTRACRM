@@ -67,7 +67,9 @@ export function closeRowsMenu(doc){
 function placeMenu(doc,menu,anchor){
  const w=doc.defaultView,r=anchor.getBoundingClientRect(),m=menu.getBoundingClientRect();
  const left=Math.max(8,Math.min(r.left+r.width/2-m.width/2,w.innerWidth-m.width-8));
- const top=Math.max(8,r.top-m.height-10);
+ // Above the bar, or below an anchor near the top of the window.
+ const above=r.top-m.height-10;
+ const top=above>=8?above:Math.max(8,Math.min(r.bottom+6,w.innerHeight-m.height-8));
  menu.style.left=left+'px';menu.style.top=top+'px';
 }
 function openMenu(doc,anchor,markup,{label,onClick,onInput}={}){

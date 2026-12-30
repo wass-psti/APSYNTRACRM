@@ -199,7 +199,8 @@ export class BoardColumnOperationalRecoveryClient{
    throw explainColumnDeleteError(error);
   }
  }
- async delete(detail,column,confirmation){
+ /** Empty columns are recoverable too, so every deletion can be undone. */
+ async delete(detail,column,confirmation,{allowEmpty=false}={}){
   const boardId=detail?.board?.id;
   if(!validUuid(boardId)||detail?.board?.status!=='active'||
      !column?.deletable||column.immutable||!validUuid(column.id)||
@@ -208,7 +209,7 @@ export class BoardColumnOperationalRecoveryClient{
   if(confirmation!=='DELETE '+column.name)
    fail('Type DELETE '+column.name+' exactly to confirm.',400);
   const rows=columnStoredValueCount(detail,column.id);
-  if(rows===0)fail('Use Delete Empty Column when no cell rows exist.',400);
+  if(rows===0&&!allowEmpty)fail('Use Delete Empty Column when no cell rows exist.',400);
   if(await this.api.allowed(boardId,'manage')!==true)
    fail('Signed board manager permission required.',403);
   return request(this.api,'wm_delete_board_column_recoverable',{
