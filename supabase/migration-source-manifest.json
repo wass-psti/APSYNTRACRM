@@ -4438,6 +4438,13 @@
       "file": "20261230210000_cp_board_labels_recovery_01.sql",
       "bytes": 6108,
       "sha256": "7230461f09b3595284e5fe7e11d070e74ada3003f740b9aea297c5e54acce373"
+    },
+    {
+      "version": "20261231030000",
+      "name": "cp_board_views_12_monday",
+      "file": "20261231030000_cp_board_views_12_monday.sql",
+      "bytes": 32510,
+      "sha256": "f5470a44fbcb0fc00deb9dfcbd8829f27339c2ee091d289a98543a4de11d7967"
     }
   ],
   "applied_only": [

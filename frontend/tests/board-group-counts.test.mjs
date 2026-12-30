@@ -43,5 +43,5 @@ test('ordinary count rendering uses verified board labels and leaves managed vie
  const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(source,/showOrdinaryCounts=.*state\.tab==='items'&&!isStandaloneApplicationBoard\(board\)&&\s*!isProtectedBoard\(board\)&&!moduleByBoardName\(board\.name\)/);
  assert.match(source,/label:rowsItemLabel\(\)/);
- assert.match(source,/'<small>'\+e\(groupCountLabel\)\+'<\/small>'/);
+ assert.match(source,/'<small>'\+e\(groupCountLabel\)\+\(showOrdinaryCounts\?'<span data-group-subitems=/);
 });

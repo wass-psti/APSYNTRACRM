@@ -51,7 +51,7 @@ test('board patch defers during unsaved editors and keeps the shell, sidebar and
  assert.match(handler,/const nextBody=boardPage\(\)/);
  assert.match(handler,/reconcileRegistryPresentation\(root\.querySelector\('\.main-content'\),nextBody,shellBodyMarkup\)/);
  assert.match(handler,/replaceVisibleBoardContent\(root,nextBody,\{/);
- assert.match(handler,/mountBoardWindows\(root,syncBoardSelectionUi\)/);
+ assert.match(handler,/mountBoardWindows\(root,\(\)=>\{syncBoardSelectionUi\(\);mountBoardTable\(\);\}\)/);
  assert.match(handler,/applyBoardItemFilter\(state\.boardItemSearch\)/);
  assert.match(app,/<div data-board-live-content>/);
  assert.match(app,/document\.addEventListener\('focusout'/);

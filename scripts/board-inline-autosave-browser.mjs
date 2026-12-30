@@ -54,6 +54,7 @@ async function verifyOrdinaryItemWrite(){return read(stored)}
 const boardBulkClient={apply:async(_b,_action,_items,data)=>{writes++;await wait();writeValue('status',data.status)}};
 function toast(message){lastMessage=String(message)}function notice(error){toast(error.message)}function errorMessage(error){return error.message}
 function e(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const boardNameMarkup=title=>'<span class="board-wrap-cell" title="'+e(title||'Untitled')+'">'+e(title||'Untitled')+'</span>';
 const statusClass=()=>'',usesTeamBoardDesign=()=>false,renderTeamBoardStatus=(value,col)=>e(visibleValue(value,'status',col)),boardReadableCell=(value,col)=>e(visibleValue(value,col?.data_type||'text',col?.config));
 let pins,itemHeight=1;const auxiliary=[];
 function render(){

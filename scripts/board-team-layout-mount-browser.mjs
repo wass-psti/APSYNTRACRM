@@ -78,7 +78,7 @@ try{
   narrow:document.querySelector('table.board-table-custom')?.hasAttribute('data-mb-narrow-scroll')
  }));
  assert.equal(actual.mounts,1,'Matching signed group defaults must not remount the populated Board');
- assert.equal(actual.themeAtMount,3,'All Board-only styles must be ready at the first populated render');
+ assert.equal(actual.themeAtMount,4,'All Board-only styles must be ready at the first populated render');
  assert.equal(actual.rows,56);
  assert.ok(Math.abs(actual.rail-actual.widest)<=1,'Rail must still cover the widest table');
  assert.equal(actual.narrow,width===390);

@@ -121,7 +121,9 @@ export function applyBoardViewSettings(available,settings){
   if(entry.key==='items'||entry.visible){
    const counts=tab.key==='items'||tab.key==='issues'?
     tab.label.match(/<span[^>]*>\([^<]*<\/span>/)?.[0]||'':'';
-   result.push({...tab,label:esc(entry.label)+counts});
+   // Boards saved the old default name; it was never chosen by a person.
+   const label=entry.key==='items'&&entry.label==='Board items'?'Main table':entry.label;
+   result.push({...tab,label:esc(label)+counts});
   }
  }
  // Newly introduced application tabs retain existing defaults.
@@ -274,7 +276,7 @@ export async function setOptionalVirtualColumnVisibility({
  const hidden=new Set(settings.hiddenVirtual||[]);
  if(visible)hidden.delete(columnKey);else hidden.add(columnKey);
  const tabs=settings.tabs?.length?settings.tabs:[
-  {key:'items',label:'Board items',visible:true},
+  {key:'items',label:'Main table',visible:true},
   {key:'issues',label:'APSYNTRA Issues',visible:true}
  ];
  return structure.save(detail,{...settings,tabs,hiddenVirtual:[...hidden]});

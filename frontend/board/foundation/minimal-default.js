@@ -8,7 +8,7 @@ import {canManuallyEditBoard} from '../inline/inline-items.js';
 import {moduleByBoardName} from '../services/manifest.js';
 export const ITEM_ONLY_MODE='item_only_v1';
 export const newOrdinaryTabs=()=>[
- {key:'items',label:'Board items',visible:true},
+ {key:'items',label:'Main table',visible:true},
  {key:'issues',label:'APSYNTRA Issues',visible:true}
 ];
 /** Server-saved order wins over device-local column order for Item-only boards. */
@@ -69,7 +69,7 @@ export async function createItemOnlyBoard({api,structure,auth,name,description='
  return id;
 }
 
-/** A new board starts as in the reference: two groups, five items and the Person,
+/** A new board starts as in the reference: two groups, five items and the
  * Status and Date columns. A server without that contract creates an empty board. */
 export async function createStarterBoard({api,structure,auth,name,description='',type='private'}={}){
  if(typeof name!=='string'||!name.trim()||name.trim().length>120)
