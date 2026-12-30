@@ -97,11 +97,7 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-page{--ws-text:#d5d8df;--ws-mute
 #app .aps-ws-team-head small{margin-left:auto;color:var(--ws-muted);font-size:13px;font-weight:400}
 #app .aps-ws-team.is-unassigned .aps-ws-team-head{color:var(--ws-muted)}
 #app .aps-ws-team .aps-ws-people{margin:0;padding:0;list-style:none}
-#app .aps-ws-team-person .aps-ws-person-copy{flex:1;min-width:0}
-#app .aps-ws-team-edit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 #app .aps-ws-team-edit select,#app .aps-ws-team-edit input{min-height:32px;padding:0 8px;border:1px solid var(--ws-line);border-radius:4px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:14px}
-#app .aps-ws-team-edit select{max-width:210px}
-#app .aps-ws-team-edit input{width:200px}
 #app .aps-ws-team-save{min-height:32px;padding:0 14px;border:0;border-radius:4px;background:var(--ws-accent);color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 #app .aps-ws-team-save:disabled{opacity:.6;cursor:progress}
 #app :is(.aps-ws-team-edit select,.aps-ws-team-edit input,.aps-ws-team-save):focus-visible{outline:2px solid var(--ws-accent);outline-offset:2px}
@@ -148,14 +144,7 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-dept-row.is-confirming{backgroun
 #app .aps-ws-ojt-form input[name="reason"]{flex:2 1 240px}
 #app .aps-ws-dept-row.is-inactive .aps-ws-dept-name{color:var(--ws-muted);text-decoration:line-through}
 #app :is(.aps-ws-ojt-form input,.aps-ws-ojt-form select):focus-visible{outline:2px solid var(--ws-accent);outline-offset:2px}
-@media(max-width:760px){#app .aps-ws-team-person{flex-wrap:wrap}#app .aps-ws-team-edit{width:100%;justify-content:flex-start}#app .aps-ws-team-edit input{flex:1;width:auto}}
 /* CP-WS-APP-ROLES-05: app roles for every app, set in Teams */
-#app .aps-ws-app-roles{margin:8px 0 20px;padding:12px 16px;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface)}
-#app .aps-ws-app-roles-head{display:flex;align-items:flex-start;gap:10px}
-#app .aps-ws-app-roles-head h3{margin:0;font-size:16px;color:var(--ws-text)}
-#app .aps-ws-app-roles-head p{margin:2px 0 0;color:var(--ws-muted);font-size:13px;max-width:72ch}
-#app .aps-ws-app-roles-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:6px;background:#e5f4ff;color:#0060b9;flex:none}
-html[data-aps-monday-theme="dark"] #app .aps-ws-app-roles-icon{background:#133774;color:#cfe2ff}
 #app .aps-ws-app-roles-search{margin:12px 0 8px;width:246px;max-width:100%;box-sizing:border-box}
 #app .aps-ws-app-roles-search.is-open input{width:100%;min-width:0;flex:1}
 #app .aps-ws-approles-wrap{max-height:420px;overflow:auto;border:1px solid var(--ws-line);border-radius:6px}
@@ -180,12 +169,7 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-approles-badge[data-badge="super
 #app .aps-ws-approles-cell:hover{background:var(--ws-hover,#eef0f6)}
 #app .aps-ws-approles-cell[data-state="none"]{color:var(--ws-muted)}
 #app .aps-ws-approles-cell[data-state="revoked"]{color:var(--ws-muted);text-decoration:line-through}
-#app .aps-ws-app-roles-subhead{margin:16px 0 8px;font-size:14px;color:var(--ws-text)}
-#app .aps-ws-approles-picker{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-#app .aps-ws-approles-app{min-height:32px;padding:0 12px;border:1px solid var(--ws-line);border-radius:16px;background:transparent;color:var(--ws-text);font:inherit;font-size:13px;cursor:pointer}
-#app .aps-ws-approles-app:hover{background:var(--ws-hover,#eef0f6)}
-#app .aps-ws-approles-app.is-active{border-color:var(--ws-accent);background:var(--ws-accent);color:#fff}
-#app :is(.aps-ws-approles-cell,.aps-ws-approles-app):focus-visible{outline:2px solid var(--ws-accent);outline-offset:2px}
+#app .aps-ws-approles-cell:focus-visible{outline:2px solid var(--ws-accent);outline-offset:2px}
 #app .aps-ws-app-roles-editor{display:block}
 /* CP-WS-ACCOUNT-INVITE-06: new employee accounts */
 #app .aps-ws-acct .aps-ws-team-head{align-items:center}
@@ -201,3 +185,95 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-approles-badge[data-badge="super
 #app .aps-ws-acct-who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app .aps-ws-acct-sent{margin-left:auto;color:var(--ws-muted);white-space:nowrap}
 #app .aps-ws-acct-sent + .aps-ws-dept-actions{margin-left:8px}
+/* CP-WS-TEAMS-PAGES-08: one page per job inside Teams. The page bar follows the TimeTracker page bar. */
+#app .aps-ws-pages{width:fit-content;max-width:100%;box-sizing:border-box;margin:4px auto 26px;padding:0 12px;border:1px solid var(--ws-line);border-radius:14px;background:var(--ws-surface);box-shadow:0 2px 10px rgba(20,18,58,.06);overflow:hidden}
+#app .aps-ws-pages-scroll{display:flex;align-items:stretch;justify-content:flex-start;justify-content:safe center;gap:4px;overflow-x:auto;scrollbar-width:thin}
+#app .aps-ws-page-link{display:flex;align-items:center;flex:none;min-height:52px;box-sizing:border-box;padding:10px 14px;border-bottom:2px solid transparent;color:var(--ws-muted);font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap}
+#app .aps-ws-page-link:hover{background:var(--ws-hover);color:var(--ws-text)}
+#app .aps-ws-page-link.is-current{border-bottom-color:var(--ws-accent);color:var(--ws-accent);font-weight:600}
+#app .aps-ws-page-link:focus-visible{outline:2px solid var(--ws-accent);outline-offset:-3px;border-radius:6px}
+#app .aps-ws-page-head{display:flex;align-items:flex-end;gap:16px;margin:0 0 18px}
+#app .aps-ws-page-head h2{margin:0;font-family:var(--aps-font-heading);font-size:22px;font-weight:600;line-height:1.3;color:var(--ws-text)}
+#app .aps-ws-page-head p{margin:4px 0 0;max-width:72ch;color:var(--ws-muted);font-size:14px}
+#app .aps-ws-page-head .aps-ws-count{flex:none}
+#app .aps-ws-note{display:flex;align-items:flex-start;gap:8px;margin:0 0 18px;padding:10px 14px;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-hover);color:var(--ws-text);font-size:14px}
+#app .aps-ws-note .aps-ws-icon{flex:none;margin-top:2px}
+#app .aps-ws-person-cell{display:flex;align-items:center;gap:12px;min-width:0}
+#app .aps-ws-field{min-width:0}
+#app .aps-ws-field .aps-select-trigger{min-height:36px;padding:6px 12px;font-size:14px;font-weight:400}
+#app .aps-ws-cell{min-width:0;color:var(--ws-text);font-size:14px;overflow-wrap:anywhere}
+#app .aps-ws-cell.is-empty{color:var(--ws-muted)}
+/* Department and job title rows: the same columns on every row, with a heading above. */
+#app .aps-ws-teams-page{--ws-columns:minmax(200px,1.3fr) minmax(190px,1fr) minmax(170px,1fr) 76px}
+#app .aps-ws-ojt-accounts{--ws-columns:minmax(200px,1.3fr) minmax(150px,1fr) minmax(150px,.9fr) minmax(140px,.9fr) 76px}
+#app .aps-ws-team-person,#app .aps-ws-column-head{display:grid;grid-template-columns:var(--ws-columns);align-items:center;gap:6px 14px}
+#app .aps-ws-team-person{min-height:54px;padding:6px 8px;border-top:1px solid var(--ws-line)}
+#app .aps-ws-team-person:first-child{border-top:0}
+#app .aps-ws-team-person:hover{background:var(--ws-hover)}
+#app .aps-ws-column-head{padding:0 19px;color:var(--ws-muted);font-size:13px;font-weight:600}
+#app .aps-ws-ojt-accounts .aps-ws-column-head{padding:8px}
+#app .aps-ws-directory .aps-ws-team{margin-top:10px;background:var(--ws-surface)}
+#app .aps-ws-team-edit{display:contents}
+#app .aps-ws-team-edit select,#app .aps-ws-team-edit input{width:100%;min-height:36px;box-sizing:border-box}
+#app .aps-ws-team-edit .aps-ws-team-save{min-height:36px;border:1px solid var(--ws-line);background:transparent;color:var(--ws-muted)}
+#app .aps-ws-team-edit .aps-ws-team-save:hover{background:var(--ws-hover);color:var(--ws-text)}
+#app .aps-ws-team-edit.is-dirty .aps-ws-team-save{border-color:var(--ws-accent);background:var(--ws-accent);color:#fff}
+html[data-aps-monday-theme="dark"] #app .aps-ws-team-edit.is-dirty .aps-ws-team-save{color:#181b34}
+#app .aps-ws-ojt-link{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 16px;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface);color:var(--ws-text);text-decoration:none}
+#app .aps-ws-ojt-link span{flex:1;display:grid}
+#app .aps-ws-ojt-link small{color:var(--ws-muted);font-size:13px}
+#app .aps-ws-ojt-link:hover{background:var(--ws-hover)}
+#app .aps-ws-ojt-link:focus-visible{outline:2px solid var(--ws-accent);outline-offset:2px}
+/* Role Configuration */
+#app .aps-ws-role-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:0 0 20px}
+#app .aps-ws-role-legend div{padding:12px 14px;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface)}
+#app .aps-ws-role-legend dt{display:flex;justify-content:space-between;font-size:14px;font-weight:600;color:var(--ws-text)}
+#app .aps-ws-role-legend dd{margin:4px 0 0;color:var(--ws-muted);font-size:13px}
+#app .aps-ws-roles-wrap{max-height:none;min-height:0;background:var(--ws-surface)}
+#app .aps-ws-role .aps-select-anchor{min-width:150px}
+#app .aps-ws-role .aps-select-trigger{min-height:36px;padding:6px 12px;font-size:14px;font-weight:400}
+#app .aps-ws-roles-table .aps-ws-person-copy{min-width:96px}
+/* OJT Interns */
+#app .aps-ws-intern-row{padding:8px 0}
+#app .aps-ws-intern-copy{display:grid;gap:4px;min-width:0;flex:0 1 52%}
+#app .aps-ws-intern-accounts{display:flex;flex-wrap:wrap;gap:4px 14px}
+#app .aps-ws-account-chip{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--ws-muted);font-size:13px}
+#app .aps-ws-account-chip span{overflow-wrap:anywhere}
+#app .aps-ws-account-chip .aps-ws-icon{flex:none}
+#app .aps-ws-used-by{display:grid}
+#app .aps-ws-used-by strong{font-weight:500}
+#app .aps-ws-used-by small{color:var(--ws-muted);font-size:12px}
+#app .aps-ws-used-by.is-warning small{color:#a25400}
+html[data-aps-monday-theme="dark"] #app .aps-ws-used-by.is-warning small{color:#fdbc64}
+/* App Role Configuration */
+#app .aps-ws-app-roles-picker{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+#app .aps-ws-app-roles-picker label{font-size:14px;font-weight:600;color:var(--ws-text)}
+#app .aps-ws-app-roles-picker select,#app .aps-ws-app-roles-picker .aps-select-anchor{width:320px;max-width:100%}
+#app .aps-ws-app-roles-picker select{min-height:41px;padding:0 10px;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:14px}
+#app .aps-ws-app-roles-compare{margin-top:24px;padding:4px 16px;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface)}
+#app .aps-ws-app-roles-compare[open]{padding-bottom:16px}
+#app .aps-ws-app-roles-compare summary{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ws-text);font-size:15px;font-weight:600;cursor:pointer;list-style:none}
+#app .aps-ws-app-roles-compare summary::-webkit-details-marker{display:none}
+#app .aps-ws-app-roles-compare[open] summary .aps-ws-icon{transform:rotate(90deg)}
+#app .aps-ws-app-roles-compare summary:focus-visible{outline:2px solid var(--ws-accent);outline-offset:2px}
+@media(max-width:900px){
+ #app .aps-ws-column-head{display:none}
+ #app .aps-ws-team-person{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;padding:12px 8px}
+ #app .aps-ws-team-person>.aps-ws-person-cell,#app .aps-ws-used-by{grid-column:1/-1}
+ #app .aps-ws-page-head{flex-wrap:wrap;gap:4px 16px}
+ #app .aps-ws-page-link{min-height:44px;padding-inline:12px}
+}
+@media(max-width:560px){
+ #app .aps-ws-page{padding-inline:16px}
+ #app .aps-ws-cover{margin-inline:-16px}
+ #app .aps-ws-pages{padding-inline:6px}
+ #app .aps-ws-team-person{grid-template-columns:minmax(0,1fr)}
+ #app .aps-ws-intern-row,#app .aps-ws-acct .aps-ws-team-head,#app .aps-ws-ojt-login,#app .aps-ws-acct-row{flex-wrap:wrap}
+ #app .aps-ws-intern-copy{flex-basis:100%}
+ #app .aps-ws-roles-table :is(td,th){padding-inline:10px;white-space:normal}
+ #app .aps-ws-roles-table :is(td,th):nth-child(2){display:none}
+ #app .aps-ws-roles-table .aps-ws-person-copy strong{white-space:normal}
+ #app .aps-ws-roles-table .aps-ws-role{flex-wrap:wrap}
+ #app .aps-ws-role .aps-select-anchor{min-width:96px}
+ #app .aps-ws-dept-row small{white-space:nowrap}
+}

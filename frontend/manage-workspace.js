@@ -11,6 +11,18 @@ import {lucideMarkup} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
 export const WORKSPACE_PEOPLE_CONTRACT = 'apsyntra-workspace-people-v1';
 export const WORKSPACE_TABS = Object.freeze(['recents', 'content', 'collaborators', 'teams']);
+/** Teams is split into separate pages (CP-WS-TEAMS-PAGES-08), each with its own address. */
+export const TEAMS_PAGES = Object.freeze([
+  ['departments', 'Departments & Job Titles'],
+  ['roles', 'Role Configuration'],
+  ['app-roles', 'App Role Configuration'],
+  ['ojt', 'OJT Interns'],
+  ['accounts', 'Employee Accounts']
+]);
+const TEAMS_PAGE_KEYS = new Set(TEAMS_PAGES.map(([key]) => key));
+export const teamsPageKey = (value) => TEAMS_PAGE_KEYS.has(value) ? value : TEAMS_PAGES[0][0];
+/** Address of a Manage workspace tab, or of one page inside Teams. */
+export const workspaceTabHref = (tab, page = '') => '#/workspace/' + tab + (tab === 'teams' ? '/' + teamsPageKey(page) : '');
 /** Employees without a department are listed under this heading in Teams. */
 export const NO_DEPARTMENT = 'No department';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -122,26 +134,33 @@ export function workspaceRoleControl(person, {canManageRoles = false, actorId = 
     '</select>' + badge;
 }
 
-function teamsPersonRow(person, {renderAvatar, canManage, departments, saving, roleOptions}) {
+/** Name cell shared by every Teams page. */
+function personCell(person, renderAvatar, detail = '') {
+  return '<span class="aps-ws-person-cell"><span class="aps-ws-avatar">' + renderAvatar(person) + '</span>' +
+    '<span class="aps-ws-person-copy"><strong>' + esc(person.name) + '</strong>' + (detail ? '<small>' + esc(detail) + '</small>' : '') + '</span></span>';
+}
+
+/** Department and job title for one person: a form for Teams managers, text for everyone else. */
+function teamsPersonRow(person, {renderAvatar, canManage, departments, saving, extra = '', detail = '', lockDepartment = false}) {
   const busy = saving === person.id;
-  const copy = '<span class="aps-ws-person-copy"><strong>' + esc(person.name) + '</strong>' +
-    '<small>' + esc(person.jobTitle || 'No job title') + '</small></span>';
-  const role = '<span class="aps-ws-role">' + workspaceRoleControl(person, roleOptions) + '</span>';
+  const cell = personCell(person, renderAvatar, detail);
   if (!canManage) {
-    return '<li class="aps-ws-person aps-ws-team-person"><span class="aps-ws-avatar">' + renderAvatar(person) + '</span>' + copy + role + '</li>';
+    return '<li class="aps-ws-team-person">' + cell + extra + '<span class="aps-ws-cell">' + esc(person.department || NO_DEPARTMENT) + '</span>' +
+      '<span class="aps-ws-cell' + (person.jobTitle ? '' : ' is-empty') + '">' + esc(person.jobTitle || 'No job title') + '</span></li>';
   }
   const options = (person.department && !departments.includes(person.department) ? [person.department, ...departments] : departments);
-  return '<li class="aps-ws-person aps-ws-team-person"><span class="aps-ws-avatar">' + renderAvatar(person) + '</span>' + copy + role +
+  return '<li class="aps-ws-team-person">' + cell + extra +
     '<form class="aps-ws-team-edit" data-aps-ws-team-edit="' + esc(person.id) + '" aria-label="Edit ' + esc(person.name) + '">' +
-      '<label class="aps-ws-sr" for="aps-ws-dept-' + esc(person.id) + '">Department for ' + esc(person.name) + '</label>' +
+      (lockDepartment ? '<span class="aps-ws-cell" title="The shared login needs this department so interns can clock in">' + esc(person.department) + '</span>' :
+      '<span class="aps-ws-field"><label class="aps-ws-sr" for="aps-ws-dept-' + esc(person.id) + '">Department for ' + esc(person.name) + '</label>' +
       '<select id="aps-ws-dept-' + esc(person.id) + '" name="department"' + (busy ? ' disabled' : '') + '>' +
         (person.department ? '' : '<option value="" selected>Choose department</option>') +
         options.map((name) => '<option value="' + esc(name) + '"' + (name === person.department ? ' selected' : '') + '>' + esc(name) + '</option>').join('') +
-      '</select>' +
-      '<label class="aps-ws-sr" for="aps-ws-title-' + esc(person.id) + '">Job title for ' + esc(person.name) + '</label>' +
-      '<input id="aps-ws-title-' + esc(person.id) + '" name="jobTitle" type="text" maxlength="80" autocomplete="off" placeholder="Job title" value="' +
-        esc(person.jobTitle || '') + '"' + (busy ? ' disabled' : '') + '>' +
-      '<button type="submit" class="aps-ws-team-save"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + (busy ? 'Saving…' : 'Save') + '</button>' +
+      '</select></span>') +
+      '<span class="aps-ws-field"><label class="aps-ws-sr" for="aps-ws-title-' + esc(person.id) + '">Job title for ' + esc(person.name) + '</label>' +
+      '<input id="aps-ws-title-' + esc(person.id) + '" name="jobTitle" type="text" maxlength="80" autocomplete="off" list="aps-ws-job-titles" placeholder="Add job title" value="' +
+        esc(person.jobTitle || '') + '"' + (busy ? ' disabled' : '') + '></span>' +
+      '<button type="submit" class="aps-ws-team-save"' + (busy ? ' disabled aria-busy="true"' : '') + ' aria-label="Save ' + esc(person.name) + '">' + (busy ? 'Saving…' : 'Save') + '</button>' +
     '</form></li>';
 }
 
@@ -188,13 +207,49 @@ export const OJT_LATE_RULES = Object.freeze([
   ['flexible', 'Flexible', 'Never late; always 9 hours']
 ]);
 const RULE_KEYS = new Set(OJT_LATE_RULES.map(([key]) => key));
+/** The internship department: flagged in the catalog, or named OJT before that migration. */
+export function ojtDepartmentName(catalog = [], departments = []) {
+  return catalog.find((d) => d.kind === 'internship')?.name ||
+    departments.find((name) => /^ojt$|on-the-job training/i.test(name)) || null;
+}
+const nameKey = (name) => String(name || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** True when two different names are at most two letters apart ("Otto" / "Otoo"). */
+function nearName(a, b) {
+  if (a.length < 6 || b.length < 6 || Math.abs(a.length - b.length) > 2) return false;
+  let row = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length] <= 2;
+}
+/**
+ * Every account that belongs under OJT (CP-WS-TEAMS-PAGES-08): the shared logins,
+ * everyone in the OJT department, and any account with the same name as an intern.
+ * The intern list and accounts are not linked in the database, so they are paired by
+ * name. A close but different spelling is reported, never treated as the same person.
+ */
+export function ojtAccounts({people = [], groups = [], department = null} = {}) {
+  const shared = new Map(groups.map((g) => [g.userId, g]));
+  const interns = groups.flatMap((g) => g.interns.map((i) => ({id: i.id, name: i.name, key: nameKey(i.name)})));
+  const accounts = [];
+  for (const person of people) {
+    if (shared.has(person.id)) {accounts.push({person, shared: true, intern: null, similar: null});continue;}
+    const key = nameKey(person.name);
+    const intern = interns.find((i) => i.key === key) || null;
+    if (!intern && (!department || person.department !== department)) continue;
+    accounts.push({person, shared: false, intern, similar: intern ? null : interns.find((i) => nearName(i.key, key)) || null});
+  }
+  return accounts.sort((a, b) => Number(b.shared) - Number(a.shared) || a.person.name.localeCompare(b.person.name));
+}
 /**
  * OJT interns (CP-WS-TEAMS-OJT-03), moved here from TimeTracker -> Employees.
  * Interns are names under one shared OJT login; the server (TimeTracker OJT
  * functions) decides who may manage them and audits every change.
  */
-export function renderOjtManager({status = 'idle', groups = [], rules = new Map(), people = [], busy = null, message = '', editing = null} = {}) {
-  const head = '<h3 class="aps-ws-team-head">' + icon('book-open', 18) + '<span>OJT interns</span>' +
+export function renderOjtManager({status = 'idle', groups = [], rules = new Map(), people = [], busy = null, message = '', editing = null, accounts = [], emails = new Map()} = {}) {
+  const head = '<h3 class="aps-ws-team-head">' + icon('book-open', 18) + '<span>Intern list</span>' +
     '<small>' + groups.reduce((n, g) => n + g.interns.filter((i) => i.active).length, 0) + ' active</small></h3>' +
     '<p class="aps-ws-panel-note">Interns pick their name from the shared OJT login before clocking in. TimeTracker uses this list.</p>';
   if (status === 'loading' && !groups.length) return '<section class="aps-ws-ojt" aria-label="OJT interns">' + head + '<p class="aps-ws-empty" role="status">Loading interns…</p></section>';
@@ -203,6 +258,14 @@ export function renderOjtManager({status = 'idle', groups = [], rules = new Map(
   if (!groups.length) return '<section class="aps-ws-ojt" aria-label="OJT interns">' + head + '<p class="aps-ws-empty">No shared OJT login is set up in this workspace.</p></section>';
   const nameOf = (userId) => people.find((p) => p.id === userId)?.name || 'OJT shared login';
   const disabled = busy ? ' disabled' : '';
+  // Shared login first, then the intern's own account when one has the same name.
+  const accountChip = (person, kind) => '<span class="aps-ws-account-chip" title="' + kind + '">' + icon(kind === 'Shared login' ? 'users' : 'user-round', 14) +
+    '<span>' + esc(emails.get(person.id) || (kind === 'Shared login' ? person.name + ' shared login' : 'Own account')) + '</span></span>';
+  const internAccounts = (group, intern) => {
+    const login = people.find((p) => p.id === group.userId) || {id: group.userId, name: 'OJT'};
+    return '<span class="aps-ws-intern-accounts">' + accountChip(login, 'Shared login') +
+      accounts.filter((a) => a.intern?.id === intern.id).map((a) => accountChip(a.person, 'Own account')).join('') + '</span>';
+  };
   const internRow = (group, intern) => {
     const rule = rules.get(intern.id) || 'standard';
     if (editing === intern.id) {
@@ -217,7 +280,7 @@ export function renderOjtManager({status = 'idle', groups = [], rules = new Map(
         '<button type="submit" class="aps-ws-team-save"' + disabled + '>Save</button>' +
         '<button type="button" class="aps-ws-dept-link" data-aps-ws-ojt-action="cancel"' + disabled + '>Cancel</button></form></li>';
     }
-    return '<li class="aps-ws-dept-row' + (intern.active ? '' : ' is-inactive') + '"><span class="aps-ws-dept-name">' + esc(intern.name) + '</span>' +
+    return '<li class="aps-ws-dept-row' + (intern.active ? '' : ' is-inactive') + ' aps-ws-intern-row"><span class="aps-ws-intern-copy"><span class="aps-ws-dept-name">' + esc(intern.name) + '</span>' + internAccounts(group, intern) + '</span>' +
       '<span class="aps-ws-role-chip">' + esc((OJT_LATE_RULES.find(([k]) => k === rule) || OJT_LATE_RULES[0])[1]) + '</span>' +
       '<small>' + (intern.active ? 'Active' : 'Inactive') + '</small>' +
       '<span class="aps-ws-dept-actions">' +
@@ -253,7 +316,7 @@ export function renderAccountInvites({status = 'idle', invites = [], catalog = [
   const head = '<h3 class="aps-ws-team-head">' + icon('user-plus', 18) + '<span>New employee accounts</span>' +
     '<small>' + pending.length + ' waiting</small>' +
     (formOpen ? '' : '<button type="button" class="aps-ws-team-save aps-ws-acct-open" data-aps-ws-acct-action="open"' + disabled + '>' + icon('plus', 16) + '<span>Add employee</span></button>') + '</h3>' +
-    '<p class="aps-ws-panel-note">The employee gets an email from APSYNTRA to set their own password. When they first sign in, they are already in this workspace with the department, job title and role below. Set their app roles under App roles. OJT interns share the OJT login, so add them under OJT interns instead.</p>';
+    '<p class="aps-ws-panel-note">The employee gets an email from APSYNTRA to set their own password. When they first sign in, they are already in this workspace with the department, job title and role below. Set their app roles in App Role Configuration. OJT interns share the OJT login, so add them in OJT Interns instead.</p>';
   const departments = catalog.filter((d) => d.kind !== 'internship');
   const value = (key) => esc(draft[key] || '');
   const form = formOpen ? '<form class="aps-ws-acct-form" data-aps-ws-acct-form>' +
@@ -292,35 +355,126 @@ export function renderAccountInvites({status = 'idle', invites = [], catalog = [
     '<p class="aps-ws-dept-status" role="status" aria-live="polite">' + (status === 'error' ? '' : esc(message)) + '</p></section>';
 }
 
-/** Teams: every employee grouped by department, with job titles and workspace roles. */
-export function renderTeamsPanel({people = [], departments = [], canManage = false, query = '', saving = null, status = '', renderAvatar,
-  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null, appRoles = false, accounts = null}) {
-  const words = String(query || '').trim().toLowerCase();
-  const match = (p) => !words || p.name.toLowerCase().includes(words) || (p.jobTitle || '').toLowerCase().includes(words) ||
-    (p.department || '').toLowerCase().includes(words);
-  const groups = groupByDepartment(people.filter(match), departments).filter((g) => g.members.length || !words);
-  const options = {renderAvatar, canManage, departments, saving,
-    roleOptions: {canManageRoles, actorId, actorRole, saving}};
-  return '<div class="aps-ws-tools">' +
-      '<label class="aps-ws-search is-open">' + icon('search', 18) +
-        '<input id="aps-ws-teams-search" type="text" inputmode="search" role="searchbox" data-aps-ws-teams-search value="' + esc(query) +
-        '" placeholder="Search people, job titles or departments" aria-label="Search teams"></label>' +
-      '<span class="aps-ws-count" role="status" data-aps-ws-teams-status>' + esc(status || (departments.length + ' departments · ' + people.length + ' people')) + '</span></div>' +
-    '<p class="aps-ws-panel-note">Departments, job titles and workspace roles here are used across the workspace: board invitations, TimeTracker and the other apps.' +
-      (canManage ? ' Change a department or job title and select Save.' : '') + (canManageRoles ? ' Workspace roles save as soon as you choose them.' : '') + '</p>' +
-    (accounts ? renderAccountInvites({...accounts, catalog}) : '') +
-    (canManage && catalog.length ? renderDepartmentManager({catalog, ...departmentState}) : '') +
-    (ojt && ojt.status !== 'idle' && ojt.status !== 'denied' ? renderOjtManager({...ojt, people}) : '') +
-    // CP-WS-APP-ROLES-05: System Admins set every app role here. The signed
-    // editor keeps its own host across repaints and is placed in this slot.
-    (appRoles ? '<div class="aps-ws-app-roles-slot" data-aps-ws-app-roles-slot></div>' : '') +
-    (groups.length ? groups.map((g) =>
+const MIGRATION_NOTE = (what) => '<p class="aps-ws-note" role="note">' + icon('info', 16) + '<span>' + what +
+  ' will be available after the Teams directory update (20261230110000) is applied to the database.</span></p>';
+
+/** The Teams pages this person can open. The server still checks every read and change. */
+export function availableTeamsPages({canManage = false, ojt = null, appRoles = false, accounts = null} = {}) {
+  return TEAMS_PAGES.filter(([key]) =>
+    key === 'app-roles' ? appRoles :
+    key === 'ojt' ? canManage && ojt?.status !== 'denied' :
+    key === 'accounts' ? !!accounts && (accounts.status === 'ready' || accounts.status === 'error' || accounts.status === 'loading' && accounts.invites?.length > 0) :
+    true);
+}
+
+/** Page bar inside Teams, in the style of the TimeTracker page bar. */
+export function renderTeamsNav(pages, current) {
+  return '<nav class="aps-ws-pages" aria-label="Teams pages"><div class="aps-ws-pages-scroll">' + pages.map(([key, label]) =>
+    '<a class="aps-ws-page-link' + (key === current ? ' is-current' : '') + '" href="' + workspaceTabHref('teams', key) + '" data-aps-ws-teams-page="' + key + '"' +
+    (key === current ? ' aria-current="page"' : '') + '>' + esc(label) + '</a>').join('') + '</div></nav>';
+}
+
+function teamsPageHead(title, note, count = '') {
+  return '<header class="aps-ws-page-head"><div><h2>' + esc(title) + '</h2><p>' + note + '</p></div>' +
+    (count ? '<span class="aps-ws-count">' + esc(count) + '</span>' : '') + '</header>';
+}
+
+function teamsSearch(query, status, placeholder) {
+  return '<div class="aps-ws-tools"><label class="aps-ws-search is-open">' + icon('search', 18) +
+    '<input id="aps-ws-teams-search" type="text" inputmode="search" role="searchbox" data-aps-ws-teams-search value="' + esc(query) +
+    '" placeholder="' + placeholder + '" aria-label="Search teams"></label>' +
+    '<span class="aps-ws-count" role="status" data-aps-ws-teams-status>' + esc(status) + '</span></div>';
+}
+
+function matchesPerson(person, words) {
+  return !words || [person.name, person.jobTitle, person.department, roleLabel(person.workspaceRole)]
+    .some((value) => String(value || '').toLowerCase().includes(words));
+}
+
+function renderRolesPage({people, query, status, renderAvatar, saving, canManage, canManageRoles, actorId, actorRole, catalog}) {
+  const shown = people.filter((p) => matchesPerson(p, query.trim().toLowerCase()));
+  return teamsPageHead('Role Configuration', 'What each person can do in this workspace. ' +
+      (canManageRoles ? 'A new role saves as soon as you choose it.' : 'Roles for a single app are separate.'), people.length + ' people') +
+    (canManage && !canManageRoles && !catalog.length ? MIGRATION_NOTE('Changing workspace roles') : '') +
+    '<dl class="aps-ws-role-legend">' + WORKSPACE_ROLES.map(([key, label, help]) =>
+      '<div><dt>' + label + '<span>' + people.filter((p) => p.workspaceRole === key).length + '</span></dt><dd>' + help + '</dd></div>').join('') + '</dl>' +
+    teamsSearch(query, status, 'Search people, departments or roles') +
+    (shown.length ? '<div class="aps-ws-table-wrap aps-ws-roles-wrap"><table class="aps-ws-table aps-ws-roles-table"><thead><tr><th scope="col">Person</th><th scope="col">Department</th><th scope="col">Workspace role</th></tr></thead><tbody>' +
+      shown.map((p) => '<tr><td>' + personCell(p, renderAvatar, p.jobTitle || '') + '</td><td>' + esc(p.department || NO_DEPARTMENT) + '</td><td><span class="aps-ws-role">' +
+        workspaceRoleControl(p, {canManageRoles, actorId, actorRole, saving}) + '</span></td></tr>').join('') + '</tbody></table></div>' :
+      '<p class="aps-ws-empty">No one matches this search.</p>');
+}
+
+const jobTitleOptions = (people) => '<datalist id="aps-ws-job-titles">' + [...new Set(people.map((p) => p.jobTitle).filter(Boolean))].sort()
+  .map((title) => '<option value="' + esc(title) + '"></option>').join('') + '</datalist>';
+
+function renderDepartmentsPage({people, departments, query, status, renderAvatar, saving, canManage, catalog, departmentState, ojtPage, ojtDepartment}) {
+  const words = query.trim().toLowerCase();
+  // OJT accounts have a page of their own, so they are not repeated here.
+  const moved = ojtPage && ojtDepartment ? people.filter((p) => p.department === ojtDepartment) : [];
+  const listed = moved.length ? people.filter((p) => p.department !== ojtDepartment) : people;
+  const names = ojtPage && ojtDepartment ? departments.filter((name) => name !== ojtDepartment) : departments;
+  const groups = groupByDepartment(listed.filter((p) => matchesPerson(p, words)), names).filter((g) => g.members.length || !words);
+  const options = {renderAvatar, canManage, departments, saving};
+  return teamsPageHead('Departments & Job Titles', 'Used by board invitations, TimeTracker and the other apps.' +
+      (canManage ? ' Change a department or job title, then select Save.' : ''), departments.length + ' departments · ' + people.length + ' people') +
+    (canManage ? catalog.length ? renderDepartmentManager({catalog, ...departmentState}) : MIGRATION_NOTE('Adding, renaming and deleting departments') : '') +
+    teamsSearch(query, status, 'Search people, job titles or departments') + (canManage ? jobTitleOptions(people) : '') +
+    (groups.length ? '<div class="aps-ws-directory"><div class="aps-ws-column-head" aria-hidden="true"><span>Person</span><span>Department</span><span>Job title</span></div>' + groups.map((g) =>
       '<section class="aps-ws-team' + (g.none ? ' is-unassigned' : '') + '" aria-label="' + esc(g.name) + '">' +
         '<h3 class="aps-ws-team-head">' + icon(g.none ? 'users' : 'building-2', 18) + '<span>' + esc(g.name) + '</span><small>' + g.members.length + '</small></h3>' +
         (g.members.length ? '<ul class="aps-ws-people">' + g.members.map((p) => teamsPersonRow(p, options)).join('') + '</ul>' :
           '<p class="aps-ws-empty">No one in this department yet.</p>') +
-      '</section>').join('') :
-      '<p class="aps-ws-empty">No one matches this search.</p>');
+      '</section>').join('') + '</div>' : '<p class="aps-ws-empty">No one matches this search.</p>') +
+    (moved.length ? '<a class="aps-ws-ojt-link" href="' + workspaceTabHref('teams', 'ojt') + '" data-aps-ws-teams-page="ojt">' + icon('book-open', 18) +
+      '<span><strong>' + esc(ojtDepartment) + '</strong><small>' + moved.length + (moved.length === 1 ? ' account' : ' accounts') + ', managed in OJT Interns</small></span>' + icon('chevron-right', 18) + '</a>' : '');
+}
+
+function renderOjtPage({people, departments, status, renderAvatar, saving, canManage, ojt, ojtDepartment}) {
+  const groups = ojt?.groups || [], emails = ojt?.emails || new Map();
+  const accounts = ojtAccounts({people, groups, department: ojtDepartment});
+  const activeInterns = (id) => groups.find((g) => g.userId === id)?.interns.filter((i) => i.active).length || 0;
+  const usedBy = (a) => {
+    if (a.shared) {const n = activeInterns(a.person.id);return ['Shared login', 'Used by ' + n + ' active intern' + (n === 1 ? '' : 's')];}
+    if (a.intern) return ['Own account', a.person.department === ojtDepartment ? 'On the intern list' : 'On the intern list, but not in ' + (ojtDepartment || 'OJT')];
+    if (ojt?.status !== 'ready') return ['Own account', ''];
+    return ['Own account', a.similar ? 'Not matched. The intern list has “' + a.similar.name + '”; make the names the same.' : 'Not on the intern list'];
+  };
+  return teamsPageHead('OJT Interns', 'Interns and the accounts they use, in one place. TimeTracker uses the intern list at clock-in.',
+      accounts.length + (accounts.length === 1 ? ' account' : ' accounts')) +
+    renderOjtManager({status: 'loading', ...(ojt?.status === 'idle' ? {} : ojt), people, accounts, emails}) +
+    '<section class="aps-ws-ojt-accounts aps-ws-dept-manager" aria-label="OJT accounts"><h3 class="aps-ws-team-head">' + icon('users', 18) + '<span>OJT accounts</span><small>' + accounts.length + '</small></h3>' +
+    '<p class="aps-ws-panel-note">The shared login, everyone in the ' + esc(ojtDepartment || 'OJT') + ' department, and any account with an intern’s name.</p>' +
+    (canManage ? jobTitleOptions(people) : '') +
+    (accounts.length ? '<div class="aps-ws-column-head" aria-hidden="true"><span>Account</span><span>Used by</span><span>Department</span><span>Job title</span></div><ul class="aps-ws-people">' + accounts.map((a) => {
+      const [kind, note] = usedBy(a);
+      return teamsPersonRow(a.person, {renderAvatar, canManage, departments, saving, detail: emails.get(a.person.id) || '',
+        lockDepartment: a.shared && !!a.person.department && a.person.department === ojtDepartment,
+        extra: '<span class="aps-ws-cell aps-ws-used-by' + (a.similar ? ' is-warning' : '') + '"><strong>' + kind + '</strong>' + (note ? '<small>' + esc(note) + '</small>' : '') + '</span>'});
+    }).join('') + '</ul>' : '<p class="aps-ws-empty">No OJT accounts yet.</p>') +
+    '<p class="aps-ws-dept-status" role="status" data-aps-ws-teams-status>' + esc(status) + '</p></section>';
+}
+
+/** Teams: a page bar, and one page at a time (CP-WS-TEAMS-PAGES-08). */
+export function renderTeamsPanel({people = [], departments = [], canManage = false, query = '', saving = null, status = '', renderAvatar,
+  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null, appRoles = false, accounts = null, page = ''}) {
+  const pages = availableTeamsPages({canManage, ojt, appRoles, accounts});
+  const current = teamsPageKey(page);
+  const allowed = pages.some(([key]) => key === current);
+  const ojtDepartment = ojtDepartmentName(catalog, departments);
+  const shared = {people, departments, canManage, query: String(query || ''), saving, status, renderAvatar, catalog, ojtDepartment};
+  let body;
+  if (!allowed) {
+    body = current === 'accounts' && (!accounts || ['idle', 'loading'].includes(accounts.status)) ? '<p class="aps-ws-empty" role="status">Loading…</p>' :
+      '<p class="aps-ws-empty" role="status">This page is not available to your account.</p>';
+  } else if (current === 'roles') body = renderRolesPage({...shared, canManageRoles, actorId, actorRole});
+  // CP-WS-APP-ROLES-05: System Admins set every app role here. The signed
+  // editor keeps its own host across repaints and is placed in this slot.
+  else if (current === 'app-roles') body = '<div class="aps-ws-app-roles-slot" data-aps-ws-app-roles-slot></div>';
+  else if (current === 'ojt') body = renderOjtPage({...shared, ojt});
+  else if (current === 'accounts') body = teamsPageHead('Employee Accounts', 'Create a sign-in for a new employee.') + renderAccountInvites({...accounts, catalog});
+  else body = renderDepartmentsPage({...shared, departmentState, ojtPage: pages.some(([key]) => key === 'ojt')});
+  return renderTeamsNav(pages, current) + '<div class="aps-ws-teams-page" data-teams-page="' + current + '">' + body + '</div>';
 }
 
 /**
@@ -434,7 +588,7 @@ function assetTable(rows, {renderAvatar, peopleById, creators, iconFor, emptyTex
 export function renderManageWorkspace({workspaceName = '', people = null, error = '', creators = new Map(), assets = [],
   tab = 'content', query = '', type = 'all', searchOpen = false, renderAvatar, iconFor,
   departments = [], canManageTeams = false, teamsQuery = '', teamsSaving = null, teamsStatus = '',
-  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null, appRoles = false, accounts = null}) {
+  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null, appRoles = false, accounts = null, teamsPage = ''}) {
   const list = Array.isArray(people) ? people : [];
   const peopleById = new Map(list.map((p) => [p.id, p]));
   const initial = (workspaceName.trim()[0] || 'W').toUpperCase();
@@ -454,7 +608,7 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
     panel = error ? '<p class="aps-ws-empty is-error" role="alert">' + esc(error) + '</p>' :
       people === null ? '<p class="aps-ws-empty" role="status">Loading teams…</p>' :
         renderTeamsPanel({people: list, departments, canManage: canManageTeams, query: teamsQuery,
-          saving: teamsSaving, status: teamsStatus, renderAvatar, catalog, canManageRoles, actorId, actorRole, departmentState, ojt, appRoles, accounts});
+          saving: teamsSaving, status: teamsStatus, renderAvatar, catalog, canManageRoles, actorId, actorRole, departmentState, ojt, appRoles, accounts, page: teamsPage});
   } else if (tab === 'recents') {
     const recent = assets.filter((row) => row.kind === 'board' && row.item?.board?.updated_at)
       .sort((a, b) => Date.parse(b.item.board.updated_at) - Date.parse(a.item.board.updated_at)).slice(0, 20);

@@ -117,8 +117,8 @@ test('Teams shows Add employee and waiting invitations to System Admins only',()
  assert.doesNotMatch(html,/<option value="On-The-Job Training \(Intern\)">/,'interns use the shared OJT login');
  assert.match(html,/New Person<\/span><small>new@x\.ph · Information Technology · Developer · Member<\/small>/);
  assert.match(html,/\(2 times\)/);assert.match(html,/data-aps-ws-acct-action="resend"/);
- assert.match(renderTeamsPanel({people:[],departments:[],renderAvatar:()=>'',accounts:{status:'ready',invites:[]}}),/New employee accounts/);
- assert.doesNotMatch(renderTeamsPanel({people:[],departments:[],renderAvatar:()=>''}),/New employee accounts/);
+ assert.match(renderTeamsPanel({people:[],departments:[],renderAvatar:()=>'',accounts:{status:'ready',invites:[]},page:'accounts'}),/New employee accounts/);
+ assert.doesNotMatch(renderTeamsPanel({people:[],departments:[],renderAvatar:()=>'',page:'accounts'}),/New employee accounts/);
 });
 
 test('migration: System Admin only, server secret never in SQL, provisioning hook before company provisioning',()=>{
