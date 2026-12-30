@@ -1332,6 +1332,14 @@ body:is([data-aps-style-frt-detail],#app.frt-reference-detail)>.modal-backdrop{z
       text-transform: none;
       white-space: nowrap;
     }
+    /* At the narrowest phone widths, give each caption the full card width.
+       Keep the circular step number and the 44px touch target. */
+    @media (max-width: 360px) {
+      & .frt-wizard-steps > div > button {
+        flex-direction: column;
+        gap: 2px;
+      }
+    }
     & .frt-wizard-steps > div::after {
       display: none;
     }

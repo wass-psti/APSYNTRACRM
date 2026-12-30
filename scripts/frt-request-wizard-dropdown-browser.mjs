@@ -384,22 +384,35 @@ try {
       }, theme);
       await compact.evaluate(() => document.fonts.ready);
       const progress = compact.locator(".frt-wizard-steps");
-      const labels = await progress.locator("button > strong").evaluateAll((items) =>
-        items.map((label) => {
-          const range = document.createRange();
-          range.selectNodeContents(label);
-          const boxes = [...range.getClientRects()];
-          const button = label.closest("button").getBoundingClientRect();
-          return {
-            text: label.innerText,
-            lineCount: boxes.length,
-            contained: boxes.every((box) => box.left >= button.left && box.right <= button.right),
-            touchSized: button.height >= 44,
-          };
-        }),
+      for (const wideFallbackFont of [false, true]) {
+        await progress.locator("button > strong").evaluateAll((items, wide) => {
+          for (const label of items) {
+            if (wide) label.style.setProperty("font-family", "monospace", "important");
+            else label.style.removeProperty("font-family");
+          }
+        }, wideFallbackFont);
+        const labels = await progress.locator("button > strong").evaluateAll((items) =>
+          items.map((label) => {
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            const boxes = [...range.getClientRects()];
+            const button = label.closest("button").getBoundingClientRect();
+            return {
+              text: label.innerText,
+              lineCount: boxes.length,
+              contained: boxes.every((box) => box.left >= button.left && box.right <= button.right),
+              touchSized: button.height >= 44 && button.width >= 44,
+              labelBounds: boxes.map((box) => [box.left, box.right]),
+              buttonBounds: [button.left, button.right],
+            };
+          }),
+        );
+        assert.deepEqual(labels.map((label) => label.text), ["Basic Info", "Recipient", "Details"]);
+        assert.ok(labels.every((label) => label.lineCount === 1 && label.contained && label.touchSized), theme + (wideFallbackFont ? " compact wide fallback labels " : " compact progress labels ") + JSON.stringify(labels));
+      }
+      await progress.locator("button > strong").evaluateAll(
+        (items) => items.forEach((label) => label.style.removeProperty("font-family")),
       );
-      assert.deepEqual(labels.map((label) => label.text), ["Basic Info", "Recipient", "Details"]);
-      assert.ok(labels.every((label) => label.lineCount === 1 && label.contained && label.touchSized), theme + " compact progress labels " + JSON.stringify(labels));
       await progress.getByRole("button", { name: /Details/ }).tap();
       assert.match(await progress.locator('[aria-current="step"]').innerText(), /^3\s*Details$/i);
       const form = compact.locator(".frt-wizard-modal");
