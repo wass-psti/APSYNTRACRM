@@ -82,21 +82,21 @@ export function renderTeamsAppRolesOverview(snapshot,modules,{selected='',query=
   (body||'<tr><td colspan="'+(modules.length+1)+'" class="aps-ws-empty">No one matches.</td></tr>')+'</tbody></table></div>';
 }
 
-/** Application picker for the editor below the overview. */
+/** Application dropdown: one app is edited at a time. */
 export function renderTeamsAppRolePicker(modules,selected){
- return '<div class="aps-ws-approles-picker" role="group" aria-label="Choose an app to edit">'+modules.map(m=>
-  '<button type="button" class="aps-ws-approles-app'+(m.id===selected?' is-active':'')+'" data-aps-ws-app-role-module="'+esc(m.id)+'" aria-pressed="'+(m.id===selected)+'">'+
-  esc(m.label)+'</button>').join('')+'</div>';
+ return '<label for="aps-ws-app-role-module">App</label><select id="aps-ws-app-role-module" data-aps-ws-app-role-module>'+modules.map(m=>
+  '<option value="'+esc(m.id)+'"'+(m.id===selected?' selected':'')+'>'+esc(m.label)+'</option>').join('')+'</select>';
 }
 
-/** Static frame of the App roles section; the parts inside are painted live. */
+/** Static frame of the App Role Configuration page; the parts inside are painted live. */
 export function renderTeamsAppRolesShell(){
- return '<header class="aps-ws-app-roles-head"><span class="aps-ws-app-roles-icon">'+icon('shield-check')+'</span>'+
-  '<div><h3 id="aps-ws-app-roles-title">App roles</h3><p>Every person\u2019s role in every app is set here, in one place. Select a cell or an app, then choose the person and the role below. The server checks and saves each change.</p></div></header>'+
+ return '<header class="aps-ws-page-head"><div><h2 id="aps-ws-app-roles-title">App Role Configuration</h2>'+
+  '<p>Choose an app, then set each person\u2019s role and access in it. The server checks and saves each change.</p></div></header>'+
+  '<div class="aps-ws-app-roles-picker" data-aps-ws-app-roles-picker></div>'+
+  '<div class="application-role-settings-grid aps-ws-app-roles-editor"></div>'+
+  '<details class="aps-ws-app-roles-compare"><summary>'+icon('chevron-right')+'<span>Compare roles across all apps</span></summary>'+
+  '<p class="aps-ws-panel-note">Select a role to edit that person in that app.</p>'+
   '<label class="aps-ws-search is-open aps-ws-app-roles-search">'+icon('search')+
   '<input id="aps-ws-app-roles-search" type="text" inputmode="search" role="searchbox" data-aps-ws-app-roles-search placeholder="Find a person" aria-label="Find a person in app roles"></label>'+
-  '<div data-aps-ws-app-roles-overview></div>'+
-  '<h4 class="aps-ws-app-roles-subhead">Edit an app</h4>'+
-  '<div data-aps-ws-app-roles-picker></div>'+
-  '<div class="application-role-settings-grid aps-ws-app-roles-editor"></div>';
+  '<div data-aps-ws-app-roles-overview></div></details>';
 }

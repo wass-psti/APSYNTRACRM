@@ -1,4 +1,4 @@
-import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-ui-28-20261225-cp-cache-station-reveal-01-cp-ws-app-roles-05';
+import {mountFuelTrans} from './fueltrans/app.js?v=cp-ft-ui-28-20261225-cp-cache-station-reveal-01-cp-ws-app-roles-05-pages-08';
 import {ensureFuelTransFonts} from './fueltrans/document-fonts31.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';

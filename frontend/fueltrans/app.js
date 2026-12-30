@@ -1494,7 +1494,7 @@ async function shiftHandover01(r,revision){
 async function roleConfiguration01(revision){
  if(!mayReadAdministration(state.active))throw Error('Administrator access required.');
  if(revision!==viewRevision)return;
- layout(`${pageHeader('Users & Roles','FuelTrans Support roles are now set in one place for every app.')}<section class="panel ft-roles-moved05"><p>Assign L1, L2, call center, staff and viewer roles in <a href="#/workspace/teams">Manage workspace → Teams → App roles</a>, then choose <strong>FuelTrans Support Portal</strong>.</p></section><p class="muted"><a href="${host.base}/memberships">Client &amp; membership status →</a></p>`);
+ layout(`${pageHeader('Users & Roles','FuelTrans Support roles are now set in one place for every app.')}<section class="panel ft-roles-moved05"><p>Assign L1, L2, call center, staff and viewer roles in <a href="#/workspace/teams/app-roles">Manage workspace → Teams → App Role Configuration</a>, then choose <strong>FuelTrans Support Portal</strong>.</p></section><p class="muted"><a href="${host.base}/memberships">Client &amp; membership status →</a></p>`);
 }
 
 // CP-FT-UI-28: add / reassign / remove Shift Handover roles. Saves through the
