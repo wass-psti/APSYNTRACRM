@@ -2117,10 +2117,10 @@ function syncNativeRoleConfigurationPage(rolePanel,moduleId,active,teams=null){
  const host=rolePanel.querySelector(':scope > .application-role-settings-grid');
  if(!host)return;
  const actorId=state.context?.user_id,workspaceId=state.context?.workspace_id;
+ const central=!!teams;
  const roles=teams?teams.roles===true:currentNativeLocalRoleModule()===moduleId;
  const access=state.adminVerified===true&&hasSeparatedNativeAccess(moduleId)&&central;
  const domain=moduleId==='tool-traceability'&&state.toolTraceabilityRoleAvailable===true&&!teams;
- const central=!!teams;
  const key=JSON.stringify([workspaceId,actorId,moduleId,roles,access,domain,central]);
  if(active!=='roles'){
   if(nativeRolePage?.host===host){nativeRolePage.dispose?.();nativeRolePage=null;host.replaceChildren();}

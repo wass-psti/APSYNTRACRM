@@ -4,12 +4,13 @@ import {readFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {chromium} from 'playwright';
 import {MODULE_ROLE_OPTIONS} from '../frontend/user-role-management.js';
+import {WORK_MANAGEMENT_WORKSPACE_ID} from '../frontend/workspace-identity.js';
 
 const source=readFileSync('frontend/app.js','utf8');
 const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const shell=extract("const APPLICATION_ROLE_TABS_TOPBAR_QUERY=", "// The React scene is optional:");
 const listener=extract("root.addEventListener('click',event=>{\n const tab=event.target.closest?.('[data-application-role-tab]');", "window.matchMedia?.(APPLICATION_ROLE_TABS_TOPBAR_QUERY)");
-const ws='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',actor='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const ws=WORK_MANAGEMENT_WORKSPACE_ID,actor='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const users=Array.from({length:40},(_,i)=>({id:'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),name:i===0?'Alexandria Example with an Unusually Long Registered Name':'Example Member '+(i+1),email:'member'+i+'@example.invalid',activeWorkspaceCount:1}));
 users.push({id:actor,name:'Current Actor',activeWorkspaceCount:1},{id:'protected',name:'Protected Fixture',protected:true,activeWorkspaceCount:1});
 const moduleId='time-tracker';
@@ -30,34 +31,53 @@ try{
   catch{return route.abort();}
  });
  await page.goto('http://role.fixture/frontend/fixture');
+ await page.evaluate(async()=>{
+  window.fixtureTeamsModules=await import('/frontend/teams-app-roles.js');
+  window.fixtureNativeAccess=await import('/frontend/native-access-policy.js');
+  window.fixtureManageWorkspace=await import('/frontend/manage-workspace.js');
+ });
  await page.addStyleTag({content:readFileSync('frontend/apsyntra-styles.bundle.css','utf8')});
  await page.addScriptTag({content:`
  const root=document.querySelector('#app'),TOOL_TRACEABILITY_SECTION='tool-traceability';
+ const {teamsAppRoleModules,renderTeamsAppRolesOverview,renderTeamsAppRolePicker,renderTeamsAppRolesShell}=window.fixtureTeamsModules;
+ const {hasSeparatedNativeAccess}=window.fixtureNativeAccess;
+ const {renderManageWorkspace}=window.fixtureManageWorkspace;
+ const workspacePage={tab:'teams'};
  let moduleId='time-tracker', shared=true, data=${JSON.stringify(snapshot)}, writes=[], hold=null, fail=false, reads=0;
  const state={adminVerified:true,context:{user_id:${JSON.stringify(actor)},workspace_id:${JSON.stringify(ws)}},applicationRoleTab:'application',userRoleBusy:false,view:'board'};
- const auth={getVerifiedUser:async()=>{if(hold)await hold.promise;return{id:state.context.user_id};}};
+ const auth={isSignedIn:true,get userId(){return state.context.user_id;},getVerifiedUser:async()=>{if(hold)await hold.promise;return{id:state.context.user_id};}};
  const db={context:async()=>({user_id:state.context.user_id,workspace_id:state.context.workspace_id})};
  const roleConfig={adminVerified:async()=>state.adminVerified};
  class ApiError extends Error{constructor(message,status){super(message);this.status=status;}}
  const errorMessage=e=>e.message;
- const currentNativeRoleTabModule=()=>moduleId;
+ const currentNativeRoleTabModule=()=>state.view==='workspace'?null:moduleId;
  const currentNativeLocalRoleModule=()=>shared?moduleId:null;
- const hasSeparatedNativeAccess=()=>true;
  const nativeRoleApplicationLabel=id=>id==='time-tracker'?'TimeTracker Attendance':id;
  const roleWrite=async x=>{if(fail){throw new ApiError('Fixture validation error',400);}writes.push(x);const row=data.moduleAssignments.find(r=>r.userId===x.userId&&r.moduleId===x.moduleId);Object.assign(row,{role:x.role,enabled:x.enabled,updatedAt:'fixture-v2'});};
  const userRoleManager={snapshot:async()=>{reads++;return structuredClone(data);},mutate:roleWrite,setScopedSixRole:roleWrite,setToolTraceabilityWorkspaceRole:roleWrite,
  setAuxiliaryAccess:async x=>{writes.push(x);const row=data.moduleAssignments.find(r=>r.userId===x.userId&&r.moduleId===x.moduleId);Object.assign(row,{enabled:x.enabled,source:'explicit'});}};
- const render=()=>syncApplicationRoleTabs(root.querySelector('.shell'));
+ const render=()=>{syncApplicationRoleTabs(root.querySelector('.shell'));syncTeamsAppRoles(root);};
  ${shell}
  ${listener}
  window.fixture={
   reset(id='time-tracker',hasRoles=true,domain=false){
-   moduleId=id;shared=hasRoles;state.view=id;state.toolTraceabilityRoleAvailable=domain;state.applicationRoleTabModule=null;state.applicationRoleTab='application';state.userRoleBusy=false;writes=[];reads=0;fail=false;hold=null;
+   moduleId=id;shared=hasRoles;state.adminVerified=true;state.view=id;state.toolTraceabilityRoleAvailable=domain;state.applicationRoleTabModule=null;state.applicationRoleTab='application';state.userRoleBusy=false;writes=[];reads=0;fail=false;hold=null;
    data=structuredClone(${JSON.stringify(snapshot)});
    if(!hasRoles){data.moduleAssignments=data.users.slice(0,36).map(u=>({userId:u.id,moduleId:id,role:id==='tool-traceability'?'USER':'access-only',enabled:true,source:'explicit',accessOnly:id!=='tool-traceability',updatedAt:'fixture-v1'}));}
-   root.innerHTML='<div class="shell"><aside class="sidebar" aria-label="Application navigation"></aside><main class="main"><header class="topbar"><div class="breadcrumb"><strong>Application test</strong></div></header><div class="main-content"><div data-fixture-app>Application content</div></div></main></div>';
+   root.innerHTML='<div class="shell apsm-shell apsm-destination-route aps-destination-route"><aside class="sidebar aps-sidebar" aria-label="Application navigation"></aside><main class="main"><header class="topbar"><div class="breadcrumb"><strong>Application test</strong></div></header><div class="main-content"><div data-fixture-app>Application content</div></div></main></div>';
+   if(window.matchMedia('(max-width: 810px)').matches){
+    const mobileHeader=document.createElement('header');mobileHeader.className='apsm-app-header';mobileHeader.innerHTML='<strong>Manage workspace</strong>';root.querySelector('.shell').prepend(mobileHeader);
+   }
    if(domain){const t=document.createElement('div');t.id='tool-traceability-native-host';t.innerHTML='<div class="tool-traceability" data-role-configuration-available="true"></div>';root.querySelector('.main-content').append(t);
     t.firstElementChild.addEventListener('ttr-role-configuration-inline',e=>{if(e.detail.isCurrent()){e.detail.target.textContent='Domain editor mounted';}});}
+   render();
+  },
+  // Use the actual Manage workspace Teams page and persistent role host,
+  // rather than reviving the retired in-app tabs in the test.
+  openTeams(admin=true){
+   state.adminVerified=admin;state.view='workspace';workspacePage.tab='teams';
+   const content=root.querySelector('.main-content');
+   content.innerHTML=renderManageWorkspace({workspaceName:'Work Management',people:[],tab:'teams',canManageTeams:admin,canManageRoles:admin,actorId:state.context.user_id,actorRole:admin?'admin':'member',appRoles:admin,renderAvatar:()=>''});
    render();
   },
   hold(){let resolve;const promise=new Promise(r=>{resolve=r});hold={promise,resolve};},
@@ -69,12 +89,33 @@ try{
   resync(){render();}
  };
  `});
+ const openTeams=async(id='time-tracker')=>{
+  await page.evaluate(()=>fixture.openTeams());
+  const picker=page.locator('[data-aps-ws-app-role-module="'+id+'"]');
+  await picker.waitFor();
+  if(await picker.getAttribute('aria-pressed')!=='true')await picker.click();
+ };
  for(const width of [1440,1024,820,768,390,320])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:width<=390?780:900});
   await page.evaluate(theme=>{document.documentElement.dataset.apsMondayTheme=theme;fixture.reset();},theme);
   assert.equal(await page.evaluate(()=>fixture.result().reads),0,'no role reads at application launch');
-  await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+  assert.equal(await page.locator('[data-application-role-tabs]').count(),0,'retired local role tab absent');
+  await openTeams();
   await page.locator('.rc-command-metric').first().waitFor();
+  const teamsTab=page.getByRole('tab',{name:'Teams',exact:true});
+  await teamsTab.evaluate(el=>el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'}));
+  await teamsTab.focus();
+  await page.waitForFunction(()=>{const el=document.querySelector('[data-aps-ws-tab="teams"]');const b=el?.getBoundingClientRect(),nav=el?.parentElement.getBoundingClientRect();return !!b&&document.activeElement===el&&b.left>=nav.left-1&&b.right<=nav.right+1;},{},{timeout:1500});
+  assert.equal(await teamsTab.evaluate(el=>{const b=el.getBoundingClientRect(),nav=el.parentElement.getBoundingClientRect();return document.activeElement===el&&b.left>=nav.left-1&&b.right<=nav.right+1;}),true,'workspace Teams tab remains keyboard reachable within local scrolling strip');
+  const teamsSearch=page.getByRole('searchbox',{name:'Search teams'});
+  await teamsSearch.fill('Employee');assert.equal(await teamsSearch.inputValue(),'Employee');await teamsSearch.clear();
+  assert.equal(await teamsSearch.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1;}),true,'workspace search fits viewport');
+  const search=page.locator('[data-aps-ws-app-roles-search]');
+  await search.fill('Example Member 20');
+  assert.equal(await page.locator('[data-aps-ws-app-roles-overview] tbody tr').count(),1,'actual central overview search projects matching person only');
+  await search.clear();
+  assert.equal(await page.locator('[data-aps-ws-app-roles-overview] tbody tr').count(),users.length,'clearing search restores every person');
+  assert.equal(await page.evaluate(()=>fixture.result().reads),1,'search never fetches another signed snapshot');
   for(const mode of ['roles','access']){
    if(mode==='access')await page.locator('[data-role-access-tab="access"]').click();
    const panel=page.locator('[data-role-access-panel="'+mode+'"]');
@@ -127,11 +168,12 @@ try{
    const shell=document.querySelector('.shell');
    shell.classList.add('apsm-shell','apsm-destination-route','aps-destination-route');
    shell.querySelector('.sidebar').classList.add('aps-sidebar');
-   shell.querySelector('.main').classList.add('aps-time-tracker-shell','aps-board-shell');
-   const header=document.createElement('header');header.className='apsm-app-header';header.innerHTML='<strong>TimeTracker</strong>';shell.prepend(header);
+   shell.querySelector('.main').classList.add('aps-board-shell');
+   // Reset already mounts the destination header at the actual mobile breakpoint.
    window.scrollTo(0,0);
   },theme);
-  await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+  assert.equal(await page.locator('[data-application-role-tabs]').count(),0,'retired local role tab absent');
+  await openTeams();
   for(const mode of ['roles','access']){
    if(mode==='access')await page.locator('[data-role-access-tab="access"]').click();
    const panel=page.locator('[data-role-access-panel="'+mode+'"]');
@@ -161,15 +203,31 @@ try{
  }
  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
  await cdp.detach();
- // Verify non-shared apps retain a usable access page; tool domain remains distinct.
- for(const [id,domain] of [['chatroom',false],['inventory',false],['intracom',false],['paseo-de-lomboy',false],['daily-department-activity',false],['tool-traceability',true]]){
-  await page.evaluate(([id,domain])=>fixture.reset(id,false,domain),[id,domain]);
-  await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+ // App access for these former local pages now lives in central Teams.
+ for(const id of ['chatroom','inventory','intracom','paseo-de-lomboy','daily-department-activity','tool-traceability']){
+  await page.evaluate(id=>fixture.reset(id,false,id==='tool-traceability'),id);
+  if(id==='tool-traceability'){
+   await page.getByRole('tab',{name:'Role permissions',exact:true}).click();
+   await page.getByText('Domain editor mounted').waitFor();
+   assert.equal(await page.locator('[data-role-access-tab="access"]').count(),0,'local Tool Traceability permissions must not expose central access');
+   assert.equal(await page.evaluate(()=>fixture.result().reads),0,'domain-only permissions do not fetch central roles');
+  }else{
+   assert.equal(await page.locator('[data-application-role-tabs]').count(),0,'former local tab retired: '+id);
+   assert.equal(await page.evaluate(()=>fixture.result().reads),0,'no local app role reads: '+id);
+  }
+  await openTeams(id);
   await page.locator('[data-role-access-tab="access"]').waitFor();
-  if(domain)await page.getByText('Domain editor mounted').waitFor();
   await page.locator('[data-role-access-tab="access"]').click();
   await page.locator('[data-role-access-form="access"] button[type="submit"]').waitFor();
+  assert.equal(await page.evaluate(()=>fixture.result().writes.length),0,'read-only central navigation');
  }
+ // Non-admins cannot mount the central administration host, even if a slot is injected.
+ await page.evaluate(()=>{fixture.reset();fixture.openTeams(false);});
+ assert.equal(await page.locator('.aps-ws-app-roles').count(),0);
+ assert.equal(await page.evaluate(()=>fixture.result().reads),0);
+ await page.evaluate(()=>{const slot=document.createElement('div');slot.dataset.apsWsAppRolesSlot='';document.querySelector('.main-content').append(slot);fixture.resync();});
+ assert.equal(await page.locator('.aps-ws-app-roles').count(),0);
+ assert.equal(await page.evaluate(()=>fixture.result().reads),0);
  // Tool Traceability has its own existing paginated role RPC, not the shared
  // role writer. Exercise its real controller with a scoped disposable fixture.
  await page.evaluate(async()=>{
@@ -204,7 +262,7 @@ try{
  // platform reconciliation, without an automatic grant or a discarded draft.
  await page.setViewportSize({width:1440,height:900});
  await page.evaluate(()=>fixture.reset());
- await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+ await openTeams();
  const joined='ffffffff-ffff-4fff-8fff-ffffffffffff';
  const joiningRole=page.locator('[data-role-access-panel="roles"]');
  const joiningAccess=page.locator('[data-role-access-panel="access"]');
@@ -238,7 +296,7 @@ try{
  // Test capture before a deliberately delayed signed scope check.
  await page.setViewportSize({width:1440,height:900});
  await page.evaluate(()=>fixture.reset());
- await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+ await openTeams();
  const role=page.locator('[data-role-access-form="roles"]');
  await role.locator('[name=roleMember]').selectOption(users[0].id);
  await role.locator('[name=roleValue]').selectOption(MODULE_ROLE_OPTIONS[moduleId].find(x=>x!=='Employee'));
@@ -270,5 +328,5 @@ try{
  assert.equal(result.writes[0].enabled,true);assert.equal(result.writes[1].enabled,false);
  assert.equal(result.writes[0].role,result.writes[1].role,'access revocation preserves role');
  assert.deepEqual(errors,[]);
- console.log('INLINE_COMMAND_CENTER_PASS: 24 layouts, 16 touch swipes, membership refresh, 6 auxiliary/domain routes, delayed scope and independent saves, zero modal, one initial snapshot, draft retained');
+ console.log('INLINE_COMMAND_CENTER_PASS: central Teams 24 layouts, 16 touch swipes, membership refresh, 6 auxiliary/domain routes, non-admin denial, delayed scope and independent saves, zero modal, one initial snapshot, draft retained');
 }finally{await browser.close();}
