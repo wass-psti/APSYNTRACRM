@@ -343,3 +343,12 @@ body>.board-updates-backdrop .bu-swatches [data-bu-highlight="#fdab3d"]{backgrou
 body>.board-updates-backdrop .bu-swatches [data-bu-highlight="#cab641"]{background:#cab641}
 .bu-rich-surface ul[data-type=taskList]>li>label{display:contents}
 .bu-rich-surface ul[data-type=taskList]>li>label>span{display:none}
+
+/* CP-BOARD-POLISH-03: the reference toolbar. Plain icons, a grey hover, and the
+ * filled glyphs keep a light cut-out in both themes. */
+body>.board-updates-backdrop .bu-rich-toolbar{gap:0;padding:0 0 6px}
+body>.board-updates-backdrop .bu-rich-toolbar button{width:30px;height:30px;border:0;border-radius:4px;color:var(--bu-ink,#323338)}
+body>.board-updates-backdrop .bu-rich-toolbar button:hover,body>.board-updates-backdrop .bu-rich-toolbar button[aria-pressed=true],body>.board-updates-backdrop .bu-rich-toolbar button[aria-expanded=true]{border:0;background:var(--bu-hover,#dcdfec)}
+body>.board-updates-backdrop .bu-rich-toolbar .bu-tool-gap{flex:0 0 1px;width:1px;height:20px;margin:0 6px;background:var(--bu-line,#d0d4e4)!important}
+.board-updates-drawer{--bu-glyph-on:#fff}
+html[data-aps-monday-theme=dark] .board-updates-drawer{--bu-glyph-on:#181b34}

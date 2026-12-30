@@ -4299,6 +4299,40 @@ html[data-aps-monday-theme="dark"] .board-updates-drawer .bu-log-clear{color:#6e
 
 /* M10B: item file gallery, selected-file batch actions and private previews. */
 .board-updates-drawer .bu-workspace-panel [hidden],.board-updates-drawer .bu-workspace-panel[hidden]{display:none!important}
+/* CP-BOARD-POLISH-03: the Files tab as in the reference. One toolbar, no frames. */
+.board-updates-drawer .bu-workspace-panel:not(.bu-log-panel){border:0;padding:12px 0 24px;background:transparent}
+.board-updates-drawer .bu-files{position:relative;min-height:420px;border-radius:8px}
+.board-updates-drawer .bu-files.is-dragging{outline:2px dashed #0073ea;outline-offset:4px;background:color-mix(in srgb,#0073ea 6%,transparent)}
+.board-updates-drawer .bu-file-bar{display:flex;align-items:center;gap:8px;min-width:0}
+.board-updates-drawer .bu-file-bar .bu-attachment-picker{display:block}
+.board-updates-drawer .bu-file-bar .bu-attach-menu{left:0;right:auto}
+.board-updates-drawer .bu-file-search{display:flex;align-items:center;gap:6px;flex:0 1 220px;min-width:0;height:32px;padding:0 8px;border-radius:4px;background:var(--bu-hover,#ecedf5);color:var(--bu-muted)}
+.board-updates-drawer .bu-file-search input{flex:1;min-width:0;height:30px;min-height:0;padding:0;border:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;color:var(--bu-ink);font:inherit;font-size:14px}
+.board-updates-drawer .bu-file-search:focus-within{box-shadow:inset 0 0 0 1px #0073ea}
+.board-updates-drawer .bu-file-bar-space{flex:1}
+.board-updates-drawer .bu-file-views{display:inline-flex;padding:2px;border:1px solid var(--bu-line);border-radius:4px}
+.board-updates-drawer .bu-file-views button,.board-updates-drawer .bu-file-download{display:grid;place-items:center;width:30px;height:28px;min-height:0;padding:0;border:0;border-radius:3px;background:transparent;color:var(--bu-muted);cursor:pointer}
+.board-updates-drawer .bu-file-views button[aria-pressed=true]{background:#cce5ff;color:#0073ea}
+.board-updates-drawer .bu-file-views button:hover:not([aria-pressed=true]),.board-updates-drawer .bu-file-download:hover:not(:disabled){background:var(--bu-hover)}
+.board-updates-drawer .bu-file-download{width:32px;height:32px}
+.board-updates-drawer .bu-file-download:disabled{opacity:.4;cursor:default}
+html[data-aps-monday-theme=dark] .board-updates-drawer .bu-file-views button[aria-pressed=true]{background:#1f3f66;color:#6ea8ff}
+.board-updates-drawer .bu-files-empty{display:flex;flex-direction:column;align-items:center;padding:64px 16px 24px;text-align:center;color:var(--bu-ink)}
+.board-updates-drawer .bu-files-art{margin:0 0 28px}
+.board-updates-drawer .bu-files-empty h3{margin:0 0 8px;font-size:16px;font-weight:600}
+.board-updates-drawer .bu-files-link{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.board-updates-drawer .bu-files-link:hover{text-decoration:underline}
+.board-updates-drawer .bu-files-empty p{max-width:420px;margin:0 0 24px;color:var(--bu-muted);font-size:14px}
+.board-updates-drawer .bu-files-add{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border:0;border-radius:4px;background:#0073ea;color:#fff;font-size:15px}
+.board-updates-drawer .bu-files-add:hover:not(:disabled){background:#0060b9}
+.board-updates-drawer .bu-file-pending{margin:14px 0 0}
+.board-updates-drawer .bu-file-pending ul{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.board-updates-drawer .bu-file-pending li{display:flex;align-items:center;gap:8px;min-height:32px;color:var(--bu-ink);font-size:14px}
+.board-updates-drawer .bu-file-pending li>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-updates-drawer .bu-file-pending li>small{color:var(--bu-muted)}
+.board-updates-drawer .bu-file-pending li .bu-attached-remove{opacity:1}
+.board-updates-drawer .bu-file-pending-actions{display:flex;gap:8px;margin:10px 0 0}
+@media(max-width:600px){.board-updates-drawer .bu-file-bar{flex-wrap:wrap}.board-updates-drawer .bu-file-search{order:9;flex:1 1 100%;height:44px}.board-updates-drawer :is(.bu-file-views button,.bu-file-download,.bu-attach-split button){min-width:44px;min-height:44px;height:44px}}
 .board-updates-drawer .bu-file-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;min-width:0}
 .board-updates-drawer .bu-file-tools [role=group],.board-updates-drawer .bu-file-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
 .board-updates-drawer .bu-file-tools button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;white-space:normal}
