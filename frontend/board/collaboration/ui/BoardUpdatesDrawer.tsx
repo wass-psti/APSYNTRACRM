@@ -11,7 +11,7 @@ import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./Board
 import {inlineImageKeys,mentionTargets} from "./board-update-document";
 import {normalizeBoardUpdateDocument,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
-import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
+import {BoardUpdateAttachmentPicker,BoardSelectedFileLinks,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
 import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
 import {BoardUpdateSocial,type SocialSummary,type SocialCallbacks,type UpdateReply} from "./BoardUpdateSocial";
 import {BoardUpdateManagement,type ManagementCallbacks,type ManagementState,type ManagementReceipt,type ManagementAction} from "./BoardUpdateManagement";
@@ -589,10 +589,11 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
                 <label htmlFor="board-update-body" className="bu-sr">Write an update</label>
                 <textarea ref={plainEditor} rows={1} onFocus={()=>{if(snapshot.richEnabled)enableFormatting();}} id="board-update-body" name="body" value={draft} placeholder="Write an update and mention others with @" readOnly={busy || uncertain || scheduleLocked} onChange={event=>{const value=event.target.value;if(snapshot.mentionsEnabled&&/(^|\s)@$/.test(value)&&!draft.endsWith("@")){setDraft(value.slice(0,-1));setMentionTrigger(n=>n+1);}else setDraft(value);}} maxLength={BOARD_UPDATE_TEXT_LIMIT*2}/>
               </>}
+              {snapshot.attachmentsEnabled&&<BoardSelectedFileLinks files={selectedFiles.filter(file=>!inlineImageKeys(richDraft?.document).includes(file.id))} busy={busy||uncertain||scheduleLocked||attachmentCleanupBusy} progress={uploadProgress} onRemove={id=>void removeAttachment(id)}/>}
               <div className="bu-composer-footer"><div className="bu-composer-tools" role="group" aria-label="Update composer tools">
               {directory?<button type="button" className="bu-social-action" aria-label="Mention" title="Mention" disabled={busy||uncertain||scheduleLocked} onMouseDown={event=>event.preventDefault()} onClick={()=>{if(formatMode)richHost.current?.openMentions?.();else{openMentionsNext.current=true;enableFormatting();}}}><AtSign size={17} aria-hidden="true"/></button>
                 :snapshot.mentionsEnabled&&props.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={props.mentionDirectory} disabled={busy||uncertain||scheduleLocked} trigger={mentionTrigger}/>}
-              {snapshot.attachmentsEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={busy||uncertain||scheduleLocked||attachmentCleanupBusy} progress={uploadProgress} onChoose={chooseAttachments} onRemove={id=>void removeAttachment(id)}/>}
+              {snapshot.attachmentsEnabled&&<BoardUpdateAttachmentPicker list={false} files={selectedFiles} busy={busy||uncertain||scheduleLocked||attachmentCleanupBusy} progress={uploadProgress} onChoose={chooseAttachments} onRemove={id=>void removeAttachment(id)}/>}
               <BoardUpdateEmojiPicker disabled={busy||uncertain||scheduleLocked} label="Update emojis" choose={emoji=>{
                 if(formatMode){richHost.current?.insertText?.(emoji);return;}
                 const start=plainEditor.current?.selectionStart??draft.length,end=plainEditor.current?.selectionEnd??start;

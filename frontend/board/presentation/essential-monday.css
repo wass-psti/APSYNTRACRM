@@ -1378,3 +1378,80 @@ html[data-aps-monday-theme="dark"] #app .board-table-custom .bu-row-checklist .b
 .aps-board-type-choice label { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid #c3c6d4; border-radius: 8px; cursor: pointer; }
 .aps-board-type-choice label:has(input:checked) { border-color: #0073ea; box-shadow: inset 0 0 0 1px #0073ea; }
 .aps-board-type-choice input[type="radio"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; accent-color: #0073ea; }
+
+/* ------------------------------------------------- CP-BOARD-POLISH-03 (2026-12-31)
+ * Rows as in the reference: a pale blue selected row in light mode (the dark
+ * blue stays in dark mode), a crisp drawn check, a bare expand icon, the group
+ * count always shown, and an add row whose box fits the board name cell. */
+#app .aps-board-shell { --mb-row-selected: #cce5ff; --mb-row-selected-text: #323338; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell { --mb-row-selected: #2789eb; --mb-row-selected-text: #fff; }
+#app#app .aps-board-shell .board-table-custom[data-mb-selection="true"] tbody tr:is(.board-row-selected, [aria-selected="true"]) > td,
+#app#app .aps-board-shell .board-table-custom[data-mb-selection="true"] tbody tr:is(.board-row-selected, [aria-selected="true"]) > td.board-frozen-column {
+  background: var(--mb-row-selected) !important; color: var(--mb-row-selected-text) !important;
+}
+#app#app .aps-board-shell .board-table-custom[data-mb-selection="true"] tbody tr:is(.board-row-selected, [aria-selected="true"]) > td :is(.board-inline-cell-trigger, .board-wrap-cell) { color: inherit !important; }
+
+/* The checkbox: 16px, 4px corners, and a drawn check that keeps its shape. */
+#app#app .aps-board-shell .board-table-custom[data-mb-selection="true"] :is(.board-row-select, .board-select-all) {
+  width: 16px !important; height: 16px !important; border: 1px solid #c3c6d4 !important; border-radius: 4px !important; opacity: 1;
+  background: var(--mb-cell, #fff) !important;
+}
+#app#app .aps-board-shell .board-table-custom[data-mb-selection="true"] :is(.board-row-select, .board-select-all):hover { border-color: #676879 !important; }
+#app#app .aps-board-shell .board-table-custom[data-mb-selection="true"] :is(.board-row-select, .board-select-all):checked {
+  border-color: #0073ea !important; background: #0073ea !important;
+}
+#app#app .aps-board-shell .board-table-custom[data-mb-selection="true"] :is(.board-row-select, .board-select-all):checked::after {
+  content: '' !important; display: block; width: 10px; height: 10px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.6 5.2 4 7.5 8.4 2.6' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 10px 10px no-repeat;
+}
+html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .board-table-custom[data-mb-selection="true"] :is(.board-row-select, .board-select-all):not(:checked) { border-color: #797e93 !important; }
+html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .board-table-custom[data-mb-selection="true"] :is(.board-row-select, .board-select-all):checked { border-color: #fff !important; }
+
+/* The expand icon has no box, even on hover. */
+#app#app .board-table-custom .bu-row-expand, #app#app .board-table-custom .bu-row-expand:hover {
+  background: transparent !important; box-shadow: none !important;
+}
+#app#app .board-table-custom .bu-row-expand:hover { color: #323338; }
+html[data-aps-monday-theme="dark"] #app#app .board-table-custom .bu-row-expand:hover { color: #fff; }
+#app#app .board-table-custom tr:is(.board-row-selected, [aria-selected="true"]) .bu-row-expand { color: inherit; }
+
+/* "3 Board names" stays beside the group name, without hovering. */
+#app#app .aps-board-shell .group-heading.r143e5-hover-count > small,
+#app#app .aps-board-shell .group-heading.mb123-count-hover > small { opacity: 1 !important; }
+
+/* "+ Add board name": a box that fits the board name cell, from the checkbox lane to
+ * the end of the column. The row turns blue while typing, as in the reference. */
+#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form {
+  position: sticky !important; left: 0 !important; box-sizing: border-box; width: var(--mb-name-width, 360px) !important; max-width: 100% !important;
+  height: 36px !important; min-height: 36px !important; padding: 0 !important; opacity: 1 !important;
+}
+#app#app .aps-board-shell .board-table-custom .board-add-item-row td { padding: 0 !important; }
+#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form input {
+  position: absolute !important; top: 5px !important; bottom: 5px !important; left: 40px !important; right: 8px !important;
+  box-sizing: border-box !important; width: auto !important; max-width: none !important; height: 26px !important; min-height: 0 !important; margin: 0 !important;
+  padding: 0 8px !important; border: 1px solid transparent !important; border-radius: 4px !important; outline: 0 !important; box-shadow: none !important;
+  background: transparent !important; color: #323338 !important; font-size: 14px !important; font-weight: 400 !important; line-height: 24px !important;
+}
+#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form input::placeholder { color: #676879; font-weight: 400; opacity: 1; }
+#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form:hover input { border-color: #c3c6d4 !important; }
+#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form input:focus {
+  border-color: #323338 !important; background: #fff !important;
+}
+#app#app .aps-board-shell .board-table-custom .board-add-item-row:has(input:focus) > td { background: var(--mb-row-selected) !important; }
+html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .board-table-custom .board-add-item-row:has(input:focus) > td { background: #1f3f66 !important; }
+html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form:hover input { border-color: #797e93 !important; }
+html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form input:focus { border-color: #c5c7d4 !important; background: #1c1f3b !important; color: #fff !important; }
+html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form input { color: #fff !important; }
+html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form input::placeholder { color: #c5c7d4; }
+#app#app .aps-board-shell .board-table-custom .board-add-item-row :is(.board-inline-add-icon, .board-inline-add-hint) { display: none !important; }
+
+/* The date picker's month and year: one arrow each, no frame, a grey hover. */
+#app .mb144-select:has(.aps-select-trigger) > .mb144-icon { display: none; }
+#app .mb144-select .aps-select-anchor { display: inline-flex; }
+#app .mb144-select .aps-select-trigger {
+  width: auto; min-height: 32px; height: 32px; gap: 6px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; box-shadow: none;
+  color: var(--mb144-text, #323338); font: 400 14px/20px var(--aps-font-body, Figtree, system-ui, sans-serif);
+}
+#app .mb144-select .aps-select-trigger:hover:not([aria-disabled="true"]),
+#app .mb144-select .aps-select-trigger[aria-expanded="true"] { border: 0; background: var(--mb144-hover, #dcdfec); box-shadow: none; }
+#app .mb144-select:has(.aps-select-trigger):hover { background: transparent; }

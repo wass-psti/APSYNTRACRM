@@ -9,7 +9,7 @@ export function syncTeamBoardTheme(enabled, doc = globalThis.document) {
   if (current) return;
   const link = doc.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('./monday-board.css?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10c-cp-board-fullcell-01-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09', import.meta.url).href;
+  link.href = new URL('./monday-board.css?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10c-cp-board-fullcell-01-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03', import.meta.url).href;
   link.dataset.apsBoardTeamTheme = 'r143e7';
   doc.head.append(link);
 }
@@ -20,7 +20,7 @@ export function syncTeamBoardTheme(enabled, doc = globalThis.document) {
  * is already present, so the Essentials revision shipped unstyled. */
 const ESSENTIAL_SHEETS = [
   ['essential-columns.css?v=144', 'columns'],
-  ['essential-monday.css?v=153', 'monday']
+  ['essential-monday.css?v=154', 'monday']
 ];
 export function syncEssentialColumnsTheme(enabled, doc = globalThis.document) {
   if (!doc?.head) return;
