@@ -4417,6 +4417,13 @@
       "file": "20261230180000_cp_board_updates_11_monday.sql",
       "bytes": 74821,
       "sha256": "2c47d946fdc2cbf6ca5282b3ba9c843f36f270fcfa5ba2fe1e7a5be9ae7110e0"
+    },
+    {
+      "version": "20261230200000",
+      "name": "cp_ws_options_02_monday",
+      "file": "20261230200000_cp_ws_options_02_monday.sql",
+      "bytes": 24631,
+      "sha256": "1c51a7dd02f816b117ea585717c46b2a3acf3518fc8482374ce0efca4c746bde"
     }
   ],
   "applied_only": [

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {normalizeWorkspaceDirectory,workspaceOptionEntries,renderWorkspaceDeletedPage,trashDaysLeft} from '../workspace-ui.js';
+import {browseWorkspaces,workspaceMenuSections,normalizeWorkspaceDirectory,workspaceOptionEntries,renderWorkspaceDeletedPage,trashDaysLeft} from '../workspace-ui.js';
 import {WorkspaceLifecycleClient,normalizeWorkspaceDeleteReceipt,normalizeWorkspaceRestoreReceipt,
  normalizeWorkspaceLeaveReceipt,normalizeWorkspaceTrash} from '../workspace-lifecycle-client.js';
 
@@ -55,11 +55,33 @@ test('members see why they cannot delete; nobody can leave their only workspace'
  const member=parse({isAdmin:false,canManage:false,canCreate:false,canDelete:false},{relation:'member'});
  const r=reasons(member);
  assert.match(r.delete,/don’t have permission to delete/);
- assert.match(r.rename,/Only System Admins and Admins/);
+ assert.match(r.rename,/As a “workspace member” you don’t have permission to rename/);
  assert.equal(r.leave,'');
  assert.equal(reasons(parse({canLeave:false})).leave,'You cannot leave your only workspace');
 });
 
+test('CP-WS-OPTIONS-02: the page menu is Monday’s four options, and owners manage their own workspace',()=>{
+ const compact=workspaceOptionEntries(parse(),lifecycle,{compact:true});
+ assert.deepEqual(compact.map(e=>e[2]||e[0]),['Rename workspace','Change type','divider','Leave workspace','Delete workspace']);
+ const owner=reasons(parse({isAdmin:false,canManage:false,canCreate:false,canDelete:false},{relation:'owner',canManage:true,lastOwner:true}));
+ assert.equal(owner.rename+owner.type+owner.delete,'');
+ assert.match(owner.leave,/only owner/);assert.equal('create' in owner,false,'adding stays with admins');
+ const before=reasons(parse({canDelete:undefined,canLeave:undefined}));
+ assert.match(before.delete,/database update/);assert.match(before.leave,/database update/);assert.equal(before.rename,'');
+});
+test('CP-WS-OPTIONS-02: only joinable Open workspaces appear for people outside them',()=>{
+ const other={id:'00000000-0000-4000-8000-000000000003',name:'Open team',relation:null,isMember:false,privacy:'open',active:false,pinned:false,lastOpenedAt:null};
+ const over=row=>({isAdmin:false,canManage:false,canCreate:false,canDelete:false,rows:[...rawDirectory().rows,row]});
+ assert.equal(parse(over(other)).status,'INVALID');
+ const d=parse(over({...other,canJoin:true}));
+ assert.equal(d.status,'SIGNED_DIRECTORY');
+ assert.ok(browseWorkspaces(d).some(row=>row.canJoin));
+ assert.equal(workspaceMenuSections(d).some(section=>section.rows.some(row=>row.canJoin)),false,'not under My workspaces');
+ assert.equal(workspaceMenuSections(d,'open t').at(-1).id,'others');
+ const sql=readFileSync('supabase/migrations/20261230200000_cp_ws_options_02_monday.sql','utf8');
+ assert.match(sql,/p\.privacy = 'open'\)\s+AND NOT private\.ws_mgmt_is_protected\(p_workspace\)\s+AND NOT private\.ws_mgmt_is_deleted\(p_workspace\)\s+AND NOT EXISTS \(SELECT 1 FROM private\.ws02_personal_workspaces/);
+ assert.match(sql,/NOT v_admin AND NOT private\.ws_mgmt_can_join/);
+});
 test('receipts are strict',()=>{
  const del={schemaVersion:1,workspaceId:project,name:'Project X',deleted:true,memberCount:3,
   deletedAt:'2026-12-30T04:00:00Z',purgeAfter:'2027-01-29T04:00:00Z',activeWorkspaceId:main};
