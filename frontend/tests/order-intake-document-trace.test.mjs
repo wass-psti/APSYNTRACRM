@@ -44,6 +44,9 @@ test('drawer distinguishes stored files, audit-only confirmations, and historica
  assert.match(html,/Document traceability/);
  assert.match(html,/&lt;client&gt;\.pdf/);
  assert.match(html,/Stored file/);
+ assert.match(html,/Client PO attachments/);
+ assert.match(html,/Attach client PO PDF/);
+ assert.equal((html.match(/data-oi-action="document-download"/g)||[]).length,1);
  assert.match(html,/Audit only · file not stored/);
  assert.match(html,/Order revision 2/);
  assert.match(html,/Historical client PO reference/);

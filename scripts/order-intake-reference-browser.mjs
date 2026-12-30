@@ -35,10 +35,15 @@ const integrationFixture=fixture+
  const orderIntakeListRead={read:()=>null,clear:()=>{}};
  const currentOrderIntakeRead=()=>orderIntakeRead,completeOrderIntakeView=()=>true;
  let detailDelay=null,latestRevision=null;
+ const documentStore=new Map();
+ const fixtureEntry=(row,file,category)=>({id:file.id,workspace_id:row.workspace_id,order_id:row.id,record_kind:row.record_kind,order_revision:row.revision,category,filename:file.filename,stored:true,byte_count:file.byteCount});
  class OrderIntakeRegistryClient{
   async supportsVatClassification(){return true;}
+  async documentTrace(row){return {rows:[...documentStore.values()].map(item=>item.entry).filter(item=>item.order_id===row.id),hasMore:false};}
+  async saveClientPo(row,file){documentStore.set(file.id,{entry:fixtureEntry(row,file,'client_po'),file});}
+  async readDocument(row,entry){const stored=documentStore.get(entry.id);if(stored.entry.order_id!==row.id)throw Error('Wrong order');return {blob:stored.file.blob,filename:stored.file.filename};}
   async detail(id){if(detailDelay)await detailDelay;const value=rows.find(item=>item.id===id);return latestRevision===null?value:{...value,revision:latestRevision};}
-  async recordConfirmation(doc,id,sha256){window.integrationAudit={orderId:doc.orderId,total:doc.total,revision:doc.revision,currency:doc.currency,vatExclusiveAmount:doc.vatExclusiveAmount,vatAmount:doc.vatAmount,recordedCurrency:doc.recordedCurrency,currencyCorrectionVerified:doc.currencyCorrectionVerified,id,sha256};}
+  async saveConfirmationDocument(doc,file){const {id,sha256}=file;documentStore.set(id,{entry:fixtureEntry(rows.find(row=>row.id===doc.orderId),file,'generated_confirmation'),file});window.integrationAudit={orderId:doc.orderId,total:doc.total,revision:doc.revision,currency:doc.currency,vatExclusiveAmount:doc.vatExclusiveAmount,vatAmount:doc.vatAmount,recordedCurrency:doc.recordedCurrency,currencyCorrectionVerified:doc.currencyCorrectionVerified,id,sha256};}
  }
  document.addEventListener('click',event=>{const link=event.target.closest('a[download]');if(link&&link.href.startsWith('blob:')){event.preventDefault();window.integrationDownload=link.download;}});
  const e=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -46,13 +51,14 @@ const integrationFixture=fixture+
  const notice=error=>{window.integrationError=error.message;};
  const modalRecoveryKind=()=>null;
  async function loadOrderIntakeRecord(){}
+ const renderBackground=()=>renderIntegration();
  function renderIntegration(){
   root.innerHTML=renderOrderIntake({route:orderIntakeRoute,snapshot:{rows,hasMore:false},record:orderIntakeRecord,tableState:orderIntakeTable});
  }
  window.integrationView=(section='all-orders',id=null)=>{
   hideModal();orderIntakeActionRun++;orderIntakeRoute=parseOrderIntakeRoute(orderIntakeHref(section,{},id));
   history.replaceState(null,'',orderIntakeRoute.canonicalHash);
-  orderIntakeRecord=id?{row:rows.find(item=>item.id===id),activity:{rows:[]}}:null;
+  orderIntakeRecord=id?{row:rows.find(item=>item.id===id),activity:{rows:[]},documents:{rows:[...documentStore.values()].map(item=>item.entry).filter(item=>item.order_id===id),hasMore:false}}:null;
   window.integrationError=null;window.integrationAudit=null;window.integrationDownload=null;renderIntegration();
  };
  window.integrationReactView=async(section='all-orders',page=0,filters={})=>{
@@ -121,7 +127,7 @@ const integrationFixture=fixture+
   event.preventDefault();dispatchOrderIntakeRecordAction(button);
  });
  `+hostBlock('function dispatchOrderIntakeRecordAction(','function openOrderIntakeLifecycle(')+
- hostBlock('function openOrderIntakeConfirmation(','let avatarHydrationPromise=')+
+ hostBlock('async function refreshOrderIntakeDocuments(','let avatarHydrationPromise=')+
  hostBlock('function hideModal()','function openFRTCollabPanel(');
 const server=createServer((req,res)=>{
  const path=new URL(req.url,'http://127.0.0.1').pathname;
@@ -327,6 +333,17 @@ async function run(){
      assert.match(result.audit.sha256,/^[0-9a-f]{64}$/);assert.equal(result.filename,'PO-Confirmation-FIXTURE-001.pdf');
      assert.equal(result.hash,'#/order-intake/search');assert.equal(result.open,false);
      console.log('ORDER_INTAKE_CONFIRMATION_SUBMIT_PASS: stale revision rejected, real PDF bytes generated, fixture audit acknowledged, originating route preserved');
+     // Reopen the actual drawer; generated confirmation and original client PO remain separate.
+     await page.evaluate("integrationView('all-orders','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')");
+     assert.equal(await page.evaluate('document.querySelectorAll("[data-oi-action=document-download]").length'),1);
+     await page.evaluate('document.querySelector("[data-oi-action=client-po-upload]").click()');
+     await page.evaluate(`(()=>{const files=new DataTransfer();files.items.add(new File(['%PDF-1.4\\noriginal\\n%%EOF'],'customer-po.pdf',{type:'application/pdf'}));document.querySelector('input[type=file]').files=files.files;document.querySelector('#modal-form').requestSubmit();})()`);
+     await until(()=>page.evaluate('document.querySelectorAll("[data-oi-action=document-download]").length===2'),120);
+     await page.evaluate("integrationView('all-orders','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')");
+     await page.evaluate('([...document.querySelectorAll("[data-oi-action=document-download]")].find(button=>button.parentElement.textContent.includes("customer-po.pdf"))).click()');
+     await until(()=>page.evaluate('window.integrationDownload==="customer-po.pdf"'),120);
+     console.log('ORDER_INTAKE_DOCUMENT_STORAGE_FIXTURE_PASS: separate upload, reopened history and original PDF download');
+
     }
     // Historical VAT defaults and active currency control, using the actual host modal.
     await page.evaluate("integrationView('all-orders')");
