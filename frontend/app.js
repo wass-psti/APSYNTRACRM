@@ -46,7 +46,7 @@ import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02-cp-global-refresh-02g-cache';
-import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2-directory-footer-01';
+import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2-directory-footer-01-cp-ws-dir-07';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView,employeeEvaluationRecordHref,parseEmployeeEvaluationRecordHash} from './employee-evaluation-route.js';
 import {retiredApplicationForRoute} from './retired-applications.js';
 import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
@@ -98,9 +98,10 @@ import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-a
 import {parseContentTree,createContentTreeRefresh,buildContentView,materializeTree,flattenTree,nodeKey,moveNode,addFolder,renameFolder,
  recolorFolder,deleteFolder,sortTreeAlphabetically,moveTargets,findFolder,readOpenFolders} from './sidebar-content-tree.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01';
 import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-content-ui.js?v=cp-shell-06-20261227-new-folder-01-persist-02-monday-01-stable-nav-01';
-import {setWorkspaceDirectory} from './organization/workspace-directory.js';
+import {setWorkspaceDirectory} from './organization/workspace-directory.js?v=cp-ws-dir-07';
+import {AccountInviteClient,accountInviteDraft} from './account-invite-client.js?v=cp-ws-account-invite-06';
 import {teamsAppRoleModules,renderTeamsAppRolesOverview,renderTeamsAppRolePicker,renderTeamsAppRolesShell} from './teams-app-roles.js?v=cp-ws-app-roles-05';
-import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03-roles-05';
+import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03-roles-05-acct-06';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a-cp-ws-mgmt-01-cp-ws-delete-01';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
@@ -112,10 +113,10 @@ import {resolveApplicationLoadingState,isCurrentApplicationRouteRead} from './ap
 import {updateExistingApplicationShell} from './application-shell-dom.js?v=cp-global-refresh-02h';
 import {preserveNavigation} from './navigation/navigation-state.js';
 import {reconcileRegistryPresentation} from './navigation/stable-registry-presentation.js';
-import {renderAuthMarkup} from './auth/markup.js';
+import {renderAuthMarkup} from './auth/markup.js?v=cp-ws-account-invite-06';
 import {validateAccessRequest} from './request-access.js';
 import {captureAuthReturn,
- inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js';
+ inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js?v=cp-ws-account-invite-06';
 import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-chatroom-01a-20261207';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
@@ -304,25 +305,25 @@ import {runFRTCI07SignedRoleProbe,sanitizeFRTCI07Report} from './frt-sec10-ci07-
 import {runSEC14SignedRead,sanitizeSEC14SignedRead} from './frt-sec14-signed-acceptance.js';
 import {runSEC14SignedDenials,sanitizeSEC14SignedDenials} from './frt-sec14-signed-denials.js';
 
-import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,restoreFRTWizardDraft,buildFRTRepeatDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-frt-wizard-navigation-03a-20261217';
-import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-form-dismissal-01a-cp-frt-wizard-navigation-03a-20261217';
+import {renderFRTRequestWizard,enhanceFRTRequestWizard,collectFRTWizardRequest,restoreFRTWizardDraft,buildFRTRepeatDraft} from './frt-request-wizard.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-frt-wizard-navigation-03a-20261217-dir-07';
+import {getFRTBrowserStorage,createFRTRequestDraftStore,createFRTDuplicateGuard,mountFRTRequestDraft} from './frt-request-draft.js?v=cp-ft-dropdown-01a-department-restore-20261209-cp-form-dismissal-01a-cp-frt-wizard-navigation-03a-20261217-dir-07';
 import {mountFRTRecipientUI} from './frt-recipient-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {renderFRTBoardSignedSnapshot} from './frt-board-signed-snapshot.js';
 import {canSubmitFRTComment,renderFRTComments,renderFRTActivityEvents,renderFRTActivityTable,renderFRTActivityFilters,renderFRTNotifications,renderFRTNotificationSummary} from './frt-collaboration-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {loadFRTAttachmentCounts,loadFRTAttachmentPage,resolveFRTAttachmentRequest,hydrateFRTAttachmentCounts} from './frt-attachment-metadata.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {FRTAttachmentTransfer} from './frt-attachment-transfer.js?v=cp-frt-cross-company-attachments-01a-20261216';
-import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js?v=cp-frt-wizard-navigation-03a-20261217';
+import {validateFRTEditSnapshot,hydrateFRTEditWizard,collectFRTEditPayload} from './frt-request-edit.js?v=cp-frt-wizard-navigation-03a-20261217-dir-07';
 import {canEditFRTRequest,canDeleteFRTRequest,needsDeadline,resolveFRTRequestActionScope} from './apps/FundTracker/registry-model.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {renderFRTLiquidationForm,enhanceFRTLiquidationForm,collectFRTLiquidationForm} from './frt-liquidation-ui.js';
 import {renderFRTBatchSelection,renderFRTBatchLiquidationForm,enhanceFRTBatchLiquidationForm,collectFRTBatchLiquidationForm,updateFRTBatchRequestStatus,setFRTBatchLiquidationBusy} from './frt-liquidation-batch-ui.js?v=cp-frt-liquidation-01b-20261216';
-import {renderFRTBulkImport,bindFRTBulkImport} from './frt-bulk-import.js?v=cp-frt-wizard-navigation-03a-20261217';
+import {renderFRTBulkImport,bindFRTBulkImport} from './frt-bulk-import.js?v=cp-frt-wizard-navigation-03a-20261217-dir-07';
 import {FRT_FINANCE_ROLES,FRT_REGISTER_MAX,FRT_REGISTER_STEP} from './frt-request-controls.js';
 import {renderFRTActionReview} from './frt-finance-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './frt-archive-ui.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a-cp-tt-teams-source-04';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a-cp-tt-teams-source-04-dir-07';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217';
@@ -333,7 +334,7 @@ import {prepareFundTrackerRegistrySolid,mountFundTrackerRegistrySolid,disposeFun
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref,fundTrackerReadCompanyCode} from './fund-tracker-application.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js?v=cp-tt-lrm-profile-45-20261217';
 import {timeTrackerReportLeaveRows} from './apps/TimeTracker/time-tracker-report-leave.js';
-import {renderTimeTrackerNative,refreshReferenceReportSearch,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-log-holiday-col-01-range-02-20261225-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-global-refresh-02h-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a';
+import {renderTimeTrackerNative,refreshReferenceReportSearch,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-tt-reports-leave-41-20261217-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-holidays-01-20261225-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-log-holiday-col-01-range-02-20261225-cp-tt-log-row-undefined-01-20261226-cp-crm-interaction-perf-01b-cp-global-refresh-02h-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a-dir-07';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft,timeTrackerWorkNoteRule,isTimeTrackerFieldLocation,timeTrackerWorkNoteLabel} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
@@ -345,7 +346,7 @@ import {createRemainingNativeSearchAdapters,createAuxiliaryNativeSearchAdapters,
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
-import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,TT_LOG_PERIODS,timeTrackerLogRange,startTimeTrackerLogColumnResize} from './time-tracker-log.js?v=cp-tt-log-row-undefined-01-20261226-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a';
+import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogOtDays,timeTrackerLogRowsForSnapshot,timeTrackerLogRowsWithLeave,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,TT_LOG_PERIODS,timeTrackerLogRange,startTimeTrackerLogColumnResize} from './time-tracker-log.js?v=cp-tt-log-row-undefined-01-20261226-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a-dir-07';
 import {readTimeTrackerSortPreference,saveTimeTrackerSortPreference,toggleTimeTrackerSort} from './apps/TimeTracker/time-tracker-sort-preference.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
@@ -1460,7 +1461,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
    return;
   }
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
-  'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
+  'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready',accountSetup:mode==='reset'&&recoveryContext?.accountSetup===true});
  if(state.tl03RevokedReport&&!auth.isSignedIn)
   root.insertAdjacentHTML('beforeend',renderTradeLinkSignedOutRevocationResult(state.tl03RevokedReport));
  authVisualController=mountAuthExperience(root.querySelector('.aps-auth-v2'));
@@ -11234,6 +11235,7 @@ async function loadWorkspacePeople({force=false}={}){
  if(data)setWorkspaceDirectory(data);
  if(state.view==='workspace')repaintWorkspacePage();
  if(data&&state.view==='workspace'&&workspacePage.tab==='teams')void loadWorkspaceOjt();
+ if(data&&state.view==='workspace'&&workspacePage.tab==='teams')void loadWorkspaceAccounts();
  repaintWorkspaceInvite();
 }
 function workspacePageModel(){
@@ -11254,6 +11256,9 @@ function workspacePageModel(){
    busy:workspacePage.deptBusy,status:workspacePage.deptStatus},
   ojt:workspaceOjt.workspaceId===state.context?.workspace_id?{status:workspaceOjt.status,groups:workspaceOjt.groups,
    rules:workspaceOjt.rules,busy:workspaceOjt.busy,message:workspaceOjt.message,editing:workspaceOjt.editing}:null,
+  accounts:workspaceAccounts.workspaceId===state.context?.workspace_id?{status:workspaceAccounts.status,invites:workspaceAccounts.invites,
+   formOpen:workspaceAccounts.formOpen,busy:workspaceAccounts.busy,message:workspaceAccounts.message,
+   confirmCancel:workspaceAccounts.confirmCancel,draft:workspaceAccounts.draft}:null,
   appRoles:state.adminVerified===true&&auth.isSignedIn&&state.context?.user_id===auth.userId
  };
 }
@@ -11263,11 +11268,86 @@ function manageWorkspacePage(){
   return renderWorkspaceDeletedPage(notice,{canRestore:state.workspaceDirectory?.canDelete===true});
  void loadWorkspacePeople();
  if(workspacePage.tab==='teams')void loadWorkspaceOjt();
+ if(workspacePage.tab==='teams')void loadWorkspaceAccounts();
  return renderManageWorkspace(workspacePageModel());
 }
 // CP-WS-TEAMS-OJT-03: OJT interns are managed in Teams through the existing,
 // audited TimeTracker OJT functions (scoped to the workspace's TimeTracker board).
 // The server decides who may manage them; anyone it refuses never sees the section.
+// CP-WS-ACCOUNT-INVITE-06: System Admins create employee accounts in Teams. The
+// database decides who may (apsyntra_account_invites_v1 refuses everyone else, and
+// the section then stays hidden); the Edge Function sends Supabase Auth's email.
+const accountInvites=new AccountInviteClient({api:db,auth});
+let workspaceAccounts={workspaceId:null,status:'idle',invites:[],formOpen:false,busy:null,message:'',confirmCancel:null,draft:{},serial:0};
+async function loadWorkspaceAccounts({force=false}={}){
+ const workspace=state.context?.workspace_id;
+ if(!workspace||!auth.isSignedIn||workspacePeople.data?.canManageTeams!==true)return;
+ if(!force&&workspaceAccounts.workspaceId===workspace&&workspaceAccounts.status!=='idle')return;
+ const serial=++workspaceAccounts.serial;
+ const same=workspaceAccounts.workspaceId===workspace;
+ workspaceAccounts={...workspaceAccounts,workspaceId:workspace,status:'loading',serial,invites:same?workspaceAccounts.invites:[],
+  formOpen:same&&workspaceAccounts.formOpen,draft:same?workspaceAccounts.draft:{},confirmCancel:null};
+ let next;
+ try{next={status:'ready',invites:await accountInvites.list(workspace)};}
+ catch(err){
+  const code=Number(err?.status)||0;
+  next=code===403||/denied|permission/i.test(String(err?.message||''))?{status:'denied',invites:[]}:
+   code===404||/does not exist|could not find the function/i.test(String(err?.message||''))?{status:'denied',invites:[]}:
+   {status:'error',invites:[],message:err?.message||'Invitations could not be loaded.'};
+ }
+ if(workspaceAccounts.serial!==serial||state.context?.workspace_id!==workspace)return;
+ workspaceAccounts={...workspaceAccounts,...next};
+ if(state.view==='workspace')repaintWorkspacePage();
+}
+async function runWorkspaceAccount(label,task){
+ const workspace=state.context?.workspace_id;
+ if(workspaceAccounts.busy||workspaceAccounts.workspaceId!==workspace)return false;
+ workspaceAccounts={...workspaceAccounts,busy:label,message:label};repaintWorkspacePage();
+ let ok=false;
+ try{
+  const message=await task(workspace);
+  workspaceAccounts={...workspaceAccounts,message};ok=true;
+ }catch(err){
+  workspaceAccounts={...workspaceAccounts,message:err?.message||'The invitation was not sent. Try again.'};
+ }finally{
+  workspaceAccounts={...workspaceAccounts,busy:null,confirmCancel:null};
+ }
+ if(state.context?.workspace_id!==workspace)return ok;
+ const message=workspaceAccounts.message;
+ await loadWorkspaceAccounts({force:true});
+ workspaceAccounts={...workspaceAccounts,message:workspaceAccounts.status==='ready'?message:workspaceAccounts.message};
+ repaintWorkspacePage();
+ return ok;
+}
+function workspaceAccountAction(button){
+ const action=button.dataset.apsWsAcctAction,id=button.dataset.id;
+ const invite=workspaceAccounts.invites.find(item=>item.id===id);
+ if(action==='open'){workspaceAccounts={...workspaceAccounts,formOpen:true,message:''};repaintWorkspacePage({focus:'#aps-ws-acct-name'});return;}
+ if(action==='close'){workspaceAccounts={...workspaceAccounts,formOpen:false,draft:{},message:''};repaintWorkspacePage();return;}
+ if(action==='retry'){void loadWorkspaceAccounts({force:true});return;}
+ if(action==='cancel-keep'){workspaceAccounts={...workspaceAccounts,confirmCancel:null};repaintWorkspacePage();return;}
+ if(!invite)return;
+ if(action==='cancel'){workspaceAccounts={...workspaceAccounts,confirmCancel:id};repaintWorkspacePage();return;}
+ if(action==='cancel-confirm'){
+  void runWorkspaceAccount('Cancelling invitation…',async()=>{await accountInvites.cancel(invite);return 'Invitation for '+invite.displayName+' cancelled.';});
+  return;
+ }
+ if(action==='resend'){
+  void runWorkspaceAccount('Resending invitation…',async workspace=>{await accountInvites.resend(workspace,invite);return 'Invitation sent again to '+invite.email+'.';});
+ }
+}
+async function submitWorkspaceAccount(form){
+ const fields=Object.fromEntries(new FormData(form).entries());
+ workspaceAccounts={...workspaceAccounts,draft:fields};
+ let draft;
+ try{draft=accountInviteDraft(fields);}
+ catch(err){workspaceAccounts={...workspaceAccounts,message:err.message};repaintWorkspacePage();return;}
+ const ok=await runWorkspaceAccount('Sending invitation…',async workspace=>{
+  await accountInvites.invite(workspace,draft);
+  return 'Invitation sent to '+draft.email+'. They will appear in Teams once they set their password.';
+ });
+ if(ok){workspaceAccounts={...workspaceAccounts,formOpen:false,draft:{}};repaintWorkspacePage();}
+}
 let workspaceOjt={workspaceId:null,status:'idle',scope:null,groups:[],rules:new Map(),busy:null,message:'',editing:null,serial:0};
 async function loadWorkspaceOjt({force=false}={}){
  const workspace=state.context?.workspace_id;
@@ -11387,8 +11467,11 @@ root.addEventListener('click',event=>{
  if(tab&&WORKSPACE_TABS.includes(tab.dataset.apsWsTab)){
   workspacePage.tab=tab.dataset.apsWsTab;repaintWorkspacePage({focus:'[data-aps-ws-tab="'+workspacePage.tab+'"]'});
   if(workspacePage.tab==='teams')void loadWorkspaceOjt();
+  if(workspacePage.tab==='teams')void loadWorkspaceAccounts();
   return;
  }
+ const acctAction=event.target.closest('[data-aps-ws-acct-action]');
+ if(acctAction&&!acctAction.disabled){workspaceAccountAction(acctAction);return;}
  const ojtAction=event.target.closest('[data-aps-ws-ojt-action]');
  if(ojtAction&&!ojtAction.disabled){
   const action=ojtAction.dataset.apsWsOjtAction,id=ojtAction.dataset.id,group=ojtAction.dataset.group;
@@ -11473,6 +11556,12 @@ async function mutateWorkspaceDepartment(action,{departmentId=null,name=null,exp
   repaintWorkspacePage();
  }
 }
+root.addEventListener('submit',event=>{
+ const acctForm=event.target.closest?.('.aps-ws-page [data-aps-ws-acct-form]');
+ if(!acctForm)return;
+ event.preventDefault();
+ void submitWorkspaceAccount(acctForm);
+});
 root.addEventListener('submit',event=>{
  const ojtAdd=event.target.closest?.('.aps-ws-page [data-aps-ws-ojt-add]');
  const ojtEdit=event.target.closest?.('.aps-ws-page [data-aps-ws-ojt-edit]');
@@ -12235,10 +12324,11 @@ async function submitRecoveryPassword(form){
  state.authBusy=true;
  if(button){button.disabled=true;button.textContent='Updating…';}
  try{
+  const accountSetup=recoveryContext.accountSetup===true;
   const result=await applyRecoveredPassword(auth,recoveryContext,password,confirmation);
   recoveryContext=null;
   location.hash='#/login';
-  renderLogin('',{mode:'login',notice:result.globalRevoked?
+  renderLogin('',{mode:'login',notice:accountSetup?'Your password is set. Sign in with your work email to start.':result.globalRevoked?
    'Password updated. Other refresh sessions were signed out. Sign in with your new password.':
    'Password updated. Sign in with your new password. Other sessions may remain valid until expiry; contact your administrator if immediate revocation is required.'});
  }catch(error){
@@ -17376,7 +17466,7 @@ async function action(name,button){
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01-invite-tabs-01-ws-teams-01');
+    await import('./board/collaboration/invite.js?v=cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01-invite-tabs-01-ws-teams-01-dir-07');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{
@@ -19000,34 +19090,6 @@ async function action(name,button){
   state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.ttGeofenceRunId++;state.ttGeofence=null;state.ttGeofenceDraft={};state.ttGeofenceAssignDraft={};state.ttGeofenceBusy=false;state.ttGeofenceError='';state.ttGeofenceSuccess='';
   state.ttMonitorBusy=false;render();break;
  }
- case 'tt-team-department-edit':{
-   if(state.ttBusy||state.ttTeamBusy||state.ttView!=='team'||state.roleVerified!==true||
-      state.ttAttendance?.status!=='VERIFIED_READ'||state.ttTeam?.departmentsReady!==true)return;
-   const member=state.ttTeam.members.find(m=>m.id===button.dataset.userId);
-   if(!member||member.status!=='Active'||member.role==='Unassigned')return;
-   const boardId=state.boardId,actorId=state.context?.user_id,
-    workspaceId=state.context?.workspace_id,seq=routeSerial;
-   openModal('Assign department · '+member.name,
-    '<p class="note">Employee: '+e(member.email)+'. Department changes apply to new clock-ins only; existing attendance records are preserved.</p>'+
-    select('Department','department',[
-     ['', 'Select a department'],...TT_DEPARTMENTS.map(d=>[d,d])
-    ],member.department||''),
-    async fd=>{
-     if(seq!==routeSerial||state.view!=='board'||state.tab!=='attendance'||
-        state.ttView!=='team'||state.context?.user_id!==actorId||
-        state.context?.workspace_id!==workspaceId||state.boardId!==boardId||
-        state.roleVerified!==true)
-      throw Error('TimeTracker identity or workspace changed; refresh and retry');
-     const department=String(fd.get('department')||'');
-     if(!TT_DEPARTMENTS.includes(department))throw Error('Choose a valid department');
-     const updated=await timeTracker.assignTeamDepartment(boardId,member.id,department);
-     if(seq!==routeSerial||state.context?.user_id!==actorId||
-        state.context?.workspace_id!==workspaceId||state.boardId!==boardId)
-      throw Error('Department saved but session changed; refresh TimeTracker');
-     state.ttTeam=updated;render();
-    },{submitLabel:'Save department',successMessage:'Employee department saved.'});
-   break;
- }
  case 'tt-team-refresh':{
   if(state.ttBusy||state.ttTeamBusy||state.ttView!=='team'||state.roleVerified!==true||
      state.ttAttendance?.status!=='VERIFIED_READ')return;
@@ -19850,6 +19912,8 @@ case 'native-local-access':{
    if(section==='discussion'&&!selected)return;
    let title='',body='',repeatDraft=null;
    const repeating=section==='repeat';
+   // CP-WS-DIRECTORY-SOURCE-07: the Department list comes from Manage workspace -> Teams.
+   if(section==='new'||repeating){try{await loadWorkspacePeople();}catch{/* falls back to the old list */}}
    if(section==='new'||repeating){
     title=repeating?'Repeat This Request':'New Fund Request';
     const requestClock=new Date();
@@ -23968,7 +24032,7 @@ async function boot(){
    // Recovery tokens are never installed as normal CRM sessions. Keep any
    // separate browser tabs signed in; only clear this tab's in-memory view.
    auth.clear({persist:false});
-   if(callback.kind==='recovery'){
+   if(callback.kind==='recovery'||callback.kind==='invite'){
     try{
      recoveryContext=await inspectRecoveryToken(auth,callback);
      renderLogin('',{mode:'reset'});
@@ -23976,6 +24040,7 @@ async function boot(){
      recoveryContext=null;
      renderLogin(err?.status===0||err?.status>=500?
       'Recovery verification is temporarily unavailable. Reopen your recovery link when service returns.':
+      callback.kind==='invite'?'This invitation link is invalid or expired. Ask your System Admin to resend it.':
       'The recovery link is invalid or expired. Request a new link.',
       {mode:'forgot'});
     }

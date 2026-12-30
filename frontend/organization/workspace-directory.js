@@ -3,7 +3,7 @@
  * department and one job title per employee. The shell registers the verified
  * read here; renderers ask by user id. Unknown people get no label. */
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMPTY=Object.freeze({workspaceId:null,people:new Map()});
+const EMPTY=Object.freeze({workspaceId:null,people:new Map(),departments:Object.freeze([])});
 let registry=EMPTY;
 
 /** @param {{workspaceId:string,people:Array<{id,department,jobTitle}>}|null} data parseWorkspacePeople() result */
@@ -17,7 +17,16 @@ export function setWorkspaceDirectory(data){
    jobTitle:typeof p.jobTitle==='string'&&p.jobTitle?p.jobTitle:null
   }));
  }
- registry=Object.freeze({workspaceId:data.workspaceId,people});
+ // CP-WS-DIRECTORY-SOURCE-07: the Teams department list, for apps that ask for a
+ // department (the internship department is the shared OJT login, not a cost centre).
+ const catalog=Array.isArray(data.catalog)&&data.catalog.length?data.catalog.filter(d=>d?.kind!=='internship').map(d=>d?.name):
+  Array.isArray(data.departments)?data.departments:[];
+ const departments=Object.freeze([...new Set(catalog.filter(name=>typeof name==='string'&&name.trim()).map(name=>name.trim()))]);
+ registry=Object.freeze({workspaceId:data.workspaceId,people,departments});
+}
+/** Department names from Manage workspace -> Teams, in Teams order; [] until loaded. */
+export function workspaceDepartments(){
+ return registry.departments;
 }
 export function workspaceEmployee(userId){
  return registry.people.get(String(userId||'').toLowerCase())||null;

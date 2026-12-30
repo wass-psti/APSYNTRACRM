@@ -59,7 +59,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
   const employee=select(content,'Employee');option(employee,'','Select employee');
   for(const row of employees)option(employee,row.id,row.name+(row.active?'':' (inactive)'));
   const department=select(content,'Canonical department');
-  add(content,'p','This changes the recorded evaluation/DDA department, not the organizational department in Teams.');option(department,'','Select department');
+  add(content,'p','Only for directory records without an APSYNTRA account. Employees with an account follow their department in Manage workspace → Teams.');option(department,'','Select department');
   for(const row of directory.departments)option(department,row.id,row.name);
   const history=add(content,'p');
   const assign=button(content,'Assign department',()=>void mutate(()=>repository.assignDepartment(employee.value,department.value),onEmployeeChange));
@@ -70,9 +70,11 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
    history.textContent=row?'Recorded department: '+(row.department??'Unassigned')+orgDepartment(meta)+orgTeams(meta)+' · '+(meta?.linked?'Linked account':'Unlinked employee'):'Select an employee.';
    lifecycle.textContent=row?.active?'Deactivate participation':'Reactivate participation';
    lifecycle.disabled=!meta?.linked;
-   assign.disabled=!row||!department.value;
+   // CP-WS-DIRECTORY-SOURCE-07: account-linked employees take their department from Teams.
+   assign.disabled=!row||!department.value||meta?.linked===true;
+   if(meta?.linked===true)history.textContent+=' · Department is set in Manage workspace → Teams';
   }
-  employee.addEventListener('change',employeeChanged);department.addEventListener('change',()=>{assign.disabled=!employee.value||!department.value;});employeeChanged();
+  employee.addEventListener('change',employeeChanged);department.addEventListener('change',()=>{assign.disabled=!employee.value||!department.value||directory.employees.find(row=>row.id===employee.value)?.linked===true;});employeeChanged();
  }
  async function mutate(operation,after){
   if(busy||!active())return;

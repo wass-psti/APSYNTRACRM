@@ -33,6 +33,7 @@ export function supervisorOptions(employees,targetId){
 }
 export function employeeWriteMessage(error){
  const message=String(error?.message??'');
+ if(message.includes('EMPLOYEE_EVAL_TEAMS_MANAGED'))return 'Name, position and department of employees with an APSYNTRA account are set in Manage workspace → Teams.';
  if(message.includes('EMPLOYEE_EVAL_LINKED_IDENTITY_PROTECTED'))return 'The existing linked-account lifecycle contract rejected this change.';
  if(message.includes('EMPLOYEE_EVAL_REVISION_CONFLICT')||error?.code==='40001')return 'The record changed elsewhere. Review the refreshed record before saving again.';
  if(message.includes('EMPLOYEE_EVAL_DIRECT_REPORTS_PRESENT'))return 'Reassign active direct reports before deactivating this employee.';

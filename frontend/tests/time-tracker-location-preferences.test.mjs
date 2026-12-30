@@ -6,7 +6,6 @@ import {
  saveTimeTrackerLocationPreference
 } from '../apps/TimeTracker/time-tracker-preferences.js';
 import {renderTimeTrackerNative} from '../time-tracker-ui.js';
-import {TT_DEPARTMENTS} from '../time-tracker-native.js';
 
 const userA='10000000-0000-4000-8000-000000000001';
 const userB='20000000-0000-4000-8000-000000000001';
@@ -58,7 +57,6 @@ test('missing department prevents new attendance, never guesses from location or
  assert.match(html,/value="clock-in" disabled/);
 });
 test('central catalog includes the separate General Administration department',()=>{
- assert.ok(TT_DEPARTMENTS.includes('General Administration'));
  const sql=readFileSync('supabase/migrations/20261120100000_cp_tt_employee_departments_qol.sql','utf8');
  assert.match(sql,/private\.tt_employee_departments/);
  assert.match(sql,/timetracker_employee_department_for_clock/);

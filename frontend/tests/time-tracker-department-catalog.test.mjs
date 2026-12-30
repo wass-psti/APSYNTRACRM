@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {TT_TEAM_DEPARTMENTS,validTimeTrackerDepartmentName} from '../time-tracker-team.js';
+import {validTimeTrackerDepartmentName} from '../time-tracker-team.js';
 
 const migration=readFileSync('supabase/migrations/20261120140000_cp_tt_department_catalog_management.sql','utf8');
 const app=readFileSync('frontend/app.js','utf8');
@@ -9,7 +9,6 @@ const employees=readFileSync('frontend/apps/TimeTracker/time-tracker-application
 const native=readFileSync('frontend/time-tracker-native.js','utf8');
 
 test('OJT is a department as well as an independent TimeTracker module role',()=>{
- assert.ok(TT_TEAM_DEPARTMENTS.includes('OJT'));
  assert.ok(validTimeTrackerDepartmentName('OJT'));
  assert.ok(validTimeTrackerDepartmentName('Quality Assurance'));
  for(const value of ['', 'X','  ',' Engineering ', 'a'.repeat(61),'New\nDepartment'])

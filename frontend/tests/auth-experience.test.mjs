@@ -59,7 +59,7 @@ test('marketing art is inert and explicitly illustrative, with accessible headin
 });
 test('redesign is scoped to login, and authentication flow and expired session remain unchanged',()=>{
  const source=readFileSync('frontend/app.js','utf8');
- assert.match(source,/import \{renderAuthMarkup\} from '\.\/auth\/markup\.js'/);
+ assert.match(source,/import \{renderAuthMarkup\} from '\.\/auth\/markup\.js(?:\?v=[\w-]+)?'/);
  assert.match(source,/import \{mountAuthExperience\} from '\.\/auth\/experience\.js'/);
  assert.match(source,/root\.innerHTML=renderAuthMarkup\(\{message,emailValue,notice:notice\|\|\(formsubmitReturn\?/);
  assert.match(source,/authVisualController=mountAuthExperience\(root\.querySelector\('\.aps-auth-v2'\)\)/);
