@@ -131,7 +131,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mo
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-views-12';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -18284,35 +18284,66 @@ async function action(name,button){
   * Everything is re-checked against the live signed board detail: the actor,
   * the workspace, the board and the recorded creator must still match, and
   * `view` access is re-authorized before the module is loaded. The dialog is
-  * read-only; it performs no writes and requests no extra user records.
+  * uses signed self-only settings and personal availability services. Other
+  * creators expose only board-authorized identity and presence.
   */
  case 'board-creator-profile':{
   if(!auth.isSignedIn||state.view!=='board'||state.context?.user_id!==auth.userId||state.board?.board?.id!==state.boardId)break;
   const boardId=state.boardId,workspaceId=state.context.workspace_id,userId=auth.userId,creatorId=state.board.board.created_by;
+  const route=location.hash;
   const current=()=>auth.isSignedIn&&auth.userId===userId&&state.context?.user_id===userId&&
-   state.context?.workspace_id===workspaceId&&state.view==='board'&&state.boardId===boardId&&
+   state.context?.workspace_id===workspaceId&&state.context?.profile?.status==='active'&&!state.workspaceTransitionPending&&
+   location.hash===route&&state.view==='board'&&state.boardId===boardId&&
    state.board?.board?.id===boardId&&state.board.board.workspace_id===workspaceId&&
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
-  const {creatorProfileModel,renderCreatorProfile,bindCreatorProfile}=await import('./board/presentation/creator-profile.js');
+  const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=11');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
   root.querySelector('#mb-board-info')?.hidePopover?.();hideModal();
-  modal=document.createElement('div');modal.className='mb101-backdrop';modal.dataset.mb101Profile='true';
+  modal=document.createElement('div');modal.className='aps-board-profile-overlay';modal.dataset.mb101Profile='true';
   const view=modal;
   view.mb101Authorized=()=>current()&&normalizeBoardPeople(state.board,{boardId,workspaceId}).people.some(p=>p.id===creatorId);
-  view.innerHTML=renderCreatorProfile(profile);document.body.append(view);
-  bindCreatorProfile(view,{
-   authorized:()=>modal===view&&view.mb101Authorized(),
+  const authorized=()=>modal===view&&view.mb101Authorized();
+  const call=async(rpc,args,read=false)=>{
+   if(!authorized()||await db.allowed(boardId,'view')!==true||!authorized())throw new Error('Board profile access changed.');
+   const result=await db.rpc(rpc,args,read?{freshRead:true}:{});
+   if(!authorized())throw new Error('Board profile access changed.');
+   return result;
+  };
+  if(profile.self)profile.avatarPath=state.context.profile.avatar_path||null;
+  document.body.append(view);
+  const dispose=mountBoardPersonalProfile(view,{
+   profile,actor:userId,workspace:workspaceId,authorized,avatarClient:profileAvatarClient,
+   avatarBusy:busy=>{state.avatarMutationBusy=busy;},
+   avatarSaved:r=>{
+    if(!authorized()||!profile.self)return;
+    state.context.profile.avatar_path=r.path;
+    if(r.updatedAt)state.context.profile.updated_at=r.updatedAt;
+    boardCacheChannel.publish(null,null);updateOpenProfileIdentity();
+   },
+   api:{
+    details:profileDetailsApi(userId,workspaceId,authorized),
+    read:year=>call('apsyntra_own_board_profile_availability_v1',{p_workspace_id:workspaceId,p_year:year},true),
+    preferences:(revision,values,year)=>call('apsyntra_own_board_profile_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_status:values.status,p_theme:values.theme,p_week:values.week,p_year:year}),
+    add:(id,start,end,name,year)=>call('apsyntra_own_board_profile_pto_add_v1',{p_workspace_id:workspaceId,p_request_id:id,p_start:start,p_end:end,p_name:name,p_year:year}),
+    remove:(id,year)=>call('apsyntra_own_board_profile_pto_remove_v1',{p_workspace_id:workspaceId,p_id:id,p_year:year}),
+    presence:()=>call('apsyntra_board_creator_presence_v1',{p_board_id:boardId},true)
+   },
    exploreTeams:()=>{
-    if(modal!==view||!view.mb101Authorized())return;
+    if(!authorized())return;
     teamsReturnRoute={hash:location.hash,userId,workspaceId};
     hideModal();location.hash='#/workspace/teams';
    },
+   accountSettings:initialSection=>{if(!authorized())return;hideModal();void openProfileSettings(null,{initialSection});},
    close:()=>{if(modal===view){hideModal();root.querySelector('.mb-title-trigger')?.focus();}}
   });
-  void mountAvatarImages(view,profileAvatarClient,null,null);break;
+  const routeChanged=()=>{if(modal===view&&!authorized())hideModal();};
+  window.addEventListener('hashchange',routeChanged);
+  view.addEventListener(FORM_DISMISS_EVENT,()=>{dispose();window.removeEventListener('hashchange',routeChanged);},{once:true});
+  break;
  }
  case 'board-share-preview':{
   if(!auth.isSignedIn||!state.context||!state.board?.board||!state.boardId)break;
