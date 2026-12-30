@@ -16,6 +16,7 @@ import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
 import {BoardUpdateSocial,type SocialSummary,type SocialCallbacks,type UpdateReply} from "./BoardUpdateSocial";
 import {BoardUpdateManagement,type ManagementCallbacks,type ManagementState,type ManagementReceipt,type ManagementAction} from "./BoardUpdateManagement";
 import {BoardItemWorkspaceTabs,type ItemWorkspaceFile,type ItemWorkspaceSnapshot} from "./BoardItemWorkspaceTabs";
+import type {ActivityBoard} from "./board-item-activity-log";
 import type {FileCommentsCallbacks} from "./BoardFileComments";
 import type {WorkspaceUpload} from "./BoardItemFiles";
 import type {WorkspaceFileBytes} from "./board-item-file-archive";
@@ -75,6 +76,7 @@ export type BoardUpdatesProps = {
   boardId?:string;
   itemId?:string;
   openUpdate?:(boardId:string,itemId:string,id:string)=>void;
+  activityBoard?:ActivityBoard;
   loadWorkspace?: ()=>Promise<ItemWorkspaceSnapshot>;
   readWorkspaceFiles?: (files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;
   uploadWorkspaceFiles?: WorkspaceUpload;
@@ -560,7 +562,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
     </nav>}
     <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
       {tab==="scheduled"&&props.scheduling&&<BoardScheduleList callbacks={props.scheduling} openUpdate={props.openUpdate} refreshKey={scheduleRevision}/>}
-      {workspaceTab&&props.loadWorkspace&&props.readWorkspaceFiles&&<BoardItemWorkspaceTabs target={fileTarget} tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles} comments={props.fileComments?{...props.fileComments,onChanged:()=>setAttempt(value=>value+1)}:undefined}
+      {workspaceTab&&props.loadWorkspace&&props.readWorkspaceFiles&&<BoardItemWorkspaceTabs activityBoard={props.activityBoard} target={fileTarget} tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles} comments={props.fileComments?{...props.fileComments,onChanged:()=>setAttempt(value=>value+1)}:undefined}
        read={files=>props.readWorkspaceFiles!(files.map(file=>{const known=visibleEntries.flatMap(row=>row.attachments??[]).find(row=>row.id===file.id&&row.storagePath===file.storagePath&&row.sizeBytes===file.sizeBytes);return known&&!file.sha256?{...file,sha256:known.sha256}:file;}))}
        current={props.current} canEdit={props.canEdit} openUpdate={props.openUpdate&&props.boardId&&props.itemId?id=>props.openUpdate!(props.boardId!,props.itemId!,id):undefined}/>}
       {(tab==="details"||tab==="scheduled")&&<button type="button" className="bu-back" onClick={()=>setTab("updates")}><ArrowLeft size={16} aria-hidden="true"/>Back to updates</button>}

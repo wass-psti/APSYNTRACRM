@@ -1,11 +1,17 @@
 /** Revision 145: the column header menu laid out as monday.com's.
  *
- *   Settings            >   (customize, description, validation, width)
+ *   Settings            >   (customize, description, restrictions, summary)
+ *   ─────
+ *   Filter
  *   Sort                >   ascending / descending (this view)
+ *   Collapse
+ *   Group by
  *   ─────
  *   Duplicate column    >   Column only / Column and cell values
  *   Add column to the right >  column types
  *   Change column type  >   column types (only while the column is empty)
+ *   ─────
+ *   Column extensions   >   extras this CRM adds: width, notifications, checks
  *   ─────
  *   Rename
  *   Hide column
@@ -53,18 +59,20 @@ const tile = type => {
  * @param {Array<{type:string,label:string}>} [o.types]  creatable types in picker order
  * @param {object} o.can           which entries are allowed
  * @param {Array<[string,string]>} [o.settings]  [action, label] rows for Settings
+ * @param {Array<[string,string]>} [o.extensions]  [action, label] rows for Column extensions
  * @param {number} [o.storedValues] stored cell count, for Change column type
  */
 /** Revision 148 adds Filter, Collapse/Expand and Group by, in the reference order. */
-export function renderColumnMenu({key, name, type = '', types = [], can = {}, settings = [], storedValues = 0, duplicateBlocked=false, duplicateTip='', statusConversion=null}) {
+export function renderColumnMenu({key, name, type = '', types = [], can = {}, settings = [], extensions = [], storedValues = 0, duplicateBlocked=false, duplicateTip='', statusConversion=null}) {
   const k = esc(key);
   const leaf = (action, label, glyph, extra = '') =>
     '<button type="button" role="menuitem" data-action="' + action + '" data-key="' + k + '"' + extra + '>' +
     svg(glyph) + '<span>' + esc(label) + '</span></button>';
-  const parent = (panel, label, glyph, enabled = true, tip = '') =>
+  const parent = (panel, label, glyph, enabled = true, tip = '', badge = '') =>
     '<button type="button" role="menuitem" class="mb145-has-sub" data-mb145-sub="' + panel + '"' +
     (enabled ? ' aria-haspopup="menu" aria-expanded="false"' : ' disabled aria-disabled="true"') +
     (tip ? ' title="' + esc(tip) + '"' : '') + '>' + svg(glyph) + '<span>' + esc(label) + '</span>' +
+    (badge ? '<small class="mb145-badge">' + esc(badge) + '</small>' : '') +
     svg('chevron-right', 'mb145-menu-arrow') + '</button>';
   const typeOption = (action, entry, current = false, disabled = false, tip = '') =>
     '<button type="button" role="menuitem" class="mb145-sub-option" data-action="' + action + '" data-key="' + k +
@@ -81,39 +89,42 @@ export function renderColumnMenu({key, name, type = '', types = [], can = {}, se
       ' to change its type'
     : '';
 
-  const rows = [];
-  if (settings.length) rows.push(parent('settings', 'Settings', 'settings'));
-  if (can.filter) rows.push(leaf('board-column-filter', 'Filter', 'filter'));
-  if (can.sort) rows.push(parent('sort', 'Sort', 'arrow-up-down'));
-  if (can.collapse) rows.push(can.collapsed
-    ? leaf('board-column-collapse', 'Expand', 'unfold-horizontal', ' data-collapse="expand"')
-    : leaf('board-column-collapse', 'Collapse', 'fold-horizontal', ' data-collapse="collapse"'));
-  if (can.groupBy) rows.push(leaf('board-column-group-by', 'Group by', 'rows-3'));
-  const middle = [];
-  if (can.duplicate) middle.push(parent('duplicate', 'Duplicate column', 'copy'));
-  if (can.addRight && types.length) middle.push(parent('add-right', 'Add column to the right', 'plus'));
-  if (can.changeType && types.length) middle.push(parent('change-type', 'Change column type', 'repeat', true));
-  if (rows.length && middle.length) rows.push('<hr>');
-  rows.push(...middle);
+  const view = [];
+  if (can.filter) view.push(leaf('board-column-filter', 'Filter', 'filter'));
+  if (can.sort) view.push(parent('sort', 'Sort', 'arrow-up-down'));
+  if (can.collapse) view.push(can.collapsed
+    ? leaf('board-column-collapse', 'Expand', 'chevrons-up-down', ' data-collapse="expand"')
+    : leaf('board-column-collapse', 'Collapse', 'chevrons-down-up', ' data-collapse="collapse"'));
+  if (can.groupBy) view.push(leaf('board-column-group-by', 'Group by', 'panel-left'));
+  const structure = [];
+  if (can.duplicate) structure.push(parent('duplicate', 'Duplicate column', 'copy'));
+  if (can.addRight && types.length) structure.push(parent('add-right', 'Add column to the right', 'plus'));
+  if (can.changeType && types.length) structure.push(parent('change-type', 'Change column type', 'arrow-right-left',
+    can.changeTypeReady !== false, can.changeTypeReady === false ? 'Status conversion is not available on this board yet' : ''));
   const tail = [];
   if (can.rename) tail.push(leaf('board-column-rename', 'Rename', 'pencil'));
   if (can.hide) tail.push(leaf('board-column-hide', 'Hide column', 'eye-off'));
-  if (can.delete) tail.push(leaf('board-column-delete-custom', 'Delete', 'trash-2', ' class="mb145-danger"'));
-  if ((rows.length) && tail.length) rows.push('<hr>');
-  rows.push(...tail);
+  if (can.delete) tail.push(leaf('board-column-delete-custom', 'Delete', 'trash-2'));
+  // Sections in the reference order, with one divider between each pair.
+  const rows = [
+    settings.length ? [parent('settings', 'Settings', 'settings')] : [],
+    view, structure,
+    extensions.length ? [parent('extensions', 'Column extensions', 'puzzle', true, '', 'New')] : [],
+    tail
+  ].filter(section => section.length).map(section => section.join('')).join('<hr>');
 
   const panels = [];
-  if (settings.length) {
-    panels.push(panel('settings', 'Settings for ' + name, settings.map(([action, label, glyph, disabled=false, tip='']) =>
-      '<button type="button" role="menuitem" class="mb145-sub-option" data-action="' + action + '" data-key="' + k +
-      '"'+(disabled?' disabled aria-disabled="true"':'')+(tip&&disabled?' title="'+esc(tip)+'"':'')+'>'+svg(glyph||'settings')+'<span>' + esc(label) + '</span></button>').join('')));
-  }
+  const options = list => list.map(([action, label, glyph, disabled=false, tip='']) =>
+    '<button type="button" role="menuitem" class="mb145-sub-option" data-action="' + action + '" data-key="' + k +
+    '"'+(disabled?' disabled aria-disabled="true"':'')+(tip&&disabled?' title="'+esc(tip)+'"':'')+'>'+svg(glyph||'settings')+'<span>' + esc(label) + '</span></button>').join('');
+  if (settings.length) panels.push(panel('settings', 'Settings for ' + name, options(settings)));
+  if (extensions.length) panels.push(panel('extensions', 'Column extensions for ' + name, options(extensions)));
   if (can.sort) {
     panels.push(panel('sort', 'Sort by ' + name,
       '<button type="button" role="menuitem" class="mb145-sub-option" data-action="board-column-sort" ' +
-        'data-key="' + k + '" data-direction="asc"><span>Sort ascending</span></button>' +
+        'data-key="' + k + '" data-direction="asc">' + svg('arrow-up') + '<span>Sort ascending</span></button>' +
       '<button type="button" role="menuitem" class="mb145-sub-option" data-action="board-column-sort" ' +
-        'data-key="' + k + '" data-direction="desc"><span>Sort descending</span></button>'));
+        'data-key="' + k + '" data-direction="desc">' + svg('arrow-down') + '<span>Sort descending</span></button>'));
   }
   if (can.duplicate) {
     panels.push(panel('duplicate', 'Duplicate ' + name,
@@ -126,14 +137,14 @@ export function renderColumnMenu({key, name, type = '', types = [], can = {}, se
     panels.push(panel('add-right', 'Add a column to the right of ' + name,
       types.map(entry => typeOption('board-column-add-right-type', entry)).join('')));
   }
-  if (can.changeType && types.length) {
+  if (can.changeType && can.changeTypeReady !== false && types.length) {
     panels.push(panel('change-type', 'Change ' + name + ' column type',
       '<p class="mb145-sub-title">Change ' + esc(name) + ' column to</p>' +
       (changeBlocked ? '<p class="mb145-sub-note">' + esc(changeTip) + '.</p>' : '') +
       types.filter(entry=>!statusConversion||statusConversion.includes(entry.type)).map(entry => typeOption('board-column-change-type', entry, entry.type === type,
         changeBlocked || entry.type === type, entry.type === type ? 'Current type' : changeTip)).join('')));
   }
-  return rows.join('') + panels.join('');
+  return rows + panels.join('');
 }
 
 /** Shows a flyout next to its parent row on hover, click or ArrowRight. */

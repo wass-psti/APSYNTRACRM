@@ -36,34 +36,78 @@ export function positionQuickColumnPicker(popup,trigger){
 export function closeStatusPicker(){closeOpenPicker();}
 
 /**
- * monday.com Status popover.
- * View: one full-width coloured button per active label, a grey blank that
- * clears the cell, then "Edit Labels". Choosing saves and closes.
- * Edit: a bordered row per label (paint-bucket swatch, name, "..." menu),
- * "+ New label" and "Apply". The swatch opens the colour grid; the menu holds
- * Add label description, Deactivate/Activate label and Delete label.
- * The Default Label row is fixed, as in monday.com.
+ * Status popover.
+ * View: one full-width coloured button per active label, then "Edit Labels".
+ * Choosing saves and closes. A cell that has a label also offers a blank choice
+ * that clears it.
+ * Edit: a bordered row per label (paint-bucket swatch, name, "..." menu) and
+ * "+ New label". Every change saves by itself: a name when its field is left or on
+ * Enter, everything else at once. "Apply" only returns to the choices.
+ * The stored blank entry (DEFAULT_STATUS_ID) is kept in the column but never shown.
  */
-export function openStatusPicker(trigger,{column,value,canManage=false,mountAvatars,onChoose,onApply,initialEditing=false}={}){
+export function openStatusPicker(trigger,{column,value,canManage=false,mountAvatars,onChoose,onApply,onError,initialEditing=false}={}){
  let extra=null;
  const shell=mountPopup(trigger,{className:'mb144-status-popup',label:'Status labels',mountAvatars,
-  onEscape:()=>{if(extra){extra=null;draw();return true;}if(editing){editing=false;draw();return true;}return false;}});
+  onEscape:()=>{if(extra){extra=null;draw();return true;}if(editing){editing=false;void commit();draw();return true;}return false;},
+  onClose:()=>{if(editing)void commit();}});
  if(!shell)return;
- let labels=(column?.config?.labels||[]).map(l=>({...l,name:statusLabelName(l)}));
+ const clone=list=>list.map(l=>({...l}));
+ const isBlank=l=>l.id===DEFAULT_STATUS_ID;
+ const stored=(column?.config?.labels||[]).map(l=>({...l,name:statusLabelName(l)}));
+ const blank=stored.filter(isBlank);
+ let labels=stored.filter(l=>!isBlank(l));
+ let saved=clone(labels);
  let editing=initialEditing&&canManage;
- const locked=l=>l.id===DEFAULT_STATUS_ID;
  const current=String(value??'');
 
+ // One save at a time; changes made meanwhile are sent when it finishes.
+ let saving=null,again=false;
+ const fingerprint=list=>JSON.stringify(list.map(l=>[l.id,String(l.name||'').trim(),String(l.color||'').toLowerCase(),l.active!==false,String(l.description||'').trim()]));
+ const named=()=>labels.filter(l=>String(l.name||'').trim());
+ function status(text,isError=false){
+  const line=shell.popup.querySelector('[data-label-status]');
+  if(line){line.textContent=text;line.classList.toggle('mb144-error',isError);line.setAttribute('role',isError?'alert':'status');}
+ }
+ /** Saves the labels when they changed. A new label without a name waits. */
+ async function commit({revert=false}={}){
+  if(typeof onApply!=='function')return;
+  if(saving){again=true;return saving;}
+  const next=named();
+  if(fingerprint(next)===fingerprint(saved)){status('');return;}
+  let validated;
+  // Renaming an existing label to nothing is not a deletion.
+  try{
+   if(labels.some(l=>!String(l.name||'').trim()&&saved.some(s=>s.id===l.id)))throw Error('Enter a label name.');
+   validated=validateStatusDraft([...next,...blank]);
+  }catch(error){shell.state.error=error.message;status(error.message,true);if(!shell.popup.isConnected)onError?.(error);return;}
+  shell.state.error='';status('Saving…');
+  saving=(async()=>{
+   try{
+    await onApply(validated,column?.config?.default_label_id||null);
+    saved=clone(validated.filter(l=>!isBlank(l)));
+    status('');
+   }catch(error){
+    again=false;
+    if(revert){labels=clone(saved);extra=null;}
+    shell.state.error=error?.message||'Unable to save. Refresh before retrying.';
+    if(!shell.popup.isConnected)onError?.(error);
+    else if(revert)draw();
+    else status(shell.state.error,true);
+   }finally{saving=null;}
+  })();
+  await saving;
+  if(again){again=false;await commit();}
+ }
+
  function viewMarkup(){
-  const active=labels.filter(l=>l.active!==false&&!locked(l));
-  const clearable=!column?.required||labels.some(l=>locked(l)&&l.active!==false);
+  const active=named().filter(l=>l.active!==false);
+  const clearable=!!current&&current!==DEFAULT_STATUS_ID&&(!column?.required||blank.some(l=>l.active!==false));
   return '<div class="mb144-status-choices" role="listbox" aria-label="Status">'+
     active.map(l=>'<button type="button" role="option" class="mb144-status-choice" data-choice="'+escapeHtml(l.id)+
      '" data-mb140-paint="'+statusPaint(l.color)+'" aria-selected="'+(current===String(l.id))+'"'+
      (l.description?' title="'+escapeHtml(l.description)+'"':'')+'>'+escapeHtml(l.name)+'</button>').join('')+
     (clearable?'<button type="button" role="option" class="mb144-status-choice mb144-status-blank" data-choice="'+
-     (column?.required?DEFAULT_STATUS_ID:'')+'" data-mb140-paint="#c4c4c4" aria-label="Clear status" aria-selected="'+
-     (!current||current===DEFAULT_STATUS_ID)+'"></button>':'')+
+     (column?.required?DEFAULT_STATUS_ID:'')+'" data-mb140-paint="#c4c4c4" aria-label="Clear status" title="Clear status" aria-selected="false"></button>':'')+
    '</div>'+
    (canManage?'<hr class="mb144-divider"><button type="button" class="mb144-text-action" data-edit>'+
      icon('pencil',15)+'<span>Edit Labels</span></button>':'')+
@@ -89,18 +133,17 @@ export function openStatusPicker(trigger,{column,value,canManage=false,mountAvat
 
  function editMarkup(){
   return '<div class="mb144-label-list">'+labels.map((l,i)=>
-   '<div class="mb144-row-wrap"'+(locked(l)?'':' data-reorder="'+i+'"')+'>'+
-    (locked(l)?'':'<button type="button" class="mb145-grip" data-grip aria-label="Move '+escapeHtml(l.name||'label')+'. Use the arrow keys." title="Drag to reorder">'+icon('grip-vertical',14)+'</button>')+
-    '<div class="mb144-label-row'+(locked(l)?' is-locked':'')+(l.active===false?' is-inactive':'')+'">'+
+   '<div class="mb144-row-wrap" data-reorder="'+i+'">'+
+    '<button type="button" class="mb145-grip" data-grip aria-label="Move '+escapeHtml(l.name||'label')+'. Use the arrow keys." title="Drag to reorder">'+icon('grip-vertical',14)+'</button>'+
+    '<div class="mb144-label-row'+(l.active===false?' is-inactive':'')+'">'+
     '<button type="button" class="mb144-swatch" data-color="'+i+'" data-mb140-paint="'+statusPaint(l.color)+'" '+
-     'aria-label="Change label colour"'+(locked(l)?' disabled':'')+'>'+icon('paint-bucket',14)+'</button>'+
-    '<input data-name="'+i+'" maxlength="80" aria-label="Label name" placeholder="Add label" value="'+
-     escapeHtml(l.name)+'"'+(locked(l)?' disabled':'')+'>'+
-    (locked(l)?'':'<button type="button" class="mb144-row-more" data-more="'+i+'" aria-label="Label options" '+
-     'aria-haspopup="menu" aria-expanded="'+(extra?.kind==='menu'&&extra.i===i)+'">'+icon('ellipsis',16)+'</button>')+
+     'aria-label="Change label colour">'+icon('paint-bucket',14)+'</button>'+
+    '<input data-name="'+i+'" maxlength="80" aria-label="Label name" placeholder="Add label" value="'+escapeHtml(l.name)+'">'+
+    '<button type="button" class="mb144-row-more" data-more="'+i+'" aria-label="Label options" '+
+     'aria-haspopup="menu" aria-expanded="'+(extra?.kind==='menu'&&extra.i===i)+'">'+icon('ellipsis',16)+'</button>'+
    '</div>'+rowExtra(l,i)+'</div>').join('')+'</div>'+
-   '<button type="button" class="mb144-new-label" data-new'+(labels.length>=50?' disabled':'')+'>'+icon('plus',14)+'<span>New label</span></button>'+
-   errorLine(shell.state.error)+
+   '<button type="button" class="mb144-new-label" data-new'+(labels.length+blank.length>=50?' disabled':'')+'>'+icon('plus',14)+'<span>New label</span></button>'+
+   '<p class="mb144-label-status'+(shell.state.error?' mb144-error':'')+'" data-label-status role="'+(shell.state.error?'alert':'status')+'">'+escapeHtml(shell.state.error||(saving?'Saving…':''))+'</p>'+
    '<button type="button" class="mb144-apply" data-apply>Apply</button>';
  }
 
@@ -113,8 +156,11 @@ export function openStatusPicker(trigger,{column,value,canManage=false,mountAvat
   if(e.target.hasAttribute('data-name'))labels[Number(e.target.dataset.name)].name=e.target.value;
   if(e.target.hasAttribute('data-description'))labels[Number(e.target.dataset.description)].description=e.target.value;
  });
+ shell.popup.addEventListener('focusout',e=>{
+  if(editing&&shell.popup.isConnected&&e.target.matches?.('[data-name],[data-description]'))void commit();
+ });
  shell.popup.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&e.target.hasAttribute('data-name')){e.preventDefault();shell.popup.querySelector('[data-apply]')?.click();}
+  if(e.key==='Enter'&&e.target.hasAttribute('data-name')){e.preventDefault();void commit();}
  });
  shell.popup.addEventListener('click',async e=>{
   const b=e.target.closest('button');
@@ -123,36 +169,46 @@ export function openStatusPicker(trigger,{column,value,canManage=false,mountAvat
   const d=b.dataset;
   if('choice' in d){await guardedSave(shell,draw,()=>onChoose(d.choice||null));return;}
   if('apply' in d){
-   let validated;
-   try{validated=validateStatusDraft(labels);}
-   catch(error){shell.state.error=error.message;draw();return;}
-   await guardedSave(shell,draw,()=>onApply(validated,column?.config?.default_label_id||null));
+   await commit();
+   if(shell.state.error||!shell.popup.isConnected)return;
+   if(initialEditing){shell.close();return;}
+   labels=named();editing=false;extra=null;draw();
+   shell.popup.querySelector('button')?.focus({preventScroll:true});
    return;
   }
+  let change=null;
   if('edit' in d){editing=true;extra=null;}
-  else if('new' in d){labels.push({id:randomId('label_'),name:'',color:'#2166c5',active:true,description:''});extra=null;}
+  else if('new' in d){
+   labels=[...named(),{id:randomId('label_'),name:'',color:nextLabelColor(labels),active:true,description:''}];extra=null;
+  }
   else if('color' in d||'more' in d){
    const kind='color' in d?'palette':'menu',i=Number(d.color??d.more);
    extra=extra?.kind===kind&&extra.i===i?null:{kind,i};
   }
-  else if('pickColor' in d){labels[extra.i].color=d.pickColor;extra=null;}
+  else if('pickColor' in d){labels[extra.i].color=d.pickColor;extra=null;change={};}
   else if('describe' in d){extra={kind:'description',i:Number(d.describe)};}
-  else if('activate' in d){const l=labels[Number(d.activate)];l.active=l.active===false;extra=null;}
-  else if('delete' in d){labels.splice(Number(d.delete),1);extra=null;}
+  else if('activate' in d){const l=labels[Number(d.activate)];l.active=l.active===false;extra=null;change={revert:true};}
+  else if('delete' in d){labels.splice(Number(d.delete),1);extra=null;change={revert:true};}
   draw();
   if('new' in d)shell.popup.querySelector('[data-name="'+(labels.length-1)+'"]')?.focus();
   if('describe' in d)shell.popup.querySelector('[data-description]')?.focus();
-  if('edit' in d)shell.popup.querySelector('input[data-name]:not(:disabled)')?.focus();
+  if('edit' in d)shell.popup.querySelector('input[data-name]')?.focus();
+  if(change)await commit(change);
  });
- // Monday: drag the grip (or use the arrow keys on it) to reorder labels.
- // The Default Label stays last.
+ // Drag the grip (or use the arrow keys on it) to reorder labels.
  attachRowReorder(shell.popup,{onReorder:(order,opts={})=>{
-  const moved=order.map(i=>labels[i]).filter(Boolean);
-  labels=[...moved,...labels.filter(locked)];
+  labels=order.map(i=>labels[i]).filter(Boolean);
   extra=null;draw();
   if(Number.isInteger(opts.focus))shell.popup.querySelectorAll('[data-reorder] [data-grip]')[order.indexOf(opts.focus)]?.focus();
+  void commit();
  }});
  draw();
  (shell.popup.querySelector('[aria-selected="true"]')||shell.popup.querySelector('button:not(:disabled)'))
   ?.focus({preventScroll:true});
+}
+/** A new label starts with a colour the column does not use yet. */
+function nextLabelColor(labels){
+ const used=new Set(labels.map(l=>statusPaint(l.color)));
+ return ['#2166c5','#a25ddc','#ff5ac4','#037f4c','#ff642e','#66ccff','#9cd326','#784bd1','#cab641','#bb3354']
+  .find(color=>!used.has(color))||STATUS_PALETTE.find(([color])=>!used.has(color))?.[0]||'#2166c5';
 }

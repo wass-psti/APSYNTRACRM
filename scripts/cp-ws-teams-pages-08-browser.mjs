@@ -43,7 +43,7 @@ try{
  window.migrated=true;window.calls=[];window.dirty=false;window.confirmed=0;
  const db={async rpc(name,args){calls.push([name,args]);
   if(name==='apsyntra_workspace_people_v1')return {contract:mw.WORKSPACE_PEOPLE_CONTRACT,workspaceId:WS,workspaceName:'Work Management',people:structuredClone(people),
-   departments:['Engineering','Finance and Accounting','Information Technology','OJT'],canManageTeams:true,canManageRoles:migrated,actorRole:'admin',catalogRevision:migrated?1:null,
+   departments:['Engineering','Finance and Accounting','Information Technology','OJT'],canManageTeams:!window.viewer,canManageRoles:migrated&&!window.viewer,actorRole:'admin',catalogRevision:migrated?1:null,
    departmentCatalog:migrated?['Engineering','Finance and Accounting','Information Technology','OJT'].map((n,i)=>({id:'d'+uid(i).slice(1),name:n,kind:n==='OJT'?'internship':'department',count:people.filter(p=>p.department===n).length})):[]};
   if(name==='apsyntra_workspace_employee_set_v1'){const p=people.find(x=>x.id===args.p_user_id);if(args.p_department)p.department=args.p_department;if(args.p_job_title!==null)p.jobTitle=args.p_job_title;
    return {contract:'apsyntra-workspace-employee-set-v1',userId:p.id,workspaceId:WS};}
@@ -135,6 +135,16 @@ try{
  await shot('roles-before-migration');
  await link('Departments & Job Titles').click();
  await page.getByText('Adding, renaming and deleting departments will be available').waitFor();
+ // CP-WS-VIEW-ONLY-01: people who are not admins read the same pages without any control.
+ await page.setViewportSize({width:1440,height:900});
+ await page.evaluate(()=>{viewer=true;migrated=true;return reload_();});
+ for(const [name,selector] of [['Departments & Job Titles','.aps-ws-directory'],['Role Configuration','.aps-ws-roles-table']]){
+  await nav.getByRole('link',{name,exact:true}).click();await page.locator(selector).waitFor();
+  await page.getByText('Only Admins and System Admins can make changes here.').waitFor();
+  assert.equal(await page.locator('.aps-ws-teams-page').locator('input:not([data-aps-ws-teams-search]),select,button,form').count(),0,name+' is read-only');
+  await shot('view-only-'+name.split(' ')[0].toLowerCase());
+ }
+ assert.equal(await link('OJT Interns').count(),0);
  assert.deepEqual(errors,[]);
  console.log('TEAMS_PAGES_PASS: 5 pages x 5 layouts, history, OJT accounts, saves, app dropdown, drafts, pre-migration notes');
 }finally{await browser.close();}

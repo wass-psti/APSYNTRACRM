@@ -455,6 +455,12 @@ function renderOjtPage({people, departments, status, renderAvatar, saving, canMa
     '<p class="aps-ws-dept-status" role="status" data-aps-ws-teams-status>' + esc(status) + '</p></section>';
 }
 
+/** CP-WS-VIEW-ONLY-01: everyone can look; the database lets only Admins and System Admins change it. */
+export function teamsViewOnlyNote({canManage = false, canManageRoles = false} = {}) {
+  return canManage || canManageRoles ? '' : '<p class="aps-ws-view-only" role="note">' + icon('lock', 16) +
+    '<span><strong>View only.</strong> Only Admins and System Admins can make changes here.</span></p>';
+}
+
 /** Teams: a page bar, and one page at a time (CP-WS-TEAMS-PAGES-08). */
 export function renderTeamsPanel({people = [], departments = [], canManage = false, query = '', saving = null, status = '', renderAvatar,
   catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null, appRoles = false, accounts = null, page = ''}) {
@@ -465,7 +471,7 @@ export function renderTeamsPanel({people = [], departments = [], canManage = fal
   const shared = {people, departments, canManage, query: String(query || ''), saving, status, renderAvatar, catalog, ojtDepartment};
   let body;
   if (!allowed) {
-    body = current === 'accounts' && (!accounts || ['idle', 'loading'].includes(accounts.status)) ? '<p class="aps-ws-empty" role="status">Loading…</p>' :
+    body = current === 'accounts' && canManage && (!accounts || ['idle', 'loading'].includes(accounts.status)) ? '<p class="aps-ws-empty" role="status">Loading…</p>' :
       '<p class="aps-ws-empty" role="status">This page is not available to your account.</p>';
   } else if (current === 'roles') body = renderRolesPage({...shared, canManageRoles, actorId, actorRole});
   // CP-WS-APP-ROLES-05: System Admins set every app role here. The signed
@@ -474,7 +480,7 @@ export function renderTeamsPanel({people = [], departments = [], canManage = fal
   else if (current === 'ojt') body = renderOjtPage({...shared, ojt});
   else if (current === 'accounts') body = teamsPageHead('Employee Accounts', 'Create a sign-in for a new employee.') + renderAccountInvites({...accounts, catalog});
   else body = renderDepartmentsPage({...shared, departmentState, ojtPage: pages.some(([key]) => key === 'ojt')});
-  return renderTeamsNav(pages, current) + '<div class="aps-ws-teams-page" data-teams-page="' + current + '">' + body + '</div>';
+  return renderTeamsNav(pages, current) + teamsViewOnlyNote({canManage, canManageRoles}) + '<div class="aps-ws-teams-page" data-teams-page="' + current + '">' + body + '</div>';
 }
 
 /**

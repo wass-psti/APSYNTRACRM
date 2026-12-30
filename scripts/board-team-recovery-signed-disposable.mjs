@@ -1121,6 +1121,9 @@ try{
 
 // M5: extend the isolated Postgres fixture with the existing durable access
 // inputs; never point the worker or these controlled due times at production.
+// The Update feed opens on unread updates; these checks need read ones and every accessible board too.
+const feedShowAll=async feed=>{await feed.locator('.bu-feed-tabs').getByRole('button',{name:'All account'}).click();await feed.locator('.bu-feed-show>button').click();await feed.getByRole('menuitemradio',{name:'Read and Unread updates'}).click();};
+const feedCardAction=async(card,name)=>{await card.getByRole('button',{name:'Update options'}).click();await card.getByRole('menuitem',{name,exact:true}).click();};
 const {loadBoardSchedules,changeBoardSchedule,loadBoardUpdateFeed,markBoardFeedRead,manilaScheduleInput}=await import('../frontend/board/collaboration/board-update-scheduling.js');
 const {readdir}=await import('node:fs/promises');
 const m5Ledger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_05.sql'));
@@ -1212,11 +1215,11 @@ try{
    await drawer.getByRole('button',{name:'Close item updates'}).click();
    if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
    else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications .aps-notify-more summary').click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
-   const feedPanel=page.locator('.bu-feed-overlay');await feedPanel.getByRole('heading',{name:'Update Feed'}).waitFor();
+   const feedPanel=page.locator('.bu-feed-overlay');await feedPanel.getByRole('heading',{name:'Update feed',exact:true}).waitFor();await feedShowAll(feedPanel);
    const card=feedPanel.locator('.bu-workspace-feed-card').filter({hasText:'Edited schedule proof'});await card.waitFor();
    await card.getByRole('button',{name:'Mark read',exact:true}).click();await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    await card.getByRole('button',{name:'Mark unread',exact:true}).click();await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
-   await card.getByRole('button',{name:'Open update',exact:true}).click();
+   await feedCardAction(card,'Open update');
    await page.locator('.bu-mention-focus').getByText('Edited schedule proof',{exact:true}).waitFor();
    assert.ok((await page.locator('.board-updates-drawer').evaluate(n=>n.scrollWidth<=n.clientWidth+1)));
    console.log('BOARD_SCHEDULE_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,scheduled:true,edited:true,cancelled:true,feed:true,deepLink:true,privateRead:true}));
@@ -1569,30 +1572,29 @@ try{
    const thread=await loadRichReplyThread(owner,boardId,itemId,root.id),saved=thread.replies.find(r=>r.body==='Signed feed reply '+width+' '+theme);
    assert.equal(saved.attachments.length,1);
    assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+saved.attachments[0].storagePath,{token:signs.viewer.token,raw:true})),digest(replyBytes));
+   await feedShowAll(feed);await card.waitFor();
    await card.getByRole('button',{name:'Mark read',exact:true}).click();
    await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    await feed.getByRole('button',{name:'Undo last read'}).click();
    await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
    assert.equal(calls.filter(name=>name==='wm_board_update_feed_mark_v1').length,2);
-   await feed.getByLabel('Filter by Board').selectOption(boardId);
+   const boardName=await card.locator('.bu-feed-path button').first().innerText();
+   const boardList=async()=>{if(width<=800&&!await feed.locator('.bu-feed-boards').isVisible())await feed.locator('.bu-feed-current').click();};
+   await boardList();await feed.locator('.bu-feed-row-name').filter({has:page.getByText(boardName,{exact:true})}).click();
    await card.waitFor();
-   await feed.getByRole('button',{name:'Feed settings'}).click();
-   const caption=await card.locator('.bu-feed-location').innerText();
-   const boardName=caption.split(' / ')[0];
-   const boardPref=feed.getByRole('checkbox',{name:boardName,exact:true});
-   const subscribed=await boardPref.isChecked();
+   await boardList();await feed.locator('.bu-feed-row').filter({has:page.getByText(boardName,{exact:true})}).hover();
    await feed.getByRole('button',{name:'Board actions for '+boardName,exact:true}).click();
-   await feed.getByRole('button',{name:'Mark all as read for '+boardName,exact:true}).click();
+   await feed.getByRole('menuitem',{name:'Mark all as read'}).click();
    await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    assert.equal(calls.filter(name=>name==='wm_board_feed_mark_all_v1').length,1);
-   assert.equal(await boardPref.isChecked(),subscribed);
+   if(width<=800)await feed.locator('.bu-feed-current').click();
    assert.equal(calls.filter(name=>name==='wm_board_feed_subscription_v1').length,0);
    await card.getByRole('button',{name:'Mark unread',exact:true}).click();
    await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
    await feed.getByRole('button',{name:'Mark all as read',exact:true}).click();
    await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    assert.equal(calls.filter(name=>name==='wm_board_feed_mark_all_v1').length,2);
-   await card.getByRole('button',{name:'Open update',exact:true}).click();
+   await feedCardAction(card,'Open update');
    await page.locator('.bu-mention-focus').getByText(label,{exact:true}).waitFor();
    assert.ok(await page.locator('.board-updates-drawer').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    console.log('BOARD_INTERACTIVE_FEED_SIGNED_PASS '+JSON.stringify({width,theme,onePageRead:true,oneReply:true,oneReaction:true,batchRead:true,deepLink:true,fileBytes:true}));
@@ -1605,7 +1607,7 @@ try{
    if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
    else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications .aps-notify-more summary').click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
    const feed=page.locator('.bu-feed-overlay'),card=feed.locator('.bu-workspace-feed-card').filter({hasText:'Interactive Feed 390 dark'});
-   await card.waitFor();assert.equal(await card.getByRole('button',{name:'Like update',exact:true}).count(),0);assert.equal(await card.getByRole('button',{name:'Choose reaction'}).count(),0);
+   await feedShowAll(feed);await card.waitFor();assert.equal(await card.getByRole('button',{name:'Like update',exact:true}).count(),0);assert.equal(await card.getByRole('button',{name:'Choose reaction'}).count(),0);
    await openReplies(card);
    await card.getByText('Signed feed reply 390 dark',{exact:true}).waitFor();
    assert.equal(await card.locator('.bu-reply-collapsed').count(),0);
@@ -1735,8 +1737,8 @@ try{
    await drawer.getByRole('button',{name:'Close item updates'}).click();
    await page.locator(trigger).click();
    const feed=page.locator('.bu-feed-overlay'),card=feed.locator('[data-feed-update="'+created.id+'"]');
-   await card.getByRole('button',{name:'Follow item',exact:true}).click();
-   await card.getByRole('button',{name:'Unfollow item',exact:true}).waitFor();
+   await card.waitFor({state:'detached'});await feedShowAll(feed);await card.waitFor();
+   await feedCardAction(card,'Follow item');await feed.getByText('You follow this item',{exact:true}).waitFor();
    await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
    assert.equal(calls.filter(x=>x==='wm_board_item_feed_subscription_v1').length,2);
    await card.getByRole('button',{name:'Mark read',exact:true}).click();
@@ -1888,7 +1890,7 @@ try{
   await card.getByRole('group',{name:'Schedule reply'}).getByRole('button',{name:'Schedule reply',exact:true}).click();
   await card.getByText('Reply scheduled.',{exact:true}).waitFor();
   assert.equal(calls.filter(x=>x==='wm_board_update_reply_schedule_v1').length,1);
-  await feed.getByRole('button',{name:'Scheduled & reminders'}).click();
+  await feed.locator('.bu-feed-tabs').getByRole('button',{name:'Scheduled'}).click();
   const row=feed.locator('.bu-schedule-list li').filter({hasText:'M10A Feed scheduled reply'}).first();
   await row.getByRole('button',{name:'Cancel schedule'}).click();
   await feed.getByText('Schedule cancelled.',{exact:true}).waitFor();
@@ -1953,9 +1955,9 @@ try{
    const zip=unzipSync(new Uint8Array(await readFile(await (await zipDownload).path())));
    assert.deepEqual(Buffer.from(zip[filename]),body);
    await drawer.getByRole('button',{name:'Activity Log',exact:true}).click();
-   await drawer.getByLabel('Event',{exact:true}).selectOption('item.cell_updated');
-   await drawer.getByRole('searchbox',{name:'Search activity'}).fill('M10B audited cell change');
-   await drawer.getByText('M10B audited cell change',{exact:true}).waitFor();
+   await drawer.getByRole('button',{name:/^Filter log/}).click();
+   await drawer.getByRole('region',{name:'Column'}).getByRole('button',{name:/^Status/}).click();await page.keyboard.press('Escape');
+   await drawer.locator('.bu-log-event[title="M10B audited cell change"]').first().waitFor();
    const xlsxDownload=page.waitForEvent('download');await drawer.getByRole('button',{name:'Export to Excel'}).click();
    const workbook=unzipSync(new Uint8Array(await readFile(await (await xlsxDownload).path())));
    assert.match(strFromU8(workbook['xl/worksheets/sheet1.xml']),/M10B audited cell change/);
@@ -2051,12 +2053,14 @@ try{
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
    await page.locator('.board-item-open[data-id="'+historyItem+'"]').click();
    const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Activity Log',exact:true}).click();
-   const event=drawer.getByLabel('Event',{exact:true});await event.waitFor();
-   await event.selectOption('item.cell_updated');await drawer.getByRole('searchbox',{name:'Search activity'}).fill('Precision test');
-   const content=drawer.locator('.bu-activity-list li').filter({hasText:'Item column updated'});await content.getByRole('group',{name:'Recorded value change'}).waitFor();
-   assert.match(await content.locator('code').first().textContent(),/9007199254740993/);
-   await drawer.getByRole('searchbox',{name:'Search activity'}).fill('Historical metadata only');await drawer.getByText('Previous/new value not recorded',{exact:true}).waitFor();
-   assert.match(await drawer.getByLabel('Event',{exact:true}).locator('option:checked').textContent(),/\(1\)/);
+   const filter=drawer.getByRole('button',{name:/^Filter log/}),columns=drawer.getByRole('region',{name:'Column'});
+   await filter.click();await columns.getByRole('button',{name:/^Precision test/}).click();
+   const rows=drawer.locator('.bu-log-list>li');
+   await rows.filter({hasText:'9007199254740993'}).first().getByRole('group',{name:'Recorded value change'}).waitFor();
+   await columns.getByRole('button',{name:/^Notes test/}).click();
+   await rows.filter({has:page.locator('[title="Historical metadata only"]')}).getByText('Values not recorded',{exact:true}).waitFor();
+   assert.equal(await columns.getByRole('button',{name:/^Notes test/}).getAttribute('aria-pressed'),'true');
+   assert.match(await columns.getByRole('button',{name:/^Notes test/}).innerText(),/\d+\s*$/);await page.keyboard.press('Escape');
    const historyDownload=page.waitForEvent('download');await drawer.getByRole('button',{name:'Export to Excel'}).click();
    const xml=strFromU8(unzipSync(new Uint8Array(await readFile(await (await historyDownload).path())))['xl/worksheets/sheet1.xml']);
    assert.match(xml,/Not recorded/);assert.doesNotMatch(xml,/9007199254740993/);
@@ -2431,7 +2435,7 @@ try{
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    await page.locator(width===1440 ? '.aps-monday-top-tools [data-aps-board-update-feed]' : '.apsm-app-header [data-aps-board-update-feed]').click();
-   const feed=page.locator('.bu-feed-overlay');await feed.getByRole('button',{name:'Scheduled & reminders'}).click();
+   const feed=page.locator('.bu-feed-overlay');await feed.locator('.bu-feed-tabs').getByRole('button',{name:'Scheduled'}).click();
    const row=feed.locator('.bu-schedule-list li').filter({hasText:label}).first();
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/wm_board_update_schedule_publish_v1'))calls.push(req.url());});
    await row.getByRole('button',{name:'Post update',exact:true}).click();

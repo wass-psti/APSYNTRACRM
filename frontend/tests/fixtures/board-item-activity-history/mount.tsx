@@ -14,4 +14,4 @@ const events:ItemWorkspaceEvent[]=[
   {...common,id:"57",actorName:"QA Editor",actorId:editor,createdAt:"2026-12-23T15:59:59Z",
     eventType:"item.updated",columnName:undefined,message:"QA full-item edit",change:{before:{title:"Old item"},after:{title:"New item"}}},
 ];
-createRoot(document.getElementById("activity-root")!).render(<BoardItemActivityLog events={events} query="" current={()=>true}/>);
+createRoot(document.getElementById("activity-root")!).render(<BoardItemActivityLog events={events} board={{title:"QA item",groups:[{title:"QA group",color:"#579bfc"}],columns:[{name:"Status",type:"status"},{name:"Notes",type:"text"}]}} refresh={()=>{(window as {refreshed?:number}).refreshed=((window as {refreshed?:number}).refreshed??0)+1;}} current={()=>true}/>);

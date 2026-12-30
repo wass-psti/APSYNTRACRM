@@ -495,15 +495,15 @@
       "path": "frontend/board/presentation/status-picker.js",
       "source": "frontend/board/presentation/status-picker.js",
       "sha256": "c32b6603a8991fbe2b8de67e9acaa2c99feaab4e6f2946af5cf2daaf3f06e1b1",
-      "status": "imported candidate module; current runtime updated by CP-BOARD-COLUMN-MENU-DISCUSSION-PARITY-09 (open label editor directly)",
-      "runtimeSha256": "f320dc053c6516bfda29034e7d099a543e975e6e55e493217576a42af535cb4d"
+      "status": "imported candidate module; current runtime updated by CP-BOARD-STATUS-LABELS-MONDAY (labels save without Apply)",
+      "runtimeSha256": "72755a31b2166daa980e96b9b819d5ccfad266c611c1338dd9232c4850ae8bb9"
     },
     {
       "path": "frontend/board/presentation/subitems.js",
       "source": "frontend/board/presentation/subitems.js",
       "sha256": "cf23ecab7c25979c8d0a91eff184b8bde13d9a00e7db677ea6e21ae3e65549d9",
-      "status": "adapted candidate: no automatic unauthorized mutation replay",
-      "runtimeSha256": "ca912e17267e653b266de43613ff6ce3721bb76b2a62eb867102f760ca6949c6"
+      "status": "adapted candidate: no automatic unauthorized mutation replay; current runtime updated by CP-BOARD-SUBITEMS-SCROLL (dark surface follows the board)",
+      "runtimeSha256": "20f05e54f6d952cb9341646b94d1b24ebbe2c14b366f9b7604bfc32ec683a3cc"
     },
     {
       "path": "frontend/board/presentation/toolbar-display-options.js",

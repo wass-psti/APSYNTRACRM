@@ -44485,6 +44485,9 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-approles-badge[data-badge="super
 #app .aps-ws-page-head .aps-ws-count{flex:none}
 #app .aps-ws-note{display:flex;align-items:flex-start;gap:8px;margin:0 0 18px;padding:10px 14px;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-hover);color:var(--ws-text);font-size:14px}
 #app .aps-ws-note .aps-ws-icon{flex:none;margin-top:2px}
+#app .aps-ws-view-only{display:flex;align-items:center;gap:8px;margin:0 0 16px;color:var(--ws-muted);font-size:14px;line-height:20px}
+#app .aps-ws-view-only strong{color:var(--ws-text);font-weight:600}
+#app .aps-ws-view-only .aps-ws-icon{flex:none}
 #app .aps-ws-person-cell{display:flex;align-items:center;gap:12px;min-width:0}
 #app .aps-ws-field{min-width:0}
 #app .aps-ws-field .aps-select-trigger{min-height:36px;padding:6px 12px;font-size:14px;font-weight:400}

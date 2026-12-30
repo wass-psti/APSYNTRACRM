@@ -1,51 +1,69 @@
-import {useEffect,useMemo,useRef,useState} from "react";
-import {Activity,ArrowRight,FileSpreadsheet,SlidersHorizontal} from "lucide-react";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {Archive,ArrowRight,CalendarDays,Check,ChevronDown,CircleChevronDown,CirclePlus,CircleUserRound,Clock,Copy,FileSpreadsheet,Hash,ListChecks,MessageCircle,MoveRight,
+  Paperclip,Pencil,Pin,RefreshCw,Rows3,RotateCcw,Trash2,Type,UserMinus,UserPlus,type LucideIcon} from "lucide-react";
 import {
-  activityDatePresetKey,activityDaysValid,activityDisplayValue,activityFacets,columnChanges,emptyActivityFilters,filteredActivity,recordedActivityValues,
-  type ActivityFilters,type ItemWorkspaceEvent
+  activityDetails,activityEventLabel,activityFacets,columnChanges,emptyActivityFilters,filteredActivity,personKey,
+  type ActivityBoard,type ActivityFacetOption,type ActivityFilters,type ActivityValue,type ItemWorkspaceEvent
 } from "./board-item-activity-log";
 import {activityWorkbook,activityXlsxMime} from "./board-item-activity-export";
+import {BoardAvatar} from "./BoardAvatar";
+import {UpdateTime,useDismiss} from "./BoardUpdateChrome";
 export type {ItemWorkspaceEvent} from "./board-item-activity-log";
 
 type Props = {
   events: ItemWorkspaceEvent[];
-  query: string;
+  board?: ActivityBoard;
+  loading?: boolean;
+  refresh?: ()=>void;
   current: ()=>boolean;
 };
-const dateTime = new Intl.DateTimeFormat("en-PH",{
-  dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Manila"
-});
+const EVENT_ICONS:Record<string,LucideIcon> = {
+  "item.created":CirclePlus,"item.updated":Pencil,"item.moved":MoveRight,"item.transferred_in":MoveRight,"item.transferred_out":MoveRight,
+  "item.duplicated":Copy,"item.archived":Archive,"item.trashed":Trash2,"item.deleted":Trash2,"item.restored":RotateCcw,
+  "item.update_checklist_changed":ListChecks,"item.update_pin_changed":Pin,"item.file_added":Paperclip,"item.file_deleted":Paperclip,
+  "item.member_added":UserPlus,"item.member_removed":UserMinus,
+};
+const COLUMN_ICONS:Record<string,LucideIcon> = {
+  status:Rows3,dropdown:CircleChevronDown,date:CalendarDays,timeline:CalendarDays,people:CircleUserRound,number:Hash,checkbox:Check,
+};
+function eventIcon(event:ItemWorkspaceEvent,board:ActivityBoard):LucideIcon {
+  if(event.eventType==="item.cell_updated") return COLUMN_ICONS[board.columns?.find(row=>row.name===event.columnName)?.type??""]??Type;
+  return EVENT_ICONS[event.eventType]??(event.eventType.startsWith("item.update")?MessageCircle:Pencil);
+}
+type Period = "" | "today" | "week" | "month" | "year";
 
 /** Signed item activity: local filters, no extra per-event request or write. */
-export function BoardItemActivityLog({events,query,current}:Props) {
-  const [filters,setFilters] = useState<ActivityFilters>(emptyActivityFilters);
+export function BoardItemActivityLog({events,board={},loading=false,refresh,current}:Props) {
+  const [chosen,setChosen] = useState<ActivityFilters>(emptyActivityFilters);
+  const [period,setPeriod] = useState<Period>("");
+  const [open,setOpen] = useState<""|"filter"|"person">("");
   const [feedback,setFeedback] = useState("");
   const [limit,setLimit] = useState(50);
   const active = useRef(true);
   useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
-  const appliedFilters = {...filters,query};
-  // Use today's Manila midnight so the memo remains stable during interaction.
+  const filterHolder=useDismiss(open==="filter",()=>setOpen("")),personHolder=useDismiss(open==="person",()=>setOpen(""));
+  // Today's Manila midnight keeps the memo stable during interaction.
   const now=Math.floor((Date.now()+8*3600000)/86400000)*86400000-8*3600000;
-  const facets=useMemo(()=>activityFacets(events,{...filters,query},now),[events,filters,query,now]);
-  const periodKey=activityDatePresetKey(filters,now);
-  const validDays = activityDaysValid(appliedFilters);
-  const visibleEvents = useMemo(()=>filteredActivity(events,{...filters,query}),[events,filters,query]);
-  useEffect(()=>setLimit(50),[filters,query,events]);
-  const exportCount = columnChanges(visibleEvents).length;
-  const hasFilters = Object.entries(filters).some(([key,value])=>key!=="query"&&value!=="");
-  function changeFilter(key:keyof ActivityFilters,value:string) {
-    setFeedback("");setFilters(prior=>({...prior,[key]:value}));
+  const facets=useMemo(()=>activityFacets(events,chosen,now),[events,chosen,now]);
+  const visible=useMemo(()=>filteredActivity(events,chosen),[events,chosen]);
+  useEffect(()=>setLimit(50),[chosen,events]);
+  const exportCount=columnChanges(visible).length;
+  const applied=[period,chosen.group,chosen.column].filter(Boolean).length;
+  const people=useMemo(()=>new Map(events.map(event=>[personKey(event),event])),[events]);
+  const count=(n:number)=>n.toLocaleString("en-PH");
+  function toggle(key:"person"|"group"|"column",value:string) {
+    setFeedback("");setChosen(prior=>({...prior,[key]:prior[key]===value?"":value}));
   }
-  function selectPeriod(value:string) {
-    const period=facets.periods.find(option=>option.key===value);
-    if(period) {setFeedback("");setFilters(prior=>({...prior,from:period.from,through:period.through}));}
+  function choosePeriod(key:Period) {
+    const next=key===period?"":key,range=facets.periods.find(option=>option.key===(next||"all"))!;
+    setFeedback("");setPeriod(next);setChosen(prior=>({...prior,from:range.from,through:range.through}));
   }
-  function resetFilters() {setFilters(emptyActivityFilters);setFeedback("");}
+  function clear() {setPeriod("");setChosen(prior=>({...emptyActivityFilters,person:prior.person}));setFeedback("");}
   function exportChanges() {
     if (!active.current||!current()||!exportCount) return;
     setFeedback("");
     try {
-      const workbook = activityWorkbook(visibleEvents);
+      const workbook = activityWorkbook(visible);
       if (!active.current||!current()) return;
       const blob = new Blob([new Uint8Array(workbook)],{type:activityXlsxMime});
       const url = URL.createObjectURL(blob);
@@ -57,71 +75,69 @@ export function BoardItemActivityLog({events,query,current}:Props) {
       if (active.current&&current()) setFeedback("The activity workbook could not be created. Try again after narrowing the filters.");
     }
   }
+  const groupColor=(title?:string)=>board.groups?.find(row=>row.title===title)?.color;
+  const chip=(option:ActivityFacetOption,selected:boolean,choose:()=>void,color?:string)=>
+    <button type="button" key={option.key} className="bu-log-chip" aria-pressed={selected} title={option.label} onClick={choose}>
+      <span style={color?{color}:undefined}>{option.label}</span><small>{count(option.count)}</small></button>;
 
-  const countLabel=(label:string,count:number)=>label+" ("+count.toLocaleString("en-PH")+")";
   return <>
-    <fieldset className="bu-activity-filters">
-      <legend><SlidersHorizontal size={15} aria-hidden="true"/> Filter activity</legend>
-      <div className="bu-activity-filter-grid">
-        <label>Person<select aria-label="Person" value={filters.person} onChange={event=>changeFilter("person",event.target.value)}>
-          <option value="">{countLabel("Everyone",facets.person.all)}</option>{facets.person.options.map(option=><option key={option.key} value={option.key}>{countLabel(option.label,option.count)}</option>)}
-        </select></label>
-        <label>Event<select aria-label="Event" value={filters.eventType} onChange={event=>changeFilter("eventType",event.target.value)}>
-          <option value="">{countLabel("All events",facets.eventType.all)}</option>{facets.eventType.options.map(option=><option key={option.key} value={option.key}>{countLabel(option.label,option.count)}</option>)}
-        </select></label>
-        {facets.column.options.length>0&&<label>Column<select aria-label="Column" value={filters.column} onChange={event=>changeFilter("column",event.target.value)}>
-          <option value="">{countLabel("All columns",facets.column.all)}</option>{facets.column.options.map(option=><option key={option.key} value={option.key}>{countLabel(option.label,option.count)}</option>)}
-        </select></label>}
-        {facets.group.options.length>0&&<label>Group<select aria-label="Group" value={filters.group} onChange={event=>changeFilter("group",event.target.value)}>
-          <option value="">{countLabel("All groups",facets.group.all)}</option>{facets.group.options.map(option=><option key={option.key} value={option.key}>{countLabel(option.label,option.count)}</option>)}
-        </select></label>}
-        <label>Date range<select aria-label="Date range" value={periodKey} onChange={event=>selectPeriod(event.target.value)}>
-          {facets.periods.map(period=><option key={period.key} value={period.key}>{countLabel(period.label,period.count)}</option>)}
-          {periodKey==="custom"&&<option value="custom">{countLabel("Custom range",visibleEvents.length)}</option>}
-        </select></label>
-        <label>From (Manila)<input aria-label="From (Manila)" type="date" value={filters.from} max={filters.through||undefined} onChange={event=>changeFilter("from",event.target.value)}/></label>
-        <label>Through (Manila)<input aria-label="Through (Manila)" type="date" value={filters.through} min={filters.from||undefined} onChange={event=>changeFilter("through",event.target.value)}/></label>
-      </div>
-      <div className="bu-activity-tools">
-        <button className="bu-secondary" type="button" disabled={!hasFilters} onClick={resetFilters}>Reset filters</button>
-        <button className="bu-secondary" type="button" disabled={!exportCount||!validDays} onClick={exportChanges}>
-          <FileSpreadsheet size={17} aria-hidden="true"/> Export to Excel
-        </button>
-      </div>
-      <small>Excel includes column changes only ({exportCount.toLocaleString("en-PH")} matching).</small>
-      {!validDays&&<p role="alert" className="bu-feedback">Choose a valid date range.</p>}
-    </fieldset>
-    <p className="bu-activity-count" role="status">{visibleEvents.length.toLocaleString("en-PH")} of {events.length.toLocaleString("en-PH")} recorded events · Newest first</p>
-    {visibleEvents.length>0
-      ?<ol className="bu-workspace-list bu-activity-list">{visibleEvents.slice(0,limit).map(event=>
-        <li key={event.id}>
-          <Activity size={18} aria-hidden="true"/>
-          <div className="bu-workspace-meta">
-            <strong>{event.actorName}</strong>
-            <p>{event.message||event.eventType}</p>
-            <ActivityChange event={event}/>
-            <small>{[event.eventType,event.columnName,event.groupName].filter(Boolean).join(" · ")}</small>
-            <small><time dateTime={event.createdAt} title={event.createdAt}>{dateTime.format(new Date(event.createdAt))} PHT</time></small>
+    <div className="bu-log-bar">
+      <div className="bu-log-holder" ref={filterHolder}>
+        <button type="button" className="bu-primary bu-log-filter" aria-haspopup="dialog" aria-expanded={open==="filter"} onClick={()=>setOpen(open==="filter"?"":"filter")}>
+          Filter log{applied>0&&" / "+applied}<ChevronDown size={16} aria-hidden="true"/></button>
+        {open==="filter"&&<div className="bu-log-popover" role="dialog" aria-label="Filter log" data-aps-dark-skip="">
+          <header><strong>Filter log</strong><span role="status">Showing {count(visible.length)} {visible.length===1?"activity":"activities"}</span>
+            {applied>0&&<button type="button" className="bu-log-clear" onClick={clear}>Clear all</button>}</header>
+          <div className="bu-log-columns">
+            <section aria-label="Time"><h4>Time</h4>{facets.periods.slice(1).map(option=>chip(option,period===option.key,()=>choosePeriod(option.key as Period)))}</section>
+            <section aria-label="Group"><h4>Group</h4>{facets.group.options.map(option=>chip(option,chosen.group===option.key,()=>toggle("group",option.key),groupColor(option.label)))}</section>
+            <section aria-label="Column"><h4>Column</h4>{facets.column.options.map(option=>chip(option,chosen.column===option.key,()=>toggle("column",option.key)))}</section>
           </div>
-        </li>
-      )}</ol>
-      :<div className="bu-state bu-empty"><Activity size={32} aria-hidden="true"/>
-        <h3>{hasFilters||query.trim()?"No matching activity":"No recorded item activity"}</h3>
-        <p>{hasFilters||query.trim()?"Try different filters or search.":"Signed item changes appear here."}</p>
+        </div>}
+      </div>
+      <div className="bu-log-holder" ref={personHolder}>
+        <button type="button" className="bu-log-tool" aria-haspopup="dialog" aria-expanded={open==="person"} aria-pressed={!!chosen.person} onClick={()=>setOpen(open==="person"?"":"person")}>
+          <CircleUserRound size={18} aria-hidden="true"/>Person</button>
+        {open==="person"&&<div className="bu-log-popover bu-log-people" role="dialog" aria-label="Filter by person" data-aps-dark-skip="">
+          <header><strong>Filter by person</strong>{chosen.person&&<button type="button" className="bu-log-clear" onClick={()=>toggle("person",chosen.person)}>Clear</button>}</header>
+          {facets.person.options.map(option=><button type="button" key={option.key} className="bu-log-person" aria-pressed={chosen.person===option.key} onClick={()=>toggle("person",option.key)}>
+            <BoardAvatar id={people.get(option.key)?.actorId??""} name={option.label} size="small"/><span>{option.label}</span><small>{count(option.count)}</small></button>)}
+        </div>}
+      </div>
+      <span className="bu-log-space"/>
+      {refresh&&<button type="button" className="bu-icon" aria-label="Refresh activity" title="Refresh" disabled={loading} onClick={refresh}><RefreshCw size={17} aria-hidden="true"/></button>}
+      <button type="button" className="bu-icon" aria-label="Export to Excel" title={exportCount?"Export "+count(exportCount)+(exportCount===1?" column change":" column changes")+" to Excel":"No column changes to export"} disabled={!exportCount} onClick={exportChanges}><FileSpreadsheet size={17} aria-hidden="true"/></button>
+    </div>
+    {visible.length>0
+      ?<ol className="bu-log-list">{visible.slice(0,limit).map(event=>{
+        const Icon=eventIcon(event,board);
+        return <li key={event.id}>
+          <span className="bu-log-time"><Clock size={14} aria-hidden="true"/><UpdateTime value={event.createdAt}/></span>
+          <span className="bu-log-who" title={event.actorName}><BoardAvatar id={event.actorId??""} name={event.actorName} size="small"/><span className="bu-sr">{event.actorName}</span>
+            <span className="bu-log-title">{board.title||event.actorName}</span></span>
+          <span className="bu-log-event" title={event.message||undefined}><Icon size={16} aria-hidden="true"/><span>{activityEventLabel(event)}</span></span>
+          <span className="bu-log-detail"><EventDetail event={event} board={board} color={groupColor(event.groupName)}/></span>
+        </li>;
+      })}</ol>
+      :<div className="bu-state bu-empty">
+        <h3>{applied||chosen.person?"No matching activity":"No recorded item activity"}</h3>
+        <p>{applied||chosen.person?"Try different filters.":"Changes to this item appear here."}</p>
       </div>}
-    {visibleEvents.length>limit&&<div className="bu-state"><button className="bu-secondary" type="button" onClick={()=>setLimit(value=>value+50)}>Load earlier activity</button></div>}
+    {visible.length>limit&&<div className="bu-state"><button className="bu-secondary" type="button" onClick={()=>setLimit(value=>value+50)}>Load earlier activity</button></div>}
     {feedback&&<p className="bu-feedback" role="status">{feedback}</p>}
   </>;
 }
 
-function ActivityChange({event}:{event:ItemWorkspaceEvent}) {
-  const change=recordedActivityValues(event,true);
-  if(!change) return event.eventType==="item.cell_updated"||event.eventType==="item.updated"
-    ? <small className="bu-activity-unrecorded">Previous/new value not recorded</small> : null;
-  const before=activityDisplayValue(change.before),after=activityDisplayValue(change.after);
-  return <div className="bu-activity-change" role="group" aria-label="Recorded value change">
-    <div><span>Previous · {before.kind}</span><code>{before.text}</code></div>
-    <ArrowRight size={16} aria-hidden="true"/>
-    <div><span>New · {after.kind}</span><code>{after.text}</code></div>
-  </div>;
+const Value=({value}:{value:ActivityValue})=>value.color
+  ?<b className="bu-log-label" style={{backgroundColor:value.color}}>{value.text}</b>
+  :<span className={value.empty?"bu-log-none":undefined} title={value.empty?"Empty":value.text}>{value.text}</span>;
+
+function EventDetail({event,board,color}:{event:ItemWorkspaceEvent;board:ActivityBoard;color?:string}):ReactNode {
+  const changes=activityDetails(event,board);
+  if(changes?.length) return changes.map((change,index)=><span className="bu-log-change" role="group" aria-label="Recorded value change" key={change.name??index}>
+    {change.name&&<em>{change.name}:</em>}<Value value={change.before}/><ArrowRight size={14} aria-label="changed to"/><Value value={change.after}/></span>);
+  if(event.eventType==="item.cell_updated"||event.eventType==="item.updated") return <span className="bu-log-none">Values not recorded</span>;
+  if(event.groupName) return <span>Group: <span style={color?{color}:undefined}>{event.groupName}</span></span>;
+  const label=activityEventLabel(event);
+  return event.message&&event.message!==label&&event.message!==event.eventType&&!/^(update|reply) posted$/i.test(event.message)?<span title={event.message}>{event.message}</span>:null;
 }

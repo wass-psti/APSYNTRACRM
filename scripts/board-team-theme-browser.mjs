@@ -102,7 +102,7 @@ try {
     assert.notEqual(after.overflow, "visible");
     assert.deepEqual(await page.locator(".board-configured-status[data-mb107-paint]").evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor)),["rgb(0, 200, 117)","rgb(226, 68, 92)","rgb(253, 171, 61)","rgb(196, 196, 196)"]);
     assert.equal(await page.locator(".mb-board-grid").evaluate(n=>getComputedStyle(n).borderLeftColor),"rgb(91, 124, 250)");
-    const caret=page.getByLabel("New item options");
+    const caret=page.getByLabel("New board name options");
     await caret.click();
     await page.getByRole("button",{name:"New group of items"}).waitFor({state:"visible"});
     await page.getByRole("button",{name:"Import items"}).waitFor({state:"visible"});

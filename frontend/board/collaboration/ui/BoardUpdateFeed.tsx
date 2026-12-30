@@ -1,11 +1,14 @@
-import {useEffect,useMemo,useRef,useState} from "react";
-import {Bell,BellOff,Bookmark,Check,CheckCheck,Clock,MessageCircle,MoreHorizontal,RefreshCw,Settings2,Undo2,X} from "lucide-react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {AtSign,Bell,BellOff,Bookmark,Check,ChevronDown,ChevronRight,Ellipsis,EyeOff,Link2,MessageSquareText,Search,Settings,Timer,Users,X} from "lucide-react";
 import {BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
 import {BoardUpdateAttachmentList,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
 import {resolveSignedImage} from "./BoardInlineImageDisplay";
 import {BoardUpdateSocial,type SocialCallbacks,type SocialSummary} from "./BoardUpdateSocial";
 import {MentionLabels,type MentionPerson} from "./BoardUpdateMentions";
+import {AvatarContext,BoardAvatar,type AvatarLoader} from "./BoardAvatar";
+import {BoardDialog,BoardReminderMenu,UpdateTime,useDismiss} from "./BoardUpdateChrome";
+import {mentionTargets} from "./board-update-document";
 import type {BoardUpdatesProps,UpdateEntry} from "./BoardUpdatesDrawer";
 export type FeedFilter="all"|"subscribed"|"unread"|"mentioned"|"bookmarked";
 export type FeedEntry={id:string;boardId:string;itemId:string;boardName:string;itemTitle:string;body:string;authorId:string;authorName:string;authorNames?:Record<string,string>;createdAt:string;read:boolean;mentioned:boolean;bookmarked:boolean;canPost?:boolean;itemSubscription?:boolean;richContent?:UpdateEntry["richContent"];attachments?:SignedUpdateAttachment[];social?:SocialSummary;mentions?:MentionPerson[]};
@@ -13,6 +16,10 @@ type BoardPreference={id:string;name:string;subscribed:boolean;unreadCount:strin
 type FeedPage={items:FeedEntry[];hasMore:boolean;interactive?:boolean;boards?:BoardPreference[];unreadCount?:string;filterUnreadCount?:string;cutoffAt?:string;cutoffId?:string};
 type CardActions={social:SocialCallbacks;download:(file:SignedUpdateAttachment)=>Promise<void>;preview:(file:SignedUpdateAttachment)=>Promise<Blob>};
 export type FeedProps={
+ /** Opens the board itself, from the board name on a card. */
+ openBoard?:(board:string)=>void;copyLink?:(board:string,item:string,id:string)=>Promise<void>;
+ /** Signed profile pictures: storage paths by person, and the loader. */
+ loadAvatar?:AvatarLoader;avatarPaths?:()=>Promise<Record<string,string|null>>;
  current:()=>boolean;close:()=>void;open:(board:string,item:string,id:string)=>void;
  load:(filter:FeedFilter,before?:FeedEntry,boardId?:string|null)=>Promise<FeedPage>;
  mark:(row:FeedEntry,read:boolean)=>Promise<boolean>;schedules:ScheduleCallbacks;
@@ -21,7 +28,6 @@ export type FeedProps={
  subscribeItem?:(row:FeedEntry,desired:boolean)=>Promise<boolean>;
  markAll?:(filter:FeedFilter,boardId:string|null,snapshot:FeedPage)=>Promise<string>;
 };
-const fmt=new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"});
 function compareTime(a:string,b:string){
  const millis=Date.parse(a)-Date.parse(b);
  if(millis!==0)return millis;
@@ -30,111 +36,225 @@ function compareTime(a:string,b:string){
  return Number(fraction(a))-Number(fraction(b));
 }
 function newestFirst(a:FeedEntry,b:FeedEntry){return compareTime(b.createdAt,a.createdAt)||(BigInt(a.id)===BigInt(b.id)?0:BigInt(a.id)<BigInt(b.id)?1:-1);}
-const choices:[FeedFilter|"scheduled",string][]=[["all","All updates"],["subscribed","Subscribed"],["unread","Unread"],["mentioned","Mentioned"],["bookmarked","Bookmarked"],["scheduled","Scheduled & reminders"]];
-function FeedCard({row,props,busy,mark,summarize,follow}:{row:FeedEntry;props:FeedProps;busy:boolean;mark:(row:FeedEntry,read:boolean)=>void;follow:(row:FeedEntry,desired:boolean)=>void;summarize:(id:string,summary:SocialSummary,fields:"reaction"|"reply")=>void}){
+type FeedTab="updates"|"mentioned"|"bookmarked"|"account"|"scheduled";
+type Show="unread"|"both";
+const TABS:[FeedTab,string,ReactNode][]=[["updates","All updates",null],["mentioned","I was mentioned",<AtSign size={16} aria-hidden="true"/>],["bookmarked","Bookmarked",<Bookmark size={16} aria-hidden="true"/>],
+ ["account","All account",<Users size={16} aria-hidden="true"/>],["scheduled","Scheduled",<Timer size={16} aria-hidden="true"/>]];
+const EMPTY_TEXT:Record<Exclude<FeedTab,"scheduled">,[string,string]>={
+ updates:["No unread updates","You are up to date. Updates from the boards and items you follow appear here."],
+ mentioned:["No unread mentions","Updates that mention you appear here."],
+ bookmarked:["No bookmarked updates","Bookmark an update from its menu to find it here."],
+ account:["No unread updates","Updates from every board you can open appear here."]};
+/** The signed server filter that covers a tab. "All updates" is what the person follows. */
+function serverFilter(tab:FeedTab,show:Show):FeedFilter{
+ if(tab==="mentioned"||tab==="bookmarked")return tab;
+ return show==="unread"?"unread":tab==="account"?"all":"subscribed";
+}
+const total=(boards:BoardPreference[])=>boards.reduce((sum,board)=>sum+BigInt(board.unreadCount),0n).toString();
+
+/** Long updates fold after a few lines, with "See more". */
+function Foldable({children}:{children:ReactNode}){
+ const box=useRef<HTMLDivElement>(null),[tall,setTall]=useState(false),[open,setOpen]=useState(false);
+ useLayoutEffect(()=>{
+  const node=box.current;if(!node)return;
+  const measure=()=>setTall(node.scrollHeight>250);measure();
+  if(typeof ResizeObserver==="undefined")return;
+  const observer=new ResizeObserver(measure);for(const child of node.children)observer.observe(child);
+  return()=>observer.disconnect();
+ },[]);
+ return <><div ref={box} className={"bu-feed-body"+(tall&&!open?" is-folded":"")}>{children}</div>
+  {tall&&<button type="button" className="bu-feed-more" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"See less":"… See more"}</button>}</>;
+}
+
+function FeedCard({row,props,busy,mark,summarize,follow,say}:{row:FeedEntry;props:FeedProps;busy:boolean;mark:(row:FeedEntry,read:boolean)=>void;follow:(row:FeedEntry,desired:boolean)=>void;summarize:(id:string,summary:SocialSummary,fields:"reaction"|"reply")=>void;say:(message:string)=>void}){
  // Stable callbacks preserve the rich reply editor when another card changes.
  const actions=useMemo(()=>props.actions?.(row),[props.actions,row.id,row.boardId,row.itemId,row.canPost]);
- return <li className="bu-card bu-workspace-feed-card" data-feed-update={row.id}>
-  <div className="bu-card-header"><span className="bu-avatar" aria-hidden="true">{row.authorName.split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase()}</span><div><strong>{row.authorName}</strong><time>{fmt.format(new Date(row.createdAt))}</time></div>{row.bookmarked&&<Bookmark size={16} aria-label="Bookmarked"/>}</div>
-  <button className="bu-feed-location" type="button" onClick={()=>props.open(row.boardId,row.itemId,row.id)}>{row.boardName} / {row.itemTitle}</button>
-  {row.richContent?<BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,actions?.preview)}/>:<p className="bu-body">{row.body}</p>}
-  <MentionLabels people={row.mentions}/>
-  {!!row.attachments?.length&&actions&&<BoardUpdateAttachmentList files={row.attachments} onDownload={actions.download}/>}
+ const [menu,setMenu]=useState(false),holder=useDismiss(menu,()=>setMenu(false));
+ const open=()=>props.open(row.boardId,row.itemId,row.id);
+ return <li className={"bu-card bu-workspace-feed-card"+(row.read?" is-read":"")} data-feed-update={row.id}>
+  <button type="button" className="bu-feed-check" aria-label={row.read?"Mark unread":"Mark read"} title={row.read?"Mark as unread":"Mark as read"} aria-pressed={row.read} disabled={busy} onClick={()=>mark(row,!row.read)}><Check size={14} strokeWidth={2.4} aria-hidden="true"/></button>
+  <div className="bu-card-header"><BoardAvatar id={row.authorId} name={row.authorName}/><div className="bu-card-by"><strong>{row.authorName}</strong><UpdateTime value={row.createdAt}/></div>
+   <span className="bu-feed-tools">{row.bookmarked&&<Bookmark className="bu-feed-saved" size={16} aria-label="Bookmarked"/>}
+    <BoardReminderMenu callbacks={props.schedules} boardId={row.boardId} itemId={row.itemId} updateId={row.id} toast={say} changed={()=>{}}/>
+    <span className="bu-item-menu" ref={holder as React.RefObject<HTMLDivElement>}><button type="button" className="bu-icon" aria-label="Update options" title="Options" aria-haspopup="menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Ellipsis size={18} aria-hidden="true"/></button>
+     {menu&&<div className="bu-menu" role="menu" aria-label="Update options" data-aps-dark-skip="">
+      <button type="button" role="menuitem" onClick={()=>{setMenu(false);open();}}><MessageSquareText size={16} aria-hidden="true"/>Open update</button>
+      {typeof row.itemSubscription==="boolean"&&props.subscribeItem&&<button type="button" role="menuitem" disabled={busy} onClick={()=>{setMenu(false);follow(row,!row.itemSubscription);}}>{row.itemSubscription?<BellOff size={16} aria-hidden="true"/>:<Bell size={16} aria-hidden="true"/>}{row.itemSubscription?"Unfollow item":"Follow item"}</button>}
+      {props.copyLink&&<button type="button" role="menuitem" onClick={()=>{setMenu(false);void props.copyLink!(row.boardId,row.itemId,row.id).then(()=>say("Link copied")).catch(()=>say("The link could not be copied"));}}><Link2 size={16} aria-hidden="true"/>Copy update link</button>}
+     </div>}</span></span></div>
+  <nav className="bu-feed-path" aria-label="Where this update is">
+   <button type="button" title={row.boardName} onClick={()=>props.openBoard?props.openBoard(row.boardId):open()}><BoardGlyph/><span>{row.boardName}</span></button><ChevronRight size={14} aria-hidden="true"/>
+   <button type="button" className="bu-feed-location" title={row.itemTitle} onClick={open}><MessageSquareText size={14} aria-hidden="true"/><span>{row.itemTitle}</span></button></nav>
+  <Foldable>{row.richContent?<BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,actions?.preview)}/>:<p className="bu-body">{row.body}</p>}
+   {!mentionTargets(row.richContent?.document).length&&<MentionLabels people={row.mentions}/>}
+   {!!row.attachments?.length&&actions&&<BoardUpdateAttachmentList files={row.attachments} onDownload={actions.download}/>}</Foldable>
   {row.social&&actions&&props.actorId&&props.loadRichEditor&&<BoardUpdateSocial id={row.id} summary={row.social} callbacks={actions.social} scheduling={props.schedules} boardId={row.boardId} itemId={row.itemId} canPost={row.canPost===true} authorNames={{...row.authorNames,[row.authorId]:row.authorName}} actorId={props.actorId} current={props.current} onSummary={(summary,fields)=>summarize(row.id,summary,fields)} loadRichEditor={props.loadRichEditor} downloadAttachment={actions.download}/>}
-  <div className="bu-feed-actions"><button className="bu-secondary" type="button" onClick={()=>props.open(row.boardId,row.itemId,row.id)}><MessageCircle size={16}/> Open update</button>{typeof row.itemSubscription==="boolean"&&props.subscribeItem&&<button className="bu-secondary" type="button" aria-pressed={row.itemSubscription} disabled={busy} onClick={()=>follow(row,!row.itemSubscription)}>{row.itemSubscription?<BellOff size={16}/>:<Bell size={16}/>} {row.itemSubscription?"Unfollow item":"Follow item"}</button>}<button type="button" className="bu-secondary" disabled={busy} onClick={()=>mark(row,!row.read)}><Check size={16}/> {row.read?"Mark unread":"Mark read"}</button></div>
  </li>;
 }
+const BoardGlyph=()=><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>;
+
+function BoardRow({board,name,count,selected,choose,disabled,actions}:{board?:BoardPreference;name:string;count:string;selected:boolean;choose:()=>void;disabled:boolean;actions?:{markRead:()=>void;hide?:()=>void}}){
+ const [menu,setMenu]=useState(false),holder=useDismiss(menu,()=>setMenu(false));
+ return <div className={"bu-feed-row"+(selected?" is-selected":"")+(menu?" is-open":"")} ref={holder}>
+  <button type="button" className="bu-feed-row-name" aria-pressed={selected} disabled={disabled} title={name} onClick={choose}><span>{name}</span>
+   <small className={count==="0"?"is-zero":undefined} aria-label={count+" unread updates"}>{BigInt(count).toLocaleString("en-US").replace(/,/g,"")}</small></button>
+  {board&&actions&&<><button type="button" className="bu-feed-row-more" aria-label={"Board actions for "+board.name} aria-haspopup="menu" aria-expanded={menu} disabled={disabled} onClick={()=>setMenu(!menu)}><Ellipsis size={16} aria-hidden="true"/></button>
+   {menu&&<div className="bu-menu" role="menu" aria-label={"Actions for "+board.name} data-aps-dark-skip="">
+    <button type="button" role="menuitem" disabled={disabled||count==="0"} onClick={()=>{setMenu(false);actions.markRead();}}><Check size={16} aria-hidden="true"/>Mark all as read</button>
+    {actions.hide&&<button type="button" role="menuitem" disabled={disabled} onClick={()=>{setMenu(false);actions.hide!();}}><EyeOff size={16} aria-hidden="true"/>Hide board from feed</button>}</div>}</>}
+ </div>;
+}
+
+function FeedSettings({boards,busy,change,close}:{boards:BoardPreference[];busy:boolean;change:(board:BoardPreference)=>void;close:()=>void}){
+ const [query,setQuery]=useState(""),words=query.trim().toLocaleLowerCase();
+ const shown=boards.filter(board=>board.name.toLocaleLowerCase().includes(words));
+ return <BoardDialog title="Feed settings" close={close} wide>
+  <p className="bu-dialog-note">Choose the boards whose updates appear in your feed. This does not change anyone's access.</p>
+  <label className="bu-member-search"><Search size={16} aria-hidden="true"/><input data-autofocus="" type="search" aria-label="Search boards" placeholder="Search boards" value={query} maxLength={100} onChange={event=>setQuery(event.target.value)}/></label>
+  <div className="bu-feed-settings">{shown.map(board=><label key={board.id}><input type="checkbox" checked={board.subscribed} disabled={busy} onChange={()=>change(board)}/><span>{board.name}</span></label>)}
+   {!shown.length&&<p className="bu-member-empty">No board matches.</p>}</div>
+ </BoardDialog>;
+}
+
 export function BoardUpdateFeed(props:FeedProps){
- const [tab,setTab]=useState<FeedFilter|"scheduled">("all"),[rows,setRows]=useState<FeedEntry[]>([]),[hasMore,setHasMore]=useState(false),[boardId,setBoardId]=useState<string|null>(null);
- const [snapshot,setSnapshot]=useState<FeedPage|null>(null),[settings,setSettings]=useState(false);
+ const [tab,setTab]=useState<FeedTab>("updates"),[show,setShow]=useState<Show>("unread"),[showMenu,setShowMenu]=useState(false);
+ const [rows,setRows]=useState<FeedEntry[]>([]),[hasMore,setHasMore]=useState(false),[boardId,setBoardId]=useState<string|null>(null);
+ const [snapshot,setSnapshot]=useState<FeedPage|null>(null),[settings,setSettings]=useState(false),[about,setAbout]=useState(false),[allBoards,setAllBoards]=useState(false),[boardsOpen,setBoardsOpen]=useState(false);
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[attempt,setAttempt]=useState(0),[busy,setBusy]=useState(false);
- const [undo,setUndo]=useState<FeedEntry|null>(null),[notice,setNotice]=useState("");
- const generation=useRef(0),inFlight=useRef(false),mounted=useRef(true),close=useRef<HTMLButtonElement>(null);
- const pageCursor=useRef<FeedEntry|undefined>(undefined);
- const [boardMenu,setBoardMenu]=useState<string|null>(null);
- useEffect(()=>{mounted.current=true;close.current?.focus();return()=>{mounted.current=false;};},[]);
+ const [toast,setToast]=useState<{message:string;undo?:FeedEntry}|null>(null),[paths,setPaths]=useState<Record<string,string|null>>({});
+ const generation=useRef(0),inFlight=useRef(false),mounted=useRef(true),closeButton=useRef<HTMLButtonElement>(null);
+ const pageCursor=useRef<FeedEntry|undefined>(undefined),filter=serverFilter(tab,show);
+ const showHolder=useDismiss(showMenu,()=>setShowMenu(false));
+ useEffect(()=>{mounted.current=true;closeButton.current?.focus();
+  void props.avatarPaths?.().then(found=>{if(mounted.current&&props.current())setPaths(found);}).catch(()=>{/* Initials stay. */});
+  return()=>{mounted.current=false;};},[]);
+ useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),toast.undo?10000:4000);return()=>clearTimeout(timer);},[toast]);
+ const say=(message:string)=>setToast({message});
+ const boards=snapshot?.boards??[];
+ /** The signed filters cover one condition; the tab may need a second one. */
+ function belongs(row:FeedEntry,known:BoardPreference[]){
+  if(show==="unread"&&row.read)return false;
+  return tab!=="updates"||(row.itemSubscription??known.find(board=>board.id===row.boardId)?.subscribed??true);
+ }
  useEffect(()=>{
-  const serial=++generation.current;setRows([]);setHasMore(false);pageCursor.current=undefined;setError("");setUndo(null);setNotice("");setBoardMenu(null);
+  const serial=++generation.current;setRows([]);setHasMore(false);pageCursor.current=undefined;setError("");
   if(tab==="scheduled"){setLoading(false);return;}
-  setLoading(true);void props.load(tab,undefined,boardId).then(page=>{if(props.current()&&serial===generation.current){setRows(page.items);pageCursor.current=page.items.at(-1);setHasMore(page.hasMore);setSnapshot(page);}})
-   .catch(()=>{if(props.current()&&serial===generation.current)setError("Update Feed could not be loaded.");})
+  setLoading(true);
+  void read(undefined,()=>serial===generation.current).then(page=>{if(page){setRows(page.items);setHasMore(page.hasMore);setSnapshot(page.first);}})
+   .catch(()=>{if(props.current()&&serial===generation.current)setError("The update feed could not be loaded.");})
    .finally(()=>{if(props.current()&&serial===generation.current)setLoading(false);});
- },[tab,attempt,boardId,props]);
+ },[tab,show,attempt,boardId,props]);
+ /** One page as the person sees it. Skips ahead only while a page has nothing to show. */
+ async function read(before:FeedEntry|undefined,live:()=>boolean){
+  let cursor=before,first:FeedPage|null=null;
+  for(let turn=0;turn<6;turn++){
+   const page=await props.load(filter,cursor,boardId);
+   if(!props.current()||!live())return null;
+   first??=page;cursor=page.items.at(-1)??cursor;pageCursor.current=cursor;
+   const items=page.items.filter(row=>belongs(row,page.boards??[]));
+   if(items.length||!page.hasMore)return {items,hasMore:page.hasMore,first};
+  }
+  return {items:[],hasMore:true,first:first!};
+ }
  function summarize(id:string,summary:SocialSummary,fields:"reaction"|"reply"){
   setRows(previous=>previous.map(row=>row.id===id&&row.social?{...row,social:fields==="reply"?{...row.social,replyCount:summary.replyCount,seenCount:summary.seenCount,seenByMe:summary.seenByMe}:{...row.social,reactions:summary.reactions,myReaction:summary.myReaction}}:row));
  }
- async function more(){
-  if(tab==="scheduled"||!hasMore||inFlight.current||!pageCursor.current)return;
-  const serial=generation.current;inFlight.current=true;setBusy(true);setError("");
-  try{const page=await props.load(tab,pageCursor.current,boardId);if(!props.current()||serial!==generation.current)return;
-   if(page.items.some(row=>rows.some(existing=>existing.id===row.id)))throw Error("Overlapping page.");
-   setRows(previous=>[...previous,...page.items]);pageCursor.current=page.items.at(-1)??pageCursor.current;setHasMore(page.hasMore);setSnapshot(page);
-  }catch{if(mounted.current&&props.current())setError("Earlier updates could not be loaded. Retry.");}
-  finally{inFlight.current=false;if(mounted.current&&props.current())setBusy(false);}
- }
- async function refreshCounts(serial:number){
-  if(tab==="scheduled"||!snapshot?.interactive)return;
-  try{const page=await props.load(tab,undefined,boardId);if(props.current()&&serial===generation.current)setSnapshot(page);}
-  catch{if(props.current()&&serial===generation.current){setSnapshot(previous=>previous?{...previous,unreadCount:undefined,filterUnreadCount:undefined}:null);setError("Read status saved; unread counts could not be refreshed.");}}
- }
- async function mark(row:FeedEntry,read:boolean){
+ async function run(work:(serial:number)=>Promise<void>,failed:string){
   if(inFlight.current||!props.current())return;
   const serial=generation.current;inFlight.current=true;setBusy(true);setError("");
-  try{const confirmed=await props.mark(row,read);if(!props.current()||serial!==generation.current)return;
-   if(confirmed){setUndo(row);if(tab==="unread")setRows(previous=>previous.filter(x=>x.id!==row.id));else setRows(previous=>previous.map(x=>x.id===row.id?{...x,read:true}:x));}
-   else{
-    setRows(previous=>tab==="unread"&&!previous.some(x=>x.id===row.id)?[{...row,read:false},...previous].sort(newestFirst):previous.map(x=>x.id===row.id?{...x,read:false}:x));
-    setUndo(previous=>previous?.id===row.id?null:previous);
-   }
-   await refreshCounts(serial);
-  }catch{if(mounted.current&&props.current())setError("Read status not confirmed. Retry.");}
+  try{await work(serial);}catch{if(mounted.current&&props.current())setError(failed);}
   finally{inFlight.current=false;if(mounted.current&&props.current())setBusy(false);}
  }
- async function markAll(targetBoard?:BoardPreference){
-  if(tab==="scheduled"||!snapshot?.interactive||!props.markAll||inFlight.current||!props.current())return;
-  const serial=generation.current;inFlight.current=true;setBusy(true);setError("");
-  try{
-   const marked=await props.markAll(targetBoard?"all":tab,targetBoard?.id??boardId,snapshot);if(!props.current()||serial!==generation.current)return;setNotice(marked+" updates marked as read.");
-   // Do not discard a mounted reply draft. Only change confirmed read state for
-   // rows within the snapshot cutoff; a fresh projection supplies exact counts.
-   const max=BigInt(snapshot.cutoffId??"0");
-   const older=(row:FeedEntry)=>(!targetBoard||row.boardId===targetBoard.id)&&compareTime(row.createdAt,snapshot.cutoffAt??"")<=0&&BigInt(row.id)<=max;
-   setRows(previous=>tab==="unread"?previous.filter(row=>!older(row)):previous.map(row=>older(row)?{...row,read:true}:row));
-   setUndo(null);setBoardMenu(null);await refreshCounts(serial);
-  }catch{if(mounted.current&&props.current())setError("Mark all as read was not confirmed. Retry.");}
-  finally{inFlight.current=false;if(mounted.current&&props.current())setBusy(false);}
+ const live=(serial:number)=>props.current()&&serial===generation.current;
+ const more=()=>run(async serial=>{
+  if(!hasMore||!pageCursor.current)return;
+  const page=await read(pageCursor.current,()=>live(serial));if(!page)return;
+  if(page.items.some(row=>rows.some(existing=>existing.id===row.id)))throw Error("Overlapping page.");
+  setRows(previous=>[...previous,...page.items]);setHasMore(page.hasMore);setSnapshot(page.first);
+ },"Earlier updates could not be loaded. Retry.");
+ async function refreshCounts(serial:number){
+  if(tab==="scheduled"||!snapshot?.interactive)return;
+  try{const page=await props.load(filter,undefined,boardId);if(live(serial))setSnapshot(page);}
+  catch{if(live(serial))setError("Read status saved; unread counts could not be refreshed.");}
  }
- async function subscribe(board:BoardPreference){
-  if(!props.subscribe||inFlight.current||!props.current())return;
-  inFlight.current=true;setBusy(true);setError("");
-  try{await props.subscribe(board.id,!board.subscribed);if(props.current())setAttempt(n=>n+1);}
-  catch{if(props.current())setError("Subscription change not confirmed. Retry.");}
-  finally{inFlight.current=false;if(mounted.current&&props.current())setBusy(false);}
- }
- async function follow(row:FeedEntry,desired:boolean){
-  if(!props.subscribeItem||inFlight.current||!props.current())return;
-  const serial=generation.current;inFlight.current=true;setBusy(true);setError("");
-  try{
-   const confirmed=await props.subscribeItem(row,desired);if(!props.current()||serial!==generation.current)return;
-   setRows(previous=>previous.filter(entry=>tab!=="subscribed"||confirmed||entry.itemId!==row.itemId).map(entry=>entry.itemId===row.itemId?{...entry,itemSubscription:confirmed}:entry));
-   await refreshCounts(serial);setNotice(confirmed?"Item followed.":"Item unfollowed.");
-  }catch{if(props.current())setError("Item subscription not confirmed. Retry.");}
-  finally{inFlight.current=false;if(mounted.current&&props.current())setBusy(false);}
- }
+ const mark=(row:FeedEntry,read:boolean)=>run(async serial=>{
+  const confirmed=await props.mark(row,read);if(!live(serial))return;
+  if(confirmed)setRows(previous=>show==="unread"?previous.filter(x=>x.id!==row.id):previous.map(x=>x.id===row.id?{...x,read:true}:x));
+  else setRows(previous=>previous.some(x=>x.id===row.id)?previous.map(x=>x.id===row.id?{...x,read:false}:x):[{...row,read:false},...previous].sort(newestFirst));
+  setToast(confirmed?{message:"Update marked as read",undo:row}:null);
+  await refreshCounts(serial);
+ },"Read status not confirmed. Retry.");
+ const markAll=(target?:BoardPreference)=>run(async serial=>{
+  if(!snapshot?.interactive||!props.markAll)return;
+  const scope:FeedFilter=target?(tab==="account"?"all":"subscribed"):tab==="updates"?"subscribed":tab==="account"?"all":filter;
+  const marked=await props.markAll(scope,target?.id??boardId,snapshot);if(!live(serial))return;
+  // Only rows within the snapshot are known to be read. A mounted reply draft stays.
+  const max=BigInt(snapshot.cutoffId??"0");
+  const covered=(row:FeedEntry)=>(!target||row.boardId===target.id)&&compareTime(row.createdAt,snapshot.cutoffAt??"")<=0&&BigInt(row.id)<=max;
+  setRows(previous=>show==="unread"?previous.filter(row=>!covered(row)):previous.map(row=>covered(row)?{...row,read:true}:row));
+  say(marked==="1"?"1 update marked as read":marked+" updates marked as read");await refreshCounts(serial);
+ },"Mark all as read was not confirmed. Retry.");
+ const subscribe=(board:BoardPreference)=>run(async()=>{
+  if(!props.subscribe)return;
+  const subscribed=await props.subscribe(board.id,!board.subscribed);if(!props.current())return;
+  setSnapshot(previous=>previous?{...previous,boards:previous.boards?.map(row=>row.id===board.id?{...row,subscribed}:row)}:previous);
+  if(!subscribed&&boardId===board.id)setBoardId(null);
+  say(subscribed?board.name+" is in your feed":board.name+" is hidden from your feed");setAttempt(n=>n+1);
+ },"The change was not confirmed. Retry.");
+ const follow=(row:FeedEntry,desired:boolean)=>run(async serial=>{
+  if(!props.subscribeItem)return;
+  const confirmed=await props.subscribeItem(row,desired);if(!live(serial))return;
+  setRows(previous=>previous.filter(entry=>tab!=="updates"||confirmed||entry.itemId!==row.itemId).map(entry=>entry.itemId===row.itemId?{...entry,itemSubscription:confirmed}:entry));
+  await refreshCounts(serial);say(confirmed?"You follow this item":"You no longer follow this item");
+ },"Item subscription not confirmed. Retry.");
+
  const interactive=snapshot?.interactive===true;
- return <>
-  <header className="bu-header"><button ref={close} type="button" className="bu-icon" aria-label="Close Update Feed" onClick={props.close}><X size={20}/></button><h2 id="board-update-feed-title">Update Feed</h2>{interactive&&snapshot.unreadCount!==undefined&&<span className="bu-feed-badge" aria-live="polite" aria-label={snapshot.unreadCount+" unread updates"}>{snapshot.unreadCount}</span>}<button className="bu-icon" type="button" aria-label="Refresh Update Feed" disabled={busy} onClick={()=>setAttempt(n=>n+1)}><RefreshCw size={18}/></button></header>
-  <nav className="bu-feed-tabs" aria-label="Update Feed filters">{choices.filter(([id])=>id!=="subscribed"||interactive).map(([id,label])=><button className="bu-secondary" type="button" key={id} aria-pressed={tab===id} disabled={busy} onClick={()=>setTab(id)}>{id==="scheduled"&&<Clock size={16}/>} {label}</button>)}</nav>
-  {interactive&&tab!=="scheduled"&&<div className="bu-feed-controls"><label>Board <select aria-label="Filter by Board" value={boardId??""} disabled={busy||loading} onChange={event=>setBoardId(event.target.value||null)}><option value="">All accessible Boards</option>{snapshot.boards?.map(board=><option value={board.id} key={board.id}>{board.name} ({board.unreadCount})</option>)}</select></label><button type="button" className="bu-secondary" aria-expanded={settings} disabled={busy} onClick={()=>{setSettings(v=>!v);setBoardMenu(null);}}><Settings2 size={16}/> Feed settings</button><button type="button" className="bu-secondary" disabled={busy||loading||!snapshot.filterUnreadCount||snapshot.filterUnreadCount==="0"} onClick={()=>void markAll()}><CheckCheck size={16}/> Mark all as read</button></div>}
-  {interactive&&settings&&tab!=="scheduled"&&<section className="bu-feed-settings" aria-label="Board subscriptions"><p>Follow Boards in your personal feed. Access stays unchanged.</p>{snapshot.boards?.map(board=><div className="bu-feed-board-row" key={board.id}><label><input type="checkbox" checked={board.subscribed} disabled={busy||loading} onChange={()=>void subscribe(board)}/><span>{board.name}</span></label><button type="button" className="bu-icon" aria-label={"Board actions for "+board.name} aria-expanded={boardMenu===board.id} disabled={busy||loading} onClick={()=>setBoardMenu(previous=>previous===board.id?null:board.id)}><MoreHorizontal size={18}/></button>{boardMenu===board.id&&<div className="bu-feed-board-actions"><button type="button" className="bu-secondary" disabled={busy||loading||!props.markAll||board.unreadCount==="0"||snapshot.unreadCount===undefined} onClick={()=>void markAll(board)}><CheckCheck size={16}/> Mark all as read<span className="bu-feed-sr-only"> for {board.name}</span></button></div>}</div>)}</section>}
-  <div className="bu-scroll">
-   {tab==="scheduled"?<BoardScheduleList callbacks={props.schedules} openUpdate={props.open} refreshKey={attempt}/>:loading?<div className="bu-state" role="status">Loading signed Update Feed…</div>:<>
-    {error&&<div role="status" className="bu-state">{error}<button type="button" className="bu-secondary" onClick={()=>setAttempt(n=>n+1)}>Retry</button></div>}
-    {notice&&<p role="status" className="bu-feedback">{notice}</p>}
-    {undo&&<div className="bu-feed-undo" role="status">Update marked as read. <button type="button" className="bu-secondary" disabled={busy} aria-label="Undo last read" onClick={()=>void mark(undo,false)}><Undo2 size={16}/> Undo</button></div>}
-    {!rows.length&&!error?<div className="bu-state bu-empty"><MessageCircle size={32}/><h3>No {tab==="all"?"":tab+" "}updates</h3><p>Updates from Boards you can access appear here.</p></div>:<ol className="bu-feed">{rows.map(row=><FeedCard key={row.id} row={row} props={props} busy={busy} mark={(entry,read)=>void mark(entry,read)} summarize={summarize} follow={(entry,desired)=>void follow(entry,desired)}/>)}</ol>}
-    {hasMore&&<button className="bu-secondary" type="button" disabled={busy} onClick={()=>void more()}>{busy?"Loading…":"Load earlier updates"}</button>}
-   </>}
+ const inFeed=useMemo(()=>boards.filter(board=>tab==="account"||board.subscribed),[snapshot,tab]);
+ const listed=useMemo(()=>inFeed.filter(board=>allBoards||board.unreadCount!=="0"||board.id===boardId)
+  .sort((a,b)=>{const x=BigInt(a.unreadCount),y=BigInt(b.unreadCount);return x===y?a.name.localeCompare(b.name):x>y?-1:1;}),[inFeed,allBoards,boardId]);
+ const unread=boardId?inFeed.find(board=>board.id===boardId)?.unreadCount??"0":total(inFeed);
+ const canMarkAll=interactive&&(tab==="mentioned"||tab==="bookmarked"?snapshot?.filterUnreadCount!=="0":unread!=="0"||rows.some(row=>!row.read));
+ const chosen=boards.find(board=>board.id===boardId);
+ const choose=(id:string|null)=>{setBoardId(id);setBoardsOpen(false);};
+ const everything=tab==="account"?"All boards":"All boards in my feed";
+ return <AvatarContext.Provider value={{load:props.loadAvatar,paths}}>
+  <button ref={closeButton} type="button" className="bu-icon bu-feed-close" aria-label="Close Update Feed" title="Close" onClick={props.close}><X size={20} aria-hidden="true"/></button>
+  <div className="bu-feed-layout">
+   <aside className="bu-feed-side" aria-label="Boards in the feed">
+    <h2 id="board-update-feed-title">Update feed</h2>
+    <p className="bu-feed-about">What goes in my feed? <button type="button" aria-expanded={about} onClick={()=>setAbout(!about)}>{about?"See less":"See more"}</button></p>
+    {about&&<p className="bu-feed-explain">Updates from boards you are a member of, items you created or are assigned to, and items you follow. Use Feed settings to choose boards, or the menu on an update to follow or unfollow its item.</p>}
+    {interactive&&<><div className="bu-feed-side-head"><h3>Filter by Board</h3><button type="button" className="bu-feed-link" onClick={()=>setSettings(true)}><Settings size={16} aria-hidden="true"/>Feed settings</button></div>
+     <button type="button" className="bu-feed-current" aria-expanded={boardsOpen} onClick={()=>setBoardsOpen(!boardsOpen)}><span>{chosen?.name??everything}</span><ChevronDown size={16} aria-hidden="true"/></button>
+     <div className={"bu-feed-boards"+(boardsOpen?" is-open":"")} role="group" aria-label="Filter by Board">
+      <BoardRow name={everything} count={total(inFeed)} selected={!boardId} disabled={busy} choose={()=>choose(null)}/>
+      {listed.map(board=><BoardRow key={board.id} board={board} name={board.name} count={board.unreadCount} selected={boardId===board.id} disabled={busy} choose={()=>choose(board.id)}
+       actions={{markRead:()=>void markAll(board),hide:board.subscribed&&props.subscribe?()=>void subscribe(board):undefined}}/>)}
+      {(allBoards||listed.length<inFeed.length)&&<button type="button" className="bu-feed-all" onClick={()=>setAllBoards(!allBoards)}>{allBoards?"Show boards with unread updates":"Show all "+inFeed.length+" boards"}</button>}
+     </div></>}
+   </aside>
+   <div className="bu-feed-main">
+    <nav className="bu-feed-tabs" aria-label="Update feed views">{TABS.map(([key,label,icon])=><button type="button" key={key} aria-pressed={tab===key} disabled={busy} onClick={()=>setTab(key)}>{icon}{label}</button>)}</nav>
+    <div className="bu-scroll">
+     <div className="bu-feed-column">
+     {tab==="scheduled"?<BoardScheduleList callbacks={props.schedules} openUpdate={props.open} refreshKey={attempt}/>:<>
+      <div className="bu-feed-bar">
+       <div className="bu-feed-show" ref={showHolder}><button type="button" aria-haspopup="menu" aria-expanded={showMenu} disabled={busy} onClick={()=>setShowMenu(!showMenu)}><b>Show</b> {show==="unread"?"Unread updates":"Read and Unread updates"}<ChevronDown size={16} aria-hidden="true"/></button>
+        {showMenu&&<div className="bu-menu" role="menu" aria-label="Show" data-aps-dark-skip="">{([["both","Read and Unread updates"],["unread","Unread updates"]] as [Show,string][]).map(([key,label])=>
+         <button type="button" role="menuitemradio" key={key} aria-checked={show===key} onClick={()=>{setShowMenu(false);setShow(key);}}>{label}</button>)}</div>}</div>
+       <button type="button" className="bu-feed-link" disabled={busy||loading||!canMarkAll} onClick={()=>void markAll()}><Check size={16} aria-hidden="true"/>Mark all as read</button>
+      </div>
+      {error&&<div role="status" className="bu-state">{error} <button type="button" className="bu-secondary" onClick={()=>setAttempt(n=>n+1)}>Retry</button></div>}
+      {loading?<div className="bu-loading" role="status" aria-live="polite"><span className="bu-sr">Loading updates</span>{[0,1].map(n=><div className="bu-skeleton-card" key={n} aria-hidden="true"><i/><b/><b/><b/></div>)}</div>
+      :!rows.length&&!error&&!hasMore?<div className="bu-state bu-empty"><h3>{show==="both"?"No updates yet":EMPTY_TEXT[tab][0]}</h3><p>{EMPTY_TEXT[tab][1]}</p>{show==="unread"&&<button type="button" className="bu-secondary" onClick={()=>setShow("both")}>Show read updates</button>}</div>
+      :<ol className="bu-feed">{rows.map(row=><FeedCard key={row.id} row={row} props={props} busy={busy} mark={(entry,read)=>void mark(entry,read)} summarize={summarize} follow={(entry,desired)=>void follow(entry,desired)} say={say}/>)}</ol>}
+      {hasMore&&!loading&&<button className="bu-secondary bu-feed-earlier" type="button" disabled={busy} onClick={()=>void more()}>{busy?"Loading…":"Load earlier updates"}</button>}
+     </>}
+     </div>
+    </div>
+   </div>
   </div>
- </>;
+  {settings&&<FeedSettings boards={boards} busy={busy} change={board=>void subscribe(board)} close={()=>setSettings(false)}/>}
+  {toast&&<div className="bu-feed-toast" role="status" data-aps-dark-skip="">{toast.message}{toast.undo&&<button type="button" aria-label="Undo last read" disabled={busy} onClick={()=>{const row=toast.undo!;setToast(null);void mark(row,false);}}>Undo</button>}</div>}
+ </AvatarContext.Provider>;
 }

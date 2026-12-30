@@ -152,12 +152,12 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  }else{
   assert.equal(accent.border,'rgb(91, 124, 250)','Group without summaries retains its normal border');
  }
- assert.equal(await page.getByLabel('New item options').count(),owner?1:0);
+ assert.equal(await page.getByLabel('New board name options').count(),owner?1:0);
  if(owner){
-  const caret=page.getByLabel('New item options');
+  const caret=page.getByLabel('New board name options');
   await caret.click();
-  await page.getByRole('button',{name:'New group of items'}).waitFor({state:'visible'});
-  await page.getByRole('button',{name:'Import items'}).waitFor({state:'visible'});
+  await page.getByRole('button',{name:'New group of board names'}).waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Import board names'}).waitFor({state:'visible'});
   await caret.click();
   const itemRow=row.locator('xpath=ancestor::tr');
   const titleTrigger=itemRow.locator('[data-action="inline-cell-start"][data-column-key="record"]');
@@ -173,7 +173,7 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
   assert.deepEqual(rpcWrites,[]);
   console.log('BOARD_SIGNED_TITLE_GEOMETRY_PASS '+JSON.stringify({width:page.viewportSize().width,before,during}));
  }
- assert.equal(await page.locator('.group-heading small').filter({hasText:'1 item'}).count(),1);
+ assert.equal(await page.locator('.group-heading small').filter({hasText:'1 board name'}).count(),1);
  const search=page.locator('#search-board-items');
  const searchHost=page.locator('.mb71-search');
  const collapsedWidth=await searchHost.evaluate(el=>el.getBoundingClientRect().width);
@@ -183,7 +183,7 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  const optionsPanel=searchHost.locator('.mb71-search-panel');
  await optionsPanel.waitFor({state:'visible'});
  assert.equal(await optionsPanel.getByRole('checkbox',{name:'All columns'}).isChecked(),true);
- await optionsPanel.getByRole('textbox',{name:'Find a column'}).fill('Item');
+ await optionsPanel.getByRole('textbox',{name:'Find a column'}).fill('Board');
  await optionsPanel.getByRole('textbox',{name:'Find a column'}).press('Escape');
  await optionsPanel.waitFor({state:'hidden'});
  await search.fill('not present fixture');
