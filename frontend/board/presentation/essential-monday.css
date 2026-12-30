@@ -1286,35 +1286,46 @@ body > dialog.mb-rows-item-view .mb-rows-view-path { display: flex; align-items:
   .mb-rows-bar-host { animation: none; }
 }
 
-/* --------------------------------------------------- CP-BOARD-UPDATES-11 ---
- * The row's chat icon (empty, or filled with a count), checklist ring, rename
- * pencil and the highlighted row while its updates panel is open. */
+/* ---------------------------------------------------- CP-BOARD-ROWS-02 ---
+ * The row's chat icon (a bubble with a plus, or a blue bubble with a count), the
+ * checklist ring, the expand icon and the highlighted row while its updates panel
+ * is open. */
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom .board-item-open svg { width: 26px !important; height: 26px !important; }
 #app .board-table-custom .board-item-open .bu-row-filled { display: none; }
 #app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open.has-updates .bu-row-filled { display: block; color: #0073ea !important; }
 #app .board-table-custom .board-item-open.has-updates .bu-row-empty { display: none; }
-#app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open .bu-row-empty { color: #9699a6; }
+#app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open .bu-row-empty { color: #676879; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open .bu-row-empty { color: #c3c6d4; }
 #app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open:is(:hover, :focus-visible) .bu-row-empty { color: #0073ea; }
-#app .board-item-open.has-updates .bu-row-count { right: 7px; top: calc(50% + 1px); min-width: 15px; box-sizing: border-box; padding: 0 3px; border: 1px solid var(--mb-cell, #fff);
-  background: #0060b9; color: #fff; font-size: 10px; font-weight: 600; line-height: 13px; }
+#app .board-item-open.has-updates .bu-row-count { right: 12px; top: calc(50% + 1px); min-width: 15px; box-sizing: border-box; padding: 0 3px; border: 1px solid var(--mb-cell, #fff);
+  background: #0073ea; color: #fff; font-size: 10px; font-weight: 600; line-height: 13px; text-align: center; }
 html[data-aps-monday-theme="dark"] #app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open.has-updates .bu-row-filled { color: #4f9dff !important; }
-#app .board-table-custom :is(.bu-row-checklist, .bu-row-rename) { position: absolute; top: 50%; right: 62px; z-index: 2; display: grid; place-items: center; transform: translateY(-50%); }
-#app .board-table-custom .bu-row-checklist { width: 20px; height: 20px; color: #579bfc; }
-#app .board-table-custom .bu-row-checklist.is-complete { color: #00a35b; }
+html[data-aps-monday-theme="dark"] #app .board-item-open.has-updates .bu-row-count { background: #0060b9; }
+#app .board-table-custom :is(.bu-row-checklist, .bu-row-expand) { position: absolute; top: 50%; right: 64px; z-index: 2; display: grid; place-items: center; transform: translateY(-50%); }
+#app .board-table-custom .bu-row-checklist { width: 22px; height: 22px; color: #00c875; }
+#app .board-table-custom .bu-row-checklist .bu-ring-track { stroke: #c3c6d4; }
+#app .board-table-custom .bu-row-checklist .bu-ring-check { color: #676879; }
+html[data-aps-monday-theme="dark"] #app .board-table-custom .bu-row-checklist .bu-ring-track { stroke: #676879; }
+html[data-aps-monday-theme="dark"] #app .board-table-custom .bu-row-checklist .bu-ring-check { color: #c3c6d4; }
 #app .board-table-custom .bu-row-checklist[hidden] { display: none; }
-#app .board-table-custom .bu-row-rename { width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: var(--mb-cell-hover, #f5f6f8); color: var(--mb-muted, #676879); cursor: pointer; opacity: 0; }
-#app .board-table-custom td:has(> .bu-row-checklist:not([hidden])) > .bu-row-rename { right: 86px; }
-#app .board-table-custom tr:hover .bu-row-rename, #app .board-table-custom .bu-row-rename:focus-visible { opacity: 1; }
-#app .board-table-custom .bu-row-rename:hover { color: #0073ea; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .bu-row-checklist:not([hidden])) { padding-right: 88px !important; }
-#app .board-table-custom td:has(> form[data-column-key="record"]) > :is(.bu-row-checklist, .bu-row-rename) { display: none; }
+#app .board-table-custom .bu-row-expand { width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: var(--mb-cell-hover, #f5f6f8); color: var(--mb-muted, #676879); cursor: pointer; opacity: 0; }
+#app .board-table-custom td:has(> .bu-row-checklist:not([hidden])) > .bu-row-expand { right: 90px; }
+#app .board-table-custom tr:hover .bu-row-expand, #app .board-table-custom .bu-row-expand:focus-visible { opacity: 1; }
+#app .board-table-custom .bu-row-expand:hover { background: color-mix(in srgb, #676879 18%, var(--mb-cell-hover, #f5f6f8)); color: var(--mb-text, #323338); }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .bu-row-checklist:not([hidden])) { padding-right: 92px !important; }
+#app .board-table-custom td:has(> form[data-column-key="record"]) > :is(.bu-row-checklist, .bu-row-expand) { display: none; }
 #app .board-table-custom .board-inline-cell-trigger[data-board-name="open"] { cursor: pointer; }
-#app .board-table-custom tr:hover .board-inline-cell-trigger[data-board-name="open"]:hover .board-wrap-cell { color: #0073ea; }
+#app .board-table-custom .board-inline-cell-trigger[data-board-name="open"] .board-wrap-cell { margin: 0 -5px; padding: 1px 4px; border: 1px solid transparent; border-radius: 4px; cursor: text; }
+#app .board-table-custom .board-inline-cell-trigger[data-board-name="open"] .board-wrap-cell:hover { border-color: var(--mb-grid, #c3c6d4); }
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr.bu-row-open > td:not(:has(.board-status-label)) { background: color-mix(in srgb, #0073ea 13%, var(--mb-cell, #fff)) !important; }
 @media (hover: none) {
-  #app .board-table-custom .bu-row-rename { opacity: .75; }
-  #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .bu-row-rename) { padding-right: 92px !important; }
-  #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .bu-row-rename):has(> .bu-row-checklist:not([hidden])) { padding-right: 116px !important; }
+  #app .board-table-custom .bu-row-expand { opacity: .75; }
+  #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .bu-row-expand) { padding-right: 94px !important; }
+  #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .bu-row-expand):has(> .bu-row-checklist:not([hidden])) { padding-right: 120px !important; }
 }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-customize-toolbar .board-toolbar-primary-split > .board-toolbar-primary-main { padding: 0 14px !important; }
+/* The group's count stays beside its title instead of appearing on hover. */
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb123-group-heading.mb123-count-hover:not(:hover):not(:focus-within):not(:has(.board-group-actions[open])) > small { opacity: 1 !important; }
 .bu-move-anchor { position: fixed; pointer-events: none; visibility: hidden; }
 /* Board type in the board information popup and the create dialog. */
 #app .mb-info-type { position: relative; width: 100%; }

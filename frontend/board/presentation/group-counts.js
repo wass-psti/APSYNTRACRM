@@ -7,6 +7,14 @@ export function boardGroupArchiveSuffix(activeCount,archivedCount){
  return ' · '+activeCount.toLocaleString('en-US')+' active · '+archived+' archived';
 }
 
+/** Ordinary boards call their rows "Board name" until someone renames the first
+ * column. "Item" and "Record" are the defaults the server stored for them. */
+export const ORDINARY_ITEM_TITLE='Board name';
+export function ordinaryBoardItemTitle(label){
+ const text=String(label??'').trim();
+ return !text||/^(?:item|record)$/i.test(text)?ORDINARY_ITEM_TITLE:text;
+}
+
 /** Apply the board's existing item terminology without changing stored labels. */
 export function boardGroupItemTerm(label,count){
  const term=String(label??'').trim()||'Item';

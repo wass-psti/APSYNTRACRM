@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {loadBoardMentionDirectory,setBoardItemMember,mentionRecipients} from '../board/collaboration/board-update-mentions.js';
 import {loadBoardUpdateCountSnapshot} from '../board/collaboration/board-updates-history.js';
 import {boardItemLinkHash,parseBoardItemLink,parseBoardUpdateLink} from '../board/collaboration/board-update-link.js';
+import {ordinaryBoardItemTitle} from '../board/presentation/group-counts.js';
 import {rowUpdatesTip,teamBoardChecklistRing,teamBoardRowDetailIcon} from '../board/presentation/team-board-controls.js';
 import {renderBoardTitleInfo} from '../board/presentation/board-title-info.js';
 import {createStarterBoard} from '../board/foundation/minimal-default.js';
@@ -46,21 +47,28 @@ test('item member changes need an exact receipt',async()=>{
  assert.deepEqual(await setBoardItemMember(api,board,item,ann,true),[ann]);
  await assert.rejects(setBoardItemMember({rpc:async()=>({boardId:board,itemId:item,userId:ben,member:true,itemMembers:[]})},board,item,ann,true));
 });
-test('row badge: empty bubble, filled bubble with a count, and checklist ring',async()=>{
+test('row badge: empty bubble, blue bubble with a count, and checklist ring',async()=>{
  assert.match(teamBoardRowDetailIcon(),/bu-row-empty[\s\S]*bu-row-filled/);
  assert.equal(rowUpdatesTip('0'),'Write a new update');assert.equal(rowUpdatesTip('1'),'1 update');assert.equal(rowUpdatesTip('3'),'3 updates');
  assert.equal(teamBoardChecklistRing({done:0,total:0}),'');
- assert.match(teamBoardChecklistRing({done:1,total:2}),/stroke-dasharray="18\.85 37\.70"/);
+ assert.match(teamBoardChecklistRing({done:1,total:2}),/stroke-dasharray="25\.13 50\.27"/);
  assert.doesNotMatch(teamBoardChecklistRing({done:1,total:2}),/style=/);
  const snapshot=await loadBoardUpdateCountSnapshot({rpc:async()=>({boardId:board,counts:[{itemId:item,count:'2',latestCreatedAt:'2026-12-30T00:00:00Z',checklist:{done:1,total:3}}]})},board,[item]);
  assert.deepEqual(snapshot.checklists.get(item),{done:1,total:3});
  await assert.rejects(loadBoardUpdateCountSnapshot({rpc:async()=>({boardId:board,counts:[{itemId:item,count:'2',checklist:{done:4,total:3}}]})},board,[item]));
 });
-test('one click on a name opens updates; double-click, F2 and the pencil rename',()=>{
+test('selecting a name renames it; the rest of the cell and the expand icon open updates',()=>{
  assert.match(app,/data-board-name="open"/);
- assert.match(app,/if\(same&&clicks>1\)\{void startBoardInlineEdit\(itemId,'record'\)/);
+ assert.match(app,/if\(boardNamePressedText\)await startBoardInlineEdit\(itemId,'record'\);\s*else await openBoardItemDetails\(itemId\)/);
  assert.match(app,/event\.key!=='F2'/);
- assert.match(app,/data-action="board-item-rename"/);
+ assert.match(app,/class="bu-row-expand" data-action="board-item-detail"/);
+ assert.doesNotMatch(app,/bu-row-rename|board-empty-plus/);
+});
+test('ordinary boards call a row "Board name" until the first column is renamed',()=>{
+ for(const stored of ['Item','Record','',null])assert.equal(ordinaryBoardItemTitle(stored),'Board name');
+ for(const chosen of ['Items','Project','Board name'])assert.equal(ordinaryBoardItemTitle(chosen),chosen);
+ const done=teamBoardChecklistRing({done:2,total:2});
+ assert.match(done,/fill="currentColor"/);assert.doesNotMatch(done,/bu-ring-check/);
 });
 test('item links round-trip and never collide with update links',()=>{
  const hash=boardItemLinkHash(board,item);

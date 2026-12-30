@@ -152,9 +152,9 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  }else{
   assert.equal(accent.border,'rgb(91, 124, 250)','Group without summaries retains its normal border');
  }
- assert.equal(await page.getByLabel('New item options').count(),owner?1:0);
+ assert.equal(await page.getByLabel('New board name options').count(),owner?1:0);
  if(owner){
-  const caret=page.getByLabel('New item options');
+  const caret=page.getByLabel('New board name options');
   await caret.click();
   await page.getByRole('button',{name:'New group of items'}).waitFor({state:'visible'});
   await page.getByRole('button',{name:'Import items'}).waitFor({state:'visible'});

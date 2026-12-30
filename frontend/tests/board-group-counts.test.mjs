@@ -42,6 +42,6 @@ test('ordinary group labels use verified terminology and signed totals',()=>{
 test('ordinary count rendering uses verified board labels and leaves managed views alone',()=>{
  const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(source,/showOrdinaryCounts=.*state\.tab==='items'&&!isStandaloneApplicationBoard\(board\)&&\s*!isProtectedBoard\(board\)&&!moduleByBoardName\(board\.name\)/);
- assert.match(source,/label:state\.boardUi\?\.status==='VERIFIED_READ'\?state\.boardUi\.primaryLabel:'Item'/);
+ assert.match(source,/label:rowsItemLabel\(\)/);
  assert.match(source,/'<small>'\+e\(groupCountLabel\)\+'<\/small>'/);
 });

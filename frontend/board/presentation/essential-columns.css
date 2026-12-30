@@ -893,26 +893,11 @@
 .mb141-view-save .mb141-primary:hover { background: #0060b9; }
 
 /* ====================================================================
-   Revision 142: empty-cell type glyphs, the plain delete confirmation,
+   Revision 142: the plain delete confirmation,
    and motion. Every animation is short, runs on compositor-friendly
    properties only, and is switched off under prefers-reduced-motion.
    ==================================================================== */
 
-/* Empty cells: a plus and the column type's glyph, revealed on hover. */
-.aps-board-shell .board-empty-typed {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--mb-muted, #9699a6);
-  opacity: 0;
-  transition: opacity .12s ease-out;
-}
-.aps-board-shell tr:hover .board-empty-typed,
-.aps-board-shell td:focus-within .board-empty-typed,
-.aps-board-shell .board-inline-cell-trigger:hover .board-empty-typed,
-.aps-board-shell .board-inline-cell-trigger:focus-visible .board-empty-typed { opacity: 1; }
-.aps-board-shell .board-empty-plus { font-size: 14px; line-height: 1; }
-.aps-board-shell .board-empty-glyph { display: block; }
 
 /* The plain confirmation body, matching monday's single explanatory line. */
 .mb142-confirm-text {
@@ -986,7 +971,6 @@
   .aps-board-shell .mb109-column-menu,
   .aps-board-shell .mb109-submenu,
   .mb141-status { animation: none; }
-  .aps-board-shell .board-empty-typed,
   .aps-board-shell .board-inline-cell-trigger,
   .aps-board-shell .board-configured-status,
   .aps-board-shell .mb141-cal-grid button,
