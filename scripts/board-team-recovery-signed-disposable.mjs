@@ -1121,6 +1121,9 @@ try{
 
 // M5: extend the isolated Postgres fixture with the existing durable access
 // inputs; never point the worker or these controlled due times at production.
+// The Update feed opens on unread updates; these checks need read ones and every accessible board too.
+const feedShowAll=async feed=>{await feed.locator('.bu-feed-tabs').getByRole('button',{name:'All account'}).click();await feed.locator('.bu-feed-show>button').click();await feed.getByRole('menuitemradio',{name:'Read and Unread updates'}).click();};
+const feedCardAction=async(card,name)=>{await card.getByRole('button',{name:'Update options'}).click();await card.getByRole('menuitem',{name,exact:true}).click();};
 const {loadBoardSchedules,changeBoardSchedule,loadBoardUpdateFeed,markBoardFeedRead,manilaScheduleInput}=await import('../frontend/board/collaboration/board-update-scheduling.js');
 const {readdir}=await import('node:fs/promises');
 const m5Ledger=(await readdir('supabase/migrations')).find(name=>name.endsWith('_cp_board_updates_05.sql'));
@@ -1212,11 +1215,11 @@ try{
    await drawer.getByRole('button',{name:'Close item updates'}).click();
    if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
    else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications .aps-notify-more summary').click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
-   const feedPanel=page.locator('.bu-feed-overlay');await feedPanel.getByRole('heading',{name:'Update Feed'}).waitFor();
+   const feedPanel=page.locator('.bu-feed-overlay');await feedPanel.getByRole('heading',{name:'Update feed',exact:true}).waitFor();await feedShowAll(feedPanel);
    const card=feedPanel.locator('.bu-workspace-feed-card').filter({hasText:'Edited schedule proof'});await card.waitFor();
    await card.getByRole('button',{name:'Mark read',exact:true}).click();await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    await card.getByRole('button',{name:'Mark unread',exact:true}).click();await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
-   await card.getByRole('button',{name:'Open update',exact:true}).click();
+   await feedCardAction(card,'Open update');
    await page.locator('.bu-mention-focus').getByText('Edited schedule proof',{exact:true}).waitFor();
    assert.ok((await page.locator('.board-updates-drawer').evaluate(n=>n.scrollWidth<=n.clientWidth+1)));
    console.log('BOARD_SCHEDULE_SIGNED_BROWSER_PASS '+JSON.stringify({width,theme,scheduled:true,edited:true,cancelled:true,feed:true,deepLink:true,privateRead:true}));
@@ -1569,30 +1572,29 @@ try{
    const thread=await loadRichReplyThread(owner,boardId,itemId,root.id),saved=thread.replies.find(r=>r.body==='Signed feed reply '+width+' '+theme);
    assert.equal(saved.attachments.length,1);
    assert.equal(digest(await request('/storage/v1/object/authenticated/work-board-files/'+saved.attachments[0].storagePath,{token:signs.viewer.token,raw:true})),digest(replyBytes));
+   await feedShowAll(feed);await card.waitFor();
    await card.getByRole('button',{name:'Mark read',exact:true}).click();
    await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    await feed.getByRole('button',{name:'Undo last read'}).click();
    await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
    assert.equal(calls.filter(name=>name==='wm_board_update_feed_mark_v1').length,2);
-   await feed.getByLabel('Filter by Board').selectOption(boardId);
+   const boardName=await card.locator('.bu-feed-path button').first().innerText();
+   const boardList=async()=>{if(width<=800&&!await feed.locator('.bu-feed-boards').isVisible())await feed.locator('.bu-feed-current').click();};
+   await boardList();await feed.locator('.bu-feed-row-name').filter({has:page.getByText(boardName,{exact:true})}).click();
    await card.waitFor();
-   await feed.getByRole('button',{name:'Feed settings'}).click();
-   const caption=await card.locator('.bu-feed-location').innerText();
-   const boardName=caption.split(' / ')[0];
-   const boardPref=feed.getByRole('checkbox',{name:boardName,exact:true});
-   const subscribed=await boardPref.isChecked();
+   await boardList();await feed.locator('.bu-feed-row').filter({has:page.getByText(boardName,{exact:true})}).hover();
    await feed.getByRole('button',{name:'Board actions for '+boardName,exact:true}).click();
-   await feed.getByRole('button',{name:'Mark all as read for '+boardName,exact:true}).click();
+   await feed.getByRole('menuitem',{name:'Mark all as read'}).click();
    await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    assert.equal(calls.filter(name=>name==='wm_board_feed_mark_all_v1').length,1);
-   assert.equal(await boardPref.isChecked(),subscribed);
+   if(width<=800)await feed.locator('.bu-feed-current').click();
    assert.equal(calls.filter(name=>name==='wm_board_feed_subscription_v1').length,0);
    await card.getByRole('button',{name:'Mark unread',exact:true}).click();
    await card.getByRole('button',{name:'Mark read',exact:true}).waitFor();
    await feed.getByRole('button',{name:'Mark all as read',exact:true}).click();
    await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    assert.equal(calls.filter(name=>name==='wm_board_feed_mark_all_v1').length,2);
-   await card.getByRole('button',{name:'Open update',exact:true}).click();
+   await feedCardAction(card,'Open update');
    await page.locator('.bu-mention-focus').getByText(label,{exact:true}).waitFor();
    assert.ok(await page.locator('.board-updates-drawer').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    console.log('BOARD_INTERACTIVE_FEED_SIGNED_PASS '+JSON.stringify({width,theme,onePageRead:true,oneReply:true,oneReaction:true,batchRead:true,deepLink:true,fileBytes:true}));
@@ -1605,7 +1607,7 @@ try{
    if(width===1440)await page.locator('.aps-monday-top-tools [data-aps-board-update-feed]').click();
    else {await page.locator('[data-aps-monday-notifications]:visible').first().click();await page.locator('.aps-monday-notifications .aps-notify-more summary').click();await page.locator('.aps-monday-notifications [data-aps-board-update-feed]').click();}
    const feed=page.locator('.bu-feed-overlay'),card=feed.locator('.bu-workspace-feed-card').filter({hasText:'Interactive Feed 390 dark'});
-   await card.waitFor();assert.equal(await card.getByRole('button',{name:'Like update',exact:true}).count(),0);assert.equal(await card.getByRole('button',{name:'Choose reaction'}).count(),0);
+   await feedShowAll(feed);await card.waitFor();assert.equal(await card.getByRole('button',{name:'Like update',exact:true}).count(),0);assert.equal(await card.getByRole('button',{name:'Choose reaction'}).count(),0);
    await openReplies(card);
    await card.getByText('Signed feed reply 390 dark',{exact:true}).waitFor();
    assert.equal(await card.locator('.bu-reply-collapsed').count(),0);
@@ -1735,8 +1737,8 @@ try{
    await drawer.getByRole('button',{name:'Close item updates'}).click();
    await page.locator(trigger).click();
    const feed=page.locator('.bu-feed-overlay'),card=feed.locator('[data-feed-update="'+created.id+'"]');
-   await card.getByRole('button',{name:'Follow item',exact:true}).click();
-   await card.getByRole('button',{name:'Unfollow item',exact:true}).waitFor();
+   await card.waitFor({state:'detached'});await feedShowAll(feed);await card.waitFor();
+   await feedCardAction(card,'Follow item');await feed.getByText('You follow this item',{exact:true}).waitFor();
    await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
    assert.equal(calls.filter(x=>x==='wm_board_item_feed_subscription_v1').length,2);
    await card.getByRole('button',{name:'Mark read',exact:true}).click();
