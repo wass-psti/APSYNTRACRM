@@ -912,7 +912,7 @@ try{
    const drawer=page.locator('.board-updates-drawer');
    await drawer.locator('.bu-mention-focus').getByLabel('Mentioned people').getByText('@Fixture Viewer').waitFor({timeout:15000});
    const exact=await loadBoardMentionTarget(viewer,boardId,itemId,newest.updateId,newest.id);
-   await drawer.locator('.bu-mention-focus .bu-body').getByText(exact.body,{exact:true}).waitFor();
+   await drawer.locator('.bu-mention-focus :is(.bu-body,.bu-rich-content)').getByText(exact.body,{exact:true}).waitFor();
    console.log('BOARD_MENTION_NOTIFICATION_TARGET_PASS '+JSON.stringify({width,exactUpdate:true}));
   }finally{await recipientSession.context.close();}
  }
