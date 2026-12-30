@@ -29,8 +29,8 @@ export function ProfileNotificationPreferences({
   const [conflict, setConflict] = useState(false);
   const [message, setMessage] = useState("Loading notification preferences…");
   const version = useRef(0);
-  async function load(more = false) {
-    if (busy || saving) return;
+  async function load(more = false, resetScope = false) {
+    if (!resetScope && (busy || saving)) return;
     const request = ++version.current;
     setBusy(true);
     setMessage("Loading notification preferences…");
@@ -62,7 +62,7 @@ export function ProfileNotificationPreferences({
       );
       setConflict(false);
       setMessage(
-        pending
+        pending && !resetScope
           ? "Latest preferences loaded. Review your retained change before retrying."
           : "",
       );
@@ -79,7 +79,8 @@ export function ProfileNotificationPreferences({
     setSnapshot(null);
     setPending(null);
     setConflict(false);
-    void load();
+    setSaving(false);
+    void load(false, true);
     return () => {
       version.current++;
     };
@@ -313,6 +314,9 @@ export function ProfileNotificationPreferences({
                   </button>
                 )}
               </>
+            )}
+            {conflict && !pending && (
+              <button type="button" className="profile-notification-button" disabled={busy || saving} onClick={() => void load()}>Reload latest preferences</button>
             )}
             {pending && (
               <div className="profile-notification-actions">
