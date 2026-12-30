@@ -24183,6 +24183,19 @@ html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .oi-drawer.oi-det
  #app#app .oi-detail-redesign .oi-progress li small {font-size:10px;}
 }
 
+/* PO-specific discussion stays inside the existing order workspace. */
+.oi-discussion-thread {display:grid;gap:14px;min-width:0;}
+.oi-discussion-thread form {display:grid;gap:8px;min-width:0;}
+.oi-discussion-thread label {font-weight:600;}
+.oi-discussion-thread textarea {width:100%;min-width:0;resize:vertical;box-sizing:border-box;padding:10px;border:1px solid var(--oi-border);border-radius:8px;background:var(--oi-surface,transparent);color:inherit;font:inherit;}
+.oi-discussion-toolbar {display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;}
+.oi-discussion-toolbar p,.oi-discussion-toolbar small,.oi-discussion-history time {color:var(--oi-muted);font-size:12px;}
+.oi-discussion-history {list-style:none;padding:0;margin:0;display:grid;gap:8px;}
+.oi-discussion-history li {padding:12px;border:1px solid var(--oi-border);border-radius:8px;min-width:0;}
+.oi-discussion-history li>div {display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;}
+.oi-discussion-history li p {margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;}
+.oi-discussion-empty {display:flex;align-items:center;gap:8px;padding:12px;color:var(--oi-muted);}
+
 /* frontend/tradelink-reference-ui.css */
 /* CP-TL-03D — Reference-led TradeLink surface, scoped to its portal only.
    Visual authority: user's 2026-11-06 source screenshots (six document modules).
