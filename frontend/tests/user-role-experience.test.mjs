@@ -24,7 +24,7 @@ test('native application role and access editors remain independently available'
  assert.match(app,/case 'native-local-roles':/);
  assert.match(app,/currentNativeRoleTabModule\(\)!==moduleId/);
  assert.match(app,/currentNativeLocalRoleModule\(\)!==moduleId/);
- assert.match(app,/renderNativeLocalRoleEditor\(snapshot,moduleId,actorId\)/);
+ assert.match(app,/renderNativeLocalRoleEditor\(snapshot,moduleId,actorId,\{central\}\)/);
  assert.match(app,/renderLocalApplicationAccess\(snapshot,moduleId,actorId\)/);
  assert.match(roleEditor,/Change roles for this application only/);
  assert.match(roleEditor,/planNativeLocalRoleChange/);

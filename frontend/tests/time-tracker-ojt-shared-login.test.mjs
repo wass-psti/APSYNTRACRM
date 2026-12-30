@@ -301,8 +301,10 @@ test('app wires dropdown selection, signed attendance and admin roster actions',
  assert.match(ui,/renderTimeTrackerEmployees\(\{/);
  assert.match(ui,/ojtAdmin:result\.ojtAdmin/);
  assert.match(ui,/ojtAttendance:result\.ojtAdminAttendance/);
- assert.match(employeesUi,/panel\('ojt',renderTimeTrackerOjtAdmin\(\{/);
- assert.match(employeesUi,/manager\?panel\('departments'/);
+ // CP-TT-TEAMS-SOURCE-04: OJT interns and departments are configured in Manage workspace -> Teams.
+ assert.doesNotMatch(employeesUi,/panel\('ojt',renderTimeTrackerOjtAdmin\(\{/);
+ assert.doesNotMatch(employeesUi,/manager\?panel\('departments'/);
+ assert.match(employeesUi,/href="#\/workspace\/teams"/);
  assert.match(native,/attendanceWritesAccepted:designatedSharedOjt\?false/);
  assert.match(native,/timetracker_ojt_roster/);
  assert.match(native,/timetracker_ojt_admin_snapshot/);

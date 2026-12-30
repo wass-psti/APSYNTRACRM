@@ -243,7 +243,7 @@ export function renderOjtManager({status = 'idle', groups = [], rules = new Map(
 
 /** Teams: every employee grouped by department, with job titles and workspace roles. */
 export function renderTeamsPanel({people = [], departments = [], canManage = false, query = '', saving = null, status = '', renderAvatar,
-  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null}) {
+  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null, appRoles = false}) {
   const words = String(query || '').trim().toLowerCase();
   const match = (p) => !words || p.name.toLowerCase().includes(words) || (p.jobTitle || '').toLowerCase().includes(words) ||
     (p.department || '').toLowerCase().includes(words);
@@ -259,6 +259,9 @@ export function renderTeamsPanel({people = [], departments = [], canManage = fal
       (canManage ? ' Change a department or job title and select Save.' : '') + (canManageRoles ? ' Workspace roles save as soon as you choose them.' : '') + '</p>' +
     (canManage && catalog.length ? renderDepartmentManager({catalog, ...departmentState}) : '') +
     (ojt && ojt.status !== 'idle' && ojt.status !== 'denied' ? renderOjtManager({...ojt, people}) : '') +
+    // CP-WS-APP-ROLES-05: System Admins set every app role here. The signed
+    // editor keeps its own host across repaints and is placed in this slot.
+    (appRoles ? '<div class="aps-ws-app-roles-slot" data-aps-ws-app-roles-slot></div>' : '') +
     (groups.length ? groups.map((g) =>
       '<section class="aps-ws-team' + (g.none ? ' is-unassigned' : '') + '" aria-label="' + esc(g.name) + '">' +
         '<h3 class="aps-ws-team-head">' + icon(g.none ? 'users' : 'building-2', 18) + '<span>' + esc(g.name) + '</span><small>' + g.members.length + '</small></h3>' +
@@ -379,7 +382,7 @@ function assetTable(rows, {renderAvatar, peopleById, creators, iconFor, emptyTex
 export function renderManageWorkspace({workspaceName = '', people = null, error = '', creators = new Map(), assets = [],
   tab = 'content', query = '', type = 'all', searchOpen = false, renderAvatar, iconFor,
   departments = [], canManageTeams = false, teamsQuery = '', teamsSaving = null, teamsStatus = '',
-  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null}) {
+  catalog = [], canManageRoles = false, actorId = '', actorRole = 'member', departmentState = {}, ojt = null, appRoles = false}) {
   const list = Array.isArray(people) ? people : [];
   const peopleById = new Map(list.map((p) => [p.id, p]));
   const initial = (workspaceName.trim()[0] || 'W').toUpperCase();
@@ -399,7 +402,7 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
     panel = error ? '<p class="aps-ws-empty is-error" role="alert">' + esc(error) + '</p>' :
       people === null ? '<p class="aps-ws-empty" role="status">Loading teams…</p>' :
         renderTeamsPanel({people: list, departments, canManage: canManageTeams, query: teamsQuery,
-          saving: teamsSaving, status: teamsStatus, renderAvatar, catalog, canManageRoles, actorId, actorRole, departmentState, ojt});
+          saving: teamsSaving, status: teamsStatus, renderAvatar, catalog, canManageRoles, actorId, actorRole, departmentState, ojt, appRoles});
   } else if (tab === 'recents') {
     const recent = assets.filter((row) => row.kind === 'board' && row.item?.board?.updated_at)
       .sort((a, b) => Date.parse(b.item.board.updated_at) - Date.parse(a.item.board.updated_at)).slice(0, 20);

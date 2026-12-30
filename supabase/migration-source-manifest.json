@@ -4368,6 +4368,13 @@
       "file": "20261230110000_cp_ws_teams_directory_02.sql",
       "bytes": 30111,
       "sha256": "f5f1e29565c62ea2949f9417be9205078a66b64330b79e109ac721334c1635e9"
+    },
+    {
+      "version": "20261230120000",
+      "name": "cp_tt_teams_source_04",
+      "file": "20261230120000_cp_tt_teams_source_04.sql",
+      "bytes": 6096,
+      "sha256": "a061711d5d6f1ccc46713cdb455720a969c808d40972f5b016f34f5afd7a3845"
     }
   ],
   "applied_only": [

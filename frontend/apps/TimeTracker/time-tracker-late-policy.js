@@ -2,7 +2,8 @@
  * standard → late after 8:00 AM; arrivals by 6/7/8 AM are paid from 6/7/8 AM (shift ends 4/5/6 PM,
  *   OT starts then); late arrivals are paid from clock-in and the shift still ends at 6 PM.
  * extended → shown as late after 10:00 AM, but nothing is deducted (9 paid hours from clock-in).
- * flexible → never late. Sales and Marketing defaults to extended.
+ * flexible → never late. Every employee has an explicit rule (set in TimeTracker → Employees);
+ *   departments no longer imply a rule (CP-TT-TEAMS-SOURCE-04).
  * Arrival follows the employee's own rule alone. Approved overtime never turns a late
  * arrival into an on-time one.
  * Next-day grace: 9 hours or more of approved PAID OT on the previous day moves the end of
@@ -15,7 +16,8 @@ import {manilaClockMinutes,timeTrackerManilaDay,creditedAttendanceMs} from './ti
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isoDate=/^\d{4}-\d{2}-\d{2}$/;
 export const TT_LATE_RULES=Object.freeze({
- standard:Object.freeze({label:'Standard',detail:'Late after 8:00 AM',cutoffMinutes:480}),
+ // Shown as "Regular" (CP-TT-TEAMS-SOURCE-04); stored as 'standard'.
+ standard:Object.freeze({label:'Regular',detail:'Late after 8:00 AM',cutoffMinutes:480}),
  extended:Object.freeze({label:'Extended',detail:'Late after 10:00 AM (no deduction)',cutoffMinutes:600}),
  flexible:Object.freeze({label:'Flexible',detail:'Never late',cutoffMinutes:null})
 });
