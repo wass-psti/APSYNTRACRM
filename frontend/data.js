@@ -150,6 +150,9 @@ const BOARD_READ_RPC=new Set([
  'intracom_list_v1','tl03_quotation_pending_approvals',
  // Signed workspace discovery is a read-only lifecycle contract.
  'wm_ws01_list','wm_ws_mgmt_directory','wm_ws_mgmt_trash',
+ // Signed STABLE workspace people projection (CP-WS-TEAMS-DIRECTORY-02).
+ // Directory refreshes may overlap the authoritative post-entry context read.
+ 'apsyntra_workspace_people_v1',
  // CP-INV-CRM-01B.4: reviewed STABLE presentation RPCs must not invalidate context.
  'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
  // Shared sidebar arrangement is read-only; never evict concurrent signed Board lists.
