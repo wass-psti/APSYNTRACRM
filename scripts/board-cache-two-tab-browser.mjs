@@ -19,6 +19,22 @@ const WS='00000000-0000-4000-8000-000000000001';
 const FOREIGN_WS='00000000-0000-4000-8000-000000000002';
 const counts={boardReads:0,viewReads:0,writes:0};
 let revision='2026-11-09T09:00:00Z',name='Original group',viewRevoked=false;
+// Isolated ordinary-board geometry, using the real table and delivered styles.
+function boardColumnParityFixture(){
+ const key='col:geometry-fixture',columns=[{key:'record',title:'Item'},{key,title:'Text'}];
+ const headerSort={sortable:columnKey=>columnKey===key};
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8">'+
+  '<meta name="viewport" content="width=device-width,initial-scale=1">'+
+  '<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css">'+
+  '<link rel="stylesheet" href="/frontend/board/presentation/monday-board.css">'+
+  '<link rel="stylesheet" href="/frontend/board/presentation/essential-columns.css">'+
+  '<link rel="stylesheet" href="/frontend/board/presentation/essential-monday.css"></head>'+
+  '<body><div id="app"><main class="aps-board-shell"><div class="main-content">'+
+  '<div class="tabs board-draggable-tabs"><a class="tab active">Board items</a></div>'+
+  '<div class="group-heading"><h3>Geometry fixture</h3></div>'+
+  boardTable({columns,rows:[{cells:{record:'Synthetic item'}}],teamDesign:true,virtualize:false,headerSort})+
+  '</div></main></div></body></html>';
+}
 function boardDesignFixture(){
  const columns=[{key:'record',title:'Item'},...Array.from({length:6},
   (_,i)=>({key:'col:'+i,title:'Remarks '+(i+1)}))];
@@ -83,6 +99,9 @@ function groupSummaryFixture(){
 }
 const server=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+ if(pathname==='/fixture/board-column-parity'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(boardColumnParityFixture());return;
+ }
  if(pathname==='/fixture/board-design'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(boardDesignFixture());return;
  }
@@ -122,7 +141,7 @@ const server=createServer(async(req,res)=>{
  }
  const allowStatic=new Set([
   '/frontend/tests/fixtures/board-cache-two-tab.html',
-  '/frontend/data.js','/frontend/session.js','/frontend/config.js',
+  '/frontend/data.js','/frontend/board/status-view-projection.js','/frontend/session.js','/frontend/config.js',
   '/frontend/auth/failure-classification.js',
   '/frontend/auth/password-policy.js',
   '/frontend/vendor/supabase-auth.js',
@@ -138,7 +157,8 @@ const server=createServer(async(req,res)=>{
   '/frontend/search-experience.js','/frontend/action-menu-experience.js','/frontend/select-experience.js',
   '/frontend/board/presentation/group-menu.js','/frontend/board/presentation/group-counts.js','/frontend/board-icons.js',
   '/frontend/foreground-overlay.js','/frontend/dropdown-manager.js','/frontend/lucide-icons.js',
-  '/frontend/styles.css','/frontend/apsyntra-styles.bundle.css'
+  '/frontend/styles.css','/frontend/apsyntra-styles.bundle.css',
+  '/frontend/board/presentation/monday-board.css','/frontend/board/presentation/essential-columns.css','/frontend/board/presentation/essential-monday.css'
  ]);
  const file=resolve(root,'.'+pathname);
  if(!allowStatic.has(pathname)||!existsSync(file)){
@@ -491,6 +511,32 @@ async function run(){
    }
   }
   console.log('BOARD_GROUP_SUMMARY_PASS: scoped visual parity, long title and labels, sticky scroll, menu and unchanged totals in both themes at 1440/950/390/320');
+  const parity=await openTab('http://127.0.0.1:'+port+'/fixture/board-column-parity',"document.readyState==='complete'&&!!document.querySelector('.aps-board-column-title')");
+  await parity.call('Emulation.setDeviceMetricsOverride',{width:1100,height:850,deviceScaleFactor:1,mobile:false});
+  for(const theme of ['light','dark']){
+   const geometry=await parity.evaluate(`(async()=>{
+    document.documentElement.dataset.apsMondayTheme=${JSON.stringify(theme)};
+    const header=document.querySelector('th[data-column-key="col:geometry-fixture"]');
+    header.querySelector('.board-column-more').focus();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const rect=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
+    return {header:rect(header),title:rect(header.querySelector('.aps-board-column-title')),
+     sort:rect(header.querySelector('.mb148-sort-button')),menu:rect(header.querySelector('.board-column-more')),
+     resize:rect(header.querySelector('.board-column-resize')),
+     sortVisible:getComputedStyle(header.querySelector('.mb148-sort')).opacity==='1',
+     emptyMarker:getComputedStyle(document.querySelector('tbody .board-empty-cell'),'::before').content};
+   })()`);
+   const {header,title,sort,menu,resize,sortVisible,emptyMarker}=geometry;
+   const center=r=>r.x+r.width/2;
+   assert.ok(Math.abs(center(title)-center(header))<=3,JSON.stringify(geometry));
+   assert.ok(Math.abs(center(sort)-center(header))<=3,JSON.stringify(geometry));
+   assert.ok(sort.y+sort.height<=title.y+2,JSON.stringify(geometry));
+   assert.ok(title.x+title.width<=menu.x+1,JSON.stringify(geometry));
+   assert.ok(menu.x+menu.width<=resize.x+2,JSON.stringify(geometry));
+   assert.ok(sortVisible&&Math.abs(menu.width-24)<=1,JSON.stringify(geometry));
+   assert.equal(emptyMarker,'none');
+  }
+  console.log('BOARD_COLUMN_PARITY_PASS: centered title and sort, independently aligned menu and resize, no empty-cell decoration in light and dark themes');
   const virtualUrl='http://127.0.0.1:'+port+'/frontend/tests/fixtures/board-virtual-browser.html';
   const v=await openTab(virtualUrl,'window.virtualAcceptance');
   const first=await v.evaluate('virtualAcceptance.stats()');

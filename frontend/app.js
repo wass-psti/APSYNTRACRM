@@ -21,7 +21,7 @@ import {openNumberSettings,closeNumberSettings} from './board/presentation/numbe
 import {openColumnValidation,openTimelineSettings,openSavedViews,closeColumnAdvanced} from './board/presentation/column-advanced.js';
 import {peopleMembers,personInitials,personColor,dropdownChips,dropdownList} from './board/columns/essential-formats.js';
 import {openStatusPicker,newStatusConfig} from './board/presentation/status-picker.js';
-import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,reanchorOpenPicker} from './board/presentation/essential-popup.js';
+import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,placeUnderCell as placeStatusPolicyPicker,reanchorOpenPicker} from './board/presentation/essential-popup.js';
 import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
 import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeline-picker.js';
 import {openStatusSummaryPopup} from './board/presentation/column-summary.js';
@@ -268,7 +268,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-crm-perf-02b';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-cp-crm-perf-02b';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -4688,8 +4688,8 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
 let disposeTeamPins=null;
 function mountTeamPins(){disposeTeamPins?.();disposeTeamPins=observePinOffsets(root);}
 function render(){
- closeStatusEditorPicker();
  refreshNotificationScope();
+ closeStatusEditorPicker();
  scheduleDeferredPlatformRefresh();
  if(modal?.dataset.mb101Profile&&!modal.mb101Authorized?.())hideModal();
  // Essential column surfaces are anchored popovers, so a re-render that
@@ -20834,9 +20834,7 @@ async function openStatusEditorPicker(key,snapshot,detail,column,policy,trigger,
  try{node.setAttribute('popover','manual');node.showPopover();}catch{node.removeAttribute('popover');}
  const position=()=>{
   if(!anchor.isConnected){closeStatusEditorPicker();return;}
-  const r=anchor.getBoundingClientRect(),w=node.offsetWidth,h=node.offsetHeight;
-  node.style.left=Math.max(8,Math.min(r.left+r.width/2-w/2,innerWidth-w-8))+'px';
-  node.style.top=Math.max(8,Math.min(r.bottom+8,innerHeight-h-8))+'px';
+  placeStatusPolicyPicker(node,anchor);
  };
  position();
  const boxes=[...node.querySelectorAll('[data-status-editor]:not(:disabled)')],search=node.querySelector('[data-status-editor-search]'),save=node.querySelector('[data-status-picker-save]');
@@ -20883,8 +20881,7 @@ function showStatusViewInfo(anchor){
  node.innerHTML='<header><h3>Hidden Column</h3><button type="button" aria-label="Close">×</button></header><p>This column is hidden for some users.</p>'+(state.boardManage?'<footer><button type="button" data-status-view-manage>Manage viewers</button></footer>':'');
  document.body.append(node);statusEditorPicker={node,abort,anchor,current:()=>anchor.isConnected};
  try{node.setAttribute('popover','manual');node.showPopover();}catch{node.removeAttribute('popover');}
- const r=anchor.getBoundingClientRect();node.style.left=Math.max(8,Math.min(r.left+r.width/2-node.offsetWidth/2,innerWidth-node.offsetWidth-8))+'px';
- node.style.top=Math.max(8,Math.min(r.bottom+8,innerHeight-node.offsetHeight-8))+'px';
+ placeStatusPolicyPicker(node,anchor);
  const close=()=>closeStatusEditorPicker({restoreFocus:true,flush:true});
  node.querySelector('button').addEventListener('click',close,{signal:abort.signal});
  node.querySelector('[data-status-view-manage]')?.addEventListener('click',()=>{closeStatusEditorPicker();void openStatusViewPolicy(anchor.dataset.key,'choose',anchor).catch(notice);},{signal:abort.signal});

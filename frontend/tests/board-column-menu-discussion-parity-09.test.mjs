@@ -67,3 +67,11 @@ test('current sort markup and custom title/menu/resize are independently positio
  assert.match(css,/data-column-key\^="col:"\] > \.board-column-more\{right:7px!important;width:24px!important/);
  assert.match(css,/\.board-group-scroll:has\(\.mb148-sort\)\{padding-top:12px!important;margin-top:-12px!important/);
 });
+
+test('Status access popovers reuse established placement and preserve notification scope initialization',()=>{
+ const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(source,/placeUnderCell as placeStatusPolicyPicker/);
+ assert.match(source,/placeStatusPolicyPicker\(node,anchor\)/);
+ assert.match(source,/function render\(\)\{\s*refreshNotificationScope\(\);/);
+ assert.doesNotMatch(source,/node\.style\./);
+});

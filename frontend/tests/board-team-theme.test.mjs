@@ -18,7 +18,7 @@ test('ordinary board theme is inserted once and removed on route exit', () => {
  syncTeamBoardTheme(true, doc);
  const first = link;
  assert.equal(first.rel, 'stylesheet');
- assert.match(first.href, /monday-board\.css\?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10c-cp-board-fullcell-01-cp-board-updates-10d-pdf$/);
+ assert.match(first.href, /monday-board\.css\?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10c-cp-board-fullcell-01-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09$/);
  syncTeamBoardTheme(true, doc);
  assert.equal(link, first);
  syncTeamBoardTheme(false, doc);
@@ -115,7 +115,9 @@ test('R143E5 creation and header quick actions use existing signed entry points'
  assert.match(teamBoardNewItemControl({disabled:true}),/data-action="new-item" disabled/);
  const header=renderTeamBoardQuickActions('<User>','CO');
  assert.match(header,/data-action="board-activity"/);
- assert.match(header,/disabled aria-label="Board discussion not connected"/);
+ assert.match(header,/data-aps-board-local="discussion"[^>]*aria-label="Add to board discussion"/);
+ assert.doesNotMatch(header,/data-aps-board-local="discussion"[^>]*disabled/);
+ assert.ok(header.indexOf('data-aps-board-local="discussion"')<header.indexOf('data-action="board-activity"'));
  assert.doesNotMatch(header,/<User>/);
 });
 

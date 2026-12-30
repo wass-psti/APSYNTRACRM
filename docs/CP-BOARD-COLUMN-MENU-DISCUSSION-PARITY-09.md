@@ -38,3 +38,11 @@ Full checkout CI/deployed signed-browser checks were not executed locally.
 Chromium could not launch in the available workspace because its executable
 was missing. Confirm hover/focus, sort controls, resize, discussion preview and
 permission behavior with authorized test accounts before merging.
+
+## CI follow-up
+First PR run: 40/53 workflows succeeded. The follow-up preserves the pinned
+Order Intake icon ordering, uses the already-reviewed Essential popup placement
+helper, restores notification scope initialization order, records the updated
+runtime hash without replacing the original archive hash, and adds the exact
+new projection module to two isolated browser servers. No CSP policy, source
+archive receipt, fixture authorization, or production schema was weakened.

@@ -31,7 +31,7 @@ const allowedModules=new Set([
  '/frontend/member-avatars.js',
  '/frontend/profile-avatar.js',
  '/frontend/board/collaboration/people.js',
- '/frontend/data.js',
+ '/frontend/data.js','/frontend/board/status-view-projection.js',
  '/frontend/session.js',
  '/frontend/native-application-access.js',
  '/frontend/config.js',
@@ -92,7 +92,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   for(const page of [adminPage,workerPage,hrPage]){
    page.on('pageerror',e=>errors.push(e.message));
    await page.goto(base,{waitUntil:'load'});
-   await page.waitForFunction(()=>window.__otBrowserReady===true);
+   await page.waitForFunction(()=>window.__otBrowserReady===true).catch(error=>{throw Error('Signed OT renderer did not load: '+errors.join('; '),{cause:error});});
   }
   async function load(page,actor,status='Submitted',moduleRole='Employee',targetId=null){
    return page.evaluate(async({token,board,userId,status,moduleRole,targetId})=>{
