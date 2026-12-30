@@ -12,7 +12,7 @@ const activityIcon=action=>({REQUEST_CREATED:'file-text',FINANCE_APPROVED:'circl
 const safeCount=value=>Number.isSafeInteger(value)&&value>=0?value.toLocaleString('en-US'):'—';
 export function renderFRTComments(comments,{currentUserId='',currentUserName=''}={}){
  if(!Array.isArray(comments)||!comments.length)return '<div class="frt-collab-empty">No comments yet. Start the discussion for this request.</div>';
- return '<ol class="frt-collab-thread">'+comments.map(comment=>'<li class="frt-collab-comment"><header><strong>'+e(frtActorLabel(comment.userId,{currentUserId,currentUserName}))+'</strong><time datetime="'+e(comment.createdAt)+'">'+e(date(comment.createdAt))+'</time></header><p>'+e(comment.body)+'</p></li>').join('')+'</ol>';
+ return '<ol class="frt-collab-thread">'+comments.map(comment=>'<li class="frt-collab-comment"><header><strong>'+e(frtActorLabel(comment.userId,{currentUserId,currentUserName},comment.userName))+'</strong><time datetime="'+e(comment.createdAt)+'">'+e(date(comment.createdAt))+'</time></header><p>'+e(comment.body)+'</p></li>').join('')+'</ol>';
 }
 export function renderFRTActivityEvents(events,requests,{currentUserId='',currentUserName=''}={}){
  if(!Array.isArray(events)||!events.length)return '<div class="frt-collab-empty">No persisted activity events match these filters.</div>';
@@ -21,7 +21,7 @@ export function renderFRTActivityEvents(events,requests,{currentUserId='',curren
   return '<li class="frt-collab-event" data-frt-activity-event><span class="frt-collab-event-icon">'+icon(activityIcon(event.action))+'</span><div class="frt-collab-event-body">'+
    '<div class="frt-collab-event-head"><div class="frt-collab-event-heading"><strong>'+e(frtEventLabel(event.action))+'</strong><span class="frt-collab-event-code">'+e(event.action)+'</span></div><time datetime="'+e(event.createdAt)+'">'+e(date(event.createdAt))+'</time></div>'+
    '<p class="frt-collab-event-reference">'+e(request?.voucher||'')+(request?' · ':'')+e(request?.title||event.requestId)+'</p>'+
-   '<div class="frt-collab-event-actor">'+icon('user')+'<span>Actor: '+e(frtActorLabel(event.userId,{currentUserId,currentUserName}))+'</span></div>'+
+   '<div class="frt-collab-event-actor">'+icon('user')+'<span>Actor: '+e(frtActorLabel(event.userId,{currentUserId,currentUserName},event.userName))+'</span></div>'+
    (details.length?'<dl>'+details.map(item=>'<div><dt>'+e(item.label)+'</dt><dd>'+e(item.value)+'</dd></div>').join('')+'</dl>':'')+'</div></li>';
  }).join('')+'</ol>';
 }
@@ -33,7 +33,7 @@ export function renderFRTActivityTable(events,requests,{currentUserId='',current
  const stamp=value=>{const parsed=Date.parse(value);return Number.isFinite(parsed)?new Date(parsed).toLocaleString('en-US'):'—';};
  return '<div class="frt-activity-scroll" role="region" tabindex="0" aria-label="Activity log entries"><table class="frt-activity-table"><thead><tr><th scope="col">Timestamp</th><th scope="col">User</th><th scope="col">Action</th><th scope="col">Details</th></tr></thead><tbody>'+
   events.map(event=>{const request=requestMap.get(event.requestId),details=frtAuditDetailEntries(event.details);
-   return '<tr data-frt-activity-event><td><time datetime="'+e(event.createdAt)+'">'+e(stamp(event.createdAt))+'</time></td><td>'+e(frtActorLabel(event.userId,{currentUserId,currentUserName}))+'</td>'+
+   return '<tr data-frt-activity-event><td><time datetime="'+e(event.createdAt)+'">'+e(stamp(event.createdAt))+'</time></td><td>'+e(frtActorLabel(event.userId,{currentUserId,currentUserName},event.userName))+'</td>'+
     '<td><span class="frt-activity-code '+eventTone(String(event.action||''))+'" title="'+e(event.action)+'">'+e(frtEventLabel(event.action))+'</span></td>'+
     '<td><strong>'+e(request?.title||event.requestId)+'</strong>'+(request?'<span>'+e(request.voucher)+'</span>':'')+details.map(item=>'<span>'+e(item.label)+': '+e(item.value)+'</span>').join('')+'</td></tr>';
   }).join('')+'</tbody></table></div>';

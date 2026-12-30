@@ -165,6 +165,9 @@
 @media(min-width:621px){
  .frt-wizard-expense .frt-wizard-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
  .frt-wizard-backdrop .frt-wizard-modal :is(.frt-wizard-intro,.modal-actions){flex-wrap:nowrap}
+ /* Keep the full label and icon inside the button even when the shared mobile
+    modal footer rule is active at 621–640px or a wider fallback font loads. */
+ .frt-wizard-backdrop .frt-wizard-modal #modal-form .modal-actions button{flex:0 0 max-content}
 }
 @media(max-width:620px) and (max-height:640px){
  .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-steps{padding-block:5px;gap:5px}
@@ -1329,6 +1332,14 @@ body:is([data-aps-style-frt-detail],#app.frt-reference-detail)>.modal-backdrop{z
       text-transform: none;
       white-space: nowrap;
     }
+    /* At the narrowest phone widths, give each caption the full card width.
+       Keep the circular step number and the 44px touch target. */
+    @media (max-width: 360px) {
+      & .frt-wizard-steps > div > button {
+        flex-direction: column;
+        gap: 2px;
+      }
+    }
     & .frt-wizard-steps > div::after {
       display: none;
     }
@@ -1387,3 +1398,61 @@ body:is([data-aps-style-frt-detail],#app.frt-reference-detail)>.modal-backdrop{z
     }
   }
 }
+
+/* CP-FRT-DETAIL-LIQUIDATION-PARITY-02A — within the selected request, not a second modal. */
+#app .frt-reference-detail[data-frt-detail-root] {
+ width:min(1000px,calc(100vw - 32px));
+ height:min(780px,calc(100dvh - 32px));
+}
+#app .frt-inline-liquidation-card {padding:14px;display:grid;gap:12px;border:1px solid var(--crm-native-border,#dce3eb)}
+#app .frt-inline-liquidation-card[hidden],#app .frt-inline-liquidation-card [hidden]{display:none!important}
+.frt-inline-liquidation-notice {display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #d9aa5c;border-radius:8px;background:color-mix(in srgb,#ca8a04 8%,var(--crm-native-elevated,#fff));color:var(--crm-native-text,#172033)}
+.frt-inline-liquidation-card.is-overdue .frt-inline-liquidation-notice {border-color:#d46868;background:color-mix(in srgb,#dc2626 9%,var(--crm-native-elevated,#fff))}
+.frt-inline-liquidation-notice>svg {flex:none;color:#a16207}
+.frt-inline-liquidation-card.is-overdue .frt-inline-liquidation-notice>svg{color:#dc2626}
+.frt-inline-liquidation-notice h3,.frt-inline-liquidation-entry h4 {margin:0 0 4px;font-size:14px;font-weight:650}
+.frt-inline-liquidation-notice p,.frt-inline-liquidation-entry p,.frt-inline-liquidation-workspace header p {margin:0;font-size:12px;line-height:1.5;color:var(--crm-native-muted,#526174)}
+.frt-inline-liquidation-notice small {display:block;margin-top:8px;font-weight:600}
+.frt-inline-liquidation-entry {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.frt-inline-liquidation-entry>div {flex:1;min-width:160px}
+#app .frt-inline-liquidation-workspace {display:grid;gap:12px;min-width:0;color:var(--crm-native-text,#172033)}
+.frt-inline-liquidation-workspace header {display:flex;gap:9px;align-items:center}
+.frt-inline-liquidation-workspace h3,.frt-inline-liquidation-workspace h4 {margin:0;font-size:14px;font-weight:650;display:flex;align-items:center;gap:6px}
+.frt-inline-expense-list {display:grid;gap:10px}
+.frt-inline-expense {position:relative;display:grid;gap:10px;min-width:0;margin:0;padding:12px;border:1px solid var(--crm-native-border,#dce3eb);border-radius:8px;background:var(--crm-native-elevated,#fff)}
+.frt-inline-expense legend {padding:0 6px;font-size:13px;font-weight:650}
+#app .frt-inline-expense .frt-inline-remove {justify-self:end;min-height:32px}
+.frt-inline-expense h4 {padding-top:8px;border-top:1px solid var(--crm-native-border,#dce3eb)}
+.frt-inline-expense-amounts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+#app .frt-inline-liquidation-workspace .field {display:grid;gap:5px;min-width:0;margin:0;font-size:12px;color:inherit}
+#app .frt-inline-liquidation-workspace :is(input,textarea) {box-sizing:border-box;width:100%;min-width:0;min-height:36px;margin:0;padding:8px 10px;border:1px solid var(--crm-native-border,#dce3eb);border-radius:6px;background:var(--crm-native-elevated,#fff);color:inherit;font:inherit}
+#app .frt-inline-liquidation-workspace textarea {min-height:66px;resize:vertical}
+#app .frt-inline-liquidation-workspace input[inputmode="decimal"] {text-align:right;font-variant-numeric:tabular-nums}
+#app .frt-inline-liquidation-workspace :is(input,textarea):focus-visible {outline:2px solid var(--ref-accent,#3479ed);outline-offset:1px}
+.frt-inline-supporting-documents,.frt-inline-liquidation-summary,.frt-inline-liquidation-history {display:grid;gap:9px;padding:12px;min-width:0;border:1px solid var(--crm-native-border,#dce3eb);border-radius:8px;background:var(--crm-native-surface,#f5f6f8)}
+.frt-inline-supporting-documents .muted,.frt-inline-liquidation-summary .muted {font-size:12px;margin:0}
+.frt-inline-files,.frt-inline-liquidation-history ul {margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.frt-inline-files li {display:flex;gap:6px;align-items:center;min-width:0;font-size:12px;flex-wrap:wrap}
+.frt-inline-files li span {flex:1;min-width:100px;overflow-wrap:anywhere}
+.frt-inline-liquidation-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.frt-inline-liquidation-metric {display:grid;gap:4px;min-width:0;padding:10px;background:var(--crm-native-elevated,#fff);border:1px solid var(--crm-native-border,#dce3eb);border-radius:6px}
+.frt-inline-liquidation-metric span {font-size:11px;color:var(--crm-native-muted,#526174)}
+.frt-inline-liquidation-metric strong {font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.frt-inline-liquidation-metric.is-balanced {border-color:#4caf7e}
+.frt-inline-liquidation-history article {display:grid;gap:6px;padding-top:8px;border-top:1px solid var(--crm-native-border,#dce3eb);font-size:12px;overflow-wrap:anywhere}
+.frt-inline-liquidation-actions {display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#app .frt-inline-liquidation-workspace :is(button,.frt-inline-liquidation-actions button) {display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:36px}
+.frt-inline-error {padding:9px;border:1px solid #d46868;border-radius:6px;color:var(--crm-native-text,#172033);font-size:12px}
+@media(max-width:640px){
+ #app .frt-reference-detail[data-frt-detail-root]{width:100vw;height:100dvh}
+ .frt-inline-liquidation-entry>div{min-width:0;flex-basis:100%}
+ .frt-inline-liquidation-entry button,.frt-inline-liquidation-actions button{flex:1 1 auto}
+ .frt-inline-expense-amounts,.frt-inline-liquidation-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .frt-inline-liquidation-workspace :is(input,textarea){font-size:16px;min-height:42px}
+}
+
+.frt-inline-expense-variance,.frt-inline-history-notes{margin:0;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.frt-inline-history-balances{display:flex;gap:8px;flex-wrap:wrap;color:var(--crm-native-muted,#526174)}
+.frt-inline-history-balances span{display:grid;gap:3px}
+.frt-inline-history-balances strong{font-variant-numeric:tabular-nums;color:var(--crm-native-text,#172033)}
+.frt-inline-liquidation-history li svg{vertical-align:middle;margin-right:5px}

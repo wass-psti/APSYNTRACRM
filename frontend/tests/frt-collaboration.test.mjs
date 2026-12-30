@@ -24,6 +24,7 @@ test('comments read through the scoped RPC in chronological order',async()=>{
  const fixture=authWith([{id:requestId,workspace_id:workspaceId,fund_request_id:requestId,user_id:otherId,body:'Please review the receipt.',created_at:'2026-11-16T10:00:00Z'}]);
  const rows=await loadFRTComments({auth:fixture.auth,api:fixture.api,workspaceId,requestId});
  assert.equal(rows.length,1);assert.equal(rows[0].body,'Please review the receipt.');
+ assert.equal(rows[0].userName,null);
  assert.deepEqual(fixture.calls,[{name:'frt_reference_read',args:{p_workspace_id:workspaceId,p_kind:'comments',p_request_id:requestId,p_limit:100}}]);
 });
 test('comment read rejects rows from another workspace or request',async()=>{
@@ -78,8 +79,12 @@ test('audit filters selected request and action, rejecting a request outside the
  await assert.rejects(loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS',requestId:otherId}),/not in the current company list/);
 });
 test('activity labels and actor fallback do not invent other members display names',()=>{
- assert.equal(frtActorLabel(otherId,{currentUserId:requestId,currentUserName:'Current User'}),'Member · 33333333');
+ assert.equal(frtActorLabel(otherId,{currentUserId:requestId,currentUserName:'Current User'}),'Unknown user');
  assert.equal(frtActorLabel(requestId,{currentUserId:requestId,currentUserName:'Current User'}),'Current User');
+ assert.equal(frtActorLabel(otherId,{},' Signed peer '),'Signed peer');
+ assert.equal(frtActorLabel(otherId,{},otherId),'Unknown user');
+ assert.equal(frtActorLabel(null,{},'Unexpected name'),'System');
+ assert.equal(frtActorLabel(otherId,{},'   '),'Unknown user');
  assert.equal(frtEventLabel('GM_VERIFIED'),'General Manager verification recorded');
  assert.equal(frtEventLabel('UNKNOWN_EVENT'),'Unknown event');
 });
@@ -241,4 +246,24 @@ test('approval notifications use current signed stage and existing role without 
  assert.deepEqual(projectFRTNotifications({requests,approvalRole:'FINANCE_MANAGER'}).map(n=>n.requestId),['finance']);
  assert.deepEqual(projectFRTNotifications({requests,approvalRole:'FINANCE_APPROVER'}).map(n=>n.requestId),['finance']);
  assert.deepEqual(projectFRTNotifications({requests,approvalRole:'REQUESTOR'}),[]);
+});
+
+test('names from the signed page render in timeline, log and comments without actor IDs or extra calls',async()=>{
+ const {renderFRTActivityEvents,renderFRTActivityTable,renderFRTComments}=await import('../frt-collaboration-ui.js');
+ const requests=[{id:requestId,workspace_id:workspaceId,company_code:'WASS',title:'Office supplies',voucher_no:'DV-WASS-001',status:'DONE',filing_status:'NOT_FILED'}];
+ const fixture=authWith([]);
+ const api={rpc:async(rpc,args)=>{
+  fixture.calls.push({rpc,args});
+  if(rpc==='frt_board_list_page_safe')return {rows:requests,totalCount:1,hasMore:false,nextCursor:null};
+  if(args.p_kind==='comments')return [{id:requestId,workspace_id:workspaceId,fund_request_id:requestId,user_id:otherId,user_name:'Peer <Name>',body:'Signed comment',created_at:event.created_at}];
+  return [{...event,user_name:'Peer <Name>'},{...event,id:'8',user_name:null},{...event,id:'9',user_id:null,user_name:'Untrusted system label'}];
+ }};
+ const page=await loadFRTAuditPage({auth:fixture.auth,api,workspaceId,companyCode:'WASS'});
+ const comments=await loadFRTComments({auth:fixture.auth,api,workspaceId,requestId});
+ assert.deepEqual(page.events.map(row=>[row.userId,row.userName]),[[otherId,'Peer <Name>'],[otherId,null],[null,null]]);
+ for(const html of [renderFRTActivityEvents(page.events,page.requests),renderFRTActivityTable(page.events,page.requests)]){
+  assert.match(html,/Peer &lt;Name&gt;/);assert.match(html,/Unknown user/);assert.match(html,/System/);assert.doesNotMatch(html,/33333333|Untrusted system label/);
+ }
+ const discussion=renderFRTComments(comments);assert.match(discussion,/Peer &lt;Name&gt;/);assert.doesNotMatch(discussion,/33333333/);
+ assert.equal(fixture.calls.length,3);assert.deepEqual(fixture.calls.map(row=>row.rpc),['frt_board_list_page_safe','frt_reference_read','frt_reference_read']);
 });

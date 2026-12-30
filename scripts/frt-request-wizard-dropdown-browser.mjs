@@ -281,6 +281,9 @@ try {
     [834, 720, 720, 2],
     [834, 850, 720, 2],
     [621, 540, 585, 2],
+    [640, 540, 604, 2],
+    [621, 540, 585, 2, true],
+    [640, 540, 604, 2, true],
     [620, 680, 602, 1],
     [390, 780, 372, 1],
     [390, 620, 372, 1],
@@ -291,8 +294,16 @@ try {
     await page.evaluate((value) => {
       document.documentElement.dataset.apsMondayTheme = value;
     }, theme);
-    for (const [width, height, expectedWidth, columns] of layoutCases) {
+    for (const [width, height, expectedWidth, columns, wideFallbackFont] of layoutCases) {
       await page.setViewportSize({ width, height });
+      // Deliberately use a wider platform fallback at the shared/modal breakpoint
+      // instead of relying on one runner's font rendering.
+      await page.locator(".frt-wizard-modal .modal-actions button").evaluateAll((buttons, wide) => {
+        for (const button of buttons) {
+          if (wide) button.style.setProperty("font-family", "monospace", "important");
+          else button.style.removeProperty("font-family");
+        }
+      }, Boolean(wideFallbackFont));
       for (const stage of [1, 2, 3]) {
         const layout = await page.locator(".frt-wizard-modal").evaluate((dialog, stage) => {
           window.__setWizardStep(stage);
@@ -341,7 +352,7 @@ try {
             buttonChecks,
           };
         }, stage);
-        const label = theme + " " + width + "x" + height + " step " + stage;
+        const label = theme + " " + width + "x" + height + " step " + stage + (wideFallbackFont ? " wide fallback font" : "");
         assert.equal(layout.width, expectedWidth, label);
         assert.equal(layout.columns, columns, label);
         assert.equal(layout.fitsViewport && layout.onlyBodyScrolls && layout.buttonsFit && layout.poFits, true,
@@ -371,23 +382,37 @@ try {
       await compact.evaluate((value) => {
         document.documentElement.dataset.apsMondayTheme = value;
       }, theme);
+      await compact.evaluate(() => document.fonts.ready);
       const progress = compact.locator(".frt-wizard-steps");
-      const labels = await progress.locator("button > strong").evaluateAll((items) =>
-        items.map((label) => {
-          const range = document.createRange();
-          range.selectNodeContents(label);
-          const boxes = [...range.getClientRects()];
-          const button = label.closest("button").getBoundingClientRect();
-          return {
-            text: label.innerText,
-            lineCount: boxes.length,
-            contained: boxes.every((box) => box.left >= button.left && box.right <= button.right),
-            touchSized: button.height >= 44,
-          };
-        }),
+      for (const wideFallbackFont of [false, true]) {
+        await progress.locator("button > strong").evaluateAll((items, wide) => {
+          for (const label of items) {
+            if (wide) label.style.setProperty("font-family", "monospace", "important");
+            else label.style.removeProperty("font-family");
+          }
+        }, wideFallbackFont);
+        const labels = await progress.locator("button > strong").evaluateAll((items) =>
+          items.map((label) => {
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            const boxes = [...range.getClientRects()];
+            const button = label.closest("button").getBoundingClientRect();
+            return {
+              text: label.innerText,
+              lineCount: boxes.length,
+              contained: boxes.every((box) => box.left >= button.left && box.right <= button.right),
+              touchSized: button.height >= 44 && button.width >= 44,
+              labelBounds: boxes.map((box) => [box.left, box.right]),
+              buttonBounds: [button.left, button.right],
+            };
+          }),
+        );
+        assert.deepEqual(labels.map((label) => label.text), ["Basic Info", "Recipient", "Details"]);
+        assert.ok(labels.every((label) => label.lineCount === 1 && label.contained && label.touchSized), theme + (wideFallbackFont ? " compact wide fallback labels " : " compact progress labels ") + JSON.stringify(labels));
+      }
+      await progress.locator("button > strong").evaluateAll(
+        (items) => items.forEach((label) => label.style.removeProperty("font-family")),
       );
-      assert.deepEqual(labels.map((label) => label.text), ["Basic Info", "Recipient", "Details"]);
-      assert.ok(labels.every((label) => label.lineCount === 1 && label.contained && label.touchSized));
       await progress.getByRole("button", { name: /Details/ }).tap();
       assert.match(await progress.locator('[aria-current="step"]').innerText(), /^3\s*Details$/i);
       const form = compact.locator(".frt-wizard-modal");
@@ -450,6 +475,7 @@ try {
         draftRestore: true,
         desktop: bounds,
         mobile,
+        layoutChecks: layoutCases.length * 2 * 3,
         emptyDraftLayouts,
       }) +
       "\n",
