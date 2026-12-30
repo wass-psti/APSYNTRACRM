@@ -11345,6 +11345,10 @@ async function openPendingGlobalSearchItem(boardId){
   state.context?.workspace_id===pending.workspaceId&&state.view==='board'&&
   state.boardId===pending.boardId&&state.board?.board?.id===pending.boardId;
  if(!current()){pendingGlobalSearchItem=null;return;}
+ // A link whose item is the board itself points at Board Discussion.
+ if(pending.itemId===pending.boardId){
+  pendingGlobalSearchItem=null;render();openBoardDiscussionPanel(pending.mention||pending.updateTarget||null);return;
+ }
  try{
   while(current()&&!state.board.items.some(item=>item.id===pending.itemId)&&
         state.board.pagination?.has_more===true){
@@ -14160,46 +14164,41 @@ function prepareBoardRichStyle(){
  style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11',import.meta.url).href;
  document.head.append(style);
 }
-function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={}){
- const item=ordinaryUpdatesItem(itemId);
- if(!item)return false;
- const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
- const focusReturn=document.activeElement;
+/** The shell every updates panel shares: focus, Escape, route changes, closing.
+ * `allowed` tells whether the panel may still show what it was opened for. */
+function openBoardUpdatesShell({title,closeLabel,loadingText,expanded=false,sharedHash=null,allowed,retry,closed}){
+ const boardId=state.boardId,userId=auth.userId,workspaceId=state.context.workspace_id,focusReturn=document.activeElement;
  hideModal();
  prepareBoardRichStyle();
- boardUpdatesOpenItem={boardId:snapshot.boardId,itemId};markBoardUpdatesRow();
  const overlay=document.createElement('div');
  overlay.className='modal-backdrop board-updates-backdrop'+(expanded?' bu-expanded':'');
  overlay.innerHTML='<aside class="board-updates-drawer" role="dialog" aria-modal="true" aria-labelledby="board-updates-title" data-aps-input-native data-aps-search-native>'+
-  '<header class="bu-header"><button class="bu-icon" type="button" data-bu-close aria-label="Close item updates">×</button><h2 id="board-updates-title">Updates</h2></header>'+
-  '<div class="bu-scroll"><div class="bu-state" role="status" aria-live="polite"><span class="bu-skeleton" aria-hidden="true"></span><p>Checking signed item access…</p></div></div></aside>';
+  '<header class="bu-header"><button class="bu-icon" type="button" data-bu-close aria-label="'+e(closeLabel)+'">×</button><h2 id="board-updates-title">'+e(title)+'</h2></header>'+
+  '<div class="bu-scroll"><div class="bu-state" role="status" aria-live="polite"><span class="bu-skeleton" aria-hidden="true"></span><p>'+e(loadingText)+'</p></div></div></aside>';
  modal=overlay;
  const host=overlay.querySelector('.board-updates-drawer');
- const current=()=>modal===overlay&&overlay.isConnected&&auth.userId===snapshot.userId&&
-  state.boardId===snapshot.boardId&&state.context?.workspace_id===snapshot.workspaceId&&!!ordinaryUpdatesItem(itemId);
- const sharedHash=mentionTarget&&!mentionTarget.notificationId||parseBoardItemLink(location.hash)?.itemId===itemId?location.hash:null;
+ const current=()=>modal===overlay&&overlay.isConnected&&auth.userId===userId&&
+  state.boardId===boardId&&state.context?.workspace_id===workspaceId&&!!allowed();
  const closeOnRoute=()=>{if(modal===overlay)hideModal();};
  const close=()=>{if(modal===overlay){
   if(sharedHash&&location.hash===sharedHash){
-   const canonical='#/boards/'+snapshot.boardId+'/items';
+   const canonical='#/boards/'+boardId+'/items';
    history.replaceState(null,'',location.pathname+location.search+canonical);
    approvedRouteHash=canonical;
   }
   hideModal();
  }};
- let unmount=null,opening=false;
  boardUpdatesScope={current};
  window.addEventListener('hashchange',closeOnRoute);
  overlay.addEventListener(FORM_DISMISS_EVENT,()=>{
   window.removeEventListener('hashchange',closeOnRoute);
   boardUpdatesScope=null;
-  if(boardUpdatesOpenItem?.itemId===itemId){boardUpdatesOpenItem=null;markBoardUpdatesRow();}
-  unmount?.();unmount=null;
+  closed();
   if(focusReturn?.isConnected)focusReturn.focus({preventScroll:true});
  },{once:true});
  overlay.addEventListener('click',event=>{
   if(event.target.closest('[data-bu-close]'))close();
-  else if(event.target.closest('[data-bu-retry]'))void authorizeAndMount();
+  else if(event.target.closest('[data-bu-retry]'))retry();
  });
  overlay.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
@@ -14214,6 +14213,20 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
  });
  document.body.append(overlay);
  host.querySelector('[data-bu-close]').focus({preventScroll:true});
+ return {overlay,host,current,close};
+}
+function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={}){
+ const item=ordinaryUpdatesItem(itemId);
+ if(!item)return false;
+ const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
+ let unmount=null,opening=false;
+ const {overlay,host,current,close}=openBoardUpdatesShell({
+  title:'Updates',closeLabel:'Close item updates',loadingText:'Checking signed item access…',expanded,
+  sharedHash:mentionTarget&&!mentionTarget.notificationId||parseBoardItemLink(location.hash)?.itemId===itemId?location.hash:null,
+  allowed:()=>ordinaryUpdatesItem(itemId),retry:()=>void authorizeAndMount(),
+  closed:()=>{if(boardUpdatesOpenItem?.itemId===itemId){boardUpdatesOpenItem=null;markBoardUpdatesRow();}unmount?.();unmount=null;}
+ });
+ boardUpdatesOpenItem={boardId:snapshot.boardId,itemId};markBoardUpdatesRow();
  // The loading drawer is visible before any network or generated host awaits.
  async function authorizeAndMount(){
   if(opening||!current())return;
@@ -14444,6 +14457,75 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
  void authorizeAndMount();
  return true;
 }
+/** Board Discussion belongs to the board itself, so it opens where item updates do. */
+function boardDiscussionAvailable(){
+ return state.view==='board'&&auth.isSignedIn&&!state.workspaceTransitionPending&&
+  state.context?.user_id===auth.userId&&state.board?.board?.id===state.boardId&&
+  state.board.board.workspace_id===state.context?.workspace_id&&usesTeamBoardDesign(state.board.board,state.tab);
+}
+function openBoardDiscussionPanel(target=null){
+ if(!boardDiscussionAvailable()){toast('Board Discussion is not available on this board.',true);return false;}
+ const boardId=state.boardId,userId=auth.userId,workspaceId=state.context.workspace_id;
+ let unmount=null,opening=false;
+ const {overlay,host,current,close}=openBoardUpdatesShell({
+  title:'Board Discussion',closeLabel:'Close discussion',loadingText:'Opening Board Discussion…',
+  sharedHash:target&&!target.notificationId?location.hash:null,
+  allowed:boardDiscussionAvailable,retry:()=>void mount(),closed:()=>{unmount?.();unmount=null;}
+ });
+ const canEdit=()=>current()&&canManuallyEditBoard(state.board.board,state.edit);
+ const guard=async run=>{if(!canEdit())throw new ApiError('Board edit access changed.',403);return run();};
+ async function mount(){
+  if(opening||!current())return;
+  opening=true;
+  const loading=host.querySelector('.bu-scroll');
+  try{
+   const [react,discussion]=await Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-discussion-client.js?v=cp-board-updates-11')]);
+   let first=discussion.loadBoardDiscussion(db,boardId);
+   const opened=await first;
+   if(!current())return;
+   const names=Object.fromEntries((state.board.members||[]).filter(member=>validUuid(member.user_id)).map(member=>[member.user_id,String(member.display_name||'Board member')]));
+   unmount=react.mountBoardUpdatesReact(host,{
+    discussion:true,title:'Board Discussion',details:[],notes:'',authorNames:names,actorId:userId,boardId,itemId:boardId,
+    current,canEdit,close,toast:updatesToast,onCount:()=>{},
+    loadDirectory:async()=>opened.directory,loadAvatar:(path,id)=>profileAvatarClient.signedUrl(path,id),
+    expand:expanded=>{if(current())overlay.classList.toggle('bu-expanded',expanded);},
+    resize:width=>{if(current())host.dataset.buWidth=String(width);},
+    load:()=>{const page=first||discussion.loadBoardDiscussion(db,boardId);first=null;return page;},
+    loadMore:before=>discussion.loadBoardDiscussion(db,boardId,before),
+    loadMentionTarget:target?async()=>{
+     const post=await discussion.loadBoardDiscussionPost(db,boardId,target.updateId);
+     if(target.notificationId)void db.rpc('wm_board_update_mention_read_v1',{p_workspace_id:workspaceId,p_id:target.notificationId},{retryUnauthorized:false}).then(()=>{if(current())void notificationHost.refresh();}).catch(()=>{});
+     return post;
+    }:undefined,
+    post:body=>guard(()=>discussion.postBoardDiscussion(db,boardId,crypto.randomUUID(),body,null,userId)),
+    postRich:draft=>guard(()=>discussion.postBoardDiscussion(db,boardId,crypto.randomUUID(),'',draft,userId)),
+    postMention:(body,draft,request)=>guard(()=>discussion.postBoardDiscussion(db,boardId,request,body,draft,userId)),
+    toggleChecklist:(entry,path,checked)=>guard(()=>discussion.checkBoardDiscussion(db,boardId,entry,path,checked)),
+    management:{noBookmarks:true,
+     manage:(entry,action,options)=>guard(()=>discussion.manageBoardDiscussion(db,boardId,entry,action,options)),
+     link:id=>location.origin+location.pathname+boardUpdateLinkHash(boardId,boardId,id)},
+    social:{
+     loadThread:(id,after)=>discussion.loadBoardDiscussionThread(db,boardId,id,after),
+     reply:(id,request,body)=>guard(()=>discussion.replyBoardDiscussion(db,boardId,id,request,body,null,userId)),
+     richReply:(id,request,body,draft)=>guard(()=>discussion.replyBoardDiscussion(db,boardId,id,request,body,draft,userId)),
+     react:(id,reaction)=>guard(()=>discussion.reactBoardDiscussion(db,boardId,id,reaction)),
+     markSeen:ids=>discussion.markBoardDiscussionSeen(db,boardId,ids)
+    },
+    // Discussion posts have no attachments.
+    selectAttachments:()=>[],cleanupAttachments:async()=>{},prepareAttachmentStyle:()=>{},
+    postFiles:async()=>{throw new ApiError('Files are not available in Board Discussion.',400);},downloadAttachment:async()=>{},
+    prepareRichStyle:prepareBoardRichStyle,
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11')
+   });
+  }catch(error){
+   const missing=error?.code==='PGRST202'||error?.status===404;
+   if(current())loading.innerHTML='<div class="bu-state" role="status"><h3>Board Discussion could not be opened</h3><p>'+(missing?'It is not available on the server yet.':'Check the connection and retry.')+'</p><button type="button" class="bu-secondary" data-bu-retry>Retry</button></div>';
+  }finally{opening=false;}
+ }
+ void mount();
+ return true;
+}
+document.addEventListener('apsyntra:boards:discussion',()=>openBoardDiscussionPanel());
 async function openBoardItemDetails(itemId){
  if(state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'){
   if(!await refreshMaterialSourcingView())return;

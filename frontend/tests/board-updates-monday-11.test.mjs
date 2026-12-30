@@ -8,6 +8,7 @@ import {rowUpdatesTip,teamBoardChecklistRing,teamBoardRowDetailIcon} from '../bo
 import {renderBoardTitleInfo} from '../board/presentation/board-title-info.js';
 import {createStarterBoard} from '../board/foundation/minimal-default.js';
 import {normalizeBoardUpdateDocument,mentionTargets} from '../board/collaboration/ui/board-update-document.ts';
+import {loadBoardDiscussion,postBoardDiscussion} from '../board/collaboration/board-discussion-client.js';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const app=read('../app.js'),sql=read('../../supabase/migrations/20261230180000_cp_board_updates_11_monday.sql');
@@ -99,4 +100,23 @@ test('migration: private by default, owner-only switch, no anonymous access, acc
 test('a deleted column can be undone for every group, empty or not',()=>{
  assert.match(app,/delete\(fresh,target,confirmation,\{allowEmpty:true\}\)/);
  assert.match(app,/undoColumnDelete\(snapshot,receipt,column\.name\)/);
+});
+test('Board Discussion: formatted posts are checked against the receipt and retried under one request',async()=>{
+ const request='99999999-9999-4999-8999-999999999999',draft={version:1,plainText:'@Ann hi',document:{type:'doc',content:[{type:'paragraph',content:[{type:'mention',attrs:{id:me,label:'Ann'}},{type:'text',text:' hi'}]}]}};
+ const row=(extra={})=>({boardId:board,itemId:board,id:'5',body:'@Ann hi',authorId:me,createdAt:'2026-12-30T01:00:00Z',updatedAt:'2026-12-30T01:00:00Z',richContent:{version:1,document:draft.document},attachments:[],mentions:[{id:me,label:'Ann'}],
+  social:{replyCount:0,reactions:{},myReaction:null,seenCount:0,seenByMe:false},management:{pinned:false,bookmarked:false,canEdit:true,canDelete:true,canPin:true},...extra});
+ const api=answer=>({rpc:async(name,args,options)=>{assert.equal(options.retryUnauthorized,false);assert.equal(name,'wm_board_discussion_post_v1');assert.deepEqual(args,{p_board_id:board,p_post_id:null,p_request_id:request,p_body:'@Ann hi',p_rich_content:{version:1,document:draft.document}});return answer;}});
+ assert.equal((await postBoardDiscussion(api(row()),board,request,'',draft,me)).id,'5');
+ await assert.rejects(postBoardDiscussion(api(row({body:'other'})),board,request,'',draft,me));
+ await assert.rejects(postBoardDiscussion(api(row({boardId:item})),board,request,'',draft,me));
+ const page={boardId:board,itemId:board,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,canPost:false,hasMore:false,totalCount:'1',updates:[row()],pinnedUpdate:null,directory:{people:[{id:me,label:'Ann',title:'',avatarPath:null,self:true}]}};
+ const read=await loadBoardDiscussion({rpc:async()=>page},board);
+ assert.equal(read.attachmentsEnabled,false);assert.equal(read.directory.canEdit,false);assert.equal(read.updates[0].management.canPin,true);
+});
+test('migration: discussion tables are closed to clients and every function checks the board',()=>{
+ for(const table of ['posts','replies','marks','mentions'])assert.match(sql,new RegExp('ALTER TABLE private\\.wm_board_discussion_'+table+'_v1 ENABLE ROW LEVEL SECURITY'));
+ for(const name of ['read','thread','post','manage','mark']){
+  const body=sql.split('CREATE OR REPLACE FUNCTION public.wm_board_discussion_'+name+'_v1')[1].split('$function$;')[0];
+  assert.match(body,/wm_r142_ordinary_board_v1\(p_board_id,[^;]*IS DISTINCT FROM TRUE/,name);
+ }
 });

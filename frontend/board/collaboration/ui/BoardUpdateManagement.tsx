@@ -14,6 +14,8 @@ export type ManagementReceipt=UpdateEntry|{id:string;deleted:true};
 export type ManagementCallbacks={
  manage:(entry:UpdateEntry,action:ManagementAction,options?:ManagementOptions)=>Promise<ManagementReceipt>;
  link:(id:string)=>string;
+ /** Bookmarks belong to the item update feed, so Board Discussion has none. */
+ noBookmarks?:boolean;
 };
 type RichHost={setDisabled(disabled:boolean):void;dispose():void};
 import type {InlineImageResolver} from "./BoardInlineImageDisplay";
@@ -96,7 +98,7 @@ export function BoardUpdateManagement({entry,callbacks,current,canEdit,locked,lo
     {state.canEdit&&canEdit&&<button type="button" onClick={beginEdit}><Pencil size={16} aria-hidden="true"/> Edit update</button>}
     {follow&&typeof following==="boolean"&&<button type="button" onClick={()=>{setMenu(false);follow(!following);}}>{following?<AtSign size={16} aria-hidden="true"/>:<Bell size={16} aria-hidden="true"/>}{following?"Notify me only when mentioned":"Notify me about every update"}</button>}
     {state.canPin&&canEdit&&<button type="button" onClick={()=>void change("pin",{desired:!state.pinned})}>{state.pinned?<PinOff size={16} aria-hidden="true"/>:<Pin size={16} aria-hidden="true"/>}{state.pinned?"Unpin from top":"Pin to top"}</button>}
-    <button type="button" onClick={()=>void change("bookmark",{desired:!state.bookmarked})}><Bookmark size={16} aria-hidden="true"/>{state.bookmarked?"Remove bookmark from inbox":"Bookmark to update feed"}</button>
+    {!callbacks.noBookmarks&&<button type="button" onClick={()=>void change("bookmark",{desired:!state.bookmarked})}><Bookmark size={16} aria-hidden="true"/>{state.bookmarked?"Remove bookmark from inbox":"Bookmark to update feed"}</button>}
     <button type="button" onClick={()=>void copyLink()}><Link2 size={16} aria-hidden="true"/> Copy link to update</button>
     {state.canDelete&&canEdit&&<button type="button" className="bu-management-danger" onClick={()=>{setMenu(false);setFeedback("");setMode("delete");}}><Trash2 size={16} aria-hidden="true"/> Delete update</button>}
    </div>}
@@ -109,7 +111,7 @@ export function BoardUpdateManagement({entry,callbacks,current,canEdit,locked,lo
    <div className="bu-management-footer"><button type="button" className="bu-secondary" disabled={busy} onClick={cancel}>Cancel</button><button type="submit" className="bu-primary" disabled={!valid||busy||locked||!canEdit}>{busy?"Saving…":"Save"}</button></div>
   </form>:children}
   {mode==="delete"&&<BoardDialog title="Delete this update?" role="alertdialog" close={cancel}>
-   <p>You are about to delete this update. Do you wish to continue?</p>{(entry.social?.replyCount??0)>0&&<p className="bu-dialog-note">Its replies are deleted too. Attached files stay on the item.</p>}
+   <p>You are about to delete this update. Do you wish to continue?</p>{(entry.social?.replyCount??0)>0&&<p className="bu-dialog-note">Its replies are deleted too.{!callbacks.noBookmarks&&" Attached files stay on the item."}</p>}
    {feedback&&<p role="alert" className="bu-dialog-error">{feedback}</p>}
    <div className="bu-management-footer"><button type="button" className="bu-secondary" data-autofocus="" disabled={busy} onClick={cancel}>Cancel</button><button type="button" className="bu-primary" disabled={busy||locked||!canEdit} onClick={()=>void change("delete")}>{busy?"Deleting…":"Delete"}</button></div></BoardDialog>}
   {manualLink&&<input className="bu-copy-link" aria-label="Update link" readOnly value={manualLink} onFocus={e=>e.target.select()}/>}

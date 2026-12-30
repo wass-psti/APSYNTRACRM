@@ -89,7 +89,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
   void loadRichEditor().then(module=>{
     if(!active||!alive()||!richContainer.current)return;
     richHost.current=module.mountBoardUpdateRichEditor(richContainer.current,{initialDocument:initialDocument.current,disabled:locked,autoFocus:true,replyMode:true,externalTools:true,loadMentions:directory?()=>Promise.resolve(directory):undefined,
-      onInsertImages:richEnabled?files=>chooseFiles(files).map(file=>({fileKey:file.id,width:75,alt:file.fileName} as InlineImageAttrs)):undefined,
+      onInsertImages:richEnabled&&callbacks.selectAttachments?files=>chooseFiles(files).map(file=>({fileKey:file.id,width:75,alt:file.fileName} as InlineImageAttrs)):undefined,
       resolveInlineImage:key=>inlineMediaDraft(selectedRef.current,key),
       onMentionTrigger:!directory&&callbacks.mentionDirectory?()=>setMentionTrigger(n=>n+1):undefined,
       onChange:(value,reason)=>{if(active&&alive()){setRichDraft(value);setRichError(reason);if(value||!reason)setDraft(value?.plainText??"");}},
@@ -208,7 +208,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
     <div className="bu-composer-footer"><div className="bu-composer-tools" role="group" aria-label="Reply tools">
      {directory&&formatMode?<button type="button" className="bu-social-action" aria-label="Mention" title="Mention" disabled={locked} onMouseDown={event=>event.preventDefault()} onClick={()=>richHost.current?.openMentions?.()}><AtSign size={17} aria-hidden="true"/></button>
       :callbacks.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={richEnabled&&callbacks.teamDirectory?callbacks.teamDirectory:callbacks.mentionDirectory} disabled={locked} trigger={mentionTrigger}/>}
-     {richEnabled&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={locked} progress={progress} onChoose={chooseFiles} onRemove={id=>{if(inlineImageKeys(richDraft?.document).includes(id)){setFeedback("Remove the inline image in the editor before removing the file.");return;}setSelectedFiles(rows=>rows.filter(row=>row.id!==id));}}/>}
+     {richEnabled&&callbacks.selectAttachments&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={locked} progress={progress} onChoose={chooseFiles} onRemove={id=>{if(inlineImageKeys(richDraft?.document).includes(id)){setFeedback("Remove the inline image in the editor before removing the file.");return;}setSelectedFiles(rows=>rows.filter(row=>row.id!==id));}}/>}
      <BoardUpdateEmojiPicker disabled={locked} label="Reply emojis" choose={emoji=>{if(formatMode)richHost.current?.insertText?.(emoji);else setDraft(value=>value+emoji);}}/>
     </div>
     <div className="bu-composer-scheduling">{page?.scheduledRepliesEnabled&&scheduling&&boardId&&itemId&&<BoardScheduleCreate kind="reply" callbacks={scheduling}

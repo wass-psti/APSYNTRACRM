@@ -18,6 +18,7 @@ import {rowUpdatesTip,teamBoardChecklistRing} from './board/presentation/team-bo
 const profileAvatarClient={signedUrl:async()=>{throw Error('No fixture picture');}};
 const rowActions=[];let toastText='';
 const showUndoToast=message=>{toastText=message;document.querySelectorAll('.fixture-toast').forEach(node=>node.remove());const node=document.createElement('output');node.className='fixture-toast';node.textContent=message;document.body.append(node);};
+const e=value=>String(value??'');
 const toast=showUndoToast,notice=error=>showUndoToast(error.message);
 const rowsBoardEligible=()=>true,rowsCanEdit=()=>state.edit,rowsItemLabel=()=>'Board name';let rowsBusy=false;
 const runRowsBarAction=async(action,_anchor,id)=>{rowActions.push([action,id]);};

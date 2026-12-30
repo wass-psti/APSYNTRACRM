@@ -58,6 +58,8 @@ export type BoardUpdatesProps = {
   item?: ItemActions;
   startExpanded?: boolean;
   onChecklist?: () => void;
+  /** Board Discussion: the same panel for a whole board, without item tabs, files or members. */
+  discussion?: boolean;
   title: string;
   details: { label: string; value: string }[];
   notes: string;
@@ -73,8 +75,8 @@ export type BoardUpdatesProps = {
   boardId?:string;
   itemId?:string;
   openUpdate?:(boardId:string,itemId:string,id:string)=>void;
-  loadWorkspace: ()=>Promise<ItemWorkspaceSnapshot>;
-  readWorkspaceFiles: (files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;
+  loadWorkspace?: ()=>Promise<ItemWorkspaceSnapshot>;
+  readWorkspaceFiles?: (files:ItemWorkspaceFile[])=>Promise<WorkspaceFileBytes[]>;
   uploadWorkspaceFiles?: WorkspaceUpload;
   fileComments?: FileCommentsCallbacks;
   load: (savedOnly?:boolean) => Promise<UpdateSnapshot>;
@@ -516,14 +518,14 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
       onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();resize(event.currentTarget.parentElement!.getBoundingClientRect().width+(event.key==="ArrowLeft"?40:-40));}}}/>}
     <header className="bu-header">
-      <button ref={closeButton} type="button" className="bu-icon" aria-label="Close item updates" title="Close" onClick={props.close}><X size={20} aria-hidden="true" /></button>
+      <button ref={closeButton} type="button" className="bu-icon" aria-label={props.discussion?"Close discussion":"Close item updates"} title="Close" onClick={props.close}><X size={20} aria-hidden="true" /></button>
       {expanded&&(props.item?.previous!==undefined||props.item?.next!==undefined)&&<span className="bu-item-steps">
         <button type="button" className="bu-icon" aria-label="Previous item" title="Previous item" disabled={!props.item?.previous||busy} onClick={()=>props.item?.previous?.()}><ChevronUp size={19} aria-hidden="true"/></button>
         <button type="button" className="bu-icon" aria-label="Next item" title="Next item" disabled={!props.item?.next||busy} onClick={()=>props.item?.next?.()}><ChevronDown size={19} aria-hidden="true"/></button></span>}
       <h2 id="board-updates-title">{props.title}</h2>
-      {directory&&<button type="button" className="bu-members" aria-label={"Item members, "+members.length} title="Item members" onClick={()=>setMembersOpen(true)}>
+      {directory&&!props.discussion&&<button type="button" className="bu-members" aria-label={"Item members, "+members.length} title="Item members" onClick={()=>setMembersOpen(true)}>
         {members.length?<>{members.slice(0,3).map(person=><BoardAvatar key={person.id} id={person.id} name={person.label} path={person.avatarPath} size="small"/>)}{members.length>3&&<span className="bu-avatar bu-avatar-small bu-avatar-more">+{members.length-3}</span>}</>:<UserPlus size={18} aria-hidden="true"/>}</button>}
-      <div className="bu-item-menu" ref={itemMenuHolder}>
+      {!props.discussion&&<div className="bu-item-menu" ref={itemMenuHolder}>
         <button type="button" className="bu-icon" aria-label="Item options" title="Options" aria-haspopup="true" aria-expanded={itemMenu} onClick={()=>setItemMenu(open=>!open)}><MoreHorizontal size={20} aria-hidden="true"/></button>
         {itemMenu&&<div className="bu-menu" role="group" aria-label="Item options" data-aps-dark-skip="">
           {directory&&<button type="button" onClick={()=>{setItemMenu(false);setMembersOpen(true);}}><Users size={16} aria-hidden="true"/>Manage subscribers</button>}
@@ -534,13 +536,13 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
           {props.item?.archive&&<button type="button" className="bu-menu-divided" onClick={()=>{setItemMenu(false);props.item!.archive!();}}><Archive size={16} aria-hidden="true"/>Archive</button>}
           {props.item?.remove&&<button type="button" className="bu-management-danger" onClick={()=>{setItemMenu(false);props.item!.remove!();}}><Trash2 size={16} aria-hidden="true"/>Delete</button>}
         </div>}
-      </div>
+      </div>}
       <button type="button" className="bu-icon bu-expand" aria-label={expanded ? "Restore side panel" : "Expand updates"} title={expanded ? "Restore side panel" : "Expand"} aria-pressed={expanded} onClick={() => {
         props.expand(!expanded); setExpanded(!expanded);
       }}>{expanded ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}</button>
     </header>
     {membersOpen&&directory&&<ItemMembersDialog source={directory} canEdit={directory.canEdit&&canPost} change={changeMember} close={()=>setMembersOpen(false)}/>}
-    <nav className="bu-tabs" aria-label="Item views">
+    {!props.discussion&&<nav className="bu-tabs" aria-label="Item views">
       <span className="bu-tab-with-menu">
        <button type="button" aria-pressed={tab === "updates"} onClick={() => setTab("updates")}>Updates{verified && countLabel(snapshot)!=="0" && <span className="bu-tab-count"> / {countLabel(snapshot)}</span>}</button>
        {(managementAvailable||props.scheduling)&&<button ref={tabMenuButton} type="button" className="bu-tab-menu-button" aria-label="Updates view options" aria-haspopup="menu" aria-expanded={historyMenu}
@@ -555,21 +557,21 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       </span>
       <button type="button" aria-pressed={tab === "files"} onClick={() => {setWorkspaceTab("files");setTab("files");}}>Files</button>
       <button type="button" aria-pressed={tab === "activity"} onClick={() => {setWorkspaceTab("activity");setTab("activity");}}>Activity Log</button>
-    </nav>
+    </nav>}
     <div className="bu-scroll" ref={scrollRef} data-board-updates-scroll>
       {tab==="scheduled"&&props.scheduling&&<BoardScheduleList callbacks={props.scheduling} openUpdate={props.openUpdate} refreshKey={scheduleRevision}/>}
-      {workspaceTab&&<BoardItemWorkspaceTabs target={fileTarget} tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles} comments={props.fileComments?{...props.fileComments,onChanged:()=>setAttempt(value=>value+1)}:undefined}
-       read={files=>props.readWorkspaceFiles(files.map(file=>{const known=visibleEntries.flatMap(row=>row.attachments??[]).find(row=>row.id===file.id&&row.storagePath===file.storagePath&&row.sizeBytes===file.sizeBytes);return known&&!file.sha256?{...file,sha256:known.sha256}:file;}))}
+      {workspaceTab&&props.loadWorkspace&&props.readWorkspaceFiles&&<BoardItemWorkspaceTabs target={fileTarget} tab={workspaceTab} visible={tab==="files"||tab==="activity"} load={props.loadWorkspace} upload={props.uploadWorkspaceFiles} comments={props.fileComments?{...props.fileComments,onChanged:()=>setAttempt(value=>value+1)}:undefined}
+       read={files=>props.readWorkspaceFiles!(files.map(file=>{const known=visibleEntries.flatMap(row=>row.attachments??[]).find(row=>row.id===file.id&&row.storagePath===file.storagePath&&row.sizeBytes===file.sizeBytes);return known&&!file.sha256?{...file,sha256:known.sha256}:file;}))}
        current={props.current} canEdit={props.canEdit} openUpdate={props.openUpdate&&props.boardId&&props.itemId?id=>props.openUpdate!(props.boardId!,props.itemId!,id):undefined}/>}
       {(tab==="details"||tab==="scheduled")&&<button type="button" className="bu-back" onClick={()=>setTab("updates")}><ArrowLeft size={16} aria-hidden="true"/>Back to updates</button>}
       <section aria-label="Item details" hidden={tab !== "details"}>
         <dl className="bu-details">{props.details.map(detail => <div key={detail.label}><dt>{detail.label}</dt><dd>{detail.value}</dd></div>)}</dl>
         {props.notes && <div className="bu-notes"><h3>Notes</h3><p>{props.notes}</p></div>}
       </section>
-      <section aria-label="Item updates" hidden={tab !== "updates"}>
+      <section aria-label={props.discussion?"Board Discussion":"Item updates"} hidden={tab !== "updates"}>
         {readError ? <div className="bu-state" role="status"><h3>Updates could not be loaded</h3><p>Check the connection and retry.</p><button className="bu-secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>
           : !snapshot ? <div className="bu-loading" role="status" aria-live="polite"><span className="bu-sr">Loading updates</span>{[0,1,2].map(n=><div className="bu-skeleton-card" key={n} aria-hidden="true"><i/><b/><b/><b/></div>)}</div>
-          : !verified ? <div className="bu-state"><h3>Updates unavailable</h3><p>Signed updates are not available for this item.</p></div>
+          : !verified ? <div className="bu-state"><h3>Updates unavailable</h3><p>{props.discussion?"Board Discussion is not available for this board.":"Signed updates are not available for this item."}</p></div>
           : <>
             {soloEntry&&<button type="button" className="bu-back" onClick={()=>setSolo(false)}><ArrowLeft size={16} aria-hidden="true"/>See all updates</button>}
             {canPost && !savedOnly && !soloEntry ? <form ref={composer} className={"bu-composer"+(formatMode?" is-open":"")} onSubmit={submit} aria-label="New update">
@@ -609,7 +611,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
             </form> : !canPost&&!soloEntry?<p className="bu-view-only">You can view updates in this board.</p>:null}
             {snapshot.hasMore && !snapshot.paged && <p className="bu-window">Showing the latest 50 updates. Earlier history is not available yet.</p>}
             {focusError&&!savedOnly&&<p role="status" className="bu-feedback">Linked update could not be opened. The signed item history is available below.</p>}
-            {visibleEntries.length === 0 ? <div className="bu-state bu-empty"><div className="bu-empty-icon"><MessageCircle size={34} aria-hidden="true"/></div><h3>{savedOnly?"No bookmarked updates":"No updates yet"}</h3><p>{savedOnly?"Bookmark an update to find it here.":canPost ? "Share progress, mention a teammate, or upload a file to get things moving" : "No updates have been posted on this item."}</p></div> :
+            {visibleEntries.length === 0 ? <div className="bu-state bu-empty"><div className="bu-empty-icon"><MessageCircle size={34} aria-hidden="true"/></div><h3>{savedOnly?"No bookmarked updates":props.discussion?"No posts yet":"No updates yet"}</h3><p>{savedOnly?"Bookmark an update to find it here.":canPost ? props.discussion?"Start a discussion about this board. Mention people with @ to notify them.":"Share progress, mention a teammate, or upload a file to get things moving" : props.discussion?"Nothing has been posted in this discussion.":"No updates have been posted on this item."}</p></div> :
               historyCards}
             {!soloEntry && snapshot.paged && snapshot.hasMore && <div className="bu-state">
               <button className="bu-secondary" type="button" disabled={historyBusy || busy || managementBusy || !!checkBusy} onClick={loadEarlier}>{historyBusy ? "Loading earlier updates…" : historyError ? "Retry earlier updates" : "Load earlier updates"}</button>

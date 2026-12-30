@@ -28,7 +28,7 @@ export function renderTeamBoardHeader(board) {
     '<p class="mb-info-description">' + description + '</p></section></div>';
 }
 
-/** Open the existing local-only discussion drawer, without advertising publishing. */
+/** Board Discussion and the activity log, beside the board title. */
 export function renderTeamBoardQuickActions(actorName,initials) {
  return '<div class="aps-board-quick-actions" role="group" aria-label="Board quick actions">'+
   '<button type="button" class="aps-board-quick-action" data-aps-board-local="discussion" data-aps-board-tip="Add to board discussion" aria-label="Add to board discussion">'+

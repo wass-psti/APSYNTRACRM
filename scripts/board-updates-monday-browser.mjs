@@ -28,7 +28,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   localStorage.setItem('apsyntra.crm.auth.v1',JSON.stringify({access_token:'disposable-signed-access',refresh_token:'disposable-signed-refresh',expires_at:Math.floor(Date.now()/1e3)+3600,user:{id:actor,email}}));
   localStorage.setItem('apsyntra.monday-ui-theme',theme);
  },{actor,email,theme});
- const calls=[],errors=[];
+ const calls=[],errors=[],posts=[{id:'40',body:'Welcome to the board',richContent:null,authorId:mate,createdAt:stamp(),replies:[]}];
  await context.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());
   if(u.origin===origin){
@@ -45,6 +45,20 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   if(u.pathname==='/auth/v1/user')return reply({id:actor,email});
   const live=items.filter(item=>!item.archived_at).sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)),list=updates[args.p_item_id]||[];
   const decorate=row=>({attachments:[],mentions:[],updatedAt:row.createdAt,...row,boardId,itemId:args.p_item_id,social,management:{pinned:false,bookmarked:false,canEdit:row.authorId===actor,canDelete:true,canPin:true}});
+  if(rpc==='wm_board_discussion_read_v1'||rpc==='wm_board_discussion_mark_v1'||rpc==='wm_board_discussion_post_v1'||rpc==='wm_board_discussion_thread_v1'){
+   const full=row=>({...decorate(row),itemId:boardId,social:{...social,replyCount:row.replies.length,seenByMe:!!row.seen,seenCount:row.seen?1:0},management:{pinned:false,bookmarked:false,canEdit:row.authorId===actor,canDelete:true,canPin:true}});
+   const said=row=>({attachments:[],teams:[],mentions:[],...row}),post=posts.find(row=>row.id===String(args.p_post_id));
+   if(rpc.endsWith('mark_v1')){for(const row of posts)row.seen=true;return reply({boardId,itemId:boardId,updates:args.p_post_ids.map(postId=>({id:postId,social:full(posts.find(row=>row.id===postId)).social}))});}
+   if(rpc.endsWith('thread_v1'))return reply({boardId,itemId:boardId,updateId:post.id,replies:post.replies.map(said),hasMore:false,social:full(post).social});
+   if(rpc.endsWith('post_v1')){
+    const row={body:args.p_body,richContent:args.p_rich_content,authorId:actor,createdAt:new Date().toISOString(),mentions:[]};
+    if(post){post.replies.push({id:id(700+post.replies.length),...row});return reply({boardId,itemId:boardId,updateId:post.id,reply:said(post.replies.at(-1)),social:full(post).social});}
+    posts.unshift({...row,id:String(50+posts.length),replies:[]});return reply(full(posts[0]));
+   }
+   if(args.p_post_id)return reply(full(post));
+   return reply({boardId,itemId:boardId,richEnabled:true,attachmentsEnabled:true,socialEnabled:true,mentionsEnabled:true,managementEnabled:true,savedOnly:false,canPost:true,hasMore:false,totalCount:String(posts.length),updates:posts.map(full),pinnedUpdate:null,
+    directory:{canEdit:true,itemMembers:[],people:[{id:mate,label:'Ann Cruz',title:'Accountant',avatarPath:null,self:false},{id:actor,label:'Fixture Owner',title:'',avatarPath:null,self:true}]}});
+  }
   if(rpc==='wm_board_type_set_v1'){board.board_type=args.p_type;board.updated_at=stamp();return reply({boardId,type:args.p_type,changed:true,memberCount:2});}
   if(rpc==='wm_list_recoverable_board_columns')return reply([]);
   if(rpc==='wm_delete_board_column_recoverable'){
@@ -135,6 +149,25 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
    await page.getByRole('button',{name:'Undo',exact:true}).click();await page.getByText('Column Budget restored.').waitFor();
    assert.deepEqual(await heads(),before);
   }
+  // Board Discussion: saved posts with formatting, mentions and replies.
+  await page.locator('[data-aps-board-local="discussion"]').click();
+  await drawer.getByText('Welcome to the board',{exact:true}).waitFor();
+  assert.equal(await drawer.locator('.bu-tabs,.bu-members,.bu-item-menu').count(),0);
+  await drawer.locator('#board-update-body').click();await editor.waitFor();
+  await editor.pressSequentially('@ann');await page.locator('.bu-mention-list [role=option]').filter({hasText:'Ann Cruz'}).waitFor();
+  assert.equal(await page.getByText('Everyone on this item').count(),0);
+  await editor.press('Enter');await editor.press('Control+b');await editor.pressSequentially('kickoff');await shot('discussion-writing');
+  assert.equal(await drawer.locator('.bu-composer input[type=file]').count(),0);
+  await drawer.getByRole('button',{name:'Update',exact:true}).click();
+  const post=drawer.locator('.bu-card').first();await post.locator('strong').getByText('kickoff').waitFor();await post.locator('.bu-mention').getByText('@Ann Cruz').waitFor();
+  await post.getByRole('button',{name:'Reply',exact:true}).click();await post.locator('.tiptap').pressSequentially('On it');
+  assert.equal(await post.locator('input[type=file]').count(),0);
+  await post.locator('.bu-reply-composer button[type=submit]').click();await post.locator('.bu-reply-bubble').getByText('On it').waitFor();await shot('discussion');
+  await post.getByRole('button',{name:'Update actions'}).click();assert.equal(await post.getByText(/Bookmark/).count(),0);await page.keyboard.press('Escape');
+  await drawer.getByRole('button',{name:'Close discussion'}).click();await drawer.waitFor({state:'hidden'});
+  await page.evaluate(hash=>{location.hash=hash;},'#/boards/'+boardId+'/items?updateItem='+boardId+'&update=40');
+  await drawer.getByText('Welcome to the board',{exact:true}).waitFor();await drawer.getByRole('button',{name:'See all updates'}).waitFor();
+  await drawer.getByRole('button',{name:'Close discussion'}).click();
   // Board type.
   if(width>700){
    await page.locator('.mb-title-trigger').click();await page.getByRole('button',{name:'Board type: Private'}).click();await shot('type');

@@ -62,17 +62,21 @@ export async function loadBoardMentionTarget(api,boardId,itemId,id,notificationI
  return {...row,mentions:people(raw.mentions),social:normalizeSocial(raw.social),focusReply:raw.focusReply?('richContent' in raw.focusReply?(await import('./board-update-replies.js')).normalizeRichReply(raw.focusReply,boardId,itemId):{...normalizeUpdateReply(raw.focusReply),mentions:people(raw.focusReply.mentions)}):null};
 }
 
+export function normalizeMentionPeople(value){
+ people(value);
+ return value.map(row=>({
+  id:row.id,label:row.label.trim(),title:typeof row.title==='string'?row.title.trim().slice(0,160):'',self:row.self===true,
+  avatarPath:typeof row.avatarPath==='string'&&row.avatarPath.startsWith(row.id+'/')?row.avatarPath:null}));
+}
 /** Everyone with access to the board: name, job title and picture path, plus who
  * follows this item. Returns null while the server does not offer it yet. */
 export async function loadBoardMentionDirectory(api,boardId,itemId){
  let raw;try{raw=await api.rpc('wm_board_mention_directory_v2',scope(boardId,itemId));}
  catch(e){if(!missing(e))throw e;return null;}
  if(raw?.boardId!==boardId||raw?.itemId!==itemId||typeof raw.canEdit!=='boolean')throw invalid();
- const list=people(raw.people),ids=new Set(list.map(x=>x.id));
+ const ids=new Set(people(raw.people).map(x=>x.id));
  if(!Array.isArray(raw.itemMembers)||raw.itemMembers.some(id=>!validUuid(id)))throw invalid();
- return {canEdit:raw.canEdit,itemMembers:raw.itemMembers.filter(id=>ids.has(id)),people:raw.people.map(row=>({
-  id:row.id,label:row.label.trim(),title:typeof row.title==='string'?row.title.trim().slice(0,160):'',self:row.self===true,
-  avatarPath:typeof row.avatarPath==='string'&&row.avatarPath.startsWith(row.id+'/')?row.avatarPath:null}))};
+ return {canEdit:raw.canEdit,itemMembers:raw.itemMembers.filter(id=>ids.has(id)),people:normalizeMentionPeople(raw.people)};
 }
 export async function setBoardItemMember(api,boardId,itemId,userId,member){
  if(!validUuid(userId)||typeof member!=='boolean')throw invalid();

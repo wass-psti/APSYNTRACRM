@@ -5,6 +5,8 @@
 -- 3. Board type: Main (everyone in the workspace) or Private (invited people).
 --    Every existing board stays Private.
 -- 4. New boards can start with two groups, five items, Person, Status and Date.
+-- 5. Board Discussion: a saved board-level chat with formatting, mentions,
+--    replies and reactions, delivered to the same notification bell.
 -- Re-runnable. No existing board, item, update or membership is changed.
 BEGIN;
 SET LOCAL lock_timeout='15s';
@@ -657,6 +659,325 @@ BEGIN
  WHERE i.board_id=p_board_id AND i.id=ANY(p_item_ids);
  RETURN jsonb_build_object('boardId',p_board_id,'counts',rows);
 END $function$;
+
+-- ------------------------------------------------------- board discussion
+-- The board-level chat behind the header's chat icon. Posts belong to a board,
+-- not to an item; the read shapes match item updates so one panel shows both.
+CREATE TABLE IF NOT EXISTS private.wm_board_discussion_posts_v1 (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ board_id uuid NOT NULL REFERENCES public.work_boards(id) ON DELETE CASCADE,
+ author_id uuid NOT NULL,
+ body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 46000),
+ rich_content jsonb,
+ request_id uuid NOT NULL,
+ pinned_at timestamptz,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ UNIQUE (author_id,request_id)
+);
+CREATE INDEX IF NOT EXISTS wm_board_discussion_posts_board_idx ON private.wm_board_discussion_posts_v1(board_id,created_at DESC,id DESC);
+CREATE TABLE IF NOT EXISTS private.wm_board_discussion_replies_v1 (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ post_id bigint NOT NULL REFERENCES private.wm_board_discussion_posts_v1(id) ON DELETE CASCADE,
+ author_id uuid NOT NULL,
+ body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 46000),
+ rich_content jsonb,
+ request_id uuid NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ UNIQUE (author_id,request_id)
+);
+CREATE INDEX IF NOT EXISTS wm_board_discussion_replies_post_idx ON private.wm_board_discussion_replies_v1(post_id,created_at,id);
+CREATE TABLE IF NOT EXISTS private.wm_board_discussion_marks_v1 (
+ post_id bigint NOT NULL REFERENCES private.wm_board_discussion_posts_v1(id) ON DELETE CASCADE,
+ actor_id uuid NOT NULL,
+ seen_at timestamptz,
+ reaction text CHECK (reaction IN ('like','love','celebrate','support','insightful','eyes')),
+ PRIMARY KEY (post_id,actor_id)
+);
+CREATE TABLE IF NOT EXISTS private.wm_board_discussion_mentions_v1 (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ post_id bigint NOT NULL REFERENCES private.wm_board_discussion_posts_v1(id) ON DELETE CASCADE,
+ reply_id uuid REFERENCES private.wm_board_discussion_replies_v1(id) ON DELETE CASCADE,
+ recipient_id uuid NOT NULL,
+ label text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ read_at timestamptz,
+ UNIQUE NULLS NOT DISTINCT (post_id,reply_id,recipient_id)
+);
+CREATE INDEX IF NOT EXISTS wm_board_discussion_mentions_recipient_idx ON private.wm_board_discussion_mentions_v1(recipient_id,created_at DESC);
+ALTER TABLE private.wm_board_discussion_posts_v1 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.wm_board_discussion_replies_v1 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.wm_board_discussion_marks_v1 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.wm_board_discussion_mentions_v1 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.wm_board_discussion_posts_v1,private.wm_board_discussion_replies_v1,
+ private.wm_board_discussion_marks_v1,private.wm_board_discussion_mentions_v1 FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION private.wm_board_discussion_social_v1(p_post bigint)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+ SELECT jsonb_build_object('replyCount',(SELECT count(*) FROM private.wm_board_discussion_replies_v1 WHERE post_id=p_post),
+  'reactions',coalesce((SELECT jsonb_object_agg(r.reaction,r.n) FROM (SELECT reaction,count(*) AS n FROM private.wm_board_discussion_marks_v1
+    WHERE post_id=p_post AND reaction IS NOT NULL GROUP BY reaction) r),'{}'::jsonb),
+  'myReaction',(SELECT reaction FROM private.wm_board_discussion_marks_v1 WHERE post_id=p_post AND actor_id=auth.uid()),
+  'seenCount',(SELECT count(*) FROM private.wm_board_discussion_marks_v1 WHERE post_id=p_post AND seen_at IS NOT NULL),
+  'seenByMe',EXISTS(SELECT 1 FROM private.wm_board_discussion_marks_v1 WHERE post_id=p_post AND actor_id=auth.uid() AND seen_at IS NOT NULL));
+$function$;
+CREATE OR REPLACE FUNCTION private.wm_board_discussion_people_v1(p_post bigint,p_reply uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',recipient_id,'label',label) ORDER BY recipient_id),'[]'::jsonb)
+ FROM private.wm_board_discussion_mentions_v1 WHERE post_id=p_post AND reply_id IS NOT DISTINCT FROM p_reply;
+$function$;
+CREATE OR REPLACE FUNCTION private.wm_board_discussion_row_v1(p private.wm_board_discussion_posts_v1)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+ SELECT jsonb_build_object('boardId',p.board_id,'itemId',p.board_id,'id',p.id::text,'body',p.body,'authorId',p.author_id,
+  'createdAt',p.created_at,'updatedAt',p.updated_at,'richContent',p.rich_content,'attachments','[]'::jsonb,
+  'social',private.wm_board_discussion_social_v1(p.id),'mentions',private.wm_board_discussion_people_v1(p.id,NULL),
+  'management',jsonb_build_object('pinned',p.pinned_at IS NOT NULL,'bookmarked',false,
+   'canEdit',p.author_id=auth.uid() AND private.wm_r142_ordinary_board_v1(p.board_id,'edit') IS TRUE,
+   'canDelete',private.wm_r142_ordinary_board_v1(p.board_id,CASE WHEN p.author_id=auth.uid() THEN 'edit' ELSE 'manage' END) IS TRUE,
+   'canPin',private.wm_r142_ordinary_board_v1(p.board_id,'edit') IS TRUE));
+$function$;
+CREATE OR REPLACE FUNCTION private.wm_board_discussion_reply_row_v1(p private.wm_board_discussion_replies_v1)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+ SELECT jsonb_build_object('id',p.id,'authorId',p.author_id,'body',p.body,'createdAt',p.created_at,'richContent',p.rich_content,
+  'attachments','[]'::jsonb,'mentions',private.wm_board_discussion_people_v1(p.post_id,p.id),'teams','[]'::jsonb);
+$function$;
+-- Validates the text, and the formatted copy of it when there is one.
+CREATE OR REPLACE FUNCTION private.wm_board_discussion_text_v1(p_body text,p_rich jsonb)
+RETURNS text LANGUAGE plpgsql IMMUTABLE SET search_path TO '' AS $function$
+DECLARE cleaned text:=btrim(coalesce(p_body,''));
+BEGIN
+ IF p_rich IS NOT NULL THEN
+  IF private.wm_board_update_rich_body_v1(p_rich) IS DISTINCT FROM p_body THEN RAISE EXCEPTION 'Formatted post and body differ' USING ERRCODE='22023'; END IF;
+  -- Discussion has no attachments, so an inline image has nothing to point to.
+  IF jsonb_path_exists(p_rich,'strict $.document.** ? (@.type == "attachmentImage")',silent => true) THEN RAISE EXCEPTION 'Images are not available in Board Discussion' USING ERRCODE='22023'; END IF;
+  cleaned:=p_body;
+ END IF;
+ IF cleaned !~ '[^[:space:]]' OR char_length(cleaned)>46000 THEN RAISE EXCEPTION 'Post must contain 1-46000 characters' USING ERRCODE='22023'; END IF;
+ RETURN cleaned;
+END $function$;
+-- "item" has no meaning for a whole board, so it counts as everyone here.
+CREATE OR REPLACE FUNCTION private.wm_board_discussion_mention_v1(p_board uuid,p_post bigint,p_reply uuid,p_rich jsonb)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $function$
+DECLARE named text[];
+BEGIN
+ SELECT coalesce(array_agg(DISTINCT x#>>'{}'),'{}') INTO named
+ FROM jsonb_path_query(p_rich,'strict $.document.** ? (@.type == "mention").attrs.id',silent => true) x;
+ DELETE FROM private.wm_board_discussion_mentions_v1 m WHERE m.post_id=p_post AND m.reply_id IS NOT DISTINCT FROM p_reply
+  AND NOT ('board'=ANY(named) OR 'item'=ANY(named) OR m.recipient_id::text=ANY(named));
+ INSERT INTO private.wm_board_discussion_mentions_v1(post_id,reply_id,recipient_id,label)
+ SELECT p_post,p_reply,p.id,p.label FROM private.wm_board_update_mention_people_v1(p_board) p
+ WHERE 'board'=ANY(named) OR 'item'=ANY(named) OR p.id::text=ANY(named)
+ ON CONFLICT (post_id,reply_id,recipient_id) DO NOTHING;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.wm_board_discussion_read_v1(p_board_id uuid,p_before_at timestamptz DEFAULT NULL,p_before_id bigint DEFAULT NULL,p_post_id bigint DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+DECLARE rows jsonb; more boolean; pinned jsonb; people jsonb; can_post boolean;
+BEGIN
+ IF private.wm_r142_ordinary_board_v1(p_board_id,'view') IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'Board Discussion denied' USING ERRCODE='42501'; END IF;
+ IF (p_before_at IS NULL)<>(p_before_id IS NULL) OR p_before_id<=0 THEN RAISE EXCEPTION 'Invalid discussion cursor' USING ERRCODE='22023'; END IF;
+ can_post:=private.wm_r142_ordinary_board_v1(p_board_id,'edit') IS TRUE;
+ IF p_post_id IS NOT NULL THEN
+  SELECT private.wm_board_discussion_row_v1(p) INTO rows FROM private.wm_board_discussion_posts_v1 p WHERE p.id=p_post_id AND p.board_id=p_board_id;
+  IF rows IS NULL THEN RAISE EXCEPTION 'Post unavailable' USING ERRCODE='42501'; END IF;
+  RETURN rows;
+ END IF;
+ WITH page AS (SELECT p AS post,p.created_at,p.id,row_number() OVER (ORDER BY p.created_at DESC,p.id DESC) AS n
+  FROM private.wm_board_discussion_posts_v1 p WHERE p.board_id=p_board_id AND (p_before_at IS NULL OR (p.created_at,p.id)<(p_before_at,p_before_id))
+  ORDER BY p.created_at DESC,p.id DESC LIMIT 51)
+ SELECT coalesce(jsonb_agg(private.wm_board_discussion_row_v1(post) ORDER BY created_at DESC,id DESC) FILTER (WHERE n<=50),'[]'::jsonb),count(*)>50 INTO rows,more FROM page;
+ IF p_before_id IS NULL THEN
+  SELECT private.wm_board_discussion_row_v1(p) INTO pinned FROM private.wm_board_discussion_posts_v1 p WHERE p.board_id=p_board_id AND p.pinned_at IS NOT NULL ORDER BY p.pinned_at DESC LIMIT 1;
+ END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',m.user_id,'label',coalesce(nullif(btrim(p.display_name),''),'Board member'),
+   'title',coalesce(nullif(btrim(j.job_title),''),''),'avatarPath',p.avatar_path,'self',m.user_id=auth.uid())
+   ORDER BY lower(coalesce(nullif(btrim(p.display_name),''),'Board member')),m.user_id),'[]'::jsonb) INTO people
+ FROM (SELECT x.* FROM public.work_board_members x WHERE x.board_id=p_board_id ORDER BY x.user_id LIMIT 500) m
+ JOIN public.work_boards b ON b.id=m.board_id
+ JOIN public.profiles p ON p.id=m.user_id AND p.status='active'
+ JOIN public.workspace_members w ON w.user_id=m.user_id AND w.workspace_id=b.workspace_id AND w.active
+ LEFT JOIN private.apsyntra_employee_job_titles j ON j.workspace_id=b.workspace_id AND j.user_id=m.user_id;
+ RETURN jsonb_build_object('boardId',p_board_id,'itemId',p_board_id,'richEnabled',true,'attachmentsEnabled',true,'socialEnabled',true,
+  'mentionsEnabled',true,'managementEnabled',true,'savedOnly',false,'canPost',can_post,'hasMore',more,
+  'totalCount',(SELECT count(*)::text FROM private.wm_board_discussion_posts_v1 WHERE board_id=p_board_id),'updates',rows,'pinnedUpdate',pinned,
+  'directory',jsonb_build_object('people',people,'itemMembers','[]'::jsonb,'canEdit',can_post));
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.wm_board_discussion_thread_v1(p_board_id uuid,p_post_id bigint,p_after_at timestamptz DEFAULT NULL,p_after_id uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+DECLARE rows jsonb; more boolean;
+BEGIN
+ IF private.wm_r142_ordinary_board_v1(p_board_id,'view') IS DISTINCT FROM TRUE
+  OR NOT EXISTS(SELECT 1 FROM private.wm_board_discussion_posts_v1 WHERE id=p_post_id AND board_id=p_board_id) THEN RAISE EXCEPTION 'Post unavailable' USING ERRCODE='42501'; END IF;
+ WITH page AS (SELECT r AS reply,r.created_at,r.id,row_number() OVER (ORDER BY r.created_at,r.id) AS n
+  FROM private.wm_board_discussion_replies_v1 r WHERE r.post_id=p_post_id AND (p_after_at IS NULL OR (r.created_at,r.id)>(p_after_at,p_after_id))
+  ORDER BY r.created_at,r.id LIMIT 51)
+ SELECT coalesce(jsonb_agg(private.wm_board_discussion_reply_row_v1(reply) ORDER BY created_at,id) FILTER (WHERE n<=50),'[]'::jsonb),count(*)>50 INTO rows,more FROM page;
+ RETURN jsonb_build_object('boardId',p_board_id,'itemId',p_board_id,'updateId',p_post_id::text,'replies',rows,'hasMore',more,
+  'social',private.wm_board_discussion_social_v1(p_post_id),'richRepliesEnabled',true);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.wm_board_discussion_post_v1(p_board_id uuid,p_post_id bigint,p_request_id uuid,p_body text,p_rich_content jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $function$
+DECLARE actor uuid:=auth.uid(); cleaned text; post private.wm_board_discussion_posts_v1%ROWTYPE; reply private.wm_board_discussion_replies_v1%ROWTYPE;
+BEGIN
+ IF p_request_id IS NULL THEN RAISE EXCEPTION 'Invalid post' USING ERRCODE='22023'; END IF;
+ cleaned:=private.wm_board_discussion_text_v1(p_body,p_rich_content);
+ PERFORM 1 FROM public.work_boards WHERE id=p_board_id FOR UPDATE;
+ IF private.wm_r142_ordinary_board_v1(p_board_id,'edit') IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'Board Discussion denied' USING ERRCODE='42501'; END IF;
+ IF p_post_id IS NULL THEN
+  SELECT * INTO post FROM private.wm_board_discussion_posts_v1 WHERE author_id=actor AND request_id=p_request_id;
+  IF FOUND THEN
+   IF post.board_id<>p_board_id OR post.body<>cleaned OR post.rich_content IS DISTINCT FROM p_rich_content THEN RAISE EXCEPTION 'Request already used' USING ERRCODE='40001'; END IF;
+   RETURN private.wm_board_discussion_row_v1(post);
+  END IF;
+  INSERT INTO private.wm_board_discussion_posts_v1(board_id,author_id,body,rich_content,request_id) VALUES(p_board_id,actor,cleaned,p_rich_content,p_request_id) RETURNING * INTO post;
+  PERFORM private.wm_board_discussion_mention_v1(p_board_id,post.id,NULL,p_rich_content);
+  PERFORM public.work_board_log(p_board_id,'board.discussion_posted','Board Discussion post added','board',p_board_id::text,jsonb_build_object('post_id',post.id));
+  RETURN private.wm_board_discussion_row_v1(post);
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM private.wm_board_discussion_posts_v1 WHERE id=p_post_id AND board_id=p_board_id) THEN RAISE EXCEPTION 'Post unavailable' USING ERRCODE='42501'; END IF;
+ SELECT * INTO reply FROM private.wm_board_discussion_replies_v1 WHERE author_id=actor AND request_id=p_request_id;
+ IF FOUND THEN
+  IF reply.post_id<>p_post_id OR reply.body<>cleaned OR reply.rich_content IS DISTINCT FROM p_rich_content THEN RAISE EXCEPTION 'Request already used' USING ERRCODE='40001'; END IF;
+ ELSE
+  INSERT INTO private.wm_board_discussion_replies_v1(post_id,author_id,body,rich_content,request_id) VALUES(p_post_id,actor,cleaned,p_rich_content,p_request_id) RETURNING * INTO reply;
+  PERFORM private.wm_board_discussion_mention_v1(p_board_id,p_post_id,reply.id,p_rich_content);
+ END IF;
+ RETURN jsonb_build_object('boardId',p_board_id,'itemId',p_board_id,'updateId',p_post_id::text,'reply',private.wm_board_discussion_reply_row_v1(reply),
+  'social',private.wm_board_discussion_social_v1(p_post_id));
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.wm_board_discussion_manage_v1(p_board_id uuid,p_post_id bigint,p_action text,p_expected_updated_at timestamptz DEFAULT NULL,
+ p_body text DEFAULT NULL,p_rich_content jsonb DEFAULT NULL,p_desired boolean DEFAULT NULL,p_path integer[] DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $function$
+DECLARE post private.wm_board_discussion_posts_v1%ROWTYPE; cleaned text; path text[]:=ARRAY['document']; idx integer; task jsonb;
+BEGIN
+ IF p_action IS NULL OR p_action NOT IN ('edit','delete','pin','check') THEN RAISE EXCEPTION 'Invalid post action' USING ERRCODE='22023'; END IF;
+ PERFORM 1 FROM public.work_boards WHERE id=p_board_id FOR UPDATE;
+ IF private.wm_r142_ordinary_board_v1(p_board_id,'edit') IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'Board Discussion denied' USING ERRCODE='42501'; END IF;
+ SELECT * INTO post FROM private.wm_board_discussion_posts_v1 WHERE id=p_post_id AND board_id=p_board_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Post unavailable' USING ERRCODE='42501'; END IF;
+ IF p_action<>'pin' AND post.updated_at IS DISTINCT FROM p_expected_updated_at THEN RAISE EXCEPTION 'Post changed; reopen before retrying' USING ERRCODE='40001'; END IF;
+ IF p_action='edit' THEN
+  IF post.author_id<>auth.uid() THEN RAISE EXCEPTION 'Only the author can edit this post' USING ERRCODE='42501'; END IF;
+  cleaned:=private.wm_board_discussion_text_v1(p_body,p_rich_content);
+  UPDATE private.wm_board_discussion_posts_v1 SET body=cleaned,rich_content=p_rich_content,updated_at=clock_timestamp() WHERE id=post.id RETURNING * INTO post;
+  PERFORM private.wm_board_discussion_mention_v1(p_board_id,post.id,NULL,p_rich_content);
+ ELSIF p_action='delete' THEN
+  IF post.author_id<>auth.uid() AND public.work_board_access(p_board_id,'manage') IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'Only the author or a board owner can delete this post' USING ERRCODE='42501'; END IF;
+  DELETE FROM private.wm_board_discussion_posts_v1 WHERE id=post.id;
+  PERFORM public.work_board_log(p_board_id,'board.discussion_deleted','Board Discussion post deleted','board',p_board_id::text,jsonb_build_object('post_id',post.id));
+  RETURN jsonb_build_object('boardId',p_board_id,'itemId',p_board_id,'id',post.id::text,'deleted',true);
+ ELSIF p_action='pin' THEN
+  IF p_desired IS NULL THEN RAISE EXCEPTION 'Invalid pin state' USING ERRCODE='22023'; END IF;
+  IF p_desired THEN UPDATE private.wm_board_discussion_posts_v1 SET pinned_at=NULL WHERE board_id=p_board_id AND pinned_at IS NOT NULL AND id<>post.id; END IF;
+  UPDATE private.wm_board_discussion_posts_v1 SET pinned_at=CASE WHEN p_desired THEN coalesce(pinned_at,clock_timestamp()) END WHERE id=post.id RETURNING * INTO post;
+ ELSE
+  IF p_desired IS NULL OR p_path IS NULL OR cardinality(p_path) NOT BETWEEN 1 AND 12 OR array_position(p_path,NULL) IS NOT NULL THEN RAISE EXCEPTION 'Invalid checklist target' USING ERRCODE='22023'; END IF;
+  FOREACH idx IN ARRAY p_path LOOP
+   IF idx<0 OR idx>1500 THEN RAISE EXCEPTION 'Invalid checklist target' USING ERRCODE='22023'; END IF;
+   path:=path||ARRAY['content',idx::text];
+  END LOOP;
+  task:=post.rich_content#>path;
+  IF task->>'type' IS DISTINCT FROM 'taskItem' THEN RAISE EXCEPTION 'Invalid checklist target' USING ERRCODE='22023'; END IF;
+  UPDATE private.wm_board_discussion_posts_v1 SET rich_content=jsonb_set(rich_content,path||ARRAY['attrs','checked'],to_jsonb(p_desired),false),updated_at=clock_timestamp() WHERE id=post.id RETURNING * INTO post;
+ END IF;
+ RETURN private.wm_board_discussion_row_v1(post);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.wm_board_discussion_mark_v1(p_board_id uuid,p_post_ids bigint[],p_action text,p_reaction text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $function$
+BEGIN
+ IF p_action IS NULL OR p_action NOT IN ('seen','react') OR p_post_ids IS NULL OR cardinality(p_post_ids) NOT BETWEEN 1 AND 50 OR (p_action='react' AND cardinality(p_post_ids)<>1)
+  OR (p_reaction IS NOT NULL AND p_reaction NOT IN ('like','love','celebrate','support','insightful','eyes')) THEN RAISE EXCEPTION 'Invalid discussion action' USING ERRCODE='22023'; END IF;
+ IF private.wm_r142_ordinary_board_v1(p_board_id,CASE WHEN p_action='react' THEN 'edit' ELSE 'view' END) IS DISTINCT FROM TRUE
+  OR (SELECT count(*) FROM private.wm_board_discussion_posts_v1 WHERE board_id=p_board_id AND id=ANY(p_post_ids))<>(SELECT count(DISTINCT x) FROM unnest(p_post_ids) t(x))
+ THEN RAISE EXCEPTION 'Post unavailable' USING ERRCODE='42501'; END IF;
+ IF p_action='react' THEN
+  INSERT INTO private.wm_board_discussion_marks_v1(post_id,actor_id,reaction) VALUES(p_post_ids[1],auth.uid(),p_reaction)
+  ON CONFLICT(post_id,actor_id) DO UPDATE SET reaction=excluded.reaction;
+ ELSE
+  INSERT INTO private.wm_board_discussion_marks_v1(post_id,actor_id,seen_at) SELECT DISTINCT x,auth.uid(),clock_timestamp() FROM unnest(p_post_ids) t(x)
+  ON CONFLICT(post_id,actor_id) DO UPDATE SET seen_at=coalesce(wm_board_discussion_marks_v1.seen_at,excluded.seen_at);
+  UPDATE private.wm_board_discussion_mentions_v1 SET read_at=clock_timestamp() WHERE recipient_id=auth.uid() AND read_at IS NULL AND post_id=ANY(p_post_ids);
+ END IF;
+ RETURN jsonb_build_object('boardId',p_board_id,'itemId',p_board_id,'updates',(SELECT jsonb_agg(jsonb_build_object('id',x::text,'social',private.wm_board_discussion_social_v1(x))) FROM (SELECT DISTINCT unnest(p_post_ids) x) t));
+END $function$;
+
+-- Discussion mentions arrive in the same bell list. itemId equals boardId for them.
+CREATE OR REPLACE FUNCTION public.wm_board_update_inbox_v3(p_workspace_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE actor uuid:=auth.uid();
+ entries jsonb:='[]'::jsonb; unread bigint:=0; enabled boolean;
+BEGIN
+ IF actor IS NULL OR p_workspace_id IS DISTINCT FROM public.current_workspace_id(actor) THEN RAISE EXCEPTION 'Mention inbox scope denied' USING ERRCODE='42501'; END IF;
+ SELECT p.mentions_enabled INTO enabled FROM private.apsyntra_board_mention_preferences p
+ WHERE p.workspace_id=p_workspace_id AND p.user_id=actor;
+ IF coalesce(enabled,true) THEN
+  WITH eligible AS (
+   SELECT m.id,m.created_at,m.read_at,u.id::text AS update_id,u.board_id,u.item_id,m.reply_id,b.name,i.title,NULL::text AS body,NULL::uuid AS author_id,NULL::text AS author_name
+   FROM private.wm_board_update_mentions_v1 m JOIN public.work_board_item_updates u ON u.id=m.update_id
+   JOIN public.work_boards b ON b.id=u.board_id JOIN public.work_board_items i ON i.id=u.item_id
+   WHERE m.recipient_id=actor AND m.notified AND b.workspace_id=p_workspace_id
+    AND private.wm_board_update_social_scope_v1(u.board_id,u.item_id,u.id,'view')
+    AND NOT EXISTS(SELECT 1 FROM private.apsyntra_board_mention_mutes muted
+       WHERE muted.workspace_id=p_workspace_id AND muted.user_id=actor AND muted.board_id=u.board_id)
+   UNION ALL
+   SELECT m.id,m.created_at,m.read_at,d.id::text,d.board_id,d.board_id,m.reply_id,b.name,'Board Discussion',left(coalesce(r.body,d.body),500),coalesce(r.author_id,d.author_id),p.display_name
+   FROM private.wm_board_discussion_mentions_v1 m JOIN private.wm_board_discussion_posts_v1 d ON d.id=m.post_id
+   LEFT JOIN private.wm_board_discussion_replies_v1 r ON r.id=m.reply_id
+   LEFT JOIN public.profiles p ON p.id=coalesce(r.author_id,d.author_id)
+   JOIN public.work_boards b ON b.id=d.board_id
+   WHERE m.recipient_id=actor AND b.workspace_id=p_workspace_id
+    AND private.wm_r142_ordinary_board_v1(d.board_id,'view') IS TRUE
+    AND NOT EXISTS(SELECT 1 FROM private.apsyntra_board_mention_mutes muted
+       WHERE muted.workspace_id=p_workspace_id AND muted.user_id=actor AND muted.board_id=d.board_id)
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'createdAt',created_at,'readAt',read_at,'updateId',update_id,
+    'boardId',board_id,'itemId',item_id,'replyId',reply_id,'boardName',name,'itemTitle',title)||CASE WHEN body IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('body',body,'authorId',author_id,'authorName',author_name) END ORDER BY created_at DESC,id),'[]'::jsonb),
+   (SELECT count(*) FROM eligible WHERE read_at IS NULL) INTO entries,unread
+  FROM (SELECT * FROM eligible ORDER BY created_at DESC,id LIMIT 50) s;
+ END IF;
+ RETURN jsonb_build_object('mentions',jsonb_build_object('workspaceId',p_workspace_id,'userId',actor,'items',entries,'unread',unread),
+  'reminders',public.wm_board_update_reminders_inbox_v1(p_workspace_id),'feedBadge',private.wm_board_feed_badge_v1(p_workspace_id));
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.wm_board_update_mention_read_v1(p_workspace_id uuid, p_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE result uuid;
+BEGIN
+ IF auth.uid() IS NULL OR p_workspace_id IS DISTINCT FROM public.current_workspace_id(auth.uid()) THEN RAISE EXCEPTION 'Mention inbox scope denied' USING ERRCODE='42501'; END IF;
+ UPDATE private.wm_board_update_mentions_v1 m SET read_at=coalesce(m.read_at,clock_timestamp())
+ FROM public.work_board_item_updates u JOIN public.work_boards b ON b.id=u.board_id
+ WHERE m.id=p_id AND m.recipient_id=auth.uid() AND m.notified AND m.update_id=u.id AND b.workspace_id=p_workspace_id
+ AND private.wm_board_update_social_scope_v1(u.board_id,u.item_id,u.id,'view') RETURNING m.id INTO result;
+ IF result IS NULL THEN
+  UPDATE private.wm_board_discussion_mentions_v1 m SET read_at=coalesce(m.read_at,clock_timestamp())
+  FROM private.wm_board_discussion_posts_v1 d JOIN public.work_boards b ON b.id=d.board_id
+  WHERE m.id=p_id AND m.recipient_id=auth.uid() AND m.post_id=d.id AND b.workspace_id=p_workspace_id
+  AND private.wm_r142_ordinary_board_v1(d.board_id,'view') IS TRUE RETURNING m.id INTO result;
+ END IF;
+ IF result IS NULL THEN RAISE EXCEPTION 'Mention receipt denied' USING ERRCODE='42501'; END IF;RETURN result;
+END $function$;
+
+REVOKE ALL ON FUNCTION private.wm_board_discussion_social_v1(bigint),private.wm_board_discussion_people_v1(bigint,uuid),
+ private.wm_board_discussion_row_v1(private.wm_board_discussion_posts_v1),private.wm_board_discussion_reply_row_v1(private.wm_board_discussion_replies_v1),
+ private.wm_board_discussion_text_v1(text,jsonb),private.wm_board_discussion_mention_v1(uuid,bigint,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.wm_board_discussion_read_v1(uuid,timestamptz,bigint,bigint),public.wm_board_discussion_thread_v1(uuid,bigint,timestamptz,uuid),
+ public.wm_board_discussion_post_v1(uuid,bigint,uuid,text,jsonb),public.wm_board_discussion_manage_v1(uuid,bigint,text,timestamptz,text,jsonb,boolean,integer[]),
+ public.wm_board_discussion_mark_v1(uuid,bigint[],text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.wm_board_discussion_read_v1(uuid,timestamptz,bigint,bigint),public.wm_board_discussion_thread_v1(uuid,bigint,timestamptz,uuid),
+ public.wm_board_discussion_post_v1(uuid,bigint,uuid,text,jsonb),public.wm_board_discussion_manage_v1(uuid,bigint,text,timestamptz,text,jsonb,boolean,integer[]),
+ public.wm_board_discussion_mark_v1(uuid,bigint[],text,text) TO authenticated;
 
 REVOKE ALL ON FUNCTION private.wm_board_main_sync_v1(uuid,uuid),private.wm_board_main_on_person_v1(),private.wm_board_main_on_member_role_v1(),
  private.wm_board_item_member_ids_v1(uuid,uuid),private.wm_board_update_mentions_from_doc_v1(public.work_board_item_updates) FROM PUBLIC,anon,authenticated;

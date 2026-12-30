@@ -11,7 +11,7 @@ const unavailable=e=>e?.code==='PGRST202'||e?.status===404;
 const id=value=>typeof value==='string'&&/^[1-9][0-9]{0,18}$/.test(value);
 const time=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
 function scope(boardId,itemId){if(!validUuid(boardId)||!validUuid(itemId))throw invalid();return {p_board_id:boardId,p_item_id:itemId};}
-function managed(raw,boardId,itemId){
+export function managed(raw,boardId,itemId){
  const entry=normalizeFileUpdateRow(raw,boardId,itemId),m=raw.management;
  if(!m||['pinned','bookmarked','canEdit','canDelete','canPin'].some(k=>typeof m[k]!=='boolean')||
   !Array.isArray(raw.mentions)||raw.mentions.length>500||raw.mentions.some(p=>!validUuid(p?.id)||typeof p.label!=='string'||!p.label.trim()||p.label.length>500)||

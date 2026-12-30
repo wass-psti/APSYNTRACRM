@@ -421,7 +421,7 @@ try{
    assert.equal(await emptyBadge.isHidden(),true);
    assert.equal(await emptyBadge.getAttribute('aria-label'),'0 updates');
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   const row=page.locator('.board-item-open[data-id="'+itemId+'"]');
    // Playwright scrolls an offscreen mobile row into view before clicking.
    // Compare the actual cell slot relative to its row, not viewport scroll position.
    await row.scrollIntoViewIfNeeded();
@@ -576,7 +576,7 @@ try{
   try{
    const {page,updateRequests}=signed;
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   const row=page.locator('.board-item-open[data-id="'+itemId+'"]');
    await page.waitForFunction(({id,total})=>document.querySelector('[data-board-update-count="'+id+'"]').textContent===total,{id:itemId,total:String(expectedUpdates)});
    assert.equal(updateRequests.reads,0);
    let posts=0,toggles=0,richLoads=0;
@@ -683,7 +683,7 @@ try{
    assert.equal(updateRequests.reads,0);
    let writes=0,attemptIds=[];
    page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/wm_board_item_update_post_files_v1')){writes++;attemptIds.push(req.postDataJSON().p_request_id);}});
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');await drawer.locator('.bu-card').first().waitFor();
    if(role==='owner'){
     latestFileName='Signed '+width+' '+theme+'.txt';
@@ -778,7 +778,7 @@ try{
   try{
    const {page,updateRequests}=signed;
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   const row=page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]');
+   const row=page.locator('.board-item-open[data-id="'+itemId+'"]');
    await page.waitForFunction(({id,total})=>document.querySelector('[data-board-update-count="'+id+'"]').textContent===total,{id:itemId,total:String(expectedUpdates)});
    assert.equal(updateRequests.reads,0);
    let threads=0,replies=0,reactions=0,seenBatches=0;
@@ -882,7 +882,7 @@ try{
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    let directories=0,posts=0;
    page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_mention_directory_v1'))directories++;if(path.endsWith('/wm_board_update_post_mentions_v1'))posts++;});
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer'),composer=drawer.getByRole('form',{name:'New update'});
    await composer.getByRole('button',{name:'Mention',exact:true}).waitFor();assert.equal(directories,0);
    const mentionEditor=await openComposer(drawer);await mentionEditor.pressSequentially('Mention '+width+' '+theme+' @');
@@ -1058,7 +1058,7 @@ try{
    await page.getByText(/Update link copied|Select and copy the link/).first().waitFor();
    assert.equal(writes,3);
    await drawer.getByRole('button',{name:'Close item updates'}).click();
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    await drawer.getByRole('button',{name:'Updates view options',exact:true}).click();
    await drawer.getByRole('menuitemradio',{name:'Bookmarked updates',exact:true}).click();
    const current=drawer.locator('.bu-card').filter({has:page.getByText(body,{exact:true})});
@@ -1190,7 +1190,7 @@ try{
   const signed=await openSignedTeamBoard(m5Browser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
    const body='Scheduled browser '+width+' '+theme;
    await writeUpdate(drawer,body);
@@ -1285,7 +1285,7 @@ try{
   const signed=await openSignedTeamBoard(m6Browser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
    const card=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
    const editor=await openReply(card);await editor.fill('Rich reply '+width+' '+theme);await editor.press('End');
@@ -1304,7 +1304,7 @@ try{
   const signed=await openSignedTeamBoard(m6Browser,{apiUrl,anon,account:signs.viewer,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const card=page.locator('.board-updates-drawer .bu-card').filter({hasText:'Edited schedule proof'}).first();
    await openReplies(card);
    await card.getByText('Formatted signed reply',{exact:true}).waitFor();
@@ -1361,7 +1361,7 @@ try{
   const signed=await openSignedTeamBoard(m6bBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
    const rootEditor=await openComposer(drawer);
    await rootEditor.fill('BeforeAfter '+width+' '+theme);
@@ -1400,7 +1400,7 @@ try{
    const downloadEvent=page.waitForEvent('download');await card.getByRole('button',{name:'Download '+name}).click();
    assert.equal(digest(await readFile(await (await downloadEvent).path())),digest(m6bBytes));
    await drawer.getByRole('button',{name:'Close item updates'}).click();
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const reopened=drawer.locator('.bu-card').filter({hasText:'Edited schedule proof'}).first();
    await openReplies(reopened);
    const persisted=reopened.locator('.bu-rich-content .bu-inline-image img[alt="'+name+'"]');await revealSignedMedia(reopened.locator('.bu-rich-content [data-inline-image="'+replyKey+'"]'));await persisted.waitFor();
@@ -1466,7 +1466,7 @@ try{
   const signed=await openSignedTeamBoard(m7Browser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
    const editor=await openComposer(drawer);
    const label='Scheduled media '+width+' '+theme;await editor.fill(label);
@@ -1496,7 +1496,7 @@ try{
    await revealSignedMedia(row.locator('.bu-inline-image'));
    assert.equal(await row.locator('.bu-inline-image').evaluate(el=>el.style.width),'75%');
    await drawer.getByRole('button',{name:'Close item updates'}).click();
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    await openScheduledList(drawer);
    await row.waitFor();
    await revealSignedMedia(row.locator('.bu-inline-image'));
@@ -1725,7 +1725,7 @@ try{
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
    await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
    assert.ok(await page.locator(trigger).evaluate(el=>el.getBoundingClientRect().width>=36));
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
    await drawer.getByLabel('Update actions',{exact:true}).first().click();
    await drawer.getByRole('button',{name:'Notify me only when mentioned',exact:true}).click();
@@ -1742,7 +1742,7 @@ try{
    await card.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
    await assertFeedBadge(page,trigger,(await feedBadge(owner)).unreadCount);
    await feed.getByRole('button',{name:'Close Update Feed'}).click();
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    await drawer.getByLabel('Update actions',{exact:true}).first().click();
    await drawer.getByRole('button',{name:'Notify me only when mentioned',exact:true}).waitFor();
    assert.ok(await drawer.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
@@ -1751,7 +1751,7 @@ try{
  }
  const signed=await openSignedTeamBoard(m9Browser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
  try{
-  const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+  const {page}=signed;await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
   const drawer=page.locator('.board-updates-drawer');
   for(const [label,done] of [['Notify me only when mentioned','You will be notified only when mentioned'],['Notify me about every update','You will be notified about every update']]){
    await drawer.getByLabel('Update actions',{exact:true}).first().click();
@@ -1831,7 +1831,7 @@ try{
   const signed=await openSignedTeamBoard(m10aBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');
    const card=drawer.locator('.bu-card').filter({hasText:'M10A scheduled reply parent'}).first();
    const label='M10A queued '+width+' '+theme;
@@ -1933,7 +1933,7 @@ try{
   const signed=await openSignedTeamBoard(m10bBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();
    const search=drawer.getByRole('searchbox',{name:'Search files'});
    await drawer.getByRole('button',{name:/^(Attach files|Add file)$/}).waitFor();
@@ -1967,7 +1967,7 @@ try{
   }finally{await signed.context.close();}
  }
  const signed=await openSignedTeamBoard(m10bBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
- try{const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+ try{const {page}=signed;await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
   await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(m10bFile.fileName);
   await drawer.getByRole('button',{name:'Download '+m10bFile.fileName,exact:true}).waitFor();
   assert.equal(await drawer.getByRole('button',{name:/^(Attach files|Add file)$/}).count(),0);
@@ -2048,7 +2048,7 @@ try{
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
-   await page.locator('[data-action="board-item-detail"][data-id="'+historyItem+'"]').click();
+   await page.locator('.board-item-open[data-id="'+historyItem+'"]').click();
    const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Activity Log',exact:true}).click();
    const event=drawer.getByLabel('Event',{exact:true});await event.waitFor();
    await event.selectOption('item.cell_updated');await drawer.getByRole('searchbox',{name:'Search activity'}).fill('Precision test');
@@ -2104,7 +2104,7 @@ try{
   const signed=await openSignedTeamBoard(fileCommentBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
    await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});const button=modal.getByRole('button',{name:'Comment',exact:true});await button.waitFor();
    await button.click();const newBody='M10C signed '+width+' '+theme;await modal.getByRole('textbox',{name:'Write image annotation'}).fill(newBody);const mutationResponse=page.waitForResponse(response=>response.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v1')&&response.request().method()==='POST');
    await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await mutationResponse).ok(),'Signed file comment mutation must succeed');
@@ -2118,7 +2118,7 @@ try{
   }finally{await signed.context.close();}
  }
  const signed=await openSignedTeamBoard(fileCommentBrowser,{apiUrl,anon,account:signs.viewer,boardId,width:390});
- try{const {page}=signed;await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});await modal.getByText('M10C signed 390 dark',{exact:true}).waitFor();assert.equal(await modal.getByRole('textbox',{name:'Write a file comment'}).count(),0);assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_COMMENTS_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
+ try{const {page}=signed;await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});await modal.getByText('M10C signed 390 dark',{exact:true}).waitFor();assert.equal(await modal.getByRole('textbox',{name:'Write a file comment'}).count(),0);assert.equal(await modal.getByRole('button',{name:'Comment',exact:true}).isEnabled(),false);console.log('BOARD_FILE_COMMENTS_SIGNED_VIEWER_PASS');}finally{await signed.context.close();}
 }finally{await fileCommentBrowser.close();}
 
 // M10C.2: one canonical update/reply visible in both the file thread and the
@@ -2176,7 +2176,7 @@ try{
   const signed=await openSignedTeamBoard(richFileBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/'))calls.push(req.url().split('/rest/v1/rpc/')[1].split('?')[0]);});
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(annotationFile.fileName);
    await drawer.getByRole('button',{name:'Preview '+annotationFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});
    await modal.getByRole('button',{name:'Comment',exact:true}).click();await modal.getByRole('button',{name:'Format file comment'}).click();
    const editor=modal.getByRole('textbox',{name:'Write a formatted update'});await editor.waitFor();const title='M10C2 browser '+width+' '+theme;await editor.pressSequentially(title);await editor.press('Control+a');await modal.getByRole('button',{name:'Bold',exact:true}).click();
@@ -2232,7 +2232,7 @@ try{
  for(const width of [1440,390])for(const theme of ['light','dark']){
   const signed=await openSignedTeamBoard(videoBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
    await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(videoFile.fileName);
    await drawer.getByRole('button',{name:'Preview '+videoFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'}),seek=modal.getByRole('slider',{name:'Seek video'});
    await modal.getByRole('button',{name:'Comment',exact:true}).waitFor();
@@ -2290,7 +2290,7 @@ try{
  for(const width of [1440,390])for(const theme of ['light','dark']){
   const signed=await openSignedTeamBoard(pdfBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();const drawer=page.locator('.board-updates-drawer');
    await drawer.getByRole('button',{name:'Files',exact:true}).click();await drawer.getByRole('searchbox',{name:'Search files'}).fill(pdfFile.fileName);
    await drawer.getByRole('button',{name:'Preview '+pdfFile.fileName,exact:true}).click();const modal=drawer.getByRole('dialog',{name:'File preview'});
    await modal.locator('canvas[data-rendered-page="1"]').waitFor({timeout:35000});
@@ -2352,7 +2352,7 @@ try{
   const signed=await openSignedTeamBoard(m10eBrowser,{apiUrl,anon,account:signs.owner,boardId,width});
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
-   await page.locator('[data-action="board-item-detail"][data-id="'+itemId+'"]').click();
+   await page.locator('.board-item-open[data-id="'+itemId+'"]').click();
    const drawer=page.locator('.board-updates-drawer'),body='M10E highlight '+width+' '+theme;
    const editor=await writeUpdate(drawer,body);await editor.press('Control+a');
    await drawer.getByRole('button',{name:'Text color',exact:true}).click();await drawer.getByRole('tab',{name:'Highlight',exact:true}).click();

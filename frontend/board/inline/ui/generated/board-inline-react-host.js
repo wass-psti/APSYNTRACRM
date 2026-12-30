@@ -27243,7 +27243,7 @@ function uv({ id: e, summary: t, callbacks: n, canPost: r, authorNames: i, actor
 				replyMode: !0,
 				externalTools: !0,
 				loadMentions: m ? () => Promise.resolve(m) : void 0,
-				onInsertImages: Ae ? (e) => Le(e).map((e) => ({
+				onInsertImages: Ae && n.selectAttachments ? (e) => Le(e).map((e) => ({
 					fileKey: e.id,
 					width: 75,
 					alt: e.fileName
@@ -27632,7 +27632,7 @@ function uv({ id: e, summary: t, callbacks: n, canPost: r, authorNames: i, actor
 											disabled: je,
 											trigger: D
 										}),
-										Ae && /* @__PURE__ */ (0, U.jsx)(Y_, {
+										Ae && n.selectAttachments && /* @__PURE__ */ (0, U.jsx)(Y_, {
 											files: de,
 											busy: je,
 											progress: pe,
@@ -27866,7 +27866,7 @@ function fv({ entry: e, callbacks: t, current: n, canEdit: r, locked: i, loadRic
 								"aria-hidden": "true"
 							}), m.pinned ? "Unpin from top" : "Pin to top"]
 						}),
-						/* @__PURE__ */ (0, U.jsxs)("button", {
+						!t.noBookmarks && /* @__PURE__ */ (0, U.jsxs)("button", {
 							type: "button",
 							onClick: () => void B("bookmark", { desired: !m.bookmarked }),
 							children: [/* @__PURE__ */ (0, U.jsx)(V, {
@@ -27969,9 +27969,9 @@ function fv({ entry: e, callbacks: t, current: n, canEdit: r, locked: i, loadRic
 			close: ue,
 			children: [
 				/* @__PURE__ */ (0, U.jsx)("p", { children: "You are about to delete this update. Do you wish to continue?" }),
-				(e.social?.replyCount ?? 0) > 0 && /* @__PURE__ */ (0, U.jsx)("p", {
+				(e.social?.replyCount ?? 0) > 0 && /* @__PURE__ */ (0, U.jsxs)("p", {
 					className: "bu-dialog-note",
-					children: "Its replies are deleted too. Attached files stay on the item."
+					children: ["Its replies are deleted too.", !t.noBookmarks && " Attached files stay on the item."]
 				}),
 				k && /* @__PURE__ */ (0, U.jsx)("p", {
 					role: "alert",
@@ -31088,7 +31088,7 @@ function pb(e) {
 						ref: Pt,
 						type: "button",
 						className: "bu-icon",
-						"aria-label": "Close item updates",
+						"aria-label": e.discussion ? "Close discussion" : "Close item updates",
 						title: "Close",
 						onClick: e.close,
 						children: /* @__PURE__ */ (0, U.jsx)(mn, {
@@ -31126,7 +31126,7 @@ function pb(e) {
 						id: "board-updates-title",
 						children: e.title
 					}),
-					r && /* @__PURE__ */ (0, U.jsx)("button", {
+					r && !e.discussion && /* @__PURE__ */ (0, U.jsx)("button", {
 						type: "button",
 						className: "bu-members",
 						"aria-label": "Item members, " + h.length,
@@ -31145,7 +31145,7 @@ function pb(e) {
 							"aria-hidden": "true"
 						})
 					}),
-					/* @__PURE__ */ (0, U.jsxs)("div", {
+					!e.discussion && /* @__PURE__ */ (0, U.jsxs)("div", {
 						className: "bu-item-menu",
 						ref: d,
 						children: [/* @__PURE__ */ (0, U.jsx)("button", {
@@ -31275,7 +31275,7 @@ function pb(e) {
 				change: g,
 				close: () => u(!1)
 			}),
-			/* @__PURE__ */ (0, U.jsxs)("nav", {
+			!e.discussion && /* @__PURE__ */ (0, U.jsxs)("nav", {
 				className: "bu-tabs",
 				"aria-label": "Item views",
 				children: [
@@ -31370,7 +31370,7 @@ function pb(e) {
 						openUpdate: e.openUpdate,
 						refreshKey: wt
 					}),
-					pt && /* @__PURE__ */ (0, U.jsx)(db, {
+					pt && e.loadWorkspace && e.readWorkspaceFiles && /* @__PURE__ */ (0, U.jsx)(db, {
 						target: _t,
 						tab: pt,
 						visible: dt === "files" || dt === "activity",
@@ -31412,7 +31412,7 @@ function pb(e) {
 						})]
 					}),
 					/* @__PURE__ */ (0, U.jsx)("section", {
-						"aria-label": "Item updates",
+						"aria-label": e.discussion ? "Board Discussion" : "Item updates",
 						hidden: dt !== "updates",
 						children: y ? /* @__PURE__ */ (0, U.jsxs)("div", {
 							className: "bu-state",
@@ -31631,8 +31631,8 @@ function pb(e) {
 											"aria-hidden": "true"
 										})
 									}),
-									/* @__PURE__ */ (0, U.jsx)("h3", { children: F ? "No bookmarked updates" : "No updates yet" }),
-									/* @__PURE__ */ (0, U.jsx)("p", { children: F ? "Bookmark an update to find it here." : zt ? "Share progress, mention a teammate, or upload a file to get things moving" : "No updates have been posted on this item." })
+									/* @__PURE__ */ (0, U.jsx)("h3", { children: F ? "No bookmarked updates" : e.discussion ? "No posts yet" : "No updates yet" }),
+									/* @__PURE__ */ (0, U.jsx)("p", { children: F ? "Bookmark an update to find it here." : zt ? e.discussion ? "Start a discussion about this board. Mention people with @ to notify them." : "Share progress, mention a teammate, or upload a file to get things moving" : e.discussion ? "Nothing has been posted in this discussion." : "No updates have been posted on this item." })
 								]
 							}) : nn,
 							!Ut && t.paged && t.hasMore && /* @__PURE__ */ (0, U.jsxs)("div", {
@@ -31650,7 +31650,7 @@ function pb(e) {
 							})
 						] }) : /* @__PURE__ */ (0, U.jsxs)("div", {
 							className: "bu-state",
-							children: [/* @__PURE__ */ (0, U.jsx)("h3", { children: "Updates unavailable" }), /* @__PURE__ */ (0, U.jsx)("p", { children: "Signed updates are not available for this item." })]
+							children: [/* @__PURE__ */ (0, U.jsx)("h3", { children: "Updates unavailable" }), /* @__PURE__ */ (0, U.jsx)("p", { children: e.discussion ? "Board Discussion is not available for this board." : "Signed updates are not available for this item." })]
 						}) : /* @__PURE__ */ (0, U.jsxs)("div", {
 							className: "bu-loading",
 							role: "status",
