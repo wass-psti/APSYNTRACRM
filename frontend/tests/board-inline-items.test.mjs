@@ -130,7 +130,7 @@ test('existing UI directly submits forms using authorized RPC and CAS, without m
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(app,/data-inline-add-row/);
  assert.match(app,/data-inline-cell-form/);
- assert.match(app,/await db\.addItem\(boardId,groupId,title\)/);
+ assert.match(app,/await db\.addItem\(boardId,groupId,entry\.title\)/);
  assert.match(app,/await db\.setBoardCellCas\(item\.id,col\.id,value,stateCell\.expected\)/);
  assert.match(app,/await boardBulkClient\.apply\(fresh\.board,'status',\[item\],\{status:value\}\)/);
  assert.match(app,/!bulkReadyFor\(fresh\.board\)/);

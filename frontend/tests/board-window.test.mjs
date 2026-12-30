@@ -50,7 +50,7 @@ test('partial server pages are never virtualized or mistaken for full loaded boa
 test('Priority 2 integrates scoped local filtering, group selection and lifecycle disposal',()=>{
  const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(source,/resetBoardWindows\(\)/);
- assert.match(source,/mountBoardWindows\(root,syncBoardSelectionUi\)/);
+ assert.match(source,/mountBoardWindows\(root,\(\)=>\{syncBoardSelectionUi\(\);mountBoardTable\(\);\}\)/);
  assert.match(source,/applyBoardItemFilter\(state\.boardItemSearch\)/);
  assert.match(source,/visibleGroupSelectionIds\(input\.dataset\.boardSelectAll\)/);
  assert.match(source,/visibleSelectionOrder\(\)/);

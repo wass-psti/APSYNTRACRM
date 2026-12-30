@@ -11,7 +11,7 @@ const baseline=process.env.BOARD_INLINE_BASELINE??'62fac61833c7f239b545d1e4a9343
 const old=execFileSync('git',['show',baseline+':frontend/app.js'],{encoding:'utf8',maxBuffer:4*1024*1024});
 const candidate=await readFile('frontend/app.js','utf8');
 const section=(source,start,end)=>{const a=source.indexOf(start),b=source.indexOf(end,a);assert.ok(a>=0&&b>a);return source.slice(a,b);};
-const handlers=source=>section(source,'function preserveInlineScroll()','async function addBoardRowInline(')+
+const handlers=source=>section(source,'function preserveInlineScroll()','function addBoardRowInline(')+
  section(source,source.includes('let inlineCellView=null')?'// An editor is local UI':'async function startBoardInlineEdit(','async function saveGroupInline(');
 const id=n=>'11111111-0000-4000-8000-'+String(n).padStart(12,'0');
 const boardId=id(10001),workspaceId=id(10002),actor=id(10003),groupId=id(10004),itemId=id(1);

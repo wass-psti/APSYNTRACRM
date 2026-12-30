@@ -503,24 +503,27 @@
       "source": "frontend/board/presentation/subitems.js",
       "sha256": "cf23ecab7c25979c8d0a91eff184b8bde13d9a00e7db677ea6e21ae3e65549d9",
       "status": "adapted candidate: no automatic unauthorized mutation replay; current runtime updated by CP-BOARD-SUBITEMS-SCROLL (dark surface follows the board)",
-      "runtimeSha256": "20f05e54f6d952cb9341646b94d1b24ebbe2c14b366f9b7604bfc32ec683a3cc"
+      "runtimeSha256": "8d87bc4920d2e872f4e8acf1032778bfb9a606a9b1d981a18228e5a27d6328aa"
     },
     {
       "path": "frontend/board/presentation/toolbar-display-options.js",
       "source": "frontend/board/presentation/toolbar-display-options.js",
       "sha256": "c461baf56f4bf498150eb607de0b7dd930446b0e96770c87769186849e946bb2",
+      "runtimeSha256": "ebff3c8c3538d5df54b4b2f1de997c645ac11717e32df01a63211f8212172125",
       "status": "imported candidate module"
     },
     {
       "path": "frontend/board/presentation/toolbar-filter.js",
       "source": "frontend/board/presentation/toolbar-filter.js",
       "sha256": "0d319486fc9fc7df458a550033616a8378ac1a33584b1e3459c1a6c8db327fd6",
+      "runtimeSha256": "424787fe3ce6c09cafac1cd00e167b98d94153cfbab76949aef1939db5d7566a",
       "status": "imported candidate module"
     },
     {
       "path": "frontend/board/presentation/toolbar-group-by.js",
       "source": "frontend/board/presentation/toolbar-group-by.js",
       "sha256": "d688f10e8ce5186e06c11f3532c4526040671be054ff31834fef6a4e51dd4a5e",
+      "runtimeSha256": "336313ac6b53161d04305fc3ba7dfaf605d442cf3efed36bc048b24f92427994",
       "status": "imported candidate module"
     },
     {
@@ -541,7 +544,7 @@
       "source": "frontend/board/presentation/toolbar-search-sort.js",
       "sha256": "e43411d3d26693883a30bebb0ac9f0a8fbd0ec6c2b70b887e87e1374f9c9620c",
       "status": "imported candidate module: CP-BOARD-TOOLBAR-PARITY-02B wrapped-toolbar popup clearance",
-      "runtimeSha256": "18b8f5f13cdf65fbe870f1ff8626063fbf8e8d4bf91ac04b75a913d5dbba0fe9"
+      "runtimeSha256": "c3ad2f4af3431bc938240e0d3d8429aedbe60d8b0f8ee209366e3f2e3074bc9b"
     },
     {
       "path": "frontend/board/presentation/toolbar-sort-drag.js",

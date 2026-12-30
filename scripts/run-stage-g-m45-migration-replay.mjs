@@ -386,6 +386,7 @@ function validateSource() {
       '20261230200000', // CP-WS-OPTIONS-02 owner workspace options and joinable Open workspaces; outside the frozen 2026-12-05 ledger.
       '20261230210000', // CP-BOARD-LABELS-RECOVERY-01 label edits while a group is recoverable; outside the frozen 2026-12-05 ledger.
       '20261231030000', // CP-WS-OJT-ADMIN-ONLY-01 OJT configuration limited to workspace Admins and System Admins; outside the frozen 2026-12-05 ledger.
+      '20261231050000', // CP-BOARD-VIEWS-12 table views and complete subitems; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

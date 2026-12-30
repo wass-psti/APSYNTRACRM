@@ -142,6 +142,8 @@ const BOARD_READ_RPC=new Set([
  'wm_spreadsheet_board_progress',
  'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_mention_directory_v2','wm_board_discussion_read_v1','wm_board_discussion_thread_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
  'wm_get_board_shell','wm_get_board_items_page',
+ // CP-BOARD-VIEWS-12: STABLE table views, subitem tables, counts and updates.
+ 'wm_board_views_read_v2','wm_board_subitems_read_v2','wm_board_subitem_counts_v1','wm_board_subitem_updates_read_v1',
  // CP-BOARD-ROWS-01: STABLE previews and recovery reads for selected rows.
  'wm_board_rows_move_preview_v1','wm_board_rows_export_v1','wm_board_rows_history_v1','wm_board_trash_item_view_v1',
  'wm_auth_access_context','work_board_access','wm_list_boards',
@@ -217,13 +219,13 @@ const BOARD_READ_RPC=new Set([
 const BOARD_MUTATION_RPC=new Set([
  'wm_board_status_view_policy_set_v1','wm_board_column_access_set_v1','wm_board_column_duplicate_v1','wm_board_status_settings_v1','wm_board_status_template_save_v1','wm_board_status_column_operation_v1',
  'wm_board_update_post_mentions_v1','wm_board_update_manage_v1',
- 'wm_r142_item_update_post_v1','wm_board_subitems_mutate_v1','wm_group_operation_v1','wm_r142_group_appearance_v1','wm_board_column_description','wm_board_item_id_configure',
+ 'wm_r142_item_update_post_v1','wm_board_subitems_mutate_v1','wm_board_subitems_mutate_v2','wm_group_operation_v1','wm_r142_group_appearance_v1','wm_board_column_description','wm_board_item_id_configure',
  // Core board structure, item and import writes.
  'wm_add_board_group','wm_add_board_item','wm_create_board','wm_create_board_configured',
  'wm_spreadsheet_board_create_once','wm_spreadsheet_board_batch_once',
  'wm_delete_board_item','wm_delete_board_permanently','wm_import_board_wizard_atomic','wm_managed_board_delete_empty_group',
  'wm_set_board_cell_if_current','wm_set_board_status_labels',
- 'wm_update_board_group','wm_update_board_item','wm_board_bulk_mutate',
+ 'wm_update_board_group','wm_update_board_item','wm_move_board_item','wm_board_bulk_mutate',
  'wm_board_card_mutate','wm_board_group_cas','wm_board_schema_mutate','wm_board_ui_save',
  'wm_r143_group_lifecycle_v2',
  // CP-BOARD-ROWS-01: selected-row actions and owner board archive/delete/restore.
@@ -284,6 +286,8 @@ const DOMAIN_MUTATION_RPC=new Set([
  'apsyntra_own_board_profile_pto_add_v1',
  'apsyntra_own_board_profile_pto_remove_v1',
  'apsyntra_own_board_mention_preferences_set_v1',
+ // CP-BOARD-VIEWS-12: views, subitem columns and subitem updates change no board row.
+ 'wm_board_view_mutate_v2','wm_board_view_prefs_set_v2','wm_board_subitem_columns_mutate_v1','wm_board_subitem_update_mutate_v1',
  'wm_board_file_comment_mutate_v1','wm_board_file_comment_mutate_v2','wm_board_item_member_set_v1','wm_board_discussion_post_v1','wm_board_discussion_manage_v1','wm_board_discussion_mark_v1',
  'wm_board_update_reply_post_v1','wm_board_update_reply_rich_v1','wm_board_update_reaction_set_v1','wm_board_update_seen_batch_v1','wm_board_update_reply_mentions_v1','wm_board_update_mention_read_v1',
  'apsyntra_org_teams_change','frt_update_company_profile_v2',
@@ -985,33 +989,14 @@ export class DomainApi {
      p_expected_value:expectedValue
    });
  }
- /** Saved board views: named filter and sort sets stored per board. */
- async boardViews(boardId){
-   const rows=await this.rpc('wm_board_views_read',{p_board_id:requireUuid(boardId)});
-   if(!Array.isArray(rows))throw new ApiError('Unexpected saved-view response.');
-   return rows.map(row=>({
-     id:requireUuid(row.id),
-     name:String(row.name??''),
-     filters:row.filters&&typeof row.filters==='object'?row.filters:{},
-     sort:Array.isArray(row.sort)?row.sort:[],
-     position:Number.isSafeInteger(row.position)?row.position:0
-   }));
+ /** CP-BOARD-VIEWS-12: table views of a board. */
+ async boardViews(boardId){return this.rpc('wm_board_views_read_v2',{p_board_id:requireUuid(boardId)});}
+ async changeBoardView(boardId,action,{viewId=null,updatedAt=null,patch={}}={}){
+   return this.rpc('wm_board_view_mutate_v2',{p_board_id:requireUuid(boardId),p_action:action,
+     p_view_id:viewId===null?null:requireUuid(viewId),p_expected_updated_at:updatedAt,p_patch:patch},{retryUnauthorized:false});
  }
- async saveBoardView(boardId,viewId,name,filters,sort){
-   const trimmed=String(name??'').trim();
-   if(trimmed.length<1||trimmed.length>80)
-     throw new ApiError('A view name must contain 1\u201380 characters.');
-   return this.rpc('wm_board_view_save',{
-     p_board_id:requireUuid(boardId),
-     p_view_id:viewId===null||viewId===undefined?null:requireUuid(viewId),
-     p_name:trimmed,
-     p_filters:filters&&typeof filters==='object'?filters:{},
-     p_sort:Array.isArray(sort)?sort:[]
-   });
- }
- async deleteBoardView(boardId,viewId){
-   return this.rpc('wm_board_view_delete',{
-     p_board_id:requireUuid(boardId),p_view_id:requireUuid(viewId)});
+ async saveBoardViewOrder(boardId,order,hidden){
+   return this.rpc('wm_board_view_prefs_set_v2',{p_board_id:requireUuid(boardId),p_order:order,p_hidden:hidden});
  }
  /** Duplicates a column, optionally carrying its stored cell values. */
  async duplicateBoardColumn(columnId,withValues=false){
@@ -1074,6 +1059,8 @@ export class DomainApi {
      p_title:item.title,p_status:item.status||'working',p_assignee_id:item.assignee_id||null,
      p_due_date:item.due_date||null,p_notes:item.notes||''});
  }
+ async moveItem(itemId,groupId,position){return this.rpc('wm_move_board_item',{p_item_id:requireUuid(itemId),
+   p_group_id:requireUuid(groupId),p_position:position,p_status:null});}
  async issues(boardId,workspaceId){
    const params=encodeQuery({select:'document_id,payload,revision,board_id,workspace_id,updated_at',
      board_id:'eq.'+requireUuid(boardId),workspace_id:'eq.'+requireUuid(workspaceId),

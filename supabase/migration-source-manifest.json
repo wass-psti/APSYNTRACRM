@@ -4452,6 +4452,13 @@
       "file": "20261231030000_cp_ws_ojt_admin_only_01.sql",
       "bytes": 9877,
       "sha256": "77c6e5787dc363e0b14f6b03e26fe16ec32847164a84cd7f54fa2b285b081ded"
+    },
+    {
+      "version": "20261231050000",
+      "name": "cp_board_views_12_monday",
+      "file": "20261231050000_cp_board_views_12_monday.sql",
+      "bytes": 32510,
+      "sha256": "f5470a44fbcb0fc00deb9dfcbd8829f27339c2ee091d289a98543a4de11d7967"
     }
   ],
   "applied_only": [

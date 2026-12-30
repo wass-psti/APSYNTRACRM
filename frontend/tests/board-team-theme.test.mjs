@@ -148,16 +148,16 @@ function themeDocument(){
  }};
  return {doc,links};
 }
-test('Board theme readiness waits for the three existing styles in cascade order',async()=>{
+test('Board theme readiness waits for the four existing styles in cascade order',async()=>{
  const {doc,links}=themeDocument();
  let settled=false;
  const ready=prepareTeamBoardTheme(doc,1000).then(result=>{settled=true;return result;});
  const duplicate=prepareTeamBoardTheme(doc,1000);
- assert.equal(links.length,3);
- assert.deepEqual(links.map(l=>l.href.split('/').pop().split('?')[0]),['monday-board.css','essential-columns.css','essential-monday.css']);
- for(const link of links.slice(0,2)){link.sheet={};link.dispatchEvent(new Event('load'));}
+ assert.equal(links.length,4);
+ assert.deepEqual(links.map(l=>l.href.split('/').pop().split('?')[0]),['monday-board.css','essential-columns.css','essential-monday.css','board-views.css']);
+ for(const link of links.slice(0,3)){link.sheet={};link.dispatchEvent(new Event('load'));}
  await Promise.resolve();assert.equal(settled,false);
- links[2].sheet={};links[2].dispatchEvent(new Event('load'));
+ links[3].sheet={};links[3].dispatchEvent(new Event('load'));
  assert.equal(await ready,true);assert.equal(await duplicate,true);
  assert.equal(await prepareTeamBoardTheme(doc,1000),true);
  syncTeamBoardTheme(false,doc);syncEssentialColumnsTheme(false,doc);
@@ -167,8 +167,8 @@ test('Board theme readiness fails open at a finite deadline and allows normal re
  const {doc,links}=themeDocument();
  const ready=prepareTeamBoardTheme(doc,1000);
  links[1].dispatchEvent(new Event('error'));
- assert.equal(await ready,false);assert.equal(links.length,2);
- syncEssentialColumnsTheme(true,doc);assert.equal(links.length,3);
+ assert.equal(await ready,false);assert.equal(links.length,3);
+ syncEssentialColumnsTheme(true,doc);assert.equal(links.length,4);
  assert.equal(await prepareTeamBoardTheme(doc,5),false);
  syncTeamBoardTheme(false,doc);syncEssentialColumnsTheme(false,doc);
  assert.equal(links.length,0);

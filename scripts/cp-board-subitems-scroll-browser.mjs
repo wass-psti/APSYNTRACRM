@@ -8,7 +8,7 @@ const browser=await launchFixtureBrowser();
 try{
  for(const [width,theme] of [[1100,'light'],[1100,'dark'],[390,'light']]){
   const app=await openBoardApp(browser,{width,theme,rpcReply:({rpc,args,app:api})=>{
-   if(rpc==='wm_board_subitems_read_v1')return {board_id:args.p_board_id,parent_id:args.p_parent_id,editable:true,items:['Ordering','Fabrication','Delivery'].map((title,i)=>({id:api.id(900+i),parent_id:args.p_parent_id,title,status:['working','done','none'][i],owner_id:i?null:api.actor,due_date:i===1?'2026-12-30':null,due_time:null,created_by:api.actor,created_at:'2026-12-30T10:00:00Z',updated_at:'2026-12-30T10:00:00Z',archived_at:null}))};
+   if(rpc==='wm_board_subitems_read_v2')return {board_id:args.p_board_id,parent_id:args.p_parent_id,editable:true,columns:[['owner','Owner','people'],['status','Status','status'],['date','Date','date']].map(([key,name,data_type])=>({key,name,data_type})),items:['Ordering','Fabrication','Delivery'].map((title,i)=>({id:api.id(900+i),parent_id:args.p_parent_id,title,status:['working','done','none'][i],owner_id:i?null:api.actor,due_date:i===1?'2026-12-30':null,due_time:null,created_by:api.actor,created_at:'2026-12-30T10:00:00Z',updated_at:'2026-12-30T10:00:00Z',archived_at:null}))};
   }});
   const {page}=app;
   try{

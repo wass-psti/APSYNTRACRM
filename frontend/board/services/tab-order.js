@@ -33,7 +33,7 @@ export async function reorderManagedTimeTrackerTabs({
  // An unconfigured board can have no saved tabs. Preserve any existing
  // labels and visibility while including the supported TimeTracker views.
  const defaults=[
-  {key:'items',label:'Board items',visible:true},
+  {key:'items',label:'Main table',visible:true},
   {key:'issues',label:'APSYNTRA Issues',visible:true},
   {key:'attendance',label:'TimeTracker attendance',visible:true}
  ];

@@ -14,7 +14,7 @@ try{
 for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
  const spaces=new Map([[main,{name:'Work Management',relation:'member',privacy:'closed',protected:true}],
   [test,{name:'Test',relation:'owner',privacy:'closed'}],[team,{name:'Open team',relation:null,privacy:'open'}]]);
- let current=test,admin=false,made=40;const trash=new Map(),calls=[],errors=[];
+ let current=test,admin=false,made=40;const trash=new Map(),calls=[],errors=[],seen=[],toasts=[],began=Date.now();
  const directory=()=>({schemaVersion:1,userId:actor,activeWorkspaceId:current,isAdmin:admin,canCreate:admin,canManage:admin,canDelete:admin,
   canLeave:true,canTrash:admin||trash.size>0,rows:[...spaces].map(([wid,w])=>({id:wid,name:w.name,relation:w.relation,isMember:!!w.relation,privacy:w.privacy,
    active:wid===current,pinned:false,lastOpenedAt:null,protected:!!w.protected,canManage:admin||w.relation==='owner',canJoin:!w.relation&&w.privacy==='open',
@@ -35,7 +35,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'apikey,authorization,content-type,x-client-info'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
   const rpc=u.pathname.match(/^\/rest\/v1\/rpc\/(.+)$/)?.[1];let args={};try{args=req.postDataJSON()||{}}catch{}
-  const reply=(value,status=200)=>route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(value)});
+  seen.push([Date.now()-began,rpc||u.pathname]);const reply=(value,status=200)=>route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(value)});
   if(u.pathname==='/auth/v1/user')return reply({id:actor,email});
   const target=args.p_workspace_id,w=spaces.get(target);
   if(/^wm_ws_mgmt_(?!directory|trash)/.test(rpc||''))calls.push([rpc,args]);
@@ -53,6 +53,9 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   return reply(false);
  });
  const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
+ // A failure prints the messages shown and the request order: this check can depend on timing.
+ page.on('console',m=>{if(m.text().startsWith('toast:'))toasts.push([Date.now()-began,m.text()]);});
+ await page.addInitScript(()=>new MutationObserver(list=>list.forEach(x=>x.addedNodes.forEach(n=>{if(n.classList?.contains('toast'))console.log('toast:'+n.textContent);}))).observe(document,{childList:true,subtree:true}));
  const shot=name=>shots?page.screenshot({path:shots+'/ws2-'+name+'-'+width+'-'+theme+'.png'}):null;
  const title=text=>page.locator('#aps-ws-title').getByText(text,{exact:true}).waitFor({timeout:30000});
  const options=async()=>{await page.locator('[data-action="ws-m-page-options"]').click();await page.locator('.ws-m-options-page').waitFor();};
@@ -90,7 +93,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
   console.log('WS_OPTIONS_APP_PASS '+JSON.stringify({width,theme,calls:calls.map(([name])=>name.slice(11))}));
- }catch(error){await page.screenshot({path:(shots||'/tmp')+'/ws2-failure.png'}).catch(()=>{});console.error('Page errors',errors,'calls',calls);throw error;}
+ }catch(error){await page.screenshot({path:(shots||'/tmp')+'/ws2-failure.png'}).catch(()=>{});console.error('TOASTS '+JSON.stringify(toasts)+' REQUESTS '+JSON.stringify(seen.slice(-60)));console.error('Page errors',errors,'calls',calls);throw error;}
  await context.close();
 }
 }finally{await browser.close();}
