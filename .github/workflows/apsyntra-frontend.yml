@@ -238,6 +238,9 @@ on:
       - "frontend/crm-global-topbar-responsive.css"
       - "scripts/cp-crm-notification-center-browser.mjs"
       - "scripts/cp-crm-profile-dropdown-browser.mjs"
+      - "scripts/cp-crm-profile-settings-01a-browser.mjs"
+      - "frontend/apps/CrmShell/ui/ProfileSettingsModal.tsx"
+      - "frontend/apps/CrmShell/ui/profile-settings.css"
       - "frontend/overview-experience.css"
       - "scripts/cp-shell-02-dashboard-splash-browser.mjs"
       - "scripts/cp-shell-content-persistence-browser.mjs"
@@ -576,6 +579,7 @@ jobs:
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/cp-crm-notification-center-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-profile-dropdown-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-profile-settings-01a-browser.mjs
 
       - name: Verify native application command center layouts in Chromium
         run: |

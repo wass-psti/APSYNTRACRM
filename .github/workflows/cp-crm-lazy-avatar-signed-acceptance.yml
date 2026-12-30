@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'frontend/profile-avatar*.js'
+      - 'frontend/apps/CrmShell/ui/ProfileSettingsModal.tsx'
+      - 'frontend/apps/CrmShell/ui/profile-settings.css'
+      - 'scripts/cp-crm-profile-settings-01a-browser.mjs'
       - 'frontend/tests/profile-avatar*.test.mjs'
       - 'scripts/cp-crm-lazy-avatar-signed-acceptance.mjs'
       - '.github/workflows/cp-crm-lazy-avatar-signed-acceptance.yml'
@@ -40,7 +43,7 @@ jobs:
           CP_TT_OT_CUMULATIVE_REPLAY: '1'
           CP_TT_CRM_02A8_KEEP_STACK: '1'
         run: node scripts/run-stage-g-m45-migration-replay.mjs
-      - name: Verify signed avatar scope, exact bytes and paired browser measurements
+      - name: Verify signed avatar scope, profile changes, exact bytes and paired browser measurements
         run: |
           set -euo pipefail
           shopt -s nullglob

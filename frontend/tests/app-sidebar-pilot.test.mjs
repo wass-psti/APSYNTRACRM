@@ -152,13 +152,31 @@ test('TradeLink sidebar href uses the real hash handler and cancel preserves the
  const start=text.indexOf("window.addEventListener('hashchange',()=>{");
  const end=text.indexOf("window.addEventListener('pagehide'",start);
  assert.ok(start>=0&&end>start);
- const run=new Function('href','allow',`
+ const closeStart=text.indexOf('function closeProfileSettings(');
+ const closeEnd=text.indexOf('function profileSettingsSections(',closeStart);
+ assert.ok(closeStart>=0&&closeEnd>closeStart);
+ const run=new Function('href','allow','profileOpen',`
   const draftHash='#/tradelink/drafts/quotation';
   let approvedRouteHash=draftHash,rejectedRouteHash=null,pendingInvitation=null;
   let invitationAcceptanceStatus='',tradeLinkRecoveryEditor=null;
   let opened=0, asked=0,recovery=0,callback;
   const textBefore='fixture unsaved wording';
-  const state={context:{},tradeLinkDraft:{unsavedChanges:true,notes:textBefore}};
+  const state={context:{},tradeLinkDraft:{unsavedChanges:true,notes:textBefore},avatarMutationBusy:!!profileOpen};
+  // The real app defines this module-scoped lifecycle state before registering
+  // its hash listener. Exercise the actual close function with a disposable host.
+  const profileLifecycle=[];
+  let profileSettingsSession=profileOpen?{
+   hash:draftHash,
+   events:{abort:()=>profileLifecycle.push('abort')},
+   photoObserver:{disconnect:()=>profileLifecycle.push('disconnect')},
+   avatarMounted:true,
+   dialog:{open:true,close(){this.open=false;profileLifecycle.push('close')},remove:()=>profileLifecycle.push('remove')},
+   host:{dispose:()=>profileLifecycle.push('dispose')}
+  }:null;
+  const stopAvatarPreview=()=>profileLifecycle.push('stop-preview');
+  const profileSettingsStatus=()=>{throw Error('Route change must force-close the profile host')};
+  const root={querySelector(){throw Error('Route change must not restore focus to the previous route')}};
+  ${text.slice(closeStart,closeEnd)}
   const window={addEventListener:(_event,fn)=>{callback=fn}};
   const history={};
   const location={hash:href,replace(next){this.hash=next}};
@@ -172,12 +190,20 @@ test('TradeLink sidebar href uses the real hash handler and cancel preserves the
   ${text.slice(start,end)}
   callback();
   if(!allow)callback(); // Restoring the route dispatches a second hashchange.
-  return {hash:location.hash,notes:state.tradeLinkDraft.notes,asked,opened,recovery};
+  return {hash:location.hash,notes:state.tradeLinkDraft.notes,asked,opened,recovery,profileLifecycle,profileOpen:!!profileSettingsSession};
  `);
  const href=sidebarPilotGroups({tradeLink:{selected:'drafts',canCreate:true}}).tradelink.items
   .find(item=>item.id==='documents').href;
- assert.deepEqual(run(href,false),{hash:'#/tradelink/drafts/quotation',notes:'fixture unsaved wording',asked:1,opened:0,recovery:0});
- assert.deepEqual(run(href,true),{hash:href,notes:'fixture unsaved wording',asked:1,opened:1,recovery:1});
+ const cancelled={hash:'#/tradelink/drafts/quotation',notes:'fixture unsaved wording',asked:1,opened:0,recovery:0};
+ const allowed={hash:href,notes:'fixture unsaved wording',asked:1,opened:1,recovery:1};
+ assert.deepEqual(run(href,false),{...cancelled,profileLifecycle:[],profileOpen:false});
+ assert.deepEqual(run(href,true),{...allowed,profileLifecycle:[],profileOpen:false});
+ const closed=['abort','disconnect','stop-preview','close','dispose','remove'];
+ assert.deepEqual(run(href,false,true),{...cancelled,profileLifecycle:closed,profileOpen:false});
+ assert.deepEqual(run(href,true,true),{...allowed,profileLifecycle:closed,profileOpen:false});
+ const sameRoute=run(cancelled.hash,true,true);
+ assert.deepEqual(sameRoute.profileLifecycle,[]);
+ assert.equal(sameRoute.profileOpen,true);
 });
 
 
