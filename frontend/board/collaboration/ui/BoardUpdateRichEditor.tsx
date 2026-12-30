@@ -317,7 +317,8 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
       {onInsertImages&&!externalTools&&tool("Insert inline image",ImagePlus,()=>{imagePosition.current={from:editor.state.selection.from,to:editor.state.selection.to};imageInput.current?.click();})}
     </div>
     {!externalTools&&<BoardUpdateEmojiPicker disabled={disabled} label={replyMode?"Reply emojis":"Update emojis"} choose={emoji=>chain().insertContent(emoji).run()}/>}
-    <EditorContent editor={editor} className="bu-rich-surface"/>
+    {/* The dark theme adapter must not add classes here: the editor would undo them, endlessly. */}
+    <EditorContent editor={editor} className="bu-rich-surface" data-aps-dark-skip=""/>
     {match&&!disabled&&<BoardMentionList editor={editor} match={match} source={people} handler={mentionHandler} close={()=>{dismissed.current=match.from;setMatch(null);}}/>}
   </div>;
 }

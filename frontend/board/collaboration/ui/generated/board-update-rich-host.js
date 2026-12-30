@@ -28759,7 +28759,8 @@ function Aw({ initialDocument: e, disabled: t, autoFocus: n, replyMode: r, textL
 			}),
 			/* @__PURE__ */ (0, X.jsx)(Km, {
 				editor: D,
-				className: "bu-rich-surface"
+				className: "bu-rich-surface",
+				"data-aps-dark-skip": ""
 			}),
 			te && !t && /* @__PURE__ */ (0, X.jsx)(xw, {
 				editor: D,

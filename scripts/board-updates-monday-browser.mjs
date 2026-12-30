@@ -156,7 +156,9 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   await drawer.locator('#board-update-body').click();await editor.waitFor();
   await editor.pressSequentially('@ann');await page.locator('.bu-mention-list [role=option]').filter({hasText:'Ann Cruz'}).waitFor();
   assert.equal(await page.getByText('Everyone on this item').count(),0);
-  await editor.press('Enter');await editor.press('Control+b');await editor.pressSequentially('kickoff');await shot('discussion-writing');
+  await editor.press('Enter');await editor.press('Control+b');await editor.pressSequentially('kickoff');
+  // In dark mode the theme adapter once fought the editor over these and froze the page.
+  await editor.press('Enter');await drawer.getByRole('button',{name:'Checklist',exact:true}).click({timeout:8000});await editor.pressSequentially('agenda');await shot('discussion-writing');
   assert.equal(await drawer.locator('.bu-composer input[type=file]').count(),0);
   await drawer.getByRole('button',{name:'Update',exact:true}).click();
   const post=drawer.locator('.bu-card').first();await post.locator('strong').getByText('kickoff').waitFor();await post.locator('.bu-mention').getByText('@Ann Cruz').waitFor();
