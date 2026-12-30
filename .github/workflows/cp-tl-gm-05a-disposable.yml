@@ -15,6 +15,8 @@ on:
       - 'supabase/migrations/20261126045855_cp_tl_gm_direct_executive_approval.sql'
       - 'supabase/migrations/20261212045200_cp_tl_gm_approval_recovery_01a.sql'
       - 'scripts/cp-tl-gm-05a-disposable.sh'
+      - 'sql/candidates/cp-tl-optional-tin-01.sql'
+      - 'sql/tests/cp-tl-optional-tin-01-disposable.sql'
       - 'supabase/migrations/20261202110000_cp_tl_account_approval_01.sql'
       - 'scripts/verify-migration-source-manifest.mjs'
       - 'sql/tests/cp-tl-account-approval-01-disposable.sql'
@@ -41,6 +43,8 @@ on:
       - 'sql/tests/cp-tl-gm-approval-recovery-01a-disposable.sql'
       - 'sql/candidates/cp-tl-gm-approval-recovery-01a.sql'
       - 'scripts/cp-tl-gm-05a-disposable.sh'
+      - 'sql/candidates/cp-tl-optional-tin-01.sql'
+      - 'sql/tests/cp-tl-optional-tin-01-disposable.sql'
       - '.github/workflows/cp-tl-gm-05a-disposable.yml'
 permissions:
   contents: read
