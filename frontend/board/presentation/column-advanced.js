@@ -374,14 +374,14 @@ export function openSavedViews(trigger, {views = [], canManage = false,
           : '<p class="mb141-sub">No saved views on this board yet.</p>') +
       '</div>' +
       (canManage
-        ? '<span class="mb141-label" id="mb141-view-name">Save current filters as</span>' +
+        ? '<span class="mb141-label" id="mb141-view-name">Save current board view as</span>' +
           '<div class="mb141-view-save">' +
             '<input data-name maxlength="80" placeholder="View name" ' +
               'aria-labelledby="mb141-view-name" value="' + esc(name) + '" />' +
             '<button type="button" class="mb141-primary" data-save' +
               (name.trim() && hasFilters ? '' : ' disabled') + '>Save</button>' +
           '</div>' +
-          (hasFilters ? '' : '<p class="mb141-sub">Add a filter before saving a view.</p>')
+          (hasFilters ? '' : '<p class="mb141-sub">No changes to save.</p>')
         : '') +
       errorLine(shell.state.error);
     shell.place();

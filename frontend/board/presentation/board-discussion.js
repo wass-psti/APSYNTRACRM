@@ -1,3 +1,4 @@
+import {openSignedBoardDiscussion,signedDiscussionConfigured} from './board-discussion-service.js';
 import {DISCUSSION_EMOJI_DATA} from './discussion-emoji-data.js';
 import {avatarImageMarkup} from '../../profile-avatar.js';
 import {verifiedBoardAvatarPath} from '../collaboration/people.js';
@@ -36,7 +37,8 @@ function readDiscussionActor(doc){
  return {id:null,name:'Member',department:'',avatarPath:null};
 }
 export function openBoardDiscussion(doc=globalThis.document){
- if(!doc)return null;const existing=doc.querySelector('.mb-disc-dialog');if(existing)return existing;
+ if(!doc)return null;
+ if(signedDiscussionConfigured())return openSignedBoardDiscussion(doc);const existing=doc.querySelector('.mb-disc-dialog');if(existing)return existing;
  const title=doc.querySelector('.mb-title-trigger > span')?.textContent?.trim()||doc.querySelector('.aps-board-shell .page-head h1')?.textContent?.trim();if(!title)return null;
  const dialog=doc.createElement('dialog');dialog.className='mb-disc-dialog';for(const attr of ['data-aps-select-native','data-aps-input-native','data-aps-search-native'])dialog.setAttribute(attr,'');dialog.setAttribute('aria-labelledby','mb-disc-title');dialog.innerHTML=renderBoardDiscussion(title);doc.body.append(dialog);
  const editor=dialog.querySelector('.mb-disc-content'),panel=dialog.querySelector('.mb-disc-editor'),picker=dialog.querySelector('.mb-disc-picker'),tooltip=dialog.querySelector('.mb-disc-tooltip'),win=doc.defaultView;let savedRange=null,hover=null;

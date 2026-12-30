@@ -22,7 +22,9 @@ import {openColumnValidation,openTimelineSettings,openSavedViews,closeColumnAdva
 import {peopleMembers,personInitials,personColor,dropdownChips,dropdownList} from './board/columns/essential-formats.js';
 import {openStatusPicker,newStatusConfig} from './board/presentation/status-picker.js';
 import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,placeUnderCell as placeStatusPolicyPicker,reanchorOpenPicker} from './board/presentation/essential-popup.js';
-import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
+import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js?v=cp-board-collaboration-10';
+import {normalizeBoardSavedView} from './board/presentation/saved-view-state.js';
+import {registerBoardDiscussionScope} from './board/presentation/board-discussion-service.js';
 import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeline-picker.js';
 import {openStatusSummaryPopup} from './board/presentation/column-summary.js';
 import {openColumnCenter} from './board/presentation/column-center.js';
@@ -272,7 +274,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-cp-crm-perf-02b';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-cp-crm-perf-02b-cp-board-collaboration-10';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -5464,7 +5466,7 @@ root.addEventListener('click',event=>{
    syncBoardSortFromRules();render();openBoardSortMenu();return;
   }
   if(sortButton.matches('.mb74-new-sort')){event.preventDefault();boardSortRules.push(makeBoardSortRule('', 'asc'));syncBoardSortFromRules();render();openBoardSortMenu();return;}
-  if(sortButton.matches('.mb74-save-view')){event.preventDefault();return;}
+  if(sortButton.matches('.mb74-save-view')){event.preventDefault();void openBoardSavedViews(sortButton).catch(notice);return;}
  }
  const b=event.target.closest?.('[data-mb71-clear],[data-mb71-options],[data-mb71-find-clear],[data-mb71-open-options],[data-mb71-global]');
  if(!b||!enhancedBoardSearch()||!activeBoardLayout())return;
@@ -5532,6 +5534,12 @@ root.addEventListener('dragend',clearHideDrag);
 root.addEventListener('keydown',event=>{const grip=event.target.closest?.('.mb77-grip');if(!grip||!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key)||!activeBoardLayout()||state.tab!=='items')return;event.preventDefault();const row=grip.closest('.mb77-choice'),rows=[...row.parentElement.querySelectorAll('.mb77-choice:not([hidden])')],i=rows.indexOf(row),after=event.key==='ArrowDown',target=rows[i+(after?1:-1)];if(target)void moveHideRow(row.dataset.mb77Key,target.dataset.mb77Key,after,captureHidePanel());});
 
 
+root.addEventListener('click',event=>{
+ const trigger=event.target.closest?.('[data-board-saved-views]');
+ if(!trigger||!enhancedBoardSearch()||!activeBoardLayout())return;
+ event.preventDefault();event.stopImmediatePropagation();
+ void openBoardSavedViews(trigger).catch(notice);
+},true);
 const interactiveToolbarMenus='.mb90-filter,.mb80-group-menu,.mb81-overflow,.mb77-hide,details:has(.mb71-sort-panel)';
 document.addEventListener('pointerdown',event=>{
  if(!enhancedBoardSearch())return;
@@ -13265,6 +13273,12 @@ function persistBoardLayout(transform){
 }
 let teamRecoveryBusyScope=null;
 const teamGroupRestore=createGroupRestoreReconciler();
+registerBoardDiscussionScope(()=>{
+ if(!usesTeamBoardDesign(state.board?.board,state.tab))return null;
+ const scope=teamGroupScope();
+ if(!scope.current())return null;
+ return {...scope,api:db,actorId:scope.userId,title:state.board.board.name};
+});
 function teamGroupScope(){
  const boardId=state.boardId,userId=auth.userId,workspaceId=state.context?.workspace_id,route=routeSerial;
  const current=()=>Boolean(auth.isSignedIn&&auth.userId===userId&&state.context?.user_id===userId&&
@@ -13722,7 +13736,7 @@ function openWorkspaceUpdateFeed(){
   const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(node=>node.getClientRects().length);
   if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
  });
- if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-column-menu-discussion-parity-09',import.meta.url).href;document.head.append(style);}
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-collaboration-10',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
  void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
   if(!current())return;
@@ -15108,58 +15122,51 @@ async function duplicateBoardColumn(key,withValues){
  }
  toast(withValues?'Column and cell values duplicated.':'Column duplicated.');
 }
-let boardSavedViews=[];
-/** Reloads this board's saved views; a failure is non-fatal, the board still works. */
-async function refreshBoardSavedViews(boardId){
- if(!validUuid(boardId)){boardSavedViews=[];return;}
- try{boardSavedViews=await db.boardViews(boardId);}
- catch{boardSavedViews=[];}
-}
-/** The saved-views surface, opened from the filter panel's "Save as new view". */
+/** The signed board scope is checked before and after each saved view operation. */
 async function openBoardSavedViews(trigger){
- const snapshot=inlineColumnSnapshot();
- if(!trigger||!snapshot)return;
- // Loaded on open rather than with every board read: most sessions never
- // touch saved views, and this keeps the board's first paint unchanged.
- await refreshBoardSavedViews(snapshot.boardId);
- if(state.boardId!==snapshot.boardId||!trigger.isConnected)return;
- const hasFilters=boardFilters.groups.some(group=>group.rules.some(rule=>rule.key));
- openSavedViews(trigger,{views:boardSavedViews,hasFilters,
-  canManage:canManuallyEditBoard(state.board?.board,state.edit),
+ const scope=teamGroupScope();
+ if(!trigger?.isConnected||!scope.current()||!activeBoardLayout())return;
+ const allowedKeys=()=>({filter:boardFilterColumns.map(c=>c.key),sort:boardSearchColumns.map(c=>c.key),group:boardGroupingColumns.map(c=>c.key),layout:activeBoardLayout()?.columns||[],pin:boardPinKeys});
+ const currentState=()=>normalizeBoardSavedView({filters:boardFilters,sort:boardSortRules,
+  grouping:boardGrouping,layout:activeBoardLayout()?.pref,pin:boardPinThrough,display:boardDisplay},allowedKeys());
+ await scope.verify();
+ const [views,canEdit]=await Promise.all([
+  db.rpc('wm_board_saved_views_read_v2',{p_board_id:scope.boardId},{freshRead:true}),
+  db.allowed(scope.boardId,'edit')]);
+ scope.assertCurrent();
+ if(!trigger.isConnected)return;
+ if(!Array.isArray(views))throw new ApiError('Saved views could not be verified.');
+ openSavedViews(trigger,{views,hasFilters:true,canManage:canEdit===true,
   onApplyView:async view=>{
-   // A stored view replaces the working filter set outright.
-   boardFilters=normalizeSavedFilters(view.filters);
-   boardFilterMode='advanced';
-   render();
+   await scope.verify();
+   // Re-read instead of trusting a cached view after a column access change.
+   const rows=await db.rpc('wm_board_saved_views_read_v2',{p_board_id:scope.boardId},{freshRead:true});
+   scope.assertCurrent();
+   const row=Array.isArray(rows)&&rows.find(x=>x.id===view.id);
+   if(!row)throw new ApiError('This saved view is no longer available.',403);
+   const saved=row.filters?.savedView||{};
+   const config=normalizeBoardSavedView({filters:row.filters,sort:row.sort,grouping:saved.grouping,layout:saved.layout,pin:saved.pin,display:saved.display},allowedKeys());
+   boardFilters=config.filters;boardFilterMode='advanced';
+   boardSortRules=config.sort.map(r=>makeBoardSortRule(r.key,r.direction));syncBoardSortFromRules();
+   boardGrouping=config.grouping;boardPinThrough=config.pin;boardDisplay=config.display;
+   if(config.layout)persistBoardLayout(p=>({...p,columns:config.layout.columns,hidden:config.layout.hidden,widths:config.layout.widths}));
+   itemSelection.clear();state.inlineCell=null;render();toast('Saved view applied.');
   },
   onSaveView:async name=>{
-   await db.saveBoardView(snapshot.boardId,null,name,boardFilters,boardSortRules);
-   await refreshBoardSavedViews(snapshot.boardId);
-   toast('View saved.');
-   render();
+   await scope.verify();
+   const config=currentState();
+   const id=await db.rpc('wm_board_saved_view_save_v2',{p_board_id:scope.boardId,p_name:name,
+    p_filters:{...config.filters,savedView:{grouping:config.grouping,layout:config.layout,pin:config.pin,display:config.display}},
+    p_sort:config.sort});
+   scope.assertCurrent();
+   if(!validUuid(id))throw new ApiError('Saved view receipt could not be verified.');
+   toast('View saved.');render();
   },
-  onDeleteView:async viewId=>{
-   await db.deleteBoardView(snapshot.boardId,viewId);
-   await refreshBoardSavedViews(snapshot.boardId);
-   toast('View deleted.');
-   render();
+  onDeleteView:async id=>{
+   await scope.verify();
+   await db.rpc('wm_board_saved_view_delete_v2',{p_board_id:scope.boardId,p_view_id:id});
+   scope.assertCurrent();toast('View deleted.');render();
   }});
-}
-/** Stored filters are data, so every field is re-checked before use. */
-function normalizeSavedFilters(filters){
- const fallback=defaultFilters();
- if(!filters||typeof filters!=='object'||!Array.isArray(filters.groups))return fallback;
- const groups=filters.groups.slice(0,10).map(group=>({
-  join:group?.join==='or'?'or':'and',
-  rules:(Array.isArray(group?.rules)?group.rules:[]).slice(0,20).map(rule=>({
-   key:typeof rule?.key==='string'?rule.key:'',
-   op:typeof rule?.op==='string'?rule.op:'',
-   value:typeof rule?.value==='string'?rule.value:''
-  }))
- })).filter(group=>group.rules.length);
- if(!groups.length)return fallback;
- return {...fallback,...filters,groups,
-  join:filters.join==='or'?'or':'and'};
 }
 async function contextualColumnDelete(key){
  const snapshot=inlineColumnSnapshot();
@@ -18047,7 +18054,7 @@ async function action(name,button){
  }
  case 'column-status-configure':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();openBoardStatusSettings(key,anchor);break;}
  case 'column-status-required':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();await openStatusPolicy(key,'status-required',anchor);break;}
- case 'column-status-notifications':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();await openStatusPolicy(key,'status-provider:catalog',anchor);break;}
+ case 'column-status-notifications':{const key=button.dataset.key,anchor=boardColumnMenuTrigger;closeBoardColumnContext();await openStatusPolicy(key,'status-provider:'+(['gmail','outlook','slack','teams','catalog'].includes(button.dataset.provider)?button.dataset.provider:'catalog'),anchor);break;}
  case 'column-status-template':{const key=button.dataset.key;closeBoardColumnContext();await openStatusColumnOperation(key,'status-template-save');break;}
  case 'column-summary-toggle':{const key=button.dataset.key;closeBoardColumnContext();toggleColumnSummary(key);break;}
  case 'board-column-essential-settings':{const key=button.dataset.key;const anchor=boardColumnMenuTrigger;
@@ -21805,34 +21812,38 @@ function openBoardColumnContext(trigger){
  const signed=!!(dedicated&&flags&&statusIndicators?.flags?.columnAccessVersion===1);
  const accessReady=signed&&flags.access_supported===true;
  const duplicateReady=signed&&flags.duplicate_supported===true;
- const essentialSettings={number:'Customize Numbers column',people:'Customize People column',
-  date:'Customize Date column',dropdown:'Customize Dropdown column'};
- // Revision 145: the reference column menu: Settings, Duplicate, Add column to
- // the right, Change column type, Rename, Hide and Delete.
- const settings=[
-  ...(editableCustom&&essentialSettings[generated?.data_type]?[['board-column-essential-settings',essentialSettings[generated.data_type]]]:[]),
-  ...(editableCustom&&generated?.data_type==='timeline'?[['board-column-timeline-settings','Customize Timeline column']]:[]),
-  ...(status?[['column-status-configure','Customize Status column','align-left']]:manageable&&key!=='record'?[['board-column-manage','Column settings','settings']]:[]),
-  ...(editableCustom&&teamDesign?[['team-column-description','Add column description','align-left']]:[]),
-  ...(status?[['column-status-notifications','Set status notifications','bell',!signed,'Signed Status settings required'],['column-status-required',flags?.required?'Remove requirement':'Set column as required',flags?.required?'ban':'asterisk',!signed]]:[]),
-  ...(dedicated?[['column-access-edit',flags?.editing_restricted?'Remove restriction':'Restrict column editing',flags?.editing_restricted?'lock-open':'lock',status?!signed:!accessReady,'Signed eligible column backend required'],['column-access-view',flags?.view_restricted?'Remove view restriction':'Restrict column view',flags?.view_restricted?'eye':'eye-off',!accessReady,'View restrictions require an eligible board and signed backend']]:[]),
-  ...(teamDesign&&key.startsWith('col:')&&!isItemId(generated)?[['column-summary-toggle',summaryHidden(key)?'Show column summary':'Hide column summary','eye-off']]:[]),
-  ...(status?[['column-status-template','Save column as a template','star',!signed]]:[]),
-  ...(idSettings?[['team-item-id-settings','Generated Item ID settings']]:[]),
-  ...(!teamDesign&&editableCustom?[['board-column-validation','Validation rules']]:[]),
+ const type=generated?.data_type||'';
+ const typeLabels={text:'Text',long_text:'Long text',number:'Numbers',people:'People',date:'Date',dropdown:'Dropdown',timeline:'Timeline',checkbox:'Checkbox',email:'Email',url:'URL',phone:'Phone',rating:'Rating',percentage:'Percentage',formula:'Formula',files:'Files',item_id:'Item ID',status:'Status'};
+ const label=typeLabels[type]||type||'Item';
+ const essentialSettings=['number','people','date','dropdown'];
+ const ordinaryTypeSettings=[
+  ...(status?[['column-status-configure','Customize Status column','align-left']]:
+    idSettings?[['team-item-id-settings','Customize Item ID column','settings']]:
+    [[''+(essentialSettings.includes(type)?'board-column-essential-settings':type==='timeline'?'board-column-timeline-settings':'board-column-manage'),'Customize '+label+' column','settings',!editableCustom]]),
+  ['team-column-description','Add column description','align-left',!editableCustom],
+  ...(status?[['column-status-notifications','Set status notifications','bell',!signed,'Signed Status settings required'],['column-status-required',flags?.required?'Remove requirement':'Set column as required',flags?.required?'required-off':'required-column',!signed]]:[]),
+  ['divider'],
+  ['column-access-edit',flags?.editing_restricted?'Remove restriction':'Restrict column editing',flags?.editing_restricted?'lock-open':'lock',!dedicated||(status?!signed:!accessReady),'Signed eligible column backend required'],
+  ['column-access-view',flags?.view_restricted?'Remove view restriction':'Restrict column view',flags?.view_restricted?'eye':'eye-off',!accessReady,'View restrictions require an eligible board and signed backend'],
+  ['divider'],
+  ...(!isItemId(generated)?[['column-summary-toggle',summaryHidden(key)?'Show column summary':'Hide column summary','eye-off',!key.startsWith('col:')]]:[]),
+  ['column-status-template','Save column as a template','star',!status||!signed,'Column templates are not available for this type']];
+ const settings=teamDesign?ordinaryTypeSettings:[
+  ...(manageable&&key!=='record'?[['board-column-manage','Column settings','settings']]:[]),
+  ...(editableCustom?[['board-column-validation','Validation rules']]:[]),
   ['board-column-set-width','Set width'],['board-column-reset-width','Reset width']];
  const types=[...BOARD_PICKER_ESSENTIALS,...BOARD_PICKER_SUPER_USEFUL]
   .map(type=>BOARD_STANDARD_COLUMN_CATALOG.find(entry=>entry.type===type)).filter(Boolean)
   .map(entry=>({type:entry.type,label:entry.type==='long_text'?'Long text':entry.label}));
  const node=document.createElement('div');
- node.className='board-header-context-menu';node.id='board-header-context-menu';
+ node.className='board-header-context-menu'+(teamDesign?' cp-board-type-menu':'');node.id='board-header-context-menu';
  node.setAttribute('role','menu');node.setAttribute('aria-label','Column options: '+name);
  node.innerHTML=renderColumnMenu({key,name,type:generated?.data_type||'',types,settings,
-  storedValues:customId?columnStoredValueCount(state.board,customId):0,
+  ordinary:teamDesign,storedValues:customId?columnStoredValueCount(state.board,customId):0,
   duplicateBlocked:dedicated&&!duplicateReady,duplicateTip:flags?.editing_restricted||flags?.view_restricted?'Remove column restrictions before duplicating.':'Signed column duplication is unavailable until the backend confirms eligibility.',
   statusConversion:status?STATUS_CONVERSION_TYPES:null,
   can:{duplicate:writable&&editableCustom&&!isItemId(generated),addRight:writable,
-   changeType:writable&&editableCustom&&!isItemId(generated)&&(!status||signed),
+   changeType:writable&&editableCustom&&!isItemId(generated)&&(teamDesign?status&&signed:true),
    rename:manageable,hide:!BOARD_REQUIRED_COLUMNS.includes(key),sort:teamDesign&&key!=='actions',
    filter:teamDesign&&key!=='actions'&&!!root.querySelector('details.mb90-filter'),
    collapse:teamDesign&&key!=='record'&&key!=='actions',collapsed:collapsedColumnWidth(key)!==null,

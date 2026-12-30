@@ -381,7 +381,8 @@
       "path": "frontend/board/presentation/board-discussion.js",
       "source": "frontend/board/presentation/board-discussion.js",
       "sha256": "270060b203de106f271580edbacb8984eebd1ca3c70dfb9620332e7da8b210db",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "f6d0c95a4526193ec552dcfecd8e4b123dd7865904193bd50000931930945471"
     },
     {
       "path": "frontend/board/presentation/board-excel.js",
@@ -511,25 +512,28 @@
       "path": "frontend/board/presentation/toolbar-display-options.js",
       "source": "frontend/board/presentation/toolbar-display-options.js",
       "sha256": "c461baf56f4bf498150eb607de0b7dd930446b0e96770c87769186849e946bb2",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "79450aeaf0a7c5242c6537c6c5a9e33842d2f12b9c22f80b3c00ce1bbfd99a1d"
     },
     {
       "path": "frontend/board/presentation/toolbar-filter.js",
       "source": "frontend/board/presentation/toolbar-filter.js",
       "sha256": "0d319486fc9fc7df458a550033616a8378ac1a33584b1e3459c1a6c8db327fd6",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "b5c1cedecf0c9319cf05344dfe739d6d90788fe56e129ad0715a47cd141a6c5c"
     },
     {
       "path": "frontend/board/presentation/toolbar-group-by.js",
       "source": "frontend/board/presentation/toolbar-group-by.js",
       "sha256": "d688f10e8ce5186e06c11f3532c4526040671be054ff31834fef6a4e51dd4a5e",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "360ba8e377fa90b029abd1b0aff3ae377da1249a1a6b1263191706ab883d3c64"
     },
     {
       "path": "frontend/board/presentation/toolbar-pin-columns.js",
       "source": "frontend/board/presentation/toolbar-pin-columns.js",
       "sha256": "865b2683343ed4fbc332c8ef5fcbc7564c333bad600674296b6cd811c9f99823",
-      "runtimeSha256": "e812d3641fc95b43243dbf30b780fadbb6c622b0db35bb7437e226fe52923c99",
+      "runtimeSha256": "0be0f4e619e52fe177af5a8d0563d8749e790c6b9f9d8348555deaa87a792e6b",
       "status": "adapted runtime: responsive pin fit preserves editing lane"
     },
     {
@@ -543,7 +547,7 @@
       "source": "frontend/board/presentation/toolbar-search-sort.js",
       "sha256": "e43411d3d26693883a30bebb0ac9f0a8fbd0ec6c2b70b887e87e1374f9c9620c",
       "status": "imported candidate module: CP-BOARD-TOOLBAR-PARITY-02B wrapped-toolbar popup clearance",
-      "runtimeSha256": "18b8f5f13cdf65fbe870f1ff8626063fbf8e8d4bf91ac04b75a913d5dbba0fe9"
+      "runtimeSha256": "35ce1d444908ee5e62e94085ba57dff6e6373a058c4ac88533dfe3af9112b49d"
     },
     {
       "path": "frontend/board/presentation/toolbar-sort-drag.js",

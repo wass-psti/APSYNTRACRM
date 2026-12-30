@@ -4334,3 +4334,48 @@ body>.board-updates-backdrop:not(.bu-expanded)>.board-updates-drawer{width:var(-
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb-board-grid .board-table-custom .mb148-sort{width:20px;justify-content:center;}
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb-board-grid .board-table-custom .mb148-sort-link[data-action="board-header-sort-clear"]{position:absolute;right:calc(100% + 5px);}
 #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb-board-grid .board-table-custom .mb148-sort-link[data-action="board-header-sort-save"]{position:absolute;left:calc(100% + 5px);}
+
+/* CP-BOARD-COLLABORATION-10: ordinary board column menus retain the local
+   compact surface while preserving signed action routing and flyout placement. */
+#app > .board-header-context-menu.cp-board-type-menu,
+#app .board-header-context-menu.cp-board-type-menu.aps-action-popover{
+  width:264px!important;min-width:0!important;max-width:calc(100vw - 16px)!important;
+  padding:8px!important;border:0!important;border-radius:8px!important;
+  background:var(--mb-panel,#fff)!important;color:var(--mb-type,#323338)!important;
+  box-shadow:0 6px 22px #20243226!important;max-height:calc(100dvh - 16px)!important;
+}
+#app .cp-board-type-menu .mb145-column-submenu:popover-open{
+  width:min(264px,calc(100vw - 16px))!important;padding:8px!important;border:0!important;
+  border-radius:8px!important;background:var(--mb-panel,#fff)!important;color:var(--mb-type,#323338)!important;
+  box-shadow:0 6px 22px #20243226!important;max-height:calc(100dvh - 16px)!important;overflow:auto;
+}
+#app .cp-board-type-menu button[role="menuitem"]{
+  display:flex!important;align-items:center;justify-content:flex-start!important;flex:none;
+  gap:10px!important;width:100%!important;min-height:32px!important;height:32px!important;
+  padding:0 8px!important;border:0!important;border-radius:3px!important;
+  background:transparent!important;color:inherit!important;font-size:14px!important;font-weight:400!important;
+  text-align:left!important;white-space:nowrap;box-shadow:none!important;
+}
+#app .cp-board-type-menu button[role="menuitem"]:is(:hover,:focus-visible,[aria-expanded="true"]):not(:disabled){
+  background:var(--mb-hover,#eeeef0)!important;outline:0!important;
+}
+#app .cp-board-type-menu button[role="menuitem"]:disabled{color:var(--mb-muted,#a4a5a8)!important;opacity:1!important}
+#app .cp-board-type-menu button .mb145-menu-icon{width:18px;height:18px;flex:0 0 18px;}
+#app .cp-board-type-menu button > span{flex:1;overflow:hidden;text-overflow:ellipsis;}
+#app .cp-board-type-menu button .mb145-menu-arrow{margin-left:auto;width:12px;height:12px;flex:0 0 12px;}
+#app .cp-board-type-menu hr{height:1px;border:0;background:var(--mb-line,#e3e3e5);margin:8px -8px;flex:none;}
+/* The sort control's transparent overflow lane must not draw a grid boundary
+   through the group title. The actual table keeps its own top border. */
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb-board-grid .board-group-scroll:has(.mb148-sort){
+  border-top:0!important;border-left:0!important;border-right:0!important;
+  outline:none!important;box-shadow:none!important;background-clip:content-box!important;
+}
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb-board-grid .board-group-scroll:has(.mb148-sort)::before{
+  content:none!important;
+}
+.mb-disc-persistent .mb-disc-content{white-space:pre-wrap;overflow-wrap:anywhere;}
+.mb-disc-persistent textarea.mb-disc-content{box-sizing:border-box;width:100%;min-height:94px;resize:vertical;border:0;background:transparent;color:inherit;font:inherit;padding:10px;}
+.mb-disc-persistent .mb-disc-persist-info{font-size:12px;color:var(--mb-muted,#676879);padding:8px 4px;}
+.mb-disc-persistent .mb-disc-persist-toolbar{display:flex;justify-content:space-between;gap:8px;align-items:center;}
+.mb-disc-persistent .mb-disc-post-body{min-height:0;}
+.mb-disc-persistent .mb-disc-post-actions button{padding:5px 8px;}
