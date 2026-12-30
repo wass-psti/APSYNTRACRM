@@ -44567,6 +44567,8 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-used-by.is-warning small{color:#
  #app .aps-ws-role .aps-select-anchor{min-width:96px}
  #app .aps-ws-dept-row small{white-space:nowrap}
 }
+/* CP-WS-VIEW-ONLY-02 */
+#app .aps-ws-invite-button.is-disabled{display:inline-flex;align-items:center;gap:6px;opacity:.55;cursor:not-allowed}
 
 /* frontend/app-page-tabs.css */
 /* App pages in one centred bar at the top of each app (2026-12-29).

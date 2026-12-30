@@ -644,7 +644,10 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
           assets.filter((r) => r.kind === 'app').length + ' apps · ' + assets.filter((r) => r.kind === 'board').length + ' boards') + '</p></div>' +
       '<div class="aps-ws-actions">' +
         (faces ? '<span class="aps-ws-faces" aria-hidden="true">' + faces + more + '</span>' : '') +
-        '<button type="button" class="aps-ws-invite-button" data-aps-ws-invite-open aria-haspopup="dialog">Invite / ' + list.length + '</button>' +
+        // CP-WS-VIEW-ONLY-02: only Admins and System Admins may invite (the server refuses everyone else).
+        (people === null || canManageTeams || canManageRoles ?
+          '<button type="button" class="aps-ws-invite-button" data-aps-ws-invite-open aria-haspopup="dialog">Invite / ' + list.length + '</button>' :
+          '<span class="aps-ws-invite-button is-disabled" aria-disabled="true" data-aps-board-tip="Only Admins and System Admins can invite people">' + icon('lock', 14) + '<span>Invite / ' + list.length + '</span></span>') +
         '<button type="button" class="aps-ws-more-button" data-action="ws-m-page-options" aria-haspopup="menu" aria-expanded="false" aria-label="Workspace options" title="Options">' + icon('ellipsis', 18) + '</button>' +
       '</div></header>' +
     '<div class="aps-ws-tabs" role="tablist" aria-label="Workspace sections">' +
@@ -654,6 +657,8 @@ export function renderManageWorkspace({workspaceName = '', people = null, error 
       '<span class="aps-ws-tab is-disabled" aria-disabled="true" data-aps-board-tip="Workspace permissions come with workspace management">' +
         icon('lock', 16) + '<span>Permissions</span></span>' +
     '</div>' +
-    '<div class="aps-ws-panel" id="aps-ws-panel" role="tabpanel" aria-labelledby="aps-ws-tab-' + esc(tab) + '">' + panel + '</div>' +
+    // CP-WS-VIEW-ONLY-02: the view-only note on every tab, not only Teams.
+    '<div class="aps-ws-panel" id="aps-ws-panel" role="tabpanel" aria-labelledby="aps-ws-tab-' + esc(tab) + '">' +
+      (people !== null && tab !== 'teams' ? teamsViewOnlyNote({canManage: canManageTeams, canManageRoles}) : '') + panel + '</div>' +
     '</section>';
 }
