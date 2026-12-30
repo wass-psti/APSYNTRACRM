@@ -48,6 +48,8 @@ const db={context:()=>read(state.context),board:()=>read(stored),allowed:()=>rea
   writeValue(key,value);if(ambiguous)throw new ApiError('Network unavailable after commit',503);
  }};
 const activeBoardLayout=()=>true,canBulkEditBoard=()=>true,bulkReadyFor=()=>true,ensureSignedBulkReady=async()=>true;
+// Represent the signed ACL eligibility result; production resolves it from the server.
+const deniedColumnKeys=new Set();const columnEditDenied=key=>deniedColumnKeys.has(key);
 async function verifyOrdinaryItemWrite(){return read(stored)}
 const boardBulkClient={apply:async(_b,_action,_items,data)=>{writes++;await wait();writeValue('status',data.status)}};
 function toast(message){lastMessage=String(message)}function notice(error){toast(error.message)}function errorMessage(error){return error.message}
@@ -71,6 +73,7 @@ root.addEventListener('click',event=>{const control=event.target.closest('.board
 root.addEventListener('submit',event=>{if(!event.target.matches('[data-inline-cell-form]'))return;event.preventDefault();feedbackAt=performance.now();if(saveBoardInlineCell(event.target))feedbackMs=performance.now()-feedbackAt});
 window.fixture={stats:()=>({reads,writes,audits,refreshes,auxiliary:[...auxiliary],openMs,feedbackMs,lastMessage,active:state.inlineCell?.key||null,pending:state.inlineCellBusy,stored:structuredClone(stored),react:!!root.querySelector('[data-board-inline-react-ready]')}),
  setDelay:n=>delay=n,setDeny:v=>deny=v,setFail:v=>fail=v,setAmbiguous:v=>ambiguous=v,setStale:v=>stale=v,
+ setColumnEditDenied:(key,value)=>value?deniedColumnKeys.add(key):deniedColumnKeys.delete(key),
  reset:()=>{reads=writes=audits=refreshes=0;lastMessage=''},setEdit:v=>{state.edit=v;render()},setRowHeight:v=>{itemHeight=v;render()}};
 await prepareBoardInlineReact();render();window.ready=true;`;
 const mime={'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
@@ -166,6 +169,17 @@ try{
   // Preserve the original minimal-CSS autosave timing fixture exactly. The
   // production-cascade geometry/interaction phase above is separately certified.
   await page.goto(url);await page.waitForFunction(()=>window.ready===true);
+  // A signed column edit denial must block editor activation without touching storage.
+  await page.evaluate(key=>window.fixture.setColumnEditDenied(key,true),keys.text);
+  const beforeDenied=await stats();
+  await trigger(keys.text).click();
+  await page.waitForFunction(()=>window.fixture.stats().lastMessage.includes('permission to edit this column'));
+  assert.equal(await form.count(),0);
+  const afterDenied=await stats();
+  assert.equal(afterDenied.active,null);assert.equal(afterDenied.writes,beforeDenied.writes);
+  assert.equal(afterDenied.audits,beforeDenied.audits);
+  await page.evaluate(key=>window.fixture.setColumnEditDenied(key,false),keys.text);
+  console.log('BOARD_COLUMN_EDIT_DENIAL_PASS '+JSON.stringify({width}));
   // Untouched null checkbox, historical whitespace, and reversed timeline object order.
   for(const key of Object.values(keys)){
    const before=await stats();await open(key);await trigger('record').click();assert.equal((await stats()).active,'record');
