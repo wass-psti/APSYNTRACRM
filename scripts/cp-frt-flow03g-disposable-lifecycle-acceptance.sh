@@ -196,9 +196,12 @@ for migration in 20261221090000_cp_frt_liquidation_followup_01a \
  20261221100000_cp_frt_requestor_identity_01a 20261221150000_cp_frt_requestor_avatar_01a; do
  psql_in -q < "supabase/migrations/$migration.sql"
 done
+outstanding_migration=supabase/migrations/20261230182127_cp_frt_liquidation_outstanding_01.sql
+cmp --silent supabase/migration-candidates/cp-frt-liquidation-outstanding-01.sql "$outstanding_migration"
+printf '%s  %s\n' 6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2bb "$outstanding_migration" | sha256sum --check --status
 {
  cat sql/tests/cp-frt-liquidation-outstanding-01-fixture.sql
- cat supabase/migration-candidates/cp-frt-liquidation-outstanding-01.sql
+ cat "$outstanding_migration"
  cat sql/tests/cp-frt-liquidation-outstanding-01-disposable.sql
 } | psql_in
 
@@ -213,7 +216,7 @@ for round in {0..6}; do
   if [[ "$variant" == baseline ]]; then
    source_file=supabase/migrations/20261221150000_cp_frt_requestor_avatar_01a.sql
   else
-   source_file=supabase/migration-candidates/cp-frt-liquidation-outstanding-01.sql
+   source_file="$outstanding_migration"
   fi
   {
    cat "$source_file"

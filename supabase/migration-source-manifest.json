@@ -4419,6 +4419,13 @@
       "sha256": "2c47d946fdc2cbf6ca5282b3ba9c843f36f270fcfa5ba2fe1e7a5be9ae7110e0"
     },
     {
+      "version": "20261230182127",
+      "name": "cp_frt_liquidation_outstanding_01",
+      "file": "20261230182127_cp_frt_liquidation_outstanding_01.sql",
+      "bytes": 7079,
+      "sha256": "6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2bb"
+    },
+    {
       "version": "20261230190000",
       "name": "cp_ws_view_only_01",
       "file": "20261230190000_cp_ws_view_only_01.sql",

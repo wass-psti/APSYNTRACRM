@@ -149,7 +149,8 @@ export async function seed(db, api, adminKey) {
   for (const version of ['20261221090000_cp_frt_liquidation_followup_01a',
     '20261221100000_cp_frt_requestor_identity_01a','20261221150000_cp_frt_requestor_avatar_01a'])
     await db.query(read('supabase/migrations/'+version+'.sql'));
-  const outstandingMigration=readFileSync('supabase/migration-candidates/cp-frt-liquidation-outstanding-01.sql');
+  const outstandingMigration=readFileSync('supabase/migrations/20261230182127_cp_frt_liquidation_outstanding_01.sql');
+  assert.ok(outstandingMigration.equals(readFileSync('supabase/migration-candidates/cp-frt-liquidation-outstanding-01.sql')), 'Registered outstanding migration must equal accepted candidate bytes');
   assert.equal(createHash('sha256').update(outstandingMigration).digest('hex'),
     '6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2bb');
   await db.query(outstandingMigration.toString('utf8'));
