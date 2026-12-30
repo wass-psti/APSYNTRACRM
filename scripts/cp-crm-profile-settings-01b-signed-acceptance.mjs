@@ -1,6 +1,6 @@
 // Actual disposable GoTrue/PostgREST/PG acceptance. Never target production.
 import assert from 'node:assert/strict';
-import {randomUUID,randomBytes} from 'node:crypto';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
@@ -38,6 +38,36 @@ const write=(person,revision,values)=>rpc(person.token,writeName,body(revision,v
 const expect=(result,statusCode)=>{assert.equal(result.status,statusCode,JSON.stringify({status:result.status,code:result.body?.code,message:result.body?.message}));return result.body;};
 await db.connect();
 try{
+ // Stage-G deliberately freezes the Dec. 5 migration ledger. The canonical
+ // workspace people read and directory/title contract were registered later.
+ // Replay their exact, manifest-verified files on this disposable stack only,
+ // in dependency order; do not synthesize private tables or alter authority.
+ const directoryMigrations=[
+  ['20261227210000_workspace_people_overview.sql','956800dbebe5e274181e8a57f1fbaf9b14705a1cb7ee856bbb068a3032f71513'],
+  ['20261229170000_cp_ws_teams_directory_01.sql','e32d1b6d8ec7cc0f6a102f0b957120364151487ff425011ff5dc5ac2273b9ce2'],
+ ];
+ const dependencies=(await db.query(`select
+  to_regprocedure('private.ws01_signed_actor_session()') is not null as signed_session,
+  to_regclass('private.apsyntra_org_teams') is not null as teams,
+  to_regclass('private.apsyntra_org_team_members') is not null as team_members,
+  to_regclass('private.tt_employee_departments') is not null as departments,
+  to_regprocedure('public.apsyntra_workspace_people_v1(uuid)') is null as frozen_people,
+  to_regclass('private.apsyntra_employee_job_titles') is null as frozen_titles`)).rows[0];
+ assert.ok(dependencies.signed_session&&dependencies.teams&&dependencies.team_members&&dependencies.departments,
+  'Frozen disposable signed workspace dependencies are missing');
+ assert.ok(dependencies.frozen_people&&dependencies.frozen_titles,
+  'Frozen disposable directory history changed; verify replay before applying migrations');
+ for(const [file,sha256] of directoryMigrations){
+  const bytes=await readFile('supabase/migrations/'+file);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256,'Registered migration bytes changed: '+file);
+  await db.query(bytes.toString('utf8'));
+ }
+ const directory=(await db.query(`select
+  to_regclass('private.apsyntra_employee_job_titles') is not null as titles,
+  to_regprocedure('public.apsyntra_workspace_people_v1(uuid)') is not null as read,
+  to_regprocedure('public.apsyntra_workspace_employee_set_v1(uuid,uuid,text,text)') is not null as write`)).rows[0];
+ assert.ok(directory.titles&&directory.read&&directory.write,'Canonical directory replay incomplete');
+ console.log('PROFILE_DETAILS_DIRECTORY_REPLAY_PASS exact two registered source migrations applied only to disposable stack');
  await db.query(await readFile('sql/candidates/cp-crm-profile-settings-01b.sql','utf8'));
  await db.query("notify pgrst, 'reload schema'");
  const owner=await user('owner',true),peer=await user('peer',true),outsider=await user('outsider',false);
