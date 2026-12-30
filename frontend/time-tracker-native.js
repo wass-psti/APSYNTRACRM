@@ -777,7 +777,7 @@ export class TimeTrackerNativeClient{
  async setLateRule(boardId,userId,rule){
   const access=await this.access(boardId);
   if(!['System Admin','IT Administrator','HR'].includes(access.moduleRole)||!uuid.test(userId||'')||
-     (rule!==null&&!['standard','extended','flexible'].includes(rule)))
+     !['standard','extended','flexible'].includes(rule))
    deny('TimeTracker late rule administration required');
   await checkIdentity(this.auth,this.api,access,boardId);
   const receipt=await this.api.rpc('timetracker_late_policy_set',{p_board_id:boardId,p_target_user_id:userId,p_rule:rule},

@@ -39026,6 +39026,9 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
 html[data-aps-monday-theme="dark"] #app .tt-native .tt-ojt :is(#tt-ojt-note,.tt-ojt-work-plan) { background:#293d59;color:#edf5ff; }
 html[data-aps-monday-theme="dark"] #app .tt-native .tt-ojt .tt-work-plan-validation { color:#ffb4c0; }
 @media (prefers-reduced-motion: reduce) { #app .tt-native .tt-ojt #tt-ojt-note-wrap:not([hidden]) { animation:none; } }
+/* CP-TT-TEAMS-SOURCE-04: pointer to Manage workspace -> Teams */
+#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-teams-note { margin:0 0 16px;padding:10px 14px;border:1px solid var(--emp-line);border-radius:10px;background:var(--emp-neutral);color:var(--emp-muted);font-size:14px; }
+#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-teams-note a { color:var(--emp-accent);font-weight:600; }
 
 /* frontend/apps/TimeTracker/time-tracker-reference-shell.css */
 /* Shared desktop CRM navigation skin and standalone TimeTracker content reference.

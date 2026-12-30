@@ -60,7 +60,8 @@ test('Employees shows each late rule and the editor only to managers',()=>{
  const access={moduleRole:'System Admin',...scope,latePolicy:policy};
  const html=renderTimeTrackerEmployees({directory,access});
  assert.match(html,/Extended · late after 10:00 AM/);
- assert.match(html,/Flexible \*/);
+ assert.match(html,/>Flexible<\/span>/);
+ assert.doesNotMatch(html,/Flexible \*|Standard ·/,'every rule is explicit and Standard is shown as Regular');
  assert.match(html,/data-action="tt-employees-late-rule" data-user-id="20000000-0000-4000-8000-000000000003"/);
  const readOnly=renderTimeTrackerEmployees({directory,access:{...access,latePolicy:{...policy,canManage:false}}});
  assert.doesNotMatch(readOnly,/tt-employees-late-rule/);

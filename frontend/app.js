@@ -320,7 +320,7 @@ import {renderFRTArchive,bindFRTArchiveRestore,bindFRTArchiveControls} from './f
 import {renderFRTVoucherDocument,enhanceFRTVoucherPresentation} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,renderFRTCompanyManagementTabs,hydrateFRTCompanyProfileForm} from './frt-company-profile.js?v=cp-frt-company-management-01a-20261216-cp-signed-context-01a';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,timeTrackerBackgroundSnapshotSignature,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-platform-auto-refresh-01b6-20261216-cp-tt-ot-performance-01a-cp-tt-clockout-confirm-01-20261217-cp-tt-field-location-01-log-leave-01-20261223-cp-tt-ot-snapshot-perf-01-20261225-cp-tt-ot-row-menu-01-20261229-cp-crm-db-query-01a-cp-tt-teams-source-04';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js?v=cp-frt-wizard-navigation-03a-20261217';
@@ -18002,26 +18002,23 @@ async function action(name,button){
    if(!member||!entry)return;
    const seq=routeSerial,boardId=state.boardId,actorId=state.context?.user_id,
     workspaceId=state.context?.workspace_id;
-   const departmentDefault=entry.department&&/^sales\s*(and|&)\s*marketing$/i.test(entry.department.trim())?
-    'Extended — late after 10:00 AM':'Standard — late after 8:00 AM';
    openModal('Late rule · '+member.name,
     '<p class="note">Applies to new clock-ins. On time: automatic clock-out after 9 hours (lunch excluded). '+
     'Late: automatic clock-out at 6:00 PM, so late minutes are deducted. An approved OT request the day before '+
-    'moves a Standard employee\'s late time to 10:00 AM. Department: '+e(entry.department||'Not assigned')+'.</p>'+
+    'moves a Regular employee\'s late time to 10:00 AM. Department (set in Manage workspace → Teams): '+e(entry.department||'Not assigned')+'.</p>'+
     select('Late rule','rule',[
-     ['','Follow department ('+departmentDefault+')'],
-     ['standard','Standard — late after 8:00 AM'],
+     ['standard','Regular — late after 8:00 AM'],
      ['extended','Extended — late after 10:00 AM'],
      ['flexible','Flexible — never late (always 9 hours)']
-    ],entry.override||''),
+    ],entry.override||entry.rule||'standard'),
     async fd=>{
      if(seq!==routeSerial||state.view!=='board'||state.tab!=='attendance'||
         state.ttView!=='employees'||state.context?.user_id!==actorId||
         state.context?.workspace_id!==workspaceId||state.boardId!==boardId)
       throw Error('Signed TimeTracker workspace changed; refresh and try again');
      const value=String(fd.get('rule')||'');
-     if(value&&!['standard','extended','flexible'].includes(value))throw Error('Select a late rule');
-     const verified=await timeTracker.setLateRule(boardId,member.id,value||null);
+     if(!['standard','extended','flexible'].includes(value))throw Error('Choose Regular, Extended or Flexible');
+     const verified=await timeTracker.setLateRule(boardId,member.id,value);
      if(seq!==routeSerial||state.context?.user_id!==actorId||
         state.context?.workspace_id!==workspaceId||state.ttAttendance?.status!=='VERIFIED_READ')
       throw Error('Late rule saved but the session changed; refresh Employees');
