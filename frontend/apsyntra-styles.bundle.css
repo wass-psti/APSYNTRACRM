@@ -44418,6 +44418,9 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-page{--ws-text:#d5d8df;--ws-mute
  #app .aps-ws-logo{width:72px;height:72px;font-size:32px}
  #app .aps-ws-titles,#app .aps-ws-actions{padding-top:0}
  #app .aps-ws-titles h1{font-size:24px}
+ /* Narrow screens: actions get their own row so the workspace name is never squeezed to nothing. */
+ #app .aps-ws-titles{flex:1 1 160px}
+ #app .aps-ws-actions{flex:1 0 100%;flex-wrap:wrap}
 }
 #app#app .aps-ws-page .aps-ws-tab{background:transparent;box-shadow:none}
 #app#app .aps-ws-page .aps-ws-tab:hover:not(.is-disabled){background:var(--ws-hover)}
@@ -44610,6 +44613,8 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-used-by.is-warning small{color:#
  #app .aps-ws-role .aps-select-anchor{min-width:96px}
  #app .aps-ws-dept-row small{white-space:nowrap}
 }
+/* CP-WS-VIEW-ONLY-02 */
+#app .aps-ws-invite-button.is-disabled{display:inline-flex;align-items:center;gap:6px;opacity:.55;cursor:not-allowed}
 
 /* frontend/app-page-tabs.css */
 /* App pages in one centred bar at the top of each app (2026-12-29).
