@@ -33,6 +33,7 @@ try{
   assert.equal(await add.inputValue(),'');
   // The blue button opens a named row at the top.
   await page.locator('[data-action="new-item"]').click();assert.equal(await page.locator('.bn-input').inputValue(),'New board name');await shot('new-row-'+theme);
+  {const box=await page.locator('.bn-input').boundingBox(),name=await page.locator('.board-table-custom thead th').nth(0).boundingBox();const gap=name.x+name.width-(box.x+box.width);assert.ok(gap>=0&&gap<=20,'the new row box ends inside the name column: '+gap);}
   await page.keyboard.type('From the button');await page.keyboard.press('Enter');await until(async()=>(await names())[0]==='From the button','a new row at the top');
   await page.locator('[data-action="new-item"]').click();await page.keyboard.press('Escape');assert.equal(await page.locator('.bn-row').count(),0,'Escape leaves nothing behind');
   // A refused row keeps its text.

@@ -68,7 +68,7 @@ html[data-aps-monday-theme="dark"] .bv-menu {
 #app#app .aps-board-shell .board-table-custom tr.bn-row > td { height: 36px; padding: 0 !important; background: var(--mb-cell, #fff) !important; }
 #app#app .aps-board-shell .board-table-custom tr.bn-row.is-draft > td { background: var(--mb-item-open, #cce5ff) !important; }
 #app#app .aps-board-shell .bn-cell { position: sticky; left: 0; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: max-content; max-width: min(760px, 90vw); height: 35px; padding: 0 12px 0 66px; }
-#app#app .aps-board-shell .bn-cell .bn-input { box-sizing: border-box; width: 260px; max-width: 60vw; height: 28px; min-height: 0; padding: 0 8px; border: 1px solid #0073ea; border-radius: 0; background: var(--mb-cell, #fff); color: var(--mb-type, #323338); font: inherit; font-size: 14px; outline: 0 !important; box-shadow: none !important; }
+#app#app .aps-board-shell .bn-cell .bn-input { box-sizing: border-box; width: clamp(120px, calc(var(--mb-name-width, 332px) - 74px), 520px); max-width: 60vw; height: 28px; min-height: 0; padding: 0 8px; border: 1px solid #0073ea; border-radius: 0; background: var(--mb-cell, #fff); color: var(--mb-type, #323338); font: inherit; font-size: 14px; outline: 0 !important; box-shadow: none !important; }
 #app#app .aps-board-shell .bn-cell .bn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 #app#app .aps-board-shell .bn-cell .bn-saving { color: var(--mb-muted, #676879); font-size: 12px; opacity: 0; animation: bn-late 1ms 700ms forwards; }
 @keyframes bn-late { to { opacity: 1; } }
@@ -76,16 +76,6 @@ html[data-aps-monday-theme="dark"] .bv-menu {
 html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .bn-cell .bn-error { color: #ff8a94; }
 #app#app .aps-board-shell .bn-cell button { min-height: 26px; padding: 2px 8px; border: 0; border-radius: 4px; background: transparent; box-shadow: none; color: #0073ea; font: inherit; font-size: 13px; cursor: pointer; }
 #app#app .aps-board-shell .bn-cell button:hover { background: var(--mb-hover, #eeeef0); }
-
-/* The add row looks like a row: a faint checkbox and a lighter group edge. */
-#app#app .aps-board-shell .board-table-custom .board-add-item-row > td { box-shadow: none; }
-#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form { padding-left: 48px !important; }
-#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form::before { left: 20px; }
-#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form::after { content: ''; position: absolute; left: -4px; top: 9px; box-sizing: border-box; width: 16px; height: 16px; border: 1px solid var(--mb-grid, #c3c6d4); border-radius: 3px; opacity: .55; pointer-events: none; }
-#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form input { padding: 0 8px !important; border: 1px solid transparent !important; border-radius: 4px !important; height: 26px !important; font-size: 14px !important; font-weight: 400 !important; }
-#app#app .aps-board-shell .board-table-custom .board-add-item-row:hover .board-inline-add-form input { border-color: var(--mb-grid, #c3c6d4) !important; }
-#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-form input:focus { border-color: var(--mb-type, #323338) !important; background: var(--mb-cell, #fff) !important; outline: 0 !important; box-shadow: none !important; }
-#app#app .aps-board-shell .board-table-custom .board-add-item-row .board-inline-add-submit { display: none !important; }
 
 /* Row options: a floating button in the left margin, or by keyboard inside the row. */
 #app#app .aps-board-shell .board-table-custom td > .mb129-row-key { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); z-index: 2; opacity: 0; pointer-events: none; }

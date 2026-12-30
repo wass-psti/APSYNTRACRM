@@ -530,8 +530,8 @@
       "path": "frontend/board/presentation/toolbar-pin-columns.js",
       "source": "frontend/board/presentation/toolbar-pin-columns.js",
       "sha256": "865b2683343ed4fbc332c8ef5fcbc7564c333bad600674296b6cd811c9f99823",
-      "runtimeSha256": "e812d3641fc95b43243dbf30b780fadbb6c622b0db35bb7437e226fe52923c99",
-      "status": "adapted runtime: responsive pin fit preserves editing lane"
+      "runtimeSha256": "f2063c90598b0aae2d55bd38f9b1e18b89ee4618999fcdb49e438a607fdf20b5",
+      "status": "adapted runtime: responsive pin fit preserves editing lane; current runtime updated by CP-BOARD-POLISH-03: publishes the name column width for the add-row box"
     },
     {
       "path": "release/boards-r143e6/source-review/frontend/board/presentation/toolbar-popovers.js",

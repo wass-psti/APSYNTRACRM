@@ -54,6 +54,8 @@ export function observePinOffsets(root){
    return ()=>{
     if(!table.isConnected)return;
     table.toggleAttribute('data-mb-narrow-scroll',scrollAll);
+    // The add row's box spans the board name column (CP-BOARD-POLISH-03).
+    if(widths[0]>0&&table.style.getPropertyValue('--mb-name-width')!==Math.round(widths[0])+'px')table.style.setProperty('--mb-name-width',Math.round(widths[0])+'px');
     const set=(key,value)=>{if(table.style.getPropertyValue(key)!==value)table.style.setProperty(key,value);};
     offsets.forEach((left,i)=>{
      const fits=left!==null;

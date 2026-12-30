@@ -4419,6 +4419,13 @@
       "sha256": "2c47d946fdc2cbf6ca5282b3ba9c843f36f270fcfa5ba2fe1e7a5be9ae7110e0"
     },
     {
+      "version": "20261230182127",
+      "name": "cp_frt_liquidation_outstanding_01",
+      "file": "20261230182127_cp_frt_liquidation_outstanding_01.sql",
+      "bytes": 7079,
+      "sha256": "6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2bb"
+    },
+    {
       "version": "20261230190000",
       "name": "cp_ws_view_only_01",
       "file": "20261230190000_cp_ws_view_only_01.sql",
@@ -4441,8 +4448,15 @@
     },
     {
       "version": "20261231030000",
+      "name": "cp_ws_ojt_admin_only_01",
+      "file": "20261231030000_cp_ws_ojt_admin_only_01.sql",
+      "bytes": 9877,
+      "sha256": "77c6e5787dc363e0b14f6b03e26fe16ec32847164a84cd7f54fa2b285b081ded"
+    },
+    {
+      "version": "20261231050000",
       "name": "cp_board_views_12_monday",
-      "file": "20261231030000_cp_board_views_12_monday.sql",
+      "file": "20261231050000_cp_board_views_12_monday.sql",
       "bytes": 32510,
       "sha256": "f5470a44fbcb0fc00deb9dfcbd8829f27339c2ee091d289a98543a4de11d7967"
     }

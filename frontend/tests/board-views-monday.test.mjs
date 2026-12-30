@@ -85,7 +85,7 @@ test('new server calls are registered and the migration keeps existing data',()=
  for(const name of ['wm_board_views_read_v2','wm_board_subitems_read_v2','wm_board_subitem_counts_v1','wm_board_subitem_updates_read_v1'])assert.ok(set('BOARD_READ_RPC').includes("'"+name+"'"),name);
  for(const name of ['wm_board_subitems_mutate_v2','wm_move_board_item'])assert.ok(set('BOARD_MUTATION_RPC').includes("'"+name+"'"),name);
  for(const name of ['wm_board_view_mutate_v2','wm_board_view_prefs_set_v2','wm_board_subitem_columns_mutate_v1','wm_board_subitem_update_mutate_v1'])assert.ok(set('DOMAIN_MUTATION_RPC').includes("'"+name+"'"),name);
- const sql=readFileSync('supabase/migrations/20261231030000_cp_board_views_12_monday.sql','utf8');
+ const sql=readFileSync('supabase/migrations/20261231050000_cp_board_views_12_monday.sql','utf8');
  assert.doesNotMatch(sql,/DROP (?:TABLE|COLUMN|FUNCTION)|TRUNCATE|ALTER TABLE private\.wm_board_subitems_v1/i);
  assert.doesNotMatch(sql,/REFERENCES private\.wm_board_subitems_v1/,'group recovery refuses unknown links to subitems');
  const created=[...sql.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)/g)].map(m=>m[1]);

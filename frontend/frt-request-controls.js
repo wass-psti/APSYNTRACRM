@@ -50,12 +50,16 @@ const nullableText=(value,max)=>value===null||typeof value==='string'&&value.len
 const requestorUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validControls=row=>money.test(row?.amount||'')&&(row.requestor_id===undefined||row.requestor_id===null||requestorUuid.test(row.requestor_id))&&nullableText(row.requestor_name,180)&&nullableText(row.on_behalf_of,120)&&
  Number.isSafeInteger(row.attachment_count)&&row.attachment_count>=0&&
- (row.deadline_at===null||Number.isFinite(Date.parse(row.deadline_at)))&&(row.delete_block===null||blocks.has(row.delete_block));
+ (row.deadline_at===null||Number.isFinite(Date.parse(row.deadline_at)))&&
+ (row.liquidation_outstanding===undefined||typeof row.liquidation_outstanding==='boolean')&&
+ (row.delete_block===null||blocks.has(row.delete_block));
 /** Extra register fields; an older safe-list row contributes none. */
 export const projectFRTControls=row=>row?.amount===undefined?{}:{
  amount:row.amount,requestor:row.requestor_name?.trim()||'Unresolved requestor',
  requestorId:typeof row.requestor_id==='string'&&requestorUuid.test(row.requestor_id)?row.requestor_id.toLowerCase():null,onBehalfOf:row.on_behalf_of||'',isOwn:row.is_own===true,
- attachmentCount:row.attachment_count,deadlineAt:row.deadline_at,deleteBlock:row.delete_block,canArchive:row.can_archive===true};
+ attachmentCount:row.attachment_count,deadlineAt:row.deadline_at,
+ ...(typeof row.liquidation_outstanding==='boolean'?{liquidationOutstanding:row.liquidation_outstanding}:{}),
+ deleteBlock:row.delete_block,canArchive:row.can_archive===true};
 
 async function write(api,name,args,verb){
  try{return await api.rpc(name,args);}

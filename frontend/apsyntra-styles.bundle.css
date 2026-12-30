@@ -43704,6 +43704,49 @@ html[data-aps-monday-theme="dark"] #aps-monday-notifications {
 [data-aps-board-update-feed] .aps-feed-unread-badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#4d56be;color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--aps-surface,#fff);pointer-events:none}
 html[data-aps-monday-theme="dark"] [data-aps-board-update-feed] .aps-feed-unread-badge{background:#656edc;box-shadow:0 0 0 2px #222433}
 
+/* CP-BOARD-POLISH-03: Create board, as in the reference dialog. */
+html body > .modal-backdrop .modal.aps-create-board{width:min(620px,calc(100vw - 32px))!important;max-width:none!important;padding:32px 32px 28px!important;border:0!important;border-radius:8px!important;box-shadow:0 12px 40px rgba(0,0,0,.25)!important}
+html body > .modal-backdrop .aps-create-board .modal-head{margin:0 0 24px;padding:0;border:0}
+html body > .modal-backdrop .aps-create-board .modal-head h2{margin:0;font:500 28px/36px Poppins,Figtree,system-ui,sans-serif;color:#323338}
+html body > .modal-backdrop .aps-create-board .modal-close{width:32px!important;height:32px!important;border:0!important;border-radius:4px!important;background:transparent!important;color:#323338!important;font-size:24px!important}
+html body > .modal-backdrop .aps-create-board .modal-close:hover{background:#e7e9ef!important}
+html body > .modal-backdrop .aps-create-board .field{display:grid;gap:8px;margin:0 0 20px}
+html body > .modal-backdrop .aps-create-board .field label{color:#323338;font-size:14px;font-weight:400}
+html body > .modal-backdrop .aps-create-board .field input{box-sizing:border-box!important;width:100%!important;height:40px!important;min-height:40px!important;padding:0 12px!important;border:1px solid #c3c6d4!important;border-radius:4px!important;background:#fff!important;color:#323338!important;font-size:16px!important;box-shadow:none!important;outline:0!important}
+html body > .modal-backdrop .aps-create-board .field input:hover{border-color:#323338!important}
+html body > .modal-backdrop .aps-create-board .field input:focus{border-color:#0073ea!important;box-shadow:0 0 0 1px #0073ea!important;outline:0!important}
+html body > .modal-backdrop .aps-create-board-privacy{min-width:0;margin:8px 0 0;padding:0;border:0}
+html body > .modal-backdrop .aps-create-board-privacy legend{margin:0 0 12px;padding:0;color:#323338;font-size:14px;font-weight:400}
+html body > .modal-backdrop .aps-create-board-choices{display:flex;flex-wrap:wrap;gap:8px 28px}
+html body > .modal-backdrop .aps-create-board-choices label{display:inline-flex;align-items:center;gap:10px;margin:0;padding:0;border:0;color:#323338;font-size:14px;cursor:pointer}
+html body > .modal-backdrop .aps-create-board-choices label>span{display:inline-flex;align-items:center;gap:6px}
+html body > .modal-backdrop .aps-create-board-choices input{appearance:none;-webkit-appearance:none;display:grid;place-items:center;width:18px;height:18px;min-height:0;margin:0;border:1px solid #676879;border-radius:50%;background:#fff;cursor:pointer}
+html body > .modal-backdrop .aps-create-board-choices input:checked{border:5px solid #0073ea}
+html body > .modal-backdrop .aps-create-board-choices input:focus-visible{outline:2px solid #0073ea;outline-offset:2px}
+html body > .modal-backdrop .aps-create-board-hint{margin:10px 0 0;color:#676879;font-size:14px}
+html body > .modal-backdrop .aps-create-board .modal-actions{order:5;justify-content:flex-end;gap:8px;margin:28px 0 0;padding:0;border:0}
+html body > .modal-backdrop .aps-create-board form{display:flex;flex-direction:column}
+html body > .modal-backdrop .aps-create-board .modal-actions button{min-height:40px;padding:0 16px;border-radius:4px;font-size:16px;font-weight:400}
+html body > .modal-backdrop .aps-create-board .modal-actions .primary{background:#0073ea;border-color:#0073ea;color:#fff}
+html body > .modal-backdrop .aps-create-board .modal-actions .primary:hover{background:#0060b9}
+html body > .modal-backdrop .aps-create-board .modal-actions .secondary{border:0;background:transparent;color:#323338}
+html body > .modal-backdrop .aps-create-board .modal-actions .secondary:hover{background:#e7e9ef}
+html body > .modal-backdrop .aps-create-board-or{order:6;display:flex;align-items:center;gap:16px;margin:24px 0 12px;color:#676879;font-size:14px}
+html body > .modal-backdrop .aps-create-board-or::before,html body > .modal-backdrop .aps-create-board-or::after{content:"";flex:1;border-top:1px solid #d0d4e4}
+html body > .modal-backdrop .aps-create-board-import{order:7;align-self:center;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:0;border-radius:4px;background:transparent;color:#323338;font:inherit;font-size:16px;cursor:pointer}
+html body > .modal-backdrop .aps-create-board-import:hover{background:#e7e9ef}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .modal.aps-create-board{background:#30324e!important;color:#d5d8df!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board :is(.modal-head h2,.modal-close,.field label,legend,.aps-create-board-choices label,.modal-actions .secondary,.aps-create-board-import){color:#d5d8df!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board .field input{border-color:#797e93!important;background:#181b34!important;color:#fff!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board .field input:hover{border-color:#c5c7d4!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board .field input:focus{border-color:#579bfc!important;box-shadow:0 0 0 1px #579bfc!important;outline:0!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board-choices input{border-color:#c5c7d4!important;background:#181b34!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board-choices input:checked{border-color:#579bfc!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board :is(.aps-create-board-hint,.aps-create-board-or){color:#9699a6!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board :is(.modal-close,.modal-actions .secondary,.aps-create-board-import):hover{background:#434561!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board-or::before,html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board-or::after{border-color:#4b4e69!important}
+html[data-aps-monday-theme="dark"] body > .modal-backdrop .aps-create-board .aps-create-board-icon :is(path,rect){stroke:currentColor!important;fill:none!important}
+
 /* frontend/board-navigation-sections.css */
 /* CP-CRM-BOARD-NAV-02A — recursive parent/child board navigation. */
 #app .aps-sidebar .board-nav-toolbar{
@@ -44375,6 +44418,9 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-page{--ws-text:#d5d8df;--ws-mute
  #app .aps-ws-logo{width:72px;height:72px;font-size:32px}
  #app .aps-ws-titles,#app .aps-ws-actions{padding-top:0}
  #app .aps-ws-titles h1{font-size:24px}
+ /* Narrow screens: actions get their own row so the workspace name is never squeezed to nothing. */
+ #app .aps-ws-titles{flex:1 1 160px}
+ #app .aps-ws-actions{flex:1 0 100%;flex-wrap:wrap}
 }
 #app#app .aps-ws-page .aps-ws-tab{background:transparent;box-shadow:none}
 #app#app .aps-ws-page .aps-ws-tab:hover:not(.is-disabled){background:var(--ws-hover)}
@@ -44567,6 +44613,8 @@ html[data-aps-monday-theme="dark"] #app .aps-ws-used-by.is-warning small{color:#
  #app .aps-ws-role .aps-select-anchor{min-width:96px}
  #app .aps-ws-dept-row small{white-space:nowrap}
 }
+/* CP-WS-VIEW-ONLY-02 */
+#app .aps-ws-invite-button.is-disabled{display:inline-flex;align-items:center;gap:6px;opacity:.55;cursor:not-allowed}
 
 /* frontend/app-page-tabs.css */
 /* App pages in one centred bar at the top of each app (2026-12-29).

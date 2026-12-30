@@ -105,7 +105,7 @@ import {renderContentSection,mountContentTree,openContentMenu} from './sidebar-c
 import {setWorkspaceDirectory} from './organization/workspace-directory.js?v=cp-ws-dir-07';
 import {AccountInviteClient,accountInviteDraft} from './account-invite-client.js?v=cp-ws-account-invite-06';
 import {teamsAppRoleModules,renderTeamsAppRolesOverview,renderTeamsAppRolePicker,renderTeamsAppRolesShell} from './teams-app-roles.js?v=cp-ws-app-roles-05-pages-08';
-import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS,teamsPageKey,workspaceTabHref} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03-roles-05-acct-06-pages-08';
+import {parseWorkspacePeople,contentAssetRows,renderManageWorkspace,renderWorkspaceInviteDialog,renderWorkspacePeopleList,WORKSPACE_TABS,teamsPageKey,workspaceTabHref} from './manage-workspace.js?v=cp-ws-teams-directory-01-cp-ws-mgmt-01-cp-ws-teams-directory-02-ojt-03-roles-05-acct-06-pages-08-ro-02';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId,memberAvatarContent,memberInitials} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4-cp-form-dismissal-01a-cp-ws-mgmt-01-cp-ws-delete-01';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference,syncWorkspacePreference} from './workspace-preference.js';
@@ -276,7 +276,7 @@ import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account
 import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01-cp-board-views-12';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01-cp-crm-profile-settings-01d';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -5784,7 +5784,6 @@ root.addEventListener('focusout',event=>{
   addBoardRowInline(box.form);
  },0);
 });
-root.addEventListener('keydown',event=>{if(event.key==='Escape'&&event.target.matches?.('[data-inline-add-row] input')){event.preventDefault();event.stopPropagation();event.target.value='';event.target.blur();}});
 /** Runs after every redraw of an ordinary board. */
 function mountBoardTable(){
  mountBoardSubitems();boardNewRows.paint();syncBoardViewButtons();
@@ -6336,6 +6335,11 @@ function addBoardRowInline(form){
  input.value='';
  boardNewRows.add({groupId,title,value:boardGroupedAdd.get(groupId)||null});
 }
+// Window capture runs before any other Escape handler can move focus and submit.
+window.addEventListener('keydown',event=>{
+ if(event.key!=='Escape'||!event.target?.matches?.('[data-inline-add-row] input'))return;
+ event.target.value='';event.target.blur();
+},true);
 // The active editor is independent of the serial, scope-bound save queue.
 let inlineCellView=null,inlineReactHost=null,inlineReactLoad=null;
 const inlineSaves=new Map();
@@ -6350,7 +6354,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -7479,18 +7483,26 @@ function placeBoardInFolder(boardId,folderId){
 /** New board; when started from a folder's menu it is filed into that folder. */
 function openCreateBoard(folderId){
  const folder=folderId?findFolder(currentContentTree().tree,folderId):null;
- openModal(folder?'Create a board in '+folder.name:'Create a board',
-  input('Board name','name')+input('Description (optional)','description','','text',false)+
-  '<fieldset class="aps-board-type-choice"><legend>Board type</legend>'+
-   '<label><input type="radio" name="board_type" value="main"><span><strong>Main</strong><small>Everyone in this workspace can open and edit it</small></span></label>'+
-   '<label><input type="radio" name="board_type" value="private" checked><span><strong>Private</strong><small>Only people you invite can open it</small></span></label></fieldset>'+
-  '<button type="button" class="secondary" data-create-board-spreadsheet>Import from spreadsheet</button>',async fd=>{
+ // CP-BOARD-POLISH-03: laid out like the reference dialog; the same signed create.
+ const privacy=[['main','Main','Visible to everyone in your workspace',''],['private','Private','Only people you invite can open and edit it','<svg class="aps-create-board-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>']];
+ openModal(folder?'Create board in '+folder.name:'Create board',
+  input('Board name','name','New board')+input('Description (optional)','description','','text',false)+
+  '<fieldset class="aps-create-board-privacy"><legend>Select privacy type</legend><div class="aps-create-board-choices">'+
+   privacy.map(([value,label,hint,glyph])=>'<label><input type="radio" name="board_type" value="'+value+'" data-hint="'+e(hint)+'"'+(value==='private'?' checked':'')+'><span>'+glyph+e(label)+'</span></label>').join('')+
+  '</div><p class="aps-create-board-hint" data-create-board-hint>'+e(privacy[1][2])+'</p></fieldset>'+
+  '<div class="aps-create-board-or" aria-hidden="true"><span>or</span></div>'+
+  '<button type="button" class="aps-create-board-import" data-create-board-spreadsheet>'+'<svg class="aps-create-board-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8M12 13v4"/></svg>'+'Import from a spreadsheet</button>',async fd=>{
    const title=String(fd.get('name')||'').trim();if(!title)throw new ApiError('Board name is required.');
    const id=await createStarterBoard({api:db,structure:boardStructureClient,auth,
     name:title,description:String(fd.get('description')||''),type:fd.get('board_type')==='main'?'main':'private'});
    if(folder)await placeBoardInFolder(id,folder.id);
    await refreshWorkspace();location.hash='#/boards/'+id;await onRoute();
   },{submitLabel:'Create board',successMessage:folder?'Board created in '+folder.name+'.':'Board created.'});
+ modal?.querySelector('.modal')?.classList.add('aps-create-board');
+ modal?.querySelector('[data-create-board-hint]')?.closest('form')?.addEventListener('change',event=>{
+  if(event.target?.name==='board_type')modal.querySelector('[data-create-board-hint]').textContent=event.target.dataset.hint||'';
+ });
+ const nameField=modal?.querySelector('#modal-name');if(nameField){nameField.focus();nameField.select();}
  modal?.querySelector('[data-create-board-spreadsheet]')?.addEventListener('click',async()=>{
   const workspaceId=state.context?.workspace_id,actorId=auth.userId;
   const workspaceLabel=workspaceName()||'Current workspace';
@@ -14477,13 +14489,13 @@ function openWorkspaceUpdateFeed(){
   const controls=[...host.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable="true"],[tabindex="0"]')].filter(node=>node.getClientRects().length);
   if(controls.length&&(event.shiftKey?document.activeElement===controls[0]:document.activeElement===controls.at(-1))){event.preventDefault();(event.shiftKey?controls.at(-1):controls[0]).focus();}
  });
- if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-column-menu-discussion-parity-09',import.meta.url).href;document.head.append(style);}
+ if(!document.head.querySelector('link[data-aps-board-team-theme]')){style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./board/presentation/monday-board.css?v=cp-board-column-menu-discussion-parity-09-polish-03',import.meta.url).href;document.head.append(style);}
  document.body.append(overlay);host.querySelector('[data-feed-close]').focus();
  void Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-update-scheduling.js'),import('./board/collaboration/board-update-feed.js')]).then(([react,client,feed])=>{
   if(!current())return;
   if(typeof react?.mountBoardUpdateFeedReact!=='function')throw Error('Feed host unavailable');
   const authorized=()=>{if(!current())throw new ApiError('Workspace access changed.',403);};
-  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b']]){
+  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03']]){
    if(document.head.querySelector(key==='boardRichStyle'?'link[data-board-rich-style]':'link[data-board-attachment-style]'))continue;
    const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.dataset[key]='true';stylesheet.href=new URL(href,import.meta.url).href;document.head.append(stylesheet);
   }
@@ -14501,12 +14513,12 @@ function openWorkspaceUpdateFeed(){
    markAll:(filter,boardId,snapshot)=>{authorized();return feed.markFeedAllRead(db,workspaceId,actor,filter,boardId,snapshot);},
    subscribe:(boardId,desired)=>{authorized();return feed.setFeedSubscription(db,workspaceId,actor,boardId,desired);},
    actions:row=>feed.feedRowActions(db,auth,row,current,()=>auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending),
-   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),
+   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),
    schedules:client.boardScheduleMediaCallbacks(db,auth,workspaceId,actor,current,{
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),
     prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11',import.meta.url).href;document.head.append(style);}
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03',import.meta.url).href;document.head.append(style);}
    })
   });
  }).catch(()=>{if(current())host.querySelector('.bu-scroll').textContent='The Update Feed could not be loaded. Close and retry.';});
@@ -14549,7 +14561,7 @@ async function exportItemUpdates(boardId,item){
 function prepareBoardRichStyle(){
  if(document.head.querySelector('link[data-board-rich-style]'))return;
  const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
- style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11',import.meta.url).href;
+ style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03',import.meta.url).href;
  document.head.append(style);
 }
 /** The shell every updates panel shares: focus, Escape, route changes, closing.
@@ -14696,10 +14708,10 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
     },
     openUpdate:(board,id,update)=>{if(current()){close();location.hash=boardUpdateLinkHash(board,id,update);}},
     scheduling:scheduling.boardScheduleMediaCallbacks(db,auth,snapshot.workspaceId,snapshot.userId,current,{
-     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),
+     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),
      prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
       const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11',import.meta.url).href;document.head.append(style);}
+      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03',import.meta.url).href;document.head.append(style);}
     }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
     fileComments:{
@@ -14715,8 +14727,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
        return await comments.mutateRichFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
       }catch(error){if(selected.length&&!current()&&attachmentScope())try{await cleanupAttachments(request);}catch{/* Retain unconfirmed files rather than deleting registered attachments. */}throw error;}
      },
-     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),prepareRichStyle:()=>{
-      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11',import.meta.url).href;document.head.append(style);
+     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),prepareRichStyle:()=>{
+      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03',import.meta.url).href;document.head.append(style);
      },findMentions:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError('Board edit access changed.',403)),selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
      cleanup:cleanupAttachments,
      link:id=>location.origin+location.pathname+boardUpdateLinkHash(snapshot.boardId,itemId,id),
@@ -14797,7 +14809,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
     prepareAttachmentStyle:()=>{
      if(document.head.querySelector('link[data-board-attachment-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardAttachmentStyle='true';
-     style.href=new URL('./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b',import.meta.url).href;
+     style.href=new URL('./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03',import.meta.url).href;
      document.head.append(style);
     },
     postFiles:async(body,draft,requestId,selected,onProgress,ids)=>{
@@ -14827,7 +14839,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
      setTimeout(()=>URL.revokeObjectURL(url),1000);
     },
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),
     postRich:async draft=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
      return rich.postBoardUpdateRich(db,snapshot.boardId,itemId,draft);
@@ -14908,7 +14920,7 @@ function openBoardDiscussionPanel(target=null){
     selectAttachments:()=>[],cleanupAttachments:async()=>{},prepareAttachmentStyle:()=>{},
     postFiles:async()=>{throw new ApiError('Files are not available in Board Discussion.',400);},downloadAttachment:async()=>{},
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11')
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03')
    });
   }catch(error){
    const missing=error?.code==='PGRST202'||error?.status===404;
