@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { seed } from './fixtures/frt-supabase-staging-seed.mjs';
+import { parseFundTrackerApplicationRoute } from '../frontend/apps/FundTracker/fund-tracker-application.js';
 
 function loopback(value) {
   const url = new URL(value);
@@ -63,6 +64,17 @@ try {
   page.setDefaultTimeout(25000);
   const legacy = [], nativeResponses = [], downloads = [], errors = [];
   let observing = false;
+  let nativePhase = null;
+  const nativeRequestPhases = new Map(), nativeExposures = [];
+  const nativePost = request => {
+    const url = new URL(request.url());
+    return url.origin === api && url.pathname === '/rest/v1/rpc/native_fund_tracker_context' && request.method() === 'POST';
+  };
+  const phaseMatchesRoute = (phase, url) => {
+    const route = parseFundTrackerApplicationRoute(new URL(url).hash);
+    return route?.companyCode === phase.company &&
+      (phase.record ? route.record?.requestId === phase.record : !route.record);
+  };
   page.on('pageerror',e=>errors.push(e.message));
   page.on('requestfailed', request => {
     const url=new URL(request.url());
@@ -70,6 +82,8 @@ try {
   });
   page.on('request',request => {
     if (!observing) return;
+    if (nativePost(request) && nativePhase && phaseMatchesRoute(nativePhase,request.frame().url()))
+      nativeRequestPhases.set(request,nativePhase);
     const path = new URL(request.url()).pathname;
     const rpc = path.split('/').pop();
     if (/^(native_application_board_context|work_board_access|wm_(?:list_boards|get_board.*|board_access))$/.test(rpc)) {
@@ -78,7 +92,11 @@ try {
   });
   page.on('response',response => {
     const path = new URL(response.url()).pathname;
-    if (path.endsWith('/rpc/native_fund_tracker_context')) nativeResponses.push(response.status());
+    if (nativePost(response.request())) nativeResponses.push({
+      company:nativeRequestPhases.get(response.request())?.company ?? null,
+      phase:nativeRequestPhases.get(response.request())?.name ?? 'background',
+      status:response.status()
+    });
     if (path.startsWith('/storage/v1/object/authenticated/frt-attachments/')) downloads.push(response.status());
   });
   await page.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
@@ -89,16 +107,55 @@ try {
     page.locator('#login-form button[type=submit]').click(),
   ]);
   assert.equal(auth.status(),200,'GoTrue password sign-in failed');
+  assert.equal((await auth.json()).user?.id,fixture.actor,'GoTrue did not authenticate Finance');
   await page.getByText('Secure session',{exact:true}).waitFor();
   observing = true;
+  // Bind each required route to its signed native POST initiated during this
+  // exact phase, rather than counting all responses (including background
+  // refreshes or preflights). Complete visible readiness before navigating.
+  const exposeNativeRoute = async (company,name,record,navigate,ready) => {
+    assert.equal(nativePhase,null,'Previous native route phase is still active');
+    const phase={company,name,record};
+    nativePhase=phase;
+    try {
+      const [response]=await Promise.all([
+        page.waitForResponse(response=>nativeRequestPhases.get(response.request())===phase),
+        navigate()
+      ]);
+      assert.equal(response.status(),200,company+' '+name+' signed native context failed');
+      const signed=await response.json();
+      assert.equal(signed.contract,'native-app-context-v1');
+      assert.equal(signed.moduleId,'fund-released-tracker');
+      assert.equal(signed.userId,fixture.actor,'Finance route resolved a different user');
+      assert.equal(signed.workspaceId,'00000000-0000-4000-8000-000000000001');
+      assert.equal(signed.role,'FINANCE_MANAGER','Finance route resolved a different role');
+      await ready();
+      assert.ok(phaseMatchesRoute(phase,page.url()),company+' '+name+' incorrect route');
+      nativeExposures.push({company,phase:name});
+      console.log('PASS signed native route',company,name);
+    } catch(error) {
+      console.error('STAGING NATIVE ROUTE DIAGNOSTIC',JSON.stringify({
+        company,phase:name,statuses:nativeResponses,routeMatches:phaseMatchesRoute(phase,page.url())
+      }));
+      throw error;
+    } finally {
+      nativePhase=null;
+    }
+  };
   for (const company of fixture.companies) {
     const request = fixture.requests[company];
     const nativeRoute = origin+'/#/fund-tracker/record/'+company+'/'+request;
-    await page.goto(origin+'/#/fund-tracker?company='+company,{waitUntil:'domcontentloaded'});
-    await page.getByText(company+' Staging Request',{exact:true}).first().waitFor();
-    await page.goto(nativeRoute,{waitUntil:'domcontentloaded'});
+    const registryRow = page.locator('[data-action="frt-finance-detail"][data-request-id="'+request+'"]')
+      .filter({hasText:company+' Staging Request'}).first();
     const header = page.locator('[data-frt-detail-root] .frt-reference-detail-subtitle').filter({hasText:company+' Staging Request'});
-    await header.waitFor();
+    const registryReady=async()=>{
+      await page.locator('[data-frt-detail-root]').waitFor({state:'detached'});
+      await registryRow.waitFor({state:'visible'});
+    };
+    await exposeNativeRoute(company,'registry',null,
+      ()=>page.goto(origin+'/#/fund-tracker?company='+company,{waitUntil:'domcontentloaded'}),registryReady);
+    await exposeNativeRoute(company,'detail',request,
+      ()=>page.goto(nativeRoute,{waitUntil:'domcontentloaded'}),()=>header.waitFor({state:'visible'}));
     const timeline=page.locator('[data-frt-detail-audit]');
     await timeline.getByText('Actor: Disposable Requestor',{exact:true}).waitFor();
     await timeline.getByText('Actor: Disposable Finance',{exact:true}).waitFor();
@@ -111,8 +168,8 @@ try {
     await page.locator('#frt-attachment-file').setInputFiles({name:fileName,mimeType:'application/octet-stream',buffer:original});
     await page.getByRole('button',{name:'Upload attachment',exact:true}).click();
     await page.locator('[data-frt-attachments-status]').filter({hasText:'File registered and original bytes verified.'}).waitFor();
-    await page.reload({waitUntil:'domcontentloaded'});
-    await header.waitFor();
+    await exposeNativeRoute(company,'reload',request,
+      ()=>page.reload({waitUntil:'domcontentloaded'}),()=>header.waitFor({state:'visible'}));
     await attach.click();
     const row=page.locator('[data-frt-attachments] li').filter({hasText:fileName});
     await row.waitFor();
@@ -135,6 +192,8 @@ try {
     assert.ok(!anonymous.ok,'An anonymous request served private bytes');
     console.log('PASS',company,original.length,'bytes',digest(original),'signed Storage upload, reload and download; one registration and audit event');
     await page.getByRole('button',{name:'Close dialog',exact:true}).click();
+    await page.locator('[data-frt-attachment-upload]').waitFor({state:'detached'});
+    await header.waitFor({state:'visible'});
   }
   // Separate genuine signed ordinary Requestor on a mobile viewport. Verify
   // peer name resolution without altering any approval or financial state.
@@ -312,7 +371,11 @@ try {
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 
   assert.deepEqual(legacy,[],'Board calls occurred during Fund Tracker entry');
-  assert.ok(nativeResponses.length>=9 && nativeResponses.every(s=>s===200),'Native resolver failed staging readback');
+  assert.deepEqual(nativeExposures,fixture.companies.flatMap(company=>
+    ['registry','detail','reload'].map(phase=>({company,phase}))),
+    'Every required signed native navigation must be verified');
+  assert.ok(nativeResponses.length>=nativeExposures.length && nativeResponses.every(entry=>entry.status===200),
+    'Native resolver failed staging readback: '+JSON.stringify(nativeResponses));
   assert.ok(downloads.length>=6 && downloads.every(s=>s===200),'Signed Storage readback failed');
   assert.deepEqual(errors,[]);
   console.log('STAGING PASS: Auth, PostgREST, and Storage round trips matched on WAO, WASS and PSTI.');
