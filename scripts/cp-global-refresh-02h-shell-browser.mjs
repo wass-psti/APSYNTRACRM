@@ -56,6 +56,7 @@ await update();await nextFrame();
 const draft=root.querySelector('textarea');draft.focus();draft.setSelectionRange(2,5);
 const scroller=shell.querySelector('.sidebar-nav-scroll'),group=shell.querySelector('.board-group-scroll');scroller.scrollTop=90;group.scrollLeft=110;
 const img=shell.querySelector('img[data-avatar-current]'),tabsBefore=[...shell.querySelectorAll('button[data-application-role-tab]')];
+if(tabsBefore.length!==2)throw Error('Expected both Tool Traceability navigation tabs');
 const writes={vertical:0,horizontal:0};
 for(const [node,key,counter] of [[scroller,'scrollTop','vertical'],[group,'scrollLeft','horizontal']]){
  const descriptor=Object.getOwnPropertyDescriptor(Element.prototype,key);

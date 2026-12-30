@@ -1,4 +1,4 @@
-/** Exercise the real application tab and inline controller with deterministic signed-contract fixtures. */
+/** Exercise Teams app-role editors and the remaining in-app permissions tab with deterministic signed-contract fixtures. */
 import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -51,7 +51,7 @@ try{
  class ApiError extends Error{constructor(message,status){super(message);this.status=status;}}
  const errorMessage=e=>e.message;
  const currentNativeRoleTabModule=()=>state.view==='workspace'?null:moduleId;
- const currentNativeLocalRoleModule=()=>shared?moduleId:null;
+ const currentNativeLocalRoleModule=()=>shared&&state.view!=='workspace'?moduleId:null;
  const nativeRoleApplicationLabel=id=>id==='time-tracker'?'TimeTracker Attendance':id;
  const roleWrite=async x=>{if(fail){throw new ApiError('Fixture validation error',400);}writes.push(x);const row=data.moduleAssignments.find(r=>r.userId===x.userId&&r.moduleId===x.moduleId);Object.assign(row,{role:x.role,enabled:x.enabled,updatedAt:'fixture-v2'});};
  const userRoleManager={snapshot:async()=>{reads++;return structuredClone(data);},mutate:roleWrite,setScopedSixRole:roleWrite,setToolTraceabilityWorkspaceRole:roleWrite,
@@ -61,6 +61,8 @@ try{
  ${listener}
  window.fixture={
   reset(id='time-tracker',hasRoles=true,domain=false){
+   nativeRolePage?.dispose?.();nativeRolePage=null;
+   Object.assign(teamsAppRoles,{host:null,moduleId:null,snapshot:null,query:'',workspaceId:null,modules:[]});
    moduleId=id;shared=hasRoles;state.adminVerified=true;state.view=id;state.toolTraceabilityRoleAvailable=domain;state.applicationRoleTabModule=null;state.applicationRoleTab='application';state.userRoleBusy=false;writes=[];reads=0;fail=false;hold=null;
    data=structuredClone(${JSON.stringify(snapshot)});
    if(!hasRoles){data.moduleAssignments=data.users.slice(0,36).map(u=>({userId:u.id,moduleId:id,role:id==='tool-traceability'?'USER':'access-only',enabled:true,source:'explicit',accessOnly:id!=='tool-traceability',updatedAt:'fixture-v1'}));}
@@ -94,6 +96,7 @@ try{
   const picker=page.locator('[data-aps-ws-app-role-module="'+id+'"]');
   await picker.waitFor();
   if(await picker.getAttribute('aria-pressed')!=='true')await picker.click();
+  assert.equal(await picker.getAttribute('aria-pressed'),'true','selected Teams module is active');
  };
  for(const width of [1440,1024,820,768,390,320])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:width<=390?780:900});
@@ -216,6 +219,7 @@ try{
    assert.equal(await page.evaluate(()=>fixture.result().reads),0,'no local app role reads: '+id);
   }
   await openTeams(id);
+  if(id!=='tool-traceability')assert.equal(await page.locator('[data-role-access-tab="roles"]').count(),0,'access-only module does not render role editing');
   await page.locator('[data-role-access-tab="access"]').waitFor();
   await page.locator('[data-role-access-tab="access"]').click();
   await page.locator('[data-role-access-form="access"] button[type="submit"]').waitFor();

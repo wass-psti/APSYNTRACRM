@@ -4396,6 +4396,13 @@
       "file": "20261230140000_cp_ws_directory_source_07.sql",
       "bytes": 19074,
       "sha256": "0f773b083b8cada1e7c1ad04065af015ec21a20ae92cacd80ac6ebae14b34537"
+    },
+    {
+      "version": "20261230160000",
+      "name": "cp_board_rows_01_monday_actions",
+      "file": "20261230160000_cp_board_rows_01_monday_actions.sql",
+      "bytes": 54427,
+      "sha256": "ec93d02fd733a851ad69d427f160f93928bbbd60b336f1b3c5e71e38ceda22f3"
     }
   ],
   "applied_only": [

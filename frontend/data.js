@@ -140,6 +140,8 @@ const BOARD_READ_RPC=new Set([
  'wm_spreadsheet_board_progress',
  'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
  'wm_get_board_shell','wm_get_board_items_page',
+ // CP-BOARD-ROWS-01: STABLE previews and recovery reads for selected rows.
+ 'wm_board_rows_move_preview_v1','wm_board_rows_export_v1','wm_board_rows_history_v1','wm_board_trash_item_view_v1',
  'wm_auth_access_context','work_board_access','wm_list_boards',
  'native_application_board_context','native_fund_tracker_context','tl03_board_projection','tl03_native_activity',
  // These STABLE inbox reads overlap native route initialization on a cold session.
@@ -219,6 +221,8 @@ const BOARD_MUTATION_RPC=new Set([
  'wm_update_board_group','wm_update_board_item','wm_board_bulk_mutate',
  'wm_board_card_mutate','wm_board_group_cas','wm_board_schema_mutate','wm_board_ui_save',
  'wm_r143_group_lifecycle_v2',
+ // CP-BOARD-ROWS-01: selected-row actions and owner board archive/delete/restore.
+ 'wm_board_rows_v1','wm_board_lifecycle_v2',
  // Board ownership from the invite dialog crown.
  'wm_set_board_member_owner',
  // Workspace lifecycle mutations.
@@ -379,6 +383,9 @@ export class DomainApi {
  }
  async #boardCached(boardId,{userId,workspaceId,maxAgeMs=8000,retryInvalidated=true,includeItems=true}={},copy=true){
   requireUuid(boardId);requireUuid(userId);requireUuid(workspaceId);
+  // CP-BOARD-ROWS-01: a write is followed by several realtime broadcasts, each
+  // of which invalidates the cache. Allow up to three fresh reads (true = 3).
+  const retriesLeft=retryInvalidated===true?3:Number.isSafeInteger(retryInvalidated)&&retryInvalidated>0?retryInvalidated:0;
   const token=this.auth?.accessToken;
   if(!token||this.auth?.userId!==userId)
    throw new ApiError('Signed board cache scope is unavailable.',403);
@@ -402,15 +409,15 @@ export class DomainApi {
    let detail;
    try{detail=await promise;}
    catch(error){
-    if(retryInvalidated&&error?.code==='BOARD_READ_INVALIDATED')
-     return this.#boardCached(boardId,{userId,workspaceId,maxAgeMs,retryInvalidated:false,includeItems},copy);
+    if(retriesLeft>0&&error?.code==='BOARD_READ_INVALIDATED')
+     return this.#boardCached(boardId,{userId,workspaceId,maxAgeMs,retryInvalidated:retriesLeft-1,includeItems},copy);
     throw error;
    }
    if(this.auth?.userId!==userId||this.auth?.accessToken!==token)
     throw new ApiError('Signed board session changed during loading.',403);
    if(this.boardReadCache.get(boardId)!==entry){
-    if(retryInvalidated)return this.#boardCached(boardId,{
-     userId,workspaceId,maxAgeMs,retryInvalidated:false,includeItems},copy);
+    if(retriesLeft>0)return this.#boardCached(boardId,{
+     userId,workspaceId,maxAgeMs,retryInvalidated:retriesLeft-1,includeItems},copy);
     throw new ApiError('Board changed during loading. Reload to reconcile.',409);
    }
    return result(detail,entry);
@@ -422,15 +429,15 @@ export class DomainApi {
   else if(previous&&(previous.includeItems===true||includeItems!==true)){
    if(previous.pending)return finish(previous.pending,previous);
    try{await this.verifyBoardProjection(previous.value);}
-   catch(error){if(error?.code==='BOARD_PROJECTION_CHANGED'&&retryInvalidated)
-    return this.#boardCached(boardId,{userId,workspaceId,maxAgeMs,retryInvalidated:false,includeItems},copy);
+   catch(error){if(error?.code==='BOARD_PROJECTION_CHANGED'&&retriesLeft>0)
+    return this.#boardCached(boardId,{userId,workspaceId,maxAgeMs,retryInvalidated:retriesLeft-1,includeItems},copy);
     throw error;}
    if(this.boardReadCache.get(boardId)!==previous||this.auth?.userId!==userId||this.auth?.accessToken!==token)
     throw new ApiError('Board access changed during cache verification.',409,'BOARD_PROJECTION_CHANGED');
    return result(previous.value,previous);
   }else if(previous)this.boardReadCache.delete(boardId);
   const entry={userId,workspaceId,token,includeItems:includeItems===true,expiresAt:now+maxAgeMs,pending:null,value:null};
-  const pending=this.board(boardId,{complete:false,includeItems:includeItems===true}).then(detail=>{
+  const pending=this.board(boardId,{complete:false,includeItems:includeItems===true,settle:false}).then(detail=>{
    if(detail?.board?.id!==boardId||detail.board.workspace_id!==workspaceId)
     throw new ApiError('Board response workspace mismatch.',403);
    if(this.boardReadCache.get(boardId)===entry&&
@@ -820,7 +827,7 @@ export class DomainApi {
    }
    return resolved;
  }
- async board(boardId,{includeExtendedRefs=false,importVerification=false,complete=true,includeItems=true,freshRead=false}={}){
+ async board(boardId,{includeExtendedRefs=false,importVerification=false,complete=true,includeItems=true,freshRead=false,settle=true}={}){
    requireUuid(boardId);
    const includeRefs=includeExtendedRefs===true||importVerification===true;
    if(!includeItems&&complete)
@@ -919,8 +926,16 @@ export class DomainApi {
     await this.verifyBoardProjection(detail);
     return this.boardReadGeneration===generation?detail:null;
    };
-   const detail=await readSnapshot();
-   if(detail)return detail;
+   // A save, a realtime board change and a sync can each invalidate a read in
+   // flight (several broadcasts follow one column write). Read again a few
+   // times, as the board settles, before reporting it to the person.
+   // The cached path (settle:false) retries through the cache instead.
+   for(let attempt=0;attempt<(settle===false?1:4);attempt++){
+    const detail=await readSnapshot();
+    if(detail)return detail;
+    if(this.auth?.userId!==actor)break;
+    if(settle!==false&&attempt<3)await new Promise(resolve=>setTimeout(resolve,150*(attempt+1)));
+   }
    throw new ApiError('Board changed while its pages were loading. Refresh and retry.',409,'BOARD_READ_INVALIDATED');
  }
  /** Revision 145: every active employee who can be put in a People cell
