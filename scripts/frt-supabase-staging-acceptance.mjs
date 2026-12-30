@@ -144,13 +144,42 @@ try {
   await mobilePage.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
   await mobilePage.locator('#login-form input[type=email]').fill(fixture.peerEmail);
   await mobilePage.locator('#login-form input[type=password]').fill(fixture.peerPassword);
-  const [peerAuth]=await Promise.all([
+  const [peerAuth,peerContextResponse]=await Promise.all([
     mobilePage.waitForResponse(res=>new URL(res.url()).pathname==='/auth/v1/token'),
+    mobilePage.waitForResponse(response=>{
+      const url=new URL(response.url());
+      return url.origin===api&&url.pathname==='/rest/v1/rpc/wm_auth_access_context'&&response.request().method()==='POST';
+    }),
     mobilePage.locator('#login-form button[type=submit]').click()
   ]);
   assert.equal(peerAuth.status(),200,'Ordinary Requestor sign-in failed');
-  await mobilePage.getByText('Secure session',{exact:true}).waitFor();
-  await mobilePage.goto(origin+'/#/fund-tracker/record/WASS/'+fixture.requests.WASS,{waitUntil:'domcontentloaded'});
+  assert.equal((await peerAuth.json()).user?.id,fixture.peer,'GoTrue did not authenticate the ordinary Requestor');
+  // Both the informational session pill and desktop account control can be
+  // hidden on phones. Require the real signed profile response and visible
+  // application shell instead of hidden markup or a token alone.
+  assert.equal(peerContextResponse.status(),200,'Ordinary Requestor workspace context failed');
+  const peerContext=await peerContextResponse.json();
+  assert.equal(peerContext.user_id,fixture.peer);
+  assert.equal(peerContext.workspace_id,'00000000-0000-4000-8000-000000000001');
+  assert.equal(peerContext.profile?.id,fixture.peer);
+  assert.equal(peerContext.profile?.display_name,'Disposable Requestor');
+  assert.equal(peerContext.profile?.email,fixture.peerEmail);
+  assert.equal(peerContext.profile?.status,'active');
+  await mobilePage.locator('#app .shell > .apsm-home').waitFor({state:'visible'});
+  const [peerNativeResponse]=await Promise.all([
+    mobilePage.waitForResponse(response=>{
+      const url=new URL(response.url());
+      return url.origin===api&&url.pathname==='/rest/v1/rpc/native_fund_tracker_context'&&response.request().method()==='POST';
+    }),
+    mobilePage.goto(origin+'/#/fund-tracker/record/WASS/'+fixture.requests.WASS,{waitUntil:'domcontentloaded'})
+  ]);
+  assert.equal(peerNativeResponse.status(),200,'Ordinary Requestor native access failed');
+  const peerNative=await peerNativeResponse.json();
+  assert.equal(peerNative.contract,'native-app-context-v1');
+  assert.equal(peerNative.moduleId,'fund-released-tracker');
+  assert.equal(peerNative.userId,fixture.peer,'Native access resolved a different user');
+  assert.equal(peerNative.workspaceId,'00000000-0000-4000-8000-000000000001','Native access resolved a different workspace');
+  assert.equal(peerNative.role,'REQUESTOR','Mobile acceptance must use an ordinary Requestor');
   const peerTimeline=mobilePage.locator('[data-frt-detail-audit]');
   await peerTimeline.getByText('Actor: Disposable Finance',{exact:true}).waitFor();
   await peerTimeline.getByText('Actor: Disposable Requestor',{exact:true}).waitFor();
@@ -158,6 +187,7 @@ try {
   let liquidationWrites=0;
   mobilePage.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/rpc/frt_submit_liquidation_v2'))liquidationWrites++;});
   const detail=mobilePage.locator('[data-frt-detail-root]');
+  await detail.locator('.frt-reference-detail-subtitle').filter({hasText:/^WASS Staging Request$/}).waitFor();
   await detail.getByText('Liquidation Overdue',{exact:true}).waitFor();
   await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).click();
   const editor=detail.locator('[data-frt-inline-liquidation-form]');
