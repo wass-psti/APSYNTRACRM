@@ -79,9 +79,10 @@ export function placeUnderCell(popup, trigger) {
  * Mounts a picker surface next to its trigger. Returns null when the same
  * trigger is clicked again (that click closes it, as in monday.com).
  * hooks.onEscape may return true to consume Escape (for nested menus).
+ * hooks.onClose runs once, just before the surface is removed.
  * hooks.mountAvatars(node) hydrates profile pictures after each draw.
  */
-export function mountPopup(trigger, {className, label, onEscape, mountAvatars} = {}) {
+export function mountPopup(trigger, {className, label, onEscape, onClose, mountAvatars} = {}) {
   if (openTrigger === trigger) {
     closeOpenPicker();
     return null;
@@ -127,7 +128,12 @@ export function mountPopup(trigger, {className, label, onEscape, mountAvatars} =
   const scrolled = event => {
     if (!popup.contains(event.target)) place();
   };
+  let closed = false;
   function close() {
+    if (!closed) {
+      closed = true;
+      onClose?.();
+    }
     popup.remove();
     doc.removeEventListener('pointerdown', outside, true);
     doc.removeEventListener('keydown', keys, true);

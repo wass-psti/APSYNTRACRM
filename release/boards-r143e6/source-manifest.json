@@ -495,8 +495,8 @@
       "path": "frontend/board/presentation/status-picker.js",
       "source": "frontend/board/presentation/status-picker.js",
       "sha256": "c32b6603a8991fbe2b8de67e9acaa2c99feaab4e6f2946af5cf2daaf3f06e1b1",
-      "status": "imported candidate module; current runtime updated by CP-BOARD-COLUMN-MENU-DISCUSSION-PARITY-09 (open label editor directly)",
-      "runtimeSha256": "f320dc053c6516bfda29034e7d099a543e975e6e55e493217576a42af535cb4d"
+      "status": "imported candidate module; current runtime updated by CP-BOARD-STATUS-LABELS-MONDAY (labels save without Apply)",
+      "runtimeSha256": "72755a31b2166daa980e96b9b819d5ccfad266c611c1338dd9232c4850ae8bb9"
     },
     {
       "path": "frontend/board/presentation/subitems.js",
