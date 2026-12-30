@@ -42,6 +42,8 @@ export function boardGroupCountLabel({count,persistedCount=null,partial=false,la
  const total=known?persistedCount:count;
  const countText=count.toLocaleString('en-US');
  const noun=boardGroupItemTerm(label,total);
+ // CP-BOARD-ROWS-01: an empty group reads "No Items" ("No Board names"), as in Monday.
+ if(total===0&&count===0&&!partial)return 'No '+noun+archiveSuffix;
  // A stale total must not imply that fewer records exist than are already visible.
  const prefix=known&&count<total?'Showing '+countText+' of '+total.toLocaleString('en-US'):countText;
  const shown=!known&&(partial||persistedCount!==null)?' shown':'';

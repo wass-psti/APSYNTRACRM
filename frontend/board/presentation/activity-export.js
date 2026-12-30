@@ -27,3 +27,19 @@ export function gridXlsx(data,name='Board'){
  ['xl/workbook.xml',`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="${xml(name)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
  ['xl/_rels/workbook.xml.rels',`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],['xl/worksheets/sheet1.xml',sheet]]);
 }
+/** CP-BOARD-ROWS-01: several sheets in one workbook ([[name,rows],...]).
+ * Sheet names are cleaned to Excel's rules (31 characters, no []:*?/\). */
+export function workbookXlsx(sheets){
+ const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+ const list=(Array.isArray(sheets)?sheets:[]).filter(s=>Array.isArray(s?.[1]));
+ if(!list.length)throw Error('A workbook needs at least one sheet');
+ const used=new Set();
+ const names=list.map(([name],i)=>{let n=String(name||'Sheet').replace(/[[\]:*?/\\]/g,' ').trim().slice(0,31)||'Sheet '+(i+1);while(used.has(n.toLowerCase()))n=(n.slice(0,28)+' '+(i+1));used.add(n.toLowerCase());return n;});
+ const sheetXml=data=>`<worksheet xmlns="${main}"><sheetData>${data.map((row,i)=>`<row r="${i+1}">${row.map((v,j)=>`<c r="${columnName(j)}${i+1}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+ return storeZip([
+  ['[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+list.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>'],
+  ['_rels/.rels',`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${names.map((n,i)=>`<sheet name="${xml(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`<Relationships xmlns="${pkg}">${list.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${rel}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}</Relationships>`],
+  ...list.map(([,data],i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(data)])]);
+}

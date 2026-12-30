@@ -350,7 +350,8 @@
       "path": "frontend/board/presentation/activity-export.js",
       "source": "frontend/board/presentation/activity-export.js",
       "sha256": "d28439a6935000c09980f668c884312fa18d0d1f88ea30f5a166b5a2b13f5d2c",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "c62b3385eafa80151b54ccfe6f5d3e4bd70312cace4100664f3fbe082e888ba0"
     },
     {
       "path": "release/boards-r143e6/source-review/frontend/board/presentation/activity-ui.js",
@@ -375,7 +376,7 @@
       "source": "frontend/board/presentation/board-archive-history.js",
       "sha256": "e085aa46a742b6766085ffa66085d056e8528863919e32f93f787d3fb09b45b3",
       "status": "imported candidate module",
-      "runtimeSha256": "98401dbd4fd0cabcdf4344d2677d5b5efd4afdecd892aff466a03253d7145fde"
+      "runtimeSha256": "2336da36ecdc3385843f86b8fdeeebc939a5ff77f376914357dcfb3adf149b46"
     },
     {
       "path": "frontend/board/presentation/board-discussion.js",
@@ -387,7 +388,8 @@
       "path": "frontend/board/presentation/board-excel.js",
       "source": "frontend/board/presentation/board-excel.js",
       "sha256": "c02d896a3b69dba884860cbba2b0483d86a8f6cd8f89ab12e8610d19bfc52045",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "a47ea393fde8fa99cf194cab7714bede1bbdb32e06839bcd679a32593d3dffbc"
     },
     {
       "path": "frontend/board/presentation/board-manage-duplicates.js",
@@ -400,7 +402,7 @@
       "source": "frontend/board/presentation/board-options.js",
       "sha256": "5b8c11ed367186dafc72cc44f9af95d69b6c239da449806d484f7b1fabe7f02d",
       "status": "imported candidate module",
-      "runtimeSha256": "909ee771b5129a8d5e5806e566b7cec129e44ff10d42c237eb5b8560eedb5d1f"
+      "runtimeSha256": "91a9336850cd7199098a39452829775e3771eb9a8c2c5dc33aacc5a512bd370c"
     },
     {
       "path": "frontend/board/presentation/board-permissions.js",
@@ -567,7 +569,8 @@
       "path": "frontend/board/services/recovery-history.js",
       "source": "frontend/board/services/recovery-history.js",
       "sha256": "ef5a1c2c156af78479cd6c183d18cca003ff1d277eb6baeb43473b8b50a77825",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "8a5eb19cfa7bb7bd7f156ea3352da5c562a203e26448a5e726414e07d49f8391"
     },
     {
       "path": "release/boards-r143e6/backend-source/release/r142-v14a/staged-migrations/20261215180000_cp_wm_r142_appearance_updates.sql",

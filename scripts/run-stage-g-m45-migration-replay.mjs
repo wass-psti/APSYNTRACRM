@@ -377,6 +377,7 @@ function validateSource() {
       '20261230120000', // CP-TT-TEAMS-SOURCE-04 TimeTracker late rules from Teams candidate; outside the frozen 2026-12-05 ledger.
       '20261230130000', // CP-WS-ACCOUNT-INVITE-06 employee account invitations candidate; outside the frozen 2026-12-05 ledger.
       '20261230140000', // CP-WS-DIRECTORY-SOURCE-07 apps follow Teams directory candidate; outside the frozen 2026-12-05 ledger.
+      '20261230160000', // CP-BOARD-ROWS-01 board rows and trash candidate; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

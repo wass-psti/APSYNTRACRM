@@ -350,14 +350,19 @@ export function renderInlineCellEditor({item,key,detail,members=[],draft=null}){
   'data-column-key="'+esc(key)+'" aria-label="Edit '+esc(col.name||key)+'">'+
   inputForColumn(col,draft?inlineDraftValue(col,draft):expectedCellValue(detail,item,key),members)+'</form>';
 }
-export function renderGroupAddRow({groupId,enabled=false,busy=false,domain=false}={}){
+/** CP-BOARD-ROWS-01: the words follow the item column's title, as in Monday
+ * ("+ Add board name" when the column is called "Board name"). */
+export function renderGroupAddRow({groupId,enabled=false,busy=false,domain=false,label='Item'}={}){
  if(!enabled)return ''; // Do not surface implementation details on protected boards.
+ const term=String(label??'').trim()||'Item',lower=term.toLowerCase();
+ const hintTerm=term.replace(/\S+/g,word=>word[0].toUpperCase()+word.slice(1));
  return '<form class="board-inline-add-form" data-inline-add-row="'+esc(groupId)+'">'+
-  '<label class="sr-only" for="board-add-'+esc(groupId)+'">New item name</label>'+
+  '<label class="sr-only" for="board-add-'+esc(groupId)+'">New '+esc(lower)+'</label>'+
   '<span aria-hidden="true" class="board-inline-add-icon">＋</span>'+
   '<input id="board-add-'+esc(groupId)+'" name="title" maxlength="240" required '+
-   'placeholder="+ Add item" aria-label="Add item to this group" autocomplete="off"'+(busy?' disabled':'')+' />'+
-  '<button class="board-inline-add-submit" type="submit"'+(busy?' disabled':'')+'>Add item</button></form>';
+   'placeholder="+ Add '+esc(lower)+'" aria-label="Add '+esc(lower)+' to this group" aria-describedby="board-add-hint-'+esc(groupId)+'" autocomplete="off" enterkeyhint="done"'+(busy?' disabled':'')+' />'+
+  '<button class="board-inline-add-submit" type="submit"'+(busy?' disabled':'')+'>Add '+esc(lower)+'</button>'+
+  '<p class="board-inline-add-hint" id="board-add-hint-'+esc(groupId)+'">Press <strong>Shift</strong> + <strong>Enter</strong> to add another '+esc(hintTerm)+'</p></form>';
 }
 export function groupColumnSummaries({items=[],columns=[],detail}={}){
  const cells={record:items.length+' item'+(items.length===1?'':'s')};
