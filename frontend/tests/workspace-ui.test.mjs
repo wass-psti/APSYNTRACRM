@@ -449,7 +449,7 @@ test('workspace controls are actionable for verified rows and fail closed for un
  assert.match(source,/session\.directory\.rows\.find\(item=>item\.id===open\.dataset\.wsMOpen\)/);
  assert.match(source,/options\.onOpenCurrent\?\.\(\)/);
  assert.match(source,/Workspace switching is not available\./);
- assert.match(source,/Only System Admins and Admins can edit workspaces\./);
+ assert.match(source,/Only an owner of this workspace or an admin can edit it\./);
  assert.match(app,/onOpenCurrent:\(\)=>\{location\.hash='#\/overview';\}/);
  assert.match(css,/:focus-visible\{\s*outline:2px solid var\(--ws-m-primary\)/);
  assert.doesNotMatch(source,/WS02_INVITATIONS_ENABLED/);
@@ -462,7 +462,7 @@ test('legacy configuration RPC stays default-off; admin edits go through wm_ws_m
  assert.match(lifecycle,/export const WS01_CONFIGURATION_ENABLED=false/);
  assert.match(lifecycle,/this\.api\.rpc\('wm_ws_mgmt_update',\{p_workspace_id:workspaceId,p_name:proposal\.name,p_privacy:proposal\.privacy\}\)/);
  assert.match(source,/await options\.lifecycle\.update\(\{workspaceId:row\.id,name:proposal\.name,privacy:proposal\.privacy\}\)/);
- assert.match(source,/session\.directory\.canManage!==true/);
+ assert.match(source,/row\.canManage!==true/);
  assert.match(source,/proposal\.name===row\.name&&privacy===row\.privacy/);
  assert.doesNotMatch(source,/\.rpc\('wm_ws01_config_update'/);
 });

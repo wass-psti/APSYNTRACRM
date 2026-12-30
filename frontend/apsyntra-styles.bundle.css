@@ -44944,6 +44944,9 @@ html[data-aps-monday-theme="dark"] .ws-m-menu-action.is-danger:not([aria-disable
 .ws-m-deleted-art svg{width:72px;height:72px;stroke-width:1.4}
 .ws-m-deleted-title{margin:0;font:500 24px/32px var(--ws-m-title);word-break:break-word}
 .ws-m-deleted-sub{margin:0;color:var(--ws-m-muted)}
+/* The page menu sits at the right edge, so its reasons open to the left. */
+.ws-m-options-page .ws-m-menu-action[data-ws-m-tip]:is(:hover,:focus-visible)::after{left:auto;right:calc(100% + 8px)}
+.ws-m-chip-join{background:var(--ws-m-primary,#0073ea);color:#fff}
 @media (max-width:640px){.ws-m-menu-action[data-ws-m-tip]:is(:hover,:focus-visible)::after{left:auto;right:8px;top:calc(100% + 4px);transform:none}}
 @media (prefers-reduced-motion:reduce){.ws-m-menu,.ws-m-options,.ws-m-modal{animation:none}}
 

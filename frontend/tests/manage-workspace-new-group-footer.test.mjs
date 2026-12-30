@@ -82,12 +82,12 @@ test('the invite dialog lists every employee, escaped, with admins crowned and r
   assert.match(renderWorkspaceInviteDialog({people: null, renderAvatar: avatar}), /Loading members/);
 });
 
-test('Manage workspace is a page route, with Dashboard, Teams and Settings in its menu', () => {
+test('Manage workspace is a page route, with the workspace options in its menu', () => {
   assert.match(app, /'<a class="nav-link aps-manage-workspace'\+\(manageActive\?' active':''\)\+'" href="#\/workspace" data-manage-workspace'/);
   assert.match(app, /parts\[0\]==='workspace'\?'workspace'/);
   assert.match(app, /else if\(state\.view==='workspace'\)shell\(manageWorkspacePage\(\)\);/);
   assert.match(app, /db\.rpc\('apsyntra_workspace_people_v1',\{p_workspace_id:workspace\}\)/);
-  assert.match(app, /openContentMenu\(menu,manageWorkspaceItems\(\),/);
+  assert.match(app, /'ws-m-page-options':openWorkspaceOptions/);
   assert.match(readFileSync('frontend/sidebar-active-route.js', 'utf8'), /'workspace'\n\]\);/);
 });
 
