@@ -23,7 +23,7 @@ export function subitemMenuMarkup(editable){const row=(k,l,i,enabled=true)=>butt
 export function mountSubitems({root,trigger,scope,getScope,api,openDrawer,mountAvatars}){
  const parentId=scope.parentId,boardId=scope.boardId,doc=root.ownerDocument,win=doc.defaultView;
  const parent=trigger.closest('tr[data-bulk-row]');if(!parent||parent.dataset.bulkRow!==parentId)return null;
- const host=doc.createElement('tr');host.className='r135-host';host.innerHTML=`<td colspan="${parent.cells.length}"><div class="r135-panel" data-aps-input-native data-aps-search-native><p role="status">Loading subitems…</p></div></td>`;parent.after(host);
+ const host=doc.createElement('tr');host.className='r135-host';host.innerHTML=`<td colspan="${parent.cells.length}"><div class="r135-panel" data-aps-dark-skip data-aps-input-native data-aps-search-native><p role="status">Loading subitems…</p></div></td>`;parent.after(host);
  const panel=host.querySelector('.r135-panel');let model=null,busy=false,closed=false,popup=null,popupAbort=null,openedId=null;
  const same=()=>{const now=getScope(parentId);return now&&now.boardId===boardId&&now.userId===scope.userId&&now.workspaceId===scope.workspaceId;};
  const active=()=>!closed&&host.isConnected&&parent.isConnected&&same();
