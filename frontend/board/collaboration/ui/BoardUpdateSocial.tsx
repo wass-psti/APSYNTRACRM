@@ -10,7 +10,7 @@ import {mentionRecipients} from "../board-update-mentions.js";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
 import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
-import {BoardUpdateAttachmentPicker,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
+import {BoardUpdateAttachmentPicker,BoardSelectedFileLinks,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {normalizeBoardUpdateDocument,inlineImageKeys,mentionTargets,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
 type RichHost={setDisabled(value:boolean):void;dispose():void;openMentions?():void;insertText?(text:string):void};
@@ -205,10 +205,11 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
     </>}
     {linkApply&&<div className="bu-reply-tools"><input aria-label="Reply link URL" value={linkUrl} onChange={e=>setLinkUrl(e.target.value)} disabled={locked}/><button className="bu-secondary" type="button" disabled={locked} onClick={()=>{if(linkApply(linkUrl)){setLinkApply(null);}else setFeedback("Enter a valid link.");}}>Add link</button><button className="bu-secondary" type="button" onClick={()=>setLinkApply(null)}>Cancel link</button></div>}
     {richError&&<p role="status">{richError}</p>}
+    {richEnabled&&callbacks.selectAttachments&&<BoardSelectedFileLinks files={selectedFiles.filter(file=>!inlineImageKeys(richDraft?.document).includes(file.id))} busy={locked} progress={progress} onRemove={id=>{if(inlineImageKeys(richDraft?.document).includes(id)){setFeedback("Remove the inline image in the editor before removing the file.");return;}setSelectedFiles(rows=>rows.filter(row=>row.id!==id));}}/>}
     <div className="bu-composer-footer"><div className="bu-composer-tools" role="group" aria-label="Reply tools">
      {directory&&formatMode?<button type="button" className="bu-social-action" aria-label="Mention" title="Mention" disabled={locked} onMouseDown={event=>event.preventDefault()} onClick={()=>richHost.current?.openMentions?.()}><AtSign size={17} aria-hidden="true"/></button>
       :callbacks.mentionDirectory&&<BoardMentionPicker people={mentions} onChange={setMentions} find={richEnabled&&callbacks.teamDirectory?callbacks.teamDirectory:callbacks.mentionDirectory} disabled={locked} trigger={mentionTrigger}/>}
-     {richEnabled&&callbacks.selectAttachments&&<BoardUpdateAttachmentPicker files={selectedFiles} busy={locked} progress={progress} onChoose={chooseFiles} onRemove={id=>{if(inlineImageKeys(richDraft?.document).includes(id)){setFeedback("Remove the inline image in the editor before removing the file.");return;}setSelectedFiles(rows=>rows.filter(row=>row.id!==id));}}/>}
+     {richEnabled&&callbacks.selectAttachments&&<BoardUpdateAttachmentPicker list={false} files={selectedFiles} busy={locked} progress={progress} onChoose={chooseFiles} onRemove={id=>{if(inlineImageKeys(richDraft?.document).includes(id)){setFeedback("Remove the inline image in the editor before removing the file.");return;}setSelectedFiles(rows=>rows.filter(row=>row.id!==id));}}/>}
      <BoardUpdateEmojiPicker disabled={locked} label="Reply emojis" choose={emoji=>{if(formatMode)richHost.current?.insertText?.(emoji);else setDraft(value=>value+emoji);}}/>
     </div>
     <div className="bu-composer-scheduling">{page?.scheduledRepliesEnabled&&scheduling&&boardId&&itemId&&<BoardScheduleCreate kind="reply" callbacks={scheduling}

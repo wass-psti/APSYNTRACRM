@@ -4,7 +4,7 @@ import { Extension, Mark, type JSONContent, type Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { ALargeSmall, AlignCenter, AlignJustify, AlignLeft, AlignRight, Ban, Baseline, Bold, Check, Code2, Heading1, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListChecks, ListOrdered, Minus, MinusCircle, PilcrowLeft, PilcrowRight, Pilcrow, Plus, Quote, Strikethrough, Table2, Trash2, Underline, type LucideIcon } from "lucide-react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Ban, Bold, Check, Code2, Heading1, Heading2, Heading3, ImagePlus, Italic, Link, List, ListOrdered, Minus, MinusCircle, PilcrowLeft, PilcrowRight, Pilcrow, ArrowRightLeft, Plus, Quote, Strikethrough, Trash2, Underline, type LucideIcon } from "lucide-react";
 import { BOARD_UPDATE_COLORS, BOARD_UPDATE_HIGHLIGHTS, BOARD_UPDATE_FONT_SIZES, BOARD_UPDATE_TABLE_LIMIT, normalizeBoardUpdateDocument, inlineImageKeys, type BoardUpdateDocument } from "./board-update-document";
 
 import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
@@ -93,6 +93,13 @@ export function safeUpdateLink(value: string): string | null {
     return href;
   } catch { return null; }
 }
+
+/** Toolbar glyphs that Lucide does not draw as the reference does (CP-BOARD-POLISH-03). */
+type Glyph=(props:{size?:number;"aria-hidden"?:boolean|"true"})=>ReactNode;
+const TextColorGlyph:Glyph=({size=17})=><svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" data-aps-dark-skip=""><rect x="3" y="3" width="18" height="18" rx="2.5" fill="currentColor"/><path d="M8.2 17 12 7l3.8 10M9.6 13.4h4.8" fill="none" stroke="var(--bu-glyph-on, #fff)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const FontSizeGlyph:Glyph=({size=17})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-aps-dark-skip=""><path d="M3 19 8.5 5 14 19M5 14.5h7"/><path d="M19 4v16M16.5 6.5 19 4l2.5 2.5M16.5 17.5 19 20l2.5-2.5"/></svg>;
+const TableGlyph:Glyph=({size=17})=><svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" data-aps-dark-skip=""><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4H3z" fill="currentColor"/><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M3 15h18M9 9v12M15 9v12" stroke="currentColor" strokeWidth="1.8"/></svg>;
+const ChecklistGlyph:Glyph=({size=17})=><svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" data-aps-dark-skip=""><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="var(--bu-glyph-on, #fff)" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 
 /** One toolbar button with a small panel under it, as in the reference. */
 function ToolMenu({ name, label, icon, open, setOpen, disabled, pressed, wide, children }: {
@@ -229,7 +236,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
   const chain = () => editor.chain().focus();
   const hold = { onMouseDown: (event: React.MouseEvent) => event.preventDefault() };
   const pick = (action: () => unknown) => () => { action(); setMenu(""); };
-  const tool = (label: string, Icon: LucideIcon, action: () => unknown, pressed?: boolean) =>
+  const tool = (label: string, Icon: LucideIcon | Glyph, action: () => unknown, pressed?: boolean) =>
     <button type="button" aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} {...hold} onClick={action}><Icon aria-hidden="true" size={17}/></button>;
   const row = (label: string, icon: ReactNode, action: () => unknown, selected?: boolean) =>
     <button type="button" className="bu-tool-row" aria-pressed={selected} disabled={disabled} {...hold} onClick={pick(action)}>{icon}<span>{label}</span>{selected && <Check size={14} aria-hidden="true"/>}</button>;
@@ -260,7 +267,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
       {tool("Italic", Italic, () => chain().toggleItalic().run(), active?.italic)}
       {tool("Underline", Underline, () => chain().toggleUnderline().run(), active?.underline)}
       {tool("Strikethrough", Strikethrough, () => chain().toggleStrike().run(), active?.strike)}
-      <ToolMenu name="color" label="Text color" icon={<Baseline size={17} aria-hidden="true"/>} pressed={!!active?.color || !!active?.highlight} wide {...menuProps}>
+      <ToolMenu name="color" label="Text color" icon={<TextColorGlyph size={17}/>} pressed={!!active?.color || !!active?.highlight} wide {...menuProps}>
         <div className="bu-color-tabs" role="tablist" aria-label="Color type">
           <button type="button" role="tab" aria-selected={colorTab === "text"} {...hold} onClick={() => setColorTab("text")}>Text</button>
           {textLimit !== 5000 && <button type="button" role="tab" aria-selected={colorTab === "highlight"} {...hold} onClick={() => setColorTab("highlight")}>Highlight</button>}
@@ -270,7 +277,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
           : <div className="bu-swatches">{BOARD_UPDATE_HIGHLIGHTS.map(color => <button type="button" key={color} aria-label={"Highlight " + color} aria-pressed={active?.highlight === color} data-bu-highlight={color} {...hold} onClick={pick(() => chain().setMark("highlight", { color }).run())}/>)}</div>}
         <button type="button" className="bu-tool-row" {...hold} onClick={pick(() => chain().unsetMark(colorTab === "text" ? "textColor" : "highlight").run())}><Ban size={15} aria-hidden="true"/><span>None</span></button>
       </ToolMenu>
-      <ToolMenu name="size" label="Font size" icon={<ALargeSmall size={18} aria-hidden="true"/>} pressed={!!active?.fontSize} {...menuProps}>
+      <ToolMenu name="size" label="Font size" icon={<FontSizeGlyph size={17}/>} pressed={!!active?.fontSize} {...menuProps}>
         {row("Default", null, () => chain().unsetMark("textSize").run(), !active?.fontSize)}
         {BOARD_UPDATE_FONT_SIZES.map(size => <button type="button" key={size} className="bu-tool-row" aria-pressed={active?.fontSize === size} {...hold} onClick={pick(() => chain().setMark("textSize", { size }).run())}><span>{size} px</span>{active?.fontSize === size && <Check size={14} aria-hidden="true"/>}</button>)}
       </ToolMenu>
@@ -278,7 +285,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
       {tool("Numbered list", ListOrdered, () => chain().toggleOrderedList().run(), active?.orderedList)}
       {tool("Bulleted list", List, () => chain().toggleBulletList().run(), active?.bulletList)}
       <span className="bu-tool-gap" aria-hidden="true"/>
-      <ToolMenu name="table" label="Table" icon={<Table2 size={17} aria-hidden="true"/>} pressed={!!active?.table} wide {...menuProps}>
+      <ToolMenu name="table" label="Table" icon={<TableGlyph size={17}/>} pressed={!!active?.table} wide {...menuProps}>
         {active?.table ? <>
           <button type="button" className="bu-tool-row" disabled={active.table.rows >= BOARD_UPDATE_TABLE_LIMIT} {...hold} onClick={pick(() => editUpdateTable(editor, "addRow"))}><Plus size={15} aria-hidden="true"/><span>Add row</span></button>
           <button type="button" className="bu-tool-row" disabled={active.table.columns >= BOARD_UPDATE_TABLE_LIMIT} {...hold} onClick={pick(() => editUpdateTable(editor, "addColumn"))}><Plus size={15} aria-hidden="true"/><span>Add column</span></button>
@@ -294,7 +301,7 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
           })}</div>
         </>}
       </ToolMenu>
-      <ToolMenu name="link" label="Link" icon={<Link2 size={17} aria-hidden="true"/>} pressed={!!active?.link} wide {...menuProps}>
+      <ToolMenu name="link" label="Link" icon={<Link size={17} aria-hidden="true"/>} pressed={!!active?.link} wide {...menuProps}>
         <label className="bu-link-field">Link address<input type="text" inputMode="url" autoFocus value={link} maxLength={2048} placeholder="https://" onChange={event => { setLink(event.target.value); setLinkError(""); }}
           onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); applyLink(); } }}/></label>
         {linkError && <p role="alert">{linkError}</p>}
@@ -308,11 +315,11 @@ export function BoardUpdateRichEditor({ initialDocument, disabled, autoFocus, re
         {row("Justify", <AlignJustify size={16} aria-hidden="true"/>, () => setBlock("textAlign", "justify"), active?.align === "justify")}
       </ToolMenu>
       {tool("Line", Minus, () => chain().setHorizontalRule().run())}
-      <ToolMenu name="direction" label="Text direction" icon={active?.direction === "rtl" ? <PilcrowLeft size={17} aria-hidden="true"/> : <PilcrowRight size={17} aria-hidden="true"/>} {...menuProps}>
+      <ToolMenu name="direction" label="Text direction" icon={<ArrowRightLeft size={17} aria-hidden="true"/>} {...menuProps}>
         {row("Left to Right", <PilcrowRight size={16} aria-hidden="true"/>, () => setBlock("direction", active?.direction === "ltr" ? null : "ltr"), active?.direction !== "rtl")}
         {row("Right to Left", <PilcrowLeft size={16} aria-hidden="true"/>, () => setBlock("direction", "rtl"), active?.direction === "rtl")}
       </ToolMenu>
-      {tool("Checklist", ListChecks, () => chain().toggleTaskList().run(), active?.taskList)}
+      {tool("Checklist", ChecklistGlyph, () => chain().toggleTaskList().run(), active?.taskList)}
       {onInsertImages&&<input ref={imageInput} type="file" accept={INLINE_IMAGE_TYPES.join(",")} multiple aria-label="Choose inline images" className="bu-sr" tabIndex={-1} disabled={disabled} onChange={e=>{insert(Array.from(e.target.files??[]),imagePosition.current??undefined);imagePosition.current=null;e.target.value="";}}/>}
       {onInsertImages&&!externalTools&&tool("Insert inline image",ImagePlus,()=>{imagePosition.current={from:editor.state.selection.from,to:editor.state.selection.to};imageInput.current?.click();})}
     </div>

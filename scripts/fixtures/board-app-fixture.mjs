@@ -36,6 +36,9 @@ export async function openBoardApp(browser,{width=1440,height=820,theme='light',
    try{return await route.fulfill({status:200,contentType:mime[extname(path)]||'application/octet-stream',body:await readFile(path)});}
    catch{return route.fulfill({status:404,body:'missing'});}
   }
+  // The app loads Floating UI from unpkg, as in production; serve the same pinned files.
+  const floating=u.hostname==='unpkg.com'&&u.pathname.match(/floating-ui\.(core|dom)\.umd\.min\.js$/);
+  if(floating)return route.fulfill({status:200,contentType:'text/javascript',body:await readFile(resolve(root,'node_modules/@floating-ui/'+floating[1]+'/dist/'+floating[0]))});
   if(!u.hostname.endsWith('.supabase.co'))return route.abort();
   const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'apikey,authorization,content-type,x-client-info'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
