@@ -801,6 +801,7 @@ try{
     assert.equal((await loadBoardUpdateSocialHistory(owner,boardId,itemId)).updates[0].social.myReaction,desired);
     assert.equal(replies,1);assert.equal(reactions,1);
    }else{
+    await card.locator('.bu-reply-bubble').first().waitFor();
     assert.equal(await card.locator('.bu-reply-collapsed').count(),0);
     assert.equal(await card.getByLabel('Choose reaction').count(),0);
     assert.equal(replies,0);assert.equal(reactions,0);
