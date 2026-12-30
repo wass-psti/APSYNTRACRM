@@ -125,7 +125,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mo
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -150,7 +150,7 @@ import {inspectFoundation,provisionMissingBoards} from './board/foundation/found
 import {renderFoundation} from './board/presentation/foundation-ui.js';
 import {mountFoundationMotion,stopFoundationMotion} from './foundation-visuals.js';
 import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/grid.js';
-import {boardGroupArchiveSuffix,boardGroupCountLabel} from './board/presentation/group-counts.js';
+import {boardGroupArchiveSuffix,boardGroupCountLabel,boardGroupItemTerm} from './board/presentation/group-counts.js?v=cp-board-rows-01';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient,defaultBoardGroupCollapsed,reconcileBoardGroupPreferences} from './board/preferences/group-state-client.js?v=cp-crm-perf-02-board-mount';
 import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView,renderFuelTrackV3Application} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
@@ -244,7 +244,7 @@ import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
 import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
 import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
 import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
-import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,createBoardCellValueIndex,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-fullcell-01';
+import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,createBoardCellValueIndex,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,groupColumnSummaryMarkup,parseCellForm,configuredStatus,statusColorClass,readInlineDraft,inlineComparableValue,inlineDraftValue,inlineValuesEqual,inlineEditorProps} from './board/inline/inline-items.js?v=cp-board-fullcell-01-cp-board-rows-01';
 import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
 import {probeBulk02SignedSession} from './board/acceptance/bulk02-signed-acceptance.js';
 import {createItemOnlyBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js';
@@ -269,9 +269,9 @@ import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
 import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-cp-crm-perf-02b';
-import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
+ normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-cp-crm-perf-02b-cp-board-rows-01';
+import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10';
@@ -285,12 +285,14 @@ import {toolbarIcon as toolbar71Icon,searchColumns,createSearchIndex,matchesBoar
 import {readBoardGroupRecovery,changeBoardGroupRecovery,createGroupRestoreReconciler,compareRecoveryRevisions} from './board/services/team-group-recovery.js?v=team-boards-r143e4c';
 import {signedGroupDestinations,signedGroupOperation,signedGroupAppearance,assertGroupOperationReadback} from './board/services/team-group-operations.js';
 import {GROUP_COLORS,normalizeGroupAccent} from './board/presentation/group-color.js';
-import {boardExcelXlsx} from './board/presentation/board-excel.js';
-import {boardActivityXlsx} from './board/presentation/activity-export.js';
+import {boardExcelXlsx,boardExportRows,openBoardExcel} from './board/presentation/board-excel.js?v=cp-board-rows-01';
+import {boardActivityXlsx,workbookXlsx} from './board/presentation/activity-export.js?v=cp-board-rows-01';
+import {boardRowsAction,boardRowsMovePreview,boardRowsExportExtras,boardRowsHistory,boardTrashItemView,boardLifecycle} from './board/services/board-rows.js?v=cp-board-rows-01';
+import {syncRowsBar,closeRowsMenu,openRowsMoveMenu,openRowsPicker,confirmRowsDialog,showRowsItemView} from './board/presentation/selection-footer.js?v=cp-board-rows-01';
 import {observePinOffsets,pinChoices} from './board/presentation/toolbar-pin-columns.js?v=cp-board-inline-mobile-pins';
 import {isItemId,itemIdCandidate,itemIdSettings,formatItemId,itemIdHref,saveItemId,readItemIdOrdinals,normalizeItemIdSettings} from './board/columns/item-id.js';
 import {readColumnDescriptions,columnDescriptionRequest} from './board/presentation/column-description.js';
-import {openBoardArchiveHistory,closeInvalidArchiveHistory} from './board/presentation/board-archive-history.js?v=cp-board-archive-trash-parity-01';
+import {openBoardArchiveHistory,closeInvalidArchiveHistory} from './board/presentation/board-archive-history.js?v=cp-board-archive-trash-parity-01-cp-board-rows-01';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
 import {mountSecurityMotion,stopSecurityMotion} from './security-experience.js';
@@ -3129,8 +3131,8 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
    cells:cell,statusKeys};
  });
  return boardTable({columns,rows,layout,groupId,
-  empty:'No items in this group yet',selection:{enabled:true,selected:itemSelection.ids},
-  footer:renderGroupAddRow({groupId,enabled:writable,busy:state.inlineAddBusy}),
+  empty:teamDesign?'':'No items in this group yet',selection:{enabled:true,selected:itemSelection.ids},
+  footer:renderGroupAddRow({groupId,enabled:writable,busy:state.inlineAddBusy,label:teamDesign?primaryTitle:'Item'}),
   summaries:detail?.pagination?.loaded!==true||detail?.pagination?.has_more===true?null:
    // Revision 147: team boards follow the reference, where columns with no
    // visual summary (text, date, people...) leave their footer cell blank.
@@ -4363,7 +4365,7 @@ function boardPage(){
  const boardToolbarMore = teamDesign?renderBoardOptions({
   catalog:true,canTrash:true,items:true,engineering:engineeringUi,
   canImport:state.edit&&canManuallyEditBoard(b,true),canRename:canEditTitle,
-  canFavorite:!!state.context?.user_id,canExport:canExportCompleteBoard()
+  canFavorite:!!state.context?.user_id,canExport:canExportCompleteBoard(),canArchive:canArchiveDeleteBoard(b)
  }):`<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
  ${teamDesign?renderBoardTitleInfo(state.board,{
@@ -4422,7 +4424,7 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
     '<p>Still pending: real authorized disposable-board writes, revoked/expired sessions and cross-workspace browser acceptance.</p></details>'+
     '<button type="button" class="secondary" data-action="bulk02-copy-report">Copy nonsecret check report</button></div>':''}
   ${engineeringUi?row01AcceptancePanel(b):''}
-  <div class="board-bulk-toolbar" id="board-bulk-toolbar" role="region" aria-label="Selected board records" ${itemSelection.size?'':'hidden'}><strong id="board-selected-count">${itemSelection.size} selected</strong><button type="button" class="secondary" data-action="bulk-export">Export selected CSV</button><button type="button" class="secondary" data-action="bulk-clear">Clear selection</button>
+  <div class="board-bulk-toolbar" id="board-bulk-toolbar" role="region" aria-label="Selected board records" ${itemSelection.size&&!rowsBoardEligible()?'':'hidden'}><strong id="board-selected-count">${itemSelection.size} selected</strong><button type="button" class="secondary" data-action="bulk-export">Export selected CSV</button><button type="button" class="secondary" data-action="bulk-clear">Clear selection</button>
  <button type="button" class="secondary" data-action="bulk-actions" ${canRequestBulk(b)||bulkReadyFor(b)?'':'disabled title="Bulk changes require an authorized ordinary board and 1–50 records"'}>Bulk actions…</button>
  <button type="button" class="secondary board-delete-one" data-action="delete-selected-item" ${itemSelection.size>0&&state.edit&&canManuallyEditBoard(b,true)?'':'disabled title="Select an editable ordinary-board item"'}>${itemSelection.size>1?'Delete one of '+itemSelection.size+'…':'Delete item'}</button>
  <span class="muted">${!canBulkEditBoard(b)?'Protected application records: selection and export only; domain-specific bulk writes require separate server authorization.':bulkReadyFor(b)?'Max 50 records per atomic batch.':'Bulk actions verify this signed session before changes; unsupported field edits and multi-delete are unavailable.'}</span></div>
@@ -5194,6 +5196,7 @@ function render(){
   userId:state.context?.user_id,route:location.hash.split('?')[0].split('/').slice(2).join('/')||'dashboard',
   base:FUELTRANS_APPLICATION_ROUTE,
   onNavigation:receiveFuelTransNavigation,onMutation:()=>boardCacheChannel.publish(state.boardId,null)});
+ syncBoardRowsBar();
  if(state.view==='board'&&state.tab==='items'){
   mountBoardWindows(root,syncBoardSelectionUi);
   applyBoardItemFilter(state.boardItemSearch);
@@ -5521,7 +5524,8 @@ function syncBoardSelectionUi(){
   checkbox.checked=rows.length>0&&rows.every(el=>itemSelection.has(el.dataset.boardSelectItem));
   checkbox.indeterminate=rows.some(el=>itemSelection.has(el.dataset.boardSelectItem))&&!checkbox.checked;
  }
- const toolbar=root.querySelector('#board-bulk-toolbar');if(toolbar)toolbar.hidden=itemSelection.size===0;
+ // Ordinary boards use Monday's floating bar (syncBoardRowsBar) instead.
+ const toolbar=root.querySelector('#board-bulk-toolbar');if(toolbar)toolbar.hidden=itemSelection.size===0||rowsBoardEligible();
  const count=root.querySelector('#board-selected-count');if(count)count.textContent=itemSelection.size+' selected';
  for(const name of ['bulk-status','bulk-archive']){
   const control=root.querySelector('[data-action="'+name+'"]');
@@ -5537,6 +5541,218 @@ function syncBoardSelectionUi(){
    'Choose one of '+itemSelection.size+' selected items to permanently delete':
    'Delete the selected item after confirmation';
  }
+ syncBoardRowsBar();
+}
+// ---------------------------------------------------------------------------
+// CP-BOARD-ROWS-01: Monday's bar for selected rows (Duplicate, Export, Archive,
+// Delete, Move to) on ordinary boards. The signed SQL contracts decide access;
+// every write is followed by a fresh board read.
+// ---------------------------------------------------------------------------
+let rowsBusy=false;
+function rowsItemLabel(){return state.boardUi?.status==='VERIFIED_READ'?state.boardUi.primaryLabel:'Item';}
+const rowsCountText=n=>n.toLocaleString('en-US')+' '+boardGroupItemTerm(rowsItemLabel(),n).toLowerCase();
+function rowsBoardEligible(){
+ const b=state.board?.board;
+ return !!b&&state.view==='board'&&state.tab==='items'&&usesTeamBoardDesign(b,state.tab)&&
+  !isProtectedBoard(b)&&!moduleByBoardName(b.name)&&activeBoardLayout()!==null;
+}
+function rowsCanEdit(){return !!state.edit&&canManuallyEditBoard(state.board?.board,true);}
+function selectedRowIds(){
+ const active=new Set((state.board?.items||[]).filter(item=>!item.archived_at).map(item=>item.id));
+ return [...itemSelection.ids].filter(id=>active.has(id));
+}
+function syncBoardRowsBar(){
+ const visible=rowsBoardEligible()&&itemSelection.size>0;
+ const count=visible?selectedRowIds().length:0;
+ syncRowsBar(document,{visible,count,term:boardGroupItemTerm(rowsItemLabel(),count),canEdit:rowsCanEdit(),busy:rowsBusy,
+  onAction:(action,button)=>{void runRowsBarAction(action,button).catch(notice);}});
+}
+function rowsScope(){
+ const scope=teamGroupScope(),ids=selectedRowIds();
+ if(!rowsBoardEligible()||!scope.current()||!ids.length)return null;
+ return {...scope,ids};
+}
+async function finishRowsAction(scope){
+ itemSelection.clear();
+ if(scope.current()){
+  try{await loadBoard(scope.boardId,'items');}
+  catch(error){if(error?.code!=='BOARD_READ_INVALIDATED')throw error;}
+ }
+ syncBoardRowsBar();
+}
+async function withRowsBusy(work){
+ if(rowsBusy)throw new ApiError('Another change to these items is still in progress.',409);
+ rowsBusy=true;syncBoardRowsBar();
+ try{return await work();}
+ finally{rowsBusy=false;syncBoardRowsBar();}
+}
+// Undo works from anywhere in the same session; the server rechecks access.
+async function undoRows(scope,action,ids){
+ try{
+  if(auth.userId!==scope.userId||state.context?.workspace_id!==scope.workspaceId)return;
+  await withRowsBusy(async()=>{
+   await boardRowsAction(db,scope.boardId,action,ids);
+   db.invalidateBoardCache(scope.boardId,{invalidateContext:false});
+   if(scope.current())await finishRowsAction(scope);
+  });
+ }catch(error){notice(error);}
+}
+async function runRowsBarAction(action,button){
+ if(action==='clear'){closeRowsMenu(document);itemSelection.clear();syncBoardSelectionUi();return;}
+ const scope=rowsScope();if(!scope||rowsBusy)return;
+ if(action==='export'){exportSelectedRows(scope);return;}
+ if(!rowsCanEdit())return;
+ const ids=scope.ids,label=rowsItemLabel();
+ if(action==='duplicate'){
+  await withRowsBusy(async()=>{
+   await scope.verify();
+   const receipt=await boardRowsAction(db,scope.boardId,'duplicate',ids);
+   await finishRowsAction(scope);
+   showUndoToast('We successfully duplicated '+rowsCountText(receipt.changed),null);
+  });
+  return;
+ }
+ if(action==='archive'){
+  await withRowsBusy(async()=>{
+   await scope.verify();
+   const receipt=await boardRowsAction(db,scope.boardId,'archive',ids);
+   await finishRowsAction(scope);
+   showUndoToast('We successfully archived '+rowsCountText(receipt.changed),()=>{void undoRows(scope,'unarchive',ids);});
+  });
+  return;
+ }
+ if(action==='delete'){
+  const one=ids.length===1;
+  const confirmed=await confirmRowsDialog(document,{
+   title:'Delete '+(one?'this ':'these ')+boardGroupItemTerm(label,ids.length)+'?',
+   message:"We'll keep it in your trash for 30 days, and then permanently delete it.",confirmLabel:'Delete'});
+  if(!confirmed||!scope.current())return;
+  await withRowsBusy(async()=>{
+   await scope.verify();
+   const receipt=await boardRowsAction(db,scope.boardId,'trash',ids);
+   await finishRowsAction(scope);
+   showUndoToast('We successfully deleted '+rowsCountText(receipt.changed),()=>{void undoRows(scope,'restore',ids);});
+  });
+  return;
+ }
+ if(action==='move'){
+  if(document.querySelector('[data-rows-menu]')){closeRowsMenu(document);return;}
+  openRowsMoveMenu(document,button,{
+   onGroup:()=>openRowsGroupPicker(scope,button),
+   onBoard:()=>openRowsBoardPicker(scope,button)});
+ }
+}
+const rowsGroupEntries=groups=>groups.map(group=>({id:group.id,label:group.title||'Group',color:normalizeGroupAccent(group.accent_color)||''}));
+function openRowsGroupPicker(scope,anchor){
+ const groups=state.board?.groups||[];
+ openRowsPicker(document,anchor,{title:'Choose group',placeholder:'Search group',entries:rowsGroupEntries(groups),empty:'No groups found',
+  onChoose:groupId=>{
+   closeRowsMenu(document);
+   const group=groups.find(row=>row.id===groupId);
+   void withRowsBusy(async()=>{
+    if(!scope.current())return;
+    await scope.verify();
+    const receipt=await boardRowsAction(db,scope.boardId,'move_group',scope.ids,{groupId});
+    await finishRowsAction(scope);
+    showUndoToast('We successfully moved '+rowsCountText(receipt.changed)+' to '+(group?.title||'the group'),null);
+   }).catch(notice);
+  }});
+}
+function openRowsBoardPicker(scope,anchor){
+ const boards=(state.boards||[]).filter(board=>board.id!==scope.boardId&&board.status==='active'&&
+  board.workspace_id===scope.workspaceId&&!isProtectedBoard(board)&&!moduleByBoardName(board.name)&&
+  usesTeamBoardDesign(board,'items')).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+ openRowsPicker(document,anchor,{title:'Choose board',placeholder:'Search board',entries:boards.map(board=>({id:board.id,label:board.name})),
+  empty:'No other boards found',
+  onChoose:boardId=>{void chooseRowsDestinationGroup(scope,anchor,boards.find(board=>board.id===boardId)).catch(notice);}});
+}
+async function chooseRowsDestinationGroup(scope,anchor,board){
+ if(!board||!scope.current())return;
+ const [allowed,detail]=await Promise.all([db.allowed(board.id,'edit'),db.board(board.id,{complete:false,includeItems:false})]);
+ if(!scope.current())return;
+ if(!allowed||detail?.board?.id!==board.id){closeRowsMenu(document);throw new ApiError('You need edit access to '+board.name+' to move items there.',403);}
+ const groups=detail.groups||[];
+ openRowsPicker(document,anchor,{title:'Choose group in '+board.name,placeholder:'Search group',entries:rowsGroupEntries(groups),
+  empty:'This board has no groups yet',
+  onChoose:groupId=>{closeRowsMenu(document);void moveRowsToBoard(scope,board,groups.find(group=>group.id===groupId)).catch(notice);}});
+}
+async function moveRowsToBoard(scope,board,group){
+ if(!group||!scope.current())return;
+ await scope.verify();
+ const preview=await boardRowsMovePreview(db,scope.boardId,scope.ids,board.id);
+ if(preview.blocked)throw new ApiError(preview.blocked,409);
+ if(preview.droppedValues>0){
+  const confirmed=await confirmRowsDialog(document,{title:'Move to '+board.name+'?',
+   message:board.name+" has no column with the same name and type for these columns, so their values won't move with the "+boardGroupItemTerm(rowsItemLabel(),scope.ids.length).toLowerCase()+':',
+   details:preview.droppedColumns.length?preview.droppedColumns:['Imported references'],confirmLabel:'Move'});
+  if(!confirmed||!scope.current())return;
+ }
+ await withRowsBusy(async()=>{
+  await scope.verify();
+  const receipt=await boardRowsAction(db,scope.boardId,'move_board',scope.ids,{destinationBoardId:board.id,
+   destinationGroupId:group.id,expectedDroppedValues:preview.droppedValues});
+  db.invalidateBoardCache(board.id,{invalidateContext:false});
+  await finishRowsAction(scope);
+  showUndoToast('We successfully moved '+rowsCountText(receipt.changed)+' to '+board.name,null);
+ });
+}
+function exportSelectedRows(scope){
+ const detail=state.board,ids=new Set(scope.ids);
+ const items=(detail?.items||[]).filter(item=>ids.has(item.id)&&!item.archived_at);
+ if(!items.length)return;
+ openBoardExcel(document,{authorized:scope.current,
+  capabilities:{updates:true,subitems:true,showEmail:false,
+   info:'Your export includes the '+rowsCountText(items.length)+' you selected, with every column of this board.'},
+  load:async({updates,subitems})=>{
+   await scope.verify();
+   const label=rowsItemLabel(),boardName=detail.board.name||'Board';
+   const rows=boardExportRows({...detail,items},{primaryTitle:label,columnLabels:state.boardUi?.columnLabels||{},
+    minimal:isItemOnlyBoard(detail,state.boardUi),hiddenVirtual:state.boardUi?.hiddenVirtual||[]});
+   const extras=await boardRowsExportExtras(db,scope.boardId,items.map(item=>item.id),{updates,subitems});
+   scope.assertCurrent();
+   const titles=new Map(items.map(item=>[item.id,item.title||'Untitled']));
+   const when=value=>{const time=Date.parse(value);return Number.isFinite(time)?new Date(time).toLocaleString():'';};
+   const sheets=[[boardName,[[boardName],[],...rows]]];
+   if(updates)sheets.push(['Updates',[[label,'Author','Date','Update'],
+    ...extras.updates.map(update=>[titles.get(update.itemId)||'',update.author||'',when(update.createdAt),update.body||''])]]);
+   if(subitems)sheets.push(['Subitems',[[label,'Subitem','Owner','Status','Due date'],
+    ...extras.subitems.map(row=>[titles.get(row.parentId)||'',row.title||'',row.owner||'',row.status||'',[row.dueDate,row.dueTime].filter(Boolean).join(' ')])]]);
+   const safe=String(boardName).replace(/[^\p{L}\p{N}._-]+/gu,'_').replace(/^_+|_+$/g,'').slice(0,80)||'Board';
+   return {bytes:workbookXlsx(sheets),filename:safe+'_'+Date.now()+'.xlsx'};
+  }});
+}
+
+// Board archive / delete from the board options menu (board owners).
+function canArchiveDeleteBoard(board){
+ return !!board&&BOARD_CARD_LIFECYCLE_ENABLED&&state.boardManage===true&&board.status==='active'&&
+  !isProtectedBoard(board)&&!moduleByBoardName(board.name)&&usesTeamBoardDesign(board,state.tab);
+}
+async function changeCurrentBoardLifecycle(action){
+ const board=state.board?.board;
+ if(!canArchiveDeleteBoard(board))return;
+ const scope=teamGroupScope(),archive=action==='archive';
+ const confirmed=await confirmRowsDialog(document,archive?
+  {title:'Archive this board?',message:'"'+board.name+'" moves to the archive. You can restore it from the archive at any time.',confirmLabel:'Archive'}:
+  {title:'Delete this board?',message:"We'll keep it in your trash for 30 days, and then permanently delete it.",confirmLabel:'Delete'});
+ if(!confirmed||!scope.current())return;
+ await scope.verify();
+ if(!await db.allowed(board.id,'manage'))throw new ApiError('Only board owners can '+(archive?'archive':'delete')+' this board.',403);
+ scope.assertCurrent();
+ const receipt=await boardLifecycle(db,board,archive?'archive':'trash');
+ const snapshot={id:board.id,name:board.name,workspace_id:board.workspace_id,status:receipt.status};
+ itemSelection.clear();syncBoardRowsBar();
+ db.invalidateBoardCache(board.id,{invalidateContext:false});
+ location.hash='#/overview';
+ try{await refreshWorkspace();render();}catch{/* The workspace refreshes again on its next sync. */}
+ showUndoToast('We successfully '+(archive?'archived':'deleted')+' the board',()=>{void restoreBoardFromUndo(snapshot);});
+}
+async function restoreBoardFromUndo(board){
+ try{
+  await boardLifecycle(db,board,'restore');
+  db.invalidateBoardCache(board.id,{invalidateContext:false});
+  try{await refreshWorkspace();}catch{/* The board opens from its link below either way. */}
+  location.hash='#/boards/'+board.id;
+ }catch(error){notice(error);}
 }
 async function applySelectedBulk(action,status=null){
  if(!bulkReadyFor(state.board?.board)||!activeBoardLayout())
@@ -5591,7 +5807,7 @@ async function addBoardRowInline(form){
  if(!validUuid(groupId)||title.length<1||title.length>240)
   throw new ApiError('Item title must contain 1–240 characters.',400);
  state.inlineAddBusy=true;
- const button=form.querySelector('button[type=submit]');
+ const button=form.querySelector('button[type=submit]'),buttonLabel=button?.textContent||'Add item';
  if(button){button.disabled=true;button.textContent='Saving…';}
  try{
   await verifyOrdinaryItemWrite(boardId,groupId);
@@ -5599,14 +5815,15 @@ async function addBoardRowInline(form){
   if(!validUuid(receipt))
    throw new ApiError('The item receipt is uncertain. Refresh before retrying.');
   if(state.boardId===boardId){
-   await loadBoard(boardId,'items');
+   // Monday keeps the add box open for the next one, with no toast.
+   try{await loadBoard(boardId,'items');}
+   catch(error){if(error?.code!=='BOARD_READ_INVALIDATED')throw error;}
    root.querySelector('[data-inline-add-row="'+groupId+'"] input')?.focus();
-   toast('Item added.');
   }
  }finally{
   state.inlineAddBusy=false;
   flushVisibleBoardContent({afterLocalSave:true});
-  if(button?.isConnected){button.disabled=false;button.textContent='Add item';}
+  if(button?.isConnected){button.disabled=false;button.textContent=buttonLabel;}
  }
 }
 // The active editor is independent of the serial, scope-bound save queue.
@@ -13101,19 +13318,51 @@ function showTeamGroupRecovery(tab='archive'){
  const scope=teamGroupScope();
  if(!scope.current())return;
 
+ // CP-BOARD-ROWS-01: archived and deleted items of this board sit beside its groups.
+ const loadItemHistory=filter=>boardRowsHistory(db,{boardId:scope.boardId,workspaceId:scope.workspaceId,
+  workspaceName:workspaceName(),tab:filter.tab,year:filter.year,month:filter.month})
+  .catch(error=>{if(error?.status===404||error?.code==='PGRST202')return [];throw error;});
  const loadRawHistory=async filter=>{
   await scope.verify();
-  const rows=await readBoardGroupRecovery(db,filter,scope.workspaceId,workspaceName());
+  const [rows,items]=await Promise.all([readBoardGroupRecovery(db,filter,scope.workspaceId,workspaceName()),loadItemHistory(filter)]);
   scope.assertCurrent();
-  return rows.filter(row=>row.board_id===scope.boardId);
+  return [...rows.filter(row=>row.board_id===scope.boardId),...items]
+   .sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at));
+ };
+ const refreshAfterItemRecovery=async()=>{
+  try{const snapshot=await readTeamGroupBoard(scope);publishTeamGroupBoard(scope,snapshot);}
+  catch{/* The board refreshes on its next sync. */}
  };
  const load=async filter=>teamGroupRestore.reconcileHistory({...scope,history:await loadRawHistory(filter),
   readBoard:()=>readTeamGroupBoard(scope)});
  openBoardArchiveHistory(document,{tab,groupOnly:true,authorized:scope.current,loadRecords:load,
   initialBoard:{id:scope.boardId,name:state.board.board.name},
-  restoreStatus:row=>teamGroupRestore.status({...scope,row}),
+  restoreStatus:row=>row.type==='Items'?null:teamGroupRestore.status({...scope,row}),
+  viewRecord:async row=>{
+   if(row.type!=='Items')return;
+   await scope.verify();
+   const view=await boardTrashItemView(db,row.id);
+   scope.assertCurrent();
+   showRowsItemView(document,{title:view.title,boardName:view.boardName,groupTitle:view.groupTitle||'',
+    groupColor:normalizeGroupAccent(view.groupColor)||'',
+    cells:view.columns.map(column=>({name:column.name,
+     value:column.value==null?'':String(visibleValue(column.value,column.dataType||'text',column.config)??'')}))});
+  },
+  deleteRecord:async row=>{
+   await scope.verify();
+   if(row.type!=='Items'||row.can_delete!==true||row.board_id!==scope.boardId)
+    throw new ApiError('Edit access is required to delete this item permanently.',403);
+   await boardRowsAction(db,scope.boardId,'purge',[row.id]);
+   await refreshAfterItemRecovery();
+  },
   restoreRecord:async(row,filter)=>{
    await scope.verify();
+   if(row.type==='Items'){
+    if(row.can_restore!==true||row.board_id!==scope.boardId)throw new ApiError('Edit access is required to restore this item.',403);
+    await boardRowsAction(db,scope.boardId,row.tab==='trash'?'restore':'unarchive',[row.id]);
+    await refreshAfterItemRecovery();
+    return {restored:true};
+   }
    if(row.type!=='Groups'||row.can_restore!==true||row.workspace_id!==scope.workspaceId||row.board_id!==scope.boardId||!state.boardManage||!await db.allowed(scope.boardId,'manage'))
     throw new ApiError('Board management is required to restore a group.',403);
    scope.assertCurrent();
@@ -15185,7 +15434,7 @@ async function createBoardQuickColumn(type){
  },{verifiedManagerPreflight:true});
  if(state.boardId!==snapshot.boardId||state.context?.user_id!==snapshot.userId||
     state.context?.workspace_id!==snapshot.workspaceId)return;
- await loadBoard(snapshot.boardId,'items');
+ await reloadBoardAfterColumnWrite(snapshot.boardId);
  if(state.boardId===snapshot.boardId&&state.context?.user_id===snapshot.userId){
   const created='col:'+receipt.column_id;
   // "Add column to the right": place it beside its neighbour in this view.
@@ -15196,6 +15445,20 @@ async function createBoardQuickColumn(type){
    return {...pref,columns};
   }))render();
   revealNewBoardColumn(created);
+ }
+}
+/** CP-BOARD-ROWS-01: a column write is followed by realtime broadcasts and a
+ * sync of the same board. Those can supersede this read; the board then shows
+ * the new column from whichever read finishes, as in Monday, instead of
+ * asking the person to refresh. */
+async function reloadBoardAfterColumnWrite(boardId){
+ for(let attempt=0;attempt<3;attempt++){
+  try{await loadBoard(boardId,'items');return;}
+  catch(error){
+   if(error?.code!=='BOARD_READ_INVALIDATED'&&error?.code!=='BOARD_PAGE_INVALIDATED')throw error;
+   if(state.boardId!==boardId)return;
+   await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+  }
  }
 }
 /** Scrolls a just-created column into view and marks it briefly, as Monday
@@ -15223,7 +15486,7 @@ function contextualColumnCreate(){
    fd.get('options'));
   await boardStructureClient.mutate(fresh,{action:'create',name:String(fd.get('name')||''),
    type:selection.type,config:parseChoiceConfig(selection.type,selection.options)});
-  await loadBoard(snapshot.boardId,'items');
+  await reloadBoardAfterColumnWrite(snapshot.boardId);
  },{submitLabel:'Add column'});
 }
 async function openBoardStructure(){
@@ -15946,6 +16209,8 @@ async function action(name,button){
   break;
  }
  case 'board-export-excel':{if(canExportCompleteBoard())await exportTeamGroup(null);break;}
+ case 'board-archive-current':{await changeCurrentBoardLifecycle('archive');break;}
+ case 'board-delete-current':{await changeCurrentBoardLifecycle('trash');break;}
  case 'team-group-excel':{button.closest('details')?.removeAttribute('open');await exportTeamGroup(button.dataset.id);break;}
  case 'team-group-archive':
  case 'team-group-trash':{

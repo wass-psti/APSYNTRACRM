@@ -4368,6 +4368,13 @@
       "file": "20261230110000_cp_ws_teams_directory_02.sql",
       "bytes": 30111,
       "sha256": "f5f1e29565c62ea2949f9417be9205078a66b64330b79e109ac721334c1635e9"
+    },
+    {
+      "version": "20261230160000",
+      "name": "cp_board_rows_01_monday_actions",
+      "file": "20261230160000_cp_board_rows_01_monday_actions.sql",
+      "bytes": 54427,
+      "sha256": "ec93d02fd733a851ad69d427f160f93928bbbd60b336f1b3c5e71e38ceda22f3"
     }
   ],
   "applied_only": [

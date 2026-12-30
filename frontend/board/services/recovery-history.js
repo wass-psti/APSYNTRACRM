@@ -15,7 +15,7 @@ export async function readRecoveryHistory(api,{tab,year,month}){
   const time=Date.parse(r?.occurred_at),rev=Date.parse(r?.updated_at);
   const key=r?.type+':'+r?.id;
   if(!validUuid(r?.id)||!validUuid(r?.board_id)||!['Boards','Items'].includes(r?.type)||
-     (tab==='trash'&&r.type!=='Boards')||(r.type==='Boards'&&r.id!==r.board_id)||
+     (tab==='trash'&&!['Boards','Items'].includes(r.type))||(r.type==='Boards'&&r.id!==r.board_id)||
      typeof r.title!=='string'||typeof r.board_name!=='string'||typeof r.can_restore!=='boolean'||
      !Number.isFinite(time)||!Number.isFinite(rev)||time<Date.parse(bounds.p_from)||time>=Date.parse(bounds.p_to)||seen.has(key))
    throw new ApiError('Unexpected recovery history record.');

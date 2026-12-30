@@ -31,7 +31,10 @@ test('ordinary group labels use verified terminology and signed totals',()=>{
  assert.equal(boardGroupCountLabel({count:42,persistedCount:1200,label:'Purchase Order'}),'Showing 42 of 1,200 Purchase Orders');
  assert.equal(boardGroupCountLabel({count:3,label:'Company',partial:true}),'3 Companies shown');
  assert.equal(boardGroupCountLabel({count:1,label:'People'}),'1 Person');
- assert.equal(boardGroupCountLabel({count:0,label:'Status'}),'0 Statuses');
+ // CP-BOARD-ROWS-01: an empty group reads like Monday's "No Board names".
+ assert.equal(boardGroupCountLabel({count:0,label:'Status'}),'No Statuses');
+ assert.equal(boardGroupCountLabel({count:0,label:'Board name'}),'No Board names');
+ assert.equal(boardGroupCountLabel({count:0,label:'Item',partial:true}),'0 Items shown');
  assert.equal(boardGroupCountLabel({count:2,label:'Request',persistedCount:1}),'2 Requests shown');
  assert.equal(boardGroupCountLabel({count:2,archiveSuffix:' · 1 archived'}),'2 Items · 1 archived');
 });
