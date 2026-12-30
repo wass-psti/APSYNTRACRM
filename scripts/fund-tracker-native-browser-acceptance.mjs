@@ -707,6 +707,74 @@ try {
   console.log("Fund Tracker native/React approval registry parity: all stages, legacy, unknown and company scope verified.");
 
 
+  // CP-FRT-LIQUIDATION-OUTSTANDING-01: use the actual shared host's overdue
+  // selection with the new signed bit in all three existing renderers.
+  {
+    const {projectFRTControls}=await import("../frontend/frt-request-controls.js");
+    const {needsDeadline}=await import("../frontend/apps/FundTracker/registry-model.js");
+    const past="2026-12-20T00:00:00Z",future="2026-12-22T00:00:00Z",now=Date.parse("2026-12-21T00:00:00Z");
+    const cases=[
+      ["Partial approved","DONE","released","APPROVED",true,past,true],
+      ["Settled approved","DONE","released","APPROVED",false,past,false],
+      ["Unsubmitted","DONE","released","NOT_SUBMITTED",true,past,true],
+      ["Future deadline","DONE","released","NOT_SUBMITTED",true,future,false],
+      ["No execution","IN_PROGRESS","approved_for_release","NOT_SUBMITTED",true,null,false],
+      ["Closed partial legacy","CLOSED","closed","APPROVED",true,past,true],
+      ["Closed settled","CLOSED","closed","APPROVED",false,past,false],
+      ["Rejected legacy","REJECTED","rejected","NOT_SUBMITTED",false,past,false],
+      ["Settled awaiting review","DONE","released","SUBMITTED",false,past,false]
+    ];
+    const outstandingRows=cases.map(([title,status,approvalStage,liquidationStatus,outstanding,deadlineAt],i)=>({
+      ...report.register.requests[0],requestId:"77777777-7777-4777-8777-"+String(i).padStart(12,"0"),
+      title,status,approvalStage,liquidationStatus,
+      ...projectFRTControls({amount:"100.00",requestor_name:"Disposable Requestor",on_behalf_of:null,
+        is_own:false,attachment_count:0,delete_block:"FUNDS_RELEASED",can_archive:true,
+        deadline_at:deadlineAt,liquidation_outstanding:outstanding})
+    }));
+    const outstandingReport={...report,requests:outstandingRows,register:{...report.register,requests:outstandingRows}};
+    const start=appSource.indexOf("function fundTrackerOverdueIds("),end=appSource.indexOf("function loadFundTrackerDeadlinesIfNeeded(",start);
+    assert.ok(start>=0&&end>start);
+    const overdueIds=new Function("state","needsDeadline","frtHasRegister","frtDeadlines","frtDeadlineScope","now",
+      appSource.slice(start,end)+"\nreturn fundTrackerOverdueIds(now);")(
+        {frtFinance:outstandingReport},needsDeadline,()=>true,new Map(),()=>"",now);
+    assert.deepEqual(overdueIds,cases.flatMap((entry,i)=>entry[6]?[outstandingRows[i].requestId]:[]));
+    const model=projectFundTrackerRegistry({result:outstandingReport,overdueIds});
+    for(const width of [1440,390])for(const theme of ["light","dark"]){
+      await page.setViewportSize({width,height:900});
+      await page.setContent('<html data-aps-monday-theme="'+theme+'"><head><style>'+styles+'</style></head><body><div id="native">'+
+        renderFundTrackerNative({result:outstandingReport,view:"tracker",overdueIds})+
+        '</div><div class="frt-native frt-ref" id="react"></div><div class="frt-native frt-ref" id="solid"></div></body></html>');
+      await page.evaluate(async ({solidSource,reactSource,result,model})=>{
+        const importSource=async source=>{const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
+        const [solid,react]=await Promise.all([importSource(solidSource),importSource(reactSource)]);
+        const props={result,model,busy:false,detailBusy:false,searchQuery:"",view:"tracker",
+          auth:{isSignedIn:true,userId:"11111111-1111-4111-8111-111111111111"},api:{},
+          userId:"11111111-1111-4111-8111-111111111111",workspaceId:"22222222-2222-4222-8222-222222222222"};
+        window.__outstandingReact=solid.mountFundTrackerHost(document.querySelector("#react"),{...props,loadReactDashboard:()=>Promise.resolve(react)});
+        window.__outstandingSolid=solid.mountFundTrackerHost(document.querySelector("#solid"),{...props,loadReactDashboard:()=>Promise.reject(Error("Disposable React fallback check"))});
+      },{solidSource:solidBundle,reactSource:reactDashboardBundle,result:outstandingReport,model});
+      await page.locator("#react [data-frt-react-registry]").waitFor();
+      await page.locator("#solid [data-frt-solid-registry]:not([data-frt-react-registry])").waitFor();
+      for(const renderer of ["native","react","solid"]){
+        const rows=page.locator("#"+renderer+' tr:has(button[data-action="frt-finance-detail"])');
+        assert.equal(await rows.count(),9);
+        const observed=await rows.evaluateAll(items=>items.map(r=>({
+          title:r.querySelector('[data-action="frt-finance-detail"]').textContent.trim(),
+          overdue:r.classList.contains("is-overdue"),mark:!!r.querySelector(".frt-ref-overdue")
+        })));
+        for(const row of observed){
+          const expected=cases.find(entry=>entry[0]===row.title);
+          assert.ok(expected);
+          assert.equal(row.overdue,expected[6],row.title+" "+renderer+" "+width+" "+theme);
+          assert.equal(row.mark,row.overdue);
+        }
+        assert.equal(observed.filter(row=>row.overdue).length,3);
+      }
+      await page.evaluate(()=>{window.__outstandingReact.dispose();window.__outstandingSolid.dispose();});
+    }
+    console.log("Fund Tracker outstanding registry: 12 renderer/viewport/theme checks, exact 3 overdue marks, no settled false positives.");
+  }
+
   // Use the production bundle to exercise the actual SolidJS approval controls.
   await page.setContent('<div id="approval"></div>');
   await page.evaluate(async source=>{

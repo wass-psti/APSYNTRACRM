@@ -60,8 +60,13 @@ export function registryAgeDays(value,now=new Date()){
   Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3])))/86400000);
  return days>=7?days:0;
 }
-/** Released requests whose staff-recorded bank deadline may need a highlight. */
-export const needsDeadline=row=>releasedRow(row)&&!!row.liquidationStatus&&row.liquidationStatus!=='APPROVED';
+/** Signed outstanding includes approved partials and historical closed partials.
+ * A recorded deadline still determines whether a row is actually overdue.
+ * Older register/safe-list rows keep their original deadline behavior.
+ */
+export const needsDeadline=row=>typeof row?.liquidationOutstanding==='boolean'?
+ row.liquidationOutstanding:
+ releasedRow(row)&&!!row.liquidationStatus&&row.liquidationStatus!=='APPROVED';
 export function sortRegistryRows(rows,key,direction,role){
  const factor=direction==='asc'?1:-1;
  const compare={

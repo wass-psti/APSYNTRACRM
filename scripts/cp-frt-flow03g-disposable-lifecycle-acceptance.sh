@@ -188,3 +188,38 @@ printf '%s  %s\n' 7ce4f5f6387c276ad02b1dc25d5767827c14ea9ae80b1c263f2f8ea9a4f370
  cat "$actor_name_migration"
  cat sql/tests/cp-frt-activity-actor-names-01-disposable.sql
 } | psql_in
+
+# The existing actor-name fixture above created active Finance/Requestor and
+# inactive/foreign synthetic identities. Reuse the exact later registered
+# register/identity source before testing the additive outstanding projection.
+for migration in 20261221090000_cp_frt_liquidation_followup_01a \
+ 20261221100000_cp_frt_requestor_identity_01a 20261221150000_cp_frt_requestor_avatar_01a; do
+ psql_in -q < "supabase/migrations/$migration.sql"
+done
+{
+ cat sql/tests/cp-frt-liquidation-outstanding-01-fixture.sql
+ cat supabase/migration-candidates/cp-frt-liquidation-outstanding-01.sql
+ cat sql/tests/cp-frt-liquidation-outstanding-01-disposable.sql
+} | psql_in
+
+# Pre-registered actual PostgreSQL gate, same disposable cluster. No production
+# workload or extra workflow. Each variant uses one connection and identical
+# Finance/Requestor scopes and page sizes, with alternating order by pair.
+psql_in -q < sql/tests/cp-frt-liquidation-outstanding-01-benchmark-fixture.sql
+benchmark_output="$(mktemp)"
+for round in {0..6}; do
+ if (( round % 2 == 0 )); then variants=(baseline candidate); else variants=(candidate baseline); fi
+ for variant in "${variants[@]}"; do
+  if [[ "$variant" == baseline ]]; then
+   source_file=supabase/migrations/20261221150000_cp_frt_requestor_avatar_01a.sql
+  else
+   source_file=supabase/migration-candidates/cp-frt-liquidation-outstanding-01.sql
+  fi
+  {
+   cat "$source_file"
+   cat sql/tests/cp-frt-liquidation-outstanding-01-benchmark-read.sql
+  } | psql_in -qAt -v variant="$variant" -v round="$round" >> "$benchmark_output"
+ done
+done
+node scripts/frt-liquidation-outstanding-benchmark.mjs "$benchmark_output"
+rm -f "$benchmark_output"
