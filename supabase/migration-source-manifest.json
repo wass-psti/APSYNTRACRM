@@ -4349,6 +4349,13 @@
       "sha256": "f1c3418eedbbd7be63da8a864f92398fbd887e975895d7f0ec2b5c9096be9542"
     },
     {
+      "version": "20261230100000",
+      "name": "cp_ws_delete_01_trash",
+      "file": "20261230100000_cp_ws_delete_01_trash.sql",
+      "bytes": 26248,
+      "sha256": "2c3d937a27b8ba206e9fbf790043c65b29a7eecec4dce0b3770330a1f54bd52b"
+    },
+    {
       "version": "20261230110000",
       "name": "cp_ws_teams_directory_02",
       "file": "20261230110000_cp_ws_teams_directory_02.sql",
