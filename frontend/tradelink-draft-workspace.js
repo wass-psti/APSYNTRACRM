@@ -450,7 +450,7 @@ export function parseTradeLinkDraftForm(fields,{
   if(!incompleteQuotationSave&&(!draft.customerName||!draft.items?.length))
    throw new ApiError('Commercial Draft needs a customer or supplier and a priced item.',400);
   if(type==='esi'){
-   for(const key of ['customerTin','verifiedBy','approvedBy'])
+   for(const key of ['verifiedBy','approvedBy'])
     addText(key,{required:true});
   }else if(type==='quotation'){
    if(!approvalFree&&!automatic)addText('approvedBy');
@@ -1845,9 +1845,9 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
       fieldValue('referenceNumber',data.referenceNumber||''),
       'maxlength="5000"'+(physical?' required':''),physical?'Enter shipment reference':'PO Number / Reference #')+
      field('Due date (optional)','dueDate',fieldValue('dueDate',data.dueDate||''),'type="date"')+
-     field(type==='po'?'Supplier TIN':type==='esi'?'Client tax identity / TIN':
+     field(type==='po'?'Supplier TIN':type==='esi'?'Client tax identity / TIN (optional)':
       type==='delivery'?'Customer TIN (for official invoices)':'Customer TIN','customerTin',
-      fieldValue('customerTin',data.customerTin||''),(type==='esi'?'maxlength="5000" required':'maxlength="5000"'))+
+      fieldValue('customerTin',data.customerTin||''),'maxlength="5000"')+
      (type==='quotation'?
       '<label class="tl-draft-field"><span>Quotation commercial status</span><select name="quoteStatus">'+
        options([['','Not recorded'],['Working on it','Working on it'],['Sent','Sent'],['Client Review','Client Review'],

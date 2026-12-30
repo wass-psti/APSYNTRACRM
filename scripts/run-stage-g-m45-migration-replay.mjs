@@ -369,6 +369,8 @@ function validateSource() {
       '20261229094000', // Exact applied Material Sourcing batch read; outside the frozen historical baseline.
       '20261229094006', // Exact applied TimeTracker state pair; outside the frozen historical baseline.
       '20261229200000', // CP-WS-MGMT-01 workspace management candidate; outside the frozen 2026-12-05 ledger.
+      '20261230025631', // Exact applied TradeLink optional client TIN; dedicated PostgreSQL acceptance outside frozen historical replay.
+      '20261230025640', // Exact applied Order Intake PO discussion; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

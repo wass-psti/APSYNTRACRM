@@ -66,6 +66,7 @@ import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows,shouldRenderOrderIntakeReadChange} from './order-intake-read-state.js?v=cp-oi-overview-read-01';
 import {canReadOrderIntakeOverview,readOrderIntakeOverview} from './order-intake-overview-read.js';
 import {renderOrderIntake,renderOrderIntakeSavedRecord} from './order-intake-ui.js?v=cp-oi-saved-record-01';
+import {createOrderIntakeDiscussionController} from './order-intake-discussion.js';
 import {canPageOrderIntake,createOrderIntakeListState,readAllMatchingOrderIntakeRows} from './order-intake-list-page.js?v=cp-global-refresh-02e';
 import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
@@ -179,7 +180,7 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,insertTradeLinkDraftLine,moveTradeLinkDraftLine,removeTradeLinkDraftLine,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,updateTradeLinkPaymentInstrumentFields,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-tl-rich-desc-all-01-20261223-cp-global-refresh-02b-cp-global-refresh-02c';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-tl-rich-desc-all-01-20261223-cp-global-refresh-02b-cp-global-refresh-02c-cp-tl-optional-tin';
 import {withoutQuotationManualApprovers,quotationDecisionAvailable} from './tradelink/quotation-approval-projection.js';
 import {reviewStageOriginalAt,reviewStageAvailable,savedReviewRow,savedReviewMetadata,readCurrentReview,verifiedReviewOutcome} from './tradelink/review-state.js?v=cp-tl-use-time-02a-20261210-cp-tl-use-time-03a-20261210';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
@@ -735,6 +736,7 @@ document.addEventListener('visibilitychange',()=>orderIntakeExpenseRefresh?.wake
 window.addEventListener('focus',()=>orderIntakeExpenseRefresh?.wake());
 let orderIntakeActionRun=0;
 let orderIntakeCreateSave=null,orderIntakeCreateScope=null,orderIntakeEditorGeneration=0;
+const orderIntakeDiscussion=createOrderIntakeDiscussionController();
 const orderIntakeScope=()=>[state.context?.user_id,state.context?.workspace_id].join('|');
 const orderIntakeCurrent=scope=>!state.workspaceTransitionPending&&auth.isSignedIn&&state.context?.user_id===auth.userId&&
  state.view==='order-intake'&&Boolean(parseOrderIntakeRoute(location.hash))&&scope===orderIntakeScope();
@@ -774,6 +776,7 @@ function orderIntakeMatching(){const snapshot=currentOrderIntakeRead().read(orde
 function orderIntakeTableReady(){const scope=orderIntakeScope(),snapshot=currentOrderIntakeRead().read(scope);return orderIntakeCurrent(scope)&&snapshot&&!snapshot.busy&&!snapshot.hasMore&&!snapshot.error&&!orderIntakeTable.busy&&!orderIntakeLifecycleBusy;}
 let resetOrderIntakeDrag=()=>{};
 function clearOrderIntake(){
+ orderIntakeDiscussion.clear();
  orderIntakeExpenseRefresh?.stop();orderIntakeExpenseRefresh=null;
  disposeOrderIntakeRegistryReact();
  orderIntakeActionRun++;
@@ -834,6 +837,9 @@ async function loadOrderIntakeRecord(route,scope,{background=false,prioritizeRec
 // changing the registry route, opening a drawer or resetting table state.
 function dispatchOrderIntakeRecordAction(button){
  const action=button.dataset.oiAction;
+ if(['document-download','client-po-upload','document-more'].includes(action)){
+  void dispatchOrderIntakeDocumentAction(action,button);return true;
+ }
  if(['row-edit','row-confirmation'].includes(action)){
   void queueOrderIntakeRecordAction(action,button.dataset.oiId,button);return true;
  }
@@ -1101,6 +1107,59 @@ async function handleOrderIntakeTableAction(action){
  }
  if(action.startsWith('bulk-'))openOrderIntakeBulk(action.slice(5));
 }
+// Document reads and writes remain within the existing signed Order Intake record.
+async function refreshOrderIntakeDocuments(client,row,current){
+ if(!current()||orderIntakeRecord?.row?.id!==row.id)return;
+ try{
+  const documents=await client.documentTrace(row);
+  if(current()&&orderIntakeRecord?.row?.id===row.id){
+   orderIntakeRecord={...orderIntakeRecord,documents};renderBackground();
+  }
+ }catch(error){if(current())notice(error);}
+}
+async function dispatchOrderIntakeDocumentAction(action,button){
+ const scope=orderIntakeScope(),row=orderIntakeRecord?.row,originHash=location.hash,generation=orderIntakeEditorGeneration;
+ if(!row||!orderIntakeCurrent(scope)||orderIntakeTable.busy||modal||button.disabled)return;
+ const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)&&location.hash===originHash&&orderIntakeRecord?.row?.id===row.id;
+ const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
+ const documents=orderIntakeRecord.documents;
+ if(action==='client-po-upload'){
+  let view,prepared,selected;
+  openModal('Attach client PO PDF','<label>Original client purchase order PDF<input type="file" name="client-po" accept=".pdf,application/pdf" required></label><p>Maximum 5 MiB. Stored with this order; generated confirmations are separate.</p>',async()=>{
+   if(!current()||modal!==view)throw Error('Order context changed. Reopen attachments.');
+   const file=view.querySelector('input[type=file]').files[0];
+   if(prepared&&file!==selected)throw Error('Previous upload outcome may be uncertain. Retry the same file or reopen attachments.');
+   if(!prepared){
+    const helpers=await import('./order-intake-document-files.js');
+    prepared=await helpers.prepareOrderIntakePdf(file,file?.name);
+    selected=file;
+   }
+   if(!current()||modal!==view)throw Error('Order context changed.');
+   await client.saveClientPo(row,prepared);
+   if(current())await refreshOrderIntakeDocuments(client,row,current);
+  },{submitLabel:'Upload PDF',successMessage:'Original client PO PDF saved to this order.',orderIntake:true,returnFocus:orderIntakeReturnFocus(action,null,button)});
+  view=modal;return;
+ }
+ button.disabled=true;
+ try{
+  if(action==='document-download'){
+   const entry=documents?.rows?.find(item=>item.id===button.dataset.oiId);
+   if(!entry)throw Error('PDF is unavailable. Refresh the order.');
+   const file=await client.readDocument(row,entry);
+   const helpers=await import('./order-intake-document-files.js');
+   if(current())helpers.downloadOrderIntakePdf(file.blob,file.filename);
+  }else if(action==='document-more'&&documents?.hasMore){
+   const offset=documents.nextOffset??documents.rows.length;
+   const page=await client.documentTrace(row,{offset});
+   if(current()&&orderIntakeRecord.documents===documents){
+    const ids=new Set(documents.rows.map(item=>item.id));
+    orderIntakeRecord={...orderIntakeRecord,documents:{...page,rows:[...documents.rows,...page.rows.filter(item=>!ids.has(item.id))],nextOffset:offset+page.rows.length}};
+    renderBackground();
+   }
+  }
+ }catch(error){if(current())notice(error);}
+ finally{if(button.isConnected)button.disabled=false;}
+}
 function openOrderIntakeConfirmation(row=orderIntakeRecord?.row,returnFocus=null){
  const scope=orderIntakeScope(),generation=orderIntakeEditorGeneration,originHash=location.hash;
  if(!row||!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
@@ -1111,23 +1170,25 @@ function openOrderIntakeConfirmation(row=orderIntakeRecord?.row,returnFocus=null
   if(!current())throw Error('Order context changed. Reopen the confirmation.');
   const form=view.querySelector('form'),doc=buildConfirmation(row,readConfirmationForm(form,row));
   const serialized=JSON.stringify(doc);
-  if(prepared&&prepared.serialized!==serialized&&prepared.auditAttempted)throw Error('Previous PDF audit outcome may be uncertain. Retry unchanged fields or reopen the confirmation.');
+  if(prepared&&prepared.serialized!==serialized&&prepared.saveAttempted)throw Error('Previous PDF storage outcome may be uncertain. Retry unchanged fields or reopen the confirmation.');
   const latest=await client.detail(row.id,{includeArchived:true});
   if(!current()||latest.revision!==row.revision||latest.record_kind!==row.record_kind)throw Error('Order changed. Refresh the order and reopen the confirmation.');
   const engine=await import('./order-intake-confirmation-pdf.js');
   if(!prepared||prepared.serialized!==serialized){
    const logo=await engine.loadConfirmationLogo(doc.entity);
    const blob=await engine.createConfirmationPdf(doc,logo);
-   prepared={serialized,blob,sha256:await engine.confirmationDigest(blob),id:crypto.randomUUID(),auditAttempted:false};
+   const helpers=await import('./order-intake-document-files.js');
+   prepared={serialized,...await helpers.prepareOrderIntakePdf(blob,engine.confirmationFilename(doc)),saveAttempted:false};
   }
   if(!current())throw Error('Order context changed.');
-  prepared.auditAttempted=true;
-  await client.recordConfirmation(doc,prepared.id,prepared.sha256);
+  prepared.saveAttempted=true;
+  await client.saveConfirmationDocument(doc,prepared);
   if(!current())return;
-  const url=URL.createObjectURL(prepared.blob);
-  const link=document.createElement('a');link.href=url;link.download=engine.confirmationFilename(doc);document.body.append(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
- },{submitLabel:'Generate PDF',successMessage:'Confirmation PDF generated; audit receipt verified.',orderIntake:true,returnFocus});
+  const helpers=await import('./order-intake-document-files.js');
+  if(!current())return;
+  helpers.downloadOrderIntakePdf(prepared.blob,prepared.filename);
+  if(orderIntakeRoute?.recordId===row.id)await refreshOrderIntakeDocuments(client,row,current);
+ },{submitLabel:'Generate PDF',successMessage:'Confirmation PDF saved to this order and downloaded.',orderIntake:true,returnFocus});
  view=modal;view.dataset.oiEditor='true';view.querySelector('.modal')?.classList.add('oi-editor-modal');
  bindConfirmationForm(view.querySelector('form'),row);
 }
@@ -4843,6 +4904,11 @@ function render(){
   }
   if(candidate)mountOrderIntakePresentation(candidate,scope,snapshot,route);
   else if(snapshot&&route.section!=='workflow')void prepareOrderIntakeRegistryReact();
+  const discussionRow=orderIntakeRecord?.row,discussionHost=root.querySelector('[data-oi-discussion-host]');
+  if(discussionRow?.id===route.recordId&&orderIntakeCurrent(scope)&&discussionHost){
+   void orderIntakeDiscussion.mount(discussionHost,{row:discussionRow,auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,
+    isCurrent:()=>orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===discussionRow.id&&location.hash===orderIntakeRoute?.canonicalHash});
+  }else if(!route.recordId||orderIntakeRecord?.error||!orderIntakeCurrent(scope))orderIntakeDiscussion.clear();
  }
  else if(state.view==='order-intake-unavailable')shell('<section class="panel aps-board-loading-error" role="alert" aria-label="Order Intake application unavailable"><div><h2>Order Intake unavailable</h2><p>'+e(state.error)+'</p><a class="secondary" href="#/boards">Return to My Boards</a></div></section>');
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));

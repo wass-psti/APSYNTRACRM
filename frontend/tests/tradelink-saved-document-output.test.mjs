@@ -499,3 +499,15 @@ test('saved output rejects descriptions above the shared 20,000-character limit'
    /cannot be verified/,type+' rejects over-limit description');
  }
 });
+
+test('Electronic SI official print accepts an optional TIN and retains supplied TIN and currency',()=>{
+ for(const customerTin of [undefined,'','TIN-PDF-001']){
+  const content={...docs.esi,customerTin,currency:'USD'};
+  if(customerTin===undefined)delete content.customerTin;
+  const html=renderTradeLinkSavedDocumentOutput(record('esi',content),workspace,id);
+  assert.match(html,/ELECTRONIC SALES INVOICE/);
+  assert.match(html,/USD/);
+  if(customerTin)assert.match(html,/TIN-PDF-001/);
+  else assert.doesNotMatch(html,/TIN-PDF-001|undefined/);
+ }
+});

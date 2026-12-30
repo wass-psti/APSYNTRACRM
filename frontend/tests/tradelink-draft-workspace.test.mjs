@@ -288,7 +288,7 @@ test('module switching updates ephemeral fields without storage, network or work
  assert.equal(TL03_DOMAIN_WRITES_ENABLED,true);
 });
 
-test('Electronic SI preview validates client identity, priced line and intended review names',()=>{
+test('Electronic SI preview permits optional TIN but validates client name, priced line and intended review names',()=>{
  const html=renderTradeLinkDraftWorkspace({
   detail,workspaceId:workspace,view:initialTradeLinkDraftView('esi'),canManage:true});
  for(const name of ['customerTin','verifiedBy','approvedBy','lineUnitPrice'])
@@ -302,7 +302,20 @@ test('Electronic SI preview validates client identity, priced line and intended 
  assert.equal(draft.customerTin,'TIN-123');
  assert.equal(draft.items[0].unitPrice,100);
  assert.equal('workflow' in draft,false);
- for(const change of [{customerName:''},{customerTin:''},{verifiedBy:''},{approvedBy:''},
+ assert.match(html,/Client tax identity \/ TIN \(optional\)/);
+ const tinInput=html.match(/<input[^>]*name="customerTin"[^>]*>/)?.[0];
+ assert.ok(tinInput);
+ assert.doesNotMatch(tinInput,/\brequired\b/);
+ for(const purpose of ['save','readiness']){
+  for(const customerTin of ['', '   ', undefined]){
+   const values={...base,customerTin};
+   if(customerTin===undefined)delete values.customerTin;
+   const optionalDraft=parseTradeLinkDraftForm(fields(values),{purpose,lineId:()=> 'si-line'});
+   assert.equal('customerTin' in optionalDraft,false);
+  }
+  assert.equal(parseTradeLinkDraftForm(fields(base),{purpose,lineId:()=> 'si-line'}).customerTin,'TIN-123');
+ }
+ for(const change of [{customerName:''},{customerTin:'x'.repeat(5001)},{verifiedBy:''},{approvedBy:''},
   {lineQuantity:'0'},{lineUnitPrice:'0'},{lineDescription:''}])
   assert.throws(()=>parseTradeLinkDraftForm(fields({...base,...change})),/Commercial|TradeLink|Line|Invalid/i);
 });
