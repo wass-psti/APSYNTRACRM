@@ -400,7 +400,7 @@
       "source": "frontend/board/presentation/board-options.js",
       "sha256": "5b8c11ed367186dafc72cc44f9af95d69b6c239da449806d484f7b1fabe7f02d",
       "status": "imported candidate module",
-      "runtimeSha256": "909ee771b5129a8d5e5806e566b7cec129e44ff10d42c237eb5b8560eedb5d1f"
+      "runtimeSha256": "1c424bc6e829209c309b8e292510eabf74c48a0fa0d0456ac2e2b2177e0d07f2"
     },
     {
       "path": "frontend/board/presentation/board-permissions.js",
@@ -418,7 +418,8 @@
       "path": "frontend/board/presentation/board-title-info.js",
       "source": "frontend/board/presentation/board-title-info.js",
       "sha256": "049b5463db0651e3e70bee743e00e7da1ba45dd6159f4dd683bd9a4b4cd78d55",
-      "status": "imported candidate module"
+      "status": "imported candidate module",
+      "runtimeSha256": "103198ec76d69e39bbd73fa11d48beb70fb769de8ca3c8d2537f8571703674a8"
     },
     {
       "path": "frontend/board/presentation/column-description.js",

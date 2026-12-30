@@ -8,10 +8,8 @@ import {memberAvatarContent} from './member-avatars.js';
 export const TT_TEAM_ROLES=Object.freeze([
  'System Admin','HR','Supervisor','Finance','IT Administrator','OJT','Employee'
 ]);
-export const TT_TEAM_DEPARTMENTS=Object.freeze([
- 'HR','Materials and Logistics','Engineering','Finance and Accounting',
- 'Sales and Marketing','Information Technology','General Administration','OJT'
-]);
+// CP-WS-DIRECTORY-SOURCE-07: departments come from Manage workspace -> Teams (the
+// signed catalog). TimeTracker keeps no list of its own and no editor.
 export function validTimeTrackerDepartmentName(name){
  return validOrganizationalDepartmentName(name);
 }
@@ -122,8 +120,7 @@ function memberCard(m,layout,query='',departmentsReady=false){
    '<small class="tt-team-department">Department: '+esc(departmentsReady?(m.department||'Not assigned'):'Unavailable')+'</small></div>'+
   '<span class="tt-team-status tt-team-status-'+statusClass+'">'+esc(m.status)+'</span>'+
   (departmentsReady&&m.status==='Active'&&m.role!=='Unassigned'?
-   '<button type="button" class="tt-team-department-edit" data-action="tt-team-department-edit" data-user-id="'+esc(m.id)+
-   '" aria-label="Edit department for '+esc(m.name)+'">Edit department</button>':'')+
+   '<a class="tt-team-department-edit" href="#/workspace/teams" aria-label="Change department for '+esc(m.name)+' in Manage workspace, Teams">Change in Teams</a>':'')+
   '<span class="tt-team-locked" title="Role changes are managed only through centralized User Role Management" aria-label="Central role management only">♙</span>'+
  '</article>';
 }

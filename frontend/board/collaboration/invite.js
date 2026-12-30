@@ -7,7 +7,7 @@ import {isOverlayDismissClick} from '../../form-dismissal.js';
 import {showForegroundPopover} from '../../foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
 import {avatarImageMarkup} from '../../profile-avatar.js';
 import {memberAvatarPath} from '../../member-avatars.js';
-import {workspaceEmployeeLabel} from '../../organization/workspace-directory.js';
+import {workspaceEmployeeLabel} from '../../organization/workspace-directory.js?v=cp-ws-dir-07';
 import {boardInviteCount} from './people.js';
 import {bulkInviteSelection,renderBulkInvitePanel} from './bulk-invite.js?v=department-invite-01';
 import {lucideMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01d-20261204';

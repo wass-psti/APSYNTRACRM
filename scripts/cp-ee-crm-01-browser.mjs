@@ -152,10 +152,21 @@ try{
  await page.locator('.ee-card').filter({hasText:'Verified New Personnel'}).waitFor();
  await openPersonnel();
  await page.getByLabel('Employee',{exact:true}).selectOption({label:'Verified New Personnel'});
- await page.getByLabel('Canonical department',{exact:true}).selectOption('FIN');
- await page.getByRole('button',{name:'Assign department',exact:true}).click();
+ const canonicalDepartment=page.getByLabel('Canonical department',{exact:true});
+ const assignDepartment=page.getByRole('button',{name:'Assign department',exact:true});
+ assert.equal(await canonicalDepartment.inputValue(),'ENG');
+ assert.equal(await assignDepartment.isDisabled(),true);
+ await canonicalDepartment.selectOption('FIN');
+ assert.equal(await assignDepartment.isDisabled(),true);
+ assert.match(await page.locator('[data-ee-editor]').textContent(),/Department is set in Manage workspace → Teams/);
+ assert.match(await page.locator('.ee-card').filter({hasText:'Verified New Personnel'}).textContent(),/Engineering/);
+ // The same assignment control must still work for an unlinked directory record.
+ await page.getByLabel('Employee',{exact:true}).selectOption({label:'Synthetic Updated'});
+ await canonicalDepartment.selectOption('FIN');
+ assert.equal(await assignDepartment.isEnabled(),true);
+ await assignDepartment.click();
  await page.locator('[data-ee-write-status]').filter({hasText:'Employee change saved and confirmed'}).waitFor();
- assert.match(await page.locator('.ee-card').filter({hasText:'Verified New Personnel'}).textContent(),/Finance/);
+ assert.match(await page.locator('.ee-card').filter({hasText:'Synthetic Updated'}).textContent(),/Finance/);
  await openPersonnel();
  await page.getByLabel('Employee',{exact:true}).selectOption({label:'Verified New Personnel'});
  await page.getByRole('button',{name:'Deactivate participation'}).click();
@@ -178,7 +189,7 @@ try{
  await page.getByLabel('Department to edit').selectOption({label:'Quality Assurance'});
  assert.equal(await page.getByLabel('Abbreviation',{exact:true}).inputValue(),'QA');
  await page.getByRole('button',{name:'Close',exact:true}).click();
- console.log('PASS: isolated browser personnel selection, explicit enrollment, canonical assignment, linked lifecycle and shared department readback');
+ console.log('PASS: isolated browser personnel selection, explicit enrollment, Teams-managed assignment guard, unlinked assignment, linked lifecycle and shared department readback');
  await page.setViewportSize({width:375,height:800});
  await page.evaluate(()=>document.documentElement.dataset.theme='dark');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);

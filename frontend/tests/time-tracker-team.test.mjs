@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TT_TEAM_ROLES,TT_TEAM_DEPARTMENTS,filterTimeTrackerTeam,projectTimeTrackerTeamDepartments} from '../time-tracker-team.js';
+import {TT_TEAM_ROLES,filterTimeTrackerTeam,projectTimeTrackerTeamDepartments} from '../time-tracker-team.js';
 test('TimeTracker team role list is restricted',()=>assert.equal(TT_TEAM_ROLES.length,7));
 import {projectTimeTrackerTeamDirectory} from '../time-tracker-team.js';
 test('Missing signed Team snapshot is denied',()=>assert.throws(()=>projectTimeTrackerTeamDirectory(null,{}),/bootstrap Team directory contract/));
@@ -71,10 +71,8 @@ test('fresh bootstrap RPC is necessary even when module role is administrative',
  const board='46bf4ee7-368a-4c35-842c-8593ea1f6ac3';
  await assert.rejects(()=>setup(false).teamDirectory(board),/Bootstrap Team Directory/);
  assert.equal((await setup(true).teamDirectory(board)).members.length,1);
- const saved=await setup(true).assignTeamDepartment(board,teamActor,'Finance and Accounting');
- assert.equal(saved.members[0].department,'Finance and Accounting');
- await assert.rejects(()=>setup(false).assignTeamDepartment(board,teamActor,'Engineering'),/Bootstrap Team Directory/);
- await assert.rejects(()=>setup(true).assignTeamDepartment(board,teamActor,'X'),/Valid employee and department/);
+ // CP-WS-DIRECTORY-SOURCE-07: departments are changed only in Manage workspace -> Teams.
+ assert.equal(typeof setup(true).assignTeamDepartment,'undefined');
 });
 
 
@@ -99,15 +97,15 @@ test('signed department projection renders editable assignments but fails closed
  const snapshot={contract:'tt-department-directory-1',actorId:teamActor,
   workspaceId:teamWs,boardId:board,assignments:[{userId:teamActor,department:'Engineering'}]};
  const assigned=projectTimeTrackerTeamDepartments(roster,snapshot,{boardId:board});
- assert.ok(TT_TEAM_DEPARTMENTS.includes('Engineering'));
  assert.equal(assigned.members[0].department,'Engineering');
  const access={userId:teamActor,workspaceId:teamWs,bootstrapTeamEligible:true};
  const html=renderTimeTrackerTeam({directory:assigned,access});
  assert.match(html,/Department: Engineering/);
- assert.match(html,/data-action="tt-team-department-edit"/);
+ assert.match(html,/<a class="tt-team-department-edit" href="#\/workspace\/teams"/);
+ assert.doesNotMatch(html,/data-action="tt-team-department-edit"/);
  assert.match(timeTrackerTeamCsv(assigned),/Engineering/);
  const pending=projectTimeTrackerTeamDepartments(roster,null,{boardId:board});
- assert.doesNotMatch(renderTimeTrackerTeam({directory:pending,access}),/data-action="tt-team-department-edit"/);
+ assert.doesNotMatch(renderTimeTrackerTeam({directory:pending,access}),/tt-team-department-edit/);
  assert.match(renderTimeTrackerTeam({directory:pending,access}),/Department assignments unavailable/);
  assert.throws(()=>projectTimeTrackerTeamDepartments(roster,{...snapshot,workspaceId:teamActor},{boardId:board}),/contract/);
  assert.throws(()=>projectTimeTrackerTeamDepartments(roster,{...snapshot,assignments:[

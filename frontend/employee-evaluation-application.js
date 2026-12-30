@@ -1,5 +1,5 @@
 import {createEmployeeEvaluationRepository} from './apps/EmployeeEvaluation/services/repository.js';
-import {mountEmployeeEvaluation} from './apps/EmployeeEvaluation/pages/dashboard.js?v=directory-footer-01';
+import {mountEmployeeEvaluation} from './apps/EmployeeEvaluation/pages/dashboard.js?v=directory-footer-01-cp-ws-dir-07';
 import {ProfileAvatarClient} from './profile-avatar-client.js';
 import {mountAvatarImages} from './profile-avatar.js';
 import {parseMemberAvatars,memberAvatarUserId} from './member-avatars.js';
