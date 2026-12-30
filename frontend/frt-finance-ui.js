@@ -1,3 +1,4 @@
+import {frtLiquidationPanel} from './frt-inline-liquidation.js';
 import {FUND_TRACKER_NAV} from './fund-tracker-application.js';
 import {frtFinanceRole,projectFundTrackerRegistry,statusTone,friendlyStatus,registryStatusLabel,registryStatusTone,frtReferenceActions,registryAmountLabel,registryLiquidationLabel,registryLiquidationTone,registryDateLabel,registryAgeDays} from './apps/FundTracker/registry-model.js?v=cp-frt-wizard-navigation-03a-20261217';
 import {lucideMarkup} from './lucide-icons.js';
@@ -441,12 +442,19 @@ function renderFRTReferenceDetail(result,detailResult,selectedRequestId){
  const controls='<div class="frt-request-detail-actions frt-reference-controls">'+
   frtDetailButton('Comments & Updates','frt-ui-dialog',selectedRequestId,'message-square',' data-frt-section="discussion"')+
   frtDetailButton('Disbursement Voucher','frt-voucher-open',selectedRequestId,'file-text')+
-  (d.financeApproved&&!d.closed&&d.liquidationSettled===false&&d.status!=='REJECTED'?
-   frtDetailButton('Liquidation','frt-liquidation-open',selectedRequestId,'receipt'):'')+'</div>';
+  '</div>';
+ const liquidationPanel=frtLiquidationPanel(d,bank);
+ const liquidation=liquidationPanel?'<section class="frt-reference-card frt-inline-liquidation-card'+(liquidationPanel.overdue?' is-overdue':'')+'">'+
+  '<div class="frt-inline-liquidation-notice">'+frtReferenceIcon('receipt')+'<div><h3>'+escape(liquidationPanel.title)+'</h3><p>'+escape(liquidationPanel.message)+'</p>'+
+  (liquidationPanel.days!==null?'<small>Days since transfer: '+escape(liquidationPanel.days)+' / 3</small>':'')+'</div></div>'+
+  '<div class="frt-inline-liquidation-entry"><div><h4>Complete Liquidation</h4><p>Record expenses and supporting receipts for Finance review.</p></div>'+
+  frtDetailButton('Submit Liquidation','frt-liquidation-open',selectedRequestId,'receipt','',true)+'</div>'+
+  '<div data-frt-inline-liquidation-host data-request-id="'+id+'" hidden></div></section>':'';
+
  return frtDetailShell({header,body:
   overview+'<div data-frt-detail-navigation hidden></div><div class="frt-detail-grid">'+
   '<div class="frt-detail-column"><div data-frt-detail-section="information">'+
-  frtDetailCard('Fund Request Information','Complete request details and metadata','file-text',info)+'</div>'+
+  frtDetailCard('Fund Request Information','Complete request details and metadata','file-text',info)+liquidation+'</div>'+
   '<div data-frt-detail-section="transfer">'+'<div data-frt-approval-island data-gm-approval-required="'+(d.gmApprovalRequired!==false)+'" data-request-id="'+id+'">'+financeCard+frtDetailCard('Fund Release & Transfer','Confirm fund release and transfer details','send',transfer,'frt-reference-transfer')+'</div>'+
   actions+controls+'</div></div><div class="frt-detail-column">'+
   '<div data-frt-detail-section="activity">'+timeline+'</div>'+

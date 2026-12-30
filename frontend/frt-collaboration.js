@@ -19,6 +19,9 @@ const fail=(message,status=400,code='FRT_COLLABORATION_INVALID')=>{
 const validObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const safeText=(value,max)=>typeof value==='string'&&value.length<=max?value:null;
 const isoDate=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
+// Only canonical signed profile display names; an unresolved reference must never
+// be rewritten to a fabricated name, email address or actor UUID.
+const actorName=value=>typeof value==='string'&&value.trim()&&!uuid.test(value.trim())?value.trim():null;
 function requireScope({workspaceId,requestId}={}){
  if(!uuid.test(workspaceId||'')||!uuid.test(requestId||''))throw fail('Invalid FRT workspace or request identifier.');
 }
@@ -34,7 +37,7 @@ function projectComment(row,workspaceId,requestId){
   !safeText(row.body,4000)||!row.body.trim()||!isoDate(row.created_at))
   throw fail('FRT comment response contract is invalid.',502,'FRT_COMMENT_CONTRACT_INVALID');
  return {id:row.id,workspaceId:row.workspace_id,requestId:row.fund_request_id,
-  userId:row.user_id,body:row.body,createdAt:row.created_at};
+  userId:row.user_id,userName:actorName(row.user_name),body:row.body,createdAt:row.created_at};
 }
 export async function loadFRTComments({auth,api,workspaceId,requestId,limit=100}={}){
  requireScope({workspaceId,requestId});
@@ -69,7 +72,7 @@ function validateAuditRow(row,workspaceId,allowedIds){
   !(row.user_id===null||uuid.test(row.user_id||''))||!safeText(row.action,100)||
   !validObject(row.details)||!isoDate(row.created_at))
   throw fail('FRT audit event contract is invalid.',502,'FRT_AUDIT_CONTRACT_INVALID');
- return {id,workspaceId:row.workspace_id,requestId:row.fund_request_id,userId:row.user_id,
+ return {id,workspaceId:row.workspace_id,requestId:row.fund_request_id,userId:row.user_id,userName:row.user_id?actorName(row.user_name):null,
   action:row.action,details:row.details,createdAt:row.created_at};
 }
 export async function loadFRTAuditPage({auth,api,workspaceId,companyCode,requestId='',action='',search='',offset=0,limit=50}={}){
@@ -126,10 +129,9 @@ export async function loadFRTDeadlineSnapshots({api,workspaceId,requests=[],conc
  return results;
 }
 
-export function frtActorLabel(userId,{currentUserId='',currentUserName=''}={}){
+export function frtActorLabel(userId,{currentUserId='',currentUserName=''}={},userName=null){
  if(!userId)return 'System';
- if(userId===currentUserId&&currentUserName)return currentUserName;
- return 'Member · '+userId.slice(0,8);
+ return actorName(userName)||(userId===currentUserId?actorName(currentUserName):null)||'Unknown user';
 }
 export function frtEventLabel(action){return actionLabels[action]||String(action||'FRT activity').replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase());}
 const detailLabels=Object.freeze({voucher:'Voucher',company:'Company',total:'Total',reason:'Reason',reference:'Reference',stage:'Approval stage',decision:'Decision',remarks:'Approval remarks',

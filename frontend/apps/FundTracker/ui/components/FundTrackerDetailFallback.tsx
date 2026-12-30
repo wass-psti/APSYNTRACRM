@@ -4,6 +4,7 @@ import { projectFRTApprovalStage } from "../../approval-stage.js";
 import { projectFRTWorkflowProgress } from "../../../../frt-workflow-progress.js";
 import { frtActionSpec } from "../../../../frt-board-domain-actions.js";
 import { describeFRTBankExecution } from "../../../../frt-bank-execution.js";
+import { frtLiquidationPanel } from "../../../../frt-inline-liquidation.js";
 import {
   frtActorLabel,
   frtEventLabel,
@@ -253,11 +254,7 @@ function DetailContent(props: Props) {
     Array.isArray(collaboration().comments) ? collaboration().comments : [];
   const canAttach = () =>
     Number.isSafeInteger(props.result.attachmentCounts?.[requestId()]);
-  const canShowLiquidation = () =>
-    detail().financeApproved &&
-    !detail().closed &&
-    detail().liquidationSettled === false &&
-    detail().status !== "REJECTED";
+  const liquidationPanel = () => frtLiquidationPanel(detail(), bank());
   const footerHasAudit = () => auditEvents().length > 0;
   let body: HTMLDivElement | undefined;
   const navigate = (
@@ -468,6 +465,15 @@ function DetailContent(props: Props) {
                 </Show>
               </div>
             </section>
+            <Show when={liquidationPanel()}>{panel=>(
+              <section class={"frt-reference-card frt-inline-liquidation-card"+(panel().overdue?" is-overdue":"")}>
+                <div class="frt-inline-liquidation-notice"><FundTrackerIcon name="receipt"/><div><h3>{panel().title}</h3><p>{panel().message}</p>
+                <Show when={panel().days!==null}><small>Days since transfer: {panel().days} / 3</small></Show></div></div>
+                <div class="frt-inline-liquidation-entry"><div><h4>Complete Liquidation</h4><p>Record expenses and supporting receipts for Finance review.</p></div>
+                <DetailButton label="Submit Liquidation" action="frt-liquidation-open" requestId={requestId()} icon="receipt" primary/></div>
+                <div data-frt-inline-liquidation-host data-request-id={requestId()} hidden/>
+              </section>
+            )}</Show>
           </div>
 
           <div data-frt-detail-section="transfer">
@@ -560,14 +566,7 @@ function DetailContent(props: Props) {
                 requestId={requestId()}
                 icon="file-text"
               />
-              <Show when={canShowLiquidation()}>
-                <DetailButton
-                  label="Liquidation"
-                  action="frt-liquidation-open"
-                  requestId={requestId()}
-                  icon="receipt"
-                />
-              </Show>
+
             </div>
           </div>
         </div>
@@ -634,7 +633,7 @@ function DetailContent(props: Props) {
                                   <FundTrackerIcon name="user" />
                                   <span>
                                     Actor:{" "}
-                                    {frtActorLabel(event.userId, actor())}
+                                    {frtActorLabel(event.userId, actor(), event.userName)}
                                   </span>
                                 </div>
                                 <Show when={details().length > 0}>
@@ -703,7 +702,7 @@ function DetailContent(props: Props) {
                           <li class="frt-collab-comment">
                             <header>
                               <strong>
-                                {frtActorLabel(comment.userId, actor())}
+                                {frtActorLabel(comment.userId, actor(), comment.userName)}
                               </strong>
                               <time datetime={comment.createdAt}>
                                 {dateLabel(comment.createdAt)}

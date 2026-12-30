@@ -159,3 +159,32 @@ awk '/FUNCTION public.frt_board_list_safe/{p=1} p{print} p&&/\$function\$;/{exit
 for _ in 1 2; do psql_in -q < supabase/migrations/20261217200000_cp_frt_request_controls_02a.sql; done
 psql_in -q < sql/tests/cp-frt-request-controls-02a-disposable.sql >/dev/null
 echo "CP-FRT-REQUEST-CONTROLS-02A role, deletion, import and OPEX acceptance passed."
+
+# Qualify the registered name projection after the existing persisted workflow tests.
+# This deliberately partial lifecycle replay lacks frt_comments. Reuse its exact
+# registered table definition and the existing production metadata snapshot's
+# RLS/ACL statements; do not replay the old migration's unrelated workflows.
+collaboration_source=supabase/migrations/20260929015312_frt_workspace_integration.sql
+collaboration_snapshot=sql/tests/cp-frt-sec10-ci04-remaining-rls.sql
+printf '%s  %s\n' \
+  6cd5f27191e97b022c29ecfe3669930c6b4591dfdccb02b4a28ef3ccdc7878af "$collaboration_source" \
+  ce769294104909c82223854cfef7ac97400a37a9f07330890b9f20d67d7716b6 "$collaboration_snapshot" | sha256sum --check --status
+{
+ awk '/^create table if not exists public[.]frt_comments [(]/{p=1} p{print} p&&/^\);$/{exit}' "$collaboration_source"
+ grep -E '^(ALTER TABLE public[.]frt_comments ENABLE ROW LEVEL SECURITY;|REVOKE ALL ON TABLE public[.]frt_comments |CREATE POLICY frt_member_select ON public[.]frt_comments )' "$collaboration_snapshot"
+} | psql_in -q
+# Match the installed collaboration reader and confirm the exact replayed table
+# exists before populating its synthetic comments.
+[[ "$(scalar "SELECT md5(prosrc) FROM pg_proc WHERE oid='public.frt_reference_read(uuid,text,text,uuid,integer,integer,text,text)'::regprocedure")" == c93b55e84084bcb70d7b746a76e0d60c ]]
+[[ "$(scalar "SELECT count(*) FROM pg_attribute WHERE attrelid='public.frt_comments'::regclass AND attnum>0 AND NOT attisdropped")" == 6 ]]
+[[ "$(scalar "SELECT count(*) FROM pg_constraint WHERE conrelid='public.frt_comments'::regclass AND contype IN ('c','f','p')")" == 5 ]]
+[[ "$(scalar "SELECT relrowsecurity FROM pg_class WHERE oid='public.frt_comments'::regclass")" == t ]]
+[[ "$(scalar "SELECT has_table_privilege('authenticated','public.frt_comments','SELECT,INSERT,UPDATE,DELETE')")" == f ]]
+actor_name_migration=supabase/migrations/20261230121505_cp_frt_activity_actor_names_01.sql
+cmp --silent supabase/migration-candidates/cp-frt-activity-actor-names-01.sql "$actor_name_migration"
+printf '%s  %s\n' 7ce4f5f6387c276ad02b1dc25d5767827c14ea9ae80b1c263f2f8ea9a4f37063 "$actor_name_migration" | sha256sum --check --status
+{
+ cat sql/tests/cp-frt-activity-actor-names-01-fixture.sql
+ cat "$actor_name_migration"
+ cat sql/tests/cp-frt-activity-actor-names-01-disposable.sql
+} | psql_in

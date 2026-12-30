@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { seed } from './fixtures/frt-supabase-staging-seed.mjs';
+import { parseFundTrackerApplicationRoute } from '../frontend/apps/FundTracker/fund-tracker-application.js';
 
 function loopback(value) {
   const url = new URL(value);
@@ -63,6 +64,17 @@ try {
   page.setDefaultTimeout(25000);
   const legacy = [], nativeResponses = [], downloads = [], errors = [];
   let observing = false;
+  let nativePhase = null;
+  const nativeRequestPhases = new Map(), nativeExposures = [];
+  const nativePost = request => {
+    const url = new URL(request.url());
+    return url.origin === api && url.pathname === '/rest/v1/rpc/native_fund_tracker_context' && request.method() === 'POST';
+  };
+  const phaseMatchesRoute = (phase, url) => {
+    const route = parseFundTrackerApplicationRoute(new URL(url).hash);
+    return route?.companyCode === phase.company &&
+      (phase.record ? route.record?.requestId === phase.record : !route.record);
+  };
   page.on('pageerror',e=>errors.push(e.message));
   page.on('requestfailed', request => {
     const url=new URL(request.url());
@@ -70,6 +82,8 @@ try {
   });
   page.on('request',request => {
     if (!observing) return;
+    if (nativePost(request) && nativePhase && phaseMatchesRoute(nativePhase,request.frame().url()))
+      nativeRequestPhases.set(request,nativePhase);
     const path = new URL(request.url()).pathname;
     const rpc = path.split('/').pop();
     if (/^(native_application_board_context|work_board_access|wm_(?:list_boards|get_board.*|board_access))$/.test(rpc)) {
@@ -78,7 +92,11 @@ try {
   });
   page.on('response',response => {
     const path = new URL(response.url()).pathname;
-    if (path.endsWith('/rpc/native_fund_tracker_context')) nativeResponses.push(response.status());
+    if (nativePost(response.request())) nativeResponses.push({
+      company:nativeRequestPhases.get(response.request())?.company ?? null,
+      phase:nativeRequestPhases.get(response.request())?.name ?? 'background',
+      status:response.status()
+    });
     if (path.startsWith('/storage/v1/object/authenticated/frt-attachments/')) downloads.push(response.status());
   });
   await page.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
@@ -89,16 +107,60 @@ try {
     page.locator('#login-form button[type=submit]').click(),
   ]);
   assert.equal(auth.status(),200,'GoTrue password sign-in failed');
+  assert.equal((await auth.json()).user?.id,fixture.actor,'GoTrue did not authenticate Finance');
   await page.getByText('Secure session',{exact:true}).waitFor();
   observing = true;
+  // Bind each required route to its signed native POST initiated during this
+  // exact phase, rather than counting all responses (including background
+  // refreshes or preflights). Complete visible readiness before navigating.
+  const exposeNativeRoute = async (company,name,record,navigate,ready) => {
+    assert.equal(nativePhase,null,'Previous native route phase is still active');
+    const phase={company,name,record};
+    nativePhase=phase;
+    try {
+      const [response]=await Promise.all([
+        page.waitForResponse(response=>nativeRequestPhases.get(response.request())===phase),
+        navigate()
+      ]);
+      assert.equal(response.status(),200,company+' '+name+' signed native context failed');
+      const signed=await response.json();
+      assert.equal(signed.contract,'native-app-context-v1');
+      assert.equal(signed.moduleId,'fund-released-tracker');
+      assert.equal(signed.userId,fixture.actor,'Finance route resolved a different user');
+      assert.equal(signed.workspaceId,'00000000-0000-4000-8000-000000000001');
+      assert.equal(signed.role,'FINANCE_MANAGER','Finance route resolved a different role');
+      await ready();
+      assert.ok(phaseMatchesRoute(phase,page.url()),company+' '+name+' incorrect route');
+      nativeExposures.push({company,phase:name});
+      console.log('PASS signed native route',company,name);
+    } catch(error) {
+      console.error('STAGING NATIVE ROUTE DIAGNOSTIC',JSON.stringify({
+        company,phase:name,statuses:nativeResponses,routeMatches:phaseMatchesRoute(phase,page.url())
+      }));
+      throw error;
+    } finally {
+      nativePhase=null;
+    }
+  };
   for (const company of fixture.companies) {
     const request = fixture.requests[company];
     const nativeRoute = origin+'/#/fund-tracker/record/'+company+'/'+request;
-    await page.goto(origin+'/#/fund-tracker?company='+company,{waitUntil:'domcontentloaded'});
-    await page.getByText(company+' Staging Request',{exact:true}).first().waitFor();
-    await page.goto(nativeRoute,{waitUntil:'domcontentloaded'});
+    const registryRow = page.locator('[data-action="frt-finance-detail"][data-request-id="'+request+'"]')
+      .filter({hasText:company+' Staging Request'}).first();
     const header = page.locator('[data-frt-detail-root] .frt-reference-detail-subtitle').filter({hasText:company+' Staging Request'});
-    await header.waitFor();
+    const registryReady=async()=>{
+      await page.locator('[data-frt-detail-root]').waitFor({state:'detached'});
+      await registryRow.waitFor({state:'visible'});
+    };
+    await exposeNativeRoute(company,'registry',null,
+      ()=>page.goto(origin+'/#/fund-tracker?company='+company,{waitUntil:'domcontentloaded'}),registryReady);
+    await exposeNativeRoute(company,'detail',request,
+      ()=>page.goto(nativeRoute,{waitUntil:'domcontentloaded'}),()=>header.waitFor({state:'visible'}));
+    const timeline=page.locator('[data-frt-detail-audit]');
+    await timeline.getByText('Actor: Disposable Requestor',{exact:true}).waitFor();
+    await timeline.getByText('Actor: Disposable Finance',{exact:true}).waitFor();
+    const auditText=await timeline.innerText();
+    assert.ok(!auditText.includes(fixture.actor.slice(0,8))&&!auditText.includes(fixture.peer.slice(0,8)),'Timeline exposed actor ID');
     const attach = page.locator('[data-frt-detail-root] [data-frt-section=attachment-upload]');
     await attach.click();
     const fileName = company+'-staging.bin';
@@ -106,8 +168,8 @@ try {
     await page.locator('#frt-attachment-file').setInputFiles({name:fileName,mimeType:'application/octet-stream',buffer:original});
     await page.getByRole('button',{name:'Upload attachment',exact:true}).click();
     await page.locator('[data-frt-attachments-status]').filter({hasText:'File registered and original bytes verified.'}).waitFor();
-    await page.reload({waitUntil:'domcontentloaded'});
-    await header.waitFor();
+    await exposeNativeRoute(company,'reload',request,
+      ()=>page.reload({waitUntil:'domcontentloaded'}),()=>header.waitFor({state:'visible'}));
     await attach.click();
     const row=page.locator('[data-frt-attachments] li').filter({hasText:fileName});
     await row.waitFor();
@@ -130,9 +192,190 @@ try {
     assert.ok(!anonymous.ok,'An anonymous request served private bytes');
     console.log('PASS',company,original.length,'bytes',digest(original),'signed Storage upload, reload and download; one registration and audit event');
     await page.getByRole('button',{name:'Close dialog',exact:true}).click();
+    await page.locator('[data-frt-attachment-upload]').waitFor({state:'detached'});
+    await header.waitFor({state:'visible'});
   }
+  // Separate genuine signed ordinary Requestor on a mobile viewport. Verify
+  // peer name resolution without altering any approval or financial state.
+  const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  await mobileContext.route('**/*',r=>[origin,api].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
+  const mobilePage=await mobileContext.newPage();mobilePage.setDefaultTimeout(25000);
+  await mobilePage.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
+  await mobilePage.locator('#login-form input[type=email]').fill(fixture.peerEmail);
+  await mobilePage.locator('#login-form input[type=password]').fill(fixture.peerPassword);
+  const [peerAuth,peerContextResponse]=await Promise.all([
+    mobilePage.waitForResponse(res=>new URL(res.url()).pathname==='/auth/v1/token'),
+    mobilePage.waitForResponse(response=>{
+      const url=new URL(response.url());
+      return url.origin===api&&url.pathname==='/rest/v1/rpc/wm_auth_access_context'&&response.request().method()==='POST';
+    }),
+    mobilePage.locator('#login-form button[type=submit]').click()
+  ]);
+  assert.equal(peerAuth.status(),200,'Ordinary Requestor sign-in failed');
+  assert.equal((await peerAuth.json()).user?.id,fixture.peer,'GoTrue did not authenticate the ordinary Requestor');
+  // Both the informational session pill and desktop account control can be
+  // hidden on phones. Require the real signed profile response and visible
+  // application shell instead of hidden markup or a token alone.
+  assert.equal(peerContextResponse.status(),200,'Ordinary Requestor workspace context failed');
+  const peerContext=await peerContextResponse.json();
+  assert.equal(peerContext.user_id,fixture.peer);
+  assert.equal(peerContext.workspace_id,'00000000-0000-4000-8000-000000000001');
+  assert.equal(peerContext.profile?.id,fixture.peer);
+  assert.equal(peerContext.profile?.display_name,'Disposable Requestor');
+  assert.equal(peerContext.profile?.email,fixture.peerEmail);
+  assert.equal(peerContext.profile?.status,'active');
+  await mobilePage.locator('#app .shell > .apsm-home').waitFor({state:'visible'});
+  const [peerNativeResponse]=await Promise.all([
+    mobilePage.waitForResponse(response=>{
+      const url=new URL(response.url());
+      return url.origin===api&&url.pathname==='/rest/v1/rpc/native_fund_tracker_context'&&response.request().method()==='POST';
+    }),
+    mobilePage.goto(origin+'/#/fund-tracker/record/WASS/'+fixture.requests.WASS,{waitUntil:'domcontentloaded'})
+  ]);
+  assert.equal(peerNativeResponse.status(),200,'Ordinary Requestor native access failed');
+  const peerNative=await peerNativeResponse.json();
+  assert.equal(peerNative.contract,'native-app-context-v1');
+  assert.equal(peerNative.moduleId,'fund-released-tracker');
+  assert.equal(peerNative.userId,fixture.peer,'Native access resolved a different user');
+  assert.equal(peerNative.workspaceId,'00000000-0000-4000-8000-000000000001','Native access resolved a different workspace');
+  assert.equal(peerNative.role,'REQUESTOR','Mobile acceptance must use an ordinary Requestor');
+  const peerTimeline=mobilePage.locator('[data-frt-detail-audit]');
+  const peerEvents=peerTimeline.locator('[data-frt-activity-event]');
+  // The two seeded audit actions and the already verified desktop attachment
+  // upload are distinct events. Finance legitimately appears twice; verify
+  // each exact action/actor pair without collapsing or ignoring duplicates.
+  for(const [action,actor] of [
+    ['REQUEST_CREATED','Disposable Requestor'],
+    ['COMMENT_ADDED','Disposable Finance'],
+    ['ATTACHMENT_UPLOADED','Disposable Finance']
+  ]){
+    const event=peerEvents.filter({has:mobilePage.getByText(action,{exact:true})});
+    await event.getByText('Actor: '+actor,{exact:true}).waitFor({state:'visible'});
+    assert.equal(await event.count(),1,'Unexpected number of '+action+' events');
+  }
+  assert.equal(await peerEvents.count(),3,'Unexpected persisted WASS timeline event count');
+  const peerAuditText=await peerTimeline.innerText();
+  assert.ok(!peerAuditText.includes(fixture.actor.slice(0,8))&&!peerAuditText.includes(fixture.peer.slice(0,8)),'Mobile timeline exposed actor ID');
+  let liquidationWrites=0;
+  const mobileTrace=[];
+  mobilePage.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/rpc/frt_submit_liquidation_v2'))liquidationWrites++;});
+  mobilePage.on('response',response=>{
+    const {origin:responseOrigin,pathname}=new URL(response.url());
+    if(responseOrigin===origin&&pathname.endsWith('/fund-tracker-react-dashboard.js'))
+      mobileTrace.push({operation:'react-dashboard-asset',status:response.status()});
+    if(responseOrigin===api&&/\/rpc\/(frt_bootstrap|frt_liquidation_snapshot|frt_submit_liquidation_v2|frt_restricted_request_detail)$/.test(pathname)){
+      const entry={operation:pathname.split('/').pop(),status:response.status()};
+      mobileTrace.push(entry);
+      if(response.status()>=400)void response.json().then(body=>{
+        if(typeof body?.code==='string'&&/^(?:[A-Z0-9]{5}|PGRST[0-9]{3})$/.test(body.code))entry.code=body.code;
+      }).catch(()=>{});
+    }
+    if(responseOrigin===api&&pathname.startsWith('/storage/v1/object/')&&pathname.includes('/frt-attachments/'))
+      mobileTrace.push({operation:response.request().method()==='GET'?'receipt-storage-read':'receipt-storage-write',status:response.status()});
+  });
+  const detail=mobilePage.locator('[data-frt-detail-root]');
+  await detail.locator('.frt-reference-detail-subtitle').filter({hasText:/^WASS Staging Request$/}).waitFor();
+  await detail.getByText('Liquidation Overdue',{exact:true}).waitFor();
+  const openLiquidation=detail.getByRole('button',{name:'Submit Liquidation',exact:true});
+  const editor=detail.locator('[data-frt-inline-liquidation-form]');
+  try{
+    const [snapshotResponse]=await Promise.all([
+      mobilePage.waitForResponse(response=>{
+        const url=new URL(response.url());
+        return url.origin===api&&url.pathname==='/rest/v1/rpc/frt_liquidation_snapshot'&&
+          response.request().method()==='POST'&&response.request().postDataJSON()?.p_request_id===fixture.requests.WASS;
+      }),
+      openLiquidation.click()
+    ]);
+    assert.equal(snapshotResponse.status(),200,'Signed Requestor liquidation snapshot failed');
+    const snapshot=await snapshotResponse.json();
+    // Never log a financial payload or credentials: only the relevant schema
+    // and known expected flags from this disposable record.
+    mobileTrace.push({operation:'eligible-snapshot',detailVersion:snapshot.detailVersion,eligible:snapshot.eligible,
+      requestMatches:snapshot.requestId===fixture.requests.WASS,workspaceMatches:snapshot.workspaceId===peerNative.workspaceId,
+      emptyHistory:snapshot.submissionCount===0,expectedBalance:snapshot.remainingAmount==='150.00'});
+    assert.equal(snapshot.requestId,fixture.requests.WASS);
+    assert.equal(snapshot.workspaceId,peerNative.workspaceId);
+    assert.equal(snapshot.detailVersion,1);
+    assert.equal(snapshot.eligible,true,'The genuine Requestor must be eligible for the seeded released request');
+    assert.equal(snapshot.remainingAmount,'150.00');
+    await editor.waitFor();
+  }catch(error){
+    const diagnostic=await mobilePage.evaluate(()=>{
+      const host=document.querySelector('[data-frt-inline-liquidation-host]');
+      const opener=document.querySelector('[data-action="frt-liquidation-open"]');
+      const visibleText=[...document.querySelectorAll('.toast-container [role],.toast-container,[data-frt-inline-liquidation-host] [role], [data-frt-inline-liquidation-host]')].map(x=>x.innerText||'').join(' ');
+      return {fundTrackerRecord:location.hash.startsWith('#/fund-tracker/record/'),hostPresent:!!host,hostHidden:host?.hidden,
+        openerPresent:!!opener,openerHidden:opener?.hidden,formPresent:!!host?.querySelector('[data-frt-inline-liquidation-form]'),
+        mountFailed:visibleText.includes('Liquidation editor unavailable'),notEligible:visibleText.includes('not eligible for liquidation'),
+        contractInvalid:visibleText.includes('readback contract is invalid'),scopeDenied:visibleText.includes('Signed financial session is unavailable')||visibleText.includes('membership is not active')};
+    });
+    console.error('STAGING INLINE OPEN DIAGNOSTIC',JSON.stringify({trace:mobileTrace,diagnostic}));
+    throw error;
+  }
+  assert.equal(await mobilePage.locator('.modal-backdrop').count(),0,'Liquidation opened a second modal');
+  const submit=editor.getByRole('button',{name:'Submit Liquidation',exact:true});
+  assert.equal(await submit.isEnabled(),false,'Blank receipt incorrectly eligible');
+  const fill=async(index,amount)=>{
+    for(const [key,value] of Object.entries({description:'Disposable receipt '+index,receiptDate:'2026-12-30',requestedAmount:'75.00',amount,vendor:'Fixture supplier',orInvoiceNo:'OR-'+index,vendorAddress:'Fixture address',vendorTin:'TIN-'+index}))
+      await editor.locator('[name="receipt_'+index+'_'+key+'"]').fill(value);
+  };
+  await fill(0,'30.25');
+  await editor.getByRole('button',{name:'Add Another Expense'}).click();
+  await fill(1,'19.75');
+  const original=Buffer.from('%PDF-1.4\n% Disposable signed receipt bytes\n%%EOF\n');
+  await editor.locator('[data-frt-liquidation-files]').setInputFiles({name:'inline-receipt.pdf',mimeType:'application/pdf',buffer:original});
+  await editor.locator('[name="frtLiquidationNotes"]').fill('Disposable partial submission');
+  assert.equal(await submit.isEnabled(),true);
+  // The inline form closes before the signed detail refresh completes. Wait
+  // for its persisted new audit event, not a momentarily restored old opener.
+  const submittedEvent=peerEvents.filter({has:mobilePage.getByText('LIQUIDATION_SUBMITTED',{exact:true})});
+  try{
+    await submit.click();
+    await editor.waitFor({state:'detached'});
+    await submittedEvent.getByText('Actor: Disposable Requestor',{exact:true}).waitFor({state:'visible'});
+    assert.equal(await submittedEvent.count(),1,'Duplicate liquidation timeline event');
+  }catch(error){
+    const diagnostic=await mobilePage.evaluate(()=>{
+      const form=document.querySelector('[data-frt-inline-liquidation-form]');
+      const alert=form?.querySelector('[role=alert]');
+      const text=alert?.innerText||'';
+      return {formPresent:!!form,alertPresent:!!alert,receiptVerificationFailed:text.includes('Receipt upload could not be verified')||text.includes('Stored receipt bytes differ'),
+        readbackMismatch:text.includes('readback differs')||text.includes('history differs')||text.includes('supporting documents differ'),
+        scopeChanged:text.includes('Signed workspace changed')||text.includes('Signed financial session'),retryOffered:text.includes('Retry this exact draft')};
+    });
+    console.error('STAGING INLINE SUBMIT DIAGNOSTIC',JSON.stringify({trace:mobileTrace,liquidationWrites,diagnostic}));
+    throw error;
+  }
+  await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).waitFor();
+  assert.equal(liquidationWrites,1,'Unexpected signed liquidation write count');
+  const history=await db.query(`select s.submitted_by,s.total_spent::text,s.cumulative_spent::text,s.remaining_amount::text,s.items,s.notes,s.attachments,
+      (select count(*) from public.frt_audit_logs a where a.fund_request_id=s.fund_request_id and a.action='LIQUIDATION_SUBMITTED')::int audit
+      from public.frt_liquidation_submissions s where s.fund_request_id=$1`,[fixture.requests.WASS]);
+  assert.equal(history.rowCount,1);
+  const receipt=history.rows[0];
+  assert.equal(receipt.submitted_by,fixture.peer,'Liquidation persisted under a different signed actor');
+  assert.equal(receipt.total_spent,'50.00');assert.equal(receipt.cumulative_spent,'50.00');assert.equal(receipt.remaining_amount,'100.00');assert.equal(receipt.audit,1);
+  assert.deepEqual(receipt.items.map(item=>item.amount).sort(),['19.75','30.25']);
+  assert.equal(receipt.attachments.length,1);
+  await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).click();
+  await editor.waitFor();
+  const savedReceipt=editor.locator('.frt-inline-files li').filter({has:mobilePage.getByText('inline-receipt.pdf',{exact:true})});
+  await savedReceipt.waitFor({state:'visible'});
+  const [savedFile]=await Promise.all([mobilePage.waitForEvent('download'),savedReceipt.getByRole('button',{name:'Download',exact:true}).click()]);
+  assert.deepEqual(await readFile(await savedFile.path()),original,'Original supporting receipt bytes changed');
+  await editor.getByRole('button',{name:'Cancel',exact:true}).click();
+  await editor.waitFor({state:'detached'});
+  assert.equal(liquidationWrites,1);
+  await mobileContext.close();
+  console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
+
   assert.deepEqual(legacy,[],'Board calls occurred during Fund Tracker entry');
-  assert.ok(nativeResponses.length>=9 && nativeResponses.every(s=>s===200),'Native resolver failed staging readback');
+  assert.deepEqual(nativeExposures,fixture.companies.flatMap(company=>
+    ['registry','detail','reload'].map(phase=>({company,phase}))),
+    'Every required signed native navigation must be verified');
+  assert.ok(nativeResponses.length>=nativeExposures.length && nativeResponses.every(entry=>entry.status===200),
+    'Native resolver failed staging readback: '+JSON.stringify(nativeResponses));
   assert.ok(downloads.length>=6 && downloads.every(s=>s===200),'Signed Storage readback failed');
   assert.deepEqual(errors,[]);
   console.log('STAGING PASS: Auth, PostgREST, and Storage round trips matched on WAO, WASS and PSTI.');

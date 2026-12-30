@@ -52,6 +52,10 @@ on:
       - "frontend/tests/frt-requestor-edit.test.mjs"
       - "frontend/frt-finance-readonly.js"
       - "frontend/frt-collaboration.js"
+      - "frontend/frt-collaboration-ui.js"
+      - "supabase/migration-candidates/cp-frt-activity-actor-names-01.sql"
+      - "supabase/migrations/20261230121505_cp_frt_activity_actor_names_01.sql"
+      - "sql/tests/cp-frt-activity-actor-names-01-*.sql"
       - "frontend/frt-attachment-metadata.js"
       - "frontend/data.js"
       - "frontend/tests/frt-vis-02-pagination.test.mjs"
@@ -63,6 +67,9 @@ on:
       - "scripts/pages-smoke.mjs"
       - "scripts/fund-tracker-native-browser-acceptance.mjs"
       - "scripts/frt-liquidation-layout-browser.mjs"
+      - "scripts/frt-inline-liquidation-browser.mjs"
+      - "frontend/frt-inline-liquidation.js"
+      - "frontend/tests/frt-inline-liquidation.test.mjs"
       - "scripts/fund-tracker-native-route-browser.mjs"
       - "scripts/frt-supabase-staging-acceptance.mjs"
       - "scripts/fixtures/frt-supabase-staging-seed.mjs"
@@ -123,6 +130,7 @@ jobs:
         run: |
           node scripts/fund-tracker-native-browser-acceptance.mjs
           node scripts/frt-liquidation-layout-browser.mjs
+          node scripts/frt-inline-liquidation-browser.mjs
           node scripts/fund-tracker-native-route-browser.mjs
       - name: Build GitHub Pages production assets
         run: npm run build
@@ -145,7 +153,7 @@ jobs:
           node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "$base"
   supabase-staging:
     name: Full disposable Supabase Auth, API and Storage rehearsal
-    if: github.event_name == 'pull_request' && github.event.pull_request.number == 1616 && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && (github.event.pull_request.number == 1616 || github.event.pull_request.number == 1957) && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -161,14 +169,29 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Verify the exact qualified runtime
+      - name: Verify the exact historically qualified runtime
+        if: github.event.pull_request.number == 1616
         run: |
           git fetch --no-tags --depth=1 origin 1b2d38c189778ae6a2a418117e744142503341d4
           git diff --exit-code FETCH_HEAD HEAD -- frontend index.html
+      - name: Verify the exact Fund Tracker parity candidate
+        if: github.event.pull_request.number == 1957
+        env:
+          QUALIFIED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$QUALIFIED_HEAD"
+          git diff --exit-code HEAD -- frontend index.html
       - name: Prepare frontend and Chromium
         run: |
           npm ci --no-audit --no-fund
           npm run pretest
+          # The signed rehearsal serves the source tree, not the Cloudflare
+          # packager. Build both lazy React hosts in the same release order:
+          # the wizard build clears their common output directory.
+          node scripts/build-fund-tracker-react-wizard.mjs
+          node scripts/build-fund-tracker-react-dashboard.mjs
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-wizard.js
+          test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js
           npx playwright install --with-deps chromium
           npm install --prefix "$FRT_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
       - name: Start isolated Supabase Auth, PostgREST and Storage

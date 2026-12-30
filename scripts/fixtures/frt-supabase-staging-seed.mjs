@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID, randomBytes } from 'node:crypto';
+import { createHash, randomUUID, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const read = file => readFileSync(file, 'utf8');
@@ -30,6 +30,17 @@ export async function seed(db, api, adminKey) {
   assert.ok(created.ok, 'Supabase Auth disposable user creation: ' + created.status);
   const actor = (await created.json()).id;
   assert.match(actor, /^[0-9a-f-]{36}$/);
+  const peerEmail='frt-peer-'+randomUUID().slice(0,8)+'@fixture.invalid';
+  const peerPassword='Disposable-'+randomBytes(14).toString('hex');
+  const peerCreated=await fetch(api+'/auth/v1/admin/users',{
+    method:'POST',
+    headers:{apikey:adminKey,Authorization:'Bearer '+adminKey,'Content-Type':'application/json'},
+    body:JSON.stringify({email:peerEmail,password:peerPassword,email_confirm:true}),
+  });
+  assert.ok(peerCreated.ok,'Supabase Auth disposable peer creation: '+peerCreated.status);
+  const peer=(await peerCreated.json()).id;
+  assert.match(peer,/^[0-9a-f-]{36}$/);
+
   const lifecycle = read('scripts/cp-frt-flow03g-disposable-lifecycle-acceptance.sh').split('# Run the two-connection')[0];
   for (const match of lifecycle.matchAll(/^psql_in -[q1] <<'SQL'\n([\s\S]*?)^SQL$|^psql_in (?:-[q1] )?< (\S+)$/gm)) {
     const [,inline,file] = match;
@@ -55,7 +66,7 @@ export async function seed(db, api, adminKey) {
   const restore = read('supabase/tests/m45-replay/fixtures/20261203100002_cp_tt_replay_production_routine_catalog_delta.sql');
   await db.query(`
     CREATE TABLE public.profiles(id uuid PRIMARY KEY,status text,platform_role text,email text,display_name text);
-    CREATE TABLE public.workspace_members(workspace_id uuid,user_id uuid,active boolean,created_at timestamptz DEFAULT now());
+    CREATE TABLE public.workspace_members(workspace_id uuid,user_id uuid,active boolean,created_at timestamptz DEFAULT now(),PRIMARY KEY(workspace_id,user_id));
     CREATE TABLE public.module_role_assignments(user_id uuid,module_id text,role text,enabled boolean);
     CREATE TABLE public.apsyntra_crm_platform_roles(workspace_id uuid,user_id uuid,role text);
     CREATE TABLE private.ws01_session_choices(session_id uuid,actor_id uuid,workspace_id uuid);
@@ -89,19 +100,38 @@ export async function seed(db, api, adminKey) {
   `);
   await db.query(read('supabase/migration-candidates/cp-native-fund-tracker-context-01b.sql'));
   await db.query(read('supabase/migrations/20261211031820_cp_frt_reference_02g_collaboration_read.sql'));
+  const actorNameMigration = readFileSync('supabase/migrations/20261230121505_cp_frt_activity_actor_names_01.sql');
+  assert.ok(actorNameMigration.equals(readFileSync('supabase/migration-candidates/cp-frt-activity-actor-names-01.sql')), 'Registered migration must equal accepted candidate bytes');
+  assert.equal(createHash('sha256').update(actorNameMigration).digest('hex'), '7ce4f5f6387c276ad02b1dc25d5767827c14ea9ae80b1c263f2f8ea9a4f37063');
+  await db.query(actorNameMigration.toString('utf8'));
   await db.query("insert into public.profiles values($1,'active','member',$2,'Disposable Finance')",[actor,email]);
   await db.query("insert into public.workspace_members(workspace_id,user_id,active) values($1,$2,true)",[ws,actor]);
   await db.query("insert into public.module_role_assignments values($1,'fund-released-tracker','FINANCE_MANAGER',true)",[actor]);
-  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status) values($1,$2,'FINANCE_MANAGER',true,'active')",[ws,actor]);
+  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status,display_name) values($1,$2,'FINANCE_MANAGER',true,'active','Disposable Finance')",[ws,actor]);
+  await db.query("insert into public.profiles values($1,'active','member',$2,'Disposable Requestor')",[peer,peerEmail]);
+  await db.query("insert into public.workspace_members(workspace_id,user_id,active) values($1,$2,true)",[ws,peer]);
+  await db.query("insert into public.module_role_assignments values($1,'fund-released-tracker','REQUESTOR',true)",[peer]);
+  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status,display_name) values($1,$2,'REQUESTOR',true,'active','Disposable Requestor')",[ws,peer]);
+
   const requests={};
   for(const company of companies) {
     const id=randomUUID();
     requests[company]=id;
     const receipt=await db.query(`insert into public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_no,title,department,fund_source,date_needed,description,total_amount)
       select $1,workspace_id,id,$2,$3,$4,'IT','OPEX',current_date,'Disposable official stack proof',150
-      from public.frt_companies where workspace_id=$5 and code=$6 returning id`,[id,actor,'DV-STAGING-'+company,company+' Staging Request',ws,company]);
+      from public.frt_companies where workspace_id=$5 and code=$6 returning id`,[id,company==='WASS'?peer:actor,'DV-STAGING-'+company,company+' Staging Request',ws,company]);
     assert.equal(receipt.rowCount,1);
+    await db.query(`insert into public.frt_audit_logs(workspace_id,fund_request_id,user_id,action,details,created_at)
+      values($1,$2,$3,'REQUEST_CREATED','{}','2026-12-30T00:00:00Z'),
+            ($1,$2,$4,'COMMENT_ADDED','{}','2026-12-30T00:01:00Z')`,[ws,id,peer,actor]);
+
   }
+  // One explicitly disposable, already released low-value Requestor record.
+  // The UI must not grant eligibility; exercise the existing signed backend.
+  await db.query(`update public.frt_requests set status='DONE',finance_approved_at=now()-interval '5 days',
+    finance_approved_by=$2 where id=$1`,[requests.WASS,actor]);
+  await db.query(`insert into public.frt_bank_executions(workspace_id,fund_request_id,executed_at,confirmation_details,recorded_by)
+    values($1,$2,now()-interval '4 days','Disposable recorded transfer',$3)`,[ws,requests.WASS,actor]);
   await db.query("select pg_notify('pgrst','reload schema')");
-  return { email,password,actor,requests,companies };
+  return { email,password,actor,peerEmail,peerPassword,peer,requests,companies };
 }

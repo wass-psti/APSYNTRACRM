@@ -273,3 +273,11 @@ export function mountPreparedFundTrackerRequestWizard(view,host){
   return false;
  }
 }
+
+// The same lazy React dashboard bundle serves the inline liquidation composer.
+export async function mountFundTrackerInlineLiquidation(container,session){
+ if(!container?.isConnected||!session.current())return null;
+ const host=await loadReactDashboard();
+ if(!container.isConnected||!session.current())return null;
+ return host.mountFundTrackerReactInlineLiquidation(container,{session});
+}
