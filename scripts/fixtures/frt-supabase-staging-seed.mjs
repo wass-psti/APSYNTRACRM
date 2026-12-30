@@ -59,6 +59,7 @@ export async function seed(db, api, adminKey) {
     try { await db.query(sql); } catch(e) { throw Error('Fixture step '+(file||'inline')+': '+e.message); }
   }
   await db.query(read('supabase/migrations/20261216180002_cp_frt_approval_workflow_02a.sql'));
+  await db.query(read('supabase/migrations/20261217064138_cp_frt_transfer_confirmation_plain_text_01a.sql'));
   const module = read('supabase/migrations/20261031012212_cp_frt_sec08_crm_platform_role_activation.sql');
   const workspace = read('supabase/migrations/20261110155627_cp_ws01_atomic_signed_workspace_selection_activation.sql');
   const session = read('supabase/migrations/20261103024034_cp_board_config01_protected_columns_views_v2.sql');
@@ -156,22 +157,24 @@ export async function seed(db, api, adminKey) {
   for(const [label,amount,expected] of [['Partial approved','50.00',true],['Settled approved','100.00',false]]) {
     const id=randomUUID(),title='Staging outstanding '+label;
     await db.query(`INSERT INTO public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_no,title,
-      department,fund_source,date_needed,description,total_amount,finance_approved_at,finance_approved_by,status)
+      department,fund_source,date_needed,description,total_amount,created_at,finance_approved_at,finance_approved_by,status)
       SELECT $1,workspace_id,id,$2,$3,$4,'IT','OPEX',current_date,'Disposable approved outstanding proof',100,
-             now()-interval '5 days',$5,'IN_PROGRESS'
+             now()-interval '6 days',now()-interval '5 days',$5,'IN_PROGRESS'
       FROM public.frt_companies WHERE workspace_id=$6 AND code='WASS'`,[id,peer,'DV-'+id,title,actor,ws]);
     await db.query('BEGIN');
     try {
       await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)",[actor]);
       await db.query('SET LOCAL ROLE authenticated');
-      await db.query(`SELECT public.frt_record_bank_execution($1,$2,jsonb_build_object('executedAt',
-        to_char((now()-interval '4 days') AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-        'confirmationDetails','Disposable recorded bank evidence'))`,[ws,id]);
+      // Preserve real event chronology and the identical timestamp in the
+      // first evidence line; accepted by both historical and current parsers.
+      await db.query(`SELECT public.frt_record_bank_execution($1,$2,jsonb_build_object('executedAt',e.stamp,
+        'confirmationDetails',e.stamp||chr(10)||'Disposable recorded bank evidence'))
+        FROM (SELECT to_char((now()-interval '4 days') AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp) e`,[ws,id]);
       const snapshot=(await db.query('SELECT public.frt_liquidation_snapshot($1,$2) AS receipt',[ws,id])).rows[0].receipt;
       await db.query(`SELECT public.frt_submit_liquidation_v2($1,$2,jsonb_build_object('detailVersion',1,
         'items',jsonb_build_array(jsonb_build_object('description','Disposable receipt','receiptDate',current_date::text,'amount',$3::text)),
         'attachments','[]'::jsonb,'notes','Disposable fixture','submissionKey',$4::uuid,
-        'submissionMode','PARTIAL','expectedRevision',$5::text))`,[ws,id,amount,randomUUID(),String(snapshot.revision)]);
+        'submissionMode','PARTIAL','expectedRevision',$5::text))`,[ws,id,amount,randomUUID(),snapshot.revision==null?null:String(snapshot.revision)]);
       await db.query("SELECT public.frt_request_action($1,$2,'liquidation/approve','{}')",[ws,id]);
       await db.query('COMMIT');
     } catch (error) { await db.query('ROLLBACK'); throw error; }
