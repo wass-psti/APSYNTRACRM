@@ -165,6 +165,9 @@
 @media(min-width:621px){
  .frt-wizard-expense .frt-wizard-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
  .frt-wizard-backdrop .frt-wizard-modal :is(.frt-wizard-intro,.modal-actions){flex-wrap:nowrap}
+ /* Keep the full label and icon inside the button even when the shared mobile
+    modal footer rule is active at 621–640px or a wider fallback font loads. */
+ .frt-wizard-backdrop .frt-wizard-modal #modal-form .modal-actions button{flex:0 0 max-content}
 }
 @media(max-width:620px) and (max-height:640px){
  .frt-wizard-backdrop .frt-wizard-modal .frt-wizard-steps{padding-block:5px;gap:5px}
