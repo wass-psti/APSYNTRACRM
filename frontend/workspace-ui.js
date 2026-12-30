@@ -1143,7 +1143,7 @@ export function renderWorkspaceDeletedPage(notice,{canRestore=false}={}){
  return '<section class="ws-m-deleted-page" aria-labelledby="ws-m-deleted-title">'+
   '<span class="ws-m-deleted-art" aria-hidden="true">'+workspaceIcon('trash-2')+'</span>'+
   '<h1 id="ws-m-deleted-title" class="ws-m-deleted-title">“'+escape(notice?.name||'Workspace')+'” workspace has been deleted</h1>'+
-  '<p class="ws-m-deleted-sub">Recently deleted workspaces can be restored from '+
+  '<p class="ws-m-deleted-sub">Recently deleted workspaces can be restored through '+
   (canRestore?'<button type="button" class="ws-m-link" data-action="ws-m-trash">Trash</button>':'Trash by a System Admin or Admin')+'.</p></section>';
 }
 
