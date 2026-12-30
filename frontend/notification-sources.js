@@ -423,13 +423,21 @@ export function createNotificationSources({
     });
   }
   async function loadBoardMentions(){
-    current();let inbox,reminders=null,feedBadge=null;
-    try{const combined=await api.rpc('wm_board_update_inbox_v2',{p_workspace_id:workspaceId});inbox=combined?.mentions;reminders=combined?.reminders;feedBadge=normalizeFeedBadge(combined?.feedBadge,workspaceId,userId);}
-    catch(error){
-      if(error?.code!=='PGRST202'&&error?.status!==404)throw error;
-      try{inbox=await api.rpc('wm_board_update_mentions_inbox_v1',{p_workspace_id:workspaceId});}
-      catch(fallback){if(fallback?.code==='PGRST202'||fallback?.status===404)return null;throw fallback;}
+    current();let inbox,reminders=null,feedBadge=null,combined;
+    try{
+      combined=await api.rpc('wm_board_update_inbox_v3',{p_workspace_id:workspaceId});
+    }catch(v3Error){
+      // Fall back only if this new RPC is absent during a mixed-version release.
+      // An actual denial or a failed query must not reveal muted alerts via v2.
+      if(v3Error?.code!=='PGRST202')throw v3Error;
+      try{combined=await api.rpc('wm_board_update_inbox_v2',{p_workspace_id:workspaceId});}
+      catch(v2Error){
+        if(v2Error?.code!=='PGRST202'&&v2Error?.status!==404)throw v2Error;
+        try{inbox=await api.rpc('wm_board_update_mentions_inbox_v1',{p_workspace_id:workspaceId});}
+        catch(fallback){if(fallback?.code==='PGRST202'||fallback?.status===404)return null;throw fallback;}
+      }
     }
+    if(combined){inbox=combined.mentions;reminders=combined.reminders;feedBadge=normalizeFeedBadge(combined.feedBadge,workspaceId,userId);}
     current();
     if(inbox?.workspaceId!==workspaceId||inbox.userId!==userId||!Array.isArray(inbox.items)||inbox.items.length>50)throw Error('Board mention inbox scope is invalid.');
     const ids=new Set(),items=inbox.items.map(row=>{

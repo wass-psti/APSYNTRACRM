@@ -1,0 +1,169 @@
+#app .profile-notification-preferences {
+  --pn-ink: #18314c;
+  --pn-muted: #52667a;
+  --pn-bg: #fff;
+  --pn-soft: #f7f8fb;
+  --pn-line: #dce2e9;
+  --pn-accent: #1057d7;
+  color: var(--pn-ink);
+  min-width: 0;
+}
+html[data-aps-monday-theme="dark"] #app .profile-notification-preferences {
+  --pn-ink: #edf4ff;
+  --pn-muted: #b4c4d6;
+  --pn-bg: #172132;
+  --pn-soft: #202c3d;
+  --pn-line: #3b4b60;
+  --pn-accent: #9bc5ff;
+}
+#app .profile-notification-card {
+  background: var(--pn-bg);
+  border: 1px solid var(--pn-line);
+  border-radius: 12px;
+  padding: 20px;
+  display: grid;
+  gap: 16px;
+}
+#app .profile-notification-card header {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+#app .profile-notification-card header svg,
+#app .profile-notification-row svg {
+  color: var(--pn-accent);
+  flex: none;
+}
+#app .profile-notification-card h3 {
+  font-weight: 600;
+  font-size: 17px;
+  color: var(--pn-ink);
+  margin: 0 0 4px;
+}
+#app .profile-notification-card p,
+#app .profile-notification-card small {
+  margin: 0;
+  color: var(--pn-muted);
+  font-size: 13px;
+}
+#app .profile-notification-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 12px;
+  color: var(--pn-muted);
+  background: var(--pn-soft);
+  border-radius: 8px;
+  font-size: 13px;
+}
+#app .profile-notification-note svg {
+  flex: none;
+  color: var(--pn-accent);
+  margin-top: 1px;
+}
+#app .profile-notification-card form {
+  display: grid;
+  gap: 14px;
+}
+#app .profile-notification-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--pn-line);
+  min-width: 0;
+}
+#app .profile-notification-row > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+#app .profile-notification-row > div span {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+#app .profile-notification-row strong {
+  font-weight: 600;
+  font-size: 14px;
+}
+#app .profile-notification-switch {
+  width: 46px;
+  height: 28px;
+  min-width: 46px;
+  border: 0;
+  background: #8495a8;
+  border-radius: 999px;
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+#app .profile-notification-switch[aria-checked="true"] {
+  background: #1057d7;
+  justify-content: flex-end;
+}
+#app .profile-notification-switch span {
+  background: #fff;
+  border-radius: 100%;
+  width: 22px;
+  height: 22px;
+  box-shadow: 0 1px 3px #0003;
+}
+#app .profile-notification-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--pn-line);
+  background: var(--pn-bg);
+  color: var(--pn-ink);
+  font:
+    500 13px system-ui,
+    sans-serif;
+  border-radius: 7px;
+  cursor: pointer;
+  flex: none;
+}
+#app .profile-notification-primary {
+  background: #1057d7;
+  border-color: #1057d7;
+  color: #fff;
+}
+#app .profile-notification-button:not(.profile-notification-primary):hover {
+  background: var(--pn-soft);
+}
+#app .profile-notification-preferences button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+#app .profile-notification-preferences button:focus-visible {
+  outline: 2px solid var(--pn-accent);
+  outline-offset: 2px;
+}
+#app .profile-notification-muted {
+  display: grid;
+  gap: 7px;
+  padding-top: 12px;
+}
+#app .profile-notification-muted > button {
+  justify-self: start;
+}
+#app .profile-notification-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  #app .profile-notification-card {
+    padding: 14px;
+  }
+  #app .profile-notification-row {
+    gap: 8px;
+  }
+}

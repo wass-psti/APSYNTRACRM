@@ -271,7 +271,7 @@ import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} 
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
  normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01';
 import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-cp-crm-perf-02b';
-import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp';
+import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-crm-profile-settings-01d';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10';
@@ -360,7 +360,7 @@ import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTracke
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
 import {projectTimeTrackerNotifications} from './time-tracker-notifications.js?v=cp-crm-notifications-01a6-20261211';
-import {startNotificationHost} from './notification-host.js?v=cp-db-cpu-22-20261226-chatroom-preferences';
+import {startNotificationHost} from './notification-host.js?v=cp-db-cpu-22-20261226-chatroom-preferences-cp-crm-profile-settings-01d';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-form-dismissal-01a';
@@ -4772,6 +4772,20 @@ function profileDetailsApi(actor,workspace,current){
   }
  };
 }
+function profileMentionPreferencesApi(actor,workspace,current){
+ const verifyScope=()=>{if(!current())throw new Error('Profile account or workspace changed.');};
+ const call=async(name,args,read=false)=>{
+  verifyScope();
+  const result=await db.rpc(name,{p_workspace_id:workspace,...args},read?{freshRead:true}:{});
+  verifyScope();return result;
+ };
+ return {
+  actorId:actor,workspaceId:workspace,
+  read:(boardId,after)=>call('apsyntra_own_board_mention_preferences_v1',{p_board_id:boardId,p_after_board_id:after},true),
+  save:(revision,enabled,boardId)=>call('apsyntra_own_board_mention_preferences_set_v1',{p_expected_revision:revision,p_enabled:enabled,p_board_id:boardId}),
+  afterSave:()=>{if(current())void notificationHost.refresh({queueCurrent:true});}
+ };
+}
 let directProfileDetailsSession=null;
 function disposeDirectProfileDetails(){
  const session=directProfileDetailsSession;
@@ -4792,7 +4806,7 @@ function syncDirectProfileDetails(){
  const current=()=>directProfileDetailsSession===session&&node.isConnected&&state.view==='settings'&&
   auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspace&&
   state.context?.profile?.status==='active'&&!state.workspaceTransitionPending&&location.hash===session.hash;
- mountPersonalProfileDetailsHost(node,{api:profileDetailsApi(actor,workspace,current)}).then(host=>{
+ mountPersonalProfileDetailsHost(node,{api:profileDetailsApi(actor,workspace,current),notificationApi:profileMentionPreferencesApi(actor,workspace,current)}).then(host=>{
   if(!current()){host.dispose();return;}
   session.host=host;
  }).catch(()=>{
@@ -4920,10 +4934,15 @@ function wireProfileSettingsAvatar(session){
  });
  void mountAvatarImages(container,profileAvatarClient,state.context?.profile?.avatar_path,session.actor);
 }
-async function openProfileSettings(launcher){
+async function openProfileSettings(launcher,{initialSection="profile",notificationBoard=null}={}){
  if(!auth.isSignedIn||auth.userId!==state.context?.user_id||!state.context?.workspace_id||state.context?.profile?.status!=='active'||state.workspaceTransitionPending||state.avatarMutationBusy)return;
  if(state.view==='settings'){
-  root.querySelector('#account-profile')?.scrollIntoView({block:'start'});return;
+  if(initialSection==='notifications'){
+   const toggle=root.querySelector('[data-profile-notification-toggle]');
+   if(toggle?.getAttribute('aria-expanded')==='false')toggle.click();
+   toggle?.scrollIntoView({block:'start'});toggle?.focus({preventScroll:true});
+  }else root.querySelector('#account-profile')?.scrollIntoView({block:'start'});
+  return;
  }
  if(profileSettingsSession)return;
  const dialog=document.createElement('dialog');
@@ -4932,7 +4951,7 @@ async function openProfileSettings(launcher){
  dialog.setAttribute('aria-labelledby','profile-settings-title');
  const mobileLaunch=launcher?.matches('.apsm-settings,.apsm-profile')===true;
  const session={dialog,actor:auth.userId,workspace:state.context.workspace_id,hash:location.hash,mobileLaunch,
-  trigger:mobileLaunch?launcher:root.querySelector('[data-account-menu-trigger]'),events:new AbortController(),host:null};
+  trigger:mobileLaunch?launcher:notificationBoard?root.querySelector('.mb-title-trigger'):root.querySelector('[data-account-menu-trigger]'),events:new AbortController(),host:null};
  profileSettingsSession=session;
  root.append(dialog);
  dialog.addEventListener('cancel',event=>{if(event.target===dialog){event.preventDefault();closeProfileSettings();}},{signal:session.events.signal});
@@ -4950,7 +4969,8 @@ async function openProfileSettings(launcher){
   const sections=profileSettingsSections();
   session.hasDiagnostics=Boolean(sections.diagnostics);
   const host=await mountProfileSettingsModal(dialog,{
-   ...sections,personalApi:profileDetailsApi(session.actor,session.workspace,()=>profileSettingsCurrent(dialog)),onClose:()=>closeProfileSettings(),
+   ...sections,initialSection,notificationBoard,personalApi:profileDetailsApi(session.actor,session.workspace,()=>profileSettingsCurrent(dialog)),
+   notificationApi:profileMentionPreferencesApi(session.actor,session.workspace,()=>profileSettingsCurrent(dialog)),onClose:()=>closeProfileSettings(),
    onChoose:theme=>{if(profileSettingsCurrent(dialog))dialog.dispatchEvent(new CustomEvent('apsyntra:appearance',{detail:theme,bubbles:true}));}
   });
   if(profileSettingsSession!==session||!profileSettingsCurrent()){host.dispose();return;}
@@ -4959,7 +4979,7 @@ async function openProfileSettings(launcher){
   if(sections.diagnostics&&state.roleVerified!==true)refreshProfileSettingsDiagnostics();
   wireProfileSettingsAvatar(session);
   dialog.showModal();
-  dialog.querySelector('#profile-settings-tab-profile')?.focus({preventScroll:true});
+  dialog.querySelector('#profile-settings-tab-'+initialSection)?.focus({preventScroll:true});
  }catch{
   if(profileSettingsSession!==session)return;
   const fallback=profileSettingsCurrent();
@@ -4967,6 +4987,7 @@ async function openProfileSettings(launcher){
   if(fallback)location.hash='#/settings';
  }
 }
+window.addEventListener("apsyntra:notifications:settings",()=>void openProfileSettings(null,{initialSection:"notifications"}));
 function render(){
  refreshNotificationScope();
  if(profileSettingsSession&&!profileSettingsCurrent())closeProfileSettings({force:true,restoreFocus:false});
@@ -15506,6 +15527,12 @@ async function action(name,button){
  if(name==='pdl-more'){if(state.paseoManagement?.nextCursor&&!state.paseoManagement?.loadingMore)await loadPaseoManagement(state.paseoManagement.nextCursor);return;}
  switch(name){
  case 'profile-settings-open':{await openProfileSettings(button);return;}
+ case 'open-board-mention-settings':{
+  const board=state.board?.board;
+  if(state.view!=='board'||!board||button.dataset.boardId!==board.id||board.workspace_id!==state.context?.workspace_id)return;
+  root.querySelector('#mb-board-info')?.hidePopover();
+  await openProfileSettings(button,{initialSection:'notifications',notificationBoard:{id:board.id,name:board.name}});return;
+ }
  case 'profile-name-edit':{
   if(!settingsActionAllowed(button))return;
   const section=button.closest('.settings-profile-editor');

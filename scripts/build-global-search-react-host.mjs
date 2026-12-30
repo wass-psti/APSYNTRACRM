@@ -73,6 +73,7 @@ assert.doesNotMatch(
 assert.match(stylesheet, /aps-global-search-dialog/);
 assert.match(stylesheet, /aps-profile-settings-dialog/);
 assert.match(stylesheet, /profile-personal-details/);
+assert.match(stylesheet, /profile-notification-preferences/);
 assert.match(stylesheet, /aps-global-search-option/);
 assert.match(stylesheet, /--tw-/);
 assert.match(stylesheet, /prefers-reduced-motion/);

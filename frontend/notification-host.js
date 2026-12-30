@@ -1,4 +1,4 @@
-import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-db-cpu-22-20261226-chatroom-preferences";
+import { createNotificationSources, isTransientNotificationError } from "./notification-sources.js?v=cp-db-cpu-22-20261226-chatroom-preferences-cp-crm-profile-settings-01d";
 import { aggregateNotificationSources } from "./notification-inbox.js?v=cp-notify-02-20261225";
 
 function emit(target, name, detail) {
@@ -149,7 +149,7 @@ export function startNotificationHost({
     if (notify) emit(eventTarget, "apsyntra:notifications:reset");
   }
 
-  async function refresh() {
+  async function refresh({queueCurrent=false}={}) {
     if (disposed) return null;
 
     const scope = currentScope();
@@ -181,7 +181,7 @@ export function startNotificationHost({
     }
 
     if (inFlight) {
-      if (inFlightScopeKey !== nextScopeKey || inFlightGeneration !== generation) {
+      if (queueCurrent || inFlightScopeKey !== nextScopeKey || inFlightGeneration !== generation) {
         refreshQueued = true;
       }
       return inFlight;

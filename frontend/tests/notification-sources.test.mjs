@@ -20,7 +20,7 @@ function fixture({ workspaceId = WORK_MANAGEMENT_WORKSPACE_ID } = {}) {
     async rpc(name, args) {
       calls.push({ name, args });
       if(name==='fueltrans_notification_inbox_v1')return null;
-      if(name==='wm_board_update_mentions_inbox_v1'||name==='wm_board_update_reminders_inbox_v1'||name==='wm_board_update_inbox_v2')throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
+      if(name==='wm_board_update_mentions_inbox_v1'||name==='wm_board_update_reminders_inbox_v1'||name==='wm_board_update_inbox_v2'||name==='wm_board_update_inbox_v3')throw Object.assign(new Error('Not installed'),{code:'PGRST202'});
       if (name === "chatroom_list_conversations_v1") {
         return {
           workspaceId,

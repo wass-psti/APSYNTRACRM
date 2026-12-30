@@ -124,9 +124,10 @@ GRANT EXECUTE ON FUNCTION public.apsyntra_own_board_mention_preferences_set_v1(u
 -- v1/v2 remain untouched. Explicit reminders and Feed badge are reused intact.
 CREATE FUNCTION public.wm_board_update_inbox_v3(p_workspace_id uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE actor uuid:=private.apsyntra_own_profile_details_actor_v1(p_workspace_id);
+DECLARE actor uuid:=auth.uid();
  entries jsonb:='[]'::jsonb; unread bigint:=0; enabled boolean;
 BEGIN
+ IF actor IS NULL OR p_workspace_id IS DISTINCT FROM public.current_workspace_id(actor) THEN RAISE EXCEPTION 'Mention inbox scope denied' USING ERRCODE='42501'; END IF;
  SELECT p.mentions_enabled INTO enabled FROM private.apsyntra_board_mention_preferences p
  WHERE p.workspace_id=p_workspace_id AND p.user_id=actor;
  IF coalesce(enabled,true) THEN

@@ -70,6 +70,7 @@ drawer.innerHTML = '<header class="aps-monday-drawer-head aps-notify-head">' +
   '<button type="button" class="aps-notify-icon" data-notify-refresh aria-label="Refresh notifications" title="Refresh">' + glyph(lucideMarkup('refresh-cw')) + '</button>' +
   '<details class="aps-notify-more"><summary class="aps-notify-icon" aria-label="More notification options" title="More">' + glyph(lucideMarkup('ellipsis')) + '</summary>' +
   '<div class="aps-notify-menu" role="group" aria-label="Notification options">' +
+  '<button type="button" data-notify-settings>' + glyph(lucideMarkup('settings')) + 'Notification settings</button>' +
   '<button type="button" data-notify-mark-all>' + glyph(lucideMarkup('check')) + 'Mark all as read</button>' +
   '<button type="button" data-aps-board-update-feed>' + glyph(lucideMarkup('inbox')) + 'Open Update Feed</button>' +
   '<label class="aps-notify-menu-field"><span>Show from</span><select name="aps-inbox-source" data-aps-select-native data-notify-source-filter aria-label="Filter by application">' +
@@ -117,6 +118,7 @@ function requestRefresh() {
 }
 drawer.addEventListener('click', event => {
   if (event.target.closest('[data-notify-refresh]')) requestRefresh();
+  if (event.target.closest('[data-notify-settings]')) { drawer.querySelector('[data-aps-monday-close]')?.click(); window.dispatchEvent(new CustomEvent('apsyntra:notifications:settings')); }
   const markAll = event.target.closest('[data-notify-mark-all]');
   if (markAll && !markAll.disabled) {
     markAll.disabled = true;

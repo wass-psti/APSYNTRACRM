@@ -24,6 +24,8 @@ import type {
   PersonalSnapshot,
 } from "./personal-profile-contract";
 import "./personal-profile-details.css";
+import { ProfileNotificationPreferences } from "./ProfileNotificationPreferences";
+import type { MentionPreferencesApi } from "./profile-notification-contract";
 
 const months = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(
@@ -456,13 +458,37 @@ export function PersonalProfileDetails({ api }: { api: PersonalDetailsApi }) {
 }
 export function PersonalProfileDetailsHost({
   api,
+  notificationApi,
   onReady,
 }: {
   api: PersonalDetailsApi;
+  notificationApi: MentionPreferencesApi;
   onReady: () => void;
 }) {
+  const [showNotifications, setShowNotifications] = useState(false);
   useLayoutEffect(() => {
     onReady();
   }, [onReady]);
-  return <PersonalProfileDetails api={api} />;
+  return (
+    <>
+      <PersonalProfileDetails api={api} />
+      <section
+        className="profile-notification-preferences"
+        data-aps-dark-skip=""
+      >
+        <button
+          type="button"
+          className="profile-notification-button"
+          data-profile-notification-toggle=""
+          aria-expanded={showNotifications}
+          onClick={() => setShowNotifications((v) => !v)}
+        >
+          Notification preferences
+        </button>
+        {showNotifications && (
+          <ProfileNotificationPreferences api={notificationApi} />
+        )}
+      </section>
+    </>
+  );
 }
