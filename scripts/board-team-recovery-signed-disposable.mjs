@@ -1890,7 +1890,7 @@ try{
   await card.getByRole('group',{name:'Schedule reply'}).getByRole('button',{name:'Schedule reply',exact:true}).click();
   await card.getByText('Reply scheduled.',{exact:true}).waitFor();
   assert.equal(calls.filter(x=>x==='wm_board_update_reply_schedule_v1').length,1);
-  await feed.getByRole('button',{name:'Scheduled & reminders'}).click();
+  await feed.locator('.bu-feed-tabs').getByRole('button',{name:'Scheduled'}).click();
   const row=feed.locator('.bu-schedule-list li').filter({hasText:'M10A Feed scheduled reply'}).first();
   await row.getByRole('button',{name:'Cancel schedule'}).click();
   await feed.getByText('Schedule cancelled.',{exact:true}).waitFor();
@@ -2435,7 +2435,7 @@ try{
   try{
    const {page}=signed;await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    await page.locator(width===1440 ? '.aps-monday-top-tools [data-aps-board-update-feed]' : '.apsm-app-header [data-aps-board-update-feed]').click();
-   const feed=page.locator('.bu-feed-overlay');await feed.getByRole('button',{name:'Scheduled & reminders'}).click();
+   const feed=page.locator('.bu-feed-overlay');await feed.locator('.bu-feed-tabs').getByRole('button',{name:'Scheduled'}).click();
    const row=feed.locator('.bu-schedule-list li').filter({hasText:label}).first();
    const calls=[];page.on('request',req=>{if(req.url().includes('/rest/v1/rpc/wm_board_update_schedule_publish_v1'))calls.push(req.url());});
    await row.getByRole('button',{name:'Post update',exact:true}).click();
