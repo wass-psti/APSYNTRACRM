@@ -12,6 +12,8 @@ on:
       - 'scripts/cp-oi-ui-01b1-disposable.sh'
       - 'scripts/cp-oi-discussion-signed.mjs'
       - 'sql/candidates/cp-oi-discussion-01.sql'
+      - 'supabase/migrations/20261230025640_cp_oi_discussion_01.sql'
+      - 'scripts/order-intake-document-signed.mjs'
       - 'frontend/order-intake-application.css'
       - 'frontend/apsyntra-styles.bundle.css'
       - 'frontend/tests/order-intake-*.test.mjs'

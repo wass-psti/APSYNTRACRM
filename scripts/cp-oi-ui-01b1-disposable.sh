@@ -53,7 +53,8 @@ SQL
 echo 'CP_OI_UI_01B1_DISPOSABLE_PASS: 909 source payloads preserved, currency precision, revision conflict, workspace isolation, audit, native preservation, concurrent edit/status'
 
 if [[ "${OI_VERIFY_OVERVIEW:-0}" == 1 ]]; then
-  run < sql/candidates/cp-oi-discussion-01.sql
+  cmp -s sql/candidates/cp-oi-discussion-01.sql supabase/migrations/20261230025640_cp_oi_discussion_01.sql || { echo "Registered Order Intake discussion migration differs from qualified candidate" >&2; exit 1; }
+  run < supabase/migrations/20261230025640_cp_oi_discussion_01.sql
   run <<'SQL'
 INSERT INTO public.fixture_access VALUES ('10000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001',true);
 INSERT INTO public.workspace_members VALUES ('00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004',true);

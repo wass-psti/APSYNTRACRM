@@ -4333,6 +4333,20 @@
       "file": "20261229210000_cp_tt_shift_cap_keep_clockout_gps.sql",
       "bytes": 3330,
       "sha256": "37234cb9024c33a1f78d59709c62b129ce547fdc7820cb01cc0e72024be17c63"
+    },
+    {
+      "version": "20261230025631",
+      "name": "cp_tl_optional_tin_01",
+      "file": "20261230025631_cp_tl_optional_tin_01.sql",
+      "bytes": 1734,
+      "sha256": "d43c80ed9ada3a0c88c3914fd56d2ac737c9d0e779fd2c460c29c994ff0aa538"
+    },
+    {
+      "version": "20261230025640",
+      "name": "cp_oi_discussion_01",
+      "file": "20261230025640_cp_oi_discussion_01.sql",
+      "bytes": 6010,
+      "sha256": "f1c3418eedbbd7be63da8a864f92398fbd887e975895d7f0ec2b5c9096be9542"
     }
   ],
   "applied_only": [

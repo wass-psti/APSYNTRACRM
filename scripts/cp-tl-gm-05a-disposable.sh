@@ -111,7 +111,8 @@ if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01b.sql" ]]; then
  if [[ -f "$ROOT/sql/candidates/cp-tl-quotation-approval-01e-atomic.sql" ]]; then
   bash "$ROOT/scripts/cp-tl-quotation-release-disposable.sh" "$NAME" compare
   cmp -s "$ROOT/sql/candidates/cp-tl-gm-approval-recovery-01a.sql" "$ROOT/supabase/migrations/20261212045200_cp_tl_gm_approval_recovery_01a.sql" || { echo "Registered TradeLink migration differs from its qualified candidate" >&2; exit 1; }
-  for file in supabase/migrations/20261212045200_cp_tl_gm_approval_recovery_01a.sql sql/tests/cp-tl-gm-approval-recovery-01a-disposable.sql sql/candidates/cp-tl-optional-tin-01.sql sql/tests/cp-tl-optional-tin-01-disposable.sql; do
+  cmp -s "$ROOT/sql/candidates/cp-tl-optional-tin-01.sql" "$ROOT/supabase/migrations/20261230025631_cp_tl_optional_tin_01.sql" || { echo "Registered TradeLink optional TIN migration differs from qualified candidate" >&2; exit 1; }
+  for file in supabase/migrations/20261212045200_cp_tl_gm_approval_recovery_01a.sql sql/tests/cp-tl-gm-approval-recovery-01a-disposable.sql supabase/migrations/20261230025631_cp_tl_optional_tin_01.sql sql/tests/cp-tl-optional-tin-01-disposable.sql; do
    echo "== $file =="
    docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d quotation_release -q -f "/repo/$file"
   done
