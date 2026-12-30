@@ -104,11 +104,11 @@ export async function seed(db, api, adminKey) {
   await db.query("insert into public.profiles values($1,'active','member',$2,'Disposable Finance')",[actor,email]);
   await db.query("insert into public.workspace_members(workspace_id,user_id,active) values($1,$2,true)",[ws,actor]);
   await db.query("insert into public.module_role_assignments values($1,'fund-released-tracker','FINANCE_MANAGER',true)",[actor]);
-  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status) values($1,$2,'FINANCE_MANAGER',true,'active')",[ws,actor]);
+  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status,display_name) values($1,$2,'FINANCE_MANAGER',true,'active','Disposable Finance')",[ws,actor]);
   await db.query("insert into public.profiles values($1,'active','member',$2,'Disposable Requestor')",[peer,peerEmail]);
   await db.query("insert into public.workspace_members(workspace_id,user_id,active) values($1,$2,true)",[ws,peer]);
   await db.query("insert into public.module_role_assignments values($1,'fund-released-tracker','REQUESTOR',true)",[peer]);
-  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status) values($1,$2,'REQUESTOR',true,'active')",[ws,peer]);
+  await db.query("insert into public.frt_memberships(workspace_id,user_id,role,enabled,status,display_name) values($1,$2,'REQUESTOR',true,'active','Disposable Requestor')",[ws,peer]);
 
   const requests={};
   for(const company of companies) {
@@ -123,6 +123,12 @@ export async function seed(db, api, adminKey) {
             ($1,$2,$4,'COMMENT_ADDED','{}','2026-12-30T00:01:00Z')`,[ws,id,peer,actor]);
 
   }
+  // One explicitly disposable, already released low-value Requestor record.
+  // The UI must not grant eligibility; exercise the existing signed backend.
+  await db.query(`update public.frt_requests set status='DONE',finance_approved_at=now()-interval '5 days',
+    finance_approved_by=$2 where id=$1`,[requests.WASS,actor]);
+  await db.query(`insert into public.frt_bank_executions(workspace_id,fund_request_id,executed_at,confirmation_details,recorded_by)
+    values($1,$2,now()-interval '4 days','Disposable recorded transfer',$3)`,[ws,requests.WASS,actor]);
   await db.query("select pg_notify('pgrst','reload schema')");
   return { email,password,actor,peerEmail,peerPassword,peer,requests,companies };
 }

@@ -66,6 +66,9 @@ on:
       - "scripts/pages-smoke.mjs"
       - "scripts/fund-tracker-native-browser-acceptance.mjs"
       - "scripts/frt-liquidation-layout-browser.mjs"
+      - "scripts/frt-inline-liquidation-browser.mjs"
+      - "frontend/frt-inline-liquidation.js"
+      - "frontend/tests/frt-inline-liquidation.test.mjs"
       - "scripts/fund-tracker-native-route-browser.mjs"
       - "scripts/frt-supabase-staging-acceptance.mjs"
       - "scripts/fixtures/frt-supabase-staging-seed.mjs"
@@ -126,6 +129,7 @@ jobs:
         run: |
           node scripts/fund-tracker-native-browser-acceptance.mjs
           node scripts/frt-liquidation-layout-browser.mjs
+          node scripts/frt-inline-liquidation-browser.mjs
           node scripts/fund-tracker-native-route-browser.mjs
       - name: Build GitHub Pages production assets
         run: npm run build

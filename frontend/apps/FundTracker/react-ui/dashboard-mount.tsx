@@ -6,6 +6,7 @@ import { ExecutiveDashboard } from "./ExecutiveDashboard";
 import { FundTrackerReactRegistry } from "./Registry";
 import { RegistryFilters } from "./RegistryFilters";
 import { FundTrackerReactDetail } from "./Detail";
+import { FundTrackerInlineLiquidation } from "./InlineLiquidation";
 import { FundTrackerReactManual } from "./Manual";
 import { FundTrackerReactOpexAnalytics } from "./OpexAnalytics";
 import { FundTrackerReactOverview } from "./Overview";
@@ -59,4 +60,8 @@ export function mountFundTrackerReactOverview(
   props: Parameters<typeof FundTrackerReactOverview>[0],
 ) {
   return mount(container, FundTrackerReactOverview, props);
+}
+
+export function mountFundTrackerReactInlineLiquidation(container: HTMLElement, props: Parameters<typeof FundTrackerInlineLiquidation>[0]) {
+  return mount(container, FundTrackerInlineLiquidation, props);
 }

@@ -155,8 +155,49 @@ try {
   await peerTimeline.getByText('Actor: Disposable Finance',{exact:true}).waitFor();
   await peerTimeline.getByText('Actor: Disposable Requestor',{exact:true}).waitFor();
   assert.ok(!(await peerTimeline.innerText()).includes(fixture.actor.slice(0,8)));
+  let liquidationWrites=0;
+  mobilePage.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/rpc/frt_submit_liquidation_v2'))liquidationWrites++;});
+  const detail=mobilePage.locator('[data-frt-detail-root]');
+  await detail.getByText('Liquidation Overdue',{exact:true}).waitFor();
+  await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).click();
+  const editor=detail.locator('[data-frt-inline-liquidation-form]');
+  await editor.waitFor();
+  assert.equal(await mobilePage.locator('.modal-backdrop').count(),0,'Liquidation opened a second modal');
+  const submit=editor.getByRole('button',{name:'Submit Liquidation',exact:true});
+  assert.equal(await submit.isEnabled(),false,'Blank receipt incorrectly eligible');
+  const fill=async(index,amount)=>{
+    for(const [key,value] of Object.entries({description:'Disposable receipt '+index,receiptDate:'2026-12-30',requestedAmount:'75.00',amount,vendor:'Fixture supplier',orInvoiceNo:'OR-'+index,vendorAddress:'Fixture address',vendorTin:'TIN-'+index}))
+      await editor.locator('[name="receipt_'+index+'_'+key+'"]').fill(value);
+  };
+  await fill(0,'30.25');
+  await editor.getByRole('button',{name:'Add Another Expense'}).click();
+  await fill(1,'19.75');
+  const original=Buffer.from('%PDF-1.4\n% Disposable signed receipt bytes\n%%EOF\n');
+  await editor.locator('[data-frt-liquidation-files]').setInputFiles({name:'inline-receipt.pdf',mimeType:'application/pdf',buffer:original});
+  await editor.locator('[name="frtLiquidationNotes"]').fill('Disposable partial submission');
+  assert.equal(await submit.isEnabled(),true);
+  await submit.click();
+  await editor.waitFor({state:'detached'});
+  await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).waitFor();
+  assert.equal(liquidationWrites,1,'Unexpected signed liquidation write count');
+  const history=await db.query(`select s.total_spent::text,s.cumulative_spent::text,s.remaining_amount::text,s.items,s.notes,s.attachments,
+      (select count(*) from public.frt_audit_logs a where a.fund_request_id=s.fund_request_id and a.action='LIQUIDATION_SUBMITTED')::int audit
+      from public.frt_liquidation_submissions s where s.fund_request_id=$1`,[fixture.requests.WASS]);
+  assert.equal(history.rowCount,1);
+  const receipt=history.rows[0];
+  assert.equal(receipt.total_spent,'50.00');assert.equal(receipt.cumulative_spent,'50.00');assert.equal(receipt.remaining_amount,'100.00');assert.equal(receipt.audit,1);
+  assert.deepEqual(receipt.items.map(item=>item.amount).sort(),['19.75','30.25']);
+  assert.equal(receipt.attachments.length,1);
+  await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).click();
+  await editor.waitFor();
+  const [savedFile]=await Promise.all([mobilePage.waitForEvent('download'),editor.getByRole('button',{name:'Download',exact:true}).click()]);
+  assert.deepEqual(await readFile(await savedFile.path()),original,'Original supporting receipt bytes changed');
+  await editor.getByRole('button',{name:'Cancel',exact:true}).click();
+  await editor.waitFor({state:'detached'});
+  assert.equal(liquidationWrites,1);
   await mobileContext.close();
-  console.log('STAGING PASS: genuine Finance desktop and ordinary Requestor mobile resolved signed peer display names.');
+  console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
+
   assert.deepEqual(legacy,[],'Board calls occurred during Fund Tracker entry');
   assert.ok(nativeResponses.length>=9 && nativeResponses.every(s=>s===200),'Native resolver failed staging readback');
   assert.ok(downloads.length>=6 && downloads.every(s=>s===200),'Signed Storage readback failed');

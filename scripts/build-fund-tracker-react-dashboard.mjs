@@ -48,6 +48,8 @@ for (const marker of [
   "data-frt-react-registry",
   "data-frt-react-filters",
   "mountFundTrackerReactDetail",
+  "mountFundTrackerReactInlineLiquidation",
+  "data-frt-inline-liquidation-form",
   "data-frt-detail-root",
   "Activity Timeline",
   "mountFundTrackerReactManual",

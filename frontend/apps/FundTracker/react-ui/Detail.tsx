@@ -28,6 +28,7 @@ import { projectFRTApprovalStage } from "../approval-stage.js";
 import { projectFRTWorkflowProgress } from "../../../frt-workflow-progress.js";
 import { frtActionSpec } from "../../../frt-board-domain-actions.js";
 import { describeFRTBankExecution } from "../../../frt-bank-execution.js";
+import { frtLiquidationPanel } from "../../../frt-inline-liquidation.js";
 import {
   frtActorLabel,
   frtEventLabel,
@@ -512,11 +513,7 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
     ? collaboration.comments
     : [];
   const canAttach = Number.isSafeInteger(result.attachmentCounts?.[requestId]);
-  const canShowLiquidation =
-    detail.financeApproved &&
-    !detail.closed &&
-    detail.liquidationSettled === false &&
-    detail.status !== "REJECTED";
+  const liquidationPanel = frtLiquidationPanel(detail, bank);
   const footerHasAudit = auditEvents.length > 0;
   const body = useRef<HTMLDivElement>(null);
 
@@ -729,6 +726,20 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
                 )}
               </div>
             </section>
+            {liquidationPanel && (
+              <section className={"frt-reference-card frt-inline-liquidation-card"+(liquidationPanel.overdue?" is-overdue":"")}>
+                <div className="frt-inline-liquidation-notice">
+                  <Receipt size={22} aria-hidden="true"/>
+                  <div><h3>{liquidationPanel.title}</h3><p>{liquidationPanel.message}</p>
+                  {liquidationPanel.days!==null&&<small>Days since transfer: {liquidationPanel.days} / 3</small>}</div>
+                </div>
+                <div className="frt-inline-liquidation-entry">
+                  <div><h4>Complete Liquidation</h4><p>Record expenses and supporting receipts for Finance review.</p></div>
+                  <DetailButton label="Submit Liquidation" action="frt-liquidation-open" requestId={requestId} icon="receipt" primary/>
+                </div>
+                <div data-frt-inline-liquidation-host data-request-id={requestId} hidden/>
+              </section>
+            )}
           </div>
 
           <div data-frt-detail-section="transfer">
@@ -813,14 +824,7 @@ function DetailContent({ result, detailResult, selectedRequestId }: Props) {
                 requestId={requestId}
                 icon="file-text"
               />
-              {canShowLiquidation && (
-                <DetailButton
-                  label="Liquidation"
-                  action="frt-liquidation-open"
-                  requestId={requestId}
-                  icon="receipt"
-                />
-              )}
+
             </div>
           </div>
         </div>
