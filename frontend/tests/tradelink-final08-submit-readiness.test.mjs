@@ -30,7 +30,7 @@ test('six module signed-source readiness reports expected Submit/Completed desti
 test('missing source-specific fields are advisory, precise, and do not reveal values',()=>{
  for(const type of Object.keys(fixtures)){
   const row=make(type);
-  const key=Object.keys(fixtures[type])[0];delete row.content[key];
+  const key=type==='esi'?'verifiedBy':Object.keys(fixtures[type])[0];delete row.content[key];
   if(type==='quotation')delete row.content.customerPhone;
   if(type==='payment')row.content.cashAmount=0;
   const result=inspectTradeLinkSubmitReadiness(row);
@@ -100,4 +100,15 @@ test('persisted executive PO exemption makes intermediate reviewer optional only
  assert.equal(inspectTradeLinkSubmitReadiness({...row,approval_policy:'gm-sales-supervisor-exempt-v1'}).ready,true);
  const esi=make('esi');delete esi.content.verifiedBy;
  assert.equal(inspectTradeLinkSubmitReadiness({...esi,approval_policy:'gm-sales-supervisor-exempt-v1'}).ready,false);
+});
+
+test('Electronic SI accepts an absent, blank or nonblank TIN without relaxing reviewer requirements',()=>{
+ for(const customerTin of [undefined,'','   ','TIN-001']){
+  const row=make('esi');
+  if(customerTin===undefined)delete row.content.customerTin;
+  else row.content.customerTin=customerTin;
+  assert.deepEqual(inspectTradeLinkSubmitReadiness(row),{ready:true,destination:'submitted',missing:[]});
+  delete row.content.approvedBy;
+  assert.equal(inspectTradeLinkSubmitReadiness(row).ready,false);
+ }
 });
