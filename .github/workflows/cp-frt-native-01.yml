@@ -52,6 +52,9 @@ on:
       - "frontend/tests/frt-requestor-edit.test.mjs"
       - "frontend/frt-finance-readonly.js"
       - "frontend/frt-collaboration.js"
+      - "frontend/frt-collaboration-ui.js"
+      - "supabase/migration-candidates/cp-frt-activity-actor-names-01.sql"
+      - "sql/tests/cp-frt-activity-actor-names-01-*.sql"
       - "frontend/frt-attachment-metadata.js"
       - "frontend/data.js"
       - "frontend/tests/frt-vis-02-pagination.test.mjs"
@@ -63,6 +66,9 @@ on:
       - "scripts/pages-smoke.mjs"
       - "scripts/fund-tracker-native-browser-acceptance.mjs"
       - "scripts/frt-liquidation-layout-browser.mjs"
+      - "scripts/frt-inline-liquidation-browser.mjs"
+      - "frontend/frt-inline-liquidation.js"
+      - "frontend/tests/frt-inline-liquidation.test.mjs"
       - "scripts/fund-tracker-native-route-browser.mjs"
       - "scripts/frt-supabase-staging-acceptance.mjs"
       - "scripts/fixtures/frt-supabase-staging-seed.mjs"
@@ -123,6 +129,7 @@ jobs:
         run: |
           node scripts/fund-tracker-native-browser-acceptance.mjs
           node scripts/frt-liquidation-layout-browser.mjs
+          node scripts/frt-inline-liquidation-browser.mjs
           node scripts/fund-tracker-native-route-browser.mjs
       - name: Build GitHub Pages production assets
         run: npm run build
