@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validWeek,weekCapacity,validPtoRange,validAvailability,statuses,tones,detailChange,activeStatusOf,crmRoleLabel,verifiedCreatorPresence} from '../board/presentation/board-personal-profile.js';
+import {validWeek,weekCapacity,validPtoRange,validAvailability,statuses,tones,detailChange,activeStatusOf,crmRoleLabel,verifiedCreatorPresence,statusRangeValid,orderedRange,effectiveStatus,statusScheduleSupported} from '../board/presentation/board-personal-profile.js';
 import {lucideNodes} from '../lucide-icons.js';
 const week=[{start:'08:00',end:'17:30'},null,{start:'09:00',end:'12:00'},null,null,null,null];
 test('working hours use explicit configured days, without inferred company hours',()=>{
@@ -74,4 +74,22 @@ test('optional signed display headline is validated independently of CRM role',(
  assert.ok(lucideNodes('smartphone').length);assert.ok(lucideNodes('gift').length);
  assert.equal(detailChange({},'mobile','x'.repeat(41)),null);
  assert.equal(detailChange({},'location','x'.repeat(121)),null);
+});
+
+test('status schedules validate dates and use inclusive ranges without changing the configured status',()=>{
+ assert.deepEqual(orderedRange('2027-01-16','2027-01-01'),['2027-01-01','2027-01-16']);
+ assert.equal(statusRangeValid(null,null),true);assert.equal(statusRangeValid('2027-01-01',null),false);
+ assert.equal(statusRangeValid('2027-01-02','2027-01-01'),false);
+ assert.equal(statusRangeValid('2027-01-01','2027-01-16'),true);
+ assert.equal(statusRangeValid('2027-02-29','2027-03-01'),false);
+ for(const [date,status] of [['2026-12-31','in_office'],['2027-01-01','out_of_office'],['2027-01-16','out_of_office'],['2027-01-17','in_office']])assert.equal(effectiveStatus('out_of_office','2027-01-01','2027-01-16',date),status);
+ const r={contract:'apsyntra-profile-availability-v1',actorId:'a',workspaceId:'w',year:2027,revision:1,status:'out_of_office',theme:'forest',week,pto:[],statusStart:'2027-01-01',statusEnd:'2027-01-16',hideOnline:false};
+ assert.equal(statusScheduleSupported(r),true);assert.equal(validAvailability(r,'a','w',2027),true);
+ for(const change of [{status:'in_office'},{statusEnd:null},{hideOnline:'false'},{statusStart:'bad'}])assert.equal(validAvailability({...r,...change},'a','w',2027),false);
+});
+test('online activity exposes only a verified boolean, never a timestamp or hidden signal',()=>{
+ const data={subjectId:'a',workspaceId:'w',status:'family_time',theme:'forest',crmRole:'employee'};
+ assert.equal(verifiedCreatorPresence({...data,online:true},'a','w').online,true);
+ assert.equal(verifiedCreatorPresence({...data,online:null},'a','w').online,undefined);
+ assert.equal(verifiedCreatorPresence({...data,online:'true',lastSeen:'secret'},'a','w').online,undefined);
 });

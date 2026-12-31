@@ -285,6 +285,8 @@ const BOARD_MUTATION_RPC=new Set([
 const DOMAIN_MUTATION_RPC=new Set([
  'apsyntra_own_profile_details_set_v1',
  'apsyntra_own_board_profile_preferences_set_v1',
+ 'apsyntra_own_board_profile_status_set_v1',
+ 'apsyntra_board_activity_touch_v1',
  'apsyntra_own_board_profile_pto_add_v1',
  'apsyntra_own_board_profile_pto_remove_v1',
  'apsyntra_own_board_mention_preferences_set_v1',
