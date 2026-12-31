@@ -21,7 +21,15 @@ const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 export const weekCapacity=w=>validWeek(w)?w.reduce((total,d)=>total+(d?mins(d.end)-mins(d.start):0),0):null;
 const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>='1900-01-01'&&d<='9999-12-31'&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
 export const validPtoRange=(start,end)=>validDate(start)&&validDate(end)&&end>=start&&(Date.parse(end)-Date.parse(start))/86400000<=365;
-export const validAvailability=(r,actor,workspace,year)=>r?.contract==='apsyntra-profile-availability-v1'&&r.actorId===actor&&r.workspaceId===workspace&&r.year===year&&Number.isSafeInteger(r.revision)&&r.revision>=0&&statuses.some(s=>s[0]===r.status)&&Object.hasOwn(tones,r.theme)&&validWeek(r.week)&&Array.isArray(r.pto)&&r.pto.every(p=>typeof p.id==='string'&&/^[0-9a-f-]{36}$/i.test(p.id)&&typeof p.name==='string'&&validPtoRange(p.start,p.end)&&p.days===(Date.parse(p.end)-Date.parse(p.start))/86400000+1&&p.type==='personal'&&p.start<=year+'-12-31'&&p.end>=year+'-01-01');
+export const statusRangeValid=(start,end)=>(start===null&&end===null)||validPtoRange(start,end);
+export const orderedRange=(a,b)=>a<=b?[a,b]:[b,a];
+export const manilaToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+export function effectiveStatus(status,start,end,today=manilaToday()){
+ return start&&end&&(today<start||today>end)?'in_office':status;
+}
+export const statusScheduleSupported=r=>!!r&&Object.hasOwn(r,'statusStart')&&Object.hasOwn(r,'statusEnd')&&typeof r.hideOnline==='boolean';
+const validStatusSchedule=r=>!Object.hasOwn(r,'statusStart')&&!Object.hasOwn(r,'statusEnd')&&!Object.hasOwn(r,'hideOnline')||statusScheduleSupported(r)&&statusRangeValid(r.statusStart,r.statusEnd)&&(r.status!=='in_office'||r.statusStart===null);
+export const validAvailability=(r,actor,workspace,year)=>r?.contract==='apsyntra-profile-availability-v1'&&r.actorId===actor&&r.workspaceId===workspace&&r.year===year&&Number.isSafeInteger(r.revision)&&r.revision>=0&&statuses.some(s=>s[0]===r.status)&&validStatusSchedule(r)&&Object.hasOwn(tones,r.theme)&&validWeek(r.week)&&Array.isArray(r.pto)&&r.pto.every(p=>typeof p.id==='string'&&/^[0-9a-f-]{36}$/i.test(p.id)&&typeof p.name==='string'&&validPtoRange(p.start,p.end)&&p.days===(Date.parse(p.end)-Date.parse(p.start))/86400000+1&&p.type==='personal'&&p.start<=year+'-12-31'&&p.end>=year+'-01-01');
 const validDetails=(r,actor,workspace)=>r?.contract==='apsyntra-own-profile-details-v1'&&r.actorId===actor&&r.workspaceId===workspace&&Number.isSafeInteger(r.revision)&&Array.isArray(r.teams)&&r.teams.every(t=>typeof t==='string');
 // Editing one field must preserve the other signed personal details.
 export function detailChange(details,key,value){
@@ -44,6 +52,7 @@ export function verifiedCreatorPresence(raw,subject,workspace){
  if(Object.hasOwn(raw,'headline')&&(raw.headline===null||typeof raw.headline==='string'&&raw.headline.length<=80&&!/[\u0000-\u001f\u007f<>]/u.test(raw.headline))&&Number.isSafeInteger(raw.headlineRevision)&&raw.headlineRevision>=0){
   result.headline=raw.headline;result.headlineRevision=raw.headlineRevision;
  }
+ if(raw.online===true||raw.online===false)result.online=raw.online;
  return result;
 }
 const displayDate=d=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
@@ -58,7 +67,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=15',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=16',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -75,7 +84,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  const own=profile.self===true&&profile.id===actor;
  let details=null,availability=null,presence=null,year=new Date().getFullYear(),tab='personal',busy=false,disposed=false,menu='',nested='',requestId=null;
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
- let displayName=profile.name,loaded=false,pointerOutside=false;
+ let displayName=profile.name,loaded=false,pointerOutside=false,calendar=null;
  const initial=()=>displayName.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
  const current=()=>!disposed&&host.isConnected&&authorized();
  const shell=document.createElement('section');shell.className='bp-dialog';shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-labelledby','bp-title');
@@ -94,7 +103,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   return statuses.slice(1).map(statusButton).join('')+(activeStatusOf(availability?.status)?'<div class="bp-menu-divider" role="separator"></div>'+clearStatusButton():'');
  }
  function statusBadge(){
-  const s=activeStatusOf(own?availability?.status:presence?.status);
+  const s=activeStatusOf(own?effectiveStatus(availability?.status,availability?.statusStart,availability?.statusEnd):presence?.status);
   if(!s)return '';
   const glyph=icon(s[2],20);
   return own?button(glyph,'status-badge',`class="bp-status-badge" data-status="${s[0]}" aria-label="Working status: ${esc(s[1])}. Change status" aria-expanded="${menu==='status'}" aria-haspopup="true"`):
@@ -150,7 +159,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  function personal(){
   const contact=own?(details?`<div class="bp-contacts"><div class="bp-detail-field"><strong>${icon('mail')} Email</strong><div class="bp-email">${esc(profile.email||'Not available')}</div></div>${['phone','mobile','location'].map(detailField).join('')}</div>`:`<div><p>${esc(detailError||'Loading personal information…')}</p>${detailError?button('Retry','retry'):''}</div>`):'';
   return `<div class="bp-grid bp-personal ${own&&details?'':'bp-grid-loading'}"><div class="bp-identity"><div class="bp-person"><div class="bp-avatar-wrap"><div class="bp-avatar-anchor">${own?button(avatarMarkup()+'<span class="bp-avatar-hover">'+icon('user-plus',32)+'<span>Change profile picture</span></span>','avatar','class="bp-avatar-button" aria-expanded="'+(menu==='avatar')+'" aria-label="Profile picture options"'):avatarMarkup()}${statusBadge()}</div>${menus()}</div>
-    <div class="bp-identity-copy"><div class="bp-name" role="heading" aria-level="3">${inlineField('name')}</div><div class="bp-headline">${inlineField('headline')}</div>${displayRole()}</div></div>${contact}</div>
+    <div class="bp-identity-copy"><div class="bp-name" role="heading" aria-level="3">${inlineField('name')}</div><div class="bp-headline">${inlineField('headline')}</div>${displayRole()}${!own&&presence?.online===true?'<span class="bp-online" aria-label="Recently active in Boards"><span></span> Recently active in Boards</span>':''}</div></div>${contact}</div>
     ${own?(details?`<section class="bp-card bp-dates">${['birthday','anniversary'].map(detailField).join('')}</section>
     <section class="bp-card bp-teams"><h4>My teams</h4>${details.teams.length?`<ul>${details.teams.map(t=>`<li><span class="bp-team-icon" aria-hidden="true">${esc(t.slice(0,1).toUpperCase())}</span>${esc(t)}</li>`).join('')}</ul>`:'<p>No teams assigned.</p>'}${button('Explore teams','teams','class="bp-secondary"')}</section>`:''):'<p class="bp-muted">Only board-visible profile information is shown. Personal contact details and time off are private.</p>'}</div>`;
  }
@@ -163,8 +172,38 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   <div class="bp-section-head bp-year"><h4>${icon('calendar',18)} Time off · ${year}</h4><div>${button(icon('chevron-left'),'year','data-value="-1" aria-label="Previous year" data-bp-tip="Previous year" '+(year===1900?'disabled':''))}${button(icon('chevron-right'),'year','data-value="1" aria-label="Next year" data-bp-tip="Next year" '+(year===9999?'disabled':''))}</div></div>
   <div class="bp-table-scroll"><table><thead><tr><th>Name</th><th>Dates</th><th>Days</th><th>Type</th><th><span class="bp-sr">Actions</span></th></tr></thead><tbody>${availability.pto.length?availability.pto.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(displayDate(p.start))} – ${esc(displayDate(p.end))}</td><td>${p.days}</td><td>Personal time off</td><td>${button('Remove','remove-pto',`data-id="${esc(p.id)}" class="bp-secondary" aria-label="Remove ${esc(p.name)}"`)}</td></tr>`).join(''):'<tr><td colspan="5">There is no time off for this year.</td></tr>'}</tbody></table></div><small>Days are inclusive calendar days.</small>`;
  }
+ const months=Array.from({length:12},(_,i)=>new Intl.DateTimeFormat(undefined,{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2027,i,1))));
+ function calendarMarkup(){
+  if(!calendar)return '';
+  const {y,m,anchor,hover}=calendar,first=new Date(Date.UTC(y,m,1)),offset=first.getUTCDay();
+  const [lo,hi]=anchor?orderedRange(anchor,hover||anchor):[availability.statusStart,availability.statusEnd];
+  const dates=Array.from({length:42},(_,i)=>new Date(Date.UTC(y,m,1-offset+i)));
+  return `<section class="bp-range-calendar" aria-label="Choose status date range"><div class="bp-calendar-head"><label class="bp-sr" for="bp-range-month">Month</label><select id="bp-range-month" data-bp-calendar="month">${months.map((name,i)=>`<option value="${i}" ${i===m?'selected':''}>${esc(name)}</option>`).join('')}</select><label class="bp-sr" for="bp-range-year">Year</label><input id="bp-range-year" data-bp-calendar="year" type="number" min="1900" max="9999" value="${y}" aria-label="Year">${button(icon('chevron-left'),'range-month','data-value="-1" aria-label="Previous month" '+(y===1900&&m===0?'disabled':''))}${button(icon('chevron-right'),'range-month','data-value="1" aria-label="Next month" '+(y===9999&&m===11?'disabled':''))}</div>
+  <div class="bp-calendar-days">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<span class="bp-calendar-weekday">${d}</span>`).join('')}${dates.map(d=>{
+   const iso=d.toISOString().slice(0,10),valid=validDate(iso),inRange=lo&&hi&&iso>=lo&&iso<=hi,edge=iso===lo||iso===hi;
+   return button(String(d.getUTCDate()),'range-day',`data-value="${iso}" class="bp-day ${d.getUTCMonth()!==m?'bp-other-month':''} ${inRange?'bp-in-range':''} ${edge?'bp-range-edge':''}" aria-label="${valid?esc(displayDate(iso)):'Unavailable'}" aria-pressed="${Boolean(inRange)}" ${iso===manilaToday()?'aria-current="date"':''} ${valid?'':'disabled'}`);
+  }).join('')}</div><div class="bp-calendar-footer"><span aria-live="polite">${anchor?'Choose an end date':'Choose a start date'}</span>${button('Cancel','range-cancel')}${availability.statusStart?button('Clear dates','range-clear'):''}</div></section>`;
+ }
+ function paintRange(hover){
+  if(!calendar?.anchor||!validDate(hover))return;
+  calendar.hover=hover;
+  const [lo,hi]=orderedRange(calendar.anchor,hover);
+  shell.querySelectorAll('.bp-day').forEach(el=>{
+   const d=el.dataset.value,selected=d>=lo&&d<=hi;
+   el.classList.toggle('bp-in-range',selected);el.classList.toggle('bp-range-edge',d===calendar.anchor);
+   el.setAttribute('aria-pressed',String(selected));
+  });
+ }
  function working(){
-  return `<h3>Working status</h3><p class="bp-muted">Your status appears to authorized people who open your board creator profile.</p>${availability?`<div class="bp-working">${statuses.slice(1).map(statusButton).join('')}${activeStatusOf(availability.status)?clearStatusButton():''}</div>`:`<p>${esc(availabilityError||'Loading working status…')}</p>${availabilityError?button('Retry','retry'):''}`}`;
+  if(!availability)return `<h3>Working status</h3><p>${esc(availabilityError||'Loading working status…')}</p>${availabilityError?button('Retry','retry'):''}`;
+  const supported=statusScheduleSupported(availability)&&typeof api.status==='function',away=availability.status!=='in_office';
+  const range=availability.statusStart?displayDate(availability.statusStart)+' – '+displayDate(availability.statusEnd):'Choose dates (optional)';
+  return `<section class="bp-work-status"><h3>Working status</h3><p class="bp-muted">Let teammates know your availability in Boards.</p>
+   <div class="bp-working" role="radiogroup" aria-label="Working status">${statuses.map(s=>button(`<span class="bp-radio" aria-hidden="true"></span><span>${s[0]==='in_office'?'In the office':esc(s[1])}</span>${s[0]==='in_office'?'':'<span class="bp-symbol">'+icon(s[2],12)+'</span>'}`,'status',`role="radio" aria-checked="${availability.status===s[0]}" tabindex="${availability.status===s[0]?0:-1}" data-value="${s[0]}" data-bp-tip="${esc(s[3])}" aria-description="${esc(s[3])}"`)).join('')}</div>
+   <div class="bp-status-settings"><div class="bp-date-range">${button(esc(range)+icon('calendar',16),'range-toggle',`class="bp-range-trigger" aria-label="Status date range: ${esc(range)}" aria-expanded="${!!calendar}" ${supported&&away?'':'disabled'}`)}${calendarMarkup()}</div>
+   ${supported?'':'<small>Scheduled status requires the updated signed profile service.</small>'}
+   <label class="bp-status-checkbox bp-unavailable"><input type="checkbox" disabled> Disable email and mobile notifications while not in the office</label><small class="bp-status-help">Boards does not currently provide an email or mobile notification delivery service. In-app notifications are unchanged.</small>
+   <div class="bp-activity-settings"><h4>User activity indication</h4><label class="bp-status-checkbox"><input type="checkbox" data-bp-hide-online ${availability.hideOnline?'checked':''} ${supported?'':'disabled'}> Hide my Boards activity (also hides other users’ activity from me)</label><small class="bp-status-help">Applies to recent Boards activity, not working status or attendance.</small></div></div></section>`;
  }
  function popup(){
   if(menu==='photo')return `<div class="bp-popup"><section class="bp-photo-popup" role="dialog" aria-modal="true" aria-labelledby="bp-photo-title">${button(icon('x',18),'cancel-popup','class="bp-photo-close" aria-label="Close" data-bp-tip="Close"')}<div class="bp-photo-content"><header><h3 id="bp-photo-title">Change profile picture</h3></header><p>Help your team members identify you easily.</p><div class="bp-photo-preview">${avatarMarkup()}</div><input class="bp-photo-file" hidden name="image" type="file" accept="image/jpeg,image/png,image/webp">${button(icon('upload')+' Upload image','choose-photo','class="bp-primary"')}</div></section></div>`;
@@ -185,7 +224,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  async function act(task,success,focus){
   if(!current()||busy)return false;
   busy=true;shell.setAttribute('aria-busy','true');note('');
-  const controls=[...shell.querySelectorAll('button,input')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);
+  const controls=[...shell.querySelectorAll('button,input,select')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);
   try{await task();if(current()){menu='';nested='';note(success);render(focus);return true;}return false;}
   catch(e){if(current())note(e?.message||'Could not complete the request.',true);return false;}
   finally{busy=false;shell.removeAttribute('aria-busy');controls.forEach(x=>{if(x.isConnected)x.disabled=false;});}
@@ -205,6 +244,14 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    Object.hasOwn(values,'status')&&activeStatusOf(values.status)?'[data-bp-action="status-badge"]':'[data-bp-action="avatar"]';
   void act(async()=>{availability=verify(await api.preferences(availability.revision,{status:availability.status,theme:availability.theme,week:availability.week,...values},year));},'Preferences saved.',focus);
  }
+ function saveStatus(values,focus){
+  if(!availability)return;
+  if(!statusScheduleSupported(availability)||typeof api.status!=='function'){if(Object.hasOwn(values,'status'))savePrefs({status:values.status});return;}
+  const next={status:availability.status,statusStart:availability.statusStart,statusEnd:availability.statusEnd,hideOnline:availability.hideOnline,...values};
+  if(next.status==='in_office'){next.statusStart=null;next.statusEnd=null;}
+  const destination=focus||(tab==='working'?`[data-bp-action="status"][data-value="${next.status}"]`:effectiveStatus(next.status,next.statusStart,next.statusEnd)!=='in_office'?'[data-bp-action="status-badge"]':'[data-bp-action="avatar"]');
+  void act(async()=>{availability=verify(await api.status(availability.revision,next,year));calendar=null;},'Preferences saved.',destination);
+ }
  function redrawMenu(focus=true,trigger='avatar'){
   const wrap=shell.querySelector('.bp-avatar-wrap');if(!wrap)return;
   let root=wrap.querySelector('.bp-menu');
@@ -223,7 +270,9 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   if(focus)wrap.querySelector(`[data-bp-action="${trigger}"]`)?.focus({preventScroll:true});
  }
  on('pointerover',e=>{
-  if(!own||!current()||busy||menu!=='avatar'||!availability)return;
+  if(!own||!current()||busy)return;
+  if(calendar&&e.target.closest('.bp-day'))paintRange(e.target.closest('.bp-day').dataset.value);
+  if(menu!=='avatar'||!availability)return;
   const action=e.target.closest('[data-bp-action]')?.dataset.bpAction;
   const next=action==='theme-menu'?'themes':action==='status-menu'?'statuses':null;
   if(next&&nested!==next){nested=next;redrawMenu(false);}
@@ -273,6 +322,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    return;
   }
   if(e.target===host){close();return;}
+  if(calendar&&!e.target.closest('.bp-date-range')){calendar=null;shell.querySelector('.bp-range-calendar')?.remove();shell.querySelector('.bp-range-trigger')?.setAttribute('aria-expanded','false');}
   const b=e.target.closest('[data-bp-action]');if(!b||!host.contains(b)){if((menu==='avatar'||menu==='status')&&!e.target.closest('.bp-menu')){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}return;}
   const a=b.dataset.bpAction,v=b.dataset.value;if(a==='close'){close();return;}
   if(!own)return;
@@ -289,7 +339,18 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   }
   else if(a==='theme-menu'||a==='status-menu'){if(!availability){note('Availability is not loaded.',true);return;}nested=a==='theme-menu'?'themes':'statuses';redrawMenu(false);shell.querySelector('.bp-submenu button')?.focus();}
   else if(a==='theme'&&Object.hasOwn(tones,v))savePrefs({theme:v});
-  else if(a==='status'&&statuses.some(s=>s[0]===v))savePrefs({status:v});
+  else if(a==='status'&&statuses.some(s=>s[0]===v)){calendar=null;saveStatus(v===availability.status?{status:v}:{status:v,statusStart:null,statusEnd:null});}
+  else if(a==='range-toggle'&&availability&&statusScheduleSupported(availability)&&availability.status!=='in_office'){
+   if(calendar)calendar=null;else{const date=availability.statusStart||manilaToday();calendar={y:Number(date.slice(0,4)),m:Number(date.slice(5,7))-1,anchor:null,hover:null};}
+   render(calendar?'.bp-day[aria-current="date"],.bp-range-calendar select':'[data-bp-action="range-toggle"]');
+  }
+  else if(a==='range-cancel'){calendar=null;render('[data-bp-action="range-toggle"]');}
+  else if(a==='range-clear'){saveStatus({statusStart:null,statusEnd:null},'[data-bp-action="range-toggle"]');}
+  else if(a==='range-month'&&calendar){const d=new Date(Date.UTC(calendar.y,calendar.m+Number(v),1));calendar.y=d.getUTCFullYear();calendar.m=d.getUTCMonth();render(`[data-bp-action="range-month"][data-value="${v}"]`);}
+  else if(a==='range-day'&&calendar&&validDate(v)){
+   if(!calendar.anchor){calendar.anchor=v;calendar.hover=v;render(`.bp-day[data-value="${v}"]`);}
+   else{const [start,end]=orderedRange(calendar.anchor,v);if(!statusRangeValid(start,end)){note('Choose a date range of up to 366 days.',true);return;}saveStatus({statusStart:start,statusEnd:end},'[data-bp-action="range-toggle"]');}
+  }
   else if(a==='photo'){menu='photo';nested='';render('[data-bp-action="choose-photo"]');}
   else if(a==='choose-photo')shell.querySelector('.bp-photo-file')?.click();
   else if(a==='remove-photo'&&photo&&confirm('Remove your profile picture?'))void act(async()=>{avatarBusy(true);try{const r=await avatarClient.remove(actor,photo);if(current()){photo=r.path;avatarSaved(r);}}finally{avatarBusy(false);}},'Profile picture removed.','[data-bp-action="avatar"]');
@@ -305,6 +366,12 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  });
  on('change',e=>{
   if(!own||!current()||busy)return;const el=e.target;
+  if(el.matches('[data-bp-hide-online]')){const checked=el.checked;el.checked=availability.hideOnline;saveStatus({hideOnline:checked},'[data-bp-hide-online]');return;}
+  if(calendar&&el.matches('[data-bp-calendar]')){
+   const value=Number(el.value);if(el.dataset.bpCalendar==='month'&&Number.isInteger(value)&&value>=0&&value<12)calendar.m=value;
+   else if(el.dataset.bpCalendar==='year'&&Number.isInteger(value)&&value>=1900&&value<=9999)calendar.y=value;
+   render('#'+el.id);return;
+  }
   if(el.matches('.bp-photo-file')&&el.files?.length){
    const file=el.files[0];el.value='';
    void act(async()=>{const blob=await prepareAvatarImage(file);if(!current())throw Error('Profile account changed.');avatarBusy(true);try{const r=await avatarClient.save(blob,actor,photo);if(current()){photo=r.path;avatarSaved(r);}}finally{avatarBusy(false);}},'Profile picture saved.','[data-bp-action="avatar"]');return;
@@ -320,10 +387,12 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   else if(f.dataset.bpForm==='pto'&&availability){const start=form.get('start'),end=form.get('end'),name=String(form.get('name')||'').trim();if(!validPtoRange(start,end)||!name||name.length>80){note('Enter a name (up to 80 characters) and valid start/end dates, up to 366 days.',true);return;}const selectedYear=Number(start.slice(0,4));void act(async()=>{const r=verify(await api.add(requestId,start,end,name,selectedYear),selectedYear);availability=r;year=selectedYear;},'Personal time off saved.','[data-bp-action="pto"]');}
 
  });
+ on('focusin',e=>{if(calendar&&e.target.matches('.bp-day'))paintRange(e.target.dataset.value);});
  on('keydown',e=>{
+  if(!busy&&e.target.matches('.bp-working [role=radio]')&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();const i=statuses.findIndex(s=>s[0]===e.target.dataset.value);const v=statuses[(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:7))%8][0];saveStatus({status:v,statusStart:null,statusEnd:null});return;}
   if(e.key==='Enter'&&editing&&e.target.closest('[data-bp-form="detail"]')&&e.target.type!=='date'){e.preventDefault();void commitEdit(null,'#bp-edit-'+editing);return;}
-  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
-  if(e.key==='Tab'){const scope=shell.querySelector('.bp-popup')||shell;const controls=[...scope.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest('[inert]'));if(controls.length&&e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}else if(controls.length&&!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}}
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(calendar){calendar=null;render('[data-bp-action="range-toggle"]');}else if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
+  if(e.key==='Tab'){const scope=shell.querySelector('.bp-popup')||shell;const controls=[...scope.querySelectorAll('button:not(:disabled):not([tabindex="-1"]),input:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest('[inert]'));if(controls.length&&e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}else if(controls.length&&!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}}
  });
  // Do not expose an unstyled dialog, run layout-dependent code, or start a
  // signed profile read until the scoped CSS has actually loaded.
