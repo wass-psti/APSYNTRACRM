@@ -208,7 +208,7 @@ try{
  await page.locator('[data-bp-region=dateOrder][value=dmy]').check();await page.locator('[data-bp-region=firstDay][value=sunday]').check();
  await page.waitForFunction(()=>document.querySelector('[data-bp-region=firstDay][value=sunday]').checked&&!document.querySelector('[data-bp-region=firstDay][value=sunday]').disabled);
  await page.evaluate(()=>window.failRegion=true);
- await page.locator('[data-bp-region=firstDay][value=monday]').check();await page.getByText('Test region failure').waitFor();assert.equal(await page.locator('[data-bp-region=firstDay][value=sunday]').isChecked(),true);
+ await page.locator('[data-bp-region=firstDay][value=monday]').click();await page.getByText('Test region failure').waitFor();assert.equal(await page.locator('[data-bp-region=firstDay][value=sunday]').isChecked(),true);
  await action('close').click();await page.evaluate(()=>window.openProfile());await tab('region').click();await visible(language);assert.equal(await language.inputValue(),'Español');assert.match(await zone.inputValue(),/Tokyo/);assert.equal(await page.locator('[data-bp-region=hourCycle][value="24"]').isChecked(),true);
  await tab('working').click();await action('range-toggle').click();assert.match(await page.locator('.bp-calendar-weekday').first().innerText(),/^dom/i);await action('range-cancel').click();
  await tab('password').click();const savePassword=page.getByRole('button',{name:'Save password'});assert.equal(await savePassword.isDisabled(),true);
