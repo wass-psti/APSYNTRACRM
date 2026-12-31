@@ -136,7 +136,7 @@ jobs:
 
   signed-total-browser:
     name: Real GoTrue and PostgREST totals, desktop and mobile browser
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       STACK_DIR: /tmp/tl-total-supabase

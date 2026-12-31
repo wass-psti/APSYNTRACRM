@@ -2,12 +2,12 @@
 -- and adversarial malformed-input tests. Disposable PostgreSQL only.
 \set ON_ERROR_STOP on
 BEGIN;
-CREATE FUNCTION pg_temp.without_commercial_total(p jsonb) RETURNS jsonb
+CREATE FUNCTION private.tl03_total_qa_without_commercial_total(p jsonb) RETURNS jsonb
 LANGUAGE sql IMMUTABLE AS $$
  SELECT p||pg_catalog.jsonb_build_object('rows',
   coalesce((SELECT pg_catalog.jsonb_agg(value-'commercialTotal' ORDER BY ord) FROM pg_catalog.jsonb_array_elements(p->'rows') WITH ORDINALITY AS a(value,ord)),'[]'::jsonb))
 $$;
-GRANT EXECUTE ON FUNCTION pg_temp.without_commercial_total(jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.tl03_total_qa_without_commercial_total(jsonb) TO authenticated;
 
 DO $unchanged$
 BEGIN
@@ -30,8 +30,8 @@ DECLARE
 BEGIN
  first_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',NULL,50);
  second_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',first_page->'nextCursor',50);
- IF pg_temp.without_commercial_total(first_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='manager_page1')
-  OR pg_temp.without_commercial_total(second_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='manager_page2')
+ IF private.tl03_total_qa_without_commercial_total(first_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='manager_page1')
+  OR private.tl03_total_qa_without_commercial_total(second_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='manager_page2')
  THEN RAISE EXCEPTION 'Manager page changed except new commercialTotal'; END IF;
  rows:=(first_page->'rows')||(second_page->'rows');
  IF pg_catalog.jsonb_array_length(rows)<>60 OR (SELECT count(DISTINCT value->>'documentId') FROM pg_catalog.jsonb_array_elements(rows))<>60 THEN
@@ -74,8 +74,8 @@ BEGIN
  PERFORM set_config('request.jwt.claim.session_id','66666666-6666-4666-8666-666666666666',true);
  first_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',NULL,50);
  second_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',first_page->'nextCursor',50);
- IF pg_temp.without_commercial_total(first_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='viewer_page1')
-  OR pg_temp.without_commercial_total(second_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='viewer_page2')
+ IF private.tl03_total_qa_without_commercial_total(first_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='viewer_page1')
+  OR private.tl03_total_qa_without_commercial_total(second_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='viewer_page2')
   OR first_page->>'totalCount'<>'59'
   OR EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements((first_page->'rows')||(second_page->'rows')) r WHERE r->>'documentNumber'='TOTAL-QA-060')
  THEN RAISE EXCEPTION 'Signed ordinary viewer access changed'; END IF;
@@ -83,8 +83,8 @@ BEGIN
  PERFORM set_config('request.jwt.claim.session_id','22222222-2222-4222-8222-222222222222',true);
  first_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',NULL,50);
  second_page:=public.tl03_documents_query(board,'TOTAL-QA-','all','all','all','all',NULL,NULL,'updatedAt','desc',first_page->'nextCursor',50);
- IF pg_temp.without_commercial_total(first_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='reviewer_page1')
-  OR pg_temp.without_commercial_total(second_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='reviewer_page2')
+ IF private.tl03_total_qa_without_commercial_total(first_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='reviewer_page1')
+  OR private.tl03_total_qa_without_commercial_total(second_page) IS DISTINCT FROM (SELECT payload FROM tl_total_before WHERE label='reviewer_page2')
   OR NOT EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements(first_page->'rows') r WHERE r->>'assignedStage'='primary')
  THEN RAISE EXCEPTION 'Assigned reviewer projection changed'; END IF;
  -- Foreign workspace and revoked session must stay denied.
@@ -147,7 +147,7 @@ BEGIN
     old_ms:=extract(epoch from clock_timestamp()-started)*1000;
    END IF;
    INSERT INTO tl_total_timings VALUES(role_name||'-capacity-baseline',old_ms),(role_name||'-capacity-candidate',new_ms);
-   IF pg_temp.without_commercial_total(new_result) IS DISTINCT FROM old_result
+   IF private.tl03_total_qa_without_commercial_total(new_result) IS DISTINCT FROM old_result
      OR new_result->>'totalCount'<>'50' OR pg_catalog.jsonb_array_length(new_result->'rows')<>50
      OR EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements(new_result->'rows') r WHERE r->'commercialTotal' IS DISTINCT FROM '{"currency":"USD","amount":"700.00"}'::jsonb)
     THEN RAISE EXCEPTION 'Full 50x250 capacity results not exact for %',role_name; END IF;
@@ -156,12 +156,12 @@ BEGIN
 END $capacity$;
 RESET ROLE;
 DO $timing$
-DECLARE b double precision;c double precision;bp double precision;cp double precision;role_name text;
+DECLARE b double precision;c double precision;bp double precision;cp double precision;role_name text;gate_failed boolean:=false;
 BEGIN
  SELECT percentile_cont(.5) within group(order by elapsed_ms) INTO b FROM tl_total_timings WHERE label='baseline';
  SELECT percentile_cont(.5) within group(order by elapsed_ms) INTO c FROM tl_total_timings WHERE label='candidate';
- IF b IS NULL OR c IS NULL OR c>greatest(b*1.15,b+5) THEN RAISE EXCEPTION 'Repository total projection median regression: baseline % ms candidate % ms',b,c; END IF;
- RAISE NOTICE 'CP-TL-LIST-TOTAL-01 performance PASS: baseline median % ms; candidate median % ms; six reads, unchanged bounds',b,c;
+ IF b IS NULL OR c IS NULL OR c>greatest(b*1.15,b+5) THEN gate_failed:=true; END IF;
+ RAISE NOTICE 'CP-TL-LIST-TOTAL-01 normal page: baseline median % ms; candidate median % ms; six reads, unchanged bounds',b,c;
  FOREACH role_name IN ARRAY ARRAY['manager','viewer'] LOOP
   SELECT percentile_cont(.5) within group(order by elapsed_ms),percentile_disc(.95) within group(order by elapsed_ms)
    INTO b,bp FROM tl_total_timings WHERE label=role_name||'-capacity-baseline';
@@ -169,8 +169,10 @@ BEGIN
    INTO c,cp FROM tl_total_timings WHERE label=role_name||'-capacity-candidate';
   RAISE NOTICE 'CP-TL-LIST-TOTAL-01 50x250 %: median % -> % ms; nearest-rank p95 % -> % ms',role_name,b,c,bp,cp;
   IF b IS NULL OR c IS NULL OR bp IS NULL OR cp IS NULL OR c>greatest(b*1.15,b+5) OR cp>greatest(bp*1.25,bp+10)
-   THEN RAISE EXCEPTION 'Full capacity repository performance gate failed for %',role_name; END IF;
+   THEN gate_failed:=true; END IF;
  END LOOP;
+ IF gate_failed THEN RAISE EXCEPTION 'Repository median or capacity p95 performance gate failed'; END IF;
+ RAISE NOTICE 'CP-TL-LIST-TOTAL-01 performance PASS: normal and full 50x250 page median/p95 gates';
  IF pg_catalog.has_function_privilege('anon','public.tl03_documents_query(uuid,text,text,text,text,text,date,date,text,text,jsonb,integer)','EXECUTE')
   OR pg_catalog.has_function_privilege('anon','private.tl03_repository_commercial_total(text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Anonymous total projection grant'; END IF;
 END $timing$;

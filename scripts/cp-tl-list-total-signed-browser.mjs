@@ -128,8 +128,8 @@ try{
   const fixture=fixtures[(i-1)%fixtures.length],id=randomUUID();
   const number='TOTAL-SIGNED-'+String(i).padStart(3,'0');
   const content={documentType:fixture.type,documentNumber:number,customerName:'Disposable QA',
-   date:'2026-12-31',verifiedBy:'Disposable Reviewer',verifiedByEmail:reviewer.email,
-   approvedBy:'QA Reviewer Two',approvedByEmail:'qa-reviewer-two@example.test',...fixture.content};
+   date:'2026-12-31',verifiedBy:reviewer.email,verifiedByEmail:reviewer.email,
+   approvedBy:'qa-reviewer-two@example.test',approvedByEmail:'qa-reviewer-two@example.test',...fixture.content};
   const receipt=await rpc(manager.token,'tl03_document_save',saved(id,content,0));
   assert.equal(receipt.documentId,id);assert.equal(receipt.revision,1);
   docs.set(id,{content,expected:fixture.expected});

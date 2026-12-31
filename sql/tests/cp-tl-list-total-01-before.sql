@@ -35,8 +35,8 @@ BEGIN
    ELSE '{"currency":"PHP","vatType":"zero","items":[{"id":"a","kind":"note","description":"No priced line"}]}'::jsonb END;
   payload:=pg_catalog.jsonb_build_object('documentType',kind,'documentNumber','TOTAL-QA-'||pg_catalog.lpad(i::text,3,'0'),
    'customerName','Disposable total fixture','date','2026-12-31',
-   'verifiedBy','QA Reviewer One','verifiedByEmail','qa-reviewer-one@example.test',
-   'approvedBy','QA Reviewer Two','approvedByEmail','qa-reviewer-two@example.test')||extra;
+   'verifiedBy','qa-reviewer-one@example.test','verifiedByEmail','qa-reviewer-one@example.test',
+   'approvedBy','qa-reviewer-two@example.test','approvedByEmail','qa-reviewer-two@example.test')||extra;
   receipt:=public.tl03_document_save(board,doc,0,'create',payload,'draft');
   IF receipt->>'documentId'<>doc::text OR receipt->>'revision'<>'1' THEN RAISE EXCEPTION 'Signed total fixture save failed'; END IF;
  END LOOP;
@@ -49,8 +49,8 @@ BEGIN
   payload:=pg_catalog.jsonb_build_object('documentType',kind,'documentNumber','TOTAL-CAP-'||pg_catalog.lpad(i::text,3,'0'),
     'customerName','Disposable capacity fixture','currency','USD','vatType','12','discountType','fixed','discountValue',0,
     'items','[{"id":"a","kind":"item","quantity":1,"unitPrice":1}]'::jsonb,
-    'verifiedBy','QA Reviewer One','verifiedByEmail','qa-reviewer-one@example.test',
-    'approvedBy','QA Reviewer Two','approvedByEmail','qa-reviewer-two@example.test');
+    'verifiedBy','qa-reviewer-one@example.test','verifiedByEmail','qa-reviewer-one@example.test',
+    'approvedBy','qa-reviewer-two@example.test','approvedByEmail','qa-reviewer-two@example.test');
   receipt:=public.tl03_document_save(board,doc,0,'create',payload,'draft');
   IF receipt->>'documentId'<>doc::text THEN RAISE EXCEPTION 'Capacity seed save failed'; END IF;
  END LOOP;
