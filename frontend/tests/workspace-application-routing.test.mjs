@@ -244,7 +244,11 @@ test("workspace switch reconciles the new signed workspace in place without a pa
   const end = app.indexOf("}});", start);
   const handler = app.slice(start, end);
   assert.ok(start > 0 && end > start);
-  assert.match(handler, /receipt\.previousWorkspaceId!==previousWorkspaceId/);
+  assert.match(handler, /const previousWorkspaceId=receipt\?\.previousWorkspaceId/);
+  assert.match(handler, /if\(currentWorkspaceId!==previousWorkspaceId\)\{[\s\S]*?state\.context!==null&&currentWorkspaceId!==receipt\.workspaceId[\s\S]*?throw new ApiError/);
+  assert.match(handler, /await workspaceLifecycleClient\.reconfirmAlreadySelected\(receipt,state\.context\)/);
+  assert.match(handler, /auth\.accessToken!==selectionToken[\s\S]*?state\.context\?\.workspace_id!==receipt\.workspaceId/);
+  assert.ok(handler.indexOf("await workspaceLifecycleClient.reconfirmAlreadySelected")<handler.indexOf("writeWorkspacePreference"),"verified same-target receipt must precede preference writes");
   assert.match(handler, /state\.workspaceTransitionPending=true/);
   assert.match(
     handler,
