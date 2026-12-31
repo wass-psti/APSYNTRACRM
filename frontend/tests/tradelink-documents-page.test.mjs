@@ -320,7 +320,7 @@ test('repository shows Total Amount immediately after Last updated, and no infer
   {...row,documentId:'ffffffff-ffff-4fff-8fff-ffffffffffff',documentNumber:'Q-MISSING'}
  ];
  const html=renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view:{...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',rows:entries},canManage:true});
- assert.match(html,/<th class="tl-ref-updated-at" scope="col">Last updated<\/th><th class="tl-ref-total-amount" scope="col">Total Amount<\/th>/);
+ assert.match(html,/<th class="tl-ref-updated-at" scope="col">Last updated<\/th><th class="tl-ref-total-amount" scope="col" width="248">Total Amount<\/th>/);
  assert.match(html,/<td class="tl-ref-total-amount">1,200\.50\sEUR<\/td>/);
  assert.match(html,/<td class="tl-ref-total-amount">0\.00\sPHP<\/td>/);
  assert.equal((html.match(/<td class="tl-ref-total-amount">—<\/td>/g)||[]).length,2);
