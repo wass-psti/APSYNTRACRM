@@ -2187,7 +2187,7 @@ try{
    const editor=modal.getByRole('textbox',{name:'Write a formatted update'});await editor.waitFor();const title='M10C2 browser '+width+' '+theme;await editor.pressSequentially(title);await editor.press('Control+a');await modal.getByRole('button',{name:'Bold',exact:true}).click();
    const filename='m10c2-'+width+'-'+theme+'.txt',bytes=Buffer.from('M10C2 signed browser '+width+' '+theme);
    await modal.getByLabel('Choose file comment attachments',{exact:true}).setInputFiles({name:filename,mimeType:'text/plain',buffer:bytes});
-   await modal.getByRole('button',{name:'Mention',exact:true}).click();await modal.getByRole('button',{name:'@Fixture Viewer',exact:true}).click();
+   await modal.getByRole('button',{name:'Mention',exact:true}).click();await modal.locator('.bu-mention-picker').getByRole('button',{name:'@Fixture Viewer',exact:true}).click();
    const response=page.waitForResponse(res=>res.url().includes('/rest/v1/rpc/wm_board_file_comment_mutate_v2')&&res.request().method()==='POST');
    await modal.getByRole('button',{name:'Update',exact:true}).click();assert.ok((await response).ok());
    const card=modal.locator('.bu-file-thread').filter({has:page.locator('.bu-rich-content strong').filter({hasText:title})});
