@@ -22,10 +22,11 @@ export function columnWidth(width){
  const n=Number(width);
  return Number.isFinite(n)?Math.min(BOARD_COLUMN_MAX,Math.max(BOARD_COLUMN_MIN,Math.round(n))):BOARD_DEFAULT_WIDTH;
 }
-export function reorderVisible(keys,source,target){
+/** Puts source before target, or after it. */
+export function reorderVisible(keys,source,target,after=false){
  if(source===target||!keys.includes(source)||!keys.includes(target))return [...keys];
  const next=keys.filter(k=>k!==source);
- next.splice(next.indexOf(target),0,source);
+ next.splice(next.indexOf(target)+(after?1:0),0,source);
  return next;
 }
 export function normalizeLayout(raw,tabs,columns){

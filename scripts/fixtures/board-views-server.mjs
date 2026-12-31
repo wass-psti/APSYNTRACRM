@@ -22,6 +22,10 @@ export function boardViewsServer({editable=true,contract=true}={}){
    if(args.p_action==='delete')s.views.splice(s.views.indexOf(source),1);else Object.assign(source,p,{updated_at:app.stamp()});
    return views({view_id:source.id});
   }
+  if(['wm_board_group_cas','wm_r142_group_appearance_v1'].includes(rpc)){const group=app.groups.find(g=>g.id===args.p_group_id),color=args.p_accent_color;
+   await new Promise(done=>setTimeout(done,120));if(group.updated_at!==args.p_expected_updated_at)return stale;
+   Object.assign(group,{title:args.p_title,updated_at:app.stamp()},color?{accent_color:color}:{});
+   return {body:{boardId:app.boardId,groupId:group.id,action:args.p_action,title:group.title,accentColor:group.accent_color,updatedAt:group.updated_at}};}
   if(rpc==='wm_board_subitem_counts_v1')return {body:{board_id:app.boardId,counts:s.subs.reduce((all,x)=>({...all,[x.parent_id]:(all[x.parent_id]||0)+1}),{})}};
   if(rpc==='wm_board_subitem_columns_mutate_v1'){let key=args.p_key;const at=s.columns.findIndex(c=>c.key===key);
    if(args.p_action==='add')s.columns.push({key:key=app.id(700+app.calls.length),name:args.p_patch.name,data_type:args.p_patch.data_type});if(args.p_action==='rename')s.columns[at].name=args.p_patch.name;
