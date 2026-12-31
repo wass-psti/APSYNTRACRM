@@ -1,20 +1,21 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {AtSign,Bell,BellOff,Bookmark,Check,ChevronDown,ChevronRight,Ellipsis,EyeOff,Link2,MessageSquareText,Search,Settings,Timer,Users,X} from "lucide-react";
 import {BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
-import {BoardUpdateAttachmentList,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
+import type {SignedUpdateAttachment} from "./BoardUpdateAttachments";
+import {BoardAttachmentPreviews} from "./BoardAttachmentPreview";
 import {resolveSignedImage} from "./BoardInlineImageDisplay";
 import {BoardUpdateSocial,type SocialCallbacks,type SocialSummary} from "./BoardUpdateSocial";
 import {MentionLabels,type MentionPerson} from "./BoardUpdateMentions";
 import {AvatarContext,BoardAvatar,type AvatarLoader} from "./BoardAvatar";
-import {BoardDialog,BoardReminderMenu,UpdateTime,useDismiss} from "./BoardUpdateChrome";
-import {mentionTargets} from "./board-update-document";
+import {BoardDialog,BoardReminderMenu,Foldable,UpdateTime,useDismiss} from "./BoardUpdateChrome";
+import {inlineImageKeys,mentionTargets} from "./board-update-document";
 import type {BoardUpdatesProps,UpdateEntry} from "./BoardUpdatesDrawer";
 export type FeedFilter="all"|"subscribed"|"unread"|"mentioned"|"bookmarked";
 export type FeedEntry={id:string;boardId:string;itemId:string;boardName:string;itemTitle:string;body:string;authorId:string;authorName:string;authorNames?:Record<string,string>;createdAt:string;read:boolean;mentioned:boolean;bookmarked:boolean;canPost?:boolean;itemSubscription?:boolean;richContent?:UpdateEntry["richContent"];attachments?:SignedUpdateAttachment[];social?:SocialSummary;mentions?:MentionPerson[]};
 type BoardPreference={id:string;name:string;subscribed:boolean;unreadCount:string};
 type FeedPage={items:FeedEntry[];hasMore:boolean;interactive?:boolean;boards?:BoardPreference[];unreadCount?:string;filterUnreadCount?:string;cutoffAt?:string;cutoffId?:string};
-type CardActions={social:SocialCallbacks;download:(file:SignedUpdateAttachment)=>Promise<void>;preview:(file:SignedUpdateAttachment)=>Promise<Blob>};
+type CardActions={social:SocialCallbacks;download:(file:SignedUpdateAttachment)=>Promise<void>;preview:(file:SignedUpdateAttachment)=>Promise<Blob>;pdfAssetBase?:string};
 export type FeedProps={
  /** Opens the board itself, from the board name on a card. */
  openBoard?:(board:string)=>void;copyLink?:(board:string,item:string,id:string)=>Promise<void>;
@@ -52,20 +53,6 @@ function serverFilter(tab:FeedTab,show:Show):FeedFilter{
 }
 const total=(boards:BoardPreference[])=>boards.reduce((sum,board)=>sum+BigInt(board.unreadCount),0n).toString();
 
-/** Long updates fold after a few lines, with "See more". */
-function Foldable({children}:{children:ReactNode}){
- const box=useRef<HTMLDivElement>(null),[tall,setTall]=useState(false),[open,setOpen]=useState(false);
- useLayoutEffect(()=>{
-  const node=box.current;if(!node)return;
-  const measure=()=>setTall(node.scrollHeight>250);measure();
-  if(typeof ResizeObserver==="undefined")return;
-  const observer=new ResizeObserver(measure);for(const child of node.children)observer.observe(child);
-  return()=>observer.disconnect();
- },[]);
- return <><div ref={box} className={"bu-feed-body"+(tall&&!open?" is-folded":"")}>{children}</div>
-  {tall&&<button type="button" className="bu-feed-more" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"See less":"… See more"}</button>}</>;
-}
-
 function FeedCard({row,props,busy,mark,summarize,follow,say}:{row:FeedEntry;props:FeedProps;busy:boolean;mark:(row:FeedEntry,read:boolean)=>void;follow:(row:FeedEntry,desired:boolean)=>void;summarize:(id:string,summary:SocialSummary,fields:"reaction"|"reply")=>void;say:(message:string)=>void}){
  // Stable callbacks preserve the rich reply editor when another card changes.
  const actions=useMemo(()=>props.actions?.(row),[props.actions,row.id,row.boardId,row.itemId,row.canPost]);
@@ -87,7 +74,7 @@ function FeedCard({row,props,busy,mark,summarize,follow,say}:{row:FeedEntry;prop
    <button type="button" className="bu-feed-location" title={row.itemTitle} onClick={open}><MessageSquareText size={14} aria-hidden="true"/><span>{row.itemTitle}</span></button></nav>
   <Foldable>{row.richContent?<BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,actions?.preview)}/>:<p className="bu-body">{row.body}</p>}
    {!mentionTargets(row.richContent?.document).length&&<MentionLabels people={row.mentions}/>}
-   {!!row.attachments?.length&&actions&&<BoardUpdateAttachmentList files={row.attachments} onDownload={actions.download}/>}</Foldable>
+   {!!row.attachments?.length&&actions&&<BoardAttachmentPreviews files={row.attachments} inlineKeys={inlineImageKeys(row.richContent?.document)} source={{load:actions.preview,download:actions.download,pdfAssetBase:actions.pdfAssetBase}}/>}</Foldable>
   {row.social&&actions&&props.actorId&&props.loadRichEditor&&<BoardUpdateSocial id={row.id} summary={row.social} callbacks={actions.social} scheduling={props.schedules} boardId={row.boardId} itemId={row.itemId} canPost={row.canPost===true} authorNames={{...row.authorNames,[row.authorId]:row.authorName}} actorId={props.actorId} current={props.current} onSummary={(summary,fields)=>summarize(row.id,summary,fields)} loadRichEditor={props.loadRichEditor} downloadAttachment={actions.download}/>}
  </li>;
 }

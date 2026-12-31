@@ -1,4 +1,4 @@
-import {isColumnAccessTarget,readColumnAccessIndicators,readColumnAccessPolicy,saveColumnAccessPolicy,duplicateColumn} from './board/columns/column-access.js';
+import {isColumnAccessTarget,EDIT_ONLY_ACCESS_TYPES,readColumnAccessIndicators,readColumnAccessPolicy,saveColumnAccessPolicy,duplicateColumn} from './board/columns/column-access.js?v=cp-board-sharing-13';
 import {readStatusViewPolicy,saveStatusViewPolicy} from './board/columns/status-view-settings.js';
 import {usesStatusViewProjection,sameBoardColumnProjection} from './board/status-view-projection.js';
 import {statusHeaderIndicators,statusEditorChoices,editorPickerMarkup,STATUS_PROVIDERS,providerSetupMarkup} from './board/columns/status-settings-ui.js';
@@ -27,6 +27,8 @@ import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeli
 import {openStatusSummaryPopup} from './board/presentation/column-summary.js';
 import {openColumnCenter} from './board/presentation/column-center.js';
 import {savedHeaderSort,saveHeaderSort} from './board/presentation/column-sort.js';
+import {recallUpdateCounts,keepUpdateCounts} from './board/presentation/update-count-cache.js?v=cp-board-sharing-13';
+import {SharedBoardWidths,changedWidths} from './board/presentation/shared-widths.js?v=cp-board-sharing-13';
 import {MAIN_VIEW,MAIN_VIEW_NAME,readViews,viewTabs,moveViewTab,renderViewTabs,normalizeViewState,sameViewState,viewPatch,openAddViewMenu,openViewMenu,openRowMenu,closeViewMenu} from './board/presentation/board-views.js?v=cp-board-views-12';
 import {createNewRows} from './board/presentation/new-rows.js?v=cp-board-views-12';
 import {installGridKeys,pastedValue} from './board/presentation/grid-keys.js?v=cp-board-views-12';
@@ -131,7 +133,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mo
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12-cp-board-sharing-13';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -275,9 +277,9 @@ import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
 import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01-cp-board-views-12';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12';
-import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01-cp-crm-profile-settings-01d';
+ normalizeLayout,preferenceKey,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01-cp-board-views-12-cp-board-sharing-13';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12-cp-board-sharing-13';
+import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01-cp-crm-profile-settings-01d-cp-board-sharing-13';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
 import {teamBoardToolbarLabel,teamBoardNewItemControl,teamBoardRowDetailIcon,rowUpdatesTip,teamBoardChecklistRing,teamBoardIcon} from './board/presentation/team-board-controls.js?v=team-boards-r143e5-r143e10-cp-board-updates-11';
@@ -3098,12 +3100,15 @@ function boardUpdatesIdentity(detail){
     !usesTeamBoardDesign(detail.board,state.tab))return '';
  return [auth.userId,state.context.workspace_id,state.boardId,routeSerial].join('|');
 }
+const boardUpdateScope=detail=>({userId:auth.userId,workspaceId:detail?.board?.workspace_id,boardId:detail?.board?.id});
 function boardUpdateCountRecord(detail){
  const identity=boardUpdatesIdentity(detail);
  if(!identity)return null;
  let record=boardUpdateCounts.get(detail);
  if(record?.identity!==identity){
-  record={identity,known:new Map(),latestCreatedAt:new Map(),checklists:new Map(),requested:new Set(),versions:new Map()};
+  // Start from the counts confirmed last, so a reload never blanks the chat icons.
+  const kept=recallUpdateCounts(boardUpdateScope(detail));
+  record={identity,kept,known:new Map(),latestCreatedAt:new Map(kept?.latest),checklists:new Map(kept?.checklists),requested:new Set(),versions:new Map()};
   boardUpdateCounts.set(detail,record);
  }
  return record;
@@ -3112,7 +3117,8 @@ function boardUpdateBadgeLabel(count){
  return /^\d{4,}$/.test(count)?'999+':count==='0'?'':count;
 }
 function boardUpdateCount(detail,itemId){
- return boardUpdateCountRecord(detail)?.known.get(itemId)??'';
+ const record=boardUpdateCountRecord(detail);
+ return record?.known.get(itemId)??(record?.kept?record.kept.counts.get(itemId)||'0':'');
 }
 function boardUpdateIsRecent(latest,now=Date.now()){
  const age=now-Date.parse(latest);
@@ -3125,7 +3131,10 @@ function rememberBoardUpdateCount(detail,itemId,count,latest,visibleBadges=null)
  const record=boardUpdateCountRecord(detail);
  if(!record||typeof count!=='string'||!/^(?:[0-9]{1,19}\+?|)$/.test(count))return;
  record.versions.set(itemId,(record.versions.get(itemId)||0)+1);
- if(count)record.known.set(itemId,count);else record.known.delete(itemId);
+ // An unknown total never blanks a confirmed one; the next read corrects it.
+ if(!count)return;
+ record.known.set(itemId,count);
+ keepUpdateCounts(boardUpdateScope(detail),{counts:new Map([[itemId,count]]),latest:latest===undefined?undefined:new Map([[itemId,latest]])});
  if(latest!==undefined)record.latestCreatedAt.set(itemId,latest);
  if(count==='0')record.latestCreatedAt.delete(itemId);
  if(state.board!==detail)return;
@@ -3135,17 +3144,11 @@ function rememberBoardUpdateCount(detail,itemId,count,latest,visibleBadges=null)
   if(badge.textContent!==label)badge.textContent=label;
   if(badge.hidden!==hidden)badge.hidden=hidden;
   const open=badge.closest('button');
-  open?.classList.toggle('has-updates',!hidden);
+  open?.classList.toggle('has-updates',!hidden);open?.classList.remove('is-unknown');
   if(open)open.dataset.apsBoardTip=rowUpdatesTip(count);
-  if(count){
-   badge.setAttribute('aria-label',count+' updates');
-   badge.title=count+' updates';
-   badge.closest('button')?.setAttribute('aria-description',count+' updates');
-  }else{
-   badge.removeAttribute('aria-label');
-   badge.removeAttribute('title');
-   badge.closest('button')?.removeAttribute('aria-description');
-  }
+  badge.setAttribute('aria-label',count+' updates');
+  badge.title=count+' updates';
+  badge.closest('button')?.setAttribute('aria-description',count+' updates');
  }
 }
 function rememberBoardChecklist(detail,itemId,progress){
@@ -3194,6 +3197,7 @@ function mountBoardUpdateCounts(){
    .then(({counts,latestCreatedAt,checklists})=>{
     if(state.board!==detail||boardUpdatesIdentity(detail)!==record.identity)return;
     for(const [id,progress] of checklists)record.checklists.set(id,progress);
+    keepUpdateCounts(boardUpdateScope(detail),{counts,latest:latestCreatedAt,checklists});
     for(const ring of root.querySelectorAll('[data-board-checklist]')){
      const progress=record.checklists.get(ring.dataset.boardChecklist);
      if(progress)paintBoardChecklist(ring,progress);
@@ -3208,7 +3212,12 @@ function mountBoardUpdateCounts(){
      // A newer signed drawer result must not be overwritten by a late batch.
      if((record.versions.get(id)||0)===versions[index])rememberBoardUpdateCount(detail,id,counts.get(id),latestCreatedAt.get(id),visibleBadges);
     });
-   }).catch(()=>{/* Unknown is not zero. Next signed Board snapshot retries. */});
+   }).catch(()=>{
+    // Unknown is not zero, but the button stays usable. The next render asks again.
+    if(state.board!==detail)return;
+    batch.forEach(id=>record.requested.delete(id));
+    for(const button of root.querySelectorAll('.board-item-open.is-unknown'))button.classList.remove('is-unknown');
+   });
  }
 }
 /** An item's name and, on ordinary boards, the number of subitems inside it. */
@@ -3242,7 +3251,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
   };
   const hasUpdates=!!updateCount&&updateCount!=='0';
   const nameText=boardNameMarkup(item.title,item.id,teamDesign);
-  cell.record='<button class="board-item-open'+(teamDesign&&hasUpdates?' has-updates':'')+'" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+(teamDesign?' updates':' details')+'"'+(teamDesign?' data-aps-board-tip="'+e(rowUpdatesTip(updateCount))+'" data-aps-board-tip-side="top"':'')+(teamDesign&&updateCount?' aria-description="'+e(updateCount)+' updates"':'')+'>'+(teamDesign?teamBoardRowDetailIcon()+'<span class="bu-row-count" data-board-update-count="'+e(item.id)+'" '+(!hasUpdates?'hidden':'')+' title="'+e(updateCount||'')+' updates" aria-label="'+e(updateCount||'')+' updates">'+e(boardUpdateBadgeLabel(updateCount))+'</span>':'▥')+'</button> '+
+  cell.record='<button class="board-item-open'+(teamDesign&&hasUpdates?' has-updates':teamDesign&&!updateCount?' is-unknown':'')+'" type="button" data-action="board-item-detail" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+(teamDesign?' updates':' details')+'"'+(teamDesign?' data-aps-board-tip="'+e(rowUpdatesTip(updateCount))+'" data-aps-board-tip-side="top"':'')+(teamDesign&&updateCount?' aria-description="'+e(updateCount)+' updates"':'')+'>'+(teamDesign?teamBoardRowDetailIcon()+'<span class="bu-row-count" data-board-update-count="'+e(item.id)+'" '+(!hasUpdates?'hidden':'')+' title="'+e(updateCount||'')+' updates" aria-label="'+e(updateCount||'')+' updates">'+e(boardUpdateBadgeLabel(updateCount))+'</span>':'▥')+'</button> '+
    (teamDesign&&!editable&&!item.archived_at?'<button type="button" class="board-inline-cell-trigger board-full-cell-trigger" data-action="board-item-detail" data-column-key="record" data-id="'+e(item.id)+'" aria-label="Open '+e(item.title||'Untitled')+' updates">'+nameText+'</button>':display('record',nameText));
   if(teamDesign&&!item.archived_at){
    const progress=boardUpdateCountRecord(detail)?.checklists.get(item.id),ring=teamBoardChecklistRing(progress);
@@ -3281,7 +3290,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
    // visual summary (text, date, people...) leave their footer cell blank.
    teamDesign?Object.fromEntries(columns.map(c=>[c.key,''])):groupColumnSummaries({items,columns,detail}),
   summaryMarkup:teamDesign&&detail?.pagination?.loaded===true&&detail?.pagination?.has_more!==true?filterColumnSummaries(groupColumnSummaryMarkup({items,columns,detail,statusModes:boardStatusSummaryModes(detail?.board?.id)})):null,
-  addColumn:writable&&state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED,minimal,
+  addColumn:writable&&canAddBoardColumns()&&BOARD_STRUCTURE_ADMIN_ENABLED,minimal,
   virtualize:true,primaryEditable,
   teamDesign,headerSort:teamDesign?{key:boardSortKey,direction:boardSortDirection,unsaved:boardSortUnsaved(),
    sortable:k=>k!=='actions'&&boardSortableKeys.has(k)}:null,
@@ -4472,7 +4481,7 @@ function boardPage(){
  const columns=moduleKey?boardGridColumns(state.board,{primaryTitle,columnLabels,allowCustom}):
   genericBoardColumns(state.board,{primaryTitle,columnLabels,minimal,
    hiddenVirtual:state.boardUi?.hiddenVirtual});
- const layout=loadBoardLayout(state.context,b.id,tabSpecs.map(t=>t.key),columns.map(c=>c.key),boardPreferences);
+ const layout=withSharedWidths(loadBoardLayout(state.context,b.id,tabSpecs.map(t=>t.key),columns.map(c=>c.key),boardPreferences),b);
  if(minimal)layout.columns=itemOnlyColumnKeys(columns,state.boardUi);
  const teamDesign=usesTeamBoardDesign(b,state.tab);
  if(teamDesign)Object.assign(layout,boardViewLayout(layout));
@@ -4556,7 +4565,7 @@ function boardPage(){
  const boardToolbarMore = teamDesign?renderBoardOptions({
   catalog:true,canTrash:true,items:true,engineering:engineeringUi,
   canImport:state.edit&&canManuallyEditBoard(b,true),canRename:canEditTitle,
-  canFavorite:!!state.context?.user_id,canExport:canExportCompleteBoard(),canArchive:canArchiveDeleteBoard(b)
+  canFavorite:!!state.context?.user_id,canExport:canExportCompleteBoard(),canArchive:canArchiveDeleteBoard(b),canLink:state.boardManage===true
  }):`<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
  ${teamDesign?renderBoardTitleInfo(state.board,{
@@ -5794,7 +5803,7 @@ root.addEventListener('focusout',event=>{
 /** Runs after every redraw of an ordinary board. */
 function mountBoardTable(){
  mountBoardSubitems();boardNewRows.paint();syncBoardViewButtons();
- if(usesTeamBoardDesign(state.board?.board,state.tab))void loadBoardViews();
+ if(usesTeamBoardDesign(state.board?.board,state.tab)){void loadBoardViews();void loadSharedWidths();}
 }
 const boardRowMenu=installItemRowMenu(root,{enabled:()=>state.view==='board'&&state.tab==='items'&&usesTeamBoardDesign(state.board?.board,state.tab),
  getOptions:id=>state.board?.items?.some(item=>item.id===id&&!item.archived_at),
@@ -6361,7 +6370,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -7157,6 +7166,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    return true;
   }
   if(!isCurrent()||platformSyncEditInProgress())return false;
+  if(tab==='items')void loadSharedWidths();
   if(tab==='sourcing')mountSourcingOperationalReads(true,!changed);
   const presentationChanged=presentationBefore!==JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance,timeTrackerBackgroundSnapshotSignature(state.ttAttendance)]);
   if(changed||changedBoards||reason!=='broadcast'||tab!=='items'){
@@ -8014,7 +8024,7 @@ async function refreshVisibleBoard(boardId,tab,attempt=0){
    closeBoardColumnContext();hideModal();closeEssentialPicker();closeTeamSubitems();
    globalSearchController?.close?.({restoreFocus:false});render();
   }else if(changed)deferVisibleBoardContent();
-  mountBoardUpdateCounts();void syncStatusIndicators();
+  mountBoardUpdateCounts();void syncStatusIndicators();void loadSharedWidths();
   return true;
  }catch(error){
   if(!current())return false;
@@ -13992,15 +14002,68 @@ function activeBoardLayout(){
   ...(moduleKey==='fueltrans'?['fueltrans']:[])];
  const minimal=isItemOnlyBoard(state.board,state.boardUi);
  const columns=(moduleKey?boardGridColumns(state.board,{allowCustom:BOARD_STRUCTURE_ADMIN_ENABLED&&state.boardUi?.status==='VERIFIED_READ'}):genericBoardColumns(state.board,{minimal,hiddenVirtual:state.boardUi?.hiddenVirtual})).map(c=>c.key);
- const pref=loadBoardLayout(state.context,state.boardId,tabs,columns,boardPreferences);
+ const pref=withSharedWidths(loadBoardLayout(state.context,state.boardId,tabs,columns,boardPreferences),state.board.board);
  if(minimal)pref.columns=itemOnlyColumnKeys(columns,state.boardUi);
  if(usesTeamBoardDesign(state.board.board,state.tab))Object.assign(pref,boardViewLayout(pref));
  return {tabs,columns,pref};
 }
-function persistBoardLayout(transform){
+/** CP-BOARD-SHARING-13: everyone on a board sees the same column widths. */
+const sharedWidths=new SharedBoardWidths(db);
+function withSharedWidths(layout,board){
+ const shared=usesTeamBoardDesign(board,'items')?sharedWidths.get(board?.id):null;
+ if(shared)for(const key of Object.keys(layout.widths))if(Object.hasOwn(shared,key))
+  layout.widths[key]=collapsedColumnWidth(key)===null?columnWidth(shared[key]):COLLAPSED_COLUMN_WIDTH;
+ return layout;
+}
+/** Editors resize for everyone; a viewer sees the widths and cannot change them. */
+function canResizeBoardColumns(){
+ return !usesTeamBoardDesign(state.board?.board,state.tab)||!sharedWidths.known(state.boardId)||state.edit===true;
+}
+let sharedWidthsRead=null;
+async function loadSharedWidths(){
+ const detail=state.board,boardId=state.boardId;
+ // Once for every signed board read, so a resize elsewhere arrives with the board's live refresh.
+ if(!auth.isSignedIn||state.view!=='board'||detail?.board?.id!==boardId||sharedWidthsRead===detail||!usesTeamBoardDesign(detail.board,state.tab))return;
+ sharedWidthsRead=detail;
+ const current=()=>state.view==='board'&&state.boardId===boardId&&state.tab==='items'&&!!state.board&&!boardResize;
+ try{
+  const next=await sharedWidths.read(boardId);
+  if(!next||!current())return;
+  const own=loadBoardLayout(state.context,boardId,['items'],activeBoardLayout()?.columns||[],boardPreferences);
+  if(!Object.keys(next.widths).length){
+   // The board has no shared widths yet: it starts from what its creator sees.
+   if(next.canSet&&detail.board.created_by===auth.userId&&boardPreferences.getItem?.(preferenceKey(state.context,boardId)))
+    await sharedWidths.save(boardId,changedWidths({},own.widths),{first:true});
+   return;
+  }
+  const stale=Object.entries(next.widths).filter(([key,width])=>Object.hasOwn(own.widths,key)&&own.widths[key]!==columnWidth(width)&&collapsedColumnWidth(key)===null);
+  if(!stale.length)return;
+  const saved=loadBoardLayout(state.context,boardId,activeBoardLayout().tabs,activeBoardLayout().columns,boardPreferences);
+  for(const [key,width] of stale)saved.widths[key]=columnWidth(width);
+  saveBoardLayout(state.context,boardId,saved,boardPreferences);
+  deferVisibleBoardContent();
+ }catch{sharedWidthsRead=null;}
+}
+function saveSharedWidths(widths){
+ const boardId=state.boardId;
+ if(!Object.keys(widths).length||!state.edit||!usesTeamBoardDesign(state.board?.board,state.tab))return;
+ void sharedWidths.save(boardId,widths).catch(()=>{
+  if(state.boardId!==boardId||state.view!=='board')return;
+  toast('The column width was not saved for the others on this board. Try again.',true);
+ });
+}
+function persistBoardLayout(transform,{personal=false}={}){
  const a=activeBoardLayout();
  if(!a)return false;
+ const widthsBefore={...a.pref.widths};
  const changed=normalizeLayout(transform(a.pref,a),a.tabs,a.columns);
+ // Collapse is a personal view of a column; every other width is the board's.
+ if(!personal){
+  if(canResizeBoardColumns()){
+   const resized=changedWidths(widthsBefore,changed.widths);
+   forgetCollapsedColumns(Object.keys(resized));saveSharedWidths(resized);
+  }else changed.widths=widthsBefore;
+ }
  // Other views keep their own hidden columns and order; widths and the main table stay personal.
  if(boardViewKey!==MAIN_VIEW&&usesTeamBoardDesign(state.board?.board,state.tab)){
   const own=loadBoardLayout(state.context,state.boardId,a.tabs,a.columns,boardPreferences),moved=changed.columns.join()!==a.pref.columns.join();
@@ -14506,7 +14569,7 @@ function openWorkspaceUpdateFeed(){
   if(!current())return;
   if(typeof react?.mountBoardUpdateFeedReact!=='function')throw Error('Feed host unavailable');
   const authorized=()=>{if(!current())throw new ApiError('Workspace access changed.',403);};
-  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03']]){
+  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03-cp-board-sharing-13']]){
    if(document.head.querySelector(key==='boardRichStyle'?'link[data-board-rich-style]':'link[data-board-attachment-style]'))continue;
    const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.dataset[key]='true';stylesheet.href=new URL(href,import.meta.url).href;document.head.append(stylesheet);
   }
@@ -14524,12 +14587,12 @@ function openWorkspaceUpdateFeed(){
    markAll:(filter,boardId,snapshot)=>{authorized();return feed.markFeedAllRead(db,workspaceId,actor,filter,boardId,snapshot);},
    subscribe:(boardId,desired)=>{authorized();return feed.setFeedSubscription(db,workspaceId,actor,boardId,desired);},
    actions:row=>feed.feedRowActions(db,auth,row,current,()=>auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending),
-   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),
+   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13'),
    schedules:client.boardScheduleMediaCallbacks(db,auth,workspaceId,actor,current,{
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13'),
     prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03',import.meta.url).href;document.head.append(style);}
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13',import.meta.url).href;document.head.append(style);}
    })
   });
  }).catch(()=>{if(current())host.querySelector('.bu-scroll').textContent='The Update Feed could not be loaded. Close and retry.';});
@@ -14572,7 +14635,7 @@ async function exportItemUpdates(boardId,item){
 function prepareBoardRichStyle(){
  if(document.head.querySelector('link[data-board-rich-style]'))return;
  const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
- style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03',import.meta.url).href;
+ style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13',import.meta.url).href;
  document.head.append(style);
 }
 /** The shell every updates panel shares: focus, Escape, route changes, closing.
@@ -14719,10 +14782,10 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
     },
     openUpdate:(board,id,update)=>{if(current()){close();location.hash=boardUpdateLinkHash(board,id,update);}},
     scheduling:scheduling.boardScheduleMediaCallbacks(db,auth,snapshot.workspaceId,snapshot.userId,current,{
-     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),
+     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13'),
      prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
       const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03',import.meta.url).href;document.head.append(style);}
+      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13',import.meta.url).href;document.head.append(style);}
     }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
     fileComments:{
@@ -14738,8 +14801,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
        return await comments.mutateRichFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
       }catch(error){if(selected.length&&!current()&&attachmentScope())try{await cleanupAttachments(request);}catch{/* Retain unconfirmed files rather than deleting registered attachments. */}throw error;}
      },
-     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),prepareRichStyle:()=>{
-      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03',import.meta.url).href;document.head.append(style);
+     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13'),prepareRichStyle:()=>{
+      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13',import.meta.url).href;document.head.append(style);
      },findMentions:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError('Board edit access changed.',403)),selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
      cleanup:cleanupAttachments,
      link:id=>location.origin+location.pathname+boardUpdateLinkHash(snapshot.boardId,itemId,id),
@@ -14810,6 +14873,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
       const storage=new fileStorage.BoardUpdateAttachmentStorage(auth,snapshot.boardId,itemId,{current});
       return (await storage.download(file)).blob;
      },
+     pdfAssetBase:new URL("./apps/Chatroom/ui/generated/pdfjs/",import.meta.url).href,
+     seenBy:id=>current()?social.loadBoardUpdateSeenBy(db,snapshot.boardId,itemId,id):Promise.reject(new ApiError("Board view access changed.",403)),
      reply:(id,request,body,ids)=>canEdit()?(ids?.length?mentions.postBoardMentionReply(db,snapshot.boardId,itemId,id,request,body,ids,snapshot.userId):social.postBoardUpdateReply(db,snapshot.boardId,itemId,id,request,body,snapshot.userId)):Promise.reject(new ApiError("Board edit access changed.",403)),
      mentionDirectory:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError("Board edit access changed.",403)),
      react:(id,reaction)=>canEdit()?social.setBoardUpdateReaction(db,snapshot.boardId,itemId,id,reaction):Promise.reject(new ApiError("Board edit access changed.",403)),
@@ -14820,7 +14885,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
     prepareAttachmentStyle:()=>{
      if(document.head.querySelector('link[data-board-attachment-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardAttachmentStyle='true';
-     style.href=new URL('./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03',import.meta.url).href;
+     style.href=new URL('./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03-cp-board-sharing-13',import.meta.url).href;
      document.head.append(style);
     },
     postFiles:async(body,draft,requestId,selected,onProgress,ids)=>{
@@ -14850,7 +14915,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false}={})
      setTimeout(()=>URL.revokeObjectURL(url),1000);
     },
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13'),
     postRich:async draft=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
      return rich.postBoardUpdateRich(db,snapshot.boardId,itemId,draft);
@@ -14895,7 +14960,7 @@ function openBoardDiscussionPanel(target=null){
   opening=true;
   const loading=host.querySelector('.bu-scroll');
   try{
-   const [react,discussion]=await Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-discussion-client.js?v=cp-board-updates-11')]);
+   const [react,discussion]=await Promise.all([prepareBoardInlineReact(),import('./board/collaboration/board-discussion-client.js?v=cp-board-updates-11-cp-board-sharing-13')]);
    let first=discussion.loadBoardDiscussion(db,boardId);
    const opened=await first;
    if(!current())return;
@@ -14925,13 +14990,14 @@ function openBoardDiscussionPanel(target=null){
      reply:(id,request,body)=>guard(()=>discussion.replyBoardDiscussion(db,boardId,id,request,body,null,userId)),
      richReply:(id,request,body,draft)=>guard(()=>discussion.replyBoardDiscussion(db,boardId,id,request,body,draft,userId)),
      react:(id,reaction)=>guard(()=>discussion.reactBoardDiscussion(db,boardId,id,reaction)),
-     markSeen:ids=>discussion.markBoardDiscussionSeen(db,boardId,ids)
+     markSeen:ids=>discussion.markBoardDiscussionSeen(db,boardId,ids),
+     seenBy:id=>discussion.loadBoardDiscussionSeenBy(db,boardId,id)
     },
     // Discussion posts have no attachments.
     selectAttachments:()=>[],cleanupAttachments:async()=>{},prepareAttachmentStyle:()=>{},
     postFiles:async()=>{throw new ApiError('Files are not available in Board Discussion.',400);},downloadAttachment:async()=>{},
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03')
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13')
    });
   }catch(error){
    const missing=error?.code==='PGRST202'||error?.status===404;
@@ -15482,8 +15548,13 @@ async function openTimeTrackerBoardProjectedGps(){
 /** Contextual column actions remain on the current board and use its existing
  * signed, audited server CAS writer. No Manage Columns navigation is required.
  */
-async function verifyInlineColumnBoard(snapshot,{boardRevision=true}={}){
- if(!BOARD_STRUCTURE_ADMIN_ENABLED||!state.boardManage||!state.board||
+/** Owners and Admins manage columns; on ordinary boards every editor may add and rename them. */
+function canAddBoardColumns(){
+ return state.boardManage===true||state.edit===true&&usesTeamBoardDesign(state.board?.board,'items');
+}
+async function verifyInlineColumnBoard(snapshot,{boardRevision=true,editor=false}={}){
+ const manager=!editor||state.boardManage===true;
+ if(!BOARD_STRUCTURE_ADMIN_ENABLED||!(manager?state.boardManage:canAddBoardColumns())||!state.board||
     state.boardId!==snapshot.boardId||state.context?.user_id!==snapshot.userId||
     state.context?.workspace_id!==snapshot.workspaceId)
   throw new ApiError('Board context or manager permission changed.',403);
@@ -15492,8 +15563,8 @@ async function verifyInlineColumnBoard(snapshot,{boardRevision=true}={}){
  const [user,ctx,fresh,allowed,session]=await Promise.all([
   auth.getVerifiedUser(),db.context(),
   db.board(snapshot.boardId),
-  db.allowed(snapshot.boardId,'manage'),
-  db.rpc('wm_board_ui_read',{p_board_id:snapshot.boardId})
+  db.allowed(snapshot.boardId,manager?'manage':'edit'),
+  manager?db.rpc('wm_board_ui_read',{p_board_id:snapshot.boardId}):{board_id:snapshot.boardId}
  ]);
  if(user?.id!==snapshot.userId||ctx?.user_id!==snapshot.userId||
     ctx?.profile?.status!=='active'||ctx?.workspace_id!==snapshot.workspaceId||
@@ -15692,17 +15763,24 @@ const COLLAPSED_COLUMNS_STORE='aps.board.collapsedColumns.v1',COLLAPSED_COLUMN_W
 function collapsedColumnScope(){return [state.context?.user_id,state.context?.workspace_id,state.boardId].join('|');}
 function readCollapsedColumns(){try{const raw=JSON.parse(globalThis.localStorage?.getItem(COLLAPSED_COLUMNS_STORE)||'{}');return raw&&typeof raw==='object'?raw:{};}catch{return {};}}
 function collapsedColumnWidth(key){const width=readCollapsedColumns()[collapsedColumnScope()]?.[key];return Number.isFinite(width)?width:null;}
+function forgetCollapsedColumns(keys){
+ const all=readCollapsedColumns(),scope=collapsedColumnScope(),entry={...(all[scope]||{})};
+ if(!keys.some(key=>Object.hasOwn(entry,key)))return;
+ for(const key of keys)delete entry[key];
+ all[scope]=entry;
+ try{globalThis.localStorage?.setItem(COLLAPSED_COLUMNS_STORE,JSON.stringify(all));}catch{}
+}
 function toggleCollapsedColumn(key){
  const layout=activeBoardLayout();if(!layout||!key)return;
  const all=readCollapsedColumns(),scope=collapsedColumnScope(),entry={...(all[scope]||{})};
  const previous=entry[key];
  if(Number.isFinite(previous)){
   delete entry[key];
-  persistBoardLayout(pref=>({...pref,widths:{...pref.widths,[key]:boundBoardColumnWidth(key,previous)}}));
+  persistBoardLayout(pref=>({...pref,widths:{...pref.widths,[key]:boundBoardColumnWidth(key,previous)}}),{personal:true});
  }else{
   entry[key]=layout.pref?.widths?.[key]||BOARD_DEFAULT_WIDTH;
   // 110px is the narrowest width the layout preference store keeps.
-  persistBoardLayout(pref=>({...pref,widths:{...pref.widths,[key]:COLLAPSED_COLUMN_WIDTH}}));
+  persistBoardLayout(pref=>({...pref,widths:{...pref.widths,[key]:COLLAPSED_COLUMN_WIDTH}}),{personal:true});
  }
  all[scope]=entry;
  try{globalThis.localStorage?.setItem(COLLAPSED_COLUMNS_STORE,JSON.stringify(all));}catch{}
@@ -15906,7 +15984,7 @@ function beginColumnHeaderRename(key){
   if(!commit||!name||name===original){restore();return;}
   field.disabled=true;
   try{
-   const fresh=await verifyInlineColumnBoard(snapshot,{boardRevision:false});
+   const fresh=await verifyInlineColumnBoard(snapshot,{boardRevision:false,editor:true});
    const target=cellColumn(fresh,key);
    if(!target||target.id!==column.id||target.name!==original)
     throw new ApiError('This column was renamed by someone else. Reopen it to see the latest name.',409);
@@ -16150,7 +16228,7 @@ document.addEventListener('pointerdown',event=>{
     !boardQuickPickerTrigger?.contains(event.target))closeBoardQuickColumnPicker();
 },true);
 function openBoardQuickColumnPicker(trigger){
- if(!trigger?.isConnected||!activeBoardLayout()||!state.boardManage||
+ if(!trigger?.isConnected||!activeBoardLayout()||!canAddBoardColumns()||
     !BOARD_STRUCTURE_ADMIN_ENABLED||!canManuallyEditBoard(state.board?.board,true))return;
  if(boardQuickPicker?.isConnected&&boardQuickPickerTrigger===trigger){
   boardQuickPickerAfterKey=null;closeBoardQuickColumnPicker({restoreFocus:true});return;
@@ -16257,10 +16335,10 @@ function newEssentialColumnConfig(type){
 async function createBoardQuickColumn(type){
  if(type!=='priority_preset'&&!BOARD_STANDARD_COLUMN_CATALOG.some(x=>x.type===type))return;
  const snapshot=inlineColumnSnapshot();
- if(!snapshot||!state.boardManage||!BOARD_STRUCTURE_ADMIN_ENABLED||
+ if(!snapshot||!canAddBoardColumns()||!BOARD_STRUCTURE_ADMIN_ENABLED||
     !canManuallyEditBoard(state.board?.board,true))return;
  const afterKey=boardQuickPickerAfterKey;
- const detail=await verifyInlineColumnBoard(snapshot);
+ const detail=await verifyInlineColumnBoard(snapshot,{editor:true});
  const label=type==='priority_preset'?'Priority':BOARD_STANDARD_COLUMN_CATALOG.find(x=>x.type===type).label;
  const name=nextBoardColumnName(type==='long_text'?'Long text':label,detail.columns||[]);
  const selection=resolveColumnTypeSelection(type,'');
@@ -16311,7 +16389,7 @@ function revealNewBoardColumn(key){
 }
 function contextualColumnCreate(){
  const snapshot=inlineColumnSnapshot();
- if(!snapshot||!state.boardManage||!activeBoardLayout()||
+ if(!snapshot||!canAddBoardColumns()||!activeBoardLayout()||
     !canManuallyEditBoard(state.board?.board,true))return;
  const fields=input('Column name','name','')+
   '<div class="field"><label for="modal-type">Column type</label>'+
@@ -16319,11 +16397,11 @@ function contextualColumnCreate(){
   '<div class="field"><label for="modal-column-options">Status/Dropdown options (one per line)</label>'+
   '<textarea name="options" id="modal-column-options" rows="3" maxlength="4100"></textarea></div>';
  openModal('Add column to this board',fields,async fd=>{
-  const fresh=await verifyInlineColumnBoard(snapshot);
+  const fresh=await verifyInlineColumnBoard(snapshot,{editor:true});
   const selection=resolveColumnTypeSelection(String(fd.get('type')||'text'),
    fd.get('options'));
   await boardStructureClient.mutate(fresh,{action:'create',name:String(fd.get('name')||''),
-   type:selection.type,config:parseChoiceConfig(selection.type,selection.options)});
+   type:selection.type,config:parseChoiceConfig(selection.type,selection.options)},{verifiedManagerPreflight:true});
   await reloadBoardAfterColumnWrite(snapshot.boardId);
  },{submitLabel:'Add column'});
 }
@@ -18263,6 +18341,23 @@ async function action(name,button){
      !state.tradeLinkActivityBusy)await loadTradeLinkActivity(routeSerial);
   break;
  }
+ case 'board-link-reset':case 'board-link-off':{
+  const boardId=state.boardId,off=button.dataset.action==='board-link-off';
+  if(!auth.isSignedIn||state.view!=='board'||state.board?.board?.id!==boardId||state.boardManage!==true)break;
+  try{
+   const now=await db.rpc('wm_board_join_link_read',{p_board_id:boardId});
+   if(now?.contract!=='wm-board-join-link-v1'||now.boardId!==boardId)throw new Error('Board link not verified');
+   if(!now.enabled){toast('The board link is already off. Copy the link beside Invite to turn it on.');break;}
+   openModal(off?'Turn off the board link?':'Reset the board link?',
+    '<p>'+(off?'Copies of the link stop working. People already on the board stay.':'Copies of the current link stop working and a new link is made. People already on the board stay.')+'</p>',async()=>{
+     if(state.boardId!==boardId||state.boardManage!==true)throw new ApiError('Board access changed.',403);
+     const link=await db.rpc('wm_board_join_link_set',{p_board_id:boardId,p_action:off?'disable':'reset',p_role:null});
+     if(link?.contract!=='wm-board-join-link-v1'||link.boardId!==boardId||link.enabled===off)throw new ApiError('The board link could not be verified. Refresh the board.',409);
+     toast(off?'The board link is off.':'The board link was reset. Copy the new link beside Invite.');
+    },{submitLabel:off?'Turn off':'Reset link'});
+  }catch{toast('The board link could not be read. Try again.',true);}
+  break;
+ }
  case 'board-copy-link':{
   if(!auth.isSignedIn||state.view!=='board'||state.board?.board?.id!==state.boardId)break;
   const boardId=state.boardId;
@@ -18274,16 +18369,18 @@ async function action(name,button){
    url.hash='#/boards/'+boardId;
    if(state.boardManage===true){
     // Owners copy a join link: whoever opens it, in this workspace, joins with the link's role.
+    const editors=usesTeamBoardDesign(state.board.board,'items');
     let link=await db.rpc('wm_board_join_link_read',{p_board_id:boardId});
-    if(link?.contract==='wm-board-join-link-v1'&&!link.enabled)
-     link=await db.rpc('wm_board_join_link_set',{p_board_id:boardId,p_action:'enable',p_role:null});
+    // On ordinary boards the link always lets people edit; owners restrict single columns instead.
+    if(link?.contract==='wm-board-join-link-v1'&&(!link.enabled||editors&&link.role!=='editor'))
+     link=await db.rpc('wm_board_join_link_set',{p_board_id:boardId,p_action:'enable',p_role:editors?'editor':null});
     if(link?.contract!=='wm-board-join-link-v1'||link.boardId!==boardId||!link.enabled||!BOARD_JOIN_TOKEN.test(link.token||''))
      throw new Error('Board link not verified');
     if(state.boardId!==boardId)break;
     url.hash='#/boards/'+boardId+'?join='+link.token;
     await navigator.clipboard.writeText(url.href);
-    toast('Link copied. People in '+(workspaceName()||'this workspace')+' who open it join as '+
-     (link.role==='editor'?'editors':'viewers')+'. Change or reset it in Invite.');
+    toast('Link copied. People in '+(workspaceName()||'this workspace')+' who open it can '+
+     (link.role==='editor'?'edit':'view')+' this board.');
    }else{
     await navigator.clipboard.writeText(url.href);
     toast('Board link copied. Only people invited to this board can open it.');
@@ -18406,8 +18503,17 @@ async function action(name,button){
   try{await loadWorkspacePeople();}catch{/* labels are optional */}
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
+  // Everyone invited to an ordinary board can edit it; app boards keep their own roles.
+  const editors=usesTeamBoardDesign(board,'items');
+  let facts=null;
+  if(editors)try{
+   const raw=await db.rpc('wm_board_people_v1',{p_board_id:boardId});
+   if(raw?.boardId===boardId&&typeof raw.admin==='boolean'&&Array.isArray(raw.adminIds)&&raw.adminIds.every(validUuid))
+    facts={admin:raw.admin,adminIds:raw.adminIds,creatorId:validUuid(raw.creatorId)?raw.creatorId:null};
+  }catch{/* An older server: the dialog works without Admin and creator marks. */}
+  if(!currentBoard())break;
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js?v=cp-board-updates-11-cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01-invite-tabs-01-ws-teams-01-dir-07');
+    await import('./board/collaboration/invite.js?v=cp-board-updates-11-cp-form-dismissal-01a-invite-owner-01-board-join-01-department-invite-01-invite-tabs-01-ws-teams-01-dir-07-cp-board-sharing-13');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{
@@ -18437,7 +18543,7 @@ async function action(name,button){
       // stale, self, protected, foreign-board, or escalated-role assignments.
       const {directory,snapshot}=await readAdminDirectory();
       adminSnapshot=snapshot;peopleDirectory=directory;
-      const approved=adminBoardChangeTarget(directory,{memberId,action,actorId:userId});
+      const approved=adminBoardChangeTarget(directory,{memberId,action,actorId:userId,role:editors?'editor':'viewer'});
       if(!approved)throw new ApiError('Board access target is protected or stale.',403);
       const result=await userRoleManager.mutate({
         workspaceId,userId:memberId,scope:'board',resourceId:boardId,
@@ -18446,6 +18552,13 @@ async function action(name,button){
       });
       // The backend enforces administrator scope, active workspace membership,
       // board ownership protection and audit. Read back the signed board shell.
+      db.invalidateBoardCache(boardId,{invalidateContext:false});
+      return result;
+    }
+    if(directoryMode==='board'&&facts){
+      // A board owner who is not an Admin: the server checks the owner, the person and the workspace.
+      const result=await db.rpc('wm_board_member_set_v1',{p_board_id:boardId,p_user_id:memberId,p_member:action==='grant'});
+      if(result?.boardId!==boardId||result.userId!==memberId)throw new ApiError('Board access could not be verified.',409);
       db.invalidateBoardCache(boardId,{invalidateContext:false});
       return result;
     }
@@ -18504,7 +18617,7 @@ async function action(name,button){
   // the same CRM administrator scope as individual Board invitations.
   let bulkInviteClient=null;
   if(directoryMode==='admin'){
-   const {BulkBoardInviteClient}=await import('./board/collaboration/bulk-invite.js?v=department-invite-01');
+   const {BulkBoardInviteClient}=await import('./board/collaboration/bulk-invite.js?v=department-invite-01-cp-board-sharing-13');
    bulkInviteClient=new BulkBoardInviteClient(db,{workspaceId,boardId,actorId:userId});
   }
   if(!currentBoard())break;
@@ -18523,7 +18636,8 @@ async function action(name,button){
     onSearchTeams:boardTeamClient?searchBoardTeams:null,
     onInviteTeam:boardTeamClient?inviteBoardTeam:null,
     accessEnabled:directoryMode==='admin'||
-      directoryMode==='board'&&BOARD_GROUP_ACCESS_ENABLED,
+      directoryMode==='board'&&(BOARD_GROUP_ACCESS_ENABLED||!!facts),
+    facts,
     onToast:message=>toast(message),
     onMountAvatars:node=>{void mountAvatarImages(node,profileAvatarClient,null,null);},
     onCountChange:count=>{
@@ -18544,16 +18658,8 @@ async function action(name,button){
     onSearchDirectory:directoryMode==='board'?query=>refreshDirectory(query):null,
     onRefreshDirectory:()=>refreshDirectory(),
     onAssignBoard:memberId=>changeAccess(memberId,'grant'),
-    // Board join link (owners): the dialog reads it, changes its role, resets or turns it off.
     boardId,
-    onLinkRead:manage?async()=>{await assertManager();return db.rpc('wm_board_join_link_read',{p_board_id:boardId});}:null,
-    onLinkSet:manage?async(action,role)=>{
-      await assertManager();
-      if(!currentBoard())throw new ApiError('Board scope changed.',403);
-      return db.rpc('wm_board_join_link_set',{p_board_id:boardId,p_action:action,p_role:role});
-    }:null,
-    linkUrl:token=>{const url=new URL(location.href);url.search='';url.hash='#/boards/'+boardId+'?join='+token;return url.href;},
-    // Crown in the invite dialog: owners (or platform admins) make an invited member an owner, or remove one.
+    // Crown in the invite dialog: owners and Admins make an invited member an owner, or remove one.
     onSetOwner:manage?async(memberId,owner)=>{
       await assertManager();
       if(!currentBoard())throw new ApiError('Board scope changed.',403);
@@ -18612,7 +18718,7 @@ async function action(name,button){
   await persistAllBoardGroupsCollapsed(false);break;
  }
  case 'board-add-column':{
-  if(!activeBoardLayout()||!state.boardManage)return;
+  if(!activeBoardLayout()||!canAddBoardColumns())return;
   openBoardQuickColumnPicker(button);break;
  }
  case 'tt-board-gps':{try{await openTimeTrackerBoardProjectedGps();}catch(err){notice(err);}break;}
@@ -18946,7 +19052,7 @@ async function action(name,button){
   toast('Sorted by '+(cellColumn(state.board,key)?.name||'column')+(direction==='desc'?', descending.':', ascending.'));
   break;}
  case 'board-column-rename':{const key=button.dataset.key;closeBoardColumnContext();
-  if(state.boardManage)beginColumnHeaderRename(key);break;}
+  if(state.boardManage||key!=='record'&&canAddBoardColumns()&&!columnEditDenied(key))beginColumnHeaderRename(key);break;}
  case 'board-column-duplicate':{const key=button.dataset.key;
   closeBoardColumnContext();const withValues=button.dataset.mode==='values';
   if(isDedicatedColumn(key)){
@@ -22763,6 +22869,8 @@ function openBoardColumnContext(trigger){
  const idSettings=state.boardManage&&usesTeamBoardDesign(state.board?.board,state.tab)&&(isItemId(generated)||itemIdCandidate(generated));
  const manageable=state.boardManage&&(key==='record'||editableCustom)&&!isItemId(generated);
  const writable=state.boardManage&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,state.edit);
+ const editorColumn=!state.boardManage&&customId&&canAddBoardColumns()&&!isItemId(generated)&&!columnEditDenied(key)&&
+  describeBoardColumns(state.board).some(c=>c.id===customId&&c.deletable);
  const teamDesign=usesTeamBoardDesign(state.board?.board,state.tab);
  const dedicated=!!(teamDesign&&editableCustom&&isColumnAccessTarget(generated));
  const status=dedicated&&generated.data_type==='status';
@@ -22781,7 +22889,7 @@ function openBoardColumnContext(trigger){
   ...(status?[['column-status-configure','Customize Status column','align-left']]:manageable&&key!=='record'&&!customized?[['board-column-manage','Column settings','settings']]:[]),
   ...(editableCustom&&teamDesign?[['team-column-description','Add column description','align-left']]:[]),
   ...(status?[['column-status-required',flags?.required?'Remove requirement':'Set column as required',flags?.required?'ban':'asterisk',!signed]]:[]),
-  ...(dedicated?[['column-access-edit',flags?.editing_restricted?'Remove restriction':'Restrict column editing',flags?.editing_restricted?'lock-open':'lock',status?!signed:!accessReady,'Signed eligible column backend required'],['column-access-view',flags?.view_restricted?'Remove view restriction':'Restrict column view',flags?.view_restricted?'eye':'eye-off',!accessReady,'View restrictions require an eligible board and signed backend']]:[]),
+  ...(dedicated?[['column-access-edit',flags?.editing_restricted?'Remove restriction':'Restrict column editing',flags?.editing_restricted?'lock-open':'lock',status?!signed:!accessReady,'Signed eligible column backend required'],...(EDIT_ONLY_ACCESS_TYPES.has(generated.data_type)?[]:[['column-access-view',flags?.view_restricted?'Remove view restriction':'Restrict column view',flags?.view_restricted?'eye':'eye-off',!accessReady,'View restrictions require an eligible board and signed backend']])]:[]),
   ...(teamDesign&&key.startsWith('col:')&&!isItemId(generated)?[['column-summary-toggle',summaryHidden(key)?'Show column summary':'Hide column summary','eye-off']]:[]),
   ...(status?[['column-status-template','Save column as a template','star',!signed]]:[]),
   ...(idSettings?[['team-item-id-settings','Generated Item ID settings']]:[])];
@@ -22790,7 +22898,7 @@ function openBoardColumnContext(trigger){
   ...(status?[['column-status-notifications','Set status notifications','bell',!signed,'Signed Status settings required']]:[]),
   ...(customized&&manageable&&!status?[['board-column-manage','Advanced column settings','sliders-horizontal']]:[]),
   ...(!teamDesign&&editableCustom?[['board-column-validation','Validation rules','list-checks']]:[]),
-  ['board-column-set-width','Set width','unfold-horizontal'],['board-column-reset-width','Reset width','rotate-ccw']];
+  ...(canResizeBoardColumns()?[['board-column-set-width','Set width','unfold-horizontal'],['board-column-reset-width','Reset width','rotate-ccw']]:[])];
  const types=[...BOARD_PICKER_ESSENTIALS,...BOARD_PICKER_SUPER_USEFUL]
   .map(type=>BOARD_STANDARD_COLUMN_CATALOG.find(entry=>entry.type===type)).filter(Boolean)
   .map(entry=>({type:entry.type,label:entry.type==='long_text'?'Long text':entry.label}));
@@ -22801,9 +22909,9 @@ function openBoardColumnContext(trigger){
   storedValues:customId?columnStoredValueCount(state.board,customId):0,
   duplicateBlocked:dedicated&&!duplicateReady,duplicateTip:flags?.editing_restricted||flags?.view_restricted?'Remove column restrictions before duplicating.':'Signed column duplication is unavailable until the backend confirms eligibility.',
   statusConversion:status?STATUS_CONVERSION_TYPES:null,
-  can:{duplicate:writable&&editableCustom&&!isItemId(generated),addRight:writable,
+  can:{duplicate:writable&&editableCustom&&!isItemId(generated),addRight:writable||canAddBoardColumns()&&BOARD_STRUCTURE_ADMIN_ENABLED&&canManuallyEditBoard(state.board?.board,state.edit),
    changeType:writable&&editableCustom&&!isItemId(generated),changeTypeReady:!status||signed,
-   rename:manageable,hide:!BOARD_REQUIRED_COLUMNS.includes(key),sort:teamDesign&&key!=='actions',
+   rename:manageable||editorColumn,hide:!BOARD_REQUIRED_COLUMNS.includes(key),sort:teamDesign&&key!=='actions',
    filter:teamDesign&&key!=='actions'&&!!root.querySelector('details.mb90-filter'),
    collapse:teamDesign&&key!=='record'&&key!=='actions',collapsed:collapsedColumnWidth(key)!==null,
    groupBy:teamDesign&&boardGroupingColumns.some(c=>c.key===key),
@@ -22972,6 +23080,7 @@ root.addEventListener('dragend',()=>{
 root.addEventListener('pointerdown',event=>{
  if(!activeBoardLayout())return;
  const resize=event.target.closest('button.board-column-resize');
+ if(resize&&!canResizeBoardColumns())return;
  if(resize){
   const th=resize.closest('th[data-column-key]');
   const table=resize.closest('table.board-table-custom');

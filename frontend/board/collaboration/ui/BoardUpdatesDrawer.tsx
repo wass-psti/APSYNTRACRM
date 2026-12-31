@@ -1,8 +1,10 @@
 import {BOARD_UPDATE_TEXT_LIMIT} from "../board-update-limits.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, Archive, ArrowLeft, ArrowRightLeft, AtSign, CalendarClock, ChevronDown, ChevronUp, FileSpreadsheet, Files, Info, Link2, Maximize2, Minimize2, MessageCircle, MoreHorizontal, Trash2, UserPlus, Users, X } from "lucide-react";
+import { Activity, Archive, ArrowLeft, ArrowRightLeft, AtSign, CalendarClock, ChevronDown, ChevronUp, FileSpreadsheet, Files, Info, LayoutPanelLeft, Link2, MessageCircle, MoreHorizontal, Trash2, UserPlus, Users, X } from "lucide-react";
 import {AvatarContext,BoardAvatar,shareAvatars,type AvatarLoader} from "./BoardAvatar";
-import {BoardReminderMenu,ItemMembersDialog,UpdateTime,useDismiss,type ToastHost} from "./BoardUpdateChrome";
+import {BoardReminderMenu,Foldable,ItemMembersDialog,UpdateTime,useDismiss,type ToastHost} from "./BoardUpdateChrome";
+import type {EditedMark} from "./BoardUpdateHover";
+import {BoardAttachmentPreviews} from "./BoardAttachmentPreview";
 import type {MentionSource} from "./BoardUpdateMentionInput";
 import {mentionRecipients} from "../board-update-mentions.js";
 
@@ -23,7 +25,7 @@ import type {WorkspaceFileBytes} from "./board-item-file-archive";
 import {BoardScheduleCreate,BoardScheduleList,type ScheduleCallbacks} from "./BoardUpdateSchedule";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 type RichHost = {setDisabled(disabled: boolean): void; dispose(): void; openMentions?(): void; insertText?(text: string): void};
-export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[]; social?:SocialSummary;mentions?:MentionPerson[];focusReply?:UpdateReply|null; management?:ManagementState;fileAnnotation?:{fileId:string;commentId:string;fileName:string} };
+export type UpdateEntry = { id: string; body: string; createdAt: string; authorId: string; updatedAt?: string; edited?: EditedMark|null; richContent?: {version: 1; document: BoardUpdateNode} | null; attachments?: SignedUpdateAttachment[]; social?:SocialSummary;mentions?:MentionPerson[];focusReply?:UpdateReply|null; management?:ManagementState;fileAnnotation?:{fileId:string;commentId:string;fileName:string} };
 export type UpdateSnapshot = {
   status: "VERIFIED_READ" | "LOCKED";
   updates: UpdateEntry[];
@@ -495,18 +497,20 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
   const historyCards=useMemo(()=>snapshot?(
     <ol className="bu-feed">{visibleEntries.map((entry,index) => {
                 const name = people.names[entry.authorId] || (entry.authorId === props.actorId ? "You" : "Board member");
-                const edited=!!entry.updatedAt&&Date.parse(entry.updatedAt)>Date.parse(entry.createdAt);
                 const reminder=props.scheduling&&props.boardId&&props.itemId?<BoardReminderMenu callbacks={props.scheduling} boardId={props.boardId} itemId={props.itemId} updateId={entry.id} toast={(message,options)=>notify(message,options?.error)} changed={()=>setScheduleRevision(n=>n+1)}/>:null;
-                const content=entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)}
+                const text=entry.richContent ? <BoardUpdateRichContent document={entry.richContent.document} body={entry.body} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)}
                     toggle={canPost&&!busy&&!historyBusy&&!managementBusy&&!checkBusy&&!checkUncertain.has(entry.id)&&entry.updatedAt?(path,checked)=>void toggle(entry,path,checked):undefined}/>
                     : <p className="bu-body">{entry.body}</p>;
+                const preview=props.social?.previewAttachment;
+                const content=<Foldable limit={entry.attachments?.length?320:560}>{text}
+                  {!mentionTargets(entry.richContent?.document).length&&<MentionLabels people={entry.mentions}/>}
+                  {!!entry.attachments?.length&&(preview?<BoardAttachmentPreviews files={entry.attachments} inlineKeys={inlineImageKeys(entry.richContent?.document)} source={{load:preview,download:props.downloadAttachment,pdfAssetBase:props.social?.pdfAssetBase}}/>
+                    :<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>)}</Foldable>;
                 return <li className={"bu-card"+(focusEntry?.id===entry.id?" bu-mention-focus":"")} key={entry.id}>
-                  <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><BoardAvatar id={entry.authorId} name={name}/><div className="bu-card-by"><strong>{name}</strong><UpdateTime value={entry.createdAt}/>{edited&&<small className="bu-updated-label" title={"Edited "+new Date(entry.updatedAt!).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}>Edited</small>}</div></div>
+                  <div className="bu-card-header" data-bu-seen-id={entry.social&&!entry.social.seenByMe?entry.id:undefined}><BoardAvatar id={entry.authorId} name={name}/><div className="bu-card-by"><strong>{name}</strong><UpdateTime value={entry.createdAt}/></div></div>
                   {entry.management&&props.management&&snapshot.managementEnabled?<BoardUpdateManagement entry={entry} callbacks={{...props.management,manage}} current={props.current} canEdit={canPost} locked={busy||historyBusy||managementBusy||!!checkBusy} loadRichEditor={props.loadRichEditor} resolveImage={key=>resolveSignedImage(entry.attachments,key,props.social?.previewAttachment)} onReceipt={applyManagement} toast={props.toast} loadMentions={directory?()=>Promise.resolve(directory):undefined} following={props.subscribeItem?snapshot.itemSubscription:undefined} follow={props.subscribeItem?desired=>void changeSubscription(desired):undefined} extra={reminder}>{content}</BoardUpdateManagement>:content}
                   {entry.fileAnnotation&&<button type="button" className="bu-secondary" onClick={()=>openAnnotatedFile(entry.fileAnnotation!)}><Files size={16}/> Open annotated file: {entry.fileAnnotation.fileName}</button>}
-                  {!mentionTargets(entry.richContent?.document).length&&<MentionLabels people={entry.mentions}/>}
-                  {!!entry.attachments?.length&&<BoardUpdateAttachmentList files={entry.attachments} onDownload={props.downloadAttachment}/>}
-                  {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} scheduling={props.scheduling} boardId={props.boardId} itemId={props.itemId} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={people.names} actorId={props.actorId} directory={directory} toast={props.toast} autoOpen={index<8} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
+                  {entry.social&&props.social&&<BoardUpdateSocial id={entry.id} edited={entry.edited} summary={entry.social} callbacks={{...props.social,mentionDirectory:snapshot.mentionsEnabled?props.social.mentionDirectory:undefined}} focusReply={entry.focusReply} scheduling={props.scheduling} boardId={props.boardId} itemId={props.itemId} loadRichEditor={props.loadRichEditor} downloadAttachment={props.downloadAttachment} canPost={canPost} authorNames={people.names} actorId={props.actorId} directory={directory} toast={props.toast} autoOpen={index<8} current={props.current} onSummary={(result,fields)=>mergeSocial(entry.id,result,fields)}/>}
                   {checkFeedback?.id===entry.id&&<p role="status" className="bu-feedback">{checkFeedback.message}</p>}
                 </li>;
               })}</ol>
@@ -519,7 +523,7 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
       onPointerMove={event=>{if(drag.current)resize(drag.current.width+drag.current.x-event.clientX);}}
       onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
       onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();resize(event.currentTarget.parentElement!.getBoundingClientRect().width+(event.key==="ArrowLeft"?40:-40));}}}/>}
-    <header className="bu-header">
+    <header className={"bu-header"+(expanded?" is-modal":"")}>
       <button ref={closeButton} type="button" className="bu-icon" aria-label={props.discussion?"Close discussion":"Close item updates"} title="Close" onClick={props.close}><X size={20} aria-hidden="true" /></button>
       {expanded&&(props.item?.previous!==undefined||props.item?.next!==undefined)&&<span className="bu-item-steps">
         <button type="button" className="bu-icon" aria-label="Previous item" title="Previous item" disabled={!props.item?.previous||busy} onClick={()=>props.item?.previous?.()}><ChevronUp size={19} aria-hidden="true"/></button>
@@ -539,9 +543,9 @@ export function BoardUpdatesDrawer(props: BoardUpdatesProps) {
           {props.item?.remove&&<button type="button" className="bu-management-danger" onClick={()=>{setItemMenu(false);props.item!.remove!();}}><Trash2 size={16} aria-hidden="true"/>Delete</button>}
         </div>}
       </div>}
-      <button type="button" className="bu-icon bu-expand" aria-label={expanded ? "Restore side panel" : "Expand updates"} title={expanded ? "Restore side panel" : "Expand"} aria-pressed={expanded} onClick={() => {
+      <button type="button" className="bu-icon bu-expand" aria-label={expanded ? "Open as side panel" : "Open as modal"} title={expanded ? "Open as side panel" : "Open as modal"} aria-pressed={expanded} onClick={() => {
         props.expand(!expanded); setExpanded(!expanded);
-      }}>{expanded ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}</button>
+      }}><LayoutPanelLeft size={19} aria-hidden="true"/></button>
     </header>
     {membersOpen&&directory&&<ItemMembersDialog source={directory} canEdit={directory.canEdit&&canPost} change={changeMember} close={()=>setMembersOpen(false)}/>}
     {!props.discussion&&<nav className="bu-tabs" aria-label="Item views">

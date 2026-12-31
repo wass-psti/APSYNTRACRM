@@ -40,6 +40,6 @@ export function BoardInlineImage({attrs,resolve}:{attrs:InlineImageAttrs;resolve
  },[!!resolve,attrs.fileKey]);
  const {url,failed,setFailed}=useImageURL(attrs.fileKey,resolve,visible);
  return <span ref={target} className="bu-inline-image" data-inline-image={attrs.fileKey} style={{width:attrs.width+"%"}}>
-  {url&&!failed?<img src={url} alt={attrs.alt||"Inline image"} draggable={false} onError={()=>setFailed(true)}/>:<span className="bu-inline-image-placeholder"><ImageOff size={17}/>{failed?"Image unavailable":"Inline image"}{attrs.alt?" · "+attrs.alt:""}</span>}
+  {url&&!failed?<button type="button" className="bu-inline-open" aria-label={"Preview "+(attrs.alt||"image")}><img src={url} alt={attrs.alt||"Inline image"} draggable={false} onError={()=>setFailed(true)}/></button>:<span className="bu-inline-image-placeholder"><ImageOff size={17}/>{failed?"Image unavailable":"Inline image"}{attrs.alt?" · "+attrs.alt:""}</span>}
  </span>;
 }

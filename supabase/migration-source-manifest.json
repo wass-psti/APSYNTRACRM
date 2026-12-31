@@ -4473,6 +4473,13 @@
       "file": "20261231060941_cp_tl_list_total_01.sql",
       "bytes": 14348,
       "sha256": "db24ec8173769fe79d2cf73c95e8942b033d42f60dea23517f0f1e79183e34b3"
+    },
+    {
+      "version": "20261231090000",
+      "name": "cp_board_sharing_13",
+      "file": "20261231090000_cp_board_sharing_13.sql",
+      "bytes": 39804,
+      "sha256": "b07fea726f63f9881e7d97aae8c74008ac3bd4857826fce8f4b1fdb2637a1501"
     }
   ],
   "applied_only": [

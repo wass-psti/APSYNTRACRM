@@ -5,7 +5,7 @@ import {validUuid} from '../../data.js';
 import {ApiError} from '../../session.js';
 import {loadBoardUpdateFeed} from './board-update-scheduling.js';
 import {normalizeFileUpdateRow,pendingBoardUpdateFiles} from './board-updates-files.js';
-import {normalizeSocial,postBoardUpdateReply,setBoardUpdateReaction,markBoardUpdatesSeen} from './board-updates-social.js';
+import {normalizeSocial,postBoardUpdateReply,setBoardUpdateReaction,markBoardUpdatesSeen,loadBoardUpdateSeenBy} from './board-updates-social.js';
 import {postBoardMentionReply,findBoardMentionPeople} from './board-update-mentions.js';
 import {loadRichReplyThread,postRichReply,findReplyMentionChoices} from './board-update-replies.js';
 import {BoardUpdateAttachmentStorage,selectBoardUpdateFiles} from './board-update-attachments.js';
@@ -90,7 +90,9 @@ export function feedRowActions(api,auth,row,current,sessionCurrent){
   link.href=url;link.download=file.fileName;link.rel='noopener';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
  const same=target=>{requireCurrent();if(target!==id)throw invalid();};
- return {download,preview,social:{
+ const pdfAssetBase=new URL('../../apps/Chatroom/ui/generated/pdfjs/',import.meta.url).href;
+ return {download,preview,pdfAssetBase,social:{
+  pdfAssetBase,seenBy:target=>{same(target);return loadBoardUpdateSeenBy(api,boardId,itemId,id);},
   loadThread:(target,after)=>{same(target);return loadRichReplyThread(api,boardId,itemId,id,after);},
   reply:(target,request,body,ids)=>{same(target);requireEdit();return ids?.length?postBoardMentionReply(api,boardId,itemId,id,request,body,ids,actor):postBoardUpdateReply(api,boardId,itemId,id,request,body,actor);},
   react:(target,reaction)=>{same(target);requireEdit();return setBoardUpdateReaction(api,boardId,itemId,id,reaction);},

@@ -43,7 +43,7 @@ export class BulkBoardInviteClient{
    p_departments:selection.departments,p_expected_users:selection.users
   });
   if(response?.contract!=='wm-board-bulk-invite-commit-v1'||!sameScope(response,this.scope)||
-    response.role!=='viewer'||!Array.isArray(response.addedUsers)||
+    !['viewer','editor'].includes(response.role)||!Array.isArray(response.addedUsers)||
     new Set(response.addedUsers).size!==response.addedUsers.length||
     !response.addedUsers.every(id=>selection.users.includes(id))||
     response.addedCount!==response.addedUsers.length||response.selectedCount!==selection.selectedCount||
@@ -67,16 +67,16 @@ export function renderBulkInvitePanel(preview,selection,{busy=false,loading=fals
   count.total++;if(row.state==='eligible')count.eligible++;
   byDepartment.set(row.department,count);
  }
- return '<p class="aps-bulk-invite-description">Select departments or everyone in this workspace. Only eligible members without direct Board access will be invited as Viewers.</p>'+
+ return '<p class="aps-bulk-invite-description">Select departments or everyone in this workspace. People already on the board keep their access.</p>'+
  '<fieldset class="aps-bulk-invite-fieldset" '+(busy?'disabled':'')+'><legend class="aps-invite-sr">Invitation recipients</legend>'+
  '<label class="aps-bulk-invite-row"><input type="checkbox" data-aps-bulk-all '+(all?'checked':'')+'><span><strong>All Members in '+esc(workspaceName||'Current')+' Workspace</strong><small>'+preview.rows.length+' active members, including unassigned departments</small></span></label>'+
  [...byDepartment].sort(([a],[b])=>a.localeCompare(b)).map(([department,count])=>
   '<label class="aps-bulk-invite-row"><input type="checkbox" data-aps-bulk-department="'+esc(department)+'" '+
   (selected.has(department)?'checked ':'')+(all?'disabled':'')+'><span><strong>'+esc(department)+'</strong><small>'+count.total+' members · '+count.eligible+' eligible</small></span></label>'
  ).join('')+'</fieldset>'+
- '<div class="aps-bulk-invite-summary" aria-live="polite"><strong>'+ (choice?.users.length||0)+' new Viewer invitation(s)</strong><span>'+
+ '<div class="aps-bulk-invite-summary" aria-live="polite"><strong>'+ (choice?.users.length||0)+' new '+(choice?.users.length===1?'person':'people')+' to invite</strong><span>'+
  (choice?.existingCount||0)+' already invited · '+(choice?.protectedCount||0)+' protected/self skipped</span>'+
  '<small>Existing roles are preserved. Future department or workspace members are not automatically invited.</small></div>'+
  '<button type="button" class="aps-bulk-invite-submit" data-aps-bulk-submit '+(!choice?.users.length||busy?'disabled':'')+'>'+
- (busy?'Inviting…':'Invite '+(choice?.users.length||0)+' as Viewers')+'</button>';
+ (busy?'Inviting…':'Invite '+(choice?.users.length||0)+(choice?.users.length===1?' person':' people'))+'</button>';
 }

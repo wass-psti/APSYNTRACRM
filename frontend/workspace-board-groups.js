@@ -88,17 +88,17 @@ export function normalizeAdminBoardCandidates(snapshot,{workspaceId,boardId,acto
 
 
 /** UI preflight only; the signed User Role Management RPC rechecks all rules. */
-export function adminBoardChangeTarget(directory,{memberId,action,actorId}={}){
+export function adminBoardChangeTarget(directory,{memberId,action,actorId,role='viewer'}={}){
  if(directory?.status!=='VERIFIED_SIGNED_CANDIDATES'||
     directory.source!=='SIGNED_ADMIN_BOARD_DIRECTORY'||
-    !validUuid(memberId)||!validUuid(actorId)||!['grant','revoke'].includes(action))
+    !validUuid(memberId)||!validUuid(actorId)||!['grant','revoke'].includes(action)||!['viewer','editor'].includes(role))
    return null;
  const person=directory.members.find(p=>p.id===memberId);
  if(!person||person.protected||person.id===actorId)return null;
  if(action==='grant'&&person.boardRole!==null)return null;
  if(action==='revoke'&&!['viewer','editor'].includes(person.boardRole))return null;
  return Object.freeze({
-   role:action==='grant'?'viewer':person.boardRole,
+   role:action==='grant'?role:person.boardRole,
    expectedUpdatedAt:person.updatedAt||null
  });
 }

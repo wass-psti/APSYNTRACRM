@@ -143,7 +143,9 @@ const BOARD_READ_RPC=new Set([
  'wm_r142_item_updates_read_v1','wm_board_item_update_counts_v1','wm_board_mention_directory_v2','wm_board_discussion_read_v1','wm_board_discussion_thread_v1','wm_board_item_updates_page_v1','wm_board_item_updates_page_v2','wm_board_item_updates_page_v3','wm_board_item_updates_page_v4','wm_board_item_updates_page_v5','wm_board_item_updates_page_v6','wm_board_update_target_v1','wm_board_update_thread_page_v1','wm_board_update_thread_page_v2','wm_board_update_thread_page_v3','wm_board_update_mention_target_v2','wm_board_update_mention_directory_v1','wm_board_reply_mention_directory_v1','wm_board_update_mentions_inbox_v1','wm_board_update_mention_target_v1','wm_board_update_pending_files_v1','wm_board_subitems_read_v1','wm_group_destinations_v1','wm_board_column_descriptions_read','wm_board_assignable_people','wm_board_item_id_read',
  'wm_get_board_shell','wm_get_board_items_page',
  // CP-BOARD-VIEWS-12: STABLE table views, subitem tables, counts and updates.
- 'wm_board_views_read_v2','wm_board_subitems_read_v2','wm_board_subitem_counts_v1','wm_board_subitem_updates_read_v1',
+ 'wm_board_views_read_v2','wm_board_subitems_read_v2',
+ // CP-BOARD-SHARING-13: STABLE members, invite list, shared widths and who saw an update.
+ 'wm_board_people_v1','wm_board_invitable_users','wm_board_widths_read_v1','wm_board_update_seen_by_v1','wm_board_column_access_indicators_v2','wm_board_join_link_read','wm_board_subitem_counts_v1','wm_board_subitem_updates_read_v1',
  // CP-BOARD-ROWS-01: STABLE previews and recovery reads for selected rows.
  'wm_board_rows_move_preview_v1','wm_board_rows_export_v1','wm_board_rows_history_v1','wm_board_trash_item_view_v1',
  'wm_auth_access_context','work_board_access','wm_list_boards',
@@ -270,7 +272,7 @@ const BOARD_MUTATION_RPC=new Set([
  'frt_set_request_filing_status','frt_submit_liquidation_v2','frt_update_request_date_cas',
  'frt_correct_request_payee_cas','frt_register_attachment','frt_edit_request_cas',
  'frt_file_request','frt_revise_request','frt_delete_request','frt_archive_request','frt_bulk_import_requests',
- 'apsyntra_crm_platform_role_set','apsyntra_role_manage_user_access','wm_board_invite_bulk_commit',
+ 'apsyntra_crm_platform_role_set','apsyntra_role_manage_user_access','wm_board_invite_bulk_commit','wm_board_member_set_v1',
  // Scoped role writes must invalidate caches only after successful commits.
  'apsyntra_role_fueltrans_workspace_set','apsyntra_role_tooltrace_workspace_set',
  'apsyntra_role_frt_workspace_set','apsyntra_role_scoped_six_set','apsyntra_auxiliary_access_set_v1',
@@ -287,6 +289,8 @@ const DOMAIN_MUTATION_RPC=new Set([
  'apsyntra_own_board_profile_pto_remove_v1',
  'apsyntra_own_board_mention_preferences_set_v1',
  // CP-BOARD-VIEWS-12: views, subitem columns and subitem updates change no board row.
+ // CP-BOARD-SHARING-13: widths, the board link and seen receipts change no board row.
+ 'wm_board_widths_set_v1','wm_board_join_link_set','wm_board_update_seen_batch_v2','wm_board_discussion_seen_v2',
  'wm_board_view_mutate_v2','wm_board_view_prefs_set_v2','wm_board_subitem_columns_mutate_v1','wm_board_subitem_update_mutate_v1',
  'wm_board_file_comment_mutate_v1','wm_board_file_comment_mutate_v2','wm_board_item_member_set_v1','wm_board_discussion_post_v1','wm_board_discussion_manage_v1','wm_board_discussion_mark_v1',
  'wm_board_update_reply_post_v1','wm_board_update_reply_rich_v1','wm_board_update_reaction_set_v1','wm_board_update_seen_batch_v1','wm_board_update_reply_mentions_v1','wm_board_update_mention_read_v1',

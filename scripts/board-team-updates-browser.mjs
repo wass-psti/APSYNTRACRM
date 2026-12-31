@@ -10,6 +10,7 @@ const app=await readFile('frontend/app.js','utf8');
 const countSource=app.slice(app.indexOf('const boardUpdateCounts=new WeakMap()'),app.indexOf('function groupRows('));
 const drawerSource=app.slice(app.indexOf('let boardUpdatesScope=null;'),app.indexOf('async function openBoardItemDetails(')).replace("throw Object.assign(new Error(error?.message||'Attachment upload could not be verified.')","window.stageError=error?.message;throw Object.assign(new Error(error?.message||'Attachment upload could not be verified.')");
 const fixture=`
+import {recallUpdateCounts,keepUpdateCounts} from './board/presentation/update-count-cache.js';
 import {validUuid} from './data.js';
 import {FORM_DISMISS_EVENT} from './form-dismissal.js';
 import {ApiError} from './session.js';
@@ -151,7 +152,7 @@ const db={allowed:async(_id,capability)=>{await new Promise(r=>setTimeout(r,180)
   replyReceipt={request:args.p_request_id,reply:{id:'77777777-7777-4777-8777-777777777777',authorId:actorId,body:args.p_body,createdAt:'2026-12-23T05:00:00Z'}};replyCommits++;summary.replyCount=1;throw Error('Lost reply response');
  }
  if(name==='wm_board_update_reaction_set_v1'){reactWrites++;summary.myReaction=args.p_reaction;summary.reactions=args.p_reaction?{[args.p_reaction]:1}:{};return {boardId,itemId,updateId:args.p_update_id,social:summary};}
- if(name==='wm_board_update_seen_batch_v1'){seenBatches.push(args.p_update_ids);summary.seenByMe=true;summary.seenCount=1;return {boardId,itemId,updates:args.p_update_ids.map(id=>({id,social:{...summary}}))};}
+ if(name==='wm_board_update_seen_batch_v2'){seenBatches.push(args.p_update_ids);summary.seenByMe=true;summary.seenCount=1;return {boardId,itemId,updates:args.p_update_ids.map(id=>({id,social:{...summary}}))};}
  if(name==='wm_board_item_updates_page_v3'){
   if(!filesMode)throw Object.assign(Error('rolling M2B migration'),{code:'PGRST202'});
   reads++;const eligible=history.filter(row=>!args.p_before_id||Number(row.id)<Number(args.p_before_id));
@@ -322,7 +323,7 @@ try{
   await dialog.getByRole('button',{name:'Item details',exact:true}).click();
   await dialog.getByText('Existing notes',{exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Back to updates',exact:true}).click();
-  if(width===1440){await dialog.getByRole('button',{name:'Expand updates'}).click();assert.equal(await page.locator('.bu-expanded').count(),1);await dialog.getByRole('button',{name:'Restore side panel'}).click();}
+  if(width===1440){await dialog.getByRole('button',{name:'Open as modal'}).click();assert.equal(await page.locator('.bu-expanded').count(),1);await dialog.getByRole('button',{name:'Open as side panel'}).click();}
   const editor=dialog.getByRole('textbox',{name:'Write an update'});
   assert.equal(await editor.inputValue(),'Draft across tabs');await editor.fill('');
   if(width===1440){const edge=dialog.getByRole('separator',{name:'Resize item workspace'});const old=(await dialog.boundingBox()).width;await edge.focus();await edge.press('ArrowLeft');assert.equal((await dialog.boundingBox()).width,old+40);await edge.press('ArrowRight');}
@@ -465,13 +466,14 @@ try{
   await richReplyCard.locator('.bu-reply-list .bu-rich-content strong').first().waitFor();
   assert.ok((await richReplyCard.locator('.bu-rich-content strong').allTextContents()).join('').includes('Rich reply proof'));
   await richReplyCard.getByText(/😀/).first().waitFor();
-  await richReplyCard.getByRole('button',{name:'Preview reply-image.png'}).click();
-  const previewImage=richReplyCard.getByRole('img',{name:'reply-image.png'});await previewImage.waitFor();
+  await richReplyCard.getByRole('button',{name:'Preview reply-image.png'}).scrollIntoViewIfNeeded();
+  const previewImage=richReplyCard.locator('.bu-preview.is-image img[alt="reply-image.png"]');await previewImage.waitFor();
   await previewImage.evaluate(img=>img.decode());
   await richReplyCard.locator('.bu-rich-content .bu-inline-image').scrollIntoViewIfNeeded();
   const inlineImage=richReplyCard.locator('.bu-rich-content .bu-inline-image img');await inlineImage.waitFor();await inlineImage.evaluate(img=>img.decode());
-  assert.equal(await inlineImage.locator('..').evaluate(el=>el.style.width),'65%');
-  const inlineDownload=page.waitForEvent('download');await richReplyCard.getByRole('button',{name:'Download inline-proof.png'}).click();assert.deepEqual(await readFile(await (await inlineDownload).path()),replyImage);
+  assert.equal(await inlineImage.locator('xpath=ancestor::*[@data-inline-image]').evaluate(el=>el.style.width),'65%');
+  await inlineImage.click();const viewer=page.locator('.bu-viewer');await viewer.locator('.bu-viewer-body img').waitFor();
+  const inlineDownload=page.waitForEvent('download');await viewer.getByRole('button',{name:'Download inline-proof.png'}).click();assert.deepEqual(await readFile(await (await inlineDownload).path()),replyImage);await page.keyboard.press('Escape');await viewer.waitFor({state:'detached'});assert.equal(await dialog.count(),1);
   const richReplyDownload=page.waitForEvent('download');await richReplyCard.getByRole('button',{name:'Download reply-proof.txt'}).click();
   assert.deepEqual(await readFile(await (await richReplyDownload).path()),replyProof);
   assert.deepEqual(await page.evaluate(()=>window.fixture.richReplyStats()),{richReplyWrites:2,richReplyCommits:1});
