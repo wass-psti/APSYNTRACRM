@@ -4075,7 +4075,8 @@ function loadFundTrackerDeadlinesIfNeeded(){
 const frtRegisterFilters=()=>state.frtFinanceView==='tracker'&&!state.frtArchivedView&&!parseFundTrackerApplicationRoute(location.hash)?.record?
  {requestorId:state.frtRequestorId||'',perspective:state.frtPerspective||'global',statusFilter:state.frtStatusFilter,
   filingStatus:state.frtFilingFilter,dateFrom:state.frtDateFrom,dateTo:state.frtDateTo}:null;
-const frtRegisterDepthScope=search=>frtDeadlineScope()+'|'+JSON.stringify([search,frtRegisterFilters(),state.frtRegisterCompany,state.frtRouteCompanyCode]);
+// Listing a single company is a local projection of the same signed all-company pages.
+const frtRegisterDepthScope=search=>frtDeadlineScope()+'|'+JSON.stringify([search,frtRegisterFilters(),state.frtRouteCompanyCode]);
 const frtRegisterLimit=search=>state.frtRegisterDepth?.scope===frtRegisterDepthScope(search)?state.frtRegisterDepth.limit:FRT_REGISTER_STEP;
 const fundTrackerArchiveCountKey=()=>[frtDeadlineScope(),state.frtFinance?.role,state.frtFinance?.companyCode].join('|');
 function loadFundTrackerArchiveCountIfNeeded(){

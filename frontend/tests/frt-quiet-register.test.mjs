@@ -100,3 +100,19 @@ test('saved record routes and open detail modes remain outside quiet eligibility
  assert.match(gate,/!parseFundTrackerApplicationRoute\(location.hash\)\?\.record&&!state\.frtFinanceDetailId&&!state\.frtFinanceDetailBusy/);
  assert.match(gate,/await loadFRTFinance\(/);
 });
+
+test('signed register depth survives local company projection but resets for server-side scope changes',()=>{
+ const scopeSource=app.slice(app.indexOf('const frtRegisterFilters='),app.indexOf('const fundTrackerArchiveCountKey='));
+ const state={frtFinanceView:'tracker',frtArchivedView:false,frtRequestorId:'',frtPerspective:'global',frtStatusFilter:'all',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtRouteCompanyCode:'WASS',frtRegisterCompany:''};
+ let actorScope='actor|workspace';
+ const {scope,limit}=runInNewContext(scopeSource+'\n({scope:frtRegisterDepthScope,limit:frtRegisterLimit})',{
+  state,location:{hash:'#/fund-tracker'},parseFundTrackerApplicationRoute:()=>({record:null}),frtDeadlineScope:()=>actorScope,FRT_REGISTER_STEP:100
+ });
+ state.frtRegisterDepth={scope:scope(''),limit:200};
+ for(const company of ['PSTI','WAO','WASS','']){state.frtRegisterCompany=company;assert.equal(limit(''),200);}
+ for(const [key,value] of Object.entries({frtRequestorId:'22222222-2222-4222-8222-222222222222',frtPerspective:'lending',frtStatusFilter:'DONE',frtFilingFilter:'FILED',frtDateFrom:'2026-12-01',frtDateTo:'2026-12-31',frtRouteCompanyCode:'PSTI'})){
+  const previous=state[key];state[key]=value;assert.equal(limit(''),100,key);state[key]=previous;assert.equal(limit(''),200,key);
+ }
+ assert.equal(limit('new query'),100);
+ actorScope='another actor|workspace';assert.equal(limit(''),100);
+});
