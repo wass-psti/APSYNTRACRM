@@ -170,8 +170,16 @@ try{
  for(const name of ['wm_get_board_shell','wm_get_board_items_page','wm_board_group_view_read'])assert.equal(reads.filter(r=>r===name).length,1,name);
  assert.ok(!reads.some(name=>/wm_board_group_view_set|wm_set_board_cell|wm_create|wm_delete|wm_board_group_cas/.test(name)),reads.join(','));
  assert.deepEqual(errors,[]);
- await page.locator('[data-board-horizontal-rail]').evaluate(el=>el.scrollLeft=el.scrollWidth-el.clientWidth);
- await page.waitForFunction(()=>[...document.querySelectorAll('.board-group-scroll')].every(e=>e.scrollLeft>=Math.max(0,e.scrollWidth-e.clientWidth)-1));
+ // Claim the rail with trusted input after the row-selection gesture.
+ const rail=page.locator('[data-board-horizontal-rail]'),railBox=await rail.boundingBox();
+ assert.ok(railBox&&railBox.width>0&&railBox.height>0,'native rail geometry');
+ await page.mouse.move(railBox.x+Math.min(20,railBox.width/2),railBox.y+railBox.height/2);
+ const atRailEdge=end=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].every(e=>Math.abs(e.scrollLeft-(end?Math.max(0,e.scrollWidth-e.clientWidth):0))<=1);
+ await page.mouse.wheel(-10000,0);
+ await page.waitForFunction(atRailEdge,false,{timeout:30000});
+ await page.mouse.wheel(10000,0);
+ await page.waitForFunction(atRailEdge,true,{timeout:30000});
+ console.log('TRUSTED_RAIL_ACCEPTANCE '+JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('[data-board-horizontal-rail],.board-group-scroll')].map(e=>({left:e.scrollLeft,max:e.scrollWidth-e.clientWidth})))));
  await page.evaluate(()=>location.hash='#/overview');
  await page.waitForFunction(()=>!document.head.querySelector('link[data-aps-board-team-theme],link[data-aps-board-essentials]'));
  assert.equal(await page.locator('link[data-aps-board-team-theme],link[data-aps-board-essentials]').count(),0);

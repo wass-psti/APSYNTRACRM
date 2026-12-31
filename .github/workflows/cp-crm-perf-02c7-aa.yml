@@ -22,6 +22,17 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
           node --check scripts/cp-crm-02c6-stable-baseline.mjs
+      - name: Preflight trusted selection and horizontal rail at both viewports
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/board-preflight
+          export REVISION=$(git rev-parse HEAD)
+          for width in 1440 390; do
+            TOTAL=138 WIDTH=$width RUN=preflight node scripts/cp-crm-02c6-stable-baseline.mjs > "artifacts/board-preflight/rail-${width}.log" 2>&1
+            grep -q '^COUNT_SELECTION_ACCEPTANCE ' "artifacts/board-preflight/rail-${width}.log"
+            grep -q '^TRUSTED_RAIL_ACCEPTANCE ' "artifacts/board-preflight/rail-${width}.log"
+            grep -q '^BOARD_TEAM_LAYOUT_MOUNT_PASS ' "artifacts/board-preflight/rail-${width}.log"
+          done
       - name: Observe runner and serial A/A controls
         run: |
           set -euo pipefail
@@ -92,6 +103,7 @@ jobs:
         with:
           name: cp-crm-perf-02c7-gated-diagnostic
           path: |
+            artifacts/board-preflight/
             artifacts/board-aa/
             artifacts/board-candidate/
           if-no-files-found: warn
