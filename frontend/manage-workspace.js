@@ -13,7 +13,7 @@ export const WORKSPACE_PEOPLE_CONTRACT = 'apsyntra-workspace-people-v1';
 export const WORKSPACE_TABS = Object.freeze(['recents', 'content', 'collaborators', 'teams']);
 /** Teams is split into separate pages (CP-WS-TEAMS-PAGES-08), each with its own address. */
 export const TEAMS_PAGES = Object.freeze([
-  ['departments', 'Departments & Job Titles'],
+  ['departments', 'Teams & Job Titles'],
   ['roles', 'Role Configuration'],
   ['app-roles', 'App Role Configuration'],
   ['ojt', 'OJT Interns'],
@@ -24,7 +24,7 @@ export const teamsPageKey = (value) => TEAMS_PAGE_KEYS.has(value) ? value : TEAM
 /** Address of a Manage workspace tab, or of one page inside Teams. */
 export const workspaceTabHref = (tab, page = '') => '#/workspace/' + tab + (tab === 'teams' ? '/' + teamsPageKey(page) : '');
 /** Employees without a department are listed under this heading in Teams. */
-export const NO_DEPARTMENT = 'No department';
+export const NO_DEPARTMENT = 'No main team';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Workspace roles set in Teams (CP-WS-TEAMS-DIRECTORY-02). */
 export const WORKSPACE_ROLES = Object.freeze([
@@ -71,6 +71,7 @@ export function parseWorkspacePeople(result, workspaceId) {
       avatarPath: typeof raw.avatarPath === 'string' ? raw.avatarPath : null,
       subtitle: [jobTitle, personSubtitle(department, raw.teams)].filter(Boolean).join(' · '),
       department,
+      extraTeams: [...new Set((Array.isArray(raw.teams) ? raw.teams : []).filter((name) => typeof name === 'string' && name.trim() && name.trim().toLowerCase() !== (department || '').toLowerCase()).map((name) => name.trim().slice(0, 60)))],
       jobTitle,
       admin: raw.admin === true,
       workspaceRole: ROLE_KEYS.has(raw.workspaceRole) ? raw.workspaceRole : (raw.admin === true ? 'admin' : 'member'),
@@ -143,7 +144,7 @@ function personCell(person, renderAvatar, detail = '') {
 /** Department and job title for one person: a form for Teams managers, text for everyone else. */
 function teamsPersonRow(person, {renderAvatar, canManage, departments, saving, extra = '', detail = '', lockDepartment = false}) {
   const busy = saving === person.id;
-  const cell = personCell(person, renderAvatar, detail);
+  const cell = personCell(person, renderAvatar, detail || (person.extraTeams?.length ? 'Also in ' + person.extraTeams.join(', ') : ''));
   if (!canManage) {
     return '<li class="aps-ws-team-person">' + cell + extra + '<span class="aps-ws-cell">' + esc(person.department || NO_DEPARTMENT) + '</span>' +
       '<span class="aps-ws-cell' + (person.jobTitle ? '' : ' is-empty') + '">' + esc(person.jobTitle || 'No job title') + '</span></li>';
@@ -151,10 +152,10 @@ function teamsPersonRow(person, {renderAvatar, canManage, departments, saving, e
   const options = (person.department && !departments.includes(person.department) ? [person.department, ...departments] : departments);
   return '<li class="aps-ws-team-person">' + cell + extra +
     '<form class="aps-ws-team-edit" data-aps-ws-team-edit="' + esc(person.id) + '" aria-label="Edit ' + esc(person.name) + '">' +
-      (lockDepartment ? '<span class="aps-ws-cell" title="The shared login needs this department so interns can clock in">' + esc(person.department) + '</span>' :
-      '<span class="aps-ws-field"><label class="aps-ws-sr" for="aps-ws-dept-' + esc(person.id) + '">Department for ' + esc(person.name) + '</label>' +
+      (lockDepartment ? '<span class="aps-ws-cell" title="The shared login needs this team so interns can clock in">' + esc(person.department) + '</span>' :
+      '<span class="aps-ws-field"><label class="aps-ws-sr" for="aps-ws-dept-' + esc(person.id) + '">Main team for ' + esc(person.name) + '</label>' +
       '<select id="aps-ws-dept-' + esc(person.id) + '" name="department"' + (busy ? ' disabled' : '') + '>' +
-        (person.department ? '' : '<option value="" selected>Choose department</option>') +
+        (person.department ? '' : '<option value="" selected>Choose main team</option>') +
         options.map((name) => '<option value="' + esc(name) + '"' + (name === person.department ? ' selected' : '') + '>' + esc(name) + '</option>').join('') +
       '</select></span>') +
       '<span class="aps-ws-field"><label class="aps-ws-sr" for="aps-ws-title-' + esc(person.id) + '">Job title for ' + esc(person.name) + '</label>' +
@@ -178,7 +179,7 @@ export function renderDepartmentManager({catalog = [], editing = null, confirmDe
     }
     if (confirmDelete === dept.id) {
       return '<li class="aps-ws-dept-row is-confirming" role="alert"><span class="aps-ws-dept-name">Delete “' + esc(dept.name) + '”?</span>' +
-        '<small>' + (dept.count ? dept.count + ' ' + (dept.count === 1 ? 'person' : 'people') + ' will have no department. Records already filed keep it.' : 'No one is in this department.') + '</small>' +
+        '<small>' + (dept.count ? dept.count + ' ' + (dept.count === 1 ? 'person' : 'people') + ' will have no main team. Records already filed keep it.' : 'This is no one’s main team.') + '</small>' +
         '<span class="aps-ws-dept-actions"><button type="button" class="aps-ws-dept-link" data-aps-ws-dept-action="cancel"' + disabled + '>Cancel</button>' +
         '<button type="button" class="aps-ws-dept-danger" data-aps-ws-dept-action="confirm-delete" data-id="' + esc(dept.id) + '" data-count="' + dept.count + '"' + disabled + '>Delete</button></span></li>';
     }
@@ -188,15 +189,15 @@ export function renderDepartmentManager({catalog = [], editing = null, confirmDe
       '<small>' + dept.count + ' ' + (dept.count === 1 ? 'person' : 'people') + '</small>' +
       '<span class="aps-ws-dept-actions"><button type="button" class="aps-ws-dept-icon" data-aps-ws-dept-action="rename" data-id="' + esc(dept.id) + '" aria-label="Rename ' + esc(dept.name) + '" title="Rename"' + disabled + '>' + icon('pencil', 16) + '</button>' +
       '<button type="button" class="aps-ws-dept-icon" data-aps-ws-dept-action="delete" data-id="' + esc(dept.id) + '" aria-label="Delete ' + esc(dept.name) + '"' +
-        (internship ? ' disabled title="The internship department is used by the OJT login and cannot be deleted"' : ' title="Delete"' + disabled) + '>' + icon('trash-2', 16) + '</button></span></li>';
+        (internship ? ' disabled title="The internship team is used by the OJT login and cannot be deleted"' : ' title="Delete"' + disabled) + '>' + icon('trash-2', 16) + '</button></span></li>';
   };
   return '<section class="aps-ws-dept-manager" aria-labelledby="aps-ws-dept-title">' +
-    '<h3 id="aps-ws-dept-title" class="aps-ws-team-head">' + icon('building-2', 18) + '<span>Departments</span><small>' + catalog.length + '</small></h3>' +
+    '<h3 id="aps-ws-dept-title" class="aps-ws-team-head">' + icon('building-2', 18) + '<span>Teams</span><small>' + catalog.length + '</small></h3>' +
     '<ul class="aps-ws-dept-list">' + catalog.map(row).join('') + '</ul>' +
     '<form class="aps-ws-dept-form aps-ws-dept-add" data-aps-ws-dept-add>' +
-      '<label class="aps-ws-sr" for="aps-ws-dept-new">New department name</label>' +
-      '<input id="aps-ws-dept-new" name="name" type="text" minlength="2" maxlength="60" autocomplete="off" placeholder="New department" required' + (busy ? ' disabled' : '') + '>' +
-      '<button type="submit" class="aps-ws-team-save"' + (busy ? ' disabled' : '') + '>' + icon('plus', 16) + '<span>Add department</span></button></form>' +
+      '<label class="aps-ws-sr" for="aps-ws-dept-new">New team name</label>' +
+      '<input id="aps-ws-dept-new" name="name" type="text" minlength="2" maxlength="60" autocomplete="off" placeholder="New team" required' + (busy ? ' disabled' : '') + '>' +
+      '<button type="submit" class="aps-ws-team-save"' + (busy ? ' disabled' : '') + '>' + icon('plus', 16) + '<span>Add team</span></button></form>' +
     '<p class="aps-ws-dept-status" role="status" aria-live="polite">' + esc(status) + '</p></section>';
 }
 
@@ -416,15 +417,16 @@ function renderDepartmentsPage({people, departments, query, status, renderAvatar
   const names = ojtPage && ojtDepartment ? departments.filter((name) => name !== ojtDepartment) : departments;
   const groups = groupByDepartment(listed.filter((p) => matchesPerson(p, words)), names).filter((g) => g.members.length || !words);
   const options = {renderAvatar, canManage, departments, saving};
-  return teamsPageHead('Departments & Job Titles', 'Used by board invitations, TimeTracker and the other apps.' +
-      (canManage ? ' Change a department or job title, then select Save.' : ''), departments.length + ' departments · ' + people.length + ' people') +
-    (canManage ? catalog.length ? renderDepartmentManager({catalog, ...departmentState}) : MIGRATION_NOTE('Adding, renaming and deleting departments') : '') +
-    teamsSearch(query, status, 'Search people, job titles or departments') + (canManage ? jobTitleOptions(people) : '') +
-    (groups.length ? '<div class="aps-ws-directory"><div class="aps-ws-column-head" aria-hidden="true"><span>Person</span><span>Department</span><span>Job title</span></div>' + groups.map((g) =>
+  return teamsPageHead('Teams & Job Titles', 'A team is also a department. Each person has one main team, used by TimeTracker and the other apps, and one job title.' +
+      (canManage ? ' Change them here, then select Save.' : ''), departments.length + ' teams · ' + people.length + ' people') +
+    '<button type="button" class="aps-ws-teams-open" data-action="teams-open">' + icon('users', 18) + '<span>Open Teams</span><small>' + (canManage ? 'Extra teams, team owners, pictures and boards' : 'See who is in each team, or ask to join') + '</small>' + icon('chevron-right', 18) + '</button>' +
+    (canManage ? catalog.length ? renderDepartmentManager({catalog, ...departmentState}) : MIGRATION_NOTE('Adding, renaming and deleting teams') : '') +
+    teamsSearch(query, status, 'Search people, job titles or teams') + (canManage ? jobTitleOptions(people) : '') +
+    (groups.length ? '<div class="aps-ws-directory"><div class="aps-ws-column-head" aria-hidden="true"><span>Person</span><span>Main team</span><span>Job title</span></div>' + groups.map((g) =>
       '<section class="aps-ws-team' + (g.none ? ' is-unassigned' : '') + '" aria-label="' + esc(g.name) + '">' +
         '<h3 class="aps-ws-team-head">' + icon(g.none ? 'users' : 'building-2', 18) + '<span>' + esc(g.name) + '</span><small>' + g.members.length + '</small></h3>' +
         (g.members.length ? '<ul class="aps-ws-people">' + g.members.map((p) => teamsPersonRow(p, options)).join('') + '</ul>' :
-          '<p class="aps-ws-empty">No one in this department yet.</p>') +
+          '<p class="aps-ws-empty">No one in this team yet.</p>') +
       '</section>').join('') + '</div>' : '<p class="aps-ws-empty">No one matches this search.</p>') +
     (moved.length ? '<a class="aps-ws-ojt-link" href="' + workspaceTabHref('teams', 'ojt') + '" data-aps-ws-teams-page="ojt">' + icon('book-open', 18) +
       '<span><strong>' + esc(ojtDepartment) + '</strong><small>' + moved.length + (moved.length === 1 ? ' account' : ' accounts') + ', managed in OJT Interns</small></span>' + icon('chevron-right', 18) + '</a>' : '');
@@ -444,9 +446,9 @@ function renderOjtPage({people, departments, status, renderAvatar, saving, canMa
       accounts.length + (accounts.length === 1 ? ' account' : ' accounts')) +
     renderOjtManager({status: 'loading', ...(ojt?.status === 'idle' ? {} : ojt), people, accounts, emails}) +
     '<section class="aps-ws-ojt-accounts aps-ws-dept-manager" aria-label="OJT accounts"><h3 class="aps-ws-team-head">' + icon('users', 18) + '<span>OJT accounts</span><small>' + accounts.length + '</small></h3>' +
-    '<p class="aps-ws-panel-note">The shared login, everyone in the ' + esc(ojtDepartment || 'OJT') + ' department, and any account with an intern’s name.</p>' +
+    '<p class="aps-ws-panel-note">The shared login, everyone in the ' + esc(ojtDepartment || 'OJT') + ' team, and any account with an intern’s name.</p>' +
     (canManage ? jobTitleOptions(people) : '') +
-    (accounts.length ? '<div class="aps-ws-column-head" aria-hidden="true"><span>Account</span><span>Used by</span><span>Department</span><span>Job title</span></div><ul class="aps-ws-people">' + accounts.map((a) => {
+    (accounts.length ? '<div class="aps-ws-column-head" aria-hidden="true"><span>Account</span><span>Used by</span><span>Main team</span><span>Job title</span></div><ul class="aps-ws-people">' + accounts.map((a) => {
       const [kind, note] = usedBy(a);
       return teamsPersonRow(a.person, {renderAvatar, canManage, departments, saving, detail: emails.get(a.person.id) || '',
         lockDepartment: a.shared && !!a.person.department && a.person.department === ojtDepartment,

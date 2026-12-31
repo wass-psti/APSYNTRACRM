@@ -63,6 +63,12 @@ on:
       - 'scripts/cp-board-views-12-browser.mjs'
       - 'scripts/cp-board-sharing-13-browser.mjs'
       - 'frontend/tests/board-sharing-13.test.mjs'
+      - 'frontend/teams/teams-window.js'
+      - 'frontend/teams/teams-window.css'
+      - 'frontend/organization/person-card.js'
+      - 'frontend/organization/person-card.css'
+      - 'scripts/cp-ws-teams-14-browser.mjs'
+      - 'frontend/tests/cp-ws-teams-14.test.mjs'
       - 'scripts/cp-board-views-13-browser.mjs'
       - 'scripts/fixtures/board-views-server.mjs'
       - 'scripts/fixtures/board-app-fixture.mjs'
@@ -158,6 +164,12 @@ on:
       - 'scripts/cp-board-views-12-browser.mjs'
       - 'scripts/cp-board-sharing-13-browser.mjs'
       - 'frontend/tests/board-sharing-13.test.mjs'
+      - 'frontend/teams/teams-window.js'
+      - 'frontend/teams/teams-window.css'
+      - 'frontend/organization/person-card.js'
+      - 'frontend/organization/person-card.css'
+      - 'scripts/cp-ws-teams-14-browser.mjs'
+      - 'frontend/tests/cp-ws-teams-14.test.mjs'
       - 'scripts/cp-board-views-13-browser.mjs'
       - 'scripts/fixtures/board-views-server.mjs'
       - 'scripts/fixtures/board-app-fixture.mjs'
@@ -231,6 +243,7 @@ jobs:
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-ws-options-02-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-views-12-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-sharing-13-browser.mjs
+          BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-ws-teams-14-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-views-13-browser.mjs
           node --experimental-strip-types --test frontend/tests/board-team-rich-document.test.mjs frontend/tests/board-team-rich-service.test.mjs frontend/tests/board-team-update-table.test.mjs
           node scripts/board-team-rich-editor-browser.mjs

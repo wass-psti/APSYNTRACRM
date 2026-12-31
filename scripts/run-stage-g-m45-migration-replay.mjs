@@ -390,6 +390,7 @@ function validateSource() {
       '20261231050000', // CP-BOARD-VIEWS-12 table views and complete subitems; outside the frozen 2026-12-05 ledger.
       '20261231060941', // Exact installed TradeLink commercial totals; dedicated signed PostgreSQL and browser acceptance outside frozen historical replay.
       '20261231090000', // CP-BOARD-SHARING-13 editors, Admins on boards, shared widths, seen-by and edited updates; outside the frozen 2026-12-05 ledger.
+      '20261231140000', // CP-WS-TEAMS-DEPARTMENTS-14 teams and departments in one list, team owners, join requests and person cards; outside the frozen 2026-12-05 ledger.
     ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))

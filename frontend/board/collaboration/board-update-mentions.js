@@ -76,7 +76,13 @@ export async function loadBoardMentionDirectory(api,boardId,itemId){
  if(raw?.boardId!==boardId||raw?.itemId!==itemId||typeof raw.canEdit!=='boolean')throw invalid();
  const ids=new Set(people(raw.people).map(x=>x.id));
  if(!Array.isArray(raw.itemMembers)||raw.itemMembers.some(id=>!validUuid(id)))throw invalid();
- return {canEdit:raw.canEdit,itemMembers:raw.itemMembers.filter(id=>ids.has(id)),people:normalizeMentionPeople(raw.people)};
+ // Teams with someone on this board; missing until the server offers them.
+ const teams=raw.teams===undefined?[]:people(raw.teams).map((team,index)=>{
+  const members=raw.teams[index].members;
+  if(!Array.isArray(members)||members.some(id=>!validUuid(id)))throw invalid();
+  return {...team,label:team.label.trim(),members:members.filter(id=>ids.has(id))};
+ }).filter(team=>team.members.length);
+ return {canEdit:raw.canEdit,itemMembers:raw.itemMembers.filter(id=>ids.has(id)),people:normalizeMentionPeople(raw.people),teams};
 }
 export async function setBoardItemMember(api,boardId,itemId,userId,member){
  if(!validUuid(userId)||typeof member!=='boolean')throw invalid();
@@ -91,6 +97,7 @@ export function mentionRecipients(targets,directory){
   if(id==='board')others.forEach(x=>result.add(x));
   else if(id==='item')directory.itemMembers.forEach(x=>{if(allowed.has(x))result.add(x);});
   else if(allowed.has(id))result.add(id);
+  else directory.teams?.find(team=>team.id===id)?.members.forEach(x=>{if(allowed.has(x))result.add(x);});
  }
  return [...result];
 }

@@ -59,7 +59,7 @@ test('top bar keeps workspace and theme controls in the account menu and exposes
 });
 
 test('account menu offers profile, workspace, theme and Log Out with escaped identity',()=>{
- const html=accountMenuMarkup({name:'<Ana>',email:'ana@example.com',workspace:'Work & Ops',teams:false,avatarSrc:'',initials:'AN',theme:'dark'});
+ const html=accountMenuMarkup({name:'<Ana>',email:'ana@example.com',workspace:'Work & Ops',avatarSrc:'',initials:'AN',theme:'dark'});
  assert.match(html,/role="menu" aria-label="Account"/);
  assert.match(html,/<strong>&lt;Ana&gt;<\/strong>/);
  assert.match(html,/Work &amp; Ops/);
@@ -68,7 +68,7 @@ test('account menu offers profile, workspace, theme and Log Out with escaped ide
  assert.match(html,/data-account-theme="dark" aria-checked="true"/);
  assert.match(html,/data-account-theme="light" aria-checked="false"/);
  assert.match(html,/data-action="logout"[^>]*>[\s\S]*?<span>Log Out<\/span>/);
- assert.match(accountMenuMarkup({name:'A',teams:true,theme:'light'}),/href="#\/user-role-management"/);
+ assert.match(html,/data-action="teams-open"[^>]*>[\s\S]*?<span>Teams<\/span>/,'everyone can open Teams');
 });
 
 test('shell: admin-only workspace creation, no top-bar invite or sign-out, avatar opens the account menu',()=>{

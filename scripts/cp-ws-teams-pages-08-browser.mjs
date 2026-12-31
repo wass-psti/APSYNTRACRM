@@ -75,7 +75,7 @@ try{
  await page.locator('.aps-ws-directory').waitFor();
  await link('Employee Accounts').waitFor();
  const shot=async name=>{if(shots){await page.waitForTimeout(250);await page.screenshot({path:shots+'/'+name+'.png',fullPage:true});}};
- const pages=[['Departments & Job Titles','departments','.aps-ws-directory'],['Role Configuration','roles','.aps-ws-roles-table'],
+ const pages=[['Teams & Job Titles','departments','.aps-ws-directory'],['Role Configuration','roles','.aps-ws-roles-table'],
   ['App Role Configuration','app-roles','.aps-ws-app-roles'],['OJT Interns','ojt','.aps-ws-ojt-accounts'],['Employee Accounts','accounts','.aps-ws-acct']];
  for(const [width,theme] of [[1440,'light'],[1440,'dark'],[820,'light'],[390,'light'],[390,'dark']]){
   await page.setViewportSize({width,height:900});
@@ -101,7 +101,7 @@ try{
  await row.getByText('ojt@example.invalid').waitFor();
  await page.getByText('make the names the same').waitFor();
  // Save becomes the main action only once something changed, and the save reaches the server.
- await link('Departments & Job Titles').click();
+ await link('Teams & Job Titles').click();
  const form=page.locator('[data-aps-ws-team-edit]').nth(1);
  assert.equal(await form.evaluate(el=>el.classList.contains('is-dirty')),false);
  await form.locator('[name=jobTitle]').fill('Engineer');
@@ -133,15 +133,15 @@ try{
  await nav.getByRole('link',{name:'Role Configuration',exact:true}).click();
  await page.getByText('Changing workspace roles will be available').waitFor();
  await shot('roles-before-migration');
- await link('Departments & Job Titles').click();
- await page.getByText('Adding, renaming and deleting departments will be available').waitFor();
+ await link('Teams & Job Titles').click();
+ await page.getByText('Adding, renaming and deleting teams will be available').waitFor();
  // CP-WS-VIEW-ONLY-01: people who are not admins read the same pages without any control.
  await page.setViewportSize({width:1440,height:900});
  await page.evaluate(()=>{viewer=true;migrated=true;return reload_();});
- for(const [name,selector] of [['Departments & Job Titles','.aps-ws-directory'],['Role Configuration','.aps-ws-roles-table']]){
+ for(const [name,selector] of [['Teams & Job Titles','.aps-ws-directory'],['Role Configuration','.aps-ws-roles-table']]){
   await nav.getByRole('link',{name,exact:true}).click();await page.locator(selector).waitFor();
   await page.getByText('Only Admins and System Admins can make changes here.').waitFor();
-  assert.equal(await page.locator('.aps-ws-teams-page').locator('input:not([data-aps-ws-teams-search]),select,button,form').count(),0,name+' is read-only');
+  assert.equal(await page.locator('.aps-ws-teams-page').locator('input:not([data-aps-ws-teams-search]),select,button:not([data-action="teams-open"]),form').count(),0,name+' is read-only');
   await shot('view-only-'+name.split(' ')[0].toLowerCase());
  }
  assert.equal(await link('OJT Interns').count(),0);

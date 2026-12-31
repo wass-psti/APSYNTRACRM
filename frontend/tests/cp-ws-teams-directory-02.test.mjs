@@ -60,11 +60,11 @@ test('department manager: rename, delete confirmation with counts, internship pr
  const html=renderDepartmentManager({catalog});
  assert.match(html,/data-aps-ws-dept-add/);
  assert.match(html,/data-aps-ws-dept-action="rename" data-id="d0000000-0000-4000-8000-000000000001"/);
- assert.match(html,/aria-label="Delete On-The-Job Training \(Intern\)" disabled title="The internship department is used by the OJT login/);
+ assert.match(html,/aria-label="Delete On-The-Job Training \(Intern\)" disabled title="The internship team is used by the OJT login/);
  assert.match(html,/Internship/);
  const confirm=renderDepartmentManager({catalog,confirmDelete:catalog[0].id});
  assert.match(confirm,/Delete “Engineering \(iFAB\)”\?/);
- assert.match(confirm,/21 people will have no department\. Records already filed keep it\./);
+ assert.match(confirm,/21 people will have no main team\. Records already filed keep it\./);
  assert.match(confirm,/data-aps-ws-dept-action="confirm-delete" data-id="d0000000-0000-4000-8000-000000000001" data-count="21"/);
  const editing=renderDepartmentManager({catalog,editing:catalog[0].id});
  assert.match(editing,/data-aps-ws-dept-rename="d0000000-0000-4000-8000-000000000001"/);
@@ -109,7 +109,7 @@ test('app: old Teams page lands on Manage workspace Teams; handlers call the new
  assert.match(app,/if\(parts\[0\]==='user-role-management'\)\{\s*const teamsRoute='#\/workspace\/teams';/);
  assert.match(app,/if\(parts\[0\]==='workspace'&&WORKSPACE_TABS\.includes\(parts\[1\]\)\)\{workspacePage\.tab=parts\[1\];if\(parts\[1\]==='teams'\)workspacePage\.teamsPage=teamsPageKey\(parts\[2\]\);\}/);
  // Existing Teams links keep their address; the route sends them to Manage workspace -> Teams.
- assert.match(shell,/href="#\/user-role-management" data-account-item/);
+ assert.match(shell,/data-action="teams-open" data-account-item/);
  assert.match(app,/db\.rpc\('apsyntra_workspace_role_set_v1'/);
  assert.match(app,/db\.rpc\('apsyntra_workspace_department_mutate_v1'/);
  assert.match(app,/p_expected_revision:data\.catalogRevision/);
