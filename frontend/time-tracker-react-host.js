@@ -1,3 +1,5 @@
+import { renderBoardLoading } from "./board/presentation/loading.js?v=cp-crm-splash-02";
+
 const REACT_HOST_VERSION =
   "cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225";
 const REACT_HOST_URL = new URL(
@@ -13,8 +15,8 @@ const REACT_STYLESHEET_URL = new URL(
 
 export const TIMETRACKER_REACT_HOST_MARKUP =
   '<div id="timetracker-react-host" data-tt-react-mount>' +
-  '<div class="aps-board-loading" role="status" aria-live="polite">' +
-  "<span>Loading TimeTracker…</span></div></div>";
+  renderBoardLoading() +
+  "</div>";
 
 function loadTimeTrackerReactStylesheet(container) {
   const documentRef = container?.ownerDocument;

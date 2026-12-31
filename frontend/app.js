@@ -36,26 +36,26 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
 import {createTradeLinkPaymentBankDirectory} from './tradelink/payment-bank-directory.js?v=cp-tl-payment-banks-01';
-import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-ui-28-20261225-cp-cache-station-reveal-01-cp-ws-app-roles-05-pages-08';
-import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j-cp-crm-interaction-perf-01c-cp-global-refresh-02f';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-ft-ui-28-20261225-cp-cache-station-reveal-01-cp-ws-app-roles-05-pages-08-cp-crm-splash-02';
+import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3-cp-crm-app-sidebar-01j-cp-crm-interaction-perf-01c-cp-global-refresh-02f-cp-crm-splash-02';
 import {inventoryHref,parseInventoryView} from './inventory-route.js';
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
 import {createTradeLinkPartyDirectory} from './apps/TradeLink/party-directory.js?v=cp-tl-party-picker-01';
-import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b-cp-global-refresh-02f';
+import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b-cp-global-refresh-02f-cp-crm-splash-02';
 import {parseProjectLeadsView,projectLeadsHref} from './apps/ProjectLeads/navigation.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d-cp-ic-feed-latest-01';
-import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a-shared-media-01-replies-01-preferences-01-discovery-01-customization-01-polls-01-group-identity-01-albums-01-cp-global-refresh-02d';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a2-20261210-notifications-cp-crm-notifications-01a-host-20261210-cp-crm-app-sidebar-01i-cp-platform-initial-render-01b-cp-crm-fluid-layout-01d-cp-ic-feed-latest-01-cp-crm-splash-02';
+import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209-cp-chatroom-02a2-mentions-20261210-cp-chatroom-02a3-inbox-cp-chatroom-02a4-editing-cp-crm-notifications-01a-host-20261210-fluid-layout-01c-cp-form-dismissal-01a-shared-media-01-replies-01-preferences-01-discovery-01-customization-01-polls-01-group-identity-01-albums-01-cp-global-refresh-02d-cp-crm-splash-02';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-tt-edit-attendance-ui-01a-20261212-cp-tt-clockout-confirm-01-20261217-cp-tt-log-range-01-20261225-cp-tt-holidays-01-20261225-cp-crm-splash-02';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP,intracomHref,parseIntracomView} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
-import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02-cp-global-refresh-02g-cache';
-import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2-directory-footer-01-cp-ws-dir-07';
+import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01-cp-role-inline-center-02-cp-global-refresh-02g-cache-cp-crm-splash-02';
+import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2-directory-footer-01-cp-ws-dir-07-cp-crm-splash-02';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP,employeeEvaluationHref,parseEmployeeEvaluationView,employeeEvaluationRecordHref,parseEmployeeEvaluationRecordHash} from './employee-evaluation-route.js';
 import {retiredApplicationForRoute} from './retired-applications.js';
 import {WORK_MANAGEMENT_BOARD_IDS,normalizeAuxiliaryApplicationAccess,isAuxiliaryAccessApplication} from './workspace-application-ownership.js?v=cp-chatroom-01a-20261207';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP,toolTraceabilityRecordHref,parseToolTraceabilityRecordHash} from './tool-traceability-route.js';
-import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a-cp-global-refresh-02g-worktracer';
+import {syncDda} from './dda-native-host.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a-cp-global-refresh-02g-worktracer-cp-crm-splash-02';
 import {parseWorkTracerView,workTracerHref} from './worktracer-route.js';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
 import {createLinkedExpenseRefresh} from './order-intake-expense-refresh.js';
@@ -126,7 +126,7 @@ import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sideba
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-crm-role-config-consolidation-02a';
 import {sidebarPilotGroups,renderSidebarPilotGroup,sidebarGroupForApplication} from './app-sidebar-pilot.js?v=cp-platform-initial-render-01b-cp-ft-layout-ticketid-39-20261216';
-import {coordinatedApplication,applicationFirstRenderFrame,revealApplicationEntry,observeApplicationEntry,patchApplicationSections} from './application-first-render.js?v=cp-platform-initial-render-01b';
+import {coordinatedApplication,applicationFirstRenderFrame,revealApplicationEntry,observeApplicationEntry,patchApplicationSections} from './application-first-render.js?v=cp-platform-initial-render-01b-cp-crm-splash-02';
 import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mount';
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
@@ -160,7 +160,7 @@ import {boardGroupArchiveSuffix,boardGroupCountLabel,boardGroupItemTerm,ordinary
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient,defaultBoardGroupCollapsed,reconcileBoardGroupPreferences} from './board/preferences/group-state-client.js?v=cp-crm-perf-02-board-mount';
 import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,fuelTrackV3ApplicationView,renderFuelTrackV3Application} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127-cp-ft-react-01a-20261210-cp-ft-react-01c-20261210-cp-ft-react-02a-20261210-cp-ft-ops-01a-m3-01-20261210-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223';
-import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223-cp-global-refresh-02i-cp-ft-submit-binding-01';
+import {FUELTRACK_REACT_HOST_MARKUP,syncFuelTrackReact} from './fueltrack-react-host.js?v=cp-ft-react-03a-20261210-cp-ft-ui-01c8-20261211-analytics-fit-components01-cp-crm-unified-visibility-vis01-20261213-cp-ft3-lightfuels-approve-42-20261217-cp-ft-delete-01a4-20261218-cp-ft-user-own-refueling-01a3-20261219-cp-ft-required-receipt-01a-cp-ft-monday-parity-02-20261223-cp-global-refresh-02i-cp-ft-submit-binding-01-cp-crm-splash-02';
 import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-ft-all-requests-redesign-02-20261126-cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot,mergeFuelTrackSharedSummary,projectFuelTrackLightFuels} from './fueltrack-v3-backend-projections.js?v=cp-crm-unified-visibility-vis01-20261213-cp-ft-vis-04-2-5-1-20261219-cp-ft-user-own-refueling-01a3-20261219-cp-ft-monday-parity-02-20261223';
@@ -179,7 +179,7 @@ import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkAppli
 import {TL03_DOMAIN_WRITES_ENABLED} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
  searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205-cp-tl-shared-visibility-02-20261210-cp-tl-use-time-02a-20261210-cp-tl-use-time-ui-01-20261210-cp-tl-use-time-03a-20261210-cp-tl-react-02a-20261210-cp-signed-context-01a-cp-tl-repeat-document-01a-cp-tl-print-shared-01a-20261216-cp-tl-row-actions-02-cp-tl-monday-form-parity-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-rich-desc-01-cp-global-refresh-02b-cp-global-refresh-02c';
-import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01-cp-tl-rich-desc-01-cp-crm-button-align-01-cp-tl-rich-desc-all-01-20261223-cp-global-refresh-02c';
+import {TRADELINK_REACT_HOST_MARKUP,syncTradeLinkReact} from './tradelink-react-host.js?v=cp-crm-ui-standard-01a-20261211-cp-tl-totals-ui-01-20261211-cp-tl-revision-confirmation-01-cp-tl-repeat-document-01a-cp-tl-row-actions-01-cp-tl-party-picker-01-cp-tl-payment-banks-01-cp-tl-quote-layout-01-cp-tl-all-editor-layout-01-cp-tl-portal-visual-01-cp-tl-refresh-contrast-01-cp-tl-rich-desc-01-cp-crm-button-align-01-cp-tl-rich-desc-all-01-20261223-cp-global-refresh-02c-cp-crm-splash-02';
 import {confirmTradeLinkRevision} from './tradelink-revision-confirmation.js?v=cp-tl-revision-confirmation-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01-cp-tl-use-time-03a-20261210-cp-signed-context-01a-cp-tl-payment-banks-01-cp-tl-rich-desc-01';
@@ -215,7 +215,7 @@ import {runPhaseBSignedDenial,renderPhaseBSignedDenial,sanitizePhaseBDenialRepor
 import {updateTradeLinkFinancePreview} from './tradelink-finance.js';
 import {captureBoardGroupScroll,restoreBoardGroupScroll} from './board/scroll-state.js?v=cp-global-refresh-02h';
 import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services/background-update.js';
-import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
+import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js?v=cp-crm-splash-02';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {materialSourcingView,materialSourcingHref} from './material-sourcing-route.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
@@ -4331,7 +4331,7 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
  const workspaceId=state.context?.workspace_id;
  if(!auth.isSignedIn||state.context?.user_id!==auth.userId||state.workspaceTransitionPending||
     detail?.board?.workspace_id!==workspaceId)
-  return '<section class="panel" role="status">Loading Material Sourcing for the current workspace…</section>';
+  return sharedApplicationLoading();
  ensureNativeMaterialSourcingStyles(document);
  const ordinaryOnly=ordinaryMaterialEntry(detail);
  const featureCapabilities=materialSourcingFeatureProjection(detail,options.canCreate===true);

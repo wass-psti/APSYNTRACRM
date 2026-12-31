@@ -1,3 +1,4 @@
+import {showApplicationLoading} from './board/presentation/loading.js?v=cp-crm-splash-02';
 import { PROJECT_LEADS_ENABLED,PROJECT_LEADS_APPLICATION,PROJECT_LEADS_LIFECYCLE_ENABLED } from "./apps/ProjectLeads/registration.js";
 import {parseProjectLeadsView} from "./apps/ProjectLeads/navigation.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
@@ -36,7 +37,7 @@ export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecy
   const request={container,auth,api,userId:auth.userId,workspaceId,crmAdminVerified,isCurrent,host:null,pendingView:null,navigationEnabled:typeof onNavigation==="function",ready:null};
   active=request;
   const valid=()=>active===request&&container.isConnected&&auth.isSignedIn&&auth.userId===request.userId&&isCurrent();
-  container.textContent="Loading Project Leads…";
+  showApplicationLoading(container);
   request.ready=Promise.resolve().then(async()=>{
    const module=await load(container);
    if(!valid())return false;

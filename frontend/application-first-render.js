@@ -1,9 +1,10 @@
+import {renderBoardLoading} from './board/presentation/loading.js?v=cp-crm-splash-02';
 // Presentation only: callers retain the existing signed scope and route guards.
 export const coordinatedApplication = key => key === 'project-leads' || key === 'intracom';
 
 export function applicationFirstRenderFrame(markup, label) {
  return '<div class="aps-first-render-frame" data-app-first-render="pending">'+
-  '<div class="aps-first-render-status" role="status">Opening '+label+'…</div>'+
+  '<div class="aps-first-render-status" aria-label="Opening '+label+'">'+renderBoardLoading()+'</div>'+
   '<div class="aps-first-render-content" inert aria-hidden="true">'+markup+'</div></div>';
 }
 
@@ -36,6 +37,7 @@ export function observeApplicationEntry(host, ready) {
   retry.className='secondary';
   retry.textContent='Reload application';
   retry.addEventListener('click',()=>view.location.reload(),{once:true});
+  status.setAttribute('role','status');
   status.replaceChildren('This application is taking longer than expected.',retry);
  },20000));
  void ready.then(mounted=>{if(!mounted)revealApplicationEntry(host,'unavailable');});

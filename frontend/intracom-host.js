@@ -1,3 +1,4 @@
+import { showApplicationLoading } from "./board/presentation/loading.js?v=cp-crm-splash-02";
 // Native React mode is enabled after the approved ordinary-posting roster was applied.
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
@@ -190,7 +191,7 @@ export function createIntracomHostSync({
       navigation: { pending: initialView || null, select: null },
     };
     active = current;
-    container.textContent = "Loading INTRACOM…";
+    showApplicationLoading(container);
 
     const valid = () =>
       active === current &&

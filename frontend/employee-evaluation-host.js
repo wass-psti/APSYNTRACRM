@@ -1,3 +1,4 @@
+import {showApplicationLoading} from './board/presentation/loading.js?v=cp-crm-splash-02';
 // Do not mount a pending response after a workspace or session transition.
 export function createEmployeeEvaluationHostSync({load=()=>import('./employee-evaluation-application.js?v=cp-ee-crm-02a2-directory-footer-01-cp-ws-dir-07')}={}){
   let active=null;
@@ -7,7 +8,7 @@ export function createEmployeeEvaluationHostSync({load=()=>import('./employee-ev
     if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===userId&&active.workspaceId===workspaceId)return active.ready;
     dispose();
     const current={container,auth,api,workspaceId,userId,mounted:null,ready:null};active=current;
-    container.textContent='Loading Employee Evaluation…';
+    showApplicationLoading(container);
     const stillCurrent=()=>active===current&&container.isConnected&&auth.isSignedIn&&auth.userId===userId;
     current.ready=Promise.resolve().then(load).then(async module=>{
       if(!stillCurrent())return false;

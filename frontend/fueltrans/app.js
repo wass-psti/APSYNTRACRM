@@ -1,6 +1,6 @@
 import {renderCreateTicketForm,renderStationLocation} from './create-ticket-view.js';
 import {SOURCE_CREATE_STEPS} from './ticket-create16.js';
-import {renderBoardLoading} from '../board/presentation/loading.js';
+import {renderBoardLoading} from '../board/presentation/loading.js?v=cp-crm-splash-02';
 import {registeredRoleName} from '../registered-role-name.js';
 import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc,readNextTicketNumber} from './supabase-client.js';
 import {normalizeRoster01,renderShiftHandover01,renderHandoverRoleManager28,HANDOVER_ROLES28,HANDOVER_REMOVED_ROLE28,handoverManageable28,normalizeShiftAttendance47,shiftState01,roleLabel01,avatar01} from './roles01.js?v=cp-ft-ui-28-20261225';

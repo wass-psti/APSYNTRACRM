@@ -53,5 +53,5 @@ test('the React host and its generated assets cache-bust with it', () => {
   assert.ok(host.includes('generated/tradelink-react-host.js?v=" +\n    REACT_HOST_VERSION')
     || host.includes('REACT_HOST_VERSION'), 'generated assets are addressed by that version');
   const tag = tagFor(read('app.js'), 'tradelink-react-host');
-  assert.ok(tag.endsWith(RELEASE + '-cp-global-refresh-02c'), 'app.js imports the host at this release: ' + tag.slice(-80));
+  assert.ok(tag.endsWith(RELEASE + '-cp-global-refresh-02c-cp-crm-splash-02'), 'app.js imports the host at this release: ' + tag.slice(-80));
 });

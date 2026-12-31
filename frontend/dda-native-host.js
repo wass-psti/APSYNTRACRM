@@ -1,3 +1,4 @@
+import {showApplicationLoading} from './board/presentation/loading.js?v=cp-crm-splash-02';
 // Demand-load the DDA screen only after the host enters its native route.
 export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-crm-app-sidebar-01h-cp-form-dismissal-01a-cp-global-refresh-02g-worktracer')}={}){
   let active=null,module=null,pending=null;
@@ -17,7 +18,7 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
     dispose();
     const current={container,userId,workspaceId,auth,api,view,mounted:null,ready:null};
     active=current;
-    container.textContent='Loading Task Traceability…';
+    showApplicationLoading(container);
     if(!module&&!pending){
       pending=Promise.resolve().then(load).then(value=>{
         if(typeof value?.mountActivityRuntime!=='function')throw Error('DDA feature unavailable');

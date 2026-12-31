@@ -1,3 +1,4 @@
+import {showApplicationLoading} from './board/presentation/loading.js?v=cp-crm-splash-02';
 // Demand-load the Tool Traceability screen only after the host enters its native route.
 export function createToolTraceabilityHostSync({load=()=>import('./tool-traceability-application.js?v=cp-global-refresh-02g-cache')}={}){
   let active=null,module=null,pending=null;
@@ -17,7 +18,7 @@ export function createToolTraceabilityHostSync({load=()=>import('./tool-traceabi
     dispose();
     const current={container,userId,workspaceId,auth,api,mounted:null,ready:null};
     active=current;
-    container.textContent='Loading Tool Traceability…';
+    showApplicationLoading(container);
     if(!module&&!pending){
       pending=Promise.resolve().then(load).then(value=>{
         if(typeof value?.mountToolTraceabilityApplication!=='function')throw Error('Tool Traceability feature unavailable');
