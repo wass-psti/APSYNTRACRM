@@ -64,11 +64,11 @@ BEGIN
  PERFORM set_config('fixture.actor','00000000-0000-4000-8000-000000000003',false);
  r:=public.apsyntra_own_board_profile_headline_set_v1(w,1,NULL);
  IF (r->'headline') IS DISTINCT FROM 'null'::jsonb OR (r->>'headlineRevision')::int IS DISTINCT FROM 2 THEN RAISE EXCEPTION 'Clear failed: %',r; END IF;
-END $;
+END $$;
 RESET ROLE;
-DO $ BEGIN
+DO $$ BEGIN
  IF has_table_privilege('authenticated','private.apsyntra_board_profile_headline_v1','SELECT') OR has_table_privilege('authenticated','private.apsyntra_board_profile_headline_v1','UPDATE') THEN RAISE EXCEPTION 'Direct private table grants'; END IF;
-END $;
+END $$;
 UPDATE public.workspace_members SET active=false WHERE user_id='00000000-0000-4000-8000-000000000003';
 SET ROLE authenticated;
 DO $$ BEGIN
