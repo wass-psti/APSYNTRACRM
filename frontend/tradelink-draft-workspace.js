@@ -11,7 +11,7 @@ import {TRADELINK_MAX_ITEMS,TRADELINK_MAX_DESCRIPTION_CHARS} from './tradelink/l
 import {renderTradeLinkDescription,tradeLinkPlainDescription} from './tradelink/rich-description.js';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 import {validUuid} from './data.js';
-import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES,TRADELINK_VAT_CODES} from './tradelink-finance.js';
+import {calculateTradeLinkAmounts,formatTradeLinkAmount,formatTradeLinkCommercialTotal,TRADELINK_CURRENCIES,TRADELINK_VAT_CODES} from './tradelink-finance.js';
 import {TRADELINK_BOARD_ID,isTradeLinkBoard} from './tradelink-board-items.js';
 import {tradeLinkApplicationHref} from './tradelink-application-route.js';
 import {TL03_ATTACHMENTS_ENABLED,normalizeTradeLinkAttachmentList}
@@ -640,6 +640,12 @@ export function reconcileTradeLinkSavedListing(list,record,receipt){
     existing.documentType!==record.document_type||
     existing.documentNumber!==record.document_number))
   throw new ApiError('Signed TradeLink document listing conflicts with saved record.',409);
+ // Prefer the exact signed read of this committed revision. Older servers
+ // may omit the new projection; retain a matching list receipt only if it
+ // identifies the very same revision, never a stale amount.
+ if(record.commercialTotal!==undefined)summary.commercialTotal=record.commercialTotal;
+ else if(existing?.revision===record.revision&&existing.commercialTotal!==undefined)
+  summary.commercialTotal=existing.commercialTotal;
  const rows=[summary,...list.rows.filter(row=>row.documentId!==record.id)];
  rows.sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)||
   b.documentId.localeCompare(a.documentId));
@@ -2335,7 +2341,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
     '<thead><tr>'+(readOnly&&!canReview?'<th class="tl-ref-select-column" scope="col"><input id="tl-select-visible-documents" type="checkbox" data-tl-select-all aria-label="Select all documents on this page"'+(view.busy||selectedIds.size>=50&&displayed.some(row=>!selectedIds.has(row.documentId))?' disabled':'')+' /></th>':'')+
     '<th class="tl-ref-row-number" scope="col">No.</th><th class="tl-ref-doc-number" scope="col">Document Number</th><th class="tl-ref-client-name" scope="col">Client Name</th>'+
     '<th class="tl-ref-created-by" scope="col">Created By</th><th class="tl-ref-module" scope="col">Module</th><th class="tl-ref-created-at" scope="col">Created</th>'+
-    '<th class="tl-ref-updated-at" scope="col">Last updated</th><th class="tl-ref-workflow-status" scope="col">Workflow Status</th>'+
+    '<th class="tl-ref-updated-at" scope="col">Last updated</th><th class="tl-ref-total-amount" scope="col">Total Amount</th><th class="tl-ref-workflow-status" scope="col">Workflow Status</th>'+
     (canManage?'<th class="tl-ref-visibility-column" scope="col">Visibility</th>':'')+
     '<th class="tl-ref-revision-column" scope="col">Rev. No.</th><th scope="col">Actions</th>'+
     '</tr></thead><tbody data-tradelink-domain-list-body>'+
@@ -2363,6 +2369,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
       '<td class="tl-ref-module">'+escape(tradeLinkDocumentLabel(row.documentType))+'</td>'+
       '<td class="tl-ref-created-at">'+renderTradeLinkTimestamp(row.createdAt)+'</td>'+
       '<td class="tl-ref-updated-at">'+renderTradeLinkTimestamp(row.updatedAt)+'</td>'+
+      '<td class="tl-ref-total-amount">'+escape(formatTradeLinkCommercialTotal(row.documentType,row.commercialTotal))+'</td>'+
       '<td class="tl-ref-workflow-status">'+renderTradeLinkWorkflowBadge(row.workflowState,row.archived)+renderTradeLinkHistoricalStatus(row.historicalStatus)+'</td>'+
       (canManage?'<td class="tl-ref-visibility-column">'+renderTradeLinkVisibilityBadge(row.hidden)+'</td>':'')+
       '<td class="tl-ref-revision-column"><span class="tl-ref-revision">'+escape(tradeLinkDisplayRevision(row.revision,row.createdAt))+'</span></td>'+

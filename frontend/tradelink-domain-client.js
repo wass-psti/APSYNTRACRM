@@ -10,6 +10,7 @@ import {validUuid} from './data.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {TRADELINK_BOARD_ID,isTradeLinkBoard} from './tradelink-board-items.js';
 import {normalizeTradeLinkAnalyticsSummary} from './tradelink-analytics.js';
+import {validTradeLinkCommercialTotal} from './tradelink-finance.js';
 import {STANDARD_APPROVAL_POLICY,GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkReviewEvidenceComplete} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 // Stage A read RPCs enforce signed-session, board and General Manager checks.
 export const TL03_DOMAIN_READS_ENABLED=true;
@@ -121,6 +122,7 @@ export function normalizeTradeLinkDomainRow(row,workspaceId,documentId){
   !STATES.has(row.workflow_state)||!Number.isSafeInteger(row.revision)||
   row.revision<1||!row.content||typeof row.content!=='object'||
   Array.isArray(row.content)||
+  !validTradeLinkCommercialTotal(row.document_type,row.commercialTotal)||
   (row.quotationApproval!=null&&(row.document_type!=='quotation'||!validQuotationApprovalProjection(row.quotationApproval,row.approval_policy??row.quotationApproval.policy,row.revision)))||
   (row.created_by!==undefined&&!validUuid(row.created_by))||
   (row.created_by_name!==undefined&&row.created_by_name!==null&&
@@ -575,6 +577,7 @@ export class TradeLinkDomainClient{
       !STATES.has(r?.workflowState)||!Number.isSafeInteger(r?.revision)||r.revision<1||
       typeof r?.createdByActor!=='boolean'||
       typeof r?.documentNumber!=='string'||
+      !validTradeLinkCommercialTotal(r.documentType,r.commercialTotal)||
       (r?.hidden!==undefined&&typeof r.hidden!=='boolean')||
       (r?.clientName!==null&&r?.clientName!==undefined&&typeof r.clientName!=='string')||
       typeof r?.createdAt!=='string'||!Number.isFinite(Date.parse(r.createdAt))||
@@ -623,6 +626,7 @@ export class TradeLinkDomainClient{
   const validRow=r=>validUuid(r?.documentId)&&validUuid(r?.boardItemId)&&
    TYPES.has(r?.documentType)&&STATES.has(r?.workflowState)&&
    typeof r?.documentNumber==='string'&&typeof r?.archived==='boolean'&&
+   validTradeLinkCommercialTotal(r.documentType,r.commercialTotal)&&
    (r?.hidden===undefined||typeof r.hidden==='boolean')&&
    typeof r?.createdByActor==='boolean'&&
    (r?.createdBy===undefined||validUuid(r.createdBy))&&

@@ -1,0 +1,241 @@
+/** CP-TL-LIST-TOTAL-01: actual disposable GoTrue and PostgREST, existing
+ * repository client and renderer with signed data, and Chromium layout.
+ * No production endpoint, credentials, record, or service is used. */
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {chromium} from 'playwright';
+import {TradeLinkDomainClient} from '../frontend/tradelink-domain-client.js';
+import {renderTradeLinkDocumentRepository,initialTradeLinkDraftView,initialTradeLinkDraftListFilters} from '../frontend/tradelink-draft-workspace.js';
+import {renderTradeLinkSavedDocumentOutput} from '../frontend/tradelink-saved-document-output.js';
+import {formatTradeLinkAmount,calculateTradeLinkAmounts,formatTradeLinkCommercialTotal} from '../frontend/tradelink-finance.js';
+import {TRADELINK_BOARD_ID} from '../frontend/tradelink-board-items.js';
+
+const status=JSON.parse(readFileSync(process.argv[2],'utf8'));
+function loopback(value){
+ const u=new URL(value);
+ assert.ok(['127.0.0.1','localhost'].includes(u.hostname),'Disposable endpoint must use loopback');
+ return u;
+}
+const api=loopback(status.API_URL).origin;
+const db=loopback(status.DB_URL).toString();
+const anon=status.ANON_KEY, service=status.SERVICE_ROLE_KEY;
+assert.ok(anon&&service,'Disposable Auth keys unavailable');
+const workspace='00000000-0000-4000-8000-000000000001';
+const foreignWorkspace='00000000-0000-4000-8000-000000000002';
+const board=TRADELINK_BOARD_ID;
+const detail={board:{id:board,workspace_id:workspace,name:'TradeLink',status:'active',description:'[APSYNTRA:MODULE:tradelink:v1]'},groups:[],items:[],columns:[]};
+const sql=path=>readFileSync(path,'utf8');
+function psql(input){
+ try{return execFileSync('psql',[db,'-X','-v','ON_ERROR_STOP=1','-q'],{input,encoding:'utf8',maxBuffer:8*1024*1024,stdio:['pipe','pipe','pipe']});}
+ catch(error){throw new Error('Disposable SQL failed: '+String(error.stderr??'').slice(-1500));}
+}
+async function post(path,key,body,token=key){
+ const response=await fetch(api+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ return {status:response.status,ok:response.ok,body:await response.json().catch(()=>null)};
+}
+async function rpc(token,name,params){
+ const result=await post('/rest/v1/rpc/'+name,anon,params,token);
+ assert.ok(result.ok,`Signed RPC ${name} failed HTTP ${result.status}: ${result.body?.code??''}`);
+ return result.body;
+}
+async function verified(token){
+ const response=await fetch(api+'/auth/v1/user',{headers:{apikey:anon,Authorization:'Bearer '+token}});
+ assert.equal(response.status,200,'GoTrue failed to verify session');
+ return response.json();
+}
+async function account(label,ws,role,manager=false){
+ const email=label.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+randomUUID()+'@example.test';
+ const password=randomBytes(24).toString('hex');
+ const made=await post('/auth/v1/admin/users',service,{email,password,email_confirm:true});
+ assert.ok(made.ok&&/^[0-9a-f-]{36}$/.test(made.body?.id),'Disposable GoTrue account creation failed');
+ const actor=made.body.id;
+ const literal=v=>"'"+String(v).replaceAll("'","''")+"'";
+ psql(`INSERT INTO public.profiles(id,status,display_name,email) VALUES (${literal(actor)},'active',${literal(label)},${literal(email)});
+ INSERT INTO public.workspace_members(workspace_id,user_id) VALUES (${literal(ws)},${literal(actor)});
+ INSERT INTO public.module_role_assignments(user_id,module_id,role) VALUES (${literal(actor)},'tradelink',${literal(role)});
+ ${manager?`INSERT INTO public.work_board_members(board_id,user_id,role) VALUES (${literal(board)},${literal(actor)},'owner');`:''}`);
+ const signed=await post('/auth/v1/token?grant_type=password',anon,{email,password});
+ assert.equal(signed.status,200,'GoTrue password login failed');
+ assert.equal(signed.body.user.id,actor);
+ const token=signed.body.access_token;
+ assert.equal((await verified(token)).id,actor);
+ return {actor,token,ws,role,manager};
+}
+function client(account){
+ const calls=[];
+ const c=new TradeLinkDomainClient({
+  auth:{userId:account.actor,getVerifiedUser:()=>verified(account.token)},
+  // These QA host identity/board adapters match the roles seeded above.
+  // The record data/permission decisions themselves are real signed RPCs.
+  api:{context:async()=>({user_id:account.actor,workspace_id:account.ws,profile:{status:'active'}}),
+   allowed:async()=>account.manager,board:async()=>detail,
+   nativeApplicationBoardContext:async()=>({moduleId:'tradelink',role:account.role,userId:account.actor,workspaceId:account.ws,board:detail.board}),
+   rpc:async(name,args)=>{calls.push(name);return rpc(account.token,name,args);}}
+ });
+ return {c,calls};
+}
+const item=(quantity,unitPrice,id='line')=>({id,kind:'item',quantity,unitPrice,description:'Disposable QA item'});
+const fixtures=[
+ {type:'quotation',content:{currency:'PHP',vatType:'12',discountType:'percentage',discountValue:10,items:[item(2,99.95),item(3,.05,'line2')]},expected:{currency:'PHP',amount:'201.65'}},
+ {type:'esi',content:{currency:'USD',vatType:'15_ksa',discountType:'fixed',discountValue:6.2,items:[item(3,125.4)]},expected:{currency:'USD',amount:'425.50'}},
+ {type:'quotation',content:{currency:'EUR',vatType:'zero',items:[item(3,0)]},expected:{currency:'EUR',amount:'0.00'}},
+ {type:'esi',content:{currency:'SGD',vatType:'exempt',exchangeRate:47,items:[item(.5,200.24)]},expected:{currency:'SGD',amount:'100.12'}},
+ {type:'po',content:{currency:'PHP',vatType:'12',items:[item(2,10)]},expected:null},
+ {type:'quotation',content:{currency:'PHP',items:[item(1,10)]},expected:null},
+ {type:'esi',content:{currency:'AUD',vatType:'15_tkm',discountType:'percentage',discountValue:100,items:[item(1,100)]},expected:{currency:'AUD',amount:'0.00'}},
+ {type:'quotation',content:{currency:'JPY',vatType:'zero',items:[item(1,101.005)]},expected:{currency:'JPY',amount:'101.01'}},
+ {type:'quotation',content:{currency:'PHP',vatType:'zero',items:[item(.1,.35)]},expected:null}
+];
+const docs=new Map();
+const queryArgs={query:'TOTAL-SIGNED-',sortBy:'updatedAt',sortDirection:'desc',archiveMode:'all',visibilityMode:'all'};
+const saved=(id,content,revision)=>({p_board_id:board,p_document_id:id,p_expected_revision:revision,p_operation:revision?'update':'create',p_data:content,p_initial_state:'draft'});
+const strip=page=>({...page,rows:page.rows.map(({commercialTotal:_ignored,...row})=>row)});
+let browser;
+try{
+ // Reuse the existing source-aligned isolated TradeLink fixture, but not its
+ // mock Auth tables/functions. Real GoTrue creates and verifies the accounts.
+ let setup=sql('sql/tests/cp-tl03-disposable-setup.sql');
+ const start=setup.indexOf('CREATE SCHEMA auth;'),end=setup.indexOf('-- Mirror the production profile columns');
+ assert.ok(start>=0&&end>start);
+ setup=setup.slice(0,start)+'CREATE SCHEMA IF NOT EXISTS private;\nGRANT USAGE ON SCHEMA private TO authenticated;\n'+setup.slice(end);
+ psql(setup);
+ for(const path of [
+  'sql/cp-tl03-staged-domain.sql','sql/tradelink-documents-page-candidate.sql',
+  'supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql',
+  'sql/tests/cp-tl-opt-01-disposable-setup.sql',
+  'supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql',
+  'supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql',
+  'supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql'
+ ])psql(sql(path));
+ psql("NOTIFY pgrst,'reload schema';");
+ const manager=await account('Disposable Manager',workspace,'General Manager',true);
+ const viewer=await account('Disposable User',workspace,'User');
+ const foreign=await account('Disposable Foreign',foreignWorkspace,'General Manager');
+ // Readiness is established by the actual signed RPC, never a write retry.
+ const probe={p_board_id:board,p_search:'',p_document_type:'all',p_workflow_state:'all',p_archive_mode:'all',p_visibility_mode:'all',p_updated_from:null,p_updated_to:null,p_sort_by:'updatedAt',p_sort_direction:'desc',p_cursor:null,p_limit:1};
+ let ready=false;
+ for(let attempt=0;attempt<20;attempt++){
+  const response=await post('/rest/v1/rpc/tl03_documents_query',anon,probe,manager.token);
+  if(response.ok){ready=true;break;}
+  assert.equal(response.body?.code,'PGRST202','Signed RPC readiness failed: '+response.status+' '+response.body?.code);
+  await new Promise(r=>setTimeout(r,500));
+ }
+ assert.ok(ready,'PostgREST did not reload the isolated schema');
+ for(let i=1;i<=54;i++){
+  const fixture=fixtures[(i-1)%fixtures.length],id=randomUUID();
+  const number='TOTAL-SIGNED-'+String(i).padStart(3,'0');
+  const content={documentType:fixture.type,documentNumber:number,customerName:'Disposable QA',
+   date:'2026-12-31',verifiedBy:'QA Reviewer One',verifiedByEmail:'qa-reviewer-one@example.test',
+   approvedBy:'QA Reviewer Two',approvedByEmail:'qa-reviewer-two@example.test',...fixture.content};
+  const receipt=await rpc(manager.token,'tl03_document_save',saved(id,content,0));
+  assert.equal(receipt.documentId,id);assert.equal(receipt.revision,1);
+  docs.set(id,{content,expected:fixture.expected});
+ }
+ psql(`UPDATE public.tradelink_documents SET created_at=timestamptz '2026-11-01 00:00:00+00',
+  updated_at=timestamptz '2026-11-01 00:00:00+00'+substr(document_number,14)::integer*interval '1 minute'
+ WHERE document_number LIKE 'TOTAL-SIGNED-%';
+ UPDATE public.tradelink_documents SET hidden_at=now(),hidden_by='${manager.actor}' WHERE document_number='TOTAL-SIGNED-054';`);
+ const fingerprints=()=>psql("select md5(jsonb_agg(to_jsonb(d) order by d.id)::text) from public.tradelink_documents d; select md5(jsonb_agg(to_jsonb(e) order by e.event_id)::text) from public.tradelink_document_events e;");
+ const beforeFingerprint=fingerprints();
+ const mgr=client(manager),peer=client(viewer);
+ const baseline=new Map();
+ for(const lane of [mgr,peer]){
+  const first=await lane.c.searchPage(queryArgs);
+  const next=await lane.c.searchPage({...queryArgs,cursor:first.nextCursor});
+  baseline.set(lane,[first,next]);
+ }
+ psql(sql('supabase/migration-candidates/cp-tl-list-total-01.sql'));
+ assert.equal(fingerprints(),beforeFingerprint,'Migration modified disposable operational data');
+ let firstManager,firstViewer;
+ for(const lane of [mgr,peer]){
+  lane.calls.length=0;
+  const first=await lane.c.searchPage(queryArgs);
+  const next=await lane.c.searchPage({...queryArgs,cursor:first.nextCursor});
+  assert.deepEqual(lane.calls,['tl03_documents_query','tl03_documents_query']);
+  assert.deepEqual(strip(first),baseline.get(lane)[0]);
+  assert.deepEqual(strip(next),baseline.get(lane)[1]);
+  assert.equal(new Set([...first.rows,...next.rows].map(r=>r.documentId)).size,lane===mgr?54:53);
+  for(const row of [...first.rows,...next.rows])assert.deepEqual(row.commercialTotal,docs.get(row.documentId).expected);
+  if(lane===mgr)firstManager=first;else firstViewer=first;
+ }
+ assert.ok(firstManager.rows.some(r=>r.hidden)&&!firstViewer.rows.some(r=>r.hidden));
+ const filtered=await mgr.c.searchPage({...queryArgs,documentType:'esi'});
+ assert.ok(filtered.rows.length>0&&filtered.rows.every(r=>r.documentType==='esi'));
+ for(const row of filtered.rows)assert.deepEqual(row.commercialTotal,docs.get(row.documentId).expected);
+ // Ensure actual printable quotation/ESI totals match the new signed text.
+ browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const outputPage=await browser.newPage();
+ const printable=[...docs].filter(([,d])=>d.expected&&d.content.documentType!=='po').slice(0,7);
+ for(const [id,fixture] of printable){
+  const record=await rpc(manager.token,'tl03_document_read',{p_board_id:board,p_document_id:id});
+  assert.deepEqual(record.commercialTotal,fixture.expected);
+  const amount=formatTradeLinkAmount(calculateTradeLinkAmounts(record.content).total);
+  assert.equal(amount.replaceAll(',',''),fixture.expected.amount);
+  await outputPage.setContent(renderTradeLinkSavedDocumentOutput(record,workspace,id));
+  const printed=(await outputPage.locator('.tl-official-grand dd').last().textContent()).replace(/\s/g,'');
+  assert.equal(printed,record.document_type==='quotation'&&fixture.expected.currency==='PHP'?'₱'+amount:amount+fixture.expected.currency);
+ }
+ await outputPage.close();
+ // Existing user-facing list markup and CSS are tested with actual signed rows.
+ const css=sql('frontend/apsyntra-styles.bundle.css');
+ for(const [lane,canManage] of [[mgr,true],[peer,false]]){
+  for(const [width,height] of [[1440,900],[390,844]]){
+   const context=await browser.newContext({viewport:{width,height},hasTouch:width<500,isMobile:width<500});
+   const page=await context.newPage();
+   for(const theme of ['light','dark']){
+    lane.calls.length=0;
+    const result=await lane.c.searchPage(queryArgs);
+    assert.deepEqual(lane.calls,['tl03_documents_query']);
+    const filters={...initialTradeLinkDraftListFilters(),...queryArgs};
+    const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows:result.rows,listFilters:filters,
+     listPage:{server:true,appliedFilters:filters,pageIndex:0,totalCount:result.totalCount,history:[],limit:50,cursor:null,nextCursor:result.nextCursor,hasMore:result.hasMore}};
+    await page.setContent('<html data-aps-monday-theme="'+theme+'"><body><main class="tl-reference-portal">'+renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage,canCreate:canManage})+'</main></body></html>');
+    await page.addStyleTag({content:css});
+    const header=page.locator('th.tl-ref-total-amount');
+    assert.equal(await header.textContent(),'Total Amount');
+    assert.equal(await header.evaluate(el=>el.previousElementSibling.textContent),'Last updated');
+    const rows=page.locator('[data-tradelink-domain-record]');
+    assert.equal(await rows.count(),result.rows.length);
+    for(let i=0;i<result.rows.length;i++){
+     const row=result.rows[i],cell=rows.nth(i).locator('td.tl-ref-total-amount');
+     assert.equal(await cell.textContent(),formatTradeLinkCommercialTotal(row.documentType,row.commercialTotal));
+     assert.ok(await cell.evaluate(el=>el.previousElementSibling.classList.contains('tl-ref-updated-at')));
+    }
+    const geometry=await page.locator('.tl-records-scroll').evaluate(el=>({width:el.clientWidth,total:el.scrollWidth}));
+    assert.ok(geometry.width>0&&geometry.total>=geometry.width);
+    if(width<500)assert.ok(geometry.total>geometry.width,'Mobile table must remain horizontally scrollable');
+    assert.deepEqual(lane.calls,['tl03_documents_query'],'Rendering must not add per-row signed reads');
+   }
+   await context.close();
+  }
+ }
+ const [oldId,old]=[...docs][0];
+ const beforeRead=await rpc(manager.token,'tl03_document_read',{p_board_id:board,p_document_id:oldId});
+ const revised={...old.content,currency:'USD',vatType:'exempt',discountType:'fixed',discountValue:0,items:[item(2,123.45)]};
+ const receipt=await rpc(manager.token,'tl03_document_save',saved(oldId,revised,1));
+ assert.equal(receipt.revision,2);
+ const refreshed=await mgr.c.searchPage(queryArgs);
+ assert.equal(refreshed.rows[0].documentId,oldId);
+ assert.deepEqual(refreshed.rows[0].commercialTotal,{currency:'USD',amount:'246.90'});
+ const afterRead=await rpc(manager.token,'tl03_document_read',{p_board_id:board,p_document_id:oldId});
+ assert.equal(afterRead.created_at,beforeRead.created_at);
+ assert.equal(afterRead.revision,2);
+ assert.deepEqual(afterRead.commercialTotal,refreshed.rows[0].commercialTotal);
+ const retry=await rpc(manager.token,'tl03_document_save',saved(oldId,revised,2));
+ assert.equal(retry.idempotent,true);
+ assert.deepEqual(await mgr.c.searchPage(queryArgs),refreshed);
+ const request={p_board_id:board,p_search:'TOTAL-SIGNED-',p_document_type:'all',p_workflow_state:'all',p_archive_mode:'all',p_visibility_mode:'all',p_updated_from:null,p_updated_to:null,p_sort_by:'updatedAt',p_sort_direction:'desc',p_cursor:null,p_limit:50};
+ const foreignDenied=await post('/rest/v1/rpc/tl03_documents_query',anon,request,foreign.token);
+ assert.ok([401,403].includes(foreignDenied.status),'Foreign signed actor was not denied');
+ const anonymous=await post('/rest/v1/rpc/tl03_documents_query',anon,request);
+ assert.ok(!anonymous.ok,'Anonymous query unexpectedly passed');
+ // revoke the disposable session, then retry its still-signed bearer.
+ const claims=JSON.parse(Buffer.from(viewer.token.split('.')[1],'base64url').toString('utf8'));
+ assert.ok(/^[0-9a-f-]{36}$/.test(claims.session_id));
+ psql("DELETE FROM auth.sessions WHERE id='"+claims.session_id+"';");
+ const revoked=await post('/rest/v1/rpc/tl03_documents_query',anon,request,viewer.token);
+ assert.ok([401,403].includes(revoked.status),'Revoked signed session unexpectedly passed');
+ console.log('SIGNED PASS: real GoTrue manager and ordinary User; 54/53 visible results, exact old envelope plus totals, one signed read/page, printed totals, 8 desktop/mobile light/dark layouts, revised No.1, no-op and foreign/anonymous/revoked denials.');
+}finally{await browser?.close();}

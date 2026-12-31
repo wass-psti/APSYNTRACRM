@@ -14,6 +14,13 @@ on:
       - 'supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql'
       - 'supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql'
       - 'supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql'
+      - 'supabase/migration-candidates/cp-tl-list-total-01.sql'
+      - 'sql/tests/cp-tl-list-total-01-*.sql'
+      - 'scripts/cp-tl-list-total-signed-browser.mjs'
+      - 'frontend/tradelink-finance.js'
+      - 'frontend/tradelink-domain-client.js'
+      - 'frontend/tradelink-draft-workspace.js'
+      - 'frontend/tests/tradelink-documents-page.test.mjs'
   pull_request:
     paths:
       - '.github/workflows/cp-tl-opt-01-repository-acceptance.yml'
@@ -26,6 +33,13 @@ on:
       - 'supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql'
       - 'supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql'
       - 'supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql'
+      - 'supabase/migration-candidates/cp-tl-list-total-01.sql'
+      - 'sql/tests/cp-tl-list-total-01-*.sql'
+      - 'scripts/cp-tl-list-total-signed-browser.mjs'
+      - 'frontend/tradelink-finance.js'
+      - 'frontend/tradelink-domain-client.js'
+      - 'frontend/tradelink-draft-workspace.js'
+      - 'frontend/tests/tradelink-documents-page.test.mjs'
   workflow_dispatch:
 
 permissions:
@@ -99,6 +113,53 @@ jobs:
 
       - name: Verify shared visibility, global search, inclusive UTC dates, sorting, cursors and 50+10 pagination
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tl-opt-01-disposable.sql
+
+      - name: Verify signed total amount projection and unchanged existing contract
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-tl-list-total-01-before.sql \
+            -f supabase/migration-candidates/cp-tl-list-total-01.sql \
+            -f sql/tests/cp-tl-list-total-01-after.sql
+
+  signed-total-browser:
+    name: Real GoTrue and PostgREST totals, desktop and mobile browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      STACK_DIR: ${{ runner.temp }}/tl-total-supabase
+      SUPABASE_VERSION: '2.121.0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked frontend and disposable browser dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-client
+          npx playwright install --with-deps chromium
+          node --test frontend/tests/tradelink-documents-page.test.mjs
+      - name: Start isolated Supabase Auth and PostgREST
+        run: |
+          mkdir -p "$STACK_DIR"
+          cd "$STACK_DIR"
+          npx --yes "supabase@$SUPABASE_VERSION" init
+          umask 077
+          npx --yes "supabase@$SUPABASE_VERSION" start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor > "$STACK_DIR/start.log" 2>&1 || { grep -Ei 'error|failed' "$STACK_DIR/start.log" | tail -20; exit 1; }
+          npx --yes "supabase@$SUPABASE_VERSION" status -o json > "$STACK_DIR/status.json"
+      - name: Verify genuine signed browser and exact saved output
+        run: node scripts/cp-tl-list-total-signed-browser.mjs "$STACK_DIR/status.json"
+      - name: Remove disposable services and credentials
+        if: always()
+        run: |
+          if [ -d "$STACK_DIR/supabase" ]; then
+            (cd "$STACK_DIR" && npx --yes "supabase@$SUPABASE_VERSION" stop --no-backup)
+          fi
+          rm -f "$STACK_DIR/status.json" "$STACK_DIR/start.log"
 
 # Cancel superseded pull request runs; pushes to main are never cancelled.
 concurrency:

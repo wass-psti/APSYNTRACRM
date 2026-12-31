@@ -1,0 +1,150 @@
+-- CP-TL-LIST-TOTAL-01: additive signed projection only.
+-- No record, RLS, ownership, sorting, approval, or financial write changes.
+BEGIN;
+
+CREATE FUNCTION private.tl03_repository_commercial_total(p_document_type text,p_content jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path='' SET extra_float_digits=1
+AS $amount$
+DECLARE
+ item jsonb;
+ currency text;
+ vat_code text;
+ discount_method text;
+ discount_input numeric:=0;
+ subtotal numeric:=0;
+ -- The existing PDF/preview uses ordered IEEE-754 arithmetic. Compare its
+ -- cent display to the exact numeric ledger formula before presenting a total.
+ subtotal_display double precision:=0;
+ discount_display double precision;
+ taxable_display double precision;
+ total_display double precision;
+ total_exact numeric;
+ discount numeric;
+ taxable numeric;
+ vat_rate numeric;
+ quantity numeric;
+ price numeric;
+ has_priced_item boolean:=false;
+BEGIN
+ -- Totals are calculated from the complete current saved revision, never
+ -- from the repository's abbreviated line summaries or any browser input.
+ IF p_document_type IS NULL OR p_document_type NOT IN ('quotation','esi')
+  OR pg_catalog.jsonb_typeof(p_content) IS DISTINCT FROM 'object'
+  OR p_content->>'documentType' IS DISTINCT FROM p_document_type THEN
+  RETURN NULL;
+ END IF;
+ currency:=p_content->>'currency';
+ vat_code:=p_content->>'vatType';
+ IF currency IS NULL OR currency NOT IN ('PHP','USD','EUR','GBP','JPY','CNY','SGD','AUD','SAR')
+  OR vat_code IS NULL OR vat_code NOT IN ('12','15_tkm','15_ksa','zero','exempt')
+  OR pg_catalog.jsonb_typeof(p_content->'items') IS DISTINCT FROM 'array' THEN
+  RETURN NULL;
+ END IF;
+ IF pg_catalog.jsonb_array_length(p_content->'items') NOT BETWEEN 1 AND 250 THEN
+  RETURN NULL;
+ END IF;
+ discount_method:=p_content->>'discountType';
+ IF p_content ? 'discountType' AND (discount_method IS NULL OR discount_method NOT IN ('percentage','fixed')) THEN
+  RETURN NULL;
+ END IF;
+ IF p_content ? 'discountValue' THEN
+  IF pg_catalog.jsonb_typeof(p_content->'discountValue') IS DISTINCT FROM 'number' THEN RETURN NULL; END IF;
+  discount_input:=(p_content->>'discountValue')::numeric;
+  IF discount_input NOT BETWEEN 0 AND 1000000000000 OR (discount_input>0 AND discount_method IS NULL) THEN RETURN NULL; END IF;
+ END IF;
+ FOR item IN SELECT value FROM pg_catalog.jsonb_array_elements(p_content->'items') LOOP
+  IF pg_catalog.jsonb_typeof(item) IS DISTINCT FROM 'object' OR item->>'kind' IS NULL
+   OR item->>'kind' NOT IN ('item','note') THEN RETURN NULL; END IF;
+  IF item->>'kind'='note' THEN CONTINUE; END IF;
+  IF pg_catalog.jsonb_typeof(item->'quantity') IS DISTINCT FROM 'number'
+   OR pg_catalog.jsonb_typeof(item->'unitPrice') IS DISTINCT FROM 'number' THEN RETURN NULL; END IF;
+  quantity:=(item->>'quantity')::numeric;
+  price:=(item->>'unitPrice')::numeric;
+  IF quantity NOT BETWEEN 0 AND 1000000000 OR price NOT BETWEEN 0 AND 1000000000 THEN RETURN NULL; END IF;
+  subtotal:=subtotal+quantity*price;
+  subtotal_display:=subtotal_display+quantity::double precision*price::double precision;
+  has_priced_item:=true;
+ END LOOP;
+ IF NOT has_priced_item THEN RETURN NULL; END IF;
+ -- The established tl03_quotation_route / tl03_analytics_summary formula:
+ -- sum(quantity*unitPrice), capped discount, VAT on taxable total.
+ -- Preserve the native currency (no exchange-rate conversion). Exact decimal
+ -- cents, rounded once at the end as in quotation routing, are serialized as
+ -- text so the browser cannot lose large-decimal precision through Number.
+ discount:=CASE discount_method WHEN 'percentage' THEN subtotal*least(discount_input,100)/100 ELSE discount_input END;
+ taxable:=greatest(0,subtotal-least(subtotal,discount));
+ vat_rate:=CASE vat_code WHEN '12' THEN 0.12::numeric WHEN '15_tkm' THEN 0.15::numeric WHEN '15_ksa' THEN 0.15::numeric ELSE 0::numeric END;
+ total_exact:=pg_catalog.round(taxable+taxable*vat_rate,2);
+ discount_display:=CASE discount_method WHEN 'percentage' THEN subtotal_display*least(discount_input::double precision,100)/100 ELSE discount_input::double precision END;
+ taxable_display:=greatest(0::double precision,subtotal_display-least(subtotal_display,discount_display));
+ total_display:=taxable_display+taxable_display*vat_rate::double precision;
+ -- The exact legacy printable value is not changed. If its display cents
+ -- disagree with exact decimal accounting, report unavailable rather than
+ -- inventing or silently choosing a conflicting amount.
+ IF pg_catalog.round(total_display::text::numeric,2) IS DISTINCT FROM total_exact THEN RETURN NULL; END IF;
+ RETURN pg_catalog.jsonb_build_object('currency',currency,'amount',total_exact::text);
+EXCEPTION WHEN numeric_value_out_of_range THEN
+ -- A legacy extreme decimal must not make the complete repository unreadable.
+ RETURN NULL;
+END $amount$;
+-- The invoker list/read wrappers may call this pure helper. It reads no
+-- table, accepts only supplied data and grants no access to any document.
+REVOKE ALL ON FUNCTION private.tl03_repository_commercial_total(text,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.tl03_repository_commercial_total(text,jsonb) TO authenticated;
+
+-- Narrow source transformation of existing signed functions, precisely
+-- preserving all installed environment-specific access and projection logic.
+DO $projection$
+DECLARE
+ entry record;
+ signature regprocedure;
+ before_def text;
+ after_def text;
+ before_acl aclitem[];
+ before_config text[];
+ before_owner oid;
+ before_definer boolean;
+ after_acl aclitem[];
+ after_config text[];
+ after_owner oid;
+ after_definer boolean;
+ wrapper_before text;
+BEGIN
+ wrapper_before:=pg_catalog.pg_get_functiondef('public.tl03_documents_query(uuid,text,text,text,text,text,date,date,text,text,jsonb,integer)'::regprocedure);
+ FOR entry IN SELECT * FROM (VALUES
+  ('private.tl03_documents_query(uuid,text,text,text,text,text,date,date,text,text,jsonb,integer)', $old$'clientName',r.content->>'customerName',$old$, $new$'clientName',r.content->>'customerName',
+   'commercialTotal',CASE WHEN r.rn<=p_limit THEN private.tl03_repository_commercial_total(r.document_type,r.content) ELSE NULL END,$new$, true),
+  ('public.tl03_documents_list(uuid,integer)', $old$'documentId',s.id,'boardItemId',s.board_item_id,$old$, $new$'documentId',s.id,'boardItemId',s.board_item_id,
+  'commercialTotal',private.tl03_repository_commercial_total(s.document_type,s.content),$new$, false),
+  ('public.tl03_document_read(uuid,uuid)', $old$pg_catalog.to_jsonb(d)$old$, $new$pg_catalog.to_jsonb(d) || pg_catalog.jsonb_build_object('commercialTotal',private.tl03_repository_commercial_total(d.document_type,d.content))$new$, false)
+ ) AS changes(signature_text,old_text,new_text,expected_definer)
+ LOOP
+  signature:=pg_catalog.to_regprocedure(entry.signature_text);
+  IF signature IS NULL THEN RAISE EXCEPTION 'TradeLink signed projection prerequisite missing: %',entry.signature_text; END IF;
+  SELECT pg_catalog.pg_get_functiondef(p.oid),p.proacl,p.proconfig,p.proowner,p.prosecdef
+   INTO before_def,before_acl,before_config,before_owner,before_definer
+   FROM pg_catalog.pg_proc p WHERE p.oid=signature;
+  IF before_definer IS DISTINCT FROM entry.expected_definer
+   OR pg_catalog.has_function_privilege('authenticated',signature,'EXECUTE') IS DISTINCT FROM true
+   OR pg_catalog.has_function_privilege('anon',signature,'EXECUTE') IS DISTINCT FROM false
+   OR pg_catalog.strpos(before_def,entry.old_text)=0
+   OR pg_catalog.length(before_def)-pg_catalog.length(pg_catalog.replace(before_def,entry.old_text,''))<>pg_catalog.length(entry.old_text)
+   OR pg_catalog.strpos(before_def,'commercialTotal')>0 THEN
+   RAISE EXCEPTION 'TradeLink signed projection drift: %',entry.signature_text;
+  END IF;
+  after_def:=pg_catalog.replace(before_def,entry.old_text,entry.new_text);
+  EXECUTE after_def;
+  SELECT p.proacl,p.proconfig,p.proowner,p.prosecdef
+   INTO after_acl,after_config,after_owner,after_definer FROM pg_catalog.pg_proc p WHERE p.oid=signature;
+  IF after_acl IS DISTINCT FROM before_acl OR after_config IS DISTINCT FROM before_config
+   OR after_owner IS DISTINCT FROM before_owner OR after_definer IS DISTINCT FROM before_definer
+   OR pg_catalog.pg_get_functiondef(signature) IS DISTINCT FROM after_def THEN
+   RAISE EXCEPTION 'TradeLink signed projection metadata changed: %',entry.signature_text;
+  END IF;
+ END LOOP;
+ IF pg_catalog.pg_get_functiondef('public.tl03_documents_query(uuid,text,text,text,text,text,date,date,text,text,jsonb,integer)'::regprocedure) IS DISTINCT FROM wrapper_before THEN
+  RAISE EXCEPTION 'TradeLink public query delegation changed unexpectedly';
+ END IF;
+END $projection$;
+COMMIT;
