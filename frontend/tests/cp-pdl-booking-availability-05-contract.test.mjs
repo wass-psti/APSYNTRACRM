@@ -176,10 +176,14 @@ test("read-only preflight never creates a quote, reservation, proof object or fi
   );
 });
 
-test("venue dates and local clock are derived using Asia/Manila", () => {
-  assert.match(venueDate(), /^20\d{2}-\d{2}-\d{2}$/);
-  assert.ok(Number.isInteger(currentVenueMinute()));
-  assert.ok(currentVenueMinute() >= 0 && currentVenueMinute() < 1440);
+test("venue dates and local clock are derived using Asia/Manila", (t) => {
+  // 16:01 UTC on New Year's Eve is already 00:01 on January 1 in Manila.
+  // Freeze the clock so the assertion remains valid across calendar years.
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-31T16:01:00Z") });
+  assert.equal(venueDate(), "2027-01-01");
+  assert.equal(venueDate(-1), "2026-12-31");
+  assert.equal(venueDate(1), "2027-01-02");
+  assert.equal(currentVenueMinute(), 1);
 });
 
 test("CP05 adds no machine-learning or model-training dependencies or execution paths", () => {

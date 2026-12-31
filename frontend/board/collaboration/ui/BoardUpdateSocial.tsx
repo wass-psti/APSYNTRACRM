@@ -62,7 +62,12 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
  const selectedRef=useRef(selectedFiles);selectedRef.current=selectedFiles;
  const [linkApply,setLinkApply]=useState<((href:string)=>boolean)|null>(null),[linkUrl,setLinkUrl]=useState("");
  const richContainer=useRef<HTMLDivElement>(null),richHost=useRef<RichHost|null>(null),initialDocument=useRef<BoardUpdateNode|undefined>(undefined),staged=useRef(false);
- const write=useRef(false),read=useRef(false),reactWrite=useRef(false),request=useRef<string|null>(null),mounted=useRef(true);
+ // Keep the authoritative page and in-flight read synchronous. React's
+ // render can lag behind a completed async read (e.g. opening the reply
+ // composer while the initially expanded thread is loading).
+ const pageRef=useRef<ThreadPage|null>(null);
+ const write=useRef(false),read=useRef<Promise<void>|null>(null),reactWrite=useRef(false),request=useRef<string|null>(null),mounted=useRef(true);
+ const commitPage=(next:ThreadPage|null)=>{pageRef.current=next;setPage(next);};
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  useEffect(()=>{if(open&&!page)void load();},[]);
  const alive=()=>mounted.current&&current();
@@ -102,20 +107,30 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
   setFormatMode(true);
  }
 
- async function load(earlier=false){
-  if(read.current||write.current)return;
-  read.current=true;setLoading(true);setFeedback("");
-  try{
-   const next=await callbacks.loadThread(id,earlier?page?.replies.at(-1):undefined);
-   if(!alive())return;
-   if(earlier&&page){
-    const existing=new Set(page.replies.map(row=>row.id));
-    if(next.replies.some(row=>existing.has(row.id)))throw Error("Overlapping reply page");
-    setPage({...next,replies:[...page.replies,...next.replies]});
-   }else setPage(next);
-   onSummary(next.social,"reply");
-  }catch{if(alive())setFeedback("Replies could not be loaded. Try again.");}
-  finally{read.current=false;if(alive())setLoading(false);}
+ function load(earlier=false):Promise<void>{
+  // Auto-open, the thread toggle and the composer must share a pending
+  // read, even when the initial result has not reached React state yet.
+  if(read.current)return read.current;
+  if(write.current||!alive())return Promise.resolve();
+  const previous=pageRef.current;
+  if(!earlier&&previous)return Promise.resolve();
+  const after=earlier?previous?.replies.at(-1):undefined;
+  if(earlier&&(!previous?.hasMore||!after))return Promise.resolve();
+  setLoading(true);setFeedback("");
+  const pending=Promise.resolve().then(async()=>{
+   try{
+    const next=await callbacks.loadThread(id,after);
+    if(!alive())return;
+    if(earlier&&previous){
+     const existing=new Set(previous.replies.map(row=>row.id));
+     if(next.replies.some(row=>existing.has(row.id)))throw Error("Overlapping reply page");
+     commitPage({...next,replies:[...previous.replies,...next.replies]});
+    }else commitPage(next);
+    onSummary(next.social,"reply");
+   }catch{if(alive())setFeedback("Replies could not be loaded. Try again.");}
+  }).finally(()=>{if(read.current===pending)read.current=null;if(alive())setLoading(false);});
+  read.current=pending;
+  return pending;
  }
  async function changeReaction(reaction:Reaction|null){
   if(!canPost||!current()||reactWrite.current)return;
@@ -141,8 +156,9 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
    if(!alive())return;
    // A thread may have more pages. Do not skip an unrendered page just to
    // append a new receipt; reload the first page when pagination is active.
-   if(page&&!page.hasMore)setPage({...page,replies:[...page.replies.filter(x=>x.id!==result.reply.id),result.reply],social:result.social});
-   else setPage(null);
+   const loadedPage=pageRef.current;
+   if(loadedPage&&!loadedPage.hasMore)commitPage({...loadedPage,replies:[...loadedPage.replies.filter(x=>x.id!==result.reply.id),result.reply],social:result.social});
+   else commitPage(null);
    onSummary(result.social,"reply");setDraft("");setMentions([]);setSelectedFiles([]);setRichDraft(null);setFormatMode(false);setProgress(undefined);setLinkApply(null);request.current=null;staged.current=false;setUncertain(false);setWriting(false);setOpen(true);if(toast){setFeedback("");toast("Reply was posted successfully");}else setFeedback("Reply posted.");
   }catch{if(alive()){setUncertain(true);setFeedback("Reply not confirmed. Retry the same reply; your draft is retained.");}}
   finally{write.current=false;if(alive())setBusy(false);}
@@ -150,7 +166,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
  async function startReply(){
   if(!canPost||locked)return;
   setOpen(true);setWriting(true);
-  if(!page)await load();
+  if(!pageRef.current)await load();
   if(alive()&&!formatMode)enableFormatting();
  }
  /** Leaving an empty box folds it back, as in the reference. */

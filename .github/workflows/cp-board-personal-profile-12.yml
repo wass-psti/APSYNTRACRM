@@ -10,6 +10,7 @@ on:
       - '.github/workflows/cp-board-personal-profile-12.yml'
       - 'sql/cp-board-profile-status-14/**'
       - 'sql/cp-board-profile-inline-15/**'
+      - 'sql/cp-board-profile-working-16/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,4 +61,4 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - run: psql -v ON_ERROR_STOP=1 -f sql/cp-board-profile-inline-15/verify_fixture.sql
+      - run: psql -v ON_ERROR_STOP=1 -f sql/cp-board-profile-working-16/verify_fixture.sql

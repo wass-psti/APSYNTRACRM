@@ -774,15 +774,16 @@ console.log('BOARD_SOCIAL_SQL_PASS '+JSON.stringify({replyReplay:true,viewerDeni
 const socialBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN});
 try{
  for(const role of ['owner','viewer'])for(const width of [1440,390])for(const theme of ['light','dark']){
-  const signed=await openSignedTeamBoard(socialBrowser,{apiUrl,anon,account:signs[role],boardId,width});
+  // Deliberately overlap the auto-open thread read with opening its reply composer.
+   const signed=await openSignedTeamBoard(socialBrowser,{apiUrl,anon,account:signs[role],boardId,width,delayThreadReadMs:role==='owner'&&width===390&&theme==='dark'?300:0});
   try{
    const {page,updateRequests}=signed;
    await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
    const row=page.locator('.board-item-open[data-id="'+itemId+'"]');
    await page.waitForFunction(({id,total})=>document.querySelector('[data-board-update-count="'+id+'"]').textContent===total,{id:itemId,total:String(expectedUpdates)});
    assert.equal(updateRequests.reads,0);
-   let threads=0,replies=0,reactions=0,seenBatches=0;
-   page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_thread_page_v1'))threads++;if(path.endsWith('/wm_board_update_reply_post_v1'))replies++;if(path.endsWith('/wm_board_update_reaction_set_v1'))reactions++;if(path.endsWith('/wm_board_update_seen_batch_v1'))seenBatches++;});
+   let threads=0,replies=0,reactions=0,seenBatches=0;const threadRequests=[];
+   page.on('request',req=>{const path=new URL(req.url()).pathname;if(path.endsWith('/wm_board_update_thread_page_v1')){threads++;threadRequests.push(req.postDataJSON());}if(path.endsWith('/wm_board_update_reply_post_v1'))replies++;if(path.endsWith('/wm_board_update_reaction_set_v1'))reactions++;if(path.endsWith('/wm_board_update_seen_batch_v1'))seenBatches++;});
    await row.click();
    const drawer=page.locator('.board-updates-drawer'),card=drawer.locator('.bu-card').first();
    await card.locator('.bu-social').waitFor();
@@ -806,7 +807,7 @@ try{
     assert.equal(await card.getByLabel('Choose reaction').count(),0);
     assert.equal(replies,0);assert.equal(reactions,0);
    }
-   assert.equal(threads,1);
+   assert.equal(threads,1,'Expected one signed thread read: '+JSON.stringify(threadRequests));
    assert.ok(await card.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
    console.log('BOARD_SOCIAL_SIGNED_PASS '+JSON.stringify({role,width,theme,threads,replies,reactions,seenBatches}));
   }finally{await signed.context.close();}
