@@ -155,7 +155,7 @@ export async function seed(db, api, adminKey) {
     '6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2bb');
   await db.query(outstandingMigration.toString('utf8'));
   const facetMigration=readFileSync('supabase/migration-candidates/cp-frt-register-facets-02b.sql');
-  assert.equal(createHash('sha256').update(facetMigration).digest('hex'),'d36c86f00ca7820087b0bbdbabe639c1ee12afb850216a06b38b7ea4e9f83abf');
+  assert.equal(createHash('sha256').update(facetMigration).digest('hex'),'5c43c2d7f462d15945ba6e87e792bc785f6b8f236286ec312d797b09b914f340');
   await db.query(facetMigration.toString('utf8'));
   const outstandingCases=[];
   for(const [label,amount,expected] of [['Partial approved','50.00',true],['Settled approved','100.00',false]]) {

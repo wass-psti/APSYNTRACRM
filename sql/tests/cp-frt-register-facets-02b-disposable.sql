@@ -73,6 +73,11 @@ DECLARE w uuid:='00000000-0000-4000-8000-000000000001';
 BEGIN
  FOREACH a IN ARRAY ARRAY[finance,requester,'99999999-9999-4999-8999-999999999998'::uuid,'99999999-9999-4999-8999-999999999997'::uuid] LOOP
   PERFORM set_config('request.jwt.claim.sub',a::text,true);
+  global_receipt:=public.frt_register_page_v2(w,'WASS','',100,NULL,'global',NULL,'all','all',NULL,NULL);
+  old:=public.frt_register_page(w,'WASS','',100);
+  IF global_receipt-'requestors' IS DISTINCT FROM old OR
+   (SELECT coalesce(sum((j->>'count')::int),0) FROM jsonb_array_elements(global_receipt->'requestors') j)<>(old->>'matching')::int
+   THEN RAISE EXCEPTION 'Default Global fast path did not preserve old projection and exact facets'; END IF;
   FOREACH p IN ARRAY ARRAY[1,5,100,2000] LOOP
    global_receipt:=public.frt_register_page_v2(w,'WASS','QA-FACET',p,NULL,'global','WASS','all','all',NULL,NULL);
    old:=public.frt_register_page(w,'WASS','QA-FACET',p);
@@ -92,6 +97,9 @@ BEGIN
   selected:=public.frt_register_page_v2(w,'WASS','QA-FACET',100,finance,'global','WASS','all','all',NULL,NULL);
   IF (selected->>'matching')::int<>121 OR EXISTS(SELECT 1 FROM jsonb_array_elements(selected->'rows') j WHERE (j->>'requestor_id')::uuid<>finance)
    THEN RAISE EXCEPTION 'Single-select replacement retained previous requestor'; END IF;
+  SELECT public.frt_register_page_v2(w,'WASS','QA-FACET',100,NULL,'global',NULL,'all','all',current_date,current_date-1) INTO scoped;
+  IF (scoped->>'matching')::int<>0 OR jsonb_array_length(scoped->'requestors')<>0
+   THEN RAISE EXCEPTION 'Reversed date range did not reproduce existing empty-result semantics'; END IF;
   -- Exact combination including approval stage/status/file/date and source.
   SELECT id INTO STRICT expected FROM frt02b_cases WHERE label='own filed cross';
   selected:=public.frt_register_page_v2(w,'WASS','QA-FACET',1,requester,'borrowing','WASS',
@@ -104,6 +112,8 @@ BEGIN
    OR scoped->'totals' IS DISTINCT FROM old->'totals'
    OR EXISTS(SELECT 1 FROM jsonb_array_elements(scoped->'rows') j WHERE j ? 'fund_source' OR j ? 'source_company' OR j ? 'recipient_bank')
    THEN RAISE EXCEPTION 'Borrowing scope, privacy, or unfiltered totals invalid'; END IF;
+  IF a=requester AND (public.frt_register_page_v2(w,'WASS','QA-FACET',100,finance,'borrowing','WASS','all','all',NULL,NULL)->>'matching')::int<>0
+   THEN RAISE EXCEPTION 'Scoped Requestor inferred another person's funding source'; END IF;
   scoped:=public.frt_register_page_v2(w,'PSTI','QA-FACET',100,NULL,'lending','WASS','all','all',NULL,NULL);
   IF (scoped->>'matching')::int<>(CASE WHEN a<>requester THEN 2 ELSE 1 END)
    OR (a=requester AND EXISTS(SELECT 1 FROM jsonb_array_elements(scoped->'rows') j WHERE (j->>'requestor_id')::uuid<>requester))

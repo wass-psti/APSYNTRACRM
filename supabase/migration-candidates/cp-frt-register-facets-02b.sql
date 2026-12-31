@@ -11,7 +11,7 @@ CREATE OR REPLACE FUNCTION public.frt_register_page_v2(
 ) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE
  v_role text; v_actor uuid:=auth.uid(); v_company uuid; v_perspective_company uuid;
- v_rows jsonb; v_totals jsonb; v_matching integer; v_requestors jsonb;
+ v_rows jsonb; v_totals jsonb; v_matching integer; v_requestors jsonb; v_legacy jsonb;
  v_search text:=trim(coalesce(p_search,'')); v_pattern text;
 BEGIN
  v_role:=private.frt_current_role(p_workspace_id);
@@ -37,6 +37,28 @@ BEGIN
   IF v_perspective_company IS NULL THEN RAISE EXCEPTION 'FRT perspective company unavailable' USING ERRCODE='42501'; END IF;
  END IF;
  v_pattern:='%'||v_search||'%';
+
+ -- Fast path for the common unfiltered Global register (the measured 10k
+ -- p95 gate exposed late overhead in the general facet query). Reuse the
+ -- original index-backed bounded signed page and totals exactly. The sole
+ -- new work is a grouped requestor count over the same authorized active
+ -- company scope, with one display-name lookup per distinct requestor.
+ IF p_perspective='global' AND p_requestor_id IS NULL AND v_search=''
+    AND p_status='all' AND p_filing='all' AND p_date_from IS NULL AND p_date_to IS NULL THEN
+  v_legacy:=public.frt_register_page(p_workspace_id,p_company,'',p_limit);
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id',counts.requestor_id,'name',counts.requestor_name,'count',counts.count)
+   ORDER BY counts.requestor_name NULLS LAST,counts.requestor_id),'[]'::jsonb)
+  INTO v_requestors
+  FROM (
+   SELECT ids.requestor_id,private.frt_requestor_display_name(p_workspace_id,ids.requestor_id) AS requestor_name,ids.count
+   FROM (
+    SELECT r.requestor_id,count(*)::integer AS count FROM public.frt_requests r
+    WHERE r.workspace_id=p_workspace_id AND r.company_id=v_company AND r.archived_at IS NULL
+    GROUP BY r.requestor_id
+   ) ids
+  ) counts;
+  RETURN v_legacy || jsonb_build_object('requestors',v_requestors);
+ END IF;
 
  -- The exact Fund Source Account values in frt-dropdown-config.js, including
  -- its explicitly mapped historical aliases. Unknown, legacy unassigned and

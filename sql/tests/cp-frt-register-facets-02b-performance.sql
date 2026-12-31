@@ -19,7 +19,8 @@ DECLARE w uuid:='00000000-0000-4000-8000-000000000001';
  old_time numeric; new_time numeric; old_ms numeric[]; new_ms numeric[];
  old_med numeric; new_med numeric; old_p95 numeric; new_p95 numeric; label text;
  plan jsonb; selective jsonb;
- selective_ms numeric[]; full_ms numeric[]; select_med numeric; full_med numeric;
+ selective_ms numeric[]; full_ms numeric[]; select_med numeric; full_med numeric; select_p95 numeric; full_p95 numeric;
+ gate_failed boolean:=false; temp_read integer; temp_written integer;
 BEGIN
  FOREACH a IN ARRAY ARRAY['00000000-0000-4000-8000-000000000051'::uuid,requester] LOOP
   PERFORM set_config('request.jwt.claim.sub',a::text,true);
@@ -48,11 +49,15 @@ BEGIN
    RAISE NOTICE 'CP_FRT_02B_10K_PERF role=% limit=% old_ms=% v2_ms=% old_median=% v2_median=% old_p95=% v2_p95=%',
     label,page_limit,old_ms,new_ms,old_med,new_med,old_p95,new_p95;
    IF new_med>greatest(old_med*1.15,old_med+5) OR new_p95>greatest(old_p95*1.25,old_p95+10)
-    THEN RAISE EXCEPTION '10k signed register performance gate failed for % limit %',label,page_limit; END IF;
+    THEN gate_failed:=true; RAISE WARNING '10k signed register performance gate failed for % limit %',label,page_limit; END IF;
    EXECUTE format('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT public.frt_register_page_v2(%L::uuid,%L,%L,%s,NULL,%L,NULL,%L,%L,NULL,NULL)',
     w,'PSTI','',page_limit,'global','all','all') INTO plan;
-   IF coalesce((plan->0->'Plan'->>'Temp Read Blocks')::int,0)<>0 OR coalesce((plan->0->'Plan'->>'Temp Written Blocks')::int,0)<>0
-    THEN RAISE EXCEPTION '10k register spilled temporary buffers'; END IF;
+   temp_read:=coalesce((plan->0->'Plan'->>'Temp Read Blocks')::int,0);
+   temp_written:=coalesce((plan->0->'Plan'->>'Temp Written Blocks')::int,0);
+   RAISE NOTICE 'CP_FRT_02B_10K_EXPLAIN role=% limit=% temp_read=% temp_written=% execution_ms=%',
+    label,page_limit,temp_read,temp_written,plan->0->>'Execution Time';
+   IF temp_read<>0 OR temp_written<>0
+    THEN gate_failed:=true; RAISE WARNING '10k register spilled temporary buffers'; END IF;
   END LOOP;
   selective_ms:='{}';full_ms:='{}';
   FOR round IN 0..6 LOOP
@@ -73,11 +78,13 @@ BEGIN
     THEN RAISE EXCEPTION '10k selective filter was not applied before bounded pagination'; END IF;
    IF round>0 THEN full_ms:=array_append(full_ms,old_time);selective_ms:=array_append(selective_ms,new_time); END IF;
   END LOOP;
-  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x) INTO full_med FROM unnest(full_ms) x;
-  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x) INTO select_med FROM unnest(selective_ms) x;
-  RAISE NOTICE 'CP_FRT_02B_SELECTIVE_10K role=% full_ms=% selective_ms=% full_median=% selective_median=%',label,full_ms,selective_ms,full_med,select_med;
-  IF select_med>=full_med THEN RAISE EXCEPTION 'Selective signed register does not beat bounded unfiltered load'; END IF;
+  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x),percentile_disc(.95) WITHIN GROUP(ORDER BY x) INTO full_med,full_p95 FROM unnest(full_ms) x;
+  SELECT percentile_cont(.5) WITHIN GROUP(ORDER BY x),percentile_disc(.95) WITHIN GROUP(ORDER BY x) INTO select_med,select_p95 FROM unnest(selective_ms) x;
+  RAISE NOTICE 'CP_FRT_02B_SELECTIVE_10K role=% full_ms=% selective_ms=% full_median=% selective_median=% full_p95=% selective_p95=%',
+   label,full_ms,selective_ms,full_med,select_med,full_p95,select_p95;
+  IF select_med>=full_med THEN gate_failed:=true;RAISE WARNING 'Selective signed register does not beat bounded unfiltered load'; END IF;
  END LOOP;
+ IF gate_failed THEN RAISE EXCEPTION '02B 10k performance gate failed; retain all paired evidence and hold release'; END IF;
 END $perf$;
 RESET ROLE;
 SELECT 'CP_FRT_PARITY_02B_10K_PERF_PASS: 6 paired signed reads per role/limit; exact old projection, median and p95 gate, no temp spill; selective 20 of 10000 faster' AS result;

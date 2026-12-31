@@ -640,13 +640,33 @@ try {
     const choose=async(id,title,value,optionLabel)=>{
       const native=browserPage.locator('#'+id);
       await native.waitFor({state:'attached'});
-      if(await native.isVisible())await native.selectOption(value);
-      else{
-        const combo=browserPage.getByRole('combobox',{name:new RegExp('^'+title+' —')});
+      // The enhanced native source is clipped to 1px and may be reported
+      // "visible" by an automation engine. Exercise the actual visible
+      // combobox and option, never direct native value manipulation.
+      const combo=native.locator('xpath=..').locator('.aps-select-trigger[role="combobox"]');
+      try{
+        await combo.waitFor({state:'visible'});
+        assert.equal(await native.evaluate(node=>node.classList.contains('aps-select-source')&&node.parentElement?.classList.contains('aps-select-anchor')),true);
         await activate(combo);
-        await activate(browserPage.getByRole('option',{name:optionLabel}));
+        assert.equal(await combo.getAttribute('aria-expanded'),'true');
+        const popupId=await combo.getAttribute('aria-controls');
+        assert.match(popupId||'',/^aps-select-\d+/);
+        const option=browserPage.locator('[id="'+popupId+'"]').getByRole('option',{name:optionLabel});
+        await option.waitFor({state:'visible'});
+        await activate(option);
+        assert.equal(await native.inputValue(),value);
+        assert.equal(await combo.getAttribute('aria-expanded'),'false');
+      }catch(error){
+        const diagnostic=await native.evaluate(node=>({
+          enhanced:node.classList.contains('aps-select-source'),
+          parentAnchor:node.parentElement?.classList.contains('aps-select-anchor'),
+          triggerPresent:!!node.parentElement?.querySelector('[role="combobox"]'),
+          triggerExpanded:node.parentElement?.querySelector('[role="combobox"]')?.getAttribute('aria-expanded'),
+          disabled:node.disabled,optionCount:node.options.length
+        })).catch(()=>({unavailable:true}));
+        console.error('STAGING FACET CONTROL DIAGNOSTIC',JSON.stringify({lane,title,diagnostic}));
+        throw error;
       }
-      assert.equal(await native.inputValue(),value);
     };
     const run=async({requestor=null,perspective='global',counts,action})=>{
       const argsMatch=request=>{
