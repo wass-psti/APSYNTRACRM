@@ -205,6 +205,13 @@ printf '%s  %s\n' 6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2
  cat sql/tests/cp-frt-liquidation-outstanding-01-disposable.sql
 } | psql_in
 
+# CP-FRT-PARITY-02B additive register facets in the existing disposable cluster.
+facet_migration=supabase/migrations/20261231045912_cp_frt_register_facets_02b.sql
+cmp --silent supabase/migration-candidates/cp-frt-register-facets-02b.sql "$facet_migration"
+printf '%s  %s\n' 5c43c2d7f462d15945ba6e87e792bc785f6b8f236286ec312d797b09b914f340 "$facet_migration" | sha256sum --check --status
+psql_in -q < "$facet_migration"
+psql_in < sql/tests/cp-frt-register-facets-02b-disposable.sql
+
 # Pre-registered actual PostgreSQL gate, same disposable cluster. No production
 # workload or extra workflow. Each variant uses one connection and identical
 # Finance/Requestor scopes and page sizes, with alternating order by pair.
@@ -224,5 +231,10 @@ for round in {0..6}; do
   } | psql_in -qAt -v variant="$variant" -v round="$round" >> "$benchmark_output"
  done
 done
-node scripts/frt-liquidation-outstanding-benchmark.mjs "$benchmark_output"
+# Preserve the prior mandatory gate and its exit status even when it fails;
+# run the independent 02B capacity gate too so both sets of evidence survive.
+old_benchmark_status=0
+node scripts/frt-liquidation-outstanding-benchmark.mjs "$benchmark_output" || old_benchmark_status=$?
 rm -f "$benchmark_output"
+psql_in < sql/tests/cp-frt-register-facets-02b-performance.sql
+exit "$old_benchmark_status"

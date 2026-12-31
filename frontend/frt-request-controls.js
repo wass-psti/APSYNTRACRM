@@ -24,9 +24,21 @@ async function optional(api,name,args){
   return null;
  }
 }
-export async function readFRTRegisterRows({api,workspaceId,companyCode,search='',loadCompany,limit=FRT_REGISTER_STEP}){
+export async function readFRTRegisterRows({api,workspaceId,companyCode,search='',loadCompany,limit=FRT_REGISTER_STEP,filters=null}){
  const size=Math.min(FRT_REGISTER_MAX,Math.max(1,Number(limit)||FRT_REGISTER_STEP));
- const page=await optional(api,'frt_register_page',{p_workspace_id:workspaceId,p_company:companyCode,p_search:search,p_limit:size});
+ const args={p_workspace_id:workspaceId,p_company:companyCode,p_search:search,p_limit:size};
+ let page=null,facets=false;
+ if(filters){
+  page=await optional(api,'frt_register_page_v2',{...args,
+   p_requestor_id:filters.requestorId||null,p_perspective:filters.perspective||'global',
+   p_perspective_company:filters.perspective==='global'?null:filters.perspectiveCompany,
+   p_status:filters.statusFilter||'all',p_filing:filters.filingStatus||'all',
+   p_date_from:filters.dateFrom||null,p_date_to:filters.dateTo||null});
+  if(page===null&&(filters.requestorId||filters.perspective!=='global'))
+   throw Error('Signed register filters unavailable');
+  facets=page!==null;
+ }
+ if(!facets)page=await optional(api,'frt_register_page',args);
  if(page===null){
   if(loadCompany){
    const cursor=await loadCompany({api,workspaceId,companyCode,search});
@@ -42,7 +54,14 @@ export async function readFRTRegisterRows({api,workspaceId,companyCode,search=''
     ['blocked_count','archived_count'].some(key=>!Number.isSafeInteger(totals?.[key])||totals[key]<0)||
     page.rows.some(row=>!validControls(row)))
   throw Error('FRT register page contract invalid');
- return {rows:page.rows,matching:page.matching,limit:size,totals:{requested:totals.requested,completed:totals.completed,
+ if(facets){
+  if(!Array.isArray(page.requestors)||new Set(page.requestors.map(x=>x?.id)).size!==page.requestors.length||
+     page.requestors.some(x=>!uuid.test(x?.id||'')||!nullableText(x.name,180)||!Number.isSafeInteger(x.count)||x.count<1)||
+     page.requestors.reduce((sum,x)=>sum+(filters.requestorId&&x.id!==filters.requestorId?0:x.count),0)!==page.matching||
+     page.rows.some(row=>!uuid.test(row.requestor_id||'')||!page.requestors.some(x=>x.id===row.requestor_id)||(filters.requestorId&&row.requestor_id!==filters.requestorId)))
+   throw Error('FRT register requestor facet contract invalid');
+ }
+ return {rows:page.rows,matching:page.matching,limit:size,...(facets?{requestors:page.requestors}:{}),totals:{requested:totals.requested,completed:totals.completed,
   inProgress:totals.in_progress,blocked:totals.blocked,pendingLiquidation:totals.pending_liquidation,
   blockedCount:totals.blocked_count,archivedCount:totals.archived_count}};
 }

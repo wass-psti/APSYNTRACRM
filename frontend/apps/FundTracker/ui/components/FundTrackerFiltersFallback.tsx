@@ -65,6 +65,25 @@ export function RegistryFiltersFallback(props: {
       </div>
       <Show when={!model().archived}>
         <div class="frt-ui-field">
+          <label for="frt-requestor-filter">Requestor</label>
+          <select id="frt-requestor-filter" name="requestor" value={model().requestorId||""}
+            disabled={!model().exactFacets}>
+            <option value="">All requestors</option>
+            <For each={model().requestorOptions||[]}>{(item:any)=><option value={item.id}>
+              {(item.name||"Unresolved requestor")+" ("+item.count+")"}
+            </option>}</For>
+          </select>
+        </div>
+        <div class="frt-ui-field">
+          <label for="frt-perspective-filter">Intercompany Perspective</label>
+          <select id="frt-perspective-filter" name="perspective" value={model().perspective||"global"}
+            disabled={!model().exactFacets}>
+            <option value="global">Global</option>
+            <option value="lending">Lending · {model().selectedCompany?.code}</option>
+            <option value="borrowing">Borrowing · {model().selectedCompany?.code}</option>
+          </select>
+        </div>
+        <div class="frt-ui-field">
           <label for="frt-status-filter">Status</label>
           <select
             id="frt-status-filter"

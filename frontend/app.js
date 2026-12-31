@@ -599,7 +599,7 @@ async function getSystemAdminClient(){
 let performanceProfileAbort=null;
 const startupCriticalPath=createStartupCriticalPath();
 const state={workspaceTransitionPending:false,workspaceTransitionTargetId:null,workspaceTransitionTargetName:'',performanceBusy:false,performanceReport:null,context:null,boardCatalogError:'',crmRoleSnapshot:null,workspaceRelationSnapshot:null,workspaceNameSnapshot:null,avatarMutationBusy:false,user:null,boards:[],archived:[],trashed:[],showArchived:false,showTrash:false,boardSearch:'',boardItemSearch:'',mrhTrackerFilters:{...MATERIAL_TRACKER_DEFAULT_FILTERS},mrhTrackerScope:'',mrhAddView:false,mrhAddBusy:false,groupEditId:null,groupEditBusy:false,inlineCell:null,inlineCellBusy:false,row01Busy:false,row01Result:null,bulk02Busy:false,bulk02Result:null,bulk02Access:null,boardLifecycleBusy:false,columnOrderBusy:false,board:null,boardUi:null,boardPageBusy:false,boardPageError:'',issues:[],edit:false,boardManage:false,
-  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackDeleteSelectedIds:[],fuelTrackDeleteConfirm:null,fuelTrackDeleteCleanupPaths:[],fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtArchivedView:false,frtRegisterCompany:'',frtRegisterArchive:null,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttReportLeave:null,ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttGeofence:null,ttGeofenceDraft:{},ttGeofenceAssignDraft:{},ttGeofenceBusy:false,ttGeofenceError:'',ttGeofenceSuccess:'',ttGeofenceRunId:0,ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityRunId:0,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
+  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackDeleteSelectedIds:[],fuelTrackDeleteConfirm:null,fuelTrackDeleteCleanupPaths:[],fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtArchivedView:false,frtRegisterCompany:'',frtRequestorId:'',frtPerspective:'global',frtRegisterArchive:null,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttReportLeave:null,ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttGeofence:null,ttGeofenceDraft:{},ttGeofenceAssignDraft:{},ttGeofenceBusy:false,ttGeofenceError:'',ttGeofenceSuccess:'',ttGeofenceRunId:0,ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityRunId:0,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
 // Reuse the current signed Fund Tracker board context only for same-session route transitions.
 let frtRouteScope=null;
 let deferredBoardCatalog=false;
@@ -4025,7 +4025,7 @@ function renderFundTrackerApplication(){
    view:state.frtFinanceView,searchQuery:state.frtSearchQuery,
    filingStatus:state.frtFilingFilter,dateFrom:state.frtDateFrom,
    dateTo:state.frtDateTo,page:state.frtPage,
-   archived:state.frtArchivedView===true,registerCompany:state.frtRegisterCompany||'',
+   archived:state.frtArchivedView===true,registerCompany:state.frtRegisterCompany||'',requestorId:state.frtRequestorId,perspective:state.frtPerspective,
    archive:state.frtRegisterArchive,
    overdueIds:fundTrackerOverdueIds(),updatedAt:state.frtFinanceUpdatedAt||0,
    archiveCount:state.frtArchiveCount?.key===fundTrackerArchiveCountKey()?state.frtArchiveCount.count:null,
@@ -4070,7 +4070,14 @@ function loadFundTrackerDeadlinesIfNeeded(){
   }).catch(()=>{/* The company aging banner still reports overdue totals. */});
 }
 // Load More keeps its depth across refreshes of the same search, then starts again.
-const frtRegisterLimit=search=>state.frtRegisterDepth?.scope===frtDeadlineScope()+'|'+search?state.frtRegisterDepth.limit:FRT_REGISTER_STEP;
+// The signed register's filtering applies only to the list; record routes retain
+// their existing unfiltered company eligibility/readback contract.
+const frtRegisterFilters=()=>state.frtFinanceView==='tracker'&&!state.frtArchivedView&&!parseFundTrackerApplicationRoute(location.hash)?.record?
+ {requestorId:state.frtRequestorId||'',perspective:state.frtPerspective||'global',statusFilter:state.frtStatusFilter,
+  filingStatus:state.frtFilingFilter,dateFrom:state.frtDateFrom,dateTo:state.frtDateTo}:null;
+// Listing a single company is a local projection of the same signed all-company pages.
+const frtRegisterDepthScope=search=>frtDeadlineScope()+'|'+JSON.stringify([search,frtRegisterFilters(),state.frtRouteCompanyCode]);
+const frtRegisterLimit=search=>state.frtRegisterDepth?.scope===frtRegisterDepthScope(search)?state.frtRegisterDepth.limit:FRT_REGISTER_STEP;
 const fundTrackerArchiveCountKey=()=>[frtDeadlineScope(),state.frtFinance?.role,state.frtFinance?.companyCode].join('|');
 function loadFundTrackerArchiveCountIfNeeded(){
  if(state.tab!=='finance'||state.frtFinanceBusy||state.frtFinance?.status!=='PASS'||state.frtFinanceView!=='tracker'||!state.frtFinance.companyCode||state.frtFinance.totals)return;
@@ -11354,7 +11361,7 @@ function currentFundTrackerNavigationOptions(overrides={}){
   dateTo:state.frtDateTo,
   page:state.frtPage,
   archived:state.frtArchivedView===true,
-  registerCompany:state.frtRegisterCompany||'',
+  registerCompany:state.frtRegisterCompany||'',requestorId:state.frtRequestorId,perspective:state.frtPerspective,
   ...overrides
  };
 }
@@ -11403,6 +11410,7 @@ async function refreshFundTrackerRegistryQuiet(seq,{shellChanged=false}={}){
  const companyCode=state.frtRouteCompanyCode,searchQuery=state.frtSearchQuery;
  const registerLimit=frtRegisterLimit(searchQuery),runId=++state.frtFinanceRunId;
  const scope=frtRouteScope,hash=location.hash,token=auth.accessToken;
+ const registerFilters=frtRegisterFilters(),filterScope=JSON.stringify([registerFilters,state.frtRegisterCompany]);
  const current=()=>runId===state.frtFinanceRunId&&seq===routeSerial&&
   auth.isSignedIn&&auth.userId===identity&&auth.accessToken===token&&
   state.context?.user_id===identity&&state.context?.workspace_id===workspace&&state.frtFinance===previous&&
@@ -11410,10 +11418,11 @@ async function refreshFundTrackerRegistryQuiet(seq,{shellChanged=false}={}){
   state.frtFinanceView==='tracker'&&!state.frtArchivedView&&
   !parseFundTrackerApplicationRoute(location.hash)?.record&&!state.frtFinanceDetailId&&!state.frtFinanceDetailBusy&&
   state.frtRouteCompanyCode===companyCode&&state.frtSearchQuery===searchQuery&&
-  frtRegisterLimit(searchQuery)===registerLimit&&!state.frtFinanceBusy;
+  frtRegisterLimit(searchQuery)===registerLimit&&!state.frtFinanceBusy&&
+  JSON.stringify([frtRegisterFilters(),state.frtRegisterCompany])===filterScope;
  const result=await fundTracker.snapshot({companyCode,includeIntercompany:false,
   searchQuery,includeAllCompanies:true,includeOpex:false,
-  opexRange:state.frtOpexRange||null,registerLimit});
+  opexRange:state.frtOpexRange||null,registerLimit,registerFilters});
  if(!current())return false;
  // A blocked signed result is not interchangeable with an unchanged one.
  // Fail closed even if an editor opened during the signed read.
@@ -11479,7 +11488,7 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
  try{
   const result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
    includeAllCompanies:state.frtFinanceView==='tracker',includeOpex:state.frtFinanceView==='opex',opexRange:state.frtOpexRange||null,
-   registerLimit:frtRegisterLimit(searchQuery)});
+   registerLimit:frtRegisterLimit(searchQuery),registerFilters:frtRegisterFilters()});
   if(runId===state.frtFinanceRunId&&seq===routeSerial&&auth.isSignedIn&&
      state.context?.user_id===identity&&state.context?.workspace_id===workspace){
    const detailStillAuthorized=result?.status==='PASS'&&result.role===state.frtFinance?.role;
@@ -12774,6 +12783,8 @@ async function onRoute(){
   state.frtPage=frtRoute.page;
   state.frtArchivedView=frtRoute.archived===true;
   state.frtRegisterCompany=frtRoute.registerCompany||'';
+  state.frtRequestorId=frtRoute.requestorId||'';
+  state.frtPerspective=frtRoute.perspective||'global';
   state.frtRouteCompanyCode=selectedRecord?.companyCode||frtRoute.companyCode;
   state.frtRouteAction=frtRoute.action;
   state.frtRouteSection=frtRoute.section;
@@ -12782,7 +12793,7 @@ async function onRoute(){
   // A linked request can be older than the newest page; load the full list once.
   if(selectedRecord&&state.frtFinance?.register?.canLoadMore===true&&
      !state.frtFinance.requests.some(row=>row.requestId===selectedRecord.requestId)){
-   state.frtRegisterDepth={scope:frtDeadlineScope()+'|',limit:FRT_REGISTER_MAX};
+   state.frtRegisterDepth={scope:frtRegisterDepthScope(''),limit:FRT_REGISTER_MAX};
    await loadFRTFinance(state.frtRouteCompanyCode,seq,'',{background:true});
    if(seq!==routeSerial||location.hash!==hash)return;
   }
@@ -21334,7 +21345,7 @@ case 'native-local-access':{
  case 'frt-register-more':{
   if(state.frtFinanceBusy||state.tab!=='finance'||!auth.isSignedIn||state.frtFinance?.register?.canLoadMore!==true)return;
   const search=state.frtSearchQuery||'';
-  state.frtRegisterDepth={scope:frtDeadlineScope()+'|'+search,limit:Math.min(FRT_REGISTER_MAX,frtRegisterLimit(search)+FRT_REGISTER_STEP)};
+  state.frtRegisterDepth={scope:frtRegisterDepthScope(search),limit:Math.min(FRT_REGISTER_MAX,frtRegisterLimit(search)+FRT_REGISTER_STEP)};
   await loadFRTFinance(state.frtFinance.companyCode,routeSerial,search,{background:true});
   break;
  }
@@ -21437,7 +21448,7 @@ case 'native-local-access':{
  case 'frt-finance-filter-reset':{
   if(state.tab!=='finance'||!auth.isSignedIn||state.frtFinanceBusy)return;
   navigateFundTracker({view:'tracker',statusFilter:'all',filingStatus:'all',
-   searchQuery:'',dateFrom:'',dateTo:'',page:0,archived:false,registerCompany:''});
+   searchQuery:'',dateFrom:'',dateTo:'',page:0,archived:false,registerCompany:'',requestorId:'',perspective:'global'});
   break;
  }
  case 'frt-finance-page':{
@@ -23301,6 +23312,7 @@ root.addEventListener('submit',event=>{
   dateTo:String(values.get('to')||''),
   archived:values.get('list')==='archived',
   registerCompany:String(values.get('in')||''),
+  requestorId:String(values.get('requestor')||''),perspective:String(values.get('perspective')||'global'),
   page:0
  });
 },true);
