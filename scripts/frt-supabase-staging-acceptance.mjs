@@ -987,12 +987,17 @@ try {
     const toggle=browserPage.locator('[data-action="frt-opex-refresh-toggle"]');
     const lastUpdated=browserPage.locator('[data-frt-opex-last-updated]');
     const report=browserPage.locator('summary[aria-label="Export OPEX report"]');
+    // Install the clock before constructing the shared scheduler in a fresh
+    // document. Existing real timer handles are not migrated by Clock.install.
+    await browserPage.bringToFront();
+    await browserPage.clock.install();
+    await browserPage.reload({waitUntil:'domcontentloaded'});
     await toggle.waitFor({state:'visible'});
     await report.waitFor({state:'visible'});
+    assert.equal(await browserPage.evaluate(()=>document.visibilityState),'visible');
     assert.equal(await toggle.getAttribute('aria-pressed'),'false');
     const before=await lastUpdated.textContent();
     assert.notEqual(before,'Last updated: Not yet verified');
-    await browserPage.clock.install();
     const financialRequests=[];
     const observe=req=>{
       const url=new URL(req.url());
@@ -1009,7 +1014,7 @@ try {
       assert.equal(await toggle.isVisible(),true);
       for(let cycle=0;cycle<cycles;cycle++){
         const [bootstrap]=await Promise.all([
-          browserPage.waitForResponse(res=>res.url()===api+'/rest/v1/rpc/frt_bootstrap'&&res.status()===200),
+          browserPage.waitForResponse(res=>{const url=new URL(res.url());return url.origin===api&&url.pathname==='/rest/v1/rpc/frt_bootstrap'&&res.status()===200;}),
           browserPage.clock.fastForward(90_000)
         ]);
         assert.equal(bootstrap.status(),200);
@@ -1019,6 +1024,7 @@ try {
         assert.equal(await toggle.getAttribute('aria-pressed'),'true');
         assert.equal(await lastUpdated.textContent(),before);
         assert.equal(await report.isVisible(),true);
+        console.log('STAGING OPEX PAUSE CYCLE',lane,cycle+1,'of',cycles,'signed scope requests',financialRequests.length);
       }
       assert.deepEqual(financialRequests.filter(name=>name!=='frt_bootstrap'),[]);
       assert.equal(financialRequests.length,cycles);
@@ -1037,6 +1043,9 @@ try {
       await toggle.waitFor({state:'visible'});
       assert.equal(await toggle.getAttribute('aria-pressed'),'false','Leaving OPEX must reset pause');
       console.log('STAGING PASS:',lane,cycles,'paused signed checks, zero financial reads, preserved timestamp, manual/resume/route reset.');
+    }catch(error){
+      console.error('STAGING OPEX PAUSE DIAGNOSTIC',JSON.stringify({lane,financialRequests,visibility:await browserPage.evaluate(()=>document.visibilityState).catch(()=>null),paused:await toggle.getAttribute('aria-pressed').catch(()=>null)}));
+      throw error;
     }finally{browserPage.off('request',observe);}
   };
   await verifyOpexPause(page,'desktop',20);

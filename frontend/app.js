@@ -18570,7 +18570,7 @@ async function action(name,button){
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
   const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
-  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=13');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=14a');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
@@ -18585,7 +18585,10 @@ async function action(name,button){
    if(!authorized())throw new Error('Board profile access changed.');
    return result;
   };
-  if(profile.self)profile.avatarPath=state.context.profile.avatar_path||null;
+  if(profile.self){
+   profile.avatarPath=state.context.profile.avatar_path||null;
+   profile.crmRole=currentSignedCrmRole(state.crmRoleSnapshot,state.context)?.effectiveRole??null;
+  }
   document.body.append(view);
   const dispose=mountBoardPersonalProfile(view,{
    profile,actor:userId,workspace:workspaceId,authorized,avatarClient:profileAvatarClient,
