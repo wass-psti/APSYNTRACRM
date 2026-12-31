@@ -15,14 +15,14 @@ const html=`<!doctype html><html><head><meta name="viewport" content="width=devi
 import {mountBoardPersonalProfile} from '/frontend/board/presentation/board-personal-profile.js';
 const actor='00000000-0000-4000-8000-000000000001',workspace='00000000-0000-4000-8000-000000000002';
 let detail={contract:'apsyntra-own-profile-details-v1',actorId:actor,workspaceId:workspace,revision:1,teams:['Engineering'],phone:null,mobile:null,location:null,birthMonth:null,birthDay:null,workAnniversary:null,department:'Engineering'};
-let subject=actor;
+let subject=actor,displayName='Sample Member',headline=null,headlineRevision=0;
 let prefs={status:'in_office',theme:'rose',week:Array(7).fill(null),revision:0},pto=[],photo='sample-path';
 const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const ctx=canvas.getContext('2d');ctx.fillStyle='#374b86';ctx.fillRect(0,0,256,256);ctx.fillStyle='#c3dcf5';ctx.beginPath();ctx.arc(128,100,50,0,Math.PI*2);ctx.fill();ctx.fillRect(48,165,160,90);const image=canvas.toDataURL('image/png');window.sampleImage=image;
 const snapshot=year=>({contract:'apsyntra-profile-availability-v1',actorId:actor,workspaceId:workspace,year,...prefs,pto:pto.filter(p=>p.start<=year+'-12-31'&&p.end>=year+'-01-01')});
 window.calls=[];window.failNextDetail=false;
-const api={details:{read:async()=>structuredClone(detail),save:async(revision,values)=>{window.calls.push('details');if(window.failNextDetail){window.failNextDetail=false;throw Error('Test save failure');}if(revision!==detail.revision)throw Error('Stale');detail={...detail,...values,revision:revision+1};return structuredClone(detail);}},read:async y=>structuredClone(snapshot(y)),preferences:async(revision,values,y)=>{if(revision!==prefs.revision)throw Error('Stale');window.calls.push('preferences');prefs={...values,revision:revision+1};return structuredClone(snapshot(y));},add:async(id,start,end,name,y)=>{window.calls.push('add');pto.push({id,start,end,name,days:(Date.parse(end)-Date.parse(start))/86400000+1,type:'personal'});return structuredClone(snapshot(y));},remove:async(id,y)=>{window.calls.push('remove');pto=pto.filter(p=>p.id!==id);return structuredClone(snapshot(y));},presence:async()=>({subjectId:window.invalidPresence?'invalid':subject,workspaceId:workspace,status:subject===actor?prefs.status:'family_time',theme:subject===actor?prefs.theme:'forest',crmRole:subject===actor?'employee':'supervisor'})};
+const api={rename:async value=>{window.calls.push('rename');return displayName=value;},headline:async(revision,value)=>{if(revision!==headlineRevision)throw Error('Stale');window.calls.push('headline');headline=value;return {contract:'apsyntra-own-board-profile-headline-v1',actorId:actor,workspaceId:workspace,headline,headlineRevision:++headlineRevision};},details:{read:async()=>structuredClone(detail),save:async(revision,values)=>{window.calls.push('details');if(window.failNextDetail){window.failNextDetail=false;throw Error('Test save failure');}if(revision!==detail.revision)throw Error('Stale');detail={...detail,...values,revision:revision+1};return structuredClone(detail);}},read:async y=>structuredClone(snapshot(y)),preferences:async(revision,values,y)=>{if(revision!==prefs.revision)throw Error('Stale');window.calls.push('preferences');prefs={...values,revision:revision+1};return structuredClone(snapshot(y));},add:async(id,start,end,name,y)=>{window.calls.push('add');pto.push({id,start,end,name,days:(Date.parse(end)-Date.parse(start))/86400000+1,type:'personal'});return structuredClone(snapshot(y));},remove:async(id,y)=>{window.calls.push('remove');pto=pto.filter(p=>p.id!==id);return structuredClone(snapshot(y));},presence:async()=>({subjectId:window.invalidPresence?'invalid':subject,workspaceId:workspace,status:subject===actor?prefs.status:'family_time',theme:subject===actor?prefs.theme:'forest',crmRole:subject===actor?'employee':'supervisor',headline:subject===actor?headline:null,headlineRevision:subject===actor?headlineRevision:0})};
 let dispose;
-window.openProfile=(own=true)=>{subject=own?actor:'other';const host=document.createElement('div');host.className='aps-board-profile-overlay';document.body.append(host);dispose=mountBoardPersonalProfile(host,{profile:{self:own,id:own?actor:'other',name:'Sample Member',role:'owner',crmRole:own?'employee':null,department:'Engineering',email:'sample@example.invalid',avatarPath:photo},actor,workspace,authorized:()=>host.isConnected,api,avatarClient:{signedUrl:async()=>image,save:async()=>({path:photo='new-photo'}),remove:async()=>({path:photo=null})},avatarSaved:()=>{},exploreTeams:()=>window.calls.push('teams'),accountSettings:x=>window.calls.push(x),close:()=>{dispose();host.remove();}})};
+window.openProfile=(own=true)=>{subject=own?actor:'other';const host=document.createElement('div');host.className='aps-board-profile-overlay';document.body.append(host);dispose=mountBoardPersonalProfile(host,{profile:{self:own,id:own?actor:'other',name:own?displayName:'Other Member',role:'owner',crmRole:own?'employee':null,department:'Engineering',email:'sample@example.invalid',avatarPath:photo},actor,workspace,authorized:()=>host.isConnected,api,avatarClient:{signedUrl:async()=>image,save:async()=>({path:photo='new-photo'}),remove:async()=>({path:photo=null})},avatarSaved:()=>{},exploreTeams:()=>window.calls.push('teams'),accountSettings:x=>window.calls.push(x),close:()=>{dispose();host.remove();}})};
 window.openProfile();
 </script></body></html>`;
 const server=createServer(async(req,res)=>{
@@ -84,12 +84,31 @@ try{
  await verifyWideLayout();
  await screenshot('personal-desktop');
  await page.setViewportSize({width:1920,height:900});await verifyWideLayout();await screenshot('personal-wide');
+ const visual=el=>el.evaluate(e=>{const s=getComputedStyle(e);return {background:s.backgroundColor,border:s.borderColor,outline:s.outlineStyle,shadow:s.boxShadow,width:s.borderWidth};});
+ for(const key of ['phone','mobile','location','birthday','anniversary','name','headline']){
+  const idle=await visual(field(key));await field(key).hover();const hover=await visual(field(key));
+  assert.equal(hover.background,idle.background,key+' hover must not fill');assert.notEqual(hover.border,idle.border,key+' hover must show a border');assert.equal(hover.width,'1px');
+  await field(key).click();const input=page.locator('#bp-edit-'+key);await visible(input);
+  const focus=await visual(input);assert.equal(focus.outline,'none',key+' must have a single focus border');assert.equal(focus.shadow,'none');assert.equal(focus.width,'1px');
+  assert.equal(await page.locator('[data-bp-form=detail] button,[data-bp-form=detail] small').count(),0);
+  await page.keyboard.press('Escape');
+ }
+ const beforeNoop=await page.evaluate(()=>window.calls.length);
+ await field('phone').click();await page.locator('.bp-header h2').click();await visible(field('phone'));
+ assert.equal(await page.evaluate(()=>window.calls.length),beforeNoop,'unchanged field must not write');
  await field('phone').click();await page.getByRole('textbox',{name:'Phone',exact:true}).fill('555-0100');
- await page.evaluate(()=>window.failNextDetail=true);await page.getByRole('button',{name:'Save Phone',exact:true}).click();await page.getByText('Test save failure').waitFor();
+ await page.evaluate(()=>window.failNextDetail=true);await page.locator('.bp-header h2').click();await page.getByText('Test save failure').waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Phone',exact:true}).inputValue(),'555-0100');
- await page.getByRole('button',{name:'Save Phone',exact:true}).click();await page.getByText('555-0100',{exact:true}).waitFor();
- await field('birthday').click();await visible(page.locator('#bp-edit-birthday'));await screenshot('birthday-edit');await page.locator('#bp-edit-birthday').fill('2000-02-29');await page.getByRole('button',{name:'Save Birthday',exact:true}).click();await page.getByText('February 29',{exact:true}).waitFor();
- await field('anniversary').click();await visible(page.locator('#bp-edit-anniversary'));await screenshot('anniversary-edit');await page.locator('#bp-edit-anniversary').fill('2020-06-05');await page.getByRole('button',{name:'Cancel Work anniversary',exact:true}).click();assert.match(await field('anniversary').innerText(),/Add a work anniversary/);
+ await page.locator('.bp-header h2').click();await page.getByText('555-0100',{exact:true}).waitFor();
+ await field('birthday').click();await visible(page.locator('#bp-edit-birthday'));await screenshot('birthday-edit');await page.locator('#bp-edit-birthday').fill('2000-02-29');await page.locator('.bp-header h2').click();await page.getByText('February 29',{exact:true}).waitFor();
+ await field('anniversary').click();await visible(page.locator('#bp-edit-anniversary'));await screenshot('anniversary-edit');await page.locator('#bp-edit-anniversary').fill('2020-06-05');await page.keyboard.press('Escape');assert.match(await field('anniversary').innerText(),/Add a work anniversary/);
+ await field('anniversary').click();await page.locator('#bp-edit-anniversary').fill('2020-06-05');await field('mobile').click();await visible(page.locator('#bp-edit-mobile'));
+ await page.locator('#bp-edit-mobile').fill('555-0101');await page.keyboard.press('Tab');await visible(field('mobile'));assert.equal(await field('mobile').innerText(),'555-0101');
+ await field('location').click();await page.locator('#bp-edit-location').fill('Makati');await page.keyboard.press('Enter');await visible(field('location'));assert.equal(await field('location').innerText(),'Makati');
+ await field('name').click();await page.locator('#bp-edit-name').fill('Updated Member');await field('headline').click();await visible(page.locator('#bp-edit-headline'));
+ await page.locator('#bp-edit-headline').fill('Custom profile headline');await action('close').click();await page.locator('.bp-dialog').waitFor({state:'detached'});
+ await page.evaluate(()=>window.openProfile());await visible(field('name'));assert.equal(await field('name').innerText(),'Updated Member');assert.equal(await field('headline').innerText(),'Custom profile headline');assert.match(await field('anniversary').innerText(),/Jun 5, 2020/);
+ await field('headline').click();await page.locator('#bp-edit-headline').fill('');await page.locator('.bp-header h2').click();await visible(field('headline'));assert.equal(await field('headline').innerText(),'Engineering');
  await action('avatar').click();await action('photo').click();await visible(page.getByRole('heading',{name:'Change profile picture'}));await screenshot('photo');
  async function verifyPhoto(){
   const box=page.locator('.bp-photo-popup'),close=action('cancel-popup');
@@ -123,7 +142,7 @@ try{
  assert.equal(await home.getAttribute('aria-pressed'),'true');
  assert.equal(await action('status').count(),8);
  await screenshot('status-direct-selected');await page.keyboard.press('Escape');assert.equal(await page.locator('.bp-status-direct').count(),0);
- await badge.click();await page.locator('.bp-identity-copy h3').click();assert.equal(await page.locator('.bp-status-direct').count(),0);
+ await badge.click();await page.locator('.bp-header h2').click();assert.equal(await page.locator('.bp-status-direct').count(),0);
  for(const status of ['out_sick','on_break','out_of_office','working_outside','family_time','do_not_disturb']){
   await badge.click();await page.locator('[data-bp-action=status][data-value='+status+']').click();await assertBadge(status);
   await screenshot('status-'+status);

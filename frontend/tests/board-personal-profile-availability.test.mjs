@@ -62,3 +62,16 @@ test('board creator presence validates scoped subject and uses only recognized C
  for(const [role,label] of Object.entries({admin:'CRM Admin',supervisor:'CRM Supervisor',employee:'CRM Employee',viewer:'CRM Viewer'}))assert.equal(crmRoleLabel(role),label);
  for(const invalid of ['owner','member','toString',null])assert.equal(crmRoleLabel(invalid),null);
 });
+
+test('optional signed display headline is validated independently of CRM role',()=>{
+ const base={subjectId:'a',workspaceId:'w',status:'family_time',theme:'forest',crmRole:'employee'};
+ const good=verifiedCreatorPresence({...base,headline:'Personal headline',headlineRevision:2},'a','w');
+ assert.equal(good.headline,'Personal headline');assert.equal(good.headlineRevision,2);assert.equal(good.crmRole,'employee');
+ for(const change of [{headline:'<bad>',headlineRevision:1},{headline:'x'.repeat(81),headlineRevision:1},{headline:'ok',headlineRevision:-1},{headline:'ok'}]){
+  assert.equal(verifiedCreatorPresence({...base,...change},'a','w').headlineRevision,undefined);
+ }
+ assert.equal(verifiedCreatorPresence({...base,headline:null,headlineRevision:0},'a','w').headline,null);
+ assert.ok(lucideNodes('smartphone').length);assert.ok(lucideNodes('gift').length);
+ assert.equal(detailChange({},'mobile','x'.repeat(41)),null);
+ assert.equal(detailChange({},'location','x'.repeat(121)),null);
+});

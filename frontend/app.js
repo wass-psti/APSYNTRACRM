@@ -18570,7 +18570,7 @@ async function action(name,button){
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
   const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
-  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=14a');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=15');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
@@ -18586,6 +18586,7 @@ async function action(name,button){
    return result;
   };
   if(profile.self){
+   profile.name=state.context.profile.display_name||profile.name;
    profile.avatarPath=state.context.profile.avatar_path||null;
    profile.crmRole=currentSignedCrmRole(state.crmRoleSnapshot,state.context)?.effectiveRole??null;
   }
@@ -18601,6 +18602,20 @@ async function action(name,button){
    },
    api:{
     details:profileDetailsApi(userId,workspaceId,authorized),
+    rename:async value=>{
+     if(!profile.self||typeof value!=='string'||value.length<2||value.length>80||/[\u0000-\u001f\u007f<>]/u.test(value))throw new Error('Enter a valid display name.');
+     const rows=await call('update_own_profile',{p_display_name:value});
+     const saved=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+     if(!saved||saved.id!==userId||saved.status!=='active'||saved.display_name!==value)throw new Error('The signed display name could not be verified.');
+     state.context.profile={...state.context.profile,display_name:saved.display_name};
+     profile.name=saved.display_name;
+     boardCacheChannel.publish(null,null);updateOpenProfileIdentity({nameSaved:true});
+     return saved.display_name;
+    },
+    headline:(revision,value)=>{
+     if(!profile.self)throw new Error('Only your own profile can be edited.');
+     return call('apsyntra_own_board_profile_headline_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_headline:value});
+    },
     read:year=>call('apsyntra_own_board_profile_availability_v1',{p_workspace_id:workspaceId,p_year:year},true),
     preferences:(revision,values,year)=>call('apsyntra_own_board_profile_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_status:values.status,p_theme:values.theme,p_week:values.week,p_year:year}),
     add:(id,start,end,name,year)=>call('apsyntra_own_board_profile_pto_add_v1',{p_workspace_id:workspaceId,p_request_id:id,p_start:start,p_end:end,p_name:name,p_year:year}),
