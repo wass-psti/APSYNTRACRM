@@ -1,0 +1,41 @@
+"""Candidate comparison: only executed after a passing in-job A/A sentinel."""
+import json
+import math
+from pathlib import Path
+import statistics
+import sys
+
+root=Path(sys.argv[1]); trials={}
+for f in root.glob('02c7-bc-*.log'):
+    lines=f.read_text().splitlines()
+    assert any(l.startswith('BOARD_TEAM_LAYOUT_MOUNT_PASS') for l in lines),f
+    assert any(l.startswith('COUNT_SELECTION_ACCEPTANCE') for l in lines),f
+    d=next(json.loads(l.split(' ',1)[1]) for l in lines if l.startswith('ACTUAL_BOARD_NOOP_SCREEN'))
+    assert d['mode']==d['run'].split('-')[1] and len(d['samples'])==17,f
+    d['rpcCounts']=next(json.loads(l.split(' ',1)[1])['rpcCounts'] for l in lines if l.startswith('BOARD_TEAM_LAYOUT_MOUNT_PASS'))
+    trials[d['total'],d['width'],d['run']]=d
+assert len(trials)==48,len(trials)
+assert len({x['revision'] for x in trials.values()})==1
+report=[]
+for total in (138,31):
+    for width in (1440,390):
+        result={'total':total,'width':width,'metrics':{}}
+        for metric in ('entryMs','resultLatency','clearLatency','verticalScroll'):
+            vals={}
+            for arm in ('baseline','candidate'):
+                v=[trials[total,width,f'{p}-{arm}'][metric] for p in range(1,7)]
+                vals[arm]=[statistics.median(x) for x in v] if metric=='verticalScroll' else v
+            medians={arm:statistics.median(vals[arm]) for arm in vals}
+            result['metrics'][metric]={'trials':vals,'medians':medians,'pass':medians['candidate']<=medians['baseline']}
+        p95={}; burst={}
+        for arm in ('baseline','candidate'):
+            values=sorted(x['inputToPaint'] for p in range(1,7) for x in trials[total,width,f'{p}-{arm}']['samples'])
+            p95[arm]=values[math.ceil(.95*len(values))-1]
+            burst[arm]=[trials[total,width,f'{p}-{arm}']['eventToTwoFramesP95'] for p in range(1,7)]
+        result['metrics']['trustedInputP95']={'aggregate':p95,'burst':burst,'pass':p95['candidate']<100 and max(burst['candidate'])<100}
+        result['rpcCountsExact']=all(trials[total,width,f'{p}-baseline']['rpcCounts']==trials[total,width,f'{p}-candidate']['rpcCounts'] for p in range(1,7))
+        report.append(result)
+failed=sum(not m['pass'] for r in report for m in r['metrics'].values())
+request_failures=sum(not r['rpcCountsExact'] for r in report)
+summary={'requestParityFailures':request_failures,'revision':next(iter(trials.values()))['revision'],'trials':len(trials),'failedCandidateGates':failed,'passedCandidateGates':20-failed,'results':report}
+(root/'summary.json').write_text(json.dumps(summary,indent=2)+'\n');print(json.dumps(summary,indent=2));sys.exit(1 if failed or request_failures else 0)

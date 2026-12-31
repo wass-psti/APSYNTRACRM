@@ -161,6 +161,11 @@ try{
  }
  const p95=values=>values.sort((a,b)=>a-b)[Math.ceil(values.length*0.95)-1];
  console.log('ACTUAL_BOARD_NOOP_SCREEN '+JSON.stringify({mode:process.env.KEY_GUARD==='1'?'key-guard':process.env.LOCAL_QUERY==='1'?'local-query':process.env.STAGED_BOARD==='1'?'staged':process.env.PERF_APP_SOURCE?'candidate':'baseline',width,total:TOTAL,revision:process.env.REVISION,run:process.env.RUN,cpuBefore,cpuAfter:cpuSnapshot(),queueP95:p95(samples.map(e=>e.inputQueue)),eventToTwoFramesP95:p95(samples.map(e=>e.inputToPaint)),elapsedMs:Date.now()-started,entryMs:entryEnd-entryStart,resultLatency,clearLatency,verticalScroll,totalLogical,retainedAfterClear,emptyStyles,queryStyles,clearedStyles,...stats,samples}));
+ // Functional acceptance follows timed operations, so it cannot bias timing.
+ const countState=await page.evaluate(({first,second,zero})=>[first,second,zero].map(id=>{const b=document.querySelector('[data-r135-count="'+id+'"]');return b&&{text:b.textContent,hidden:b.hidden,label:b.getAttribute('aria-label')};}),{first:items[0].id,second:items[FIRST].id,zero:items[1].id});
+ assert.deepEqual(countState,[{text:'3',hidden:false,label:'3 subitems'},{text:'1',hidden:false,label:'1 subitem'},{text:'0',hidden:true,label:'0 subitems'}]);
+ const selection=page.locator('[data-board-select-item="'+items[0].id+'"]');await selection.check();assert.equal(await selection.isChecked(),true);assert.equal(await selection.evaluate(el=>el.closest('tr').classList.contains('board-row-selected')),true);await selection.uncheck();assert.equal(await selection.isChecked(),false);assert.equal(await selection.evaluate(el=>el.closest('tr').classList.contains('board-row-selected')),false);
+ console.log('COUNT_SELECTION_ACCEPTANCE '+JSON.stringify({counts:countState,selectionRestored:true}));
  const reads=calls.filter(x=>x.loaded).map(x=>x.rpc);
  for(const name of ['wm_get_board_shell','wm_get_board_items_page','wm_board_group_view_read'])assert.equal(reads.filter(r=>r===name).length,1,name);
  assert.ok(!reads.some(name=>/wm_board_group_view_set|wm_set_board_cell|wm_create|wm_delete|wm_board_group_cas/.test(name)),reads.join(','));
@@ -170,7 +175,7 @@ try{
  await page.evaluate(()=>location.hash='#/overview');
  await page.waitForFunction(()=>!document.head.querySelector('link[data-aps-board-team-theme],link[data-aps-board-essentials]'));
  assert.equal(await page.locator('link[data-aps-board-team-theme],link[data-aps-board-essentials]').count(),0);
- console.log('BOARD_TEAM_LAYOUT_MOUNT_PASS '+JSON.stringify({width,...actual,reads:reads.length}));
+ console.log('BOARD_TEAM_LAYOUT_MOUNT_PASS '+JSON.stringify({width,...actual,reads:reads.length,rpcCounts:Object.fromEntries([...new Set(reads)].sort().map(name=>[name,reads.filter(r=>r===name).length]))}));
  }catch(e){console.log('FIXTURE_FAILURE',e.message,JSON.stringify(calls.slice(-25).map(x=>x.rpc)),errors);throw e}finally{await context.close();}
  }
 }finally{await browser.close();}

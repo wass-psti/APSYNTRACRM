@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02C.7 isolated A/A benchmark
+name: CP-CRM-PERF-02C.7 same-runner gated diagnostic
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c6-stable-baseline.mjs', 'scripts/cp-crm-02c7-aa-summary.py', 'scripts/cp-crm-02c7-candidate-summary.py']
 permissions:
   contents: read
 jobs:
@@ -53,11 +53,46 @@ jobs:
             done
           done
           python3 scripts/cp-crm-02c7-aa-summary.py artifacts/board-aa
+      - name: Six matched candidate pairs after the A/A sentinel passes
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/board-candidate
+          export REVISION=$(git rev-parse HEAD)
+          export CANDIDATE_SOURCE="$RUNNER_TEMP/app-board-count-guard.js"
+          python3 - <<'PYGUARD'
+          from pathlib import Path
+          import os
+          source=Path('frontend/app.js').read_text()
+          old="badge.hidden=!count;badge.setAttribute('aria-label',count+' subitem'+(count===1?'':'s'));"
+          new="const hidden=!count,label=count+' subitem'+(count===1?'':'s');\n  if(badge.hidden!==hidden)badge.hidden=hidden;\n  if(badge.getAttribute('aria-label')!==label)badge.setAttribute('aria-label',label);"
+          assert source.count(old)==1
+          Path(os.environ['CANDIDATE_SOURCE']).write_text(source.replace(old,new))
+          PYGUARD
+          node --check "$CANDIDATE_SOURCE"
+          sha256sum frontend/app.js "$CANDIDATE_SOURCE" > artifacts/board-candidate/source-hashes.txt
+          for t in 138 31; do
+            for w in 1440 390; do
+              for p in 1 2 3 4 5 6; do
+                if [ $((p % 2)) = 0 ]; then arms='candidate baseline'; else arms='baseline candidate'; fi
+                for arm in $arms; do
+                  echo "B/C $t $w pair=$p arm=$arm"
+                  { date -u +%FT%TZ; cat /proc/loadavg /proc/pressure/cpu; } >> artifacts/board-candidate/runner.txt
+                  if [ "$arm" = candidate ]; then export PERF_APP_SOURCE="$CANDIDATE_SOURCE"; else unset PERF_APP_SOURCE; fi
+                  TOTAL=$t WIDTH=$w RUN="$p-$arm" node scripts/cp-crm-02c6-stable-baseline.mjs > "artifacts/board-candidate/02c7-bc-$t-$w-$p-$arm.log" 2>&1
+                  sleep 2
+                done
+              done
+            done
+          done
+          git diff --exit-code -- frontend/app.js
+          python3 scripts/cp-crm-02c7-candidate-summary.py artifacts/board-candidate
       - name: Preserve aggregate diagnostics and numeric logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02c7-aa
-          path: artifacts/board-aa/
+          name: cp-crm-perf-02c7-gated-diagnostic
+          path: |
+            artifacts/board-aa/
+            artifacts/board-candidate/
           if-no-files-found: warn
           retention-days: 7
