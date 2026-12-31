@@ -481,6 +481,7 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/cp-tl-react-02a-browser.mjs
+          CHROME_BIN="$BROWSER" node scripts/cp-tl-latest-order-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-global-refresh-02c-browser.mjs
       - name: Verify CRM Global Search React presentation and browser interactions
         run: |

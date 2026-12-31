@@ -584,7 +584,7 @@ export class TradeLinkDomainClient{
  }
  async searchPage({query='',documentType='all',workflowState='all',
   archiveMode='active',visibilityMode='visible',updatedFrom=null,updatedTo=null,
-  sortBy='createdAt',sortDirection='desc',cursor=null,limit=50}={}){
+  sortBy='updatedAt',sortDirection='desc',cursor=null,limit=50}={}){
   if(!TL03_DOMAIN_READS_ENABLED)
    deny('TradeLink domain reads await production activation.',503);
   const validDate=value=>value===null||value===undefined||value===''||
