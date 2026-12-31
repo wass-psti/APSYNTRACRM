@@ -1,3 +1,9 @@
+/** The updates panel's own sheets refine the board skin, so the skin always goes
+ * before them, also when it is loaded again while a panel sheet is present. */
+function addSkin(doc, link) {
+  const panel = doc.head.querySelector('link[data-board-rich-style],link[data-board-attachment-style]');
+  if (panel) doc.head.insertBefore(link, panel); else doc.head.append(link);
+}
 /** Load the supplied ordinary-board stylesheet only while a board is visible. */
 export function syncTeamBoardTheme(enabled, doc = globalThis.document) {
   if (!doc?.head) return;
@@ -11,7 +17,7 @@ export function syncTeamBoardTheme(enabled, doc = globalThis.document) {
   link.rel = 'stylesheet';
   link.href = new URL('./monday-board.css?v=team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10c-cp-board-fullcell-01-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03', import.meta.url).href;
   link.dataset.apsBoardTeamTheme = 'r143e7';
-  doc.head.append(link);
+  addSkin(doc, link);
 }
 
 /** Revision 144: the Essential-column stylesheets (pickers, chips, avatars,
@@ -21,7 +27,7 @@ export function syncTeamBoardTheme(enabled, doc = globalThis.document) {
 const ESSENTIAL_SHEETS = [
   ['essential-columns.css?v=144', 'columns'],
   ['essential-monday.css?v=154', 'monday'],
-  ['board-views.css?v=13', 'views']
+  ['board-views.css?v=14', 'views']
 ];
 export function syncEssentialColumnsTheme(enabled, doc = globalThis.document) {
   if (!doc?.head) return;
@@ -36,7 +42,7 @@ export function syncEssentialColumnsTheme(enabled, doc = globalThis.document) {
     link.rel = 'stylesheet';
     link.href = new URL('./' + file, import.meta.url).href;
     link.dataset.apsBoardEssentials = key;
-    doc.head.append(link);
+    addSkin(doc, link);
   }
 }
 

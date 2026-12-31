@@ -36,8 +36,8 @@ test('owners can make an invited member an owner, and the last owner is protecte
 test('people who cannot manage the board see the crown but cannot change owners', () => {
   const viewer = renderBoardInviteDialog({people, directory, manage: false, ownerEnabled: true, currentUserId: 'u3'});
   assert.doesNotMatch(viewer, /data-aps-invite-owner=/);
-  assert.match(viewer, /aps-invite-crown is-owner" tabindex="0" aria-label="Board owner"/);
-  assert.match(viewer, /Only a board owner can invite people to this board\./);
+  assert.match(viewer, /aps-invite-crown is-owner" tabindex="0" aria-label="Lucky Ampalayohan is an owner of this board"/);
+  assert.match(viewer, /Only board owners and Admins can invite people to this board\./);
   assert.match(viewer, /data-aps-invite-workspace/, 'the email request stays available');
   assert.doesNotMatch(viewer, /<b>/);
 });

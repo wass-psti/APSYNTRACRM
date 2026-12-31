@@ -33,10 +33,10 @@ test('untrusted or mismatched roster fails closed',()=>{
 test('panel requires explicit submit, communicates protected/previous and current membership semantics',()=>{
  const html=renderBulkInvitePanel(preview,{all:true,departments:[]});
  assert.match(html,/All Members in Work Management Workspace/);
- assert.match(html,/6 active members/);assert.match(html,/3 new Viewer invitation/);
+ assert.match(html,/6 active members/);assert.match(html,/3 new people to invite/);
  assert.match(html,/2 already invited · 1 protected\/self skipped/);
  assert.match(html,/Future department or workspace members are not automatically invited/);
- assert.match(html,/Invite 3 as Viewers/);assert.match(html,/data-aps-bulk-department="Finance" disabled/);
+ assert.match(html,/Invite 3 people/);assert.match(html,/data-aps-bulk-department="Finance" disabled/);
  assert.match(renderBulkInvitePanel(preview,{}),/data-aps-bulk-submit disabled/);
  const escaped=verifyBulkInvitePreview({...raw,rows:[{userId:id(1),department:'<img>',state:'eligible'}]},scope);
  assert.match(renderBulkInvitePanel(escaped,{}),/&lt;img&gt;/);
