@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DomainApi} from '../data.js';
+import {WorkspaceLifecycleClient} from '../workspace-lifecycle-client.js';
 
 const user='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const workspace='00000000-0000-4000-8000-000000000001';
@@ -300,4 +301,33 @@ test('Order Intake non-board RPCs remain context-neutral and non-retryable',asyn
   call.resolve({ok:true});await pending;
  }
  reads[0].resolve(ctx());assert.deepEqual(await context,ctx());
+});
+
+test('committed workspace join reconfirms an invalidated same-target read once; real conflicts remain denied',async()=>{
+ for(const scenario of ['same-target','newer-foreign','first-foreign','revoked','second-invalidation','session-changed']){
+  const {auth,api,reads}=fixture(),client=new WorkspaceLifecycleClient({auth,api});
+  const pending=client.enter(foreign,workspace).then(value=>({value}),error=>({error}));
+  await tick();assert.equal(reads[0].name,'wm_auth_access_context');reads[0].resolve(ctx(workspace));await tick();
+  assert.equal(reads[1].name,'wm_ws_mgmt_enter');assert.equal(reads[1].options.requestKind,'mutation');
+  reads[1].resolve({schemaVersion:1,workspaceId:foreign,previousWorkspaceId:workspace,switched:true,joined:true});await tick();
+  assert.equal(reads[2].name,'wm_auth_access_context');
+  // Reproduce a signed target read whose local generation changes while
+  // the verified response is in flight, without a second selection write.
+  api.invalidateBoardCache(null,{reason:'workspace-transition'});
+  if(scenario==='session-changed')auth.accessToken='replaced-fixture-token';
+  reads[2].resolve(ctx(scenario==='first-foreign'?workspace:foreign,'invalidated'));await tick();
+  if(['first-foreign','session-changed'].includes(scenario)){
+   const result=await pending;assert.ok(result.error,scenario);
+   assert.equal(reads.length,3,scenario);continue;
+  }
+  assert.equal(reads[3].name,'wm_auth_access_context',scenario);
+  if(scenario==='second-invalidation')api.invalidateBoardCache(null,{reason:'workspace-transition'});
+  reads[3].resolve(scenario==='revoked'?{...ctx(foreign),profile:{status:'inactive'}}:ctx(scenario==='newer-foreign'?workspace:foreign,'fresh'));
+  const outcome=await pending;
+  if(scenario==='same-target')assert.equal(outcome.value?.joined,true);
+  else assert.ok(outcome.error,scenario);
+  assert.equal(reads.filter(x=>x.name==='wm_ws_mgmt_enter').length,1);
+  assert.equal(reads.filter(x=>x.name==='wm_auth_access_context').length,3);
+  assert.equal(reads.length,4);
+ }
 });

@@ -28,7 +28,19 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
   const req=route.request(),u=new URL(req.url());
   if(u.origin===origin){
    const path=resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!path.startsWith(root+sep))return route.abort();
-   try{return await route.fulfill({status:200,contentType:mime[extname(path)]||'application/octet-stream',body:path.endsWith('/frontend/workspace-ui.js')?await readFile(path,'utf8').then(source=>source.replace('options.notify?.(switchErrorMessage(error),true);','console.log(\"workspace-switch-diagnostic:\"+JSON.stringify({code:error?.code,status:error?.status,message:error?.message})); options.notify?.(switchErrorMessage(error),true);')):await readFile(path)});}
+   try{
+    let body=await readFile(path);
+    if(path.endsWith('/frontend/workspace-ui.js'))body=body.toString('utf8').replace('options.notify?.(switchErrorMessage(error),true);','console.log("workspace-switch-diagnostic:"+JSON.stringify({code:error?.code,status:error?.status,message:error?.message})); options.notify?.(switchErrorMessage(error),true);');
+    if(theme==='dark'&&path.endsWith('/frontend/data.js')){
+     // Force the same generation race once, after the committed join's
+     // authoritative target response and before context validation.
+     const marker="catch(error){record('rpc-rejected');throw error;}";
+     const inject=`if(expectedWorkspaceId===${JSON.stringify(team)}&&ctx?.workspace_id===expectedWorkspaceId&&!globalThis.__wsJoinRaceInjected){globalThis.__wsJoinRaceInjected=true;this.invalidateBoardCache(null,{reason:'workspace-transition'});console.log('workspace-switch-diagnostic:forced-same-target-invalidation');}`;
+     assert.equal(body.toString('utf8').split(marker).length,2);
+     body=body.toString('utf8').replace(marker,marker+inject);
+    }
+    return await route.fulfill({status:200,contentType:mime[extname(path)]||'application/octet-stream',body});
+   }
    catch{return route.fulfill({status:404,body:'missing'});}
   }
   if(!u.hostname.endsWith('.supabase.co'))return route.abort();
@@ -80,7 +92,10 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
    await page.locator('[data-action="ws01-open"]').first().click();await page.locator('[data-ws-m-action="browse"]').click();
    await page.locator('.ws-m-browse .ws-m-card').filter({hasText:'Open team'}).getByText('Join',{exact:true}).waitFor();await shot('browse');
    await page.locator('.ws-m-browse .ws-m-card').filter({hasText:'Open team'}).click();await page.getByText('You joined “Open team”.').first().waitFor();
-   assert.equal(current,team);await page.evaluate(()=>{location.hash='#/workspace';});await title('Open team');
+   assert.equal(current,team);
+   assert.equal(calls.filter(([name,args])=>name==='wm_ws_mgmt_enter'&&args.p_workspace_id===team).length,1,'join must never replay the write');
+   if(theme==='dark')assert.equal(await page.evaluate(()=>globalThis.__wsJoinRaceInjected===true),true,'deterministic target invalidation was not exercised');
+   await page.evaluate(()=>{location.hash='#/workspace';});await title('Open team');
    await options();assert.equal(await item('rename').getAttribute('aria-disabled'),'true');assert.equal(await item('delete').getAttribute('aria-disabled'),'true');
    await item('delete').hover();await shot('member');
    await item('leave').click();await page.getByText(/you can join again from Browse all/).waitFor();await shot('leave');
