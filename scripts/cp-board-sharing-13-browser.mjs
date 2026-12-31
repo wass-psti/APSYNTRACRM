@@ -29,7 +29,7 @@ const xlsx=zip({'[Content_Types].xml':types('/xl/workbook.xml',XLSX+'.main+xml')
  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+R+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+R+'/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
  'xl/worksheets/sheet1.xml':sheet([['Item','Qty','Cost'],['Panel','4','12,000'],['Inverter','1','38,500']]),'xl/worksheets/sheet2.xml':sheet([['Supplier'],['Fixture Solar']])});
 
-function sharingServer({role='owner',admin=false,creatorIsMate=false,oldServer=false}={}){
+function sharingServer({role='owner',admin=false,creatorIsMate=false,oldServer=false,clock=Date.now()}={}){
  const views=boardViewsServer({editable:role!=='viewer'}),files=new Map();
  const s={widths:{},owners:[],invited:[],removed:[],link:{enabled:true,role:'viewer',token:'a'.repeat(64)},linkCalls:[],countDelay:0,countFails:0,seen:[],schema:[]};
  const setup=app=>{
@@ -38,10 +38,12 @@ function sharingServer({role='owner',admin=false,creatorIsMate=false,oldServer=f
   members.push({user_id:id(6),role:'editor',display_name:'Ben Admin',email:'ben@example.invalid'});
   if(creatorIsMate||role!=='owner')board.created_by=mate;
   const file=(n,name,type,bytes)=>{const storagePath=boardId+'/'+items[2].id+'/update-'+id(700)+'-'+id(700+n);files.set(storagePath,bytes);return {id:id(700+n),storagePath,fileName:name,mimeType:type,sizeBytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};};
-  const today=new Date();today.setHours(8,5,0,0);
+  // The Edited note uses Asia/Manila, not the runner's timezone. Use a
+  // timestamp relative to the fixture clock so the UI and data agree.
+  const editedAt=new Date(clock-25*60*1000).toISOString();
   updates[items[2].id]=[
-   {id:'31',body:'Photo and papers',richContent:null,authorId:mate,createdAt:new Date(Date.now()-864e5).toISOString(),edited:{at:today.toISOString(),by:actor,name:'Fixture Owner'},attachments:[file(1,'site-photo.png','image/png',png),file(2,'order-1042.pdf','application/pdf',pdf),file(3,'notes.docx',DOCX,docx),file(4,'costs.xlsx',XLSX,xlsx),file(5,'readme.txt','text/plain',Buffer.from('Plain text line one\nLine two')),file(6,'plans.zip','application/zip',Buffer.from('PK not a preview'))]},
-   {id:'30',body:'Never edited',richContent:null,authorId:mate,createdAt:new Date(Date.now()-2*864e5).toISOString(),edited:null}];
+   {id:'31',body:'Photo and papers',richContent:null,authorId:mate,createdAt:new Date(clock-864e5).toISOString(),edited:{at:editedAt,by:actor,name:'Fixture Owner'},attachments:[file(1,'site-photo.png','image/png',png),file(2,'order-1042.pdf','application/pdf',pdf),file(3,'notes.docx',DOCX,docx),file(4,'costs.xlsx',XLSX,xlsx),file(5,'readme.txt','text/plain',Buffer.from('Plain text line one\nLine two')),file(6,'plans.zip','application/zip',Buffer.from('PK not a preview'))]},
+   {id:'30',body:'Never edited',richContent:null,authorId:mate,createdAt:new Date(clock-2*864e5).toISOString(),edited:null}];
  };
  const reply=async call=>{
   const {rpc,args,app,url,decorate,updates}=call,{id,actor,mate,boardId,columns}=app;
@@ -80,7 +82,11 @@ async function start(options={},open={}){
 }
 try{
  for(const theme of ['light','dark']){
-  const {s,app,page,icon,drawer,shot,finish}=await start({},{theme});
+  // New Year's Eve in UTC is already January 1 in Manila. Keep the
+  // browser clock fixed for this assertion, without freezing its timers.
+  const clock=Date.parse('2026-12-31T16:30:00Z');
+  const {s,app,page,icon,drawer,shot,finish}=await start({clock},{theme});
+  await page.clock.setFixedTime(new Date(clock));
   await icon(2).click();const card=drawer.locator('.bu-card').first();await card.waitFor();
   // Files show what is inside them; an archive keeps its file row.
   const media=name=>card.getByRole('button',{name:'Preview '+name,exact:true});
@@ -106,7 +112,7 @@ try{
   const seen=card.locator('.bu-seen');await seen.scrollIntoViewIfNeeded();await seen.hover();const note=page.locator('.bu-note');await note.getByText('Ann Cruz').waitFor();
   assert.deepEqual(await note.locator('li').evaluateAll(rows=>rows.map(row=>[row.children[1].textContent,row.querySelector('svg')?.getAttribute('aria-label')||row.querySelector('[role=img]')?.getAttribute('aria-label')||row.querySelector('.bu-sr')?.textContent||''])).then(rows=>rows.map(row=>row[0])),['Fixture Owner','Ann Cruz','Ben Admin']);
   await shot('seen-'+theme);await page.mouse.move(5,5);await note.waitFor({state:'detached'});
-  const edited=card.locator('.bu-edited');assert.match(await edited.textContent(),/Edited/);await edited.hover();await note.waitFor();assert.match(await note.textContent(),/^Today at \d\d:\d\d (AM|PM) by Fixture Owner$/);await shot('edited-'+theme);await page.mouse.move(5,5);await note.waitFor({state:'detached'});
+  const edited=card.locator('.bu-edited');assert.match(await edited.textContent(),/Edited/);await edited.hover();await note.waitFor();assert.equal(await note.textContent(),'Today at 12:05 AM by Fixture Owner');await shot('edited-'+theme);await page.mouse.move(5,5);await note.waitFor({state:'detached'});
   assert.equal(await drawer.locator('.bu-card').nth(1).locator('.bu-edited').count(),0,'an update that was never edited is not marked');
   // Almost the whole window, and back.
   await drawer.getByRole('button',{name:'Open as modal'}).click();const modal=page.locator('.board-updates-backdrop.bu-expanded>.board-updates-drawer');await modal.waitFor();

@@ -4924,6 +4924,19 @@ function resetNotificationScope(){
  ttNotifyScope='';ttNotifyBoardId=null;ttNotifyModel=null;ttNotifyDisabled=false;
  window.dispatchEvent(new CustomEvent('apsyntra:notifications:reset'));
 }
+// Board activity is a short-lived, signed signal; never emit from background tabs.
+let boardActivityScope='',boardActivityAt=0;
+function reportBoardActivity(){
+ const c=state.context;
+ if(!auth.isSignedIn||c?.user_id!==auth.userId||c.profile?.status!=='active'||!c.workspace_id||
+  state.workspaceTransitionPending||state.view!=='board'||!state.boardId||document.visibilityState==='hidden')return;
+ const scope=auth.userId+'|'+c.workspace_id,now=Date.now();
+ if(scope===boardActivityScope&&now-boardActivityAt<55000)return;
+ boardActivityScope=scope;boardActivityAt=now;
+ void db.rpc('apsyntra_board_activity_touch_v1',{p_workspace_id:c.workspace_id,p_board_id:state.boardId}).catch(()=>{});
+}
+document.addEventListener('visibilitychange',reportBoardActivity);
+setInterval(reportBoardActivity,60000);
 function refreshNotificationScope(){
  const context=state.context;
  const nextScope=auth.isSignedIn&&context?.user_id===auth.userId&&
@@ -6400,7 +6413,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15-cp-board-thread-read-16')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -18819,7 +18832,7 @@ async function action(name,button){
    state.board.board.created_by===creatorId;
   if(!current()||await db.allowed(boardId,'view')!==true||!current())break;
   const {creatorProfileModel}=await import('./board/presentation/creator-profile.js');
-  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=15');
+  const {mountBoardPersonalProfile}=await import('./board/presentation/board-personal-profile.js?v=16');
   if(!current())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId,context:state.context,actorId:userId});
   const profile=creatorProfileModel(state.board,people,state.context);if(!profile)break;
@@ -18834,6 +18847,7 @@ async function action(name,button){
    if(!authorized())throw new Error('Board profile access changed.');
    return result;
   };
+  reportBoardActivity();
   if(profile.self){
    profile.name=state.context.profile.display_name||profile.name;
    profile.avatarPath=state.context.profile.avatar_path||null;
@@ -18867,6 +18881,7 @@ async function action(name,button){
     },
     read:year=>call('apsyntra_own_board_profile_availability_v1',{p_workspace_id:workspaceId,p_year:year},true),
     preferences:(revision,values,year)=>call('apsyntra_own_board_profile_preferences_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_status:values.status,p_theme:values.theme,p_week:values.week,p_year:year}),
+    status:(revision,values,year)=>call('apsyntra_own_board_profile_status_set_v1',{p_workspace_id:workspaceId,p_expected_revision:revision,p_status:values.status,p_start:values.statusStart,p_end:values.statusEnd,p_hide_online:values.hideOnline,p_year:year}),
     add:(id,start,end,name,year)=>call('apsyntra_own_board_profile_pto_add_v1',{p_workspace_id:workspaceId,p_request_id:id,p_start:start,p_end:end,p_name:name,p_year:year}),
     remove:(id,year)=>call('apsyntra_own_board_profile_pto_remove_v1',{p_workspace_id:workspaceId,p_id:id,p_year:year}),
     presence:()=>call('apsyntra_board_creator_presence_v1',{p_board_id:boardId},true)
