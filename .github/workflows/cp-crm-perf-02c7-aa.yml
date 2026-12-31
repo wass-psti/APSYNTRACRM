@@ -1,8 +1,8 @@
-name: CP-CRM-PERF-02C.8 focused rail diagnostic
+name: CP-CRM-PERF-02C.9 focused pointer identity diagnostic
 on:
   push:
     branches: [diagnostic/cp-crm-perf-02c7-aa-20270101]
-    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c8-rail-diagnostic.mjs']
+    paths: ['.github/workflows/cp-crm-perf-02c7-aa.yml', 'scripts/cp-crm-02c9-selection-retarget-local.mjs']
 permissions:
   contents: read
 jobs:
@@ -14,37 +14,46 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          path: diagnostic
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 379c52041c9d40664c94696c88fdc49eda49ca40
+          persist-credentials: false
+          path: fixture
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Install pinned Chromium
+      - name: Install locked fixture and pinned Chromium
+        working-directory: fixture
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps --only-shell chromium
-          node --check scripts/cp-crm-02c8-rail-diagnostic.mjs
-      - name: Read-only synthetic rail and selection diagnostics
+          cp ../diagnostic/scripts/cp-crm-02c9-selection-retarget-local.mjs scripts/
+          node --check scripts/cp-crm-02c9-selection-retarget-local.mjs
+      - name: Read-only synthetic 390px pointer identity controls
+        working-directory: fixture
         run: |
           set -uo pipefail
-          mkdir -p artifacts/rail-diagnostic
+          mkdir -p ../artifacts/pointer-diagnostic
           export REVISION=$(git rev-parse HEAD)
-          { echo "revision=$REVISION"; node --version; npx --no-install playwright --version; nproc; lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Hypervisor vendor):'; } > artifacts/rail-diagnostic/runner.txt
+          test "$REVISION" = 379c52041c9d40664c94696c88fdc49eda49ca40 || exit 1
+          { echo "revision=$REVISION"; echo "diagnostic=$GITHUB_SHA"; node --version; npx --no-install playwright --version; nproc; } > ../artifacts/pointer-diagnostic/runner.txt
           failures=0
-          for width in 1440 390; do
-            for mode in original selected; do
-              echo "$width $mode"
-              TOTAL=138 WIDTH=$width RUN=$mode RAIL_SEQUENCE=$mode node scripts/cp-crm-02c8-rail-diagnostic.mjs > "artifacts/rail-diagnostic/rail-$width-$mode.log" 2>&1
-              rc=$?
-              echo "$width $mode exit=$rc" >> artifacts/rail-diagnostic/runner.txt
-              if [ "$rc" -ne 0 ]; then failures=$((failures+1)); fi
-            done
+          for spec in 138-immediate 138-idle 31-immediate; do
+            total=${spec%-*}
+            mode=${spec#*-}
+            TOTAL=$total WIDTH=390 RUN=$spec SELECTION_CONTROL=$mode node scripts/cp-crm-02c9-selection-retarget-local.mjs > "../artifacts/pointer-diagnostic/selection-$spec.log" 2>&1
+            rc=$?
+            echo "$spec exit=$rc" >> ../artifacts/pointer-diagnostic/runner.txt
+            if [ "$rc" -ne 0 ]; then failures=$((failures+1)); fi
           done
-          git diff --exit-code -- frontend/app.js || exit 1
+          git diff --exit-code -- frontend/app.js frontend/board/presentation/window.js || exit 1
           exit "$failures"
-      - name: Preserve exact event and geometry evidence
+      - name: Preserve exact pointer identity and mutation evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cp-crm-perf-02c8-rail-diagnostic
-          path: artifacts/rail-diagnostic/
+          name: cp-crm-perf-02c9-pointer-identity
+          path: artifacts/pointer-diagnostic/
           if-no-files-found: warn
           retention-days: 7
