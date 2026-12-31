@@ -7166,8 +7166,8 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    return true;
   }
   if(!isCurrent()||platformSyncEditInProgress())return false;
-  if(tab==='items')void loadSharedWidths();
   if(tab==='sourcing')mountSourcingOperationalReads(true,!changed);
+  if(tab==='items')void loadSharedWidths();
   const presentationChanged=presentationBefore!==JSON.stringify([state.edit,state.boardManage,state.boardUi,state.ttBoardAttendance,state.frtFinance,timeTrackerBackgroundSnapshotSignature(state.ttAttendance)]);
   if(changed||changedBoards||reason!=='broadcast'||tab!=='items'){
    if(['items','sourcing'].includes(tab)){
