@@ -50,8 +50,14 @@ try{
  // action-level fixture; timers still run and the initial signed read is counted.
  await page.clock.setFixedTime(new Date('2026-12-29T00:00:00Z'));
  const errors=[];const dialogs=[];
+ const started=performance.now();const bootstrapTrace=[];
+ const trace=(phase,details={})=>{if(bootstrapTrace.length<160)bootstrapTrace.push({elapsedMs:Math.round(performance.now()-started),phase,...details});};
+ const localPath=request=>new URL(request.url()).pathname;
+ page.on('request',request=>trace('request',{path:localPath(request),resourceType:request.resourceType()}));
+ page.on('response',response=>trace('response',{path:localPath(response.request()),status:response.status()}));
+ page.on('requestfailed',request=>trace('requestfailed',{path:localPath(request),failure:request.failure()?.errorText}));
  let decision='dismiss';
- page.on('pageerror',e=>errors.push(e.message));
+ page.on('pageerror',e=>{errors.push(e.message);trace('pageerror',{message:e.message});});
  page.on('dialog',async dialog=>{
   dialogs.push({type:dialog.type(),message:dialog.message()});
   if(decision==='accept')await dialog.accept();else await dialog.dismiss();
@@ -70,8 +76,24 @@ try{
   await route.fulfill({status:200,body,contentType:type});
  });
  await page.goto('http://localhost/fixture');
+ trace('navigation-complete');
  const roles=page.locator('#fixture .ft-role-form');
- await roles.waitFor({state:'visible',timeout:15000});
+ try{
+  await roles.waitFor({state:'visible',timeout:15000});
+ }catch(error){
+  // Synthetic fixture only: identify module/route exceptions and mounted
+  // shadow-root readiness without logging browser state or credentials.
+  const readiness=await page.locator('#fixture').evaluate(host=>{
+   const shadow=host.shadowRoot;
+   return {readyState:document.readyState,shadowAttached:Boolean(shadow),
+    loading:Boolean(shadow?.querySelector('.apx-loader')),
+    roleFormCount:shadow?.querySelectorAll('.ft-role-form').length??0,
+    rootText:shadow?.textContent?.replace(/\s+/g,' ').trim().slice(0,800)??'',
+    adapterInitialized:typeof globalThis.qa!=='undefined'};
+  }).catch(()=>({unavailable:true}));
+  console.error('FuelTrans role directory bootstrap diagnostic:',JSON.stringify({readiness,errors,bootstrapTrace}));
+  throw error;
+ }
  assert.equal(await roles.count(),1);
  assert.equal(await roles.getAttribute('data-role-user'),targetId);
  assert.equal(await roles.locator('[name=role]').inputValue(),'','inactive employee has no access');
