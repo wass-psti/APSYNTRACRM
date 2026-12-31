@@ -43,7 +43,7 @@ const server = createServer((request, response) => {
   }
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   response.end(
-    "<!doctype html><html><head><meta charset=utf-8></head><body><main id=root>native fallback</main></body></html>",
+    "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width, initial-scale=1\"></head><body><main id=root>native fallback</main></body></html>",
   );
 });
 await new Promise((resolveListen) =>
@@ -328,6 +328,8 @@ try {
       window.updateOpex=next=>host.update({result:next});
     },{result:exportFixture,theme});
     await page.locator('[data-frt-react-opex="true"]').waitFor();
+    const cssViewport=await page.evaluate(()=>({innerWidth,clientWidth:document.documentElement.clientWidth}));
+    assert.deepEqual(cssViewport,{innerWidth:width,clientWidth:width},"Report test must exercise the intended CSS viewport");
     return page;
   };
   const activate=(locator,width)=>width===390?locator.tap():locator.click();
