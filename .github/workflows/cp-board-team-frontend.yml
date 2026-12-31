@@ -63,6 +63,7 @@ on:
       - 'scripts/cp-board-views-12-browser.mjs'
       - 'scripts/cp-board-sharing-13-browser.mjs'
       - 'frontend/tests/board-sharing-13.test.mjs'
+      - 'scripts/cp-board-views-13-browser.mjs'
       - 'scripts/fixtures/board-views-server.mjs'
       - 'scripts/fixtures/board-app-fixture.mjs'
       - 'scripts/cp-ws-options-02-browser.mjs'
@@ -157,6 +158,7 @@ on:
       - 'scripts/cp-board-views-12-browser.mjs'
       - 'scripts/cp-board-sharing-13-browser.mjs'
       - 'frontend/tests/board-sharing-13.test.mjs'
+      - 'scripts/cp-board-views-13-browser.mjs'
       - 'scripts/fixtures/board-views-server.mjs'
       - 'scripts/fixtures/board-app-fixture.mjs'
       - 'scripts/cp-ws-options-02-browser.mjs'
@@ -229,6 +231,7 @@ jobs:
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-ws-options-02-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-views-12-browser.mjs
           BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-sharing-13-browser.mjs
+          BOARD_PARITY_SCREENSHOT_DIR="$RUNNER_TEMP/board-parity" node scripts/cp-board-views-13-browser.mjs
           node --experimental-strip-types --test frontend/tests/board-team-rich-document.test.mjs frontend/tests/board-team-rich-service.test.mjs frontend/tests/board-team-update-table.test.mjs
           node scripts/board-team-rich-editor-browser.mjs
           node --test frontend/tests/board-team-update-attachments.test.mjs frontend/tests/board-team-update-files-service.test.mjs frontend/tests/board-team-update-social.test.mjs frontend/tests/board-team-update-mentions.test.mjs frontend/tests/board-team-update-management.test.mjs frontend/tests/board-team-item-workspace.test.mjs frontend/tests/board-team-update-scheduling.test.mjs frontend/tests/board-team-update-replies.test.mjs frontend/tests/board-team-update-feed.test.mjs frontend/tests/board-team-feed-badge.test.mjs

@@ -35,5 +35,5 @@ test('keyboard reordering shares existing authorization-aware persistence',()=>{
  assert.match(app,/event\.altKey\|\|!event\.shiftKey/);
  assert.match(app,/moveBoardPresentation\(kind,key,to\)/);
  assert.match(app,/moveManagedTimeTrackerTab\(from,to\)/);
- assert.match(app,/persistItemOnlyColumnOrder\(reorderVisible\(movable,from,to\)\)/);
+ assert.match(app,/persistItemOnlyColumnOrder\(reorderVisible\(movable,from,to,after\)\)/);
 });

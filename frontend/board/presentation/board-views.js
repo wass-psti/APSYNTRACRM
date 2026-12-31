@@ -61,9 +61,10 @@ export function readViews(value, boardId) {
   return {boardId, editable: value.editable === true, main: rows.find(r => r.main) || null, views: rows.filter(r => !r.main),
     order: strings(value.order), hidden: strings(value.hidden)};
 }
-/** Tabs in this person's order. The main table can move but is always there. */
+/** Tabs in this person's order. Any view, the main table included, can be hidden by the
+ * person who sees it; the last shown tab cannot. */
 export function viewTabs(model) {
-  const all = [{key: MAIN_VIEW, name: MAIN_VIEW_NAME, main: true, hidden: false, view: model?.main || null},
+  const all = [{key: MAIN_VIEW, name: MAIN_VIEW_NAME, main: true, hidden: model?.hidden?.includes(MAIN_VIEW) === true, view: model?.main || null},
     ...(model?.views || []).map(v => ({key: v.id, name: v.name, main: false, hidden: model.hidden.includes(v.id), view: v}))];
   const order = model?.order || [], place = tab => { const i = order.indexOf(tab.key); return i < 0 ? order.length + all.indexOf(tab) : i; };
   return [...all].sort((a, b) => place(a) - place(b));
@@ -78,7 +79,9 @@ export function moveViewTab(model, key, where) {
 }
 
 export function renderViewTabs({model, active = MAIN_VIEW, renaming = null, href = '#', itemsActive = true} = {}) {
-  return viewTabs(model).filter(t => !t.hidden).map(t => {
+  const tabs = viewTabs(model), hidden = tabs.filter(t => t.hidden);
+  // A hidden view that was opened from "All" shows as a last tab until another view is opened.
+  return [...tabs.filter(t => !t.hidden), ...hidden.filter(t => itemsActive && t.key === active)].map(t => {
     const on = itemsActive && t.key === active;
     if (renaming === t.key) return '<div class="board-tab-slot bv-slot"><input class="bv-rename" data-board-view-rename="' + esc(t.key) + '" value="' + esc(t.name) +
       '" maxlength="80" aria-label="View name" data-aps-input-native autocomplete="off"></div>';
@@ -87,7 +90,9 @@ export function renderViewTabs({model, active = MAIN_VIEW, renaming = null, href
       '" href="' + esc(href) + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(t.name) + '</a>' +
       (on && model ? '<button type="button" class="bv-more" data-action="board-view-menu" data-view="' + esc(t.key) + '" aria-haspopup="menu" aria-expanded="false" aria-label="Options for ' + esc(t.name) + '">' + icon('ellipsis', 16) + '</button>' : '') +
       '</div>';
-  }).join('') + (model?.editable || model?.hidden?.length
+  }).join('') + (hidden.length
+    ? '<button type="button" class="bv-all" data-action="board-view-all" aria-haspopup="dialog" aria-expanded="false" aria-label="All views, ' + hidden.length + ' hidden"><span>All</span>' + icon('chevron-down', 16) + '</button>' : '') +
+    (model?.editable
     ? '<button type="button" class="bv-add" data-action="board-view-add" aria-haspopup="menu" aria-expanded="false" aria-label="Add view" data-aps-board-tip="Add view">' + icon('plus', 16) + '</button>' : '');
 }
 
@@ -98,13 +103,13 @@ const initials = name => name.split(/\s+/).map(s => s[0]).slice(0, 2).join('').t
 
 let closeMenu = null;
 export function closeViewMenu() { closeMenu?.(); }
-function openMenu(anchor, label, {onPick, mountAvatars} = {}) {
+function openMenu(anchor, label, {onPick, mountAvatars, role = 'menu'} = {}) {
   const again = anchor.getAttribute('aria-expanded') === 'true';
   closeViewMenu();
   if (again) return null;
   const doc = anchor.ownerDocument, win = doc.defaultView, abort = new AbortController(), {signal} = abort;
   const node = doc.createElement('div');
-  node.className = 'bv-menu'; node.setAttribute('role', 'menu'); node.setAttribute('aria-label', label); node.setAttribute('popover', 'manual');
+  node.className = 'bv-menu'; node.setAttribute('role', role); node.setAttribute('aria-label', label); node.setAttribute('popover', 'manual');
   doc.body.append(node); node.showPopover();
   anchor.setAttribute('aria-expanded', 'true');
   const close = ({focus = false} = {}) => { abort.abort(); node.remove(); anchor.setAttribute('aria-expanded', 'false'); if (closeMenu === close) closeMenu = null; if (focus && anchor.isConnected) anchor.focus({preventScroll: true}); };
@@ -119,24 +124,44 @@ function openMenu(anchor, label, {onPick, mountAvatars} = {}) {
   node.addEventListener('click', event => { const b = event.target.closest('[data-bv]'); if (b && !b.disabled) { event.stopPropagation(); onPick(b.dataset.bv, {button: b, close, paint, node}); } }, {signal});
   node.addEventListener('keydown', event => {
     if (event.key === 'Tab') { close({focus: true}); return; }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const rows = [...node.querySelectorAll('[data-bv]:not([disabled])')], at = rows.indexOf(doc.activeElement); event.preventDefault();
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || event.target.matches?.('input') && !event.key.startsWith('Arrow')) return;
+    const rows = [...node.querySelectorAll('[data-bv]:not([disabled])')].filter(row => row.offsetParent !== null), at = rows.indexOf(doc.activeElement); event.preventDefault();
     rows[event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : (at + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus({preventScroll: true});
   }, {signal});
   doc.addEventListener('pointerdown', event => { if (!node.contains(event.target) && !anchor.contains(event.target)) close(); }, {capture: true, signal});
   doc.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close({focus: true}); } }, {capture: true, signal});
   win.addEventListener('resize', place, {signal});
-  return {paint, close};
+  return {paint, close, node};
 }
-/** The "+" menu: a new table view, and views this person hid. */
-export function openAddViewMenu(anchor, {model, onAdd, onShow}) {
-  const hidden = viewTabs(model).filter(t => t.hidden);
-  openMenu(anchor, 'Board views', {onPick: (action, {button, close}) => { close(); if (action === 'table') onAdd(); else onShow(button.dataset.view); }})?.paint(
-    '<div class="bv-title">Board views</div>' + (model.editable ? item('table', 'layout-grid', 'Table') + '<p class="bv-note">Shows the same rows and columns. Sort, filter, hide and group them your way.</p>' : '') +
-    (hidden.length ? (model.editable ? '<hr>' : '') + '<div class="bv-title">Hidden by you</div>' + hidden.map(t => item('show', 'eye', t.name, {data: ' data-view="' + esc(t.key) + '"'})).join('') : ''));
+/** The "+" menu: a new table view. */
+export function openAddViewMenu(anchor, {onAdd}) {
+  openMenu(anchor, 'Board views', {onPick: (action, {close}) => { close(); onAdd(); }})?.paint(
+    '<div class="bv-title">Board views</div>' + item('table', 'layout-grid', 'Table') + '<p class="bv-note">Shows the same rows and columns. Sort, filter, hide and group them your way.</p>');
+}
+/** The "All" menu: find any view, shown or hidden, and open it. */
+export function openAllViewsMenu(anchor, {model, active, onOpen}) {
+  const tabs = viewTabs(model), closed = new Set();
+  const section = (key, label, rows) => rows.length ? '<button type="button" class="bv-item bv-section" data-bv="section" data-section="' + key + '" aria-expanded="' + !closed.has(key) + '">' +
+    icon('chevron-down', 16) + '<span>' + label + ' (' + rows.length + ')</span></button>' + (closed.has(key) ? '' : '<div role="group" aria-label="' + label + '">' + rows.map(t =>
+      '<button type="button" class="bv-item bv-view' + (t.key === active ? ' is-open' : '') + '" data-bv="open" data-view="' + esc(t.key) + '"' + (t.key === active ? ' aria-current="true"' : '') + '>' +
+      icon('layout-grid', 16) + '<span>' + esc(t.name) + '</span></button>').join('') + '</div>') : '';
+  const list = query => {
+    const found = tabs.filter(t => t.name.toLocaleLowerCase().includes(query)), shown = found.filter(t => !t.hidden), hidden = found.filter(t => t.hidden);
+    return section('shown', 'In the bar', shown) + (shown.length && hidden.length ? '<hr>' : '') + section('hidden', 'Hidden', hidden) + (found.length ? '' : '<p class="bv-none">No views found</p>');
+  };
+  const menu = openMenu(anchor, 'All views', {role: 'dialog', onPick: (action, {button, close, node}) => {
+    if (action === 'open') { close(); onOpen(button.dataset.view); return; }
+    const key = button.dataset.section; if (!closed.delete(key)) closed.add(key);
+    fill(); node.querySelector('[data-section="' + key + '"]')?.focus({preventScroll: true});
+  }});
+  if (!menu) return;
+  const {node} = menu, fill = () => { node.querySelector('.bv-list').innerHTML = list(node.querySelector('input').value.trim().toLocaleLowerCase()); };
+  menu.paint('<label class="bv-search" data-aps-search-native data-aps-input-native>' + icon('search', 16) + '<input type="search" aria-label="Search view" placeholder="Search view" autocomplete="off" data-aps-search-native data-aps-input-native></label><div class="bv-list">' + list('') + '</div>');
+  const input = node.querySelector('input');
+  input.addEventListener('input', fill); input.focus({preventScroll: true});
 }
 /** The "···" menu of the open tab. */
-export function openViewMenu(anchor, {model, tab, mountAvatars, onRename, onDuplicate, onDelete, onMove, onHide}) {
+export function openViewMenu(anchor, {model, tab, mountAvatars, onRename, onDuplicate, onDelete, onMove, onHide, onShow}) {
   const shown = viewTabs(model).filter(t => !t.hidden), at = shown.findIndex(t => t.key === tab.key), edit = model.editable;
   const creator = tab.main ? null : tab.view?.creator, date = creator && new Date(tab.view.createdAt).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'});
   const moves = () => '<div class="bv-sub" role="group" aria-label="Reorder">' + item('back', '', 'Move back', {disabled: at === 0}) + item('ahead', '', 'Move ahead', {disabled: at === shown.length - 1}) +
@@ -144,14 +169,14 @@ export function openViewMenu(anchor, {model, tab, mountAvatars, onRename, onDupl
   const main = open => (creator ? '<div class="bv-creator"><span class="bv-avatar">' + avatarImageMarkup(initials(creator.name), {path: creator.avatar, userId: creator.avatar ? creator.id : null}) +
       '</span><span>Created by ' + esc(creator.name) + '<small>' + esc(date) + '</small></span></div>' : '') +
     item('rename', 'pencil', 'Rename view', {disabled: !edit || tab.main}) + item('duplicate', 'copy', 'Duplicate view', {disabled: !edit}) +
-    '<hr><div class="bv-title">Only affects you</div>' + item('reorder', 'arrow-right-left', 'Reorder', {sub: true, disabled: shown.length < 2}) + (open ? moves() : '') +
-    item('hide', 'eye-off', 'Hide', {disabled: tab.main}) + '<hr>' + item('delete', 'trash-2', 'Delete view', {disabled: !edit || tab.main, danger: true});
+    '<hr><div class="bv-title">Only affects you</div>' + item('reorder', 'arrow-right-left', 'Reorder', {sub: true, disabled: tab.hidden || shown.length < 2}) + (open ? moves() : '') +
+    (tab.hidden ? item('show', 'eye', 'Unhide') : item('hide', 'eye-off', 'Hide', {disabled: shown.length < 2})) + '<hr>' + item('delete', 'trash-2', 'Delete view', {disabled: !edit || tab.main, danger: true});
   let open = false;
   const menu = openMenu(anchor, 'Options for ' + tab.name, {mountAvatars, onPick: (action, {close, paint, node}) => {
     if (action === 'reorder') { open = !open; paint(main(open)); node.querySelector('[data-bv="reorder"]').setAttribute('aria-expanded', String(open)); node.querySelector(open ? '.bv-sub [data-bv]:not([disabled])' : '[data-bv="reorder"]')?.focus(); return; }
     if (action === 'delete') { paint('<div class="bv-confirm"><strong>Delete “' + esc(tab.name) + '”?</strong><p>Everyone loses this view. The board’s rows and columns stay.</p><div>' + item('cancel', '', 'Cancel') + item('confirm', '', 'Delete', {danger: true}) + '</div></div>'); return; }
     close({focus: action === 'cancel'});
-    ({rename: onRename, duplicate: onDuplicate, hide: onHide, confirm: onDelete})[action]?.();
+    ({rename: onRename, duplicate: onDuplicate, hide: onHide, show: onShow, confirm: onDelete})[action]?.();
     if (['back', 'ahead', 'first', 'last'].includes(action)) onMove(action);
   }});
   menu?.paint(main(false));
