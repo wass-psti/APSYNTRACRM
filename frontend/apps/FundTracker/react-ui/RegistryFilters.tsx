@@ -33,6 +33,8 @@ export function RegistryFilters({ model, searchQuery = "" }: Props) {
   const [filing, setFiling] = useSyncedState(model.filingFilter || "all");
   const [from, setFrom] = useSyncedState(model.from || "");
   const [to, setTo] = useSyncedState(model.to || "");
+  const [requestor,setRequestor]=useSyncedState(model.requestorId||"");
+  const [perspective,setPerspective]=useSyncedState(model.perspective||"global");
 
   const statusOptions = (model.uniqueStatusOptions || []).map(
     ([value, label]: [string, string]) => [
@@ -95,6 +97,25 @@ export function RegistryFilters({ model, searchQuery = "" }: Props) {
       </div>
       {!model.archived && (
         <>
+          <div className="frt-ui-field">
+            <label htmlFor="frt-requestor-filter">Requestor</label>
+            <select id="frt-requestor-filter" name="requestor" value={requestor}
+              disabled={!model.exactFacets} onChange={event=>setRequestor(event.currentTarget.value)}>
+              <option value="">All requestors</option>
+              {(model.requestorOptions||[]).map((item:any)=><option key={item.id} value={item.id}>
+                {(item.name||"Unresolved requestor")+" ("+item.count+")"}
+              </option>)}
+            </select>
+          </div>
+          <div className="frt-ui-field">
+            <label htmlFor="frt-perspective-filter">Intercompany Perspective</label>
+            <select id="frt-perspective-filter" name="perspective" value={perspective}
+              disabled={!model.exactFacets} onChange={event=>setPerspective(event.currentTarget.value)}>
+              <option value="global">Global</option>
+              <option value="lending">Lending · {model.selectedCompany?.code}</option>
+              <option value="borrowing">Borrowing · {model.selectedCompany?.code}</option>
+            </select>
+          </div>
           <div className="frt-ui-field">
             <label htmlFor="frt-status-filter">Status</label>
             <select

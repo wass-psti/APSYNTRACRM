@@ -163,7 +163,7 @@ export async function searchFRTRequestsReadOnly({auth,api,query,limit=20}={}){
  return rows.slice(0,limit);
 }
 
-export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeIntercompany=false,searchQuery='',includeAllCompanies=false,registerLimit=100,opexRange=null,includeOpex=false}={}){
+export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeIntercompany=false,searchQuery='',includeAllCompanies=false,registerLimit=100,opexRange=null,includeOpex=false,registerFilters=null}={}){
  const result=denied('UNVERIFIED_SIGNED_CONTEXT');
  const search=typeof searchQuery==='string'?searchQuery.trim().slice(0,120):'';
  if(!auth||!api)return denied('SIGNED_AUTH_AND_API_REQUIRED');
@@ -198,7 +198,8 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
   if(!companyPattern.test(selected||'')||!seen.has(selected))
    return denied('UNAUTHORIZED_COMPANY_SELECTION');
 
-  const readRows=code=>readFRTRegisterRows({api,workspaceId:context.workspace_id,companyCode:code,search,limit:registerLimit,loadCompany:loadFRTCompanyRequests});
+  const facets=includeAllCompanies&&registerFilters?{...registerFilters,perspectiveCompany:selected}:null;
+  const readRows=code=>readFRTRegisterRows({filters:facets,api,workspaceId:context.workspace_id,companyCode:code,search,limit:registerLimit,loadCompany:loadFRTCompanyRequests});
   const [dashboard,ownPage,icRead,agingRead,opexRead,followupRead]=await Promise.all([
    api.rpc('frt_board_dashboard_safe',
     {p_workspace_id:context.workspace_id,p_company:selected}),
@@ -254,6 +255,8 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
    try{
     const pages=await Promise.all(companies.map(c=>c.code===selected?ownPage:readRows(c.code)));
     const globalRequests=[],requestIds=new Set(),limitedCompanies=[];
+    const exactFacets=pages.every(page=>Array.isArray(page.requestors));
+    if(pages.some(page=>Array.isArray(page.requestors))&&!exactFacets)throw Error('Inconsistent register filter support');
     let matching=0;
     for(let i=0;i<companies.length;i++){
      const company=companies[i],{rows:page,limit}=pages[i];
@@ -276,8 +279,8 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
     }
     register={status:limitedCompanies.length?'PARTIAL':'PASS',requests:globalRequests,limitedCompanies,matching,
      totalCount:matching,companyCounts:Object.fromEntries(companies.map(({code},i)=>[code,{
-      totalCount:pages[i].matching,complete:pages[i].matching===pages[i].rows.length}])),
-     canLoadMore:matching!==null&&limitedCompanies.length>0&&ownPage.limit<2000,visibleLimitPerCompany:ownPage.limit};
+      totalCount:pages[i].matching,complete:pages[i].matching===pages[i].rows.length,...(exactFacets?{requestors:pages[i].requestors}:{})}])),
+     ...(exactFacets?{exactFacets:true}:{}), canLoadMore:matching!==null&&limitedCompanies.length>0&&ownPage.limit<2000,visibleLimitPerCompany:ownPage.limit};
    }catch{
     register={status:'UNAVAILABLE',requests:[],limitedCompanies:[],totalCount:null,companyCounts:{}};
    }

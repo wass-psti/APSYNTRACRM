@@ -316,10 +316,11 @@ export function FundTrackerOverviewFallback(props: {
       .filter(Boolean)
       .join(" · ") || overdue() + " overdue";
   const metricValue = (key: string) =>
-    count(key === "blocked" ? props.model.blocked : summary()[key]);
+    count(key === "total_requests"&&(props.model.exactFacets||props.model.facetUnavailable)?props.model.exactMatchCount:key === "blocked" ? props.model.blocked : summary()[key]);
   const canImport = () => frtFinanceRole(props.result.role);
   const metricAmount = (key: string) => {
     const totals = props.result.totals;
+    if (key === "total_requests"&&(props.model.exactFacets||props.model.facetUnavailable))return "";
     if (key === "total_requests")
       return pesoWhole(
         totals?.requested || props.result.analytics?.requestedTotal,
@@ -574,7 +575,7 @@ export function FundTrackerOverviewFallback(props: {
               data-status={metric.status}
               aria-pressed={filter() === metric.status}
               title={
-                metric.key === "blocked" && props.model.blockedPartial
+                metric.key === "total_requests"&&props.model.exactFacets?"Verified matching requests in the current register filters":metric.key === "blocked" && props.model.blockedPartial
                   ? "Counted from the most recent requests loaded for " +
                     props.result.companyCode
                   : metric.label + " for " + props.result.companyCode
@@ -582,7 +583,8 @@ export function FundTrackerOverviewFallback(props: {
             >
               <span class="frt-ref-metric-copy">
                 <span>{metric.label}</span>
-                <strong>{metricValue(metric.key)}</strong>
+                <strong data-frt-filtered-total={metric.key==="total_requests"&&props.model.exactFacets?"" :undefined}>{metricValue(metric.key)}</strong>
+                <Show when={metric.key==="total_requests"&&props.model.exactFacets}><small>Matching register · company amounts unchanged</small></Show>
                 <Show when={metricAmount(metric.key)}>
                   {(amount) => <small>{amount()}</small>}
                 </Show>

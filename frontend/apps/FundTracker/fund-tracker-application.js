@@ -119,6 +119,8 @@ export function parseFundTrackerApplicationRoute(hash = FUND_TRACKER_APPLICATION
     page: Number.isSafeInteger(requestedPage) && requestedPage >= 0
       ? Math.min(requestedPage, 1000)
       : 0,
+    ...(uuidPattern.test(params.get("requestor")||"")?{requestorId:params.get("requestor").toLowerCase()}:{}),
+    ...(["lending","borrowing"].includes(params.get("perspective"))?{perspective:params.get("perspective")}:{}),
     archived: requestedList === "archived",
     registerCompany: companyCodePattern.test(requestedIn) ? requestedIn : "",
     action: actions.has(requestedAction) ? requestedAction : "",
@@ -165,6 +167,8 @@ export function fundTrackerApplicationHref({
   section = "",
   archived = false,
   registerCompany = "",
+  requestorId = "",
+  perspective = "global",
 } = {}) {
   const route = recordId && companyCode
     ? fundTrackerRecordHref(recordCompanyCode || companyCode, recordId)
@@ -185,6 +189,10 @@ export function fundTrackerApplicationHref({
   if (typeof registerCompany === "string" && companyCodePattern.test(registerCompany))
     params.set("in", registerCompany);
   if (archived === true) params.set("list", "archived");
+  else {
+    if (uuidPattern.test(requestorId)) params.set("requestor", requestorId.toLowerCase());
+    if (["lending","borrowing"].includes(perspective)) params.set("perspective",perspective);
+  }
   if (Number.isSafeInteger(page) && page > 0)
     params.set("page", String(Math.min(page, 1000)));
   const legacyQuery = String(query || "").trim().slice(0, 120);

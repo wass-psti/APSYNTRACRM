@@ -625,10 +625,10 @@ export function FundTrackerReactRegistry({
     ? (model.archive?.requests?.length || 0) + " archived requests"
     : model.unified && !model.registerAvailable
       ? "Requests unavailable — refresh to retry"
-      : model.filteredRows.length +
+      : model.matchingLabel||(model.filteredRows.length +
         (model.filteredRows.length === 1
           ? " request found"
-          : " requests found");
+          : " requests found"));
   const empty =
     model.unified && !model.registerAvailable
       ? "Requests could not be loaded. Refresh to retry."
@@ -825,14 +825,14 @@ export function FundTrackerReactRegistry({
                 Load More
               </button>
               <span>
-                {result.register.requests.length} of {result.register.matching}{" "}
+                {model.filteredRows.length} of {model.exactMatchCount??result.register.matching}{" "}
                 loaded
               </span>
             </div>
           )}
           <footer className="frt-ref-table-footer">
             <div>
-              Showing {firstRow}–{lastRow} of {model.filteredRows.length}
+              Showing {firstRow}–{lastRow} of {model.exactMatchCount??model.filteredRows.length}{model.exactMatchCount>model.filteredRows.length?' (load more for remaining matches)':''}
             </div>
             <nav className="frt-ref-pagination" aria-label="Fund request pages">
               <button
