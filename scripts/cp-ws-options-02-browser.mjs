@@ -39,6 +39,14 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
      assert.equal(body.toString('utf8').split(marker).length,2);
      body=body.toString('utf8').replace(marker,marker+inject);
     }
+    if(theme==='dark'&&path.endsWith('/frontend/app.js')){
+     // Reproduce the second race: the verified signed background context
+     // reaches the shell before the already-committed receipt callback.
+     const marker="const currentWorkspaceId=state.context?.workspace_id;\n      const previousWorkspaceId=receipt?.previousWorkspaceId;";
+     const replay=`if(receipt?.workspaceId===${JSON.stringify(team)}&&!globalThis.__wsAlreadySelectedRaceInjected){state.context=await db.context({expectedWorkspaceId:receipt.workspaceId,retryInvalidated:false});globalThis.__wsAlreadySelectedRaceInjected=true;}\n      `;
+     assert.equal(body.toString('utf8').split(marker).length,2);
+     body=body.toString('utf8').replace(marker,replay+marker);
+    }
     return await route.fulfill({status:200,contentType:mime[extname(path)]||'application/octet-stream',body});
    }
    catch{return route.fulfill({status:404,body:'missing'});}
@@ -94,7 +102,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
    await page.locator('.ws-m-browse .ws-m-card').filter({hasText:'Open team'}).click();await page.getByText('You joined “Open team”.').first().waitFor();
    assert.equal(current,team);
    assert.equal(calls.filter(([name,args])=>name==='wm_ws_mgmt_enter'&&args.p_workspace_id===team).length,1,'join must never replay the write');
-   if(theme==='dark')assert.equal(await page.evaluate(()=>globalThis.__wsJoinRaceInjected===true),true,'deterministic target invalidation was not exercised');
+   if(theme==='dark')assert.deepEqual(await page.evaluate(()=>[globalThis.__wsJoinRaceInjected===true,globalThis.__wsAlreadySelectedRaceInjected===true]),[true,true],'both deterministic target races must be exercised');
    await page.evaluate(()=>{location.hash='#/workspace';});await title('Open team');
    await options();assert.equal(await item('rename').getAttribute('aria-disabled'),'true');assert.equal(await item('delete').getAttribute('aria-disabled'),'true');
    await item('delete').hover();await shot('member');

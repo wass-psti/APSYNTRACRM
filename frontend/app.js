@@ -16909,11 +16909,22 @@ async function action(name,button){
       // The lifecycle client has verified the selection receipt and re-read
       // the new signed context. Persist the account preference, then reconcile
       // the active shell in place without a page reload.
-      const previousWorkspaceId=state.context?.workspace_id;
-      if(receipt?.switched!==true||
-         receipt.previousWorkspaceId!==previousWorkspaceId||
-         !validUuid(receipt.workspaceId))
+      const currentWorkspaceId=state.context?.workspace_id;
+      const previousWorkspaceId=receipt?.previousWorkspaceId;
+      if(auth.userId!==actor||receipt?.switched!==true||!validUuid(previousWorkspaceId)||
+         previousWorkspaceId===receipt.workspaceId||!validUuid(receipt.workspaceId))
        throw new ApiError('The verified workspace selection receipt is invalid.',409);
+      if(currentWorkspaceId!==previousWorkspaceId){
+       if(currentWorkspaceId!==receipt.workspaceId)
+        throw new ApiError('The verified workspace selection receipt is invalid.',409);
+       // The signed background refresh already advanced to this exact target.
+       // Reconfirm the original same-session receipt and reject any intervening
+       // third-workspace selection before touching preferences or shell state.
+       await workspaceLifecycleClient.reconfirmAlreadySelected(receipt,state.context);
+       if(auth.userId!==actor||state.context?.user_id!==actor||
+          state.context?.workspace_id!==receipt.workspaceId||state.context?.profile?.status!=='active')
+        throw new ApiError('The verified workspace selection receipt is invalid.',409);
+      }
       const saved=writeWorkspacePreference(actor,receipt.workspaceId);
       void syncWorkspacePreference(auth,actor,receipt.workspaceId).then(synced=>{
        if(!synced&&auth.userId===actor&&

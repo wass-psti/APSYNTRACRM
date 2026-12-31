@@ -112,6 +112,7 @@ export function normalizeWorkspaceTrash(receipt){
  }));
 }
 export class WorkspaceLifecycleClient{
+ #verifiedSelections=new WeakMap();
  constructor({auth,api}={}){this.auth=auth;this.api=api;}
  async signed(expectedWorkspaceId=null,{retryInvalidated=true}={}){
   if(typeof this.auth?.getVerifiedUser!=='function'||
@@ -193,7 +194,26 @@ export class WorkspaceLifecycleClient{
   }
   if(after.actorId!==signed.actorId||after.workspaceId!==targetWorkspaceId)
    fail('Authoritative workspace switch was not observed.',409);
-  return Object.freeze({...receipt,joined:raw?.joined===true});
+  const verified=Object.freeze({...receipt,joined:raw?.joined===true});
+  if(typeof token==='string'&&token&&this.auth.isSignedIn===true&&this.auth.userId===signed.actorId&&this.auth.accessToken===token)
+   this.#verifiedSelections.set(verified,{actorId:signed.actorId,token});
+  return verified;
+ }
+ /** A background reconciliation may already have installed the selected
+  * workspace by the time the verified write receipt reaches the shell.
+  * Only this client's original, same-session receipt can take that path. */
+ async reconfirmAlreadySelected(receipt,context){
+  const proof=this.#verifiedSelections.get(receipt);
+  const sameSession=()=>proof&&this.auth.isSignedIn===true&&this.auth.userId===proof.actorId&&this.auth.accessToken===proof.token;
+  if(!sameSession()||receipt?.switched!==true||!validUuid(receipt.previousWorkspaceId)||
+     receipt.previousWorkspaceId===receipt.workspaceId||context?.workspace_id!==receipt.workspaceId||
+     context?.user_id!==proof.actorId||context?.profile?.status!=='active')
+   fail('The verified workspace selection receipt is invalid.',409);
+  this.#verifiedSelections.delete(receipt);
+  const signed=await this.signed(receipt.workspaceId,{retryInvalidated:false});
+  if(!sameSession()||signed.actorId!==proof.actorId||signed.workspaceId!==receipt.workspaceId)
+   fail('The verified workspace selection receipt is invalid.',409);
+  return signed;
  }
  async pin(workspaceId,pinned){
   if(!validUuid(workspaceId)||typeof pinned!=='boolean')fail('Invalid pin request.',400);
