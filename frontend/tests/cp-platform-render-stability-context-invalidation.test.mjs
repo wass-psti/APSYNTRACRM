@@ -333,23 +333,23 @@ test('committed workspace join reconfirms an invalidated same-target read once; 
 });
 
 test('already-selected shell accepts only the original same-session receipt and fresh exact target',async()=>{
- for(const scenario of ['same-target','foreign-context','revoked-context','forged-receipt','session-swap','fresh-foreign','fresh-revoked']){
+ for(const scenario of ['same-target','empty-shell','empty-fresh-foreign','empty-fresh-revoked','empty-token-swap','foreign-context','revoked-context','forged-receipt','session-swap','fresh-foreign','fresh-revoked','invalid-context']){
   const {auth,api,reads}=fixture(),client=new WorkspaceLifecycleClient({auth,api});
   const selecting=client.enter(foreign,workspace);
   await tick();reads[0].resolve(ctx(workspace));await tick();
   reads[1].resolve({schemaVersion:1,workspaceId:foreign,previousWorkspaceId:workspace,switched:true,joined:true});await tick();
   reads[2].resolve(ctx(foreign));const receipt=await selecting;
-  if(scenario==='session-swap')auth.accessToken='changed';
-  const localContext=scenario==='foreign-context'?ctx(workspace):scenario==='revoked-context'?{...ctx(foreign),profile:{status:'inactive'}}:ctx(foreign);
+  if(scenario==='session-swap'||scenario==='empty-token-swap')auth.accessToken='changed';
+  const localContext=scenario.startsWith('empty-')?null:scenario==='invalid-context'?{}:scenario==='foreign-context'?ctx(workspace):scenario==='revoked-context'?{...ctx(foreign),profile:{status:'inactive'}}:ctx(foreign);
   const attempt=client.reconfirmAlreadySelected(scenario==='forged-receipt'?{...receipt}:receipt,localContext).then(value=>({value}),error=>({error}));
   await tick();
-  if(['foreign-context','revoked-context','forged-receipt','session-swap'].includes(scenario)){
+  if(['foreign-context','revoked-context','forged-receipt','session-swap','empty-token-swap','invalid-context'].includes(scenario)){
    assert.ok((await attempt).error,scenario);assert.equal(reads.length,3);continue;
   }
   assert.equal(reads[3].name,'wm_auth_access_context');
-  reads[3].resolve(scenario==='fresh-foreign'?ctx(workspace):scenario==='fresh-revoked'?{...ctx(foreign),profile:{status:'inactive'}}:ctx(foreign));
+  reads[3].resolve(['fresh-foreign','empty-fresh-foreign'].includes(scenario)?ctx(workspace):['fresh-revoked','empty-fresh-revoked'].includes(scenario)?{...ctx(foreign),profile:{status:'inactive'}}:ctx(foreign));
   const result=await attempt;
-  if(scenario==='same-target'){
+  if(['same-target','empty-shell'].includes(scenario)){
    assert.equal(result.value?.workspaceId,foreign);
    await assert.rejects(client.reconfirmAlreadySelected(receipt,localContext),/receipt is invalid/);
   }else assert.ok(result.error,scenario);

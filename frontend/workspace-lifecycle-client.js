@@ -200,14 +200,16 @@ export class WorkspaceLifecycleClient{
   return verified;
  }
  /** A background reconciliation may already have installed the selected
-  * workspace by the time the verified write receipt reaches the shell.
-  * Only this client's original, same-session receipt can take that path. */
+  * workspace, or temporarily cleared the stale shell, by the time the
+  * verified write receipt reaches it. Only this client's original,
+  * same-session receipt can take that path. */
  async reconfirmAlreadySelected(receipt,context){
   const proof=this.#verifiedSelections.get(receipt);
   const sameSession=()=>proof&&this.auth.isSignedIn===true&&this.auth.userId===proof.actorId&&this.auth.accessToken===proof.token;
   if(!sameSession()||receipt?.switched!==true||!validUuid(receipt.previousWorkspaceId)||
-     receipt.previousWorkspaceId===receipt.workspaceId||context?.workspace_id!==receipt.workspaceId||
-     context?.user_id!==proof.actorId||context?.profile?.status!=='active')
+     receipt.previousWorkspaceId===receipt.workspaceId||
+     (context!==null&&(context?.workspace_id!==receipt.workspaceId||
+       context?.user_id!==proof.actorId||context?.profile?.status!=='active')))
    fail('The verified workspace selection receipt is invalid.',409);
   this.#verifiedSelections.delete(receipt);
   const signed=await this.signed(receipt.workspaceId,{retryInvalidated:false});

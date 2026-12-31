@@ -16915,15 +16915,18 @@ async function action(name,button){
          previousWorkspaceId===receipt.workspaceId||!validUuid(receipt.workspaceId))
        throw new ApiError('The verified workspace selection receipt is invalid.',409);
       if(currentWorkspaceId!==previousWorkspaceId){
-       if(currentWorkspaceId!==receipt.workspaceId)
+       if((state.context!==null&&currentWorkspaceId!==receipt.workspaceId)||
+          (state.workspaceTransitionPending&&state.workspaceTransitionTargetId!==receipt.workspaceId))
         throw new ApiError('The verified workspace selection receipt is invalid.',409);
-       // The signed background refresh already advanced to this exact target.
-       // Reconfirm the original same-session receipt and reject any intervening
-       // third-workspace selection before touching preferences or shell state.
+       // A signed background refresh can advance to this target or clear its
+       // stale shell. Reconfirm the original same-session receipt; never accept
+       // another workspace, an invalid context, or a changed session.
        const selectionToken=auth.accessToken;
        await workspaceLifecycleClient.reconfirmAlreadySelected(receipt,state.context);
-       if(auth.userId!==actor||auth.accessToken!==selectionToken||state.context?.user_id!==actor||
-          state.context?.workspace_id!==receipt.workspaceId||state.context?.profile?.status!=='active')
+       if(auth.userId!==actor||auth.accessToken!==selectionToken||!auth.isSignedIn||
+          (state.workspaceTransitionPending&&state.workspaceTransitionTargetId!==receipt.workspaceId)||
+          (state.context!==null&&(state.context?.user_id!==actor||
+           state.context?.workspace_id!==receipt.workspaceId||state.context?.profile?.status!=='active')))
         throw new ApiError('The verified workspace selection receipt is invalid.',409);
       }
       const saved=writeWorkspacePreference(actor,receipt.workspaceId);
@@ -16958,7 +16961,9 @@ async function action(name,button){
       stopTimeTrackerClock();
       history.replaceState(null,'',location.pathname+location.search+routeHome);
       approvedRouteHash=routeHome;
-      render();
+      // An empty signed shell already shows recovery; don't render a login
+      // before the committed target's authoritative workspace refresh.
+      if(state.context)render();
       try{
        await refreshWorkspace();
        const activeWorkspaceId=state.context?.workspace_id;
@@ -17007,6 +17012,8 @@ async function action(name,button){
        toast('Workspace switch confirmed. The new workspace is still loading; use Refresh to retry.',true);
        return;
       }
+      if(auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&
+         state.context?.workspace_id===receipt.workspaceId)startupRecoveryActive=false;
       state.workspaceTransitionPending=false;
       state.workspaceTransitionTargetId=null;
       state.workspaceTransitionTargetName='';

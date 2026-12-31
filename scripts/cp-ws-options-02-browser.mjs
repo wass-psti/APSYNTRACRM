@@ -11,7 +11,7 @@ const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','
 if(shots)await mkdir(shots,{recursive:true});
 const browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{})});
 try{
-for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
+for(const [width,theme,race] of [[1440,'light','none'],[1440,'dark','both'],[1440,'light','empty'],[390,'light','none']]){
  const spaces=new Map([[main,{name:'Work Management',relation:'member',privacy:'closed',protected:true}],
   [test,{name:'Test',relation:'owner',privacy:'closed'}],[team,{name:'Open team',relation:null,privacy:'open'}]]);
  let current=test,admin=false,made=40;const trash=new Map(),calls=[],errors=[],seen=[],toasts=[],began=Date.now();
@@ -31,7 +31,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
    try{
     let body=await readFile(path);
     if(path.endsWith('/frontend/workspace-ui.js'))body=body.toString('utf8').replace('options.notify?.(switchErrorMessage(error),true);','console.log("workspace-switch-diagnostic:"+JSON.stringify({code:error?.code,status:error?.status,message:error?.message})); options.notify?.(switchErrorMessage(error),true);');
-    if(theme==='dark'&&path.endsWith('/frontend/data.js')){
+    if(race==='both'&&path.endsWith('/frontend/data.js')){
      // Force the same generation race once, after the committed join's
      // authoritative target response and before context validation.
      const marker="catch(error){record('rpc-rejected');throw error;}";
@@ -49,11 +49,11 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
      const report="console.log('workspace-switch-diagnostic:'+JSON.stringify({phase:'shell-receipt',previous:currentWorkspaceId===previousWorkspaceId,target:currentWorkspaceId===receipt?.workspaceId,missing:!currentWorkspaceId,actor:auth.userId===actor,contextActor:state.context?.user_id===actor,active:state.context?.profile?.status==='active',switched:receipt?.switched===true,validPrevious:validUuid(previousWorkspaceId),validTarget:validUuid(receipt?.workspaceId)}));";
      assert.equal(body.toString('utf8').split(marker).length,2);body=body.toString('utf8').replace(marker,marker+report);
     }
-    if(theme==='dark'&&path.endsWith('/frontend/app.js')){
+    if(race!=='none'&&path.endsWith('/frontend/app.js')){
      // Reproduce the second race: the verified signed background context
      // reaches the shell before the already-committed receipt callback.
      const marker="const currentWorkspaceId=state.context?.workspace_id;\n      const previousWorkspaceId=receipt?.previousWorkspaceId;";
-     const replay=`if(receipt?.workspaceId===${JSON.stringify(team)}&&!globalThis.__wsAlreadySelectedRaceInjected){state.context=await db.context({expectedWorkspaceId:receipt.workspaceId,retryInvalidated:false});globalThis.__wsAlreadySelectedRaceInjected=true;}\n      `;
+     const replay=`if(receipt?.workspaceId===${JSON.stringify(team)}&&!globalThis.__wsAlreadySelectedRaceInjected){const verifiedFixtureContext=await db.context({expectedWorkspaceId:receipt.workspaceId,retryInvalidated:false});state.context=${race==='empty'?'null':'verifiedFixtureContext'};globalThis.__wsAlreadySelectedRaceInjected=true;}\n      `;
      assert.equal(body.toString('utf8').split(marker).length,2);
      body=body.toString('utf8').replace(marker,replay+marker);
     }
@@ -112,7 +112,8 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
    await page.locator('.ws-m-browse .ws-m-card').filter({hasText:'Open team'}).click();await page.getByText('You joined “Open team”.').first().waitFor();
    assert.equal(current,team);
    assert.equal(calls.filter(([name,args])=>name==='wm_ws_mgmt_enter'&&args.p_workspace_id===team).length,1,'join must never replay the write');
-   if(theme==='dark')assert.deepEqual(await page.evaluate(()=>[globalThis.__wsJoinRaceInjected===true,globalThis.__wsAlreadySelectedRaceInjected===true]),[true,true],'both deterministic target races must be exercised');
+   if(race==='both')assert.deepEqual(await page.evaluate(()=>[globalThis.__wsJoinRaceInjected===true,globalThis.__wsAlreadySelectedRaceInjected===true]),[true,true],'both deterministic target races must be exercised');
+   if(race==='empty')assert.equal(await page.evaluate(()=>globalThis.__wsAlreadySelectedRaceInjected===true),true,'deterministic empty-shell race must be exercised');
    await page.evaluate(()=>{location.hash='#/workspace';});await title('Open team');
    await options();assert.equal(await item('rename').getAttribute('aria-disabled'),'true');assert.equal(await item('delete').getAttribute('aria-disabled'),'true');
    await item('delete').hover();await shot('member');
@@ -125,7 +126,7 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
    await page.waitForFunction(()=>document.querySelector('.ws-m-trigger-name')?.textContent==='New team');await title('New team');await shot('added');
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
-  console.log('WS_OPTIONS_APP_PASS '+JSON.stringify({width,theme,calls:calls.map(([name])=>name.slice(11))}));
+  console.log('WS_OPTIONS_APP_PASS '+JSON.stringify({width,theme,race,calls:calls.map(([name])=>name.slice(11))}));
  }catch(error){await page.screenshot({path:(shots||'/tmp')+'/ws2-failure.png'}).catch(()=>{});console.error('TOASTS '+JSON.stringify(toasts)+' REQUESTS '+JSON.stringify(seen.slice(-60)));console.error('Page errors',errors,'calls',calls);throw error;}
  await context.close();
 }
