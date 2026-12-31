@@ -39,6 +39,16 @@ for(const [width,theme] of [[1440,'light'],[1440,'dark'],[390,'light']]){
      assert.equal(body.toString('utf8').split(marker).length,2);
      body=body.toString('utf8').replace(marker,marker+inject);
     }
+    if(path.endsWith('/frontend/workspace-lifecycle-client.js')){
+     const marker="const proof=this.#verifiedSelections.get(receipt);";
+     const report="console.log('workspace-switch-diagnostic:'+JSON.stringify({phase:'receipt-proof',proof:!!proof,actor:!!proof&&this.auth.userId===proof.actorId,token:!!proof&&this.auth.accessToken===proof.token,signed:this.auth.isSignedIn===true,contextActor:!!proof&&context?.user_id===proof.actorId,contextTarget:context?.workspace_id===receipt?.workspaceId,active:context?.profile?.status==='active'}));";
+     assert.equal(body.toString('utf8').split(marker).length,2);body=body.toString('utf8').replace(marker,marker+report);
+    }
+    if(path.endsWith('/frontend/app.js')){
+     const marker="const previousWorkspaceId=receipt?.previousWorkspaceId;";
+     const report="console.log('workspace-switch-diagnostic:'+JSON.stringify({phase:'shell-receipt',previous:currentWorkspaceId===previousWorkspaceId,target:currentWorkspaceId===receipt?.workspaceId,missing:!currentWorkspaceId,actor:auth.userId===actor,contextActor:state.context?.user_id===actor,active:state.context?.profile?.status==='active',switched:receipt?.switched===true,validPrevious:validUuid(previousWorkspaceId),validTarget:validUuid(receipt?.workspaceId)}));";
+     assert.equal(body.toString('utf8').split(marker).length,2);body=body.toString('utf8').replace(marker,marker+report);
+    }
     if(theme==='dark'&&path.endsWith('/frontend/app.js')){
      // Reproduce the second race: the verified signed background context
      // reaches the shell before the already-committed receipt callback.
