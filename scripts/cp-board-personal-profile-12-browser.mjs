@@ -199,7 +199,7 @@ try{
  await page.locator('[data-bp-action=tab][data-value=schedule]').click();await page.getByText('Weekly capacity: 11h 0m').waitFor();assert.equal(await action('remove-pto').count(),1);await screenshot('schedule');await action('remove-pto').click();await page.getByText('There is no time off for this year.').waitFor();
  // Account tabs: signed persistence, search, keyboard, fail-closed and current-password UX.
  const tab=value=>page.locator('[data-bp-action=tab][data-value='+value+']');
- assert.deepEqual(await page.locator('.bp-tabs button').allTextContents(),['Personal info','Schedule','Working status','Notifications','Language & region','Password','Session history']);
+ assert.deepEqual((await page.locator('.bp-tabs button').allTextContents()).map(t=>t.trim()),['Personal info','Schedule','Working status','Notifications','Language & region','Password','Session history']);
  await tab('region').click();await visible(page.getByRole('combobox',{name:'Language'}));
  await screenshot('region');
  const language=page.getByRole('combobox',{name:'Language'});await language.click();await language.fill('Not a language');await page.getByText('No results',{exact:true}).waitFor();await language.fill('Spanish');await page.getByRole('option',{name:'Español'}).waitFor();await language.press('ArrowDown');await language.press('Enter');await page.waitForFunction(()=>document.querySelector('#bp-region-language').value==='Español');
