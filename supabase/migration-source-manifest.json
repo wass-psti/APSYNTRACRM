@@ -4487,6 +4487,13 @@
       "file": "20261231140000_cp_ws_teams_departments_14.sql",
       "bytes": 27977,
       "sha256": "b097c80a572af43735c7f5e018f8cdcd222d03742ca85a8d26069d85ba7c1aeb"
+    },
+    {
+      "version": "20261231150000",
+      "name": "cp_board_file_viewer_15",
+      "file": "20261231150000_cp_board_file_viewer_15.sql",
+      "bytes": 16956,
+      "sha256": "09d8876abf5c0e3952a6a30639001a707ba81f17ce6f406899e203467e4603a4"
     }
   ],
   "applied_only": [

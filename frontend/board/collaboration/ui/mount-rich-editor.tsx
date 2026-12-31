@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { BoardUpdateRichEditor, type BoardUpdateEditorHandle, type BoardUpdateRichEditorProps } from "./BoardUpdateRichEditor";
+import "./board-file-viewer.css";
 export function mountBoardUpdateRichEditor(container: HTMLElement, options: BoardUpdateRichEditorProps) {
   const root = createRoot(container);
   let disposed = false;

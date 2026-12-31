@@ -12,7 +12,7 @@ export async function openSpreadsheetBoardWizard({api,auth,workspaceId,workspace
   style.href=new URL('./import-parity.css?v=cp-board-import-parity-01b',import.meta.url).href;
   document.head.append(style);
  }
- const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14');
+ const {mountSpreadsheetBoardReact}=await import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-import-parity-01b-cp-ws-teams-14-cp-board-file-viewer-15');
  const overlay=document.createElement('div');overlay.className='aps-import-overlay';
  document.body.append(overlay);
  let dispose;

@@ -59,3 +59,17 @@ export function mountSpreadsheetBoardReact(container:HTMLElement,props:React.Com
  flushSync(()=>root.render(<SpreadsheetBoardWizard {...props}/>));
  return ()=>root.unmount();
 }
+
+import {BoardFileCard,BoardFileViewer,type FileViewerProps} from "../../collaboration/ui/BoardFileViewer";
+/** CP-BOARD-FILE-VIEWER-15: the Files column viewer and the card over a file. */
+export function mountBoardFileViewerReact(container:HTMLElement,props:FileViewerProps){
+ const root=createRoot(container);
+ flushSync(()=>root.render(<BoardFileViewer {...props}/>));
+ return ()=>root.unmount();
+}
+export function mountBoardFileCardReact(container:HTMLElement,props:React.ComponentProps<typeof BoardFileCard>){
+ const root=createRoot(container);
+ const render=(next:React.ComponentProps<typeof BoardFileCard>)=>flushSync(()=>root.render(<BoardFileCard {...next}/>));
+ render(props);
+ return {render,dispose:()=>root.unmount()};
+}
