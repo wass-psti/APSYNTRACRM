@@ -65,6 +65,46 @@ function prepareBatchRequest(request, workspaceId, allowedRequestIds, seenReques
   };
 }
 
+/** Preflight duplicate files before any request is committed.
+ * Different requests may legitimately share the same document. Hash only
+ * files with identical name, type and size within a request, and reuse that
+ * digest for a shared File instance.
+ */
+async function rejectDuplicateBatchDocuments(prepared) {
+  const digestCache = new WeakMap();
+  const digest = (file) => {
+    if (!digestCache.has(file)) {
+      digestCache.set(file, (async () => {
+        const bytes = await file.arrayBuffer();
+        if (!(bytes instanceof ArrayBuffer) || bytes.byteLength !== file.size)
+          throw fail("Supporting document bytes changed.");
+        const hash = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      })());
+    }
+    return digestCache.get(file);
+  };
+  for (const request of prepared) {
+    const groups = new Map();
+    for (const file of request.files) {
+      const key = JSON.stringify([file.name, file.type, file.size]);
+      const group = groups.get(key) || [];
+      group.push(file);
+      groups.set(key, group);
+    }
+    for (const files of groups.values()) {
+      if (files.length < 2) continue;
+      const seen = new Set();
+      for (const file of files) {
+        const hash = await digest(file);
+        if (seen.has(hash))
+          throw fail("Remove the duplicate supporting document from the shared or individual selection.");
+        seen.add(hash);
+      }
+    }
+  }
+}
+
 /**
  * Submit each request independently and in order.
  *
@@ -91,6 +131,8 @@ export async function submitFRTLiquidationBatch({
   const prepared = requests.map((request) =>
     prepareBatchRequest(request, workspaceId, allowedRequestIds, seenRequests, seenKeys),
   );
+
+  await rejectDuplicateBatchDocuments(prepared);
 
   const results = [];
   let stopQueue = false;

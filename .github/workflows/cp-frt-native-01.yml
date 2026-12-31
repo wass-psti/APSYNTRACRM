@@ -75,6 +75,7 @@ on:
       - "scripts/pages-smoke.mjs"
       - "scripts/fund-tracker-native-browser-acceptance.mjs"
       - "scripts/frt-liquidation-layout-browser.mjs"
+      - "scripts/frt-batch-shared-documents-browser.mjs"
       - "scripts/frt-inline-liquidation-browser.mjs"
       - "frontend/frt-inline-liquidation.js"
       - "frontend/tests/frt-inline-liquidation.test.mjs"
@@ -119,6 +120,7 @@ jobs:
             frontend/tests/frt-liquidation.test.mjs \
             frontend/tests/frt-liquidation-01a2.test.mjs \
             frontend/tests/frt-liquidation-batch.test.mjs \
+            frontend/tests/frt-liquidation-batch-ui.test.mjs \
             frontend/tests/frt-finance-workflow.test.mjs \
             frontend/tests/frt-bank-execution.test.mjs \
             frontend/tests/frt-monday-workflow.test.mjs
@@ -138,6 +140,7 @@ jobs:
         run: |
           node scripts/fund-tracker-native-browser-acceptance.mjs
           node scripts/frt-liquidation-layout-browser.mjs
+          node scripts/frt-batch-shared-documents-browser.mjs
           node scripts/frt-inline-liquidation-browser.mjs
           node scripts/fund-tracker-native-route-browser.mjs
       - name: Build GitHub Pages production assets
@@ -161,7 +164,7 @@ jobs:
           node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "$base"
   supabase-staging:
     name: Full disposable Supabase Auth, API and Storage rehearsal
-    if: github.event_name == 'pull_request' && (github.event.pull_request.number == 1616 || github.event.pull_request.number == 1957 || github.event.pull_request.number == 1961) && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && (github.event.pull_request.number == 1616 || github.event.pull_request.number == 1957 || github.event.pull_request.number == 1961 || github.event.pull_request.number == 1973) && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -183,7 +186,7 @@ jobs:
           git fetch --no-tags --depth=1 origin 1b2d38c189778ae6a2a418117e744142503341d4
           git diff --exit-code FETCH_HEAD HEAD -- frontend index.html
       - name: Verify the exact Fund Tracker parity candidate
-        if: github.event.pull_request.number == 1957 || github.event.pull_request.number == 1961
+        if: github.event.pull_request.number == 1957 || github.event.pull_request.number == 1961 || github.event.pull_request.number == 1973
         env:
           QUALIFIED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |

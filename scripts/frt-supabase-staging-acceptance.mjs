@@ -226,7 +226,7 @@ try {
   }
   // Separate genuine signed ordinary Requestor on a mobile viewport. Verify
   // peer name resolution without altering any approval or financial state.
-  const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'});
   await mobileContext.route('**/*',r=>[origin,api].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
   const mobilePage=await mobileContext.newPage();mobilePage.setDefaultTimeout(25000);
   await mobilePage.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
@@ -402,6 +402,214 @@ try {
   ]);
   await mobilePage.locator('[data-frt-detail-root]').waitFor({state:'detached'});
   await verifyOutstandingRegistry(mobilePage,mobileRegister,'REQUESTOR');
+  // The reference shares supporting files across selected batch requests.
+  // Verify the actual browser entry point and private signed storage with two
+  // independent disposable request pairs; do not reuse the inline fixture.
+  const verifySharedBatch = async (page,lane) => {
+    const cases=fixture.batchCases[lane],requestIds=cases.map(entry=>entry.id);
+    const shared=Buffer.from('%PDF-1.4\n% Shared disposable batch receipt '+lane+'\n%%EOF\n');
+    const individual=Buffer.from('%PDF-1.4\n% Individual receipt '+lane+'\n%%EOF\n');
+    const writes=[];
+    const recordWrite=request=>{
+      if(new URL(request.url()).origin===api&&new URL(request.url()).pathname==='/rest/v1/rpc/frt_submit_liquidation_v2')
+        writes.push(request.postDataJSON()?.p_request_id);
+    };
+    page.on('request',recordWrite);
+    try {
+      await page.goto(origin+'/#/fund-tracker?company=WASS',{waitUntil:'domcontentloaded'});
+      for(const entry of cases)
+        await page.locator('[data-frt-select][data-request-id="'+entry.id+'"]').check();
+      await page.locator('[data-action="frt-batch-liquidate"]').click();
+      const selection=page.getByRole('dialog',{name:'Select requests for batch liquidation'});
+      await selection.waitFor();
+      for(const entry of cases)
+        await selection.locator('input[name="requestIds"][value="'+entry.id+'"]').check();
+      await selection.getByRole('button',{name:'Continue',exact:true}).click();
+      const dialog=page.getByRole('dialog',{name:'Batch Liquidate · WASS'});
+      await dialog.waitFor();
+      const cards=dialog.locator('[data-frt-batch-request-card]');
+      assert.equal(await cards.count(),2);
+      const first=dialog.locator('[data-frt-batch-request-card][data-request-id="'+cases[0].id+'"]');
+      const second=dialog.locator('[data-frt-batch-request-card][data-request-id="'+cases[1].id+'"]');
+      for(const card of [first,second]){
+        await card.locator('[data-frt-receipt="description"]').fill('Disposable batch expense');
+        await card.locator('[data-frt-receipt="receiptDate"]').fill('2026-12-30');
+        await card.locator('[data-frt-receipt="amount"]').fill('25.00');
+        await card.locator('[data-frt-receipt="vendor"]').fill('Fixture vendor');
+      }
+      const commonFile={name:'shared-batch.pdf',mimeType:'application/pdf',buffer:shared};
+      await dialog.locator('[data-frt-batch-shared-input]').setInputFiles(commonFile);
+      await first.locator('[data-frt-liquidation-files]').setInputFiles({name:'individual.pdf',mimeType:'application/pdf',buffer:individual});
+      const summary=dialog.locator('[data-frt-batch-shared-status]');
+      await summary.filter({hasText:'1 shared document(s) will be attached to 2 included request(s).'}).waitFor();
+      await second.locator('[data-frt-batch-include]').uncheck();
+      await summary.filter({hasText:'1 shared document(s) will be attached to 1 included request(s).'}).waitFor();
+      await second.locator('[data-frt-batch-include]').check();
+      await summary.filter({hasText:'1 shared document(s) will be attached to 2 included request(s).'}).waitFor();
+      // A duplicate discovered in the second request must not partially save
+      // the first. Remove it and retain both staged receipt drafts.
+      await second.locator('[data-frt-liquidation-files]').setInputFiles(commonFile);
+      const submit=dialog.getByRole('button',{name:'Submit All (2)',exact:true});
+      await submit.click();
+      await page.getByText('Remove the duplicate supporting document from the shared or individual selection.',{exact:false}).first().waitFor();
+      assert.deepEqual(writes,[]);
+      await second.getByRole('button',{name:'Remove shared-batch.pdf',exact:true}).click();
+      await submit.click();
+      await dialog.waitFor({state:'detached'});
+      assert.deepEqual([...writes].sort(),[...requestIds].sort(),'Expected one signed liquidation write per request');
+      const history=await db.query(`SELECT fund_request_id,submitted_by,total_spent::text,cumulative_spent::text,
+        remaining_amount::text,attachments,(SELECT count(*) FROM public.frt_audit_logs a
+          WHERE a.fund_request_id=s.fund_request_id AND a.action='LIQUIDATION_SUBMITTED')::int audit
+        FROM public.frt_liquidation_submissions s WHERE fund_request_id=ANY($1::uuid[])`,[requestIds]);
+      assert.equal(history.rowCount,2);
+      const paths=new Set();
+      for(const [index,entry] of cases.entries()){
+        const row=history.rows.find(item=>item.fund_request_id===entry.id);
+        assert.ok(row);assert.equal(row.submitted_by,entry.owner);assert.equal(row.audit,1);
+        assert.equal(row.total_spent,'25.00');assert.equal(row.cumulative_spent,'25.00');assert.equal(row.remaining_amount,'125.00');
+        assert.deepEqual(row.attachments.map(file=>file.name).sort(),index===0?['individual.pdf','shared-batch.pdf']:['shared-batch.pdf']);
+        for(const file of row.attachments){assert.ok(!paths.has(file.path));paths.add(file.path);}
+        await page.goto(origin+'/#/fund-tracker/record/WASS/'+entry.id,{waitUntil:'domcontentloaded'});
+        const detail=page.locator('[data-frt-detail-root]');
+        await detail.locator('.frt-reference-detail-subtitle').filter({hasText:entry.title}).waitFor();
+        await detail.getByRole('button',{name:'Submit Liquidation',exact:true}).click();
+        const editor=detail.locator('[data-frt-inline-liquidation-form]');
+        await editor.waitFor();
+        for(const name of index===0?['individual.pdf','shared-batch.pdf']:['shared-batch.pdf']){
+          // Phone acceptance uses genuine touchscreen input. Keep a mobile
+          // mouse activation on the other receipt to detect mixed-input shifts.
+          const inputKind=lane==='mobile'&&!(index===0&&name==='shared-batch.pdf')?'tap':'click';
+          const receipt=editor.locator('.frt-inline-files li').filter({has:page.getByText(name,{exact:true})});
+          const readTrace=[];
+          const attachment=row.attachments.find(file=>file.name===name);
+          const expectedPath='/storage/v1/object/authenticated/frt-attachments/'+attachment.path.split('/').map(encodeURIComponent).join('/');
+          const describeRequest=request=>{
+            const url=new URL(request.url());
+            if(url.origin!==api)return null;
+            if(url.pathname.startsWith('/storage/v1/object/authenticated/frt-attachments/'))
+              return {operation:'receipt-storage-read',method:request.method(),expectedFile:url.pathname===expectedPath};
+            if(!/\/rpc\/(frt_liquidation_snapshot|wm_auth_access_context|native_fund_tracker_context)$/.test(url.pathname))return null;
+            const operation=url.pathname.split('/').pop();
+            return {operation,method:request.method(),...(operation==='frt_liquidation_snapshot'
+              ?{expectedRequest:request.postDataJSON()?.p_request_id===entry.id}:{})};
+          };
+          const trace=(phase,request,status)=>{
+            const event=describeRequest(request);
+            if(event&&readTrace.length<100)readTrace.push({phase,...event,...(status===undefined?{}:{status})});
+          };
+          const onReceiptRequest=request=>trace('request',request);
+          const onReceiptFailed=request=>trace('failed',request);
+          const onReceiptResponse=response=>trace('response',response.request(),response.status());
+          page.on('request',onReceiptRequest);
+          page.on('requestfailed',onReceiptFailed);
+          page.on('response',onReceiptResponse);
+          try{
+            await receipt.waitFor({state:'visible'});
+            const button=receipt.getByRole('button',{name:'Download',exact:true});
+            await button.evaluate(original=>{
+              const events=[];
+              const round=n=>Number.isFinite(n)?Math.round(n*10)/10:null;
+              const rect=node=>{
+                if(!node)return null;
+                const r=node.getBoundingClientRect();
+                return {x:round(r.x),y:round(r.y),w:round(r.width),h:round(r.height)};
+              };
+              const detail=original.closest('[data-frt-detail-root]');
+              const body=detail?.querySelector('.frt-reference-detail-body');
+              const host=original.closest('[data-frt-inline-liquidation-host]');
+              const editor=original.closest('[data-frt-inline-liquidation-form]');
+              const identify=node=>{
+                if(!(node instanceof Element))return null;
+                const button=node.closest('button');
+                return {tag:node.tagName,sameButton:button===original,
+                  inEditor:!!node.closest('[data-frt-inline-liquidation-form]'),
+                  inDetail:!!node.closest('[data-frt-detail-root]'),
+                  isExpenseInput:node.matches('[data-frt-receipt]'),
+                  disabled:button?.disabled??null};
+              };
+              const layout=()=>({
+                originalConnected:original.isConnected,
+                originalDisabled:original.disabled,
+                button:rect(original),editor:rect(editor),host:rect(host),detail:rect(detail),
+                detailBodyScroll:round(body?.scrollTop),windowScroll:round(window.scrollY),
+                viewport:{width:round(window.visualViewport?.width),height:round(window.visualViewport?.height),
+                  offsetTop:round(window.visualViewport?.offsetTop),pageTop:round(window.visualViewport?.pageTop),
+                  scale:round(window.visualViewport?.scale)},
+                focused:identify(document.activeElement)
+              });
+              const started=performance.now();
+              const add=(entry)=>{if(events.length<80)events.push({elapsed:round(performance.now()-started),...entry});};
+              const observer=new MutationObserver(records=>{
+                for(const record of records)add({type:'disabled-change',wasDisabled:record.oldValue!==null,layout:layout()});
+              });
+              observer.observe(original,{attributes:true,attributeFilter:['disabled'],attributeOldValue:true});
+              const record=event=>{
+                const touch=event.changedTouches?.[0];
+                const x=event.clientX??touch?.clientX,y=event.clientY??touch?.clientY;
+                const hit=Number.isFinite(x)&&Number.isFinite(y)?document.elementFromPoint(x,y):null;
+                add({type:event.type,trusted:event.isTrusted,pointerType:event.pointerType||null,
+                  x:round(x),y:round(y),target:identify(event.target),hit:identify(hit),layout:layout()});
+              };
+              const types=['pointerdown','pointerup','pointercancel','click','touchstart','touchend','focusout','focusin','scroll'];
+              for(const type of types)document.addEventListener(type,record,{capture:true,passive:true});
+              window.visualViewport?.addEventListener('resize',record,{passive:true});
+              window.visualViewport?.addEventListener('scroll',record,{passive:true});
+              add({type:'probe-ready',layout:layout()});
+              window.__frtBatchReceiptProbe={
+                events,state:layout,
+                stop:()=>{
+                  observer.disconnect();
+                  for(const type of types)document.removeEventListener(type,record,true);
+                  window.visualViewport?.removeEventListener('resize',record);
+                  window.visualViewport?.removeEventListener('scroll',record);
+                }
+              };
+            });
+            const [file,storageResponse]=await Promise.all([
+              page.waitForEvent('download'),
+              page.waitForResponse(response=>{
+                const match=describeRequest(response.request());
+                return match?.operation==='receipt-storage-read'&&match.method==='GET'&&match.expectedFile;
+              }),
+              inputKind==='tap'?button.tap():button.click()
+            ]);
+            assert.equal(storageResponse.status(),200,'Saved receipt Storage read failed');
+            assert.equal(file.suggestedFilename(),name,'Saved receipt filename changed');
+            assert.deepEqual(await readFile(await file.path()),name==='individual.pdf'?individual:shared);
+            const clickTrace=await page.evaluate(()=>window.__frtBatchReceiptProbe?.events||[]);
+            assert.equal(clickTrace.some(event=>event.type==='click'&&event.trusted&&event.target?.sameButton),true,'Receipt was not activated by a trusted click on the selected control');
+            if(lane==='mobile')console.log('STAGING MOBILE RECEIPT INPUT',JSON.stringify({index,inputKind,
+              geometry:clickTrace.filter(event=>['probe-ready','pointerdown','pointerup','click'].includes(event.type))}));
+            console.log('STAGING PASS:',lane,'request',index+1,name,'exact bytes');
+          }catch(error){
+            const state=await page.evaluate(()=>{
+              const node=document.querySelector('[data-frt-inline-liquidation-form]');
+              const alert=node?.querySelector('[role=alert]');
+              const probe=window.__frtBatchReceiptProbe;
+              return {mounted:!!node?.isConnected,alertPresent:!!alert,
+                pendingDownloads:[...(node?.querySelectorAll('button')||[])].filter(b=>b.disabled&&/Download/i.test(b.textContent||'')).length,
+                detailCount:document.querySelectorAll('[data-frt-detail-root]').length,
+                recordRoute:location.hash.startsWith('#/fund-tracker/record/'),
+                clickTrace:probe?.events||[],originalButton:probe?.state()||null};
+            }).catch(()=>({mounted:false}));
+            console.error('STAGING BATCH DOWNLOAD DIAGNOSTIC',JSON.stringify({lane,index,name,inputKind,readTrace,state}));
+            throw error;
+          }finally{
+            page.off('request',onReceiptRequest);
+            page.off('requestfailed',onReceiptFailed);
+            page.off('response',onReceiptResponse);
+            await page.evaluate(()=>{window.__frtBatchReceiptProbe?.stop();delete window.__frtBatchReceiptProbe;}).catch(()=>{});
+          }
+        }
+        await editor.getByRole('button',{name:'Cancel',exact:true}).click();
+        await editor.waitFor({state:'detached'});
+      }
+      assert.equal(paths.size,3);assert.equal(writes.length,2);
+      console.log('STAGING PASS:',lane,'two batch requests, three exact private supporting files, duplicate blocked before writes and one signed write per request.');
+    }finally{page.off('request',recordWrite);}
+  };
+  await verifySharedBatch(page,'desktop');
+  await verifySharedBatch(mobilePage,'mobile');
   await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 

@@ -477,3 +477,18 @@ test("settled or zero-balance requests are rejected before any batch write", asy
     assert.deepEqual(f.writes, []);
   }
 });
+
+
+test("duplicate shared and individual receipt bytes in a later request are rejected before any batch write", async () => {
+  const f = fixture();
+  const requests = makeRequests(requestIds.slice(0, 2));
+  requests[1].files = [
+    new File(["same bytes"], "receipt.pdf", { type: "application/pdf" }),
+    new File(["same bytes"], "receipt.pdf", { type: "application/pdf" }),
+  ];
+  await assert.rejects(() => submitFRTLiquidationBatch({
+    auth: f.auth, api: f.api, workspaceId,
+    allowedRequestIds: requestIds, requests,
+  }), /duplicate supporting document/);
+  assert.deepEqual(f.writes, []);
+});
