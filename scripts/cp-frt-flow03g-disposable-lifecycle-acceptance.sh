@@ -206,7 +206,8 @@ printf '%s  %s\n' 6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2
 } | psql_in
 
 # CP-FRT-PARITY-02B additive register facets in the existing disposable cluster.
-facet_migration=supabase/migration-candidates/cp-frt-register-facets-02b.sql
+facet_migration=supabase/migrations/20261231045912_cp_frt_register_facets_02b.sql
+cmp --silent supabase/migration-candidates/cp-frt-register-facets-02b.sql "$facet_migration"
 printf '%s  %s\n' 5c43c2d7f462d15945ba6e87e792bc785f6b8f236286ec312d797b09b914f340 "$facet_migration" | sha256sum --check --status
 psql_in -q < "$facet_migration"
 psql_in < sql/tests/cp-frt-register-facets-02b-disposable.sql

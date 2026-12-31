@@ -154,7 +154,8 @@ export async function seed(db, api, adminKey) {
   assert.equal(createHash('sha256').update(outstandingMigration).digest('hex'),
     '6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2bb');
   await db.query(outstandingMigration.toString('utf8'));
-  const facetMigration=readFileSync('supabase/migration-candidates/cp-frt-register-facets-02b.sql');
+  const facetMigration=readFileSync('supabase/migrations/20261231045912_cp_frt_register_facets_02b.sql');
+  assert.ok(facetMigration.equals(readFileSync('supabase/migration-candidates/cp-frt-register-facets-02b.sql')), 'Registered facet migration must equal accepted candidate bytes');
   assert.equal(createHash('sha256').update(facetMigration).digest('hex'),'5c43c2d7f462d15945ba6e87e792bc785f6b8f236286ec312d797b09b914f340');
   await db.query(facetMigration.toString('utf8'));
   const outstandingCases=[];
