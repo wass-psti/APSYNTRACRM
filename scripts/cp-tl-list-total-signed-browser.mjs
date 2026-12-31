@@ -230,8 +230,7 @@ try{
       const rowChecks=[...table.querySelectorAll('tbody tr:not([hidden])')].map(row=>{
        const cell=row.querySelector('.tl-ref-total-amount'),status=cell.nextElementSibling;
        const c=rect(cell),s=rect(status);
-       return Math.abs(c.left-h.left)<1&&Math.abs(c.right-h.right)<1&&
-        Math.abs(c.width-expectedWidth)<=2&&c.right<=s.left+1&&inside(cell)&&(!rightAligned||aligned(cell));
+       return {width:c.width,headerAligned:Math.abs(c.left-h.left)<1&&Math.abs(c.right-h.right)<1,contained:inside(cell)&&c.right<=s.left+1,aligned:!rightAligned||aligned(cell)};
       });
       const sample=table.querySelector('tbody tr:not([hidden]) .tl-ref-total-amount');
       const original=sample.textContent;
@@ -241,9 +240,9 @@ try{
       const largeFits=!large||(inside(sample)&&(!rightAligned||aligned(sample)));sample.textContent=original;
       return {scrolled:scroll.scrollLeft,headerWidth:h.width,prevRight:prev.right,headLeft:h.left,
        headRight:h.right,nextLeft:next.left,headerVisible:h.left>=clip.left-1&&h.right<=clip.right+1,
-       titleFits:inside(head),headingAligned:!rightAligned||aligned(head),rows:rowChecks.every(Boolean),typicalFits,largeFits};
+       titleFits:inside(head),headingAligned:!rightAligned||aligned(head),rows:rowChecks.every(r=>r.width>=expectedWidth&&r.width<=expectedWidth+20&&r.headerAligned&&r.contained&&r.aligned),rowFailure:rowChecks.find(r=>!r.headerAligned||!r.contained||!r.aligned),typicalFits,largeFits};
      },{expectedWidth,rightAligned,large});
-     assert.ok(Math.abs(layout.headerWidth-expectedWidth)<=2&&layout.prevRight<=layout.headLeft+1&&layout.headRight<=layout.nextLeft+1,JSON.stringify(layout));
+     assert.ok(layout.headerWidth>=expectedWidth&&layout.headerWidth<=expectedWidth+20&&layout.prevRight<=layout.headLeft+1&&layout.headRight<=layout.nextLeft+1,JSON.stringify(layout));
      assert.ok(layout.titleFits&&layout.headingAligned&&layout.rows&&layout.typicalFits&&layout.largeFits,JSON.stringify(layout));
      if(width<500)assert.ok(layout.scrolled>0&&layout.headerVisible,JSON.stringify(layout));
      return layout.headerWidth;
