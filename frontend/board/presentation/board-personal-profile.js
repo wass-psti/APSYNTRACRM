@@ -26,7 +26,7 @@ const validDetails=(r,actor,workspace)=>r?.contract==='apsyntra-own-profile-deta
 // Editing one field must preserve the other signed personal details.
 export function detailChange(details,key,value){
  const next={phone:details.phone??null,mobile:details.mobile??null,location:details.location??null,birthMonth:details.birthMonth??null,birthDay:details.birthDay??null,workAnniversary:details.workAnniversary??null};
- if(['phone','mobile','location'].includes(key)){if(value.length>160)return null;next[key]=value||null;}
+ if(['phone','mobile','location'].includes(key)){if(value.length>(key==='location'?120:40)||/[\u0000-\u001f\u007f<>]/u.test(value))return null;next[key]=value||null;}
  else if(key==='birthday'||key==='anniversary'){
   if(value&&!validDate(value))return null;
   if(key==='birthday'){next.birthMonth=value?Number(value.slice(5,7)):null;next.birthDay=value?Number(value.slice(8,10)):null;}
@@ -40,7 +40,11 @@ const crmRoles=Object.freeze({admin:'CRM Admin',supervisor:'CRM Supervisor',empl
 export const crmRoleLabel=role=>typeof role==='string'&&Object.hasOwn(crmRoles,role)?crmRoles[role]:null;
 export function verifiedCreatorPresence(raw,subject,workspace){
  if(!raw||raw.subjectId!==subject||raw.workspaceId!==workspace||!Object.hasOwn(tones,raw.theme)||!statuses.some(s=>s[0]===raw.status))return null;
- return {status:raw.status,theme:raw.theme,crmRole:crmRoleLabel(raw.crmRole)?raw.crmRole:null};
+ const result={status:raw.status,theme:raw.theme,crmRole:crmRoleLabel(raw.crmRole)?raw.crmRole:null};
+ if(Object.hasOwn(raw,'headline')&&(raw.headline===null||typeof raw.headline==='string'&&raw.headline.length<=80&&!/[\u0000-\u001f\u007f<>]/u.test(raw.headline))&&Number.isSafeInteger(raw.headlineRevision)&&raw.headlineRevision>=0){
+  result.headline=raw.headline;result.headlineRevision=raw.headlineRevision;
+ }
+ return result;
 }
 const displayDate=d=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
 const textInput=(label,key,value,placeholder,type='text')=>`<label class="bp-field"><span>${label}</span><input name="${key}" type="${type}" value="${esc(value)}" placeholder="${placeholder}" maxlength="160" autocomplete="off"></label>`;
@@ -54,7 +58,7 @@ function ensureProfileStyles(){
  if(profileStylesReady)return profileStylesReady;
  const link=document.createElement('link');
  link.rel='stylesheet';
- link.href=new URL('./board-personal-profile.css?v=14',import.meta.url).href;
+ link.href=new URL('./board-personal-profile.css?v=15',import.meta.url).href;
  link.dataset.bpStyles='true';
  profileStylesReady=new Promise((resolve,reject)=>{
   link.addEventListener('load',()=>resolve(),{once:true});
@@ -71,7 +75,8 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  const own=profile.self===true&&profile.id===actor;
  let details=null,availability=null,presence=null,year=new Date().getFullYear(),tab='personal',busy=false,disposed=false,menu='',nested='',requestId=null;
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
- const initial=profile.name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
+ let displayName=profile.name,loaded=false,pointerOutside=false;
+ const initial=()=>displayName.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
  const current=()=>!disposed&&host.isConnected&&authorized();
  const shell=document.createElement('section');shell.className='bp-dialog';shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-labelledby','bp-title');
  host.append(shell);
@@ -80,8 +85,8 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  function verify(r,y=year){if(!validAvailability(r,actor,workspace,y))throw Error('The signed availability response could not be verified.');return r;}
  const verifyDetails=r=>{if(!validDetails(r,actor,workspace))throw Error('The signed personal details response could not be verified.');return r;};
  function avatarMarkup(){
-  const tone=availability?.theme||presence?.theme||'rose';
-  return `<span class="bp-avatar-image" style="--bp-avatar:${tones[tone]||tones.rose}">${photo?avatarImageMarkup(initial,{path:photo,userId:profile.id}):esc(initial)}</span>`;
+  const initialText=initial(),tone=availability?.theme||presence?.theme||'rose';
+  return `<span class="bp-avatar-image" style="--bp-avatar:${tones[tone]||tones.rose}">${photo?avatarImageMarkup(initialText,{path:photo,userId:profile.id}):esc(initialText)}</span>`;
  }
  const statusButton=(s)=>button(`<span class="bp-symbol">${icon(s[2],14)}</span><span>${esc(s[1])}</span>${availability?.status===s[0]?'<span class="bp-check">'+icon('check')+'</span>':''}`, 'status',`data-value="${s[0]}" data-bp-tip="${esc(s[3])}" aria-description="${esc(s[3])}" aria-pressed="${availability?.status===s[0]}"`);
  const clearStatusButton=()=>button('Clear status','status','data-value="in_office" class="bp-clear-status"');
@@ -102,18 +107,30 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   return label?`<span class="bp-role" aria-label="${esc(label)}">${esc(label)}</span>`:'';
  }
  const personalFields={
-  phone:{label:'Phone',symbol:'phone',placeholder:'Add a phone',type:'tel'},
-  mobile:{label:'Mobile phone',symbol:'phone',placeholder:'Add a mobile phone',type:'tel'},
-  location:{label:'Location',symbol:'map-pin',placeholder:'Add a location',type:'text'},
-  birthday:{label:'Birthday',symbol:'star',placeholder:'Add a birthday',type:'date'},
+  name:{label:'Display name',placeholder:'Enter your name',type:'text',max:80},
+  headline:{label:'Profile headline',placeholder:'Add a profile headline',type:'text',max:80},
+  phone:{label:'Phone',symbol:'smartphone',placeholder:'Add a phone',type:'tel',max:40},
+  mobile:{label:'Mobile phone',symbol:'smartphone',placeholder:'Add a mobile phone',type:'tel',max:40},
+  location:{label:'Location',symbol:'map-pin',placeholder:'Add a location',type:'text',max:120},
+  birthday:{label:'Birthday',symbol:'gift',placeholder:'Add a birthday',type:'date'},
   anniversary:{label:'Work anniversary',symbol:'calendar',placeholder:'Add a work anniversary',type:'date'}
  };
+ const fallbackHeadline=()=>details?.jobTitle||details?.department||profile.department||'';
+ const fieldValue=key=>key==='name'?displayName:key==='headline'?(presence?.headline??fallbackHeadline()):
+  key==='birthday'?(details.birthMonth&&details.birthDay?'2000-'+String(details.birthMonth).padStart(2,'0')+'-'+String(details.birthDay).padStart(2,'0'):''):
+  key==='anniversary'?(details.workAnniversary||''):(details[key]||'');
+ const canEdit=key=>own&&loaded&&(key==='name'?typeof api.rename==='function':key==='headline'?typeof api.headline==='function'&&Number.isSafeInteger(presence?.headlineRevision):!!details);
+ function inlineField(key){
+  const f=personalFields[key],value=fieldValue(key);
+  const shown=value?(key==='birthday'?new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):key==='anniversary'?displayDate(value):value):f.placeholder;
+  if(!canEdit(key))return esc(value);
+  const date=f.type==='date';
+  if(editing===key)return `<form data-bp-form="detail" data-key="${key}" class="bp-inline-editor ${date?'bp-date-editor':''}"><input id="bp-edit-${key}" name="value" aria-label="${f.label}" type="${f.type}" value="${esc(value)}" placeholder="${f.placeholder}" ${date?'min="1900-01-01" max="9999-12-31" data-aps-input-native':'maxlength="'+f.max+'" autocomplete="off"'}></form>`;
+  return button(esc(shown),'edit-detail',`id="bp-edit-${key}" class="bp-edit-value ${date?'bp-date-value':''} ${value?'':'bp-placeholder'}" data-value="${key}" aria-label="Edit ${f.label}"`);
+ }
  function detailField(key){
   const f=personalFields[key];
-  const value=key==='birthday'?(details.birthMonth&&details.birthDay?'2000-'+String(details.birthMonth).padStart(2,'0')+'-'+String(details.birthDay).padStart(2,'0'):''):key==='anniversary'?details.workAnniversary:details[key];
-  const shown=value?(key==='birthday'?new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):key==='anniversary'?displayDate(value):value):f.placeholder;
-  return `<div class="bp-detail-field"><label for="bp-edit-${key}">${icon(f.symbol)} ${f.label}</label>
-  ${editing===key?`<form data-bp-form="detail" data-key="${key}" class="bp-inline-editor"><input id="bp-edit-${key}" name="value" aria-label="${f.label}" type="${f.type}" value="${esc(value)}" placeholder="${f.placeholder}" ${f.type==='date'?'min="1900-01-01" max="9999-12-31" data-aps-input-native':'maxlength="160" autocomplete="off"'}><div class="bp-edit-actions"><button type="submit" class="bp-primary" aria-label="Save ${f.label}" data-bp-tip="Save ${f.label}">${icon('check')}</button>${button(icon('x'),'cancel-edit',`aria-label="Cancel ${f.label}" data-bp-tip="Cancel"`)}</div>${key==='birthday'?'<small class="bp-birthday-hint">Only the month and day are stored. Select a leap year for February 29.</small>':''}</form>`:button(`<span>${esc(shown)}</span>${icon('pencil',14)}`,'edit-detail',`id="bp-edit-${key}" class="bp-edit-value ${value?'':'bp-placeholder'}" data-value="${key}" aria-label="Edit ${f.label}" data-bp-tip="Edit ${f.label}"`)}</div>`;
+  return `<div class="bp-detail-field"><label for="bp-edit-${key}">${icon(f.symbol)} ${f.label}</label>${inlineField(key)}</div>`;
  }
  function submenuMarkup(){
   if(nested==='themes')return `<div class="bp-submenu bp-swatches" aria-label="Avatar theme">${Object.entries(tones).map(([key,color])=>button(availability?.theme===key?icon('check',16):'','theme',`data-value="${key}" style="--bp-swatch:${color}" aria-label="${key}" data-bp-tip="${key}" aria-pressed="${availability?.theme===key}"`)).join('')}</div>`;
@@ -133,7 +150,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  function personal(){
   const contact=own?(details?`<div class="bp-contacts"><div class="bp-detail-field"><strong>${icon('mail')} Email</strong><div class="bp-email">${esc(profile.email||'Not available')}</div></div>${['phone','mobile','location'].map(detailField).join('')}</div>`:`<div><p>${esc(detailError||'Loading personal information…')}</p>${detailError?button('Retry','retry'):''}</div>`):'';
   return `<div class="bp-grid bp-personal ${own&&details?'':'bp-grid-loading'}"><div class="bp-identity"><div class="bp-person"><div class="bp-avatar-wrap"><div class="bp-avatar-anchor">${own?button(avatarMarkup()+'<span class="bp-avatar-hover">'+icon('user-plus',32)+'<span>Change profile picture</span></span>','avatar','class="bp-avatar-button" aria-expanded="'+(menu==='avatar')+'" aria-label="Profile picture options"'):avatarMarkup()}${statusBadge()}</div>${menus()}</div>
-    <div class="bp-identity-copy"><h3>${esc(profile.name)}</h3><p>${esc(details?.jobTitle||details?.department||profile.department||'')}</p>${displayRole()}</div></div>${contact}</div>
+    <div class="bp-identity-copy"><div class="bp-name" role="heading" aria-level="3">${inlineField('name')}</div><div class="bp-headline">${inlineField('headline')}</div>${displayRole()}</div></div>${contact}</div>
     ${own?(details?`<section class="bp-card bp-dates">${['birthday','anniversary'].map(detailField).join('')}</section>
     <section class="bp-card bp-teams"><h4>My teams</h4>${details.teams.length?`<ul>${details.teams.map(t=>`<li><span class="bp-team-icon" aria-hidden="true">${esc(t.slice(0,1).toUpperCase())}</span>${esc(t)}</li>`).join('')}</ul>`:'<p>No teams assigned.</p>'}${button('Explore teams','teams','class="bp-secondary"')}</section>`:''):'<p class="bp-muted">Only board-visible profile information is shown. Personal contact details and time off are private.</p>'}</div>`;
  }
@@ -166,11 +183,11 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   if(focus)shell.querySelector(focus)?.focus({preventScroll:true});
  }
  async function act(task,success,focus){
-  if(!current()||busy)return;
+  if(!current()||busy)return false;
   busy=true;shell.setAttribute('aria-busy','true');note('');
   const controls=[...shell.querySelectorAll('button,input')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);
-  try{await task();if(current()){menu='';nested='';note(success);render(focus);}}
-  catch(e){if(current())note(e?.message||'Could not complete the request.',true);}
+  try{await task();if(current()){menu='';nested='';note(success);render(focus);return true;}return false;}
+  catch(e){if(current())note(e?.message||'Could not complete the request.',true);return false;}
   finally{busy=false;shell.removeAttribute('aria-busy');controls.forEach(x=>{if(x.isConnected)x.disabled=false;});}
  }
  async function load(){
@@ -180,7 +197,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
    await Promise.all([readPresence(),api.details.read().then(r=>{if(current()){details=verifyDetails(r);detailError='';}}).catch(()=>{detailError='Personal details could not be loaded from the signed service.';}),
     api.read(year).then(r=>{if(current()){availability=verify(r);availabilityError='';}}).catch(()=>{availabilityError='Availability could not be loaded from the signed service.';})]);
   }else await readPresence();
-  if(current())render('[data-bp-action="close"]');
+  if(current()){loaded=true;render('[data-bp-action="close"]');}
  }
  function savePrefs(values){
   if(!availability){note('Availability is not loaded.',true);return;}
@@ -211,20 +228,59 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   const next=action==='theme-menu'?'themes':action==='status-menu'?'statuses':null;
   if(next&&nested!==next){nested=next;redrawMenu(false);}
  });
+ // The only draft lives in the input until the signed save succeeds. No
+ // optimistic update: on failure keep the editor and its value for retry.
+ const actionDescriptor=el=>{const b=el?.closest?.('[data-bp-action]');return b?{action:b.dataset.bpAction,value:b.dataset.value,id:b.dataset.id}:null;};
+ const findAction=d=>d&&[...shell.querySelectorAll('[data-bp-action]')].find(b=>b.dataset.bpAction===d.action&&b.dataset.value===d.value&&b.dataset.id===d.id);
+ async function commitEdit(after,focus){
+  if(!editing||busy||!current())return;
+  const key=editing,input=shell.querySelector('#bp-edit-'+key);
+  if(!input||!input.checkValidity()){note('Enter a complete, valid value.',true);input?.focus({preventScroll:true});return;}
+  let value=input.value.trim().normalize('NFC');
+  if(key==='name'&&!/[\u0000-\u001f\u007f<>]/u.test(value))value=value.replace(/\s+/g,' ');
+  if(value===fieldValue(key)){editing='';note('');render(focus);after?.();return;}
+  if(/[\u0000-\u001f\u007f<>]/u.test(value)||key==='name'&&(value.length<2||value.length>80)||key==='headline'&&value.length>80){note('Enter a valid value.',true);input.focus({preventScroll:true});return;}
+  const values=key==='name'||key==='headline'?null:detailChange(details,key,value);
+  if(!values&&key!=='name'&&key!=='headline'){note('Enter a valid value.',true);input.focus({preventScroll:true});return;}
+  const ok=await act(async()=>{
+   if(key==='name'){
+    const saved=await api.rename(value);if(saved!==value)throw Error('The signed display name could not be verified.');
+    displayName=saved;
+   }else if(key==='headline'){
+    const r=await api.headline(presence.headlineRevision,value||null);
+    if(r?.contract!=='apsyntra-own-board-profile-headline-v1'||r.actorId!==actor||r.workspaceId!==workspace||r.headline!==(value||null)||!Number.isSafeInteger(r.headlineRevision)||r.headlineRevision<presence.headlineRevision)throw Error('The signed profile headline could not be verified.');
+    presence={...presence,headline:r.headline,headlineRevision:r.headlineRevision};
+   }else details=verifyDetails(await api.details.save(details.revision,values));
+   editing='';
+  },'',focus);
+  if(ok)after?.();else if(current()&&editing===key)shell.querySelector('#bp-edit-'+key)?.focus({preventScroll:true});
+ }
+ on('pointerdown',e=>{pointerOutside=!!editing&&!e.target.closest('[data-bp-form="detail"]');});
+ on('pointercancel',()=>{pointerOutside=false;});
+ on('focusout',e=>{
+  if(!editing||busy||pointerOutside||!e.relatedTarget||!e.target.closest('[data-bp-form="detail"]')||e.relatedTarget.closest('[data-bp-form="detail"]'))return;
+  const target=actionDescriptor(e.relatedTarget);
+  void commitEdit(()=>findAction(target)?.focus({preventScroll:true}));
+ });
  on('click',e=>{
+  pointerOutside=false;
   if(!current()){close();return;}if(busy)return;
+  if(editing){
+   if(e.target.closest('[data-bp-form="detail"]'))return;
+   const target=actionDescriptor(e.target),backdrop=e.target===host;
+   e.preventDefault();e.stopPropagation();
+   void commitEdit(()=>{if(backdrop)close();else findAction(target)?.click();});
+   return;
+  }
   if(e.target===host){close();return;}
   const b=e.target.closest('[data-bp-action]');if(!b||!host.contains(b)){if((menu==='avatar'||menu==='status')&&!e.target.closest('.bp-menu')){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}return;}
   const a=b.dataset.bpAction,v=b.dataset.value;if(a==='close'){close();return;}
   if(!own)return;
   if(editingWeek&&a!=='cancel-week'&&a!=='tab'){note('Save or cancel your working hours first.',true);return;}
-  if(editing&&a!=='cancel-edit'&&a!=='edit-detail'){note('Save or cancel your current personal information edit first.',true);return;}
   if(a==='edit-detail'){
-   if(!details||!Object.hasOwn(personalFields,v))return;
-   if(editing){note('Save or cancel your current edit first.',true);return;}
+   if(!Object.hasOwn(personalFields,v)||!canEdit(v))return;
    editing=v;menu=nested='';note('');render('#bp-edit-'+v);
   }
-  else if(a==='cancel-edit'){const key=editing;editing='';note('');render('#bp-edit-'+key);}
   else if(a==='tab'){editingWeek=false;tab=v;menu=nested='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);}
   else if(a==='avatar'){menu=menu==='avatar'?'':'avatar';nested='';redrawMenu();}
   else if(a==='status-badge'&&availability&&activeStatusOf(availability.status)){
@@ -259,17 +315,13 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  on('submit',e=>{
   const f=e.target;if(!f.matches('[data-bp-form]'))return;e.preventDefault();if(!current()||!own||busy)return;
   const form=new FormData(f);
-  if(f.dataset.bpForm==='detail'&&details&&f.dataset.key===editing){
-   const key=editing,value=String(form.get('value')||'').trim();
-   const values=detailChange(details,key,value);
-   if(!values){note('Enter a valid value.',true);return;}
-   void act(async()=>{details=verifyDetails(await api.details.save(details.revision,values));editing='';},'Personal info saved.','#bp-edit-'+key);
-  }
+  if(f.dataset.bpForm==='detail'&&f.dataset.key===editing){void commitEdit(null,'#bp-edit-'+editing);}
   else if(f.dataset.bpForm==='week'&&availability){const week=days.map((_,i)=>form.has('day'+i)?{start:form.get('start'+i),end:form.get('end'+i)}:null);if(!validWeek(week)){note('Each working day needs a start time before the end time.',true);return;}void act(async()=>{availability=verify(await api.preferences(availability.revision,{status:availability.status,theme:availability.theme,week},year));editingWeek=false;},'Working hours saved.','[data-bp-action=edit-week]');}
   else if(f.dataset.bpForm==='pto'&&availability){const start=form.get('start'),end=form.get('end'),name=String(form.get('name')||'').trim();if(!validPtoRange(start,end)||!name||name.length>80){note('Enter a name (up to 80 characters) and valid start/end dates, up to 366 days.',true);return;}const selectedYear=Number(start.slice(0,4));void act(async()=>{const r=verify(await api.add(requestId,start,end,name,selectedYear),selectedYear);availability=r;year=selectedYear;},'Personal time off saved.','[data-bp-action="pto"]');}
 
  });
  on('keydown',e=>{
+  if(e.key==='Enter'&&editing&&e.target.closest('[data-bp-form="detail"]')&&e.target.type!=='date'){e.preventDefault();void commitEdit(null,'#bp-edit-'+editing);return;}
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
   if(e.key==='Tab'){const scope=shell.querySelector('.bp-popup')||shell;const controls=[...scope.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest('[inert]'));if(controls.length&&e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}else if(controls.length&&!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}}
  });
