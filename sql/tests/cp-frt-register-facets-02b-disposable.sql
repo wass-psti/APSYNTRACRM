@@ -16,7 +16,10 @@ BEGIN
  -- Two historical names share the same display label; one has no name at all.
  -- A stable UUID, not a name or broad directory, identifies each option.
  UPDATE public.profiles SET display_name='Signed Requestor' WHERE id=inactive;
- INSERT INTO auth.users(id) VALUES(unresolved);
+ INSERT INTO auth.users(id) VALUES(unresolved),('99999999-9999-4999-8999-999999999998'),('99999999-9999-4999-8999-999999999997');
+ INSERT INTO public.frt_memberships(workspace_id,user_id,role,enabled,status,display_name) VALUES
+  (w,'99999999-9999-4999-8999-999999999998','GENERAL_MANAGER',true,'active','Disposable GM'),
+  (w,'99999999-9999-4999-8999-999999999997','FINANCE_APPROVER',true,'active','Disposable Finance Approver');
  -- More than the default first 100 rows. The older requestor is absent from
  -- an unfiltered bounded page, but must remain selectable and fully matched.
  FOR i IN 1..120 LOOP
@@ -68,7 +71,7 @@ DECLARE w uuid:='00000000-0000-4000-8000-000000000001';
  foreign_actor uuid:='00000000-0000-4000-8000-000000000054';
  a uuid; p integer; global_receipt jsonb; old jsonb; selected jsonb; scoped jsonb; expected uuid;
 BEGIN
- FOREACH a IN ARRAY ARRAY[finance,requester] LOOP
+ FOREACH a IN ARRAY ARRAY[finance,requester,'99999999-9999-4999-8999-999999999998'::uuid,'99999999-9999-4999-8999-999999999997'::uuid] LOOP
   PERFORM set_config('request.jwt.claim.sub',a::text,true);
   FOREACH p IN ARRAY ARRAY[1,5,100,2000] LOOP
    global_receipt:=public.frt_register_page_v2(w,'WASS','QA-FACET',p,NULL,'global','WASS','all','all',NULL,NULL);
@@ -96,13 +99,13 @@ BEGIN
   IF (selected->>'matching')::int<>1 OR (selected->'rows'->0->>'id')::uuid IS DISTINCT FROM expected
    THEN RAISE EXCEPTION 'Combined filtering before page failed'; END IF;
   scoped:=public.frt_register_page_v2(w,'WASS','QA-FACET',100,NULL,'borrowing','WASS','all','all',NULL,NULL);
-  IF (scoped->>'matching')::int<>(CASE WHEN a=finance THEN 3 ELSE 2 END)
+  IF (scoped->>'matching')::int<>(CASE WHEN a<>requester THEN 3 ELSE 2 END)
    OR (a=requester AND EXISTS(SELECT 1 FROM jsonb_array_elements(scoped->'requestors') j WHERE (j->>'id')::uuid<>requester))
    OR scoped->'totals' IS DISTINCT FROM old->'totals'
    OR EXISTS(SELECT 1 FROM jsonb_array_elements(scoped->'rows') j WHERE j ? 'fund_source' OR j ? 'source_company' OR j ? 'recipient_bank')
    THEN RAISE EXCEPTION 'Borrowing scope, privacy, or unfiltered totals invalid'; END IF;
   scoped:=public.frt_register_page_v2(w,'PSTI','QA-FACET',100,NULL,'lending','WASS','all','all',NULL,NULL);
-  IF (scoped->>'matching')::int<>(CASE WHEN a=finance THEN 2 ELSE 1 END)
+  IF (scoped->>'matching')::int<>(CASE WHEN a<>requester THEN 2 ELSE 1 END)
    OR (a=requester AND EXISTS(SELECT 1 FROM jsonb_array_elements(scoped->'rows') j WHERE (j->>'requestor_id')::uuid<>requester))
    THEN RAISE EXCEPTION 'Cross-company lending scope invalid'; END IF;
   IF (public.frt_register_page_v2(w,'WAO','QA-FACET',100,NULL,'lending','WASS','all','all',NULL,NULL)->>'matching')::int<>1
@@ -182,5 +185,5 @@ BEGIN
    b.attachments IS DISTINCT FROM (SELECT md5(coalesce(jsonb_agg(to_jsonb(a) ORDER BY id)::text,'')) FROM public.frt_attachments a)) THEN
    RAISE EXCEPTION 'Financial/audit records changed'; END IF;
 END $test$;
-SELECT 'CP_FRT_PARITY_02B_REGISTER_PASS: full-scope requestor facets before 1/5/100/2000 pages, cross-company lending/borrowing, old JSON/ACL/financial fingerprints, signed denials' AS result;
+SELECT 'CP_FRT_PARITY_02B_REGISTER_PASS: four signed roles, full-scope requestor facets before 1/5/100/2000 pages, cross-company lending/borrowing, old JSON/ACL/financial fingerprints, signed denials' AS result;
 ROLLBACK;
