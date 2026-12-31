@@ -365,8 +365,8 @@ BEGIN
   ELSE false END;
 END $function$;
 DO $patch$
-DECLARE src text; old_text text:='NOT public.work_board_access(p_board_id,''manage'') THEN
-  RAISE EXCEPTION ''Board structure management denied''';
+DECLARE src text; old_text text:=replace('NOT public.work_board_access(p_board_id,''manage'') THEN
+  RAISE EXCEPTION ''Board structure management denied''',E'\r',''); -- Pasted from Windows, this text has CRLF line ends.
 BEGIN
  src:=replace(pg_get_functiondef('public.wm_board_schema_mutate(uuid,timestamptz,text,uuid,text,text,jsonb,boolean,boolean)'::regprocedure),E'\r','');
  IF position('wm_board_schema_editor_v1' in src)>0 THEN RETURN; END IF;
