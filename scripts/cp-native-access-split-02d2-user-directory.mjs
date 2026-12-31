@@ -50,8 +50,14 @@ try{
  // action-level fixture; timers still run and the initial signed read is counted.
  await page.clock.setFixedTime(new Date('2026-12-29T00:00:00Z'));
  const errors=[];const dialogs=[];
+ const started=performance.now();const bootstrapTrace=[];
+ const trace=(phase,details={})=>{if(bootstrapTrace.length<160)bootstrapTrace.push({elapsedMs:Math.round(performance.now()-started),phase,...details});};
+ const localPath=request=>new URL(request.url()).pathname;
+ page.on('request',request=>trace('request',{path:localPath(request),resourceType:request.resourceType()}));
+ page.on('response',response=>trace('response',{path:localPath(response.request()),status:response.status()}));
+ page.on('requestfailed',request=>trace('requestfailed',{path:localPath(request),failure:request.failure()?.errorText}));
  let decision='dismiss';
- page.on('pageerror',e=>errors.push(e.message));
+ page.on('pageerror',e=>{errors.push(e.message);trace('pageerror',{message:e.message});});
  page.on('dialog',async dialog=>{
   dialogs.push({type:dialog.type(),message:dialog.message()});
   if(decision==='accept')await dialog.accept();else await dialog.dismiss();
@@ -61,6 +67,7 @@ try{
   assert.equal(url.origin,'http://localhost','unexpected external request');
   let body,type='application/javascript';
   if(url.pathname==='/fixture'){body=html;type='text/html';}
+  else if(url.pathname==='/frontend/teams-role-fixture'){body='<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app"><div data-aps-ws-app-roles-slot></div></div></body></html>';type='text/html';}
   else if(url.pathname==='/boot.js')body=boot;
   else if(url.pathname==='/frontend/fueltrans/supabase-client.js')body=mockClient;
   else if(url.pathname==='/frontend/fueltrans/storage-client.js')body='export const listEvidence=async()=>[];export const signedEvidenceUrl=async()=>"";export const uploadEvidence=async()=>{throw Error("No upload")};';
@@ -70,52 +77,25 @@ try{
   await route.fulfill({status:200,body,contentType:type});
  });
  await page.goto('http://localhost/fixture');
- const roles=page.locator('#fixture .ft-role-form');
- await roles.waitFor({state:'visible',timeout:15000});
- assert.equal(await roles.count(),1);
- assert.equal(await roles.getAttribute('data-role-user'),targetId);
- assert.equal(await roles.locator('[name=role]').inputValue(),'','inactive employee has no access');
- const roleSave=roles.getByRole('button',{name:'Save',exact:true});
- assert.equal(await roleSave.isDisabled(),true);
- await roles.locator('[name=role]').selectOption('viewer');
- assert.equal(await roleSave.isEnabled(),true);
- // Search and filter changes must not remount the toolbar, move focus,
- // discard the pending role, or submit a change.
- const search=page.locator('#fixture #ft-role-search');
- const admins=page.locator('#fixture [data-role-filter="admin"]');
- const noAccess=page.locator('#fixture [data-role-filter="none"]');
- const empty=page.getByText('No members match this filter.',{exact:true});
- const remember=locator=>locator.evaluate(el=>{el.dataset.qaOriginal='true';});
- const assertFocused=async locator=>{
-  assert.equal(await locator.getAttribute('data-qa-original'),'true','control retained');
-  assert.equal(await locator.evaluate(el=>el.getRootNode().activeElement===el),true,'focus retained');
- };
- await remember(search);
- await remember(roles);
- await remember(admins);
- await search.pressSequentially('employee');
- await assertFocused(search);
- assert.equal(await search.evaluate(el=>el.selectionStart),8);
- await admins.click();
- await assertFocused(admins);
- assert.equal(await admins.getAttribute('aria-pressed'),'true');
- assert.equal(await empty.isVisible(),true);
- assert.equal(await roles.isVisible(),false);
- await noAccess.click();
- assert.equal(await empty.isVisible(),false);
- assert.equal(await roles.isVisible(),true);
- await search.fill('administrator');
- assert.equal(await roles.isVisible(),false);
- await search.fill('employee@example.test');
- await assertFocused(search);
- assert.equal(await roles.isVisible(),true);
- assert.equal(await roles.getAttribute('data-qa-original'),'true');
- assert.equal(await roles.locator('[name=role]').inputValue(),'viewer');
- assert.equal(await roleSave.isEnabled(),true);
- await roles.locator('[name=role]').selectOption('');
- assert.equal(await roleSave.isDisabled(),true);
+ trace('navigation-complete');
+ const pointer=page.locator('#fixture .ft-roles-moved05 a');
+ try{
+  await pointer.waitFor({state:'visible',timeout:15000});
+ }catch(error){
+  const readiness=await page.locator('#fixture').evaluate(host=>({shadowAttached:Boolean(host.shadowRoot),loading:Boolean(host.shadowRoot?.querySelector('.apx-loader')),rootText:host.shadowRoot?.textContent?.replace(/\s+/g,' ').trim().slice(0,800)??''})).catch(()=>({unavailable:true}));
+  console.error('FuelTrans role directory bootstrap diagnostic:',JSON.stringify({readiness,errors,bootstrapTrace}));
+  throw error;
+ }
+ assert.equal(await page.locator('#fixture .ft-role-form').count(),0,'retired duplicate editor stays removed');
+ assert.equal(await pointer.getAttribute('href'),'#/workspace/teams/app-roles');
  assert.equal(await page.evaluate(()=>qa.writes.length),0);
+ await pointer.click();
+ assert.equal(await page.evaluate(()=>location.hash),'#/workspace/teams/app-roles','native pointer navigates to central Teams');
+ // Navigate back into the app to test its separate client membership workflow.
+ await page.goto('http://localhost/fixture');
+ await page.locator('#fixture .ft-roles-moved05').waitFor({state:'visible',timeout:15000});
  await page.locator('#fixture a[href="#/fueltrans/memberships"]').click();
+ assert.equal(await page.evaluate(()=>location.hash),'#/fueltrans/memberships','local route keeps FuelTrans prefix');
  const form=page.locator('#fixture form.member-edit[data-user-id="'+targetId+'"]');
  await form.waitFor({timeout:15000});
  assert.equal(await form.evaluate(el=>typeof el.onsubmit),'function','mounted Shadow DOM submit handler');
@@ -172,5 +152,105 @@ try{
  assert.equal(await page.evaluate(()=>qa.writes.length),2);
  assert.equal(dialogs.length,3);
  assert.deepEqual(errors,[]);
- console.log('PASS mounted Shadow DOM User Directory submit, cancel, confirm, exact target/version, disabled client-role preservation, stale write, fresh admin denial');
+ console.log('PASS mounted Shadow DOM client membership submit, cancel, confirm, exact target/version, disabled client-role preservation, stale write, fresh admin denial');
+ // Use the actual central Teams route controller and actual role management
+ // client with a synthetic signed-RPC adapter. No duplicate role editor, no
+ // production endpoints, and the same fresh-scope and readback checks as app.js.
+ await page.goto('http://localhost/frontend/teams-role-fixture#/workspace/teams/app-roles');
+ const crmSource=await readFile(join(root,'frontend/app.js'),'utf8');
+ const from=crmSource.indexOf('let nativeRolePage=null;'),to=crmSource.indexOf('function syncApplicationRoleTabs(',from);
+ assert.ok(from>=0&&to>from,'central role controllers remain part of the app');
+ await page.evaluate(async()=>{
+  window.centralModules={
+   ...await import('/frontend/teams-app-roles.js'),
+   ...await import('/frontend/native-access-policy.js'),
+   ...await import('/frontend/user-role-management.js')
+  };
+ });
+ await page.addScriptTag({content:`(()=>{
+ const {teamsAppRoleModules,renderTeamsAppRolesOverview,renderTeamsAppRolePicker,renderTeamsAppRolesShell,hasSeparatedNativeAccess,UserRoleManagementClient}=centralModules;
+ const root=document.querySelector('#app'),workspaceId='00000000-0000-4000-8000-000000000001',actorId=${JSON.stringify(adminId)},targetId=${JSON.stringify(targetId)},revision=${JSON.stringify(rev)},nextRevision=${JSON.stringify(nextRev)};
+ const clientId='44444444-4444-4444-8444-444444444444';
+ const users=[{id:actorId,name:'QA administrator',email:'admin@example.test',protected:true,activeWorkspaceCount:1},
+  {id:targetId,name:'QA employee',email:'employee@example.test',activeWorkspaceCount:1},
+  {id:clientId,name:'QA client',email:'client@example.test',activeWorkspaceCount:1}];
+ let target={userId:targetId,moduleId:'fueltrans',role:'viewer',enabled:false,rawEnabled:false,status:'inactive',clientManaged:false,clientCode:null,updatedAt:revision};
+ const client={userId:clientId,moduleId:'fueltrans',role:'unioil',enabled:false,rawEnabled:false,status:'inactive',clientManaged:true,clientCode:'UNIOIL',updatedAt:revision};
+ window.cqa={writes:[],reads:0,verified:0,active:true,fail:false,current:()=>structuredClone(target),client:()=>structuredClone(client),makeStale:()=>{target.updatedAt='2026-11-30T08:02:00Z';}};
+ class ApiError extends Error{constructor(message,status,code){super(message);this.status=status;this.code=code;}}
+ const state={view:'workspace',adminVerified:true,userRoleBusy:false,context:{user_id:actorId,workspace_id:workspaceId}};
+ const auth={isSignedIn:true,userId:actorId,getVerifiedUser:async()=>({id:actorId})};
+ const roleConfig={adminVerified:async()=>{cqa.verified++;return cqa.active;}};
+ const db={context:async()=>({user_id:actorId,workspace_id:workspaceId}),async rpc(name,args){
+  if(args.p_workspace_id!==workspaceId||!cqa.active)throw new ApiError('Administrator authorization is no longer active.',403);
+  if(name==='apsyntra_role_user_management_snapshot'){
+   cqa.reads++;return {adminVerified:true,workspaceId,users:structuredClone(users),modules:[],moduleAssignments:[],boards:[],boardAssignments:[],nativeRoleOnlyContract:'cp-native-access-split-02d-v1'};}
+  if(name==='apsyntra_crm_platform_role_snapshot')return {adminVerified:true,workspaceId,roles:[]};
+  if(name==='apsyntra_role_fueltrans_workspace_snapshot')return {contract:'cp-urm-fueltrans-workspace-v1',workspaceId,separatedContract:'cp-native-access-split-02d-v1',clientAccessAvailable:true,assignments:[structuredClone(target),structuredClone(client)]};
+  if(name==='apsyntra_role_fueltrans_separated_set'){
+   cqa.writes.push(structuredClone(args));
+   if(args.p_target_user_id!==targetId||args.p_operation!=='role'||args.p_enabled!==null||args.p_expected_updated_at!==target.updatedAt||cqa.fail)throw new ApiError('Membership changed or permission denied. Refresh and retry.',409);
+   const before=structuredClone(target);target={...target,role:args.p_role,updatedAt:nextRevision};
+   return {effective:true,workspaceId,targetUserId:targetId,scope:'module',resourceId:'fueltrans',before,after:structuredClone(target)};
+  }
+  // Optional non-FuelTrans contracts absent in this isolated fixture.
+  if(['apsyntra_role_tooltrace_workspace_snapshot','apsyntra_role_frt_workspace_snapshot','apsyntra_role_scoped_six_snapshot','apsyntra_role_charter_workspace_snapshot','apsyntra_auxiliary_access_snapshot_v1'].includes(name))throw new ApiError('Optional fixture RPC unavailable',404,'PGRST202');
+  throw Error('Unexpected fixture call: '+name);
+ }};
+ const userRoleManager=new UserRoleManagementClient(db,{auth,projectLeadsEnabled:false});
+ const workspacePage={tab:'teams',teamsPage:'app-roles',appRoleModule:'fueltrans'};
+ const currentNativeLocalRoleModule=()=>{throw Error('Unexpected local editor')},currentNativeRoleTabModule=currentNativeLocalRoleModule;
+ const nativeRoleApplicationLabel=moduleId=>teamsAppRoleModules(workspaceId).find(m=>m.id===moduleId)?.label||'Application';
+ const errorMessage=error=>error.message;
+ ${crmSource.slice(from,to)}
+ syncTeamsAppRoles(root);
+ })();`});
+ const central=page.locator('.aps-ws-app-roles');
+ const appPicker=central.locator('[data-aps-ws-app-role-module]');
+ const roleForm=central.locator('[data-role-access-form="roles"]');
+ const roleMember=roleForm.locator('[name=roleMember]'),roleValue=roleForm.locator('[name=roleValue]');
+ const centralSave=roleForm.getByRole('button',{name:'Save application role',exact:true});
+ await roleForm.waitFor({state:'visible',timeout:15000});
+ assert.equal(await appPicker.inputValue(),'fueltrans');
+ assert.equal(await roleMember.locator('option[value="'+adminId+'"]').count(),0,'no self/protected edit');
+ assert.equal(await roleMember.locator('option[value="44444444-4444-4444-8444-444444444444"]').count(),0,'client role remains in native membership workflow');
+ await roleMember.selectOption(targetId);await roleValue.selectOption('global_l1_support');
+ // Compare search and cancelled application switch keep the real editor/draft and never write.
+ await central.locator('details > summary').click();
+ const search=central.locator('[data-aps-ws-app-roles-search]');
+ await search.fill('employee@example.test');
+ assert.equal(await search.evaluate(el=>el===document.activeElement),true,'search focus retained');
+ assert.equal(await central.locator('.aps-ws-approles-table tbody tr').count(),1);
+ assert.equal(await roleMember.inputValue(),targetId);assert.equal(await roleValue.inputValue(),'global_l1_support');
+ decision='dismiss';const beforeDialogs=dialogs.length;
+ await appPicker.selectOption('time-tracker');
+ assert.equal(await appPicker.inputValue(),'fueltrans');assert.equal(await roleMember.inputValue(),targetId);assert.equal(await roleValue.inputValue(),'global_l1_support');
+ assert.equal(dialogs.length,beforeDialogs+1);assert.match(dialogs.at(-1).message,/Discard the unsaved role choice/);
+ assert.equal(await page.evaluate(()=>cqa.writes.length),0);
+ // Explicit unchanged save gives no write; changed role makes exactly one
+ // scoped/versioned role-only RPC and verifies the disabled membership unchanged.
+ await roleValue.selectOption('viewer');await centralSave.click();
+ await page.waitForFunction(()=>document.querySelector('.rc-page-notice')?.textContent.includes('No changes were made.'));
+ assert.equal(await page.evaluate(()=>cqa.writes.length),0);
+ await roleMember.selectOption(targetId);await roleValue.selectOption('global_l1_support');await centralSave.click();
+ await page.waitForFunction(()=>document.querySelector('.rc-page-notice')?.textContent==='Application role verified; access unchanged.');
+ assert.deepEqual(await page.evaluate(()=>cqa.writes),[{p_workspace_id:'00000000-0000-4000-8000-000000000001',p_target_user_id:targetId,p_operation:'role',p_role:'global_l1_support',p_enabled:null,p_expected_updated_at:rev}]);
+ assert.deepEqual(await page.evaluate(()=>cqa.current()),{userId:targetId,moduleId:'fueltrans',role:'global_l1_support',enabled:false,rawEnabled:false,status:'inactive',clientManaged:false,clientCode:null,updatedAt:nextRev});
+ assert.equal(await page.evaluate(()=>cqa.client().clientCode),'UNIOIL');
+ // A changed fresh snapshot must be rejected before any write.
+ await roleMember.selectOption(targetId);await roleValue.selectOption('viewer');await page.evaluate(()=>cqa.makeStale());await centralSave.click();
+ await page.waitForFunction(()=>document.querySelector('.rc-page-notice')?.textContent.includes('Membership changed since review.'));
+ assert.equal(await page.evaluate(()=>cqa.writes.length),1);assert.equal(await centralSave.isDisabled(),true);
+ await central.locator('[data-role-page-refresh]').click();await roleForm.waitFor({state:'visible',timeout:15000});
+ // A signed backend CAS denial blocks replay and never reports success.
+ await roleMember.selectOption(targetId);await roleValue.selectOption('viewer');await page.evaluate(()=>{cqa.fail=true;});await centralSave.click();
+ await page.waitForFunction(()=>document.querySelector('.rc-page-notice')?.textContent.includes('Membership changed or permission denied.'));
+ assert.equal(await page.evaluate(()=>cqa.writes.length),2);assert.equal(await page.evaluate(()=>cqa.current().role),'global_l1_support');
+ await central.locator('[data-role-page-refresh]').click();await roleForm.waitFor({state:'visible',timeout:15000});
+ // Revocation after a legitimate load is checked again before a write.
+ await roleMember.selectOption(targetId);await roleValue.selectOption('viewer');await page.evaluate(()=>{cqa.fail=false;cqa.active=false;});await centralSave.click();
+ await page.waitForFunction(()=>document.querySelector('.rc-page-notice')?.textContent.includes('Application configuration context changed.'));
+ assert.equal(await page.evaluate(()=>cqa.writes.length),2);assert.equal(await centralSave.isDisabled(),true);
+ assert.deepEqual(errors,[]);
+ console.log('PASS central Teams FuelTrans role editor: actual controller and client, cancelled draft, no-op, one exact role-only RPC, unchanged disabled membership, stale snapshot, CAS denial and fresh authorization denial');
 }finally{await browser.close();}
