@@ -1,0 +1,37 @@
+name: Boards personal profile UI acceptance
+on:
+  pull_request:
+    paths:
+      - 'frontend/board/presentation/board-personal-profile.*'
+      - 'frontend/profile-avatar.js'
+      - 'frontend/lucide-icons.js'
+      - 'frontend/tests/board-personal-profile-availability.test.mjs'
+      - 'scripts/cp-board-personal-profile-12-browser.mjs'
+      - '.github/workflows/cp-board-personal-profile-12.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: node --test frontend/tests/board-personal-profile-availability.test.mjs
+      - name: Browser workflow with synthetic signed-service responses
+        run: |
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$browser"
+          CHROMIUM_EXECUTABLE="$browser" PROFILE_ARTIFACT_DIR=profile-acceptance node scripts/cp-board-personal-profile-12-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boards-personal-profile-visuals
+          path: profile-acceptance
+          if-no-files-found: ignore
