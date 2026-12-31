@@ -113,7 +113,7 @@ BEGIN
    OR EXISTS(SELECT 1 FROM jsonb_array_elements(scoped->'rows') j WHERE j ? 'fund_source' OR j ? 'source_company' OR j ? 'recipient_bank')
    THEN RAISE EXCEPTION 'Borrowing scope, privacy, or unfiltered totals invalid'; END IF;
   IF a=requester AND (public.frt_register_page_v2(w,'WASS','QA-FACET',100,finance,'borrowing','WASS','all','all',NULL,NULL)->>'matching')::int<>0
-   THEN RAISE EXCEPTION 'Scoped Requestor inferred another person's funding source'; END IF;
+   THEN RAISE EXCEPTION 'Scoped Requestor inferred another actor funding source'; END IF;
   scoped:=public.frt_register_page_v2(w,'PSTI','QA-FACET',100,NULL,'lending','WASS','all','all',NULL,NULL);
   IF (scoped->>'matching')::int<>(CASE WHEN a<>requester THEN 2 ELSE 1 END)
    OR (a=requester AND EXISTS(SELECT 1 FROM jsonb_array_elements(scoped->'rows') j WHERE (j->>'requestor_id')::uuid<>requester))

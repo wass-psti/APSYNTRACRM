@@ -23,6 +23,20 @@ const serviceRole = status.SERVICE_ROLE_KEY;
 assert.ok(anon && serviceRole, 'Local Auth client keys are unavailable');
 const toolsPath = resolve(process.env.FRT_TEST_TOOLS);
 const { Client } = createRequire(resolve(toolsPath,'package.json'))('pg');
+const selectSource = await readFile(resolve('frontend/select-experience.js'),'utf8');
+const floatingAssets = new Map();
+for (const module of ['core','dom']) {
+  const artifact = 'floating-ui.'+module+'.umd.min.js';
+  const url = 'https://unpkg.com/@floating-ui/'+module+'@1.8.0/dist/'+artifact;
+  assert.ok(selectSource.includes("'"+url+"'"),'Acceptance asset must match the exact production URL');
+  floatingAssets.set(url,await readFile(resolve(toolsPath,artifact)));
+}
+const localOnly = route => [origin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort();
+const stagingRoute = route => {
+  const bytes = floatingAssets.get(route.request().url());
+  if (bytes && route.request().method()==='GET') return route.fulfill({status:200,contentType:'text/javascript',body:bytes});
+  return localOnly(route);
+};
 const db = new Client({connectionString:dbUrl.toString()});
 const sourceRoot = resolve('.');
 const representation = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
@@ -59,7 +73,7 @@ try {
   origin = 'http://127.0.0.1:'+server.address().port;
   browser = await chromium.launch({headless:true});
   const context = await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});
-  await context.route('**/*',r => [origin,api].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
+  await context.route('**/*',stagingRoute);
   const page = await context.newPage();
   page.setDefaultTimeout(25000);
   const legacy = [], nativeResponses = [], downloads = [], errors = [];
@@ -227,7 +241,7 @@ try {
   // Separate genuine signed ordinary Requestor on a mobile viewport. Verify
   // peer name resolution without altering any approval or financial state.
   const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'});
-  await mobileContext.route('**/*',r=>[origin,api].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
+  await mobileContext.route('**/*',stagingRoute);
   const mobilePage=await mobileContext.newPage();mobilePage.setDefaultTimeout(25000);
   await mobilePage.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
   await mobilePage.locator('#login-form input[type=email]').fill(fixture.peerEmail);
@@ -637,7 +651,13 @@ try {
   const verifyFacets=async(browserPage,lane)=>{
     const touch=lane==='mobile';
     const activate=button=>touch?button.tap():button.click();
+    const ensureFiltersOpen=async()=>{
+      const form=browserPage.locator('[data-frt-search-form]');
+      if(!(await form.isVisible())) await activate(browserPage.locator('[data-frt-filters-toggle]'));
+      await form.waitFor({state:'visible'});
+    };
     const choose=async(id,title,value,optionLabel)=>{
+      await ensureFiltersOpen();
       const native=browserPage.locator('#'+id);
       await native.waitFor({state:'attached'});
       // The enhanced native source is clipped to 1px and may be reported
@@ -752,6 +772,47 @@ try {
   };
   await verifyFacets(page,'desktop');
   await verifyFacets(mobilePage,'mobile');
+  // The shared loader intentionally leaves a visible native select usable
+  // when the exact scripts are unavailable. Exercise that separate path
+  // without permitting additional external origins or weakening primary SLAs.
+  const fallbackContext=await browser.newContext({serviceWorkers:'block'});
+  await fallbackContext.route('**/*',localOnly);
+  const fallbackPage=await fallbackContext.newPage();
+  fallbackPage.setDefaultTimeout(25000);
+  try{
+    await fallbackPage.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
+    await fallbackPage.locator('#login-form input[type=email]').fill(fixture.email);
+    await fallbackPage.locator('#login-form input[type=password]').fill(fixture.password);
+    const [fallbackAuth]=await Promise.all([
+      fallbackPage.waitForResponse(res=>new URL(res.url()).pathname==='/auth/v1/token'),
+      fallbackPage.locator('#login-form button[type=submit]').click()
+    ]);
+    assert.equal(fallbackAuth.status(),200);
+    assert.equal((await fallbackAuth.json()).user?.id,fixture.actor);
+    await fallbackPage.getByText('Secure session',{exact:true}).waitFor();
+    await fallbackPage.goto(origin+'/#/fund-tracker?company=WASS&search='+encodeURIComponent(facetTitle),{waitUntil:'domcontentloaded'});
+    await fallbackPage.locator('[data-frt-filtered-total]').filter({hasText:/^110$/}).waitFor({state:'visible'});
+    const form=fallbackPage.locator('[data-frt-search-form]');
+    if(!(await form.isVisible()))await fallbackPage.locator('[data-frt-filters-toggle]').click();
+    await form.waitFor({state:'visible'});
+    const native=fallbackPage.locator('#frt-requestor-filter');
+    await native.waitFor({state:'visible'});
+    assert.equal(await native.evaluate(node=>!node.classList.contains('aps-select-source')&&node.getBoundingClientRect().width>20),true);
+    await native.selectOption(fixture.peer);
+    const [filtered]=await Promise.all([
+      fallbackPage.waitForResponse(response=>{
+        const request=response.request(),url=new URL(request.url());
+        if(url.origin!==api||url.pathname!=='/rest/v1/rpc/frt_register_page_v2'||request.method()!=='POST')return false;
+        const args=request.postDataJSON();
+        return args.p_company==='WASS'&&args.p_search===facetTitle&&args.p_requestor_id===fixture.peer;
+      }),
+      form.getByRole('button',{name:'Apply filters'}).click()
+    ]);
+    assert.equal(filtered.status(),200);
+    assert.equal((await filtered.json()).matching,2);
+    await fallbackPage.locator('[data-frt-filtered-total]').filter({hasText:/^3$/}).waitFor({state:'visible'});
+    console.log('STAGING PASS: signed native fallback filter remains usable with the two enhanced assets blocked');
+  }finally{await fallbackContext.close();}
   assert.equal(await fingerprint(),beforeFacets,'Read-only register filters modified fixture records');
   await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');

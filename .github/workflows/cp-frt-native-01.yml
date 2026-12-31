@@ -208,6 +208,18 @@ jobs:
           test -s frontend/apps/FundTracker/react-ui/generated/fund-tracker-react-dashboard.js
           npx playwright install --with-deps chromium
           npm install --prefix "$FRT_TEST_TOOLS" --no-audit --no-fund pg@8.16.3
+          # Mirror only the two exact pinned production select artifacts inside
+          # the disposable browser. npm pack verifies registry tarball integrity;
+          # independently compare the SHA-512 bytes before extracting either UMD.
+          for module in core dom; do
+            package="@floating-ui/$module@1.8.0"
+            integrity="$(npm view "$package" dist.integrity)"
+            archive="$(npm pack "$package" --ignore-scripts --silent --pack-destination "$FRT_TEST_TOOLS")"
+            actual="sha512-$(openssl dgst -sha512 -binary "$FRT_TEST_TOOLS/$archive" | openssl base64 -A)"
+            test "$actual" = "$integrity"
+            tar -xOf "$FRT_TEST_TOOLS/$archive" "package/dist/floating-ui.$module.umd.min.js" > "$FRT_TEST_TOOLS/floating-ui.$module.umd.min.js"
+            test -s "$FRT_TEST_TOOLS/floating-ui.$module.umd.min.js"
+          done
       - name: Start isolated Supabase Auth, PostgREST and Storage
         run: |
           mkdir -p "$STACK_DIR"
