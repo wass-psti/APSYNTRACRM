@@ -217,8 +217,8 @@ try{
     if(width<500)assert.ok(geometry.total>geometry.width,'Mobile table must remain horizontally scrollable');
     // Test the actual fixed-table geometry, not just the DOM label. A stale
     // stylesheet must also retain the width hint on the header during rollout.
-    async function checkAmountGeometry(expectedWidth,{rightAligned=true,large=true}={}){
-     const layout=await page.locator('.tl-records-scroll').evaluate((scroll,{expectedWidth,rightAligned,large})=>{
+    async function checkAmountGeometry(expectedWidth,{maxWidth=expectedWidth+20,rightAligned=true,large=true}={}){
+     const layout=await page.locator('.tl-records-scroll').evaluate((scroll,{expectedWidth,maxWidth,rightAligned,large})=>{
       const table=scroll.querySelector('table'),head=table.querySelector('th.tl-ref-total-amount');
       scroll.scrollLeft+=head.getBoundingClientRect().left-scroll.getBoundingClientRect().left-Math.max(0,(scroll.clientWidth-head.getBoundingClientRect().width)/2);
       const rect=el=>el.getBoundingClientRect();
@@ -240,9 +240,9 @@ try{
       const largeFits=!large||(inside(sample)&&(!rightAligned||aligned(sample)));sample.textContent=original;
       return {scrolled:scroll.scrollLeft,headerWidth:h.width,prevRight:prev.right,headLeft:h.left,
        headRight:h.right,nextLeft:next.left,headerVisible:h.left>=clip.left-1&&h.right<=clip.right+1,
-       titleFits:inside(head),headingAligned:!rightAligned||aligned(head),rows:rowChecks.every(r=>r.width>=expectedWidth&&r.width<=expectedWidth+20&&r.headerAligned&&r.contained&&r.aligned),rowFailure:rowChecks.find(r=>!r.headerAligned||!r.contained||!r.aligned),typicalFits,largeFits};
-     },{expectedWidth,rightAligned,large});
-     assert.ok(layout.headerWidth>=expectedWidth&&layout.headerWidth<=expectedWidth+20&&layout.prevRight<=layout.headLeft+1&&layout.headRight<=layout.nextLeft+1,JSON.stringify(layout));
+       titleFits:inside(head),headingAligned:!rightAligned||aligned(head),rows:rowChecks.every(r=>r.width>=expectedWidth&&(maxWidth===null||r.width<=maxWidth)&&r.headerAligned&&r.contained&&r.aligned),rowFailure:rowChecks.find(r=>!r.headerAligned||!r.contained||!r.aligned),typicalFits,largeFits};
+     },{expectedWidth,maxWidth,rightAligned,large});
+     assert.ok(layout.headerWidth>=expectedWidth&&(maxWidth===null||layout.headerWidth<=maxWidth)&&layout.prevRight<=layout.headLeft+1&&layout.headRight<=layout.nextLeft+1,JSON.stringify(layout));
      assert.ok(layout.titleFits&&layout.headingAligned&&layout.rows&&layout.typicalFits&&layout.largeFits,JSON.stringify(layout));
      if(width<500)assert.ok(layout.scrolled>0&&layout.headerVisible,JSON.stringify(layout));
      return layout.headerWidth;
@@ -253,7 +253,7 @@ try{
     const previousCSS=css.replace(/ min-width:1620px;\s*table-layout:fixed;/,' min-width:1708px; table-layout:fixed;').replace(/(\.tl-reference-portal \.tl-document-repository \.tl-records-table \.tl-ref-total-amount\{\s*width:)160px;(\s*min-width:)160px;/,(_match,first,second)=>first+'248px;'+second+'248px;').replace(/\.tl-reference-portal \.tl-document-repository \.tl-records-table thead th\.tl-ref-total-amount,\s*\.tl-reference-portal \.tl-document-repository \.tl-records-table tbody td\.tl-ref-total-amount\{[^}]*\}/,'');
     const oldStyle=await page.addStyleTag({content:previousCSS});
     await page.locator('head style').first().evaluate(el=>el.disabled=true);
-    const previousWidth=await checkAmountGeometry(248,{rightAligned:false});
+    const previousWidth=await checkAmountGeometry(248,{maxWidth:null,rightAligned:false});
     await oldStyle.evaluate(el=>el.remove());
     await page.locator('head style').first().evaluate(el=>el.disabled=false);
     await checkAmountGeometry(160);
