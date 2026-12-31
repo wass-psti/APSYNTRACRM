@@ -15,13 +15,14 @@ const html=`<!doctype html><html><head><meta name="viewport" content="width=devi
 import {mountBoardPersonalProfile} from '/frontend/board/presentation/board-personal-profile.js';
 const actor='00000000-0000-4000-8000-000000000001',workspace='00000000-0000-4000-8000-000000000002';
 let detail={contract:'apsyntra-own-profile-details-v1',actorId:actor,workspaceId:workspace,revision:1,teams:['Engineering'],phone:null,mobile:null,location:null,birthMonth:null,birthDay:null,workAnniversary:null,department:'Engineering'};
+let subject=actor;
 let prefs={status:'in_office',theme:'rose',week:Array(7).fill(null),revision:0},pto=[],photo='sample-path';
 const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const ctx=canvas.getContext('2d');ctx.fillStyle='#374b86';ctx.fillRect(0,0,256,256);ctx.fillStyle='#c3dcf5';ctx.beginPath();ctx.arc(128,100,50,0,Math.PI*2);ctx.fill();ctx.fillRect(48,165,160,90);const image=canvas.toDataURL('image/png');window.sampleImage=image;
 const snapshot=year=>({contract:'apsyntra-profile-availability-v1',actorId:actor,workspaceId:workspace,year,...prefs,pto:pto.filter(p=>p.start<=year+'-12-31'&&p.end>=year+'-01-01')});
 window.calls=[];window.failNextDetail=false;
-const api={details:{read:async()=>structuredClone(detail),save:async(revision,values)=>{window.calls.push('details');if(window.failNextDetail){window.failNextDetail=false;throw Error('Test save failure');}if(revision!==detail.revision)throw Error('Stale');detail={...detail,...values,revision:revision+1};return structuredClone(detail);}},read:async y=>structuredClone(snapshot(y)),preferences:async(revision,values,y)=>{if(revision!==prefs.revision)throw Error('Stale');window.calls.push('preferences');prefs={...values,revision:revision+1};return structuredClone(snapshot(y));},add:async(id,start,end,name,y)=>{window.calls.push('add');pto.push({id,start,end,name,days:(Date.parse(end)-Date.parse(start))/86400000+1,type:'personal'});return structuredClone(snapshot(y));},remove:async(id,y)=>{window.calls.push('remove');pto=pto.filter(p=>p.id!==id);return structuredClone(snapshot(y));},presence:async()=>null};
+const api={details:{read:async()=>structuredClone(detail),save:async(revision,values)=>{window.calls.push('details');if(window.failNextDetail){window.failNextDetail=false;throw Error('Test save failure');}if(revision!==detail.revision)throw Error('Stale');detail={...detail,...values,revision:revision+1};return structuredClone(detail);}},read:async y=>structuredClone(snapshot(y)),preferences:async(revision,values,y)=>{if(revision!==prefs.revision)throw Error('Stale');window.calls.push('preferences');prefs={...values,revision:revision+1};return structuredClone(snapshot(y));},add:async(id,start,end,name,y)=>{window.calls.push('add');pto.push({id,start,end,name,days:(Date.parse(end)-Date.parse(start))/86400000+1,type:'personal'});return structuredClone(snapshot(y));},remove:async(id,y)=>{window.calls.push('remove');pto=pto.filter(p=>p.id!==id);return structuredClone(snapshot(y));},presence:async()=>({subjectId:window.invalidPresence?'invalid':subject,workspaceId:workspace,status:subject===actor?prefs.status:'family_time',theme:subject===actor?prefs.theme:'forest',crmRole:subject===actor?'employee':'supervisor'})};
 let dispose;
-window.openProfile=(own=true)=>{const host=document.createElement('div');host.className='aps-board-profile-overlay';document.body.append(host);dispose=mountBoardPersonalProfile(host,{profile:{self:own,id:own?actor:'other',name:'Sample Member',role:'owner',department:'Engineering',email:'sample@example.invalid',avatarPath:photo},actor,workspace,authorized:()=>host.isConnected,api,avatarClient:{signedUrl:async()=>image,save:async()=>({path:photo='new-photo'}),remove:async()=>({path:photo=null})},avatarSaved:()=>{},exploreTeams:()=>window.calls.push('teams'),accountSettings:x=>window.calls.push(x),close:()=>{dispose();host.remove();}})};
+window.openProfile=(own=true)=>{subject=own?actor:'other';const host=document.createElement('div');host.className='aps-board-profile-overlay';document.body.append(host);dispose=mountBoardPersonalProfile(host,{profile:{self:own,id:own?actor:'other',name:'Sample Member',role:'owner',crmRole:own?'employee':null,department:'Engineering',email:'sample@example.invalid',avatarPath:photo},actor,workspace,authorized:()=>host.isConnected,api,avatarClient:{signedUrl:async()=>image,save:async()=>({path:photo='new-photo'}),remove:async()=>({path:photo=null})},avatarSaved:()=>{},exploreTeams:()=>window.calls.push('teams'),accountSettings:x=>window.calls.push(x),close:()=>{dispose();host.remove();}})};
 window.openProfile();
 </script></body></html>`;
 const server=createServer(async(req,res)=>{
@@ -34,12 +35,31 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
- await page.goto('http://127.0.0.1:'+server.address().port);
+ // Hold the CSS response until the mounted overlay is observable. This
+ // deterministically reproduces the loading race instead of adding a sleep
+ // or relaxing the geometry assertions on a fast runner.
+ let cssRequests=0,signalCSSRequested,releaseCSS;
+ const cssRequested=new Promise(resolve=>signalCSSRequested=resolve);
+ const cssGate=new Promise(resolve=>releaseCSS=resolve);
+ const cssURL=/\/board-personal-profile\.css(?:\?.*)?$/;
+ await page.route(cssURL,async route=>{cssRequests++;signalCSSRequested();await cssGate;await route.continue();});
+ const fixtureURL='http://127.0.0.1:'+server.address().port;
+ await page.goto(fixtureURL,{waitUntil:'commit'});
+ try{
+  await cssRequested;
+  await page.locator('.aps-board-profile-overlay').waitFor({state:'attached'});
+  assert.equal(await page.locator('[data-bp-action="close"]').count(),0,'profile controls must not render before their stylesheet loads');
+ }finally{releaseCSS();}
  const action=(a)=>page.locator('[data-bp-action="'+a+'"]');
  const field=(a)=>page.locator('[data-bp-action="edit-detail"][data-value="'+a+'"]');
  const visible=async locator=>{await locator.waitFor({state:'visible'});assert.equal(await locator.isVisible(),true);};
  const screenshot=async name=>{if(process.env.PROFILE_ARTIFACT_DIR){await mkdir(process.env.PROFILE_ARTIFACT_DIR,{recursive:true});await page.screenshot({path:join(process.env.PROFILE_ARTIFACT_DIR,name+'.png')});}};
  await visible(field('birthday'));
+ assert.equal(await page.locator('.bp-role').innerText(),'CRM Employee');
+ assert.equal(await page.locator('.bp-status-badge').count(),0);
+ assert.equal(await page.locator('.bp-presence').count(),0);
+ const cssLoaded=()=>page.evaluate(()=>{const sheets=document.head.querySelectorAll('link[data-bp-styles]');return sheets.length===1&&Boolean(sheets[0].sheet);});
+ assert.equal(await cssLoaded(),true,'exactly one loaded profile stylesheet in the document head');
  const avatar=page.locator('.bp-avatar-image').first();
  const image=avatar.locator('img');
  await visible(image);
@@ -71,21 +91,77 @@ try{
  await field('birthday').click();await visible(page.locator('#bp-edit-birthday'));await screenshot('birthday-edit');await page.locator('#bp-edit-birthday').fill('2000-02-29');await page.getByRole('button',{name:'Save Birthday',exact:true}).click();await page.getByText('February 29',{exact:true}).waitFor();
  await field('anniversary').click();await visible(page.locator('#bp-edit-anniversary'));await screenshot('anniversary-edit');await page.locator('#bp-edit-anniversary').fill('2020-06-05');await page.getByRole('button',{name:'Cancel Work anniversary',exact:true}).click();assert.match(await field('anniversary').innerText(),/Add a work anniversary/);
  await action('avatar').click();await action('photo').click();await visible(page.getByRole('heading',{name:'Change profile picture'}));await screenshot('photo');
+ async function verifyPhoto(){
+  const box=page.locator('.bp-photo-popup'),close=action('cancel-popup');
+  const geometry=async()=>box.evaluate(el=>({width:el.offsetWidth,height:el.offsetHeight,bottomLeft:getComputedStyle(el).borderBottomLeftRadius,bottomRight:getComputedStyle(el).borderBottomRightRadius,scroll:el.scrollWidth,client:el.clientWidth,innerScroll:el.querySelector('.bp-photo-content').scrollWidth,innerClient:el.querySelector('.bp-photo-content').clientWidth}));
+  const before=await geometry(),button=await close.boundingBox();await close.hover();await page.waitForTimeout(100);
+  const after=await geometry(),nextButton=await close.boundingBox();
+  assert.deepEqual(after,before,'photo card must not resize on hover');assert.deepEqual(nextButton,button,'close button must not resize');
+  assert.equal(after.bottomLeft,'14px');assert.equal(after.bottomRight,'14px');
+  assert.ok(after.scroll<=after.client+1,'outer must not scroll horizontally');assert.equal(after.innerScroll,after.innerClient);
+  assert.equal(await close.evaluate(el=>getComputedStyle(el,'::after').content),'"Close"');
+  assert.equal(await box.locator('small').count(),0);
+ }
+ await verifyPhoto();await screenshot('photo-close-hover');
  await action('cancel-popup').click();await action('avatar').click();await action('remove-photo').click();await page.getByText('Profile picture removed.',{exact:true}).waitFor();
  await action('avatar').click();const disabled=page.locator('.bp-disabled');await disabled.hover();assert.equal(await disabled.getAttribute('data-bp-tip'),'No profile picture to remove');
  await action('theme-menu').hover();await visible(page.locator('.bp-swatches'));assert.equal(await action('theme').count(),21);await screenshot('avatar-theme');
  const themeBox=await page.locator('.bp-swatches').boundingBox();const themeRow=await action('theme-menu').boundingBox();assert.equal(themeRow.height,32,'avatar theme action must fit on one line');assert.ok(Math.abs(themeBox.y-themeRow.y)<=2);assert.ok(themeBox.x>=themeRow.x+themeRow.width-2);
  await page.locator('[data-bp-action=theme][data-value=forest]').click();await page.getByText('Preferences saved.',{exact:true}).waitFor();
- await action('avatar').click();await action('status-menu').hover();await visible(page.locator('.bp-status-list'));assert.equal(await action('status').count(),8);
- const home=page.locator('[data-bp-action=status][data-value=working_from_home]');await home.hover();assert.match(await home.getAttribute('data-bp-tip'),/working from home/);await screenshot('status-menu');const statusBox=await page.locator('.bp-status-list').boundingBox();const statusRow=await action('status-menu').boundingBox();assert.equal(statusRow.height,32,'working status action must fit on one line');assert.ok(Math.abs(statusBox.y-statusRow.y)<=2);assert.ok(statusBox.x>=statusRow.x+statusRow.width-2);await home.click();await page.getByText('Preferences saved.',{exact:true}).waitFor();
+ await action('avatar').click();await action('status-menu').hover();await visible(page.locator('.bp-status-list'));assert.equal(await action('status').count(),7);
+ const home=page.locator('[data-bp-action=status][data-value=working_from_home]');await home.hover();assert.match(await home.getAttribute('data-bp-tip'),/working from home/);await screenshot('status-menu');const statusBox=await page.locator('.bp-status-list').boundingBox();const statusRow=await action('status-menu').boundingBox();assert.equal(statusRow.height,32,'working status action must fit on one line');assert.ok(Math.abs(statusBox.y-statusRow.y)<=2);assert.ok(statusBox.x>=statusRow.x+statusRow.width-2);await home.click();await visible(page.locator('.bp-status-badge[data-status=working_from_home]'));
+ const badge=action('status-badge');
+ const assertBadge=async status=>{
+  await visible(page.locator('.bp-status-badge[data-status="'+status+'"]'));
+  const g=await page.evaluate(()=>{const a=document.querySelector('.bp-avatar-anchor'),b=a.querySelector('.bp-status-badge'),r=a.getBoundingClientRect(),s=b.getBoundingClientRect();return {left:s.left-r.left,bottom:s.bottom-r.bottom,width:s.width,height:s.height,icon:b.querySelector('svg').childElementCount,position:getComputedStyle(b).position};});
+  assert.equal(await cssLoaded(),true,'stylesheet remains loaded after profile reopen');
+  assert.equal(g.position,'absolute','badge must remain anchored to the avatar');
+  assert.ok(g.left>=0&&g.left<20,'badge left offset: '+JSON.stringify(g));assert.ok(g.bottom>=0&&g.bottom<=5,'badge bottom offset: '+JSON.stringify(g));assert.equal(g.width,g.height);assert.ok(g.icon>0);
+ };
+ await assertBadge('working_from_home');await screenshot('status-home');
+ await badge.click();await visible(page.locator('.bp-status-direct'));
+ assert.equal(await home.getAttribute('aria-pressed'),'true');
+ assert.equal(await action('status').count(),8);
+ await screenshot('status-direct-selected');await page.keyboard.press('Escape');assert.equal(await page.locator('.bp-status-direct').count(),0);
+ await badge.click();await page.locator('.bp-identity-copy h3').click();assert.equal(await page.locator('.bp-status-direct').count(),0);
+ for(const status of ['out_sick','on_break','out_of_office','working_outside','family_time','do_not_disturb']){
+  await badge.click();await page.locator('[data-bp-action=status][data-value='+status+']').click();await assertBadge(status);
+  await screenshot('status-'+status);
+ }
+ await badge.click();await action('status').filter({hasText:'Clear status'}).click();await badge.waitFor({state:'detached'});
+ await screenshot('status-cleared');
+ await action('close').click();await page.evaluate(()=>window.openProfile());await visible(field('birthday'));assert.equal(await badge.count(),0);
+ await action('avatar').click();await action('status-menu').hover();await home.click();await assertBadge('working_from_home');
+ await action('avatar').click();await action('status-menu').hover();await action('status').filter({hasText:'Clear status'}).click();await badge.waitFor({state:'detached'});
+ await action('avatar').click();await action('status-menu').hover();await home.click();await assertBadge('working_from_home');
  await action('avatar').click();await action('photo').click();await page.locator('.bp-photo-file').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from((await page.evaluate(()=>window.sampleImage)).split(',')[1],'base64')});await page.getByText('Profile picture saved.',{exact:true}).waitFor();await visible(page.locator('.bp-avatar-image img'));
  await page.locator('[data-bp-action=tab][data-value=schedule]').click();await action('edit-week').click();await page.locator('[name=day0]').check();await page.locator('[name=start0]').fill('07:00');await page.locator('[name=end0]').fill('18:00');await page.getByRole('button',{name:'Save working hours'}).click();await page.getByText('Weekly capacity: 11h 0m').waitFor();
  const year=new Date().getFullYear();await action('pto').click();await page.locator('[name=start]').fill(year+'-06-01');await page.locator('[name=end]').fill(year+'-06-02');await page.getByRole('button',{name:'Add',exact:true}).click();await page.getByText('Personal time off saved.',{exact:true}).waitFor();
- await action('close').click();await page.evaluate(()=>window.openProfile());await visible(field('phone'));assert.match(await field('phone').innerText(),/555-0100/);assert.match(await page.locator('.bp-presence').innerText(),/Working from home/);
+ await action('close').click();await page.evaluate(()=>window.openProfile());await visible(field('phone'));assert.match(await field('phone').innerText(),/555-0100/);await assertBadge('working_from_home');assert.equal(await page.locator('.bp-role').innerText(),'CRM Employee');
  await page.locator('[data-bp-action=tab][data-value=schedule]').click();await page.getByText('Weekly capacity: 11h 0m').waitFor();assert.equal(await action('remove-pto').count(),1);await screenshot('schedule');await action('remove-pto').click();await page.getByText('There is no time off for this year.').waitFor();
- await action('close').click();await page.evaluate(()=>window.openProfile(false));await visible(page.locator('.bp-identity'));assert.equal(await action('edit-detail').count(),0);assert.equal(await action('avatar').count(),0);await action('close').click();await page.evaluate(()=>window.openProfile());await visible(field('birthday'));
+ await action('close').click();await page.evaluate(()=>window.openProfile(false));await visible(page.locator('.bp-role'));assert.equal(await page.locator('.bp-role').innerText(),'CRM Supervisor');await visible(page.locator('.bp-status-badge[role=img][data-status=family_time]'));assert.equal(await action('status-badge').count(),0);assert.equal(await action('edit-detail').count(),0);assert.equal(await action('avatar').count(),0);
+ await action('close').click();await page.evaluate(()=>{window.invalidPresence=true;window.openProfile(false);});await visible(page.locator('.bp-identity'));await page.waitForTimeout(100);assert.equal(await page.locator('.bp-role').count(),0);assert.equal(await page.locator('.bp-status-badge').count(),0);await page.evaluate(()=>window.invalidPresence=false);await action('close').click();await page.evaluate(()=>window.openProfile());await visible(field('birthday'));
  await page.setViewportSize({width:1024,height:768});await screenshot('personal-tablet');assert.equal(await page.locator('.bp-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.documentElement.dataset.apsMondayTheme='dark');await screenshot('personal-mobile-dark');
- assert.equal(await page.locator('.bp-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await action('avatar').click();await action('status-menu').click();await visible(page.locator('.bp-status-list'));await screenshot('mobile-status-dark');
- assert.deepEqual(errors,[]);console.log('BOARD_PROFILE_12_BROWSER_PASS');
+ assert.equal(await page.locator('.bp-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await action('avatar').click();await action('status-menu').click();await visible(page.locator('.bp-status-list'));await screenshot('mobile-status-dark');await page.keyboard.press('Escape');await page.keyboard.press('Escape');await assertBadge('working_from_home');await badge.click();await visible(page.locator('.bp-status-direct'));await screenshot('mobile-badge-dark');
+ await page.keyboard.press('Escape');await action('avatar').click();await action('photo').click();await page.setViewportSize({width:390,height:480});await verifyPhoto();await screenshot('photo-mobile-short');
+ assert.equal(cssRequests,1,'reopening profiles must never request the scoped stylesheet again');
+ assert.deepEqual(errors,[]);
+ // Verify recovery when the initial stylesheet request fails. A real retry
+ // uses a fresh link and must render the same signed profile normally.
+ const recovery=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US'});
+ let attempts=0;const recoveryErrors=[];recovery.on('pageerror',e=>recoveryErrors.push(e.message));
+ await recovery.route(cssURL,async route=>{attempts++;if(attempts===1)await route.abort();else await route.continue();});
+ await recovery.goto(fixtureURL);
+ await recovery.getByRole('heading',{name:'Profile unavailable'}).waitFor();
+ await recovery.getByRole('button',{name:'Close',exact:true}).click();
+ assert.equal(await recovery.locator('.aps-board-profile-overlay').count(),0);
+ await recovery.evaluate(()=>window.openProfile());
+ await recovery.getByRole('heading',{name:'Profile',exact:true}).waitFor();
+ await recovery.locator('[data-bp-action="edit-detail"][data-value="birthday"]').waitFor({state:'visible'});
+ assert.equal(attempts,2);
+ assert.equal(await recovery.locator('head link[data-bp-styles]').count(),1);
+ assert.deepEqual(recoveryErrors,[]);
+ await recovery.close();
+ console.log('BOARD_PROFILE_14_BROWSER_PASS');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

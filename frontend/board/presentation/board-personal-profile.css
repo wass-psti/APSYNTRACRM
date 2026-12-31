@@ -173,3 +173,34 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
 
 .aps-board-profile-overlay .bp-grid-loading>.bp-muted{grid-column:1/-1}
  .aps-board-profile-overlay .bp-avatar-button[aria-expanded=true]:not(:hover) .bp-avatar-hover{opacity:0}
+
+/* A presence badge belongs to the avatar, not the board role chip. Its
+   positioning is independent of the popup/menu dimensions on narrow screens. */
+.aps-board-profile-overlay .bp-avatar-anchor{position:relative;width:max-content;max-width:100%}
+.aps-board-profile-overlay .bp-avatar-anchor .bp-status-badge{position:absolute;z-index:2;left:8px;bottom:-3px;display:grid;place-items:center;width:35px;height:35px;min-height:35px;padding:0;border:2px solid var(--bp-bg);border-radius:50%;background:#24324d;color:#fff;box-shadow:0 1px 4px #16243b30}
+.aps-board-profile-overlay .bp-avatar-anchor button.bp-status-badge:hover:not(:disabled),.aps-board-profile-overlay .bp-avatar-anchor button.bp-status-badge[aria-expanded=true]{background:#385579}
+.aps-board-profile-overlay .bp-menu.bp-status-direct{top:calc(100% + 6px);left:8px}
+.aps-board-profile-overlay .bp-status-list button[aria-pressed=true],.aps-board-profile-overlay .bp-status-list button[aria-pressed=true]:hover:not(:disabled){background:var(--bp-selected);color:var(--bp-ink)}
+.aps-board-profile-overlay .bp-status-list button[aria-pressed=true] .bp-symbol{background:#24324d;color:white}
+.aps-board-profile-overlay .bp-status-list .bp-clear-status{min-height:34px;padding:6px 9px}
+.aps-board-profile-overlay .bp-working .bp-clear-status{grid-column:1/-1;justify-content:flex-start}
+
+/* The non-scrolling outer dialog owns the close button and tooltip. Only the
+   content can scroll vertically if there is not enough room on a short screen. */
+.aps-board-profile-overlay .bp-popup>.bp-photo-popup{position:relative;display:flex;flex-direction:column;min-height:0;overflow:visible;padding:0;width:min(470px,100%);border-radius:14px;max-height:100%;text-align:center}
+.aps-board-profile-overlay .bp-photo-content{width:100%;min-height:0;overflow-y:auto;overflow-x:hidden;border-radius:inherit;padding:40px 28px 48px}
+.aps-board-profile-overlay .bp-photo-content header{padding:0;justify-content:center}
+.aps-board-profile-overlay .bp-photo-content p{margin:9px 0 15px}
+.aps-board-profile-overlay .bp-photo-popup button.bp-photo-close{position:absolute;z-index:2;top:14px;right:14px;width:32px;height:32px;min-height:32px;padding:0;display:grid;place-items:center;line-height:1;border-radius:6px}
+.aps-board-profile-overlay .bp-photo-close[data-bp-tip]:hover::after,.aps-board-profile-overlay .bp-photo-close[data-bp-tip]:focus-visible::after{right:0;left:auto;transform:none;bottom:calc(100% + 6px);top:auto;white-space:nowrap}
+.aps-board-profile-overlay .bp-photo-close[data-bp-tip]:hover::before,.aps-board-profile-overlay .bp-photo-close[data-bp-tip]:focus-visible::before{content:"";position:absolute;right:9px;bottom:calc(100% - 1px);border:6px solid transparent;border-top-color:#263242;border-bottom:0;pointer-events:none}
+@media(max-width:760px){
+ .aps-board-profile-overlay .bp-avatar-anchor .bp-status-badge{width:30px;height:30px;min-height:30px;left:4px;bottom:-3px}
+ .aps-board-profile-overlay .bp-menu.bp-status-direct{position:relative;top:auto;left:0;margin-top:6px;width:min(230px,70vw)}
+ .aps-board-profile-overlay .bp-photo-content{padding:48px 18px 32px}
+ .aps-board-profile-overlay .bp-photo-content h3{font-size:24px}
+}
+@media(max-height:540px){
+ .aps-board-profile-overlay .bp-photo-close[data-bp-tip]:hover::after,.aps-board-profile-overlay .bp-photo-close[data-bp-tip]:focus-visible::after{top:calc(100% + 6px);bottom:auto}
+ .aps-board-profile-overlay .bp-photo-close[data-bp-tip]:hover::before,.aps-board-profile-overlay .bp-photo-close[data-bp-tip]:focus-visible::before{top:calc(100% - 1px);bottom:auto;border-top:0;border-bottom:6px solid #263242}
+}
