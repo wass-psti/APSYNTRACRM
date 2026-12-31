@@ -4,14 +4,14 @@ import {avatarImageMarkup,mountAvatarImages,prepareAvatarImage} from '../../prof
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=(name,size=16)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${lucideMarkup(name)}</svg>`;
 export const statuses=[
- ['in_office','In the office','check','Indicate to others you are in the office'],
+ ['in_office','Clear status','check','Remove your visible working status'],
  ['working_from_home','Working from home','house','Indicate to others you are working from home'],
  ['out_sick','Out sick','plus','Indicate to others you are out sick'],
- ['on_break','On break','clock','Indicate to others you are on break'],
- ['out_of_office','Out of office','circle-x','Indicate to others you are out of the office'],
- ['working_outside','Working outside','map-pin','Indicate to others you are working outside'],
- ['family_time','Family time','users','Indicate to others you are in family time'],
- ['do_not_disturb','Do not disturb','ban','Indicate to others you are in do not disturb. Notification delivery preferences are unchanged.']
+ ['on_break','On break','coffee','Indicate to others you are on break'],
+ ['out_of_office','Out of office','minus','Indicate to others you are out of the office'],
+ ['working_outside','Working outside','cloud','Indicate to others you are working outside'],
+ ['family_time','Family time','heart','Indicate to others you are in family time'],
+ ['do_not_disturb','Do not disturb','bell-off','Indicate to others you are in do not disturb. Notification delivery preferences are unchanged.']
 ];
 export const tones={rose:'#d92861',green:'#049966',plum:'#8d50bb',indigo:'#5852b8',navy:'#292b51',sky:'#168bb5',amber:'#dd811a',gold:'#a67b00',blue:'#007cc8',coral:'#d45467',pink:'#ca237c',red:'#c44153',gray:'#707786',azure:'#437bd0',berry:'#a23259',forest:'#087550',orchid:'#b747a0',teal:'#16778d',orange:'#cb5b22',lime:'#638c16',ocean:'#22518d'};
 const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -34,10 +34,38 @@ export function detailChange(details,key,value){
  }else return null;
  return next;
 }
-const statusOf=id=>statuses.find(s=>s[0]===id)||statuses[0];
+// in_office is the existing signed neutral/reset value, not a visible badge.
+export const activeStatusOf=id=>statuses.slice(1).find(s=>s[0]===id)||null;
+const crmRoles=Object.freeze({admin:'CRM Admin',supervisor:'CRM Supervisor',employee:'CRM Employee',viewer:'CRM Viewer'});
+export const crmRoleLabel=role=>typeof role==='string'&&Object.hasOwn(crmRoles,role)?crmRoles[role]:null;
+export function verifiedCreatorPresence(raw,subject,workspace){
+ if(!raw||raw.subjectId!==subject||raw.workspaceId!==workspace||!Object.hasOwn(tones,raw.theme)||!statuses.some(s=>s[0]===raw.status))return null;
+ return {status:raw.status,theme:raw.theme,crmRole:crmRoleLabel(raw.crmRole)?raw.crmRole:null};
+}
 const displayDate=d=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
 const textInput=(label,key,value,placeholder,type='text')=>`<label class="bp-field"><span>${label}</span><input name="${key}" type="${type}" value="${esc(value)}" placeholder="${placeholder}" maxlength="160" autocomplete="off"></label>`;
 const button=(label,action,extra='')=>`<button type="button" data-bp-action="${action}" ${extra}>${label}</button>`;
+
+// The stylesheet is scoped to the profile overlay. Keep it in the document
+// across modal lifetimes so a reopened profile cannot paint unstyled while
+// the cached CSS is being requested again. Retry after a failed load.
+let profileStylesReady=null;
+function ensureProfileStyles(){
+ if(profileStylesReady)return profileStylesReady;
+ const link=document.createElement('link');
+ link.rel='stylesheet';
+ link.href=new URL('./board-personal-profile.css?v=14',import.meta.url).href;
+ link.dataset.bpStyles='true';
+ profileStylesReady=new Promise((resolve,reject)=>{
+  link.addEventListener('load',()=>resolve(),{once:true});
+  link.addEventListener('error',()=>{
+   link.remove();profileStylesReady=null;
+   reject(new Error('Profile styles could not be loaded.'));
+  },{once:true});
+ });
+ document.head.append(link);
+ return profileStylesReady;
+}
 
 export function mountBoardPersonalProfile(host,{profile,actor,workspace,authorized,api,avatarClient,avatarSaved,avatarBusy=()=>{},exploreTeams,accountSettings,close}){
  const own=profile.self===true&&profile.id===actor;
@@ -45,7 +73,6 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  const initial=profile.name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
  const current=()=>!disposed&&host.isConnected&&authorized();
- const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./board-personal-profile.css?v=13',import.meta.url).href;host.append(stylesheet);
  const shell=document.createElement('section');shell.className='bp-dialog';shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-labelledby','bp-title');
  host.append(shell);
  const events=new AbortController(),on=(name,fn)=>host.addEventListener(name,fn,{signal:events.signal});
@@ -57,6 +84,23 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   return `<span class="bp-avatar-image" style="--bp-avatar:${tones[tone]||tones.rose}">${photo?avatarImageMarkup(initial,{path:photo,userId:profile.id}):esc(initial)}</span>`;
  }
  const statusButton=(s)=>button(`<span class="bp-symbol">${icon(s[2],14)}</span><span>${esc(s[1])}</span>${availability?.status===s[0]?'<span class="bp-check">'+icon('check')+'</span>':''}`, 'status',`data-value="${s[0]}" data-bp-tip="${esc(s[3])}" aria-description="${esc(s[3])}" aria-pressed="${availability?.status===s[0]}"`);
+ const clearStatusButton=()=>button('Clear status','status','data-value="in_office" class="bp-clear-status"');
+ function statusList(){
+  return statuses.slice(1).map(statusButton).join('')+(activeStatusOf(availability?.status)?'<div class="bp-menu-divider" role="separator"></div>'+clearStatusButton():'');
+ }
+ function statusBadge(){
+  const s=activeStatusOf(own?availability?.status:presence?.status);
+  if(!s)return '';
+  const glyph=icon(s[2],20);
+  return own?button(glyph,'status-badge',`class="bp-status-badge" data-status="${s[0]}" aria-label="Working status: ${esc(s[1])}. Change status" aria-expanded="${menu==='status'}" aria-haspopup="true"`):
+   `<span class="bp-status-badge" data-status="${s[0]}" role="img" aria-label="${esc(s[1])}" title="${esc(s[1])}">${glyph}</span>`;
+ }
+ function displayRole(){
+  // The self fallback is supplied from the validated signed role snapshot; a
+  // board membership role is never used as a proxy for a CRM role.
+  const label=crmRoleLabel(presence?.crmRole)||(own?crmRoleLabel(profile.crmRole):null);
+  return label?`<span class="bp-role" aria-label="${esc(label)}">${esc(label)}</span>`:'';
+ }
  const personalFields={
   phone:{label:'Phone',symbol:'phone',placeholder:'Add a phone',type:'tel'},
   mobile:{label:'Mobile phone',symbol:'phone',placeholder:'Add a mobile phone',type:'tel'},
@@ -73,23 +117,23 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  }
  function submenuMarkup(){
   if(nested==='themes')return `<div class="bp-submenu bp-swatches" aria-label="Avatar theme">${Object.entries(tones).map(([key,color])=>button(availability?.theme===key?icon('check',16):'','theme',`data-value="${key}" style="--bp-swatch:${color}" aria-label="${key}" data-bp-tip="${key}" aria-pressed="${availability?.theme===key}"`)).join('')}</div>`;
-  if(nested==='statuses')return `<div class="bp-submenu bp-status-list" aria-label="Working status">${[...statuses.slice(1),statuses[0]].map(statusButton).join('')}</div>`;
+  if(nested==='statuses')return `<div class="bp-submenu bp-status-list" aria-label="Working status">${statusList()}</div>`;
   return '';
  }
  function menus(){
-  if(!own||menu!=='avatar')return '';
+  if(!own)return '';
+  if(menu==='status'&&availability&&activeStatusOf(availability.status))return `<div class="bp-menu bp-status-list bp-status-direct" data-bp-menu="status" aria-label="Working status">${statusList()}</div>`;
+  if(menu!=='avatar')return '';
   const row=(id,label,action)=>`<div class="bp-menu-row" data-bp-submenu="${id}">${button(label+'<span class="bp-menu-arrow">'+icon('chevron-right')+'</span>',action,'aria-expanded="'+(nested===id)+'"')}${nested===id?submenuMarkup():''}</div>`;
-  return `<div class="bp-menu" aria-label="Profile picture actions">${button(photo?icon('pencil')+' Change profile picture':icon('upload')+' Upload a profile picture','photo')}
+  return `<div class="bp-menu" data-bp-menu="avatar" aria-label="Profile picture actions">${button(photo?icon('pencil')+' Change profile picture':icon('upload')+' Upload a profile picture','photo')}
   ${photo?button(icon('trash-2')+' Remove profile picture','remove-photo'):'<span tabindex="0" class="bp-disabled" data-bp-tip="No profile picture to remove" aria-label="No profile picture to remove" aria-disabled="true">'+icon('trash-2')+' Remove profile picture</span>'}
   ${!photo?row('themes',icon('palette')+' Change avatar theme','theme-menu'):''}
   <div class="bp-menu-divider"></div>${row('statuses',icon('briefcase')+' Working status','status-menu')}</div>`;
  }
  function personal(){
-  const s=statusOf(availability?.status||presence?.status);
   const contact=own?(details?`<div class="bp-contacts"><div class="bp-detail-field"><strong>${icon('mail')} Email</strong><div class="bp-email">${esc(profile.email||'Not available')}</div></div>${['phone','mobile','location'].map(detailField).join('')}</div>`:`<div><p>${esc(detailError||'Loading personal information…')}</p>${detailError?button('Retry','retry'):''}</div>`):'';
-  return `<div class="bp-grid bp-personal ${own&&details?'':'bp-grid-loading'}"><div class="bp-identity"><div class="bp-person"><div class="bp-avatar-wrap">${own?button(avatarMarkup()+'<span class="bp-avatar-hover">'+icon('user-plus',32)+'<span>Change profile picture</span></span>','avatar','class="bp-avatar-button" aria-expanded="'+(menu==='avatar')+'" aria-label="Profile picture options"'):avatarMarkup()}${menus()}</div>
-    <div class="bp-identity-copy"><h3>${esc(profile.name)}</h3><p>${esc(details?.jobTitle||details?.department||profile.department||'')}</p><span class="bp-role">${esc({owner:'Board owner',editor:'Board editor',viewer:'Board viewer'}[profile.role]||'Member')}</span>
-    ${availability||presence?`<span class="bp-presence"><span>${icon(s[2],14)}</span> ${esc(s[1])}</span>`:''}</div></div>${contact}</div>
+  return `<div class="bp-grid bp-personal ${own&&details?'':'bp-grid-loading'}"><div class="bp-identity"><div class="bp-person"><div class="bp-avatar-wrap"><div class="bp-avatar-anchor">${own?button(avatarMarkup()+'<span class="bp-avatar-hover">'+icon('user-plus',32)+'<span>Change profile picture</span></span>','avatar','class="bp-avatar-button" aria-expanded="'+(menu==='avatar')+'" aria-label="Profile picture options"'):avatarMarkup()}${statusBadge()}</div>${menus()}</div>
+    <div class="bp-identity-copy"><h3>${esc(profile.name)}</h3><p>${esc(details?.jobTitle||details?.department||profile.department||'')}</p>${displayRole()}</div></div>${contact}</div>
     ${own?(details?`<section class="bp-card bp-dates">${['birthday','anniversary'].map(detailField).join('')}</section>
     <section class="bp-card bp-teams"><h4>My teams</h4>${details.teams.length?`<ul>${details.teams.map(t=>`<li><span class="bp-team-icon" aria-hidden="true">${esc(t.slice(0,1).toUpperCase())}</span>${esc(t)}</li>`).join('')}</ul>`:'<p>No teams assigned.</p>'}${button('Explore teams','teams','class="bp-secondary"')}</section>`:''):'<p class="bp-muted">Only board-visible profile information is shown. Personal contact details and time off are private.</p>'}</div>`;
  }
@@ -103,10 +147,10 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   <div class="bp-table-scroll"><table><thead><tr><th>Name</th><th>Dates</th><th>Days</th><th>Type</th><th><span class="bp-sr">Actions</span></th></tr></thead><tbody>${availability.pto.length?availability.pto.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(displayDate(p.start))} – ${esc(displayDate(p.end))}</td><td>${p.days}</td><td>Personal time off</td><td>${button('Remove','remove-pto',`data-id="${esc(p.id)}" class="bp-secondary" aria-label="Remove ${esc(p.name)}"`)}</td></tr>`).join(''):'<tr><td colspan="5">There is no time off for this year.</td></tr>'}</tbody></table></div><small>Days are inclusive calendar days.</small>`;
  }
  function working(){
-  return `<h3>Working status</h3><p class="bp-muted">Your status appears to authorized people who open your board creator profile.</p>${availability?`<div class="bp-working">${statuses.map(statusButton).join('')}</div>`:`<p>${esc(availabilityError||'Loading working status…')}</p>${availabilityError?button('Retry','retry'):''}`}`;
+  return `<h3>Working status</h3><p class="bp-muted">Your status appears to authorized people who open your board creator profile.</p>${availability?`<div class="bp-working">${statuses.slice(1).map(statusButton).join('')}${activeStatusOf(availability.status)?clearStatusButton():''}</div>`:`<p>${esc(availabilityError||'Loading working status…')}</p>${availabilityError?button('Retry','retry'):''}`}`;
  }
  function popup(){
-  if(menu==='photo')return `<div class="bp-popup"><section class="bp-photo-popup" role="dialog" aria-modal="true" aria-labelledby="bp-photo-title"><header><h3 id="bp-photo-title">Change profile picture</h3>${button(icon('x',20),'cancel-popup','aria-label="Close" data-bp-tip="Close"')}</header><p>Help your team members identify you easily.</p><div class="bp-photo-preview">${avatarMarkup()}</div><input class="bp-photo-file" hidden name="image" type="file" accept="image/jpeg,image/png,image/webp">${button(icon('upload')+' Upload image','choose-photo','class="bp-primary"')}<small>JPEG, PNG or WebP · up to 5 MB · centered square crop</small></section></div>`;
+  if(menu==='photo')return `<div class="bp-popup"><section class="bp-photo-popup" role="dialog" aria-modal="true" aria-labelledby="bp-photo-title">${button(icon('x',18),'cancel-popup','class="bp-photo-close" aria-label="Close" data-bp-tip="Close"')}<div class="bp-photo-content"><header><h3 id="bp-photo-title">Change profile picture</h3></header><p>Help your team members identify you easily.</p><div class="bp-photo-preview">${avatarMarkup()}</div><input class="bp-photo-file" hidden name="image" type="file" accept="image/jpeg,image/png,image/webp">${button(icon('upload')+' Upload image','choose-photo','class="bp-primary"')}</div></section></div>`;
   if(menu==='pto')return `<div class="bp-popup"><section role="dialog" aria-modal="true" aria-labelledby="bp-pto-title"><header><h3 id="bp-pto-title">Add PTO</h3>${button(icon('x',20),'cancel-popup','aria-label="Close" data-bp-tip="Close"')}</header><p>Select dates for your personal time off.</p><form data-bp-form="pto">${textInput('Name','name','Personal time off','Name')}<label class="bp-field"><span>Start date</span><input required name="start" type="date" min="1900-01-01" max="9999-12-31" data-aps-input-native></label><label class="bp-field"><span>End date</span><input required name="end" type="date" min="1900-01-01" max="9999-12-31" data-aps-input-native></label><p class="bp-muted">Recorded for availability only, not a leave approval.</p><footer>${button('Cancel','cancel-popup')}<button class="bp-primary" type="submit">Add</button></footer></form></section></div>`;
   return '';
  }
@@ -131,20 +175,27 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  }
  async function load(){
   if(!current())return;
+  const readPresence=async()=>{try{const r=await api.presence();if(current())presence=verifiedCreatorPresence(r,profile.id,workspace);}catch{/* No authorized presence; omit it. */}};
   if(own){
-   await Promise.all([api.details.read().then(r=>{if(current()){details=verifyDetails(r);detailError='';}}).catch(()=>{detailError='Personal details could not be loaded from the signed service.';}),
+   await Promise.all([readPresence(),api.details.read().then(r=>{if(current()){details=verifyDetails(r);detailError='';}}).catch(()=>{detailError='Personal details could not be loaded from the signed service.';}),
     api.read(year).then(r=>{if(current()){availability=verify(r);availabilityError='';}}).catch(()=>{availabilityError='Availability could not be loaded from the signed service.';})]);
-  }else{try{const r=await api.presence();if(current()&&r?.subjectId===profile.id&&r.workspaceId===workspace&&Object.hasOwn(tones,r.theme)&&statuses.some(s=>s[0]===r.status))presence=r;}catch{/* No authorized presence; omit it. */}}
+  }else await readPresence();
   if(current())render('[data-bp-action="close"]');
  }
- function savePrefs(values){if(!availability){note('Availability is not loaded.',true);return;}void act(async()=>{availability=verify(await api.preferences(availability.revision,{status:availability.status,theme:availability.theme,week:availability.week,...values},year));},'Preferences saved.','[data-bp-action="close"]');}
- function redrawMenu(focus=true){
+ function savePrefs(values){
+  if(!availability){note('Availability is not loaded.',true);return;}
+  const focus=tab==='working'?'[data-bp-action="tab"][data-value="working"]':
+   Object.hasOwn(values,'status')&&activeStatusOf(values.status)?'[data-bp-action="status-badge"]':'[data-bp-action="avatar"]';
+  void act(async()=>{availability=verify(await api.preferences(availability.revision,{status:availability.status,theme:availability.theme,week:availability.week,...values},year));},'Preferences saved.',focus);
+ }
+ function redrawMenu(focus=true,trigger='avatar'){
   const wrap=shell.querySelector('.bp-avatar-wrap');if(!wrap)return;
   let root=wrap.querySelector('.bp-menu');
   wrap.querySelector('.bp-avatar-button')?.setAttribute('aria-expanded',String(menu==='avatar'));
-  if(menu!=='avatar')root?.remove();
-  else if(!root)wrap.insertAdjacentHTML('beforeend',menus());
-  else{
+  wrap.querySelector('[data-bp-action="status-badge"]')?.setAttribute('aria-expanded',String(menu==='status'));
+  if(root&&root.dataset.bpMenu!==menu){root.remove();root=null;}
+  if((menu==='avatar'||menu==='status')&&!root)wrap.insertAdjacentHTML('beforeend',menus());
+  else if(root&&menu==='avatar'){
    root.querySelector('.bp-submenu')?.remove();
    for(const row of root.querySelectorAll('[data-bp-submenu]')){
     const active=row.dataset.bpSubmenu===nested;
@@ -152,7 +203,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
     if(active)row.insertAdjacentHTML('beforeend',submenuMarkup());
    }
   }
-  if(focus)wrap.querySelector('.bp-avatar-button')?.focus({preventScroll:true});
+  if(focus)wrap.querySelector(`[data-bp-action="${trigger}"]`)?.focus({preventScroll:true});
  }
  on('pointerover',e=>{
   if(!own||!current()||busy||menu!=='avatar'||!availability)return;
@@ -163,7 +214,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  on('click',e=>{
   if(!current()){close();return;}if(busy)return;
   if(e.target===host){close();return;}
-  const b=e.target.closest('[data-bp-action]');if(!b||!host.contains(b)){if(menu==='avatar'&&!e.target.closest('.bp-menu')){menu=nested='';redrawMenu();}return;}
+  const b=e.target.closest('[data-bp-action]');if(!b||!host.contains(b)){if((menu==='avatar'||menu==='status')&&!e.target.closest('.bp-menu')){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}return;}
   const a=b.dataset.bpAction,v=b.dataset.value;if(a==='close'){close();return;}
   if(!own)return;
   if(editingWeek&&a!=='cancel-week'&&a!=='tab'){note('Save or cancel your working hours first.',true);return;}
@@ -176,6 +227,10 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
   else if(a==='cancel-edit'){const key=editing;editing='';note('');render('#bp-edit-'+key);}
   else if(a==='tab'){editingWeek=false;tab=v;menu=nested='';note('');render(`[data-bp-action="tab"][data-value="${v}"]`);}
   else if(a==='avatar'){menu=menu==='avatar'?'':'avatar';nested='';redrawMenu();}
+  else if(a==='status-badge'&&availability&&activeStatusOf(availability.status)){
+   menu=menu==='status'?'':'status';nested='';redrawMenu(true,'status-badge');
+   if(menu==='status'&&e.detail===0)shell.querySelector('.bp-status-direct [aria-pressed="true"]')?.focus({preventScroll:true});
+  }
   else if(a==='theme-menu'||a==='status-menu'){if(!availability){note('Availability is not loaded.',true);return;}nested=a==='theme-menu'?'themes':'statuses';redrawMenu(false);shell.querySelector('.bp-submenu button')?.focus();}
   else if(a==='theme'&&Object.hasOwn(tones,v))savePrefs({theme:v});
   else if(a==='status'&&statuses.some(s=>s[0]===v))savePrefs({status:v});
@@ -215,9 +270,22 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
 
  });
  on('keydown',e=>{
-  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu){menu='';render('[data-bp-action="close"]');}else close();}
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(busy)return;if(editing){const key=editing;editing='';note('');render('#bp-edit-'+key);}else if(editingWeek){editingWeek=false;note('');render('[data-bp-action=edit-week]');}else if(nested){nested='';redrawMenu();}else if(menu==='avatar'||menu==='status'){const trigger=menu==='status'?'status-badge':'avatar';menu=nested='';redrawMenu(true,trigger);}else if(menu){menu='';render(tab==='schedule'?'[data-bp-action="pto"]':'[data-bp-action="avatar"]');}else close();}
   if(e.key==='Tab'){const scope=shell.querySelector('.bp-popup')||shell;const controls=[...scope.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest('[inert]'));if(controls.length&&e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}else if(controls.length&&!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}}
  });
- render('[data-bp-action="close"]');void load();
+ // Do not expose an unstyled dialog, run layout-dependent code, or start a
+ // signed profile read until the scoped CSS has actually loaded.
+ void ensureProfileStyles().then(()=>{
+  if(!current())return;
+  render('[data-bp-action="close"]');void load();
+ },()=>{
+  if(!current())return;
+  // A failed CSS request must leave a usable close control and allow retry
+  // on the next open rather than strand the user in an empty overlay.
+  Object.assign(host.style,{position:'fixed',inset:'0',zIndex:'12000',display:'grid',placeItems:'center',padding:'16px',background:'rgba(13,23,43,.52)'});
+  Object.assign(shell.style,{width:'min(420px,100%)',padding:'24px',borderRadius:'12px',background:'var(--panel,#fff)',color:'var(--text,#263242)'});
+  shell.innerHTML='<h2 id="bp-title">Profile unavailable</h2><p role="alert">Profile styles could not be loaded. Close and reopen the profile to try again.</p>'+button('Close','close');
+  shell.querySelector('[data-bp-action="close"]')?.focus();
+ });
  return ()=>{disposed=true;events.abort();};
 }

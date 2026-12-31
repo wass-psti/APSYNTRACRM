@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validWeek,weekCapacity,validPtoRange,validAvailability,statuses,tones,detailChange} from '../board/presentation/board-personal-profile.js';
+import {validWeek,weekCapacity,validPtoRange,validAvailability,statuses,tones,detailChange,activeStatusOf,crmRoleLabel,verifiedCreatorPresence} from '../board/presentation/board-personal-profile.js';
+import {lucideNodes} from '../lucide-icons.js';
 const week=[{start:'08:00',end:'17:30'},null,{start:'09:00',end:'12:00'},null,null,null,null];
 test('working hours use explicit configured days, without inferred company hours',()=>{
  assert.equal(validWeek(week),true);assert.equal(weekCapacity(week),750);
@@ -40,4 +41,24 @@ test('inline editing preserves other signed values and saves birthday without st
  assert.equal(detailChange(detail,'phone','x'.repeat(161)),null);
  assert.equal(detailChange(detail,'role','admin'),null);
  assert.equal(detail.phone,'555');
+});
+
+test('all active working statuses have an icon and neutral reset has no badge',()=>{
+ assert.equal(activeStatusOf('in_office'),null);
+ assert.equal(activeStatusOf('unknown'),null);
+ assert.equal(statuses[0][1],'Clear status');
+ for(const row of statuses.slice(1)){assert.equal(activeStatusOf(row[0]),row);assert.ok(lucideNodes(row[2]).length>0,row[2]);}
+});
+test('board creator presence validates scoped subject and uses only recognized CRM roles',()=>{
+ const data={subjectId:'a',workspaceId:'w',status:'family_time',theme:'forest',crmRole:'employee'};
+ assert.deepEqual(verifiedCreatorPresence(data,'a','w'),{status:'family_time',theme:'forest',crmRole:'employee'});
+ assert.equal(verifiedCreatorPresence(data,'b','w'),null);
+ assert.equal(verifiedCreatorPresence(data,'a','z'),null);
+ assert.equal(verifiedCreatorPresence(null,'a','w'),null);
+ assert.equal(verifiedCreatorPresence({...data,status:'bogus'},'a','w'),null);
+ assert.equal(verifiedCreatorPresence({...data,theme:'toString'},'a','w'),null);
+ assert.equal(verifiedCreatorPresence({...data,crmRole:'owner'},'a','w').crmRole,null);
+ assert.equal(verifiedCreatorPresence({...data,crmRole:undefined},'a','w').crmRole,null);
+ for(const [role,label] of Object.entries({admin:'CRM Admin',supervisor:'CRM Supervisor',employee:'CRM Employee',viewer:'CRM Viewer'}))assert.equal(crmRoleLabel(role),label);
+ for(const invalid of ['owner','member','toString',null])assert.equal(crmRoleLabel(invalid),null);
 });
