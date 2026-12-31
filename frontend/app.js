@@ -3380,6 +3380,7 @@ function canRequestBulk(board){
 const boardViewFilter={person:'',status:'',sort:'board'};
 // CP-MOBILE-SHELL-01: a phone gets a narrower name column and rows tall enough to tap.
 const BOARD_PHONE=globalThis.matchMedia?.('(max-width:600px)')??{matches:false};
+BOARD_PHONE.addEventListener?.('change',()=>{if(state.view==='board')render();});
 const teamBoardQueryView={searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:'',sortSecond:'',sortSecondDirection:'asc',filterField1:'',filterOperator1:'contains',filterValue1:'',filterField2:'',filterOperator2:'contains',filterValue2:'',filterMode:'all',pinThrough:'',headerHeight:'1',itemHeight:'1'};
 let boardViewFilterScope='';
 let boardFilters=defaultFilters(),boardFilterMode='quick',boardFilterColumns=[];
@@ -23780,7 +23781,6 @@ root.addEventListener('keydown',event=>{
   (current+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length;
  tabs[next].click();
 });
-BOARD_PHONE.addEventListener?.('change',()=>{if(state.view==='board')render();});
 window.matchMedia?.(APPLICATION_ROLE_TABS_TOPBAR_QUERY)?.addEventListener?.('change',()=>
  syncApplicationRoleTabs(root.querySelector(':scope > .shell')));
 root.addEventListener('ttr-role-configuration-availability',event=>{
