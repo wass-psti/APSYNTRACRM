@@ -1420,6 +1420,9 @@
  border-collapse:separate;
  border-spacing:0;
 }
+.tl-reference-portal .tl-document-repository .tl-records-table[data-tl-repository-no-selection]{min-width:1576px}
+.tl-reference-portal .tl-document-repository .tl-records-table[data-tl-repository-no-visibility]{min-width:1508px}
+.tl-reference-portal .tl-document-repository .tl-records-table[data-tl-repository-no-selection][data-tl-repository-no-visibility]{min-width:1464px}
 .tl-reference-portal .tl-document-repository .tl-records-table thead th{
  position:sticky;
  top:0;

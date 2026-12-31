@@ -2335,7 +2335,7 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
    })():'')+
    '</div>'+
   (records.length?
-   '<div class="tl-records-scroll"><table class="tl-records-table">'+
+   '<div class="tl-records-scroll"><table class="tl-records-table"'+(readOnly&&!canReview?'':' data-tl-repository-no-selection')+(canManage?'':' data-tl-repository-no-visibility')+'>'+
     '<caption>'+(canReview&&!creatorMode?'Documents assigned to the signed account':readOnly?'Authorized TradeLink documents':'Authorized TradeLink Draft records')+
      (page?' · page '+(page.pageIndex+1):' · current response')+'</caption>'+
     '<thead><tr>'+(readOnly&&!canReview?'<th class="tl-ref-select-column" scope="col"><input id="tl-select-visible-documents" type="checkbox" data-tl-select-all aria-label="Select all documents on this page"'+(view.busy||selectedIds.size>=50&&displayed.some(row=>!selectedIds.has(row.documentId))?' disabled':'')+' /></th>':'')+

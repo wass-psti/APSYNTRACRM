@@ -94,7 +94,7 @@ try{
   await page.locator('.bv-more').click();await shot('view-menu-'+theme);await page.locator('[data-bv="reorder"]').click();await page.locator('[data-bv="first"]').click();
   await until(async()=>(await page.locator('.board-draggable-tabs .tab').allTextContents()).join()==='Second Table?,Main table','moved first');assert.equal(s.order[1],'main');
   await page.locator('.bv-more').click();await page.locator('[data-bv="hide"]').click();await until(async()=>(await page.locator('.board-draggable-tabs .tab').allTextContents()).join()==='Main table','hidden');
-  await page.locator('.bv-add').click();await page.locator('[data-bv="show"]').click();await until(async()=>await page.locator('.board-draggable-tabs .tab').count()===2,'shown again');
+  await page.locator('.bv-all').click();await page.locator('.bv-view').filter({hasText:'Second Table?'}).click();await page.locator('.bv-more').click();await page.locator('[data-bv="show"]').click();await until(()=>s.hidden.length===0,'shown again');await until(async()=>await page.locator('.board-draggable-tabs .tab').count()===2,'both tabs');
   const rows=app.items.length;await page.locator('.bv-more').click();await page.locator('[data-bv="delete"]').click();await page.locator('[data-bv="confirm"]').click();
   await until(()=>s.views.length===0,'view deleted');assert.equal(app.items.length,rows);await until(async()=>(await page.locator('.board-draggable-tabs .tab').allTextContents()).join()==='Main table','back on the main table');
 

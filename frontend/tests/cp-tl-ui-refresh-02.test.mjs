@@ -172,6 +172,9 @@ test('All three screens use the same scoped light-mode refresh stylesheet and re
  assert.ok(css.includes('color-scheme:light'));
  assert.ok(css.includes('prefers-reduced-motion:reduce'));
  assert.ok(css.includes('min-width:1620px'));
+ assert.match(css,/data-tl-repository-no-selection\]\{min-width:1576px\}/);
+ assert.match(css,/data-tl-repository-no-visibility\]\{min-width:1508px\}/);
+ assert.match(css,/data-tl-repository-no-selection\]\[data-tl-repository-no-visibility\]\{min-width:1464px\}/);
  assert.match(css,/\.tl-ref-total-amount\{\s*width:160px;\s*min-width:160px;/);
  assert.ok(css.includes('table-layout:fixed'));
  assert.ok(css.includes('position:sticky'));
