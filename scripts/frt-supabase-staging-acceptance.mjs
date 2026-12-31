@@ -824,21 +824,53 @@ try {
     const dateRange=touch?null:(await db.query(
       "SELECT (current_date-30)::text AS from_day,(current_date+1)::text AS to_day")).rows[0];
     const path='/rest/v1/rpc/frt_opex_analytics';
-    const [response]=await Promise.all([
-      browserPage.waitForResponse(res=>{
-        const req=res.request(),url=new URL(res.url());
-        if(url.origin!==api||url.pathname!==path||req.method()!=='POST')return false;
+    const responseMatches=(from,to)=>res=>{
+      const req=res.request(),url=new URL(res.url());
+      if(url.origin!==api||url.pathname!==path||req.method()!=='POST')return false;
+      const args=req.postDataJSON();
+      return args.p_company===company&&args.p_from===from&&args.p_to===to;
+    };
+    // The route's from/to parameters belong to the register; OPEX date
+    // scope is held by its own Apply action. Use the actual visible fields.
+    const traced=[];
+    const trace=res=>{
+      const req=res.request(),url=new URL(res.url());
+      if(url.origin===api&&url.pathname===path&&req.method()==='POST'){
         const args=req.postDataJSON();
-        return args.p_company===company&&args.p_from===(dateRange?.from_day||null)&&args.p_to===(dateRange?.to_day||null);
-      }),
-      browserPage.goto(origin+'/#/fund-tracker?view=opex&company='+company+
-        (dateRange?'&from='+dateRange.from_day+'&to='+dateRange.to_day:''),{waitUntil:'domcontentloaded'})
-    ]);
-    assert.equal(response.status(),200);
-    const raw=await response.json();
-    assert.equal(raw.company_code,company);
-    assert.equal(touch?raw.departments===null:Array.isArray(raw.departments),true,'Signed department projection must retain role scope');
-    if(dateRange)assert.deepEqual([raw.from,raw.to],[dateRange.from_day,dateRange.to_day]);
+        traced.push({company:args.p_company,from:args.p_from,to:args.p_to,status:res.status()});
+      }
+    };
+    browserPage.on('response',trace);
+    let raw;
+    try{
+      const [initial]=await Promise.all([
+        browserPage.waitForResponse(responseMatches(null,null)),
+        browserPage.goto(origin+'/#/fund-tracker?view=opex&company='+company,{waitUntil:'domcontentloaded'})
+      ]);
+      assert.equal(initial.status(),200);
+      raw=await initial.json();
+      assert.equal(raw.company_code,company);
+      assert.equal(touch?raw.departments===null:Array.isArray(raw.departments),true,'Signed department projection must retain role scope');
+      if(dateRange){
+        const fields=browserPage.locator('.frt-opex-dates');
+        await fields.waitFor({state:'visible'});
+        await fields.locator('input[type=date]').nth(0).fill(dateRange.from_day);
+        await fields.locator('input[type=date]').nth(1).fill(dateRange.to_day);
+        const [filtered]=await Promise.all([
+          browserPage.waitForResponse(responseMatches(dateRange.from_day,dateRange.to_day)),
+          fields.getByRole('button',{name:'Apply',exact:true}).click()
+        ]);
+        assert.equal(filtered.status(),200);
+        raw=await filtered.json();
+        assert.equal(raw.company_code,company);
+        assert.deepEqual([raw.from,raw.to],[dateRange.from_day,dateRange.to_day]);
+        await browserPage.getByText('Loading verified financial requests…',{exact:true}).waitFor({state:'hidden'});
+        await browserPage.locator('.frt-opex-dates input[type=date]').nth(0).waitFor({state:'visible'});
+      }
+    }catch(error){
+      console.error('STAGING OPEX SCOPE DIAGNOSTIC',JSON.stringify({lane,traced,reportVisible:await browserPage.locator('summary[aria-label="Export OPEX report"]').isVisible().catch(()=>false)}));
+      throw error;
+    }finally{browserPage.off('response',trace);}
     const toolbar=browserPage.locator('summary[aria-label="Export OPEX report"]');
     await toolbar.waitFor({state:'visible'});
     const signedReads=[];
