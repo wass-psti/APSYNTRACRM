@@ -214,6 +214,44 @@ try{
     const geometry=await page.locator('.tl-records-scroll').evaluate(el=>({width:el.clientWidth,total:el.scrollWidth}));
     assert.ok(geometry.width>0&&geometry.total>=geometry.width);
     if(width<500)assert.ok(geometry.total>geometry.width,'Mobile table must remain horizontally scrollable');
+    // Test the actual fixed-table geometry, not just the DOM label. A stale
+    // stylesheet must also retain the width hint on the header during rollout.
+    async function checkAmountGeometry(){
+     const layout=await page.locator('.tl-records-scroll').evaluate(scroll=>{
+      const table=scroll.querySelector('table'),head=table.querySelector('th.tl-ref-total-amount');
+      scroll.scrollLeft=head.offsetLeft-Math.min(90,scroll.clientWidth/4);
+      const rect=el=>el.getBoundingClientRect();
+      const inside=(node,cell)=>{
+       const range=document.createRange();range.selectNodeContents(node);
+       return [...range.getClientRects()].every(r=>r.left>=rect(cell).left-1&&r.right<=rect(cell).right+1);
+      };
+      const h=rect(head),prev=rect(head.previousElementSibling),next=rect(head.nextElementSibling),clip=rect(scroll);
+      const rowChecks=[...table.querySelectorAll('tbody tr:not([hidden])')].map(row=>{
+       const cell=row.querySelector('.tl-ref-total-amount'),status=cell.nextElementSibling;
+       const c=rect(cell),s=rect(status);
+       return Math.abs(c.left-h.left)<1&&Math.abs(c.right-h.right)<1&&
+        c.width>=240&&c.right<=s.left+1&&inside(cell,cell);
+      });
+      const sample=table.querySelector('tbody tr:not([hidden]) .tl-ref-total-amount');
+      const original=sample.textContent;
+      sample.textContent='999,999,999,999,999,999,999.99 USD';
+      const largeFits=inside(sample,sample);sample.textContent=original;
+      return {scrolled:scroll.scrollLeft,headerWidth:h.width,prevRight:prev.right,headLeft:h.left,
+       headRight:h.right,nextLeft:next.left,headerVisible:h.left>=clip.left-1&&h.right<=clip.right+1,
+       titleFits:inside(head,head),rows:rowChecks.every(Boolean),largeFits};
+     });
+     assert.ok(layout.headerWidth>=240&&layout.prevRight<=layout.headLeft+1&&layout.headRight<=layout.nextLeft+1,JSON.stringify(layout));
+     assert.ok(layout.titleFits&&layout.rows&&layout.largeFits,JSON.stringify(layout));
+     if(width<500)assert.ok(layout.scrolled>0&&layout.headerVisible,JSON.stringify(layout));
+    }
+    await checkAmountGeometry();
+    // Cached earlier CSS + revised renderer: mimic an already mounted table
+    // during a stylesheet refresh; do not replace the table or make a request.
+    const oldStyle=await page.addStyleTag({content:css.replace(/ min-width:1708px;\s*table-layout:fixed;/,' min-width:1328px; table-layout:fixed;').replace(/\.tl-reference-portal \.tl-document-repository \.tl-records-table \.tl-ref-total-amount\{[^}]*\}/,'')});
+    await page.locator('head style').first().evaluate(el=>el.disabled=true);
+    await checkAmountGeometry();
+    await oldStyle.evaluate(el=>el.remove());
+    await page.locator('head style').first().evaluate(el=>el.disabled=false);
     assert.deepEqual(lane.calls,['tl03_documents_query'],'Rendering must not add per-row signed reads');
    }
    await context.close();
