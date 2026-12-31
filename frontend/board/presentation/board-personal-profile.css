@@ -251,3 +251,52 @@ html[data-aps-monday-theme="dark"] .aps-board-profile-overlay .bp-primary{color:
 @media(max-width:1200px){.aps-board-profile-overlay .bp-working{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.aps-board-profile-overlay .bp-working{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.aps-board-profile-overlay .bp-working button{font-size:12px;padding:7px 4px;gap:5px}.aps-board-profile-overlay .bp-range-calendar{position:static;margin-top:6px}.aps-board-profile-overlay .bp-status-settings{margin-top:16px}.aps-board-profile-overlay .bp-working .bp-symbol{width:16px;height:16px}}
 @media(max-width:360px){.aps-board-profile-overlay .bp-working{grid-template-columns:1fr}}
+
+/* CP-BOARD-PROFILE-SETTINGS-17 — APSYNTRA's scoped account controls. */
+.aps-board-profile-overlay .bp-tabs{gap:3px}
+.aps-board-profile-overlay .bp-tabs button{min-height:36px;height:36px;padding:7px 12px;border-radius:7px}
+.aps-board-profile-overlay .bp-tabs button[aria-current=page]{border-color:color-mix(in srgb,var(--bp-accent) 25%,var(--bp-line));color:var(--bp-accent);background:var(--bp-selected);font-weight:600}
+.aps-board-profile-overlay .bp-tabs button:not([aria-current=page]):hover{background:color-mix(in srgb,var(--bp-ink) 9%,var(--bp-soft))}
+.aps-board-profile-overlay .bp-preferences-panel{max-width:640px}
+.aps-board-profile-overlay .bp-preferences-panel>p,.aps-board-profile-overlay .bp-sessions>p{margin:8px 0 24px;line-height:1.5}
+.aps-board-profile-overlay .bp-region-controls,.aps-board-profile-overlay .bp-password-form{max-width:380px}
+.aps-board-profile-overlay .bp-region-field{margin:0 0 26px;min-width:0}
+.aps-board-profile-overlay .bp-region-field>label,.aps-board-profile-overlay .bp-region-field legend{display:block;font-weight:600;margin-bottom:9px}
+.aps-board-profile-overlay .bp-combo{position:relative}
+.aps-board-profile-overlay .bp-combo-control{display:flex;align-items:center;border:1px solid var(--bp-line);border-radius:7px;min-width:0;background:var(--bp-bg);padding:2px}
+.aps-board-profile-overlay .bp-combo-control:hover{border-color:var(--bp-ink)}
+.aps-board-profile-overlay .bp-combo-control:focus-within{border-color:var(--bp-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--bp-accent) 22%,transparent)}
+.aps-board-profile-overlay .bp-combo-control input{border:0;box-shadow:none;outline:0;min-height:36px;padding:8px 12px}
+.aps-board-profile-overlay .bp-combo-control input:focus-visible{outline:0}
+.aps-board-profile-overlay .bp-combo-control button{flex:none;padding:5px;width:34px;display:grid;place-items:center}
+.aps-board-profile-overlay .bp-combo-control:has([aria-expanded=true]) button svg{transform:rotate(180deg)}
+.aps-board-profile-overlay .bp-combo-list{position:absolute;inset:auto 0 auto 0;top:calc(100% + 5px);z-index:10;max-height:250px;overflow:auto;background:var(--bp-bg);border:1px solid var(--bp-line);border-radius:8px;padding:5px;box-shadow:0 8px 25px #17233a33}
+.aps-board-profile-overlay .bp-combo-list[hidden]{display:none}
+.aps-board-profile-overlay .bp-combo-list button{display:block;width:100%;text-align:left;white-space:normal;font-size:13px}
+.aps-board-profile-overlay .bp-combo-list button[aria-selected=true],.aps-board-profile-overlay .bp-combo-list button.bp-option-active{background:var(--bp-selected);color:var(--bp-accent)}
+.aps-board-profile-overlay .bp-combo-list p{margin:8px}
+.aps-board-profile-overlay .bp-region-radio{border:0;padding:0}
+.aps-board-profile-overlay .bp-region-radio label{display:flex;align-items:center;gap:9px;min-height:32px;font-weight:400;margin:0;cursor:pointer}
+.aps-board-profile-overlay .bp-region-radio input[type=radio]{appearance:auto;accent-color:var(--bp-accent);width:16px;height:16px;min-height:0;flex:none;margin:0;padding:0;cursor:pointer}
+.aps-board-profile-overlay .bp-saved{font-size:12px;color:var(--bp-accent);margin-inline-start:10px;font-weight:500}
+.aps-board-profile-overlay .bp-password-form .bp-field{margin:18px 0 8px}
+.aps-board-profile-overlay .bp-password-form .bp-field input{min-height:40px}
+.aps-board-profile-overlay .bp-password-recovery{display:flex;flex-direction:column;align-items:flex-start;margin:4px 0 22px;font-size:13px}
+.aps-board-profile-overlay .bp-password-recovery .bp-link{color:var(--bp-accent);min-height:0;padding:2px 0;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.aps-board-profile-overlay .bp-password-form [type=submit]{width:100%;min-height:40px;margin-top:16px}
+.aps-board-profile-overlay .bp-password-validation{color:var(--danger,#c44747);font-size:12px;min-height:16px}
+.aps-board-profile-overlay .bp-session-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 10px}
+.aps-board-profile-overlay .bp-session-heading button{display:flex;align-items:center;gap:6px}
+.aps-board-profile-overlay .bp-session-scroll{max-height:470px;overflow:auto;border:1px solid var(--bp-line);border-radius:8px}
+.aps-board-profile-overlay .bp-session-scroll table{min-width:760px;table-layout:fixed;width:100%}
+.aps-board-profile-overlay .bp-session-scroll th{position:sticky;top:0;z-index:1;font-weight:600;background:var(--bp-soft)}
+.aps-board-profile-overlay .bp-session-scroll th:first-child{width:24%}
+.aps-board-profile-overlay .bp-session-scroll th:last-child{width:110px}
+.aps-board-profile-overlay .bp-session-scroll td{height:42px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aps-board-profile-overlay .bp-session-scroll tr:last-child td{border-bottom:0}
+.aps-board-profile-overlay .bp-session-scroll tbody tr:hover,.aps-board-profile-overlay .bp-session-scroll tbody tr:focus-within{background:var(--bp-soft)}
+.aps-board-profile-overlay .bp-device{display:inline-flex;align-items:center;gap:7px;max-width:100%;vertical-align:middle}
+.aps-board-profile-overlay .bp-device span{overflow:hidden;text-overflow:ellipsis}
+.aps-board-profile-overlay .bp-current-device{display:block;font-size:11px;color:var(--bp-accent);margin-top:3px}
+.aps-board-profile-overlay .bp-session-logout{padding:4px 9px;min-height:29px;font-size:13px}
+@media(max-width:760px){.aps-board-profile-overlay .bp-tabs{gap:4px}.aps-board-profile-overlay .bp-region-controls,.aps-board-profile-overlay .bp-password-form{max-width:100%}.aps-board-profile-overlay .bp-session-scroll{max-height:52vh}}
