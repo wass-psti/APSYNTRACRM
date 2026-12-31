@@ -29,8 +29,8 @@
 .aps-board-profile-overlay .bp-avatar-button:hover .bp-avatar-hover,.aps-board-profile-overlay .bp-avatar-button:focus-visible .bp-avatar-hover{opacity:1}
 .aps-board-profile-overlay .bp-role,.aps-board-profile-overlay .bp-presence{display:inline-flex;padding:3px 8px;border-radius:4px;background:var(--bp-soft);font-size:13px;margin:2px 6px 0 0;gap:6px;align-items:center}
 .aps-board-profile-overlay .bp-menu,.aps-board-profile-overlay .bp-submenu{position:absolute;z-index:3;top:100%;left:0;width:224px;background:var(--bp-bg);border:1px solid var(--bp-line);border-radius:8px;padding:5px;box-shadow:0 8px 28px #17233a33}
-.aps-board-profile-overlay .bp-menu>button,.aps-board-profile-overlay .bp-menu-row>button,.aps-board-profile-overlay .bp-menu .bp-disabled,.aps-board-profile-overlay .bp-status-list button{display:flex;width:100%;align-items:center;text-align:left;gap:8px;min-height:32px;padding:6px 9px;color:inherit;font-size:14px}
-.aps-board-profile-overlay .bp-menu-arrow{margin-left:auto;display:flex}
+.aps-board-profile-overlay .bp-menu>button,.aps-board-profile-overlay .bp-menu-row>button,.aps-board-profile-overlay .bp-menu .bp-disabled,.aps-board-profile-overlay .bp-status-list button{display:flex;width:100%;align-items:center;text-align:left;gap:8px;min-height:32px;padding:5px 9px;color:inherit;font-size:13px;white-space:nowrap}
+.aps-board-profile-overlay .bp-menu-arrow{margin-left:auto;display:flex;flex:none}
 .aps-board-profile-overlay .bp-disabled{opacity:.55;cursor:not-allowed}
 .aps-board-profile-overlay .bp-submenu{top:0;left:100%}
 .aps-board-profile-overlay .bp-swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:224px}
