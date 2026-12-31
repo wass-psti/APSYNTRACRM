@@ -45,7 +45,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  let editing='',editingWeek=false, photo=profile.avatarPath||null,detailError='',availabilityError='',notice='',error=false;
  const initial=profile.name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();
  const current=()=>!disposed&&host.isConnected&&authorized();
- const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./board-personal-profile.css?v=12',import.meta.url).href;host.append(stylesheet);
+ const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./board-personal-profile.css?v=13',import.meta.url).href;host.append(stylesheet);
  const shell=document.createElement('section');shell.className='bp-dialog';shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-labelledby','bp-title');
  host.append(shell);
  const events=new AbortController(),on=(name,fn)=>host.addEventListener(name,fn,{signal:events.signal});
@@ -87,19 +87,19 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  function personal(){
   const s=statusOf(availability?.status||presence?.status);
   const contact=own?(details?`<div class="bp-contacts"><div class="bp-detail-field"><strong>${icon('mail')} Email</strong><div class="bp-email">${esc(profile.email||'Not available')}</div></div>${['phone','mobile','location'].map(detailField).join('')}</div>`:`<div><p>${esc(detailError||'Loading personal information…')}</p>${detailError?button('Retry','retry'):''}</div>`):'';
-  return `<div class="bp-identity"><div class="bp-person"><div class="bp-avatar-wrap">${own?button(avatarMarkup()+'<span class="bp-avatar-hover">'+icon('user-plus',32)+'<span>Change profile picture</span></span>','avatar','class="bp-avatar-button" aria-expanded="'+(menu==='avatar')+'" aria-label="Profile picture options"'):avatarMarkup()}${menus()}</div>
+  return `<div class="bp-grid bp-personal ${own&&details?'':'bp-grid-loading'}"><div class="bp-identity"><div class="bp-person"><div class="bp-avatar-wrap">${own?button(avatarMarkup()+'<span class="bp-avatar-hover">'+icon('user-plus',32)+'<span>Change profile picture</span></span>','avatar','class="bp-avatar-button" aria-expanded="'+(menu==='avatar')+'" aria-label="Profile picture options"'):avatarMarkup()}${menus()}</div>
     <div class="bp-identity-copy"><h3>${esc(profile.name)}</h3><p>${esc(details?.jobTitle||details?.department||profile.department||'')}</p><span class="bp-role">${esc({owner:'Board owner',editor:'Board editor',viewer:'Board viewer'}[profile.role]||'Member')}</span>
     ${availability||presence?`<span class="bp-presence"><span>${icon(s[2],14)}</span> ${esc(s[1])}</span>`:''}</div></div>${contact}</div>
-    ${own?(details?`<div class="bp-grid"><section class="bp-card bp-dates">${['birthday','anniversary'].map(detailField).join('')}</section>
-    <section class="bp-card bp-teams"><h4>My teams</h4>${details.teams.length?`<ul>${details.teams.map(t=>`<li><span class="bp-team-icon" aria-hidden="true">${esc(t.slice(0,1).toUpperCase())}</span>${esc(t)}</li>`).join('')}</ul>`:'<p>No teams assigned.</p>'}${button('Explore teams','teams','class="bp-secondary"')}</section></div>`:''):'<p class="bp-muted">Only board-visible profile information is shown. Personal contact details and time off are private.</p>'}`;
+    ${own?(details?`<section class="bp-card bp-dates">${['birthday','anniversary'].map(detailField).join('')}</section>
+    <section class="bp-card bp-teams"><h4>My teams</h4>${details.teams.length?`<ul>${details.teams.map(t=>`<li><span class="bp-team-icon" aria-hidden="true">${esc(t.slice(0,1).toUpperCase())}</span>${esc(t)}</li>`).join('')}</ul>`:'<p>No teams assigned.</p>'}${button('Explore teams','teams','class="bp-secondary"')}</section>`:''):'<p class="bp-muted">Only board-visible profile information is shown. Personal contact details and time off are private.</p>'}</div>`;
  }
  function schedule(){
   if(!availability)return `<p>${esc(availabilityError||'Loading schedule…')}</p>${availabilityError?button('Retry','retry'):''}`;
   const cap=weekCapacity(availability.week);
-  return `<div class="bp-section-head"><div><h3>Schedule</h3><p>Personal planning hours and time off. These do not submit HR leave or change attendance or payroll.</p></div>${button(icon('plus')+' Add time off','pto','class="bp-primary"')}</div>
+  return `<div class="bp-section-head bp-schedule-intro"><div><h3>Schedule</h3><p>Personal planning hours and time off. These do not submit HR leave or change attendance or payroll.</p></div>${button(icon('plus')+' Add time off','pto','class="bp-primary"')}</div>
   <div class="bp-section-head"><h4>${icon('clock')} Working days and hours</h4><span>Weekly capacity: ${availability.week.some(Boolean)?Math.floor(cap/60)+'h '+cap%60+'m':'Not set'}</span></div>
   ${editingWeek?`<form data-bp-form="week"><div class="bp-week">${days.map((d,i)=>`<fieldset><legend>${d}</legend><label><input type="checkbox" name="day${i}" ${availability.week[i]?'checked':''}> Working day</label><label>From<input type="time" name="start${i}" value="${availability.week[i]?.start||''}" ${availability.week[i]?'':'disabled'}></label><label>To<input type="time" name="end${i}" value="${availability.week[i]?.end||''}" ${availability.week[i]?'':'disabled'}></label></fieldset>`).join('')}</div><button class="bp-secondary" type="submit">Save working hours</button>${button('Cancel','cancel-week')}</form>`:`<div class="bp-week-summary">${days.map((d,i)=>`<div><strong>${d}</strong><span>${availability.week[i]?esc(availability.week[i].start+' – '+availability.week[i].end):'Not set'}</span></div>`).join('')}</div>${button(icon('pencil',14)+' Edit working hours','edit-week','class="bp-secondary"')}`}
-  <div class="bp-section-head bp-year"><h4>Time off · ${year}</h4><div>${button(icon('chevron-left'),'year','data-value="-1" aria-label="Previous year" data-bp-tip="Previous year" '+(year===1900?'disabled':''))}${button(icon('chevron-right'),'year','data-value="1" aria-label="Next year" data-bp-tip="Next year" '+(year===9999?'disabled':''))}</div></div>
+  <div class="bp-section-head bp-year"><h4>${icon('calendar',18)} Time off · ${year}</h4><div>${button(icon('chevron-left'),'year','data-value="-1" aria-label="Previous year" data-bp-tip="Previous year" '+(year===1900?'disabled':''))}${button(icon('chevron-right'),'year','data-value="1" aria-label="Next year" data-bp-tip="Next year" '+(year===9999?'disabled':''))}</div></div>
   <div class="bp-table-scroll"><table><thead><tr><th>Name</th><th>Dates</th><th>Days</th><th>Type</th><th><span class="bp-sr">Actions</span></th></tr></thead><tbody>${availability.pto.length?availability.pto.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(displayDate(p.start))} – ${esc(displayDate(p.end))}</td><td>${p.days}</td><td>Personal time off</td><td>${button('Remove','remove-pto',`data-id="${esc(p.id)}" class="bp-secondary" aria-label="Remove ${esc(p.name)}"`)}</td></tr>`).join(''):'<tr><td colspan="5">There is no time off for this year.</td></tr>'}</tbody></table></div><small>Days are inclusive calendar days.</small>`;
  }
  function working(){
@@ -113,7 +113,7 @@ export function mountBoardPersonalProfile(host,{profile,actor,workspace,authoriz
  function render(focus){
   if(!current())return;
   const tabs=[['personal','Personal info','user'],['schedule','Schedule','calendar'],['working','Working status','briefcase']];
-  shell.innerHTML=`<header class="bp-header"><div><h2 id="bp-title">Profile</h2><span>Workspace member</span></div>${button(icon('x',20),'close','class="bp-close" aria-label="Close" data-bp-tip="Close"')}</header>
+  shell.innerHTML=`<header class="bp-header"><h2 id="bp-title">Profile</h2>${button(icon('x',20),'close','class="bp-close" aria-label="Close" data-bp-tip="Close"')}</header>
   <div class="bp-layout ${own?'':'bp-readonly'}">${own?`<nav class="bp-tabs" aria-label="Profile sections">${tabs.map(([key,label,symbol])=>button(icon(symbol)+label,'tab',`data-value="${key}" aria-current="${tab===key?'page':'false'}"`)).join('')}
   ${button(icon('bell')+' Notifications','notifications')}${button(icon('settings')+' Account settings','account')}${button(icon('lock')+' Password','password')}</nav>`:''}
   <div class="bp-body">${tab==='schedule'?schedule():tab==='working'?working():personal()}</div></div><div class="bp-notice ${error?'bp-error':''}" role="status" aria-live="polite">${esc(notice)}</div>${popup()}`;
