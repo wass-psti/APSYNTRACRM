@@ -162,7 +162,7 @@ const BOARD_READ_RPC=new Set([
  // Shared sidebar arrangement is read-only; never evict concurrent signed Board lists.
  'apsyntra_content_tree_read',
  'wm_search_workspace_content',
- 'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page','wm_get_board_item_workspace','wm_board_file_comments_read_v1','wm_board_file_comments_read_v2','wm_board_update_schedule_list_v1','wm_board_update_feed_v1','wm_board_update_reminders_inbox_v1','wm_board_update_inbox_v2','wm_board_update_mention_details_v1',
+ 'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page','wm_get_board_item_workspace','wm_board_file_comments_read_v1','wm_board_column_files_read_v1','wm_board_file_comments_read_v2','wm_board_update_schedule_list_v1','wm_board_update_feed_v1','wm_board_update_reminders_inbox_v1','wm_board_update_inbox_v2','wm_board_update_mention_details_v1',
  'wm_r143_group_history_v2',
  'wm_import_extended_refs_read',
  'apsyntra_crm_my_effective_access',
@@ -292,7 +292,7 @@ const DOMAIN_MUTATION_RPC=new Set([
  // CP-BOARD-SHARING-13: widths, the board link and seen receipts change no board row.
  'wm_board_widths_set_v1','wm_board_join_link_set','wm_board_update_seen_batch_v2','wm_board_discussion_seen_v2',
  'wm_board_view_mutate_v2','wm_board_view_prefs_set_v2','wm_board_subitem_columns_mutate_v1','wm_board_subitem_update_mutate_v1',
- 'wm_board_file_comment_mutate_v1','wm_board_file_comment_mutate_v2','wm_board_item_member_set_v1','wm_board_discussion_post_v1','wm_board_discussion_manage_v1','wm_board_discussion_mark_v1',
+ 'wm_board_file_comment_mutate_v1','wm_board_column_file_version_add_v1','wm_board_column_file_note_set_v1','wm_board_column_file_forget_v1','wm_board_file_comment_mutate_v2','wm_board_item_member_set_v1','wm_board_discussion_post_v1','wm_board_discussion_manage_v1','wm_board_discussion_mark_v1',
  'wm_board_update_reply_post_v1','wm_board_update_reply_rich_v1','wm_board_update_reaction_set_v1','wm_board_update_seen_batch_v1','wm_board_update_reply_mentions_v1','wm_board_update_mention_read_v1',
  'apsyntra_org_teams_change','apsyntra_team_change_v2','frt_update_company_profile_v2',
  'mrh_capture_forex_board_fx','mrh_capture_latest_fx','mrh_procurement_apply',

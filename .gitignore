@@ -23,3 +23,6 @@ frontend/board/inline/ui/generated/
 
 # Lazy Board rich composer build output
 frontend/board/collaboration/ui/generated/
+
+# Word document renderer of the board file viewer
+frontend/board/collaboration/docx/generated/

@@ -87,7 +87,7 @@ export function formatFileSize(bytes) {
 function chip(file) {
   const [kind, paint] = fileKind(file);
   const ext = fileExtension(file.name).slice(0, 4).toUpperCase() || 'FILE';
-  return '<span class="mb147-file-chip" data-kind="' + kind + '" data-mb140-paint="' + paint + '" title="' + esc(file.name) + '">' +
+  return '<span class="mb147-file-chip" data-file-id="' + esc(file.id) + '" data-kind="' + kind + '" data-mb140-paint="' + paint + '" title="' + esc(file.name) + '">' +
     '<span aria-hidden="true">' + esc(ext) + '</span></span>';
 }
 
@@ -188,9 +188,9 @@ function sourcePanel(id) {
 /**
  * Opens the Files picker on a cell.
  *  - onUpload(fileList) uploads and saves; returns a promise.
- *  - onRemove(file) unlinks a file; onOpen(file) downloads it.
+ *  - onRemove(file) unlinks a file; onOpen(file) downloads it; onView(file) shows it.
  */
-export function openFilesPicker(trigger, {value, boardId, canEdit = false, onUpload, onRemove, onOpen} = {}) {
+export function openFilesPicker(trigger, {value, boardId, canEdit = false, onUpload, onRemove, onOpen, onView} = {}) {
   const shell = mountPopup(trigger, {className: 'mb147-files-popup', label: 'Files'});
   if (!shell) return;
   let files = filesList(value, boardId);
@@ -209,8 +209,8 @@ export function openFilesPicker(trigger, {value, boardId, canEdit = false, onUpl
       body = '<div class="mb147-files-head"><h4>Files</h4>' +
         (canEdit ? '<button type="button" class="mb144-primary mb147-add" data-add>' + icon('plus', 14) + 'Add file</button>' : '') +
         '</div><ul class="mb147-files-list">' + files.map(file =>
-          '<li>' + chip(file) + '<span class="mb147-file-name"><strong>' + esc(file.name) + '</strong>' +
-            '<small>' + formatFileSize(file.size) + '</small></span>' +
+          '<li><button type="button" class="mb147-file-view" data-view="' + esc(file.id) + '" title="' + esc('Open ' + file.name) + '">' + chip(file) +
+            '<span class="mb147-file-name"><strong>' + esc(file.name) + '</strong><small>' + formatFileSize(file.size) + '</small></span></button>' +
             '<button type="button" class="mb147-icon-button" data-open="' + esc(file.id) + '" aria-label="Download ' + esc(file.name) +
               '" title="Download">' + icon('download', 16) + '</button>' +
             (canEdit ? '<button type="button" class="mb147-icon-button" data-remove="' + esc(file.id) + '" aria-label="Remove ' +
@@ -265,6 +265,11 @@ export function openFilesPicker(trigger, {value, boardId, canEdit = false, onUpl
       view = data.source;
       draw();
       shell.popup.querySelector('[data-back]')?.focus();
+      return;
+    }
+    if (data.view) {
+      const file = files.find(f => f.id === data.view);
+      if (file) onView?.(file);
       return;
     }
     if (data.open) {

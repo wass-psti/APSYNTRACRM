@@ -10,6 +10,7 @@ import {openPortablePdf,renderPortablePdfPage,type PortablePdf} from "../../../a
  * reference. The bytes come from the same signed, verified download as before;
  * documents are read in the browser and nothing is sent to another service. */
 export type PreviewSource={load:(file:SignedUpdateAttachment)=>Promise<Blob>;download:(file:SignedUpdateAttachment)=>Promise<void>;pdfAssetBase?:string};
+export type PreviewContent=Content;
 type Content={kind:"image";url:string}|{kind:"video";url:string}|{kind:"pdf";blob:Blob}|{kind:"sections";sections:OfficeSection[]}|{kind:"text";text:string};
 const IMAGES=new Set(["image/png","image/jpeg","image/webp","image/gif","image/avif","image/bmp"]),VIDEOS=new Set(["video/mp4","video/webm"]);
 const LIMIT=20*1024*1024;
@@ -22,7 +23,7 @@ export function previewKind(file:Pick<SignedUpdateAttachment,"fileName"|"mimeTyp
  if(format.kind==="image")return IMAGES.has(format.mime)?"image":null;
  return format.kind==="unsupported"?null:format.kind;
 }
-async function read(file:SignedUpdateAttachment,blob:Blob,signal:AbortSignal,pdfAssetBase?:string):Promise<Content>{
+export async function readPreviewContent(file:Pick<SignedUpdateAttachment,"fileName"|"mimeType"|"sizeBytes">,blob:Blob,signal:AbortSignal,pdfAssetBase?:string):Promise<Content>{
  const kind=previewKind(file);
  if(kind==="image"||kind==="video"){
   const format=attachmentPreviewFormat({name:file.fileName,contentType:file.mimeType,kind:"file"} as Parameters<typeof attachmentPreviewFormat>[0]);
@@ -42,7 +43,7 @@ function useContent(file:SignedUpdateAttachment,source:PreviewSource,wanted:bool
   if(!wanted)return;
   const stop=new AbortController();let made:Content|null=null;
   setFailed(false);
-  void load.current(file).then(blob=>read(file,blob,stop.signal,source.pdfAssetBase)).then(next=>{
+  void load.current(file).then(blob=>readPreviewContent(file,blob,stop.signal,source.pdfAssetBase)).then(next=>{
    made=next;
    if(stop.signal.aborted){if("url" in next)URL.revokeObjectURL(next.url);return;}
    setContent(next);
@@ -80,7 +81,7 @@ function PdfPage({pdf,page,label,onFail}:{pdf:PortablePdf;page:number;label:stri
  return <canvas ref={canvas} className="bu-preview-page" role="img" aria-label={label+", page "+page}/>;
 }
 const columnName=(index:number)=>{let name="";for(let n=index+1;n>0;n=Math.floor((n-1)/26))name=String.fromCharCode(65+(n-1)%26)+name;return name;};
-function Section({section,rows,paragraphs}:{section:OfficeSection;rows:number;paragraphs:number}){
+export function PreviewSection({section,rows,paragraphs}:{section:OfficeSection;rows:number;paragraphs:number}){
  if(section.rows){
   const shown=section.rows.slice(0,rows),columns=Math.min(Math.max(1,...shown.map(row=>row.length)),rows>40?100:12);
   if(!shown.length)return <p className="bu-preview-note">This sheet is empty.</p>;
@@ -95,7 +96,7 @@ function Rendered({file,content,source,full,section=0,onFail}:{file:SignedUpdate
  if(content.kind==="video")return <video src={content.url} controls playsInline preload="metadata" aria-label={file.fileName} onError={onFail}/>;
  if(content.kind==="pdf")return <PdfPages blob={content.blob} pages={full?60:1} assetsBase={source.pdfAssetBase} onFail={onFail} label={file.fileName}/>;
  if(content.kind==="text")return <pre className="bu-preview-plain">{full?content.text:content.text.split("\n").slice(0,30).join("\n").slice(0,4000)}</pre>;
- return <Section section={content.sections[section]??content.sections[0]} rows={full?1000:12} paragraphs={full?1000:16}/>;
+ return <PreviewSection section={content.sections[section]??content.sections[0]} rows={full?1000:12} paragraphs={full?1000:16}/>;
 }
 
 function Viewer({files,start,source,close}:{files:SignedUpdateAttachment[];start:number;source:PreviewSource;close:()=>void}){

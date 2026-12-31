@@ -56,7 +56,7 @@ const CATEGORIES: readonly { id: string; label: string; entries: readonly Entry[
 
 export function BoardUpdateEmojiPicker({ disabled, label, choose }:{
   disabled:boolean;
-  label:"Update emojis" | "Reply emojis";
+  label: string;
   choose:(emoji:string)=>void;
 }){
   const [open,setOpen]=useState(false);

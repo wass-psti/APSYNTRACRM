@@ -905,6 +905,10 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell { --mb147-page: #111111
 #app .mb147-files-popup .mb147-files-list li:hover { background: var(--mb144-hover, #f0f1f5); }
 #app .mb147-files-popup .mb147-file-chip { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 26px;
   border-radius: 3px; color: #fff; font-size: 8px; font-weight: 700; flex: none; }
+#app .mb147-files-popup .mb147-file-view { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+#app .mb147-files-popup .mb147-file-view:hover strong { text-decoration: underline; }
+#app .aps-board-shell .board-table-custom .mb147-file-chip[data-file-id] { cursor: pointer; }
+#app .aps-board-shell .board-table-custom .mb147-file-chip[data-file-id]:hover { filter: brightness(1.12); }
 #app .mb147-files-popup .mb147-file-name { display: grid; flex: 1; min-width: 0; }
 #app .mb147-files-popup .mb147-file-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 14px; }
 #app .mb147-files-popup .mb147-file-name small { color: var(--mb144-muted, #676879); font-size: 12px; }

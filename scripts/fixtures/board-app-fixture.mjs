@@ -48,7 +48,7 @@ export async function openBoardApp(browser,{width=1440,height=820,theme='light',
   if(u.pathname==='/auth/v1/user')return reply({id:actor,email});
   const live=items.filter(item=>!item.archived_at).sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)),list=updates[args.p_item_id]||[];
   const decorate=row=>({attachments:[],mentions:[],updatedAt:row.createdAt,...row,boardId,itemId:args.p_item_id,social,management:{pinned:false,bookmarked:false,canEdit:row.authorId===actor,canDelete:true,canPin:true}});
-  const custom=await rpcReply?.({rpc,args,url:u,method:req.method(),app:api,updates:list,decorate});
+  const custom=await rpcReply?.({rpc,args,url:u,request:req,method:req.method(),app:api,updates:list,decorate});
   if(custom?.bytes)return route.fulfill({status:200,headers,contentType:'application/octet-stream',body:custom.bytes});
   if(custom!==undefined)return reply(custom?.body??custom,custom?.status??200);
   const mapped={

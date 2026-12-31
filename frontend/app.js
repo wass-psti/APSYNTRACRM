@@ -21,7 +21,7 @@ import {openNumberSettings,closeNumberSettings} from './board/presentation/numbe
 import {openColumnValidation,openTimelineSettings,closeColumnAdvanced} from './board/presentation/column-advanced.js';
 import {peopleMembers,personInitials,personColor,dropdownChips,dropdownList} from './board/columns/essential-formats.js';
 import {openStatusPicker,newStatusConfig} from './board/presentation/status-picker.js';
-import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,placeUnderCell as placeStatusPolicyPicker,reanchorOpenPicker} from './board/presentation/essential-popup.js';
+import {icon as essentialIcon,placeColumnPicker as placeBoardColumnPicker,placeUnderCell as placeStatusPolicyPicker,reanchorOpenPicker,closeOpenPicker} from './board/presentation/essential-popup.js';
 import {renderColumnMenu,installColumnSubmenus} from './board/presentation/column-menu-monday.js';
 import {openTimelinePicker,timelineCellMarkup} from './board/presentation/timeline-picker.js';
 import {openStatusSummaryPopup} from './board/presentation/column-summary.js';
@@ -33,7 +33,8 @@ import {MAIN_VIEW,MAIN_VIEW_NAME,readViews,viewTabs,moveViewTab,renderViewTabs,n
 import {createNewRows} from './board/presentation/new-rows.js?v=cp-board-views-12';
 import {installGridKeys,pastedValue} from './board/presentation/grid-keys.js?v=cp-board-views-12';
 import {installItemRowMenu,rowMenuButton} from './board/presentation/item-experience.js';
-import {openFilesPicker,filesCellMarkup,filesList,selectColumnFiles,BoardFilesColumnStorage} from './board/presentation/files-column.js';
+import {openFilesPicker,filesCellMarkup,filesList,selectColumnFiles,BoardFilesColumnStorage} from './board/presentation/files-column.js?v=cp-board-file-viewer-15';
+import {addColumnFileVersion,columnFilesFromCells,fileHomeItem,forgetColumnFile,loadColumnFiles,setColumnFileNote} from './board/collaboration/board-column-files.js?v=cp-board-file-viewer-15';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js?v=cp-tl-payment-banks-01';
@@ -134,7 +135,7 @@ import {createSidebarResize} from './sidebar-resize.js?v=cp-crm-perf-02-board-mo
 import {parseTimeTrackerSectionRoute,timeTrackerSectionHref} from './apps/TimeTracker/time-tracker-section-navigation.js';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
-import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12-cp-board-sharing-13-cp-ws-teams-14';
+import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-inv-crm-02a3-cp-chatroom-01h-no-live-calls-20261209-cp-signed-context-01a-ft-bell39-frt-native-signed-read-cp-frt-wizard-navigation-03a-20261217-cp-ft-vis-04-2-5-1-20261219-cp-global-refresh-02g-cache-worktracer-cp-board-import-parity-01b-cp-content-persist-02-cp-board-invite-departments-01-cp-crm-cache-01a-cp-crm-db-query-01a-cp-ws-mgmt-01-cp-ws-delete-01-cp-board-rows-01-cp-board-profile-availability-11-cp-board-views-12-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15';
 import {nativeApplicationContextMatches,nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js?v=cp-ft-native-refresh-context-01-20261229';
 import {applicationRoleModuleForState,auxiliaryAccessModuleForState,nativeRoleModuleForMountedRoute} from './application-role-tabs.js?v=cp-native-application-discovery-01a';
 import {BoardCacheChannel,invalidateBoardCacheFromHint} from './board/cache-channel.js';
@@ -6399,7 +6400,7 @@ function currentInlineKey(itemId,key){
 }
 function prepareBoardInlineReact(){
  if(inlineReactHost)return Promise.resolve(inlineReactHost);
- if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14')
+ if(!inlineReactLoad)inlineReactLoad=import('./board/inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15')
   .then(module=>{inlineReactHost=module;root.dataset.boardInlineHostReady="true";return module;}).catch(()=>{inlineReactLoad=null;return null;});
  return inlineReactLoad;
 }
@@ -14751,7 +14752,7 @@ function openWorkspaceUpdateFeed(){
   if(!current())return;
   if(typeof react?.mountBoardUpdateFeedReact!=='function')throw Error('Feed host unavailable');
   const authorized=()=>{if(!current())throw new ApiError('Workspace access changed.',403);};
-  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03-cp-board-sharing-13']]){
+  for(const [key,href] of [['boardRichStyle','./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'],['boardAttachmentStyle','./board/collaboration/ui/board-update-attachments.css?v=cp-board-updates-02b-polish-03-cp-board-sharing-13']]){
    if(document.head.querySelector(key==='boardRichStyle'?'link[data-board-rich-style]':'link[data-board-attachment-style]'))continue;
    const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.dataset[key]='true';stylesheet.href=new URL(href,import.meta.url).href;document.head.append(stylesheet);
   }
@@ -14769,12 +14770,12 @@ function openWorkspaceUpdateFeed(){
    markAll:(filter,boardId,snapshot)=>{authorized();return feed.markFeedAllRead(db,workspaceId,actor,filter,boardId,snapshot);},
    subscribe:(boardId,desired)=>{authorized();return feed.setFeedSubscription(db,workspaceId,actor,boardId,desired);},
    actions:row=>feed.feedRowActions(db,auth,row,current,()=>auth.isSignedIn&&auth.userId===actor&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&!state.workspaceTransitionPending),
-   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14'),
+   loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
    schedules:client.boardScheduleMediaCallbacks(db,auth,workspaceId,actor,current,{
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
     prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
      const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14',import.meta.url).href;document.head.append(style);}
+     style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15',import.meta.url).href;document.head.append(style);}
    })
   });
  }).catch(()=>{if(current())host.querySelector('.bu-scroll').textContent='The Update Feed could not be loaded. Close and retry.';});
@@ -14829,7 +14830,7 @@ async function exportItemUpdates(boardId,item){
 function prepareBoardRichStyle(){
  if(document.head.querySelector('link[data-board-rich-style]'))return;
  const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
- style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14',import.meta.url).href;
+ style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15',import.meta.url).href;
  document.head.append(style);
 }
 /** The shell every updates panel shares: focus, Escape, route changes, closing.
@@ -14910,7 +14911,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
     import('./board/collaboration/board-updates-files.js'),
     import('./board/collaboration/board-update-attachments.js'),
     import('./board/collaboration/board-updates-social.js'),
-    import('./board/collaboration/board-update-mentions.js?v=cp-board-updates-11-cp-ws-teams-14'),
+    import('./board/collaboration/board-update-mentions.js?v=cp-board-updates-11-cp-ws-teams-14-cp-board-file-viewer-15'),
     import('./board/collaboration/board-update-management.js?v=cp-board-updates-11'),
     import('./board/collaboration/board-item-workspace.js'),
     import('./board/collaboration/board-update-scheduling.js')
@@ -14981,10 +14982,10 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
     },
     openUpdate:(board,id,update)=>{if(current()){close();location.hash=boardUpdateLinkHash(board,id,update);}},
     scheduling:scheduling.boardScheduleMediaCallbacks(db,auth,snapshot.workspaceId,snapshot.userId,current,{
-     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14'),
+     boardId:snapshot.boardId,itemId,loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
      prepareRichStyle:()=>{if(document.head.querySelector('link[data-board-rich-style]'))return;
       const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';
-      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14',import.meta.url).href;document.head.append(style);}
+      style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15',import.meta.url).href;document.head.append(style);}
     }),
     loadWorkspace:()=>current()?workspace.loadItemWorkspace(db,snapshot.boardId,itemId):Promise.reject(new ApiError('Board access changed.',403)),
     fileComments:{
@@ -15000,8 +15001,8 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
        return await comments.mutateRichFileComment(db,snapshot.boardId,itemId,fileId,request,action,data);
       }catch(error){if(selected.length&&!current()&&attachmentScope())try{await cleanupAttachments(request);}catch{/* Retain unconfirmed files rather than deleting registered attachments. */}throw error;}
      },
-     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14'),prepareRichStyle:()=>{
-      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14',import.meta.url).href;document.head.append(style);
+     tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),prepareRichStyle:()=>{
+      if(document.head.querySelector('link[data-board-rich-style]'))return;const style=document.createElement('link');style.rel='stylesheet';style.dataset.boardRichStyle='true';style.href=new URL('./board/collaboration/ui/generated/board-update-rich-host.css?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15',import.meta.url).href;document.head.append(style);
      },findMentions:query=>canEdit()?mentions.findBoardMentionPeople(db,snapshot.boardId,itemId,query):Promise.reject(new ApiError('Board edit access changed.',403)),selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
      cleanup:cleanupAttachments,
      link:id=>location.origin+location.pathname+boardUpdateLinkHash(snapshot.boardId,itemId,id),
@@ -15114,7 +15115,7 @@ function openOrdinaryBoardUpdates(itemId,mentionTarget=null,{expanded=false,widt
      setTimeout(()=>URL.revokeObjectURL(url),1000);
     },
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14'),
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
     postRich:async draft=>{
      if(!canEdit()||await db.allowed(snapshot.boardId,'edit')!==true||!canEdit())throw new ApiError('Board edit access changed.',403);
      return rich.postBoardUpdateRich(db,snapshot.boardId,itemId,draft);
@@ -15196,7 +15197,7 @@ function openBoardDiscussionPanel(target=null){
     selectAttachments:()=>[],cleanupAttachments:async()=>{},prepareAttachmentStyle:()=>{},
     postFiles:async()=>{throw new ApiError('Files are not available in Board Discussion.',400);},downloadAttachment:async()=>{},
     prepareRichStyle:prepareBoardRichStyle,
-    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14')
+    loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15')
    });
   }catch(error){
    const missing=error?.code==='PGRST202'||error?.status===404;
@@ -16037,7 +16038,11 @@ async function removeFileFromCell({itemId,key,column,file}){
   const values=state.board?.board?.id===boardId?state.board.values||[]:null;
   if(!values||values.some(v=>Array.isArray(v.value)&&v.value.some(f=>f?.path===file.path)))return;
   if(filesList(currentEssentialValue(itemId,key),boardId).some(f=>f.path===file.path))return;
-  try{await filesStorage(itemId).remove([file.path]);}catch{}
+  // Its comments, description and earlier versions go with it.
+  let versions=[];
+  try{versions=await forgetColumnFile(db,boardId,itemId,file.id)||[];}catch{return;}
+  columnFileDetails.delete(itemId);
+  try{await filesStorage(itemId).remove([...new Set([file.path,...versions])]);}catch{}
  });
  return next;
 }
@@ -16047,6 +16052,192 @@ async function downloadCellFile(itemId,file){
  link.href=url;link.download=file.name;link.rel='noopener';document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+// ---------------------------------------------------------------------------
+// CP-BOARD-FILE-VIEWER-15: files in a cell open in a viewer with comments,
+// versions, the gallery of the row and file info. Pointing at one shows a card.
+// ---------------------------------------------------------------------------
+/** What the server knows about a row's files, kept briefly for the card. */
+const columnFileDetails=new Map(),columnFileBytes=new Map();
+function rowFileCells(itemId){
+ return (state.board?.columns||[]).filter(column=>column.data_type==='files').sort((a,b)=>(a.position??0)-(b.position??0))
+  .map(column=>({column,value:currentEssentialValue(itemId,'col:'+column.id)}));
+}
+const rowColumnFiles=itemId=>columnFilesFromCells(rowFileCells(itemId),state.board?.board?.id);
+const canEditRowFile=columnId=>canManuallyEditBoard(state.board?.board,state.edit)&&!columnEditDenied('col:'+columnId);
+function columnFileScope(){return [auth.userId,state.context?.workspace_id,state.board?.board?.id].join('|');}
+/** Bytes of a cell file. The last few are kept, so the card and the viewer read them once. */
+function readColumnFile(file){
+ const key=columnFileScope()+'|'+file.path,known=columnFileBytes.get(key);
+ if(known)return known;
+ const read=filesStorage(fileHomeItem(file)).read(file);
+ columnFileBytes.set(key,read);read.catch(()=>columnFileBytes.delete(key));
+ if(columnFileBytes.size>10)columnFileBytes.delete(columnFileBytes.keys().next().value);
+ return read;
+}
+async function uploadColumnFileVersion(itemId,file,picked,progress){
+ const boardId=state.board.board.id,key='col:'+file.columnId,column=cellColumn(state.board,key);
+ if(column?.data_type!=='files'||!canEditRowFile(file.columnId))throw Object.assign(new Error('You do not have permission to edit this column.'),{friendly:true});
+ let selected;try{selected=selectColumnFiles([picked]);}catch(error){throw Object.assign(error,{friendly:true});}
+ await inlineSaveTail;
+ const storage=filesStorage(itemId),expected=currentEssentialValue(itemId,key);
+ const [entry]=await storage.upload(column.id,selected);
+ progress('Saving the new version');
+ let value;
+ try{value=await addColumnFileVersion(db,boardId,itemId,column.id,file.id,entry);}
+ catch(error){
+  // A lost answer may still have saved it; the same upload is safe to send once more.
+  if(error?.status&&Number(error.status)<500){try{await storage.remove([entry.path]);}catch{}
+   if(/changed or was removed|at most 100/.test(String(error.message)))error.friendly=true;throw error;}
+  value=await addColumnFileVersion(db,boardId,itemId,column.id,file.id,entry);
+ }
+ const cell={boardId,itemId,key,expected,userId:auth.userId,workspaceId:state.context?.workspace_id,route:routeSerial};
+ projectConfirmedInlineValue(cell,value);repaintInlineCell(cell);columnFileDetails.delete(itemId);
+ inlineReconcileScope=cell;refreshInlineBoardWhenIdle(cell);
+}
+async function removeRowFile(itemId,file){
+ const key='col:'+file.columnId,column=cellColumn(state.board,key),boardId=state.board?.board?.id;
+ if(column?.data_type!=='files'||!canEditRowFile(file.columnId))throw Object.assign(new Error('You do not have permission to edit this column.'),{friendly:true});
+ const stored=filesList(currentEssentialValue(itemId,key),boardId).find(row=>row.id===file.id);
+ if(!stored)return;
+ await removeFileFromCell({itemId,key,column,file:stored});
+ await inlineSaveTail;
+ if(inlineSaves.get(currentInlineKey(itemId,key))?.status==='failed')throw new Error('Not saved');
+}
+/** The same threads, storage and checks as comments on a file attached to an update. */
+function columnFileComments(modules,snapshot,current){
+ const {files,fileStorage,comments}=modules,{boardId}=snapshot;
+ const scope=()=>auth.isSignedIn&&auth.userId===snapshot.userId&&state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId;
+ const canEdit=()=>current()&&canManuallyEditBoard(state.board?.board,state.edit);
+ return file=>{
+  const itemId=fileHomeItem(file),storage=alive=>new fileStorage.BoardUpdateAttachmentStorage(auth,boardId,itemId,{current:alive});
+  const cleanup=async request=>{
+   if(!scope())return;
+   const paths=await files.pendingBoardUpdateFiles(db,boardId,itemId,request);
+   await storage(scope).removePending(paths,request);
+  };
+  const readable=async()=>{if(!current()||await db.allowed(boardId,'view')!==true||!current())throw new ApiError('Board view access changed.',403);return storage(current);};
+  return {
+   cleanup,link:id=>location.origin+location.pathname+boardUpdateLinkHash(boardId,itemId,id),
+   load:id=>{if(!current())throw new ApiError('Board view access changed.',403);return comments.loadRichFileComments(db,boardId,itemId,id);},
+   mutate:async(id,request,action,data,_rich,selected=[])=>{
+    if(!canEdit())throw new ApiError('Board edit access changed.',403);
+    try{
+     if(selected.length)data={...data,files:await storage(canEdit).stage(request,selected)};
+     const next=await comments.mutateRichFileComment(db,boardId,itemId,id,request,action,data);
+     if(['post','delete'].includes(action)&&current()){columnFileDetails.clear();void refreshBoardUpdateCount(boardId,itemId);}
+     return next;
+    }catch(error){if(selected.length&&!current())try{await cleanup(request);}catch{/* Unconfirmed files stay for the next cleanup. */}throw error;}
+   },
+   previewAttachment:async attachment=>(await (await readable()).download(attachment)).blob,
+   download:async attachment=>{const result=await (await readable()).download(attachment);if(current())saveBlobAs(result.blob,result.fileName);}
+  };
+ };
+}
+function saveBlobAs(blob,name){
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download=name;link.rel='noopener';document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function openBoardFileViewer(itemId,fileId,{panel=null}={}){
+ closeColumnFileCard();
+ const item=ordinaryUpdatesItem(itemId),files=item?rowColumnFiles(itemId):[];
+ if(!files.some(file=>file.id===fileId))return false;
+ const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
+ let unmount=null,opening=false;
+ const {overlay,host,current,close}=openBoardUpdatesShell({
+  title:files.find(file=>file.id===fileId).name,closeLabel:'Close file',loadingText:'Opening file…',expanded:true,
+  allowed:()=>ordinaryUpdatesItem(itemId),retry:()=>void mount(),closed:()=>{unmount?.();unmount=null;}
+ });
+ overlay.classList.add('fv-overlay');host.classList.add('fv');
+ async function mount(){
+  if(opening||!current())return;
+  opening=true;
+  try{
+   const [react,updateFiles,fileStorage,comments,mentions]=await Promise.all([prepareBoardInlineReact(),
+    import('./board/collaboration/board-updates-files.js'),import('./board/collaboration/board-update-attachments.js'),
+    import('./board/collaboration/board-file-comments.js'),import('./board/collaboration/board-update-mentions.js?v=cp-board-updates-11-cp-ws-teams-14-cp-board-file-viewer-15')]);
+   if(!current())return;
+   if(typeof react?.mountBoardFileViewerReact!=='function')throw Error('Viewer unavailable');
+   unmount=react.mountBoardFileViewerReact(host,{
+    boardName:state.board.board.name||'Board',itemTitle:item.title||'Untitled',startId:fileId,startPanel:panel,files,
+    people:boardPeopleRoster().map(person=>({id:String(person.user_id||person.id||''),name:String(person.display_name||person.name||'Board member'),avatarPath:memberAvatarPath(person.user_id||person.id)||null})),
+    load:()=>loadColumnFiles(db,snapshot.boardId,itemId),read:readColumnFile,canEdit:canEditRowFile,
+    addVersion:(file,picked,progress)=>uploadColumnFileVersion(itemId,file,picked,progress),
+    remove:file=>removeRowFile(itemId,file),
+    describe:async(file,text)=>{const saved=await setColumnFileNote(db,snapshot.boardId,file,text);columnFileDetails.delete(itemId);return saved;},
+    comments:columnFileComments({files:updateFiles,fileStorage,comments},snapshot,current),
+    tools:{loadRichEditor:()=>import('./board/collaboration/ui/generated/board-update-rich-host.js?v=cp-board-updates-11-polish-03-cp-board-sharing-13-cp-ws-teams-14-cp-board-file-viewer-15'),
+     prepareRichStyle:prepareBoardRichStyle,selectAttachments:chosen=>fileStorage.selectBoardUpdateFiles(chosen)},
+    loadDirectory:()=>mentions.loadBoardMentionDirectory(db,snapshot.boardId,itemId),
+    loadAvatar:(path,userId)=>profileAvatarClient.signedUrl(path,userId),
+    loadDocx:()=>import('./board/collaboration/docx/generated/board-docx-host.js?v=cp-board-file-viewer-15'),
+    pdfAssetBase:new URL('./apps/Chatroom/ui/generated/pdfjs/',import.meta.url).href,
+    current,close,toast:updatesToast
+   });
+   host.querySelector('[aria-label="Close file"]')?.focus({preventScroll:true});
+  }catch{
+   if(current())host.querySelector('.bu-scroll').innerHTML='<div class="bu-state" role="status"><h3>The file could not be opened</h3><p>Check the connection and try again.</p><button class="bu-secondary" type="button" data-bu-retry>Try again</button></div>';
+  }finally{opening=false;}
+ }
+ void mount();
+ return true;
+}
+/** The file a pointer or click is on, in a board table. */
+function columnFileTarget(node){
+ const chip=node?.closest?.('.board-table-custom .mb147-file-chip[data-file-id],.board-table-custom .mb147-file-more');
+ const itemId=chip?.closest('tr[data-bulk-row]')?.dataset.bulkRow;
+ if(!itemId||!ordinaryUpdatesItem(itemId))return null;
+ const more=chip.classList.contains('mb147-file-more');
+ return {chip,itemId,more,fileId:chip.dataset.fileId||chip.closest('.mb147-files-cell')?.querySelector('[data-file-id]')?.dataset.fileId};
+}
+root.addEventListener('click',event=>{
+ const target=columnFileTarget(event.target);
+ // “+2” opens the list of the cell for people who can add to it.
+ if(target?.more&&target.chip.closest('[data-action="inline-cell-start"]'))return;
+ if(!target||!openBoardFileViewer(target.itemId,target.fileId,{panel:target.more?'gallery':null}))return;
+ event.preventDefault();event.stopImmediatePropagation();
+},true);
+let columnFileCard=null,columnFileCardTimer=0;
+function closeColumnFileCard(){
+ clearTimeout(columnFileCardTimer);
+ if(!columnFileCard)return;
+ const {host,view}=columnFileCard;columnFileCard=null;view.dispose();host.remove();
+}
+async function openColumnFileCard({chip,itemId,fileId}){
+ const react=await prepareBoardInlineReact(),scope=columnFileScope();
+ const file=rowColumnFiles(itemId).find(row=>row.id===fileId);
+ if(!file||!chip.isConnected||!chip.matches(':hover')||modal||root.querySelector('.mb147-files-popup')||typeof react?.mountBoardFileCardReact!=='function')return;
+ closeColumnFileCard();
+ const host=document.createElement('div');host.className='fv-card-host';document.body.append(host);
+ const props=row=>({file:row,read:readColumnFile,pdfAssetBase:new URL('./apps/Chatroom/ui/generated/pdfjs/',import.meta.url).href,
+  open:()=>openBoardFileViewer(itemId,row.id),comments:()=>openBoardFileViewer(itemId,row.id,{panel:'comments'}),
+  download:()=>void downloadCellFile(itemId,row).catch(notice),
+  remove:canEditRowFile(row.columnId)?()=>{closeColumnFileCard();if(confirm('Delete “'+row.name+'”? This cannot be undone.'))void removeRowFile(itemId,row).then(()=>updatesToast('File deleted')).catch(notice);}:undefined});
+ const view=react.mountBoardFileCardReact(host,props(file));
+ columnFileCard={host,view,chip};
+ const box=chip.getBoundingClientRect(),width=240,height=206;
+ host.style['left']=Math.max(8,Math.min(box.left+box.width/2-width/2,innerWidth-width-8))+'px';
+ host.style['top']=(box.bottom+6+height<innerHeight-8?box.bottom+6:Math.max(8,box.top-height-6))+'px';
+ // Version and comments come from the server and are added when they arrive.
+ let known=columnFileDetails.get(itemId);
+ if(!known||known.scope!==scope||Date.now()-known.at>30000){known={scope,at:Date.now(),files:loadColumnFiles(db,state.boardId,itemId)};columnFileDetails.set(itemId,known);known.files.catch(()=>columnFileDetails.delete(itemId));}
+ try{const details=(await known.files)?.files.find(row=>row.id===fileId);if(details&&columnFileCard?.host===host)view.render(props(details));}catch{/* The card stays as the cell describes it. */}
+}
+document.addEventListener('pointerover',event=>{
+ if(event.pointerType==='touch')return;
+ if(columnFileCard?.host.contains(event.target)){clearTimeout(columnFileCardTimer);return;}
+ const target=columnFileTarget(event.target);
+ if(!target||target.more||columnFileCard?.chip===target.chip)return;
+ clearTimeout(columnFileCardTimer);prepareBoardRichStyle();columnFileCardTimer=setTimeout(()=>void openColumnFileCard(target),380);
+});
+document.addEventListener('pointerout',event=>{
+ if(event.pointerType==='touch'||!columnFileTarget(event.target)&&!columnFileCard?.host.contains(event.target))return;
+ clearTimeout(columnFileCardTimer);columnFileCardTimer=setTimeout(closeColumnFileCard,220);
+});
+document.addEventListener('scroll',event=>{if(columnFileCard&&!columnFileCard.host.contains(event.target))closeColumnFileCard();},true);
+document.addEventListener('pointerdown',event=>{if(columnFileCard&&!columnFileCard.host.contains(event.target))closeColumnFileCard();},true);
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeColumnFileCard();},true);
+window.addEventListener('hashchange',closeColumnFileCard);
 function queueEssentialCell({itemId,key,column,value}){
  const item=state.board?.items?.find(x=>x.id===itemId);
  if(!item||item.archived_at||!auth.isSignedIn||state.workspaceTransitionPending)
@@ -16116,7 +16307,8 @@ function openEssentialCellPicker(itemId,key,trigger,extra={}){
   openFilesPicker(trigger,{value,boardId:state.board.board.id,canEdit:true,
    onUpload:(picked,progress)=>uploadFilesToCell({itemId,key,column:col,picked,progress}),
    onRemove:file=>removeFileFromCell({itemId,key,column:col,file}),
-   onOpen:file=>downloadCellFile(itemId,file)});
+   onOpen:file=>downloadCellFile(itemId,file),
+   onView:file=>{closeOpenPicker();openBoardFileViewer(itemId,file.id);}});
   return true;
  }
  if(col.data_type==='timeline'){

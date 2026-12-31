@@ -49,7 +49,7 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
  overlay.className='aps-import-overlay';
  overlay.setAttribute('role','presentation');
  const previousFocus=document.activeElement;
- const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14'),loadImportStyle()]);
+ const [{mountBoardImportReact}]=await Promise.all([import('../inline/ui/generated/board-inline-react-host.js?v=cp-board-updates-10d-pdf-cp-ws-teams-14-cp-board-file-viewer-15'),loadImportStyle()]);
  const chrome=mountBoardImportReact(overlay);
  const close=()=>{
   if(state.busy)return;
