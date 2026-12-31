@@ -7,6 +7,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
+import { unzipSync, strFromU8 } from 'fflate';
 import { seed } from './fixtures/frt-supabase-staging-seed.mjs';
 import { parseFundTrackerApplicationRoute } from '../frontend/apps/FundTracker/fund-tracker-application.js';
 
@@ -39,7 +40,7 @@ const stagingRoute = route => {
 };
 const db = new Client({connectionString:dbUrl.toString()});
 const sourceRoot = resolve('.');
-const representation = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
+const representation = {'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
 const digest = value => createHash('sha256').update(value).digest('hex');
 let origin, browser;
 const server = createServer(async (req,res) => {
@@ -813,7 +814,117 @@ try {
     await fallbackPage.locator('[data-frt-filtered-total]').filter({hasText:/^3$/}).waitFor({state:'visible'});
     console.log('STAGING PASS: signed native fallback filter remains usable with the two enhanced assets blocked');
   }finally{await fallbackContext.close();}
-  assert.equal(await fingerprint(),beforeFacets,'Read-only register filters modified fixture records');
+  // Consolidated OPEX reports use the exact signed company/date projection.
+  // Require trusted mouse/touch downloads, authenticated RPC values and no
+  // export-triggered writes or reads (the PDF engine is a static local asset).
+  const verifyOpexExport=async(browserPage,lane)=>{
+    const touch=lane==='mobile';
+    const activate=button=>touch?button.tap():button.click();
+    const company=touch?'PSTI':'WASS';
+    const dateRange=touch?null:(await db.query(
+      "SELECT (current_date-30)::text AS from_day,(current_date+1)::text AS to_day")).rows[0];
+    const path='/rest/v1/rpc/frt_opex_analytics';
+    const [response]=await Promise.all([
+      browserPage.waitForResponse(res=>{
+        const req=res.request(),url=new URL(res.url());
+        if(url.origin!==api||url.pathname!==path||req.method()!=='POST')return false;
+        const args=req.postDataJSON();
+        return args.p_company===company&&args.p_from===(dateRange?.from_day||null)&&args.p_to===(dateRange?.to_day||null);
+      }),
+      browserPage.goto(origin+'/#/fund-tracker?view=opex&company='+company+
+        (dateRange?'&from='+dateRange.from_day+'&to='+dateRange.to_day:''),{waitUntil:'domcontentloaded'})
+    ]);
+    assert.equal(response.status(),200);
+    const raw=await response.json();
+    assert.equal(raw.company_code,company);
+    assert.equal(touch?raw.departments===null:Array.isArray(raw.departments),true,'Signed department projection must retain role scope');
+    if(dateRange)assert.deepEqual([raw.from,raw.to],[dateRange.from_day,dateRange.to_day]);
+    const toolbar=browserPage.locator('summary[aria-label="Export OPEX report"]');
+    await toolbar.waitFor({state:'visible'});
+    const signedReads=[];
+    const observe=req=>{
+      const url=new URL(req.url());
+      if(url.origin===api&&url.pathname.startsWith('/rest/v1/')) signedReads.push(url.pathname);
+    };
+    browserPage.on('request',observe);
+    try{
+      const money=value=>{
+        const [whole,fraction='']=String(value).split('.');
+        return whole+'.'+fraction.padEnd(2,'0');
+      };
+      for(const format of ['csv','xlsx','pdf']){
+        await activate(toolbar);
+        const option=browserPage.locator('[data-frt-report-format="'+format+'"]');
+        await option.waitFor({state:'visible'});
+        const [download]=await Promise.all([browserPage.waitForEvent('download'),activate(option)]);
+        assert.match(download.suggestedFilename(),new RegExp('^opex-report-'+company+'-[0-9]{4}-[0-9]{2}-[0-9]{2}[.]'+format+'
+  await mobileContext.close();
+  console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
+
+  assert.deepEqual(legacy,[],'Board calls occurred during Fund Tracker entry');
+  assert.deepEqual(nativeExposures,fixture.companies.flatMap(company=>
+    ['registry','detail','reload'].map(phase=>({company,phase}))),
+    'Every required signed native navigation must be verified');
+  assert.ok(nativeResponses.length>=nativeExposures.length && nativeResponses.every(entry=>entry.status===200),
+    'Native resolver failed staging readback: '+JSON.stringify(nativeResponses));
+  assert.ok(downloads.length>=6 && downloads.every(s=>s===200),'Signed Storage readback failed');
+  assert.deepEqual(errors,[]);
+  console.log('STAGING PASS: Auth, PostgREST, and Storage round trips matched on WAO, WASS and PSTI.');
+} finally {
+  await browser?.close();
+  server.close();
+  await db.end();
+}
+));
+        const bytes=await readFile(await download.path());
+        assert.ok(bytes.length>100);
+        let text;
+        if(format==='csv'){
+          text=bytes.toString('utf8');
+          // Expect a contiguous exact summary row, not a coincidental amount elsewhere.
+          assert.ok(text.includes('"Summary","Financial totals","'+raw.request_count+'","'+money(raw.requested_total)+'","'+money(raw.spent_total)+'"'));
+          for(const month of raw.monthly_trend)assert.ok(text.includes('"Trend","'+month.month+'","","'+money(month.requested_amount)+'","'+money(month.spent_amount)+'"'));
+          if(touch)assert.ok(text.includes('"Department","Displayed departments","Unavailable"'));
+          else assert.ok(text.includes(dateRange.from_day+' to '+dateRange.to_day+' (date filed)'));
+        }else if(format==='xlsx'){
+          const entries=unzipSync(bytes);
+          assert.ok(entries['xl/workbook.xml']);
+          text=strFromU8(entries['xl/worksheets/sheet1.xml']);
+          assert.ok(!/<f(?:\s|>)/.test(text),'No active spreadsheet formulas');
+          assert.equal((text.match(/<row r="/g)||[]).length>raw.monthly_trend.length,true);
+        }else{
+          assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
+          text=await browserPage.evaluate(async data=>{
+            const pdfjs=await import('/node_modules/pdfjs-dist/build/pdf.mjs');
+            const worker=new Worker('/node_modules/pdfjs-dist/build/pdf.worker.mjs',{type:'module'});
+            const bridge=pdfjs.PDFWorker.create({port:worker});
+            const task=pdfjs.getDocument({data:new Uint8Array(data),worker:bridge,disableFontFace:true,useSystemFonts:false,useWasm:false});
+            try{
+              const doc=await task.promise,lines=[];
+              for(let num=1;num<=doc.numPages;num++){
+                const p=await doc.getPage(num),content=await p.getTextContent();
+                lines.push(content.items.map(item=>item.str||'').join(' '));
+              }
+              return lines.join(' ');
+            }finally{await task.destroy();bridge.destroy();worker.terminate();}
+          },Array.from(bytes));
+          assert.ok(text.includes('OPEX Analytics Report'));
+        }
+        assert.ok(text.includes(company));
+        assert.ok(text.includes(money(raw.requested_total)));
+        assert.ok(text.includes(money(raw.spent_total)));
+        if(!touch)for(const dept of raw.departments)assert.ok(text.includes(dept.department));
+        await browserPage.getByText('OPEX report downloaded.',{exact:true}).waitFor();
+      }
+      // Existing engine may legitimately refresh in background. These report
+      // actions must never introduce a write, an analytics re-read, or row fanout.
+      assert.deepEqual(signedReads.filter(path=>path.endsWith('/frt_opex_analytics')||/create|submit|update|approve|delete|revise|settle|remind|register_.*write/.test(path)),[]);
+      console.log('STAGING PASS:',lane,'genuine signed OPEX CSV/XLSX/PDF, exact scoped totals and role-visible departments; no export-triggered financial reads/writes.');
+    }finally{browserPage.off('request',observe);}
+  };
+  await verifyOpexExport(page,'desktop');
+  await verifyOpexExport(mobilePage,'mobile');
+  assert.equal(await fingerprint(),beforeFacets,'Read-only register filters and reports modified fixture records');
   await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 

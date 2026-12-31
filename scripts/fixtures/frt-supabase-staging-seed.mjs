@@ -145,6 +145,10 @@ export async function seed(db, api, adminKey) {
   await db.query('REVOKE ALL ON FUNCTION private.frt_delete_block(public.frt_requests,text,uuid) FROM PUBLIC,anon,authenticated;');
   await db.query('REVOKE ALL ON FUNCTION public.frt_register_page(uuid,text,text,integer) FROM PUBLIC,anon,authenticated;');
   await db.query('GRANT EXECUTE ON FUNCTION public.frt_register_page(uuid,text,text,integer) TO authenticated;');
+  // Reuse the exact registered analytics read in the disposable environment only.
+  await db.query(definition(registerSource,'public.frt_opex_analytics'));
+  await db.query('REVOKE ALL ON FUNCTION public.frt_opex_analytics(uuid,text,date,date) FROM PUBLIC,anon,authenticated;');
+  await db.query('GRANT EXECUTE ON FUNCTION public.frt_opex_analytics(uuid,text,date,date) TO authenticated;');
   // Exact registered dependencies plus the unactivated additive candidate.
   for (const version of ['20261221090000_cp_frt_liquidation_followup_01a',
     '20261221100000_cp_frt_requestor_identity_01a','20261221150000_cp_frt_requestor_avatar_01a'])
