@@ -59,8 +59,10 @@ const verifyScript = verifyLines.slice(0, verifyEnd === -1 ? verifyLines.length 
   .map(line => line.startsWith('          ') ? line.slice(10) : line)
   .join('\n')
   .trimEnd();
-assert.match(verifyScript, /EXPECTED_ROOT_SHA256/);
-assert.match(verifyScript, /EXPECTED_APP_SHA256/);
+assert.match(verifyBlock, /EXPECTED_ROOT_SHA256: \$\{\{ steps\.cloudflare_rollback_preflight\.outputs\.root_sha256 \}\}/);
+assert.match(verifyBlock, /EXPECTED_APP_SHA256: \$\{\{ steps\.cloudflare_rollback_preflight\.outputs\.app_sha256 \}\}/);
+assert.match(verifyScript, /bash scripts\/cp-crm-verify-rollback-assets[.]sh/);
+assert.match(verifyBlock, /ROLLBACK_AVAILABILITY: \$\{\{ steps\.cloudflare_rollback_availability\.outcome \}\}/);
 
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
@@ -81,19 +83,45 @@ try {
   ].join('\n');
   const curlSource = [
     '#!/usr/bin/env node',
-    "import {readFileSync} from 'node:fs';",
+    "import {readFileSync,writeFileSync} from 'node:fs';",
+    "const args=process.argv.slice(2);",
     "const version=readFileSync(process.env.ACTIVE_VERSION_FILE,'utf8').trim();",
-    "const url=process.argv.at(-1)||'';",
-    "if(url.endsWith('/frontend/app.js'))process.stdout.write(version===process.env.ROLLBACK_TARGET?(process.env.MOCK_CORRUPT_APP==='1'?'corrupt-app':'restored-worker-app-v1'):'new-deployment-app');",
-    "else if(url.endsWith('/APSYNTRACRM/'))process.stdout.write(version===process.env.ROLLBACK_TARGET?'restored-worker-root-v1':'new-deployment-root');",
-    "else process.exit(5);"
+    "const url=new URL(args.at(-1)||'');",
+    "if(url.origin!=='https://apsyntracrm.watchdog-521.workers.dev'||!url.searchParams.has('rollback-check'))process.exit(5);",
+    "const kind=url.pathname==='/APSYNTRACRM/frontend/app.js'?'app':url.pathname==='/APSYNTRACRM/'?'root':null;",
+    "if(!kind||!args.includes('--fail')||!args.includes('Cache-Control: no-cache')||!args.includes('Pragma: no-cache')||args[args.indexOf('--max-time')+1]!=='10'||args[args.indexOf('--connect-timeout')+1]!=='5')process.exit(6);",
+    "const counter=process.env.MOCK_COUNTER_PREFIX+'-'+kind;",
+    "const attempt=Number(readFileSync(counter,'utf8'))+1;",
+    "writeFileSync(counter,String(attempt));",
+    "const token=url.searchParams.get('rollback-check');",
+    "if(!token.endsWith('-'+attempt))process.exit(7);",
+    "const mode=process.env.MOCK_MODE;",
+    "const restored=version===process.env.ROLLBACK_TARGET;",
+    "let body=restored?'restored-worker-'+kind+'-v1':'new-deployment-'+kind;",
+    "if(mode==='stale-then-exact'&&((attempt===1&&kind==='root')||(attempt===2&&kind==='app')))body='new-deployment-'+kind;",
+    "if(mode==='alternating-partial'&&((attempt%2===1&&kind==='root')||(attempt%2===0&&kind==='app')))body='new-deployment-'+kind;",
+    "if(mode==='corrupt-app'&&kind==='app')body='corrupt-app';",
+    "if(mode==='corrupt-root'&&kind==='root')body='corrupt-root';",
+    "const status=kind==='app'&&mode==='http-failure'?'503':kind==='app'&&mode==='transport-failure'?'000':'200';",
+    "writeFileSync(args[args.indexOf('--output')+1],body);",
+    "writeFileSync(args[args.indexOf('--dump-header')+1],'HTTP/2 '+status+'\\r\\ncf-ray: 123abc-'+kind+'\\r\\n\\r\\n');",
+    "process.stdout.write(status);",
+    "if(status!=='200')process.exit(status==='000'?28:22);"
   ].join('\n');
-  for (const [name, source] of [['npx', npxSource], ['curl', curlSource]]) {
+  const sleepSource = [
+    '#!/usr/bin/env node',
+    "import {appendFileSync} from 'node:fs';",
+    "if(process.argv[2]!=='20')process.exit(8);",
+    "appendFileSync(process.env.MOCK_SLEEP_FILE,'20\\n');"
+  ].join('\n');
+  for (const [name, source] of [['npx', npxSource], ['curl', curlSource], ['sleep', sleepSource]]) {
     const file = join(bin, name);
     await writeFile(file, source);
     await chmod(file, 0o755);
   }
 
+  const counterPrefix=join(temp,'probe-count');
+  const sleepFile=join(temp,'sleep-log');
   const env = {
     ...process.env,
     PATH: bin + ':' + process.env.PATH,
@@ -102,26 +130,54 @@ try {
     GITHUB_SHA: 'cp-crm-cf-04h-test-commit',
     EXPECTED_ROOT_SHA256: sha256('restored-worker-root-v1'),
     EXPECTED_APP_SHA256: sha256('restored-worker-app-v1'),
-    MOCK_CORRUPT_APP: '0'
+    MOCK_COUNTER_PREFIX: counterPrefix,
+    MOCK_SLEEP_FILE: sleepFile,
+    MOCK_MODE: 'instant'
   };
   const rollback = spawnSync('bash', ['-euo', 'pipefail', '-c', rollbackCommand], {encoding:'utf8', env});
   assert.equal(rollback.status, 0, rollback.stderr || rollback.stdout);
   assert.equal(rollback.stdout.trim(), 'MOCK_WRANGLER_ROLLBACK_PASS ' + activeVersionId);
   assert.equal((await readFile(stateFile, 'utf8')).trim(), activeVersionId);
 
-  const verify = spawnSync('bash', ['-euo', 'pipefail', '-c', verifyScript], {encoding:'utf8', env});
-  assert.equal(verify.status, 0, verify.stderr || verify.stdout);
-  assert.match(verify.stdout, /both primary assets match their pre-deployment SHA-256 fingerprints/);
-
-  const negative = spawnSync('bash', ['-euo', 'pipefail', '-c', verifyScript], {
-    encoding:'utf8', env:{...env, MOCK_CORRUPT_APP:'1'}
-  });
-  assert.notEqual(negative.status, 0, 'Mismatched post-rollback app.js must be rejected');
-  assert.match(negative.stdout, /Rollback app\.js did not match/);
+  async function runVerify(mode,attempts,success,extraEnv={}){
+    await Promise.all([
+      writeFile(counterPrefix+'-root','0'),
+      writeFile(counterPrefix+'-app','0'),
+      writeFile(sleepFile,'')
+    ]);
+    const result=spawnSync('bash', ['-euo', 'pipefail', '-c', verifyScript], {
+      encoding:'utf8',env:{...env,MOCK_MODE:mode,...extraEnv},timeout:15000
+    });
+    assert.equal(result.error,undefined,mode+' must terminate in bounded mock time');
+    assert.equal(result.status===0,success,mode+': '+result.stderr+result.stdout);
+    assert.equal(Number(await readFile(counterPrefix+'-root','utf8')),attempts,mode+' root attempts');
+    assert.equal(Number(await readFile(counterPrefix+'-app','utf8')),attempts,mode+' app attempts');
+    assert.equal(await readFile(sleepFile,'utf8'),'20\n'.repeat(Math.max(0,attempts-1)),mode+' bounded polling delays');
+    assert.equal((result.stdout.match(/both primary assets match their pre-deployment SHA-256 fingerprints/g)||[]).length,success?1:0);
+    return result.stdout;
+  }
+  const instant=await runVerify('instant',1,true);
+  assert.match(instant,/attempt 1\/3 asset=root http=200 sha256=[a-f0-9]{64} cf-ray=123abc-root transport_ok=true/);
+  const stale=await runVerify('stale-then-exact',3,true);
+  assert.match(stale,/attempt 1\/3 asset=root http=200/);
+  assert.match(stale,/attempt 2\/3 asset=app http=200/);
+  assert.match(stale,/attempt 3\/3 asset=app http=200/);
+  const neverTogether=await runVerify('alternating-partial',3,false);
+  assert.match(neverTogether,/Rollback root asset did not match/);
+  const corruptApp=await runVerify('corrupt-app',3,false);
+  assert.match(corruptApp,/Rollback app\.js did not match/);
+  const corruptRoot=await runVerify('corrupt-root',3,false);
+  assert.match(corruptRoot,/Rollback root asset did not match/);
+  const badStatus=await runVerify('http-failure',3,false);
+  assert.match(badStatus,/asset=app http=503 sha256=[a-f0-9]{64} cf-ray=123abc-app transport_ok=false/);
+  const transport=await runVerify('transport-failure',3,false);
+  assert.match(transport,/asset=app http=000 sha256=[a-f0-9]{64} cf-ray=123abc-app transport_ok=false/);
+  await runVerify('instant',0,false,{EXPECTED_ROOT_SHA256:'not-a-fingerprint'});
 
   console.log('CP_CRM_CF_04H_ROLLBACK_FAILURE_SIMULATION_PASS');
   console.log('Captured rollback target selected; mocked rollback restored the previous version.');
-  console.log('Root and app.js SHA-256 fingerprints matched; corrupted app.js was rejected.');
+  console.log('Both exact primary fingerprints are required in the same bounded polling attempt; stale HTTP 200 and partial matches were rejected until both recovered.');
+  console.log('Permanent root/app mismatch, HTTP failure, transport failure and malformed fingerprint rejected.');
   console.log('No Cloudflare API, production Worker, production traffic, or production data was touched.');
 } finally {
   await rm(temp, {recursive:true, force:true});
