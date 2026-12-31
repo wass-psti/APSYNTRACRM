@@ -476,6 +476,9 @@ try {
         const editor=detail.locator('[data-frt-inline-liquidation-form]');
         await editor.waitFor();
         for(const name of index===0?['individual.pdf','shared-batch.pdf']:['shared-batch.pdf']){
+          // Phone acceptance uses genuine touchscreen input. Keep a mobile
+          // mouse activation on the other receipt to detect mixed-input shifts.
+          const inputKind=lane==='mobile'&&!(index===0&&name==='shared-batch.pdf')?'tap':'click';
           const receipt=editor.locator('.frt-inline-files li').filter({has:page.getByText(name,{exact:true})});
           const readTrace=[];
           const attachment=row.attachments.find(file=>file.name===name);
@@ -505,23 +508,61 @@ try {
             const button=receipt.getByRole('button',{name:'Download',exact:true});
             await button.evaluate(original=>{
               const events=[];
+              const round=n=>Number.isFinite(n)?Math.round(n*10)/10:null;
+              const rect=node=>{
+                if(!node)return null;
+                const r=node.getBoundingClientRect();
+                return {x:round(r.x),y:round(r.y),w:round(r.width),h:round(r.height)};
+              };
+              const detail=original.closest('[data-frt-detail-root]');
+              const body=detail?.querySelector('.frt-reference-detail-body');
+              const host=original.closest('[data-frt-inline-liquidation-host]');
+              const editor=original.closest('[data-frt-inline-liquidation-form]');
+              const identify=node=>{
+                if(!(node instanceof Element))return null;
+                const button=node.closest('button');
+                return {tag:node.tagName,sameButton:button===original,
+                  inEditor:!!node.closest('[data-frt-inline-liquidation-form]'),
+                  inDetail:!!node.closest('[data-frt-detail-root]'),
+                  isExpenseInput:node.matches('[data-frt-receipt]'),
+                  disabled:button?.disabled??null};
+              };
+              const layout=()=>({
+                originalConnected:original.isConnected,
+                originalDisabled:original.disabled,
+                button:rect(original),editor:rect(editor),host:rect(host),detail:rect(detail),
+                detailBodyScroll:round(body?.scrollTop),windowScroll:round(window.scrollY),
+                viewport:{width:round(window.visualViewport?.width),height:round(window.visualViewport?.height),
+                  offsetTop:round(window.visualViewport?.offsetTop),pageTop:round(window.visualViewport?.pageTop),
+                  scale:round(window.visualViewport?.scale)},
+                focused:identify(document.activeElement)
+              });
+              const started=performance.now();
+              const add=(entry)=>{if(events.length<80)events.push({elapsed:round(performance.now()-started),...entry});};
               const observer=new MutationObserver(records=>{
-                for(const record of records)if(events.length<60)
-                  events.push({type:'disabled-change',wasDisabled:record.oldValue!==null,disabled:original.disabled,connected:original.isConnected});
+                for(const record of records)add({type:'disabled-change',wasDisabled:record.oldValue!==null,layout:layout()});
               });
               observer.observe(original,{attributes:true,attributeFilter:['disabled'],attributeOldValue:true});
               const record=event=>{
-                if(events.length>=60)return;
-                const target=event.target?.closest?.('button');
-                events.push({type:event.type,trusted:event.isTrusted,sameButton:target===original,
-                  originalConnected:original.isConnected,disabled:target?.disabled??null,
-                  inEditor:!!target?.closest('[data-frt-inline-liquidation-form]')});
+                const touch=event.changedTouches?.[0];
+                const x=event.clientX??touch?.clientX,y=event.clientY??touch?.clientY;
+                const hit=Number.isFinite(x)&&Number.isFinite(y)?document.elementFromPoint(x,y):null;
+                add({type:event.type,trusted:event.isTrusted,pointerType:event.pointerType||null,
+                  x:round(x),y:round(y),target:identify(event.target),hit:identify(hit),layout:layout()});
               };
-              const types=['pointerdown','pointerup','click','touchstart','touchend'];
-              for(const type of types)document.addEventListener(type,record,true);
+              const types=['pointerdown','pointerup','pointercancel','click','touchstart','touchend','focusout','focusin','scroll'];
+              for(const type of types)document.addEventListener(type,record,{capture:true,passive:true});
+              window.visualViewport?.addEventListener('resize',record,{passive:true});
+              window.visualViewport?.addEventListener('scroll',record,{passive:true});
+              add({type:'probe-ready',layout:layout()});
               window.__frtBatchReceiptProbe={
-                events,state:()=>({originalConnected:original.isConnected,originalDisabled:original.disabled}),
-                stop:()=>{observer.disconnect();for(const type of types)document.removeEventListener(type,record,true);}
+                events,state:layout,
+                stop:()=>{
+                  observer.disconnect();
+                  for(const type of types)document.removeEventListener(type,record,true);
+                  window.visualViewport?.removeEventListener('resize',record);
+                  window.visualViewport?.removeEventListener('scroll',record);
+                }
               };
             });
             const [file,storageResponse]=await Promise.all([
@@ -530,11 +571,15 @@ try {
                 const match=describeRequest(response.request());
                 return match?.operation==='receipt-storage-read'&&match.method==='GET'&&match.expectedFile;
               }),
-              button.click()
+              inputKind==='tap'?button.tap():button.click()
             ]);
             assert.equal(storageResponse.status(),200,'Saved receipt Storage read failed');
             assert.equal(file.suggestedFilename(),name,'Saved receipt filename changed');
             assert.deepEqual(await readFile(await file.path()),name==='individual.pdf'?individual:shared);
+            const clickTrace=await page.evaluate(()=>window.__frtBatchReceiptProbe?.events||[]);
+            assert.equal(clickTrace.some(event=>event.type==='click'&&event.trusted&&event.target?.sameButton),true,'Receipt was not activated by a trusted click on the selected control');
+            if(lane==='mobile')console.log('STAGING MOBILE RECEIPT INPUT',JSON.stringify({index,inputKind,
+              geometry:clickTrace.filter(event=>['probe-ready','pointerdown','pointerup','click'].includes(event.type))}));
             console.log('STAGING PASS:',lane,'request',index+1,name,'exact bytes');
           }catch(error){
             const state=await page.evaluate(()=>{
@@ -547,7 +592,7 @@ try {
                 recordRoute:location.hash.startsWith('#/fund-tracker/record/'),
                 clickTrace:probe?.events||[],originalButton:probe?.state()||null};
             }).catch(()=>({mounted:false}));
-            console.error('STAGING BATCH DOWNLOAD DIAGNOSTIC',JSON.stringify({lane,index,name,readTrace,state}));
+            console.error('STAGING BATCH DOWNLOAD DIAGNOSTIC',JSON.stringify({lane,index,name,inputKind,readTrace,state}));
             throw error;
           }finally{
             page.off('request',onReceiptRequest);
