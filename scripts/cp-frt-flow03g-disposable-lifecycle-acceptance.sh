@@ -206,7 +206,9 @@ printf '%s  %s\n' 6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2
 } | psql_in
 
 # CP-FRT-PARITY-02B additive register facets in the existing disposable cluster.
-psql_in -q < supabase/migration-candidates/cp-frt-register-facets-02b.sql
+facet_migration=supabase/migration-candidates/cp-frt-register-facets-02b.sql
+printf '%s  %s\n' d36c86f00ca7820087b0bbdbabe639c1ee12afb850216a06b38b7ea4e9f83abf "$facet_migration" | sha256sum --check --status
+psql_in -q < "$facet_migration"
 psql_in < sql/tests/cp-frt-register-facets-02b-disposable.sql
 
 # Pre-registered actual PostgreSQL gate, same disposable cluster. No production
