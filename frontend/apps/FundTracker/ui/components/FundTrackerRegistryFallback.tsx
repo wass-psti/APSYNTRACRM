@@ -582,7 +582,7 @@ export function FundTrackerRegistryFallback(props: {
       return (current.archive?.requests?.length || 0) + " archived requests";
     if (current.unified && !current.registerAvailable)
       return "Requests unavailable — refresh to retry";
-    return (
+    return current.matchingLabel||(
       current.filteredRows.length +
       (current.filteredRows.length === 1 ? " request found" : " requests found")
     );
@@ -787,15 +787,15 @@ export function FundTrackerRegistryFallback(props: {
                   Load More
                 </button>
                 <span>
-                  {result().register.requests.length} of{" "}
-                  {result().register.matching} loaded
+                  {model().filteredRows.length} of{" "}
+                  {model().exactMatchCount??result().register.matching} loaded
                 </span>
               </div>
             </Show>
             <footer class="frt-ref-table-footer">
               <div>
                 Showing {firstRow()}–{lastRow()} of{" "}
-                {model().filteredRows.length}
+                {model().exactMatchCount??model().filteredRows.length}{model().exactMatchCount>model().filteredRows.length?' (load more for remaining matches)':''}
               </div>
               <nav class="frt-ref-pagination" aria-label="Fund request pages">
                 <button

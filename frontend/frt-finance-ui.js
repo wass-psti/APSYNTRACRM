@@ -484,7 +484,7 @@ function renderFRTManual(result){
 export function renderFRTFinanceReadOnly({
  result=null,busy=false,detailResult=null,detailBusy=false,selectedRequestId=null,
  statusFilter='all',view='tracker',searchQuery='',filingStatus='all',
- dateFrom='',dateTo='',page=0,onRegistryModel=null,archived=false,registerCompany='',archive=null,
+ dateFrom='',dateTo='',page=0,onRegistryModel=null,archived=false,registerCompany='',archive=null,requestorId='',perspective='global',
  overdueIds=[],updatedAt=0,archiveCount=null,bannerHidden=false
 }={}){
  const selectedView=FUND_TRACKER_NAV.some(([id])=>id===view)?view:'tracker';
@@ -516,7 +516,7 @@ export function renderFRTFinanceReadOnly({
    escape(reason)+'. No records or permissions were changed.</div></section>';
  }
  if(!result.companies?.length)return html+'<div class="frt-ref-loading">No FRT companies configured for this workspace.</div></section>';
- const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page,archived,registerCompany,archive,overdueIds,updatedAt,archiveCount});
+ const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page,archived,registerCompany,archive,requestorId,perspective,overdueIds,updatedAt,archiveCount});
  const {summary,unified,registerAvailable,registerComplete,rows,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions}=model;
  const solidBridge=typeof onRegistryModel==='function'&&['tracker','manual','executive','opex'].includes(selectedView);
@@ -567,6 +567,10 @@ export function renderFRTFinanceReadOnly({
   field('frt-register-company','Company','<select id="frt-register-company" name="in"><option value="">All companies</option>'+
    model.companies.map(c=>'<option value="'+escape(c.code)+'"'+(model.companyFilter===c.code?' selected':'')+'>'+escape(c.code)+'</option>').join('')+'</select>')+
   (model.archived?'':
+   field('frt-requestor-filter','Requestor','<select id="frt-requestor-filter" name="requestor"'+(!model.exactFacets?' disabled':'')+'><option value="">All requestors</option>'+
+    model.requestorOptions.map(item=>'<option value="'+escape(item.id)+'"'+(model.requestorId===item.id?' selected':'')+'>'+escape((item.name||'Unresolved requestor')+' ('+item.count+')')+'</option>').join('')+'</select>')+
+   field('frt-perspective-filter','Intercompany Perspective','<select id="frt-perspective-filter" name="perspective"'+(!model.exactFacets?' disabled':'')+'>'+
+    [['global','Global'],['lending','Lending · '+result.companyCode],['borrowing','Borrowing · '+result.companyCode]].map(([key,label])=>'<option value="'+key+'"'+(model.perspective===key?' selected':'')+'>'+escape(label)+'</option>').join('')+'</select>')+
    field('frt-status-filter','Status','<select id="frt-status-filter" name="status" aria-label="Filter FRT requests by status">'+
     uniqueStatusOptions.map(([value,label])=>'<option value="'+escape(value)+'"'+(filter===value?' selected':'')+'>'+
      escape(label==='all'||allowedGroups.includes(value)||value!==value.toUpperCase()?label:friendlyStatus(label))+'</option>').join('')+'</select>')+
@@ -584,7 +588,7 @@ export function renderFRTFinanceReadOnly({
  };
  const amountFor=status=>wholePesos({all:result.totals?.requested||result.analytics?.requestedTotal,completed:result.totals?.completed,in_progress:result.totals?.inProgress,BLOCKED:result.totals?.blockedCount?result.totals.blocked:''}[status]);
  const metrics=[
-  ['Total Requests',summary.total_requests,'violet','trending-up','all'],
+  ['Total Requests',model.exactFacets?model.exactMatchCount:model.facetUnavailable?null:summary.total_requests,'violet','trending-up','all'],
   ['Approved',summary.completed,'teal','circle-check','completed'],
   ['In Progress',summary.in_progress,'orange','clock','in_progress'],
   ['Blocked',model.blocked,'rose','circle-x','BLOCKED']
@@ -592,8 +596,8 @@ export function renderFRTFinanceReadOnly({
  html+='<div class="frt-ref-metrics">'+metrics.map(([label,value,tone,icon,status])=>
   '<button type="button" class="frt-ref-metric frt-ref-metric-button frt-ref-'+tone+
    (filter===status&&status!=='all'?' is-selected':'')+'" data-action="frt-finance-filter-status" data-status="'+status+
-   '" aria-pressed="'+String(filter===status)+'" title="'+escape(status==='BLOCKED'&&model.blockedPartial?'Counted from the most recent requests loaded for '+result.companyCode:label+' for '+result.companyCode)+
-   '"><span class="frt-ref-metric-copy"><span>'+label+'</span><strong>'+count(value)+'</strong>'+(amountFor(status)?'<small>'+amountFor(status)+'</small>':'')+'</span>'+
+   '" aria-pressed="'+String(filter===status)+'" title="'+escape(status==='all'&&model.exactFacets?'Verified matching requests in the current register filters':status==='BLOCKED'&&model.blockedPartial?'Counted from the most recent requests loaded for '+result.companyCode:label+' for '+result.companyCode)+
+   '"><span class="frt-ref-metric-copy"><span>'+label+'</span><strong'+(status==='all'&&model.exactFacets?' data-frt-filtered-total':'')+'>'+count(value)+'</strong>'+(status==='all'&&model.exactFacets?'<small>Matching register'+(amountFor(status)?' · '+escape(result.companyCode)+' total (unfiltered): '+amountFor(status):'')+'</small>':(amountFor(status)?'<small>'+amountFor(status)+'</small>':''))+'</span>'+
    '<span class="frt-ref-metric-icon" aria-hidden="true">'+frtReferenceIcon(icon)+'</span></button>').join('')+'</div>';
  html+='<div class="frt-ref-analytics"><section class="frt-ref-chart"><header><strong>Status Distribution</strong>'+
   '<small>Breakdown by approval status · '+escape(result.companyCode)+'</small></header>'+chartDonut(summary)+
@@ -602,7 +606,7 @@ export function renderFRTFinanceReadOnly({
   '<button type="button" data-action="frt-finance-filter-status" data-status="in_progress"><i class="frt-ref-dot is-progress"></i>Working on it</button></div></section>'+
   '<section class="frt-ref-chart"><header><strong>Request Overview</strong><small>Status comparison · '+escape(result.companyCode)+'</small></header>'+chartBars(summary)+'</section></div>';
  const found=model.archived?(model.archive?.requests?.length||0)+' archived requests':
-  unified&&!registerAvailable?'Requests unavailable — refresh to retry':filteredRows.length+(filteredRows.length===1?' request found':' requests found');
+  unified&&!registerAvailable?'Requests unavailable — refresh to retry':(model.matchingLabel||filteredRows.length+(filteredRows.length===1?' request found':' requests found'));
  html+='<section class="frt-ref-table-card"><header class="frt-ref-table-heading"><div><h3>'+(model.archived?'Archived Fund Requests':'Fund Requests')+'</h3><p><span>'+found+'</span>'+
   (model.updated?'<small>Updated '+model.updated+'</small>':'')+'</p></div><div class="frt-ref-table-tools">'+
   (model.archived?'':tool('circle-check','Bulk Approval','data-action="frt-bulk-approve" title="Review selected approvals"'+unavailable)+
@@ -632,7 +636,7 @@ export function renderFRTFinanceReadOnly({
     '<td class="frt-ref-requestor">'+escape(r.requestor||'Unresolved requestor')+(r.onBehalfOf?'<small>For '+escape(r.onBehalfOf)+'</small>':'')+'</td><td>'+renderFRTReferenceActions(r,result.role,detailBusy)+'</td></tr>';
   }).join('')||'<tr><td colspan="10" class="frt-ref-empty">'+(unified&&!registerAvailable?'Requests could not be loaded. Refresh to retry.':'No requests match the current filters.')+'</td></tr>';
   html+='</tbody></table></div>'+(registerAvailable&&result.register.canLoadMore?'<div class="frt-ref-load-more"><button type="button" class="frt-ref-action" data-action="frt-register-more"'+(busy?' disabled':'')+'>Load More</button><span>'+result.register.requests.length+' of '+result.register.matching+' loaded</span></div>':'')+'<footer class="frt-ref-table-footer">'+
-   '<div>Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+' of '+filteredRows.length+'</div>'+
+   '<div>Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+' of '+(model.exactMatchCount??filteredRows.length)+(model.exactMatchCount!==null&&model.exactMatchCount>filteredRows.length?' (load more for remaining matches)':'')+'</div>'+
    '<nav class="frt-ref-pagination" aria-label="Fund request pages">'+
    '<button type="button" class="frt-ref-action" data-action="frt-finance-page" data-page="'+Math.max(0,currentPage-1)+'" '+
     (currentPage===0?'disabled':'')+'>Previous</button><span>Page '+(currentPage+1)+' of '+pageCount+'</span>'+

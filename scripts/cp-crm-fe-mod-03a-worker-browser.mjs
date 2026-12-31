@@ -391,10 +391,16 @@ try {
                 bounds = form.getBoundingClientRect();
               const controls = [...form.querySelectorAll("input,select")];
               if (
-                controls.length !== 7 ||
+                controls.length !== 9 ||
                 !form.querySelector('select[name="list"] option[value="archived"]') ||
                 !form.querySelector('select[name="in"] option[value=""]') ||
-                controls.some((control) => {
+                !form.querySelector('select[name="requestor"] option[value=""]') ||
+                !form.querySelector('select[name="perspective"] option[value="global"]') ||
+                !form.querySelector('select[name="perspective"] option[value="lending"]') ||
+                !form.querySelector('select[name="perspective"] option[value="borrowing"]')
+              )
+                throw Error("Expected all nine register filter controls");
+              if (controls.some((control) => {
                   const box = control.getBoundingClientRect();
                   return (
                     box.left < bounds.left - 1 ||
@@ -403,7 +409,7 @@ try {
                   );
                 })
               )
-                throw Error("Filter controls overflow the available workspace");
+                throw Error("Filter controls overflow the available workspace: "+JSON.stringify({form:{left:bounds.left,right:bounds.right,width:bounds.width},controls:controls.map(control=>{const box=control.getBoundingClientRect();return {id:control.id,left:box.left,right:box.right,width:box.width};})}));
             }
             return {
               host,

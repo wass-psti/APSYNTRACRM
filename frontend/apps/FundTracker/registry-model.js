@@ -92,7 +92,7 @@ const validDateFilter=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test
 
 export function projectFundTrackerRegistry({
  result,statusFilter='all',filingStatus='all',dateFrom='',dateTo='',page=0,
- archived=false,registerCompany='',archive=null,overdueIds=[],updatedAt=0,archiveCount=null
+ archived=false,registerCompany='',archive=null,requestorId='',perspective='global',overdueIds=[],updatedAt=0,archiveCount=null
 }={}){
  const summary=result.summary||{};
  const unified=result.register!==undefined;
@@ -114,13 +114,31 @@ export function projectFundTrackerRegistry({
  const companyFilter=(result.companies||[]).some(c=>c.code===registerCompany)?registerCompany:'';
  const inCompany=row=>!companyFilter||(row.companyCode||result.companyCode)===companyFilter;
  // Most recent date first; equal dates keep the signed register order.
- const filteredRows=sortRegistryRows(rows.filter(row=>
+ const selectedPerspective=['lending','borrowing'].includes(perspective)?perspective:'global';
+ const requestedOwner=typeof requestorId==='string'?requestorId:'';
+ const exactFacets=result.register?.exactFacets===true&&registerAvailable&&!archived;
+ const scopedCounts=companyFilter?[result.register?.companyCounts?.[companyFilter]]:
+  Object.values(result.register?.companyCounts||{});
+ const facetMap=new Map();
+ if(exactFacets)for(const entry of scopedCounts)for(const option of entry?.requestors||[]){
+  const prior=facetMap.get(option.id);
+  facetMap.set(option.id,{id:option.id,name:prior?.name||option.name,count:(prior?.count||0)+option.count});
+ }
+ const requestorOptions=[...facetMap.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||'')||a.id.localeCompare(b.id));
+ if(requestedOwner&&!facetMap.has(requestedOwner))
+  requestorOptions.push({id:requestedOwner,name:'Selected requestor (no matches)',count:0});
+ const exactMatchCount=exactFacets&&scopedCounts.every(x=>Number.isSafeInteger(x?.totalCount))?
+  scopedCounts.reduce((total,x)=>total+x.totalCount,0):null;
+ // Do not show unfiltered rows as matches if a scoped signed facet read failed.
+ const facetUnavailable=!archived&&!exactFacets&&(!!requestedOwner||selectedPerspective!=='global');
+ const filteredRows=sortRegistryRows((facetUnavailable?[]:rows).filter(row=>
   inCompany(row)&&
+  (exactFacets||((!requestedOwner||row.requestorId===requestedOwner)&&
   matchesStatusFilter(row,filter)&&
   (filingFilter==='all'||row.filingStatus===filingFilter)&&
   (!from||(validDateFilter(row.dateNeeded)&&row.dateNeeded>=from))&&
-  (!to||(validDateFilter(row.dateNeeded)&&row.dateNeeded<=to))),'date','desc',result.role);
- const filtersActive=filter!=='all'||filingFilter!=='all'||!!from||!!to||!!companyFilter||archived===true;
+  (!to||(validDateFilter(row.dateNeeded)&&row.dateNeeded<=to))))),'date','desc',result.role);
+ const filtersActive=filter!=='all'||filingFilter!=='all'||!!from||!!to||!!companyFilter||archived===true||!!requestedOwner||selectedPerspective!=='global';
  // Company rows are complete only while the signed page holds every request.
  const companyRows=Array.isArray(result.requests)?result.requests:[];
  const blocked=result.totals?result.totals.blockedCount:companyRows.filter(row=>row.status==='BLOCKED'||row.approvalStage==='blocked').length;
@@ -146,6 +164,9 @@ export function projectFundTrackerRegistry({
   blocked,blockedPartial,filtersActive,updated,overdueIds:Array.isArray(overdueIds)?overdueIds:[],
   archiveCount:result.totals?result.totals.archivedCount:Number.isSafeInteger(archiveCount)&&archiveCount>=0?archiveCount:null,
   companyFilter,companies:result.companies||[],archived:archived===true,
+  requestorId:requestedOwner,perspective:selectedPerspective,requestorOptions,exactMatchCount,exactFacets,facetUnavailable,
+  matchingLabel:facetUnavailable?'Signed register filters unavailable — refresh to retry':Number.isSafeInteger(exactMatchCount)?String(exactMatchCount)+(exactMatchCount===1?' request found':' requests found'):
+   (!registerComplete?String(filteredRows.length)+' loaded matches (total not verified)':null),
   archive:archived?{busy:archive?.busy===true,error:archive?.error||'',loaded:Array.isArray(archive?.requests),requests:archiveRows}:null};
 }
 

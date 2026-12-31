@@ -118,6 +118,9 @@ try {
         frt_restricted_request_detail: Object.values(requests).find(row => row.id === args.p_request_id) || (controls.PSTI.has(args.p_request_id)
           ? { ...requests.PSTI, id: args.p_request_id, title: controls.PSTI.get(args.p_request_id).title, voucher_no: controls.PSTI.get(args.p_request_id).voucher } : undefined),
       };
+      // Deliberately exercise the older staging schema, with a genuine schema-cache missing response.
+      if (rpc === 'frt_register_page_v2') return route.fulfill({ status: 404, headers, contentType: 'application/json',
+          body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function public.' + rpc + ' in the schema cache' }) });
       if (requestControls[rpc]) {
         if (code === 'WAO') return route.fulfill({ status: 404, headers, contentType: 'application/json',
           body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function public.' + rpc + ' in the schema cache' }) });

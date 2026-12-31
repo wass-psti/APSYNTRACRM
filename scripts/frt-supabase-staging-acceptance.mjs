@@ -1,6 +1,6 @@
 /** Real disposable Supabase Auth, PostgREST and Storage; all endpoints must be loopback. */
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
@@ -23,6 +23,20 @@ const serviceRole = status.SERVICE_ROLE_KEY;
 assert.ok(anon && serviceRole, 'Local Auth client keys are unavailable');
 const toolsPath = resolve(process.env.FRT_TEST_TOOLS);
 const { Client } = createRequire(resolve(toolsPath,'package.json'))('pg');
+const selectSource = await readFile(resolve('frontend/select-experience.js'),'utf8');
+const floatingAssets = new Map();
+for (const module of ['core','dom']) {
+  const artifact = 'floating-ui.'+module+'.umd.min.js';
+  const url = 'https://unpkg.com/@floating-ui/'+module+'@1.8.0/dist/'+artifact;
+  assert.ok(selectSource.includes("'"+url+"'"),'Acceptance asset must match the exact production URL');
+  floatingAssets.set(url,await readFile(resolve(toolsPath,artifact)));
+}
+const localOnly = route => [origin,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort();
+const stagingRoute = route => {
+  const bytes = floatingAssets.get(route.request().url());
+  if (bytes && route.request().method()==='GET') return route.fulfill({status:200,contentType:'text/javascript',body:bytes});
+  return localOnly(route);
+};
 const db = new Client({connectionString:dbUrl.toString()});
 const sourceRoot = resolve('.');
 const representation = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
@@ -59,7 +73,7 @@ try {
   origin = 'http://127.0.0.1:'+server.address().port;
   browser = await chromium.launch({headless:true});
   const context = await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});
-  await context.route('**/*',r => [origin,api].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
+  await context.route('**/*',stagingRoute);
   const page = await context.newPage();
   page.setDefaultTimeout(25000);
   const legacy = [], nativeResponses = [], downloads = [], errors = [];
@@ -147,7 +161,7 @@ try {
   const expectOutstandingRegister = page => page.waitForResponse(response => {
     const request=response.request();
     return new URL(response.url()).origin===api &&
-      new URL(response.url()).pathname==='/rest/v1/rpc/frt_register_page' &&
+      ['/rest/v1/rpc/frt_register_page','/rest/v1/rpc/frt_register_page_v2'].includes(new URL(response.url()).pathname) &&
       request.method()==='POST' && request.postDataJSON()?.p_company==='WASS' &&
       request.postDataJSON()?.p_search==='';
   });
@@ -227,7 +241,7 @@ try {
   // Separate genuine signed ordinary Requestor on a mobile viewport. Verify
   // peer name resolution without altering any approval or financial state.
   const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'});
-  await mobileContext.route('**/*',r=>[origin,api].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
+  await mobileContext.route('**/*',stagingRoute);
   const mobilePage=await mobileContext.newPage();mobilePage.setDefaultTimeout(25000);
   await mobilePage.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
   await mobilePage.locator('#login-form input[type=email]').fill(fixture.peerEmail);
@@ -610,6 +624,196 @@ try {
   };
   await verifySharedBatch(page,'desktop');
   await verifySharedBatch(mobilePage,'mobile');
+  // Isolated signed filter fixtures are inserted after all original
+  // attachment/liquidation acceptance. The older Requestor is deliberately
+  // absent from the default 100-row WASS page, but must still be selectable.
+  const facetTitle='Facet staging';
+  const w='00000000-0000-4000-8000-000000000001';
+  const facetRows=[];
+  for(let i=0;i<105;i++)facetRows.push([fixture.actor,'WASS','WASS - CASH IN BANK','same '+i,0]);
+  facetRows.push([fixture.peer,'WASS','PSTI PNB','borrow own one',3],
+    [fixture.peer,'WASS','CASH IN BANK – PSTI – BPI','borrow own two',4],
+    [fixture.actor,'WASS','WAO - CASH IN BANK','borrow peer',5],
+    [fixture.actor,'PSTI','WASS - CASH IN BANK','lend peer',6],
+    [fixture.peer,'PSTI','CASH IN BANK – WASS – BPI','lend own',7]);
+  const facetIds=[];
+  for(const [owner,company,source,label,days] of facetRows){
+    const id=randomUUID();
+    const result=await db.query(`INSERT INTO public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_no,title,
+      department,fund_source,date_needed,description,total_amount,created_at)
+      SELECT $1,workspace_id,id,$2,$3,$4,'IT',$5,current_date,'Disposable filter proof',100,now()-($6::int*interval '1 day')
+      FROM public.frt_companies WHERE workspace_id=$7 AND code=$8`,[id,owner,'DV-'+id,facetTitle+' '+label,source,days,w,company]);
+    assert.equal(result.rowCount,1);facetIds.push(id);
+  }
+  const fingerprint=async()=> (await db.query(`SELECT md5(coalesce(jsonb_agg(to_jsonb(r) ORDER BY id)::text,'')) AS value
+    FROM public.frt_requests r WHERE id=ANY($1::uuid[])`,[facetIds])).rows[0].value;
+  const beforeFacets=await fingerprint();
+  const verifyFacets=async(browserPage,lane)=>{
+    const touch=lane==='mobile';
+    const activate=button=>touch?button.tap():button.click();
+    const ensureFiltersOpen=async()=>{
+      const form=browserPage.locator('[data-frt-search-form]');
+      if(!(await form.isVisible())) await activate(browserPage.locator('[data-frt-filters-toggle]'));
+      await form.waitFor({state:'visible'});
+    };
+    const choose=async(id,title,value,optionLabel)=>{
+      await ensureFiltersOpen();
+      const native=browserPage.locator('#'+id);
+      await native.waitFor({state:'attached'});
+      // The enhanced native source is clipped to 1px and may be reported
+      // "visible" by an automation engine. Exercise the actual visible
+      // combobox and option, never direct native value manipulation.
+      const combo=native.locator('xpath=..').locator('.aps-select-trigger[role="combobox"]');
+      try{
+        await combo.waitFor({state:'visible'});
+        assert.equal(await native.evaluate(node=>node.classList.contains('aps-select-source')&&node.parentElement?.classList.contains('aps-select-anchor')),true);
+        await activate(combo);
+        assert.equal(await combo.getAttribute('aria-expanded'),'true');
+        const popupId=await combo.getAttribute('aria-controls');
+        assert.match(popupId||'',/^aps-select-\d+/);
+        const option=browserPage.locator('[id="'+popupId+'"]').getByRole('option',{name:optionLabel});
+        await option.waitFor({state:'visible'});
+        await activate(option);
+        assert.equal(await native.inputValue(),value);
+        assert.equal(await combo.getAttribute('aria-expanded'),'false');
+      }catch(error){
+        const diagnostic=await native.evaluate(node=>({
+          enhanced:node.classList.contains('aps-select-source'),
+          parentAnchor:node.parentElement?.classList.contains('aps-select-anchor'),
+          triggerPresent:!!node.parentElement?.querySelector('[role="combobox"]'),
+          triggerExpanded:node.parentElement?.querySelector('[role="combobox"]')?.getAttribute('aria-expanded'),
+          disabled:node.disabled,optionCount:node.options.length
+        })).catch(()=>({unavailable:true}));
+        console.error('STAGING FACET CONTROL DIAGNOSTIC',JSON.stringify({lane,title,diagnostic}));
+        throw error;
+      }
+    };
+    const run=async({requestor=null,perspective='global',counts,action})=>{
+      const argsMatch=request=>{
+        const url=new URL(request.url());
+        if(url.origin!==api||url.pathname!=='/rest/v1/rpc/frt_register_page_v2'||request.method()!=='POST')return false;
+        const args=request.postDataJSON();
+        return args.p_search===facetTitle&&args.p_requestor_id===requestor&&args.p_perspective===perspective&&(args.p_perspective_company==='WASS'||perspective==='global'&&args.p_perspective_company===null);
+      };
+      const reads=[],trace=[];
+      const describe=request=>{
+        const url=new URL(request.url());
+        if(url.origin!==api||!['/rest/v1/rpc/frt_register_page','/rest/v1/rpc/frt_register_page_v2'].includes(url.pathname))return null;
+        const args=request.postDataJSON();
+        return {rpc:url.pathname.split('/').pop(),company:args?.p_company,perspective:args?.p_perspective||null,
+          searchMatches:args?.p_search===facetTitle,requestorMatches:args?.p_requestor_id===requestor,limit:args?.p_limit};
+      };
+      const record=request=>{const item=describe(request);if(item&&trace.length<30)trace.push({phase:'request',...item});if(argsMatch(request))reads.push(request.postDataJSON().p_company);};
+      const responseRecord=response=>{const item=describe(response.request());if(item&&trace.length<30)trace.push({phase:'response',status:response.status(),...item});};
+      browserPage.on('request',record);browserPage.on('response',responseRecord);
+      try{
+        const responses=fixture.companies.map(company=>browserPage.waitForResponse(response=>
+          argsMatch(response.request())&&response.request().postDataJSON().p_company===company));
+        const received=await Promise.all([...responses,action()]);
+        const total=Object.values(counts).reduce((sum,n)=>sum+n,0);
+        await browserPage.locator('[data-frt-filtered-total]').filter({hasText:new RegExp('^'+total+'$')}).waitFor({state:'visible'});
+        assert.deepEqual([...reads].sort(),[...fixture.companies].sort(),'Expected exactly one signed register page per company');
+        const payloads={};
+        for(const [i,company] of fixture.companies.entries()){
+          assert.equal(received[i].status(),200);
+          const result=await received[i].json();
+          assert.equal(result.matching,counts[company]);
+          assert.equal(result.rows.length,Math.min(100,counts[company]));
+          for(const row of result.rows){
+            assert.equal(row.company_code,company);
+            if(requestor)assert.equal(row.requestor_id,requestor);
+            if(touch&&perspective!=='global')assert.equal(row.requestor_id,fixture.peer);
+            assert.equal(Object.hasOwn(row,'fund_source'),false);
+          }
+          if(touch&&perspective!=='global')assert.ok(result.requestors.every(person=>person.id===fixture.peer));
+          payloads[company]=result;
+        }
+        return payloads;
+      }catch(error){
+        const state=await browserPage.evaluate(()=>({
+          exactTotalPresent:!!document.querySelector('[data-frt-filtered-total]'),
+          requestorPresent:!!document.querySelector('#frt-requestor-filter'),
+          perspectivePresent:!!document.querySelector('#frt-perspective-filter'),
+          searchRoute:!!new URLSearchParams(location.hash.split('?')[1]||'').get('search'),
+          recordRoute:location.hash.startsWith('#/fund-tracker/record/')
+        })).catch(()=>({unavailable:true}));
+        console.error('STAGING FACETS DIAGNOSTIC',JSON.stringify({lane,perspective,trace,state}));
+        throw error;
+      }finally{browserPage.off('request',record);browserPage.off('response',responseRecord);}
+    };
+    const apply=()=>activate(browserPage.locator('[data-frt-search-form]').getByRole('button',{name:'Apply filters'}));
+    const initial=await run({counts:{WASS:108,PSTI:2,WAO:0},action:()=>browserPage.goto(origin+'/#/fund-tracker?company=WASS&search='+encodeURIComponent(facetTitle),{waitUntil:'domcontentloaded'})});
+    assert.ok(initial.WASS.rows.every(row=>row.requestor_id===fixture.actor),'Older Requestor unexpectedly in first page');
+    assert.equal(initial.WASS.requestors.find(person=>person.id===fixture.peer)?.count,2);
+    assert.equal(initial.PSTI.requestors.find(person=>person.id===fixture.peer)?.count,1);
+    await choose('frt-requestor-filter','Requestor',fixture.peer,/Disposable Requestor/);
+    await run({requestor:fixture.peer,counts:{WASS:2,PSTI:1,WAO:0},action:apply});
+    assert.ok((await browserPage.locator('tr').filter({hasText:facetTitle}).all()).length>=3);
+    // The matching older record was beyond the default unfiltered first page.
+    // Open its real detail and return through the existing route, retaining
+    // the exact requestor facet and cross-company register.
+    const older=browserPage.locator('[data-action="frt-finance-detail"][data-request-id="'+facetIds[105]+'"]').first();
+    await activate(older);
+    const detail=browserPage.locator('[data-frt-detail-root]');
+    await detail.locator('.frt-reference-detail-subtitle').filter({hasText:'Facet staging borrow own one'}).waitFor({state:'visible'});
+    await run({requestor:fixture.peer,counts:{WASS:2,PSTI:1,WAO:0},action:()=>activate(detail.locator('[data-action="frt-finance-detail-close"]').first())});
+    await detail.waitFor({state:'detached'});
+    await choose('frt-requestor-filter','Requestor',fixture.actor,/Disposable Finance/);
+    await run({requestor:fixture.actor,counts:{WASS:106,PSTI:1,WAO:0},action:apply});
+    await choose('frt-requestor-filter','Requestor','',/All requestors/i);
+    await run({counts:{WASS:108,PSTI:2,WAO:0},action:apply});
+    await choose('frt-perspective-filter','Intercompany Perspective','lending',/Lending/);
+    await run({perspective:'lending',counts:{WASS:0,PSTI:touch?1:2,WAO:0},action:apply});
+    await choose('frt-perspective-filter','Intercompany Perspective','borrowing',/Borrowing/);
+    await run({perspective:'borrowing',counts:{WASS:touch?2:3,PSTI:0,WAO:0},action:apply});
+    await choose('frt-perspective-filter','Intercompany Perspective','global',/Global/);
+    await run({counts:{WASS:108,PSTI:2,WAO:0},action:apply});
+    console.log('STAGING PASS:',lane,'exact signed 110-row register, older requestor facets, single-select replacement/reset, truthful scoped perspectives, one read per company');
+  };
+  await verifyFacets(page,'desktop');
+  await verifyFacets(mobilePage,'mobile');
+  // The shared loader intentionally leaves a visible native select usable
+  // when the exact scripts are unavailable. Exercise that separate path
+  // without permitting additional external origins or weakening primary SLAs.
+  const fallbackContext=await browser.newContext({serviceWorkers:'block'});
+  await fallbackContext.route('**/*',localOnly);
+  const fallbackPage=await fallbackContext.newPage();
+  fallbackPage.setDefaultTimeout(25000);
+  try{
+    await fallbackPage.goto(origin+'/#/login',{waitUntil:'domcontentloaded'});
+    await fallbackPage.locator('#login-form input[type=email]').fill(fixture.email);
+    await fallbackPage.locator('#login-form input[type=password]').fill(fixture.password);
+    const [fallbackAuth]=await Promise.all([
+      fallbackPage.waitForResponse(res=>new URL(res.url()).pathname==='/auth/v1/token'),
+      fallbackPage.locator('#login-form button[type=submit]').click()
+    ]);
+    assert.equal(fallbackAuth.status(),200);
+    assert.equal((await fallbackAuth.json()).user?.id,fixture.actor);
+    await fallbackPage.getByText('Secure session',{exact:true}).waitFor();
+    await fallbackPage.goto(origin+'/#/fund-tracker?company=WASS&search='+encodeURIComponent(facetTitle),{waitUntil:'domcontentloaded'});
+    await fallbackPage.locator('[data-frt-filtered-total]').filter({hasText:/^110$/}).waitFor({state:'visible'});
+    const form=fallbackPage.locator('[data-frt-search-form]');
+    if(!(await form.isVisible()))await fallbackPage.locator('[data-frt-filters-toggle]').click();
+    await form.waitFor({state:'visible'});
+    const native=fallbackPage.locator('#frt-requestor-filter');
+    await native.waitFor({state:'visible'});
+    assert.equal(await native.evaluate(node=>!node.classList.contains('aps-select-source')&&node.getBoundingClientRect().width>20),true);
+    await native.selectOption(fixture.peer);
+    const [filtered]=await Promise.all([
+      fallbackPage.waitForResponse(response=>{
+        const request=response.request(),url=new URL(request.url());
+        if(url.origin!==api||url.pathname!=='/rest/v1/rpc/frt_register_page_v2'||request.method()!=='POST')return false;
+        const args=request.postDataJSON();
+        return args.p_company==='WASS'&&args.p_search===facetTitle&&args.p_requestor_id===fixture.peer;
+      }),
+      form.getByRole('button',{name:'Apply filters'}).click()
+    ]);
+    assert.equal(filtered.status(),200);
+    assert.equal((await filtered.json()).matching,2);
+    await fallbackPage.locator('[data-frt-filtered-total]').filter({hasText:/^3$/}).waitFor({state:'visible'});
+    console.log('STAGING PASS: signed native fallback filter remains usable with the two enhanced assets blocked');
+  }finally{await fallbackContext.close();}
+  assert.equal(await fingerprint(),beforeFacets,'Read-only register filters modified fixture records');
   await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 

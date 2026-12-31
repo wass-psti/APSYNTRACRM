@@ -4454,6 +4454,13 @@
       "sha256": "77c6e5787dc363e0b14f6b03e26fe16ec32847164a84cd7f54fa2b285b081ded"
     },
     {
+      "version": "20261231045912",
+      "name": "cp_frt_register_facets_02b",
+      "file": "20261231045912_cp_frt_register_facets_02b.sql",
+      "bytes": 14991,
+      "sha256": "5c43c2d7f462d15945ba6e87e792bc785f6b8f236286ec312d797b09b914f340"
+    },
+    {
       "version": "20261231050000",
       "name": "cp_board_views_12_monday",
       "file": "20261231050000_cp_board_views_12_monday.sql",

@@ -150,7 +150,7 @@ export function FundTrackerReactOverview({
       .filter(Boolean)
       .join(" · ") || overdue + " overdue";
   const metricValue = (key: string) =>
-    count(key === "blocked" ? model.blocked : summary[key]);
+    count(key === "total_requests"&&(model.exactFacets||model.facetUnavailable)?model.exactMatchCount:key === "blocked" ? model.blocked : summary[key]);
   const canImport = frtFinanceRole(result.role);
   const metricAmount = (key: string) => {
     const totals = result.totals;
@@ -359,7 +359,7 @@ export function FundTrackerReactOverview({
             data-frt-local
             className="frt-ref-action"
             disabled={!!busy || model.archived || !model.filteredRows.length}
-            title="Download the filtered request list as CSV"
+            title={model.exactMatchCount>model.filteredRows.length?"Download loaded matching requests as CSV":"Download the filtered request list as CSV"}
             onClick={exportRegister}
           >
             <Download size={20} />
@@ -403,7 +403,7 @@ export function FundTrackerReactOverview({
               data-status={metric.status}
               aria-pressed={filter === metric.status}
               title={
-                metric.key === "blocked" && model.blockedPartial
+                metric.key === "total_requests"&&model.exactFacets?"Verified matching requests in the current register filters":metric.key === "blocked" && model.blockedPartial
                   ? "Counted from the most recent requests loaded for " +
                     result.companyCode
                   : metric.label + " for " + result.companyCode
@@ -412,9 +412,10 @@ export function FundTrackerReactOverview({
             >
               <span className="frt-ref-metric-copy">
                 <span>{metric.label}</span>
-                <strong>{metricValue(metric.key)}</strong>
+                <strong data-frt-filtered-total={metric.key==="total_requests"&&model.exactFacets?"" :undefined}>{metricValue(metric.key)}</strong>
+                {metric.key==="total_requests"&&model.exactFacets&&<small>Matching register</small>}
                 {metricAmount(metric.key) && (
-                  <small>{metricAmount(metric.key)}</small>
+                  <small>{metric.key==="total_requests"&&model.exactFacets?result.companyCode+" total (unfiltered): ":""}{metricAmount(metric.key)}</small>
                 )}
               </span>
               <span className="frt-ref-metric-icon" aria-hidden="true">
