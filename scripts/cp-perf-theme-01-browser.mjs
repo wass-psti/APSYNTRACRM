@@ -25,6 +25,9 @@ try{for(const theme of ['light','dark']){
   cells:document.querySelectorAll('.board-table-custom [class*="aps-dk-"]').length,
   icons:[...document.querySelectorAll('.board-customize-toolbar summary svg[stroke="currentColor"]')].filter(svg=>svg.getBoundingClientRect().width).map(svg=>getComputedStyle(svg.querySelector('path,circle,rect')).stroke===getComputedStyle(svg).color)}));
  assert.deepEqual([state.live,state.app,state.cells],[true,true,0]);assert.ok(state.icons.length>=3&&state.icons.every(Boolean),'toolbar icons use the text color');
+ // Board tables style themselves in dark mode: the shared hover tint must not be a light grey there.
+ const tint=await page.evaluate(()=>getComputedStyle(document.querySelector('.main')).getPropertyValue('--mb-hover').trim());
+ if(theme==='dark')assert.equal(tint,'rgba(255,255,255,.12)');
  // A long group draws the rows near the screen; scrolling keeps the ones it has.
  const groups=await page.evaluate(()=>[...document.querySelectorAll('table[data-board-virtual]')].map(table=>[table.getAttribute('aria-rowcount'),table.querySelectorAll('tr[data-bulk-row]').length]));
  assert.deepEqual(groups.map(([total])=>total),['101','101']);assert.ok(groups.every(([,drawn])=>drawn<=66),JSON.stringify(groups));

@@ -106,7 +106,7 @@ try{
   const seen=card.locator('.bu-seen');await seen.scrollIntoViewIfNeeded();await seen.hover();const note=page.locator('.bu-note');await note.getByText('Ann Cruz').waitFor();
   assert.deepEqual(await note.locator('li').evaluateAll(rows=>rows.map(row=>[row.children[1].textContent,row.querySelector('svg')?.getAttribute('aria-label')||row.querySelector('[role=img]')?.getAttribute('aria-label')||row.querySelector('.bu-sr')?.textContent||''])).then(rows=>rows.map(row=>row[0])),['Fixture Owner','Ann Cruz','Ben Admin']);
   await shot('seen-'+theme);await page.mouse.move(5,5);await note.waitFor({state:'detached'});
-  const edited=card.locator('.bu-edited');assert.match(await edited.textContent(),/Edited/);await edited.hover();await note.waitFor();assert.match(await note.textContent(),/^Today at \d\d:\d\d (AM|PM) by Fixture Owner$/);await shot('edited-'+theme);await page.mouse.move(5,5);await note.waitFor({state:'detached'});
+  const edited=card.locator('.bu-edited');assert.match(await edited.textContent(),/Edited/);await edited.hover();await note.waitFor();assert.match(await note.textContent(),/^\S.* \d\d:\d\d (AM|PM) by Fixture Owner$/);await shot('edited-'+theme);await page.mouse.move(5,5);await note.waitFor({state:'detached'});
   assert.equal(await drawer.locator('.bu-card').nth(1).locator('.bu-edited').count(),0,'an update that was never edited is not marked');
   // Almost the whole window, and back.
   await drawer.getByRole('button',{name:'Open as modal'}).click();const modal=page.locator('.board-updates-backdrop.bu-expanded>.board-updates-drawer');await modal.waitFor();

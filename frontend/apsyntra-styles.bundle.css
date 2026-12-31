@@ -51806,12 +51806,10 @@ html[data-aps-monday-theme="dark"]
 }
 
 /* Board dialogs opened by the existing board route use the same quiet surface. */
-#app.on-boards.on-boards.on-boards.on-boards.on-boards
-  .modal-backdrop {
+#app.on-boards.on-boards.on-boards.on-boards.on-boards .modal-backdrop {
   background: #11182799;
 }
-#app.on-boards.on-boards.on-boards.on-boards.on-boards
-  .modal {
+#app.on-boards.on-boards.on-boards.on-boards.on-boards .modal {
   max-width: min(560px, 100%);
   border: 1px solid var(--bo-line);
   border-radius: 13px;
@@ -53885,8 +53883,7 @@ html[data-aps-monday-theme="dark"]
 /* Existing board actions use the same quiet surfaces as the reference grid.
    The column popover is appended to #app; scope it through its active trigger. */
 #app .aps-board-shell.aps-board-reference-design,
-#app.column-menu-open.column-menu-open
-  > .board-header-context-menu {
+#app.column-menu-open.column-menu-open > .board-header-context-menu {
   --board-menu-surface: #fff;
   --board-menu-ink: #25324a;
   --board-menu-line: #cfd6e2;
@@ -53914,8 +53911,7 @@ html[data-aps-monday-theme="dark"]
 #app
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover),
-#app.column-menu-open.column-menu-open
-  > .board-header-context-menu {
+#app.column-menu-open.column-menu-open > .board-header-context-menu {
   box-sizing: border-box;
   border: 1px solid var(--board-menu-line);
   border-radius: 6px;
@@ -53929,9 +53925,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover)
   > button,
-#app.column-menu-open.column-menu-open
-  > .board-header-context-menu
-  > button {
+#app.column-menu-open.column-menu-open > .board-header-context-menu > button {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -54019,8 +54013,7 @@ html[data-aps-monday-theme="dark"]
 
 @media (max-width: 600px) {
   #app .aps-board-shell.aps-board-reference-design,
-  #app.column-menu-open.column-menu-open
-    > .board-header-context-menu {
+  #app.column-menu-open.column-menu-open > .board-header-context-menu {
     --board-menu-target: 44px;
   }
 }
