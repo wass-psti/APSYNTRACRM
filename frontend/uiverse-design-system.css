@@ -181,7 +181,7 @@ html[data-aps-monday-theme="dark"] {
   --uv-shadow-hover: 0 5px 20px #00000046;
 }
 html[data-aps-monday-theme="dark"] #app .primary:not(:disabled) {
-  color: #151626;
+  color: #fff;
 }
 
 /* Workspace, role configuration and settings use the same panel language. */

@@ -133,7 +133,7 @@
  outline:2px solid #2563eb;outline-offset:3px;
 }
 #app#app .aps-app-reference .tl-reference-portal button[data-tl-use-time-now]:is(:disabled,[aria-disabled="true"]){
- background:#eef2f7!important;border-color:#cbd5e1!important;color:#64748b!important;
+ background:#eef2f7!important;border-color:#cbd5e1!important;color:#5f6e84!important;
  box-shadow:none;cursor:not-allowed;opacity:1;
 }
 html[data-aps-monday-theme="dark"] #app#app .aps-app-reference .tl-reference-portal button[data-tl-use-time-now]:is(:disabled,[aria-disabled="true"]){

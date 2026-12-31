@@ -81,7 +81,7 @@ try{
  assert.equal(actual.themeAtMount,4,'All Board-only styles must be ready at the first populated render');
  assert.equal(actual.rows,56);
  assert.ok(Math.abs(actual.rail-actual.widest)<=1,'Rail must still cover the widest table');
- assert.equal(actual.narrow,width===390);
+ assert.equal(actual.narrow,false); // the phone's name column is narrow enough to stay pinned
  const reads=calls.filter(x=>x.loaded).map(x=>x.rpc);
  for(const name of ['wm_get_board_shell','wm_get_board_items_page','wm_board_group_view_read'])assert.equal(reads.filter(r=>r===name).length,1,name);
  assert.ok(!reads.some(name=>/wm_board_group_view_set|wm_set_board_cell|wm_create|wm_delete|wm_board_group_cas/.test(name)),reads.join(','));

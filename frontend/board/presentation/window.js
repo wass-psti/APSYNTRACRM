@@ -13,7 +13,7 @@ let mounted=[];
 let dispose=null;
 let cancelPending=null;
 export function boardWindowSlice(total,top=0,viewport=900,rowHeight=BOARD_WINDOW_ROW_HEIGHT){
- if(![36,72,108].includes(rowHeight))rowHeight=BOARD_WINDOW_ROW_HEIGHT;
+ if(![36,44,72,108].includes(rowHeight))rowHeight=BOARD_WINDOW_ROW_HEIGHT;
  if(!Number.isSafeInteger(total)||total<0)throw Error('Invalid board window total');
  const start=Math.min(total,Math.max(0,Math.floor(Math.max(0,top)/rowHeight)-OVERSCAN));
  const end=Math.min(total,Math.max(start+BOARD_WINDOW_SIZE,

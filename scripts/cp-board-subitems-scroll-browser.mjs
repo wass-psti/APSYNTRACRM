@@ -29,8 +29,8 @@ try{
    else await scroller.evaluate(node=>{node.scrollLeft=120;});
    await page.waitForFunction(()=>document.querySelector('.r135-grid').closest('.board-group-scroll').scrollLeft>=100);await page.waitForTimeout(300);
    const after=await read(),moved=after.scroll-before.scroll;
-   // On a phone the board's own name column scrolls, so the subitem name must follow it.
-   const pinned=width>400?['check','name','head','add','parentName']:[];
+   // Phones too: the name column is narrowed there, so it stays in place.
+   const pinned=['check','name','head','add','parentName'];
    for(const key of pinned)assert.equal(after[key],before[key],key+' stays pinned');
    for(const key of ['check','name','head','add','parentName','owner','status','parentStatus'].filter(k=>!pinned.includes(k)))assert.ok(Math.abs(before[key]-after[key]-moved)<=1,key+' moves with the board: '+JSON.stringify({before,after}));
    // A pinned cell covers what slides beneath it.

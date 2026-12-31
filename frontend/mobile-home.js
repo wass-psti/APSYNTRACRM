@@ -136,17 +136,47 @@ function recentRow(item) {
     '<span><strong>' + escapeHtml(item.label) + '</strong></span>' +
     '<span class="apsm-recent-arrow">' + svg('open', 19) + '</span></a>';
 }
-function bottomNavigation() {
-  const active = homeSection();
-  const homeCurrent = active === 'home' ? ' class="selected" aria-current="page"' : '';
-  const favoritesCurrent = active === 'favorites' ? ' class="selected" aria-current="page"' : '';
-  return '<nav class="apsm-bottom-nav" aria-label="Mobile navigation">' +
-    '<a href="#/overview"' + homeCurrent + ' aria-label="Home">' + svg('home') + '<span>Home</span></a>' +
-    '<a href="#/boards" aria-label="My Boards">' + svg('board') + '<span>My Boards</span></a>' +
-    '<button type="button" data-apsm-open-search aria-label="Search APSYNTRA CRM" aria-haspopup="dialog">' + svg('search') + '<span>Search</span></button>' +
-    '<a href="#/overview?section=favorites"' + favoritesCurrent + ' aria-label="Favorites">' + svg('star') + '<span>Favorites</span></a>' +
-    '<a href="#/settings" aria-label="Settings">' + svg('settings') + '<span>Settings</span></a></nav>';
+/** The bottom bar's current entry: its own page, or the page that lists what is open. */
+function currentNavigation() {
+  if (isHome()) return homeSection();
+  const route = path();
+  return route === '#/boards' || route.startsWith('#/boards/') ? 'boards' : route.startsWith('#/settings') ? 'settings' : '';
 }
+function bottomNavigation(className = '') {
+  const active = currentNavigation();
+  const current = key => active === key ? ' class="selected" aria-current="page"' : '';
+  return '<nav class="apsm-bottom-nav' + className + '" aria-label="Mobile navigation">' +
+    '<a href="#/overview"' + current('home') + ' aria-label="Home">' + svg('home') + '<span>Home</span></a>' +
+    '<a href="#/boards"' + current('boards') + ' aria-label="My Boards">' + svg('board') + '<span>My Boards</span></a>' +
+    '<button type="button" data-apsm-open-search aria-label="Search APSYNTRA CRM" aria-haspopup="dialog">' + svg('search') + '<span>Search</span></button>' +
+    '<a href="#/overview?section=favorites"' + current('favorites') + ' aria-label="Favorites">' + svg('star') + '<span>Favorites</span></a>' +
+    '<a href="#/settings"' + current('settings') + ' aria-label="Settings">' + svg('settings') + '<span>Settings</span></a></nav>';
+}
+// Chatroom has its own bottom tabs and message box, and fills the screen like
+// any chat app. Every other page keeps the bar.
+const FULL_SCREEN_ROUTES = /^#\/chatroom(?:\/|$)/;
+/** CP-MOBILE-SHELL-01: the same bar on application, board and settings pages. */
+function synchronizeNavigation(shell, homeRoute) {
+  const show = mobile() && !homeRoute && !FULL_SCREEN_ROUTES.test(path());
+  shell.classList.toggle('apsm-has-nav', show);
+  shell.classList.toggle('apsm-full-screen', mobile() && !homeRoute && !show);
+  let nav = shell.querySelector(':scope > .apsm-bottom-nav');
+  if (!show) { nav?.remove(); return; }
+  const active = currentNavigation();
+  if (nav?.dataset.apsmCurrent === active) return;
+  const holder = document.createElement('div');
+  holder.innerHTML = bottomNavigation(' apsm-page-nav');
+  const next = holder.firstElementChild;
+  next.dataset.apsmCurrent = active;
+  if (nav) nav.replaceWith(next); else shell.append(next);
+}
+// The on-screen keyboard needs the room: the bar leaves while someone types.
+const TYPING = 'input:not([type="checkbox"],[type="radio"],[type="button"],[type="submit"],[type="file"],[type="range"],[type="color"]),textarea,select,[contenteditable="true"]';
+function synchronizeTyping() {
+  root.querySelector(':scope > .shell')?.classList.toggle('apsm-typing',
+    mobile() && document.activeElement?.matches(TYPING) === true);
+}
+
 function catalogScopeButtons() {
   if (homeSection() === 'favorites') return '';
   return '<div class="apsm-scopes" role="group" aria-label="Filter workspace">' +
@@ -313,7 +343,9 @@ function synchronize() {
   shell.classList.toggle('apsm-destination-route', !homeRoute);
   // Desktop navigation already owns this catalog. Build the mobile links and
   // SVGs only on demand, and drop stale signed markup after resizing.
+  synchronizeNavigation(shell, homeRoute);
   if (!mobile()) {
+    shell.classList.remove('apsm-typing');
     shell.querySelector(':scope > .apsm-app-header')?.remove();
     shell.querySelector(':scope > .apsm-home')?.remove();
     stopHomeClock();
@@ -324,7 +356,7 @@ function synchronize() {
     header = document.createElement('header');
     header.className = 'apsm-app-header';
     header.innerHTML = '<a href="#/overview" aria-label="Back to mobile home" class="apsm-back">' +
-      svg('arrow') + '<span>Home</span></a><strong data-apsm-route-title>APSYNTRA CRM</strong>' +
+      svg('arrow') + '<span class="apsm-back-label">Home</span></a><strong data-apsm-route-title>APSYNTRA CRM</strong>' +
       workspaceSwitchButton(workspace || 'Your workspace', 'header') +
       mobileFeedButton() + mobileNotificationButton() + mobileProfileButton();
     shell.insertBefore(header, shell.querySelector(':scope > .main'));
@@ -365,6 +397,9 @@ if (root) {
   });
   observer.observe(root, {childList: true, subtree: true});
   window.addEventListener('hashchange', scheduleSync);
+  document.addEventListener('focusin', synchronizeTyping);
+  // Moving from one field to the next must not flash the bar in between.
+  document.addEventListener('focusout', () => setTimeout(synchronizeTyping, 80));
   root.addEventListener('input', event => {
     if (!event.target.matches?.('[data-apsm-search]')) return;
     searchText = event.target.value;

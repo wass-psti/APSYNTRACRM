@@ -1301,3 +1301,6 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-refer
 .tt-log-table[data-tt-log-width-holiday="928"] {--tt-log-px-holiday:928px}
 .tt-log-table[data-tt-log-width-holiday="944"] {--tt-log-px-holiday:944px}
 .tt-log-table[data-tt-log-width-holiday="960"] {--tt-log-px-holiday:960px}
+
+/* CP-MOBILE-SHELL-01: the note's label stays readable on the dark session panel. */
+html[data-aps-monday-theme="dark"] #app#app .tt-native :is(#tt-note-label,#tt-note-requirement) {color:#c9d1e0}

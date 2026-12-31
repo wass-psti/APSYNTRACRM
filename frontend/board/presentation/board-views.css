@@ -185,3 +185,26 @@ html[data-aps-monday-theme="dark"] #app#app .aps-board-shell .board-customize-to
 #app#app .aps-board-shell .mb124-inline-group .mb124-edit-chevron { color: var(--mb-group-current); }
 #app#app .aps-board-shell .mb123-group-heading .mb123-group-title { min-height: 0 !important; height: 26px !important; line-height: 24px !important; border-radius: 4px !important; cursor: text; }
 #app#app .aps-board-shell .mb123-group-heading .mb123-group-title:focus-visible { border-color: #0073ea !important; outline: 0; }
+
+/* ------------------------------------------------ CP-MOBILE-SHELL-01 (phones)
+ * Compared with the monday.com phone app: the name column leaves room for the next
+ * column, rows are 44px, and controls that need a mouse make way.
+ * The 44px here is PHONE_ROW_HEIGHT in presentation.js.
+ */
+@media (max-width: 600px) {
+  #app#app .aps-board-shell.mb-board-live .board-table-custom[data-mb-phone-rows] tbody tr[aria-rowindex],
+  #app#app .aps-board-shell.mb-board-live .board-table-custom[data-mb-phone-rows] tbody tr[aria-rowindex] td { height: 44px !important; min-height: 44px !important; max-height: 44px !important; }
+  #app#app .aps-board-shell.mb-board-live .board-table-custom[data-mb-phone-rows] tbody tr[aria-rowindex] td .board-configured-status { height: 43px !important; min-height: 43px !important; max-height: 43px !important; }
+  #app#app .aps-board-shell.mb-board-live .board-table-custom[data-mb-phone-rows] tbody tr[aria-rowindex] td.board-frozen-column > .board-item-open { height: 43px !important; }
+  /* No room for both beside the name: a row with a checklist shows its ring, and its bubble opens the item. */
+  #app#app .aps-board-shell.mb-board-live .board-table-custom[data-mb-phone-rows] tbody td.board-frozen-column:has(> .bu-row-checklist:not([hidden])) > .bu-row-expand { display: none !important; }
+  #app#app .aps-board-shell.mb-board-live .board-table-custom[data-mb-phone-rows] tbody td.board-frozen-column :is(.board-wrap-cell, .board-item-title) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Search lines up with the buttons beside it. */
+  #app#app .aps-board-shell.mb-board-live .board-customize-toolbar > .board-toolbar-search { height: 32px !important; min-height: 32px !important; }
+}
+@media (max-width: 810px) {
+  /* The board's name gets the whole line. */
+  #app#app .aps-board-shell.mb-board-live .page-head > div:first-child { width: 100%; max-width: 100%; }
+  #app#app .aps-board-shell.mb-board-live .page-head :is(.mb-title-info, h1, .mb-title-trigger) { width: auto; max-width: 100%; }
+}

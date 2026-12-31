@@ -1,0 +1,85 @@
+/*
+ * CP-MOBILE-SHELL-01 — what every page shares on a phone: a header with room for
+ * the page's name, the bottom bar on all pages, safe areas around notches, and
+ * controls large enough for a finger. Loaded last; page layouts stay in their own files.
+ */
+@media (max-width: 810px) {
+  #app .shell.apsm-shell { --apsm-nav-height: 0px; }
+  #app .shell.apsm-shell.apsm-has-nav:not(.apsm-typing) { --apsm-nav-height: calc(59px + max(5px, env(safe-area-inset-bottom))); }
+
+  /* The bar stays on application, board and settings pages. */
+  #app .shell.apsm-has-nav > .main { padding-bottom: var(--apsm-nav-height); }
+  #app .shell.apsm-shell > .apsm-page-nav { z-index: 45; }
+  #app .shell.apsm-shell.apsm-typing > .apsm-page-nav { display: none; }
+  #app .apsm-bottom-nav { padding-top: 5px; padding-bottom: max(5px, env(safe-area-inset-bottom)); }
+  #app .apsm-bottom-nav > :is(a, button) { min-height: 48px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  #app .apsm-page-nav > :is(a, button):active { background: var(--apsm-tint); }
+  #app .apsm-page-nav > :is(a, button):focus-visible { outline: 2px solid var(--apsm-accent); outline-offset: -3px; }
+
+  /* Header: icons without boxes leave the width to the page's name. */
+  #app .shell.apsm-destination-route > .apsm-app-header {
+    gap: 0;
+    min-height: 52px;
+    padding: 4px max(6px, env(safe-area-inset-right)) 4px max(4px, env(safe-area-inset-left));
+    padding-top: max(4px, env(safe-area-inset-top));
+  }
+  #app .apsm-app-header > strong { padding-inline: 4px 6px; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  #app .apsm-app-header .apsm-notification,
+  #app .apsm-app-header .apsm-workspace-switch-header { min-width: 44px; padding: 0; border-color: transparent; background: transparent; }
+  #app .apsm-app-header .apsm-back { min-width: 44px; padding: 0; }
+  #app .apsm-app-header :is(.apsm-back-label, .apsm-workspace-switch-label) {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  #app .apsm-app-header .apsm-notification .tt-notify-badge { top: 1px; right: 0; }
+
+  /* Home: the greeting keeps whole words; its buttons sit in one quiet row. */
+  #app .shell.apsm-home-route > .apsm-home {
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  #app .apsm-hero { gap: 4px; }
+  #app .apsm-identity { gap: 10px; }
+  #app .apsm-identity h1 { overflow-wrap: normal; font-size: clamp(16px, 4.4vw, 22px); }
+  #app .apsm-hero > :is(.apsm-notification, .apsm-settings, .apsm-workspace-switch) { border-color: transparent; background: transparent; }
+
+  /* One box around the search field, not two. */
+  #app#app .apsm-search input { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+
+  /* Bars that stick to the bottom of a page stop above the bottom bar. */
+  #app .shell.apsm-has-nav .aps-board-shell .board-bulk-toolbar:not([hidden]) { bottom: calc(var(--apsm-nav-height) + 8px); }
+  #app .shell.apsm-has-nav .aps-board-shell .board-horizontal-rail-slot { bottom: var(--apsm-nav-height); }
+  html body .mb-rows-bar-host { bottom: calc(72px + env(safe-area-inset-bottom)); }
+
+  /* Chatroom fills the screen down to its own tabs and message box. */
+  #app .shell.apsm-full-screen > .main > .main-content { padding: 0 !important; }
+  #app .shell.apsm-full-screen :is(.chatroom-root, .chatroom-root.has-details) { height: calc(100dvh - 52px - env(safe-area-inset-top)); min-height: 0; }
+  #app .shell.apsm-full-screen .chatroom-mobile-nav { padding-bottom: env(safe-area-inset-bottom); }
+  /* The support portal fills what is left between the two bars. */
+  #app#app .shell.apsm-shell > .main.hosts-fueltrans:is(.main, #_ ._) { min-height: calc(100dvh - 52px); }
+
+  /* A page never slides sideways; wide tables scroll inside themselves. */
+  #app .shell.apsm-shell > .main { overflow-x: clip; }
+}
+@media (max-width: 480px) {
+  /* The initials are decoration; the workspace name needs their room. */
+  #app .apsm-home .apsm-avatar { display: none; }
+}
+
+/* A phone on its side is short: slimmer bars, with each label beside its icon. */
+@media (max-width: 810px) and (max-height: 480px) {
+  #app .shell.apsm-shell.apsm-has-nav:not(.apsm-typing) { --apsm-nav-height: calc(43px + max(3px, env(safe-area-inset-bottom))); }
+  #app .apsm-bottom-nav { padding-top: 3px; padding-bottom: max(3px, env(safe-area-inset-bottom)); }
+  #app .apsm-bottom-nav > :is(a, button) { flex-direction: row; min-height: 36px; }
+  #app .apsm-bottom-nav > :is(a, button) svg { width: 18px; height: 18px; }
+  #app .shell.apsm-destination-route > .apsm-app-header { min-height: 44px; padding-block: 0; }
+}
+
+/* Finger-sized controls, on touch screens only. */
+@media (max-width: 810px) and (pointer: coarse) {
+  #app .shell.apsm-shell > .main :is(button, .button, [role="button"], [role="tab"], summary) { touch-action: manipulation; }
+  #app .shell.apsm-shell > .main :is(input, select, textarea) { scroll-margin-block: 72px 96px; }
+}
+/* The installed app has no browser bars, so nothing should bounce or select by accident. */
+@media (display-mode: standalone) {
+  html { overscroll-behavior-y: none; }
+  #app :is(.apsm-bottom-nav, .apsm-app-header) { user-select: none; -webkit-user-select: none; }
+}

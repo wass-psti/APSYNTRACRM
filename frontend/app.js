@@ -280,8 +280,8 @@ import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01-cp-signed-context-01a';
 import {startupVerifiedRead,startupFailureDescription,startupFailureDiagnostic} from './startup-recovery-policy.js?v=cp-client-error-diagnostic-01';
 import {boardTable,boardColumnMenu,ordinaryBoardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,preferenceKey,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01-cp-board-views-12-views-13-cp-board-sharing-13-perf-01';
-import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=perf-01-views-13-team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12-cp-board-sharing-13';
+ normalizeLayout,preferenceKey,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,BOARD_DEFAULT_WIDTH,columnWidth,groupColorAttribute,teamGroupTone} from './board/presentation/presentation.js?v=team-boards-r143e7-cp-board-toolbar-parity-01-cp-board-rows-01-cp-board-views-12-views-13-cp-board-sharing-13-perf-01-mobile-01';
+import {syncTeamBoardTheme,syncEssentialColumnsTheme,prepareTeamBoardTheme} from './board/presentation/team-board-theme.js?v=mobile-01-perf-01-views-13-team-boards-r143e7-cp-board-inline-mobile-pins-cp-board-autosave-01a-cp-board-toolbar-parity-02b-cp-board-updates-10d-pdf-cp-board-column-menu-discussion-parity-09-polish-03-cp-crm-perf-02b-cp-board-rows-01-cp-board-views-12-cp-board-sharing-13';
 import {renderBoardOptions} from './board/presentation/board-options.js?v=cp-board-archive-trash-parity-01-mobile-clamp-cp-board-rows-01-cp-crm-profile-settings-01d-cp-board-sharing-13';
 import {renderBoardTitleInfo} from './board/presentation/board-title-info.js';
 import {renderTeamBoardQuickActions} from './board/presentation/team-board-header.js?v=team-boards-r143e5';
@@ -3378,6 +3378,8 @@ function canRequestBulk(board){
 }
 /** Non-destructive loaded-row filters, isolated to the current signed board. */
 const boardViewFilter={person:'',status:'',sort:'board'};
+// CP-MOBILE-SHELL-01: a phone gets a narrower name column and rows tall enough to tap.
+const BOARD_PHONE=globalThis.matchMedia?.('(max-width:600px)')??{matches:false};
 const teamBoardQueryView={searchField:'',sortField:'',sortDirection:'asc',groupField:'',searchSecond:'',sortSecond:'',sortSecondDirection:'asc',filterField1:'',filterOperator1:'contains',filterValue1:'',filterField2:'',filterOperator2:'contains',filterValue2:'',filterMode:'all',pinThrough:'',headerHeight:'1',itemHeight:'1'};
 let boardViewFilterScope='';
 let boardFilters=defaultFilters(),boardFilterMode='quick',boardFilterColumns=[];
@@ -4541,7 +4543,7 @@ function boardPage(){
  const pinColumns=columns.map(c=>({...c,type:searchable.find(x=>x.key===c.key)?.type}));
  boardPinKeys=teamDesign?pinChoices(pinColumns,layout).slice(0,6).map(c=>c.key):[];
  if(!boardPinKeys.includes(boardPinThrough))boardPinThrough='';
- Object.assign(teamBoardQueryView,{pinThrough:boardPinThrough,headerHeight:boardDisplay.header,itemHeight:boardDisplay.item,groupField:boardGrouping.key,displayRules:boardDisplay.rules,colorIndex:groupingIndex});
+ Object.assign(teamBoardQueryView,{pinThrough:boardPinThrough,headerHeight:boardDisplay.header,itemHeight:boardDisplay.item,groupField:boardGrouping.key,displayRules:boardDisplay.rules,colorIndex:groupingIndex,phone:BOARD_PHONE.matches});
  const tabLookup=new Map(tabSpecs.map(t=>[t.key,t]));
  const tabOrder=applyBoardViewSettings(moduleKey==='timetracker'?tabSpecs:
   layout.tabs.map(k=>tabLookup.get(k)).filter(Boolean),state.boardUi);
@@ -23763,6 +23765,7 @@ root.addEventListener('keydown',event=>{
   (current+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length;
  tabs[next].click();
 });
+BOARD_PHONE.addEventListener?.('change',()=>{if(state.view==='board')render();});
 window.matchMedia?.(APPLICATION_ROLE_TABS_TOPBAR_QUERY)?.addEventListener?.('change',()=>
  syncApplicationRoleTabs(root.querySelector(':scope > .shell')));
 root.addEventListener('ttr-role-configuration-availability',event=>{

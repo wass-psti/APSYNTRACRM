@@ -2,6 +2,7 @@
 export const STYLE_SOURCES=Object.freeze([
  "frontend/styles.css",
  "frontend/mobile-home.css",
+ "frontend/mobile-shell.css",
  "frontend/auth/experience.css",
  "frontend/sidebar-experience.css",
  "frontend/workspace-ui.css",

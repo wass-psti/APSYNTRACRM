@@ -317,12 +317,12 @@
 #app .frt-ic-dashboard{display:grid;gap:16px;padding:18px;border:1px solid #d8ccff;border-radius:16px;background:#f8faff}
 #app .frt-ic-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:0 0 14px;border-bottom:1px solid #e5defa}
 #app .frt-ic-heading h3{margin:0;font-size:19px;font-weight:750;color:#17233b}
-#app .frt-ic-heading p{margin:5px 0 0;color:#64748b;font-size:12px}
+#app .frt-ic-heading p{margin:5px 0 0;color:#5f6e84;font-size:12px}
 #app .frt-ic-heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 #app .frt-ic-balanced{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:999px;background:#e2f8ec;color:#087443;font-size:11px;font-weight:750}
 #app .frt-ic-primary-action{border:1px solid #5145d8;border-radius:9px;background:#5145d8;color:#fff;padding:9px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 #app .frt-ic-primary-action:hover{background:#4035b7}
-#app .frt-ic-readonly-note{color:#64748b;font-size:11px}
+#app .frt-ic-readonly-note{color:#5f6e84;font-size:11px}
 #app .frt-ic-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 #app .frt-ic-metric{display:grid;gap:6px;min-width:0;padding:13px;border:1px solid #dce4f0;border-radius:11px;background:#fff;box-shadow:0 1px 2px #0f172a0a}
 #app .frt-ic-metric>span{color:#66758e;font-size:10px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}
@@ -974,7 +974,7 @@
  background:transparent;color:inherit;box-shadow:none;
 }
 #app .frt-ref-row-actions>button.is-blue{color:#2563eb}
-#app .frt-ref-row-actions>button.is-green{color:#16a34a}
+#app .frt-ref-row-actions>button.is-green{color:#12873d}
 #app .frt-ref-row-actions>button:disabled{cursor:not-allowed;opacity:.52}
 #app .frt-ref-row-actions>button:hover:not(:disabled),
 #app .frt-ref-more>summary:hover,#app .frt-ref-more[open]>summary{background:var(--crm-native-hover,#f1f3f6)}
@@ -991,7 +991,7 @@
  line-height:1.35;color:var(--crm-native-text,#17191d);background:transparent;white-space:normal;
 }
 .frt-reference-menu-label{display:flex;align-items:center;gap:10px;min-width:0}
-#app .frt-ref-more-menu .frt-reference-action.is-green,.frt-ref-more-menu.aps-action-popover .frt-reference-action.is-green{color:#16a34a}
+#app .frt-ref-more-menu .frt-reference-action.is-green,.frt-ref-more-menu.aps-action-popover .frt-reference-action.is-green{color:#12873d}
 #app .frt-ref-more-menu .frt-reference-action.is-orange,.frt-ref-more-menu.aps-action-popover .frt-reference-action.is-orange{color:#d95d16}
 #app .frt-ref-more-menu .frt-reference-action.is-red,.frt-ref-more-menu.aps-action-popover .frt-reference-action.is-red{color:#dc2626}
 #app .frt-ref-more-menu .frt-reference-action:disabled,.frt-ref-more-menu.aps-action-popover .frt-reference-action:disabled{
@@ -1026,10 +1026,10 @@ body:is([data-aps-style-frt-detail],#app.frt-reference-detail)>.modal-backdrop{z
 #app .frt-reference-close:hover{background:var(--crm-native-hover,#eceef4)}
 #app .frt-reference-lifecycle{width:min(100%,360px);margin:0;padding:16px 12px;border:1px solid var(--crm-native-border,#e3e5eb);border-radius:12px;background:var(--crm-native-elevated,#fff);box-shadow:0 2px 5px #17233412}
 #app .frt-reference-lifecycle ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-#app .frt-reference-lifecycle li{position:relative;display:flex;align-items:center;justify-content:flex-start;text-align:center;gap:5px;border:0;background:transparent;padding:2px;color:#94a3b8}
+#app .frt-reference-lifecycle li{position:relative;display:flex;align-items:center;justify-content:flex-start;text-align:center;gap:5px;border:0;background:transparent;padding:2px;color:#687281}
 #app .frt-reference-lifecycle li strong{font-size:10px;font-weight:500;color:inherit;line-height:1.2;overflow-wrap:anywhere}
 .frt-reference-step-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid currentColor;background:var(--crm-native-elevated,#fff)}
-#app .frt-reference-lifecycle li.frt-lifecycle-complete{color:#16a34a}
+#app .frt-reference-lifecycle li.frt-lifecycle-complete{color:#12873d}
 #app .frt-reference-lifecycle li.is-current{color:#2563eb}
 #app .frt-reference-lifecycle li.is-current strong{font-weight:700}
 #app .frt-reference-lifecycle li.frt-lifecycle-attention{color:#d97706}

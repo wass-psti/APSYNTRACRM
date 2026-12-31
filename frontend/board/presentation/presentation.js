@@ -77,6 +77,8 @@ export function groupColorAttribute(color) {
 export function teamGroupTone(id) {
  return Array.from(String(id)).reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%6;
 }
+/** Board tables on a phone (CP-MOBILE-SHELL-01); board-views.css sets the same row height. */
+export const PHONE_NAME_WIDTH=208,PHONE_ROW_HEIGHT=44;
 export function boardTable({columns=[],rows=[],empty='No persisted records',layout=null,groupId='ungrouped',selection=null,footer='',summaries=null,summaryMarkup=null,addColumn=false,minimal=false,virtualize=true,primaryEditable=false,teamDesign=false,groupAccent=null,viewOptions=null,headerSort=null}={}){
  const available=columns.map(c=>c.key);
  const pref=normalizeLayout(layout||{},[],available);
@@ -92,7 +94,12 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
  // Everyone gets the last, empty column: without it the others would stretch to
  // fill the board, and people without "+" would see different widths.
  const endColumn=addColumn||teamDesign;
- const tableWidth=visible.reduce((total,k)=>total+pref.widths[k],0)+(endColumn?56:0);
+ // On a phone the saved name column would leave room for nothing else. It is
+ // narrowed on screen only; the saved width still applies on larger screens.
+ const phone=teamDesign&&viewOptions?.phone===true;
+ const width=k=>phone&&k==='record'?Math.min(pref.widths[k],PHONE_NAME_WIDTH):pref.widths[k];
+ const tall=phone&&itemHeight===1,rowHeight=tall?PHONE_ROW_HEIGHT:36*itemHeight;
+ const tableWidth=visible.reduce((total,k)=>total+width(k),0)+(endColumn?56:0);
  const renderRows=(batch,offset=0)=>batch.map((row,index)=>'<tr data-searchable="'+esc(row.search||'')+'"'+
    (selection?.enabled&&row.itemId&&selection.selected?.has(row.itemId)?' class="board-row-selected" aria-selected="true"':'')+
    (selection?.enabled&&row.itemId?' data-bulk-row="'+esc(row.itemId)+'"':'')+
@@ -100,7 +107,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
    visible.map((k,i)=>'<td'+(i===0?' class="board-frozen-column"':row.statusKeys?.includes(k)?' class="board-status-click-cell"':'')+pinAttr(i)+colorAttr(row,k)+'>'+
     (i===0&&selection?.enabled&&row.itemId?'<input id="board-row-select-'+esc(row.itemId)+'" name="board-row-select-'+esc(row.itemId)+'" type="checkbox" class="board-row-select" data-board-select-item="'+esc(row.itemId)+'" aria-label="Select this record"'+(selection.selected?.has(row.itemId)?' checked':'')+' />':'')+
     String(row.cells?.[k]??'<span class="board-empty-cell" aria-label="Empty cell"></span>')+'</td>').join('')+(endColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>').join('');
- const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(endColumn?1:0),36*itemHeight):null;
+ const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(endColumn?1:0),rowHeight):null;
  const teamTone=teamGroupTone(groupId);
  // State classes for the group's own rules; `:has()` here would re-style the whole table (page-marks.js).
  const sorts=teamDesign&&cells.some(c=>headerSortMarkup(c,headerSort))?' mb-header-sorts':'';
@@ -110,10 +117,10 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
   'role="region" tabindex="0" aria-label="Horizontally scrollable board group">'+
   '<table class="board-table board-table-custom'+(endColumn?' mb-end-column':'')+'" data-group-id="'+esc(groupId)+'"'+
   (teamDesign&&selection?.enabled?' data-mb-selection="true"':'')+
-  (pinCount?' data-mb81-pin-count="'+pinCount+'"':'')+(teamDesign?' data-mb82-header="'+headerHeight+'" data-mb82-item="'+itemHeight+'"':'')+
+  (pinCount?' data-mb81-pin-count="'+pinCount+'"':'')+(teamDesign?' data-mb82-header="'+headerHeight+'" data-mb82-item="'+itemHeight+'"'+(tall?' data-mb-phone-rows':''):'')+
   (windowed!==null?' data-board-virtual="true" aria-rowcount="'+(rows.length+1)+'"':'')+
   ' width="'+tableWidth+'">'+
-  '<colgroup>'+visible.map(k=>'<col data-column-key="'+esc(k)+'" width="'+pref.widths[k]+'">').join('')+(endColumn?'<col width="56">':'')+'</colgroup>'+
+  '<colgroup>'+visible.map(k=>'<col data-column-key="'+esc(k)+'" width="'+width(k)+'">').join('')+(endColumn?'<col width="56">':'')+'</colgroup>'+
   '<thead><tr>'+cells.map((c,i)=>'<th scope="col" data-column-key="'+esc(c.key)+'" draggable="'+(i>1||(minimal&&i>0))+'"'+
     (i===0?' class="board-frozen-column"':'')+pinAttr(i)+
     (i>1||(minimal&&i>0)?' tabindex="0" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" title="Drag column to reorder; Alt+Shift+Left/Right to move"':'')+'>'+
