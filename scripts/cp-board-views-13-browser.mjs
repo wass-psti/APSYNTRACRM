@@ -17,6 +17,7 @@ try{
   const blank=()=>width===390?page.touchscreen.tap(200,790):page.mouse.click(1250,60),tabs=()=>page.locator('.board-draggable-tabs .tab').allTextContents();
 
   // Rename: click the name, type, Enter. No buttons and no color question.
+  await page.getByRole('heading',{name:'Group Title',exact:true}).waitFor(); // the heading keeps its own name for screen readers
   await title(0).click();assert.equal(await box.inputValue(),'Group Title');await shot('rename');
   assert.equal(await page.locator('.board-group-editing :is(select,button:not([data-mb125-trigger]):not([data-mb125-pick]))').count(),0);
   await page.keyboard.type('Running Starlinks');await page.keyboard.press('Enter');
