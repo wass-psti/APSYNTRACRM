@@ -2335,13 +2335,13 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
    })():'')+
    '</div>'+
   (records.length?
-   '<div class="tl-records-scroll"><table class="tl-records-table">'+
+   '<div class="tl-records-scroll"><table class="tl-records-table"'+(readOnly&&!canReview?'':' data-tl-repository-no-selection')+(canManage?'':' data-tl-repository-no-visibility')+'>'+
     '<caption>'+(canReview&&!creatorMode?'Documents assigned to the signed account':readOnly?'Authorized TradeLink documents':'Authorized TradeLink Draft records')+
      (page?' · page '+(page.pageIndex+1):' · current response')+'</caption>'+
     '<thead><tr>'+(readOnly&&!canReview?'<th class="tl-ref-select-column" scope="col"><input id="tl-select-visible-documents" type="checkbox" data-tl-select-all aria-label="Select all documents on this page"'+(view.busy||selectedIds.size>=50&&displayed.some(row=>!selectedIds.has(row.documentId))?' disabled':'')+' /></th>':'')+
     '<th class="tl-ref-row-number" scope="col">No.</th><th class="tl-ref-doc-number" scope="col">Document Number</th><th class="tl-ref-client-name" scope="col">Client Name</th>'+
     '<th class="tl-ref-created-by" scope="col">Created By</th><th class="tl-ref-module" scope="col">Module</th><th class="tl-ref-created-at" scope="col">Created</th>'+
-    '<th class="tl-ref-updated-at" scope="col">Last updated</th><th class="tl-ref-total-amount" scope="col" width="248">Total Amount</th><th class="tl-ref-workflow-status" scope="col">Workflow Status</th>'+
+    '<th class="tl-ref-updated-at" scope="col">Last updated</th><th class="tl-ref-total-amount" scope="col" width="160">Total Amount</th><th class="tl-ref-workflow-status" scope="col">Workflow Status</th>'+
     (canManage?'<th class="tl-ref-visibility-column" scope="col">Visibility</th>':'')+
     '<th class="tl-ref-revision-column" scope="col">Rev. No.</th><th class="tl-ref-actions-column" scope="col">Actions</th>'+
     '</tr></thead><tbody data-tradelink-domain-list-body>'+
