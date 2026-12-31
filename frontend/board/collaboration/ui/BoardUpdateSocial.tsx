@@ -4,12 +4,14 @@ import {BoardScheduleCreate,type ScheduleCallbacks} from "./BoardUpdateSchedule"
 import {AtSign,Eye,Reply,SmilePlus,ThumbsUp,Heart,PartyPopper,HandHeart,Lightbulb} from "lucide-react";
 import {BoardAvatar} from "./BoardAvatar";
 import {UpdateTime,type ToastHost} from "./BoardUpdateChrome";
+import {BoardEditedMark,BoardSeenBy,type EditedMark,type SeenBy} from "./BoardUpdateHover";
+import {BoardAttachmentPreviews} from "./BoardAttachmentPreview";
 import {BoardUpdateEmojiPicker} from "./BoardUpdateEmojiPicker";
 import type {MentionSource} from "./BoardUpdateMentionInput";
 import {mentionRecipients} from "../board-update-mentions.js";
 import {BoardMentionPicker,MentionLabels,type MentionPerson,type MentionDirectory} from "./BoardUpdateMentions";
 import {BoardUpdateRichContent} from "./BoardUpdateRichContent";
-import {inlineMediaDraft,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
+import {inlineMediaDraft,InlineImageControls,resolveSignedImage,type InlineImageAttrs} from "./BoardInlineImageDisplay";
 import {BoardUpdateAttachmentPicker,BoardSelectedFileLinks,BoardUpdateAttachmentList,type SelectedUpdateFile,type SignedUpdateAttachment} from "./BoardUpdateAttachments";
 import type {BoardUpdateRichEditorProps} from "./BoardUpdateRichEditor";
 import {normalizeBoardUpdateDocument,inlineImageKeys,mentionTargets,type BoardUpdateDocument,type BoardUpdateNode} from "./board-update-document";
@@ -30,34 +32,22 @@ export type SocialCallbacks={
  selectAttachments?:(chosen:File[])=>SelectedUpdateFile[];
  cleanupAttachments?:(request:string)=>Promise<void>;
  previewAttachment?:(file:SignedUpdateAttachment)=>Promise<Blob>;
+ pdfAssetBase?:string;
+ /** Who has seen an update, read when the eye is hovered. */
+ seenBy?:(id:string)=>Promise<SeenBy>;
 };
 const choices=[
  {key:"like",label:"Like",icon:ThumbsUp},{key:"love",label:"Love",icon:Heart},
  {key:"celebrate",label:"Celebrate",icon:PartyPopper},{key:"support",label:"Support",icon:HandHeart},
  {key:"insightful",label:"Insightful",icon:Lightbulb},{key:"eyes",label:"Eyes",icon:Eye}
 ] as const;
-function ReplyContent({row,download,preview,current}:{row:UpdateReply;download:(file:SignedUpdateAttachment)=>Promise<void>;preview?:SocialCallbacks["previewAttachment"];current:()=>boolean}){
- const [image,setImage]=useState<{id:string;url:string}|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
- const urlRef=useRef<string|null>(null),mounted=useRef(true);
- useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;if(urlRef.current)URL.revokeObjectURL(urlRef.current);};},[]);
- async function show(file:SignedUpdateAttachment){
-  if(!preview||busy||!current())return;
-  setBusy(true);setError("");
-  try{const blob=await preview(file);if(!mounted.current||!current())return;
-   if(urlRef.current)URL.revokeObjectURL(urlRef.current);
-   const url=URL.createObjectURL(new Blob([blob],{type:file.mimeType}));urlRef.current=url;setImage({id:file.id,url});
-  }catch{if(mounted.current&&current())setError("Image could not be verified. Retry or download the file.");}
-  finally{if(mounted.current&&current())setBusy(false);}
- }
- return <>{row.richContent?<BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,preview)}/>:<p>{row.body}</p>}<MentionLabels people={row.teams?.map(team=>({...team,kind:"team"}))}/>{!mentionTargets(row.richContent?.document).length&&<MentionLabels people={row.mentions}/>}
-  {!!row.attachments?.length&&<><BoardUpdateAttachmentList files={row.attachments} onDownload={download}/>
-   {preview&&row.attachments.filter(file=>["image/png","image/jpeg","image/webp","image/gif"].includes(file.mimeType)&&!inlineImageKeys(row.richContent?.document).some(key=>file.storagePath.endsWith("-"+key))).map(file=><div className="bu-reply-image" key={file.id}>
-    {image?.id===file.id?<img src={image.url} alt={file.fileName} onError={()=>{setError("This image could not be displayed.");setImage(null);}}/>:<button className="bu-secondary" type="button" disabled={busy} onClick={()=>void show(file)}>Preview {file.fileName}</button>}
-   </div>)}{error&&<p role="status">{error}</p>}</>}
+function ReplyContent({row,download,preview,pdfAssetBase}:{row:UpdateReply;download:(file:SignedUpdateAttachment)=>Promise<void>;preview?:SocialCallbacks["previewAttachment"];pdfAssetBase?:string}){
+ return <>{row.richContent?<InlineImageControls.Provider value={true}><BoardUpdateRichContent document={row.richContent.document} body={row.body} resolveImage={key=>resolveSignedImage(row.attachments,key,preview)}/></InlineImageControls.Provider>:<p>{row.body}</p>}<MentionLabels people={row.teams?.map(team=>({...team,kind:"team"}))}/>{!mentionTargets(row.richContent?.document).length&&<MentionLabels people={row.mentions}/>}
+  {!!row.attachments?.length&&(preview?<BoardAttachmentPreviews files={row.attachments} inlineKeys={inlineImageKeys(row.richContent?.document)} source={{load:preview,download,pdfAssetBase}}/>:<BoardUpdateAttachmentList files={row.attachments} onDownload={download}/>)}
  </>;
 }
-export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,actorId,current,onSummary,focusReply,loadRichEditor,downloadAttachment,scheduling,boardId,itemId,directory,toast,autoOpen}:{
- id:string;summary:SocialSummary;callbacks:SocialCallbacks;canPost:boolean;authorNames:Record<string,string>;actorId:string;current:()=>boolean;
+export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,actorId,current,onSummary,focusReply,loadRichEditor,downloadAttachment,scheduling,boardId,itemId,directory,toast,autoOpen,edited}:{
+ id:string;edited?:EditedMark|null;summary:SocialSummary;callbacks:SocialCallbacks;canPost:boolean;authorNames:Record<string,string>;actorId:string;current:()=>boolean;
  onSummary:(summary:SocialSummary,fields:"reaction"|"reply")=>void;
  /** People with access to this board; replies then mention them inline. */
  directory?:MentionSource|null;toast?:ToastHost;autoOpen?:boolean;
@@ -180,7 +170,7 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
   <div className="bu-social-counts">
    {!!reacted.length&&<div className="bu-reaction-summary" aria-label="Update reactions">{reacted.map(({key,label,icon:Icon})=><span key={key} data-reaction={key} title={label+": "+summary.reactions[key]}><Icon size={12} aria-hidden="true"/></span>)}<b>{reactionCount}</b></div>}
    {summary.replyCount>0&&<button className="bu-reply-toggle" type="button" aria-expanded={open} onClick={()=>{setOpen(!open);if(!open&&!page)void load();}}>{summary.replyCount} {summary.replyCount===1?"reply":"replies"}</button>}
-   <span className="bu-seen" title={"Seen by "+summary.seenCount}><Eye size={15} aria-hidden="true"/> <span>{summary.seenCount}</span><span className="bu-sr"> people have seen this update</span></span>
+   <span className="bu-social-facts"><BoardEditedMark edited={edited}/><BoardSeenBy count={summary.seenCount} load={callbacks.seenBy?()=>callbacks.seenBy!(id):undefined} current={alive}/></span>
   </div>
   <div className="bu-social-bar">
    {canPost&&<div className="bu-like"><button className="bu-social-action" type="button" aria-label={summary.myReaction?"Remove "+summary.myReaction+" reaction":"Like update"} aria-pressed={!!summary.myReaction} disabled={reacting} onClick={()=>void changeReaction(summary.myReaction?null:"like")}><ThumbsUp size={17} aria-hidden="true"/> {summary.myReaction&&summary.myReaction!=="like"?choices.find(c=>c.key===summary.myReaction)?.label:"Like"}</button>
@@ -190,10 +180,10 @@ export function BoardUpdateSocial({id,summary,callbacks,canPost,authorNames,acto
   </div>
   {(open||canPost)&&<section aria-label="Update replies" className="bu-thread">
    {open&&<>
-   {focusReply&& !page?.replies.some(row=>row.id===focusReply.id)&&<div className="bu-mention-focus"><strong>Mentioned reply</strong><ReplyContent row={focusReply} download={downloadAttachment} preview={callbacks.previewAttachment} current={current}/></div>}
+   {focusReply&& !page?.replies.some(row=>row.id===focusReply.id)&&<div className="bu-mention-focus"><strong>Mentioned reply</strong><ReplyContent row={focusReply} download={downloadAttachment} preview={callbacks.previewAttachment} pdfAssetBase={callbacks.pdfAssetBase}/></div>}
    {loading&&!page&&<p role="status" className="bu-thread-note">Loading replies…</p>}
    {page&&!!page.replies.length&&<ol className="bu-reply-list">{page.replies.map(row=><li key={row.id}><BoardAvatar id={row.authorId} name={nameOf(row.authorId)} size="small"/>
-     <div className="bu-reply-bubble"><div className="bu-reply-head"><strong>{nameOf(row.authorId)}</strong><UpdateTime value={row.createdAt}/></div><ReplyContent row={row} download={downloadAttachment} preview={callbacks.previewAttachment} current={current}/></div></li>)}</ol>}
+     <div className="bu-reply-bubble"><div className="bu-reply-head"><strong>{nameOf(row.authorId)}</strong><UpdateTime value={row.createdAt}/></div><ReplyContent row={row} download={downloadAttachment} preview={callbacks.previewAttachment} pdfAssetBase={callbacks.pdfAssetBase}/></div></li>)}</ol>}
    {page?.hasMore&&<button className="bu-secondary" type="button" disabled={loading||busy} onClick={()=>void load(true)}>Load more replies</button>}
    {!page&&!loading&&!!feedback&&<button className="bu-secondary" type="button" onClick={()=>void load()}>Load replies</button>}</>}
    {canPost&&<div className="bu-reply-row"><BoardAvatar id={actorId} name={nameOf(actorId)} size="small"/>

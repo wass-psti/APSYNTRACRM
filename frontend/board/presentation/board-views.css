@@ -153,6 +153,10 @@ body > .mb129-backdrop[data-r135-drawer] .r135-drawer-title input[data-mb129-tit
 /* On a phone the title sits above the board actions, so its flexible width must not become height. */
 @media (max-width: 700px) { #app#app .aps-board-shell .page-head > div:first-child { flex: 0 0 auto !important; } }
 
+/* CP-BOARD-SHARING-13: until a row's updates were ever counted, its chat icon waits
+ * instead of showing "+" for a moment. */
+#app .board-table-custom .board-item-open.is-unknown > * { visibility: hidden; }
+
 /* CP-BOARD-VIEWS-13: all views, a saved column order, and renaming a group in place. */
 #app#app .aps-board-shell .board-draggable-tabs .bv-all {
   display: inline-flex; align-items: center; align-self: center; flex: none; gap: 6px; height: 30px; min-height: 0; margin: 0; padding: 0 8px;

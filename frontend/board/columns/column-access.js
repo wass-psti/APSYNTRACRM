@@ -2,7 +2,9 @@
 import {ApiError} from '../../session.js';
 import {validUuid} from '../../data.js';
 import {readStatusIndicators} from './status-settings-ui.js';
-export const COLUMN_ACCESS_TYPES=new Set(['text','long_text','number','status','dropdown','date','people','checkbox','url','email','timeline']);
+export const COLUMN_ACCESS_TYPES=new Set(['text','long_text','number','status','dropdown','date','people','checkbox','url','email','timeline','phone','rating','percentage','files']);
+/** These can have their editing restricted, not their view. */
+export const EDIT_ONLY_ACCESS_TYPES=new Set(['phone','rating','percentage','files']);
 export function isColumnAccessTarget(c){
  return !!(c&&validUuid(c.id)&&COLUMN_ACCESS_TYPES.has(c.data_type)&&!c.system_key&&!c.required&&!c.virtual&&
   typeof c.column_key==='string'&&/^custom[:_]/.test(c.column_key)&&c.config?.item_id_v1!==true);
@@ -16,8 +18,11 @@ export async function readColumnAccessIndicators(api,detail){
  const b=detail.board;
  if(!validUuid(b?.id)||!date(b.updated_at))throw fail();
  let r;
- try{r=await api.rpc('wm_board_column_access_indicators_v1',{p_board_id:b.id},{freshRead:true});}
- catch(err){if(Number(err?.status)!==404&&err?.code!=='PGRST202')throw err;return readStatusIndicators(api,detail);}
+ const missing=err=>Number(err?.status)===404||err?.code==='PGRST202';
+ for(const version of ['v2','v1']){
+  try{r=await api.rpc('wm_board_column_access_indicators_'+version,{p_board_id:b.id},{freshRead:true});break;}
+  catch(err){if(!missing(err))throw err;if(version==='v1')return readStatusIndicators(api,detail);}
+ }
  const visible=new Set((detail.columns||[]).filter(isColumnAccessTarget).map(c=>c.id));
  const fields=['required','editing_restricted','view_restricted','editing_allowed','access_supported','duplicate_supported'];
  if(r?.board_id!==b.id||Date.parse(r.updated_at)!==Date.parse(b.updated_at)||r.column_access_version!==1||!Array.isArray(r.rows)||r.rows.length>visible.size)throw fail();

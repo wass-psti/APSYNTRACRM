@@ -56,9 +56,29 @@ export async function setBoardUpdateReaction(api,boardId,itemId,updateId,reactio
  const raw=await api.rpc('wm_board_update_reaction_set_v1',{...args(boardId,itemId,updateId),p_reaction:reaction},{retryUnauthorized:false});
  const social=receipt(raw,boardId,itemId,updateId);if(social.myReaction!==reaction)throw invalid();return social;
 }
+export const BOARD_SEEN_DEVICES=Object.freeze(['desktop','mobile','tablet']);
+/** What the person is reading on. A touch-only screen is a phone or, from 600px on its short side, a tablet. */
+export function seenDevice(view=globalThis){
+ const touch=view.matchMedia?.('(pointer: coarse)').matches===true&&view.matchMedia?.('(any-pointer: fine)').matches!==true;
+ if(!touch)return 'desktop';
+ return Math.min(view.screen?.width||view.innerWidth||0,view.screen?.height||view.innerHeight||0)>=600?'tablet':'mobile';
+}
+/** Everyone who has seen one update; for a Board Discussion post the item is the board itself. */
+export async function loadBoardUpdateSeenBy(api,boardId,itemId,updateId){
+ const raw=await api.rpc('wm_board_update_seen_by_v1',args(boardId,itemId,updateId),{freshRead:true});
+ if(raw?.boardId!==boardId||raw.itemId!==itemId||raw.updateId!==updateId||!count(raw.total)||!Array.isArray(raw.people)||raw.people.length>100||raw.people.length>raw.total)throw invalid();
+ const people=raw.people.map(row=>{
+  if(!validUuid(row?.id)||typeof row.name!=='string'||!row.name.trim()||!time(row.seenAt)||(row.device!==null&&!BOARD_SEEN_DEVICES.includes(row.device)))throw invalid();
+  return {id:row.id,name:row.name,avatarPath:typeof row.avatarPath==='string'?row.avatarPath:null,device:row.device,seenAt:row.seenAt};
+ });
+ return {total:raw.total,people};
+}
+const unavailable=error=>error?.code==='PGRST202'||error?.status===404;
 export async function markBoardUpdatesSeen(api,boardId,itemId,ids){
  scope(boardId,itemId);if(!Array.isArray(ids)||!ids.length||ids.length>50||ids.some(x=>!id(x))||new Set(ids).size!==ids.length)throw invalid();
- const raw=await api.rpc('wm_board_update_seen_batch_v1',{p_board_id:boardId,p_item_id:itemId,p_update_ids:ids},{retryUnauthorized:false});
+ const batch={p_board_id:boardId,p_item_id:itemId,p_update_ids:ids};let raw;
+ try{raw=await api.rpc('wm_board_update_seen_batch_v2',{...batch,p_device:seenDevice()},{retryUnauthorized:false});}
+ catch(error){if(!unavailable(error))throw error;raw=await api.rpc('wm_board_update_seen_batch_v1',batch,{retryUnauthorized:false});}
  if(raw?.boardId!==boardId||raw?.itemId!==itemId||!Array.isArray(raw.updates)||raw.updates.length!==ids.length)throw invalid();
  const expected=new Set(ids);return raw.updates.map(row=>{if(!expected.delete(row.id))throw invalid();const social=normalizeSocial(row.social);if(!social.seenByMe)throw invalid();return {id:row.id,social};});
 }

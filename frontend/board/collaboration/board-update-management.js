@@ -11,12 +11,19 @@ const unavailable=e=>e?.code==='PGRST202'||e?.status===404;
 const id=value=>typeof value==='string'&&/^[1-9][0-9]{0,18}$/.test(value);
 const time=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
 function scope(boardId,itemId){if(!validUuid(boardId)||!validUuid(itemId))throw invalid();return {p_board_id:boardId,p_item_id:itemId};}
+/** Who edited an update last; null when it was never edited, undefined from an older server. */
+export function normalizeEdited(value){
+ if(value===undefined||value===null)return value;
+ if(!time(value.at)||typeof value.name!=='string'||!value.name.trim())throw invalid();
+ return {at:value.at,name:value.name};
+}
 export function managed(raw,boardId,itemId){
  const entry=normalizeFileUpdateRow(raw,boardId,itemId),m=raw.management;
  if(!m||['pinned','bookmarked','canEdit','canDelete','canPin'].some(k=>typeof m[k]!=='boolean')||
   !Array.isArray(raw.mentions)||raw.mentions.length>500||raw.mentions.some(p=>!validUuid(p?.id)||typeof p.label!=='string'||!p.label.trim()||p.label.length>500)||
   new Set(raw.mentions.map(p=>p.id)).size!==raw.mentions.length)throw invalid();
- return {...entry,social:normalizeSocial(raw.social),mentions:raw.mentions.map(({id,label})=>({id,label})),management:{pinned:m.pinned,bookmarked:m.bookmarked,canEdit:m.canEdit,canDelete:m.canDelete,canPin:m.canPin}};
+ const edited=normalizeEdited(raw.edited);
+ return {...entry,...(edited===undefined?{}:{edited}),social:normalizeSocial(raw.social),mentions:raw.mentions.map(({id,label})=>({id,label})),management:{pinned:m.pinned,bookmarked:m.bookmarked,canEdit:m.canEdit,canDelete:m.canDelete,canPin:m.canPin}};
 }
 export async function loadManagedUpdateHistory(api,boardId,itemId,before=null,savedOnly=false){
  if(before&&(!id(before.id)||!time(before.createdAt))||typeof savedOnly!=='boolean')throw invalid();

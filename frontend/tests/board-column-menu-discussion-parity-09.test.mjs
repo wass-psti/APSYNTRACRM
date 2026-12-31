@@ -13,12 +13,15 @@ const row={column_id:id,required:false,editing_restricted:true,view_restricted:f
 const policy={board_id:board,column_id:id,mode:'edit',updated_at:rev,supported:true,restricted:false,allowed_user_ids:null};
 test('only independent supported custom types are eligible',()=>{
  for(const type of COLUMN_ACCESS_TYPES)assert.equal(isColumnAccessTarget({...raw,data_type:type}),true);
- for(const type of ['files','formula','item_id','phone','rating','percentage'])assert.equal(isColumnAccessTarget({...raw,data_type:type}),false);
+ for(const type of ['formula','item_id'])assert.equal(isColumnAccessTarget({...raw,data_type:type}),false);
  for(const patch of [{system_key:'title'},{required:true},{column_key:'status'},{config:{item_id_v1:true}},{virtual:true}])assert.equal(isColumnAccessTarget({...raw,...patch}),false);
 });
 test('signed capabilities are scoped to visible columns and exact revision',async()=>{
  const response={board_id:board,updated_at:rev,column_access_version:1,rows:[row]};
- const map=await readColumnAccessIndicators({rpc:async(name,args,opts)=>{assert.equal(name,'wm_board_column_access_indicators_v1');assert.deepEqual(args,{p_board_id:board});assert.equal(opts.freshRead,true);return response;}},detail);
+ const map=await readColumnAccessIndicators({rpc:async(name,args,opts)=>{assert.equal(name,'wm_board_column_access_indicators_v2');assert.deepEqual(args,{p_board_id:board});assert.equal(opts.freshRead,true);return response;}},detail);
+ // Before the update is installed the older indicators still work.
+ const names=[];const older=await readColumnAccessIndicators({rpc:async name=>{names.push(name);if(name.endsWith('_v2'))throw Object.assign(new Error('missing'),{code:'PGRST202',status:404});return response;}},detail);
+ assert.deepEqual(names,['wm_board_column_access_indicators_v2','wm_board_column_access_indicators_v1']);assert.equal(older.size,1);
  assert.equal(map.columnAccessVersion,1);assert.deepEqual(map.get(id),Object.fromEntries(Object.entries(row).filter(([k])=>k!=='column_id')));
  for(const bad of [{...response,updated_at:next},{...response,rows:[{...row,column_id:copy}]},{...response,rows:[row,row]},{...response,rows:[{...row,editing_allowed:'false'}]}])await assert.rejects(readColumnAccessIndicators({rpc:async()=>bad},detail));
 });
