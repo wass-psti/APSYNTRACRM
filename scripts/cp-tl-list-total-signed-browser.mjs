@@ -104,12 +104,17 @@ try{
  for(const path of [
   'sql/cp-tl03-staged-domain.sql','sql/tradelink-documents-page-candidate.sql',
   'supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql',
+  'sql/tests/cp-tl-document-identity-order-01b-preflight.sql',
+  'supabase/migrations/20261123080322_cp_tl_document_identity_order_01.sql',
+  'supabase/migrations/20261117020000_tradelink_immutable_revision_snapshots.sql',
+  'supabase/migrations/20261123103806_cp_tl_document_bulk_actions.sql',
   'sql/tests/cp-tl-opt-01-disposable-setup.sql',
   'supabase/migrations/20261127013157_cp_tl_opt_01_unified_server_document_repository.sql',
   'supabase/migrations/20261127024948_cp_tl_opt_01_cursor_validation_fix.sql',
   'supabase/migrations/20261210041500_cp_tl_shared_visibility_02.sql'
  ])psql(sql(path));
- psql("NOTIFY pgrst,'reload schema';");
+ // Align the older fixture's source read scope with the actual deployed shared RLS.
+ psql("ALTER POLICY tl03_docs_read ON public.tradelink_documents USING (private.tl03_can_view_documents(board_id) IS TRUE); NOTIFY pgrst,'reload schema';");
  const manager=await account('Disposable Manager',workspace,'General Manager',true);
  const viewer=await account('Disposable User',workspace,'User');
  const reviewer=await account('Disposable Reviewer',workspace,'User',false,'editor');
@@ -138,7 +143,7 @@ try{
   updated_at=timestamptz '2026-11-01 00:00:00+00'+substr(document_number,14)::integer*interval '1 minute'
  WHERE document_number LIKE 'TOTAL-SIGNED-%';
  UPDATE public.tradelink_documents SET hidden_at=now(),hidden_by='${manager.actor}' WHERE document_number='TOTAL-SIGNED-054';`);
- const fingerprints=()=>psql("select md5(jsonb_agg(to_jsonb(d) order by d.id)::text) from public.tradelink_documents d; select md5(jsonb_agg(to_jsonb(e) order by e.event_id)::text) from public.tradelink_document_events e;");
+ const fingerprints=()=>psql("select md5(jsonb_agg(to_jsonb(d) order by d.id)::text) from public.tradelink_documents d; select md5(jsonb_agg(to_jsonb(e) order by e.event_id)::text) from public.tradelink_document_events e; select md5(jsonb_agg(to_jsonb(h) order by h.document_id,h.revision)::text) from private.tradelink_document_revision_snapshots h; select md5(pg_get_functiondef('private.tl03_guard_document_visibility()'::regprocedure)); select md5(pg_get_functiondef('private.tl03_save(uuid,uuid,bigint,text,jsonb,text)'::regprocedure)); select md5(jsonb_agg(to_jsonb(p) order by p.polname)::text) from pg_policy p where polrelid='public.tradelink_documents'::regclass;");
  const beforeFingerprint=fingerprints();
  const mgr=client(manager),peer=client(viewer),assigned=client(reviewer);
  const baseline=new Map();
@@ -193,8 +198,9 @@ try{
     const filters={...initialTradeLinkDraftListFilters(),...queryArgs};
     const view={...initialTradeLinkDraftView(),status:'AUTHORIZED_READ',sharedVisibility:true,rows:result.rows,listFilters:filters,
      listPage:{server:true,appliedFilters:filters,pageIndex:0,totalCount:result.totalCount,history:[],limit:50,cursor:null,nextCursor:result.nextCursor,hasMore:result.hasMore}};
-    await page.setContent('<html data-aps-monday-theme="'+theme+'"><body><main class="tl-reference-portal">'+renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage,canReview,canCreate:canManage})+'</main></body></html>');
+    await page.setContent('<html data-aps-monday-theme="'+theme+'"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main class="tl-reference-portal">'+renderTradeLinkDocumentRepository({detail,workspaceId:workspace,view,canManage,canReview,canCreate:canManage})+'</main></body></html>');
     await page.addStyleTag({content:css});
+    assert.equal(await page.evaluate(()=>window.innerWidth),width,'Rendered layout viewport must match the configured desktop/mobile width');
     const header=page.locator('th.tl-ref-total-amount');
     assert.equal(await header.textContent(),'Total Amount');
     assert.equal(await header.evaluate(el=>el.previousElementSibling.textContent),'Last updated');
@@ -215,6 +221,7 @@ try{
  }
  const [oldId,old]=[...docs][0];
  const beforeRead=await rpc(manager.token,'tl03_document_read',{p_board_id:board,p_document_id:oldId});
+ const beforeHistory=await rpc(manager.token,'tl03_document_revision_bundle',{p_board_id:board,p_document_id:oldId,p_revision:1});
  const revised={...old.content,currency:'USD',vatType:'exempt',discountType:'fixed',discountValue:0,items:[item(2,123.45)]};
  const receipt=await rpc(manager.token,'tl03_document_save',saved(oldId,revised,1));
  assert.equal(receipt.revision,2);
@@ -228,6 +235,25 @@ try{
  const retry=await rpc(manager.token,'tl03_document_save',saved(oldId,revised,2));
  assert.equal(retry.idempotent,true);
  assert.deepEqual(await mgr.c.searchPage(queryArgs),refreshed);
+ const racePayloads=[{...revised,items:[item(2,100)]},{...revised,items:[item(2,111)]}];
+ const outcomes=await Promise.all(racePayloads.map(content=>post('/rest/v1/rpc/tl03_document_save',anon,saved(oldId,content,2),manager.token)));
+ const winner=outcomes.findIndex(result=>result.ok);
+ assert.equal(outcomes.filter(result=>result.ok).length,1,'Exactly one signed competing revision must succeed');
+ assert.equal(outcomes[1-winner].body?.code,'PT409','Competing stale signed revision must be rejected');
+ const raceRead=await rpc(manager.token,'tl03_document_read',{p_board_id:board,p_document_id:oldId});
+ assert.equal(raceRead.revision,3);
+ assert.deepEqual(raceRead.content,racePayloads[winner]);
+ assert.deepEqual(raceRead.commercialTotal,{currency:'USD',amount:winner===0?'200.00':'222.00'});
+ const latest=await mgr.c.searchPage(queryArgs);
+ assert.equal(latest.rows[0].documentId,oldId);
+ assert.deepEqual(latest.rows[0].commercialTotal,raceRead.commercialTotal);
+ const afterHistory=await rpc(manager.token,'tl03_document_revision_bundle',{p_board_id:board,p_document_id:oldId,p_revision:1});
+ assert.deepEqual(afterHistory.selected,beforeHistory.selected,'Old stored revision was overwritten by derived projection');
+ assert.equal(afterHistory.currentRevision,3);
+ const state=psql(`SELECT jsonb_build_object('derived',(SELECT count(*) FROM private.tl03_document_commercial_totals WHERE document_id='${oldId}' AND document_revision=3),'history',(SELECT count(*) FROM private.tradelink_document_revision_snapshots WHERE document_id='${oldId}'),'events',(SELECT count(*) FROM public.tradelink_document_events WHERE document_id='${oldId}'));`);
+ assert.match(state,/"derived": 1/);assert.match(state,/"history": 3/);assert.match(state,/"events": 3/);
+ const direct=await fetch(api+'/rest/v1/tl03_document_commercial_totals?select=*',{headers:{apikey:anon,Authorization:'Bearer '+viewer.token,'Accept-Profile':'private'}});
+ assert.ok(!direct.ok,'Private derived table unexpectedly exposed as a REST API');
  const request={p_board_id:board,p_search:'TOTAL-SIGNED-',p_document_type:'all',p_workflow_state:'all',p_archive_mode:'all',p_visibility_mode:'all',p_updated_from:null,p_updated_to:null,p_sort_by:'updatedAt',p_sort_direction:'desc',p_cursor:null,p_limit:50};
  const foreignDenied=await post('/rest/v1/rpc/tl03_documents_query',anon,request,foreign.token);
  assert.ok([401,403].includes(foreignDenied.status),'Foreign signed actor was not denied');
@@ -239,5 +265,5 @@ try{
  psql("DELETE FROM auth.sessions WHERE id='"+claims.session_id+"';");
  const revoked=await post('/rest/v1/rpc/tl03_documents_query',anon,request,viewer.token);
  assert.ok([401,403].includes(revoked.status),'Revoked signed session unexpectedly passed');
- console.log('SIGNED PASS: real GoTrue manager, ordinary User and assigned reviewer; 54/53 visible results, exact old envelope plus totals, one signed read/page, printed totals, 12 desktop/mobile light/dark layouts, revised No.1, no-op and foreign/anonymous/revoked denials.');
+ console.log('SIGNED PASS: real GoTrue manager, ordinary User and assigned reviewer; 54/53 visible results, exact old envelope plus totals, one signed read/page, printed totals, 12 desktop/mobile-size light/dark layouts with exact viewport, revised No.1, no-op and concurrent stale write; immutable history and foreign/anonymous/revoked denials.');
 }finally{await browser?.close();}

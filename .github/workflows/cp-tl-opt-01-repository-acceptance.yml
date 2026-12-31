@@ -97,7 +97,11 @@ jobs:
             -f sql/tests/cp-tl03-disposable-setup.sql \
             -f sql/cp-tl03-staged-domain.sql \
             -f sql/tradelink-documents-page-candidate.sql \
-            -f supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql
+            -f supabase/migrations/20261112091535_tradelink_for_approval_dual_review.sql \
+            -f sql/tests/cp-tl-document-identity-order-01b-preflight.sql \
+            -f supabase/migrations/20261123080322_cp_tl_document_identity_order_01.sql \
+            -f supabase/migrations/20261117020000_tradelink_immutable_revision_snapshots.sql \
+            -f supabase/migrations/20261123103806_cp_tl_document_bulk_actions.sql
 
       - name: Seed disposable repository reviewer identities and search prerequisites
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-tl-opt-01-disposable-setup.sql
@@ -116,9 +120,9 @@ jobs:
 
       - name: Verify signed total amount projection and unchanged existing contract
         run: |
-          # Reuse the registered 250-line/2 MiB validator body in the
-          # disposable QA namespace without changing the older fixture's
-          # operational validation or any production function.
+          # Align only this disposable fixture with the registered 250-line
+          # validator so every capacity document is saved through the existing
+          # signed write, rather than bypassing immutable history.
           python3 - <<'PY' > "$RUNNER_TEMP/tl-total-capacity-validator.sql"
           import re
           from pathlib import Path
@@ -126,7 +130,7 @@ jobs:
           definition = re.search(r'CREATE OR REPLACE FUNCTION private\.tl03_validate_draft\(p_data jsonb\)[\s\S]*?END \$validate\$;', source)
           assert definition and "jsonb_array_length(p_data->'items')>250" in definition.group(0)
           assert 'octet_length(p_data::text)>2097152' in definition.group(0)
-          print(definition.group(0).replace('private.tl03_validate_draft(', 'private.tl03_total_qa_capacity_validate(',1))
+          print(definition.group(0))
           PY
           psql -X -v ON_ERROR_STOP=1 \
             -f "$RUNNER_TEMP/tl-total-capacity-validator.sql" \
