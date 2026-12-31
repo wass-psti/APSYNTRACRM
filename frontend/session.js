@@ -773,6 +773,39 @@ export class AuthClient {
     await this.authorized('/auth/v1/user',{method:'PUT',body:{password:newPassword}});
     return true;
   }
+  // Verify current credentials through Auth without replacing the live client
+  // session or persisting the temporary verification token. This also works
+  // when the provider's account-wide current-password requirement is disabled.
+  async changePasswordWithCurrent(currentPassword,newPassword,canProceed=()=>true){
+    if(typeof currentPassword!=='string'||!currentPassword||currentPassword.length>72||
+       typeof newPassword!=='string'||newPassword.length<12||newPassword.length>72||
+       currentPassword===newPassword||!/[A-Za-z]/.test(newPassword)||!/[0-9]/.test(newPassword))
+      throw new ApiError('Enter your current password and a different new password of 12–72 characters, including a letter and a number.',400);
+    const actor=this.userId;
+    const sameActor=()=>!!actor&&this.userId===actor&&this.isSignedIn&&canProceed();
+    if(!sameActor())throw new ApiError('Your signed account changed.',401);
+    const user=await this.getVerifiedUser({fresh:true});
+    if(!sameActor()||user?.id!==actor||!user.email)throw new ApiError('Your signed account could not be verified.',401);
+    let verificationToken=null;
+    try{
+      let verified;
+      try{verified=await this.call('/auth/v1/token?grant_type=password',{method:'POST',body:{email:user.email,password:currentPassword}});}
+      catch(error){if([400,401,403].includes(error?.status))throw new ApiError('Current password could not be verified. Check it or use email recovery.',400);throw error;}
+      verificationToken=verified?.access_token||null;
+      if(!verificationToken||verified?.user?.id!==actor||!sameActor())throw new ApiError('Current password or signed account could not be verified.',401);
+      // Revoke only the temporary verification session before updating the
+      // password using the existing account session; no token enters storage.
+      await this.call('/auth/v1/logout?scope=local',{method:'POST',accessToken:verificationToken});
+      verificationToken=null;
+      const token=await this.token();
+      if(!sameActor())throw new ApiError('Your signed account changed.',401);
+      await this.call('/auth/v1/user',{method:'PUT',accessToken:token,body:{current_password:currentPassword,password:newPassword}});
+      this.invalidateVerifiedUser();
+      return true;
+    }finally{
+      if(verificationToken)await this.call('/auth/v1/logout?scope=local',{method:'POST',accessToken:verificationToken}).catch(()=>{});
+    }
+  }
   async passwordRecovery(email,redirectTo){
     const redirect=new URL(redirectTo);
     const path='/auth/v1/recover?redirect_to='+encodeURIComponent(redirect.href);
