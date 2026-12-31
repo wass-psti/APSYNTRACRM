@@ -1,0 +1,169 @@
+-- CP-FRT-PARITY-02B — exact signed active-register facets, additive v2.
+-- Existing frt_register_page, access, ledger, financial totals, and records are unchanged.
+BEGIN;
+SET LOCAL lock_timeout='2s';
+SET LOCAL statement_timeout='20s';
+
+CREATE OR REPLACE FUNCTION public.frt_register_page_v2(
+ p_workspace_id uuid,p_company text,p_search text,p_limit integer,
+ p_requestor_id uuid,p_perspective text,p_perspective_company text,
+ p_status text,p_filing text,p_date_from date,p_date_to date
+) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE
+ v_role text; v_actor uuid:=auth.uid(); v_company uuid; v_perspective_company uuid;
+ v_rows jsonb; v_totals jsonb; v_matching integer; v_requestors jsonb;
+ v_search text:=trim(coalesce(p_search,'')); v_pattern text;
+BEGIN
+ v_role:=private.frt_current_role(p_workspace_id);
+ IF v_actor IS NULL OR v_role IS NULL THEN RAISE EXCEPTION 'FRT access denied' USING ERRCODE='42501'; END IF;
+ IF p_company IS NULL OR p_company !~ '^[A-Za-z0-9_-]{1,32}$' OR length(v_search)>120
+    OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 2000
+    OR p_perspective IS NULL OR p_perspective NOT IN ('global','lending','borrowing')
+    OR p_status IS NULL OR NOT (p_status IN ('all','pending','in_progress','completed','pending_finance_approval',
+       'pending_gm_approval','approved_for_release','released','closed','blocked','rejected','unknown')
+       OR p_status ~ '^[A-Z][A-Z0-9_]{0,69}$')
+    OR p_filing IS NULL OR p_filing NOT IN ('all','FILED','NOT_FILED')
+    OR (p_date_from IS NOT NULL AND NOT isfinite(p_date_from))
+    OR (p_date_to IS NOT NULL AND NOT isfinite(p_date_to))
+    OR (p_perspective<>'global' AND p_perspective_company IS NULL)
+    OR (p_perspective_company IS NOT NULL AND p_perspective_company !~ '^[A-Za-z0-9_-]{1,32}$') THEN
+  RAISE EXCEPTION 'Invalid FRT register filters' USING ERRCODE='22023';
+ END IF;
+ SELECT c.id INTO v_company FROM public.frt_companies c WHERE c.workspace_id=p_workspace_id AND c.code=p_company;
+ IF v_company IS NULL THEN RAISE EXCEPTION 'FRT company unavailable' USING ERRCODE='42501'; END IF;
+ IF p_perspective_company IS NOT NULL THEN
+  SELECT c.id INTO v_perspective_company FROM public.frt_companies c
+   WHERE c.workspace_id=p_workspace_id AND c.code=p_perspective_company;
+  IF v_perspective_company IS NULL THEN RAISE EXCEPTION 'FRT perspective company unavailable' USING ERRCODE='42501'; END IF;
+ END IF;
+ v_pattern:='%'||v_search||'%';
+
+ -- The exact Fund Source Account values in frt-dropdown-config.js, including
+ -- its explicitly mapped historical aliases. Unknown, legacy unassigned and
+ -- cash-on-hand never imply a company. This is funding perspective, not an
+ -- intercompany obligation, settlement, payment, or actual bank account.
+ WITH source_map(value,code) AS (
+  VALUES ('CASH IN BANK – WASS – BPI','WASS'),('CASH IN BANK – WASS – BDO','WASS'),
+   ('CASH IN BANK – WASS – UBP','WASS'),('CASH IN BANK – WASS – PNB','WASS'),
+   ('CASH IN BANK – PSTI – BPI','PSTI'),('CASH IN BANK – PSTI – BPI USD','PSTI'),
+   ('CASH IN BANK – PSTI – RCBC','PSTI'),('CASH IN BANK – PSTI – PNB','PSTI'),
+   ('CASH IN BANK – WAO – BPI','WAO'),('WASS - CASH IN BANK','WASS'),
+   ('PSTI - CASH IN BANK','PSTI'),('WAO - CASH IN BANK','WAO'),
+   ('PSTI PNB','PSTI'),('WASS','WASS')
+ ),
+ scope AS MATERIALIZED (
+  SELECT r.id,r.requestor_id,r.created_at,r.title,r.voucher_no,r.on_behalf_of,r.status::text AS status,
+   CASE WHEN r.status='REJECTED' THEN 'rejected'
+    WHEN r.status='BLOCKED' THEN 'blocked'
+    WHEN r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_finance_approval'
+    WHEN r.finance_approved_at IS NOT NULL AND r.total_amount>=100000.00 AND r.transfer_confirmed_at IS NULL AND b.id IS NULL AND r.status<>'CLOSED' THEN 'pending_gm_approval'
+    WHEN r.finance_approved_at IS NOT NULL AND (r.total_amount<100000.00 OR r.transfer_confirmed_at IS NOT NULL) AND (r.transfer_confirmed_at IS NULL OR r.transfer_confirmed_at>=r.finance_approved_at) AND b.id IS NULL AND r.status<>'CLOSED' THEN 'approved_for_release'
+    WHEN r.finance_approved_at IS NOT NULL AND (r.total_amount<100000.00 OR r.transfer_confirmed_at IS NOT NULL) AND (r.transfer_confirmed_at IS NULL OR r.transfer_confirmed_at>=r.finance_approved_at) AND b.id IS NOT NULL AND b.executed_at>=r.finance_approved_at AND (r.transfer_confirmed_at IS NULL OR b.executed_at>=r.transfer_confirmed_at) THEN CASE WHEN r.status='CLOSED' THEN 'closed' ELSE 'released' END
+    ELSE 'unknown' END AS approval_stage
+  FROM public.frt_requests r
+  LEFT JOIN public.frt_bank_executions b ON b.workspace_id=r.workspace_id AND b.fund_request_id=r.id
+  LEFT JOIN source_map m ON p_perspective<>'global' AND m.value=btrim(r.fund_source)
+  LEFT JOIN public.frt_companies source_company ON source_company.workspace_id=r.workspace_id AND source_company.code=m.code
+  WHERE r.workspace_id=p_workspace_id AND r.company_id=v_company AND r.archived_at IS NULL
+   AND (p_filing='all' OR r.filing_status::text=p_filing)
+   AND (p_date_from IS NULL OR r.date_needed>=p_date_from)
+   AND (p_date_to IS NULL OR r.date_needed<=p_date_to)
+   AND (p_perspective='global' OR (
+    (v_role IN ('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER') OR r.requestor_id=v_actor)
+    AND source_company.id IS NOT NULL AND source_company.id<>r.company_id
+    AND ((p_perspective='lending' AND source_company.id=v_perspective_company)
+      OR (p_perspective='borrowing' AND r.company_id=v_perspective_company))
+   ))
+ ),
+ names AS MATERIALIZED (
+  SELECT ids.requestor_id,private.frt_requestor_display_name(p_workspace_id,ids.requestor_id) AS requestor_name
+  FROM (SELECT DISTINCT requestor_id FROM scope) ids
+ ),
+ -- Search/status/date/filing/perspective all precede the bounded page;
+ -- requestor options intentionally omit only the current requestor filter.
+ eligible AS MATERIALIZED (
+  SELECT s.id,s.requestor_id,s.created_at,s.approval_stage,names.requestor_name
+  FROM scope s JOIN names USING(requestor_id)
+  WHERE (v_search='' OR s.title ILIKE v_pattern OR s.voucher_no ILIKE v_pattern
+   OR names.requestor_name ILIKE v_pattern OR s.on_behalf_of ILIKE v_pattern)
+   AND (p_status='all' OR CASE p_status
+    WHEN 'pending' THEN upper(s.status) LIKE '%PENDING%'
+    WHEN 'completed' THEN upper(s.status) IN ('CLOSED','DONE','COMPLETED','APPROVED')
+    WHEN 'in_progress' THEN upper(s.status) NOT LIKE '%PENDING%'
+      AND upper(s.status) NOT IN ('CLOSED','DONE','COMPLETED','APPROVED')
+      AND (upper(s.status) LIKE '%PROGRESS%' OR upper(s.status) LIKE '%WORKING%' OR upper(s.status)='PROCESSING')
+    WHEN 'pending_finance_approval' THEN s.approval_stage=p_status
+    WHEN 'pending_gm_approval' THEN s.approval_stage=p_status
+    WHEN 'approved_for_release' THEN s.approval_stage=p_status
+    WHEN 'released' THEN s.approval_stage=p_status
+    WHEN 'closed' THEN s.approval_stage=p_status
+    WHEN 'blocked' THEN s.approval_stage=p_status
+    WHEN 'rejected' THEN s.approval_stage=p_status
+    WHEN 'unknown' THEN s.approval_stage=p_status
+    ELSE s.status=p_status END)
+ ),
+ facets AS (
+  SELECT requestor_id,requestor_name,count(*)::integer AS count
+  FROM eligible GROUP BY requestor_id,requestor_name
+ ),
+ chosen AS MATERIALIZED (
+  SELECT * FROM eligible WHERE p_requestor_id IS NULL OR requestor_id=p_requestor_id
+  ORDER BY created_at DESC,id DESC LIMIT p_limit
+ ),
+ bounded_page AS MATERIALIZED (
+  SELECT r.*,chosen.requestor_name,
+   CASE WHEN b.id IS NOT NULL THEN b.executed_at+interval '3 days' END AS deadline_at,
+   (SELECT count(*)::integer FROM public.frt_attachments a WHERE a.workspace_id=r.workspace_id AND a.fund_request_id=r.id) AS attachment_count,
+   private.frt_delete_block(r,v_role,v_actor) AS delete_block,
+   chosen.approval_stage,
+   (v_role='REQUESTOR' AND r.requestor_id=v_actor AND r.status='PENDING_APPROVAL'
+    AND r.finance_approved_at IS NULL AND r.transfer_confirmed_at IS NULL AND r.closed_at IS NULL
+    AND r.liquidation_status='NOT_SUBMITTED' AND b.id IS NULL
+    AND NOT EXISTS(SELECT 1 FROM public.frt_request_accounting_lines a WHERE a.workspace_id=r.workspace_id AND a.fund_request_id=r.id)
+    AND NOT EXISTS(SELECT 1 FROM public.frt_liquidations x WHERE x.workspace_id=r.workspace_id AND x.fund_request_id=r.id)) AS can_edit_own
+  FROM chosen JOIN public.frt_requests r ON r.workspace_id=p_workspace_id AND r.id=chosen.id
+  LEFT JOIN public.frt_bank_executions b ON b.workspace_id=r.workspace_id AND b.fund_request_id=r.id
+ ),
+ outstanding_liquidation AS MATERIALIZED (
+  SELECT l.fund_request_id,l.total_spent
+  FROM public.frt_liquidations l WHERE l.workspace_id=p_workspace_id
+    AND l.fund_request_id=ANY(ARRAY(SELECT id FROM bounded_page))
+ )
+ SELECT (SELECT count(*) FROM eligible WHERE p_requestor_id IS NULL OR requestor_id=p_requestor_id),
+  (SELECT coalesce(jsonb_agg(jsonb_build_object('id',requestor_id,'name',requestor_name,'count',count)
+    ORDER BY requestor_name NULLS LAST,requestor_id),'[]'::jsonb) FROM facets),
+  coalesce(jsonb_agg(jsonb_build_object(
+   'id',q.id,'workspace_id',p_workspace_id,'company_code',p_company,'voucher_no',q.voucher_no,'title',q.title,
+   'date_needed',to_char(q.date_needed,'YYYY-MM-DD'),'status',q.status,'liquidation_status',q.liquidation_status,
+   'filing_status',q.filing_status,'approval_stage',q.approval_stage,
+   'amount',q.total_amount::text,'requestor_name',q.requestor_name,'requestor_id',q.requestor_id,'on_behalf_of',q.on_behalf_of,
+   'is_own',q.requestor_id=v_actor,'attachment_count',q.attachment_count,'deadline_at',q.deadline_at,
+   'liquidation_outstanding',q.finance_approved_at IS NOT NULL AND q.status<>'REJECTED'
+    AND COALESCE(outstanding_liquidation.total_spent,0)<q.total_amount,
+   'can_edit_own',q.can_edit_own,'delete_block',q.delete_block,
+   'can_archive',v_role IN ('FINANCE_MANAGER','FINANCE_APPROVER','GENERAL_MANAGER')
+  ) ORDER BY q.created_at DESC,q.id DESC),'[]'::jsonb) INTO v_matching,v_requestors,v_rows
+ FROM bounded_page q
+ LEFT JOIN outstanding_liquidation ON outstanding_liquidation.fund_request_id=q.id;
+ -- Same status groups as the dashboard counts, so each amount matches the number above it.
+ SELECT jsonb_build_object(
+  'requested',coalesce(sum(r.total_amount) FILTER (WHERE r.archived_at IS NULL),0)::text,
+  'completed',coalesce(sum(r.total_amount) FILTER (WHERE r.archived_at IS NULL AND r.status IN ('DONE','CLOSED')),0)::text,
+  'in_progress',coalesce(sum(r.total_amount) FILTER (WHERE r.archived_at IS NULL AND r.finance_approved_at IS NOT NULL AND r.status NOT IN ('CLOSED','REJECTED')),0)::text,
+  'blocked',coalesce(sum(r.total_amount) FILTER (WHERE r.archived_at IS NULL AND r.status='BLOCKED'),0)::text,
+  'pending_liquidation',coalesce(sum(greatest(r.total_amount-coalesce(l.total_spent,0),0)) FILTER (WHERE r.archived_at IS NULL
+    AND r.finance_approved_at IS NOT NULL AND r.status<>'REJECTED'
+    AND (r.status<>'CLOSED' OR coalesce(l.total_spent,0)<r.total_amount)
+    AND (r.liquidation_status<>'APPROVED' OR coalesce(l.total_spent,0)<r.total_amount)),0)::text,
+  'blocked_count',count(*) FILTER (WHERE r.archived_at IS NULL AND r.status='BLOCKED'),
+  'archived_count',count(*) FILTER (WHERE r.archived_at IS NOT NULL)
+ ) INTO v_totals
+ FROM public.frt_requests r
+ LEFT JOIN public.frt_liquidations l ON l.workspace_id=r.workspace_id AND l.fund_request_id=r.id
+ WHERE r.workspace_id=p_workspace_id AND r.company_id=v_company;
+
+ RETURN jsonb_build_object('company_code',p_company,'matching',v_matching,'rows',v_rows,'totals',v_totals,'requestors',v_requestors);
+END $fn$;
+REVOKE ALL ON FUNCTION public.frt_register_page_v2(uuid,text,text,integer,uuid,text,text,text,text,date,date) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.frt_register_page_v2(uuid,text,text,integer,uuid,text,text,text,text,date,date) TO authenticated;
+COMMIT;

@@ -205,6 +205,10 @@ printf '%s  %s\n' 6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2
  cat sql/tests/cp-frt-liquidation-outstanding-01-disposable.sql
 } | psql_in
 
+# CP-FRT-PARITY-02B additive register facets in the existing disposable cluster.
+psql_in -q < supabase/migration-candidates/cp-frt-register-facets-02b.sql
+psql_in < sql/tests/cp-frt-register-facets-02b-disposable.sql
+
 # Pre-registered actual PostgreSQL gate, same disposable cluster. No production
 # workload or extra workflow. Each variant uses one connection and identical
 # Finance/Requestor scopes and page sizes, with alternating order by pair.

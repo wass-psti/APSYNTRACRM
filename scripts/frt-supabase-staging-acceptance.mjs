@@ -1,6 +1,6 @@
 /** Real disposable Supabase Auth, PostgREST and Storage; all endpoints must be loopback. */
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
@@ -147,7 +147,7 @@ try {
   const expectOutstandingRegister = page => page.waitForResponse(response => {
     const request=response.request();
     return new URL(response.url()).origin===api &&
-      new URL(response.url()).pathname==='/rest/v1/rpc/frt_register_page' &&
+      ['/rest/v1/rpc/frt_register_page','/rest/v1/rpc/frt_register_page_v2'].includes(new URL(response.url()).pathname) &&
       request.method()==='POST' && request.postDataJSON()?.p_company==='WASS' &&
       request.postDataJSON()?.p_search==='';
   });
@@ -610,6 +610,111 @@ try {
   };
   await verifySharedBatch(page,'desktop');
   await verifySharedBatch(mobilePage,'mobile');
+  // Isolated signed filter fixtures are inserted after all original
+  // attachment/liquidation acceptance. The older Requestor is deliberately
+  // absent from the default 100-row WASS page, but must still be selectable.
+  const facetTitle='Facet staging';
+  const w='00000000-0000-4000-8000-000000000001';
+  const facetRows=[];
+  for(let i=0;i<105;i++)facetRows.push([fixture.actor,'WASS','WASS - CASH IN BANK','same '+i,0]);
+  facetRows.push([fixture.peer,'WASS','PSTI PNB','borrow own one',3],
+    [fixture.peer,'WASS','CASH IN BANK – PSTI – BPI','borrow own two',4],
+    [fixture.actor,'WASS','WAO - CASH IN BANK','borrow peer',5],
+    [fixture.actor,'PSTI','WASS - CASH IN BANK','lend peer',6],
+    [fixture.peer,'PSTI','CASH IN BANK – WASS – BPI','lend own',7]);
+  const facetIds=[];
+  for(const [owner,company,source,label,days] of facetRows){
+    const id=randomUUID();
+    const result=await db.query(`INSERT INTO public.frt_requests(id,workspace_id,company_id,requestor_id,voucher_no,title,
+      department,fund_source,date_needed,description,total_amount,created_at)
+      SELECT $1,workspace_id,id,$2,$3,$4,'IT',$5,current_date,'Disposable filter proof',100,now()-($6::int*interval '1 day')
+      FROM public.frt_companies WHERE workspace_id=$7 AND code=$8`,[id,owner,'DV-'+id,facetTitle+' '+label,source,days,w,company]);
+    assert.equal(result.rowCount,1);facetIds.push(id);
+  }
+  const fingerprint=async()=> (await db.query(`SELECT md5(coalesce(jsonb_agg(to_jsonb(r) ORDER BY id)::text,'')) AS value
+    FROM public.frt_requests r WHERE id=ANY($1::uuid[])`,[facetIds])).rows[0].value;
+  const beforeFacets=await fingerprint();
+  const verifyFacets=async(browserPage,lane)=>{
+    const touch=lane==='mobile';
+    const activate=button=>touch?button.tap():button.click();
+    const choose=async(id,title,value,optionLabel)=>{
+      const native=browserPage.locator('#'+id);
+      await native.waitFor({state:'attached'});
+      if(await native.isVisible())await native.selectOption(value);
+      else{
+        const combo=browserPage.getByRole('combobox',{name:new RegExp('^'+title+' —')});
+        await activate(combo);
+        await activate(browserPage.getByRole('option',{name:optionLabel}));
+      }
+      assert.equal(await native.inputValue(),value);
+    };
+    const run=async({requestor=null,perspective='global',counts,action})=>{
+      const argsMatch=request=>{
+        const url=new URL(request.url());
+        if(url.origin!==api||url.pathname!=='/rest/v1/rpc/frt_register_page_v2'||request.method()!=='POST')return false;
+        const args=request.postDataJSON();
+        return args.p_search===facetTitle&&args.p_requestor_id===requestor&&args.p_perspective===perspective&&(args.p_perspective_company==='WASS'||perspective==='global'&&args.p_perspective_company===null);
+      };
+      const reads=[];
+      const record=request=>{if(argsMatch(request))reads.push(request.postDataJSON().p_company);};
+      browserPage.on('request',record);
+      try{
+        const responses=fixture.companies.map(company=>browserPage.waitForResponse(response=>
+          argsMatch(response.request())&&response.request().postDataJSON().p_company===company));
+        const received=await Promise.all([...responses,action()]);
+        const total=Object.values(counts).reduce((sum,n)=>sum+n,0);
+        await browserPage.locator('[data-frt-filtered-total]').filter({hasText:new RegExp('^'+total+'$')}).waitFor({state:'visible'});
+        assert.deepEqual([...reads].sort(),[...fixture.companies].sort(),'Expected exactly one signed register page per company');
+        const payloads={};
+        for(const [i,company] of fixture.companies.entries()){
+          assert.equal(received[i].status(),200);
+          const result=await received[i].json();
+          assert.equal(result.matching,counts[company]);
+          assert.equal(result.rows.length,Math.min(100,counts[company]));
+          for(const row of result.rows){
+            assert.equal(row.company_code,company);
+            if(requestor)assert.equal(row.requestor_id,requestor);
+            if(touch&&perspective!=='global')assert.equal(row.requestor_id,fixture.peer);
+            assert.equal(Object.hasOwn(row,'fund_source'),false);
+          }
+          if(touch&&perspective!=='global')assert.ok(result.requestors.every(person=>person.id===fixture.peer));
+          payloads[company]=result;
+        }
+        return payloads;
+      }finally{browserPage.off('request',record);}
+    };
+    const apply=()=>activate(browserPage.locator('[data-frt-search-form]').getByRole('button',{name:'Apply filters'}));
+    const initial=await run({counts:{WASS:108,PSTI:2,WAO:0},action:()=>browserPage.goto(origin+'/#/fund-tracker?company=WASS&q='+encodeURIComponent(facetTitle),{waitUntil:'domcontentloaded'})});
+    assert.ok(initial.WASS.rows.every(row=>row.requestor_id===fixture.actor),'Older Requestor unexpectedly in first page');
+    assert.equal(initial.WASS.requestors.find(person=>person.id===fixture.peer)?.count,2);
+    assert.equal(initial.PSTI.requestors.find(person=>person.id===fixture.peer)?.count,1);
+    await choose('frt-requestor-filter','Requestor',fixture.peer,/Disposable Requestor/);
+    await run({requestor:fixture.peer,counts:{WASS:2,PSTI:1,WAO:0},action:apply});
+    assert.ok((await browserPage.locator('tr').filter({hasText:facetTitle}).all()).length>=3);
+    // The matching older record was beyond the default unfiltered first page.
+    // Open its real detail and return through the existing route, retaining
+    // the exact requestor facet and cross-company register.
+    const older=browserPage.locator('[data-action="frt-finance-detail"][data-request-id="'+facetIds[105]+'"]').first();
+    await activate(older);
+    const detail=browserPage.locator('[data-frt-detail-root]');
+    await detail.locator('.frt-reference-detail-subtitle').filter({hasText:'Facet staging borrow own one'}).waitFor({state:'visible'});
+    await run({requestor:fixture.peer,counts:{WASS:2,PSTI:1,WAO:0},action:()=>activate(detail.locator('[data-action="frt-finance-detail-close"]').first())});
+    await detail.waitFor({state:'detached'});
+    await choose('frt-requestor-filter','Requestor',fixture.actor,/Disposable Finance/);
+    await run({requestor:fixture.actor,counts:{WASS:106,PSTI:1,WAO:0},action:apply});
+    await choose('frt-requestor-filter','Requestor','',/All requestors/i);
+    await run({counts:{WASS:108,PSTI:2,WAO:0},action:apply});
+    await choose('frt-perspective-filter','Intercompany Perspective','lending',/Lending/);
+    await run({perspective:'lending',counts:{WASS:0,PSTI:touch?1:2,WAO:0},action:apply});
+    await choose('frt-perspective-filter','Intercompany Perspective','borrowing',/Borrowing/);
+    await run({perspective:'borrowing',counts:{WASS:touch?2:3,PSTI:0,WAO:0},action:apply});
+    await choose('frt-perspective-filter','Intercompany Perspective','global',/Global/);
+    await run({counts:{WASS:108,PSTI:2,WAO:0},action:apply});
+    console.log('STAGING PASS:',lane,'exact signed 110-row register, older requestor facets, single-select replacement/reset, truthful scoped perspectives, one read per company');
+  };
+  await verifyFacets(page,'desktop');
+  await verifyFacets(mobilePage,'mobile');
+  assert.equal(await fingerprint(),beforeFacets,'Read-only register filters modified fixture records');
   await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 

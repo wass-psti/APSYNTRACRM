@@ -154,6 +154,7 @@ export async function seed(db, api, adminKey) {
   assert.equal(createHash('sha256').update(outstandingMigration).digest('hex'),
     '6b530a3273215335d23201d7636a81e636617781995841162a7262eea054e2bb');
   await db.query(outstandingMigration.toString('utf8'));
+  await db.query(read('supabase/migration-candidates/cp-frt-register-facets-02b.sql'));
   const outstandingCases=[];
   for(const [label,amount,expected] of [['Partial approved','50.00',true],['Settled approved','100.00',false]]) {
     const id=randomUUID(),title='Staging outstanding '+label;
