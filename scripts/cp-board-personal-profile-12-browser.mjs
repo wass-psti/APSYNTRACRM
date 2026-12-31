@@ -114,7 +114,7 @@ try{
  await field('location').click();await page.locator('#bp-edit-location').fill('Makati');await page.keyboard.press('Enter');await visible(field('location'));assert.equal(await field('location').innerText(),'Makati');
  await field('name').click();await page.locator('#bp-edit-name').fill('Updated Member');await field('headline').click();await visible(page.locator('#bp-edit-headline'));
  await page.locator('#bp-edit-headline').fill('Custom profile headline');await action('close').click();await page.locator('.bp-dialog').waitFor({state:'detached'});
- await page.evaluate(()=>window.openProfile());await visible(field('name'));assert.equal(await field('name').innerText(),'Updated Member');assert.equal(await field('headline').innerText(),'Custom profile headline');assert.match(await field('anniversary').innerText(),/Jun 5, 2020/);
+ await page.evaluate(()=>window.openProfile());await visible(field('name'));assert.equal(await field('name').innerText(),'Updated Member');assert.equal(await field('headline').innerText(),'Custom profile headline');assert.match(await field('anniversary').innerText(),/Jun 05, 2020/);
  await field('headline').click();await page.locator('#bp-edit-headline').fill('');await page.locator('.bp-header h2').click();await visible(field('headline'));assert.equal(await field('headline').innerText(),'Engineering');
  await action('avatar').click();await action('photo').click();await visible(page.getByRole('heading',{name:'Change profile picture'}));await screenshot('photo');
  async function verifyPhoto(){
