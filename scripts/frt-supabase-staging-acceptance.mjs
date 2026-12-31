@@ -857,25 +857,7 @@ try {
         const option=browserPage.locator('[data-frt-report-format="'+format+'"]');
         await option.waitFor({state:'visible'});
         const [download]=await Promise.all([browserPage.waitForEvent('download'),activate(option)]);
-        assert.match(download.suggestedFilename(),new RegExp('^opex-report-'+company+'-[0-9]{4}-[0-9]{2}-[0-9]{2}[.]'+format+'
-  await mobileContext.close();
-  console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
-
-  assert.deepEqual(legacy,[],'Board calls occurred during Fund Tracker entry');
-  assert.deepEqual(nativeExposures,fixture.companies.flatMap(company=>
-    ['registry','detail','reload'].map(phase=>({company,phase}))),
-    'Every required signed native navigation must be verified');
-  assert.ok(nativeResponses.length>=nativeExposures.length && nativeResponses.every(entry=>entry.status===200),
-    'Native resolver failed staging readback: '+JSON.stringify(nativeResponses));
-  assert.ok(downloads.length>=6 && downloads.every(s=>s===200),'Signed Storage readback failed');
-  assert.deepEqual(errors,[]);
-  console.log('STAGING PASS: Auth, PostgREST, and Storage round trips matched on WAO, WASS and PSTI.');
-} finally {
-  await browser?.close();
-  server.close();
-  await db.end();
-}
-));
+        assert.match(download.suggestedFilename(),new RegExp('^opex-report-'+company+'-[0-9]{4}-[0-9]{2}-[0-9]{2}[.]'+format+'$'));
         const bytes=await readFile(await download.path());
         assert.ok(bytes.length>100);
         let text;
