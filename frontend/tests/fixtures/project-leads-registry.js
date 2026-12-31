@@ -2,6 +2,7 @@ import {sidebarPilotGroups,renderSidebarPilotGroup} from "../../app-sidebar-pilo
 import {parseProjectLeadsView,projectLeadsHref} from "../../apps/ProjectLeads/navigation.js";
 import {createProjectLeadsHostSync} from "../../project-leads-host.js";
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspaceId} from "../../workspace-identity.js";
+import {startPageMarks} from "../../page-marks.js";
 
 const userId="30000000-0000-4000-8000-000000000001";
 const target="30000000-0000-4000-8000-000000000002";
@@ -162,7 +163,7 @@ if(crmSidebar){
   const root=document.createElement("div");root.id="app";shell.removeAttribute("id");
   shell.before(root);root.append(shell);
  }
- container.id="project-leads-native-host";
+ container.id="project-leads-native-host";startPageMarks(document.querySelector("#app"));
  Object.assign(rail.style,{width:"240px",position:"fixed",height:"100vh",overflow:"auto",background:"#fff"});
  container.style.marginLeft="248px";
  if(!location.hash)history.replaceState(null,"",accepted);

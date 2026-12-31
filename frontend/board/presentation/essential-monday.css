@@ -369,7 +369,7 @@ html[data-aps-monday-theme="dark"] .aps-board-shell,
 @keyframes mb144-flash { 0%, 40% { background: var(--mb144-selected); } }
 
 /* ------------------------------------------------------------ "+" column picker */
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-quick-column-picker.mb144-column-picker {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-quick-column-picker.mb144-column-picker {
   width: min(380px, calc(100vw - 56px)) !important;
   height: auto !important;
   max-height: min(520px, calc(100vh - 16px)) !important;
@@ -378,42 +378,42 @@ html[data-aps-monday-theme="dark"] .aps-board-shell,
   border-radius: 8px !important;
   box-shadow: var(--mb144-shadow) !important;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .mb144-picker-close {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .mb144-picker-close {
   position: absolute !important; right: -36px !important; top: 0 !important;
   display: grid !important; place-items: center !important; width: 28px !important; height: 28px !important;
   padding: 0 !important; border: 0 !important; border-radius: 50% !important;
   background: var(--mb144-surface) !important; color: var(--mb144-muted) !important; box-shadow: var(--mb144-shadow) !important;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker[data-mb144-close-inside] .mb144-picker-close { right: 8px !important; top: 8px !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .mb144-picker-search { flex: none; height: 32px !important; margin-bottom: 8px; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-picker-list { overflow-y: auto !important; margin: 0 -8px !important; padding: 0 8px 8px !important; flex: 1 1 auto; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-type-section { margin: 8px 0 0 !important; padding: 0 !important; border: 0 !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-type-section h4 {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker[data-mb144-close-inside] .mb144-picker-close { right: 8px !important; top: 8px !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .mb144-picker-search { flex: none; height: 32px !important; margin-bottom: 8px; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-picker-list { overflow-y: auto !important; margin: 0 -8px !important; padding: 0 8px 8px !important; flex: 1 1 auto; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-type-section { margin: 8px 0 0 !important; padding: 0 !important; border: 0 !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-type-section h4 {
   margin: 0 0 4px !important; padding: 0 !important; color: var(--mb144-muted) !important;
   font-size: 14px !important; font-weight: 400 !important; text-transform: none !important; letter-spacing: 0 !important;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-type-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 2px 8px !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-type-choice {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-type-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 2px 8px !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-type-choice {
   display: flex !important; align-items: center !important; gap: 10px !important; min-height: 36px !important; height: 36px !important;
   padding: 0 8px !important; border: 0 !important; border-radius: 4px !important; background: transparent !important;
   color: var(--mb144-text) !important; text-align: left !important; box-shadow: none !important;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-type-choice:hover,
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-type-choice:focus-visible { background: var(--mb144-hover) !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-type-choice[hidden] { display: none !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-type-info strong { font-weight: 400 !important; font-size: 14px !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-type-info small { display: none !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-picker-more {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-type-choice:hover,
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-type-choice:focus-visible { background: var(--mb144-hover) !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-type-choice[hidden] { display: none !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-type-info strong { font-weight: 400 !important; font-size: 14px !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-type-info small { display: none !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-picker-more {
   flex: none; height: 48px !important; margin: 0 -16px !important; border: 0 !important; border-top: 1px solid var(--mb144-line) !important;
   border-radius: 0 0 8px 8px !important; background: transparent !important; color: var(--mb144-text) !important; font-size: 14px !important;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .board-quick-picker-more:hover { background: var(--mb144-hover) !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .board-quick-picker-more:hover { background: var(--mb144-hover) !important; }
 .mb144-type-tile {
   display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 4px; color: #fff;
 }
 
 /* ------------------------------------------------------------ add item row */
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-inline-add-form .board-inline-add-submit {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-inline-add-form .board-inline-add-submit {
   position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important;
   overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; border: 0 !important;
 }
@@ -555,10 +555,10 @@ html[data-aps-monday-theme="dark"] .aps-board-shell,
 
 /* monday.com keeps "+ Add item" under the item column while the board
  * scrolls sideways, so a new row is always one click away. */
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-add-item-row .board-inline-add-form { position: sticky !important; left: 0 !important; width: min(360px, 100%) !important; max-width: 100% !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-add-item-row .board-inline-add-form { position: sticky !important; left: 0 !important; width: min(360px, 100%) !important; max-width: 100% !important; }
 /* The column-picker search field shows a single border, like monday.com. */
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb144-column-picker .mb144-picker-search input { border: 0 !important; box-shadow: none !important; background: transparent !important; outline: 0 !important; height: 30px !important; padding: 0 !important; min-height: 0 !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tfoot .board-add-item-row td { overflow: clip !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb144-column-picker .mb144-picker-search input { border: 0 !important; box-shadow: none !important; background: transparent !important; outline: 0 !important; height: 30px !important; padding: 0 !important; min-height: 0 !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tfoot .board-add-item-row td { overflow: clip !important; }
 /* The caret always matches the popup surface, whatever theme paints it. */
 #app .mb144-popup::before { background: inherit; }
 #app .mb144-popup .mb144-cal-nav button,
@@ -577,31 +577,31 @@ html[data-aps-monday-theme="dark"] .aps-board-shell,
 .aps-board-shell { --mb145-row-active: #e5f0ff; }
 html[data-aps-monday-theme="dark"] .aps-board-shell,
 .aps-board-shell[data-theme="dark"] { --mb145-row-active: #1d3557; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td:has(> [data-action="inline-cell-start"]),
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td:has(> form[data-inline-cell-form]) { padding: 0 !important; position: relative; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > [data-action="inline-cell-start"] {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td:has(> [data-action="inline-cell-start"]),
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td:has(> form[data-inline-cell-form]) { padding: 0 !important; position: relative; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td > [data-action="inline-cell-start"] {
   width: 100% !important; height: 100% !important; min-height: 35px; margin: 0 !important; border-radius: 0 !important; box-sizing: border-box;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td > form[data-inline-cell-form] {
   display: flex !important; align-items: stretch; width: 100% !important; height: 100% !important; min-height: 35px; margin: 0 !important; padding: 0 !important; box-sizing: border-box;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] > :is(input, select, textarea, .board-cell-text-anchor) {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td > form[data-inline-cell-form] > :is(input, select, textarea, .board-cell-text-anchor) {
   flex: 1 1 auto; width: 100% !important; min-width: 0; height: auto !important; min-height: 35px; margin: 0 !important;
   border: 1px solid var(--mb144-primary) !important; border-radius: 0 !important; box-shadow: none !important; outline: 0 !important;
   background: var(--mb144-surface) !important; box-sizing: border-box; text-align: center; padding: 0 8px !important;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] .board-cell-text-anchor { padding: 0 !important; display: flex; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] .board-cell-text-anchor > input {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td > form[data-inline-cell-form] .board-cell-text-anchor { padding: 0 !important; display: flex; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td > form[data-inline-cell-form] .board-cell-text-anchor > input {
   flex: 1; width: 100%; min-height: 33px; border: 0 !important; outline: 0 !important; box-shadow: none !important; text-align: center; background: transparent; padding: 0 8px;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > form[data-inline-cell-form] .board-inline-cell-actions { display: none !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td:has(> .mb144-cell-active)::after {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td > form[data-inline-cell-form] .board-inline-cell-actions { display: none !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td:has(> .mb144-cell-active)::after {
   content: ""; position: absolute; inset: 0; border: 1px solid var(--mb144-primary); pointer-events: none; z-index: 2;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td > .mb144-cell-active { box-shadow: none !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr:has(> td > form[data-inline-cell-form], > td > .mb144-cell-active) > td { background-color: var(--mb145-row-active) !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr:has(> td > form[data-inline-cell-form], > td > .mb144-cell-active) > td > .mb144-cell-active:not(.board-full-status-trigger) { background: transparent !important; }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table.board-table-custom tbody tr:has(> td > form[data-inline-cell-form], > td > .mb144-cell-active) > td.board-frozen-column.board-frozen-column { background-color: var(--mb145-row-active) !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td > .mb144-cell-active { box-shadow: none !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody tr:has(> td > form[data-inline-cell-form], > td > .mb144-cell-active) > td { background-color: var(--mb145-row-active) !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody tr:has(> td > form[data-inline-cell-form], > td > .mb144-cell-active) > td > .mb144-cell-active:not(.board-full-status-trigger) { background: transparent !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table.board-table-custom tbody tr:has(> td > form[data-inline-cell-form], > td > .mb144-cell-active) > td.board-frozen-column.board-frozen-column { background-color: var(--mb145-row-active) !important; }
 
 /* Label reordering (revision 145): the grip appears on hover to the left of a
  * Status label, inside a Dropdown label; the dragged row lifts. */
@@ -1169,17 +1169,17 @@ html[data-aps-monday-theme="dark"] body > .board-updates-backdrop :is(.bu-tab-me
 /* ---------------------------------------------------------- Revision 150 ---
  * Footer as in the reference boards: the group's coloured edge stops at the
  * "+ Add item" row, and nothing is drawn under the item (name) column. */
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .panel.board-group-panel.mb-board-grid:has(.board-column-summaries) {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .panel.board-group-panel.mb-board-grid.mb-summaries {
   position: relative; border-left-color: transparent !important;
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .panel.board-group-panel.mb-board-grid:has(.board-column-summaries)::before {
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .panel.board-group-panel.mb-board-grid.mb-summaries::before {
   content: ""; position: absolute; z-index: 3; top: 0; left: -6px; width: 6px;
   bottom: var(--mb150-footer-h, 37px); border-radius: 5px 0 0 5px; background: var(--mb-group-current); pointer-events: none;
 }
 #app#app#app .aps-board-shell .board-column-summaries td.board-summary-lead::before,
 #app#app#app .aps-board-shell .board-column-summaries td.board-summary-lead::after { content: none !important; display: none !important; }
 #app#app#app .aps-board-shell .board-column-summaries td.board-summary-lead { border: 0 !important; }
-#app#app .aps-board-shell .board-group-scroll:has(> .board-table .board-column-summaries) { border-bottom-color: transparent !important; }
+#app#app .aps-board-shell .board-group-scroll.mb-summaries.mb-summaries { border-bottom-color: transparent !important; }
 
 /* ------------------------------------------------ CP-BOARD-ROWS-01 (2026-12-30)
  * Group title line, add-row hint, the selected-rows bar, its menus and dialogs.
@@ -1329,16 +1329,16 @@ body > dialog.mb-rows-item-view .mb-rows-view-path { display: flex; align-items:
  * The row's chat icon (a bubble with a plus, or a blue bubble with a count), the
  * checklist ring, the expand icon and the highlighted row while its updates panel
  * is open. */
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom .board-item-open svg { width: 26px !important; height: 26px !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom .board-item-open svg { width: 26px !important; height: 26px !important; }
 #app .board-table-custom .board-item-open .bu-row-filled { display: none; }
-#app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open.has-updates .bu-row-filled { display: block; color: #0073ea !important; }
+#app .aps-board-shell.mb-board-live .board-table-custom .board-item-open.has-updates .bu-row-filled { display: block; color: #0073ea !important; }
 #app .board-table-custom .board-item-open.has-updates .bu-row-empty { display: none; }
-#app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open .bu-row-empty { color: #676879; }
-html[data-aps-monday-theme="dark"] #app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open .bu-row-empty { color: #c3c6d4; }
-#app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open:is(:hover, :focus-visible) .bu-row-empty { color: #0073ea; }
+#app .aps-board-shell.mb-board-live .board-table-custom .board-item-open .bu-row-empty { color: #676879; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell.mb-board-live .board-table-custom .board-item-open .bu-row-empty { color: #c3c6d4; }
+#app .aps-board-shell.mb-board-live .board-table-custom .board-item-open:is(:hover, :focus-visible) .bu-row-empty { color: #0073ea; }
 #app .board-item-open.has-updates .bu-row-count { right: 12px; top: calc(50% + 1px); min-width: 15px; box-sizing: border-box; padding: 0 3px; border: 1px solid var(--mb-cell, #fff);
   background: #0073ea; color: #fff; font-size: 10px; font-weight: 600; line-height: 13px; text-align: center; }
-html[data-aps-monday-theme="dark"] #app .aps-board-shell:has(.board-draggable-tabs) .board-table-custom .board-item-open.has-updates .bu-row-filled { color: #4f9dff !important; }
+html[data-aps-monday-theme="dark"] #app .aps-board-shell.mb-board-live .board-table-custom .board-item-open.has-updates .bu-row-filled { color: #4f9dff !important; }
 html[data-aps-monday-theme="dark"] #app .board-item-open.has-updates .bu-row-count { background: #0060b9; }
 #app .board-table-custom :is(.bu-row-checklist, .bu-row-expand) { position: absolute; top: 50%; right: 64px; z-index: 2; display: grid; place-items: center; transform: translateY(-50%); }
 #app .board-table-custom .bu-row-checklist { width: 22px; height: 22px; color: #00c875; }
@@ -1351,20 +1351,20 @@ html[data-aps-monday-theme="dark"] #app .board-table-custom .bu-row-checklist .b
 #app .board-table-custom td:has(> .bu-row-checklist:not([hidden])) > .bu-row-expand { right: 90px; }
 #app .board-table-custom tr:hover .bu-row-expand, #app .board-table-custom .bu-row-expand:focus-visible { opacity: 1; }
 #app .board-table-custom .bu-row-expand:hover { background: color-mix(in srgb, #676879 18%, var(--mb-cell-hover, #f5f6f8)); color: var(--mb-text, #323338); }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .bu-row-checklist:not([hidden])) { padding-right: 92px !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td.board-frozen-column:has(> .bu-row-checklist:not([hidden])) { padding-right: 92px !important; }
 #app .board-table-custom td:has(> form[data-column-key="record"]) > :is(.bu-row-checklist, .bu-row-expand) { display: none; }
 #app .board-table-custom .board-inline-cell-trigger[data-board-name="open"] { cursor: pointer; }
 #app .board-table-custom .board-inline-cell-trigger[data-board-name="open"] .board-wrap-cell { margin: 0 -5px; padding: 1px 4px; border: 1px solid transparent; border-radius: 4px; cursor: text; }
 #app .board-table-custom .board-inline-cell-trigger[data-board-name="open"] .board-wrap-cell:hover { border-color: var(--mb-grid, #c3c6d4); }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody tr.bu-row-open > td:not(:has(.board-status-label)) { background: color-mix(in srgb, #0073ea 13%, var(--mb-cell, #fff)) !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody tr.bu-row-open > td:not(:has(.board-status-label)) { background: color-mix(in srgb, #0073ea 13%, var(--mb-cell, #fff)) !important; }
 @media (hover: none) {
   #app .board-table-custom .bu-row-expand { opacity: .75; }
-  #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .bu-row-expand) { padding-right: 94px !important; }
-  #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-table-custom tbody td.board-frozen-column:has(> .bu-row-expand):has(> .bu-row-checklist:not([hidden])) { padding-right: 120px !important; }
+  #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td.board-frozen-column:has(> .bu-row-expand) { padding-right: 94px !important; }
+  #app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-table-custom tbody td.board-frozen-column:has(> .bu-row-expand):has(> .bu-row-checklist:not([hidden])) { padding-right: 120px !important; }
 }
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .board-customize-toolbar .board-toolbar-primary-split > .board-toolbar-primary-main { padding: 0 14px !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .board-customize-toolbar .board-toolbar-primary-split > .board-toolbar-primary-main { padding: 0 14px !important; }
 /* The group's count stays beside its title instead of appearing on hover. */
-#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell):has(.board-draggable-tabs) .mb123-group-heading.mb123-count-hover:not(:hover):not(:focus-within):not(:has(.board-group-actions[open])) > small { opacity: 1 !important; }
+#app .aps-board-shell:not(.aps-time-tracker-shell):not(.aps-fund-tracker-shell):not(.aps-tradelink-shell):not(.aps-fueltrack-shell).mb-board-live .mb123-group-heading.mb123-count-hover:not(:hover):not(:focus-within):not(:has(.board-group-actions[open])) > small { opacity: 1 !important; }
 .bu-move-anchor { position: fixed; pointer-events: none; visibility: hidden; }
 /* Board type in the board information popup and the create dialog. */
 #app .mb-info-type { position: relative; width: 100%; }

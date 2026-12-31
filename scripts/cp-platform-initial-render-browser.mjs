@@ -16,7 +16,8 @@ import {applicationFirstRenderFrame,observeApplicationEntry,patchApplicationSect
 import {renderSidebarPilotGroup,sidebarGroupForApplication} from '/frontend/app-sidebar-pilot.js';
 import {mountSidebarTools} from '/frontend/shell-navigation.js';
 import {sidebarIcon} from '/frontend/sidebar-visuals.js';
-const root=document.getElementById('app');
+import {startPageMarks} from '/frontend/page-marks.js';
+const root=document.getElementById('app');startPageMarks(root);
 mountSidebarTools(root);
 const owner=()=>root.querySelector('.aps-sidebar');
 const frame=()=>root.querySelector('.aps-first-render-frame');

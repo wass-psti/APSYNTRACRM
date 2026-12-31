@@ -9,7 +9,7 @@ export const PROJECT_LEADS_HOST_MARKUP='<div id="project-leads-native-host"></di
 
 async function loadBundle(container){
  const doc=container.ownerDocument;
- const href=new URL("./apps/ProjectLeads/registry.css?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b",import.meta.url).href;
+ const href=new URL("./apps/ProjectLeads/registry.css?v=cp-crm-app-sidebar-01k-cp-pl-lead-drawer-01-cp-platform-initial-render-01b-perf-01",import.meta.url).href;
  let link=doc.querySelector("link[data-project-leads-styles]");
  if(!link){
   link=doc.createElement("link");link.rel="stylesheet";link.href=href;link.dataset.projectLeadsStyles="";

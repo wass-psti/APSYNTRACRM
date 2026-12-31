@@ -68,7 +68,7 @@ test('current sort markup and custom title/menu/resize are independently positio
  assert.match(css,/\.mb148-sort\{position:absolute;z-index:8;top:-4px;left:50%;transform:translate\(-50%,-50%\)/);
  assert.match(css,/data-column-key\^="col:"\] > \.board-heading-label\{[^}]*padding:0 30px!important/);
  assert.match(css,/data-column-key\^="col:"\] > \.board-column-more\{right:7px!important;width:24px!important/);
- assert.match(css,/\.board-group-scroll:has\(\.mb148-sort\)\{padding-top:16px!important;margin-top:-16px!important/);
+ assert.match(css,/\.board-group-scroll\.mb-header-sorts\{padding-top:16px!important;margin-top:-16px!important/);
 });
 
 test('Status access popovers reuse established placement and preserve notification scope initialization',()=>{

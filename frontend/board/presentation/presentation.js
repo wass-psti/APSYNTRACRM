@@ -102,11 +102,13 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
     String(row.cells?.[k]??'<span class="board-empty-cell" aria-label="Empty cell"></span>')+'</td>').join('')+(endColumn?'<td class="board-add-column-spacer"></td>':'')+'</tr>').join('');
  const windowed=virtualize?registerBoardWindow(groupId,rows,renderRows,visible.length+(endColumn?1:0),36*itemHeight):null;
  const teamTone=teamGroupTone(groupId);
- const panelClass='panel board-group-panel'+(teamDesign?' mb-board-grid':'');
+ // State classes for the group's own rules; `:has()` here would re-style the whole table (page-marks.js).
+ const sorts=teamDesign&&cells.some(c=>headerSortMarkup(c,headerSort))?' mb-header-sorts':'';
+ const panelClass='panel board-group-panel'+(teamDesign?' mb-board-grid':'')+sorts+(summaries?' mb-summaries':'');
  const toneMarkup=teamDesign?' data-mb-tone="'+teamTone+'"'+groupColorAttribute(groupAccent):'';
- return '<div class="'+panelClass+'"'+toneMarkup+'><div class="table-scroll board-group-scroll" '+
+ return '<div class="'+panelClass+'"'+toneMarkup+'><div class="table-scroll board-group-scroll'+sorts+(summaries?' mb-summaries':'')+'" '+
   'role="region" tabindex="0" aria-label="Horizontally scrollable board group">'+
-  '<table class="board-table board-table-custom" data-group-id="'+esc(groupId)+'"'+
+  '<table class="board-table board-table-custom'+(endColumn?' mb-end-column':'')+'" data-group-id="'+esc(groupId)+'"'+
   (teamDesign&&selection?.enabled?' data-mb-selection="true"':'')+
   (pinCount?' data-mb81-pin-count="'+pinCount+'"':'')+(teamDesign?' data-mb82-header="'+headerHeight+'" data-mb82-item="'+itemHeight+'"':'')+
   (windowed!==null?' data-board-virtual="true" aria-rowcount="'+(rows.length+1)+'"':'')+

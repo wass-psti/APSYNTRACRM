@@ -68,7 +68,7 @@
   }
 
   /* Use the desktop splash without the usual mobile content gutters. */
-  #app .shell.apsm-shell > .aps-time-tracker-shell > .main-content:has(> .apx-loader) {
+  #app .shell.apsm-shell > .aps-time-tracker-shell > .main-content.is-app-loading {
     padding: 0 !important;
   }
   #app .shell.apsm-shell .aps-time-tracker-shell .apx-loader {

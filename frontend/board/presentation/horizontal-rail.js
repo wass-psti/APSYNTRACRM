@@ -48,6 +48,7 @@ export function mountBoardHorizontalRail(root){
    if(!slot.isConnected)return;
    if(spacer.style.width!==width)spacer.style.width=width;
    slot.classList.toggle('is-scrollable',overflow);
+   slot.closest('.aps-board-shell')?.classList.toggle('mb-rail-shown',overflow);
    if(left!==undefined&&Math.abs(railLeft-left)>1)rail.scrollLeft=left;
   };
  };

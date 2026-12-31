@@ -104,7 +104,7 @@ const menuHtml=`<!doctype html><html><head><meta charset="utf-8">
 const accountHtml=`<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body>
-<div id="app"><div class="shell apsm-shell apsm-destination-route">
+<div id="app"><div class="shell has-settings apsm-shell apsm-destination-route">
 <nav class="aps-monday-rail" aria-label="Rail"></nav><aside class="sidebar aps-sidebar"><div class="brand">APSYNTRA CRM</div><nav class="nav-list"><a class="nav-link active" href="#">Settings</a></nav></aside>
 <main class="main aps-settings-shell"><header class="topbar"><div class="breadcrumb">Workspace › Settings</div></header>
 <div class="main-content"><div class="aps-settings"><div class="account-reference">

@@ -36,7 +36,7 @@ function contents(teamDesign, isNative = false) {
     addColumn: true,
     footer: '<form class="board-inline-add-form"><label><span class="sr-only">New item</span><input placeholder="Add an item"></label><button type="button" class="secondary">Add</button></form>'
   });
-  return '<div id="app"><main class="main aps-board-shell' +
+  return '<div id="app"><main class="main aps-board-shell mb-board-live' +
     (teamDesign ? ' aps-board-reference-design' : '') + (isNative ? ' aps-fund-tracker-shell' : '') +
     '"><div class="main-content"><div class="page-head"><div><span class="label-top">Workspace / Fixture / Board</span>' +
     (teamDesign ? renderTeamBoardHeader({ name:"Sample Test Board", description:"Fixture description" }) :

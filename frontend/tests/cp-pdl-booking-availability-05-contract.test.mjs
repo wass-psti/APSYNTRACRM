@@ -177,7 +177,7 @@ test("read-only preflight never creates a quote, reservation, proof object or fi
 });
 
 test("venue dates and local clock are derived using Asia/Manila", () => {
-  assert.match(venueDate(), /^2026-\d{2}-\d{2}$/);
+  assert.match(venueDate(), /^20\d{2}-\d{2}-\d{2}$/);
   assert.ok(Number.isInteger(currentVenueMinute()));
   assert.ok(currentVenueMinute() >= 0 && currentVenueMinute() < 1440);
 });

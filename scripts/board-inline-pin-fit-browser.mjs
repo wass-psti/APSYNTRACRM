@@ -7,7 +7,7 @@ import {chromium} from 'playwright';
 const root=process.cwd(),mime={'.js':'text/javascript','.css':'text/css'};
 const html=`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/frontend/styles.css"><link rel="stylesheet" href="/frontend/board/presentation/monday-board.css">
-<div id="app"><main class="aps-board-shell aps-board-reference-design"><div class="board-draggable-tabs">Board items</div><div id="grid" style="width:calc(100vw - 24px);max-width:1000px"></div></main></div>
+<div id="app"><main class="aps-board-shell aps-board-reference-design mb-board-live"><div class="board-draggable-tabs">Board items</div><div id="grid" style="width:calc(100vw - 24px);max-width:1000px"></div></main></div>
 <script type="module">
 import {boardTable} from '/frontend/board/presentation/presentation.js';
 import {observePinOffsets} from '/frontend/board/presentation/toolbar-pin-columns.js';

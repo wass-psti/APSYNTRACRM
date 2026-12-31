@@ -19,7 +19,8 @@ const fixture=`
  import {mountSidebarTools} from '/frontend/shell-navigation.js';
  import {createSidebarResize} from '/frontend/sidebar-resize.js';
  import {renderWorkspaceSwitcher} from '/frontend/workspace-ui.js';
- const host=document.querySelector('#app'),shell=host.querySelector('.shell');
+ import {startPageMarks,syncPageMarks} from '/frontend/page-marks.js';
+ const host=document.querySelector('#app'),shell=host.querySelector('.shell');startPageMarks(host);
  const rail=shell.querySelector('.aps-sidebar'),sizing=createSidebarResize(host);
  rail.querySelector('.sidebar-brand-wrap').insertAdjacentHTML('afterend',renderWorkspaceSwitcher({id:'11111111-1111-4111-8111-111111111111',name:'Production Operations and Logistics'}));
  const keys=['order-intake','time-tracker','fund-tracker','fueltrack','tradelink','employee-evaluation','material-sourcing','daily-department-activity','intracom','inventory','project-leads'];
@@ -41,7 +42,7 @@ const fixture=`
  mountSidebarTools(host);
  window.fixture={
   sync,
-  markSettings:()=>{shell.querySelector('.main').classList.toggle('aps-settings-shell');sync();},
+  markSettings:()=>{shell.querySelector('.main').classList.toggle('aps-settings-shell');syncPageMarks(host);sync();},
   compact:()=>{if(innerWidth>810)shell.classList.add('sidebar-user-collapsed');shell.classList.remove('sidebar-mobile-open');sync();},
   gate:(key)=>{rail.querySelector('[data-sidebar-app-group="'+key+'"]').outerHTML=app(key,true);},
   size:()=>({rail:Math.round(rail.getBoundingClientRect().width),main:Math.round(shell.querySelector('.main').getBoundingClientRect().left),

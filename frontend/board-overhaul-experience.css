@@ -1999,21 +1999,11 @@ html[data-aps-monday-theme="dark"]
 }
 
 /* Board dialogs opened by the existing board route use the same quiet surface. */
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
+#app.on-boards.on-boards.on-boards.on-boards.on-boards
   .modal-backdrop {
   background: #11182799;
 }
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
+#app.on-boards.on-boards.on-boards.on-boards.on-boards
   .modal {
   max-width: min(560px, 100%);
   border: 1px solid var(--bo-line);
@@ -2022,32 +2012,17 @@ html[data-aps-monday-theme="dark"]
   color: var(--bo-ink);
   box-shadow: 0 18px 52px #10182835;
 }
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
+#app.on-boards.on-boards.on-boards.on-boards.on-boards
   .modal
   :is(h2, h3, label, strong) {
   color: var(--bo-ink);
 }
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
+#app.on-boards.on-boards.on-boards.on-boards.on-boards
   .modal
   :is(p, small, .muted) {
   color: var(--bo-muted);
 }
-#app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  )
+#app.on-boards.on-boards.on-boards.on-boards.on-boards
   .modal
   :is(input, select, textarea) {
   min-height: 38px;
@@ -2842,12 +2817,7 @@ html[data-aps-monday-theme="dark"]
 }
 
 /* The board dialog portal is mounted directly under #app, outside the board shell. */
-#app:has(
-  .aps-board-shell:not(.aps-time-tracker-shell):not(
-      .aps-fund-tracker-shell
-    ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-  .aps-boards-shell
-) {
+#app.on-boards.on-boards.on-boards.on-boards.on-boards {
   --bo-surface: #ffffff;
   --bo-surface-soft: #f8f9fc;
   --bo-ink: #202938;
@@ -2859,12 +2829,7 @@ html[data-aps-monday-theme="dark"]
   --bo-focus: #5264d5;
 }
 html[data-aps-monday-theme="dark"]
-  #app:has(
-    .aps-board-shell:not(.aps-time-tracker-shell):not(
-        .aps-fund-tracker-shell
-      ):not(.aps-tradelink-shell):not(.aps-fueltrack-shell),
-    .aps-boards-shell
-  ) {
+  #app.on-boards.on-boards.on-boards.on-boards.on-boards {
   --bo-surface: #252932;
   --bo-surface-soft: #20242c;
   --bo-ink: #edf0f6;
@@ -4113,7 +4078,7 @@ html[data-aps-monday-theme="dark"]
 /* Existing board actions use the same quiet surfaces as the reference grid.
    The column popover is appended to #app; scope it through its active trigger. */
 #app .aps-board-shell.aps-board-reference-design,
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu {
   --board-menu-surface: #fff;
   --board-menu-ink: #25324a;
@@ -4128,7 +4093,7 @@ html[data-aps-monday-theme="dark"]
   #app
   .aps-board-shell.aps-board-reference-design,
 html[data-aps-monday-theme="dark"]
-  #app:has(.aps-board-reference-design .board-column-anchor-open)
+  #app.column-menu-open.column-menu-open
   > .board-header-context-menu {
   --board-menu-surface: #1d2431;
   --board-menu-ink: #e7ecf7;
@@ -4142,7 +4107,7 @@ html[data-aps-monday-theme="dark"]
 #app
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover),
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu {
   box-sizing: border-box;
   border: 1px solid var(--board-menu-line);
@@ -4157,7 +4122,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover)
   > button,
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu
   > button {
   display: flex;
@@ -4180,7 +4145,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover)
   > button:not(:disabled):is(:hover, :focus-visible),
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu
   > button:not(:disabled):is(:hover, :focus-visible) {
   background: var(--board-menu-hover);
@@ -4191,7 +4156,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   :is(.board-group-actions-list, .board-actions-popover)
   > button:focus-visible,
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu
   > button:focus-visible {
   outline: 2px solid var(--board-menu-focus);
@@ -4202,7 +4167,7 @@ html[data-aps-monday-theme="dark"]
   .aps-board-shell.aps-board-reference-design
   .board-group-actions-list
   > button[data-action="group-delete-empty"],
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu
   > button[data-action="board-column-delete-custom"] {
   border-top: 1px solid var(--board-menu-line);
@@ -4216,7 +4181,7 @@ html[data-aps-monday-theme="dark"]
     :hover,
     :focus-visible
   ),
-#app:has(.aps-board-reference-design .board-column-anchor-open)
+#app.column-menu-open.column-menu-open
   > .board-header-context-menu
   > button[data-action="board-column-delete-custom"]:not(:disabled):is(
     :hover,
@@ -4247,7 +4212,7 @@ html[data-aps-monday-theme="dark"]
 
 @media (max-width: 600px) {
   #app .aps-board-shell.aps-board-reference-design,
-  #app:has(.aps-board-reference-design .board-column-anchor-open)
+  #app.column-menu-open.column-menu-open
     > .board-header-context-menu {
     --board-menu-target: 44px;
   }

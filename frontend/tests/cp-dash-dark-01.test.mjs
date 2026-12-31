@@ -79,7 +79,7 @@ test('adapter is class-only, dark-only and wired from the theme module',()=>{
  assert.match(js,/clearAll\(\)/,'light mode removes every tag');
  assert.match(js,/SKIP_SELECTOR='\[data-aps-dark-skip\],\.leaflet-container/,'maps and opt-outs are skipped');
  const ui=read('../monday-inspired-ui.js');
- assert.match(ui,/import \{startDarkAdapter\} from '\.\/dark-adapter\.js\?v=cp-dash-dark-01-20261205';/);
+ assert.match(ui,/import \{startDarkAdapter\} from '\.\/dark-adapter\.js\?v=cp-perf-theme-01';/);
  assert.match(ui,/startDarkAdapter\(document, \{cssHref: new URL\('\.\/dark-adapter\.css\?v=cp-dash-dark-01-20261205', import\.meta\.url\)\.href\}\);/);
 });
 
