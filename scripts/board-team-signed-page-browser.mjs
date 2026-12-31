@@ -177,9 +177,24 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  assert.equal(await page.locator('.group-heading small').filter({hasText:'1 board name'}).count(),1);
  const search=page.locator('#search-board-items');
  const searchHost=page.locator('.mb71-search');
- const collapsedWidth=await searchHost.evaluate(el=>el.getBoundingClientRect().width);
+ const mobileSearch=page.viewportSize().width<=700;
+ const searchGeometry=()=>searchHost.evaluate(el=>({
+  hostWidth:el.getBoundingClientRect().width,
+  fieldWidth:el.querySelector('.mb71-search-field').getBoundingClientRect().width,
+  toolbarHeight:el.closest('.board-customize-toolbar').getBoundingClientRect().height
+ }));
+ const collapsed=await searchGeometry();
  await search.focus();
- await page.waitForFunction(width=>document.querySelector('.mb71-search').getBoundingClientRect().width>width+40,collapsedWidth);
+ await page.waitForFunction(({mobileSearch,collapsed})=>{
+  const host=document.querySelector('.mb71-search');
+  const target=mobileSearch?host?.querySelector('.mb71-search-field'):host;
+  return target?.getBoundingClientRect().width>(mobileSearch?collapsed.fieldWidth:collapsed.hostWidth)+40;
+ },{mobileSearch,collapsed});
+ if(mobileSearch){
+  const expanded=await searchGeometry();
+  assert.ok(Math.abs(expanded.hostWidth-collapsed.hostWidth)<=1,'Mobile Search reserves its expanded host width');
+  assert.ok(Math.abs(expanded.toolbarHeight-collapsed.toolbarHeight)<=1,'Mobile Search focus must not reflow the toolbar');
+ }
  await searchHost.getByRole('button',{name:'Search options',exact:true}).click();
  const optionsPanel=searchHost.locator('.mb71-search-panel');
  await optionsPanel.waitFor({state:'visible'});
@@ -193,6 +208,13 @@ export async function verifyBoardPageRead({page,rpcWrites},owner,itemId) {
  await row.waitFor({state:'visible'});
  await search.fill('');
  await search.blur();
+ if(mobileSearch){
+  await page.waitForFunction(width=>Math.abs(document.querySelector('.mb71-search .mb71-search-field')?.getBoundingClientRect().width-width)<=1,collapsed.fieldWidth);
+  const restored=await searchGeometry();
+  assert.ok(Math.abs(restored.hostWidth-collapsed.hostWidth)<=1,'Clearing and blurring mobile Search retains host width');
+  assert.ok(Math.abs(restored.toolbarHeight-collapsed.toolbarHeight)<=1,'Clearing and blurring mobile Search retains toolbar height');
+  await row.waitFor({state:'visible'});
+ }
  const groupMenu=page.locator('.mb80-group-menu');
  await groupMenu.locator('summary').click();
  await groupMenu.locator('[data-mb80-dropdown="column"] [data-mb80-trigger]').click();
