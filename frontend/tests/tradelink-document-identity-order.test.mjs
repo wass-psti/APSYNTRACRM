@@ -66,26 +66,28 @@ test('All Documents displays Document Number and persisted Client Name columns',
  assert.match(html,/data-created-at="2026-11-22T08:00:00.000Z"/);
 });
 
-test('default ordering is created_at DESC with deterministic document ID tie-breaking',()=>{
+test('default ordering is updated_at DESC with deterministic document ID tie-breaking',()=>{
  assert.deepEqual(initialTradeLinkDraftListFilters(),{
   query:'',documentType:'all',workflowState:'all',archiveMode:'active',
-  visibilityMode:'visible',sortBy:'createdAt',sortDirection:'desc',updatedFrom:null,updatedTo:null
+  visibilityMode:'visible',sortBy:'updatedAt',sortDirection:'desc',updatedFrom:null,updatedTo:null
  });
  const older={...listed,documentId:'11111111-1111-4111-8111-111111111111',
-  documentNumber:'Q-OLDER',createdAt:'2026-11-20T00:00:00Z'};
+  documentNumber:'Q-OLDER',createdAt:'2026-11-20T00:00:00Z',updatedAt:'2026-11-20T00:00:00Z'};
  const newer={...listed,documentId:'22222222-2222-4222-8222-222222222222',
-  documentNumber:'Q-NEWER',createdAt:'2026-11-23T00:00:00Z'};
+  documentNumber:'Q-NEWER',createdAt:'2026-11-23T00:00:00Z',updatedAt:'2026-11-24T00:00:00Z'};
  const sameTime={...listed,documentId:'33333333-3333-4333-8333-333333333333',
-  documentNumber:'Q-TIE',createdAt:newer.createdAt};
+  documentNumber:'Q-TIE',createdAt:older.createdAt,updatedAt:newer.updatedAt};
  assert.deepEqual(filterTradeLinkDraftAuthorizedRows([older,newer,sameTime])
   .map(row=>row.documentNumber),['Q-TIE','Q-NEWER','Q-OLDER']);
+ assert.deepEqual(filterTradeLinkDraftAuthorizedRows([older,newer,sameTime],{sortBy:'createdAt',sortDirection:'desc'})
+  .map(row=>row.documentNumber),['Q-NEWER','Q-TIE','Q-OLDER']);
 });
 
-test('post-save reconciliation uses the persisted creation time and avoids duplicate rows',()=>{
+test('post-save reconciliation uses persisted update time and avoids duplicate rows',()=>{
  const old={...listed,documentId:'11111111-1111-4111-8111-111111111111',
   boardItemId:'22222222-2222-4222-8222-222222222222',
   documentNumber:'Q-OLDER',clientName:'Older Client',
-  createdAt:'2026-11-20T00:00:00Z'};
+  createdAt:'2026-11-23T01:00:00Z',updatedAt:'2026-11-23T02:00:00Z'};
  const result=reconcileTradeLinkSavedListing(
   {status:'AUTHORIZED_READ',rows:[old]},record,
   {documentId,boardItemId,revision:1}

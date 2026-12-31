@@ -16,7 +16,7 @@ const row={documentId,boardItemId,documentType:'quotation',
  updatedAt:timestamp,createdByActor:false,createdBy:actor,
  createdByName:'Original Document Creator',assignedStage:'primary',
  primaryAt:null,secondaryAt:null};
-const page={rows:[row],hasMore:true,totalCount:2,nextCursor:{documentId,sortBy:'createdAt',sortValue:timestamp}};
+const page={rows:[row],hasMore:true,totalCount:2,nextCursor:{documentId,sortBy:'updatedAt',sortValue:timestamp}};
 const finalPage={rows:[row],hasMore:false,totalCount:1,nextCursor:null};
 const detail={board:{id:TRADELINK_BOARD_ID,workspace_id:workspace,
  name:'TradeLink',status:'active',description:'[APSYNTRA:MODULE:tradelink:v1]'},
@@ -43,7 +43,7 @@ test('signed server page sends normalized bounded filters and an exact keyset cu
   p_board_id:TRADELINK_BOARD_ID,p_search:'Q-0',
   p_document_type:'quotation',p_workflow_state:'draft',
   p_archive_mode:'active',p_visibility_mode:'visible',
-  p_updated_from:null,p_updated_to:null,p_sort_by:'createdAt',p_sort_direction:'desc',
+  p_updated_from:null,p_updated_to:null,p_sort_by:'updatedAt',p_sort_direction:'desc',
   p_cursor:page.nextCursor,p_limit:1}});
 });
 
@@ -97,9 +97,9 @@ test('malformed inputs are blocked before the network and denied Board manager n
  for(const input of [{query:'x'.repeat(121)},{documentType:'forged'},
   {workflowState:'forged'},{archiveMode:'untrusted'},{visibilityMode:'untrusted'},
   {limit:0},{limit:51},
-  {cursor:{sortBy:'createdAt',sortValue:timestamp,documentId:'not-a-uuid'}},
-  {cursor:{sortBy:'createdAt',sortValue:'not-a-date',documentId}},
-  {cursor:{sortBy:'updatedAt',sortValue:timestamp,documentId}},
+  {cursor:{sortBy:'updatedAt',sortValue:timestamp,documentId:'not-a-uuid'}},
+  {cursor:{sortBy:'updatedAt',sortValue:'not-a-date',documentId}},
+  {cursor:{sortBy:'createdAt',sortValue:timestamp,documentId}},
   {updatedFrom:'2026-02-30'},{updatedFrom:'2026-11-09',updatedTo:'2026-11-08'},
   {sortBy:'forged'},{sortDirection:'forged'}]){
   await assert.rejects(()=>client.searchPage(input),/Invalid TradeLink server repository query/);
@@ -152,7 +152,7 @@ test('untrusted page envelopes, revisions, times, and cursors fail closed',async
   {...page,rows:[]},
   {...page,totalCount:0},{...page,totalCount:1},{...page,totalCount:'2'},
   {...page,nextCursor:{...page.nextCursor,sortValue:'2026-11-09T00:00:00Z'}},
-  {...page,nextCursor:{...page.nextCursor,sortBy:'updatedAt'}},
+  {...page,nextCursor:{...page.nextCursor,sortBy:'createdAt'}},
   null,[],{...finalPage,other:'ok'} // valid below
  ];
  for(const bad of invalid.slice(0,-1)){

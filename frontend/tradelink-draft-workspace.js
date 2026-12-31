@@ -641,7 +641,7 @@ export function reconcileTradeLinkSavedListing(list,record,receipt){
     existing.documentNumber!==record.document_number))
   throw new ApiError('Signed TradeLink document listing conflicts with saved record.',409);
  const rows=[summary,...list.rows.filter(row=>row.documentId!==record.id)];
- rows.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)||
+ rows.sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)||
   b.documentId.localeCompare(a.documentId));
  return {...list,rows:rows.slice(0,50)};
 }
@@ -1947,8 +1947,8 @@ const draftVisibilityModes=Object.freeze([
  ['visible','Visible only'],['hidden','Hidden only'],['all','Visible and hidden']
 ]);
 const draftSortFields=Object.freeze([
- ['createdAt','Date created'],['documentNumber','Document number'],
- ['documentType','Document module'],['revision','Save sequence'],['updatedAt','Last updated']
+ ['updatedAt','Last updated'],['createdAt','Date created'],['documentNumber','Document number'],
+ ['documentType','Document module'],['revision','Save sequence']
 ]);
 const draftSortDirections=Object.freeze([['asc','Ascending'],['desc','Descending']]);
 const matchAllowed=(list,value,fallback)=>list.some(([key])=>key===value)?value:fallback;
@@ -1960,7 +1960,7 @@ const normalizeTradeLinkDate=value=>{
 };
 export function initialTradeLinkDraftListFilters(){
  return {query:'',documentType:'all',workflowState:'all',archiveMode:'active',
-  visibilityMode:'visible',sortBy:'createdAt',sortDirection:'desc',updatedFrom:null,updatedTo:null};
+  visibilityMode:'visible',sortBy:'updatedAt',sortDirection:'desc',updatedFrom:null,updatedTo:null};
 }
 export function normalizeTradeLinkDraftListFilters(input={}){
  const f=input&&typeof input==='object'&&!Array.isArray(input)?input:{};
@@ -1970,7 +1970,7 @@ export function normalizeTradeLinkDraftListFilters(input={}){
   workflowState:matchAllowed(draftListStates,f.workflowState,'all'),
   archiveMode:matchAllowed(draftArchiveModes,f.archiveMode,'active'),
   visibilityMode:matchAllowed(draftVisibilityModes,f.visibilityMode,'visible'),
-  sortBy:matchAllowed(draftSortFields,f.sortBy,'createdAt'),
+  sortBy:matchAllowed(draftSortFields,f.sortBy,'updatedAt'),
   sortDirection:matchAllowed(draftSortDirections,f.sortDirection,'desc'),
   updatedFrom:normalizeTradeLinkDate(f.updatedFrom),
   updatedTo:normalizeTradeLinkDate(f.updatedTo)
@@ -2144,7 +2144,7 @@ export function updateTradeLinkDraftListUI(container,input={}){
  const body=container.querySelector('[data-tradelink-domain-list-body]');
  if(body&&typeof body.appendChild==='function'){
   for(const row of sortTradeLinkDraftRows(rows.map(el=>({
-   element:el,documentNumber:el.dataset?.documentNumber,
+   element:el,documentId:el.dataset?.documentId,documentNumber:el.dataset?.documentNumber,
    documentType:el.dataset?.documentType,revision:el.dataset?.revision,
    createdAt:el.dataset?.createdAt,updatedAt:el.dataset?.updatedAt
   })),filters))body.appendChild(row.element);

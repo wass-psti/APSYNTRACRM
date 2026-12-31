@@ -523,5 +523,49 @@ BEGIN
  RAISE NOTICE 'CP-TL-OPT-01 compatibility PASS: legacy page RPC retained; query indexes and grants present';
 END $compatibility$;
 
+-- Old records revised through the signed save contract must cross page boundaries.
+DO $latest_activity$
+DECLARE
+ board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
+ doc uuid:='00000000-0000-4000-8000-000000000001';
+ before_record jsonb;
+ after_record jsonb;
+ revised jsonb;
+ receipt jsonb;
+ first_page jsonb;
+ second_page jsonb;
+BEGIN
+ first_page:=public.tl03_documents_query(board,'','all','all','active','all',NULL,NULL,'updatedAt','desc',NULL,50);
+ second_page:=public.tl03_documents_query(board,'','all','all','active','all',NULL,NULL,'updatedAt','desc',first_page->'nextCursor',50);
+ IF NOT EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements(second_page->'rows') r WHERE r->>'documentId'=doc::text)
+ THEN RAISE EXCEPTION 'Old record should start on page two'; END IF;
+ before_record:=public.tl03_document_read(board,doc);
+ revised:=before_record->'content'||pg_catalog.jsonb_build_object('remarks','Latest activity signed revision');
+ receipt:=public.tl03_document_save(board,doc,1,'update',revised,'for-approval');
+ after_record:=public.tl03_document_read(board,doc);
+ IF receipt->>'revision'<>'2'
+  OR after_record->>'created_at' IS DISTINCT FROM before_record->>'created_at'
+  OR after_record->'content'->>'date' IS DISTINCT FROM before_record->'content'->>'date'
+  OR after_record->>'document_number' IS DISTINCT FROM before_record->>'document_number'
+  OR (after_record->>'updated_at')::timestamptz <= (before_record->>'updated_at')::timestamptz
+ THEN RAISE EXCEPTION 'Signed revision changed identity/date or failed to advance timestamp'; END IF;
+ first_page:=public.tl03_documents_query(board,'','all','all','active','all',NULL,NULL,'updatedAt','desc',NULL,50);
+ second_page:=public.tl03_documents_query(board,'','all','all','active','all',NULL,NULL,'updatedAt','desc',first_page->'nextCursor',50);
+ IF first_page->'rows'->0->>'documentId' IS DISTINCT FROM doc::text
+  OR (first_page->'rows'->0->>'updatedAt')::timestamptz IS DISTINCT FROM (after_record->>'updated_at')::timestamptz
+  OR (SELECT count(DISTINCT r->>'documentId') FROM pg_catalog.jsonb_array_elements((first_page->'rows')||(second_page->'rows')) r)<>60
+ THEN RAISE EXCEPTION 'Latest activity order or pagination incomplete'; END IF;
+ receipt:=public.tl03_document_save(board,doc,2,'update',revised,'for-approval');
+ IF receipt->>'idempotent'<>'true' THEN RAISE EXCEPTION 'No-op update must be idempotent'; END IF;
+ BEGIN
+  PERFORM public.tl03_document_save(board,doc,1,'update',revised||pg_catalog.jsonb_build_object('remarks','Stale competing edit'),'for-approval');
+  RAISE EXCEPTION 'Stale competing edit accepted';
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ IF public.tl03_document_read(board,doc)->>'updated_at' IS DISTINCT FROM after_record->>'updated_at'
+  OR public.tl03_documents_query(board,'','all','all','active','all',NULL,NULL,'updatedAt','desc',NULL,50) IS DISTINCT FROM first_page
+ THEN RAISE EXCEPTION 'No-op or failed save changed latest activity'; END IF;
+ RAISE NOTICE 'Signed latest activity PASS: page two to No.1, exact date, identity, 60 unique rows, unchanged no-op and stale save';
+END $latest_activity$;
+
 RESET ROLE;
 ROLLBACK;
