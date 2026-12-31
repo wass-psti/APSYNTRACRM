@@ -966,7 +966,6 @@ try {
   await verifyOpexExport(page,'desktop');
   await verifyOpexExport(mobilePage,'mobile');
   assert.equal(await fingerprint(),beforeFacets,'Read-only register filters and reports modified fixture records');
-  await mobileContext.close();
   console.log('STAGING PASS: Finance desktop and Requestor mobile name parity, signed inline partial expense submission 50.00, exact supporting PDF bytes, 100.00 remaining and one write.');
 
   console.log('STAGING LEGACY BOARD TRACE',JSON.stringify({durationMs:Math.round(performance.now()-observedAt),requests:legacyTrace,initiators:legacyInitiators}));
@@ -979,6 +978,71 @@ try {
   assert.ok(downloads.length>=6 && downloads.every(s=>s===200),'Signed Storage readback failed');
   assert.deepEqual(errors,[]);
   console.log('STAGING PASS: Auth, PostgREST, and Storage round trips matched on WAO, WASS and PSTI.');
+  // The legacy-board entry trace has already passed. Start a separate genuine
+  // signed refresh phase: the existing scheduler may independently reconcile the shell.
+  observing=false;
+  const verifyOpexPause=async(browserPage,lane,cycles)=>{
+    const company=lane==='mobile'?'PSTI':'WASS';
+    const activate=button=>lane==='mobile'?button.tap():button.click();
+    const toggle=browserPage.locator('[data-action="frt-opex-refresh-toggle"]');
+    const lastUpdated=browserPage.locator('[data-frt-opex-last-updated]');
+    const report=browserPage.locator('summary[aria-label="Export OPEX report"]');
+    await toggle.waitFor({state:'visible'});
+    await report.waitFor({state:'visible'});
+    assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+    const before=await lastUpdated.textContent();
+    assert.notEqual(before,'Last updated: Not yet verified');
+    await browserPage.clock.install();
+    const financialRequests=[];
+    const observe=req=>{
+      const url=new URL(req.url());
+      if(url.origin===api&&url.pathname.startsWith('/rest/v1/rpc/frt_'))financialRequests.push(url.pathname.split('/').at(-1));
+    };
+    browserPage.on('request',observe);
+    try{
+      await activate(toggle);
+      assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+      assert.ok((await toggle.textContent()).includes('Paused'));
+      await browserPage.emulateMedia({colorScheme:'dark'});
+      assert.equal(await toggle.isVisible(),true);
+      await browserPage.emulateMedia({colorScheme:'light'});
+      assert.equal(await toggle.isVisible(),true);
+      for(let cycle=0;cycle<cycles;cycle++){
+        const [bootstrap]=await Promise.all([
+          browserPage.waitForResponse(res=>res.url()===api+'/rest/v1/rpc/frt_bootstrap'&&res.status()===200),
+          browserPage.clock.fastForward(90_000)
+        ]);
+        assert.equal(bootstrap.status(),200);
+        // Allow the signed final identity/context checks to settle before
+        // advancing the existing timer again, never firing synthetic app events.
+        await browserPage.waitForTimeout(400);
+        assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+        assert.equal(await lastUpdated.textContent(),before);
+        assert.equal(await report.isVisible(),true);
+      }
+      assert.deepEqual(financialRequests.filter(name=>name!=='frt_bootstrap'),[]);
+      assert.equal(financialRequests.length,cycles);
+      const read=()=>browserPage.waitForResponse(res=>res.url()===api+'/rest/v1/rpc/frt_opex_analytics'&&res.status()===200);
+      await Promise.all([read(),activate(browserPage.getByRole('button',{name:'Refresh OPEX financial data'}))]);
+      await report.waitFor({state:'visible'});
+      assert.equal(await toggle.getAttribute('aria-pressed'),'true','Manual refresh must not resume timer');
+      assert.notEqual(await lastUpdated.textContent(),before);
+      await activate(toggle);assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+      await Promise.all([read(),browserPage.clock.fastForward(90_000)]);
+      await report.waitFor({state:'visible'});
+      await activate(toggle);
+      await browserPage.evaluate(company=>{location.hash='#/fund-tracker?view=tracker&company='+company;},company);
+      await toggle.waitFor({state:'hidden'});
+      await Promise.all([read(),browserPage.evaluate(company=>{location.hash='#/fund-tracker?view=opex&company='+company;},company)]);
+      await toggle.waitFor({state:'visible'});
+      assert.equal(await toggle.getAttribute('aria-pressed'),'false','Leaving OPEX must reset pause');
+      console.log('STAGING PASS:',lane,cycles,'paused signed checks, zero financial reads, preserved timestamp, manual/resume/route reset.');
+    }finally{browserPage.off('request',observe);}
+  };
+  await verifyOpexPause(page,'desktop',20);
+  await verifyOpexPause(mobilePage,'mobile',1);
+  assert.equal(await fingerprint(),beforeFacets,'OPEX refresh controls modified fixture records');
+  await mobileContext.close();
 } finally {
   await browser?.close();
   server.close();

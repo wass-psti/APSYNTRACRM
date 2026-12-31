@@ -485,7 +485,7 @@ export function renderFRTFinanceReadOnly({
  result=null,busy=false,detailResult=null,detailBusy=false,selectedRequestId=null,
  statusFilter='all',view='tracker',searchQuery='',filingStatus='all',
  dateFrom='',dateTo='',page=0,onRegistryModel=null,archived=false,registerCompany='',archive=null,requestorId='',perspective='global',
- overdueIds=[],updatedAt=0,archiveCount=null,bannerHidden=false
+ overdueIds=[],updatedAt=0,archiveCount=null,bannerHidden=false,opexRefreshPaused=null
 }={}){
  const selectedView=FUND_TRACKER_NAV.some(([id])=>id===view)?view:'tracker';
  let html='<section class="frt-ref" aria-label="Fund Released Tracker application">'+
@@ -519,6 +519,17 @@ export function renderFRTFinanceReadOnly({
  const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page,archived,registerCompany,archive,requestorId,perspective,overdueIds,updatedAt,archiveCount});
  const {summary,unified,registerAvailable,registerComplete,rows,allowedGroups,filter,filingFilter,
   from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions}=model;
+ // Controls remain outside the replaceable React/Solid chart host. All
+ // three render paths use the same state and delegated action.
+ if(selectedView==='opex'&&typeof opexRefreshPaused==='boolean'){
+  const timestamp=Number.isFinite(updatedAt)&&updatedAt>0
+   ?new Date(updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Not yet verified';
+  html+='<div class="frt-ref-toolbar" data-frt-opex-refresh role="group" aria-label="OPEX refresh controls">'+
+   '<button type="button" class="frt-ref-action" data-action="frt-opex-refresh-toggle" aria-label="Pause OPEX automatic refresh" aria-pressed="'+String(opexRefreshPaused)+'" title="'+(opexRefreshPaused?'Resume':'Pause')+' automatic OPEX refresh">'+
+   frtReferenceIcon('refresh-cw')+'<span data-frt-opex-refresh-label>Auto-refresh: '+(opexRefreshPaused?'Paused':'Active')+'</span></button>'+
+   '<span class="frt-exec-source" data-frt-opex-last-updated role="status">Last updated: '+escape(timestamp)+'</span>'+
+   '<button type="button" class="frt-ref-action frt-ref-refresh" data-action="frt-finance-refresh" aria-label="Refresh OPEX financial data">'+frtReferenceIcon('refresh-cw')+'Refresh now</button></div>';
+ }
  const solidBridge=typeof onRegistryModel==='function'&&['tracker','manual','executive','opex'].includes(selectedView);
  if(solidBridge){
   onRegistryModel({result,model,busy,detailBusy,searchQuery,detailResult,selectedRequestId,view:selectedView});
